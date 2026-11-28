@@ -157,6 +157,8 @@ pub const SHEET: &[Command] = &[
     cmd("edit.fill-right", "Fill right", "Edit", "Ctrl+R", false),
     cmd("edit.insert-rows", "Insert rows above", "Edit", "", false),
     cmd("edit.delete-rows", "Delete rows", "Edit", "", false),
+    cmd("edit.insert-cols", "Insert columns left", "Edit", "", false),
+    cmd("edit.delete-cols", "Delete columns", "Edit", "", false),
     cmd("edit.merge", "Merge cells", "Edit", "", false),
     cmd("edit.unmerge", "Unmerge cells", "Edit", "", false),
     cmd(

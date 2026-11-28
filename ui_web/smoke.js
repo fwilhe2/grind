@@ -754,6 +754,15 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   await command("Delete rows");
   check("and deleting the empty row brings it back up", shown(), "41");
+  await command("Insert columns left");
+  check("a column inserted to the left pushes the cell right", shown(), "");
+  press("ArrowRight");
+  await frame();
+  check("into the next column", shown(), "41");
+  press("ArrowLeft");
+  await frame();
+  await command("Delete columns");
+  check("and deleting the empty column brings it back", shown(), "41");
 
   // --- charts ---------------------------------------------------------------
   //

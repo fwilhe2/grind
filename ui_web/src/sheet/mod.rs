@@ -1016,8 +1016,10 @@ impl Ui {
             "edit.clear" => self.clear(),
             "edit.fill-down" => self.fill(true),
             "edit.fill-right" => self.fill(false),
-            "edit.insert-rows" => self.rows(true),
-            "edit.delete-rows" => self.rows(false),
+            "edit.insert-rows" => self.lines(false, true),
+            "edit.delete-rows" => self.lines(false, false),
+            "edit.insert-cols" => self.lines(true, true),
+            "edit.delete-cols" => self.lines(true, false),
             "edit.merge" => self.merge(true),
             "edit.unmerge" => self.merge(false),
             "edit.select-all" => self.select_all(),
@@ -1796,20 +1798,26 @@ impl Ui {
 
     /// Merge the selection into one cell, or take every merge in it away — `grind sheet merge`'s
     /// twin, one undo step either way.
-    /// As many rows as the selection spans, above it or taken away (`App::insert_rows`), every
-    /// reference following.
-    fn rows(&self, insert: bool) {
+    /// As many rows (or with `cols`, columns) as the selection spans, before it or taken away
+    /// (`App::insert_rows`), every reference following.
+    fn lines(&self, cols: bool, insert: bool) {
         let sheet = self.sheet.get();
         let (start, end) = self.selection.get().rect();
-        let count = end.row - start.row + 1;
-        let done = if insert {
-            self.app.insert_rows(sheet, start.row, count)
+        let (at, count) = if cols {
+            (start.col, end.col - start.col + 1)
         } else {
-            self.app.delete_rows(sheet, start.row, count)
+            (start.row, end.row - start.row + 1)
         };
+        let done = match (cols, insert) {
+            (false, true) => self.app.insert_rows(sheet, at, count),
+            (false, false) => self.app.delete_rows(sheet, at, count),
+            (true, true) => self.app.insert_cols(sheet, at, count),
+            (true, false) => self.app.delete_cols(sheet, at, count),
+        };
+        let what = if cols { "column" } else { "row" };
         let said = match done {
-            Ok(()) if insert => format!("Inserted {count} row(s) above"),
-            Ok(()) => format!("Deleted {count} row(s)"),
+            Ok(()) if insert => format!("Inserted {count} {what}(s)"),
+            Ok(()) => format!("Deleted {count} {what}(s)"),
             Err(error) => error.to_string(),
         };
         self.set_message(said);
