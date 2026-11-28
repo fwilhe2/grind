@@ -88,4 +88,6 @@ LibreOffice keeps the column of a deleted reference (`=A#REF!`); here the whole 
 3. Columns, the same way — built: `App::insert_cols`/`delete_cols`, `Action::InsertCols`/
    `RemoveCols`, and a filter's fields renumbered to stay on their columns (a deleted column's
    field goes with it).
-4. The CLI (`grind sheet insert-rows`, `delete-rows`, …) and every window.
+4. The CLI (`grind sheet insert-rows`, `delete-rows`, `insert-cols`, `delete-cols`) and every
+   window — built.
+5. Checkboxes and charts: a checkbox's cell and link, a chart's ranges and anchor.
