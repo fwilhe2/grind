@@ -304,7 +304,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "clap",
-        version: "4.6.9",
+        version: "4.6.10",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright Individual contributors",
         source: "https://github.com/clap-rs/clap",
@@ -313,7 +313,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "clap_builder",
-        version: "4.6.7",
+        version: "4.6.10",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright Individual contributors",
         source: "https://github.com/clap-rs/clap",
@@ -430,7 +430,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "crc32fast",
-        version: "1.5.5",
+        version: "1.5.6",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors",
         source: "https://github.com/srijs/rust-crc32fast",
@@ -2761,7 +2761,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "toml_parser",
-        version: "1.1.5+spec-1.1.0",
+        version: "1.1.7+spec-1.1.0",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright Individual contributors",
         source: "https://github.com/toml-rs/toml",
@@ -3454,7 +3454,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "zip",
-        version: "9.8.1",
+        version: "9.8.2",
         licence: "MIT",
         copyright: "Copyright (c) 2014 Mathijs van de Nes",
         source: "https://github.com/zip-rs/zip2",
