@@ -165,6 +165,9 @@ pub enum Command {
     /// Above and Delete Rows, `App::insert_rows`/`App::delete_rows`.
     InsertRows,
     DeleteRows,
+    /// The column twins — Edit ▸ Insert Columns Left and Delete Columns.
+    InsertCols,
+    DeleteCols,
     /// Every formula in the document listed in the sidebar, searched — View ▸ Calculations….
     Calculations,
     /// Every formula shown in its cell rather than its value — View ▸ Formulas.
@@ -402,6 +405,8 @@ impl Command {
             Command::Merge(false),
             Command::InsertRows,
             Command::DeleteRows,
+            Command::InsertCols,
+            Command::DeleteCols,
             Command::Calculations,
             Command::InsertTable,
             Command::InsertBookmark,
@@ -553,6 +558,8 @@ impl Command {
             | Command::Merge(_)
             | Command::InsertRows
             | Command::DeleteRows
+            | Command::InsertCols
+            | Command::DeleteCols
             | Command::Calculations
             | Command::ExportCsv
             | Command::ImportCsvWith
@@ -1108,6 +1115,8 @@ pub static MENUS: &[Menu] = &[
             command("Unmerge Cells", None, Command::Merge(false)),
             command("Insert Rows Above", None, Command::InsertRows),
             command("Delete Rows", None, Command::DeleteRows),
+            command("Insert Columns Left", None, Command::InsertCols),
+            command("Delete Columns", None, Command::DeleteCols),
             Item::Separator,
             command("Delete Sheet", None, Command::DeleteSheet),
             Item::Separator,

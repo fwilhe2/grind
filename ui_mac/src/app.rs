@@ -269,6 +269,8 @@ impl Delegate {
             | Command::Merge(_)
             | Command::InsertRows
             | Command::DeleteRows
+            | Command::InsertCols
+            | Command::DeleteCols
             | Command::Calculations
             | Command::DocumentLocale
             | Command::AddRule

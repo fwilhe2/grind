@@ -65,6 +65,15 @@ impl Pane {
                     self.app.delete_rows(sheet, start.row, count)
                 }
             }
+            Command::InsertCols | Command::DeleteCols => {
+                let (start, end) = selection.rect();
+                let count = end.col - start.col + 1;
+                if command == Command::InsertCols {
+                    self.app.insert_cols(sheet, start.col, count)
+                } else {
+                    self.app.delete_cols(sheet, start.col, count)
+                }
+            }
             Command::Rows(Track::Hide) => self
                 .app
                 .set_row_hidden(sheet, verbs::rows(selection), true)
