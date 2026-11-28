@@ -3950,6 +3950,8 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::FillAcross => fill_across(hwnd),
         Command::MergeCells => merge_cells(hwnd, true),
         Command::UnmergeCells => merge_cells(hwnd, false),
+        Command::InsertRows => insert_or_delete_rows(hwnd, true),
+        Command::DeleteRows => insert_or_delete_rows(hwnd, false),
         Command::InsertChart => insert_chart(hwnd, None),
         Command::InsertBarChart
         | Command::InsertLineChart
@@ -4217,6 +4219,22 @@ fn merge_cells(hwnd: HWND, merge: bool) {
             }
         };
         state.say(said);
+    });
+    refresh(hwnd);
+}
+
+/// Sheet ▸ Insert Rows Above and Delete Rows — as many rows as the selection spans
+/// (`App::insert_rows`, `App::delete_rows`), every reference following; a refusal is said.
+fn insert_or_delete_rows(hwnd: HWND, insert: bool) {
+    with_sheet(hwnd, |state| {
+        let (start, end) = state.selection.rect();
+        let count = end.row - start.row + 1;
+        let done = if insert {
+            state.app.insert_rows(state.sheet, start.row, count)
+        } else {
+            state.app.delete_rows(state.sheet, start.row, count)
+        };
+        state.say(done.err().map(|error| error.to_string()));
     });
     refresh(hwnd);
 }
@@ -6706,6 +6724,8 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::FillAcross
         | Command::MergeCells
         | Command::UnmergeCells
+        | Command::InsertRows
+        | Command::DeleteRows
         | Command::InsertChart
         | Command::InsertBarChart
         | Command::InsertLineChart
@@ -7699,6 +7719,8 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::FillAcross
         | Command::MergeCells
         | Command::UnmergeCells
+        | Command::InsertRows
+        | Command::DeleteRows
         | Command::InsertChart
         | Command::InsertBarChart
         | Command::InsertLineChart
