@@ -21,6 +21,8 @@ lands, and the release workflow publishes the section as it stands.
   `add`, `subtract`, `divide`), combine the pasted numbers with the cells under them:
   `B2:B20 1.05 --op multiply` raises every price by five per cent, wrapping a formula as
   `=(…)*1.05`.
+- Double-clicking the fill handle in the GNOME window fills down as far as the column beside
+  the selection goes.
 - Checking a spreadsheet warns about a number written with its unit as text — `500 USD`,
   `3 kg`, `€12` — among numbers, which arithmetic over the column would skip.
 - Dragging a selection's fill handle continues what it starts: `1, 2` goes on as `3, 4, 5`,

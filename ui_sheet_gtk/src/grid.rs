@@ -1315,6 +1315,16 @@ mod imp {
                         grid.imp().notice(Notice::EditChart(index));
                         return;
                     }
+                    let (_, corner) = grid.imp().selection.get().rect();
+                    if grid
+                        .imp()
+                        .geom()
+                        .fill_handle(corner.row, corner.col)
+                        .contains(x, y)
+                    {
+                        grid.imp().fill_down_beside();
+                        return;
+                    }
                     // On a boundary the second click is a fit, not an edit — the boundary is
                     // in the header band, where there is nothing to type into anyway.
                     match grid.imp().geom().hit(x, y) {
@@ -2664,6 +2674,25 @@ mod imp {
             self.set_selection(Selection {
                 anchor: a,
                 active: b,
+            });
+            self.obj().queue_draw();
+        }
+
+        /// A double-click on the fill handle: the selection extended down as far as the filled
+        /// column beside it goes (`nav::fill_down_to`), as a drag there would.
+        pub fn fill_down_beside(&self) {
+            let app = self.app.borrow().clone();
+            let Some(app) = app else { return };
+            let sheet = self.sheet.get();
+            let (start, end) = self.selection.get().rect();
+            let (rows, _) = app.used_extent(sheet).unwrap_or((0, 0));
+            let Some(to) = nav::fill_down_to(start, end, rows, nav::occupied(&app, sheet)) else {
+                return;
+            };
+            let _ = app.extend(sheet, start, end, to, RecalcMode::Document);
+            self.set_selection(Selection {
+                anchor: start,
+                active: Pos::new(to.row, end.col),
             });
             self.obj().queue_draw();
         }

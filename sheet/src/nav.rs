@@ -304,6 +304,28 @@ pub fn fill_rect(start: Pos, end: Pos, dir: Dir, line: u32) -> (Pos, Pos) {
     }
 }
 
+/// Where a double-click on the fill handle fills to: down the selection's columns as far as the
+/// filled cells beside it go, the column on its left first, else the one on its right. `None`
+/// when neither has anything in the row below the selection.
+#[must_use]
+pub fn fill_down_to(
+    start: Pos,
+    end: Pos,
+    rows: u32,
+    occupied: impl Fn(Pos) -> bool,
+) -> Option<Pos> {
+    let below = end.row.checked_add(1)?;
+    let beside = [start.col.checked_sub(1), end.col.checked_add(1)];
+    let col = beside
+        .into_iter()
+        .flatten()
+        .find(|col| occupied(Pos::new(below, *col)))?;
+    let last = (below..rows.max(below + 1))
+        .take_while(|row| occupied(Pos::new(*row, col)))
+        .last()?;
+    Some(Pos::new(last, end.col))
+}
+
 /// Whether a cell of `sheet` holds anything, for [`moved`]'s `occupied`.
 ///
 /// ponytail: a data edge across a sparse million-row sheet is a million point reads; the fix is a
@@ -481,6 +503,23 @@ fn data_edge(from: Pos, dir: Dir, extent: Extent, occupied: &dyn Fn(Pos) -> bool
 
 #[cfg(test)]
 mod tests {
+    /// A double-click on the handle fills as far as the column beside the selection goes.
+    #[test]
+    fn a_double_click_fills_down_beside_the_filled_column() {
+        // A1:A5 filled, B1 selected.
+        let filled = |pos: Pos| pos.col == 0 && pos.row < 5;
+        let (b1, rows) = (Pos::new(0, 1), 10);
+        assert_eq!(fill_down_to(b1, b1, rows, filled), Some(Pos::new(4, 1)));
+        // Nothing beside it, or the filled column already ends at the selection.
+        assert_eq!(fill_down_to(b1, b1, rows, |_| false), None);
+        let b5 = Pos::new(4, 1);
+        assert_eq!(fill_down_to(b5, b5, rows, filled), None);
+        // The column on the right when the left one is empty.
+        let a1 = Pos::new(0, 0);
+        let right = |pos: Pos| pos.col == 1 && pos.row < 3;
+        assert_eq!(fill_down_to(a1, a1, rows, right), Some(Pos::new(2, 0)));
+    }
+
     /// The handle drag: one axis, the furthest one, and nothing while still inside.
     #[test]
     fn a_handle_drag_fills_the_axis_it_travelled_furthest_on() {

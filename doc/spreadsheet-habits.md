@@ -49,8 +49,9 @@ In the order they are built.
    with a unit or currency beside it (`500 USD`, `12 kg`, `€12`) where at least two of the
    four nearest filled cells above and below hold numbers: arithmetic over the column skips
    it. Ranks (`2nd`) and codes (`Q1`) are not flagged.
-5. **Double-clicking the fill handle** fills down as far as the column beside the selection
-   goes.
+5. **Double-clicking the fill handle** — built in the GNOME window: down as far as the filled
+   column beside the selection goes, the left one first (`nav::fill_down_to`), then
+   `App::extend`. Only the GNOME window has a fill handle.
 
 A rounding lint — a total whose shown digits differ from the sum of the shown digits above it —
 is the talk's `ROUND` advice checked after the fact. It is left until the four above are done,
