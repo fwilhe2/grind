@@ -1,14 +1,14 @@
-# grind User Guide
+# **grind User Guide**
 
 This guide explains how to use grind’s spreadsheet and text document programs. Some features vary by platform; the relevant sections identify those differences.
 
-# 1. About this guide
+# **1. About this guide**
 
-## 1.1 Who this guide is for
+## **1.1 Who this guide is for**
 
 This guide covers everyday tasks in spreadsheets and text documents, followed by instructions for the terminal, browser, command line and scripts. The command-line and scripting sections are optional.
 
-## 1.2 What grind is
+## **1.2 What grind is**
 
 grind is an office suite with two kinds of document: **spreadsheets** and **text documents**. Both use the OpenDocument Format (ODF), which LibreOffice and other office programs can open and edit. The same files work in other ODF-compatible office programs.
 
@@ -26,7 +26,7 @@ The programs share document formats and core editing features. A document saved 
 
 Choose the program that fits your platform and workflow. Most screenshots show the Linux desktop programs and the browser.
 
-## 1.3 Key features
+## **1.3 Key features**
 
 **You can see what is data and what is a calculation.** A spreadsheet can mark every cell as an input, a formula or a label, and show the whole document as readable text. Section 3.12 explains how.
 
@@ -36,15 +36,29 @@ Choose the program that fits your platform and workflow. Most screenshots show t
 
 **Generate documents from data with scripts.** For example, a script can create a letter for each person in a list.
 
-## 1.4 Conventions used in this guide
+## **1.4 Conventions used in this guide**
 
 Keys are written like **Ctrl+S**. A **bold** word is something you see on the screen, such as a button or a menu entry. Text in `this typeface` is something you type. A line that begins with `$` is typed in a terminal, without the `$`.
 
 The keyboard shortcuts are those of the Linux windows. The Windows and Mac programs follow the conventions of their own platform. On a Mac, the **Command** key takes the place of **Ctrl**.
 
-# 2. Getting started
+# **2. Getting started**
 
-## 2.1 Starting a program
+## **2.1 Installing grind**
+
+Every release is on the project's GitHub page, under **Releases**, for 64-bit Intel and Arm computers.
+
+| **System** | **How to install** |
+| --- | --- |
+| Debian, Ubuntu | The `.deb` packages; `grind` installs everything |
+| Fedora, RHEL, openSUSE | The `.rpm` packages, the same way |
+| Windows | `grind-X.Y.Z-x86_64.msi`, for you alone and without an administrator. The next release's installer updates it in place. |
+| macOS | `Grind-X.Y.Z.dmg`, or `brew install --cask fwilhe2/grind/grind-app` |
+| macOS and Linux, the command line only | `brew install fwilhe2/grind/grind`, and `brew upgrade` keeps it current |
+
+The first time the Mac program starts, macOS asks you to allow it: open **System Settings ▸ Privacy \& Security** and choose **Open Anyway**. On Linux, an Ansible role installs and upgrades the desktop programs and the `grind` command on many computers at once.
+
+## **2.2 Starting a program**
 
 Start a program from your desktop's application menu, or from a terminal with the name of a file. Without a file name you start with an empty document.
 
@@ -58,7 +72,7 @@ The terminal program, `grind-tui`, identifies a spreadsheet or text document fro
 
 The Windows and Mac programs and the browser open to a welcome screen. Choose a new spreadsheet, a new text document or an existing document.
 
-## 2.2 The spreadsheet window
+## **2.3 The spreadsheet window**
 
 ![The spreadsheet window with a household budget](user-guide.images/img-10b68c6f6cff5e5b.png)
 
@@ -69,13 +83,13 @@ The window has four parts:
 - **The formula bar**, which shows the address of the selected cell on the left and its content on the right.
 - **The grid**, with the sheet tabs below it.
 
-## 2.3 The word processor window
+## **2.4 The word processor window**
 
 ![The word processor window with a short report](user-guide.images/img-f08bab58395c7e61.png)
 
 The word processor has a header bar like the spreadsheet's, a toolbar for block styles and character formatting, and the page you write on. The status bar at the bottom shows the kind of the current block, the number of words, the reading time and the spelling language. In the picture, the misspelt word *anual* has a red wavy line.
 
-## 2.4 Opening documents
+## **2.5 Opening documents**
 
 Press **Ctrl+O** to open a document. grind opens:
 
@@ -89,7 +103,7 @@ grind decides what a file is by reading it, not by its name. An Excel workbook, 
 
 **Recent documents.** The windows' open dialog lists the documents you used last under **Recent**; on Windows they are also added to the system's recent documents. The terminal's welcome pane lists the last nine, and the keys `1` to `9` open them. The browser keeps a copy of the last four documents you opened or saved, because a web page cannot reopen a file from your disk; they are on its welcome pane and in the command palette, and **Forget the recent documents** removes them.
 
-## 2.5 Saving documents
+## **2.6 Saving documents**
 
 Press **Ctrl+S** to save. A document without a name asks for one. In the word processor, **Ctrl+Shift+S** saves under a new name.
 
@@ -102,17 +116,17 @@ Both open in every program that reads ODF. Choose the form by the extension you 
 
 When you save a document created in another program, grind preserves content and formatting it does not support. If grind cannot preserve that content, it refuses to save the document.
 
-## 2.6 Undo and redo
+## **2.7 Undo and redo**
 
 **Ctrl+Z** undoes the last change and **Ctrl+Shift+Z** redoes it. In the word processor, **Ctrl+Y** also redoes. A change that touches many cells at once, such as a fill or a replace, is undone in one step.
 
-# 3. Working with spreadsheets
+# **3. Working with spreadsheets**
 
-## 3.1 Cells and addresses
+## **3.1 Cells and addresses**
 
 The grid is made of numbered rows and lettered columns. The place where a row and a column meet is a **cell**, named by its column and row: the cell in column B, row 3 is **B3**. A rectangle of cells is a **range**, named by two corners: **B2:B7**. A cell on another sheet carries the sheet's name: **Prices.B2**.
 
-## 3.2 Moving around and selecting
+## **3.2 Moving around and selecting**
 
 | **Keys** | **What they do** |
 | --- | --- |
@@ -126,20 +140,21 @@ The grid is made of numbered rows and lettered columns. The place where a row an
 
 You can also click a cell, drag across a range, or click a row number or a column letter to select the whole row or column. To go to a cell, type its address, or the name of a named range, in the name box at the left of the formula bar.
 
-## 3.3 Entering data
+## **3.3 Entering data**
 
 Select a cell and type. **Enter** accepts the entry and moves down. **Tab** accepts it and moves right. **Shift** with either moves the other way. **Esc** cancels. To change what is already in a cell, press **F2** or double-click it.
 
-grind decides what you typed by one rule:
+grind decides what you typed by these rules:
 
 - A leading `=` makes a formula.
-- A number makes a number, read with the document's locale (section 3.10).
+- A number makes a number, read with the document's locale (section 3.10). `50%` makes a percentage, which calculates as 0.5 and shows as typed.
+- A date written year first, `2026-01-31`, makes a date; a clock time, `12:30`, makes a time.
 - `TRUE` and `FALSE` make logical values.
 - Anything else is text.
 
-To enter text that looks like a number or a formula, such as the part number `007`, start it with an apostrophe: `'007`.
+To enter text that looks like a number, a date or a formula, such as the part number `007`, start it with an apostrophe: `'007`. Other ways of writing a date, such as `31/1` or `MARCH1`, stay text, so a gene symbol or a product code is never changed into a date behind your back. Editing a percentage starts from `50%`, not from `0.5`.
 
-## 3.4 Formulas
+## **3.4 Formulas**
 
 A formula starts with `=`. It can use numbers, cell references, ranges, the operators `+ - * / ^`, the comparison operators `= <> < > <= >=`, and functions:
 
@@ -156,29 +171,43 @@ Arguments are separated by a semicolon. When you press **Enter**, the cell shows
 
 **Pointing at cells.** While you edit a formula, you can click a cell or use the arrow keys to put its address into the formula.
 
+**Fixing a reference with F4.** A reference such as `B2` moves when the formula is filled or copied. Put the cursor in it and press **F4** to fix it with `$` markers: `$B$2` stays put, `B$2` keeps its row, `$B2` its column, and a fourth press brings back `B2`. This works in every spreadsheet window and in the terminal.
+
 **Recalculation.** A formula recalculates when a cell it depends on changes. Press **F9** to recalculate the whole document.
 
-## 3.5 Functions
+## **3.5 Functions**
 
-grind implements the functions of the OpenFormula standard's core set, plus many common ones beyond it: 146 functions in all, among them `SUM`, `AVERAGE`, `COUNTIF`, `SUMIF`, `IF`, `VLOOKUP`, `ROUND`, `DATE`, `TODAY`, `PMT`, `TEXT` functions such as `LEFT` and `CONCATENATE`, and many more.
+grind implements the functions of the OpenFormula standard's core set, plus many common ones beyond it: 246 functions in all, among them `SUM`, `AVERAGE`, `COUNTIF`, `SUMIF`, `IF`, `VLOOKUP`, `XLOOKUP`, `ROUND`, `DATE`, `TODAY`, `PMT`, `TEXT` functions such as `LEFT` and `CONCATENATE`, and many more. Workbooks from Excel that use its newer names, such as `MAXIFS`, `STDEV.S` or `NORM.DIST`, recalculate too.
 
 To browse them, choose **Functions…** from the main menu or the command palette. The list gives each function a plain-English name, a category and a short description. In a terminal, `grind sheet functions` prints the same list.
 
 If a document uses an unsupported function, grind keeps the saved result in the cell and reports which cells are affected.
 
-## 3.6 Reading a formula in plain English
+## **3.6 Reading a formula in plain English**
 
 The formula bar can show a formula as a sentence. `=ROUND(A1; 2)` reads as *Round(Value: A1, Digits: 2)*, and `=SUM(B2:B7)` as *Sum(Number: B2:B7)*. This only changes how the formula is shown, never the formula itself. Turn it on and off with **Read Formulas as Sentences** in the View menu.
 
 Choose **Explain This Formula** to see each part of a nested formula and the value it produces.
 
-## 3.7 Filling, copying and clearing
+## **3.7 Filling, copying and clearing**
 
-To repeat a formula down a column, select the cell with the formula and the cells below it and press **Ctrl+D**. **Ctrl+R** fills to the right. You can also drag the small square at the corner of the selection, the **fill handle**. References in the formula move along: `=B2*2` filled down becomes `=B3*2`.
+To repeat a formula down a column, select the cell with the formula and the cells below it and press **Ctrl+D**. **Ctrl+R** fills to the right. References in the formula move along: `=B2*2` filled down becomes `=B3*2`. Ctrl+D and Ctrl+R always copy.
+
+**Continuing a series.** In the Linux spreadsheet window, drag the small square at the corner of the selection, the **fill handle**, and grind continues what the selection starts. `1`, `2` goes on as `3`, `4`, `5`; one date steps by a day; dates a month apart go on by months, and month ends stay on month ends. Anything else, such as text or a formula, is repeated, a formula's references moving along. New cells take the format of the cells they continue, and the whole drag is one undo step. **Double-click** the fill handle to fill down as far as the column beside it goes. On the command line, `grind sheet extend book.ods A1:A2 A12` does the same.
 
 **Ctrl+C**, **Ctrl+X** and **Ctrl+V** copy, cut and paste. A copied range is placed on the clipboard as tab-separated text, so it pastes into any other spreadsheet or a text editor. **Delete** clears the selected cells.
 
-## 3.8 Formatting cells
+**Paste Special.** In the Linux spreadsheet window, the cell menu's **Paste Special** submenu pastes in other ways:
+
+| **Entry** | **What it does** |
+| --- | --- |
+| Paste Transposed | Rows on the clipboard land as columns |
+| Paste Adding, Paste Subtracting | Adds the copied numbers to the cells under them, or subtracts them |
+| Paste Multiplying, Paste Dividing | Multiplies or divides the cells under them by the copied numbers |
+
+To raise every price by five per cent, copy a cell holding `1.05`, select the prices and choose **Paste Multiplying**. A number becomes the result, and a formula is wrapped as `=(…)*1.05`; text and empty cells are left alone. It is one undo step. On the command line it is `grind sheet paste book.ods B2:B20 1.05 --op multiply`, and `--transpose` turns rows into columns.
+
+## **3.8 Formatting cells**
 
 The format bar acts on the selected cells. From left to right it has bold, italic, underline and strikethrough; left, centre and right alignment; less and more indent; text wrapping; borders; text colour and fill colour; the number format; and **Clear**, which removes the formatting.
 
@@ -200,15 +229,15 @@ The separators depend on the document's locale (section 3.10). Formatting never 
 
 **Zoom.** Hold **Ctrl** and turn the mouse wheel, or press **Ctrl++**, **Ctrl+-** and **Ctrl+0**.
 
-## 3.9 Sheets
+## **3.9 Sheets**
 
 A document can have several sheets, shown as tabs at the bottom of the window. Click **+** to add a sheet. Right-click a tab to rename or delete it. When you rename a sheet, grind updates every formula, name and chart that refers to it, and one **Ctrl+Z** undoes the whole rename.
 
-## 3.10 The document's locale
+## **3.10 The document's locale**
 
 Every spreadsheet can state a **locale**, which decides how numbers are written and read. In a German document you type `1.234,50`; in an English one, `1,234.50`. Because the locale is stored in the document, everybody who opens it sees the same numbers. Set it in **Document Settings…** in the main menu, which also shows a sample of how a number will look.
 
-## 3.11 Charts
+## **3.11 Charts**
 
 To draw a chart, select the table, including its headings, and choose **Insert a Chart** from the command palette or the cell's context menu. The chart dialog shows a live preview. grind guesses which row or column holds the labels and whether the data runs down or across, and you can change the guess. Bar, line, pie and area charts are available.
 
@@ -216,7 +245,9 @@ A chart sits on the sheet. Click it to select it, drag it to move it, and drag o
 
 To change a chart after it is made, right-click it and choose **Edit Chart…**. The dialog changes the kind (bar, line, pie or area), the title, the legend, the cells it reads from, and the axes' titles, labels and gridlines, with a preview as you go. Colours of a series or of a single bar or slice are set with `grind sheet chart-style`. In the browser the palette offers **Change the chart…**, and the Windows and Mac programs have a Chart menu that does the same in words.
 
-## 3.12 Seeing what a spreadsheet is made of
+**Which way a chart runs.** A table that lists its dates newest first, like a bank statement, is charted oldest to newest from left to right without being asked. To turn any chart round, tick **Reverse Order** in the chart dialog, or add the word `reversed` in **Change the chart…**.
+
+## **3.12 Seeing what a spreadsheet is made of**
 
 Use cell roles to distinguish entered values, formulas, labels and errors in a spreadsheet.
 
@@ -237,19 +268,19 @@ Turn on **Show What Each Cell Is** in the View menu. Every cell gets a small mar
 
 **Show Where Names Live** outlines every named range. **Show Formulas** shows formulas instead of their results. **Show the Source** (**Ctrl+Shift+U**) shows the whole document as plain text, one line per cell, and selecting a line selects its cell. None of these views changes the document.
 
-## 3.13 Finding and replacing
+## **3.13 Finding and replacing**
 
 Press **Ctrl+F** to search. grind searches what the cells show, and moves to each match in turn. The replace field changes text and formulas in every matching cell, as one change that **Ctrl+Z** undoes.
 
-## 3.14 Checking a spreadsheet
+## **3.14 Checking a spreadsheet**
 
-Press **F8** for **Check the Document**. grind lists problems such as a formula that gives an error, a reference to an empty cell, a saved value that is out of date, or a misspelt word. It also finds mistakes inside formulas: a number typed over one cell of a formula filled down a column, a total whose range stops one row short, and a rate typed into a formula when a named cell already holds it. Click an entry to go to the cell.
+Press **F8** for **Check the Document**. grind lists problems such as a formula that gives an error, a reference to an empty cell, a saved value that is out of date, or a misspelt word. It also finds mistakes inside formulas: a number typed over one cell of a formula filled down a column, a total whose range stops one row short, and a rate typed into a formula when a named cell already holds it. Among numbers, it warns about a number written with its unit as text, such as `500 USD`, `3 kg` or `€12`: a sum over the column would skip it. Click an entry to go to the cell.
 
-## 3.15 CSV files
+## **3.15 CSV files**
 
 Opening a CSV or TSV file makes a new spreadsheet from it. To read a CSV file into the spreadsheet you have, use **Import CSV**; to write a range out, use **Export CSV**. grind finds the delimiter from the file's content. Fields that look like numbers become numbers, and a field such as `007` stays text.
 
-## 3.16 Merging, hiding and turning cells
+## **3.16 Merging, hiding and turning cells**
 
 **Merging.** Select a range, right-click it and choose **Merge Cells**: its top-left cell is drawn across the whole range, for a title over a table. What the other cells held is kept out of sight and comes back with **Unmerge Cells**.
 
@@ -259,7 +290,26 @@ Opening a CSV or TSV file makes a new spreadsheet from it. To read a CSV file in
 
 **Turning text.** The **Text Rotation** button on the format bar turns the text of the selected cells: angled up or down, rotated to read upwards or downwards, or back to **No Rotation**. It is useful for narrow column headings.
 
-## 3.17 Checkboxes
+## **3.17 Inserting and deleting rows and columns**
+
+Select a cell, or several rows, right-click and choose **Insert Rows Above** or **Delete Rows**; for columns, **Insert Columns Left** or **Delete Columns**. As many rows or columns are inserted as are selected.
+
+Every formula and name keeps reading the same cells. A total over `B2:B9` grows to `B2:B10` when a row is inserted inside it, and a reference to a deleted cell becomes `#REF!`, so nothing points at the wrong number without saying so. A filter, a merged range and conditional formatting move with their cells. A sheet that holds checkboxes or charts cannot have rows or columns inserted or deleted.
+
+On Windows these commands are in the Sheet menu, on the Mac in the Edit menu, and in the browser in the command palette. In the terminal they are `:insert-rows`, `:delete-rows`, `:insert-cols` and `:delete-cols`, and on the command line:
+
+```
+$ grind sheet insert-rows book.ods A5 --count 2
+$ grind sheet delete-cols book.ods C1
+```
+
+## **3.18 Names**
+
+A **name** stands for a cell or a range, so a formula can say `=B2*vat` instead of `=B2*$F$1`. Select the cells, right-click and choose **Name This Range…**. **Names…** in the main menu lists every name: renaming one changes every formula that uses it, and a name can be removed by writing its cells back into each formula.
+
+A number typed into a formula is easy to miss when it changes. Put the cursor on it and choose **Extract a Number into a Named Cell…**: grind moves it into a cell of its own, names that cell, and makes the formula use the name. On the command line it is `grind sheet extract book.ods D2 0.19 --to F1 --name vat`.
+
+## **3.19 Checkboxes**
 
 A cell can hold a **checkbox** that shows whether another cell is TRUE or FALSE. Click it, or select its cell and press **Space**, to tick or untick it; the linked cell changes with it, so formulas can count what is ticked. Every program draws and ticks checkboxes. To add one, use the command line:
 
@@ -267,7 +317,7 @@ A cell can hold a **checkbox** that shows whether another cell is TRUE or FALSE.
 $ grind sheet checkbox orders.fods E3 --link F3
 ```
 
-## 3.18 Filters and tables
+## **3.20 Filters and tables**
 
 **Filtering rows.** Select a table, including its headings, and choose **Filter Rows** from its context menu. Each heading gets a small button; click one and choose which values to show. Rows that do not match are hidden, not deleted, and calculations still use them. Choose **Filter Rows** again to remove the filter.
 
@@ -275,15 +325,57 @@ $ grind sheet checkbox orders.fods E3 --link F3
 
 ![A table with a merged title, filter buttons, banded rows, a totals row, a conditional-format rule and checkboxes](user-guide.images/img-210db701c536ebff.png)
 
-## 3.19 Conditional formatting
+## **3.21 Conditional formatting**
 
 A **rule** draws cells differently while a formula is true: for example, every quantity over 10 in yellow, or a whole row in green once it is paid. Select the cells, right-click and choose **Conditional Formatting…**. Write the condition for the top-left cell, such as `=B3>10`, and pick how the cells should look; grind moves the condition to every other cell the way filling moves a formula. A cell can have several rules, and the first one that holds is the one you see. The same dialog lists the sheet's rules and removes them.
 
 In the terminal the commands are `:rule yellow =B3>10`, `:rules` and `:rule!`; in the browser the palette lists them under **Rules**.
 
-# 4. Working with text documents
+## **3.22 The scratch calculator**
 
-## 4.1 Blocks
+For a calculation that does not need a spreadsheet yet, open the **scratch calculator**: the calculator button in the header bar, or **Scratch Calculator** in the main menu. Type one formula a line, without the `=`; each line shows its result as you type. A line can name itself, and any line can use an earlier one by its name or by its number, `#3`:
+
+```
+#1   vat = 19%            19%
+#2   net = 1200 EUR       1,200.00 €
+#3   net*(1+vat)          1,428.00 €
+#4   #3/12                119.00 €
+```
+
+Currencies are written by their code, before or after the number, and a result keeps its currency; adding euros to dollars is refused. **Tab** completes the names your lines define and the functions. When the sums outgrow the calculator, **Open as Spreadsheet** turns it into a sheet: one row a line, every name a named cell, every `#3` a cell reference, all of it computing the same values.
+
+In the browser, the calculator button is over the spreadsheet; on Windows it is **Data ▸ Scratch Calculator…**, on the Mac **Edit ▸ Scratch Calculator…**, and in the terminal `grind-tui --tape` or `:tape`. On the command line, `grind calc` takes the lines as arguments and `--save` writes them as a spreadsheet:
+
+```
+$ grind calc 'vat = 19%' 'net = 1200 EUR' 'net*(1+vat)'
+$ grind calc 'vat = 19%' 'net = 1200 EUR' 'net*(1+vat)' --save quote.ods
+```
+
+`grind calc --open quote.ods` reads a saved calculator back, and so does **Open Tape…** in every window.
+
+## **3.23 Good spreadsheet habits**
+
+In his talk *You Suck at Excel* (2015), Joel Spolsky collects the habits that make spreadsheets reliable, and the features that support them. Most of them are built into grind, often so that the habit takes no effort at all.
+
+| **The advice** | **How to follow it in grind** |
+| --- | --- |
+| See every formula at once, not only the results | **Show Formulas** in the View menu, or `grind sheet view --formulas` |
+| Colour inputs and formulas differently | **Show What Each Cell Is** marks every cell as an input, a calculation or a label (section 3.12). It is worked out from the document, so it is never out of date and nothing has to be coloured by hand. |
+| Make sure a column is really one formula | **Check the Document** (**F8**) finds the cell that breaks the pattern of the formulas around it, and says what it computes instead |
+| Use `$` where a reference must not move | **F4** cycles the `$` markers (section 3.4) |
+| Give inputs names | **Name This Range…** and **Extract a Number into a Named Cell…** (section 3.18) |
+| Prefer `INDEX` and `MATCH` to `VLOOKUP` | Both, and `XLOOKUP` and `XMATCH` |
+| Fill with the keyboard and the fill handle | **Ctrl+D**, **Ctrl+R**, **Ctrl+arrow** to the edge of the data, and a dragged fill handle that continues a series (section 3.7) |
+| Paste values, or combine them | **Copy Value**, **Replace Formulas with Values**, and **Paste Special** (section 3.7) |
+| One fact per cell | **Check the Document** warns about a number with its unit typed into the cell (section 3.14) |
+| Make tables of your data | **Format as Table…** and **Filter Rows** (section 3.20) |
+| Round money with `ROUND` | `ROUND`, as the standard defines it, and a format never changes the value it shows |
+
+Some of the talk's advice does not apply. grind does not offer Goal Seek or pivot tables. Excel's references to table columns, such as `Orders[Total]`, have no form in ODF; a named range over the column says the same. There is no R1C1 view either: **Check the Document** does the comparing it is used for.
+
+# **4. Working with text documents**
+
+## **4.1 Blocks**
 
 A text document is a sequence of **blocks**. A block is a paragraph, a heading or a list item. **Enter** ends a block and starts a new one, and **Backspace** at the start of a block joins it to the one before.
 
@@ -299,7 +391,7 @@ The box also offers Title, Subtitle and Headings 4 to 6. Press **Tab** at the st
 
 Headings make up the document's outline. **Ctrl+Shift+O** opens it, and choosing a heading takes you there.
 
-## 4.2 Formatting text
+## **4.2 Formatting text**
 
 Select text and use the toolbar or the keys:
 
@@ -325,13 +417,13 @@ The toolbar also has strikethrough, code, the font and the size, the text colour
 
 One **Ctrl+Z** takes back the whole formatted word.
 
-## 4.3 Tables and pictures
+## **4.3 Tables and pictures**
 
 **Ctrl+Shift+T** inserts a table. Click a cell to type in it; a cell can hold several paragraphs.
 
 **Ctrl+Shift+I** inserts a picture from a file. Give each picture **alternative text** with **Ctrl+Alt+A**. Screen readers speak it, and it stands in for the picture where the picture cannot be shown.
 
-## 4.4 Going to a place
+## **4.4 Going to a place**
 
 **Ctrl+G** goes to an address. **Ctrl+F** searches. A place in a document can be named three ways:
 
@@ -343,9 +435,11 @@ One **Ctrl+Z** takes back the whole formatted word.
 
 A bookmark or a section address keeps pointing at the same place when you edit above it. A block number does not.
 
-## 4.5 Pages, print preview and PDF
+## **4.5 Pages, print preview and PDF**
 
-The editor displays text in one continuous column. grind lays out pages when you open print preview, print or export to PDF.
+You write on the pages as they will print: the window shows each page with its margins, header and footer, set exactly as the PDF sets it, so what you see is what comes out of the printer. The status bar says which page the cursor is on. **Ctrl** with the mouse wheel, **Ctrl++** and **Ctrl+-** zoom, and the zoom button on the status bar offers **Fit Width** and **Actual Size**.
+
+**Ctrl+Enter** starts a new page at the cursor; **Backspace** at the start of that page joins it to the one before. **Page Setup…** chooses the paper, the orientation and the margins.
 
 ![Print preview of a letter on A4](user-guide.images/img-d2c972610d028941.png)
 
@@ -359,29 +453,29 @@ The pages are those the document states: the paper size, the margins, and the he
 
 The PDF includes an outline based on the document headings and is tagged for screen readers.
 
-## 4.6 Headers, footers and letterheads
+## **4.6 Headers, footers and letterheads**
 
 A document's header and footer are printed on every page. A page number or a page count in one shows the right number on each page.
 
 A document can use different pages for different parts. A letter template, for example, can put a full letterhead on the first page and a short header on the pages after it, and draw fold marks at the edge of the paper. grind prints all of these as the template describes them. Section 9.2 shows how to fill such a template automatically.
 
-## 4.7 Markdown
+## **4.7 Markdown**
 
 Markdown is a plain-text notation for headings, lists and emphasis. A `.md` file opens as a new, unsaved document. **Import Markdown** inserts a Markdown file into the document you have, and **Export Markdown** (**Ctrl+Alt+S**) saves the document, or the selection, as a Markdown file. Pictures are written as files in a folder next to it.
 
-## 4.8 Word documents
+## **4.8 Word documents**
 
 A Word document (`.docx`) opens as a new, unsaved text document. Headings, lists, tables, pictures, headers, footers and the page come across. A message names anything that does not. Save the result as an ODF document.
 
-## 4.9 Moving and deleting paragraphs
+## **4.9 Moving and deleting paragraphs**
 
 Right-click a paragraph and choose **Move Paragraph Up** or **Move Paragraph Down** to swap it with its neighbour, or **Delete Paragraph** to remove it. With several paragraphs selected, they move or go together. Each is one step for **Ctrl+Z**. A heading moved this way leaves its section behind; to move a whole section, use `grind text move` (section 8.3).
 
-# 5. Spelling and grammar
+# **5. Spelling and grammar**
 
 Spelling is checked as you type in text documents and spreadsheet cells. Words that are not in the selected dictionaries have a red wavy underline. The word you are typing is checked after you finish it.
 
-## 5.1 Languages
+## **5.1 Languages**
 
 grind checks English (US), German, French, Spanish, Italian, Portuguese (Portugal) and Polish.
 
@@ -396,7 +490,7 @@ To check in one language alone, or to turn spelling off, use the **language pick
 
 The selected spelling language applies to all documents of that type until you change it. The setting is stored on your computer, not in the document. Turning spelling off keeps it off until you choose another setting.
 
-## 5.2 Correcting a word
+## **5.2 Correcting a word**
 
 Right-click a misspelt word. The menu lists suggestions; choose one to replace the word. **Ignore All** accepts the word until you close the program. **Add to Dictionary** keeps it in your own word list for good.
 
@@ -406,7 +500,7 @@ In the browser, put the cursor in the word and press **Ctrl+K**: the palette lis
 
 In a spreadsheet only typed text is checked: never a number, a date or the result of a formula.
 
-## 5.3 Your personal dictionary
+## **5.3 Your personal dictionary**
 
 Words you keep with **Add to Dictionary** go into your **personal dictionary**. It holds for every document and every language, and it is never written into a document. To see it, remove a word or add one by hand, open **Personal Dictionary…**: in the word processor it is in the **Spelling** submenu, in the spreadsheet window in the View menu and under the language picker. In the browser the palette has **Spelling: your dictionary…** and **Spelling: add a word to your dictionary…**. In the terminal, `:dict` lists the words, and `:dict add word` and `:dict rm word` change the list. From the command line:
 
@@ -418,7 +512,7 @@ $ grind words --remove Hunspell
 
 The windows, the terminal and the command line share one list, kept in a file of yours (`~/.config/grind/words`). The browser keeps its own.
 
-## 5.4 Grammar
+## **5.4 Grammar**
 
 The built-in grammar checker looks for common errors in English and German, including repeated words, commonly confused words, missing commas and extra spaces. It checks each paragraph using the language detected in that paragraph. Grammar checking is on by default and runs on your computer.
 
@@ -436,7 +530,7 @@ A finding gets a blue wavy line, and a suggestion about style a dotted one (the 
 
 Your choices are remembered for every document.
 
-# 6. Using grind in a terminal
+# **6. Using grind in a terminal**
 
 `grind-tui` runs in a terminal and uses a vi-style keyboard with separate **modes** for navigation, typing, selection and commands.
 
@@ -449,7 +543,7 @@ Your choices are remembered for every document.
 
 The title bar at the top shows the document and its sheets or headings. The status bar at the bottom shows the mode, your position and whether there are unsaved changes.
 
-## 6.1 Normal and Visual mode
+## **6.1 Normal and Visual mode**
 
 | **Key** | **What it does** |
 | --- | --- |
@@ -464,7 +558,7 @@ The title bar at the top shows the document and its sheets or headings. The stat
 | `]`, `[` | Next and previous misspelt word |
 | `*` `/` `_` `~` (Visual mode) | Bold, italic, underline, strikethrough |
 
-## 6.2 Commands
+## **6.2 Commands**
 
 Type `:` and a command, then **Enter**.
 
@@ -487,7 +581,7 @@ Type `:` and a command, then **Enter**.
 | `:lint` | Check the document |
 | `:source` | Show the document as plain text |
 
-## 6.3 More commands
+## **6.3 More commands**
 
 | **Command or key** | **What it does** |
 | --- | --- |
@@ -507,29 +601,31 @@ Type `:` and a command, then **Enter**.
 
 `y` copies to the system clipboard as well, in terminals that allow it, so you can paste into other programs. `:help` lists every command.
 
-# 7. Using grind in the browser
+# **7. Using grind in the browser**
 
 ![A spreadsheet in the browser](user-guide.images/img-faf768ac6516e543.png)
 
 The browser version is a web page with no menus. It has one bar with **Open…**, **Save**, undo and redo, and **Commands**, which opens the command palette. A second bar holds the formatting tools for the kind of document that is open. A spreadsheet adds the formula bar and the sheet tabs.
 
-## 7.1 The command palette
+It works on a phone too: the bars scroll sideways, a finger scrolls the spreadsheet and two fingers zoom it, a second tap on a cell edits it, and a text page fits the screen and takes the phone's keyboard.
+
+## **7.1 The command palette**
 
 Press **Ctrl+K**, or click **Commands**, type a few letters of what you want, and press **Enter**. The palette holds every command that has no button. It is also the way to go somewhere: type an address such as `B12` or `p12`, the name of a sheet, a named range, a heading or a bookmark.
 
-## 7.2 Opening and saving
+## **7.2 Opening and saving**
 
 Click **Open…**, or drop a file anywhere on the page. **Save** downloads a copy to your downloads folder. It cannot write over the file you opened, because a web page has no access to your files. When grind serves the page from a folder of your documents, Save writes back to the document's file instead (section 7.4).
 
 The browser processes documents locally and downloads a copy when you save. It does not upload a document when you open or save it, unless grind serves the page from a folder of your documents (section 7.4). Spelling settings and your personal dictionary are stored in the browser; clearing the page’s data removes them.
 
-## 7.3 Shortcuts and recent documents
+## **7.3 Shortcuts and recent documents**
 
 **F1** lists the page's keyboard shortcuts. What the windows do from menus is in the palette: for example **Merge cells**, **Hide row(s)**, **Rotate text up**, **Filter rows**, **Format as table**, **Format as table with totals…**, **Conditional format for the selection…**, **Change the chart…** and the **Grammar** commands (section 5.4).
 
 The page keeps a copy of the last four documents you opened or saved, up to about 750 KB each, in the browser's storage. The welcome pane lists them, and in the palette they are **Open** and the document's name. **Forget the recent documents** removes them.
 
-## 7.4 Keeping your documents in one place
+## **7.4 Keeping your documents in one place**
 
 The browser version can also be served by grind itself, from a folder of your documents. Then the page opens those documents and saves them back where they are, instead of downloading copies:
 
@@ -561,7 +657,7 @@ A new document starts in the browser, as always; **Save to the server as…** pu
 
 Without `grind serve`, the page works exactly as before: everything in sections 7.1 to 7.3 needs no server.
 
-## 7.5 Running it in a container
+## **7.5 Running it in a container**
 
 The image `ghcr.io/fwilhe2/grind-web` holds the browser version and `grind serve`, and nothing else. Because grind only listens on `127.0.0.1`, the container shares your computer's network instead of publishing a port, and the page is at `http://127.0.0.1:8080/`. The container has no git, so it offers no history; run `grind serve` directly for that.
 
@@ -588,11 +684,11 @@ docker compose -f ui_web/deploy/compose.yaml down
 
 **Kubernetes.** `ui_web/deploy/kubernetes.yaml` runs one pod with the documents on a persistent volume and a small proxy beside grind, which is what the cluster reaches. `httproute.yaml` or `ingress.yaml` makes it reachable from outside; put your host name there and in the `--host` of `kubernetes.yaml`. It asks for a login: create the Secret named at the top of `kubernetes.yaml`, with a password of your choosing, and the pod starts once it exists. Back up the volume: it is the only copy of the documents.
 
-# 8. The command line
+# **8. The command line**
 
 Use the command line to inspect, edit, convert and check documents without opening an editor. Commands can also be used in scripts.
 
-## 8.1 The shape of a command
+## **8.1 The shape of a command**
 
 ```
 $ grind <area> <verb> <file> [arguments]
@@ -602,7 +698,7 @@ The area is `sheet` for spreadsheets and `text` for text documents. A few verbs 
 
 Editing commands write changes to the file. Read-only commands display information without changing it. Use `--dry-run` to preview an edit without saving it, `--format json` for machine-readable output, and `--help` for command details.
 
-## 8.2 A spreadsheet from the command line
+## **8.2 A spreadsheet from the command line**
 
 This example makes a small spreadsheet, adds a formula and shows the result:
 
@@ -631,7 +727,7 @@ $ grind sheet locale book.ods de-DE
 $ grind sheet functions
 ```
 
-## 8.3 A text document from the command line
+## **8.3 A text document from the command line**
 
 ```
 $ grind text new letter.fodt
@@ -644,7 +740,7 @@ $ grind text preview letter.fodt page1.png --page 1
 
 A block is addressed as in the window: `p12`, `#intro` or `§2.1`.
 
-## 8.4 Any document
+## **8.4 Any document**
 
 ```
 $ grind info report.fodt
@@ -658,7 +754,7 @@ $ grind text import letter.docx letter.fodt
 
 `grind info` tells you what a document is and what is in it. `grind lint` checks it and ends with an error when it finds one, so you can use it in a script. `grind convert` changes between the package, the flat file and the `.grind` form. The two `import` commands convert an Excel workbook or a Word document into ODF. `grind diff` shows what changed between two versions of a document: in a spreadsheet the cells whose formula or value was edited, apart from those that only compute something else as a result; in a text document the paragraphs added, removed, moved or reworded, word by word. To have `git diff` use it, add `*.ods diff=grind`, and the same for `.fods`, `.odt` and `.fodt`, to `.gitattributes`, and run `git config diff.grind.command "grind diff --git"`.
 
-## 8.5 Spelling from the command line
+## **8.5 Spelling from the command line**
 
 ```
 $ grind text spell report.fodt --suggest
@@ -668,7 +764,7 @@ $ grind sheet spelling off
 
 The first command lists the misspelt words in a document, with suggestions. `grind text spelling` and `grind sheet spelling` set the remembered language for each kind of document, the same setting the windows use. Without a value they print the current one.
 
-## 8.6 Grammar from the command line
+## **8.6 Grammar from the command line**
 
 ```
 $ grind text grammar letter.fodt
@@ -680,13 +776,17 @@ $ grind text grammar letter.fodt --picky
 
 Each line is where a finding starts, its rule, its kind, the text it covers, what is wrong and what it could be instead. `grind text correct` makes one change, and refuses if the text there is no longer what you named. `--picky` adds style suggestions. `grind lint` reports the built-in checker's findings too, so a script can stop on them. `grind grammar off` turns grammar off in every window, and `grind grammar --ignore` with a rule's name stops reporting it.
 
-## 8.7 More commands
+## **8.7 More commands**
 
 Every command has `--help`. Beyond those above, these are worth knowing:
 
 | **Command** | **What it does** |
 | --- | --- |
 | `grind sheet clear` | Empty a cell or a range |
+| `grind sheet insert-rows`, `delete-rows`, `insert-cols`, `delete-cols` | Insert or delete rows and columns, every formula following |
+| `grind sheet extend` | Continue a series, as the fill handle does |
+| `grind sheet paste --transpose`, `--op` | Paste rows as columns, or add, subtract, multiply or divide |
+| `grind sheet extract` | Move a number out of a formula into a named cell |
 | `grind sheet height`, `grind sheet fit` | Set row heights, or fit rows and columns to their content |
 | `grind sheet hide` | Hide or, with `--unhide`, show columns or rows |
 | `grind sheet merge` | Merge a range, or with `--unmerge` undo it |
@@ -698,9 +798,11 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind sheet fmt` | Print a formula in its tidy form |
 | `grind sheet correct`, `grind text correct` | Replace one misspelt word |
 | `grind sheet chart-add`, `chart-edit`, `chart-list`, `chart-remove`, `chart-reshape`, `chart-style` | Add, change, list, remove, move and colour charts |
+| `grind calc` | The scratch calculator (section 3.22) |
 | `grind text insert`, `grind text delete`, `grind text move` | Add, delete and move blocks |
 | `grind text split`, `grind text join` | Split a block in two, or join it with the next |
 | `grind text erase` | Erase characters, keeping the blocks |
+| `grind text break`, `grind text page-setup` | Start a new page; choose the paper and the margins |
 | `grind text image`, `grind text alt` | Insert a picture, and give it alternative text |
 | `grind text caret` | Move a caret by lines and print where it lands |
 | `grind text words` | Count words and characters |
@@ -708,9 +810,9 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind project` | Print any document in its plain-text form |
 | `grind licences` | The third-party components grind is built from, and their licences |
 
-# 9. Automating work
+# **9. Automating work**
 
-## 9.1 Scripts that build documents
+## **9.1 Scripts that build documents**
 
 A Rhai script describes a document to generate. It cannot read arbitrary files, access the network or start programs. It can read one JSON data file from its own folder, so the same script and data produce the same document.
 
@@ -723,7 +825,7 @@ $ grind test budget.rhai
 
 Scripts are useful for documents generated repeatedly from changing data, such as monthly reports, loan schedules, grade books or letters. The `examples` folder contains working scripts.
 
-## 9.2 A letter to each person on a list
+## **9.2 A letter to each person on a list**
 
 A script can return several documents at once. grind then writes them into a folder, one file each. The letter examples write one business letter per recipient, laid out on a DIN 5008 template, as PDF files:
 
@@ -733,11 +835,11 @@ $ grind build examples/letters/nebenkosten.rhai -o letters --as pdf
 
 The template is an ordinary text document with the page, the letterhead and the paragraph styles. The script fills in the recipient, the date and the figures, and calculates the figures itself. You design the template in any word processor and save it as a flat text document (`.fodt`).
 
-## 9.3 Checking documents automatically
+## **9.3 Checking documents automatically**
 
 `grind lint` checks spreadsheets and text documents for issues such as formula errors, stale results, missing styles and spelling mistakes. It does not change the document. The command returns an error if it finds a problem, so it can be used in automated checks.
 
-## 9.4 The plain-text form
+## **9.4 The plain-text form**
 
 The `.grind` form writes a document as readable text. A spreadsheet becomes a list of sheets, rows and cells:
 
@@ -747,13 +849,13 @@ $ grind sheet project book.ods
 
 Edit a `.grind` file in a text editor, then open it in grind. Spreadsheet cells are stored on separate lines, so version-control tools such as Git can show which cells changed.
 
-## 9.5 Writing scripts in an editor
+## **9.5 Writing scripts in an editor**
 
 `grind init` prepares a directory for scripts and plain-text documents. It can add a starter script, data and tests, along with editor settings and snippets for VS Code. In a Git repository, it also configures `git diff` to show spreadsheet cell changes. It preserves files you have edited.
 
 `grind lsp` provides language-server support in compatible editors, including diagnostics, formula results and completion for functions and names. `grind definitions` prints the function definitions used for script completion.
 
-# 10. Troubleshooting
+# **10. Troubleshooting**
 
 **A file does not open.** Check what the file is with `grind info` followed by the file name. Password-protected files cannot be opened. A flat file is plain text, so a damaged one can be read in a text editor.
 
@@ -771,7 +873,7 @@ Edit a `.grind` file in a text editor, then open it in grind. Spreadsheet cells 
 
 **A command fails.** Add `--help` to the command to see what it expects. `grind --help` lists all commands.
 
-# Appendix A: Keyboard shortcuts
+# **Appendix A: Keyboard shortcuts**
 
 These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** shows the full list. In the spreadsheet window, anything without a shortcut is in the command palette (**Ctrl+K**); in the word processor, it is in the main menu.
 
@@ -792,6 +894,7 @@ These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** 
 | Ctrl+B, Ctrl+I, Ctrl+U | Bold, italic, underline | Bold, italic, underline |
 | Ctrl+0 | Reset zoom | Paragraph |
 | Ctrl+1 to Ctrl+3 |  | Headings 1 to 3 |
+| Ctrl+Enter |  | Start a new page |
 | Ctrl+Shift+T |  | Insert a table |
 | Ctrl+Shift+I |  | Insert a picture |
 | Ctrl+Shift+O |  | Outline |
@@ -801,6 +904,7 @@ These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** 
 | Ctrl+Shift+P |  | Print preview |
 | Ctrl+P |  | Print |
 | F2 | Edit the cell |  |
+| F4 | Cycle the `$` markers of a reference, while typing a formula |  |
 | F8 | Check the document | Check the document |
 | F9 | Recalculate |  |
 | Shift+F7 | Spelling on and off |  |
@@ -808,7 +912,7 @@ These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** 
 
 **In the other programs.** In the browser, **F1** lists the shortcuts. In the terminal, `]` and `[` go to the next and previous misspelt word, `}` and `{` to the next and previous grammar finding. On Windows, **F7** goes to the next misspelt word and **Ctrl+F7** to the next grammar finding; on the Mac, **Option+Cmd+;** goes to the next grammar finding.
 
-# Appendix B: Glossary
+# **Appendix B: Glossary**
 
 **Block.** A paragraph, heading or list item in a text document.
 
@@ -822,11 +926,17 @@ These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** 
 
 **Formula.** A cell entry that starts with `=` and calculates a value.
 
+**Fill handle.** The small square at the corner of the selected cells, dragged to continue a series.
+
+**Name.** A word that stands for a cell or a range, such as `vat`, used in formulas instead of an address.
+
 **Lint.** An automatic check of a document for mistakes.
 
 **Locale.** The conventions a document follows for writing numbers, such as which character is the decimal point.
 
 **ODF.** The OpenDocument Format, the open standard grind uses for its files.
+
+**Scratch calculator.** A list of calculations, one a line, that can become a spreadsheet.
 
 **Package.** An ODF document saved as a compressed archive: `.ods` or `.odt`.
 
