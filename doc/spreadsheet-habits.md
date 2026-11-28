@@ -40,11 +40,15 @@ In the order they are built.
    last days stay on them. Anything else — text, formulas, an uneven line, one number — is
    repeated, a formula's relative references shifted. Each new cell takes the format and style
    of the cell it continues. Ctrl+D and Ctrl+R still copy: a series is the drag's, as in Excel.
-3. **Paste Special.** A pasted rectangle transposed; and a pasted number added to, subtracted
-   from, multiplied into or divided into the cells under it — the talk's price rise. Each one
-   undo step, with a CLI verb (R9).
-4. **A lint for one fact per cell.** A text cell that is a number with a unit or currency beside
-   it (`500 USD`, `12 kg`) in a column of numbers: arithmetic over the column skips it.
+3. **Paste Special** — built: `clip::transpose` and `App::paste_operation`, the GNOME window's
+   *Paste Special* submenu and `grind sheet paste --transpose` / `--op`. A pasted number is
+   added to, subtracted from, multiplied into or divided into the cells under it — the talk's
+   price rise. A number becomes the result and a formula `=(…)*n`; text and empty cells are
+   left alone, as is a cell under pasted text. One undo step.
+4. **A lint for one fact per cell** — built: `number-with-unit`. A text cell that is a number
+   with a unit or currency beside it (`500 USD`, `12 kg`, `€12`) where at least two of the
+   four nearest filled cells above and below hold numbers: arithmetic over the column skips
+   it. Ranks (`2nd`) and codes (`Q1`) are not flagged.
 5. **Double-clicking the fill handle** fills down as far as the column beside the selection
    goes.
 

@@ -18,8 +18,11 @@ lands, and the release workflow publishes the section as it stands.
 - *Paste Transposed* turns the rows on the clipboard into columns as they land, in the
   GNOME window, and `grind sheet paste --transpose` does the same.
 - *Paste Special* in the GNOME window's cell menu, and `grind sheet paste --op multiply` (or
-  `add`, `subtract`, `divide`), combine the pasted numbers with the cells under them: `B2:B20 1.05 --op multiply`
-  raises every price by five per cent, wrapping a formula as `=(…)*1.05`.
+  `add`, `subtract`, `divide`), combine the pasted numbers with the cells under them:
+  `B2:B20 1.05 --op multiply` raises every price by five per cent, wrapping a formula as
+  `=(…)*1.05`.
+- Checking a spreadsheet warns about a number written with its unit as text — `500 USD`,
+  `3 kg`, `€12` — among numbers, which arithmetic over the column would skip.
 - Dragging a selection's fill handle continues what it starts: `1, 2` goes on as `3, 4, 5`,
   a date steps by a day, and dates a month apart or on months' last days go on by months.
   New cells take the format and style of the cells they continue, and the whole drag is one
