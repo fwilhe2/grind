@@ -68,6 +68,9 @@ pub enum Command {
     /// and `App::delete_rows`.
     InsertRows,
     DeleteRows,
+    /// The column twins of `InsertRows` and `DeleteRows`.
+    InsertCols,
+    DeleteCols,
     /// A chart of the table the selection means, placed beside it (`grind_sheet::verbs::
     /// insert_chart`), and the last chart taken away again. Drawn by `sheet/chart.rs`.
     InsertChart,
@@ -388,6 +391,8 @@ impl Command {
         Command::UnmergeCells,
         Command::InsertRows,
         Command::DeleteRows,
+        Command::InsertCols,
+        Command::DeleteCols,
         Command::InsertChart,
         Command::PreviewChart,
         Command::DeleteChart,
@@ -785,7 +790,7 @@ pub const MENUS: &[Menu] = &[
             Item::Separator,
             Item::Verb {
                 command: Command::SheetNext,
-                label: "&Next\tCtrl+PgDn",
+                label: "Ne&xt\tCtrl+PgDn",
             },
             Item::Verb {
                 command: Command::SheetPrevious,
@@ -845,6 +850,14 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::DeleteRows,
                 label: "D&elete Rows",
+            },
+            Item::Verb {
+                command: Command::InsertCols,
+                label: "Insert Columns &Before",
+            },
+            Item::Verb {
+                command: Command::DeleteCols,
+                label: "Delete Colum&ns",
             },
         ],
     },
@@ -1401,6 +1414,8 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::UnmergeCells
         | Command::InsertRows
         | Command::DeleteRows
+        | Command::InsertCols
+        | Command::DeleteCols
         | Command::InsertChart
         | Command::PreviewChart
         | Command::DeleteChart
@@ -1897,6 +1912,8 @@ mod tests {
             Command::UnmergeCells,
             Command::InsertRows,
             Command::DeleteRows,
+            Command::InsertCols,
+            Command::DeleteCols,
             Command::InsertChart,
             Command::PreviewChart,
             Command::DeleteChart,

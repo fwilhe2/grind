@@ -3952,6 +3952,8 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::UnmergeCells => merge_cells(hwnd, false),
         Command::InsertRows => insert_or_delete_rows(hwnd, true),
         Command::DeleteRows => insert_or_delete_rows(hwnd, false),
+        Command::InsertCols => insert_or_delete_cols(hwnd, true),
+        Command::DeleteCols => insert_or_delete_cols(hwnd, false),
         Command::InsertChart => insert_chart(hwnd, None),
         Command::InsertBarChart
         | Command::InsertLineChart
@@ -4233,6 +4235,21 @@ fn insert_or_delete_rows(hwnd: HWND, insert: bool) {
             state.app.insert_rows(state.sheet, start.row, count)
         } else {
             state.app.delete_rows(state.sheet, start.row, count)
+        };
+        state.say(done.err().map(|error| error.to_string()));
+    });
+    refresh(hwnd);
+}
+
+/// Sheet ▸ Insert Columns Before and Delete Columns — `insert_or_delete_rows` sideways.
+fn insert_or_delete_cols(hwnd: HWND, insert: bool) {
+    with_sheet(hwnd, |state| {
+        let (start, end) = state.selection.rect();
+        let count = end.col - start.col + 1;
+        let done = if insert {
+            state.app.insert_cols(state.sheet, start.col, count)
+        } else {
+            state.app.delete_cols(state.sheet, start.col, count)
         };
         state.say(done.err().map(|error| error.to_string()));
     });
@@ -6726,6 +6743,8 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::UnmergeCells
         | Command::InsertRows
         | Command::DeleteRows
+        | Command::InsertCols
+        | Command::DeleteCols
         | Command::InsertChart
         | Command::InsertBarChart
         | Command::InsertLineChart
@@ -7721,6 +7740,8 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::UnmergeCells
         | Command::InsertRows
         | Command::DeleteRows
+        | Command::InsertCols
+        | Command::DeleteCols
         | Command::InsertChart
         | Command::InsertBarChart
         | Command::InsertLineChart
