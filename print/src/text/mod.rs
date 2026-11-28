@@ -1896,8 +1896,7 @@ impl Frame {
 /// margin — or after a space, or straight after, as `text:label-followed-by` says; a level in the
 /// older mode adds its room to the paragraph's own margins instead (fact 60). A block the
 /// level gives no label — an unnumbered heading, a list header, an item's second paragraph —
-/// starts at the margin. A block whose style is not declared keeps the page's own margin, and
-/// its label moves with it; a list naming no style keeps the shell's bullet where it was.
+/// starts at the margin. A list naming no style keeps the shell's bullet where it was.
 fn level_labels(
     app: &App,
     viewport: &grind_text::Viewport,
@@ -1940,15 +1939,22 @@ fn level_labels(
             ),
         };
         // The flow sets a list item in by its depth before a style's own margin; the level's
-        // margin replaces both.
+        // margin replaces both. A block with no style of its own keeps the shell's space above
+        // and below, and takes the margin all the same.
         let role = SPACING.indent_of(&view.kind);
-        let applied = match spacing.get_mut(&view.index) {
-            Some(room) => {
-                room.space.left = margin - role;
-                margin
-            }
-            None => role,
-        };
+        spacing
+            .entry(view.index)
+            .or_insert_with(|| crate::faces::Room {
+                space: grind_text::flow::Space {
+                    above: SPACING.above(&view.kind, view.style.as_deref()),
+                    below: SPACING.gap,
+                    left: 0.0,
+                },
+                right: 0.0,
+            })
+            .space
+            .left = margin - role;
+        let applied = margin;
         let first = match label {
             None if older.is_some() => margin + indent - applied,
             None => margin - applied,
@@ -5635,6 +5641,46 @@ let _ = write!(joined, r#"<text:list text:style-name="{n}"><text:list-item><text
         for ((text, x), (want, wx)) in at.iter().zip(expected) {
             assert_eq!(text, want);
             assert!((x - wx).abs() < 0.05, "{text} at {x}, Writer's at {wx}");
+        }
+    }
+
+    /// Fact 22 again, in a document that declares no paragraph style at all — what grind itself
+    /// writes: the level still places the label, the text and every wrapped line.
+    #[test]
+    fn a_list_item_in_a_document_without_styles_sits_where_its_level_puts_it() {
+        let bytes = format!(
+            r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+            <office:automatic-styles><text:list-style style:name="L"><text:list-level-style-bullet text:level="1" text:bullet-char="•"><style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="1.27cm" fo:text-indent="-0.635cm" fo:margin-left="1.27cm"/></style:list-level-properties></text:list-level-style-bullet></text:list-style></office:automatic-styles>
+            <office:body><office:text><text:p>Before</text:p><text:list text:style-name="L"><text:list-item><text:p>{}</text:p></text:list-item></text:list></office:text></office:body></office:document>"#,
+            "Word ".repeat(40).trim_end()
+        );
+        let app = App::new();
+        app.open_bytes("t.fodt", bytes.as_bytes()).unwrap();
+        let doc = typeset(&app, &setter(), &Options::default());
+        let page = &doc.pages[0];
+        let left = texts(page)
+            .iter()
+            .find(|t| t.2 == "Before")
+            .map(|t| t.0)
+            .unwrap();
+        let cm = |cm: f32| cm * 72.0 / 2.54;
+        let labels: Vec<_> = texts(page).into_iter().filter(|t| t.2 == "•").collect();
+        assert_eq!(labels.len(), 1, "{:?}", texts(page));
+        assert!((labels[0].0 - left - cm(0.635)).abs() < 0.05, "{labels:?}");
+        let words: Vec<_> = texts(page)
+            .into_iter()
+            .filter(|t| t.2 != "•" && t.2 != "Before")
+            .collect();
+        let mut starts: Vec<(f32, f32)> = Vec::new();
+        for (x, y, _) in words {
+            match starts.iter_mut().find(|line| (line.1 - y).abs() < 0.5) {
+                Some(line) => line.0 = line.0.min(x),
+                None => starts.push((x, y)),
+            }
+        }
+        assert!(starts.len() > 1, "{starts:?}");
+        for (x, _) in &starts {
+            assert!((x - left - cm(1.27)).abs() < 0.05, "a line at {}", x - left);
         }
     }
 
