@@ -161,6 +161,10 @@ pub enum Command {
     /// The selection into one cell (`true`), or every merge in it taken away — Edit ▸ Merge
     /// Cells and Unmerge Cells, `App::merge`/`App::unmerge`.
     Merge(bool),
+    /// As many rows as the selection spans, above it or taken away — Edit ▸ Insert Rows
+    /// Above and Delete Rows, `App::insert_rows`/`App::delete_rows`.
+    InsertRows,
+    DeleteRows,
     /// Every formula in the document listed in the sidebar, searched — View ▸ Calculations….
     Calculations,
     /// Every formula shown in its cell rather than its value — View ▸ Formulas.
@@ -396,6 +400,8 @@ impl Command {
             Command::FillAcross,
             Command::Merge(true),
             Command::Merge(false),
+            Command::InsertRows,
+            Command::DeleteRows,
             Command::Calculations,
             Command::InsertTable,
             Command::InsertBookmark,
@@ -545,6 +551,8 @@ impl Command {
             | Command::ShowFormulas
             | Command::FillAcross
             | Command::Merge(_)
+            | Command::InsertRows
+            | Command::DeleteRows
             | Command::Calculations
             | Command::ExportCsv
             | Command::ImportCsvWith
@@ -1098,6 +1106,8 @@ pub static MENUS: &[Menu] = &[
             },
             command("Merge Cells", None, Command::Merge(true)),
             command("Unmerge Cells", None, Command::Merge(false)),
+            command("Insert Rows Above", None, Command::InsertRows),
+            command("Delete Rows", None, Command::DeleteRows),
             Item::Separator,
             command("Delete Sheet", None, Command::DeleteSheet),
             Item::Separator,

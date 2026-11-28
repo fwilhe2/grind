@@ -56,6 +56,15 @@ impl Pane {
                     self.app.unmerge(sheet, start, end).map(|_| ())
                 }
             }
+            Command::InsertRows | Command::DeleteRows => {
+                let (start, end) = selection.rect();
+                let count = end.row - start.row + 1;
+                if command == Command::InsertRows {
+                    self.app.insert_rows(sheet, start.row, count)
+                } else {
+                    self.app.delete_rows(sheet, start.row, count)
+                }
+            }
             Command::Rows(Track::Hide) => self
                 .app
                 .set_row_hidden(sheet, verbs::rows(selection), true)
