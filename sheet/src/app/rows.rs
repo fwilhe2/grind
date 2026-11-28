@@ -6,14 +6,14 @@
 //! the clearing a deletion needs before it, and every reference rewritten after it.
 
 use crate::filter::Filter;
-use crate::formula::rows::{Edit, moved_in_formula, range};
+use crate::formula::rows::{Edit, moved_in_formula, range, single};
 use crate::model::Span;
 use crate::*;
 
 impl App {
     /// `count` empty rows before row `at` of `sheet`, everything below moved down with its row
     /// and every reference to it, on any sheet or in a name, following. One undo step, recalculated.
-    /// A sheet holding a checkbox, a conditional format or a chart is refused.
+    /// A sheet holding a checkbox or a chart is refused.
     pub fn insert_rows(&self, sheet: usize, at: u32, count: u32) -> Result<()> {
         self.mutate(|state| {
             let s = movable(&state.doc, sheet)?;
@@ -110,15 +110,89 @@ impl App {
     }
 }
 
-/// The sheet, when [`Sheet::insert_rows`] moves everything it holds.
+/// The sheet, when [`Sheet::insert_rows`] moves everything it holds and nothing on another sheet
+/// that is not rewritten yet — a chart or a checkbox — reads it.
 fn movable(doc: &Document, sheet: usize) -> Result<&Sheet> {
     let s = doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
-    match s.moves_by_row() {
+    match s.moves_by_row().or_else(|| read_from_elsewhere(doc, sheet)) {
         Some(what) => Err(Error::BadSheet(format!(
             "rows cannot be inserted or deleted yet on a sheet holding {what}"
         ))),
         None => Ok(s),
     }
+}
+
+/// What on another sheet reads `sheet` and is not rewritten when its rows move.
+fn read_from_elsewhere(doc: &Document, sheet: usize) -> Option<&'static str> {
+    let edited = &doc.sheets[sheet].name;
+    let names = |own: &str, addr: &str| {
+        a1::parse_bracketed(&format!("[{addr}]")).is_ok_and(|r| {
+            r.start
+                .sheet
+                .as_deref()
+                .unwrap_or(own)
+                .eq_ignore_ascii_case(edited)
+        })
+    };
+    for (_, s) in doc.sheets.iter().enumerate().filter(|(i, _)| *i != sheet) {
+        let charted = s.charts().iter().any(|chart| {
+            chart
+                .categories
+                .iter()
+                .chain(chart.series.iter().flat_map(|series| {
+                    std::iter::once(&series.values).chain(series.label.as_ref())
+                }))
+                .any(|addr| names(&s.name, addr))
+        });
+        if charted {
+            return Some("a chart on another sheet reading it");
+        }
+        let linked = s.checkboxes().any(|(_, checkbox)| {
+            checkbox.link.as_ref().is_some_and(|link| {
+                link.sheet
+                    .as_deref()
+                    .unwrap_or(&s.name)
+                    .eq_ignore_ascii_case(edited)
+            })
+        });
+        if linked {
+            return Some("a checkbox on another sheet linked to it");
+        }
+    }
+    None
+}
+
+/// The edited sheet's rules after `edit`: each range moved like a range and dropped when its rows
+/// are gone, a rule with none left dropped, and the condition moved as a formula written at the
+/// base, which goes to the first range's corner when its own row is deleted. `None` when nothing
+/// changes.
+fn moved_rules(
+    rules: &[rule::Rule],
+    edit: Edit,
+    rewrite: impl Fn(&str) -> Option<String>,
+) -> Option<Vec<rule::Rule>> {
+    let moved: Vec<rule::Rule> = rules
+        .iter()
+        .filter_map(|r| {
+            let ranges: Vec<(Pos, Pos)> = r
+                .ranges
+                .iter()
+                .filter_map(|(start, end)| {
+                    let (first, last) = range(start.row, end.row, edit)?;
+                    Some((Pos::new(first, start.col), Pos::new(last, end.col)))
+                })
+                .collect();
+            let first = *ranges.first()?;
+            let base = single(r.base.row, edit).map_or(first.0, |row| Pos::new(row, r.base.col));
+            Some(rule::Rule {
+                condition: rewrite(&r.condition).unwrap_or_else(|| r.condition.clone()),
+                ranges,
+                base,
+                ..r.clone()
+            })
+        })
+        .collect();
+    (moved != rules).then_some(moved)
 }
 
 fn doc_merges(doc: &Document, sheet: usize) -> Vec<(Pos, Span)> {
@@ -202,6 +276,20 @@ fn moved(state: &mut State, sheet: usize, mut structural: Vec<Action>, edit: Edi
             })
         });
         rewrites.push(Action::SetFilter { sheet, filter });
+    }
+    for (index, s) in doc.sheets.iter().enumerate() {
+        let rewrite = |condition: &str| moved_in_formula(condition, Some(&s.name), &edited, edit);
+        let rules = if index == sheet {
+            moved_rules(s.rules(), edit, rewrite)
+        } else {
+            rules_rewritten(s, rewrite)
+        };
+        if let Some(rules) = rules {
+            rewrites.push(Action::SetRules {
+                sheet: index,
+                rules,
+            });
+        }
     }
     for (name, expression) in &doc.names {
         if let Some(expression) = moved_in_formula(expression, None, &edited, edit) {

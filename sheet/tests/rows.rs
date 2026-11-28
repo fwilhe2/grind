@@ -178,21 +178,82 @@ fn a_merge_moves_grows_and_shrinks_with_its_rows() {
     assert_eq!(merges(&app), [(p(0, 4), p(1, 4)), (p(6, 4), p(7, 5))]);
 }
 
-/// What a later layer carries is refused by name rather than left behind.
+/// A conditional format's ranges move like any range, and its condition like a formula written
+/// at its base cell (measured, `doc/insert-rows.md` §1); so does a rule on another sheet reading
+/// the edited one.
 #[test]
-fn a_sheet_with_a_conditional_format_is_refused_for_now() {
+fn a_conditional_format_moves_with_its_rows() {
+    use grind_sheet::rule::Rule;
     let app = sample();
     let style = grind_sheet::style::CellStyle::default();
     app.add_rule(
         0,
-        grind_sheet::rule::Rule::over(p(20, 0), p(20, 1), "[.A21]>0", style),
+        Rule::over(p(2, 0), p(7, 0), "[.A3]>[.$A$2]", style.clone()),
     )
     .unwrap();
-    let refused = app.insert_rows(0, 4, 1).unwrap_err();
-    assert!(
-        refused.to_string().contains("conditional format"),
-        "{refused}"
+    app.add_rule(1, Rule::over(p(0, 1), p(0, 1), "[Sheet1.A6]>0", style))
+        .unwrap();
+    app.insert_rows(0, 4, 2).unwrap();
+    let rules = app.rules(0).unwrap();
+    assert_eq!(
+        rules[0].ranges,
+        [(p(2, 0), p(9, 0))],
+        "it grows over rows inserted inside it"
     );
+    assert_eq!(
+        (rules[0].base, rules[0].condition.as_str()),
+        (p(2, 0), "[.A3]>[.$A$2]")
+    );
+    assert_eq!(app.rules(1).unwrap()[0].condition, "[Sheet1.A8]>0");
+
+    app.insert_rows(0, 0, 1).unwrap();
+    let rules = app.rules(0).unwrap();
+    assert_eq!(rules[0].ranges, [(p(3, 0), p(10, 0))]);
+    assert_eq!(
+        (rules[0].base, rules[0].condition.as_str()),
+        (p(3, 0), "[.A4]>[.$A$3]")
+    );
+
+    // Row 3 holds the cell `$A$3` names, and the rule's base moves up with the rest.
+    app.delete_rows(0, 2, 1).unwrap();
+    let rules = app.rules(0).unwrap();
+    assert_eq!(rules[0].ranges, [(p(2, 0), p(9, 0))]);
+    assert_eq!(
+        (rules[0].base, rules[0].condition.as_str()),
+        (p(2, 0), "[.A3]>#REF!")
+    );
+    app.delete_rows(0, 2, 20).unwrap();
+    assert!(
+        app.rules(0).unwrap().is_empty(),
+        "every row it covered is gone"
+    );
+    assert!(app.undo());
+    assert_eq!(app.rules(0).unwrap()[0].ranges, [(p(2, 0), p(9, 0))]);
+}
+
+/// What a later layer carries is refused by name rather than left behind — a checkbox on another
+/// sheet linked to the edited one included, since its link would go stale.
+#[test]
+fn a_sheet_with_a_checkbox_or_linked_to_one_is_refused_for_now() {
+    use grind_sheet::model::{Checkbox, Link};
+    let app = sample();
+    let linked = Checkbox {
+        link: Some(Link {
+            sheet: Some("Sheet1".into()),
+            pos: p(5, 0),
+        }),
+        ..Checkbox::default()
+    };
+    app.set_checkbox(1, p(3, 3), Some(linked)).unwrap();
+    let refused = app.insert_rows(0, 4, 1).unwrap_err();
+    assert!(refused.to_string().contains("another sheet"), "{refused}");
+    app.set_checkbox(1, p(3, 3), None).unwrap();
+
+    let app = sample();
+    app.set_checkbox(0, p(20, 0), Some(grind_sheet::model::Checkbox::default()))
+        .unwrap();
+    let refused = app.insert_rows(0, 4, 1).unwrap_err();
+    assert!(refused.to_string().contains("checkbox"), "{refused}");
     assert_eq!(
         value(&app, 0, p(4, 0)),
         CellValue::Number(5.0),

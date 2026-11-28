@@ -112,7 +112,7 @@ fn moved_reference(
 }
 
 /// Where row `index` goes; `None` when it is deleted or pushed off the sheet.
-fn single(index: u32, edit: Edit) -> Option<u32> {
+pub(crate) fn single(index: u32, edit: Edit) -> Option<u32> {
     match edit {
         Edit::Insert { at, count } if index >= at => {
             index.checked_add(count).filter(|row| *row < MAX_ROWS)

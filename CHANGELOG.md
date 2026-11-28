@@ -17,8 +17,8 @@ lands, and the release workflow publishes the section as it stands.
 
 - `grind sheet insert-rows` and `delete-rows` make room in a table or take rows out of it,
   with every formula and name still reading the same cells; a range grows over new rows, and
-  a reference to a deleted cell becomes `#REF!`; a filter and a merge move with their rows.
-  Sheets with checkboxes, conditional formats or charts are not supported yet.
+  a reference to a deleted cell becomes `#REF!`; a filter, a merge and a conditional
+  format move with their rows. Sheets with checkboxes or charts are not supported yet.
 - A date typed as `2026-01-31`, a time as `12:30` or a share as `50%` is a date, a time or a
   percentage rather than text, and shows as typed; a `'` in front still keeps it text. Editing
   a per-cent cell starts from `50%` rather than `0.5`.

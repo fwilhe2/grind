@@ -77,6 +77,9 @@ LibreOffice keeps the column of a deleted reference (`=A#REF!`); here the whole 
 
 1. Values, formulas, formats, styles, row heights and hidden rows; references in formulas and
    names — built. A sheet holding what a later layer moves is refused by name.
-2. The filter and merges — built. Then checkboxes, conditional formats and charts, each by §1.
+2. The filter, merges and conditional formats — built: a rule's ranges move as ranges and its
+   condition as a formula at its base, on any sheet that reads the edited one. Then checkboxes
+   and charts, each by §1; until then a sheet holding one, or read by one on another sheet, is
+   refused.
 3. Columns, the same way.
 4. The CLI (`grind sheet insert-rows`, `delete-rows`, …) and every window.

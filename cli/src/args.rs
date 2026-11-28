@@ -1506,8 +1506,8 @@ pub(crate) enum Command {
     /// Insert empty rows above a cell's row, moving everything below down
     ///
     /// Every reference to the rows that move, on any sheet or in a name, follows them, and a
-    /// range spanning the new rows grows, as do a filter and a merge. A sheet holding a checkbox,
-    /// a conditional format or a chart is refused for now.
+    /// range spanning the new rows grows, as do a filter, a merge and a conditional format. A
+    /// sheet with a checkbox or a chart on it, or read by one on another sheet, is refused for now.
     InsertRows {
         file: PathBuf,
         /// A cell in the row the new rows go above, e.g. A5 or Sheet2.A5

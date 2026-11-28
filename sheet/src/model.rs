@@ -676,8 +676,6 @@ impl Sheet {
     pub fn moves_by_row(&self) -> Option<&'static str> {
         if self.checkboxes.keys().next().is_some() {
             Some("a checkbox")
-        } else if !self.rules.is_empty() {
-            Some("a conditional format")
         } else if !self.charts.is_empty() {
             Some("a chart")
         } else {
