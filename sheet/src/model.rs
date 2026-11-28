@@ -619,6 +619,76 @@ impl Sheet {
         }
     }
 
+    /// `count` empty rows before row `at`: every cell, formula, format, style and row setting from
+    /// there down moves with its row. Nothing else on the sheet is told — the caller refuses a
+    /// sheet holding what this does not move ([`Sheet::moves_by_row`]).
+    pub fn insert_rows(&mut self, at: u32, count: u32) {
+        for column in &mut self.cols {
+            column.insert_rows(at, count);
+        }
+        let down = |row: u32| if row >= at { row + count } else { row };
+        shift_keys(&mut self.formulas, |p| Some(Pos::new(down(p.row), p.col)));
+        shift_keys(&mut self.kinds, |p| Some(Pos::new(down(p.row), p.col)));
+        shift_keys(&mut self.formats, |p| Some(Pos::new(down(p.row), p.col)));
+        shift_keys(&mut self.styles, |p| Some(Pos::new(down(p.row), p.col)));
+        shift_keys(&mut self.row_heights, |r| Some(down(r)));
+        self.measured_rows = self.measured_rows.iter().map(|r| down(*r)).collect();
+        self.manually_hidden_rows = self.manually_hidden_rows.iter().map(|r| down(*r)).collect();
+    }
+
+    /// Rows `at..at + count` taken out, everything after them moved up. What the rows held is
+    /// dropped, so the caller clears them first; the dates and times read from the file without a
+    /// format of their own (`kinds`) have no edit of their own, so they come back to be restored
+    /// on undo.
+    pub fn remove_rows(&mut self, at: u32, count: u32) -> Vec<(Pos, NumberKind)> {
+        let after = at.saturating_add(count);
+        let gone: Vec<(Pos, NumberKind)> = self
+            .kinds
+            .iter()
+            .filter(|(p, _)| (at..after).contains(&p.row))
+            .map(|(p, k)| (*p, *k))
+            .collect();
+        for column in &mut self.cols {
+            column.remove_rows(at, count);
+        }
+        let up = |row: u32| match row {
+            row if row < at => Some(row),
+            row if row < after => None,
+            row => Some(row - count),
+        };
+        shift_keys(&mut self.formulas, |p| Some(Pos::new(up(p.row)?, p.col)));
+        shift_keys(&mut self.kinds, |p| Some(Pos::new(up(p.row)?, p.col)));
+        shift_keys(&mut self.formats, |p| Some(Pos::new(up(p.row)?, p.col)));
+        shift_keys(&mut self.styles, |p| Some(Pos::new(up(p.row)?, p.col)));
+        shift_keys(&mut self.row_heights, up);
+        self.measured_rows = self.measured_rows.iter().filter_map(|r| up(*r)).collect();
+        self.manually_hidden_rows = self
+            .manually_hidden_rows
+            .iter()
+            .filter_map(|r| up(*r))
+            .collect();
+        gone
+    }
+
+    /// What [`Sheet::insert_rows`] does not move yet, named for a refusal; `None` when it moves
+    /// everything the sheet holds.
+    #[must_use]
+    pub fn moves_by_row(&self) -> Option<&'static str> {
+        if self.merges().next().is_some() {
+            Some("a merge")
+        } else if self.checkboxes.keys().next().is_some() {
+            Some("a checkbox")
+        } else if !self.rules.is_empty() {
+            Some("a conditional format")
+        } else if self.filter.is_some() {
+            Some("a filter")
+        } else if !self.charts.is_empty() {
+            Some("a chart")
+        } else {
+            None
+        }
+    }
+
     /// One past the last row holding anything — a value, a formula, a date kind, a number format
     /// or a cell style. `odf::write` emits exactly this rectangle, so a narrower answer would drop
     /// a style or a formula past the last value on save (a styled blank, or a hand-written `cell
@@ -1077,6 +1147,14 @@ impl Document {
         }
         out
     }
+}
+
+/// Re-key `map` by `to`, dropping what it maps to `None`.
+fn shift_keys<K: Ord + Copy, V>(map: &mut BTreeMap<K, V>, to: impl Fn(K) -> Option<K>) {
+    *map = std::mem::take(map)
+        .into_iter()
+        .filter_map(|(k, v)| Some((to(k)?, v)))
+        .collect();
 }
 
 #[cfg(test)]

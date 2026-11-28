@@ -1,0 +1,176 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! Inserting and deleting rows (`doc/insert-rows.md`): what moves, what every reference does, and
+//! that undo brings back exactly what was there.
+
+use grind_sheet::model::Pos;
+use grind_sheet::{App, CellValue, Form, RecalcMode};
+
+fn p(row: u32, col: u32) -> Pos {
+    Pos::new(row, col)
+}
+
+/// Numbers 1..=10 in A1:A10 of Sheet1, formulas in column D, a second sheet and a name reading it.
+fn sample() -> App {
+    let app = App::new();
+    for row in 0..10 {
+        app.set_cell(0, p(row, 0), f64::from(row + 1)).unwrap();
+    }
+    app.enter(0, p(0, 3), "=[.A5]", RecalcMode::No).unwrap();
+    app.enter(0, p(1, 3), "=SUM([.A1:.A10])", RecalcMode::No)
+        .unwrap();
+    app.enter(0, p(10, 3), "=SUM([.A4:.A6])", RecalcMode::No)
+        .unwrap();
+    let percent = grind_sheet::numfmt::preset(grind_sheet::numfmt::Kind::Percentage, 0, false, "");
+    app.set_format(0, p(5, 0), p(5, 0), Some(percent)).unwrap();
+    app.add_sheet("Sheet2").unwrap();
+    app.enter(1, p(0, 0), "=[Sheet1.A6]", RecalcMode::No)
+        .unwrap();
+    app.set_name("Block", "[$Sheet1.$A$4:.$A$6]").unwrap();
+    app.recalc().unwrap();
+    app
+}
+
+fn formula(app: &App, sheet: usize, pos: Pos) -> Option<String> {
+    app.formula(sheet, pos).unwrap()
+}
+
+fn value(app: &App, sheet: usize, pos: Pos) -> CellValue {
+    let v = app
+        .get_viewport(sheet, pos.row..pos.row + 1, pos.col..pos.col + 1)
+        .unwrap();
+    v.get(pos.row, pos.col).cloned().unwrap_or_default()
+}
+
+#[test]
+fn inserting_rows_moves_what_is_below_and_every_reference_to_it() {
+    let app = sample();
+    app.insert_rows(0, 4, 2).unwrap();
+    // The cells from row 5 down are two rows lower, their look with them.
+    assert_eq!(value(&app, 0, p(3, 0)), CellValue::Number(4.0));
+    assert_eq!(value(&app, 0, p(4, 0)), CellValue::Empty);
+    assert_eq!(value(&app, 0, p(6, 0)), CellValue::Number(5.0));
+    assert_eq!(app.value_text(0, p(7, 0)).unwrap(), "600%");
+    // References follow, on this sheet, on the other one, and in a name.
+    assert_eq!(formula(&app, 0, p(0, 3)).as_deref(), Some("=[.A7]"));
+    assert_eq!(
+        formula(&app, 0, p(1, 3)).as_deref(),
+        Some("=SUM([.A1:.A12])")
+    );
+    assert_eq!(
+        formula(&app, 0, p(12, 3)).as_deref(),
+        Some("=SUM([.A4:.A8])")
+    );
+    assert_eq!(formula(&app, 1, p(0, 0)).as_deref(), Some("=[Sheet1.A8]"));
+    assert!(
+        app.names()
+            .contains(&("Block".to_owned(), "[$Sheet1.$A$4:.$A$8]".to_owned()))
+    );
+    // And compute what they did before.
+    assert_eq!(value(&app, 0, p(1, 3)), CellValue::Number(55.0));
+    assert_eq!(value(&app, 1, p(0, 0)), CellValue::Number(6.0));
+
+    assert!(app.undo());
+    assert_eq!(value(&app, 0, p(4, 0)), CellValue::Number(5.0));
+    assert_eq!(
+        formula(&app, 0, p(10, 3)).as_deref(),
+        Some("=SUM([.A4:.A6])")
+    );
+    assert_eq!(formula(&app, 1, p(0, 0)).as_deref(), Some("=[Sheet1.A6]"));
+    assert_eq!(app.value_text(0, p(5, 0)).unwrap(), "600%");
+}
+
+#[test]
+fn deleting_rows_takes_them_away_and_undo_brings_them_back() {
+    let app = sample();
+    app.delete_rows(0, 4, 2).unwrap();
+    assert_eq!(value(&app, 0, p(4, 0)), CellValue::Number(7.0));
+    assert_eq!(
+        app.value_text(0, p(5, 0)).unwrap(),
+        "8",
+        "row 6's look went with it"
+    );
+    assert_eq!(formula(&app, 0, p(0, 3)).as_deref(), Some("=#REF!"));
+    assert_eq!(
+        formula(&app, 0, p(1, 3)).as_deref(),
+        Some("=SUM([.A1:.A8])")
+    );
+    assert_eq!(
+        formula(&app, 0, p(8, 3)).as_deref(),
+        Some("=SUM([.A4:.A4])")
+    );
+    assert_eq!(formula(&app, 1, p(0, 0)).as_deref(), Some("=#REF!"));
+    assert_eq!(value(&app, 0, p(1, 3)), CellValue::Number(44.0));
+
+    assert!(app.undo());
+    assert_eq!(value(&app, 0, p(4, 0)), CellValue::Number(5.0));
+    assert_eq!(app.value_text(0, p(5, 0)).unwrap(), "600%");
+    assert_eq!(formula(&app, 0, p(0, 3)).as_deref(), Some("=[.A5]"));
+    assert_eq!(
+        formula(&app, 0, p(10, 3)).as_deref(),
+        Some("=SUM([.A4:.A6])")
+    );
+    assert_eq!(formula(&app, 1, p(0, 0)).as_deref(), Some("=[Sheet1.A6]"));
+    assert_eq!(value(&app, 0, p(1, 3)), CellValue::Number(55.0));
+}
+
+#[test]
+fn a_saved_document_reads_back_with_the_rows_moved() {
+    let app = sample();
+    app.insert_rows(0, 0, 1).unwrap();
+    let bytes = app.save_bytes(Form::Flat).unwrap();
+    let again = App::new();
+    again.open_bytes("moved.fods", &bytes).unwrap();
+    assert_eq!(value(&again, 0, p(1, 0)), CellValue::Number(1.0));
+    assert_eq!(formula(&again, 0, p(1, 3)).as_deref(), Some("=[.A6]"));
+}
+
+/// What a later layer carries is refused by name rather than left behind.
+#[test]
+fn a_sheet_with_a_merge_is_refused_for_now() {
+    let app = sample();
+    app.merge(0, p(20, 0), p(20, 1)).unwrap();
+    let refused = app.insert_rows(0, 4, 1).unwrap_err();
+    assert!(refused.to_string().contains("merge"), "{refused}");
+    assert_eq!(
+        value(&app, 0, p(4, 0)),
+        CellValue::Number(5.0),
+        "nothing moved"
+    );
+}
+
+/// **Never worse.** A row moved down is written again from the model, which has no annotation,
+/// so a save that would drop one is refused, naming it; rows above the edit keep theirs.
+#[test]
+fn a_save_that_would_drop_what_a_moved_row_held_is_refused() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/data/kb/minimal-libreoffice.fods");
+    let original = std::fs::read_to_string(path).unwrap();
+    let a1 = original
+        .find("<table:table-cell office:value-type")
+        .expect("a valued cell");
+    let close = a1 + original[a1..].find("</table:table-cell>").expect("closed");
+    let annotated = format!(
+        "{}<office:annotation><text:p>checked</text:p></office:annotation>{}",
+        &original[..close],
+        &original[close..]
+    );
+    let open = || {
+        let app = App::new();
+        app.open_bytes("annotated.fods", annotated.as_bytes())
+            .unwrap();
+        app
+    };
+    let app = open();
+    app.insert_rows(0, 0, 1).unwrap();
+    match app.save_bytes(Form::Flat) {
+        Err(error) => assert!(error.to_string().contains("office:annotation"), "{error}"),
+        Ok(_) => panic!("a save that drops an annotation went ahead"),
+    }
+    let app = open();
+    app.insert_rows(0, 5, 1).unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(saved.contains("<office:annotation><text:p>checked</text:p></office:annotation>"));
+}

@@ -1503,6 +1503,32 @@ pub(crate) enum Command {
         recalc: bool,
     },
 
+    /// Insert empty rows above a cell's row, moving everything below down
+    ///
+    /// Every reference to the rows that move, on any sheet or in a name, follows them, and a
+    /// range spanning the new rows grows. A sheet holding a merge, a checkbox, a conditional
+    /// format, a filter or a chart is refused for now.
+    InsertRows {
+        file: PathBuf,
+        /// A cell in the row the new rows go above, e.g. A5 or Sheet2.A5
+        at: String,
+        /// How many rows
+        #[arg(long, default_value_t = 1)]
+        count: u32,
+    },
+
+    /// Delete rows, moving everything below up
+    ///
+    /// A reference to a deleted cell becomes #REF!, and a range losing rows shrinks.
+    DeleteRows {
+        file: PathBuf,
+        /// A cell in the first row to delete, e.g. A5 or Sheet2.A5
+        at: String,
+        /// How many rows
+        #[arg(long, default_value_t = 1)]
+        count: u32,
+    },
+
     /// Extend a range the way dragging its fill handle does, continuing a series
     ///
     /// Each row or column of the range goes on as a series where it defines one: 1, 2 becomes

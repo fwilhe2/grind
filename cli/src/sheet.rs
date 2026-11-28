@@ -374,6 +374,17 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             finish(&app, cli, file, outcome.cells > 0)
         }
 
+        Command::InsertRows { file, at, count } | Command::DeleteRows { file, at, count } => {
+            let app = load(file, cli)?;
+            let (sheet, pos, _) = single(&app, at)?;
+            if matches!(command, Command::InsertRows { .. }) {
+                app.insert_rows(sheet, pos.row, *count).say()?;
+            } else {
+                app.delete_rows(sheet, pos.row, *count).say()?;
+            }
+            finish(&app, cli, file, *count > 0)
+        }
+
         Command::Extend {
             file,
             range,

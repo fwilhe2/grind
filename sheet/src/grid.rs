@@ -218,6 +218,54 @@ impl Column {
         self.trim();
     }
 
+    /// `count` empty rows before row `at`, everything from there down moved. One block split, not
+    /// a move per cell.
+    pub fn insert_rows(&mut self, at: u32, count: u32) {
+        if at >= self.len() {
+            return;
+        }
+        let tail = self.split_off(at);
+        self.push(Block::Empty(count));
+        self.extend(tail);
+    }
+
+    /// Rows `at..at + count` taken out, everything after them moved up.
+    pub fn remove_rows(&mut self, at: u32, count: u32) {
+        if at >= self.len() {
+            return;
+        }
+        let mut gone = self.split_off(at);
+        let rest = gone.split_off(count.min(gone.len()));
+        self.extend(rest);
+        self.trim();
+    }
+
+    /// Everything from row `at` on, taken out as a column of its own starting at row 0. `at`
+    /// is within the column.
+    fn split_off(&mut self, at: u32) -> Column {
+        let mut tail = Column::default();
+        let Some((bi, off)) = self.find(at) else {
+            return tail;
+        };
+        let mut moved = self.blocks.split_off(bi);
+        self.ends.truncate(bi);
+        let first = moved[0].split_off(off);
+        let head = std::mem::replace(&mut moved[0], first);
+        self.push(head);
+        for block in moved {
+            tail.push(block);
+        }
+        tail
+    }
+
+    /// `other`'s blocks after this column's.
+    fn extend(&mut self, other: Column) {
+        for block in other.blocks {
+            self.push(block);
+        }
+        self.trim();
+    }
+
     /// The first row of block `i`.
     fn start(&self, i: usize) -> u32 {
         i.checked_sub(1).map_or(0, |before| self.ends[before])
@@ -490,6 +538,61 @@ mod tests {
                 .rposition(|v| !v.is_empty())
                 .map_or(0, |i| i as u32 + 1);
             assert_eq!(c.len(), want_len, "len diverged at step {step}");
+        }
+    }
+
+    /// Rows made and taken away agree with the same edits to a `Vec`, blocks normalised.
+    #[test]
+    fn inserting_and_removing_rows_agree_with_a_dumb_reference_model() {
+        let mut c = Column::default();
+        let mut reference: Vec<CellValue> = Vec::new();
+        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for step in 0..3000 {
+            let row = (next() % 30) as u32;
+            let count = (next() % 4) as u32 + 1;
+            match next() % 3 {
+                0 => {
+                    let value = match next() % 3 {
+                        0 => CellValue::Number((next() % 9) as f64),
+                        1 => CellValue::Text("t".into()),
+                        _ => CellValue::Empty,
+                    };
+                    c.set(row, value.clone());
+                    if reference.len() <= row as usize {
+                        reference.resize(row as usize + 1, CellValue::Empty);
+                    }
+                    reference[row as usize] = value;
+                }
+                1 => {
+                    c.insert_rows(row, count);
+                    if (row as usize) < reference.len() {
+                        for _ in 0..count {
+                            reference.insert(row as usize, CellValue::Empty);
+                        }
+                    }
+                }
+                _ => {
+                    c.remove_rows(row, count);
+                    let from = (row as usize).min(reference.len());
+                    let to = (row as usize + count as usize).min(reference.len());
+                    reference.drain(from..to);
+                }
+            }
+            check(&c);
+            for (r, want) in reference.iter().enumerate() {
+                assert_eq!(&c.get(r as u32), want, "row {r} diverged at step {step}");
+            }
+            let len = reference
+                .iter()
+                .rposition(|v| !v.is_empty())
+                .map_or(0, |i| i as u32 + 1);
+            assert_eq!(c.len(), len, "length at step {step}");
         }
     }
 }

@@ -16,6 +16,7 @@ pub mod lex;
 pub(crate) mod list;
 pub mod parse;
 pub mod rename;
+pub(crate) mod rows;
 pub(crate) mod serialize;
 pub mod shift;
 pub mod trace;

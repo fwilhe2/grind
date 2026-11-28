@@ -42,6 +42,8 @@ stops ratcheting.
 - `fill` — `grind sheet fill <source> <range>`, replicating one cell across a rectangle with its
   relative references shifted and its absolute ones left alone — "extend a calculation into
   the next cell"
+- `insert_rows` — `grind sheet insert-rows <cell> [--count N]`, above the cell's row
+- `delete_rows` — `grind sheet delete-rows <cell> [--count N]`, from the cell's row down
 - `extend` — `grind sheet extend <range> <to>`, a fill-handle drag: each line of the range goes
   on as a series where it defines one, and is repeated otherwise
 - `preview` — `grind sheet eval <address> <formula>`, which stores nothing and writes nothing

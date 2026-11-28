@@ -10,5 +10,6 @@ mod fill;
 mod formatting;
 mod names;
 mod paste;
+mod rows;
 mod spelling;
 mod structure;

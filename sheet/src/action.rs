@@ -143,6 +143,19 @@ pub enum Action {
         index: usize,
         chart: Box<Chart>,
     },
+    /// `count` empty rows before row `at`, everything below moved down with its row
+    /// (`doc/insert-rows.md`); `kinds` are dates and times put back in them, which is how undoing
+    /// [`Action::RemoveRows`] restores what it took. References are rewritten by separate
+    /// actions ([`crate::App::insert_rows`]).
+    InsertRows {
+        sheet: usize,
+        at: u32,
+        count: u32,
+        kinds: Vec<(Pos, crate::model::NumberKind)>,
+    },
+    /// Rows `at..at + count` taken out, everything below moved up. Applied to rows already
+    /// cleared ([`crate::App::delete_rows`]), so it only moves.
+    RemoveRows { sheet: usize, at: u32, count: u32 },
     /// Many changes, one undo step — a whole recalculation, a paste.
     Batch(Vec<Action>),
 }
@@ -346,6 +359,28 @@ impl Document {
                     sheet: Box::new(sheet),
                 })
             }
+            Action::InsertRows {
+                sheet,
+                at,
+                count,
+                kinds,
+            } => {
+                let s = self.sheet_mut(sheet)?;
+                s.insert_rows(at, count);
+                for (pos, kind) in kinds {
+                    s.set_kind(pos, kind);
+                }
+                Some(Action::RemoveRows { sheet, at, count })
+            }
+            Action::RemoveRows { sheet, at, count } => {
+                let kinds = self.sheet_mut(sheet)?.remove_rows(at, count);
+                Some(Action::InsertRows {
+                    sheet,
+                    at,
+                    count,
+                    kinds,
+                })
+            }
             Action::RenameSheet { index, name } => {
                 let s = self.sheet_mut(index)?;
                 let previous = std::mem::replace(&mut s.name, name);
@@ -452,7 +487,9 @@ impl Document {
             | Action::SetRowHidden { .. }
             | Action::InsertSheet { .. }
             | Action::RemoveSheet { .. }
-            | Action::RenameSheet { .. } => {
+            | Action::RenameSheet { .. }
+            | Action::InsertRows { .. }
+            | Action::RemoveRows { .. } => {
                 self.edits.only_values = false;
             }
             // `table:visibility="collapse"` is on the row or column element, not in a cell.
@@ -579,6 +616,36 @@ impl Document {
                     p.charts = true;
                 }
             }
+            // Every row from the edit down holds what another row held: each is written again
+            // whole from the model, so what the file had there that the model does not own is
+            // caught by the save's loss check rather than carried to the wrong row.
+            Action::InsertRows {
+                sheet: i,
+                at,
+                count,
+                ..
+            }
+            | Action::RemoveRows {
+                sheet: i,
+                at,
+                count,
+            } => {
+                let Some(s) = self.sheets.get_mut(*i) else {
+                    return;
+                };
+                let (rows, cols) = (s.used_rows().saturating_add(*count), s.used_cols());
+                let p = &mut s.origin;
+                for row in *at..rows {
+                    p.merges.insert(row);
+                    p.rows.insert(row);
+                    for col in 0..cols {
+                        let pos = Pos::new(row, col);
+                        p.cells.insert(pos);
+                        p.looks.insert(pos);
+                        p.values.insert(pos);
+                    }
+                }
+            }
             Action::Batch(actions) => actions.iter().for_each(|a| self.touch(a)),
             // A checkbox's link is spelled with its own sheet's name, so a rename respells
             // every one — and another sheet's link to the renamed one is its own action.
@@ -610,7 +677,9 @@ impl Document {
             | Action::SetFilter { sheet, .. }
             | Action::SetMerge { sheet, .. }
             | Action::SetCheckbox { sheet, .. }
-            | Action::SetRules { sheet, .. } => self.sheet(*sheet).is_some(),
+            | Action::SetRules { sheet, .. }
+            | Action::InsertRows { sheet, .. }
+            | Action::RemoveRows { sheet, .. } => self.sheet(*sheet).is_some(),
             // Names and the locale are document-level, so there is no sheet index to be wrong
             // about.
             Action::SetName { .. } | Action::SetLocale { .. } => true,
