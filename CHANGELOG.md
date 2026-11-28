@@ -15,6 +15,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A chart can run the other way round: *Reverse Order* in the chart dialog, `--reversed` on
+  `grind sheet chart-add` and `chart-edit`, or the word `reversed` in *Change Chart*. A table
+  that lists its dates newest first, like a bank statement, is charted oldest to newest from
+  left to right on its own.
 - Rows and columns can be inserted and deleted, with every formula and name still reading the
   same cells: a range grows over new rows or columns, and a reference to a deleted cell becomes
   `#REF!`. A filter, a merge and a conditional format move with them. In every window — the
