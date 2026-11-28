@@ -44,6 +44,8 @@ stops ratcheting.
   the next cell"
 - `insert_rows` — `grind sheet insert-rows <cell> [--count N]`, above the cell's row
 - `delete_rows` — `grind sheet delete-rows <cell> [--count N]`, from the cell's row down
+- `insert_cols` — `grind sheet insert-cols <cell> [--count N]`, left of the cell's column
+- `delete_cols` — `grind sheet delete-cols <cell> [--count N]`, from the cell's column right
 - `extend` — `grind sheet extend <range> <to>`, a fill-handle drag: each line of the range goes
   on as a series where it defines one, and is repeated otherwise
 - `preview` — `grind sheet eval <address> <formula>`, which stores nothing and writes nothing

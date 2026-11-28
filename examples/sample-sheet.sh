@@ -436,6 +436,9 @@ run insert-rows "$out/rows.fods" A2 --count 2
 sheet get "$out/rows.fods" B1 --formula
 run delete-rows "$out/rows.fods" A5
 sheet get "$out/rows.fods" C1 --formula
+run insert-cols "$out/rows.fods" A1      # the same sideways: C1 now reads from B
+sheet get "$out/rows.fods" D1 --formula
+run delete-cols "$out/rows.fods" A1
 
 say "info: what kind of document it is, sheets, extents, formula counts, names"
 "$GRIND" info "$book"          # suite level: it reads the kind out of the file

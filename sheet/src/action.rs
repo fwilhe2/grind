@@ -156,6 +156,15 @@ pub enum Action {
     /// Rows `at..at + count` taken out, everything below moved up. Applied to rows already
     /// cleared ([`crate::App::delete_rows`]), so it only moves.
     RemoveRows { sheet: usize, at: u32, count: u32 },
+    /// [`Action::InsertRows`] for columns.
+    InsertCols {
+        sheet: usize,
+        at: u32,
+        count: u32,
+        kinds: Vec<(Pos, crate::model::NumberKind)>,
+    },
+    /// [`Action::RemoveRows`] for columns.
+    RemoveCols { sheet: usize, at: u32, count: u32 },
     /// Many changes, one undo step — a whole recalculation, a paste.
     Batch(Vec<Action>),
 }
@@ -381,6 +390,28 @@ impl Document {
                     kinds,
                 })
             }
+            Action::InsertCols {
+                sheet,
+                at,
+                count,
+                kinds,
+            } => {
+                let s = self.sheet_mut(sheet)?;
+                s.insert_cols(at, count);
+                for (pos, kind) in kinds {
+                    s.set_kind(pos, kind);
+                }
+                Some(Action::RemoveCols { sheet, at, count })
+            }
+            Action::RemoveCols { sheet, at, count } => {
+                let kinds = self.sheet_mut(sheet)?.remove_cols(at, count);
+                Some(Action::InsertCols {
+                    sheet,
+                    at,
+                    count,
+                    kinds,
+                })
+            }
             Action::RenameSheet { index, name } => {
                 let s = self.sheet_mut(index)?;
                 let previous = std::mem::replace(&mut s.name, name);
@@ -489,7 +520,9 @@ impl Document {
             | Action::RemoveSheet { .. }
             | Action::RenameSheet { .. }
             | Action::InsertRows { .. }
-            | Action::RemoveRows { .. } => {
+            | Action::RemoveRows { .. }
+            | Action::InsertCols { .. }
+            | Action::RemoveCols { .. } => {
                 self.edits.only_values = false;
             }
             // `table:visibility="collapse"` is on the row or column element, not in a cell.
@@ -646,6 +679,35 @@ impl Document {
                     }
                 }
             }
+            // Every row holds cells that moved sideways, so every row is written again whole, and
+            // the column styles with them.
+            Action::InsertCols {
+                sheet: i,
+                at,
+                count,
+                ..
+            }
+            | Action::RemoveCols {
+                sheet: i,
+                at,
+                count,
+            } => {
+                let Some(s) = self.sheets.get_mut(*i) else {
+                    return;
+                };
+                let (rows, cols) = (s.used_rows(), s.used_cols().saturating_add(*count));
+                let p = &mut s.origin;
+                p.columns = true;
+                for row in 0..rows {
+                    p.merges.insert(row);
+                    for col in *at..cols {
+                        let pos = Pos::new(row, col);
+                        p.cells.insert(pos);
+                        p.looks.insert(pos);
+                        p.values.insert(pos);
+                    }
+                }
+            }
             Action::Batch(actions) => actions.iter().for_each(|a| self.touch(a)),
             // A checkbox's link is spelled with its own sheet's name, so a rename respells
             // every one — and another sheet's link to the renamed one is its own action.
@@ -679,7 +741,9 @@ impl Document {
             | Action::SetCheckbox { sheet, .. }
             | Action::SetRules { sheet, .. }
             | Action::InsertRows { sheet, .. }
-            | Action::RemoveRows { sheet, .. } => self.sheet(*sheet).is_some(),
+            | Action::RemoveRows { sheet, .. }
+            | Action::InsertCols { sheet, .. }
+            | Action::RemoveCols { sheet, .. } => self.sheet(*sheet).is_some(),
             // Names and the locale are document-level, so there is no sheet index to be wrong
             // about.
             Action::SetName { .. } | Action::SetLocale { .. } => true,

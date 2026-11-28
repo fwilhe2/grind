@@ -1529,6 +1529,30 @@ pub(crate) enum Command {
         count: u32,
     },
 
+    /// Insert empty columns left of a cell's column, moving everything right of it
+    ///
+    /// The column twin of insert-rows: every reference, filter field and merge follows.
+    InsertCols {
+        file: PathBuf,
+        /// A cell in the column the new columns go left of, e.g. C1 or Sheet2.C1
+        at: String,
+        /// How many columns
+        #[arg(long, default_value_t = 1)]
+        count: u32,
+    },
+
+    /// Delete columns, moving everything right of them left
+    ///
+    /// The column twin of delete-rows.
+    DeleteCols {
+        file: PathBuf,
+        /// A cell in the first column to delete, e.g. C1 or Sheet2.C1
+        at: String,
+        /// How many columns
+        #[arg(long, default_value_t = 1)]
+        count: u32,
+    },
+
     /// Extend a range the way dragging its fill handle does, continuing a series
     ///
     /// Each row or column of the range goes on as a series where it defines one: 1, 2 becomes

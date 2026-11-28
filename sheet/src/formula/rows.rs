@@ -2,22 +2,45 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! What a reference does when rows are inserted or deleted (`doc/insert-rows.md` §1): each end on
-//! or after the edit moves, absolute or not, and an end inside deleted rows is clamped to the rows
-//! left, or the reference is `#REF!`.
+//! What a reference does when rows or columns are inserted or deleted (`doc/insert-rows.md` §1):
+//! each end on or after the edit moves, absolute or not, and an end inside deleted lines is clamped
+//! to the lines left, or the reference is `#REF!`.
 
 use super::lex::{Axis, CellRef, Reference};
 use super::parse::{Expr, intro, parse};
 use super::value::FormulaError;
-use crate::MAX_ROWS;
+use crate::{MAX_COLS, MAX_ROWS};
 
-/// Rows made or taken away on one sheet.
+/// Rows or columns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Line {
+    Row,
+    Col,
+}
+
+/// Lines made or taken away on one sheet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Edit {
-    /// `count` empty rows before row `at`.
-    Insert { at: u32, count: u32 },
-    /// Rows `at..at + count`.
-    Delete { at: u32, count: u32 },
+    /// `count` empty lines before line `at`.
+    Insert { line: Line, at: u32, count: u32 },
+    /// Lines `at..at + count`.
+    Delete { line: Line, at: u32, count: u32 },
+}
+
+impl Edit {
+    pub(crate) fn line(self) -> Line {
+        match self {
+            Edit::Insert { line, .. } | Edit::Delete { line, .. } => line,
+        }
+    }
+
+    /// One past the last line the sheet has.
+    fn limit(self) -> u32 {
+        match self.line() {
+            Line::Row => MAX_ROWS,
+            Line::Col => MAX_COLS,
+        }
+    }
 }
 
 /// `formula`, written on sheet `own` (`None` for a named expression, whose unqualified
@@ -86,12 +109,21 @@ fn moved_reference(
     if !on_edited || !flat {
         return Some(r.clone());
     }
-    let row = |cell: &CellRef, index: u32| CellRef {
-        row: cell.row.map(|axis| Axis { index, ..axis }),
-        ..cell.clone()
+    let axis = |cell: &CellRef| match edit.line() {
+        Line::Row => cell.row,
+        Line::Col => cell.col,
     };
-    match (&r.end, r.start.row, r.end.as_ref().and_then(|e| e.row)) {
-        // A whole column has no row to move.
+    let row = |cell: &CellRef, index: u32| {
+        let mut cell = cell.clone();
+        let moved = |axis: Option<Axis>| axis.map(|axis| Axis { index, ..axis });
+        match edit.line() {
+            Line::Row => cell.row = moved(cell.row),
+            Line::Col => cell.col = moved(cell.col),
+        }
+        cell
+    };
+    match (&r.end, axis(&r.start), r.end.as_ref().and_then(axis)) {
+        // A whole column has no row to move, and a whole row no column.
         (_, None, _) | (Some(_), _, None) => Some(r.clone()),
         (None, Some(axis), _) => {
             let index = single(axis.index, edit)?;
@@ -111,28 +143,28 @@ fn moved_reference(
     }
 }
 
-/// Where row `index` goes; `None` when it is deleted or pushed off the sheet.
+/// Where line `index` goes; `None` when it is deleted or pushed off the sheet.
 pub(crate) fn single(index: u32, edit: Edit) -> Option<u32> {
     match edit {
-        Edit::Insert { at, count } if index >= at => {
-            index.checked_add(count).filter(|row| *row < MAX_ROWS)
+        Edit::Insert { at, count, .. } if index >= at => {
+            index.checked_add(count).filter(|line| *line < edit.limit())
         }
-        Edit::Delete { at, count } if index >= at => index
+        Edit::Delete { at, count, .. } if index >= at => index
             .checked_sub(count)
             .filter(|_| index >= at.saturating_add(count)),
         _ => Some(index),
     }
 }
 
-/// Where a range's first and last rows go: an end inside deleted rows is clamped to the rows left,
-/// and `None` when none are. The rule for anything else that spans rows — a filter, a merge.
+/// Where a range's first and last lines go: an end inside deleted lines is clamped to the lines
+/// left, and `None` when none are. The rule for anything else that spans lines — a filter, a merge.
 pub(crate) fn range(first: u32, last: u32, edit: Edit) -> Option<(u32, u32)> {
     match edit {
         Edit::Insert { .. } => Some((
             single(first, edit)?,
-            single(last, edit).unwrap_or(MAX_ROWS - 1),
+            single(last, edit).unwrap_or(edit.limit() - 1),
         )),
-        Edit::Delete { at, count } => {
+        Edit::Delete { at, count, .. } => {
             let after = at.saturating_add(count);
             let first = match first {
                 row if row < at => row,
@@ -153,8 +185,16 @@ pub(crate) fn range(first: u32, last: u32, edit: Edit) -> Option<(u32, u32)> {
 mod tests {
     use super::*;
 
-    const INSERT: Edit = Edit::Insert { at: 4, count: 2 };
-    const DELETE: Edit = Edit::Delete { at: 4, count: 2 };
+    const INSERT: Edit = Edit::Insert {
+        line: Line::Row,
+        at: 4,
+        count: 2,
+    };
+    const DELETE: Edit = Edit::Delete {
+        line: Line::Row,
+        at: 4,
+        count: 2,
+    };
 
     /// The formula on Sheet1, after `edit` to Sheet1; the formula itself when nothing changes.
     fn on_sheet1(formula: &str, edit: Edit) -> String {
@@ -206,5 +246,38 @@ mod tests {
             Some("[$Sheet1.$A$4:.$A$8]")
         );
         assert_eq!(name("[.A6]"), None);
+    }
+
+    /// Columns follow the same rule sideways (`doc/insert-rows.md` §1, measured).
+    #[test]
+    fn columns_are_the_same_rule_sideways() {
+        let insert = Edit::Insert {
+            line: Line::Col,
+            at: 4,
+            count: 2,
+        };
+        let delete = Edit::Delete {
+            line: Line::Col,
+            at: 4,
+            count: 2,
+        };
+        for (before, inserted, deleted) in [
+            ("=[.E1]", "=[.G1]", "=#REF!"),
+            ("=SUM([.A1:.J1])", "=SUM([.A1:.L1])", "=SUM([.A1:.H1])"),
+            ("=[.$G$1]", "=[.$I$1]", "=[.$E$1]"),
+            ("=SUM([.C1:.D1])", "=SUM([.C1:.D1])", "=SUM([.C1:.D1])"),
+            ("=SUM([.E1:.F1])", "=SUM([.G1:.H1])", "=SUM(#REF!)"),
+            ("=SUM([.D1:.F1])", "=SUM([.D1:.H1])", "=SUM([.D1:.D1])"),
+            ("=SUM([.1:.1])", "=SUM([.1:.1])", "=SUM([.1:.1])"),
+            ("=SUM([.E:.F])", "=SUM([.G:.H])", "=SUM(#REF!)"),
+            (
+                "=SUM([.$E$1:.$I$1])",
+                "=SUM([.$G$1:.$K$1])",
+                "=SUM([.$E$1:.$G$1])",
+            ),
+        ] {
+            assert_eq!(on_sheet1(before, insert), inserted, "insert: {before}");
+            assert_eq!(on_sheet1(before, delete), deleted, "delete: {before}");
+        }
     }
 }

@@ -75,6 +75,12 @@ const EDITS: &[Edit] = &[
     ("delete rows", |a| {
         let _ = a.delete_rows(0, 1, 1);
     }),
+    ("insert columns", |a| {
+        let _ = a.insert_cols(0, 1, 2);
+    }),
+    ("delete columns", |a| {
+        let _ = a.delete_cols(0, 1, 1);
+    }),
 ];
 
 fn documents() -> Vec<PathBuf> {

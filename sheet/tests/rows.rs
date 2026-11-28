@@ -294,3 +294,58 @@ fn a_save_that_would_drop_what_a_moved_row_held_is_refused() {
     let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
     assert!(saved.contains("<office:annotation><text:p>checked</text:p></office:annotation>"));
 }
+
+/// Columns are the same edit sideways: cells and widths move, references on every sheet follow,
+/// a filter's fields keep naming the same columns, and a merge grows across.
+#[test]
+fn inserting_and_deleting_columns_moves_everything_sideways() {
+    use grind_sheet::filter::Filter;
+    let app = App::new();
+    for col in 0..6 {
+        app.set_cell(0, p(1, col), f64::from(col + 1)).unwrap();
+    }
+    app.enter(0, p(3, 0), "=SUM([.A2:.F2])", RecalcMode::No)
+        .unwrap();
+    app.enter(0, p(4, 0), "=[.D2]", RecalcMode::No).unwrap();
+    app.set_col_width(0, 3..4, Some("3cm".into())).unwrap();
+    let mut filter = Filter::new("db", p(0, 0), p(1, 5));
+    filter.keep.insert(4, ["5".to_owned()].into());
+    app.set_filter(0, Some(filter)).unwrap();
+    app.merge(0, p(6, 1), p(6, 3)).unwrap();
+    app.add_sheet("Sheet2").unwrap();
+    app.enter(1, p(0, 0), "=[Sheet1.E2]", RecalcMode::No)
+        .unwrap();
+
+    app.insert_cols(0, 2, 2).unwrap();
+    assert_eq!(value(&app, 0, p(1, 5)), CellValue::Number(4.0));
+    assert_eq!(
+        formula(&app, 0, p(3, 0)).as_deref(),
+        Some("=SUM([.A2:.H2])")
+    );
+    assert_eq!(formula(&app, 0, p(4, 0)).as_deref(), Some("=[.F2]"));
+    assert_eq!(formula(&app, 1, p(0, 0)).as_deref(), Some("=[Sheet1.G2]"));
+    let filter = app.filter(0).unwrap().unwrap();
+    assert_eq!((filter.start, filter.end), (p(0, 0), p(1, 7)));
+    assert_eq!(
+        filter.keep.keys().copied().collect::<Vec<_>>(),
+        [6],
+        "field E is now G"
+    );
+    assert_eq!(
+        app.merges(0).unwrap(),
+        [(p(6, 1), p(6, 5))],
+        "it grows across"
+    );
+    assert_eq!(value(&app, 0, p(3, 0)), CellValue::Number(21.0));
+
+    app.delete_cols(0, 6, 1).unwrap();
+    assert_eq!(formula(&app, 1, p(0, 0)).as_deref(), Some("=#REF!"));
+    assert!(
+        app.filter(0).unwrap().unwrap().keep.is_empty(),
+        "its field went with it"
+    );
+    assert!(app.undo());
+    assert!(app.undo());
+    assert_eq!(formula(&app, 0, p(4, 0)).as_deref(), Some("=[.D2]"));
+    assert_eq!(value(&app, 0, p(1, 3)), CellValue::Number(4.0));
+}

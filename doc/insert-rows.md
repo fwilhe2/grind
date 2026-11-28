@@ -49,6 +49,10 @@ The rule, one end of a reference at a time, absolute or not:
 - A whole-column reference (`A:A`) has no row and never moves. A reference to another sheet
   moves only when that sheet is the one edited.
 
+**Columns are the same rule turned sideways**, measured the same way with two columns inserted
+before E and E:F deleted: `=E1` → `=G1` / `#REF!`, `=SUM(D1:F1)` → `=SUM(D1:H1)` /
+`=SUM(D1:D1)`, `=SUM(E:F)` → `=SUM(G:H)` / `#REF!`, a whole row (`1:1`) never moves.
+
 Things that span rows follow the same rule, measured the same way:
 
 - **A filter's range** grows over rows inserted inside it (not just below it), shrinks with rows
@@ -81,5 +85,7 @@ LibreOffice keeps the column of a deleted reference (`=A#REF!`); here the whole 
    condition as a formula at its base, on any sheet that reads the edited one. Then checkboxes
    and charts, each by §1; until then a sheet holding one, or read by one on another sheet, is
    refused.
-3. Columns, the same way.
+3. Columns, the same way — built: `App::insert_cols`/`delete_cols`, `Action::InsertCols`/
+   `RemoveCols`, and a filter's fields renumbered to stay on their columns (a deleted column's
+   field goes with it).
 4. The CLI (`grind sheet insert-rows`, `delete-rows`, …) and every window.

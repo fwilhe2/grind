@@ -670,6 +670,48 @@ impl Sheet {
         gone
     }
 
+    /// `count` empty columns before column `at`: [`Sheet::insert_rows`] sideways.
+    pub fn insert_cols(&mut self, at: u32, count: u32) {
+        let index = at as usize;
+        if index < self.cols.len() {
+            let empty = std::iter::repeat_with(Column::default).take(count as usize);
+            self.cols.splice(index..index, empty);
+        }
+        let right = |col: u32| if col >= at { col + count } else { col };
+        shift_keys(&mut self.formulas, |p| Some(Pos::new(p.row, right(p.col))));
+        shift_keys(&mut self.kinds, |p| Some(Pos::new(p.row, right(p.col))));
+        shift_keys(&mut self.formats, |p| Some(Pos::new(p.row, right(p.col))));
+        shift_keys(&mut self.styles, |p| Some(Pos::new(p.row, right(p.col))));
+        shift_keys(&mut self.col_widths, |c| Some(right(c)));
+        self.hidden_cols = self.hidden_cols.iter().map(|c| right(*c)).collect();
+    }
+
+    /// Columns `at..at + count` taken out: [`Sheet::remove_rows`] sideways.
+    pub fn remove_cols(&mut self, at: u32, count: u32) -> Vec<(Pos, NumberKind)> {
+        let after = at.saturating_add(count);
+        let gone: Vec<(Pos, NumberKind)> = self
+            .kinds
+            .iter()
+            .filter(|(p, _)| (at..after).contains(&p.col))
+            .map(|(p, k)| (*p, *k))
+            .collect();
+        let len = self.cols.len();
+        self.cols
+            .drain((at as usize).min(len)..(after as usize).min(len));
+        let left = |col: u32| match col {
+            col if col < at => Some(col),
+            col if col < after => None,
+            col => Some(col - count),
+        };
+        shift_keys(&mut self.formulas, |p| Some(Pos::new(p.row, left(p.col)?)));
+        shift_keys(&mut self.kinds, |p| Some(Pos::new(p.row, left(p.col)?)));
+        shift_keys(&mut self.formats, |p| Some(Pos::new(p.row, left(p.col)?)));
+        shift_keys(&mut self.styles, |p| Some(Pos::new(p.row, left(p.col)?)));
+        shift_keys(&mut self.col_widths, left);
+        self.hidden_cols = self.hidden_cols.iter().filter_map(|c| left(*c)).collect();
+        gone
+    }
+
     /// What [`Sheet::insert_rows`] does not move yet, named for a refusal; `None` when it moves
     /// everything the sheet holds.
     #[must_use]
