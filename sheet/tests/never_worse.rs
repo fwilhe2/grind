@@ -67,6 +67,14 @@ const EDITS: &[Edit] = &[
     ("name", |a| {
         a.set_name("zz_new", "[.$A$1]").unwrap();
     }),
+    // A sheet whose contents rows cannot move yet is refused before anything changes, which
+    // leaves nothing to save differently.
+    ("insert rows", |a| {
+        let _ = a.insert_rows(0, 1, 2);
+    }),
+    ("delete rows", |a| {
+        let _ = a.delete_rows(0, 1, 1);
+    }),
 ];
 
 fn documents() -> Vec<PathBuf> {
