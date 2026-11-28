@@ -741,6 +741,20 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   press("Escape");
   await frame();
 
+  // Insert rows above the active cell, and take them away again (`App::insert_rows`).
+  await enter("41");
+  press("ArrowUp");
+  await frame();
+  await command("Insert rows above");
+  check("a row inserted above pushes the cell down", shown(), "");
+  press("ArrowDown");
+  await frame();
+  check("to the row below", shown(), "41");
+  press("ArrowUp");
+  await frame();
+  await command("Delete rows");
+  check("and deleting the empty row brings it back up", shown(), "41");
+
   // --- charts ---------------------------------------------------------------
   //
   // Drawn as SVG from the same `ChartData` and the same scale the GTK shell uses.

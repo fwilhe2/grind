@@ -1016,6 +1016,8 @@ impl Ui {
             "edit.clear" => self.clear(),
             "edit.fill-down" => self.fill(true),
             "edit.fill-right" => self.fill(false),
+            "edit.insert-rows" => self.rows(true),
+            "edit.delete-rows" => self.rows(false),
             "edit.merge" => self.merge(true),
             "edit.unmerge" => self.merge(false),
             "edit.select-all" => self.select_all(),
@@ -1794,6 +1796,25 @@ impl Ui {
 
     /// Merge the selection into one cell, or take every merge in it away — `grind sheet merge`'s
     /// twin, one undo step either way.
+    /// As many rows as the selection spans, above it or taken away (`App::insert_rows`), every
+    /// reference following.
+    fn rows(&self, insert: bool) {
+        let sheet = self.sheet.get();
+        let (start, end) = self.selection.get().rect();
+        let count = end.row - start.row + 1;
+        let done = if insert {
+            self.app.insert_rows(sheet, start.row, count)
+        } else {
+            self.app.delete_rows(sheet, start.row, count)
+        };
+        let said = match done {
+            Ok(()) if insert => format!("Inserted {count} row(s) above"),
+            Ok(()) => format!("Deleted {count} row(s)"),
+            Err(error) => error.to_string(),
+        };
+        self.set_message(said);
+    }
+
     fn merge(&self, merge: bool) {
         let sheet = self.sheet.get();
         // A whole row or column is cut to the part in use, as every verb over one is.
