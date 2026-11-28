@@ -46,6 +46,10 @@ wrong or out of date, **say so in your reply**, quoting the line, and leave the 
 `.claude/hooks/protect-readme.sh` and the deny rules in `.claude/settings.json` enforce this; do
 not work around or edit either.
 
+**`doc/user-guide.md` is an export too**: edit `doc/user-guide.fodt` with `grind text` and run
+`grind text export-md doc/user-guide.fodt --out doc/user-guide.md`, never the `.md` alone.
+`text/tests/exported_docs.rs` fails when either exported `.md` differs from its `.fodt`.
+
 ## The two constraints that govern everything
 
 **1. Clean room.** LibreOffice source may be *read* and *cited by `file:line`*, never copied.

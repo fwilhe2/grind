@@ -127,3 +127,32 @@ fn a_heading_broken_in_two_stays_a_heading_on_both_pages() {
         "{xml}"
     );
 }
+
+/// A break made in each of several sessions — one `grind text break` at a time — is written
+/// under the one style the first made, not a copy per session.
+#[test]
+fn breaks_made_one_save_at_a_time_share_one_style() {
+    let mut bytes = {
+        let app = open("", "<text:p>a</text:p><text:p>b</text:p><text:p>c</text:p>");
+        app.save_bytes(Form::Flat).unwrap()
+    };
+    for index in [1, 2] {
+        let app = App::new();
+        app.open_bytes("a.fodt", &bytes).unwrap();
+        app.set_page_break(index, true).unwrap();
+        bytes = app.save_bytes(Form::Flat).unwrap();
+    }
+    let xml = String::from_utf8(bytes.clone()).unwrap();
+    assert_eq!(xml.matches("fo:break-before").count(), 1, "{xml}");
+    let app = App::new();
+    app.open_bytes("a.fodt", &bytes).unwrap();
+    for index in [1, 2] {
+        let resolved = app.paragraph(index).unwrap();
+        assert_eq!(
+            resolved.props.break_before.as_deref(),
+            Some("page"),
+            "{index}"
+        );
+    }
+    assert_eq!(app.paragraph(0).unwrap().props.break_before, None);
+}

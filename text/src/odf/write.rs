@@ -774,6 +774,11 @@ impl Pool {
             if self.break_name(block.style.as_deref()).is_some() {
                 continue;
             }
+            if let Some(name) = worn_break(doc, block.style.as_deref()) {
+                self.breaks
+                    .push((block.style.clone(), name.to_owned(), String::new()));
+                continue;
+            }
             let name = loop {
                 let name = format!("P{next}");
                 next += 1;
@@ -807,6 +812,28 @@ impl Pool {
             self.breaks.push((block.style.clone(), name, element));
         }
     }
+}
+
+/// An automatic style another block already wears that says nothing but a page break over
+/// `parent`: what a break over `parent` is written under rather than another copy of it.
+fn worn_break<'a>(doc: &'a Document, parent: Option<&str>) -> Option<&'a str> {
+    let only_break = crate::paragraph::ParagraphProps {
+        break_before: Some("page".to_owned()),
+        ..Default::default()
+    };
+    doc.paragraph_styles
+        .iter()
+        .filter(|(name, style)| {
+            style.automatic
+                && style.parent.as_deref() == parent
+                && style.props == only_break
+                && doc
+                    .blocks
+                    .iter()
+                    .any(|block| block.style.as_deref() == Some(name.as_str()))
+        })
+        .map(|(name, _)| name.as_str())
+        .min()
 }
 
 /// The file's automatic paragraph style `worn`, renamed `name`, with a page break before
@@ -974,7 +1001,7 @@ fn opens_lists(doc: &Document, source: Option<&super::source::Source>) -> bool {
 /// `office:body`, so a name is declared before a span uses it.
 fn automatic_styles(out: &mut String, pool: &Pool, bullets: bool) {
     if !bullets
-        && pool.breaks.is_empty()
+        && pool.breaks.iter().all(|(_, _, element)| element.is_empty())
         && pool
             .entries
             .iter()
@@ -986,7 +1013,11 @@ fn automatic_styles(out: &mut String, pool: &Pool, bullets: bool) {
     if bullets {
         let _ = writeln!(out, "  {}", bullets_declaration());
     }
-    for (_, _, element) in &pool.breaks {
+    for (_, _, element) in pool
+        .breaks
+        .iter()
+        .filter(|(_, _, element)| !element.is_empty())
+    {
         let _ = writeln!(out, "  {element}");
     }
     for (props, name) in &pool.entries {

@@ -51,6 +51,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A bulleted or numbered item in a document grind wrote itself lines its wrapped lines up with
+  its text, on screen and in the PDF, instead of starting them under the bullet.
 - The GNOME window's formula bar and status bar follow an edit that changes the selected
   cells without moving the selection — clearing them, Paste Special, inserting or deleting
   rows — instead of showing what they held before.
