@@ -68,8 +68,9 @@ LibreOffice keeps the column of a deleted reference (`=A#REF!`); here the whole 
 ## 3. In layers
 
 1. Values, formulas, formats, styles, row heights and hidden rows; references in formulas and
-   names. A sheet holding a merge, a checkbox, a conditional format, a filter or a chart is
-   refused by name until its layer lands.
-2. Merges, checkboxes, conditional formats, the filter and charts.
+   names — built. A sheet holding what a later layer moves is refused by name.
+2. The filter — built: its range moves by §1's rule (measured the same way: it grows over rows
+   inserted inside it, not just below it, and goes with the last of its rows). Then merges,
+   checkboxes, conditional formats and charts.
 3. Columns, the same way.
 4. The CLI (`grind sheet insert-rows`, `delete-rows`, …) and every window.

@@ -680,8 +680,6 @@ impl Sheet {
             Some("a checkbox")
         } else if !self.rules.is_empty() {
             Some("a conditional format")
-        } else if self.filter.is_some() {
-            Some("a filter")
         } else if !self.charts.is_empty() {
             Some("a chart")
         } else {

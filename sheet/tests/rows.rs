@@ -127,6 +127,25 @@ fn a_saved_document_reads_back_with_the_rows_moved() {
     assert_eq!(formula(&again, 0, p(1, 3)).as_deref(), Some("=[.A6]"));
 }
 
+/// A filter's range is a range like any other (measured: `doc/insert-rows.md` §1): it grows over
+/// rows inserted in it, shrinks with rows deleted from it, and goes with the last of them.
+#[test]
+fn a_filter_moves_like_a_range() {
+    use grind_sheet::filter::Filter;
+    let app = sample();
+    app.set_filter(0, Some(Filter::new("db", p(0, 0), p(9, 1))))
+        .unwrap();
+    let span = |app: &App| app.filter(0).unwrap().map(|f| (f.start, f.end));
+    app.insert_rows(0, 4, 2).unwrap();
+    assert_eq!(span(&app), Some((p(0, 0), p(11, 1))));
+    app.insert_rows(0, 0, 1).unwrap();
+    assert_eq!(span(&app), Some((p(1, 0), p(12, 1))));
+    app.delete_rows(0, 1, 12).unwrap();
+    assert_eq!(span(&app), None, "every row it covered is gone");
+    assert!(app.undo());
+    assert_eq!(span(&app), Some((p(1, 0), p(12, 1))));
+}
+
 /// What a later layer carries is refused by name rather than left behind.
 #[test]
 fn a_sheet_with_a_merge_is_refused_for_now() {

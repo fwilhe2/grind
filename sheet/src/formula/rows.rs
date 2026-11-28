@@ -125,8 +125,8 @@ fn single(index: u32, edit: Edit) -> Option<u32> {
 }
 
 /// Where a range's first and last rows go: an end inside deleted rows is clamped to the rows left,
-/// and `None` when none are.
-fn range(first: u32, last: u32, edit: Edit) -> Option<(u32, u32)> {
+/// and `None` when none are. The rule for anything else that spans rows — a filter, a merge.
+pub(crate) fn range(first: u32, last: u32, edit: Edit) -> Option<(u32, u32)> {
     match edit {
         Edit::Insert { .. } => Some((
             single(first, edit)?,

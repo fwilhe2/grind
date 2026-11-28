@@ -5,13 +5,14 @@
 //! Inserting and deleting rows (`doc/insert-rows.md`): one structural action that only moves,
 //! the clearing a deletion needs before it, and every reference rewritten after it.
 
-use crate::formula::rows::{Edit, moved_in_formula};
+use crate::filter::Filter;
+use crate::formula::rows::{Edit, moved_in_formula, range};
 use crate::*;
 
 impl App {
     /// `count` empty rows before row `at` of `sheet`, everything below moved down with its row
     /// and every reference to it, on any sheet or in a name, following. One undo step, recalculated.
-    /// A sheet holding a merge, a checkbox, a conditional format, a filter or a chart is refused.
+    /// A sheet holding a merge, a checkbox, a conditional format or a chart is refused.
     pub fn insert_rows(&self, sheet: usize, at: u32, count: u32) -> Result<()> {
         self.mutate(|state| {
             let s = movable(&state.doc, sheet)?;
@@ -146,6 +147,16 @@ fn moved(state: &mut State, sheet: usize, structural: Vec<Action>, edit: Edit) -
                 });
             }
         }
+    }
+    if let Some(filter) = doc.sheets[sheet].filter() {
+        let filter = range(filter.start.row, filter.end.row, edit).map(|(first, last)| {
+            Box::new(Filter {
+                start: Pos::new(first, filter.start.col),
+                end: Pos::new(last, filter.end.col),
+                ..filter.clone()
+            })
+        });
+        rewrites.push(Action::SetFilter { sheet, filter });
     }
     for (name, expression) in &doc.names {
         if let Some(expression) = moved_in_formula(expression, None, &edited, edit) {
