@@ -146,13 +146,53 @@ fn a_filter_moves_like_a_range() {
     assert_eq!(span(&app), Some((p(1, 0), p(12, 1))));
 }
 
+/// A merge moves like a range, except that deleting its first row ends it (measured,
+/// `doc/insert-rows.md` §1).
+#[test]
+fn a_merge_moves_grows_and_shrinks_with_its_rows() {
+    let app = App::new();
+    app.merge(0, p(4, 4), p(5, 5)).unwrap();
+    app.merge(0, p(0, 4), p(1, 4)).unwrap();
+    let merges = |app: &App| app.merges(0).unwrap();
+    app.insert_rows(0, 5, 1).unwrap();
+    assert_eq!(
+        merges(&app),
+        [(p(0, 4), p(1, 4)), (p(4, 4), p(6, 5))],
+        "inside: it grows"
+    );
+    app.insert_rows(0, 2, 2).unwrap();
+    assert_eq!(
+        merges(&app),
+        [(p(0, 4), p(1, 4)), (p(6, 4), p(8, 5))],
+        "below the other: it moves"
+    );
+    app.delete_rows(0, 8, 1).unwrap();
+    assert_eq!(
+        merges(&app),
+        [(p(0, 4), p(1, 4)), (p(6, 4), p(7, 5))],
+        "its last row: it shrinks"
+    );
+    app.delete_rows(0, 6, 1).unwrap();
+    assert_eq!(merges(&app), [(p(0, 4), p(1, 4))], "its first row: it ends");
+    assert!(app.undo());
+    assert_eq!(merges(&app), [(p(0, 4), p(1, 4)), (p(6, 4), p(7, 5))]);
+}
+
 /// What a later layer carries is refused by name rather than left behind.
 #[test]
-fn a_sheet_with_a_merge_is_refused_for_now() {
+fn a_sheet_with_a_conditional_format_is_refused_for_now() {
     let app = sample();
-    app.merge(0, p(20, 0), p(20, 1)).unwrap();
+    let style = grind_sheet::style::CellStyle::default();
+    app.add_rule(
+        0,
+        grind_sheet::rule::Rule::over(p(20, 0), p(20, 1), "[.A21]>0", style),
+    )
+    .unwrap();
     let refused = app.insert_rows(0, 4, 1).unwrap_err();
-    assert!(refused.to_string().contains("merge"), "{refused}");
+    assert!(
+        refused.to_string().contains("conditional format"),
+        "{refused}"
+    );
     assert_eq!(
         value(&app, 0, p(4, 0)),
         CellValue::Number(5.0),

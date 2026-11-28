@@ -49,6 +49,14 @@ The rule, one end of a reference at a time, absolute or not:
 - A whole-column reference (`A:A`) has no row and never moves. A reference to another sheet
   moves only when that sheet is the one edited.
 
+Things that span rows follow the same rule, measured the same way:
+
+- **A filter's range** grows over rows inserted inside it (not just below it), shrinks with rows
+  deleted from it, and goes with the last of them.
+- **A merge** grows over rows inserted inside it and shrinks with rows deleted from it, one row
+  wide if need be — except that deleting its **first** row ends it, and the cell that was
+  covered below shows.
+
 LibreOffice keeps the column of a deleted reference (`=A#REF!`); here the whole reference is
 `#REF!`, which evaluates the same. The formulas inside the deleted rows go with them.
 
@@ -69,8 +77,6 @@ LibreOffice keeps the column of a deleted reference (`=A#REF!`); here the whole 
 
 1. Values, formulas, formats, styles, row heights and hidden rows; references in formulas and
    names — built. A sheet holding what a later layer moves is refused by name.
-2. The filter — built: its range moves by §1's rule (measured the same way: it grows over rows
-   inserted inside it, not just below it, and goes with the last of its rows). Then merges,
-   checkboxes, conditional formats and charts.
+2. The filter and merges — built. Then checkboxes, conditional formats and charts, each by §1.
 3. Columns, the same way.
 4. The CLI (`grind sheet insert-rows`, `delete-rows`, …) and every window.

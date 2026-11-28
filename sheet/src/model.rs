@@ -674,9 +674,7 @@ impl Sheet {
     /// everything the sheet holds.
     #[must_use]
     pub fn moves_by_row(&self) -> Option<&'static str> {
-        if self.merges().next().is_some() {
-            Some("a merge")
-        } else if self.checkboxes.keys().next().is_some() {
+        if self.checkboxes.keys().next().is_some() {
             Some("a checkbox")
         } else if !self.rules.is_empty() {
             Some("a conditional format")

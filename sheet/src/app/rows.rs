@@ -7,12 +7,13 @@
 
 use crate::filter::Filter;
 use crate::formula::rows::{Edit, moved_in_formula, range};
+use crate::model::Span;
 use crate::*;
 
 impl App {
     /// `count` empty rows before row `at` of `sheet`, everything below moved down with its row
     /// and every reference to it, on any sheet or in a name, following. One undo step, recalculated.
-    /// A sheet holding a merge, a checkbox, a conditional format or a chart is refused.
+    /// A sheet holding a checkbox, a conditional format or a chart is refused.
     pub fn insert_rows(&self, sheet: usize, at: u32, count: u32) -> Result<()> {
         self.mutate(|state| {
             let s = movable(&state.doc, sheet)?;
@@ -120,16 +121,60 @@ fn movable(doc: &Document, sheet: usize) -> Result<&Sheet> {
     }
 }
 
+fn doc_merges(doc: &Document, sheet: usize) -> Vec<(Pos, Span)> {
+    doc.sheet(sheet).map_or_default(|s| s.merges().collect())
+}
+
 /// Apply `structural`, then rewrite every reference to `sheet` for `edit`, then recalculate: one
 /// undo entry.
-fn moved(state: &mut State, sheet: usize, structural: Vec<Action>, edit: Edit) -> Result<()> {
+fn moved(state: &mut State, sheet: usize, mut structural: Vec<Action>, edit: Edit) -> Result<()> {
+    // Every merge the edit reaches is taken off before the rows move and put back after, moved by
+    // the reference rule — except one whose first row is deleted, which ends there.
+    let (at, first_gone) = match edit {
+        Edit::Insert { at, .. } => (at, None),
+        Edit::Delete { at, count } => (at, Some(at..at.saturating_add(count))),
+    };
+    let mut merged = Vec::new();
+    for (anchor, span) in doc_merges(&state.doc, sheet) {
+        let end = span.end(anchor);
+        if end.row < at {
+            continue;
+        }
+        structural.insert(
+            0,
+            Action::SetMerge {
+                sheet,
+                anchor,
+                span: None,
+            },
+        );
+        if first_gone
+            .as_ref()
+            .is_some_and(|gone| gone.contains(&anchor.row))
+        {
+            continue;
+        }
+        if let Some((first, last)) = range(anchor.row, end.row, edit) {
+            let span = Span {
+                cols: span.cols,
+                rows: last - first + 1,
+            };
+            if span.cols > 1 || span.rows > 1 {
+                merged.push(Action::SetMerge {
+                    sheet,
+                    anchor: Pos::new(first, anchor.col),
+                    span: Some(span),
+                });
+            }
+        }
+    }
     let inverse = state
         .doc
         .apply(Action::Batch(structural))
         .ok_or(Error::NoSuchSheet(sheet))?;
     let doc = &state.doc;
     let edited = doc.sheets[sheet].name.clone();
-    let mut rewrites = Vec::new();
+    let mut rewrites = merged;
     for (index, s) in doc.sheets.iter().enumerate() {
         for (pos, text) in s.formulas() {
             if let Some(formula) = moved_in_formula(text, Some(&s.name), &edited, edit) {
