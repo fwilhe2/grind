@@ -225,6 +225,27 @@ impl Grid {
         }
     }
 
+    /// As many empty rows as are selected, above the selection (`App::insert_rows`), or the selected
+    /// rows taken away (`App::delete_rows`); a sheet the core refuses says why.
+    pub fn insert_or_delete_rows(&self, insert: bool) {
+        let imp = self.imp();
+        let Some(app) = imp.app.borrow().clone() else {
+            return;
+        };
+        let sheet = imp.sheet.get();
+        let (start, end) = imp.selection.get().rect();
+        let count = end.row - start.row + 1;
+        let done = if insert {
+            app.insert_rows(sheet, start.row, count)
+        } else {
+            app.delete_rows(sheet, start.row, count)
+        };
+        match done {
+            Ok(()) => self.queue_draw(),
+            Err(e) => imp.notice(Notice::Refused(e.to_string())),
+        }
+    }
+
     /// Select the used extent — Ctrl+A's twin, `grind_sheet::nav::all`: the active cell stays
     /// at A1, so the view goes home rather than to the far corner.
     pub fn select_all(&self) {
@@ -642,6 +663,11 @@ pub fn cell_menu_model() -> gio::Menu {
     edits.append(Some("Fill Down"), Some("win.fill-down"));
     edits.append(Some("Fill Right"), Some("win.fill-right"));
     model.append_section(None, &edits);
+
+    let rows = gio::Menu::new();
+    rows.append(Some("Insert Rows Above"), Some("win.insert-rows"));
+    rows.append(Some("Delete Rows"), Some("win.delete-rows"));
+    model.append_section(None, &rows);
 
     let range = gio::Menu::new();
     range.append(Some("Merge Cells"), Some("win.merge"));
