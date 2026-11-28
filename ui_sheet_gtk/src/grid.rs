@@ -235,20 +235,21 @@ impl Grid {
         }
     }
 
-    /// As many empty rows as are selected, above the selection (`App::insert_rows`), or the selected
-    /// rows taken away (`App::delete_rows`); a sheet the core refuses says why.
-    pub fn insert_or_delete_rows(&self, insert: bool) {
+    /// As many empty rows (or with `cols`, columns) as are selected, before the selection
+    /// (`App::insert_rows`), or the selected ones taken away (`App::delete_rows`); a sheet the
+    /// core refuses says why.
+    pub fn insert_or_delete(&self, cols: bool, insert: bool) {
         let imp = self.imp();
         let Some(app) = imp.app.borrow().clone() else {
             return;
         };
         let sheet = imp.sheet.get();
         let (start, end) = imp.selection.get().rect();
-        let count = end.row - start.row + 1;
-        let done = if insert {
-            app.insert_rows(sheet, start.row, count)
-        } else {
-            app.delete_rows(sheet, start.row, count)
+        let done = match (cols, insert) {
+            (false, true) => app.insert_rows(sheet, start.row, end.row - start.row + 1),
+            (false, false) => app.delete_rows(sheet, start.row, end.row - start.row + 1),
+            (true, true) => app.insert_cols(sheet, start.col, end.col - start.col + 1),
+            (true, false) => app.delete_cols(sheet, start.col, end.col - start.col + 1),
         };
         match done {
             Ok(()) => self.queue_draw(),
@@ -677,6 +678,8 @@ pub fn cell_menu_model() -> gio::Menu {
     let rows = gio::Menu::new();
     rows.append(Some("Insert Rows Above"), Some("win.insert-rows"));
     rows.append(Some("Delete Rows"), Some("win.delete-rows"));
+    rows.append(Some("Insert Columns Left"), Some("win.insert-cols"));
+    rows.append(Some("Delete Columns"), Some("win.delete-cols"));
     model.append_section(None, &rows);
 
     let range = gio::Menu::new();

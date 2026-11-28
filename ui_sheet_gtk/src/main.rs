@@ -2753,10 +2753,22 @@ fn actions() -> Vec<Verb> {
             |ui| ui.grid.select_all(),
         ),
         verb("insert-rows", &[], "Insert Rows Above", "Selection", |ui| {
-            ui.grid.insert_or_delete_rows(true);
+            ui.grid.insert_or_delete(false, true);
         }),
         verb("delete-rows", &[], "Delete Rows", "Selection", |ui| {
-            ui.grid.insert_or_delete_rows(false);
+            ui.grid.insert_or_delete(false, false);
+        }),
+        verb(
+            "insert-cols",
+            &[],
+            "Insert Columns Left",
+            "Selection",
+            |ui| {
+                ui.grid.insert_or_delete(true, true);
+            },
+        ),
+        verb("delete-cols", &[], "Delete Columns", "Selection", |ui| {
+            ui.grid.insert_or_delete(true, false);
         }),
         verb("fill-down", &[], "Fill Down", "Selection", |ui| {
             ui.grid.fill(keymap::Dir::Down);

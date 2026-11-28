@@ -15,8 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- `grind sheet insert-cols` and `delete-cols` do the same for columns, a filter's fields
-  staying on the columns they name.
+- *Insert Columns Left* and *Delete Columns* in the GNOME window, and `grind sheet
+  insert-cols` and `delete-cols`, do the same for columns, a filter's fields staying on the
+  columns they name.
 - *Insert Rows Above* and *Delete Rows* in the GNOME window's cell menu, `:insert-rows` and
   `:delete-rows` in the terminal, the browser's palette, the Windows Sheet menu, the Mac's Edit menu, and `grind sheet insert-rows` and `delete-rows` make room in a table or take rows out of it,
   with every formula and name still reading the same cells; a range grows over new rows, and
