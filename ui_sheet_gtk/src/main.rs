@@ -46,6 +46,7 @@ use libadwaita as adw;
 use libadwaita::gtk;
 use libadwaita::prelude::*;
 
+use grind_sheet::clip::Operation;
 use grind_sheet::{App, DocumentKind, Form, Observer, RecalcMode, a1, csv};
 use gtk::{gio, glib};
 
@@ -2708,6 +2709,30 @@ fn actions() -> Vec<Verb> {
             "Selection",
             |ui| ui.grid.paste(true),
         ),
+        verb("paste-add", &[], "Paste Adding", "Selection", |ui| {
+            ui.grid.paste_operation(Operation::Add);
+        }),
+        verb(
+            "paste-subtract",
+            &[],
+            "Paste Subtracting",
+            "Selection",
+            |ui| {
+                ui.grid.paste_operation(Operation::Subtract);
+            },
+        ),
+        verb(
+            "paste-multiply",
+            &[],
+            "Paste Multiplying",
+            "Selection",
+            |ui| {
+                ui.grid.paste_operation(Operation::Multiply);
+            },
+        ),
+        verb("paste-divide", &[], "Paste Dividing", "Selection", |ui| {
+            ui.grid.paste_operation(Operation::Divide);
+        }),
         verb("copy-value", &[], "Copy Value", "Selection", |ui| {
             ui.grid.copy_value();
         }),

@@ -192,6 +192,12 @@ impl Grid {
         self.imp().paste(transpose);
     }
 
+    /// Paste Special's Add, Subtract, Multiply or Divide over the selection
+    /// (`App::paste_operation`).
+    pub fn paste_operation(&self, operation: grind_sheet::clip::Operation) {
+        self.imp().paste_operation(operation);
+    }
+
     /// Clear what is selected — Delete's twin, one undo step (`App::clear_range`).
     pub fn clear(&self) {
         self.imp().clear();
@@ -622,7 +628,13 @@ pub fn cell_menu_model() -> gio::Menu {
     clipboard.append(Some("Copy"), Some("win.copy"));
     clipboard.append(Some("Copy Value"), Some("win.copy-value"));
     clipboard.append(Some("Paste"), Some("win.paste"));
-    clipboard.append(Some("Paste Transposed"), Some("win.paste-transposed"));
+    let special = gio::Menu::new();
+    special.append(Some("Transposed"), Some("win.paste-transposed"));
+    special.append(Some("Adding"), Some("win.paste-add"));
+    special.append(Some("Subtracting"), Some("win.paste-subtract"));
+    special.append(Some("Multiplying"), Some("win.paste-multiply"));
+    special.append(Some("Dividing"), Some("win.paste-divide"));
+    clipboard.append_submenu(Some("Paste Special"), &special);
     model.append_section(None, &clipboard);
 
     let edits = gio::Menu::new();
@@ -2659,6 +2671,45 @@ mod imp {
         /// Read the clipboard and fill from the selection's top-left corner — asynchronously,
         /// since another process may own the data. Every cell goes through the typing rule in one
         /// `Action::Batch`, so a paste is one undo step.
+        /// [`super::SheetGrid::paste_operation`]: the clipboard read as [`Self::paste`] reads
+        /// it, then combined with the cells under it, a whole row or column cut to the part in
+        /// use.
+        pub fn paste_operation(&self, operation: grind_sheet::clip::Operation) {
+            self.obj().clipboard().read_text_async(
+                gtk::gio::Cancellable::NONE,
+                glib::clone!(
+                    #[weak(rename_to = grid)]
+                    self.obj(),
+                    move |result| {
+                        let Ok(Some(text)) = result else { return };
+                        let rows = grind_sheet::clip::parse_rows(&text);
+                        let imp = grid.imp();
+                        let app = imp.app.borrow().clone();
+                        let Some(app) = app else { return };
+                        let sheet = imp.sheet.get();
+                        let used = app.used_extent(sheet).unwrap_or((0, 0));
+                        let (start, end) = nav::target(imp.selection.get(), used);
+                        match app.paste_operation(
+                            sheet,
+                            start,
+                            end,
+                            &rows,
+                            operation,
+                            RecalcMode::Document,
+                        ) {
+                            Ok(outcome) => {
+                                if let Some(recalc) = outcome.recalc.filter(|r| r.spoiled > 0) {
+                                    imp.notice(Notice::RecalcSkipped(recalc.spoiled));
+                                }
+                            }
+                            Err(e) => imp.notice(Notice::Refused(e.to_string())),
+                        }
+                        grid.queue_draw();
+                    }
+                ),
+            );
+        }
+
         pub fn paste(&self, transpose: bool) {
             let (start, _) = self.selection.get().rect();
             self.obj().clipboard().read_text_async(
