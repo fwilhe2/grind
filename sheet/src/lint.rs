@@ -93,6 +93,14 @@ pub const HARD_CODED_INPUT: Rule = Rule {
     what: "a number in a formula that a named cell holds",
 };
 
+/// A text cell that is a number with its unit or currency beside it (`500 USD`, `€12`, `3 kg`)
+/// among numbers in its column: arithmetic over the column skips it, since it is text.
+pub const NUMBER_WITH_UNIT: Rule = Rule {
+    id: "number-with-unit",
+    severity: Severity::Warning,
+    what: "a number written with its unit, as text, among numbers",
+};
+
 /// A computed cell nothing reads, beside a formula that is not its fill — the calculation went
 /// on without it. A hint, off unless asked for: a row of independent results is ordinary too.
 pub const UNREAD_RESULT: Rule = Rule {
@@ -128,7 +136,7 @@ pub const MISSPELT: Rule = Rule {
 };
 
 /// Every rule this application has, in the order `grind sheet lint --rules` prints them.
-pub const RULES: [Rule; 11] = [
+pub const RULES: [Rule; 12] = [
     STALE_VALUE,
     UNREADABLE_FORMULA,
     MISSING_SHEET,
@@ -136,6 +144,7 @@ pub const RULES: [Rule; 11] = [
     INCONSISTENT_FORMULA,
     SHORT_RANGE,
     HARD_CODED_INPUT,
+    NUMBER_WITH_UNIT,
     UNREAD_RESULT,
     OFF_PALETTE,
     UNSPELLABLE,
@@ -173,6 +182,9 @@ pub fn lint_with(doc: &Document, options: &Options, lexicon: Option<&dyn Lexicon
     }
     if options.wants(&HARD_CODED_INPUT) {
         hard_coded_inputs(doc, &mut report);
+    }
+    if options.wants(&NUMBER_WITH_UNIT) {
+        numbers_with_units(doc, &mut report);
     }
     if options.wants(&UNREAD_RESULT) {
         unread_results(doc, &mut report);
@@ -219,6 +231,73 @@ fn stale_values(doc: &Document, report: &mut Report) {
             return;
         }
     }
+}
+
+fn numbers_with_units(doc: &Document, report: &mut Report) {
+    for (index, sheet) in doc.sheets.iter().enumerate() {
+        for (pos, text) in sheet.text_cells() {
+            let Some((number, unit)) = number_and_unit(&text, doc.locale.as_ref()) else {
+                continue;
+            };
+            if numbers_around(sheet, pos) < 2 {
+                continue;
+            }
+            if !report.push(Diagnostic::new(
+                &NUMBER_WITH_UNIT,
+                at(doc, Address::new(index, pos)),
+                format!(
+                    "holds {text:?} as text, so arithmetic over the column skips it; write {number} \
+                     and put {unit} in the heading or the number format"
+                ),
+            )) {
+                return;
+            }
+        }
+    }
+}
+
+/// `text` split into a number the typing rule reads and the unit or currency beside it: letters
+/// after it (`500 USD`, `3kg`), or a currency sign either side (`€12`, `12 €`).
+fn number_and_unit<'t>(
+    text: &'t str,
+    locale: Option<&grind_core::locale::Locale>,
+) -> Option<(&'t str, &'t str)> {
+    const CURRENCY: &[char] = &['$', '€', '£', '¥', '₹', '₽', '₩', '₺', '₪'];
+    let text = text.trim();
+    let unit = |s: &str| {
+        // `2nd` is a rank, not a quantity.
+        let ordinal = ["st", "nd", "rd", "th"].contains(&s);
+        let letters = !s.is_empty()
+            && !ordinal
+            && s.chars().count() <= 6
+            && s.chars().all(char::is_alphabetic);
+        letters || (s.chars().count() == 1 && s.starts_with(CURRENCY))
+    };
+    let number = |s: &str| crate::reading::read(s, locale, false).is_some();
+    if let Some(sign) = text.chars().next().filter(|c| CURRENCY.contains(c)) {
+        let (head, rest) = text.split_at(sign.len_utf8());
+        let rest = rest.trim_start();
+        return number(rest).then_some((rest, head));
+    }
+    let split = text.find(|c: char| c.is_alphabetic() || CURRENCY.contains(&c))?;
+    let (head, tail) = text.split_at(split);
+    let head = head.trim_end();
+    (unit(tail) && number(head)).then_some((head, tail))
+}
+
+/// How many of the two nearest filled cells above `pos` and the two below hold numbers.
+fn numbers_around(sheet: &Sheet, pos: Pos) -> usize {
+    const LOOK: u32 = 50;
+    let nearest = |rows: &mut dyn Iterator<Item = u32>| {
+        rows.map(|row| sheet.get(Pos::new(row, pos.col)))
+            .filter(|value| !value.is_empty())
+            .take(2)
+            .filter(|value| matches!(value, CellValue::Number(_)))
+            .count()
+    };
+    let above = pos.row.saturating_sub(LOOK)..pos.row;
+    let below = pos.row + 1..pos.row.saturating_add(LOOK);
+    nearest(&mut above.rev()) + nearest(&mut below.into_iter())
 }
 
 /// A cell value as a diagnostic spells it — quoted when text, so an empty cell and an empty string
@@ -1243,5 +1322,31 @@ mod tests {
                 rule.id
             );
         }
+    }
+
+    /// `500 USD` among numbers is flagged; a heading, a rank, a code and text among text are not.
+    #[test]
+    fn a_number_written_with_its_unit_among_numbers() {
+        let doc = doc(&[
+            ("A1", "Price"),
+            ("A2", "100"),
+            ("A3", "250"),
+            ("A4", "500 USD"),
+            ("A5", "€12"),
+            ("A6", "75"),
+            ("A7", "2nd"),
+            ("A8", "Q1"),
+            ("B1", "Weight"),
+            ("B2", "3 kg"),
+            ("B3", "light"),
+        ]);
+        let found = found(&doc, &NUMBER_WITH_UNIT);
+        let cells: Vec<&str> = found.iter().map(|(at, _)| at.as_str()).collect();
+        assert_eq!(cells, ["Sheet1.A4", "Sheet1.A5"]);
+        assert!(
+            found[0].1.contains("write 500 and put USD"),
+            "{}",
+            found[0].1
+        );
     }
 }

@@ -88,7 +88,17 @@ impl Grid {
     /// The document changed: repaint, and forget what was measured from it. Every write notifies
     /// the observer, this widget's own included, so this one call covers the shell.
     pub fn invalidate(&self) {
-        self.imp().auto_rows.replace(None);
+        let imp = self.imp();
+        imp.auto_rows.replace(None);
+        // What the selection shows — the formula bar's text, the status bar's sum — reads the
+        // document, which just changed under it. An open edit keeps what is being typed.
+        if !imp.mode.get().is_editing() {
+            imp.refresh_buffer();
+            let selection = imp.selection.get();
+            for hook in imp.on_selection.borrow().iter() {
+                hook(selection);
+            }
+        }
         self.queue_draw();
     }
 
@@ -188,8 +198,14 @@ impl Grid {
         self.imp().copy(cut);
     }
 
-    pub fn paste(&self) {
-        self.imp().paste();
+    pub fn paste(&self, transpose: bool) {
+        self.imp().paste(transpose);
+    }
+
+    /// Paste Special's Add, Subtract, Multiply or Divide over the selection
+    /// (`App::paste_operation`).
+    pub fn paste_operation(&self, operation: grind_sheet::clip::Operation) {
+        self.imp().paste_operation(operation);
     }
 
     /// Clear what is selected — Delete's twin, one undo step (`App::clear_range`).
@@ -216,6 +232,28 @@ impl Grid {
             false => {
                 let _ = app.unmerge(sheet, start, end);
             }
+        }
+    }
+
+    /// As many empty rows (or with `cols`, columns) as are selected, before the selection
+    /// (`App::insert_rows`), or the selected ones taken away (`App::delete_rows`); a sheet the
+    /// core refuses says why.
+    pub fn insert_or_delete(&self, cols: bool, insert: bool) {
+        let imp = self.imp();
+        let Some(app) = imp.app.borrow().clone() else {
+            return;
+        };
+        let sheet = imp.sheet.get();
+        let (start, end) = imp.selection.get().rect();
+        let done = match (cols, insert) {
+            (false, true) => app.insert_rows(sheet, start.row, end.row - start.row + 1),
+            (false, false) => app.delete_rows(sheet, start.row, end.row - start.row + 1),
+            (true, true) => app.insert_cols(sheet, start.col, end.col - start.col + 1),
+            (true, false) => app.delete_cols(sheet, start.col, end.col - start.col + 1),
+        };
+        match done {
+            Ok(()) => self.queue_draw(),
+            Err(e) => imp.notice(Notice::Refused(e.to_string())),
         }
     }
 
@@ -622,6 +660,13 @@ pub fn cell_menu_model() -> gio::Menu {
     clipboard.append(Some("Copy"), Some("win.copy"));
     clipboard.append(Some("Copy Value"), Some("win.copy-value"));
     clipboard.append(Some("Paste"), Some("win.paste"));
+    let special = gio::Menu::new();
+    special.append(Some("Transposed"), Some("win.paste-transposed"));
+    special.append(Some("Adding"), Some("win.paste-add"));
+    special.append(Some("Subtracting"), Some("win.paste-subtract"));
+    special.append(Some("Multiplying"), Some("win.paste-multiply"));
+    special.append(Some("Dividing"), Some("win.paste-divide"));
+    clipboard.append_submenu(Some("Paste Special"), &special);
     model.append_section(None, &clipboard);
 
     let edits = gio::Menu::new();
@@ -629,6 +674,13 @@ pub fn cell_menu_model() -> gio::Menu {
     edits.append(Some("Fill Down"), Some("win.fill-down"));
     edits.append(Some("Fill Right"), Some("win.fill-right"));
     model.append_section(None, &edits);
+
+    let rows = gio::Menu::new();
+    rows.append(Some("Insert Rows Above"), Some("win.insert-rows"));
+    rows.append(Some("Delete Rows"), Some("win.delete-rows"));
+    rows.append(Some("Insert Columns Left"), Some("win.insert-cols"));
+    rows.append(Some("Delete Columns"), Some("win.delete-cols"));
+    model.append_section(None, &rows);
 
     let range = gio::Menu::new();
     range.append(Some("Merge Cells"), Some("win.merge"));
@@ -696,6 +748,7 @@ mod imp {
 
     use grind_sheet::RecalcMode;
     use grind_sheet::formula::display;
+    use grind_sheet::nav;
     use grind_sheet::style;
 
     use crate::geom::{Hit, Rect};
@@ -850,7 +903,7 @@ mod imp {
         pub chart_drag_rect: Cell<Option<Rect>>,
         /// Whether the drag in progress started on the fill handle.
         pub filling: Cell<bool>,
-        /// Where that drag is pointing ([`keymap::fill_target`]), painted as an outline
+        /// Where that drag is pointing ([`nav::fill_target`]), painted as an outline
         /// until the pointer is released and it becomes the fill.
         pub fill_to: Cell<Option<(Dir, u32)>>,
         pub on_selection: RefCell<Vec<SelectionHook>>,
@@ -1299,6 +1352,16 @@ mod imp {
                     // has, and the reason the cell editor never opens underneath it.
                     if let Some((index, _, _)) = grid.imp().chart_hit(x, y) {
                         grid.imp().notice(Notice::EditChart(index));
+                        return;
+                    }
+                    let (_, corner) = grid.imp().selection.get().rect();
+                    if grid
+                        .imp()
+                        .geom()
+                        .fill_handle(corner.row, corner.col)
+                        .contains(x, y)
+                    {
+                        grid.imp().fill_down_beside();
                         return;
                     }
                     // On a boundary the second click is a fit, not an edit — the boundary is
@@ -2220,7 +2283,7 @@ mod imp {
                     return glib::Propagation::Stop;
                 }
                 Action::Paste => {
-                    self.paste();
+                    self.paste(false);
                     return glib::Propagation::Stop;
                 }
                 Action::CopyValue => {
@@ -2520,7 +2583,7 @@ mod imp {
 
         /// Put the active cell's editable text in the shared buffer — what the formula bar
         /// shows, and what F2 starts from.
-        fn refresh_buffer(&self) {
+        pub(super) fn refresh_buffer(&self) {
             let app = self.app.borrow().clone();
             let text = app
                 .and_then(|app| {
@@ -2631,10 +2694,8 @@ mod imp {
             self.obj().queue_draw();
         }
 
-        /// The end of a fill-handle drag: the selection replicated into the cells dragged over,
-        /// and grown to cover them — the only fill that goes up or left. The source is the edge
-        /// facing the drag, each line its own, with [`Self::fill`]'s one-undo-entry-per-line
-        /// ceiling.
+        /// The end of a fill-handle drag: the selection extended into the cells dragged over
+        /// (`App::extend`), a series where it defines one, and grown to cover them.
         fn commit_fill(&self) {
             self.filling.set(false);
             let Some((dir, line)) = self.fill_to.take() else {
@@ -2643,32 +2704,12 @@ mod imp {
             let app = self.app.borrow().clone();
             let Some(app) = app else { return };
             let (start, end) = self.selection.get().rect();
-            let sheet = self.sheet.get();
-            let fill = |source: Pos, from: Pos, to: Pos| {
-                let _ = app.fill(sheet, source, from, to, RecalcMode::Document);
+            let (a, b) = nav::fill_rect(start, end, dir, line);
+            let to = match dir {
+                Dir::Down | Dir::Right => b,
+                Dir::Up | Dir::Left => a,
             };
-            match dir {
-                Dir::Down | Dir::Up => {
-                    let (src, from, to) = match dir {
-                        // `line < start.row` here, so the subtraction cannot wrap.
-                        Dir::Up => (start.row, line, start.row - 1),
-                        _ => (end.row, end.row + 1, line),
-                    };
-                    for col in start.col..=end.col {
-                        fill(Pos::new(src, col), Pos::new(from, col), Pos::new(to, col));
-                    }
-                }
-                Dir::Right | Dir::Left => {
-                    let (src, from, to) = match dir {
-                        Dir::Left => (start.col, line, start.col - 1),
-                        _ => (end.col, end.col + 1, line),
-                    };
-                    for row in start.row..=end.row {
-                        fill(Pos::new(row, src), Pos::new(row, from), Pos::new(row, to));
-                    }
-                }
-            }
-            let (a, b) = keymap::fill_rect(start, end, dir, line);
+            let _ = app.extend(self.sheet.get(), start, end, to, RecalcMode::Document);
             self.set_selection(Selection {
                 anchor: a,
                 active: b,
@@ -2676,10 +2717,68 @@ mod imp {
             self.obj().queue_draw();
         }
 
+        /// A double-click on the fill handle: the selection extended down as far as the filled
+        /// column beside it goes (`nav::fill_down_to`), as a drag there would.
+        pub fn fill_down_beside(&self) {
+            let app = self.app.borrow().clone();
+            let Some(app) = app else { return };
+            let sheet = self.sheet.get();
+            let (start, end) = self.selection.get().rect();
+            let (rows, _) = app.used_extent(sheet).unwrap_or((0, 0));
+            let Some(to) = nav::fill_down_to(start, end, rows, nav::occupied(&app, sheet)) else {
+                return;
+            };
+            let _ = app.extend(sheet, start, end, to, RecalcMode::Document);
+            self.set_selection(Selection {
+                anchor: start,
+                active: Pos::new(to.row, end.col),
+            });
+            self.obj().queue_draw();
+        }
+
         /// Read the clipboard and fill from the selection's top-left corner — asynchronously,
         /// since another process may own the data. Every cell goes through the typing rule in one
         /// `Action::Batch`, so a paste is one undo step.
-        pub fn paste(&self) {
+        /// [`super::Grid::paste_operation`]: the clipboard read as [`Self::paste`] reads
+        /// it, then combined with the cells under it, a whole row or column cut to the part in
+        /// use.
+        pub fn paste_operation(&self, operation: grind_sheet::clip::Operation) {
+            self.obj().clipboard().read_text_async(
+                gtk::gio::Cancellable::NONE,
+                glib::clone!(
+                    #[weak(rename_to = grid)]
+                    self.obj(),
+                    move |result| {
+                        let Ok(Some(text)) = result else { return };
+                        let rows = grind_sheet::clip::parse_rows(&text);
+                        let imp = grid.imp();
+                        let app = imp.app.borrow().clone();
+                        let Some(app) = app else { return };
+                        let sheet = imp.sheet.get();
+                        let used = app.used_extent(sheet).unwrap_or((0, 0));
+                        let (start, end) = nav::target(imp.selection.get(), used);
+                        match app.paste_operation(
+                            sheet,
+                            start,
+                            end,
+                            &rows,
+                            operation,
+                            RecalcMode::Document,
+                        ) {
+                            Ok(outcome) => {
+                                if let Some(recalc) = outcome.recalc.filter(|r| r.spoiled > 0) {
+                                    imp.notice(Notice::RecalcSkipped(recalc.spoiled));
+                                }
+                            }
+                            Err(e) => imp.notice(Notice::Refused(e.to_string())),
+                        }
+                        grid.queue_draw();
+                    }
+                ),
+            );
+        }
+
+        pub fn paste(&self, transpose: bool) {
             let (start, _) = self.selection.get().rect();
             self.obj().clipboard().read_text_async(
                 gtk::gio::Cancellable::NONE,
@@ -2690,7 +2789,10 @@ mod imp {
                         let Ok(Some(text)) = result else { return };
                         // Display form back to canonical, cell by cell — the same step
                         // `commit` takes for a single cell (`grind_sheet::clip`).
-                        let rows = grind_sheet::clip::parse_rows(&text);
+                        let mut rows = grind_sheet::clip::parse_rows(&text);
+                        if transpose {
+                            rows = grind_sheet::clip::transpose(&rows);
+                        }
                         let imp = grid.imp();
                         let app = imp.app.borrow().clone();
                         let Some(app) = app else { return };
@@ -3588,7 +3690,7 @@ mod imp {
                 let (start, end) = self.selection.get().rect();
                 if let Hit::Cell { row, col } = self.geom().hit(x, y) {
                     self.fill_to
-                        .set(keymap::fill_target(start, end, Pos::new(row, col)));
+                        .set(nav::fill_target(start, end, Pos::new(row, col)));
                     self.obj().queue_draw();
                 }
                 return;
@@ -4040,7 +4142,7 @@ mod imp {
             }
             let (start, end) = f.selection.rect();
             if let Some((dir, line)) = self.fill_to.get() {
-                let (a, b) = keymap::fill_rect(start, end, dir, line);
+                let (a, b) = nav::fill_rect(start, end, dir, line);
                 let top_left = f.geom.cell_rect(a.row, a.col);
                 let bottom_right = f.geom.cell_rect(b.row, b.col);
                 outline(

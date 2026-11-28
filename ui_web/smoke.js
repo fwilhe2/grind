@@ -727,6 +727,43 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   check("and down", shown(), "14");
 
+  // F4 cycles the `$` markers of the reference at the caret (`assist::cycle_absolute`).
+  type("=A1+B2");
+  byId("formula").setSelectionRange(6, 6);
+  const f4 = () =>
+    byId("formula").dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key: "F4", bubbles: true, cancelable: true })
+    );
+  f4();
+  check("F4 makes the reference at the caret absolute", byId("formula").value, "=A1+$B$2");
+  f4();
+  check("and then fixes only its row", byId("formula").value, "=A1+B$2");
+  press("Escape");
+  await frame();
+
+  // Insert rows above the active cell, and take them away again (`App::insert_rows`).
+  await enter("41");
+  press("ArrowUp");
+  await frame();
+  await command("Insert rows above");
+  check("a row inserted above pushes the cell down", shown(), "");
+  press("ArrowDown");
+  await frame();
+  check("to the row below", shown(), "41");
+  press("ArrowUp");
+  await frame();
+  await command("Delete rows");
+  check("and deleting the empty row brings it back up", shown(), "41");
+  await command("Insert columns left");
+  check("a column inserted to the left pushes the cell right", shown(), "");
+  press("ArrowRight");
+  await frame();
+  check("into the next column", shown(), "41");
+  press("ArrowLeft");
+  await frame();
+  await command("Delete columns");
+  check("and deleting the empty column brings it back", shown(), "41");
+
   // --- charts ---------------------------------------------------------------
   //
   // Drawn as SVG from the same `ChartData` and the same scale the GTK shell uses.

@@ -46,6 +46,7 @@ use libadwaita as adw;
 use libadwaita::gtk;
 use libadwaita::prelude::*;
 
+use grind_sheet::clip::Operation;
 use grind_sheet::{App, DocumentKind, Form, Observer, RecalcMode, a1, csv};
 use gtk::{gio, glib};
 
@@ -2698,7 +2699,40 @@ fn actions() -> Vec<Verb> {
         // `win.` actions so the context menu and the palette reach them.
         verb("copy", &[], "Copy", "Selection", |ui| ui.grid.copy(false)),
         verb("cut", &[], "Cut", "Selection", |ui| ui.grid.copy(true)),
-        verb("paste", &[], "Paste", "Selection", |ui| ui.grid.paste()),
+        verb("paste", &[], "Paste", "Selection", |ui| {
+            ui.grid.paste(false);
+        }),
+        verb(
+            "paste-transposed",
+            &[],
+            "Paste Transposed",
+            "Selection",
+            |ui| ui.grid.paste(true),
+        ),
+        verb("paste-add", &[], "Paste Adding", "Selection", |ui| {
+            ui.grid.paste_operation(Operation::Add);
+        }),
+        verb(
+            "paste-subtract",
+            &[],
+            "Paste Subtracting",
+            "Selection",
+            |ui| {
+                ui.grid.paste_operation(Operation::Subtract);
+            },
+        ),
+        verb(
+            "paste-multiply",
+            &[],
+            "Paste Multiplying",
+            "Selection",
+            |ui| {
+                ui.grid.paste_operation(Operation::Multiply);
+            },
+        ),
+        verb("paste-divide", &[], "Paste Dividing", "Selection", |ui| {
+            ui.grid.paste_operation(Operation::Divide);
+        }),
         verb("copy-value", &[], "Copy Value", "Selection", |ui| {
             ui.grid.copy_value();
         }),
@@ -2718,6 +2752,24 @@ fn actions() -> Vec<Verb> {
             "Selection",
             |ui| ui.grid.select_all(),
         ),
+        verb("insert-rows", &[], "Insert Rows Above", "Selection", |ui| {
+            ui.grid.insert_or_delete(false, true);
+        }),
+        verb("delete-rows", &[], "Delete Rows", "Selection", |ui| {
+            ui.grid.insert_or_delete(false, false);
+        }),
+        verb(
+            "insert-cols",
+            &[],
+            "Insert Columns Left",
+            "Selection",
+            |ui| {
+                ui.grid.insert_or_delete(true, true);
+            },
+        ),
+        verb("delete-cols", &[], "Delete Columns", "Selection", |ui| {
+            ui.grid.insert_or_delete(true, false);
+        }),
         verb("fill-down", &[], "Fill Down", "Selection", |ui| {
             ui.grid.fill(keymap::Dir::Down);
         }),

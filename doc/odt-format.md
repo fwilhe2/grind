@@ -1239,6 +1239,34 @@ oracle turned out to be unable to answer the font questions (fact 4).
    12 pt made each 0.796. The model keeps no formatting on a tab or a field kept as its text,
    so either takes the nearest text run's look, the one after it first: the tab opens the span
    the text after it is in, as this one does.
+75. **Keeping with a paragraph that starts a page anyway keeps nothing** — `MEASURED`
+   (2026-11-28, 26.8.3.1). An A4 page of 20 pt lines filled to one line short, then a paragraph
+   with `fo:keep-with-next="always"` on that last line, then one more. With nothing else said,
+   both go to page 2. When the last one has `fo:break-before="page"`, or a
+   `style:master-page-name` of its own, or the kept one has `fo:break-after="page"`, the kept
+   paragraph stays on page 1 and the document has two pages, not three: it would be on a
+   page without its next one either way. The Legislation Act 2003 compilation on
+   legislation.gov.au, three empty kept `Header` paragraphs before a new section's table of
+   contents, is where it showed — a page with nothing on it.
+76. **A hanging first line tabs to the paragraph's edge** — `MEASURED` (2026-11-28, 26.8.3.1,
+   Liberation Serif 10 pt, `fo:margin-left="3cm" fo:text-indent="-1cm"`, so the first line
+   starts at −1 cm and the others at 0, read back with `pdftotext -bbox`). `N<tab>W<tab>33`
+   with one dotted right stop at 12 cm puts `W` at 0 and `33` against 12 cm; with a left stop of
+   its own at −0.5 cm, `W` at −0.5; with one at +1 cm, `W` at 0 still. So left of the edge the
+   edge is a left stop, in order with the paragraph's own. A table of contents in Word's shape
+   is made of this — a section number hanging out, a tab, the entry's text at the edge where
+   its later lines start, and a dotted tab to the page number: the Legislation Act 2003
+   compilation's `toc 5` entries.
+77. **A header's or footer's table is a table** — `MEASURED` (2026-11-28, 26.8.3.1, Liberation
+   Serif 12 pt, A4 with 2 cm margins, a footer of one unstyled table, read back with
+   `pdftotext -bbox`). Three equal columns of two rows put `20 Title R1` at 56.8, 217.4 and
+   378.1 pt and `Left Mid Right` under them at the same x, 13.8 pt lower; five columns with
+   `Title` spanning three of them put it at 153.2 and `R1`, after the covered cells, at 442.2.
+   So the cells go where a body table's do — the columns' stated widths scaled to the table's
+   width, a merged cell across what it spans, the padding inside — and a row is as tall as its
+   tallest cell. The Legislation Act 2003 compilation's footer is such a table, two rows of
+   page number, title and dates; set one cell under another it took twice its height from the
+   body on every page. Not drawn here yet: a header table's borders and fills.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

@@ -47,6 +47,8 @@ pub struct Launch {
     tape: RefCell<Option<Retained<NSWindow>>>,
 }
 
+// SAFETY: `NSObject` is the real superclass, each `#[unsafe(method)]` below has the Rust types of
+// its selector's Objective-C signature, and each delegate method is the protocol's own.
 define_class!(
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
@@ -265,6 +267,10 @@ impl Delegate {
             | Command::Evaluate
             | Command::FillAcross
             | Command::Merge(_)
+            | Command::InsertRows
+            | Command::DeleteRows
+            | Command::InsertCols
+            | Command::DeleteCols
             | Command::Calculations
             | Command::DocumentLocale
             | Command::AddRule

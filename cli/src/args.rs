@@ -497,6 +497,15 @@ pub(crate) enum Style {
 }
 
 /// `fo:text-align` in the words a person uses; ODF's own values are `start` and `end`.
+/// What `sheet paste --op` does with each pasted number and the cell under it.
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub(crate) enum PasteOp {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+}
+
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub(crate) enum Align {
     Left,
@@ -1368,15 +1377,24 @@ pub(crate) enum Command {
     /// Fill a rectangle from tab-separated rows
     ///
     /// Each cell is read the way `set` reads its value, a formula in OpenFormula syntax (below).
-    /// "-" reads the rows from stdin.
+    /// "-" reads the rows from stdin. With --op the pasted numbers are combined with the cells
+    /// under them instead, as Paste Special does: `paste book.ods B2:B20 1.05 --op multiply`
+    /// raises every price by five per cent. A formula becomes =(…)*1.05; text and empty cells
+    /// are left alone. The rows repeat across a range given as the anchor.
     #[command(after_long_help = FORMULA_SYNTAX)]
     Paste {
         file: PathBuf,
-        /// Where the first cell goes, e.g. B2
+        /// Where the first cell goes, e.g. B2; with --op, a range the rows repeat across
         anchor: String,
         /// Tab-separated rows, one per line; "-" reads them from stdin
         #[arg(allow_hyphen_values = true)]
         rows: String,
+        /// Turn the rows into columns before they land, as Paste Special's Transpose does
+        #[arg(long)]
+        transpose: bool,
+        /// Add, subtract, multiply or divide the cells under the paste by the pasted numbers
+        #[arg(long, value_enum)]
+        op: Option<PasteOp>,
         /// Read a formula as a formula bar spells it — =SUM(B2:B4), Data.A1 — and store its
         /// OpenFormula form, =SUM([.B2:.B4]); a formula that will not convert is refused
         #[arg(long)]
@@ -1480,6 +1498,73 @@ pub(crate) enum Command {
         source: String,
         /// Where it lands, e.g. A2:A10 or B1:D1
         address: String,
+        /// Recalculate the document in the same undo step, unless that would spoil a cell
+        #[arg(long)]
+        recalc: bool,
+    },
+
+    /// Insert empty rows above a cell's row, moving everything below down
+    ///
+    /// Every reference to the rows that move, on any sheet or in a name, follows them, and a
+    /// range spanning the new rows grows, as do a filter, a merge and a conditional format. A
+    /// sheet with a checkbox or a chart on it, or read by one on another sheet, is refused for now.
+    InsertRows {
+        file: PathBuf,
+        /// A cell in the row the new rows go above, e.g. A5 or Sheet2.A5
+        at: String,
+        /// How many rows
+        #[arg(long, default_value_t = 1)]
+        count: u32,
+    },
+
+    /// Delete rows, moving everything below up
+    ///
+    /// A reference to a deleted cell becomes #REF!, and a range losing rows shrinks.
+    DeleteRows {
+        file: PathBuf,
+        /// A cell in the first row to delete, e.g. A5 or Sheet2.A5
+        at: String,
+        /// How many rows
+        #[arg(long, default_value_t = 1)]
+        count: u32,
+    },
+
+    /// Insert empty columns left of a cell's column, moving everything right of it
+    ///
+    /// The column twin of insert-rows: every reference, filter field and merge follows.
+    InsertCols {
+        file: PathBuf,
+        /// A cell in the column the new columns go left of, e.g. C1 or Sheet2.C1
+        at: String,
+        /// How many columns
+        #[arg(long, default_value_t = 1)]
+        count: u32,
+    },
+
+    /// Delete columns, moving everything right of them left
+    ///
+    /// The column twin of delete-rows.
+    DeleteCols {
+        file: PathBuf,
+        /// A cell in the first column to delete, e.g. C1 or Sheet2.C1
+        at: String,
+        /// How many columns
+        #[arg(long, default_value_t = 1)]
+        count: u32,
+    },
+
+    /// Extend a range the way dragging its fill handle does, continuing a series
+    ///
+    /// Each row or column of the range goes on as a series where it defines one: 1, 2 becomes
+    /// 3, 4, 5; one date steps by a day; dates on the same day of each month, or on each month's
+    /// last day, go on by months. Anything else is repeated, a formula's relative references
+    /// shifted. New cells take the number format and style of the cells they continue.
+    Extend {
+        file: PathBuf,
+        /// The range to continue, e.g. A1:A2
+        range: String,
+        /// The last cell to fill to, below, above or beside the range, e.g. A12
+        to: String,
         /// Recalculate the document in the same undo step, unless that would spoil a cell
         #[arg(long)]
         recalc: bool,

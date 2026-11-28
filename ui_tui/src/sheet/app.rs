@@ -1219,6 +1219,11 @@ impl App {
             self.refresh_assist();
             return;
         }
+        if code == KeyCode::F(4) {
+            self.cycle_absolute();
+            self.refresh_assist();
+            return;
+        }
         if !matches!(code, KeyCode::Enter) {
             self.point = None;
         }
@@ -1293,6 +1298,35 @@ impl App {
             cell,
         });
         true
+    }
+
+    /// F4: `B2` → `$B$2` → `B$2` → `$B2` → `B2`, on the reference being pointed at or the one
+    /// under the caret.
+    fn cycle_absolute(&mut self) {
+        let Mode::Insert { buf, cursor } = &mut self.mode else {
+            return;
+        };
+        let text: String = buf.iter().collect();
+        let at = self.point.as_ref().map_or(*cursor, |p| p.span.end);
+        let byte = |chars: usize| {
+            text.char_indices()
+                .nth(chars)
+                .map_or(text.len(), |(b, _)| b)
+        };
+        let Some((span, replacement)) =
+            grind_sheet::formula::assist::cycle_absolute(&text, byte(at))
+        else {
+            return;
+        };
+        let start = text[..span.start].chars().count();
+        let end = start + text[span].chars().count();
+        let replacement: Vec<char> = replacement.chars().collect();
+        let placed = start..start + replacement.len();
+        buf.splice(start..end, replacement);
+        *cursor = placed.end;
+        if let Some(point) = self.point.as_mut() {
+            point.span = placed;
+        }
     }
 
     /// Ask [`Assist`] what to offer for the buffer as it now stands — recomputed per keystroke,
@@ -1525,6 +1559,10 @@ impl App {
                 self.status = crate::dict::command(rest.trim(), self.speller.as_deref());
             }
             _ if let Some(rest) = cmd.strip_prefix("fix ") => self.cmd_fix(rest.trim()),
+            "insert-rows" => self.cmd_lines(false, true),
+            "delete-rows" => self.cmd_lines(false, false),
+            "insert-cols" => self.cmd_lines(true, true),
+            "delete-cols" => self.cmd_lines(true, false),
             "merge" => self.cmd_merge(true),
             "unmerge" => self.cmd_merge(false),
             "hide" => self.cmd_hide(true, false),
@@ -2277,6 +2315,34 @@ impl App {
 
     /// `:merge` / `:unmerge` — the selection into one cell, or every merge in it taken away, one
     /// undo step either way. What the covered cells held stays, out of sight.
+    /// `:insert-rows` / `:delete-rows` and `:insert-cols` / `:delete-cols`: as many rows or
+    /// columns as the selection spans, before it or taken away (`App::insert_rows`), every
+    /// reference following.
+    fn cmd_lines(&mut self, cols: bool, insert: bool) {
+        let (start, end) = self.rect();
+        let (at, count) = if cols {
+            (start.col, end.col - start.col + 1)
+        } else {
+            (start.row, end.row - start.row + 1)
+        };
+        let done = match (cols, insert) {
+            (false, true) => self.core.insert_rows(self.sheet, at, count),
+            (false, false) => self.core.delete_rows(self.sheet, at, count),
+            (true, true) => self.core.insert_cols(self.sheet, at, count),
+            (true, false) => self.core.delete_cols(self.sheet, at, count),
+        };
+        match done {
+            Ok(()) => {
+                self.leave_visual();
+                self.active = start;
+                let verb = if insert { "inserted" } else { "deleted" };
+                let what = if cols { "column" } else { "row" };
+                self.status = format!("{verb} {count} {what}(s) \u{2014} u takes it back");
+            }
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+
     fn cmd_merge(&mut self, merge: bool) {
         let (start, end) = self.rect();
         let done = if merge {
@@ -4965,6 +5031,74 @@ mod tests {
             }
             _ => panic!("still editing"),
         }
+    }
+
+    /// F4 cycles the `$` markers of the reference being pointed at, and of the one the caret is
+    /// at the end of; the pointed reference keeps moving afterwards.
+    #[test]
+    fn f4_cycles_absolute_markers() {
+        let text = |app: &App| match &app.mode {
+            Mode::Insert { buf, .. } => buf.iter().collect::<String>(),
+            _ => panic!("still editing"),
+        };
+        let mut app = app();
+        app.active = Pos::new(0, 0);
+        press(&mut app, KeyCode::Char('c'));
+        press(&mut app, KeyCode::Char('='));
+        press(&mut app, KeyCode::Down);
+        press(&mut app, KeyCode::F(4));
+        assert_eq!(text(&app), "=$A$2");
+        press(&mut app, KeyCode::Down);
+        assert_eq!(text(&app), "=A3", "a moved pointer writes a plain address");
+        press(&mut app, KeyCode::Char('+'));
+        for c in "B1".chars() {
+            press(&mut app, KeyCode::Char(c));
+        }
+        for expected in ["=A3+$B$1", "=A3+B$1", "=A3+$B1", "=A3+B1"] {
+            press(&mut app, KeyCode::F(4));
+            assert_eq!(text(&app), expected);
+        }
+    }
+
+    /// `:insert-rows` makes as many empty rows as the selection spans, above it; `:delete-rows`
+    /// takes the selected rows away; references follow both (`App::insert_rows`).
+    #[test]
+    fn insert_and_delete_rows_over_the_selection() {
+        let mut app = app();
+        for (row, text) in [(0, "1"), (1, "2"), (2, "=[.A2]*10")] {
+            app.core
+                .enter(0, Pos::new(row, 0), text, RecalcMode::Document)
+                .expect("enters");
+        }
+        app.active = Pos::new(1, 0);
+        press(&mut app, KeyCode::Char('v'));
+        press(&mut app, KeyCode::Char('j'));
+        app.run_command("insert-rows");
+        assert_eq!(
+            value_at(&app.core, 0, Pos::new(3, 0)).unwrap(),
+            2.0.into(),
+            "{}",
+            app.status
+        );
+        assert_eq!(
+            app.core.formula(0, Pos::new(4, 0)).unwrap().as_deref(),
+            Some("=[.A4]*10")
+        );
+        app.active = Pos::new(1, 0);
+        app.run_command("delete-rows");
+        assert_eq!(
+            app.core.formula(0, Pos::new(3, 0)).unwrap().as_deref(),
+            Some("=[.A3]*10")
+        );
+        // The same sideways, over the selection's columns.
+        app.active = Pos::new(0, 0);
+        app.run_command("insert-cols");
+        let moved = app.core.formula(0, Pos::new(3, 1)).unwrap();
+        assert_eq!(moved.as_deref(), Some("=[.B3]*10"), "{}", app.status);
+        app.active = Pos::new(0, 0);
+        app.run_command("delete-cols");
+        let back = app.core.formula(0, Pos::new(3, 0)).unwrap();
+        assert_eq!(back.as_deref(), Some("=[.A3]*10"));
     }
 
     /// `:across` fills the whole selection from the active cell, `:value` freezes formulas into

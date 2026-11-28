@@ -61,6 +61,63 @@ pub fn parse_rows(text: &str) -> Vec<Vec<String>> {
         .collect()
 }
 
+/// What Paste Special does with each pasted number and the cell under it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Operation {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+}
+
+impl Operation {
+    /// `cell` combined with `pasted`.
+    #[must_use]
+    pub fn of(self, cell: f64, pasted: f64) -> f64 {
+        match self {
+            Operation::Add => cell + pasted,
+            Operation::Subtract => cell - pasted,
+            Operation::Multiply => cell * pasted,
+            Operation::Divide => cell / pasted,
+        }
+    }
+
+    /// The operator and the pasted number, to follow a formula: `*1.05`.
+    pub(crate) fn applied(self, pasted: f64) -> String {
+        let operator = match self {
+            Operation::Add => '+',
+            Operation::Subtract => '-',
+            Operation::Multiply => '*',
+            Operation::Divide => '/',
+        };
+        format!("{operator}{}", literal(pasted))
+    }
+}
+
+/// A number as an OpenFormula literal, a negative one in parentheses so it can follow an
+/// operator.
+pub(crate) fn literal(n: f64) -> String {
+    if n < 0.0 {
+        format!("({n})")
+    } else {
+        format!("{n}")
+    }
+}
+
+/// Rows turned into columns — Paste Special's *Transpose*. A short row's missing cells become
+/// empty ones, so the result is a rectangle.
+#[must_use]
+pub fn transpose(rows: &[Vec<String>]) -> Vec<Vec<String>> {
+    let width = rows.iter().map(Vec::len).max().unwrap_or(0);
+    (0..width)
+        .map(|col| {
+            rows.iter()
+                .map(|row| row.get(col).cloned().unwrap_or_default())
+                .collect()
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,6 +134,21 @@ mod tests {
         app.enter(0, Pos::new(1, 1), "2", RecalcMode::Document)
             .unwrap();
         app
+    }
+
+    #[test]
+    fn transposing_turns_rows_into_columns() {
+        let rows = |cells: &[&[&str]]| -> Vec<Vec<String>> {
+            cells
+                .iter()
+                .map(|row| row.iter().map(|c| (*c).to_owned()).collect())
+                .collect()
+        };
+        assert_eq!(
+            transpose(&rows(&[&["a", "b", "c"], &["1", "2"]])),
+            rows(&[&["a", "1"], &["b", "2"], &["c", ""]])
+        );
+        assert_eq!(transpose(&[]), Vec::<Vec<String>>::new());
     }
 
     #[test]

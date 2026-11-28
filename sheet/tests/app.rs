@@ -1153,6 +1153,196 @@ fn a_fill_shifts_relative_references_and_copies_plain_values() {
     assert_eq!(value_at(&app, 0, p(1, 3)).unwrap(), CellValue::Number(99.0));
 }
 
+/// A fill-handle drag: numbers with a step go on in both directions, a date that is a month-end
+/// stays one with its format, a formula is repeated shifted, and the whole drag is one undo step.
+#[test]
+fn extending_a_selection_continues_its_series() {
+    let app = App::new();
+    app.enter(0, p(0, 0), "1", RecalcMode::No).unwrap();
+    app.enter(0, p(1, 0), "2", RecalcMode::No).unwrap();
+    let date = grind_sheet::numfmt::preset(grind_sheet::numfmt::Kind::Date, 0, false, "");
+    app.set_format(0, p(0, 1), p(1, 1), Some(date)).unwrap();
+    app.enter(0, p(0, 1), "2026-01-31", RecalcMode::No).unwrap();
+    app.enter(0, p(1, 1), "2026-02-28", RecalcMode::No).unwrap();
+    app.enter(0, p(0, 2), "=[.A1]*10", RecalcMode::No).unwrap();
+    app.enter(0, p(1, 2), "note", RecalcMode::No).unwrap();
+
+    let outcome = app
+        .extend(0, p(0, 0), p(1, 2), p(4, 0), RecalcMode::Document)
+        .unwrap();
+    assert_eq!(outcome.cells, 9, "three rows of three columns");
+    let shown = |row, col| app.value_text(0, p(row, col)).unwrap();
+    assert_eq!([shown(2, 0), shown(3, 0), shown(4, 0)], ["3", "4", "5"]);
+    assert_eq!(
+        [shown(2, 1), shown(3, 1), shown(4, 1)],
+        ["2026-03-31", "2026-04-30", "2026-05-31"]
+    );
+    assert_eq!(app.input_text(0, p(2, 2)).unwrap(), "=A3*10");
+    assert_eq!(shown(2, 2), "30");
+    assert_eq!(shown(3, 2), "note");
+
+    assert!(app.undo());
+    assert_eq!(value_at(&app, 0, p(2, 0)).unwrap(), CellValue::Empty);
+
+    // Upwards from A3:A4 the series runs backwards; inside the selection nothing happens.
+    app.enter(0, p(2, 3), "10", RecalcMode::No).unwrap();
+    app.enter(0, p(3, 3), "20", RecalcMode::No).unwrap();
+    app.extend(0, p(2, 3), p(3, 3), p(0, 3), RecalcMode::No)
+        .unwrap();
+    assert_eq!([shown(0, 3), shown(1, 3)], ["-10", "0"]);
+    let none = app
+        .extend(0, p(2, 3), p(3, 3), p(3, 3), RecalcMode::No)
+        .unwrap();
+    assert_eq!(none.cells, 0);
+}
+
+/// Paste Special's Multiply: one pasted number across a selection scales its numbers, wraps its
+/// formulas and leaves text and empty cells alone, in one undo step; a pasted block tiles.
+#[test]
+fn a_paste_operation_combines_numbers_with_the_cells_under_them() {
+    use grind_sheet::clip::Operation;
+    let app = App::new();
+    app.enter(0, p(0, 0), "100", RecalcMode::No).unwrap();
+    app.enter(0, p(1, 0), "=[.A1]*2", RecalcMode::No).unwrap();
+    app.enter(0, p(2, 0), "label", RecalcMode::No).unwrap();
+    let one = vec![vec!["1.05".to_owned()]];
+    let outcome = app
+        .paste_operation(
+            0,
+            p(0, 0),
+            p(3, 0),
+            &one,
+            Operation::Multiply,
+            RecalcMode::Document,
+        )
+        .unwrap();
+    assert_eq!(outcome.cells, 2);
+    assert_eq!(app.value_text(0, p(0, 0)).unwrap(), "105");
+    assert_eq!(app.input_text(0, p(1, 0)).unwrap(), "=(A1*2)*1.05");
+    assert_eq!(app.value_text(0, p(1, 0)).unwrap(), "220.5");
+    assert_eq!(app.value_text(0, p(2, 0)).unwrap(), "label");
+    assert_eq!(value_at(&app, 0, p(3, 0)).unwrap(), CellValue::Empty);
+    assert!(app.undo());
+    assert_eq!(app.value_text(0, p(0, 0)).unwrap(), "100");
+
+    app.enter(0, p(0, 1), "10", RecalcMode::No).unwrap();
+    app.enter(0, p(1, 1), "10", RecalcMode::No).unwrap();
+    let block = vec![vec!["5".to_owned()], vec!["-5".to_owned()]];
+    app.paste_operation(
+        0,
+        p(0, 1),
+        p(0, 1),
+        &block,
+        Operation::Subtract,
+        RecalcMode::No,
+    )
+    .unwrap();
+    assert_eq!(app.value_text(0, p(0, 1)).unwrap(), "5");
+    assert_eq!(app.value_text(0, p(1, 1)).unwrap(), "15");
+    let zero = vec![vec!["0".to_owned()]];
+    app.paste_operation(
+        0,
+        p(0, 1),
+        p(0, 1),
+        &zero,
+        Operation::Divide,
+        RecalcMode::No,
+    )
+    .unwrap();
+    assert_eq!(app.value_text(0, p(0, 1)).unwrap(), "#DIV/0!");
+}
+
+/// An ISO 8601 date or a clock time typed into a blank cell is a date or a time, as in every
+/// spreadsheet: a number with a format that shows it back as typed. `'` still forces text.
+#[test]
+fn a_typed_iso_date_or_time_is_one() {
+    let app = App::new();
+    let outcome = app.enter(0, p(0, 0), "2026-01-31", RecalcMode::No).unwrap();
+    assert_eq!(outcome.kind, Entered::Number);
+    assert_eq!(app.value_text(0, p(0, 0)).unwrap(), "2026-01-31");
+    assert_eq!(app.input_text(0, p(0, 0)).unwrap(), "2026-01-31");
+    assert!(matches!(
+        value_at(&app, 0, p(0, 0)).unwrap(),
+        CellValue::Number(_)
+    ));
+
+    app.enter(0, p(1, 0), "12:30", RecalcMode::No).unwrap();
+    assert_eq!(
+        value_at(&app, 0, p(1, 0)).unwrap(),
+        CellValue::Number(0.5 + 1.0 / 48.0)
+    );
+
+    app.enter(0, p(2, 0), "'2026-01-31", RecalcMode::No)
+        .unwrap();
+    assert_eq!(
+        value_at(&app, 0, p(2, 0)).unwrap(),
+        CellValue::Text("2026-01-31".into())
+    );
+
+    // One undo step takes the value and its format back together.
+    assert!(app.undo());
+    assert!(app.undo());
+    assert!(app.undo());
+    assert_eq!(value_at(&app, 0, p(0, 0)).unwrap(), CellValue::Empty);
+    app.enter(0, p(0, 0), "7", RecalcMode::No).unwrap();
+    assert_eq!(
+        app.value_text(0, p(0, 0)).unwrap(),
+        "7",
+        "no date format left behind"
+    );
+}
+
+/// A typed percentage is its fraction, shown as typed: `50%` is 0.5 in a per-cent format.
+#[test]
+fn a_typed_percentage_is_its_fraction() {
+    let app = App::new();
+    let outcome = app.enter(0, p(0, 0), "50%", RecalcMode::No).unwrap();
+    assert_eq!(outcome.kind, Entered::Number);
+    assert_eq!(value_at(&app, 0, p(0, 0)).unwrap(), CellValue::Number(0.5));
+    assert_eq!(app.value_text(0, p(0, 0)).unwrap(), "50%");
+    app.enter(0, p(1, 0), "12.5 %", RecalcMode::No).unwrap();
+    assert_eq!(
+        value_at(&app, 0, p(1, 0)).unwrap(),
+        CellValue::Number(0.125)
+    );
+    assert_eq!(
+        app.value_text(0, p(1, 0)).unwrap(),
+        "12.5%",
+        "the decimals typed are kept"
+    );
+    assert_eq!(
+        app.input_text(0, p(0, 0)).unwrap(),
+        "50%",
+        "an editor opens on what was typed, which enters back as the same cell"
+    );
+    app.enter(0, p(3, 0), "7%", RecalcMode::No).unwrap();
+    assert_eq!(app.input_text(0, p(3, 0)).unwrap(), "7%");
+    app.enter(0, p(2, 0), "'50%", RecalcMode::No).unwrap();
+    assert_eq!(
+        value_at(&app, 0, p(2, 0)).unwrap(),
+        CellValue::Text("50%".into())
+    );
+}
+
+/// Only ISO 8601 reads as a date: gene symbols that Excel turns into days (`SEPT2`, `MARCH1`)
+/// and day-month spellings stay the text that was typed.
+#[test]
+fn gene_symbols_and_day_month_text_are_not_dates() {
+    let app = App::new();
+    for (row, text) in ["SEPT2", "MARCH1", "DEC1", "1-Mar", "2-Sep", "Sep-2", "1/3"]
+        .iter()
+        .enumerate()
+    {
+        app.enter(0, p(row as u32, 0), text, RecalcMode::No)
+            .unwrap();
+        assert_eq!(
+            value_at(&app, 0, p(row as u32, 0)).unwrap(),
+            CellValue::Text((*text).to_owned()),
+            "{text}"
+        );
+    }
+}
+
 #[test]
 fn value_text_is_a_formulas_result_not_its_source() {
     let app = App::new();

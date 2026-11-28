@@ -51,6 +51,7 @@ pub mod look;
 pub mod nav;
 pub mod place;
 mod reading;
+mod series;
 pub mod spell;
 pub mod summary;
 pub mod tracks;
@@ -531,8 +532,8 @@ impl App {
                 return Err(Error::NoSuchSheet(sheet));
             }
             check_formula(&state.doc, input)?;
-            let (kind, edit, reading) = typed(&state.doc, sheet, pos, input);
-            let recalc = commit(state, sheet, vec![edit], recalc)?;
+            let (kind, edits, reading) = typed_edits(&state.doc, sheet, pos, input);
+            let recalc = commit(state, sheet, edits, recalc)?;
             Ok(EnterOutcome {
                 kind,
                 cells: 1,
@@ -572,7 +573,7 @@ impl App {
                     let pos = Pos::new(anchor.row + r as u32, anchor.col + c as u32);
                     check_formula(&state.doc, input)
                         .map_err(|e| Error::Formula(format!("{}: {e}", a1::format(None, pos))))?;
-                    let (this, edit, read) = typed(&state.doc, sheet, pos, input);
+                    let (this, edit, read) = typed_edits(&state.doc, sheet, pos, input);
                     if (r, c) == (0, 0) {
                         kind = this;
                     }
@@ -580,10 +581,10 @@ impl App {
                         readings += 1;
                         reading = reading.or(read);
                     }
-                    edits.push(edit);
+                    edits.extend(edit);
                 }
             }
-            let cells = edits.len();
+            let cells = rows.iter().map(Vec::len).sum();
             let recalc = commit(state, sheet, edits, recalc)?;
             Ok(EnterOutcome {
                 kind,
@@ -938,6 +939,7 @@ impl App {
         self.mutate(|state| {
             let mut refused = Vec::new();
             let mut edits = Vec::new();
+            let mut cells = 0usize;
             for hit in hits(&state.doc, search)? {
                 let Some(input) = search.replaced(&hit.text, with) else {
                     continue;
@@ -949,15 +951,15 @@ impl App {
                         continue;
                     }
                 };
-                edits.push(typed(&state.doc, hit.sheet, hit.pos, &input).1);
+                edits.extend(typed_edits(&state.doc, hit.sheet, hit.pos, &input).1);
+                cells += 1;
             }
-            if edits.len() as u64 > MAX_FORMATTED_CELLS {
+            if cells as u64 > MAX_FORMATTED_CELLS {
                 return Err(Error::TooLarge {
-                    asked: edits.len() as u64,
+                    asked: cells as u64,
                     limit: MAX_FORMATTED_CELLS,
                 });
             }
-            let cells = edits.len();
             let recalc = match cells {
                 0 => None,
                 _ => commit(state, search.sheet.unwrap_or(0), edits, recalc)?,
@@ -1840,6 +1842,15 @@ fn input_of(doc: &Document, sheet: usize, pos: Pos) -> Result<String> {
         CellValue::Empty => String::new(),
         CellValue::Number(n) => match date_kind(s, pos) {
             Some(kind) => numfmt::general(&CellValue::Number(n), Some(kind), doc.null_date),
+            // A share typed as one (`per_cent`) is read back the way it was typed. Rounded, or
+            // 0.07 would come back as 7.000000000000001%.
+            None if s
+                .format(pos)
+                .is_some_and(|f| f.kind == numfmt::Kind::Percentage) =>
+            {
+                let hundred: f64 = format!("{:.10}", n * 100.0).parse().unwrap_or(n * 100.0);
+                format!("{}%", numfmt::spell_number(hundred, doc.locale.as_ref()))
+            }
             // In the document's own spelling, which the typing rule reads back as the same number.
             None => numfmt::spell_number(n, doc.locale.as_ref()),
         },
@@ -1928,6 +1939,14 @@ fn typed_in(
             return cell(Entered::Number, CellValue::Number(n));
         }
     }
+    // An ISO 8601 date or a clock time, typed: no locale reads it another way. A CSV field has
+    // its own switch for this (`csv::Import`'s dates).
+    if !strict && let Some(n) = iso_typed(input, doc.null_date) {
+        return cell(Entered::Number, CellValue::Number(n));
+    }
+    if !strict && let Some((n, _)) = per_cent(input, reading) {
+        return cell(Entered::Number, CellValue::Number(n));
+    }
     if let Some((n, note)) = reading::read(input, reading, strict) {
         let (kind, action, _) = cell(Entered::Number, CellValue::Number(n));
         return (kind, action, note);
@@ -1938,6 +1957,56 @@ fn typed_in(
         "" => cell(Entered::Cleared, CellValue::Empty),
         _ => cell(Entered::Text, CellValue::Text(input.to_owned())),
     }
+}
+
+/// What a typed ISO 8601 date, date and time, or clock time is as a number.
+fn iso_typed(input: &str, null_date: i64) -> Option<f64> {
+    let format = csv::dated(input, null_date)?;
+    match format.kind {
+        numfmt::Kind::Time => formula::date::parse_time(input.trim()),
+        _ => formula::date::parse_date(input.trim(), null_date),
+    }
+}
+
+/// A typed percentage (`50%`, `12,5 %`) as its fraction, and how many decimals it was typed with.
+fn per_cent(input: &str, locale: Option<&locale::Locale>) -> Option<(f64, u8)> {
+    let number = input.trim().strip_suffix('%')?.trim_end();
+    let (n, _) = reading::read(number, locale, false)?;
+    let decimals = n
+        .to_string()
+        .split_once('.')
+        .map_or(0, |(_, fraction)| fraction.len());
+    Some((n / 100.0, u8::try_from(decimals.min(10)).unwrap_or(0)))
+}
+
+/// The edits typing `input` at `pos` makes: the typing rule's, and a date or time format for a
+/// typed date or time in a cell with no format of its own, so it shows as typed.
+fn typed_edits(
+    doc: &Document,
+    sheet: usize,
+    pos: Pos,
+    input: &str,
+) -> (Entered, Vec<Action>, Option<Reading>) {
+    let (kind, edit, reading) = typed(doc, sheet, pos, input);
+    let mut edits = vec![edit];
+    let unformatted = doc.sheet(sheet).is_some_and(|s| s.format(pos).is_none());
+    let format = match input.starts_with(['\'', '=']) {
+        true => None,
+        false if iso_typed(input, doc.null_date).is_some() => csv::dated(input, doc.null_date),
+        false => per_cent(input, doc.locale.as_ref())
+            .map(|(_, decimals)| numfmt::preset(numfmt::Kind::Percentage, decimals, false, "")),
+    };
+    if unformatted && let Some(format) = format {
+        edits.insert(
+            0,
+            Action::SetFormat {
+                sheet,
+                pos,
+                format: Some(Box::new(format)),
+            },
+        );
+    }
+    (kind, edits, reading)
 }
 
 /// Apply an edit and, if asked, the recalculation behind it, as one undo entry: the edit first,

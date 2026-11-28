@@ -83,6 +83,13 @@ printf 'rent increase\nstarting July' | run set "$book" H2 -   # from stdin, new
 say "paste: tab-separated rows into a rectangle, in one undo step"
 printf 'Subscriptions\t45\nCharity\t25\n' | run paste "$book" A21 -
 sheet view "$book" A21:B22 --raw
+# Paste Special's Transpose: a row on the clipboard lands as a column.
+printf 'Q1\tQ2\tQ3\tQ4\n' | run paste "$book" P1 - --transpose
+# Paste Special's Multiply: every number under the paste scaled in place, a formula wrapped.
+run set "$book" Q1 100
+run set "$book" Q2 '=[.Q1]*2'
+run paste "$book" Q1:Q2 1.05 --op multiply --recalc
+sheet get "$book" Q2 --formula
 
 say "formulas: OpenFormula syntax, stored verbatim"
 run set "$book" A8 'Total'
@@ -130,6 +137,20 @@ run fill "$book" D2 D3:D7
 run fill "$book" E2 E3:E7
 sheet get "$book" D5 --formula
 sheet get "$book" E5 --formula
+
+# A fill-handle drag continues what the range starts: 1, 2 goes on as 3, 4, …, and two dates on
+# months' last days go on by months, staying on them. Each new cell takes its seed's format.
+say "extend: a fill-handle drag, continuing a series"
+run set "$book" N1 'Week'
+run set "$book" N2 1
+run set "$book" N3 2
+run set "$book" O1 'Month end'
+run format "$book" O2:O3 date
+run set "$book" O2 2026-01-31
+run set "$book" O3 2026-02-28
+run extend "$book" N2:O3 N13
+sheet get "$book" N13
+sheet get "$book" O13
 
 # Beyond the Small Group: functions moved in one decision at a time, each with the evidence
 # for it written down (doc/small-group.md's second half, doc/function-coverage.md).
@@ -409,6 +430,21 @@ run rename "$book" Journal Archive
 sheet view "$book" Archive.A1:B1 --raw
 run --session "$session" remove "$book" Archive
 run --session "$session" undo "$book"
+
+# Rows made and taken away in the middle of a table, every reference following
+# (doc/insert-rows.md): the total grows over the new rows, and a deleted cell's reader is #REF!.
+say "rows: insert and delete, references following"
+run new "$out/rows.fods" --force
+printf '10\n20\n30\n' | run paste "$out/rows.fods" A1 -
+run set "$out/rows.fods" B1 '=SUM([.A1:.A3])'
+run set "$out/rows.fods" C1 '=[.A3]'
+run insert-rows "$out/rows.fods" A2 --count 2
+sheet get "$out/rows.fods" B1 --formula
+run delete-rows "$out/rows.fods" A5
+sheet get "$out/rows.fods" C1 --formula
+run insert-cols "$out/rows.fods" A1      # the same sideways: C1 now reads from B
+sheet get "$out/rows.fods" D1 --formula
+run delete-cols "$out/rows.fods" A1
 
 say "info: what kind of document it is, sheets, extents, formula counts, names"
 "$GRIND" info "$book"          # suite level: it reads the kind out of the file

@@ -19,8 +19,49 @@ lands, and the release workflow publishes the section as it stands.
   `grind sheet chart-add` and `chart-edit`, or the word `reversed` in *Change Chart*. A table
   that lists its dates newest first, like a bank statement, is charted oldest to newest from
   left to right on its own.
+- Rows and columns can be inserted and deleted, with every formula and name still reading the
+  same cells: a range grows over new rows or columns, and a reference to a deleted cell becomes
+  `#REF!`. A filter, a merge and a conditional format move with them. In every window — the
+  cell menu in GNOME, Sheet on Windows, Edit on the Mac, the browser's palette,
+  `:insert-rows`, `:delete-rows`, `:insert-cols` and `:delete-cols` in the terminal — and as
+  `grind sheet insert-rows`, `delete-rows`, `insert-cols` and `delete-cols`. Sheets with
+  checkboxes or charts are not supported yet.
+- A date typed as `2026-01-31`, a time as `12:30` or a share as `50%` is a date, a time or a
+  percentage rather than text, and shows as typed; a `'` in front still keeps it text. Editing
+  a per-cent cell starts from `50%` rather than `0.5`.
+- *Paste Transposed* turns the rows on the clipboard into columns as they land, in the
+  GNOME window, and `grind sheet paste --transpose` does the same.
+- *Paste Special* in the GNOME window's cell menu, and `grind sheet paste --op multiply` (or
+  `add`, `subtract`, `divide`), combine the pasted numbers with the cells under them:
+  `B2:B20 1.05 --op multiply` raises every price by five per cent, wrapping a formula as
+  `=(…)*1.05`.
+- Double-clicking the fill handle in the GNOME window fills down as far as the column beside
+  the selection goes.
+- Checking a spreadsheet warns about a number written with its unit as text — `500 USD`,
+  `3 kg`, `€12` — among numbers, which arithmetic over the column would skip.
+- Dragging a selection's fill handle continues what it starts: `1, 2` goes on as `3, 4, 5`,
+  a date steps by a day, and dates a month apart or on months' last days go on by months.
+  New cells take the format and style of the cells they continue, and the whole drag is one
+  undo step. `grind sheet extend` does the same from the command line.
+- F4 cycles the `$` markers of a reference while typing a formula in every spreadsheet
+  window, not only on GNOME.
+- A number format that shows figures in thousands or millions (`#,##0,` in Excel, a display
+  factor in ODF) shows them that way instead of in full, in every window, in `TEXT` and in
+  files saved again.
 
 ### Fixes
+
+- The GNOME window's formula bar and status bar follow an edit that changes the selected
+  cells without moving the selection — clearing them, Paste Special, inserting or deleting
+  rows — instead of showing what they held before.
+- A Word document no longer gains an empty line at every section break that starts a new page,
+  which could push what follows onto a page of its own.
+- A paragraph set to stay with the next one no longer moves to a page of its own, leaving a
+  blank page, when the next one starts a new page anyway.
+- A table of contents from Word lines its entries' text up after the section number again,
+  instead of pushing it to the right with a row of dots.
+- A table in a header or footer prints as a table, its cells side by side, rather than one
+  cell under another taking room from every page.
 
 ## 0.3.0 — 2026-11-28
 

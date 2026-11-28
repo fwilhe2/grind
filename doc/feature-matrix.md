@@ -151,10 +151,14 @@ than as a cursor on a hidden row.
 | Clear a cell or a range | ● | ● | ● | ● | ● | ● |
 | Clear only the formula, keeping the value | ● | ● ᵍᶠ | ● ᵗᵘ | ● | ● | ● |
 | Paste a rectangle of tab-separated rows | ● | ● | ● | ● | ● | ● |
+| Paste transposed — rows landing as columns | ● | ● | ○ | ○ | ○ | ○ |
+| Paste adding, subtracting, multiplying or dividing into the cells under it | ● | ● ᵖˢ | ○ | ○ | ○ | ○ |
 | System clipboard (cut / copy / paste) | — | ● | ◐ ᵇ | ● | ● | ● |
 | Copy Value — the formatted result, not the formula | ● | ● | ● ᵗᵘ | ● | ● | ● |
 | Fill down / fill right | ● | ● | ● | ● | ● | ● |
 | Fill one cell across a rectangle (references shifted) | ● | ● | ● | ● | ● | ● |
+| Drag the fill handle to continue a series — `1, 2` → `3, 4`, month-ends by month | ● | ● | ○ | ○ | ○ | ○ |
+| Double-click the fill handle to fill as far as the column beside it (`nav::fill_down_to`) | — | ● ᵈᶠ | ○ | ○ | ○ | ○ |
 | Recalculate | ● | ● | ● | ● | ● | ● ² |
 | Stale-value warning | ● | ● | ● | ● | ● | ● |
 | Evaluate a formula without storing it | ● | ● ᵈ | ● | ● ᵖᵃ | ● | ● |
@@ -162,6 +166,7 @@ than as a cursor on a hidden row.
 | Autocomplete while typing a formula | ● ᶜ | ● | ● | ● | ● | ● |
 | Signature hint for the call the caret is in | ● ᶜ | ● | ● | ● | ● | ● |
 | Point mode — arrow keys build a reference | — | ● | ● ᵖᵐ | ● ᵖᵐ | ● ᵖᵐ | ● |
+| F4 cycles a reference's `$` markers | — | ● | ● | ● | ● ᶠ⁴ | ● ᶠ⁴ |
 | Friendly formulas — `Sum(Number: B2:B7)` | ● | ● | ● ᵉˣ | ● ᵉˣ | ● | ● |
 | Explain a nested formula, unfolded | ● | ● | ● ᵉˣ | ● ᵉˣ | ● | ● |
 | Every function as a browsable list | ● | ● ᶠᵍ | ● ᶠᵍ | ● ᶠⁿ | ● | ● |
@@ -174,6 +179,10 @@ than as a cursor on a hidden row.
 | Spelling off and on, remembered for every spreadsheet | ● ˢᶜ | ● | ● | ● ʷˢ | ● | ● ˢᶜ |
 
 ʷˢ **The browser's spelling** (`ui_web/src/spelling.rs`, `doc/spelling.md`). The same checker and rules, with `grind-spell` linked *without* its bundled word lists (+0.4 MB of module): the page fetches `dictionaries/<tag>.aff` and `.dic` for the one language wanted, the first time a document opens with spelling on. A wavy red line in both panes (the sheet's under a cell's text); the palette lists a correction, *Ignore* and *Add to your dictionary* for the word at the caret, or in the active cell, *Go to the next misspelling* in either pane, and the *Spelling:* rows — Automatic, each language, Off — remembered per kind of document in `localStorage`, as are added words. `smoke.js` drives it against the real dictionaries.
+ᵈᶠ Then `App::extend` to there, a series where the selection defines one; seen under Xvfb, stopping at the first blank beside it.
+ⁱʳ `grind sheet insert-rows` / `delete-rows` / `insert-cols` / `delete-cols`; in the GNOME window *Insert Rows Above*, *Delete Rows*, *Insert Columns Left* and *Delete Columns* in the cell menu and the palette, as many as are selected (seen under Xvfb); `:insert-rows`, `:delete-rows`, `:insert-cols` and `:delete-cols` over the selection in the terminal; *Insert rows above*, *Delete rows*, *Insert columns left* and *Delete columns* in the browser's palette (smoke-checked); Sheet ▸ *Insert Rows Above*, *Delete Rows*, *Insert Columns Before* and *Delete Columns* on Windows (unit-tested and linted, not yet run under Wine); Edit ▸ *Insert Rows Above*, *Delete Rows*, *Insert Columns Left* and *Delete Columns* on the Mac (type-checked, not run); a filter, a merge and a conditional format move as a range does. A sheet with a checkbox or a chart on it, or read by one on another sheet, is refused until `doc/insert-rows.md` §3's second layer.
+ᵖˢ The cell menu's *Paste Special* submenu and four palette verbs, over `App::paste_operation`, the selection cut to the part in use (`nav::target`); seen multiplying a column under Xvfb.
+ᶠ⁴ Over `assist::cycle_absolute`, on the reference being pointed at or the one at the caret. Windows' and the Mac's are built and lint-checked, not yet driven; the Mac's takes F4 alone, as the field editor's `noop:` for it.
 ᵖᵐ Where `ref_eligible` says a reference could go, the four arrows point (one cell, no range extension) and write the address into the edit line; the pointed cell is drawn in magenta; the browser does the same in the formula bar (UTF-16 offsets through `grind_core::utf16`), writing the address without highlighting the cell — compile- and lint-checked only. Win32 does it in the in-cell `EDIT` through `EM_REPLACESEL` (Enter mode starts one; Edit mode keeps the caret) — also checked only by build.
 ᶠⁿ Type two letters of a function's name or plain-English name in the palette: up to five rows follow the verbs, and picking one starts an edit seeded `=NAME(`. A search, not a scrolling list.
 ᶠᵍ *Functions…* in the GNOME palette (a searchable dialog) and `:functions [text]` in the terminal (a list pane): name, plain-English name, brief and category from `funcs::catalog`; picking one starts an edit seeded `=NAME(`.
@@ -304,6 +313,8 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | | CLI | Sheet GTK | TUI | Web | Win32 | Mac |
 |---|---|---|---|---|---|---|
 | Add / rename / delete a sheet | ● | ● | ● | ● | ● | ● |
+| Insert or delete rows, every reference following (`doc/insert-rows.md`) | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ |
+| Insert or delete columns, the same sideways | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ |
 | Rename carries every reference with it | ● | ● | ● | ● | ● | ● |
 | Set a column width or row height | ● | ● | ● | ● ᵖᵃ | ● | ● |
 | Drag a track edge to resize | — | ● | ○ | ● ʷʰ | ● ʷᵈ | ● |

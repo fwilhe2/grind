@@ -64,10 +64,10 @@ semantics never are.
 | Area | Documents |
 |---|---|
 | ODF itself | `doc/OpenDocument-v1.4-schema.rng` (Part 3), `doc/OpenDocument-v1.4-os-part4-formula.html` (Part 4) |
-| Scope lines | `doc/small-group.md` (functions), `doc/function-coverage.md` (the evidence for going past it), `doc/text-core.md` (text elements), `doc/not-doing.md` (the product line) |
+| Scope lines | `doc/small-group.md` (functions), `doc/function-coverage.md` (the evidence for going past it), `doc/text-core.md` (text elements), `doc/not-doing.md` (the product line), `doc/spreadsheet-habits.md` (the habits the sheet should make easy) |
 | Format notes | `doc/ods-format.md`, `doc/odt-format.md`, `doc/chart-format.md`, `doc/xlsx-format.md`, `doc/docx-format.md`, `doc/metafile-format.md` |
 | Keeping it simple | `doc/simplicity.md` (the rules, and the plan they come with) |
-| Core design | `doc/local-only.md` (no network, R12), `doc/text-layout.md` (layout in the core, Path C), `doc/view-modes.md`, `doc/flat-first.md` (in doubt, write the flat form), `doc/conditional-format.md`, `doc/formula-workbench.md`, `doc/calc.md` (the tape), `doc/spelling.md`, `doc/pdf-export.md` (paper is ISO 216, A4 by default), `doc/chart-handling.md` |
+| Core design | `doc/local-only.md` (no network, R12), `doc/text-layout.md` (layout in the core, Path C), `doc/view-modes.md`, `doc/flat-first.md` (in doubt, write the flat form), `doc/conditional-format.md`, `doc/formula-workbench.md`, `doc/calc.md` (the tape), `doc/spelling.md`, `doc/pdf-export.md` (paper is ISO 216, A4 by default), `doc/chart-handling.md`, `doc/insert-rows.md` (what a reference does when rows move) |
 | Projection and generator | `doc/dsl.md`, `doc/projection-sheet.md`, `doc/projection-text.md`, `doc/generator-spec.md`, `doc/projection-guide.md`, `doc/generator-guide.md`, `doc/editor-setup.md`, `doc/init.md` |
 | Import filters | `doc/xlsx-import.md`, `doc/docx-import.md`, `doc/craft-corpus.md` (the compatibility matrix and import timings) |
 | Shells | `doc/sheet-shell.md` (its "Four surfaces" governs the GTK chrome), `doc/text-shell.md`, `doc/tui-shell.md`, `doc/web-shell.md`, `doc/windows-shell.md`, `doc/macos-shell.md` |
@@ -334,6 +334,11 @@ update: check `../clerk` for callers, and name the change in the commit message.
 - **Clippy's pedantic group is on** (`Cargo.toml`, `[workspace.lints]`). The lints allowed
   under it are the ones the old code is not clean of: that list only shrinks, one lint per
   commit, and new code needs none of it. An `#[allow]` carries a `reason`.
+- **Every `unsafe` carries its justification next to it**: a `// SAFETY:` comment on each block,
+  `unsafe impl` and objc2 `define_class!`, a `# Safety` section on each `unsafe fn`. Only where a
+  platform API demands it: the workspace denies `unsafe_code`, and `ui_win32`, `ui_mac` and one
+  function per GTK shell allow it with a `reason`. A safe shape beats a justified unsafe one — a
+  checked `RefCell` over a raw pointer, an injected lookup over `env::set_var`.
 - **`ponytail:` comments** mark deliberate shortcuts with a known ceiling and upgrade path — a
   tracked ledger; read the reason before "fixing" one.
 - **`TODO:` comments** are something reported or suspected wrong and not yet reproduced: what is

@@ -865,6 +865,13 @@ impl Ui {
             event.prevent_default();
             return;
         }
+        if self.editing.get() && plain && key == "F4" {
+            event.prevent_default();
+            if let Err(error) = self.cycle_absolute() {
+                web_sys::console::error_1(&error);
+            }
+            return;
+        }
         if !matches!(key.as_str(), "Shift" | "Control" | "Alt" | "Meta") {
             self.pointing.replace(None);
         }
@@ -938,6 +945,31 @@ impl Ui {
         Ok(true)
     }
 
+    /// F4: `B2` → `$B$2` → `B$2` → `$B2` → `B2`, on the reference being pointed at or the one
+    /// under the caret. The pointed reference keeps its cell; only its spelling changes.
+    fn cycle_absolute(&self) -> Result<(), JsValue> {
+        let text = self.dom.formula.value();
+        let units = self.dom.formula.selection_start()?.unwrap_or(0) as usize;
+        let pending = self.pointing.borrow().clone();
+        let at = pending
+            .as_ref()
+            .map_or_else(|| utf16::byte_of(&text, units), |(span, _)| span.end);
+        let Some((span, replacement)) = grind_sheet::formula::assist::cycle_absolute(&text, at)
+        else {
+            return Ok(());
+        };
+        let placed = span.start..span.start + replacement.len();
+        let mut next = text;
+        next.replace_range(span, &replacement);
+        self.dom.formula.set_value(&next);
+        let caret = utf16::units_before(&next, placed.end) as u32;
+        self.dom.formula.set_selection_range(caret, caret)?;
+        if let Some((_, cell)) = pending {
+            self.pointing.replace(Some((placed, cell)));
+        }
+        self.refresh_assist()
+    }
+
     pub fn apply(&self, action: Action) -> Result<(), JsValue> {
         match action {
             Action::Move { motion, extend } => self.move_to(motion, extend),
@@ -984,6 +1016,10 @@ impl Ui {
             "edit.clear" => self.clear(),
             "edit.fill-down" => self.fill(true),
             "edit.fill-right" => self.fill(false),
+            "edit.insert-rows" => self.lines(false, true),
+            "edit.delete-rows" => self.lines(false, false),
+            "edit.insert-cols" => self.lines(true, true),
+            "edit.delete-cols" => self.lines(true, false),
             "edit.merge" => self.merge(true),
             "edit.unmerge" => self.merge(false),
             "edit.select-all" => self.select_all(),
@@ -1762,6 +1798,31 @@ impl Ui {
 
     /// Merge the selection into one cell, or take every merge in it away — `grind sheet merge`'s
     /// twin, one undo step either way.
+    /// As many rows (or with `cols`, columns) as the selection spans, before it or taken away
+    /// (`App::insert_rows`), every reference following.
+    fn lines(&self, cols: bool, insert: bool) {
+        let sheet = self.sheet.get();
+        let (start, end) = self.selection.get().rect();
+        let (at, count) = if cols {
+            (start.col, end.col - start.col + 1)
+        } else {
+            (start.row, end.row - start.row + 1)
+        };
+        let done = match (cols, insert) {
+            (false, true) => self.app.insert_rows(sheet, at, count),
+            (false, false) => self.app.delete_rows(sheet, at, count),
+            (true, true) => self.app.insert_cols(sheet, at, count),
+            (true, false) => self.app.delete_cols(sheet, at, count),
+        };
+        let what = if cols { "column" } else { "row" };
+        let said = match done {
+            Ok(()) if insert => format!("Inserted {count} {what}(s)"),
+            Ok(()) => format!("Deleted {count} {what}(s)"),
+            Err(error) => error.to_string(),
+        };
+        self.set_message(said);
+    }
+
     fn merge(&self, merge: bool) {
         let sheet = self.sheet.get();
         // A whole row or column is cut to the part in use, as every verb over one is.

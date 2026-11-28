@@ -6,7 +6,10 @@
 //! history, the document and reading it are in the crate root.
 
 mod charts;
+mod fill;
 mod formatting;
 mod names;
+mod paste;
+mod rows;
 mod spelling;
 mod structure;

@@ -6,6 +6,8 @@
 use super::*;
 use std::fmt::Write as _;
 
+use grind_sheet::clip::Operation;
+
 /// [`load`], with spelling checked the way the person has said spreadsheets should be
 /// (`grind sheet spelling`) — what `lint` opens with, so its `misspelt` rule has something to ask,
 /// and stays silent once spelling is turned off.
@@ -229,17 +231,34 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             file,
             anchor,
             rows,
+            transpose,
+            op,
             display,
             recalc,
         } => {
             let app = load(file, cli)?;
-            let (sheet, pos, _) = single(&app, anchor)?;
             let text = read_stdin_if_dash(rows)?;
-            let rows: Vec<Vec<String>> = text
+            let mut rows: Vec<Vec<String>> = text
                 .lines()
                 .map(|line| line.split('\t').map(|cell| typed(cell, *display)).collect())
                 .collect::<Result<_, _>>()?;
-            let outcome = app.enter_range(sheet, pos, &rows, mode(*recalc)).say()?;
+            if *transpose {
+                rows = grind_sheet::clip::transpose(&rows);
+            }
+            let outcome = if let Some(op) = op {
+                let (sheet, start, end) = a1::resolve(&app, &a1::parse(anchor).say()?).say()?;
+                let op = match op {
+                    PasteOp::Add => Operation::Add,
+                    PasteOp::Subtract => Operation::Subtract,
+                    PasteOp::Multiply => Operation::Multiply,
+                    PasteOp::Divide => Operation::Divide,
+                };
+                app.paste_operation(sheet, start, end, &rows, op, mode(*recalc))
+                    .say()?
+            } else {
+                let (sheet, pos, _) = single(&app, anchor)?;
+                app.enter_range(sheet, pos, &rows, mode(*recalc)).say()?
+            };
             if let Some(note) = outcome.note(app.locale().as_ref()) {
                 eprintln!("grind: {note}");
             }
@@ -352,6 +371,41 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             let (sheet, from, _) = single(&app, source)?;
             let (_, start, end) = a1::resolve(&app, &a1::parse(address).say()?).say()?;
             let outcome = app.fill(sheet, from, start, end, mode(*recalc)).say()?;
+            finish(&app, cli, file, outcome.cells > 0)
+        }
+
+        Command::InsertRows { file, at, count } | Command::DeleteRows { file, at, count } => {
+            let app = load(file, cli)?;
+            let (sheet, pos, _) = single(&app, at)?;
+            if matches!(command, Command::InsertRows { .. }) {
+                app.insert_rows(sheet, pos.row, *count).say()?;
+            } else {
+                app.delete_rows(sheet, pos.row, *count).say()?;
+            }
+            finish(&app, cli, file, *count > 0)
+        }
+
+        Command::InsertCols { file, at, count } | Command::DeleteCols { file, at, count } => {
+            let app = load(file, cli)?;
+            let (sheet, pos, _) = single(&app, at)?;
+            if matches!(command, Command::InsertCols { .. }) {
+                app.insert_cols(sheet, pos.col, *count).say()?;
+            } else {
+                app.delete_cols(sheet, pos.col, *count).say()?;
+            }
+            finish(&app, cli, file, *count > 0)
+        }
+
+        Command::Extend {
+            file,
+            range,
+            to,
+            recalc,
+        } => {
+            let app = load(file, cli)?;
+            let (sheet, start, end) = a1::resolve(&app, &a1::parse(range).say()?).say()?;
+            let (_, to, _) = single(&app, to)?;
+            let outcome = app.extend(sheet, start, end, to, mode(*recalc)).say()?;
             finish(&app, cli, file, outcome.cells > 0)
         }
 
