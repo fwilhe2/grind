@@ -103,7 +103,11 @@ Leading `=` is a formula (canonical syntax; shells convert display form first), 
 and stored with its cached value. Leading `'` forces the rest as text — load-bearing, or
 the strings `=x` and `123` are unenterable. Empty clears. Otherwise the literal rule
 (number / TRUE / FALSE / text), moved from `cli::literal()` into the core so the CLI and
-GUI cannot drift. Locale-aware literal dates: out of scope for v1, on purpose.
+GUI cannot drift. An ISO 8601 date (`2026-01-31`, with a time after `T` or a space) or a clock
+time (`12:30`) is a number, and a cell with no format of its own gets a date or time format in
+the same undo step, so it shows as typed: no locale reads those characters another way. A CSV
+field keeps its own switch (`--dates`). Locale-aware literal dates (`31/01/2026`): out of scope,
+on purpose — the same characters are two different days in two countries.
 
 `RecalcMode::Document`: inside the same lock, after the edit, run the existing
 `recalculated()` walk — the same check `recalc` performs, single-sourced. `spoiled == 0`:

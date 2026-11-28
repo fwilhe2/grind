@@ -532,8 +532,8 @@ impl App {
                 return Err(Error::NoSuchSheet(sheet));
             }
             check_formula(&state.doc, input)?;
-            let (kind, edit, reading) = typed(&state.doc, sheet, pos, input);
-            let recalc = commit(state, sheet, vec![edit], recalc)?;
+            let (kind, edits, reading) = typed_edits(&state.doc, sheet, pos, input);
+            let recalc = commit(state, sheet, edits, recalc)?;
             Ok(EnterOutcome {
                 kind,
                 cells: 1,
@@ -573,7 +573,7 @@ impl App {
                     let pos = Pos::new(anchor.row + r as u32, anchor.col + c as u32);
                     check_formula(&state.doc, input)
                         .map_err(|e| Error::Formula(format!("{}: {e}", a1::format(None, pos))))?;
-                    let (this, edit, read) = typed(&state.doc, sheet, pos, input);
+                    let (this, edit, read) = typed_edits(&state.doc, sheet, pos, input);
                     if (r, c) == (0, 0) {
                         kind = this;
                     }
@@ -581,10 +581,10 @@ impl App {
                         readings += 1;
                         reading = reading.or(read);
                     }
-                    edits.push(edit);
+                    edits.extend(edit);
                 }
             }
-            let cells = edits.len();
+            let cells = rows.iter().map(Vec::len).sum();
             let recalc = commit(state, sheet, edits, recalc)?;
             Ok(EnterOutcome {
                 kind,
@@ -939,6 +939,7 @@ impl App {
         self.mutate(|state| {
             let mut refused = Vec::new();
             let mut edits = Vec::new();
+            let mut cells = 0usize;
             for hit in hits(&state.doc, search)? {
                 let Some(input) = search.replaced(&hit.text, with) else {
                     continue;
@@ -950,15 +951,15 @@ impl App {
                         continue;
                     }
                 };
-                edits.push(typed(&state.doc, hit.sheet, hit.pos, &input).1);
+                edits.extend(typed_edits(&state.doc, hit.sheet, hit.pos, &input).1);
+                cells += 1;
             }
-            if edits.len() as u64 > MAX_FORMATTED_CELLS {
+            if cells as u64 > MAX_FORMATTED_CELLS {
                 return Err(Error::TooLarge {
-                    asked: edits.len() as u64,
+                    asked: cells as u64,
                     limit: MAX_FORMATTED_CELLS,
                 });
             }
-            let cells = edits.len();
             let recalc = match cells {
                 0 => None,
                 _ => commit(state, search.sheet.unwrap_or(0), edits, recalc)?,
@@ -1929,6 +1930,11 @@ fn typed_in(
             return cell(Entered::Number, CellValue::Number(n));
         }
     }
+    // An ISO 8601 date or a clock time, typed: no locale reads it another way. A CSV field has
+    // its own switch for this (`csv::Import`'s dates).
+    if !strict && let Some(n) = iso_typed(input, doc.null_date) {
+        return cell(Entered::Number, CellValue::Number(n));
+    }
     if let Some((n, note)) = reading::read(input, reading, strict) {
         let (kind, action, _) = cell(Entered::Number, CellValue::Number(n));
         return (kind, action, note);
@@ -1939,6 +1945,43 @@ fn typed_in(
         "" => cell(Entered::Cleared, CellValue::Empty),
         _ => cell(Entered::Text, CellValue::Text(input.to_owned())),
     }
+}
+
+/// What a typed ISO 8601 date, date and time, or clock time is as a number.
+fn iso_typed(input: &str, null_date: i64) -> Option<f64> {
+    let format = csv::dated(input, null_date)?;
+    match format.kind {
+        numfmt::Kind::Time => formula::date::parse_time(input.trim()),
+        _ => formula::date::parse_date(input.trim(), null_date),
+    }
+}
+
+/// The edits typing `input` at `pos` makes: the typing rule's, and a date or time format for a
+/// typed date or time in a cell with no format of its own, so it shows as typed.
+fn typed_edits(
+    doc: &Document,
+    sheet: usize,
+    pos: Pos,
+    input: &str,
+) -> (Entered, Vec<Action>, Option<Reading>) {
+    let (kind, edit, reading) = typed(doc, sheet, pos, input);
+    let mut edits = vec![edit];
+    let unformatted = doc.sheet(sheet).is_some_and(|s| s.format(pos).is_none());
+    if unformatted
+        && !input.starts_with(['\'', '='])
+        && iso_typed(input, doc.null_date).is_some()
+        && let Some(format) = csv::dated(input, doc.null_date)
+    {
+        edits.insert(
+            0,
+            Action::SetFormat {
+                sheet,
+                pos,
+                format: Some(Box::new(format)),
+            },
+        );
+    }
+    (kind, edits, reading)
 }
 
 /// Apply an edit and, if asked, the recalculation behind it, as one undo entry: the edit first,

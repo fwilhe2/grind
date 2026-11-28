@@ -1252,6 +1252,46 @@ fn a_paste_operation_combines_numbers_with_the_cells_under_them() {
     assert_eq!(app.value_text(0, p(0, 1)).unwrap(), "#DIV/0!");
 }
 
+/// An ISO 8601 date or a clock time typed into a blank cell is a date or a time, as in every
+/// spreadsheet: a number with a format that shows it back as typed. `'` still forces text.
+#[test]
+fn a_typed_iso_date_or_time_is_one() {
+    let app = App::new();
+    let outcome = app.enter(0, p(0, 0), "2026-01-31", RecalcMode::No).unwrap();
+    assert_eq!(outcome.kind, Entered::Number);
+    assert_eq!(app.value_text(0, p(0, 0)).unwrap(), "2026-01-31");
+    assert_eq!(app.input_text(0, p(0, 0)).unwrap(), "2026-01-31");
+    assert!(matches!(
+        value_at(&app, 0, p(0, 0)).unwrap(),
+        CellValue::Number(_)
+    ));
+
+    app.enter(0, p(1, 0), "12:30", RecalcMode::No).unwrap();
+    assert_eq!(
+        value_at(&app, 0, p(1, 0)).unwrap(),
+        CellValue::Number(0.5 + 1.0 / 48.0)
+    );
+
+    app.enter(0, p(2, 0), "'2026-01-31", RecalcMode::No)
+        .unwrap();
+    assert_eq!(
+        value_at(&app, 0, p(2, 0)).unwrap(),
+        CellValue::Text("2026-01-31".into())
+    );
+
+    // One undo step takes the value and its format back together.
+    assert!(app.undo());
+    assert!(app.undo());
+    assert!(app.undo());
+    assert_eq!(value_at(&app, 0, p(0, 0)).unwrap(), CellValue::Empty);
+    app.enter(0, p(0, 0), "7", RecalcMode::No).unwrap();
+    assert_eq!(
+        app.value_text(0, p(0, 0)).unwrap(),
+        "7",
+        "no date format left behind"
+    );
+}
+
 #[test]
 fn value_text_is_a_formulas_result_not_its_source() {
     let app = App::new();
