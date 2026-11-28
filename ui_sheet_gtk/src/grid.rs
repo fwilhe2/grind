@@ -2700,7 +2700,7 @@ mod imp {
         /// Read the clipboard and fill from the selection's top-left corner — asynchronously,
         /// since another process may own the data. Every cell goes through the typing rule in one
         /// `Action::Batch`, so a paste is one undo step.
-        /// [`super::SheetGrid::paste_operation`]: the clipboard read as [`Self::paste`] reads
+        /// [`super::Grid::paste_operation`]: the clipboard read as [`Self::paste`] reads
         /// it, then combined with the cells under it, a whole row or column cut to the part in
         /// use.
         pub fn paste_operation(&self, operation: grind_sheet::clip::Operation) {
