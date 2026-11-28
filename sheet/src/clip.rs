@@ -61,6 +61,49 @@ pub fn parse_rows(text: &str) -> Vec<Vec<String>> {
         .collect()
 }
 
+/// What Paste Special does with each pasted number and the cell under it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Operation {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+}
+
+impl Operation {
+    /// `cell` combined with `pasted`.
+    #[must_use]
+    pub fn of(self, cell: f64, pasted: f64) -> f64 {
+        match self {
+            Operation::Add => cell + pasted,
+            Operation::Subtract => cell - pasted,
+            Operation::Multiply => cell * pasted,
+            Operation::Divide => cell / pasted,
+        }
+    }
+
+    /// The operator and the pasted number, to follow a formula: `*1.05`.
+    pub(crate) fn applied(self, pasted: f64) -> String {
+        let operator = match self {
+            Operation::Add => '+',
+            Operation::Subtract => '-',
+            Operation::Multiply => '*',
+            Operation::Divide => '/',
+        };
+        format!("{operator}{}", literal(pasted))
+    }
+}
+
+/// A number as an OpenFormula literal, a negative one in parentheses so it can follow an
+/// operator.
+pub(crate) fn literal(n: f64) -> String {
+    if n < 0.0 {
+        format!("({n})")
+    } else {
+        format!("{n}")
+    }
+}
+
 /// Rows turned into columns — Paste Special's *Transpose*. A short row's missing cells become
 /// empty ones, so the result is a rectangle.
 #[must_use]

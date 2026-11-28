@@ -497,6 +497,15 @@ pub(crate) enum Style {
 }
 
 /// `fo:text-align` in the words a person uses; ODF's own values are `start` and `end`.
+/// What `sheet paste --op` does with each pasted number and the cell under it.
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub(crate) enum PasteOp {
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+}
+
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub(crate) enum Align {
     Left,
@@ -1368,11 +1377,14 @@ pub(crate) enum Command {
     /// Fill a rectangle from tab-separated rows
     ///
     /// Each cell is read the way `set` reads its value, a formula in OpenFormula syntax (below).
-    /// "-" reads the rows from stdin.
+    /// "-" reads the rows from stdin. With --op the pasted numbers are combined with the cells
+    /// under them instead, as Paste Special does: `paste book.ods B2:B20 1.05 --op multiply`
+    /// raises every price by five per cent. A formula becomes =(…)*1.05; text and empty cells
+    /// are left alone. The rows repeat across a range given as the anchor.
     #[command(after_long_help = FORMULA_SYNTAX)]
     Paste {
         file: PathBuf,
-        /// Where the first cell goes, e.g. B2
+        /// Where the first cell goes, e.g. B2; with --op, a range the rows repeat across
         anchor: String,
         /// Tab-separated rows, one per line; "-" reads them from stdin
         #[arg(allow_hyphen_values = true)]
@@ -1380,6 +1392,9 @@ pub(crate) enum Command {
         /// Turn the rows into columns before they land, as Paste Special's Transpose does
         #[arg(long)]
         transpose: bool,
+        /// Add, subtract, multiply or divide the cells under the paste by the pasted numbers
+        #[arg(long, value_enum)]
+        op: Option<PasteOp>,
         /// Read a formula as a formula bar spells it — =SUM(B2:B4), Data.A1 — and store its
         /// OpenFormula form, =SUM([.B2:.B4]); a formula that will not convert is refused
         #[arg(long)]

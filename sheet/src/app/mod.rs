@@ -9,5 +9,6 @@ mod charts;
 mod fill;
 mod formatting;
 mod names;
+mod paste;
 mod spelling;
 mod structure;

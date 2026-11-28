@@ -1196,6 +1196,62 @@ fn extending_a_selection_continues_its_series() {
     assert_eq!(none.cells, 0);
 }
 
+/// Paste Special's Multiply: one pasted number across a selection scales its numbers, wraps its
+/// formulas and leaves text and empty cells alone, in one undo step; a pasted block tiles.
+#[test]
+fn a_paste_operation_combines_numbers_with_the_cells_under_them() {
+    use grind_sheet::clip::Operation;
+    let app = App::new();
+    app.enter(0, p(0, 0), "100", RecalcMode::No).unwrap();
+    app.enter(0, p(1, 0), "=[.A1]*2", RecalcMode::No).unwrap();
+    app.enter(0, p(2, 0), "label", RecalcMode::No).unwrap();
+    let one = vec![vec!["1.05".to_owned()]];
+    let outcome = app
+        .paste_operation(
+            0,
+            p(0, 0),
+            p(3, 0),
+            &one,
+            Operation::Multiply,
+            RecalcMode::Document,
+        )
+        .unwrap();
+    assert_eq!(outcome.cells, 2);
+    assert_eq!(app.value_text(0, p(0, 0)).unwrap(), "105");
+    assert_eq!(app.input_text(0, p(1, 0)).unwrap(), "=(A1*2)*1.05");
+    assert_eq!(app.value_text(0, p(1, 0)).unwrap(), "220.5");
+    assert_eq!(app.value_text(0, p(2, 0)).unwrap(), "label");
+    assert_eq!(value_at(&app, 0, p(3, 0)).unwrap(), CellValue::Empty);
+    assert!(app.undo());
+    assert_eq!(app.value_text(0, p(0, 0)).unwrap(), "100");
+
+    app.enter(0, p(0, 1), "10", RecalcMode::No).unwrap();
+    app.enter(0, p(1, 1), "10", RecalcMode::No).unwrap();
+    let block = vec![vec!["5".to_owned()], vec!["-5".to_owned()]];
+    app.paste_operation(
+        0,
+        p(0, 1),
+        p(0, 1),
+        &block,
+        Operation::Subtract,
+        RecalcMode::No,
+    )
+    .unwrap();
+    assert_eq!(app.value_text(0, p(0, 1)).unwrap(), "5");
+    assert_eq!(app.value_text(0, p(1, 1)).unwrap(), "15");
+    let zero = vec![vec!["0".to_owned()]];
+    app.paste_operation(
+        0,
+        p(0, 1),
+        p(0, 1),
+        &zero,
+        Operation::Divide,
+        RecalcMode::No,
+    )
+    .unwrap();
+    assert_eq!(app.value_text(0, p(0, 1)).unwrap(), "#DIV/0!");
+}
+
 #[test]
 fn value_text_is_a_formulas_result_not_its_source() {
     let app = App::new();

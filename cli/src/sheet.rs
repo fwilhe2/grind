@@ -6,6 +6,8 @@
 use super::*;
 use std::fmt::Write as _;
 
+use grind_sheet::clip::Operation;
+
 /// [`load`], with spelling checked the way the person has said spreadsheets should be
 /// (`grind sheet spelling`) — what `lint` opens with, so its `misspelt` rule has something to ask,
 /// and stays silent once spelling is turned off.
@@ -230,11 +232,11 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             anchor,
             rows,
             transpose,
+            op,
             display,
             recalc,
         } => {
             let app = load(file, cli)?;
-            let (sheet, pos, _) = single(&app, anchor)?;
             let text = read_stdin_if_dash(rows)?;
             let mut rows: Vec<Vec<String>> = text
                 .lines()
@@ -243,7 +245,20 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             if *transpose {
                 rows = grind_sheet::clip::transpose(&rows);
             }
-            let outcome = app.enter_range(sheet, pos, &rows, mode(*recalc)).say()?;
+            let outcome = if let Some(op) = op {
+                let (sheet, start, end) = a1::resolve(&app, &a1::parse(anchor).say()?).say()?;
+                let op = match op {
+                    PasteOp::Add => Operation::Add,
+                    PasteOp::Subtract => Operation::Subtract,
+                    PasteOp::Multiply => Operation::Multiply,
+                    PasteOp::Divide => Operation::Divide,
+                };
+                app.paste_operation(sheet, start, end, &rows, op, mode(*recalc))
+                    .say()?
+            } else {
+                let (sheet, pos, _) = single(&app, anchor)?;
+                app.enter_range(sheet, pos, &rows, mode(*recalc)).say()?
+            };
             if let Some(note) = outcome.note(app.locale().as_ref()) {
                 eprintln!("grind: {note}");
             }

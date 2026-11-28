@@ -85,6 +85,11 @@ printf 'Subscriptions\t45\nCharity\t25\n' | run paste "$book" A21 -
 sheet view "$book" A21:B22 --raw
 # Paste Special's Transpose: a row on the clipboard lands as a column.
 printf 'Q1\tQ2\tQ3\tQ4\n' | run paste "$book" P1 - --transpose
+# Paste Special's Multiply: every number under the paste scaled in place, a formula wrapped.
+run set "$book" Q1 100
+run set "$book" Q2 '=[.Q1]*2'
+run paste "$book" Q1:Q2 1.05 --op multiply --recalc
+sheet get "$book" Q2 --formula
 
 say "formulas: OpenFormula syntax, stored verbatim"
 run set "$book" A8 'Total'
