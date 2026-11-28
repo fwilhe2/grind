@@ -1559,8 +1559,10 @@ impl App {
                 self.status = crate::dict::command(rest.trim(), self.speller.as_deref());
             }
             _ if let Some(rest) = cmd.strip_prefix("fix ") => self.cmd_fix(rest.trim()),
-            "insert-rows" => self.cmd_rows(true),
-            "delete-rows" => self.cmd_rows(false),
+            "insert-rows" => self.cmd_lines(false, true),
+            "delete-rows" => self.cmd_lines(false, false),
+            "insert-cols" => self.cmd_lines(true, true),
+            "delete-cols" => self.cmd_lines(true, false),
             "merge" => self.cmd_merge(true),
             "unmerge" => self.cmd_merge(false),
             "hide" => self.cmd_hide(true, false),
@@ -2313,22 +2315,29 @@ impl App {
 
     /// `:merge` / `:unmerge` — the selection into one cell, or every merge in it taken away, one
     /// undo step either way. What the covered cells held stays, out of sight.
-    /// `:insert-rows` / `:delete-rows`: as many rows as the selection spans, above it or taken
-    /// away (`App::insert_rows`), every reference following.
-    fn cmd_rows(&mut self, insert: bool) {
+    /// `:insert-rows` / `:delete-rows` and `:insert-cols` / `:delete-cols`: as many rows or
+    /// columns as the selection spans, before it or taken away (`App::insert_rows`), every
+    /// reference following.
+    fn cmd_lines(&mut self, cols: bool, insert: bool) {
         let (start, end) = self.rect();
-        let count = end.row - start.row + 1;
-        let done = if insert {
-            self.core.insert_rows(self.sheet, start.row, count)
+        let (at, count) = if cols {
+            (start.col, end.col - start.col + 1)
         } else {
-            self.core.delete_rows(self.sheet, start.row, count)
+            (start.row, end.row - start.row + 1)
+        };
+        let done = match (cols, insert) {
+            (false, true) => self.core.insert_rows(self.sheet, at, count),
+            (false, false) => self.core.delete_rows(self.sheet, at, count),
+            (true, true) => self.core.insert_cols(self.sheet, at, count),
+            (true, false) => self.core.delete_cols(self.sheet, at, count),
         };
         match done {
             Ok(()) => {
                 self.leave_visual();
                 self.active = start;
                 let verb = if insert { "inserted" } else { "deleted" };
-                self.status = format!("{verb} {count} row(s) \u{2014} u takes it back");
+                let what = if cols { "column" } else { "row" };
+                self.status = format!("{verb} {count} {what}(s) \u{2014} u takes it back");
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -5081,6 +5090,15 @@ mod tests {
             app.core.formula(0, Pos::new(3, 0)).unwrap().as_deref(),
             Some("=[.A3]*10")
         );
+        // The same sideways, over the selection's columns.
+        app.active = Pos::new(0, 0);
+        app.run_command("insert-cols");
+        let moved = app.core.formula(0, Pos::new(3, 1)).unwrap();
+        assert_eq!(moved.as_deref(), Some("=[.B3]*10"), "{}", app.status);
+        app.active = Pos::new(0, 0);
+        app.run_command("delete-cols");
+        let back = app.core.formula(0, Pos::new(3, 0)).unwrap();
+        assert_eq!(back.as_deref(), Some("=[.A3]*10"));
     }
 
     /// `:across` fills the whole selection from the active cell, `:value` freezes formulas into

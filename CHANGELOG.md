@@ -15,7 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- *Insert Columns Left* and *Delete Columns* in the GNOME window, and `grind sheet
+- *Insert Columns Left* and *Delete Columns* in the GNOME window, `:insert-cols` and
+  `:delete-cols` in the terminal, and `grind sheet
   insert-cols` and `delete-cols`, do the same for columns, a filter's fields staying on the
   columns they name.
 - *Insert Rows Above* and *Delete Rows* in the GNOME window's cell menu, `:insert-rows` and
