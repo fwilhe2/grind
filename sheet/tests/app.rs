@@ -1310,6 +1310,13 @@ fn a_typed_percentage_is_its_fraction() {
         "12.5%",
         "the decimals typed are kept"
     );
+    assert_eq!(
+        app.input_text(0, p(0, 0)).unwrap(),
+        "50%",
+        "an editor opens on what was typed, which enters back as the same cell"
+    );
+    app.enter(0, p(3, 0), "7%", RecalcMode::No).unwrap();
+    assert_eq!(app.input_text(0, p(3, 0)).unwrap(), "7%");
     app.enter(0, p(2, 0), "'50%", RecalcMode::No).unwrap();
     assert_eq!(
         value_at(&app, 0, p(2, 0)).unwrap(),

@@ -1842,6 +1842,15 @@ fn input_of(doc: &Document, sheet: usize, pos: Pos) -> Result<String> {
         CellValue::Empty => String::new(),
         CellValue::Number(n) => match date_kind(s, pos) {
             Some(kind) => numfmt::general(&CellValue::Number(n), Some(kind), doc.null_date),
+            // A share typed as one (`per_cent`) is read back the way it was typed. Rounded, or
+            // 0.07 would come back as 7.000000000000001%.
+            None if s
+                .format(pos)
+                .is_some_and(|f| f.kind == numfmt::Kind::Percentage) =>
+            {
+                let hundred: f64 = format!("{:.10}", n * 100.0).parse().unwrap_or(n * 100.0);
+                format!("{}%", numfmt::spell_number(hundred, doc.locale.as_ref()))
+            }
             // In the document's own spelling, which the typing rule reads back as the same number.
             None => numfmt::spell_number(n, doc.locale.as_ref()),
         },
