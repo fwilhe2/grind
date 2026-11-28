@@ -1559,6 +1559,8 @@ impl App {
                 self.status = crate::dict::command(rest.trim(), self.speller.as_deref());
             }
             _ if let Some(rest) = cmd.strip_prefix("fix ") => self.cmd_fix(rest.trim()),
+            "insert-rows" => self.cmd_rows(true),
+            "delete-rows" => self.cmd_rows(false),
             "merge" => self.cmd_merge(true),
             "unmerge" => self.cmd_merge(false),
             "hide" => self.cmd_hide(true, false),
@@ -2311,6 +2313,27 @@ impl App {
 
     /// `:merge` / `:unmerge` — the selection into one cell, or every merge in it taken away, one
     /// undo step either way. What the covered cells held stays, out of sight.
+    /// `:insert-rows` / `:delete-rows`: as many rows as the selection spans, above it or taken
+    /// away (`App::insert_rows`), every reference following.
+    fn cmd_rows(&mut self, insert: bool) {
+        let (start, end) = self.rect();
+        let count = end.row - start.row + 1;
+        let done = if insert {
+            self.core.insert_rows(self.sheet, start.row, count)
+        } else {
+            self.core.delete_rows(self.sheet, start.row, count)
+        };
+        match done {
+            Ok(()) => {
+                self.leave_visual();
+                self.active = start;
+                let verb = if insert { "inserted" } else { "deleted" };
+                self.status = format!("{verb} {count} row(s) \u{2014} u takes it back");
+            }
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+
     fn cmd_merge(&mut self, merge: bool) {
         let (start, end) = self.rect();
         let done = if merge {
@@ -5026,6 +5049,38 @@ mod tests {
             press(&mut app, KeyCode::F(4));
             assert_eq!(text(&app), expected);
         }
+    }
+
+    /// `:insert-rows` makes as many empty rows as the selection spans, above it; `:delete-rows`
+    /// takes the selected rows away; references follow both (`App::insert_rows`).
+    #[test]
+    fn insert_and_delete_rows_over_the_selection() {
+        let mut app = app();
+        for (row, text) in [(0, "1"), (1, "2"), (2, "=[.A2]*10")] {
+            app.core
+                .enter(0, Pos::new(row, 0), text, RecalcMode::Document)
+                .expect("enters");
+        }
+        app.active = Pos::new(1, 0);
+        press(&mut app, KeyCode::Char('v'));
+        press(&mut app, KeyCode::Char('j'));
+        app.run_command("insert-rows");
+        assert_eq!(
+            value_at(&app.core, 0, Pos::new(3, 0)).unwrap(),
+            2.0.into(),
+            "{}",
+            app.status
+        );
+        assert_eq!(
+            app.core.formula(0, Pos::new(4, 0)).unwrap().as_deref(),
+            Some("=[.A4]*10")
+        );
+        app.active = Pos::new(1, 0);
+        app.run_command("delete-rows");
+        assert_eq!(
+            app.core.formula(0, Pos::new(3, 0)).unwrap().as_deref(),
+            Some("=[.A3]*10")
+        );
     }
 
     /// `:across` fills the whole selection from the active cell, `:value` freezes formulas into

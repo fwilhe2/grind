@@ -63,6 +63,7 @@ Spreadsheet:
   :width [n|auto]  :fit  :height [n]   :hide  :show   — the columns the selection covers
   :fit rows  :fit all     — the selected rows back to their content, or every column and row
   :merge  :unmerge        — the selection into one cell, or every merge in it undone
+  :insert-rows  :delete-rows — as many rows as selected, above it or taken away
   :name <name>  :name!    — define a name over the selection, or drop the one on it
   :rename <old> <new>     — rename a name, every formula that uses it following
   :inline <name>          — write a name's definition into every use and drop it

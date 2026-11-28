@@ -15,8 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- *Insert Rows Above* and *Delete Rows* in the GNOME window's cell menu, and `grind sheet
-  insert-rows` and `delete-rows`, make room in a table or take rows out of it,
+- *Insert Rows Above* and *Delete Rows* in the GNOME window's cell menu, `:insert-rows` and
+  `:delete-rows` in the terminal, and `grind sheet insert-rows` and `delete-rows` make room in a table or take rows out of it,
   with every formula and name still reading the same cells; a range grows over new rows, and
   a reference to a deleted cell becomes `#REF!`; a filter, a merge and a conditional
   format move with their rows. Sheets with checkboxes or charts are not supported yet.
