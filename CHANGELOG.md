@@ -45,6 +45,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- The GNOME window's formula bar and status bar follow an edit that changes the selected
+  cells without moving the selection — clearing them, Paste Special, inserting or deleting
+  rows — instead of showing what they held before.
 - A Word document no longer gains an empty line at every section break that starts a new page,
   which could push what follows onto a page of its own.
 - A paragraph set to stay with the next one no longer moves to a page of its own, leaving a

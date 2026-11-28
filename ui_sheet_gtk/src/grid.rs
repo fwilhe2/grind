@@ -88,7 +88,17 @@ impl Grid {
     /// The document changed: repaint, and forget what was measured from it. Every write notifies
     /// the observer, this widget's own included, so this one call covers the shell.
     pub fn invalidate(&self) {
-        self.imp().auto_rows.replace(None);
+        let imp = self.imp();
+        imp.auto_rows.replace(None);
+        // What the selection shows — the formula bar's text, the status bar's sum — reads the
+        // document, which just changed under it. An open edit keeps what is being typed.
+        if !imp.mode.get().is_editing() {
+            imp.refresh_buffer();
+            let selection = imp.selection.get();
+            for hook in imp.on_selection.borrow().iter() {
+                hook(selection);
+            }
+        }
         self.queue_draw();
     }
 
@@ -2570,7 +2580,7 @@ mod imp {
 
         /// Put the active cell's editable text in the shared buffer — what the formula bar
         /// shows, and what F2 starts from.
-        fn refresh_buffer(&self) {
+        pub(super) fn refresh_buffer(&self) {
             let app = self.app.borrow().clone();
             let text = app
                 .and_then(|app| {
