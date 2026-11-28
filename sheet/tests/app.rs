@@ -1324,6 +1324,25 @@ fn a_typed_percentage_is_its_fraction() {
     );
 }
 
+/// Only ISO 8601 reads as a date: gene symbols that Excel turns into days (`SEPT2`, `MARCH1`)
+/// and day-month spellings stay the text that was typed.
+#[test]
+fn gene_symbols_and_day_month_text_are_not_dates() {
+    let app = App::new();
+    for (row, text) in ["SEPT2", "MARCH1", "DEC1", "1-Mar", "2-Sep", "Sep-2", "1/3"]
+        .iter()
+        .enumerate()
+    {
+        app.enter(0, p(row as u32, 0), text, RecalcMode::No)
+            .unwrap();
+        assert_eq!(
+            value_at(&app, 0, p(row as u32, 0)).unwrap(),
+            CellValue::Text((*text).to_owned()),
+            "{text}"
+        );
+    }
+}
+
 #[test]
 fn value_text_is_a_formulas_result_not_its_source() {
     let app = App::new();
