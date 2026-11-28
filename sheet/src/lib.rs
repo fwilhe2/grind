@@ -1935,6 +1935,9 @@ fn typed_in(
     if !strict && let Some(n) = iso_typed(input, doc.null_date) {
         return cell(Entered::Number, CellValue::Number(n));
     }
+    if !strict && let Some((n, _)) = per_cent(input, reading) {
+        return cell(Entered::Number, CellValue::Number(n));
+    }
     if let Some((n, note)) = reading::read(input, reading, strict) {
         let (kind, action, _) = cell(Entered::Number, CellValue::Number(n));
         return (kind, action, note);
@@ -1956,6 +1959,17 @@ fn iso_typed(input: &str, null_date: i64) -> Option<f64> {
     }
 }
 
+/// A typed percentage (`50%`, `12,5 %`) as its fraction, and how many decimals it was typed with.
+fn per_cent(input: &str, locale: Option<&locale::Locale>) -> Option<(f64, u8)> {
+    let number = input.trim().strip_suffix('%')?.trim_end();
+    let (n, _) = reading::read(number, locale, false)?;
+    let decimals = n
+        .to_string()
+        .split_once('.')
+        .map_or(0, |(_, fraction)| fraction.len());
+    Some((n / 100.0, u8::try_from(decimals.min(10)).unwrap_or(0)))
+}
+
 /// The edits typing `input` at `pos` makes: the typing rule's, and a date or time format for a
 /// typed date or time in a cell with no format of its own, so it shows as typed.
 fn typed_edits(
@@ -1967,11 +1981,13 @@ fn typed_edits(
     let (kind, edit, reading) = typed(doc, sheet, pos, input);
     let mut edits = vec![edit];
     let unformatted = doc.sheet(sheet).is_some_and(|s| s.format(pos).is_none());
-    if unformatted
-        && !input.starts_with(['\'', '='])
-        && iso_typed(input, doc.null_date).is_some()
-        && let Some(format) = csv::dated(input, doc.null_date)
-    {
+    let format = match input.starts_with(['\'', '=']) {
+        true => None,
+        false if iso_typed(input, doc.null_date).is_some() => csv::dated(input, doc.null_date),
+        false => per_cent(input, doc.locale.as_ref())
+            .map(|(_, decimals)| numfmt::preset(numfmt::Kind::Percentage, decimals, false, "")),
+    };
+    if unformatted && let Some(format) = format {
         edits.insert(
             0,
             Action::SetFormat {

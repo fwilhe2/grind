@@ -1292,6 +1292,31 @@ fn a_typed_iso_date_or_time_is_one() {
     );
 }
 
+/// A typed percentage is its fraction, shown as typed: `50%` is 0.5 in a per-cent format.
+#[test]
+fn a_typed_percentage_is_its_fraction() {
+    let app = App::new();
+    let outcome = app.enter(0, p(0, 0), "50%", RecalcMode::No).unwrap();
+    assert_eq!(outcome.kind, Entered::Number);
+    assert_eq!(value_at(&app, 0, p(0, 0)).unwrap(), CellValue::Number(0.5));
+    assert_eq!(app.value_text(0, p(0, 0)).unwrap(), "50%");
+    app.enter(0, p(1, 0), "12.5 %", RecalcMode::No).unwrap();
+    assert_eq!(
+        value_at(&app, 0, p(1, 0)).unwrap(),
+        CellValue::Number(0.125)
+    );
+    assert_eq!(
+        app.value_text(0, p(1, 0)).unwrap(),
+        "12.5%",
+        "the decimals typed are kept"
+    );
+    app.enter(0, p(2, 0), "'50%", RecalcMode::No).unwrap();
+    assert_eq!(
+        value_at(&app, 0, p(2, 0)).unwrap(),
+        CellValue::Text("50%".into())
+    );
+}
+
 #[test]
 fn value_text_is_a_formulas_result_not_its_source() {
     let app = App::new();

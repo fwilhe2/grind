@@ -15,8 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- A date typed as `2026-01-31`, or a time as `12:30`, is a date or a time rather than text,
-  and shows as typed; a `'` in front still keeps it text.
+- A date typed as `2026-01-31`, a time as `12:30` or a share as `50%` is a date, a time or a
+  percentage rather than text, and shows as typed; a `'` in front still keeps it text.
 - *Paste Transposed* turns the rows on the clipboard into columns as they land, in the
   GNOME window, and `grind sheet paste --transpose` does the same.
 - *Paste Special* in the GNOME window's cell menu, and `grind sheet paste --op multiply` (or
