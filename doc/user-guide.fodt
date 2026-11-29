@@ -1037,7 +1037,7 @@
      </table:table-row>
     </table:table>
     <text:p><text:span text:style-name="T11">Note:</text:span><text:s/>The pages are those the document states: the paper size, the margins, and the header and footer with their page numbers. A document that states no page is printed on A4. grind prints only on the international ISO paper sizes, such as A4 and A5.</text:p>
-    <text:p>The PDF includes an outline based on the document headings and is tagged for screen readers.</text:p>
+    <text:p>The PDF includes an outline based on the document headings and is tagged for screen readers. It is a PDF/A file, the form archives keep, which every PDF viewer opens. A character none of the fonts has prints as an empty box.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc44"/><text:span text:style-name="T10">4.6 Headers, footers and letterheads</text:span></text:h>
     <text:p>A document&apos;s header and footer are printed on every page. A page number or a page count in one shows the right number on each page.</text:p>
     <text:p>A document can use different pages for different parts. A letter template, for example, can put a full letterhead on the first page and a short header on the pages after it, and draw fold marks at the edge of the paper. grind prints all of these as the template describes them. Section 9.2 shows how to fill such a template automatically.</text:p>

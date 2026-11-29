@@ -24,6 +24,7 @@ lands, and the release workflow publishes the section as it stands.
 - A PDF carries the document's title, author, subject, keywords and creation date, and an
   anonymous export none of the author and a fixed date. `export-pdf --title` now names a PDF
   only when the document has no title of its own.
+- Every PDF is PDF/A-2b, the archival form, and a character no font has prints as an empty box.
 ### Fixes
 
 ## 0.4.1 — 2026-11-29

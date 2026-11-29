@@ -274,7 +274,8 @@ The first PDF should arrive early, and fidelity should then go up one ratchet at
   internal links from bookmarks, metadata (`dc:title`, `dc:creator`, `meta:creation-date` from
   `meta.xml`, used *as written*, never "now", so the output is deterministic);
 * **tagged PDF**: H1–H6, P, L/LI, Table/TR/TD, Figure with alt text when the frame has
-  `svg:title`/`svg:desc`. Optionally `--pdfa 2b|2u|3b`, validated by krilla;
+  `svg:title`/`svg:desc`. Every file is **PDF/A-2b**, validated by krilla as it writes (decided
+  2026-11-30, below);
 * **headers and footers with page numbers**. This needs the scope line moved:
   `text:page-number` is a field `doc/text-core.md` gated *on the page model*, and pagination now
   exists for output. Headers' and footers' *content* is ordinary blocks in the master page.
@@ -291,9 +292,27 @@ The first PDF should arrive early, and fidelity should then go up one ratchet at
 
 ---
 
+### PDF/A-2b, the only output
+
+**Decided 2026-11-30.** A PDF/A file is an ordinary PDF to every viewer, and an office's archive
+wants one; a second form would be a setting no one needs the other answer to. 2b because it is
+the loosest level that allows transparency (charts), and a `u` or `a` level would refuse a file
+over a single character without a Unicode mapping. Measured over 2,708 corpus ODT documents
+before it was built, with krilla's validator on: 314 were refused, for two reasons only, both
+grind's own and both since changed:
+
+* **Image interpolation**, which PDF/A forbids and grind asked for on every picture (297). Off.
+* **`.notdef`**, a character no face has (41: symbol-font check boxes in the Private Use Area,
+  and Bengali, Telugu, Lao, Mongolian and Grantha text with no face installed). PDF/A forbids
+  showing glyph 0, so such a character is drawn as an outlined box in its advance, the box a
+  viewer shows, and is missing from the text layer.
+
+Every PDF/A level also requires a date: a document's `meta:creation-date`, else the fixed moment
+of `doc/metadata.md`, so the same document still writes the same bytes. After the change all
+2,708 export.
+
 ## 6. What is not built
 
-* **PDF/A.**
 * **A header's or footer's table grid and frames**: their paragraphs print in order, without the
   grid.
 * **Loop G**, the pagination differential: our pages against LibreOffice's PDF of the same file,
@@ -307,7 +326,7 @@ The first PDF should arrive early, and fidelity should then go up one ratchet at
 * `text/tests/pdf.rs`: every vendored Writer document exports without error (loop A for the
   exporter); `qpdf --check` where present (the claude-vm image should grow `qpdf` and
   `poppler-utils` for `pdftotext`, so they run there and in CI instead of skipping); krilla's
-  PDF/A validation on `--pdfa`.
+  krilla's PDF/A validation on every export.
 * Determinism: export twice, compare bytes. This is `--render-to`'s rule applied to PDFs.
 * Text truth: `pdftotext` output equals the document's text, so `ToUnicode` and reading order
   are right. This is the cheapest accessibility check available.

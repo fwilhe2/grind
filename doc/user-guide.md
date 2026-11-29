@@ -483,7 +483,7 @@ You write on the pages as they will print: the window shows each page with its m
 
 **Note:** The pages are those the document states: the paper size, the margins, and the header and footer with their page numbers. A document that states no page is printed on A4. grind prints only on the international ISO paper sizes, such as A4 and A5.
 
-The PDF includes an outline based on the document headings and is tagged for screen readers.
+The PDF includes an outline based on the document headings and is tagged for screen readers. It is a PDF/A file, the form archives keep, which every PDF viewer opens. A character none of the fonts has prints as an empty box.
 
 ## **4.6 Headers, footers and letterheads**
 

@@ -785,8 +785,10 @@ pub(crate) enum TextCommand {
 
     /// Export the document as a PDF, ready to print
     ///
-    /// Laid out on the page the document states — or on `--paper` — in the fonts it names, or
-    /// their metric-compatible twins, or the bundled Liberation faces; the report says which.
+    /// A PDF/A-2b file, the archival form every viewer opens. Laid out on the page the document
+    /// states — or on `--paper` — in the fonts it names, or their metric-compatible twins, or the
+    /// bundled Liberation faces; the report says which. A character none of them has prints as
+    /// an empty box.
     /// Paper is ISO 216 only: `a4`, `a5`, `a3-landscape`, …. The same document always writes
     /// the same bytes.
     ExportPdf {

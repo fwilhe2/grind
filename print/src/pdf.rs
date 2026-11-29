@@ -68,7 +68,16 @@ fn target(href: &str, anchors: &HashMap<String, (usize, f32)>) -> Option<Target>
 /// Write `doc` as a PDF, with its glyphs taken from `fonts` — the same database the document
 /// was typeset in, since a [`crate::fonts::FaceId`] means nothing in any other.
 pub fn write(doc: &Document, fonts: &Fonts, metadata: &Metadata) -> Result<Vec<u8>, String> {
-    let mut pdf = Pdf::new();
+    // PDF/A-2b, which krilla checks as it writes: a file it cannot vouch for is refused rather
+    // than written (`doc/pdf-export.md`).
+    let configuration = krilla::configure::ConfigurationBuilder::new()
+        .with_archival_validator(krilla::configure::Archival::A2_B)
+        .finish()
+        .map_err(|error| format!("{error:?}"))?;
+    let mut pdf = Pdf::new_with(krilla::SerializeSettings {
+        configuration,
+        ..krilla::SerializeSettings::default()
+    });
     let mut faces: HashMap<FaceId, Font> = HashMap::new();
     let mut leaves = Leaves::default();
     for page in &doc.pages {
@@ -130,22 +139,62 @@ pub fn write(doc: &Document, fonts: &Fonts, metadata: &Metadata) -> Result<Vec<u
     if let Some(language) = &metadata.language {
         meta = meta.language(language.clone());
     }
-    if let Some(at) = metadata.created {
-        meta = meta.creation_date(
-            krilla::metadata::DateTime::new(at.year)
-                .month(at.month)
-                .day(at.day)
-                .hour(at.hour)
-                .minute(at.minute)
-                .second(at.second),
-        );
-    }
+    // PDF/A wants a date, and the same document always writes the same bytes: one that states
+    // none is dated as an anonymous one is.
+    let at = metadata
+        .created
+        .unwrap_or_else(|| grind_core::Moment::fixed(|name| std::env::var_os(name)));
+    meta = meta.creation_date(
+        krilla::metadata::DateTime::new(at.year)
+            .month(at.month)
+            .day(at.day)
+            .hour(at.hour)
+            .minute(at.minute)
+            .second(at.second),
+    );
     pdf.set_metadata(meta);
     pdf.finish().map_err(|error| format!("{error:?}"))
 }
 
 fn paint(color: Rgb) -> krilla::paint::Paint {
     rgb::Color::new(color.0, color.1, color.2).into()
+}
+
+/// Each glyph of `run` as an outlined box in its advance, from the baseline to cap height: what
+/// a face's `.notdef` usually looks like.
+fn missing(
+    surface: &mut Surface<'_>,
+    run: &[crate::metrics::Glyph],
+    x: f32,
+    y: f32,
+    size: f32,
+    color: Rgb,
+) {
+    let mut pen = x;
+    let mut path = PathBuilder::new();
+    for glyph in run {
+        let inset = glyph.x_advance * 0.1;
+        let width = (glyph.x_advance - 2.0 * inset).max(0.0);
+        if let Some(rect) = krilla::geom::Rect::from_xywh(
+            pen + inset + glyph.x_offset,
+            y - 0.7 * size,
+            width,
+            0.7 * size,
+        ) {
+            path.push_rect(rect);
+        }
+        pen += glyph.x_advance;
+    }
+    if let Some(path) = path.finish() {
+        surface.set_fill(None);
+        surface.set_stroke(Some(Stroke {
+            paint: paint(color),
+            width: size / 20.0,
+            ..Stroke::default()
+        }));
+        surface.draw_path(&path);
+        surface.set_stroke(None);
+    }
 }
 
 fn draw(surface: &mut Surface<'_>, op: &Op, fonts: &Fonts, faces: &mut HashMap<FaceId, Font>) {
@@ -168,11 +217,20 @@ fn draw(surface: &mut Surface<'_>, op: &Op, fonts: &Fonts, faces: &mut HashMap<F
             }));
             // One run per face and size: a glyph drawn from a fallback face, or a small
             // capital, is its own.
+            // `.notdef` (glyph 0), a character no face has, is its own run too: PDF/A forbids
+            // showing it, so it is drawn as the box a viewer would show.
             let mut pen = *x;
-            for run in glyphs.chunk_by(|a, b| a.face == b.face && a.size == b.size) {
+            for run in glyphs
+                .chunk_by(|a, b| a.face == b.face && a.size == b.size && (a.id == 0) == (b.id == 0))
+            {
                 let advance: f32 = run.iter().map(|glyph| glyph.x_advance).sum();
                 let id = run[0].face.unwrap_or(*face);
                 let size = run[0].size.unwrap_or(*size);
+                if run[0].id == 0 {
+                    missing(surface, run, pen, *y, size, *color);
+                    pen += advance;
+                    continue;
+                }
                 // krilla takes advances in ems and scales them by the size itself.
                 let em = size.max(f32::MIN_POSITIVE);
                 if let Some(font) = font(fonts, id, faces) {
@@ -323,10 +381,10 @@ fn draw(surface: &mut Surface<'_>, op: &Op, fonts: &Fonts, faces: &mut HashMap<F
             }
             let data: krilla::Data = data.clone().into();
             let image = match mime.as_str() {
-                "image/png" => Image::from_png(data, true),
-                "image/jpeg" | "image/jpg" => Image::from_jpeg(data, true),
-                "image/gif" => Image::from_gif(data, true),
-                "image/webp" => Image::from_webp(data, true),
+                "image/png" => Image::from_png(data, false),
+                "image/jpeg" | "image/jpg" => Image::from_jpeg(data, false),
+                "image/gif" => Image::from_gif(data, false),
+                "image/webp" => Image::from_webp(data, false),
                 _ => Err(String::new()),
             };
             let Some(size) = Size::from_wh(*width, *height) else {
@@ -577,6 +635,25 @@ mod tests {
         );
     }
 
+    /// Every PDF is PDF/A-2b, and says so; one character no face has does not stop it.
+    #[test]
+    fn it_is_pdf_a_even_with_a_character_no_face_has() {
+        let app = App::new();
+        app.set_text(0, "A private-use \u{e3db} and a Lao \u{0ea5}.")
+            .unwrap();
+        let (bytes, _) = crate::export(&app, Fonts::bundled(), &crate::Options::default()).unwrap();
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(
+            text.contains("<pdfaid:part>2</pdfaid:part>"),
+            "no PDF/A claim"
+        );
+        assert!(text.contains("<pdfaid:conformance>B</pdfaid:conformance>"));
+        assert!(
+            text.contains("2026-01-01"),
+            "dated, though the document states no date"
+        );
+    }
+
     /// A link is something to click: a web address opens, a bookmark goes to its page.
     #[test]
     fn a_link_is_an_annotation_and_a_bookmark_a_destination() {
@@ -597,7 +674,8 @@ mod tests {
         let count = |needle: &[u8]| bytes.windows(needle.len()).filter(|w| w == &needle).count();
         assert_eq!(count(b"/Subtype/Link"), 2, "a file link is not followed");
         assert_eq!(count(b"(https://example.invalid/)"), 1);
-        assert_eq!(count(b"/Dest"), 1);
+        // `/Dest ` with its space: PDF/A's output intent has a `/DestOutputProfile`.
+        assert_eq!(count(b"/Dest "), 1);
     }
 
     #[test]
