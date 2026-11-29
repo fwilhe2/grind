@@ -377,8 +377,9 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - name: Build
         run: |
+          # Not `build`, which is a crate of the workspace being built.
           flatpak-builder --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse \
-            --repo=repo build "packaging/flatpak/$APP.yml"
+            --repo=repo flatpak_app "packaging/flatpak/$APP.yml"
       # The bundle names Flathub, so installing it fetches the runtime it runs on.
       - name: Bundle
         run: |
