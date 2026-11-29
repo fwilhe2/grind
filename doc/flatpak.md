@@ -47,6 +47,12 @@ flatpak run org.flatpak.Builder --user --install --force-clean build-text \
 flatpak run io.github.fwilhe2.Text
 ```
 
+`bwrap: Can't find source path /run/user/1000/doc/by-app/org.flatpak.Builder` means the document
+portal is not mounted where this shell runs — a container, a sandboxed terminal, a session the
+portal did not start in. `flatpak run --no-documents-portal org.flatpak.Builder …
+--disable-rofiles-fuse` builds without it and without FUSE; the applications themselves want it,
+which `systemctl --user restart xdg-document-portal.service` in the desktop session brings back.
+
 A manifest builds the checkout it is in (a `dir` source, `target/` left out), on the GNOME
 51 runtime, which carries GTK 4 and libadwaita. `artifacts.yml`'s `flatpak` job builds both with
 `flatpak-builder` on the runner, the SDK from Flathub, and keeps each as a bundle; a release attaches them
