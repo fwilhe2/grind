@@ -349,9 +349,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # The two GNOME windows as Flatpaks (`doc/flatpak.md`), one bundle each — what a person on
-  # Fedora Silverblue or any other Flatpak desktop installs from a release. Built in Flathub's
-  # builder image for the runtime the manifests name, since the binaries link against that
-  # runtime rather than the runner; so nothing here can reuse the `linux` job's build.
+  # Fedora Silverblue or any other Flatpak desktop installs from a release. Built against the
+  # runtime the manifests name, since the binaries link against that runtime rather than the
+  # runner; so nothing here can reuse the `linux` job's build.
   #
   # ponytail: x86_64 only, and the manifests let cargo fetch the crates while building, which
   # Flathub refuses. Upgrade: an aarch64 runner, and vendored crate sources for Flathub.
@@ -361,22 +361,34 @@ jobs:
       matrix:
         app: [Sheet, Text]
     runs-on: ubuntu-24.04
-    container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
-      options: --privileged
+    env:
+      APP: io.github.fwilhe2.${{ matrix.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
-      # The image runs as root, and the manifest's git source clones this checkout, which root
-      # does not own.
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
+      # On the runner itself, the runtime and SDK in a user installation: Flathub's builder image
+      # updated the SDK it carries inside the container's layered filesystem and died of it
+      # ("Invalid cross-device link").
+      - name: Install flatpak-builder, and the GNOME SDK from Flathub
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - name: Build
+        run: |
+          flatpak-builder --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse \
+            --repo=repo build "packaging/flatpak/$APP.yml"
+      # The bundle names Flathub, so installing it fetches the runtime it runs on.
+      - name: Bundle
+        run: |
+          flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            repo "$APP.flatpak" "$APP"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          manifest-path: packaging/flatpak/io.github.fwilhe2.${{ matrix.app }}.yml
-          bundle: io.github.fwilhe2.${{ matrix.app }}.flatpak
-          artifact-name: flatpak-${{ matrix.app }}
-          cache-key: flatpak-${{ matrix.app }}-${{ hashFiles('Cargo.lock') }}
+          name: flatpak-${{ matrix.app }}
+          path: ${{ env.APP }}.flatpak
+          if-no-files-found: error
 
 
   # Windows, because a PE built anywhere else is not the artifact that ships

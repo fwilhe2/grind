@@ -48,8 +48,8 @@ flatpak run io.github.fwilhe2.Text
 ```
 
 A manifest builds the checkout it is in (a `dir` source, `target/` left out), on the GNOME
-51 runtime, which carries GTK 4 and libadwaita. `artifacts.yml`'s `flatpak` job builds both in
-Flathub's builder image and keeps each as a bundle; a release attaches them
+51 runtime, which carries GTK 4 and libadwaita. `artifacts.yml`'s `flatpak` job builds both with
+`flatpak-builder` on the runner, the SDK from Flathub, and keeps each as a bundle; a release attaches them
 (`io.github.fwilhe2.Text-X.Y.Z-x86_64.flatpak`), installed with `flatpak install --user <file>`
 or the script above. They need nothing beyond the runtime: the dictionaries, the hyphenation
 patterns and the fonts are compiled in.
