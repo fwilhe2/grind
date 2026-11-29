@@ -150,7 +150,7 @@ impl Ui {
         Ok(())
     }
 
-    /// [`Pane::open`], every edit refused by the core: the user guide.
+    /// [`Ui::open`], every edit refused by the core: the user guide.
     pub fn open_read_only(&self, name: &str, bytes: &[u8]) -> Result<(), String> {
         self.app
             .open_read_only(name, bytes)
