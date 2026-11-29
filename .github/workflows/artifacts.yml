@@ -367,19 +367,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
-      # On the runner itself, the runtime and SDK in a user installation: Flathub's builder image
-      # updated the SDK it carries inside the container's layered filesystem and died of it
-      # ("Invalid cross-device link").
-      - name: Install flatpak-builder, and the GNOME SDK from Flathub
+      # On the runner itself, with Flathub's own builder and the runtime and SDK in a user
+      # installation: the builder image died updating its SDK inside the container's layered
+      # filesystem ("Invalid cross-device link"), and Ubuntu's flatpak-builder brings an
+      # appstreamcli too old to compose the metadata ("file-read-error").
+      - name: Install Flatpak, Flathub's builder and the GNOME SDK
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends flatpak flatpak-builder
+          sudo apt-get install -y -qq --no-install-recommends flatpak
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub \
+            org.flatpak.Builder org.gnome.Sdk//51 org.gnome.Platform//51
+      # A runner has no desktop session: a bus of its own for `flatpak run`, and no document
+      # portal or FUSE, which the builder does without. Not `build` as its directory, which is
+      # a crate of the workspace being built.
       - name: Build
         run: |
-          # Not `build`, which is a crate of the workspace being built.
-          flatpak-builder --user --install-deps-from=flathub --force-clean --disable-rofiles-fuse \
-            --repo=repo flatpak_app "packaging/flatpak/$APP.yml"
+          dbus-run-session -- flatpak run --no-documents-portal org.flatpak.Builder --user --force-clean \
+            --disable-rofiles-fuse --repo=repo flatpak_app "packaging/flatpak/$APP.yml"
       # The bundle names Flathub, so installing it fetches the runtime it runs on.
       - name: Bundle
         run: |
