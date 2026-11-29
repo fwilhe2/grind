@@ -15,9 +15,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- The GNOME spreadsheet and word processor come as Flatpaks, for Fedora Silverblue and any other
-  desktop with Flatpak, attached to every release. One command installs both for your user and
-  keeps them up to date, checking daily for a new release:
+- The GNOME spreadsheet and word processor come as Flatpaks too, attached to every release: an
+  alternative to the `.deb` and `.rpm` packages on any Linux desktop with Flatpak, and the way to
+  install them on Fedora Silverblue and the other atomic desktops. One command installs both for
+  your user, without root, and keeps them up to date, checking daily for a new release:
 
       curl -fsSL https://raw.githubusercontent.com/fwilhe2/grind/main/scripts/flatpak-update.sh | bash -s -- --timer
 

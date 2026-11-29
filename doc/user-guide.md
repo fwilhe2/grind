@@ -64,7 +64,7 @@ Every release is on the project's GitHub page, under **Releases**, for 64-bit In
 
 The first time the Mac program starts, macOS asks you to allow it: open **System Settings ▸ Privacy \& Security** and choose **Open Anyway**. On Linux, an Ansible role installs and upgrades the desktop programs and the `grind` command on many computers at once.
 
-On Fedora Silverblue and other desktops that install applications as Flatpaks, the spreadsheet and the word processor come as two Flatpaks with every release. This command installs both for you alone, with no administrator, and checks once a day for a new release:
+Instead of the .deb or .rpm packages, the spreadsheet and the word processor also come as two Flatpaks with every release, for any Linux desktop with Flatpak, and the way to install them on Fedora Silverblue and the other atomic desktops. They install for you alone, with no administrator, and run in Flatpak's sandbox. This command installs both and checks once a day for a new release:
 
 ```
 $ curl -fsSL https://raw.githubusercontent.com/fwilhe2/grind/main/scripts/flatpak-update.sh | bash -s -- --timer

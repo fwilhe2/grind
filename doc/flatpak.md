@@ -47,7 +47,7 @@ flatpak run org.flatpak.Builder --user --install --force-clean build-text \
 flatpak run io.github.fwilhe2.Text
 ```
 
-A manifest builds the repository **as committed** (a `git` source on the checkout), on the GNOME
+A manifest builds the checkout it is in (a `dir` source, `target/` left out), on the GNOME
 51 runtime, which carries GTK 4 and libadwaita. `artifacts.yml`'s `flatpak` job builds both in
 Flathub's builder image and keeps each as a bundle; a release attaches them
 (`io.github.fwilhe2.Text-X.Y.Z-x86_64.flatpak`), installed with `flatpak install --user <file>`

@@ -97,6 +97,19 @@ cd "$(mktemp -d)" && curl -fL --remote-name-all "$u"/grind{{,-cli,-tui,-sheet-gt
 sudo dnf install "$u/grind-$v-1.noarch.rpm" "$u"/grind-{{cli,tui,sheet-gtk,text-gtk}}-$v-1.$(uname -m).rpm
 ```
 
+**Linux, as Flatpaks**, x86_64: the spreadsheet and the word processor without system packages — on any distribution with Flatpak, and the way to install them on Fedora Silverblue and the other atomic desktops. They install for you alone, without root, run sandboxed on the GNOME runtime, and share your settings and personal dictionary with the `grind` command. {link(f"io.github.fwilhe2.Sheet-{version}-x86_64.flatpak", f"io.github.fwilhe2.Sheet-{version}-x86_64.flatpak")} · {link(f"io.github.fwilhe2.Text-{version}-x86_64.flatpak", f"io.github.fwilhe2.Text-{version}-x86_64.flatpak")}. One command installs both and checks daily for the next release; without `--timer` it installs or upgrades once, and `--remove` takes them away again:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/{repo}/main/scripts/flatpak-update.sh | bash -s -- --timer
+```
+
+By hand, Flathub first for the runtime they run on:
+
+```sh
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user io.github.fwilhe2.Sheet-{version}-x86_64.flatpak io.github.fwilhe2.Text-{version}-x86_64.flatpak
+```
+
 **Only the command line**, no spreadsheet or word processor: `grind` and `grind-tui`, with Homebrew on macOS and Linux, kept up to date by `brew upgrade`:
 
 ```sh

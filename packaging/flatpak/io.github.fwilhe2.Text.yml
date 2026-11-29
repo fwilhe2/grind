@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# The Text window of grind as a Flatpak (doc/flatpak.md). Built from the repository as committed:
+# The Text window of grind as a Flatpak (doc/flatpak.md). Built from the checkout:
 #
 #   flatpak run org.flatpak.Builder --user --install --force-clean build-text \
 #       packaging/flatpak/io.github.fwilhe2.Text.yml
@@ -50,6 +50,15 @@ modules:
       - install -Dm644 -t /app/share/dbus-1/services ui_text_gtk/data/io.github.fwilhe2.Text.service
       - install -Dm644 -t /app/share/icons/hicolor/scalable/apps
         ui_text_gtk/data/icons/hicolor/scalable/apps/io.github.fwilhe2.Text.svg
+    # The checkout as it is, history included so the build stamp names its commit; a git source
+    # cannot take GitHub's shallow, detached one. What a build leaves behind is not the source.
     sources:
-      - type: git
+      - type: dir
         path: ../..
+        skip:
+          - target
+          - .flatpak-builder
+          - flatpak_app
+          - repo
+          - ui_web/node_modules
+          - ui_web/dist
