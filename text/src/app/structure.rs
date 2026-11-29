@@ -174,7 +174,8 @@ impl App {
     }
 
     /// The blocks in `range` as CommonMark ([`commonmark::export`]), and the pictures it names,
-    /// for the caller to write where `pictures` said.
+    /// for the caller to write where `pictures` said. An index is left out: Markdown has no
+    /// pages to number, and a reader of it has its own outline.
     pub fn export_markdown(
         &self,
         range: Range<usize>,
@@ -182,11 +183,15 @@ impl App {
     ) -> Result<commonmark::Exported> {
         let state = self.state.read().unwrap();
         let doc = state.committed();
-        let blocks = doc
+        let blocks: Vec<Block> = doc
             .blocks
             .get(range)
-            .ok_or_else(|| Error::Xml("that range runs past the end".to_owned()))?;
-        Ok(commonmark::export(blocks, pictures))
+            .ok_or_else(|| Error::Xml("that range runs past the end".to_owned()))?
+            .iter()
+            .filter(|block| block.generated.is_none())
+            .cloned()
+            .collect();
+        Ok(commonmark::export(&blocks, pictures))
     }
 
     /// The table the block at `index` is in — where it starts and ends, its size, its name — or

@@ -157,9 +157,10 @@ fn next_index(doc: &Document) -> u64 {
         + 1
 }
 
-/// Two entries alike but for their ids.
+/// Two entries alike but for their ids and whether one was read from the file.
 fn same_entry(a: &Block, b: &Block) -> bool {
-    a.kind == b.kind && a.style == b.style && a.runs == b.runs && a.generated == b.generated
+    let index = |block: &Block| block.generated.as_ref().map(|g| g.index);
+    a.kind == b.kind && a.style == b.style && a.runs == b.runs && index(a) == index(b)
 }
 
 /// The bookmarks headings are given for entries to link to: one name per heading, however many

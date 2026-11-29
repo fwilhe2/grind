@@ -109,6 +109,8 @@ fn a_table_is_written_as_an_index_and_read_back_as_one() {
     assert!(again.has_contents());
     // Saved untouched, the element goes back as it was.
     assert_eq!(again.save_bytes(Form::Flat).unwrap(), bytes);
+    // Read back, a table already right is left alone, and so the file is too.
+    assert!(!again.update_contents(&|_| Some("3".to_owned())).unwrap());
     // And it can be made again after reading.
     assert!(again.update_contents(&|_| Some("4".to_owned())).unwrap());
     let xml = String::from_utf8(again.save_bytes(Form::Flat).unwrap()).unwrap();
@@ -121,4 +123,19 @@ fn an_entry_cannot_be_typed_into() {
     let app = outline();
     app.insert_contents(0, 1, "Contents").unwrap();
     assert!(app.set_text(1, "edited").is_err() || texts(&app)[1] != "edited");
+}
+
+#[test]
+fn markdown_leaves_a_table_of_contents_out() {
+    let app = outline();
+    app.insert_contents(0, 2, "Contents").unwrap();
+    let md = app
+        .export_markdown(
+            0..app.block_count(),
+            &grind_text::commonmark::Pictures::Inline,
+        )
+        .unwrap()
+        .markdown;
+    assert!(md.starts_with("# Introduction"), "{md}");
+    assert!(!md.contains("Contents"), "{md}");
 }

@@ -54,7 +54,9 @@ not work around or edit either.
 grind would notice updates the guide in the same commit. Every binary carries it (Help ▸ User
 Guide), so its pictures are palette PNGs — run `scripts/user-guide-pictures.py` after adding or
 replacing one — and its `#version` paragraph is the workspace version, which only
-`scripts/set-version.sh` writes. `exported_docs.rs` holds both.
+`scripts/set-version.sh` writes. `exported_docs.rs` holds both. After an edit, `grind text contents
+doc/user-guide.fodt --bundled-fonts` brings its table of contents up to date
+(`print/tests/user_guide.rs`), before the Markdown export.
 
 ## The two constraints that govern everything
 

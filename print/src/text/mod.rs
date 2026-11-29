@@ -2628,6 +2628,9 @@ struct Figure {
     data: Arc<Vec<u8>>,
     crop: [f32; 4],
     caption: Option<String>,
+    /// How the caption is set: as its first run of text is formatted, so an italic caption is.
+    caption_style: TextStyle,
+    caption_color: Rgb,
     height: f64,
     /// Its paragraph's alignment, which places the picture and each caption line, and the
     /// space between them (`doc/odt-format.md` §5c fact 40).
@@ -2659,8 +2662,14 @@ fn figure(
     let width = w.min(measure.max(1.0));
     let picture = h * width / w;
     let caption = caption.map(str::to_owned).filter(|c| !c.trim().is_empty());
+    let first = view.runs.iter().find(|run| run.image.is_none());
+    let caption_style = first.map_or_else(TextStyle::default, |run| run.shown.metrics());
+    let caption_color = first
+        .and_then(|run| run.shown.color.as_deref())
+        .and_then(Rgb::parse)
+        .unwrap_or(Rgb::BLACK);
     let below = caption.as_deref().map_or(0.0, |text| {
-        gap + f64::from(caption_layout(text, measure, body).height())
+        gap + f64::from(caption_layout(text, measure, body, &caption_style).height())
     });
     Some(Figure {
         width,
@@ -2670,6 +2679,8 @@ fn figure(
         data: Arc::new(image.data.clone()),
         crop: cut(image.crop.as_ref(), &image.data),
         caption,
+        caption_style,
+        caption_color,
         height: picture + below,
         align,
         gap,
@@ -2693,16 +2704,13 @@ fn figure_look(app: &App, view: &BlockView) -> (Align, f64) {
     )
 }
 
-fn caption_layout(text: &str, measure: f64, body: &RoleFace<'_>) -> grind_core::layout::Layout {
-    let style = TextStyle::default();
-    wrap(
-        &[Fragment {
-            text,
-            style: &style,
-        }],
-        measure as f32,
-        body,
-    )
+fn caption_layout(
+    text: &str,
+    measure: f64,
+    body: &RoleFace<'_>,
+    style: &TextStyle,
+) -> grind_core::layout::Layout {
+    wrap(&[Fragment { text, style }], measure as f32, body)
 }
 
 impl Figure {
@@ -2752,9 +2760,9 @@ impl Figure {
         let Some(caption) = &self.caption else {
             return;
         };
-        let layout = caption_layout(caption, self.measure, body);
+        let layout = caption_layout(caption, self.measure, body, &self.caption_style);
         let chars: Vec<char> = caption.chars().collect();
-        let style = body.style(&TextStyle::default());
+        let style = body.style(&self.caption_style);
         let (face, size) = setter.face_of(&style);
         for line in layout.lines() {
             let text: String = chars[line.start..line.end].iter().collect();
@@ -2769,7 +2777,7 @@ impl Figure {
                 size,
                 glyphs,
                 text,
-                color: Rgb::BLACK,
+                color: self.caption_color,
                 mark: Mark::Content(block),
             });
         }

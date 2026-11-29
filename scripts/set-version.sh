@@ -11,7 +11,8 @@
 #     release in dpkg and rpm alike, and the release `-1` both packagers append;
 #   * the VS Code extension's, the number alone: the Marketplace takes no `-dev`;
 #   * Cargo.lock, whose entries for the workspace's own crates carry the version too;
-#   * the user guide's `#version` paragraph, through `grind text set`, and its Markdown export.
+#   * the user guide's `#version` paragraph, through `grind text set`, its table of contents and
+#     its Markdown export.
 #
 # cli/tests/packaging.rs fails when the pins and the workspace disagree, and
 # text/tests/exported_docs.rs when the guide does.
@@ -35,4 +36,5 @@ sed -i -E "1,/^            \"version\": /s/^((    |            )\"version\": \")
 cargo update --workspace
 grind() { cargo run -q -p grind-cli -- "$@" > /dev/null; }
 grind text set doc/user-guide.fodt '#version' "This guide describes grind ${version}."
+grind text contents doc/user-guide.fodt --bundled-fonts
 grind text export-md doc/user-guide.fodt --out doc/user-guide.md
