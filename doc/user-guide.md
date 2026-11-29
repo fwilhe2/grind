@@ -477,7 +477,7 @@ A Word document (`.docx`) opens as a new, unsaved text document. Headings, lists
 
 Right-click a paragraph and choose **Move Paragraph Up** or **Move Paragraph Down** to swap it with its neighbour, or **Delete Paragraph** to remove it. With several paragraphs selected, they move or go together. Each is one step for **Ctrl+Z**. A heading moved this way leaves its section behind; to move a whole section, use `grind text move` (section 8.3).
 
-## 4.10 Links and bookmarks
+## **4.10 Links and bookmarks**
 
 Select some text and press Ctrl+K to make it a link, or to change or remove the link that is there. A link goes to a web address, such as `https://example.org`, or to a bookmark in the same document, written `#name`. Ctrl+click a link to follow it: a web address opens in your browser, and a bookmark takes you to its place. A plain click puts the cursor in the link, so you can still edit its text.
 
@@ -485,11 +485,11 @@ A bookmark names a place. Right-click a paragraph and choose Bookmark Here… to
 
 Links and bookmarks carry over into an exported PDF: a link to a bookmark goes to its page, and a web address opens.
 
-## 4.11 Footnotes
+## **4.11 Footnotes**
 
 Footnotes and endnotes in a document from another program are shown and printed where they belong, a footnote at the foot of its page. grind does not edit them: a paragraph that holds a footnote cannot be saved after you change it, so the footnote is never lost. `grind text notes` lists every note, where it is cited and what it says.
 
-## 4.12 A table of contents
+## **4.12 A table of contents**
 
 A table of contents lists the headings with the pages they are on, and each entry is a link to its heading. grind makes one from the headings, so you never type it, and makes it again when they change. The front of this guide is one.
 
@@ -502,7 +502,7 @@ $ grind text contents report.fodt
 
 The windows show and print it like the rest of the document, and an exported PDF always has the right page numbers, even when you have not updated it. LibreOffice shows it as its own and can update it too.
 
-## 4.13 Checking a text document
+## **4.13 Checking a text document**
 
 Check the Document (F8) lists what may be wrong, and choosing a row takes you there: a heading that skips a level, such as a Heading 3 right after a Heading 1, a link to a bookmark that does not exist, a style name the document never defines, a misspelt word and a grammar finding. `grind text lint` finds the same from the command line.
 

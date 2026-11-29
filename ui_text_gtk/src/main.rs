@@ -68,8 +68,10 @@ fn main() -> ExitCode {
     // `--preview` opens Print Preview over the document; with `--render-to` the preview window is
     // what is drawn.
     let mut preview = false;
-    // `--page n` scrolls page n, from 1, to the top of that frame.
+    // `--page n` scrolls page n, from 1, to the top of that frame; `--goto <address>` jumps
+    // there as the outline pane does.
     let mut page: Option<usize> = None;
+    let mut goto: Option<String> = None;
     // `--user-guide` opens the guide instead of a document: what the spreadsheet window's Help
     // starts.
     let mut guide = false;
@@ -83,6 +85,7 @@ fn main() -> ExitCode {
             }
             arg if arg == "--preview" => preview = true,
             arg if arg == "--user-guide" => guide = true,
+            arg if arg == "--goto" => goto = args.next().map(|a| a.to_string_lossy().into_owned()),
             arg if arg == "--page" => {
                 match args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) {
                     Some(n) if n > 0 => page = Some(n - 1),
@@ -167,6 +170,12 @@ fn main() -> ExitCode {
         }
         if let Some(page) = page {
             ui.doc.show_page(page);
+        }
+        if let Some(caret) = goto
+            .as_deref()
+            .and_then(|at| view::caret_of(&ui.app, at).ok())
+        {
+            ui.doc.go_to_top(caret);
         }
         ui.window.present();
         let previewed = preview.then(|| print::preview(&ui));
@@ -453,7 +462,7 @@ impl Ui {
             #[weak(rename_to = ui)]
             self,
             move |block| {
-                ui.doc.go_to(grind_text::Caret { block, offset: 0 });
+                ui.doc.go_to_top(grind_text::Caret { block, offset: 0 });
                 ui.doc.grab_focus();
             }
         ));

@@ -283,6 +283,14 @@ impl Doc {
         self.imp().move_caret(caret);
     }
 
+    /// [`Doc::go_to`], scrolled so the caret's line is at the top of the view rather than just in
+    /// it: where a jump to a heading is expected to land.
+    pub fn go_to_top(&self, caret: Caret) {
+        let imp = self.imp();
+        imp.move_caret(caret);
+        imp.scroll_to_top();
+    }
+
     /// One step deeper into a list, or one step out of it. `false` when the caret's block is
     /// not a list item and this was not the gesture that makes one — see [`imp::Doc::indent`].
     pub fn indent(&self, by: i32) -> bool {
@@ -469,6 +477,8 @@ mod imp {
         pub pinched: Cell<Option<f64>>,
         /// A page asked for before the view had a size to scroll it into.
         pub pending_page: Cell<Option<usize>>,
+        /// A jump to the top of the view asked for before the view had a size.
+        pub pending_top: Cell<bool>,
         /// Whether the caret is in the shown half of a blink, and the timer turning it.
         pub lit: Cell<bool>,
         pub blinking: RefCell<Option<glib::SourceId>>,
@@ -519,6 +529,7 @@ mod imp {
                 on_zoomed: RefCell::new(Vec::new()),
                 pinched: Cell::new(None),
                 pending_page: Cell::new(None),
+                pending_top: Cell::new(false),
                 lit: Cell::new(true),
                 blinking: RefCell::new(None),
                 presses: Cell::new(None),
@@ -882,6 +893,9 @@ mod imp {
             self.size_scrollbars(width, height);
             if let Some(page) = self.pending_page.take() {
                 self.obj().show_page(page);
+            }
+            if self.pending_top.take() {
+                self.scroll_to_top();
             }
         }
 
@@ -1785,6 +1799,22 @@ mod imp {
                 let room = strip::GAP;
                 let to = strip::follow(adjustment.value(), view, across, x - room, 2.0 * room);
                 adjustment.set_value(to);
+            }
+        }
+
+        /// Scroll so the caret's line is at the top of the view, a little room above it; the
+        /// adjustment holds it back at the end of the document.
+        pub(super) fn scroll_to_top(&self) {
+            if self.obj().width() == 0 {
+                self.pending_top.set(true);
+                return;
+            }
+            let Some(shown) = self.shown() else { return };
+            let Some((_, y, _)) = spot_of(&shown, self.caret()) else {
+                return;
+            };
+            if let Some(adjustment) = self.vadjustment.borrow().as_ref() {
+                adjustment.set_value((y - strip::GAP).max(0.0));
             }
         }
 

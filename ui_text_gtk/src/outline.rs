@@ -16,6 +16,7 @@ use libadwaita::prelude::*;
 pub struct Pane {
     pub widget: gtk::Widget,
     list: gtk::ListBox,
+    scroller: gtk::ScrolledWindow,
     empty: gtk::Label,
     /// What the rows show: each heading's block, level and text.
     shown: RefCell<Vec<(usize, u32, String)>>,
@@ -52,6 +53,7 @@ impl Pane {
         Pane {
             widget: view.upcast(),
             list,
+            scroller,
             empty,
             shown: RefCell::default(),
         }
@@ -104,9 +106,30 @@ impl Pane {
         match at.and_then(|at| self.list.row_at_index(at as i32)) {
             Some(row) if self.list.selected_row().as_ref() != Some(&row) => {
                 self.list.select_row(Some(&row));
+                self.reveal(&row);
             }
             Some(_) => {}
             None => self.list.unselect_all(),
         }
+    }
+
+    /// Scroll the pane so `row` is in it, a third of the way down when it was not — once the
+    /// rows have places, which a row just made has not.
+    fn reveal(&self, row: &gtk::ListBoxRow) {
+        let (scroller, row) = (self.scroller.clone(), row.clone());
+        gtk::glib::idle_add_local_once(move || {
+            let Some(bounds) = row.compute_bounds(&scroller) else {
+                return;
+            };
+            let adjustment = scroller.vadjustment();
+            let page = adjustment.page_size();
+            let (top, bottom) = (
+                f64::from(bounds.y()),
+                f64::from(bounds.y() + bounds.height()),
+            );
+            if top < 0.0 || bottom > page {
+                adjustment.set_value(adjustment.value() + top - page / 3.0);
+            }
+        });
     }
 }
