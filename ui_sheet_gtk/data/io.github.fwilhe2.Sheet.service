@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=io.github.fwilhe2.Sheet
+Exec=/usr/bin/grind-sheet-gtk --gapplication-service

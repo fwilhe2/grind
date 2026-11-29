@@ -31,6 +31,7 @@ mod lint;
 mod palette;
 mod rules;
 mod settings;
+mod sibling;
 mod state;
 mod tape;
 mod theme;
@@ -61,6 +62,8 @@ const KIND: DocumentKind = DocumentKind::Spreadsheet;
 /// The word processor's window — what a text document opened here is handed to, the way
 /// `grind-text-gtk` hands a spreadsheet to this one (`doc/suite.md`'s cross-app handoff).
 const TEXT_APP: &str = "grind-text-gtk";
+/// And its application id, which the handoff asks for on the session bus (`sibling`).
+const TEXT_ID: &str = "io.github.fwilhe2.Text";
 
 fn main() -> ExitCode {
     let app = Arc::new(App::new());
@@ -79,9 +82,12 @@ fn main() -> ExitCode {
     let mut tape = false;
     // `--tape-from <file>`: the tape opened with the file's lines typed into it.
     let mut tape_lines: Option<String> = None;
+    // Started by the session bus to open a file the word processor handed over (`sibling`).
+    let mut service = false;
     while let Some(flag) = args.next() {
         match flag.to_str() {
             Some("--tape") => tape = true,
+            Some("--gapplication-service") => service = true,
             Some("--tape-from") => {
                 let file = args.next().unwrap_or_default();
                 match std::fs::read_to_string(&file) {
@@ -128,9 +134,48 @@ fn main() -> ExitCode {
         let _ = app.open_bytes("untitled.fods", &fresh_document());
     }
 
-    let application = adw::Application::builder().application_id(APP_ID).build();
+    let mut flags = gio::ApplicationFlags::HANDLES_OPEN;
+    if service {
+        flags |= gio::ApplicationFlags::IS_SERVICE;
+    }
+    let application = adw::Application::builder()
+        .application_id(APP_ID)
+        .flags(flags)
+        .build();
+    application.connect_startup(|_| theme::install());
+    // A file handed over by the word processor, or by a second start of this one: a window of
+    // its own.
+    application.connect_open(|application, files, _| {
+        for path in files.iter().filter_map(gio::prelude::FileExt::path) {
+            let app = Arc::new(App::new());
+            let _ = app.open_bytes("untitled.fods", &fresh_document());
+            let ui = Ui::build(application, &app, None);
+            ui.window.present();
+            ui.load(&path);
+        }
+    });
+    // A file given while a window of this application is already open goes to that one, which
+    // opens it in a window of its own (`connect_open` above); this process has nothing more to do.
+    if let Some(file) = &given
+        && application.register(None::<&gio::Cancellable>).is_ok()
+        && application.is_remote()
+    {
+        let file = gio::File::for_path(file).uri();
+        return match application.run_with_args(&["grind-sheet-gtk", file.as_str()]) {
+            code if code == glib::ExitCode::SUCCESS => ExitCode::SUCCESS,
+            _ => ExitCode::FAILURE,
+        };
+    }
+    // The document made above is the first window's; a later activation — the desktop's
+    // launcher again — is a new, empty one.
+    let first = Cell::new(true);
     application.connect_activate(move |application| {
-        theme::install();
+        if !first.replace(false) {
+            let app = Arc::new(App::new());
+            let _ = app.open_bytes("untitled.fods", &fresh_document());
+            Ui::build(application, &app, None).window.present();
+            return;
+        }
         let ui = Ui::build(application, &app, path.clone());
         if overlays.any() {
             ui.grid.set_overlays(overlays);
@@ -1177,15 +1222,19 @@ impl Ui {
             return;
         };
         self.banner.set_revealed(false);
-        if std::process::Command::new(TEXT_APP)
-            .arg(&path)
-            .spawn()
-            .is_err()
-        {
-            // Saying plainly that the sibling is not installed — a button that silently does
-            // nothing is the alternative.
-            self.toast(&format!("{TEXT_APP} is not installed"));
-        }
+        let ui = self.clone();
+        let spawned = path.clone();
+        sibling::open(TEXT_ID, &path, move || {
+            if std::process::Command::new(TEXT_APP)
+                .arg(&spawned)
+                .spawn()
+                .is_err()
+            {
+                // Saying plainly that the sibling is not installed — a button that silently
+                // does nothing is the alternative.
+                ui.toast(&format!("{TEXT_APP} is not installed"));
+            }
+        });
     }
 
     /// An imported workbook: named after it, unsaved, and the report's sentence where it
@@ -2127,14 +2176,17 @@ impl Ui {
     /// cannot list a binding the keyboard lacks, plus the grid's own keys (`keymap.rs`), which
     /// have no `GAction`.
     /// The user guide is a text document, so the word processor shows it, read-only.
-    fn user_guide(&self) {
-        if std::process::Command::new(TEXT_APP)
-            .arg("--user-guide")
-            .spawn()
-            .is_err()
-        {
-            self.toast(&format!("{TEXT_APP} is not installed"));
-        }
+    fn user_guide(self: &Rc<Self>) {
+        let ui = self.clone();
+        sibling::activate(TEXT_ID, "user-guide", move || {
+            if std::process::Command::new(TEXT_APP)
+                .arg("--user-guide")
+                .spawn()
+                .is_err()
+            {
+                ui.toast(&format!("{TEXT_APP} is not installed"));
+            }
+        });
     }
 
     fn shortcuts(&self) {

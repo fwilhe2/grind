@@ -778,17 +778,9 @@ pub fn ensure(app: &(impl Spelled + ?Sized)) {
 /// `$XDG_CONFIG_HOME/grind` (`~/.config/grind`, or `%APPDATA%\grind` on Windows) — where the
 /// person's own files live — spelling's, and grammar's beside them — or `None` with no home
 /// directory to put them in.
+#[must_use]
 pub fn config_dir() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .filter(|v| !v.is_empty())
-                .map(|home| PathBuf::from(home).join(".config"))
-        })
-        .or_else(|| std::env::var_os("APPDATA").map(PathBuf::from))?;
-    Some(base.join("grind"))
+    Some(grind_core::locale::config_home(|name| std::env::var_os(name))?.join("grind"))
 }
 
 /// Whether spelling is checked at all, and in what — **remembered**, one [`Setting`] per kind of

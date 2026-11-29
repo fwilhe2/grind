@@ -66,6 +66,7 @@ assets = [
     ["target/release/grind-sheet-gtk", "usr/bin/grind-sheet-gtk", "755"],
     ["data/io.github.fwilhe2.Sheet.desktop", "usr/share/applications/", "644"],
     ["data/io.github.fwilhe2.Sheet.metainfo.xml", "usr/share/metainfo/", "644"],
+    ["data/io.github.fwilhe2.Sheet.service", "usr/share/dbus-1/services/", "644"],
     [
         "data/icons/hicolor/scalable/apps/io.github.fwilhe2.Sheet.svg",
         "usr/share/icons/hicolor/scalable/apps/",
@@ -85,6 +86,7 @@ assets = [
     { source = "target/release/grind-sheet-gtk", dest = "/usr/bin/grind-sheet-gtk", mode = "755" },
     { source = "data/io.github.fwilhe2.Sheet.desktop", dest = "/usr/share/applications/io.github.fwilhe2.Sheet.desktop", mode = "644" },
     { source = "data/io.github.fwilhe2.Sheet.metainfo.xml", dest = "/usr/share/metainfo/io.github.fwilhe2.Sheet.metainfo.xml", mode = "644" },
+    { source = "data/io.github.fwilhe2.Sheet.service", dest = "/usr/share/dbus-1/services/io.github.fwilhe2.Sheet.service", mode = "644" },
     { source = "data/icons/hicolor/scalable/apps/io.github.fwilhe2.Sheet.svg", dest = "/usr/share/icons/hicolor/scalable/apps/io.github.fwilhe2.Sheet.svg", mode = "644" },
     { source = "../LICENSES/AGPL-3.0-or-later.txt", dest = "/usr/share/licenses/grind-sheet-gtk/AGPL-3.0-or-later.txt", mode = "644" },
 ]

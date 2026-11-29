@@ -22,6 +22,7 @@ mod lint;
 mod outline;
 mod page_setup;
 mod print;
+mod sibling;
 mod theme;
 mod view;
 mod words;
@@ -49,8 +50,10 @@ const APP_ID: &str = "io.github.fwilhe2.Text";
 /// What this shell edits. The one input `save_name` needs beyond the form.
 const KIND: DocumentKind = DocumentKind::Text;
 
-/// The sibling shell, launched by name when a spreadsheet is opened here.
+/// The sibling shell, launched by name when a spreadsheet is opened here — when the session bus
+/// cannot start it by its application id (`sibling`).
 const SHEET_APP: &str = "grind-sheet-gtk";
+const SHEET_ID: &str = "io.github.fwilhe2.Sheet";
 
 type Handler = fn(&Rc<Ui>);
 
@@ -75,6 +78,8 @@ fn main() -> ExitCode {
     // `--user-guide` opens the guide instead of a document: what the spreadsheet window's Help
     // starts.
     let mut guide = false;
+    // Started by the session bus to open a file or the guide for the spreadsheet (`sibling`).
+    let mut service = false;
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
         match arg {
@@ -85,6 +90,7 @@ fn main() -> ExitCode {
             }
             arg if arg == "--preview" => preview = true,
             arg if arg == "--user-guide" => guide = true,
+            arg if arg == "--gapplication-service" => service = true,
             arg if arg == "--goto" => goto = args.next().map(|a| a.to_string_lossy().into_owned()),
             arg if arg == "--page" => {
                 match args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) {
@@ -120,6 +126,7 @@ fn main() -> ExitCode {
     // an exit code rather than an empty window with a dialog in front of it.
     let mut notice = None;
     let named = path.is_some();
+    let named_path = path.clone();
     if let Some(given) = path.clone() {
         match open_path(&app, &given) {
             Ok(Some(summary)) => {
@@ -150,17 +157,70 @@ fn main() -> ExitCode {
         let _ = app.insert(0, BlockKind::Paragraph, "");
     }
 
+    let mut flags = gio::ApplicationFlags::HANDLES_OPEN;
     // A running window would take the activation and show its own document instead of the guide.
-    let flags = if guide {
-        gio::ApplicationFlags::NON_UNIQUE
-    } else {
-        gio::ApplicationFlags::empty()
-    };
+    if guide {
+        flags |= gio::ApplicationFlags::NON_UNIQUE;
+    }
+    if service {
+        flags |= gio::ApplicationFlags::IS_SERVICE;
+    }
     let application = adw::Application::builder()
         .application_id(APP_ID)
         .flags(flags)
         .build();
+    // What the spreadsheet asks for over the bus: the guide, and a file in a window of its own.
+    application.connect_startup(|application| {
+        let action = gio::SimpleAction::new("user-guide", None);
+        action.connect_activate(glib::clone!(
+            #[weak]
+            application,
+            move |_, _| {
+                if let Err(error) = open_guide(&application) {
+                    eprintln!("grind-text-gtk: the user guide: {error}");
+                }
+            }
+        ));
+        application.add_action(&action);
+    });
+    application.connect_open(|application, files, _| {
+        for path in files.iter().filter_map(gio::prelude::FileExt::path) {
+            let app = Arc::new(App::new());
+            match open_path(&app, &path) {
+                Ok(summary) => {
+                    let named = summary.is_none().then(|| path.clone());
+                    let ui = Ui::build(application, &app, named);
+                    if let Some(summary) = summary {
+                        ui.toast(&summary);
+                    }
+                    ui.window.present();
+                }
+                Err(error) => eprintln!("grind-text-gtk: {}: {error}", path.display()),
+            }
+        }
+    });
+    // A file given while a window of this application is already open goes to that one, which
+    // opens it in a window of its own (`connect_open` above); this process has nothing more to do.
+    if let Some(given) = &named_path
+        && application.register(None::<&gio::Cancellable>).is_ok()
+        && application.is_remote()
+    {
+        let file = gio::File::for_path(given).uri();
+        return match application.run_with_args(&["grind-text-gtk", file.as_str()]) {
+            code if code == glib::ExitCode::SUCCESS => ExitCode::SUCCESS,
+            _ => ExitCode::FAILURE,
+        };
+    }
+    // The document read above is the first window's; a later activation — the desktop's
+    // launcher again — is a new, empty one.
+    let first = Cell::new(true);
     application.connect_activate(move |application| {
+        if !first.replace(false) {
+            let app = Arc::new(App::new());
+            let _ = app.insert(0, BlockKind::Paragraph, "");
+            Ui::build(application, &app, None).window.present();
+            return;
+        }
         let ui = Ui::build(application, &app, path.clone());
         if let Some(summary) = &notice {
             ui.toast(summary);
@@ -1126,12 +1186,17 @@ impl Ui {
             return;
         };
         self.banner.set_revealed(false);
-        match std::process::Command::new(SHEET_APP).arg(&path).spawn() {
-            Ok(_) => {}
-            // Saying plainly that the sibling is not installed, which is what `doc/suite.md`
-            // asks for — the alternative is a button that silently does nothing.
-            Err(_) => self.toast(&format!("{SHEET_APP} is not installed")),
-        }
+        let ui = self.clone();
+        let spawned = path.clone();
+        sibling::open(SHEET_ID, &path, move || {
+            match std::process::Command::new(SHEET_APP).arg(&spawned).spawn() {
+                Ok(_) => {}
+                // Saying plainly that the sibling is not installed, which is what
+                // `doc/suite.md` asks for — the alternative is a button that silently does
+                // nothing.
+                Err(_) => ui.toast(&format!("{SHEET_APP} is not installed")),
+            }
+        });
     }
 
     fn new_document(self: &Rc<Self>) {
@@ -1542,10 +1607,8 @@ impl Ui {
         let Some(application) = self.window.application().and_downcast::<adw::Application>() else {
             return;
         };
-        let app = Arc::new(App::new());
-        match app.open_read_only(grind_open::USER_GUIDE_NAME, grind_open::USER_GUIDE) {
-            Ok(()) => Ui::build(&application, &app, None).window.present(),
-            Err(error) => self.toast(&format!("The user guide did not open: {error}")),
+        if let Err(error) = open_guide(&application) {
+            self.toast(&format!("The user guide did not open: {error}"));
         }
     }
 
@@ -2048,6 +2111,14 @@ fn remember_recent(path: &Path) {
 /// Read `path` into `app`. `Ok(Some(summary))` for a file imported as a new, unsaved document
 /// under an ODF name — no path for Save to write back over — with the notice every shell shows.
 /// `Ok(None)` for an ODF document, which keeps its path.
+/// The user guide in a window of its own, over its own read-only document.
+fn open_guide(application: &adw::Application) -> grind_text::Result<()> {
+    let app = Arc::new(App::new());
+    app.open_read_only(grind_open::USER_GUIDE_NAME, grind_open::USER_GUIDE)?;
+    Ui::build(application, &app, None).window.present();
+    Ok(())
+}
+
 fn open_path(app: &App, path: &Path) -> Result<Option<String>, String> {
     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
     if grind_open::kind(&path.display().to_string(), &bytes)

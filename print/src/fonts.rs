@@ -375,6 +375,12 @@ impl Fonts {
     pub(crate) fn system_database() -> fontdb::Database {
         let mut db = fontdb::Database::new();
         db.load_system_fonts();
+        // In a Flatpak the machine's fonts and the person's own are where the sandbox puts them.
+        for dir in ["/run/host/fonts", "/run/host/user-fonts"] {
+            if std::path::Path::new(dir).is_dir() {
+                db.load_fonts_dir(dir);
+            }
+        }
         db
     }
 

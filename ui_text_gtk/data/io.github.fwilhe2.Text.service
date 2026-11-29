@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=io.github.fwilhe2.Text
+Exec=/usr/bin/grind-text-gtk --gapplication-service

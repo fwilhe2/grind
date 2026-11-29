@@ -184,13 +184,31 @@ pub fn from_desktop() -> Option<Locale> {
 ///
 /// ponytail: drop that fallback once there has been a release under the new name.
 fn from_config_file(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<Locale> {
-    let base = var("XDG_CONFIG_HOME")
-        .map(std::path::PathBuf::from)
-        .or_else(|| var("HOME").map(|home| std::path::PathBuf::from(home).join(".config")))?;
+    let base = config_home(&var)?;
     let tag = std::fs::read_to_string(base.join("grind/locale"))
         .or_else(|_| std::fs::read_to_string(base.join("sheet/locale")))
         .ok()?;
     Locale::parse(tag.trim())
+}
+
+/// Where a person's settings live — `$XDG_CONFIG_HOME`, `~/.config`, or `%APPDATA%` on Windows —
+/// which every program of the suite shares, `grind/` in it. In a Flatpak `XDG_CONFIG_HOME` is the
+/// sandbox's own, so the host's is used, which the sandbox is given (`packaging/flatpak/`).
+pub fn config_home(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<std::path::PathBuf> {
+    let own = if var("FLATPAK_ID").is_some() {
+        "HOST_XDG_CONFIG_HOME"
+    } else {
+        "XDG_CONFIG_HOME"
+    };
+    var(own)
+        .filter(|v| !v.is_empty())
+        .map(std::path::PathBuf::from)
+        .or_else(|| {
+            var("HOME")
+                .filter(|v| !v.is_empty())
+                .map(|home| std::path::PathBuf::from(home).join(".config"))
+        })
+        .or_else(|| var("APPDATA").map(std::path::PathBuf::from))
 }
 
 /// What a format with no locale of its own uses — the separators of an unmarked document.
@@ -281,6 +299,33 @@ mod tests {
         };
         assert_eq!(from_variables(with), Locale::parse("de-DE"));
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A Flatpak's own configuration directory is not where the suite's settings are: the host's
+    /// is, as `HOST_XDG_CONFIG_HOME` says, else the home directory's.
+    #[test]
+    fn a_flatpak_reads_the_hosts_settings() {
+        let var = |pairs: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                pairs
+                    .iter()
+                    .find(|(n, _)| *n == name)
+                    .map(|(_, v)| std::ffi::OsString::from(v))
+            }
+        };
+        let plain = var(&[("XDG_CONFIG_HOME", "/c"), ("HOME", "/h")]);
+        assert_eq!(config_home(plain), Some("/c".into()));
+        let sandboxed = var(&[
+            ("FLATPAK_ID", "io.github.fwilhe2.Text"),
+            (
+                "XDG_CONFIG_HOME",
+                "/h/.var/app/io.github.fwilhe2.Text/config",
+            ),
+            ("HOME", "/h"),
+        ]);
+        assert_eq!(config_home(sandboxed), Some("/h/.config".into()));
+        let told = var(&[("FLATPAK_ID", "x"), ("HOST_XDG_CONFIG_HOME", "/elsewhere")]);
+        assert_eq!(config_home(told), Some("/elsewhere".into()));
     }
 
     /// Every locale a picker offers renders with separators this table decides, parses back
