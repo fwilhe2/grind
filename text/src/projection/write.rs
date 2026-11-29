@@ -22,7 +22,7 @@ pub fn project(doc: &Document) -> Projection {
     while index < doc.blocks.len() {
         match doc.blocks[index].cell {
             // An index's generated entries are left out, a named gap (`doc/projection-text.md`).
-            None if doc.blocks[index].generated => index += 1,
+            None if doc.blocks[index].generated.is_some() => index += 1,
             None => {
                 write_block(&mut out, doc, index, &doc.blocks[index]);
                 index += 1;

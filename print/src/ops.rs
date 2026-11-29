@@ -137,6 +137,15 @@ pub enum Op {
         width: f32,
         color: Rgb,
     },
+    /// Where a link is: `href` as the document spells it, a web address or `#` a bookmark.
+    /// Nothing is drawn; a PDF makes it something to click.
+    Link {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        href: String,
+    },
     /// A picture, scaled into its box.
     Image {
         x: f32,
@@ -191,6 +200,10 @@ impl Page {
 pub struct Heading {
     pub level: u32,
     pub title: String,
+    /// Which block it is, and the number its page is printed with — what a table of contents
+    /// lists.
+    pub block: grind_text::model::BlockId,
+    pub shown: usize,
     /// 0-based.
     pub page: usize,
     /// The top of its first line, from the top of the page.

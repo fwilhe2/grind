@@ -205,7 +205,7 @@ the argument that reopened it.
 |---|---|
 | **`text:note` — footnotes and endnotes** | Read and kept, and **printed** where LibreOffice puts them (`doc/odt-format.md` §5c fact 67). Authoring and editing one waits for a request |
 | **Fields** (`text:page-number`, `text:date`, `text:title`, `text:file-name`) | A small named set, when something can display one. `text:page-number` is the one that needs a page model specifically, and it stays out with the rest of pagination |
-| **`text:table-of-content`** | Read and preserved from the start (R6). *Authoring* one needs heading numbering and an update policy |
+| **`text:table-of-content`** | Read and preserved from the start (R6), and **authored**: made from the outline and made again when asked, its page numbers from wherever pages are cut (`doc/table-of-contents.md`) |
 | **`office:annotation` — comments** | Genuinely used, and arguably in. Decided with evidence rather than now: it needs an author, a date and a threading model, and guessing which of those matter is how a feature arrives half-built |
 | **Markdown import** | A one-way filter at the edge, exactly like `.xlsx` (`doc/xlsx-import.md`), allowed by the same argument — it produces an ODF document and no foreign vocabulary reaches the core |
 | **`style:parent-style-name`** | Followed properly, which the spreadsheet reader does not do either (`doc/not-doing.md` §3). It matters **more** here: text documents are built on a named-style hierarchy, so not following it loses most of a document's formatting rather than one number format. Read and kept — an automatic style's parent becomes the run's style *name* — but never resolved |

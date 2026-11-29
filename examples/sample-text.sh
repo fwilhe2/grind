@@ -343,6 +343,10 @@ run import-md "$out/picture-back.fodt" "$out/picture.md"
 # paper here is ISO 216 — in the fonts it names or their bundled twins, and the report says which
 # it had to substitute.
 
+say "contents: a table of contents at the top, its page numbers from the printed pages"
+text contents "$doc" p1 --levels 2 >/dev/null
+text view "$doc" p1:p5
+
 say "export-pdf: the document on A4, and once more on A5 landscape"
 text export-pdf "$doc" "$out/sample.pdf"
 text export-pdf "$doc" "$out/sample-a5.pdf" --paper a5-landscape

@@ -223,6 +223,69 @@ pub fn preview(
     Ok(raster::render(page, setter.fonts(), scale))
 }
 
+/// Where each `#` link in `doc` lands: the page and height its target block starts at, found
+/// through the bookmark or address the link names.
+fn anchors(app: &App, doc: &ops::Document) -> std::collections::HashMap<String, (usize, f32)> {
+    let mut out = std::collections::HashMap::new();
+    for page in &doc.pages {
+        for op in &page.ops {
+            let ops::Op::Link { href, .. } = op else {
+                continue;
+            };
+            if !href.starts_with('#') || out.contains_key(href) {
+                continue;
+            }
+            let Some(block) = grind_text::loc::parse(href)
+                .ok()
+                .and_then(|loc| app.resolve(&loc).ok())
+            else {
+                continue;
+            };
+            let landing = doc.pages.iter().enumerate().find_map(|(at, page)| {
+                let line = page.lines.iter().find(|line| line.block == block)?;
+                Some((at, line.top))
+            });
+            if let Some(landing) = landing {
+                out.insert(href.clone(), landing);
+            }
+        }
+    }
+    out
+}
+
+/// Make every table of contents in `app`'s document again, each entry with the number of the page
+/// its heading is printed on. A table that grows moves what follows it, so the pages are set
+/// again until the numbers stand still. `false` when there is none or each was right already.
+pub fn update_contents(app: &App, fonts: Fonts, options: &Options) -> Result<bool, String> {
+    if !app.has_contents() {
+        return Ok(false);
+    }
+    let setter = Typesetter::new(fonts);
+    let mut changed = false;
+    for _ in 0..4 {
+        let doc = text::typeset(
+            app,
+            &setter,
+            &text::Options {
+                paper: options.paper,
+            },
+        );
+        let pages: std::collections::HashMap<_, String> = doc
+            .outline
+            .iter()
+            .map(|heading| (heading.block, heading.shown.to_string()))
+            .collect();
+        if !app
+            .update_contents(&|id| pages.get(&id).cloned())
+            .map_err(|e| e.to_string())?
+        {
+            break;
+        }
+        changed = true;
+    }
+    Ok(changed)
+}
+
 /// Typeset `app`'s document and write it as a PDF, in `fonts`.
 pub fn export(app: &App, fonts: Fonts, options: &Options) -> Result<(Vec<u8>, Report), String> {
     let setter = Typesetter::new(fonts);
@@ -249,6 +312,7 @@ pub fn export(app: &App, fonts: Fonts, options: &Options) -> Result<(Vec<u8>, Re
         .sum();
     let metadata = pdf::Metadata {
         title: options.title.clone(),
+        anchors: anchors(app, &doc),
     };
     let bytes = pdf::write(&doc, setter.fonts(), &metadata)?;
     let report = Report {

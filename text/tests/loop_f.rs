@@ -416,7 +416,7 @@ fn differences(a: &Document, b: &Document) -> Vec<String> {
     // left out of the comparison on both sides.
     let own = |doc: &Document| {
         let mut doc = doc.clone();
-        doc.blocks.retain(|block| !block.generated);
+        doc.blocks.retain(|block| block.generated.is_none());
         doc
     };
     let (a, b) = (&own(a), &own(b));

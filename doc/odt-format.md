@@ -1267,6 +1267,19 @@ oracle turned out to be unable to answer the font questions (fact 4).
    tallest cell. The Legislation Act 2003 compilation's footer is such a table, two rows of
    page number, title and dates; set one cell under another it took twice its height from the
    body on every page. Not drawn here yet: a header table's borders and fills.
+78. **A table of contents written here, through LibreOffice** — `MEASURED` (2026-11-29, 26.2
+   pinned image, a three-heading document with `grind text contents`, converted to PDF and to
+   `.fodt`). It is drawn as written: the title, each level's indent, the dotted leader up to a
+   right-aligned page number. Saved again it is still a `text:table-of-content` with its name
+   and `text:outline-level`; the entries keep their links and text, their automatic styles are
+   renamed (`Cgrind1` → `P2`), the templates are rewritten for all ten levels naming
+   `Contents_20_N` (styles the file then does not declare), every link gains
+   `text:style-name="Internet_20_link"` and a `text:visited-style-name`, the index title a
+   section style, and each heading's point bookmark becomes a `text:bookmark-start` before
+   its text and a `text:bookmark-end` after it.
+79. **A table of contents is not made again on opening** — `MEASURED` (2026-11-29, 26.2). The
+   same document with one entry's page number changed from 2 to 9 by hand converted to a PDF
+   showing 9: LibreOffice prints the entries the file holds.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

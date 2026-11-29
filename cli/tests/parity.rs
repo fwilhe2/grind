@@ -68,6 +68,10 @@ const APPS: [App; 3] = [
         core: &[
             ("text/src/lib.rs", include_str!("../../text/src/lib.rs")),
             (
+                "text/src/app/contents.rs",
+                include_str!("../../text/src/app/contents.rs"),
+            ),
+            (
                 "text/src/app/formatting.rs",
                 include_str!("../../text/src/app/formatting.rs"),
             ),

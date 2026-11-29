@@ -18,6 +18,13 @@ lands, and the release workflow publishes the section as it stands.
 - The user guide comes with every window: *User Guide* (F1) in the GNOME menu and on Windows'
   Help menu, Help ▸ Grind Help (⌘?) on the Mac, *User guide* in the browser's palette and
   `:guide` in the terminal. It opens read-only; `grind user-guide guide.fodt` writes a copy.
+- A text document can have a table of contents: `grind text contents report.fodt p3` puts one
+  before the third paragraph, listing the headings with the pages they are on, each entry a
+  link to its heading, and `grind text contents report.fodt` brings it up to date. LibreOffice
+  shows and updates it as its own. An exported PDF, a preview and `grind text pages` always use
+  the right page numbers.
+- Links in an exported PDF can be clicked: a table of contents entry or a link to a bookmark
+  goes to its page, and a web or mail address opens.
 - A chart can run the other way round: *Reverse Order* in the chart dialog, `--reversed` on
   `grind sheet chart-add` and `chart-edit`, or the word `reversed` in *Change Chart*. A table
   that lists its dates newest first, like a bank statement, is charted oldest to newest from
@@ -53,6 +60,9 @@ lands, and the release workflow publishes the section as it stands.
   files saved again.
 
 ### Fixes
+
+- Links in text documents, and code blocks imported from Markdown, are written as the
+  OpenDocument standard requires; before, a strict validator rejected both.
 
 - A bulleted or numbered item in a document grind wrote itself lines its wrapped lines up with
   its text, on screen and in the PDF, instead of starting them under the bullet.

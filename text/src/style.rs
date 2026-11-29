@@ -316,6 +316,23 @@ fn quote_family(value: &str) -> String {
     }
 }
 
+/// A style's name as ODF writes it, an XML name: each ASCII character an XML name may not hold
+/// spelled `_xx_` in hex — *Text body* is `Text_20_body`. The inverse of [`readable_name`]; a
+/// name that is one already comes back as it was.
+#[must_use]
+pub fn xml_name(name: &str) -> String {
+    use std::fmt::Write;
+    let mut out = String::with_capacity(name.len());
+    for c in name.chars() {
+        if c.is_ascii() && !(c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')) {
+            let _ = write!(out, "_{:02x}_", c as u32);
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// A style's name as its author wrote it — `Text_20_body` is *Text body*. ODF spells a character
 /// that is not allowed in an XML name as `_xx_` in hex; every shell's status bar reads names
 /// through this. Only ASCII codes are decoded; other underscores stay.

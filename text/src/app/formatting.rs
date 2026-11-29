@@ -49,6 +49,9 @@ impl App {
             }
             let mut batch = Vec::new();
             for index in from.block..=to.block {
+                if generated(state, index) {
+                    continue;
+                }
                 let mut block = block_at(state, index)?;
                 let start = if index == from.block { from.offset } else { 0 };
                 let end = if index == to.block {
@@ -177,6 +180,9 @@ impl App {
             }
             let mut batch = Vec::new();
             for index in from.block..=to.block {
+                if generated(state, index) {
+                    continue;
+                }
                 let mut block = block_at(state, index)?;
                 let start = if index == from.block { from.offset } else { 0 };
                 let end = if index == to.block {
@@ -209,6 +215,9 @@ impl App {
             }
             let mut batch = Vec::new();
             for index in blocks {
+                if generated(state, index) {
+                    continue;
+                }
                 let mut block = block_at(state, index)?;
                 if block.style == style {
                     continue;

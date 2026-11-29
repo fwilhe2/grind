@@ -5,6 +5,7 @@
 //! The rest of [`App`](crate::App)'s methods, by what they act on. The type, its plumbing, the
 //! document, reading it, editing its text and history are in the crate root.
 
+pub(crate) mod contents;
 mod formatting;
 mod grammar;
 mod layout;

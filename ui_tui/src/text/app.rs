@@ -2537,7 +2537,7 @@ impl App {
             || matches!(view.style.as_deref(), Some("Title" | "Subtitle"));
         // A whole block of code is drawn the way a run of it is — the fence set a paragraph
         // style, and what it means is "all of this is code".
-        let block_code = view.style.as_deref() == Some(markdown::PREFORMATTED);
+        let block_code = markdown::is_preformatted(view.style.as_deref());
         let mut spans = Vec::new();
         let mut drawn_caret = false;
         for &[start, end] in bounds.array_windows() {
@@ -2950,7 +2950,7 @@ fn indent_text(mark: Option<&str>, indent: u16) -> String {
 /// shell wrote.
 fn gutter_style(kind: &BlockKind, style: Option<&str>) -> Style {
     let color = match kind {
-        _ if style == Some(markdown::PREFORMATTED) => Color::Magenta,
+        _ if markdown::is_preformatted(style) => Color::Magenta,
         BlockKind::Heading { .. } => Color::Cyan,
         BlockKind::ListItem { .. } => Color::Green,
         BlockKind::Paragraph => Color::DarkGray,
@@ -3053,7 +3053,7 @@ fn terminal_style(props: &CharStyle) -> Style {
 /// letters in the gutter draw on every terminal. `Title` and `Subtitle` are drawn bold and get no
 /// spelling of their own.
 fn describe_block(kind: &BlockKind, style: Option<&str>) -> String {
-    if style == Some(markdown::PREFORMATTED) {
+    if markdown::is_preformatted(style) {
         return "pre".to_owned();
     }
     match kind {

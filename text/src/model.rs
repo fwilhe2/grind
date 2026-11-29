@@ -407,16 +407,42 @@ pub struct Block {
     /// Where this block sits in a table, when it is in one. See [`Cell`].
     pub cell: Option<Cell>,
     pub runs: Vec<Run>,
-    /// Whether it is a generated index entry — a table of contents' or list of figures'
-    /// `text:index-body` paragraph. Shown like any block; a save puts the index element back as
-    /// the file had it, so an edit to one is refused rather than lost.
-    pub generated: bool,
+    /// The index it is a generated entry of — a table of contents' or list of figures'
+    /// `text:index-body` paragraph — or `None` for the document's own text. Shown like any
+    /// block and never edited: a table of contents is made again whole
+    /// ([`crate::App::update_contents`]), and any other index goes back as the file had it.
+    pub generated: Option<Box<Generated>>,
     /// The innermost `text:section` it is in, an index into [`Document::sections`], so a
     /// regenerated body wraps it in its section again.
     pub section: Option<usize>,
     /// A page break before it that its style does not say — one made here, written as an
     /// automatic style over its own (`doc/odt-format.md` §5c fact 58).
     pub page_break: bool,
+}
+
+/// Which index a generated block belongs to, and how that index is made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Generated {
+    /// The index's identity: its blocks share it, and no two indexes in a document do.
+    pub index: u64,
+    /// How to make it again, for a table of contents drawn from the outline.
+    pub contents: Option<Contents>,
+    /// Whether the block is as the file had it, so the file's element goes back as it was; a
+    /// table of contents made again here is written from its blocks.
+    pub carried: bool,
+}
+
+/// A table of contents: every heading down to `levels`, under a title (`doc/table-of-contents.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Contents {
+    pub levels: u32,
+    pub title: String,
+    /// The paragraph style of the title, and of each level's entries from level 1.
+    pub title_style: Option<String>,
+    pub styles: Vec<Option<String>>,
+    /// The file's element it was read from, an index into the source's siblings: a table made
+    /// again keeps that element's name and `text:table-of-content-source`.
+    pub origin: Option<usize>,
 }
 
 impl Block {
@@ -428,7 +454,7 @@ impl Block {
             style: None,
             cell: None,
             runs: Vec::new(),
-            generated: false,
+            generated: None,
             section: None,
             page_break: false,
         }

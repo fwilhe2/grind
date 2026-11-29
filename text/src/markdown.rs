@@ -51,7 +51,7 @@ pub const PREFORMATTED: &str = "Preformatted Text";
 /// Whether a paragraph style is [`PREFORMATTED`], as grind spells it or as LibreOffice encodes it
 /// (`Preformatted_20_Text`).
 #[must_use]
-pub(crate) fn is_preformatted(style: Option<&str>) -> bool {
+pub fn is_preformatted(style: Option<&str>) -> bool {
     style.is_some_and(|s| s == PREFORMATTED || crate::style::readable_name(s) == PREFORMATTED)
 }
 

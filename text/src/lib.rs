@@ -768,7 +768,7 @@ impl App {
                 styled: block.is_styled(),
                 marks: marks(block),
                 cell: block.cell.clone(),
-                generated: block.generated,
+                generated: block.generated.is_some(),
             })
             .collect();
         Viewport {
@@ -994,13 +994,15 @@ impl App {
         report
     }
 
-    /// Every bookmark, name and the block it sits in.
+    /// Every bookmark a person named, and the block it sits in: a table of contents' anchors are
+    /// left out.
     pub fn bookmarks(&self) -> Vec<(String, usize)> {
         let state = self.state.read().unwrap();
         state
             .doc
             .bookmarks
             .iter()
+            .filter(|(name, _)| !app::contents::is_anchor(name))
             .filter_map(|(name, id)| Some((name.clone(), state.doc.index_of(*id)?)))
             .collect()
     }
@@ -1353,6 +1355,9 @@ impl App {
         self.mutate(|state| {
             let mut batch = Vec::new();
             for index in 0..state.doc.blocks.len() {
+                if generated(state, index) {
+                    continue;
+                }
                 let mut block = block_at(state, index)?;
                 let mut hit = false;
                 for run in &mut block.runs {
@@ -1385,6 +1390,9 @@ impl App {
             let mut batch = Vec::new();
             // Remove an existing anchor of this name first, so setting one twice moves it.
             for i in 0..state.doc.blocks.len() {
+                if generated(state, i) {
+                    continue;
+                }
                 let mut block = block_at(state, i)?;
                 let before = block.runs.len();
                 block
@@ -1898,6 +1906,7 @@ fn marks(block: &Block) -> Vec<(usize, String)> {
     let mut at = 0usize;
     for run in &block.runs {
         match run {
+            Run::Bookmark { name } if app::contents::is_anchor(name) => {}
             Run::Bookmark { name } => out.push((at, name.clone())),
             _ => at += run.len(),
         }
@@ -1965,12 +1974,30 @@ fn run_views(block: &Block, doc: &model::Document) -> Vec<RunView> {
 }
 
 /// A clone of one block, or an error naming the address a user typed.
+/// The block at `index`, to edit: an index's generated entry is refused, as it is made from the
+/// document rather than typed.
 fn block_at(state: &State, index: usize) -> Result<Block> {
+    let block = state
+        .doc
+        .block(index)
+        .ok_or_else(|| Error::Xml(format!("no block {}", loc::format(index))))?;
+    if block.generated.is_some() {
+        return Err(Error::Xml(format!(
+            "{} is an entry of a table of contents or an index, made from the document: edit \
+             the heading, then update the table",
+            loc::format(index)
+        )));
+    }
+    Ok(block.clone())
+}
+
+/// Whether the block at `index` is an index's generated entry, which a change over a range
+/// passes by.
+fn generated(state: &State, index: usize) -> bool {
     state
         .doc
         .block(index)
-        .cloned()
-        .ok_or_else(|| Error::Xml(format!("no block {}", loc::format(index))))
+        .is_some_and(|block| block.generated.is_some())
 }
 
 /// What `grind-spell` chooses a language through: each method the inherent one, and

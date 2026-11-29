@@ -291,6 +291,8 @@ fn paint(color: Rgb) -> Paint<'static> {
 impl Rasteriser {
     fn draw(&mut self, pixmap: &mut Pixmap, op: &Op, fonts: &Fonts, scaled: Transform) {
         match op {
+            // Nothing to draw: a PDF annotates it.
+            Op::Link { .. } => {}
             Op::Text {
                 x,
                 y,

@@ -13,6 +13,8 @@
 use std::collections::HashMap;
 
 use krilla::Document as Pdf;
+use krilla::action::LinkAction;
+use krilla::annotation::{LinkAnnotation, Target};
 use krilla::color::rgb;
 use krilla::destination::XyzDestination;
 use krilla::geom::{PathBuilder, Point, Size, Transform};
@@ -40,6 +42,22 @@ struct Leaves {
 #[derive(Clone, Debug, Default)]
 pub struct Metadata {
     pub title: Option<String>,
+    /// Where each `#` link in the document goes: a page, 0-based, and how far down it.
+    pub anchors: HashMap<String, (usize, f32)>,
+}
+
+/// What clicking a link does: a link inside the document goes to its place; a web or mail
+/// address opens; any other scheme is not followed from a PDF.
+fn target(href: &str, anchors: &HashMap<String, (usize, f32)>) -> Option<Target> {
+    if href.starts_with('#') {
+        let (page, y) = anchors.get(href)?;
+        return Some(Target::Destination(
+            XyzDestination::new(*page, Point::from_xy(0.0, *y)).into(),
+        ));
+    }
+    let scheme = href.split_once(':')?.0.to_ascii_lowercase();
+    matches!(scheme.as_str(), "http" | "https" | "mailto")
+        .then(|| Target::Action(LinkAction::new(href.to_owned()).into()))
 }
 
 /// Write `doc` as a PDF, with its glyphs taken from `fonts` — the same database the document
@@ -57,6 +75,7 @@ pub fn write(doc: &Document, fonts: &Fonts, metadata: &Metadata) -> Result<Vec<u
             let tag = match op {
                 Op::Text { mark, .. } | Op::Image { mark, .. } => *mark,
                 Op::Rect { .. } | Op::Line { .. } => Mark::Decoration,
+                Op::Link { .. } => continue,
             };
             let id = surface.start_tagged(match tag {
                 Mark::Decoration => ContentTag::Artifact(Artifact::new(ArtifactType::Layout, None)),
@@ -72,6 +91,20 @@ pub fn write(doc: &Document, fonts: &Fonts, metadata: &Metadata) -> Result<Vec<u
             }
         }
         surface.finish();
+        for op in &page.ops {
+            if let Op::Link {
+                x,
+                y,
+                width,
+                height,
+                href,
+            } = op
+                && let Some(target) = target(href, &metadata.anchors)
+                && let Some(rect) = krilla::geom::Rect::from_xywh(*x, *y, *width, *height)
+            {
+                sheet.add_annotation(LinkAnnotation::new(rect, target).into());
+            }
+        }
         sheet.finish();
     }
     pdf.set_outline(outline(&doc.outline));
@@ -90,6 +123,8 @@ fn paint(color: Rgb) -> krilla::paint::Paint {
 
 fn draw(surface: &mut Surface<'_>, op: &Op, fonts: &Fonts, faces: &mut HashMap<FaceId, Font>) {
     match op {
+        // Nothing to draw: a PDF annotates it.
+        Op::Link { .. } => {}
         Op::Text {
             x,
             y,
@@ -493,6 +528,7 @@ mod tests {
             setter.fonts(),
             &Metadata {
                 title: Some("Sample".into()),
+                ..Metadata::default()
             },
         )
         .unwrap()
@@ -512,6 +548,29 @@ mod tests {
             pdf(&app),
             "deterministic, so a test can compare two exports"
         );
+    }
+
+    /// A link is something to click: a web address opens, a bookmark goes to its page.
+    #[test]
+    fn a_link_is_an_annotation_and_a_bookmark_a_destination() {
+        let app = App::new();
+        app.set_text(0, "Intro").unwrap();
+        app.set_bookmark("intro", Some(0)).unwrap();
+        app.insert(1, BlockKind::Paragraph, "back to the top, or the web")
+            .unwrap();
+        let at = |offset| grind_text::Caret { block: 1, offset };
+        app.set_link(at(0), at(11), Some("#intro")).unwrap();
+        app.set_link(at(23), at(27), Some("https://example.invalid/"))
+            .unwrap();
+        app.insert(2, BlockKind::Paragraph, "and nowhere").unwrap();
+        let caret = |offset| grind_text::Caret { block: 2, offset };
+        app.set_link(caret(4), caret(11), Some("file:///etc/passwd"))
+            .unwrap();
+        let (bytes, _) = crate::export(&app, Fonts::bundled(), &crate::Options::default()).unwrap();
+        let count = |needle: &[u8]| bytes.windows(needle.len()).filter(|w| w == &needle).count();
+        assert_eq!(count(b"/Subtype/Link"), 2, "a file link is not followed");
+        assert_eq!(count(b"(https://example.invalid/)"), 1);
+        assert_eq!(count(b"/Dest"), 1);
     }
 
     #[test]

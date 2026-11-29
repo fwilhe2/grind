@@ -1200,6 +1200,28 @@ pub(crate) enum TextCommand {
 
     /// Count blocks, headings, words and characters
     Words { file: PathBuf },
+
+    /// Insert a table of contents, or update the ones there are
+    ///
+    /// With an address, a table of contents goes before that block: a title, then every heading
+    /// down to --levels, each with the number of the page it is printed on and a link to it.
+    /// Without one, every table of contents in the document is made again from its headings as
+    /// they are now. `export-pdf`, `preview` and `pages` bring the page numbers up to date
+    /// without saving.
+    Contents {
+        file: PathBuf,
+        /// Where it goes, e.g. p3 — before that block
+        at: Option<String>,
+        /// How many heading levels it lists
+        #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u32).range(1..=10))]
+        levels: u32,
+        /// The title above it
+        #[arg(long, default_value = "Contents")]
+        title: String,
+        /// Number the pages as set in only the fonts built into grind
+        #[arg(long)]
+        bundled_fonts: bool,
+    },
 }
 
 #[derive(Subcommand)]

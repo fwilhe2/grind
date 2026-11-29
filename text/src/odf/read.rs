@@ -120,8 +120,13 @@ pub struct Builder {
     marginal_picture: Option<crate::marginal::Picture>,
     /// The citation of the note being read.
     citation: String,
-    /// Whether the blocks being read are an index's generated entries ([`Block::generated`]).
-    generating: bool,
+    /// The index whose generated entries are being read ([`Block::generated`]), and how many
+    /// indexes there have been.
+    generating: Option<u64>,
+    indexes: u64,
+    /// The table of contents' source being read, and the title paragraph of its body.
+    contents_source: Option<crate::model::Contents>,
+    index_title: Option<BlockId>,
     /// The innermost section open around the blocks being read ([`Block::section`]).
     section: Option<usize>,
     /// Every table-cell style read so far, and whether it was automatic.
@@ -279,7 +284,10 @@ impl Builder {
             graphic_places: HashMap::new(),
             marginal_picture: None,
             citation: String::new(),
-            generating: false,
+            generating: None,
+            indexes: 0,
+            contents_source: None,
+            index_title: None,
             section: None,
             cell_styles: HashMap::new(),
             column_styles: HashMap::new(),
@@ -619,7 +627,13 @@ impl Builder {
         block.style = style;
         // Its table cell, if one is open around it.
         block.cell.clone_from(&self.cell);
-        block.generated = self.generating;
+        block.generated = self.generating.map(|index| {
+            Box::new(crate::model::Generated {
+                index,
+                contents: None,
+                carried: true,
+            })
+        });
         block.section = self.section;
         // Which list a list item, or a heading inside one, is in, for its label
         // (`crate::numbering`).
@@ -785,21 +799,20 @@ impl Builder {
 
     /// Remember an element of `office:text` the model does not read, and the block it followed
     /// (`super::source::Sibling`).
-    fn record_sibling(&mut self, start_tag: std::ops::Range<usize>) {
+    /// Its index among the siblings, when it is one.
+    fn record_sibling(&mut self, start_tag: std::ops::Range<usize>) -> Option<usize> {
         // Inside a section an unread element travels with the section's own bytes; kept twice, it
         // would be written twice.
         if self.section.is_some() {
-            return;
+            return None;
         }
         let after = self.doc.blocks.last().map(|block| block.id);
-        let Some(source) = self.doc.source.as_deref_mut() else {
-            return;
-        };
-        if let Some(range) = element_extent(&source.bytes, start_tag) {
-            source
-                .siblings
-                .push(super::source::Sibling { after, range });
-        }
+        let source = self.doc.source.as_deref_mut()?;
+        let range = element_extent(&source.bytes, start_tag)?;
+        source
+            .siblings
+            .push(super::source::Sibling { after, range });
+        Some(source.siblings.len() - 1)
     }
 
     /// Append text to the block being read with the open styling, merging into the previous run
@@ -2269,7 +2282,7 @@ impl Context<Builder> for Text {
         // Something the model has no block for — `text:sequence-decls`, a section, a table of
         // contents — kept with the block it followed, so a regenerated body puts it back.
         if child.is_none() {
-            b.record_sibling(attrs.span());
+            let _ = b.record_sibling(attrs.span());
         }
         child
     }
@@ -2289,7 +2302,7 @@ fn block_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
             let id = b.open(kind, style);
             // An index's entry has no place a splice could write it back to; the index element is
             // kept whole (`Builder::generating`).
-            if !b.generating {
+            if b.generating.is_none() {
                 b.record(id, attrs.span());
             }
             Some(Box::new(Paragraph))
@@ -2327,7 +2340,7 @@ fn block_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
             }
             // An index's entry has no place a splice could write it back to; the index element is
             // kept whole (`Builder::generating`).
-            if !b.generating {
+            if b.generating.is_none() {
                 b.record(id, attrs.span());
             }
             Some(Box::new(Paragraph))
@@ -2421,8 +2434,13 @@ fn block_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
         // `text:index-body` last generated are read as generated blocks — shown, never written as
         // blocks.
         (Ns::Text, local) if INDEXES.contains(&local) => {
-            b.record_sibling(attrs.span());
-            Some(Box::new(Index))
+            let origin = b.record_sibling(attrs.span());
+            b.indexes += 1;
+            Some(Box::new(Index {
+                id: b.indexes,
+                contents: local == "table-of-content",
+                origin,
+            }))
         }
         _ => None,
     }
@@ -2455,16 +2473,104 @@ const INDEXES: &[&str] = &[
     "bibliography",
 ];
 
-/// An index: its source (how it is generated) is skipped; its body is what was generated.
-struct Index;
+/// An index: its body is what was generated, and a table of contents' source is read for
+/// making it again ([`crate::model::Contents`]).
+struct Index {
+    id: u64,
+    contents: bool,
+    origin: Option<usize>,
+}
 
 impl Context<Builder> for Index {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
         match (name.ns, name.local.as_str()) {
-            (Ns::Text, "index-body" | "index-title") => Some(Box::new(Index)),
+            (Ns::Text, "table-of-content-source") if self.contents => {
+                // Every level when the source names none, as the schema leaves it open.
+                let levels = attrs
+                    .get(Ns::Text, "outline-level")
+                    .and_then(|v| v.trim().parse().ok())
+                    .filter(|n| *n > 0)
+                    .unwrap_or(10);
+                b.contents_source = Some(crate::model::Contents {
+                    levels,
+                    title: String::new(),
+                    title_style: None,
+                    styles: Vec::new(),
+                    origin: self.origin,
+                });
+                Some(Box::new(ContentsSource))
+            }
+            (Ns::Text, "index-body") => Some(Box::new(IndexBody {
+                id: self.id,
+                title: false,
+            })),
+            _ => None,
+        }
+    }
+
+    fn end(&mut self, b: &mut Builder) {
+        let title = b.index_title.take();
+        let Some(mut contents) = b.contents_source.take() else {
+            return;
+        };
+        contents.title = title
+            .and_then(|id| b.doc.blocks.iter().rfind(|block| block.id == id))
+            .map_or_else(String::new, Block::text);
+        for block in b.doc.blocks.iter_mut().rev() {
+            match block.generated.as_deref_mut() {
+                Some(generated) if generated.index == self.id => {
+                    generated.contents = Some(contents.clone());
+                }
+                _ => break,
+            }
+        }
+    }
+}
+
+/// `text:table-of-content-source`: the title's style and each level's.
+struct ContentsSource;
+
+impl Context<Builder> for ContentsSource {
+    fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
+        let contents = b.contents_source.as_mut()?;
+        let style = attrs.get(Ns::Text, "style-name").map(str::to_owned);
+        match (name.ns, name.local.as_str()) {
+            (Ns::Text, "index-title-template") => contents.title_style = style,
+            (Ns::Text, "table-of-content-entry-template") => {
+                let level = attrs
+                    .get(Ns::Text, "outline-level")
+                    .and_then(|v| v.trim().parse::<usize>().ok())
+                    .filter(|n| (1..=100).contains(n))?;
+                if contents.styles.len() < level {
+                    contents.styles.resize(level, None);
+                }
+                contents.styles[level - 1] = style;
+            }
+            _ => {}
+        }
+        None
+    }
+}
+
+/// `text:index-body`, or the `text:index-title` in it: each paragraph a generated block.
+struct IndexBody {
+    id: u64,
+    title: bool,
+}
+
+impl Context<Builder> for IndexBody {
+    fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
+        match (name.ns, name.local.as_str()) {
+            (Ns::Text, "index-title") => Some(Box::new(IndexBody {
+                id: self.id,
+                title: true,
+            })),
             (Ns::Text, "p" | "h") => {
-                b.generating = true;
+                b.generating = Some(self.id);
                 let child = block_child(name, attrs, b);
+                if self.title && b.index_title.is_none() {
+                    b.index_title = b.doc.blocks.last().map(|block| block.id);
+                }
                 Some(Box::new(Generated(child)))
             }
             _ => None,
@@ -2490,7 +2596,7 @@ impl Context<Builder> for Generated {
         if let Some(inner) = self.0.as_mut() {
             inner.end(b);
         }
-        b.generating = false;
+        b.generating = None;
     }
 }
 

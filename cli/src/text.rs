@@ -433,6 +433,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 paper: *paper,
                 title,
             };
+            grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             let (bytes, report) = grind_print::export(&app, fonts(&app, *bundled_fonts), &options)?;
             grind_core::atomic::write(out, &bytes)
                 .map_err(|e| format!("{}: {e}", out.display()))?;
@@ -449,6 +450,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 paper: *paper,
                 title: None,
             };
+            grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             let at = |caret: Option<grind_text::Caret>| {
                 caret.map_or_else(
                     || "-".to_owned(),
@@ -479,6 +481,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 paper: *paper,
                 title: None,
             };
+            grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             let (doc, _) = grind_print::typeset(&app, fonts(&app, *bundled_fonts), &options);
             let spot = grind_print::place::locate(&doc, caret)
                 .ok_or_else(|| format!("{address} is on no page"))?;
@@ -504,6 +507,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 paper: *paper,
                 title: None,
             };
+            grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             let (doc, _) = grind_print::typeset(&app, fonts(&app, *bundled_fonts), &options);
             let index = page.checked_sub(1).ok_or("pages are counted from 1")?;
             let count = doc.pages.len();
@@ -531,6 +535,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 paper: *paper,
                 title: None,
             };
+            grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             if !(1.0..=1200.0).contains(dpi) {
                 return Err(format!("--dpi {dpi}: between 1 and 1200").into());
             }
@@ -1009,6 +1014,27 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             };
             let changed = app.set_bookmark(name, target).map_err(|e| e.to_string())?;
             finish_text(&app, cli, file, changed)
+        }
+
+        TextCommand::Contents {
+            file,
+            at: address,
+            levels,
+            title,
+            bundled_fonts,
+        } => {
+            let app = open_text(file)?;
+            if let Some(address) = address {
+                let index = at(&app, address)?;
+                app.insert_contents(index, *levels, title)
+                    .map_err(|e| e.to_string())?;
+            } else if !app.has_contents() {
+                return Err("there is no table of contents: give an address to insert one".into());
+            }
+            let options = grind_print::Options::default();
+            let changed =
+                grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
+            finish_text(&app, cli, file, address.is_some() || changed)
         }
 
         TextCommand::Words { file } => {

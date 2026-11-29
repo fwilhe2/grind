@@ -84,6 +84,9 @@ jobs:
       # `--locked`: `Cargo.lock` is committed, and a build that quietly updates it is a
       # build of something other than what the commit says.
       - run: cargo build --locked -p grind-core -p grind-sheet -p grind-text -p grind-build -p grind-cli -p grind-xlsx -p grind-ooxml -p grind-docx -p grind-print -p grind-spell -p grind-grammar -p grind-lsp -p grind-server -p grind-open -p grind-tui -p grind-web -p grind-win32 -p grind-mac
+      # R2's schema checks run `jing` and skip without it — which is how every link written in a
+      # text document went out missing a required attribute.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends jing
       # Loops A and B need a LibreOffice *checkout* for its corpus and skip without
       # one, so this job is the unit tests plus whatever else runs everywhere.
       - run: cargo test --locked -p grind-core -p grind-sheet -p grind-text -p grind-build -p grind-cli -p grind-xlsx -p grind-ooxml -p grind-docx -p grind-print -p grind-spell -p grind-grammar -p grind-lsp -p grind-server -p grind-open -p grind-tui -p grind-web -p grind-win32 -p grind-mac

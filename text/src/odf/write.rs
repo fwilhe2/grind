@@ -85,7 +85,16 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
     // that drops what the model never read, is refused.
     if let Some(source) = source {
         envelope::check_against(&source.bytes, &content)?;
-        let lost = envelope::losses(&source.bytes, &content, &owned).unwrap_or_default();
+        // A table of contents made again was generated; what it was made of is not the file's.
+        let remade: Vec<std::ops::Range<usize>> = doc
+            .blocks
+            .iter()
+            .filter(|block| made_again(block))
+            .filter_map(|block| block.generated.as_ref()?.contents.as_ref()?.origin)
+            .filter_map(|at| Some(source.siblings.get(at)?.range.clone()))
+            .collect();
+        let lost =
+            envelope::losses_allowing(&source.bytes, &content, &owned, &remade).unwrap_or_default();
         if !lost.is_empty() {
             return Err(grind_core::Error::WouldLose(lost));
         }
@@ -383,7 +392,8 @@ fn splice(doc: &Document, form: Form) -> Option<Vec<u8>> {
         return None;
     }
     // The block sequence moved, so the file's structure and the model's no longer correspond.
-    if doc.edits.structural {
+    // A table of contents made again is a new element, which only a regenerated body writes.
+    if doc.edits.structural || doc.blocks.iter().any(made_again) {
         return None;
     }
     // A document that never had an image never declared `draw:`, and a splice never touches the
@@ -563,6 +573,8 @@ struct Pool {
     /// The automatic paragraph styles page breaks made here are written under: the style a broken
     /// block wears, the name its break is written as, and that style's declaration.
     breaks: Vec<(Option<String>, String, String)>,
+    /// The paragraph styles a table of contents made here wears, declared as the file has none.
+    paragraphs: Vec<String>,
 }
 
 impl Pool {
@@ -747,7 +759,7 @@ impl Pool {
     }
 
     fn is_empty(&self) -> bool {
-        self.entries.is_empty() && self.breaks.is_empty()
+        self.entries.is_empty() && self.breaks.is_empty() && self.paragraphs.is_empty()
     }
 
     /// The name a block wearing `style` is written under when a page break was made before it.
@@ -801,7 +813,10 @@ impl Pool {
                     None => block.style.as_deref(),
                 };
                 let parent = parent.map_or(String::new(), |parent| {
-                    format!(" style:parent-style-name=\"{}\"", esc(parent))
+                    format!(
+                        " style:parent-style-name=\"{}\"",
+                        esc(&crate::style::xml_name(parent))
+                    )
                 });
                 format!(
                     "<style:style style:name=\"{}\" style:family=\"paragraph\"{parent}>\
@@ -903,18 +918,20 @@ fn content(
         // The projection never reaches here — `write` refuses it before there is any XML.
         Form::Flat | Form::Projection => "office:document",
     };
-    // An index's generated entries are never written as blocks; the index element is carried
-    // whole.
+    // An index's generated entries are not written as blocks while the file's element can go
+    // back whole; a table of contents made again is written from its blocks.
+    let carried = |block: &Block| block.generated.as_ref().is_some_and(|g| g.carried);
     let without;
-    let doc = if doc.blocks.iter().any(|block| block.generated) {
+    let doc = if doc.blocks.iter().any(carried) {
         let mut copy = doc.clone();
-        copy.blocks.retain(|block| !block.generated);
+        copy.blocks.retain(|block| !carried(block));
         without = copy;
         &without
     } else {
         doc
     };
     let mut pool = Pool::of(doc, source, reserved);
+    pool.paragraphs = contents_styles(doc, reserved);
     pool.add_breaks(
         doc.blocks.iter().filter(|block| block.page_break),
         doc,
@@ -953,7 +970,16 @@ fn content(
     out.push_str(">\n");
     automatic_styles(&mut out, &pool, bullets);
     out.push_str(" <office:body>\n  <office:text>\n");
-    let origin = source.map(|source| Origin::new(source, &doc.edits.blocks, &doc.list_marks));
+    let origin = source.map(|source| {
+        let mut origin = Origin::new(source, &doc.edits.blocks, &doc.list_marks);
+        // The elements tables of contents made again replace.
+        origin.replaced = doc
+            .blocks
+            .iter()
+            .filter_map(|block| block.generated.as_ref()?.contents.as_ref()?.origin)
+            .collect();
+        origin
+    });
     body(&mut out, doc, &pool, origin.as_ref());
     out.push_str("  </office:text>\n </office:body>\n");
     let _ = writeln!(out, "</{root}>");
@@ -986,6 +1012,39 @@ fn bullets_declaration() -> String {
     out
 }
 
+/// Whether `block` is an entry of a table of contents made again here.
+fn made_again(block: &Block) -> bool {
+    block.generated.as_ref().is_some_and(|g| !g.carried)
+}
+
+/// The declarations of the styles tables of contents made here wear, for those the file has none
+/// of (`crate::app::contents`).
+fn contents_styles(doc: &Document, reserved: &std::collections::HashSet<String>) -> Vec<String> {
+    let mut names: Vec<&str> = doc
+        .blocks
+        .iter()
+        .filter(|block| made_again(block))
+        .filter_map(|block| block.style.as_deref())
+        .chain(
+            doc.blocks
+                .iter()
+                .filter_map(|block| block.generated.as_ref()?.contents.as_ref())
+                .flat_map(|c| c.styles.iter().chain([&c.title_style]))
+                .filter_map(Option::as_deref),
+        )
+        .filter(|name| crate::app::contents::is_ours(name) && !reserved.contains(*name))
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    names
+        .into_iter()
+        .filter_map(|name| {
+            let style = doc.paragraph_styles.get(name)?;
+            Some(crate::app::contents::declaration(name, style))
+        })
+        .collect()
+}
+
 /// Whether `doc` has a list this writer opens, needing [`BULLETS`].
 fn opens_lists(doc: &Document, source: Option<&super::source::Source>) -> bool {
     doc.blocks.iter().any(|block| {
@@ -1001,6 +1060,7 @@ fn opens_lists(doc: &Document, source: Option<&super::source::Source>) -> bool {
 /// `office:body`, so a name is declared before a span uses it.
 fn automatic_styles(out: &mut String, pool: &Pool, bullets: bool) {
     if !bullets
+        && pool.paragraphs.is_empty()
         && pool.breaks.iter().all(|(_, _, element)| element.is_empty())
         && pool
             .entries
@@ -1012,6 +1072,9 @@ fn automatic_styles(out: &mut String, pool: &Pool, bullets: bool) {
     out.push_str(" <office:automatic-styles>\n");
     if bullets {
         let _ = writeln!(out, "  {}", bullets_declaration());
+    }
+    for element in &pool.paragraphs {
+        let _ = writeln!(out, "  {element}");
     }
     for (_, _, element) in pool
         .breaks
@@ -1082,10 +1145,26 @@ fn body(out: &mut String, doc: &Document, pool: &Pool, origin: Option<&Origin>) 
             open.push(section);
         }
         let here = doc.blocks[index].section;
-        if doc.blocks[index].cell.is_none() {
+        if let Some(generated) = doc.blocks[index].generated.as_deref() {
+            let end = doc.blocks[index..]
+                .iter()
+                .position(|block| {
+                    block
+                        .generated
+                        .as_ref()
+                        .is_none_or(|g| g.index != generated.index)
+                        || block.section != here
+                })
+                .map_or(doc.blocks.len(), |offset| index + offset);
+            table_of_contents(out, &doc.blocks[index..end], pool, origin);
+            carry(out, Some(end - 1));
+            index = end;
+        } else if doc.blocks[index].cell.is_none() {
             let mut end = doc.blocks[index..]
                 .iter()
-                .position(|block| block.cell.is_some() || block.section != here)
+                .position(|block| {
+                    block.cell.is_some() || block.section != here || block.generated.is_some()
+                })
                 .map_or(doc.blocks.len(), |offset| index + offset);
             // A kept element after one of these blocks ends the run, so a list it followed
             // closes before it as in the file.
@@ -1114,6 +1193,66 @@ fn body(out: &mut String, doc: &Document, pool: &Pool, origin: Option<&Origin>) 
     for _ in open {
         let _ = writeln!(out, "{}</text:section>", pad(3, origin));
     }
+}
+
+/// A table of contents made again: the file's element's start tag and source when it was read
+/// from one, written in this writer's prefixes, else its own; its title in a `text:index-title`;
+/// its entries as paragraphs.
+fn table_of_contents(out: &mut String, list: &[Block], pool: &Pool, origin: Option<&Origin>) {
+    let Some(contents) = list[0].generated.as_ref().and_then(|g| g.contents.as_ref()) else {
+        blocks(out, list, 0, pool, origin);
+        return;
+    };
+    let kept = contents
+        .origin
+        .zip(origin)
+        .and_then(|(at, origin)| kept_contents(origin.source, at));
+    let (start, source) = kept.unwrap_or_else(|| {
+        (
+            "<text:table-of-content text:name=\"Contents\">".to_owned(),
+            crate::app::contents::source_element(contents),
+        )
+    });
+    let name = start
+        .split_once("text:name=\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .map_or("Contents", |(name, _)| name)
+        .to_owned();
+    let _ = writeln!(out, "{}{start}", pad(3, origin));
+    let _ = writeln!(out, "{}{source}", pad(4, origin));
+    let _ = writeln!(out, "{}<text:index-body>", pad(4, origin));
+    let (title, entries) = if contents.title.is_empty() {
+        (&list[..0], list)
+    } else {
+        list.split_at(1)
+    };
+    if !title.is_empty() {
+        let _ = writeln!(
+            out,
+            "{}<text:index-title text:name=\"{name}_Head\">",
+            pad(5, origin),
+        );
+        blocks(out, title, 3, pool, origin);
+        let _ = writeln!(out, "{}</text:index-title>", pad(5, origin));
+    }
+    blocks(out, entries, 2, pool, origin);
+    let _ = writeln!(out, "{}</text:index-body>", pad(4, origin));
+    let _ = writeln!(out, "{}</text:table-of-content>", pad(3, origin));
+}
+
+/// The start tag and `text:table-of-content-source` of the file's table of contents at sibling
+/// `at`, when it spells them with this writer's prefixes.
+fn kept_contents(source: &super::source::Source, at: usize) -> Option<(String, String)> {
+    let bytes =
+        std::str::from_utf8(source.bytes.get(source.siblings.get(at)?.range.clone())?).ok()?;
+    let start = &bytes[..=bytes.find('>')?];
+    if !start.starts_with("<text:table-of-content ") || start.ends_with("/>") {
+        return None;
+    }
+    let from = bytes.find("<text:table-of-content-source")?;
+    let close = "</text:table-of-content-source>";
+    let to = bytes.find(close)? + close.len();
+    Some((start.to_owned(), bytes.get(from..to)?.to_owned()))
 }
 
 /// The file's own bytes for the section at `section`, when the blocks from `index` on are
@@ -1187,6 +1326,8 @@ struct Origin<'a> {
     /// How much deeper or shallower than this writer the file indents its body, measured off the
     /// first kept element.
     shift: isize,
+    /// The kept elements a table of contents made again stands in for, by index.
+    replaced: std::collections::HashSet<usize>,
 }
 
 impl<'a> Origin<'a> {
@@ -1220,6 +1361,7 @@ impl<'a> Origin<'a> {
             marks,
             opened: std::cell::RefCell::default(),
             shift,
+            replaced: std::collections::HashSet::new(),
         }
     }
 
@@ -1296,7 +1438,10 @@ impl<'a> Origin<'a> {
         order.sort();
         let mut placed: std::collections::HashMap<Option<usize>, Vec<&'a str>> =
             std::collections::HashMap::new();
-        for sibling in &self.source.siblings {
+        for (at, sibling) in self.source.siblings.iter().enumerate() {
+            if self.replaced.contains(&at) {
+                continue;
+            }
             let Some(bytes) = self
                 .source
                 .bytes
@@ -1630,7 +1775,10 @@ fn paragraph(out: &mut String, block: &Block, indent: String, keep: &str, pool: 
         None => block.style.as_deref(),
     };
     let style = match worn {
-        Some(name) => format!(" text:style-name=\"{}\"", esc(name)),
+        Some(name) => format!(
+            " text:style-name=\"{}\"",
+            esc(&crate::style::xml_name(name))
+        ),
         None => String::new(),
     };
     // An empty paragraph spaces a document, and is written self-closed.
@@ -1658,7 +1806,11 @@ fn run(out: &mut String, run: &Run, pool: &Pool) {
             // inheriting from it, so a round trip never composes a name into itself
             // (`crate::odf::source::Source::style_named`).
             if let Some(href) = href {
-                let _ = write!(out, "<text:a xlink:href=\"{}\">", esc(href));
+                let _ = write!(
+                    out,
+                    "<text:a xlink:type=\"simple\" xlink:href=\"{}\">",
+                    esc(href)
+                );
             }
             if let Some(style) = style {
                 let _ = write!(out, "<text:span text:style-name=\"{}\">", esc(style));

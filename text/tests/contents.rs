@@ -1,0 +1,124 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! A table of contents made here: what it lists, how it links, how it is written and read back,
+//! and that it is made again rather than edited (`doc/table-of-contents.md`).
+
+use grind_text::{App, BlockKind, Form};
+
+fn outline() -> App {
+    let app = App::new();
+    app.set_text(0, "Introduction").unwrap();
+    app.set_kind(0, BlockKind::Heading { level: 1 }).unwrap();
+    app.insert(1, BlockKind::Paragraph, "Words.").unwrap();
+    app.insert(2, BlockKind::Heading { level: 2 }, "Background")
+        .unwrap();
+    app.insert(3, BlockKind::Heading { level: 3 }, "Too deep")
+        .unwrap();
+    app.insert(4, BlockKind::Heading { level: 1 }, "Results")
+        .unwrap();
+    app
+}
+
+fn texts(app: &App) -> Vec<String> {
+    app.get_viewport(0..app.block_count())
+        .iter()
+        .map(|b| b.text.clone())
+        .collect()
+}
+
+#[test]
+fn a_table_lists_the_headings_to_its_depth_and_links_each_to_its_heading() {
+    let app = outline();
+    app.insert_contents(0, 2, "Contents").unwrap();
+    let view = app.get_viewport(0..4);
+    let rows: Vec<_> = view.iter().map(|b| (b.text.clone(), b.generated)).collect();
+    assert_eq!(
+        rows,
+        vec![
+            ("Contents".to_owned(), true),
+            ("Introduction\t".to_owned(), true),
+            ("Background\t".to_owned(), true),
+            ("Results\t".to_owned(), true),
+        ]
+    );
+    // Each entry is a link to a bookmark the heading now carries.
+    let href = view.iter().nth(1).unwrap().runs[0].href.clone().unwrap();
+    let name = href.strip_prefix('#').unwrap();
+    let at = app
+        .resolve(&grind_text::loc::parse(&href).unwrap())
+        .unwrap();
+    assert_eq!(texts(&app)[at], "Introduction");
+    assert!(name.starts_with("__RefHeading___Toc"));
+    // One step undoes all of it, bookmarks included.
+    assert!(app.undo());
+    assert_eq!(texts(&app)[0], "Introduction");
+    assert!(!app.has_contents());
+}
+
+#[test]
+fn page_numbers_come_from_the_caller_and_an_update_follows_the_outline() {
+    let app = outline();
+    app.insert_contents(0, 2, "Contents").unwrap();
+    let page = |_| Some("7".to_owned());
+    assert!(app.update_contents(&page).unwrap());
+    assert_eq!(texts(&app)[1], "Introduction\t7");
+    assert!(!app.update_contents(&page).unwrap(), "nothing changed");
+    // A renamed heading and a new one reach the table at the next update.
+    let results = texts(&app).iter().position(|t| t == "Results").unwrap();
+    app.set_text(results, "Findings").unwrap();
+    app.insert(results + 1, BlockKind::Heading { level: 2 }, "Detail")
+        .unwrap();
+    assert!(app.update_contents(&page).unwrap());
+    assert_eq!(
+        texts(&app)[..6],
+        [
+            "Contents",
+            "Introduction\t7",
+            "Background\t7",
+            "Findings\t7",
+            "Detail\t7",
+            "Introduction"
+        ]
+    );
+}
+
+#[test]
+fn a_table_is_written_as_an_index_and_read_back_as_one() {
+    let app = outline();
+    app.insert_contents(0, 2, "Contents").unwrap();
+    app.update_contents(&|_| Some("3".to_owned())).unwrap();
+    let bytes = app.save_bytes(Form::Flat).unwrap();
+    let xml = String::from_utf8(bytes.clone()).unwrap();
+    assert!(
+        xml.contains("<text:table-of-content text:name=\"Contents\">"),
+        "{xml}"
+    );
+    assert!(xml.contains("<text:table-of-content-source text:outline-level=\"2\">"));
+    assert!(xml.contains("<text:index-title text:name=\"Contents_Head\">"));
+    assert!(
+        xml.contains("style:name=\"Cgrind1\""),
+        "its styles are declared"
+    );
+    assert!(xml.contains("style:leader-text=\".\""));
+
+    let again = App::new();
+    again.open_bytes("toc.fodt", &bytes).unwrap();
+    assert_eq!(texts(&again), texts(&app));
+    assert!(again.has_contents());
+    // Saved untouched, the element goes back as it was.
+    assert_eq!(again.save_bytes(Form::Flat).unwrap(), bytes);
+    // And it can be made again after reading.
+    assert!(again.update_contents(&|_| Some("4".to_owned())).unwrap());
+    let xml = String::from_utf8(again.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert_eq!(xml.matches("<text:table-of-content ").count(), 1, "{xml}");
+    assert!(xml.contains("<text:tab/><text:a xlink:type=\"simple\" xlink:href=\"#__RefHeading___Toc1\">4</text:a>"), "{xml}");
+}
+
+#[test]
+fn an_entry_cannot_be_typed_into() {
+    let app = outline();
+    app.insert_contents(0, 1, "Contents").unwrap();
+    assert!(app.set_text(1, "edited").is_err() || texts(&app)[1] != "edited");
+}

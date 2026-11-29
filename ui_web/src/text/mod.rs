@@ -1632,7 +1632,7 @@ fn class_of(block: &BlockView) -> String {
         let _ = write!(class, " {}", style.to_lowercase());
     }
     // ODF's own name for a code paragraph, which is what ``` fences (`grind_text::markdown`).
-    if block.style.as_deref() == Some(grind_text::markdown::PREFORMATTED) {
+    if grind_text::markdown::is_preformatted(block.style.as_deref()) {
         class.push_str(" pre");
     }
     class

@@ -116,7 +116,12 @@ pub fn typeset_after(
             relative.push(maps.key(column, paper.seed, page, heads));
             let key = page_key(page, relative[number]);
             keys.push(key);
-            outline.extend(maps.headings(&paper.sheets[page.slot], page, number));
+            outline.extend(maps.headings(
+                &paper.sheets[page.slot],
+                page,
+                number,
+                numbering[number].0,
+            ));
             match kept.get(&key) {
                 // Drawn before as it is now.
                 Some(same) => Arc::clone(same),
@@ -446,7 +451,12 @@ fn recut(
             let heads = (cut.numbering[number], heads[at].as_slice());
             relative[number] = maps.key(column, cut.seed, page, heads);
             let key = page_key(page, relative[number]);
-            outline.extend(maps.headings(&paper.sheets[page.slot], page, number));
+            outline.extend(maps.headings(
+                &paper.sheets[page.slot],
+                page,
+                number,
+                cut.numbering[number].0,
+            ));
             if key != set.keys[number] {
                 set.pages[number] =
                     Arc::new(maps.draw(column, &paper.sheets[page.slot], page, heads));
@@ -908,6 +918,7 @@ impl<'a> Maps<'a> {
         sheet: &Sheet<'_>,
         page: &grind_text::page::Page,
         number: usize,
+        shown: usize,
     ) -> Vec<Heading> {
         page.pieces
             .iter()
@@ -920,6 +931,8 @@ impl<'a> Maps<'a> {
                     Heading {
                         level,
                         title: view.text.clone(),
+                        block: view.id,
+                        shown,
                         page: number,
                         y: (sheet.top + piece.top) as f32,
                     }
@@ -2539,6 +2552,20 @@ fn lines(
                         Mark::Content(view.index)
                     },
                 });
+                if let Some(href) = view
+                    .runs
+                    .iter()
+                    .find(|run| run.start <= start && start < run.end())
+                    .and_then(|run| run.href.clone())
+                {
+                    ops.push(Op::Link {
+                        x,
+                        y: line_top,
+                        width: run,
+                        height: line.height,
+                        href,
+                    });
+                }
                 // Where an underline and a strike sit, as fractions of the size: close to what
                 // the bundled faces' own `post` and `OS/2` tables say, and the same for any face.
                 let underline = match (&cut.props.underline, link) {
