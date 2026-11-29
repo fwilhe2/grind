@@ -348,6 +348,37 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # The two GNOME windows as Flatpaks (`doc/flatpak.md`), one bundle each — what a person on
+  # Fedora Silverblue or any other Flatpak desktop installs from a release. Built in Flathub's
+  # builder image for the runtime the manifests name, since the binaries link against that
+  # runtime rather than the runner; so nothing here can reuse the `linux` job's build.
+  #
+  # ponytail: x86_64 only, and the manifests let cargo fetch the crates while building, which
+  # Flathub refuses. Upgrade: an aarch64 runner, and vendored crate sources for Flathub.
+  flatpak:
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [Sheet, Text]
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      # The image runs as root, and the manifest's git source clones this checkout, which root
+      # does not own.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
+        with:
+          manifest-path: packaging/flatpak/io.github.fwilhe2.${{ matrix.app }}.yml
+          bundle: io.github.fwilhe2.${{ matrix.app }}.flatpak
+          artifact-name: flatpak-${{ matrix.app }}
+          cache-key: flatpak-${{ matrix.app }}-${{ hashFiles('Cargo.lock') }}
+
+
   # Windows, because a PE built anywhere else is not the artifact that ships
   # (`doc/windows-shell.md`, Verification). One release build, and then everything that has
   # anything to say about it: its own tests, the three checks on the linked image, both

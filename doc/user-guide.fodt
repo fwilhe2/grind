@@ -277,6 +277,9 @@
      </table:table-row>
     </table:table>
     <text:p>The first time the Mac program starts, macOS asks you to allow it: open <text:span text:style-name="T1">System Settings ▸ Privacy &amp; Security</text:span><text:s/>and choose <text:span text:style-name="T1">Open Anyway</text:span>. On Linux, an Ansible role installs and upgrades the desktop programs and the <text:span text:style-name="T2">grind</text:span><text:s/>command on many computers at once.</text:p>
+    <text:p>On Fedora Silverblue and other desktops that install applications as Flatpaks, the spreadsheet and the word processor come as two Flatpaks with every release. This command installs both for you alone, with no administrator, and checks once a day for a new release:</text:p>
+    <text:p text:style-name="Preformatted_20_Text">$ curl -fsSL https://raw.githubusercontent.com/fwilhe2/grind/main/scripts/flatpak-update.sh | bash -s -- --timer</text:p>
+    <text:p>Run it without <text:span text:style-name="T2">--timer</text:span><text:s/>to install or upgrade just once, and with <text:span text:style-name="T2">--remove</text:span><text:s/>to take both away again. Your documents and settings stay where they are.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc8"/><text:span text:style-name="T10">2.2 Starting a program</text:span></text:h>
     <text:p>Start a program from your desktop&apos;s application menu, or from a terminal with the name of a file. Without a file name you start with an empty document.</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind-sheet-gtk budget.fods</text:p>

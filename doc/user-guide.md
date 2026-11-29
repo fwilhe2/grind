@@ -64,6 +64,14 @@ Every release is on the project's GitHub page, under **Releases**, for 64-bit In
 
 The first time the Mac program starts, macOS asks you to allow it: open **System Settings ▸ Privacy \& Security** and choose **Open Anyway**. On Linux, an Ansible role installs and upgrades the desktop programs and the `grind` command on many computers at once.
 
+On Fedora Silverblue and other desktops that install applications as Flatpaks, the spreadsheet and the word processor come as two Flatpaks with every release. This command installs both for you alone, with no administrator, and checks once a day for a new release:
+
+```
+$ curl -fsSL https://raw.githubusercontent.com/fwilhe2/grind/main/scripts/flatpak-update.sh | bash -s -- --timer
+```
+
+Run it without `--timer` to install or upgrade just once, and with `--remove` to take both away again. Your documents and settings stay where they are.
+
 ## **2.2 Starting a program**
 
 Start a program from your desktop's application menu, or from a terminal with the name of a file. Without a file name you start with an empty document.

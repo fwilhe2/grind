@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The Text window of grind as a Flatpak (doc/flatpak.md). Built from the repository as committed:
+#
+#   flatpak run org.flatpak.Builder --user --install --force-clean build-text \
+#       packaging/flatpak/io.github.fwilhe2.Text.yml
+#
+# Its twin, io.github.fwilhe2.Sheet.yml, differs only in the names.
+id: io.github.fwilhe2.Text
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: grind-text-gtk
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # A document is opened, remembered and handed to the other window by its path, which a
+  # portal's per-application document path would not survive.
+  - --filesystem=home
+  # The suite's settings and personal dictionary, shared with the other window and the CLI.
+  - --filesystem=xdg-config/grind:create
+  # Handing a document or the user guide to the other window (ui_text_gtk/src/sibling.rs).
+  - --talk-name=io.github.fwilhe2.Sheet
+# The toolchain is the current stable (doc/rust-idioms.md), which the SDK's rust-stable
+# extension trails by a release or two, so the build installs it; and cargo fetches the crates.
+#
+# ponytail: both need the network while building, which Flathub's builders refuse. Upgrade: the
+# extension once it carries the toolchain the tree needs, and the crates vendored into
+# cargo-sources.json with flatpak-cargo-generator, made again with Cargo.lock.
+build-options:
+  append-path: /run/build/grind/cargo/bin
+  env:
+    CARGO_HOME: /run/build/grind/cargo
+    RUSTUP_HOME: /run/build/grind/rustup
+  build-args:
+    - --share=network
+modules:
+  - name: grind
+    buildsystem: simple
+    build-commands:
+      - curl --proto =https -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal
+      - cargo build --release --locked -p grind-text-gtk
+      - install -Dm755 target/release/grind-text-gtk /app/bin/grind-text-gtk
+      - install -Dm644 -t /app/share/applications ui_text_gtk/data/io.github.fwilhe2.Text.desktop
+      - install -Dm644 -t /app/share/metainfo ui_text_gtk/data/io.github.fwilhe2.Text.metainfo.xml
+      - install -Dm644 -t /app/share/dbus-1/services ui_text_gtk/data/io.github.fwilhe2.Text.service
+      - install -Dm644 -t /app/share/icons/hicolor/scalable/apps
+        ui_text_gtk/data/icons/hicolor/scalable/apps/io.github.fwilhe2.Text.svg
+    sources:
+      - type: git
+        path: ../..

@@ -15,6 +15,17 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- The GNOME spreadsheet and word processor come as Flatpaks, for Fedora Silverblue and any other
+  desktop with Flatpak, attached to every release. One command installs both for your user and
+  keeps them up to date, checking daily for a new release:
+
+      curl -fsSL https://raw.githubusercontent.com/fwilhe2/grind/main/scripts/flatpak-update.sh | bash -s -- --timer
+
+  Without `--timer` it installs or upgrades once; `--remove` takes them away again. By hand:
+  `flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo`
+  for the GNOME runtime they run on, then `flatpak install --user` each of the release's two
+  `.flatpak` files. Both appear in the application menu as Sheet and Text, share your settings and
+  personal dictionary with the `grind` command, and open documents anywhere in your home folder.
 - The user guide comes with every window: *User Guide* (F1) in the GNOME menu and on Windows'
   Help menu, Help ▸ Grind Help (⌘?) on the Mac, *User guide* in the browser's palette and
   `:guide` in the terminal. It opens read-only; `grind user-guide guide.fodt` writes a copy.
@@ -66,6 +77,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- Opening a document from the file manager while a GNOME window of grind is already open opens
+  it, in a window of its own, instead of only bringing the open window forward; and Open in Text
+  or Open in Sheet works when the other window is already running.
 - Links in text documents, and code blocks imported from Markdown, are written as the
   OpenDocument standard requires; before, a strict validator rejected both.
 
