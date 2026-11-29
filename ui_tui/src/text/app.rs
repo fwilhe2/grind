@@ -1075,6 +1075,8 @@ impl App {
             "welcome" => self.cmd_welcome(false),
             "tape" => self.cmd_tape(false),
             "tape!" => self.cmd_tape(true),
+            "guide" => self.cmd_guide(false),
+            "guide!" => self.cmd_guide(true),
             "welcome!" => self.cmd_welcome(true),
             "new" => self.cmd_new("", false),
             "new!" => self.cmd_new("", true),
@@ -1375,6 +1377,16 @@ impl App {
             return;
         }
         self.switch = Some(crate::app::Switch::Tape);
+    }
+
+    /// `:guide` — the user guide, read-only, in place of this pane; refused over unsaved work
+    /// unless the verb is `:guide!`.
+    fn cmd_guide(&mut self, force: bool) {
+        if !force && self.unsaved() {
+            "unsaved changes — :guide! to discard, :w to save".clone_into(&mut self.status);
+            return;
+        }
+        self.switch = Some(crate::app::Switch::Guide);
     }
 
     /// `:welcome` — back to the pane with no document in it, where either kind starts. Replaces
@@ -2660,7 +2672,7 @@ impl App {
             .map_or(0, |layout| layout.line_at(self.caret.offset));
 
         // --- the title bar: which document, and which section of it the caret is in ---
-        let name = chrome::file_name(self.path.as_deref());
+        let name = self.document_name();
         let mut left = vec![chrome::badge("TEXT")];
         left.extend(chrome::document(&name, self.unsaved()));
         let right = match self.section_here() {
@@ -2891,6 +2903,9 @@ impl App {
     /// What a title calls the document: its file's **name**, not the whole path, which pushed a
     /// pane's own word off its border.
     fn document_name(&self) -> String {
+        if self.core.is_read_only() {
+            return "User Guide (read-only)".to_owned();
+        }
         chrome::file_name(self.path.as_deref())
     }
 

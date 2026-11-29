@@ -30,6 +30,8 @@ grind-build = { path = "../build" }
 # The import filters belong *inside* `grind` rather than beside it as separate binaries.
 grind-xlsx = { path = "../xlsx" }
 grind-docx = { path = "../docx" }
+# The user guide every shell's Help opens, compiled in once.
+grind-open = { path = "../open" }
 grind-print = { path = "../print" }
 grind-spell = { path = "../spell" }
 grind-grammar = { path = "../grammar" }

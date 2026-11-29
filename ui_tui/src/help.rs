@@ -39,6 +39,7 @@ Saving and leaving, both:
                                          text document or a file to open
                                          (:new! and :open! when unsaved work may go)
   :tape                                  the scratch calculator, whose lines become a spreadsheet
+  :guide                                 the user guide, read-only
 ";
 
 /// Which build this is, for `:about` — the same stamp `--version` prints and every other shell

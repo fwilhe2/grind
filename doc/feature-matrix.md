@@ -66,6 +66,7 @@ ones.
 | Go to an address | ● | ● | ● | ● | ● | ● | ● ⁴ |
 | Key list / help | ● | ● | ● | ● | ● ᵈ | ● | ● ⁵ |
 | About / build stamp | ● | ● | ● | ● ʰ | ● ʷᵃ | ● | ● ⁶ |
+| The user guide, compiled in and opened read-only | ● ᵘᵍ | ● ᵍᵗ | ● | ● ᵗᵍ | ● | ● | ● ⁸ |
 | Recent files | — | ● | ● | ● ᵗʳ | ● ʷᶜ | ● ʷʳ | ● |
 | A library on `grind serve` — open, save back, history (`doc/server.md`) | ● ˢᵛ | — ˢᵛ | — ˢᵛ | — ˢᵛ | ● ʷˢ | — ˢᵛ | — ˢᵛ |
 | Opening the *other* document kind | ● ᵉ | ● ᶠ | ● ᵉ | ● | ● | ● | ● |
@@ -102,6 +103,9 @@ CLI matters most exactly where a GUI's whole output is colour.
 ˢᵛ The library is a directory of files, so every client that opens a file opens a document in it, and `git log` is its history; only the browser needs the server to reach them.
 ʷˢ Only when `grind serve` served the page: the welcome pane lists its documents, Save writes back (412 → *replace theirs?*), and the palette adds *Save to the server as…*, rename, delete, *Download a copy* and, in a git work tree, *Earlier versions…* with restore (`smoke-server.js`).
 ʷᵃ *About this build* in the palette says `grind_core::build_info::describe` on the message line — no dialog to put it in.
+ᵘᵍ `grind user-guide <file>` writes it out; the CLI needs no read-only mode, since a command that does not edit leaves its file alone.
+ᵍᵗ F1 starts `grind-text-gtk --user-guide`, which shows it: the guide is a text document.
+ᵗᵍ `:guide` in place of the document (refused over unsaved work; `:guide!` discards).
 
 **Mac.** ¹ An untitled document saves flat: the document answers `fods` or `fodt` itself,
 since the type it is declared under would have said `.ods`. ² A window of its own beside this
@@ -110,7 +114,7 @@ dialog, every row a jump. ⁴ The grid's name box (⌘L) takes any address; on a
 asks for one in an alert, and its sidebar's outline and bookmarks are jumps too. ⁵ Every menu item shows
 its key, and Help ▸ Search finds any item — the platform's own key list. ⁶ The standard About
 panel, told `grind_core::build_info`'s stamp: the version, the commit and the build, and when. ⁷ A universal,
-ad-hoc-signed `Grind.app` in a DMG instead.
+ad-hoc-signed `Grind.app` in a DMG instead. ⁸ Help ▸ Grind Help (⌘?), in a window of its own that is never autosaved.
 
 ## 3. Spreadsheet — navigation and selection
 

@@ -54,6 +54,8 @@ pub enum Error {
     /// A save that would make the file worse, refused: the document on disk is left as it was.
     /// Carries what would have gone, spelled for a person (`2 × text:note`).
     WouldLose(Vec<String>),
+    /// An edit to a document opened only to be read, refused with nothing changed.
+    ReadOnly,
     Io(std::io::Error),
 }
 
@@ -75,6 +77,7 @@ impl fmt::Display for Error {
                  — undo the edit that changed it",
                 what.join(", ")
             ),
+            Error::ReadOnly => write!(f, "this document is read-only"),
             Error::Io(e) => write!(f, "io: {e}"),
         }
     }

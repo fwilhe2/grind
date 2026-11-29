@@ -25,6 +25,8 @@ pub enum Switch {
     Welcome,
     /// The scratch calculator (`crate::tape`), what `:tape` opens.
     Tape,
+    /// The user guide, read-only, what `:guide` opens.
+    Guide,
 }
 
 /// Set by the core whenever the document changes; the event loop redraws when it is (rule 3).

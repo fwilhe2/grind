@@ -619,6 +619,11 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
         // `cli/tests/editor.rs`, and compiled in so an installed `grind` can hand them to a
         // project with no copy of this repository.
         Top::Guide => text_lines(guide::GUIDE.lines().map(str::to_owned).collect()),
+        Top::UserGuide { out } => {
+            grind_core::atomic::write(out, grind_open::USER_GUIDE)
+                .map_err(|e| format!("{}: {e}", out.display()))?;
+            text_lines(vec![show_path(out)])
+        }
 
         Top::Definitions {
             snippets,

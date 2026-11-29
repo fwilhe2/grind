@@ -143,7 +143,7 @@ impl Delegate {
             Some(kind) => command.applies(kind),
             None => matches!(
                 command,
-                Command::NewSheet | Command::NewText | Command::About
+                Command::NewSheet | Command::NewText | Command::UserGuide | Command::About
             ),
         };
         // A number format's item says what the active cell would look like in it.
@@ -192,6 +192,12 @@ impl Delegate {
             }
             Command::Welcome => {
                 self.show_welcome();
+                return;
+            }
+            Command::UserGuide => {
+                if let Err(error) = self.ivars().controller.user_guide() {
+                    alert(self.mtm(), "The user guide did not open", &error);
+                }
                 return;
             }
             Command::About => {

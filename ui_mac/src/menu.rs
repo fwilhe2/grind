@@ -207,6 +207,8 @@ pub enum Command {
     /// The welcome window back (decision 6) — Window ▸ Welcome to Grind, ⇧⌘1, where Xcode keeps
     /// its own.
     Welcome,
+    /// The user guide, read-only, in a window of its own — Help ▸ Grind Help, ⌘?.
+    UserGuide,
 }
 
 /// A cell alignment.
@@ -366,6 +368,7 @@ impl Command {
             Command::Names,
             Command::ShowSource,
             Command::Welcome,
+            Command::UserGuide,
             Command::Recalculate,
             Command::Fill(true),
             Command::Fill(false),
@@ -493,7 +496,11 @@ impl Command {
         let sheet = kind == DocumentKind::Spreadsheet;
         let text = kind == DocumentKind::Text;
         match self {
-            Command::NewSheet | Command::NewText | Command::Welcome | Command::About => true,
+            Command::NewSheet
+            | Command::NewText
+            | Command::Welcome
+            | Command::UserGuide
+            | Command::About => true,
             Command::Names | Command::ShowSource | Command::GoTo | Command::Zoom(_) => {
                 sheet || text
             }
@@ -1251,7 +1258,7 @@ pub static MENUS: &[Menu] = &[
     Menu {
         title: "Help",
         role: Role::Help,
-        items: &[standard("Grind Help", key("?", CMD), "showHelp:")],
+        items: &[command("Grind Help", key("?", CMD), Command::UserGuide)],
     },
 ];
 
@@ -1654,7 +1661,11 @@ mod tests {
                 !command.applies(DocumentKind::Presentation)
                     || matches!(
                         command,
-                        Command::NewSheet | Command::NewText | Command::Welcome | Command::About
+                        Command::NewSheet
+                            | Command::NewText
+                            | Command::Welcome
+                            | Command::UserGuide
+                            | Command::About
                     )
             );
         }

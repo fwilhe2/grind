@@ -1230,6 +1230,7 @@ dependencies = [
  "grind-docx",
  "grind-grammar",
  "grind-lsp",
+ "grind-open",
  "grind-print",
  "grind-server",
  "grind-sheet",

@@ -41,6 +41,8 @@ pub enum Key {
     Escape,
     Delete,
     Backspace,
+    /// The user guide — Windows' help key.
+    F1,
     /// Amend the cell rather than replace it — Excel's, and everybody's.
     F2,
     /// Find the next cell holding the last word searched for; Shift+F3 the previous.
@@ -100,6 +102,7 @@ const VK_UP: u32 = 0x26;
 const VK_RIGHT: u32 = 0x27;
 const VK_DOWN: u32 = 0x28;
 const VK_DELETE: u32 = 0x2e;
+const VK_F1: u32 = 0x70;
 const VK_F2: u32 = 0x71;
 const VK_F3: u32 = 0x72;
 const VK_F4: u32 = 0x73;
@@ -125,6 +128,7 @@ pub fn key_for(vk: u32) -> Key {
         VK_ESCAPE => Key::Escape,
         VK_BACK => Key::Backspace,
         VK_DELETE => Key::Delete,
+        VK_F1 => Key::F1,
         VK_F2 => Key::F2,
         VK_F3 => Key::F3,
         VK_F4 => Key::F4,
@@ -217,6 +221,7 @@ mod tests {
             (VK_RIGHT, vk::VK_RIGHT, "VK_RIGHT"),
             (VK_DOWN, vk::VK_DOWN, "VK_DOWN"),
             (VK_DELETE, vk::VK_DELETE, "VK_DELETE"),
+            (VK_F1, vk::VK_F1, "VK_F1"),
             (VK_F2, vk::VK_F2, "VK_F2"),
             (VK_F3, vk::VK_F3, "VK_F3"),
             (VK_F4, vk::VK_F4, "VK_F4"),

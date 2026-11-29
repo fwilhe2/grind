@@ -166,6 +166,13 @@ fn session_from(first: Pane) -> io::Result<()> {
                         next = Some(tape_pane());
                         continue;
                     }
+                    app::Switch::Guide => {
+                        match guide_pane() {
+                            Ok(pane) => next = Some(pane),
+                            Err(error) => result = Err(error),
+                        }
+                        continue;
+                    }
                 };
                 match prepare(kind, path) {
                     Ok(pane) => next = Some(pane),
@@ -198,6 +205,20 @@ fn welcome_pane() -> Pane {
     let redraw = Arc::new(RedrawFlag::default());
     redraw.raise();
     Pane::Welcome(Box::new(welcome::Welcome::new(redraw)))
+}
+
+/// The user guide in a text pane, every edit refused by the core.
+fn guide_pane() -> io::Result<Pane> {
+    let redraw = Arc::new(RedrawFlag::default());
+    redraw.raise();
+    let core = Arc::new(grind_text::App::new());
+    core.open_read_only(grind_open::USER_GUIDE_NAME, grind_open::USER_GUIDE)
+        .map_err(io::Error::other)?;
+    let pane = text::app::App::new(core, redraw, None)
+        .spelling()
+        .grammar()
+        .paged();
+    Ok(Pane::Text(Box::new(pane)))
 }
 
 fn prepare(kind: DocumentKind, path: Option<PathBuf>) -> io::Result<Pane> {

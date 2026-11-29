@@ -315,6 +315,8 @@ impl TapePane {
             "q" | "quit" if unsaved => refuse(self, "q"),
             "q" | "quit" | "q!" => self.quit = true,
             "help" | "h" => self.mode = Mode::Help,
+            "guide" if unsaved => refuse(self, "guide"),
+            "guide" | "guide!" => self.switch = Some(Switch::Guide),
             "welcome" if unsaved => refuse(self, "welcome"),
             "welcome" | "welcome!" => self.switch = Some(Switch::Welcome),
             "new" | "new!" if unsaved && verb == "new" => refuse(self, "new"),

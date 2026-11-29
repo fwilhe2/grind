@@ -152,6 +152,11 @@ had no width and therefore no lines.
 - `open_file` — every subcommand that takes a file
 - `open_bytes` — not exposed: the CLI has a filesystem, and this is its twin for shells that do
   not (`doc/plan.md` rule 5). `grind convert` covers the same ground for a user
+- `open_read_only` — `grind user-guide <file>` writes the document every shell's Help opens
+  this way. The CLI needs no read-only mode: every command that does not edit leaves the file
+  as it was
+- `is_read_only` — not exposed: only a document opened with `open_read_only` answers yes, and
+  the CLI opens none that way
 - `save_file` — `grind text new`, and every command that changes something
 - `save_bytes` — not exposed: the `*_bytes` twin of `save_file`, for shells without a
   filesystem. Nothing a user can ask for is missing while `save_file` is here

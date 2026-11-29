@@ -818,6 +818,32 @@ mod mac {
             Ok(document)
         }
 
+        /// The user guide as a new text document, shown: untitled, unedited, going by the guide's
+        /// name, and read-only, so it is never autosaved.
+        pub fn user_guide(&self) -> Result<Retained<NSDocument>, String> {
+            let type_name =
+                super::type_name(DocumentKind::Text).ok_or("not a kind this build makes")?;
+            let document = self
+                .makeUntitledDocumentOfType_error(&NSString::from_str(type_name))
+                .map_err(|error| error.localizedDescription().to_string())?;
+            let ours = document
+                .clone()
+                .downcast::<Document>()
+                .map_err(|_| "not a grind document")?;
+            let app = grind_text::App::new();
+            app.open_read_only(grind_open::USER_GUIDE_NAME, grind_open::USER_GUIDE)
+                .map_err(|error| error.to_string())?;
+            *ours.ivars().content.borrow_mut() = Some(Content::Text(Arc::new(app)));
+            *ours.ivars().imported.borrow_mut() = Some((
+                grind_open::USER_GUIDE_NAME.to_owned(),
+                "Read-only".to_owned(),
+            ));
+            self.addDocument(&document);
+            document.makeWindowControllers();
+            document.showWindows();
+            Ok(document)
+        }
+
         /// The document at `path`, opened and shown — the same path File ▸ Open takes, minus
         /// the panel.
         pub fn open_path(&self, path: &Path) -> Result<Retained<NSDocument>, String> {

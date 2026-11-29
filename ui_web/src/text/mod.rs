@@ -146,13 +146,27 @@ impl Ui {
         self.app
             .open_bytes(name, bytes)
             .map_err(|e| e.to_string())?;
+        self.opened();
+        Ok(())
+    }
+
+    /// [`Pane::open`], every edit refused by the core: the user guide.
+    pub fn open_read_only(&self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        self.app
+            .open_read_only(name, bytes)
+            .map_err(|e| e.to_string())?;
+        self.opened();
+        Ok(())
+    }
+
+    /// What a document arriving resets.
+    fn opened(&self) {
         self.editor.replace(Editor::default());
         self.images.borrow_mut().clear();
         self.dom.pane.set_scroll_top(0);
         if let Some(paged) = self.paged.borrow_mut().as_mut() {
             paged.forget();
         }
-        Ok(())
     }
 
     /// Show the document as its printed pages from here on, `pages` being the print module's

@@ -2126,6 +2126,17 @@ impl Ui {
     /// The shortcuts dialog, built from the table the window wires up — titles included — so it
     /// cannot list a binding the keyboard lacks, plus the grid's own keys (`keymap.rs`), which
     /// have no `GAction`.
+    /// The user guide is a text document, so the word processor shows it, read-only.
+    fn user_guide(&self) {
+        if std::process::Command::new(TEXT_APP)
+            .arg("--user-guide")
+            .spawn()
+            .is_err()
+        {
+            self.toast(&format!("{TEXT_APP} is not installed"));
+        }
+    }
+
     fn shortcuts(&self) {
         let window = gtk::ShortcutsWindow::builder()
             .transient_for(&self.window)
@@ -2857,6 +2868,9 @@ fn actions() -> Vec<Verb> {
         verb("palette", &["<Control>k"], "", "Window", |ui| {
             palette::present(&ui.window, palette_rows());
         }),
+        verb("user-guide", &["F1"], "User Guide", "Window", |ui| {
+            ui.user_guide();
+        }),
         verb(
             "shortcuts",
             &["<Control>question"],
@@ -2917,6 +2931,7 @@ fn primary_menu() -> gio::Menu {
 
     let rest = gio::Menu::new();
     rest.append(Some("Find a Command…"), Some("win.palette"));
+    rest.append(Some("User Guide"), Some("win.user-guide"));
     rest.append(Some("Keyboard Shortcuts"), Some("win.shortcuts"));
     rest.append(Some("About Sheet"), Some("win.about"));
     menu.append_section(None, &rest);

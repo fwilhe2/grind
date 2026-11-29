@@ -1469,6 +1469,8 @@ impl App {
             "welcome" => self.cmd_welcome(false),
             "tape" => self.cmd_tape(false),
             "tape!" => self.cmd_tape(true),
+            "guide" => self.cmd_guide(false),
+            "guide!" => self.cmd_guide(true),
             "welcome!" => self.cmd_welcome(true),
             "new" => self.cmd_new("", false),
             "new!" => self.cmd_new("", true),
@@ -2652,6 +2654,16 @@ impl App {
             return;
         }
         self.switch = Some(crate::app::Switch::Tape);
+    }
+
+    /// `:guide` — the user guide, read-only, in place of this pane; refused over unsaved work
+    /// unless the verb is `:guide!`.
+    fn cmd_guide(&mut self, force: bool) {
+        if !force && self.unsaved() {
+            "unsaved changes — :guide! to discard, :w to save".clone_into(&mut self.status);
+            return;
+        }
+        self.switch = Some(crate::app::Switch::Guide);
     }
 
     /// `:welcome` — back to the pane with no document in it, where either kind starts. Replaces

@@ -2,11 +2,15 @@
 
 This guide explains how to use grind’s spreadsheet and text document programs. Some features vary by platform; the relevant sections identify those differences.
 
+This guide describes grind 0.3.1-dev.
+
 # **1. About this guide**
 
 ## **1.1 Who this guide is for**
 
 This guide covers everyday tasks in spreadsheets and text documents, followed by instructions for the terminal, browser, command line and scripts. The command-line and scripting sections are optional.
+
+grind carries this guide with it. To open it, choose User Guide in the main menu or press F1; on Windows it is under Help, and on a Mac it is Help ▸ Grind Help (⌘?). In the terminal, type :guide; in the browser, choose User guide in the command palette. The guide opens read-only. To save a copy, run grind user-guide guide.fodt.
 
 ## **1.2 What grind is**
 
@@ -74,7 +78,7 @@ The Windows and Mac programs and the browser open to a welcome screen. Choose a 
 
 ## **2.3 The spreadsheet window**
 
-![The spreadsheet window with a household budget](user-guide.images/img-10b68c6f6cff5e5b.png)
+![The spreadsheet window with a household budget](user-guide.images/img-8e132112a252f5ae.png)
 
 The window has four parts:
 
@@ -85,7 +89,7 @@ The window has four parts:
 
 ## **2.4 The word processor window**
 
-![The word processor window with a short report](user-guide.images/img-f08bab58395c7e61.png)
+![The word processor window with a short report](user-guide.images/img-23f90383975d7e2b.png)
 
 The word processor has a header bar like the spreadsheet's, a toolbar for block styles and character formatting, and the page you write on. The status bar at the bottom shows the kind of the current block, the number of words, the reading time and the spelling language. In the picture, the misspelt word *anual* has a red wavy line.
 
@@ -251,7 +255,7 @@ To change a chart after it is made, right-click it and choose **Edit Chart…**.
 
 Use cell roles to distinguish entered values, formulas, labels and errors in a spreadsheet.
 
-![Cell roles: inputs in blue, calculations and labels marked](user-guide.images/img-4e49585c801b138b.png)
+![Cell roles: inputs in blue, calculations and labels marked](user-guide.images/img-54615a9951d59dd9.png)
 
 Turn on **Show What Each Cell Is** in the View menu. Every cell gets a small mark:
 
@@ -323,7 +327,7 @@ $ grind sheet checkbox orders.fods E3 --link F3
 
 **Formatting as a table.** **Format as Table…** in the context menu does several things in one step: it adds the filter buttons, shades every other row, can add a **totals** row under the table with a sum, average, count, minimum or maximum for each column, and gives the range a name such as `Table1`, which formulas can use. Everything it adds is ordinary formatting, so you can change any part of it afterwards. One **Ctrl+Z** undoes all of it.
 
-![A table with a merged title, filter buttons, banded rows, a totals row, a conditional-format rule and checkboxes](user-guide.images/img-210db701c536ebff.png)
+![A table with a merged title, filter buttons, banded rows, a totals row, a conditional-format rule and checkboxes](user-guide.images/img-fd2f8f7ddf78c4f2.png)
 
 ## **3.21 Conditional formatting**
 
@@ -441,7 +445,7 @@ You write on the pages as they will print: the window shows each page with its m
 
 **Ctrl+Enter** starts a new page at the cursor; **Backspace** at the start of that page joins it to the one before. **Page Setup…** chooses the paper, the orientation and the margins.
 
-![Print preview of a letter on A4](user-guide.images/img-d2c972610d028941.png)
+![Print preview of a letter on A4](user-guide.images/img-95ee2aa24c691b3f.png)
 
 | **Keys** | **Command** |
 | --- | --- |
@@ -494,7 +498,7 @@ The selected spelling language applies to all documents of that type until you c
 
 Right-click a misspelt word. The menu lists suggestions; choose one to replace the word. **Ignore All** accepts the word until you close the program. **Add to Dictionary** keeps it in your own word list for good.
 
-![The command palette in the browser, listing the spelling commands](user-guide.images/img-f08d259f77e81f6e.png)
+![The command palette in the browser, listing the spelling commands](user-guide.images/img-5fb8e7ea9fbd8eac.png)
 
 In the browser, put the cursor in the word and press **Ctrl+K**: the palette lists the suggestions, **Ignore** and **Add to your dictionary**, and **Go to the next misspelling**. The browser fetches a language's dictionary the first time it needs it, so the first check in a language takes a moment.
 
@@ -518,7 +522,7 @@ The built-in grammar checker looks for common errors in English and German, incl
 
 A finding gets a blue wavy line, and a suggestion about style a dotted one (the Mac marks them with green dots). Right-click it: the menu starts with what is wrong and what it could be instead, and choosing one replaces the text. **Ignore Rule** stops that kind of finding from being reported, in every document, until you report it again (section 10).
 
-![The word processor window, with grammar findings underlined in an English and a German paragraph](user-guide.images/img-3d040213d44ab340.png)
+![The word processor window, with grammar findings underlined in an English and a German paragraph](user-guide.images/img-3f411aab71b6ae42.png)
 
 **Style suggestions** flag wordy phrases, repeated intensifiers and sentences longer than 40 words. They are off by default.
 
@@ -603,7 +607,7 @@ Type `:` and a command, then **Enter**.
 
 # **7. Using grind in the browser**
 
-![A spreadsheet in the browser](user-guide.images/img-faf768ac6516e543.png)
+![A spreadsheet in the browser](user-guide.images/img-96ff1d1b52cb3654.png)
 
 The browser version is a web page with no menus. It has one bar with **Open…**, **Save**, undo and redo, and **Commands**, which opens the command palette. A second bar holds the formatting tools for the kind of document that is open. A spreadsheet adds the formula bar and the sheet tabs.
 

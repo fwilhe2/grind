@@ -359,6 +359,8 @@ pub enum Command {
     /// `BlockView::marks`' bookmarks on the text pane (`:names`' equivalent there, since a
     /// bookmark contributes no characters of its own). Both document types.
     ToggleNames,
+    /// The user guide, read-only, in place of the document.
+    UserGuide,
     /// The key list: every accelerator this shell answers, read off [`MENUS`]' own labels.
     Shortcuts,
     About,
@@ -511,6 +513,7 @@ impl Command {
         Command::ZoomOut,
         Command::ZoomReset,
         Command::ToggleNames,
+        Command::UserGuide,
         Command::Shortcuts,
         Command::About,
         Command::Licences,
@@ -1261,6 +1264,10 @@ pub const MENUS: &[Menu] = &[
         title: "&Help",
         items: &[
             Item::Verb {
+                command: Command::UserGuide,
+                label: "&User Guide\tF1",
+            },
+            Item::Verb {
                 command: Command::Shortcuts,
                 label: "&Keyboard Shortcuts",
             },
@@ -1348,6 +1355,7 @@ pub fn accelerator(key: Key, mods: Mods) -> Option<Command> {
         (Key::Char('F'), true, true) => Some(Command::FunctionList),
         (Key::Char('E'), true, true) => Some(Command::ExplainFormula),
         (Key::Char('L'), true, true) => Some(Command::ToggleFilter),
+        (Key::F1, false, false) => Some(Command::UserGuide),
         (Key::F8, false, false) => Some(Command::CheckDocument),
         (Key::F7, false, false) => Some(Command::NextMisspelling),
         (Key::F7, false, true) => Some(Command::ToggleSpelling),
@@ -1387,6 +1395,7 @@ fn on_welcome(command: Command) -> bool {
             | Command::NewText
             | Command::Open
             | Command::Exit
+            | Command::UserGuide
             | Command::Shortcuts
             | Command::About
             | Command::Licences
@@ -1567,6 +1576,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::ShowSource
         | Command::CheckDocument
         | Command::ToggleNames
+        | Command::UserGuide
         | Command::Shortcuts
         | Command::About
         | Command::Licences => !matches!(kind, Presentation),
@@ -1799,6 +1809,7 @@ mod tests {
             (Key::Char('F'), ctrl_shift, Command::FunctionList),
             (Key::Char('E'), ctrl_shift, Command::ExplainFormula),
             (Key::Char('L'), ctrl_shift, Command::ToggleFilter),
+            (Key::F1, Mods::default(), Command::UserGuide),
             (Key::F8, Mods::default(), Command::CheckDocument),
             (Key::F7, Mods::default(), Command::NextMisspelling),
             (Key::F7, shift, Command::ToggleSpelling),
@@ -2358,6 +2369,7 @@ mod tests {
             Command::NewText,
             Command::Open,
             Command::Exit,
+            Command::UserGuide,
             Command::Shortcuts,
             Command::About,
         ] {

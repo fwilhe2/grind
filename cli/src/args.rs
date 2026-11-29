@@ -295,6 +295,15 @@ pub(crate) enum Top {
     /// and what an error looks like.
     Guide,
 
+    /// Write the user guide to a file
+    ///
+    /// The guide every window's Help menu opens, as the flat text document it is. Read it with
+    /// `grind text view`, or turn it into a PDF with `grind text export-pdf`.
+    UserGuide {
+        /// Where to write it, as a .fodt
+        out: PathBuf,
+    },
+
     /// Print what an editor needs to help you write a script or a projection
     ///
     /// Every function a script can call, with its parameters, types and documentation, as a Rhai

@@ -1590,3 +1590,33 @@ fn a_line_in_a_header_is_read_with_its_paragraph() {
     assert_eq!(lines[0].width, 1.0);
     assert_eq!(lines[0].color, "#ff0000");
 }
+
+#[test]
+fn a_read_only_document_refuses_every_edit_until_another_is_opened() {
+    let bytes = app(&["Read me."]).save_bytes(Form::Flat).unwrap();
+    let app = App::new();
+    app.open_read_only("guide.fodt", &bytes).unwrap();
+    assert!(app.is_read_only());
+    let revision = app.revision();
+    let start = Caret {
+        block: 0,
+        offset: 0,
+    };
+    assert!(matches!(
+        app.insert_text(start, "x"),
+        Err(grind_text::Error::ReadOnly)
+    ));
+    assert!(matches!(
+        app.compose(start, "x", None),
+        Err(grind_text::Error::ReadOnly)
+    ));
+    assert!(app.insert(1, BlockKind::Paragraph, "x").is_err());
+    assert!(!app.undo());
+    assert_eq!(app.revision(), revision);
+    assert_eq!(text(&app), "Read me.");
+    // A copy can still be saved, and opening another document ends it.
+    assert!(app.save_bytes(Form::Flat).is_ok());
+    app.open_bytes("other.fodt", &bytes).unwrap();
+    assert!(!app.is_read_only());
+    app.insert_text(start, "x").unwrap();
+}

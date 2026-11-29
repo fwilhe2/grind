@@ -10,9 +10,11 @@
 #     the version as artifacts.yml packages it, `-dev` as `~dev` so that it sorts before the
 #     release in dpkg and rpm alike, and the release `-1` both packagers append;
 #   * the VS Code extension's, the number alone: the Marketplace takes no `-dev`;
-#   * Cargo.lock, whose entries for the workspace's own crates carry the version too.
+#   * Cargo.lock, whose entries for the workspace's own crates carry the version too;
+#   * the user guide's `#version` paragraph, through `grind text set`, and its Markdown export.
 #
-# cli/tests/packaging.rs fails when the pins and the workspace disagree.
+# cli/tests/packaging.rs fails when the pins and the workspace disagree, and
+# text/tests/exported_docs.rs when the guide does.
 
 set -euo pipefail
 
@@ -31,3 +33,6 @@ sed -i -E "0,/^    \"version\": /s/^(    \"version\": \")[^\"]*/\1${number}/" ed
 sed -i -E "1,/^            \"version\": /s/^((    |            )\"version\": \")[^\"]*/\1${number}/" \
     editors/vscode/package-lock.json
 cargo update --workspace
+grind() { cargo run -q -p grind-cli -- "$@" > /dev/null; }
+grind text set doc/user-guide.fodt '#version' "This guide describes grind ${version}."
+grind text export-md doc/user-guide.fodt --out doc/user-guide.md

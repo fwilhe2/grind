@@ -152,6 +152,13 @@ pub fn import_file(path: &Path, bytes: &[u8]) -> Option<Result<Imported, String>
     import(&path.display().to_string(), bytes, &beside(path))
 }
 
+/// The user guide, as `doc/user-guide.fodt` was when this binary was built: what every shell's
+/// Help opens, read-only, under [`USER_GUIDE_NAME`].
+pub const USER_GUIDE: &[u8] = include_bytes!("../../doc/user-guide.fodt");
+
+/// The name the guide is opened under, and what a window calls it.
+pub const USER_GUIDE_NAME: &str = "User Guide.fodt";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -307,5 +314,14 @@ mod tests {
         assert_eq!(import("notes.txt", b"plain", &nowhere), None);
         assert_eq!(kind("note.fodt", &flat_text()), Some(DocumentKind::Text));
         assert_eq!(kind("notes.txt", b"plain"), None);
+    }
+
+    #[test]
+    fn the_user_guide_opens_read_only_as_a_text_document() {
+        assert_eq!(grind_core::kind(USER_GUIDE), Some(DocumentKind::Text));
+        let app = grind_text::App::new();
+        app.open_read_only(USER_GUIDE_NAME, USER_GUIDE).unwrap();
+        assert!(app.is_read_only());
+        assert!(app.block_count() > 10);
     }
 }

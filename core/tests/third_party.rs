@@ -87,9 +87,11 @@ const NOT_SHIPPED: &[&str] = &[
 /// a derivative of AGPL code. `examples/` and `.vscode/` are MIT for the same reason with a line
 /// of credit kept; the READMEs, CONTRIBUTING.md, CHANGELOG.md, CLAUDE.md and AGENTS.md are
 /// prose, so CC-BY-4.0, and the AppStream metainfo is CC0 because the format asks for a
-/// permissive `metadata_license`.
+/// permissive `metadata_license`. The user guide is prose too, compiled into every binary for
+/// its Help menu.
 const OURS_OTHERWISE: &[&str] = &[
     "cli/templates/",
+    "doc/user-guide.fodt",
     "examples/",
     ".vscode/",
     "README",

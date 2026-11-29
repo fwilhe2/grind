@@ -433,4 +433,10 @@ text view "$out/generated.fodt" | sed -n '1,8p'
 text outline "$out/generated.fodt"
 "$GRIND" lint "$out/generated.fodt"
 
+# --- the user guide: the document every window's Help opens -------------------------------------
+
+say "user-guide: the guide every window's Help opens, written out"
+"$GRIND" user-guide "$out/user-guide.fodt"
+text outline "$out/user-guide.fodt" | sed -n '1,5p'
+
 printf '\n%s and %s\n' "$doc" "$out/sample.odt"

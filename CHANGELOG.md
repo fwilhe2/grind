@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- The user guide comes with every window: *User Guide* (F1) in the GNOME menu and on Windows'
+  Help menu, Help ▸ Grind Help (⌘?) on the Mac, *User guide* in the browser's palette and
+  `:guide` in the terminal. It opens read-only; `grind user-guide guide.fodt` writes a copy.
 - A chart can run the other way round: *Reverse Order* in the chart dialog, `--reversed` on
   `grind sheet chart-add` and `chart-edit`, or the word `reversed` in *Change Chart*. A table
   that lists its dates newest first, like a bank statement, is charted oldest to newest from

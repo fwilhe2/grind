@@ -661,6 +661,7 @@ impl Shell {
                     None => self.set_message("That document is no longer kept".to_owned()),
                 }
             }
+            "doc.guide" => self.open_guide(),
             "doc.keys" => {
                 if let Err(error) = self.shortcuts() {
                     self.set_message(format!("Could not show the shortcuts: {error:?}"));
@@ -1435,19 +1436,8 @@ impl Shell {
                 if backend == server::Backend::Local {
                     recent::note(&name, bytes);
                 }
-                *self.backend.borrow_mut() = backend;
-                self.versions.borrow_mut().clear();
-                (*self.name.borrow_mut()).clone_from(&name);
-                // A document arriving closes the code view: what is on screen is a projection of
-                // the document that just went away.
-                *self.source.borrow_mut() = None;
-                if let Err(error) = self.show(mode) {
-                    web_sys::console::error_1(&error);
-                }
-                self.set_message(summary.unwrap_or_else(|| format!("Opened {name}")));
-                // The language is the person's remembered choice, or the document's own — and
-                // its dictionary is fetched the first time it is wanted.
-                spelling::spawn(mode.kind(), false);
+                let message = summary.unwrap_or_else(|| format!("Opened {name}"));
+                self.arrived(mode, name, backend, message);
                 Ok(mode)
             }
             // Tolerance is the reader's job, not the shell's: if the core will not take it,
@@ -1457,6 +1447,37 @@ impl Shell {
                 Err(error)
             }
         }
+    }
+
+    /// The user guide, read-only, in the text pane. Not a recent document: it is always here.
+    fn open_guide(&self) {
+        let name = grind_open::USER_GUIDE_NAME;
+        match self.text.open_read_only(name, grind_open::USER_GUIDE) {
+            Ok(()) => self.arrived(
+                Mode::Text,
+                name.to_owned(),
+                server::Backend::Local,
+                "The user guide is read-only".to_owned(),
+            ),
+            Err(error) => self.set_message(error),
+        }
+    }
+
+    /// Everything a document that has just been read into its pane changes in the chrome.
+    fn arrived(&self, mode: Mode, name: String, backend: server::Backend, message: String) {
+        *self.backend.borrow_mut() = backend;
+        self.versions.borrow_mut().clear();
+        *self.name.borrow_mut() = name;
+        // A document arriving closes the code view: what is on screen is a projection of the
+        // document that just went away.
+        *self.source.borrow_mut() = None;
+        if let Err(error) = self.show(mode) {
+            web_sys::console::error_1(&error);
+        }
+        self.set_message(message);
+        // The language is the person's remembered choice, or the document's own — and its
+        // dictionary is fetched the first time it is wanted.
+        spelling::spawn(mode.kind(), false);
     }
 
     /// Save by handing the document to a download — the only writing a page may do. The form

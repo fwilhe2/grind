@@ -69,6 +69,9 @@ fn main() -> ExitCode {
     let mut preview = false;
     // `--page n` scrolls page n, from 1, to the top of that frame.
     let mut page: Option<usize> = None;
+    // `--user-guide` opens the guide instead of a document: what the spreadsheet window's Help
+    // starts.
+    let mut guide = false;
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
         match arg {
@@ -78,6 +81,7 @@ fn main() -> ExitCode {
                 ));
             }
             arg if arg == "--preview" => preview = true,
+            arg if arg == "--user-guide" => guide = true,
             arg if arg == "--page" => {
                 match args.next().and_then(|a| a.to_str()?.parse::<usize>().ok()) {
                     Some(n) if n > 0 => page = Some(n - 1),
@@ -131,12 +135,27 @@ fn main() -> ExitCode {
             }
         }
     }
-    // An empty document still needs a paragraph to type into.
-    if !named {
+    if guide {
+        if let Err(error) = app.open_read_only(grind_open::USER_GUIDE_NAME, grind_open::USER_GUIDE)
+        {
+            eprintln!("grind-text-gtk: the user guide: {error}");
+            return ExitCode::FAILURE;
+        }
+    } else if !named {
+        // An empty document still needs a paragraph to type into.
         let _ = app.insert(0, BlockKind::Paragraph, "");
     }
 
-    let application = adw::Application::builder().application_id(APP_ID).build();
+    // A running window would take the activation and show its own document instead of the guide.
+    let flags = if guide {
+        gio::ApplicationFlags::NON_UNIQUE
+    } else {
+        gio::ApplicationFlags::empty()
+    };
+    let application = adw::Application::builder()
+        .application_id(APP_ID)
+        .flags(flags)
+        .build();
     application.connect_activate(move |application| {
         let ui = Ui::build(application, &app, path.clone());
         if let Some(summary) = &notice {
@@ -374,6 +393,11 @@ impl Ui {
         ui.wire(application);
         ui.check_spelling();
         ui.check_grammar();
+        if ui.app.is_read_only() {
+            ui.banner.set_title("The user guide is read-only.");
+            ui.banner.set_button_label(None);
+            ui.banner.set_revealed(true);
+        }
         ui.refresh();
         ui
     }
@@ -650,13 +674,17 @@ impl Ui {
 
     /// Everything derived from the document, in one place, run after every change.
     fn refresh(self: &Rc<Self>) {
-        self.title
-            .set_title(&document_name(self.path.borrow().as_deref()));
+        self.title.set_title(&if self.app.is_read_only() {
+            "User Guide".to_owned()
+        } else {
+            document_name(self.path.borrow().as_deref())
+        });
         self.title.set_subtitle(if self.dirty.get() {
             "Unsaved changes"
         } else {
             ""
         });
+        self.format.widget.set_sensitive(!self.app.is_read_only());
         self.undo.set_sensitive(self.app.can_undo());
         self.redo.set_sensitive(self.app.can_redo());
         self.refresh_formatting();
@@ -1064,6 +1092,7 @@ impl Ui {
         self.loading.set(true);
         if self.app.open_bytes("untitled.fodt", &bytes).is_ok() {
             *self.path.borrow_mut() = None;
+            self.banner.set_revealed(false);
             let _ = self.app.insert(0, BlockKind::Paragraph, "");
             self.doc.reset();
             self.check_spelling();
@@ -1515,6 +1544,18 @@ impl Ui {
 
     /// The keyboard shortcuts window — [`shortcut_rows`], which a test holds to every
     /// accelerator this window declares.
+    /// The user guide in a window of its own, over its own read-only document.
+    fn user_guide(&self) {
+        let Some(application) = self.window.application().and_downcast::<adw::Application>() else {
+            return;
+        };
+        let app = Arc::new(App::new());
+        match app.open_read_only(grind_open::USER_GUIDE_NAME, grind_open::USER_GUIDE) {
+            Ok(()) => Ui::build(&application, &app, None).window.present(),
+            Err(error) => self.toast(&format!("The user guide did not open: {error}")),
+        }
+    }
+
     fn shortcuts(&self) {
         let window = gtk::ShortcutsWindow::builder()
             .transient_for(&self.window)
@@ -1632,6 +1673,7 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
         }),
         ("goto", &["<Control>g"][..], |ui| ui.goto.popup()),
         ("find", &["<Control>f"][..], |ui| ui.find.open()),
+        ("user-guide", &["F1"][..], |ui| ui.user_guide()),
         ("shortcuts", &["<Control>question"][..], |ui| ui.shortcuts()),
         ("outline", &["<Control><Shift>o"][..], |ui| ui.outline()),
         ("words", &[][..], |ui| ui.word_count()),
@@ -1746,6 +1788,7 @@ fn shortcut_rows() -> Vec<ShortcutGroup> {
                 ("Alt text for the picture", "<Control><Alt>a"),
                 ("Insert a table", "<Control><Shift>t"),
                 ("Insert or edit a link", "<Control>k"),
+                ("User guide", "F1"),
                 ("Keyboard shortcuts", "<Control>question"),
             ],
         ),
@@ -1864,6 +1907,7 @@ fn primary_menu() -> gio::Menu {
     menu.append_section(None, &view);
 
     let rest = gio::Menu::new();
+    rest.append(Some("User Guide"), Some("win.user-guide"));
     rest.append(Some("Keyboard Shortcuts"), Some("win.shortcuts"));
     rest.append(Some("About Text"), Some("win.about"));
     menu.append_section(None, &rest);

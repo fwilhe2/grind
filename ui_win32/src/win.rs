@@ -1260,6 +1260,29 @@ fn opened_text(path: Option<PathBuf>, theme: Theme) -> Result<Text, String> {
         None => None,
     };
     let path = path.filter(|_| imported.is_none());
+    let mut text = text_pane(app, path, theme);
+    // The report's sentence on the notice bar, where a state the document is in belongs.
+    if let Some(imported) = imported {
+        text.imported = Some(PathBuf::from(imported.name));
+        text.dirty = true;
+        text.say(Some(imported.summary));
+    }
+    Ok(text)
+}
+
+/// The user guide's pane: named after it, and saying on the notice bar that it is read-only.
+fn opened_guide(theme: Theme) -> Result<Text, String> {
+    let app = grind_text::App::new();
+    app.open_read_only(grind_open::USER_GUIDE_NAME, grind_open::USER_GUIDE)
+        .map_err(|error| error.to_string())?;
+    let mut text = text_pane(app, None, theme);
+    text.imported = Some(PathBuf::from(grind_open::USER_GUIDE_NAME));
+    text.say(Some("The user guide is read-only.".to_owned()));
+    Ok(text)
+}
+
+/// A text pane over a document already read, its spelling and grammar checked.
+fn text_pane(app: grind_text::App, path: Option<PathBuf>, theme: Theme) -> Text {
     let mut text = Text {
         app,
         imported: None,
@@ -1297,13 +1320,7 @@ fn opened_text(path: Option<PathBuf>, theme: Theme) -> Result<Text, String> {
     };
     text.check_spelling();
     text.check_grammar();
-    // The report's sentence on the notice bar, where a state the document is in belongs.
-    if let Some(imported) = imported {
-        text.imported = Some(PathBuf::from(imported.name));
-        text.dirty = true;
-        text.say(Some(imported.summary));
-    }
-    Ok(text)
+    text
 }
 
 fn opened_sheet(path: Option<PathBuf>, theme: Theme) -> Result<Sheet, String> {
@@ -4083,6 +4100,7 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::SpellingLanguage => sheet_spelling_language(hwnd),
         Command::PersonalDictionary => personal_dictionary(hwnd),
         Command::ToggleSpelling => sheet_toggle_spelling(hwnd),
+        Command::UserGuide => open_user_guide(hwnd),
         Command::Shortcuts => show_shortcuts(hwnd),
         Command::About => dialog::about(hwnd),
         Command::Licences => dialog::licences(hwnd),
@@ -6720,6 +6738,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
                 let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
             }
         }
+        Command::UserGuide => open_user_guide(hwnd),
         Command::Shortcuts => show_shortcuts(hwnd),
         Command::About => dialog::about(hwnd),
         Command::Licences => dialog::licences(hwnd),
@@ -6861,6 +6880,19 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::ZoomReset
         | Command::ToggleRoles
         | Command::ToggleNames => {}
+    }
+}
+
+/// The user guide in a text pane over a read-only core, in place of the document — which is asked
+/// about first, as Open asks.
+fn open_user_guide(hwnd: HWND) {
+    if !offer_to_save(hwnd) {
+        return;
+    }
+    let theme = with_pane(hwnd, |pane| pane.theme()).unwrap_or_else(theme::current);
+    match opened_guide(theme) {
+        Ok(text) => adopt(hwnd, Pane::Text(Box::new(text))),
+        Err(error) => dialog::error(hwnd, &format!("The user guide did not open:\n\n{error}")),
     }
 }
 
@@ -7725,6 +7757,7 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::ShowSource => show_source(hwnd),
         Command::CheckDocument => check_document(hwnd),
         Command::ToggleNames => text_toggle_names(hwnd),
+        Command::UserGuide => open_user_guide(hwnd),
         Command::Shortcuts => show_shortcuts(hwnd),
         Command::About => dialog::about(hwnd),
         Command::Licences => dialog::licences(hwnd),

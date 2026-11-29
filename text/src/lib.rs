@@ -530,6 +530,23 @@ impl Faces for Uniform<'_> {
 /// What an [`App::mutate`] closure returns, as its `Err`, when it changed nothing.
 struct Unchanged;
 
+/// The `Err` [`App::mutate`] answers with, unasked, for a read-only document.
+trait Refusal {
+    fn read_only() -> Self;
+}
+
+impl Refusal for Error {
+    fn read_only() -> Self {
+        Error::ReadOnly
+    }
+}
+
+impl Refusal for Unchanged {
+    fn read_only() -> Self {
+        Unchanged
+    }
+}
+
 #[derive(Default)]
 struct State {
     doc: Document,
@@ -538,6 +555,8 @@ struct State {
     /// An input method's composition, set into its block ([`App::compose`]): the block's index
     /// and the block as it is without it.
     composing: Option<(usize, Block)>,
+    /// Opened by [`App::open_read_only`]: every edit is refused until another document is opened.
+    read_only: bool,
 }
 
 impl State {
@@ -629,12 +648,24 @@ impl App {
     /// Mutate, then notify with the write lock released: an observer calls straight back in to
     /// re-read. `Err` from `f` means it left the state as it was, and nobody is notified. `f`
     /// sees the document without a composition ([`App::compose`]), which an `Ok` ends.
-    fn mutate<T, E>(
+    fn mutate<T, E: Refusal>(
         &self,
+        f: impl FnOnce(&mut State) -> std::result::Result<T, E>,
+    ) -> std::result::Result<T, E> {
+        self.write(true, f)
+    }
+
+    /// [`App::mutate`], refusing a read-only document only when `refuse` — opening replaces one.
+    fn write<T, E: Refusal>(
+        &self,
+        refuse: bool,
         f: impl FnOnce(&mut State) -> std::result::Result<T, E>,
     ) -> std::result::Result<T, E> {
         let result = {
             let mut state = self.state.write().unwrap();
+            if refuse && state.read_only {
+                return Err(E::read_only());
+            }
             self.paragraphs.lock().unwrap().clear();
             let composed = state
                 .composing
@@ -674,11 +705,27 @@ impl App {
     /// Replace the document. History is dropped: an undo would apply to a document that no longer
     /// exists.
     pub fn open_bytes(&self, name: &str, bytes: &[u8]) -> Result<()> {
+        self.open(name, bytes, false)
+    }
+
+    /// [`App::open_bytes`], with every edit refused as [`Error::ReadOnly`] until the next open:
+    /// a document to read, such as the user guide. Saving still writes a copy.
+    pub fn open_read_only(&self, name: &str, bytes: &[u8]) -> Result<()> {
+        self.open(name, bytes, true)
+    }
+
+    /// Whether this document was opened by [`App::open_read_only`].
+    pub fn is_read_only(&self) -> bool {
+        self.state.read().unwrap().read_only
+    }
+
+    fn open(&self, name: &str, bytes: &[u8], read_only: bool) -> Result<()> {
         let doc = open_bytes(name, bytes)?;
-        self.mutate(|state| {
+        self.write(false, |state| {
             state.doc = doc;
             state.undo.clear();
             state.redo.clear();
+            state.read_only = read_only;
             Ok(())
         })
     }

@@ -50,6 +50,12 @@ not work around or edit either.
 `grind text export-md doc/user-guide.fodt --out doc/user-guide.md`, never the `.md` alone.
 `text/tests/exported_docs.rs` fails when either exported `.md` differs from its `.fodt`.
 
+**The user guide is kept current as work lands**, like `CHANGELOG.md`: a change someone using
+grind would notice updates the guide in the same commit. Every binary carries it (Help ▸ User
+Guide), so its pictures are palette PNGs — run `scripts/user-guide-pictures.py` after adding or
+replacing one — and its `#version` paragraph is the workspace version, which only
+`scripts/set-version.sh` writes. `exported_docs.rs` holds both.
+
 ## The two constraints that govern everything
 
 **1. Clean room.** LibreOffice source may be *read* and *cited by `file:line`*, never copied.
@@ -94,8 +100,9 @@ reuse lint                                     # CI gates on it
 ```
 
 `grind` is the CLI: `grind <app> <verb>`, plus suite-level verbs that read the kind from the file
-(`info`, `convert`, `lint`, `project`, `diff`) and five with no document (`build`, `test`, `init`,
-`serve`, and `calc`, the scratch calculator, `doc/calc.md`).
+(`info`, `convert`, `lint`, `project`, `diff`) and six with no document (`build`, `test`, `init`,
+`serve`, `user-guide`, which writes the guide every shell's Help opens read-only, and `calc`, the
+scratch calculator, `doc/calc.md`).
 
 ```sh
 cargo run -p grind-cli -- sheet new book.ods
