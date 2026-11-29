@@ -1,4 +1,4 @@
-# **grind User Guide**
+**grind User Guide**
 
 This guide explains how to use grind’s spreadsheet and text document programs. Some features vary by platform; the relevant sections identify those differences.
 
@@ -10,7 +10,7 @@ This guide describes grind 0.3.1-dev.
 
 This guide covers everyday tasks in spreadsheets and text documents, followed by instructions for the terminal, browser, command line and scripts. The command-line and scripting sections are optional.
 
-grind carries this guide with it. To open it, choose User Guide in the main menu or press F1; on Windows it is under Help, and on a Mac it is Help ▸ Grind Help (⌘?). In the terminal, type :guide; in the browser, choose User guide in the command palette. The guide opens read-only. To save a copy, run grind user-guide guide.fodt.
+grind carries this guide with it. To open it, choose User Guide in the main menu or press F1; on Windows it is under Help, and on a Mac it is Help ▸ Grind Help (⌘?). In the terminal, type `:guide`; in the browser, choose User guide in the command palette. The guide opens read-only. To save a copy, run `grind user-guide guide.fodt`.
 
 ## **1.2 What grind is**
 
@@ -46,6 +46,8 @@ Keys are written like **Ctrl+S**. A **bold** word is something you see on the sc
 
 The keyboard shortcuts are those of the Linux windows. The Windows and Mac programs follow the conventions of their own platform. On a Mac, the **Command** key takes the place of **Ctrl**.
 
+A paragraph that starts with **Tip** shows a quicker way to do something, and one that starts with **Note** points out something easy to miss. Figures are numbered, and the text refers to them by number. Every entry in the table of contents is a link to its section, in the window and in the PDF, and the PDF's bookmarks list the same sections.
+
 # **2. Getting started**
 
 ## **2.1 Installing grind**
@@ -78,9 +80,9 @@ The Windows and Mac programs and the browser open to a welcome screen. Choose a 
 
 ## **2.3 The spreadsheet window**
 
-![The spreadsheet window with a household budget](user-guide.images/img-8e132112a252f5ae.png)
+![The spreadsheet window with a household budget](user-guide.images/img-8e132112a252f5ae.png)*Figure 1: The spreadsheet window, with a household budget*
 
-The window has four parts:
+The window has four parts (Figure 1):
 
 - **The header bar** at the top, with the document name, undo and redo, and buttons for opening files, searching, viewing options and the main menu.
 - **The format bar** below it, which changes how the selected cells look.
@@ -89,9 +91,9 @@ The window has four parts:
 
 ## **2.4 The word processor window**
 
-![The word processor window with a short report](user-guide.images/img-23f90383975d7e2b.png)
+![The word processor window with a short report](user-guide.images/img-23f90383975d7e2b.png)*Figure 2: The word processor window, with a short report*
 
-The word processor has a header bar like the spreadsheet's, a toolbar for block styles and character formatting, and the page you write on. The status bar at the bottom shows the kind of the current block, the number of words, the reading time and the spelling language. In the picture, the misspelt word *anual* has a red wavy line.
+The word processor (Figure 2) has a header bar like the spreadsheet's, a toolbar for block styles and character formatting, and the page you write on. The status bar at the bottom shows the kind of the current block, the number of words, the reading time and the spelling language. In the picture, the misspelt word *anual* has a red wavy line.
 
 ## **2.5 Opening documents**
 
@@ -118,7 +120,7 @@ grind writes ODF in two forms:
 
 Both open in every program that reads ODF. Choose the form by the extension you give the file.
 
-When you save a document created in another program, grind preserves content and formatting it does not support. If grind cannot preserve that content, it refuses to save the document.
+**Note:** When you save a document created in another program, grind preserves content and formatting it does not support. If grind cannot preserve that content, it refuses to save the document.
 
 ## **2.7 Undo and redo**
 
@@ -156,7 +158,7 @@ grind decides what you typed by these rules:
 - `TRUE` and `FALSE` make logical values.
 - Anything else is text.
 
-To enter text that looks like a number, a date or a formula, such as the part number `007`, start it with an apostrophe: `'007`. Other ways of writing a date, such as `31/1` or `MARCH1`, stay text, so a gene symbol or a product code is never changed into a date behind your back. Editing a percentage starts from `50%`, not from `0.5`.
+**Tip:** To enter text that looks like a number, a date or a formula, such as the part number `007`, start it with an apostrophe: `'007`. Other ways of writing a date, such as `31/1` or `MARCH1`, stay text, so a gene symbol or a product code is never changed into a date behind your back. Editing a percentage starts from `50%`, not from `0.5`.
 
 ## **3.4 Formulas**
 
@@ -227,7 +229,7 @@ The number format decides how a number is shown. Choose from the list:
 | Boolean | TRUE or FALSE |
 | Text | the value as it was typed |
 
-The separators depend on the document's locale (section 3.10). Formatting never changes the value itself: a cell showing 1,235 may hold 1234.5, and calculations use 1234.5.
+**Note:** The separators depend on the document's locale (section 3.10). Formatting never changes the value itself: a cell showing 1,235 may hold 1234.5, and calculations use 1234.5.
 
 **Column widths and row heights.** Drag the line between two column letters to change a column's width. Double-click it to fit the column to its widest entry. Rows work the same way. Rows grow by themselves to fit wrapped text.
 
@@ -255,9 +257,9 @@ To change a chart after it is made, right-click it and choose **Edit Chart…**.
 
 Use cell roles to distinguish entered values, formulas, labels and errors in a spreadsheet.
 
-![Cell roles: inputs in blue, calculations and labels marked](user-guide.images/img-54615a9951d59dd9.png)
+![Cell roles: inputs in blue, calculations and labels marked](user-guide.images/img-54615a9951d59dd9.png)*Figure 3: Cell roles — inputs in blue, calculations and labels marked*
 
-Turn on **Show What Each Cell Is** in the View menu. Every cell gets a small mark:
+Turn on **Show What Each Cell Is** in the View menu. Every cell gets a small mark (Figure 3):
 
 | **Mark** | **Meaning** |
 | --- | --- |
@@ -325,9 +327,9 @@ $ grind sheet checkbox orders.fods E3 --link F3
 
 **Filtering rows.** Select a table, including its headings, and choose **Filter Rows** from its context menu. Each heading gets a small button; click one and choose which values to show. Rows that do not match are hidden, not deleted, and calculations still use them. Choose **Filter Rows** again to remove the filter.
 
-**Formatting as a table.** **Format as Table…** in the context menu does several things in one step: it adds the filter buttons, shades every other row, can add a **totals** row under the table with a sum, average, count, minimum or maximum for each column, and gives the range a name such as `Table1`, which formulas can use. Everything it adds is ordinary formatting, so you can change any part of it afterwards. One **Ctrl+Z** undoes all of it.
+**Formatting as a table.** **Format as Table…** in the context menu does several things in one step (Figure 4): it adds the filter buttons, shades every other row, can add a **totals** row under the table with a sum, average, count, minimum or maximum for each column, and gives the range a name such as `Table1`, which formulas can use. Everything it adds is ordinary formatting, so you can change any part of it afterwards. One **Ctrl+Z** undoes all of it.
 
-![A table with a merged title, filter buttons, banded rows, a totals row, a conditional-format rule and checkboxes](user-guide.images/img-fd2f8f7ddf78c4f2.png)
+![A table with a merged title, filter buttons, banded rows, a totals row, a conditional-format rule and checkboxes](user-guide.images/img-fd2f8f7ddf78c4f2.png)*Figure 4: A table with a merged title, filter buttons, banded rows, a totals row, a conditional format and checkboxes*
 
 ## **3.21 Conditional formatting**
 
@@ -393,7 +395,7 @@ Choose a block's kind from the box at the left of the toolbar, or with the keybo
 
 The box also offers Title, Subtitle and Headings 4 to 6. Press **Tab** at the start of a list item to indent it one level, and **Shift+Tab** to bring it back.
 
-Headings make up the document's outline. **Ctrl+Shift+O** opens it, and choosing a heading takes you there.
+Headings make up the document's outline. The outline pane beside the page lists them and marks the section the cursor is in; choosing a heading takes you there. **F9** or **Ctrl+Shift+O** shows or hides the pane.
 
 ## **4.2 Formatting text**
 
@@ -437,15 +439,15 @@ One **Ctrl+Z** takes back the whole formatted word.
 | `#intro` | The block with the bookmark *intro* |
 | `§2.1` | The first subsection of section 2 |
 
-A bookmark or a section address keeps pointing at the same place when you edit above it. A block number does not.
+**Tip:** A bookmark or a section address keeps pointing at the same place when you edit above it. A block number does not.
 
 ## **4.5 Pages, print preview and PDF**
 
 You write on the pages as they will print: the window shows each page with its margins, header and footer, set exactly as the PDF sets it, so what you see is what comes out of the printer. The status bar says which page the cursor is on. **Ctrl** with the mouse wheel, **Ctrl++** and **Ctrl+-** zoom, and the zoom button on the status bar offers **Fit Width** and **Actual Size**.
 
-**Ctrl+Enter** starts a new page at the cursor; **Backspace** at the start of that page joins it to the one before. **Page Setup…** chooses the paper, the orientation and the margins.
+**Ctrl+Enter** starts a new page at the cursor; **Backspace** at the start of that page joins it to the one before. **Page Setup…** chooses the paper, the orientation and the margins. Print preview shows the pages before they print (Figure 5).
 
-![Print preview of a letter on A4](user-guide.images/img-95ee2aa24c691b3f.png)
+![Print preview of a letter on A4](user-guide.images/img-95ee2aa24c691b3f.png)*Figure 5: Print preview of a letter on A4*
 
 | **Keys** | **Command** |
 | --- | --- |
@@ -453,7 +455,7 @@ You write on the pages as they will print: the window shows each page with its m
 | Ctrl+Shift+E | Export as PDF |
 | Ctrl+P | Print |
 
-The pages are those the document states: the paper size, the margins, and the header and footer with their page numbers. A document that states no page is printed on A4. grind prints only on the international ISO paper sizes, such as A4 and A5.
+**Note:** The pages are those the document states: the paper size, the margins, and the header and footer with their page numbers. A document that states no page is printed on A4. grind prints only on the international ISO paper sizes, such as A4 and A5.
 
 The PDF includes an outline based on the document headings and is tagged for screen readers.
 
@@ -474,6 +476,37 @@ A Word document (`.docx`) opens as a new, unsaved text document. Headings, lists
 ## **4.9 Moving and deleting paragraphs**
 
 Right-click a paragraph and choose **Move Paragraph Up** or **Move Paragraph Down** to swap it with its neighbour, or **Delete Paragraph** to remove it. With several paragraphs selected, they move or go together. Each is one step for **Ctrl+Z**. A heading moved this way leaves its section behind; to move a whole section, use `grind text move` (section 8.3).
+
+## 4.10 Links and bookmarks
+
+Select some text and press Ctrl+K to make it a link, or to change or remove the link that is there. A link goes to a web address, such as `https://example.org`, or to a bookmark in the same document, written `#name`. Ctrl+click a link to follow it: a web address opens in your browser, and a bookmark takes you to its place. A plain click puts the cursor in the link, so you can still edit its text.
+
+A bookmark names a place. Right-click a paragraph and choose Bookmark Here… to give it one. Show Bookmarks (Ctrl+Shift+N) marks where each bookmark is, since a bookmark takes up no room in the text. Go to Address (Ctrl+G) goes to a bookmark by its name.
+
+Links and bookmarks carry over into an exported PDF: a link to a bookmark goes to its page, and a web address opens.
+
+## 4.11 Footnotes
+
+Footnotes and endnotes in a document from another program are shown and printed where they belong, a footnote at the foot of its page. grind does not edit them: a paragraph that holds a footnote cannot be saved after you change it, so the footnote is never lost. `grind text notes` lists every note, where it is cited and what it says.
+
+## 4.12 A table of contents
+
+A table of contents lists the headings with the pages they are on, and each entry is a link to its heading. grind makes one from the headings, so you never type it, and makes it again when they change. The front of this guide is one.
+
+Insert and update it from the command line. The first command puts a table of contents before the third block, listing headings down to level 3; `--levels` and `--title` change how deep it goes and what it is called. The second brings every table in the document up to date after you edit the headings.
+
+```
+$ grind text contents report.fodt p3
+$ grind text contents report.fodt
+```
+
+The windows show and print it like the rest of the document, and an exported PDF always has the right page numbers, even when you have not updated it. LibreOffice shows it as its own and can update it too.
+
+## 4.13 Checking a text document
+
+Check the Document (F8) lists what may be wrong, and choosing a row takes you there: a heading that skips a level, such as a Heading 3 right after a Heading 1, a link to a bookmark that does not exist, a style name the document never defines, a misspelt word and a grammar finding. `grind text lint` finds the same from the command line.
+
+The status bar shows the number of words and how long the document takes to read. Word Count in the main menu adds the paragraphs, headings and characters. Show the Source (Ctrl+Shift+U) shows the whole document as plain text, one line per paragraph, and choosing a line takes you to that paragraph.
 
 # **5. Spelling and grammar**
 
@@ -498,11 +531,11 @@ The selected spelling language applies to all documents of that type until you c
 
 Right-click a misspelt word. The menu lists suggestions; choose one to replace the word. **Ignore All** accepts the word until you close the program. **Add to Dictionary** keeps it in your own word list for good.
 
-![The command palette in the browser, listing the spelling commands](user-guide.images/img-5fb8e7ea9fbd8eac.png)
+![The command palette in the browser, listing the spelling commands](user-guide.images/img-5fb8e7ea9fbd8eac.png)*Figure 6: The browser's command palette, listing the spelling commands*
 
-In the browser, put the cursor in the word and press **Ctrl+K**: the palette lists the suggestions, **Ignore** and **Add to your dictionary**, and **Go to the next misspelling**. The browser fetches a language's dictionary the first time it needs it, so the first check in a language takes a moment.
+In the browser, put the cursor in the word and press **Ctrl+K (Figure 6)**: the palette lists the suggestions, **Ignore** and **Add to your dictionary**, and **Go to the next misspelling**. The browser fetches a language's dictionary the first time it needs it, so the first check in a language takes a moment.
 
-In a spreadsheet only typed text is checked: never a number, a date or the result of a formula.
+**Note:** In a spreadsheet only typed text is checked: never a number, a date or the result of a formula.
 
 ## **5.3 Your personal dictionary**
 
@@ -520,9 +553,9 @@ The windows, the terminal and the command line share one list, kept in a file of
 
 The built-in grammar checker looks for common errors in English and German, including repeated words, commonly confused words, missing commas and extra spaces. It checks each paragraph using the language detected in that paragraph. Grammar checking is on by default and runs on your computer.
 
-A finding gets a blue wavy line, and a suggestion about style a dotted one (the Mac marks them with green dots). Right-click it: the menu starts with what is wrong and what it could be instead, and choosing one replaces the text. **Ignore Rule** stops that kind of finding from being reported, in every document, until you report it again (section 10).
+A finding gets a blue wavy line (Figure 7), and a suggestion about style a dotted one (the Mac marks them with green dots). Right-click it: the menu starts with what is wrong and what it could be instead, and choosing one replaces the text. **Ignore Rule** stops that kind of finding from being reported, in every document, until you report it again (section 10).
 
-![The word processor window, with grammar findings underlined in an English and a German paragraph](user-guide.images/img-3f411aab71b6ae42.png)
+![The word processor window, with grammar findings underlined in an English and a German paragraph](user-guide.images/img-3f411aab71b6ae42.png)*Figure 7: Grammar findings underlined in an English and a German paragraph*
 
 **Style suggestions** flag wordy phrases, repeated intensifiers and sentences longer than 40 words. They are off by default.
 
@@ -607,9 +640,9 @@ Type `:` and a command, then **Enter**.
 
 # **7. Using grind in the browser**
 
-![A spreadsheet in the browser](user-guide.images/img-96ff1d1b52cb3654.png)
+![A spreadsheet in the browser](user-guide.images/img-96ff1d1b52cb3654.png)*Figure 8: A spreadsheet in the browser*
 
-The browser version is a web page with no menus. It has one bar with **Open…**, **Save**, undo and redo, and **Commands**, which opens the command palette. A second bar holds the formatting tools for the kind of document that is open. A spreadsheet adds the formula bar and the sheet tabs.
+The browser version is a web page with no menus (Figure 8). It has one bar with **Open…**, **Save**, undo and redo, and **Commands**, which opens the command palette. A second bar holds the formatting tools for the kind of document that is open. A spreadsheet adds the formula bar and the sheet tabs.
 
 It works on a phone too: the bars scroll sideways, a finger scrolls the spreadsheet and two fingers zoom it, a second tap on a cell edits it, and a text page fits the screen and takes the phone's keyboard.
 
@@ -621,7 +654,7 @@ Press **Ctrl+K**, or click **Commands**, type a few letters of what you want, an
 
 Click **Open…**, or drop a file anywhere on the page. **Save** downloads a copy to your downloads folder. It cannot write over the file you opened, because a web page has no access to your files. When grind serves the page from a folder of your documents, Save writes back to the document's file instead (section 7.4).
 
-The browser processes documents locally and downloads a copy when you save. It does not upload a document when you open or save it, unless grind serves the page from a folder of your documents (section 7.4). Spelling settings and your personal dictionary are stored in the browser; clearing the page’s data removes them.
+**Note:** The browser processes documents locally and downloads a copy when you save. It does not upload a document when you open or save it, unless grind serves the page from a folder of your documents (section 7.4). Spelling settings and your personal dictionary are stored in the browser; clearing the page’s data removes them.
 
 ## **7.3 Shortcuts and recent documents**
 
@@ -700,7 +733,7 @@ $ grind <area> <verb> <file> [arguments]
 
 The area is `sheet` for spreadsheets and `text` for text documents. A few verbs work on any document and find out what it is by reading it: `info`, `lint`, `diff`, `convert` and `project`.
 
-Editing commands write changes to the file. Read-only commands display information without changing it. Use `--dry-run` to preview an edit without saving it, `--format json` for machine-readable output, and `--help` for command details.
+**Tip:** Editing commands write changes to the file. Read-only commands display information without changing it. Use `--dry-run` to preview an edit without saving it, `--format json` for machine-readable output, and `--help` for command details.
 
 ## **8.2 A spreadsheet from the command line**
 
@@ -813,6 +846,8 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind words` | Your personal dictionary |
 | `grind project` | Print any document in its plain-text form |
 | `grind licences` | The third-party components grind is built from, and their licences |
+
+For text documents there is more: `grind text contents` inserts or updates a table of contents (section 4.12), `grind text link` and `grind text name` make links and bookmarks, `grind text notes` lists the footnotes, and `grind text export-pdf`, `preview` and `pages` print, draw and count the `pages`. `grind user-guide guide.fodt` writes this guide to a file.
 
 # **9. Automating work**
 

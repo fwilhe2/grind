@@ -19,6 +19,7 @@ mod format;
 mod licences;
 mod link;
 mod lint;
+mod outline;
 mod page_setup;
 mod print;
 mod theme;
@@ -217,6 +218,9 @@ struct Ui {
     updating: Cell<bool>,
     /// The two pages of the window: the document, and its projection.
     stack: gtk::Stack,
+    /// The navigation pane beside them, and the split that shows or hides it.
+    outline: outline::Pane,
+    split: adw::OverlaySplitView,
     source: gtk::TextView,
     /// The code view line the caret's block is on, as last marked. `updating` is not enough: GTK
     /// does not always deliver `notify::cursor-position` inside the call that caused it, so the
@@ -268,6 +272,14 @@ impl Ui {
         let title = adw::WindowTitle::new(&document_name(path.as_deref()), "");
         let header = adw::HeaderBar::new();
         header.set_title_widget(Some(&title));
+
+        // The navigation pane's own button, first, where GNOME puts a sidebar's.
+        let pane = gtk::ToggleButton::builder()
+            .icon_name("sidebar-show-symbolic")
+            .tooltip_text("Outline")
+            .action_name("win.outline")
+            .build();
+        header.pack_start(&pane);
 
         let open = gtk::Button::from_icon_name("document-open-symbolic");
         open.set_tooltip_text(Some("Open"));
@@ -346,11 +358,23 @@ impl Ui {
         content.add_top_bar(&banner);
         content.add_bottom_bar(&status_bar);
 
+        let outline = outline::Pane::new();
+        let split = adw::OverlaySplitView::builder()
+            .sidebar(&outline.widget)
+            .content(&content)
+            .min_sidebar_width(180.0)
+            .max_sidebar_width(300.0)
+            .build();
+        split
+            .bind_property("show-sidebar", &pane, "active")
+            .sync_create()
+            .build();
+
         let window = adw::ApplicationWindow::builder()
             .application(application)
-            .default_width(900)
+            .default_width(1100)
             .default_height(760)
-            .content(&content)
+            .content(&split)
             .build();
         // The document is what the keys are for, so it starts focused rather than waiting
         // for a click to make the arrows work.
@@ -361,6 +385,8 @@ impl Ui {
             window,
             doc,
             stack,
+            outline,
+            split,
             source,
             marked: Cell::new(None),
             title,
@@ -423,6 +449,14 @@ impl Ui {
             }
         ));
 
+        self.outline.connect_go(glib::clone!(
+            #[weak(rename_to = ui)]
+            self,
+            move |block| {
+                ui.doc.go_to(grind_text::Caret { block, offset: 0 });
+                ui.doc.grab_focus();
+            }
+        ));
         self.doc.connect_notice(glib::clone!(
             #[strong(rename_to = ui)]
             self,
@@ -685,6 +719,7 @@ impl Ui {
             ""
         });
         self.format.widget.set_sensitive(!self.app.is_read_only());
+        self.outline.update(&self.app, self.doc.caret().block);
         self.undo.set_sensitive(self.app.can_undo());
         self.redo.set_sensitive(self.app.can_redo());
         self.refresh_formatting();
@@ -738,6 +773,13 @@ impl Ui {
     /// the menu changes (`doc/spelling.md`). A document in a language there is no dictionary for
     /// is not checked, and says so once rather than underlining every word.
     fn check_spelling(self: &Rc<Self>) {
+        // A document opened to be read has no misspellings anybody could correct.
+        self.spelling_picker.set_visible(!self.app.is_read_only());
+        if self.app.is_read_only() {
+            self.app.set_lexicon(None);
+            self.doc.set_speller(None);
+            return;
+        }
         let setting = self.spelling.get();
         self.spelling_picker.set_label(setting.chip(true));
         self.spelling_picker.set_tooltip_text(Some(&format!(
@@ -765,7 +807,8 @@ impl Ui {
     /// ignored rules left undrawn (`doc/grammar.md`).
     fn check_grammar(self: &Rc<Self>) {
         let setting = grind_grammar::setting::Setting::load();
-        self.app.set_checker(grind_grammar::checker(&setting));
+        let checker = grind_grammar::checker(&setting).filter(|_| !self.app.is_read_only());
+        self.app.set_checker(checker);
         self.doc.queue_draw();
     }
 
@@ -1100,65 +1143,6 @@ impl Ui {
     }
 
     // --- the document, as a whole ---
-
-    /// The outline as a list of addresses. `grind text outline`'s window, and the navigation
-    /// primitive this document type has instead of a sheet tab bar.
-    fn outline(self: &Rc<Self>) {
-        let headings = self.app.outline();
-        let list = gtk::ListBox::builder()
-            .selection_mode(gtk::SelectionMode::None)
-            .build();
-        list.add_css_class("boxed-list");
-        for heading in &headings {
-            let row = adw::ActionRow::builder()
-                .title(glib::markup_escape_text(&heading.text))
-                .subtitle(heading.address())
-                .activatable(true)
-                .build();
-            // Indented by level, because an outline that does not show depth is a list.
-            row.set_margin_start(((heading.level.min(6) - 1) * 16) as i32);
-            let address = heading.address();
-            row.connect_activated(glib::clone!(
-                #[strong(rename_to = ui)]
-                self,
-                move |_| {
-                    if let Ok(caret) = view::caret_of(&ui.app, &address) {
-                        ui.doc.go_to(caret);
-                        ui.doc.grab_focus();
-                    }
-                }
-            ));
-            list.append(&row);
-        }
-
-        let body: gtk::Widget = if headings.is_empty() {
-            let empty = gtk::Label::builder()
-                .label("No headings yet. A heading is what makes a section addressable.")
-                .wrap(true)
-                .build();
-            empty.add_css_class("dim-label");
-            empty.upcast()
-        } else {
-            list.upcast()
-        };
-        let page = gtk::ScrolledWindow::builder()
-            .propagate_natural_height(true)
-            .child(&body)
-            .build();
-        let dialog = adw::Dialog::builder()
-            .title("Outline")
-            .content_width(460)
-            .content_height(520)
-            .build();
-        let view = adw::ToolbarView::builder().content(&page).build();
-        view.add_top_bar(&adw::HeaderBar::new());
-        page.set_margin_top(12);
-        page.set_margin_bottom(12);
-        page.set_margin_start(12);
-        page.set_margin_end(12);
-        dialog.set_child(Some(&view));
-        dialog.present(Some(&self.window));
-    }
 
     /// `grind text lint` with a list in front of it. A jump goes through `view::caret_of`, as the
     /// outline dialog and the go-to box do.
@@ -1675,7 +1659,9 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
         ("find", &["<Control>f"][..], |ui| ui.find.open()),
         ("user-guide", &["F1"][..], |ui| ui.user_guide()),
         ("shortcuts", &["<Control>question"][..], |ui| ui.shortcuts()),
-        ("outline", &["<Control><Shift>o"][..], |ui| ui.outline()),
+        ("outline", &["<Control><Shift>o", "F9"][..], |ui| {
+            ui.split.set_show_sidebar(!ui.split.shows_sidebar());
+        }),
         ("words", &[][..], |ui| ui.word_count()),
         // F8, the same key as `grind-sheet-gtk`'s.
         ("lint", &["F8"][..], |ui| ui.lint()),
@@ -1778,7 +1764,7 @@ fn shortcut_rows() -> Vec<ShortcutGroup> {
                 ("Redo", "<Control><Shift>z <Control>y"),
                 ("Find", "<Control>f"),
                 ("Go to an address", "<Control>g"),
-                ("Outline", "<Control><Shift>o"),
+                ("Show or hide the outline", "<Control><Shift>o F9"),
                 ("Check the document", "F8"),
                 ("Show bookmarks", "<Control><Shift>n"),
                 ("Show the source", "<Control><Shift>u"),
@@ -1883,7 +1869,7 @@ fn primary_menu() -> gio::Menu {
 
     let structure = gio::Menu::new();
     structure.append(Some("Find…"), Some("win.find"));
-    structure.append(Some("Outline…"), Some("win.outline"));
+    structure.append(Some("Outline"), Some("win.outline"));
     structure.append(Some("Go to Address…"), Some("win.goto"));
     structure.append(Some("Word Count"), Some("win.words"));
     structure.append(Some("Check Document"), Some("win.lint"));

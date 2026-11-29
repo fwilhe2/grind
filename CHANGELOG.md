@@ -23,6 +23,11 @@ lands, and the release workflow publishes the section as it stands.
   link to its heading, and `grind text contents report.fodt` brings it up to date. LibreOffice
   shows and updates it as its own. An exported PDF, a preview and `grind text pages` always use
   the right page numbers.
+- The GNOME word processor shows the document's outline in a pane beside the page: the section
+  you are in is marked, and a click goes to a heading. The button at the left of the header bar,
+  F9 or Ctrl+Shift+O shows and hides it. The user guide opens without spelling marks.
+- A picture's caption is printed the way it is formatted, so an italic caption prints in italics,
+  and a Markdown export leaves a table of contents out.
 - Links in an exported PDF can be clicked: a table of contents entry or a link to a bookmark
   goes to its page, and a web or mail address opens.
 - A chart can run the other way round: *Reverse Order* in the chart dialog, `--reversed` on
