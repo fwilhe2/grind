@@ -10,9 +10,12 @@
 pub mod context;
 pub mod envelope;
 pub mod forms;
+mod meta;
 pub mod names;
 pub mod package;
 pub mod xml;
+
+pub use meta::{Meta, MetaChanges, scrub};
 
 use std::path::Path;
 

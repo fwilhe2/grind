@@ -607,6 +607,8 @@ pub struct App {
     /// [`App::counts`] block by block, as of a revision: a status line asks after every change,
     /// and only the blocks changed since are counted again.
     counts: std::sync::Mutex<Option<(u64, Vec<Counts>)>>,
+    /// Whether saving scrubs names, times and machine settings ([`App::set_anonymous`]).
+    anonymous: std::sync::atomic::AtomicBool,
 }
 
 /// Paragraphs already broken into lines, by everything that decides the result: the text and
@@ -737,11 +739,37 @@ impl App {
     /// Serialise the current document. The browser has no filesystem (rule 5), and saving is an
     /// operation, never a getter for the document.
     pub fn save_bytes(&self, form: Form) -> Result<Vec<u8>> {
-        write_bytes(&self.state.read().unwrap().committed(), form)
+        let bytes = write_bytes(&self.state.read().unwrap().committed(), form)?;
+        if form == Form::Projection || !self.anonymous.load(std::sync::atomic::Ordering::Relaxed) {
+            return Ok(bytes);
+        }
+        let moment = grind_core::Moment::fixed(|name| std::env::var_os(name));
+        grind_core::odf::scrub(&bytes, &moment)
     }
 
     pub fn save_file(&self, path: &Path) -> Result<()> {
-        write_file(&self.state.read().unwrap().committed(), path)
+        grind_core::atomic::write(path, &self.save_bytes(Form::from_path(path))?)?;
+        Ok(())
+    }
+
+    /// What the document says about itself (`office:meta`), as the file it was read from has it.
+    pub fn meta(&self) -> grind_core::odf::Meta {
+        let state = self.state.read().unwrap();
+        state
+            .doc
+            .source
+            .as_deref()
+            .and_then(|source| {
+                grind_core::odf::Meta::read(source.package.as_deref().unwrap_or(&source.bytes)).ok()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Save with no name, no time and no machine's settings in the file, whatever it carried
+    /// (`grind_core::odf::scrub`); off until set.
+    pub fn set_anonymous(&self, on: bool) {
+        self.anonymous
+            .store(on, std::sync::atomic::Ordering::Relaxed);
     }
 
     // --- reading ---

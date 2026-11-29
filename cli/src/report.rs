@@ -57,6 +57,18 @@ pub enum Report {
     Diff(crate::diff::DiffReport),
     /// `grind sheet functions`.
     Functions(FunctionsReport),
+    /// What a document says about itself (`grind meta`).
+    Meta(grind_core::odf::Meta),
+    /// The remembered identity (`grind identity`).
+    Identity(IdentityReport),
+}
+
+#[derive(Debug, Serialize)]
+pub struct IdentityReport {
+    /// The name remembered, which is written instead of the account's.
+    pub name: Option<String>,
+    pub account_name: Option<String>,
+    pub anonymous: bool,
 }
 
 /// The functions `grind sheet functions` lists, and what they amount to.
@@ -749,6 +761,39 @@ impl Report {
                 }
             }
             Report::Init(init) => init.print_text(),
+            Report::Meta(meta) => {
+                let fields = [
+                    ("title", meta.title.clone()),
+                    ("subject", meta.subject.clone()),
+                    ("description", meta.description.clone()),
+                    (
+                        "keywords",
+                        (!meta.keywords.is_empty()).then(|| meta.keywords.join(", ")),
+                    ),
+                    ("language", meta.language.clone()),
+                    ("author", meta.initial_creator.clone()),
+                    ("saved by", meta.creator.clone()),
+                    ("created", meta.created.clone()),
+                    ("modified", meta.modified.clone()),
+                    ("generator", meta.generator.clone()),
+                ];
+                for (name, value) in fields {
+                    if let Some(value) = value {
+                        println!("{name}\t{}", value.replace(['\t', '\n'], " "));
+                    }
+                }
+            }
+            Report::Identity(identity) => {
+                match (&identity.name, &identity.account_name) {
+                    (Some(name), _) => println!("name\t{name}"),
+                    (None, Some(name)) => println!("name\t{name} (your account's)"),
+                    (None, None) => println!("name\tnone known"),
+                }
+                println!(
+                    "anonymous\t{}",
+                    if identity.anonymous { "on" } else { "off" }
+                );
+            }
             Report::Diff(diff) => diff.print_text(),
             Report::Functions(report) => {
                 for f in &report.functions {

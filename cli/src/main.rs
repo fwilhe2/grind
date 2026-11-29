@@ -46,6 +46,27 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use text::*;
 
+/// Whether this run saves anonymously: `--anonymous`, or `grind identity anonymous`.
+static ANONYMOUS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+fn anonymous() -> bool {
+    ANONYMOUS.get().copied().unwrap_or_default()
+}
+
+fn env(name: &str) -> Option<std::ffi::OsString> {
+    std::env::var_os(name)
+}
+
+/// `bytes` as they are, or scrubbed when this run is anonymous — for what is written without an
+/// `App`.
+fn as_saved(bytes: Vec<u8>) -> Result<Vec<u8>, Failure> {
+    if !anonymous() {
+        return Ok(bytes);
+    }
+    let moment = grind_core::Moment::fixed(env);
+    grind_core::odf::scrub(&bytes, &moment).map_err(|e| e.to_string().into())
+}
+
 /// Open a text document, refusing one that is not.
 fn open_text(file: &Path) -> Result<TextApp, Failure> {
     let app = TextApp::new();
@@ -134,6 +155,7 @@ fn write_series(
         let path = dir.join(format!("{name}.{ext}"));
         match &**one {
             Artifact::Spreadsheet(app) => {
+                app.set_anonymous(anonymous());
                 if !no_recalc {
                     app.recalc().say()?;
                 }
@@ -148,6 +170,7 @@ fn write_series(
                         let options = grind_print::Options {
                             paper: None,
                             title: Some(name.clone()),
+                            anonymous: anonymous(),
                         };
                         let (bytes, _) = grind_print::export(app, fonts(app, true), &options)?;
                         grind_core::atomic::write(&path, &bytes)
@@ -156,6 +179,7 @@ fn write_series(
                 }
                 _ => {
                     if !cli.dry_run {
+                        app.set_anonymous(anonymous());
                         app.save_file(&path).map_err(|e| e.to_string())?;
                     }
                 }
@@ -277,6 +301,7 @@ fn project_report(
 fn finish_text(app: &TextApp, cli: &Cli, file: &Path, changed: bool) -> Result<Report, Failure> {
     let written = changed && !cli.dry_run;
     if written {
+        app.set_anonymous(anonymous());
         app.save_file(file).map_err(|e| e.to_string())?;
     }
     Ok(Report::TextDocument(text_document(
@@ -336,6 +361,7 @@ fn main() -> ExitCode {
     if let Top::Lsp = cli.command {
         return lsp();
     }
+    let _ = ANONYMOUS.set(cli.anonymous || grind_core::Person::load(env).anonymous);
     if let Top::Calc {
         lines,
         locale,
@@ -429,6 +455,7 @@ fn serve(dir: &Path, port: u16, page: Option<PathBuf>, hosts: &[String]) -> Exit
         port,
         page: page.clone(),
         hosts: hosts.to_vec(),
+        anonymous: anonymous(),
     };
     let ready = |port| {
         eprintln!("grind serve: {shown} at http://127.0.0.1:{port}/");
@@ -477,6 +504,75 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
         // These two are the reason `grind_core::kind` exists. Everything else in this file
         // knows which application it is under; these have to work it out, and they do it by
         // reading the file rather than by trusting its name.
+        Top::Meta {
+            file,
+            title,
+            subject,
+            description,
+            keywords,
+            no_keywords,
+            author,
+            no_author,
+        } => {
+            document_kind(file)?;
+            let bytes = std::fs::read(file)
+                .map_err(|e| Failure::unreadable(format!("cannot read {}: {e}", file.display())))?;
+            let author = match author.as_deref() {
+                _ if *no_author => Some(String::new()),
+                None => None,
+                Some(_) if anonymous() => {
+                    return Err("anonymous mode is on, so no name is written; \
+                                `grind identity named` turns it off"
+                        .into());
+                }
+                Some("") => Some(grind_core::Person::load(env).author(env).ok_or(
+                    "no name is known to write: `grind identity --name` sets one, \
+                                or give it, as in --author 'Ada Lovelace'",
+                )?),
+                Some(name) => Some(name.to_owned()),
+            };
+            let changes = grind_core::odf::MetaChanges {
+                title: title.clone(),
+                subject: subject.clone(),
+                description: description.clone(),
+                keywords: (*no_keywords || !keywords.is_empty()).then(|| keywords.clone()),
+                author,
+            };
+            let set = changes
+                .apply(&bytes)
+                .map_err(|e| Failure::unreadable(format!("{}: {e}", file.display())))?;
+            let set = as_saved(set)?;
+            if !cli.dry_run && set != bytes {
+                grind_core::atomic::write(file, &set)
+                    .map_err(|e| format!("{}: {e}", file.display()))?;
+            }
+            let bytes = set;
+            let meta = grind_core::odf::Meta::read(&bytes)
+                .map_err(|e| Failure::unreadable(format!("{}: {e}", file.display())))?;
+            Ok(Report::Meta(meta))
+        }
+        Top::Identity { mode, name } => {
+            let mut person = grind_core::Person::load(env);
+            if mode.is_some() || name.is_some() {
+                if let Some(mode) = mode {
+                    person.anonymous = *mode == IdentityMode::Anonymous;
+                }
+                if let Some(name) = name {
+                    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+                    person.name = (!name.is_empty()).then_some(name);
+                }
+                if !cli.dry_run {
+                    person
+                        .save(env)
+                        .map_err(|e| format!("cannot remember the identity: {e}"))?;
+                }
+            }
+            Ok(Report::Identity(report::IdentityReport {
+                name: person.name.clone(),
+                account_name: grind_core::Person::account_name(env),
+                anonymous: person.anonymous,
+            }))
+        }
         Top::Info { file } => match document_kind(file)? {
             DocumentKind::Spreadsheet => {
                 let app = open_as(file, DocumentKind::Spreadsheet, cli)?;
@@ -863,6 +959,7 @@ fn load(file: &Path, cli: &Cli) -> Result<App, Failure> {
 fn finish(app: &App, cli: &Cli, file: &Path, changed: bool) -> Result<Report, Failure> {
     let written = changed && !cli.dry_run;
     if written {
+        app.set_anonymous(anonymous());
         app.save_file(file).say()?;
     }
     save_session(app, cli)?;

@@ -37,7 +37,10 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
                 // document validates against the ODF schema like any other. There is no `App`
                 // in this path — an import is a file-to-file translation, not an edit — which
                 // is also why `cli/tests/parity.rs` is undisturbed by it.
-                grind_sheet::write_file(&document, output).map_err(|e| e.to_string())?;
+                let form = grind_sheet::Form::from_path(output);
+                let bytes = grind_sheet::write_bytes(&document, form).map_err(|e| e.to_string())?;
+                grind_core::atomic::write(output, as_saved(bytes)?)
+                    .map_err(|e| format!("{}: {e}", output.display()))?;
             }
             Ok(Report::Import(Box::new(report::ImportReport::new(
                 &show_path(input),

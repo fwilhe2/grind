@@ -133,6 +133,11 @@ pub(crate) struct Cli {
     /// Apply the command and report the result, but write nothing to disk
     #[arg(long, global = true)]
     pub(crate) dry_run: bool,
+
+    /// Write no name, no time and no printer into what this command saves or exports, and take
+    /// out any the file already carries — as `grind identity anonymous` does for every command
+    #[arg(long, global = true)]
+    pub(crate) anonymous: bool,
 }
 
 /// The first level: an application, or a verb that needs none — one that reads the document's kind
@@ -168,6 +173,51 @@ pub(crate) enum Top {
     ///
     /// Works on any ODF document; the kind is read from the file, not guessed from its name.
     Info { file: PathBuf },
+
+    /// Print or set a document's title, subject, description, keywords and author
+    ///
+    /// With no option, prints what the document says about itself: these and who made it, when,
+    /// and with what. Each option sets one field and leaves the others as they are; an empty
+    /// value removes the field. Works on any ODF document, and a PDF exported from it carries the
+    /// same fields. Nothing else in the file changes.
+    Meta {
+        file: PathBuf,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long)]
+        subject: Option<String>,
+        #[arg(long)]
+        description: Option<String>,
+        /// One keyword; repeatable. Replaces the keywords the document had
+        #[arg(long = "keyword", value_name = "KEYWORD")]
+        keywords: Vec<String>,
+        /// Remove every keyword
+        #[arg(long, conflicts_with = "keywords")]
+        no_keywords: bool,
+        /// Who wrote it. Given no name, yours: the one `grind identity` remembers, else your
+        /// account's full name
+        #[arg(long, num_args = 0..=1, default_missing_value = "", value_name = "NAME")]
+        author: Option<String>,
+        /// Remove the author, and who saved it last
+        #[arg(long, conflicts_with = "author")]
+        no_author: bool,
+    },
+
+    /// Print or set the name grind writes as an author, and whether it writes none
+    ///
+    /// `anonymous` makes every save and export carry no name, no time and no printer, and take
+    /// out any a file already carries: who made, saved and printed it and when, comments' and
+    /// tracked changes' authors and dates, the template's path. `named` turns it off again.
+    /// Remembered in $XDG_CONFIG_HOME/grind/identity — yours, not any document's; every window
+    /// reads it too. With nothing given, prints the remembered identity.
+    Identity {
+        /// anonymous or named
+        mode: Option<IdentityMode>,
+        /// The name to write as an author, instead of your account's full name; an empty name
+        /// forgets it
+        #[arg(long, value_name = "NAME")]
+        name: Option<String>,
+    },
 
     /// Check a document for problems, whatever kind it is
     ///
@@ -746,7 +796,8 @@ pub(crate) enum TextCommand {
         /// Print on this paper instead of the document's own page, e.g. a4 or a5-landscape
         #[arg(long, value_parser = paper)]
         paper: Option<grind_core::page::PageGeometry>,
-        /// The PDF's title — the file name without its extension when not given
+        /// The PDF's title when the document states none (`grind meta --title` sets one) — the
+        /// file name without its extension when neither does
         #[arg(long)]
         title: Option<String>,
         /// Use only the fonts built into grind, never the machine's: the same PDF anywhere
@@ -2450,4 +2501,10 @@ impl SearchArgs {
             range,
         })
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+pub(crate) enum IdentityMode {
+    Anonymous,
+    Named,
 }

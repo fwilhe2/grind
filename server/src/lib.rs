@@ -35,12 +35,16 @@ pub struct Options {
     /// Names besides `localhost` and `127.0.0.1` a request may be addressed to — a reverse
     /// proxy's.
     pub hosts: Vec<String>,
+    /// Every document saved has its names, times and printer taken out
+    /// (`grind_core::odf::scrub`).
+    pub anonymous: bool,
 }
 
 pub struct Server {
     store: Mutex<Store>,
     page: Option<PathBuf>,
     hosts: Vec<String>,
+    anonymous: bool,
 }
 
 impl Server {
@@ -51,7 +55,19 @@ impl Server {
             store: Mutex::new(Store::open(dir)?),
             page,
             hosts: allowed,
+            anonymous: false,
         })
+    }
+
+    /// What a save writes: the bytes sent, scrubbed when the server saves anonymously.
+    fn kept<'a>(&self, body: &'a [u8]) -> Result<std::borrow::Cow<'a, [u8]>, Refusal> {
+        if !self.anonymous {
+            return Ok(body.into());
+        }
+        let moment = grind_core::Moment::fixed(|name| std::env::var_os(name));
+        grind_core::odf::scrub(body, &moment)
+            .map(Into::into)
+            .map_err(|e| Refusal::Unreadable(e.to_string()))
     }
 
     pub fn handle(&self, request: &Request) -> Response {
@@ -118,9 +134,11 @@ impl Server {
             ("GET", ["hello"]) => return hello(&store),
             ("GET", ["docs"]) => store.list().map(|docs| docs_json(&docs)),
             ("POST", ["docs"]) => match request.param("name") {
-                Some(name) => store
-                    .create(&name, &request.body)
-                    .map(|entry| Response::json(201, &entry).with("ETag", &entry.etag)),
+                Some(name) => self.kept(&request.body).and_then(|body| {
+                    store
+                        .create(&name, &body)
+                        .map(|entry| Response::json(201, &entry).with("ETag", &entry.etag))
+                }),
                 None => Err(Refusal::BadName("a new document needs ?name=".to_owned())),
             },
             ("GET", ["docs", id]) => store.get(id).map(|(entry, bytes)| {
@@ -131,7 +149,10 @@ impl Server {
                 Response::bytes(200, kind.media_type(), bytes).with("ETag", &entry.etag)
             }),
             ("PUT", ["docs", id]) => match if_match {
-                Some(tag) => store.put(id, tag, &request.body).map(saved),
+                Some(tag) => self
+                    .kept(&request.body)
+                    .and_then(|body| store.put(id, tag, &body))
+                    .map(saved),
                 None => return Response::error(428, "a save says which version it replaces"),
             },
             ("PATCH", ["docs", id]) => match json_field(&request.body, "name") {
@@ -291,7 +312,9 @@ fn content_type(path: &Path) -> &'static str {
 /// Listen on `127.0.0.1` — there is no option for any other address — and answer until killed.
 /// `ready` is told the port, which is the one that was free when `options.port` is 0.
 pub fn serve(options: Options, ready: impl FnOnce(u16)) -> Result<(), String> {
-    let server = Arc::new(Server::new(&options.dir, options.page, &options.hosts)?);
+    let mut server = Server::new(&options.dir, options.page, &options.hosts)?;
+    server.anonymous = options.anonymous;
+    let server = Arc::new(server);
     let listener = tiny_http::Server::http(("127.0.0.1", options.port))
         .map_err(|e| format!("127.0.0.1:{}: {e}", options.port))?;
     let port = listener

@@ -24,7 +24,7 @@ const MANIFEST: &str = include_str!("../Cargo.toml");
 /// Listed rather than walked, for the same reason the parity ratchet lists its inputs: a walk
 /// that finds nothing passes vacuously, and a vacuous ratchet has quietly stopped ratcheting.
 /// A new module here is one line, and the count assertion below is what notices a missing one.
-const SOURCES: [(&str, &str); 27] = [
+const SOURCES: [(&str, &str); 29] = [
     ("lib.rs", include_str!("../src/lib.rs")),
     ("atomic.rs", include_str!("../src/atomic.rs")),
     ("build_info.rs", include_str!("../src/build_info.rs")),
@@ -36,6 +36,7 @@ const SOURCES: [(&str, &str); 27] = [
     ("locale.rs", include_str!("../src/locale.rs")),
     ("observer.rs", include_str!("../src/observer.rs")),
     ("page.rs", include_str!("../src/page.rs")),
+    ("person.rs", include_str!("../src/person.rs")),
     ("search.rs", include_str!("../src/search.rs")),
     ("spell.rs", include_str!("../src/spell.rs")),
     ("style.rs", include_str!("../src/style.rs")),
@@ -64,6 +65,7 @@ const SOURCES: [(&str, &str); 27] = [
     ("odf/context.rs", include_str!("../src/odf/context.rs")),
     ("odf/envelope.rs", include_str!("../src/odf/envelope.rs")),
     ("odf/forms.rs", include_str!("../src/odf/forms.rs")),
+    ("odf/meta.rs", include_str!("../src/odf/meta.rs")),
     ("odf/names.rs", include_str!("../src/odf/names.rs")),
     ("odf/package.rs", include_str!("../src/odf/package.rs")),
     ("odf/xml.rs", include_str!("../src/odf/xml.rs")),

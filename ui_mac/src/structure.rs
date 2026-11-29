@@ -645,7 +645,10 @@ impl TextPane {
 
     /// The page typeset as a PDF, in the bundled faces and the Mac's own (`doc/pdf-export.md`).
     fn pdf(&self) -> Result<(Vec<u8>, grind_print::Report), String> {
-        let options = grind_print::Options::default();
+        let options = grind_print::Options {
+            anonymous: grind_core::Person::remembered().anonymous,
+            ..grind_print::Options::default()
+        };
         grind_print::export(&self.app, grind_print::fonts_for(&self.app), &options)
     }
 

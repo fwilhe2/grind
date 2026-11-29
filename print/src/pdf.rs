@@ -42,6 +42,11 @@ struct Leaves {
 #[derive(Clone, Debug, Default)]
 pub struct Metadata {
     pub title: Option<String>,
+    pub author: Option<String>,
+    pub subject: Option<String>,
+    pub keywords: Vec<String>,
+    pub language: Option<String>,
+    pub created: Option<grind_core::Moment>,
     /// Where each `#` link in the document goes: a page, 0-based, and how far down it.
     pub anchors: HashMap<String, (usize, f32)>,
 }
@@ -112,6 +117,28 @@ pub fn write(doc: &Document, fonts: &Fonts, metadata: &Metadata) -> Result<Vec<u
     let mut meta = krilla::metadata::Metadata::new().producer("grind".to_owned());
     if let Some(title) = &metadata.title {
         meta = meta.title(title.clone());
+    }
+    if let Some(author) = &metadata.author {
+        meta = meta.authors(vec![author.clone()]);
+    }
+    if let Some(subject) = &metadata.subject {
+        meta = meta.description(subject.clone());
+    }
+    if !metadata.keywords.is_empty() {
+        meta = meta.keywords(metadata.keywords.clone());
+    }
+    if let Some(language) = &metadata.language {
+        meta = meta.language(language.clone());
+    }
+    if let Some(at) = metadata.created {
+        meta = meta.creation_date(
+            krilla::metadata::DateTime::new(at.year)
+                .month(at.month)
+                .day(at.day)
+                .hour(at.hour)
+                .minute(at.minute)
+                .second(at.second),
+        );
     }
     pdf.set_metadata(meta);
     pdf.finish().map_err(|error| format!("{error:?}"))

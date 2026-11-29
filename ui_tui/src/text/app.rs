@@ -1205,7 +1205,11 @@ impl App {
         let title = std::path::Path::new(path)
             .file_stem()
             .map(|stem| stem.to_string_lossy().into_owned());
-        let options = grind_print::Options { paper: None, title };
+        let options = grind_print::Options {
+            paper: None,
+            title,
+            anonymous: grind_core::Person::remembered().anonymous,
+        };
         let result = grind_print::export(&self.core, grind_print::fonts_for(&self.core), &options)
             .and_then(|(bytes, report)| {
                 grind_core::atomic::write(path, bytes)
@@ -1224,6 +1228,7 @@ impl App {
         let options = grind_print::Options {
             paper: None,
             title: Some(self.document_name()),
+            anonymous: grind_core::Person::remembered().anonymous,
         };
         let result = grind_print::export(&self.core, grind_print::fonts_for(&self.core), &options)
             .and_then(|(bytes, report)| {
@@ -1331,6 +1336,8 @@ impl App {
             "no file name".clone_into(&mut self.status);
             return false;
         };
+        self.core
+            .set_anonymous(grind_core::Person::remembered().anonymous);
         match self.core.save_file(&target) {
             Ok(()) => {
                 crate::recent::note(&target);

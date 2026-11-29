@@ -71,7 +71,11 @@ fn options(ui: &Ui) -> grind_print::Options {
         .as_deref()
         .and_then(std::path::Path::file_stem)
         .map(|stem| stem.to_string_lossy().into_owned());
-    grind_print::Options { paper: None, title }
+    grind_print::Options {
+        paper: None,
+        title,
+        anonymous: grind_core::Person::remembered().anonymous,
+    }
 }
 
 fn pdf_filters() -> gio::ListStore {

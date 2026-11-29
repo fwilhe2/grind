@@ -2612,6 +2612,8 @@ impl App {
             };
             return false;
         };
+        self.core
+            .set_anonymous(grind_core::Person::remembered().anonymous);
         match self.core.save_file(&target) {
             Ok(()) => {
                 crate::recent::note(&target);

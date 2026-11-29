@@ -15,6 +15,15 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- `grind meta` prints and sets a document's title, subject, description, keywords and author;
+  `--author` on its own writes your name, the one `grind identity --name` remembers or else your
+  account's full name.
+- Anonymous saving: `--anonymous` on any command, or `grind identity anonymous` for every save in
+  every window, writes no name, no time and no printer, and takes out the authors, dates,
+  editing time, template path and printer a file already carries.
+- A PDF carries the document's title, author, subject, keywords and creation date, and an
+  anonymous export none of the author and a fixed date. `export-pdf --title` now names a PDF
+  only when the document has no title of its own.
 ### Fixes
 
 ## 0.4.1 — 2026-11-29

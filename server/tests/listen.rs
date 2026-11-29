@@ -18,6 +18,7 @@ fn it_listens_on_loopback_and_answers() {
         port: 0,
         page: None,
         hosts: Vec::new(),
+        anonymous: false,
     };
     std::thread::spawn(move || grind_server::serve(options, |port| tx.send(port).unwrap()));
     let port = rx.recv().unwrap();

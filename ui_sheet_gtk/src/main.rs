@@ -1048,6 +1048,8 @@ impl Ui {
     }
 
     fn write(self: &Rc<Self>, path: &Path) {
+        self.app
+            .set_anonymous(grind_core::Person::remembered().anonymous);
         match self.app.save_file(path) {
             Ok(()) => {
                 *self.path.borrow_mut() = Some(path.to_owned());

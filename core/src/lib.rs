@@ -23,6 +23,7 @@ pub mod locale;
 mod observer;
 pub mod odf;
 pub mod page;
+mod person;
 pub mod projection;
 pub mod search;
 pub mod spell;
@@ -33,6 +34,7 @@ pub mod utf16;
 pub use kind::{DocumentKind, kind};
 pub use observer::Observer;
 pub use odf::Form;
+pub use person::{Moment, Person};
 
 /// What can go wrong with an ODF document, whatever kind of document it is. Each document type's
 /// own error enum wraps this one (R8).

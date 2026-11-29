@@ -428,6 +428,8 @@ pub struct App {
     /// rather than in it, since it is never written (`doc/spelling.md`, decision 5). Locked after
     /// `state`.
     lexicon: RwLock<Option<Arc<dyn spell::Lexicon>>>,
+    /// Whether saving scrubs names, times and machine settings ([`App::set_anonymous`]).
+    anonymous: std::sync::atomic::AtomicBool,
 }
 
 impl App {
@@ -1239,11 +1241,24 @@ impl App {
     /// Serialise the current document. The browser has no filesystem (rule 5), and saving is an
     /// operation, never a getter for the document.
     pub fn save_bytes(&self, form: Form) -> Result<Vec<u8>> {
-        write_bytes(&self.state.read().unwrap().doc, form)
+        let bytes = write_bytes(&self.state.read().unwrap().doc, form)?;
+        if form == Form::Projection || !self.anonymous.load(std::sync::atomic::Ordering::Relaxed) {
+            return Ok(bytes);
+        }
+        let moment = grind_core::Moment::fixed(|name| std::env::var_os(name));
+        Ok(grind_core::odf::scrub(&bytes, &moment)?)
     }
 
     pub fn save_file(&self, path: &Path) -> Result<()> {
-        write_file(&self.state.read().unwrap().doc, path)
+        grind_core::atomic::write(path, &self.save_bytes(Form::from_path(path))?)?;
+        Ok(())
+    }
+
+    /// Save with no name, no time and no machine's settings in the file, whatever it carried
+    /// (`grind_core::odf::scrub`); off until set.
+    pub fn set_anonymous(&self, on: bool) {
+        self.anonymous
+            .store(on, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// The document as its projection — plain text, with the token and span maps beside it

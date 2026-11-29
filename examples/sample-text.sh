@@ -338,6 +338,12 @@ cat "$out/picture.md"
 run new "$out/picture-back.fodt" --force
 run import-md "$out/picture-back.fodt" "$out/picture.md"
 
+# --- metadata: what the document says about itself ------------------------------------------
+# `doc/metadata.md`. Written only when asked; the PDF below carries the same fields.
+
+say "meta: a title, keywords and an author"
+"$GRIND" meta "$doc" --title "A sample of everything" --keyword sample --keyword grind --author "Sample Author"
+
 # --- pdf: the document on paper -------------------------------------------------------------
 # `doc/pdf-export.md`. Typeset on the page the document states — A4 when it states none, since
 # paper here is ISO 216 — in the fonts it names or their bundled twins, and the report says which
@@ -442,5 +448,9 @@ text outline "$out/generated.fodt"
 say "user-guide: the guide every window's Help opens, written out"
 "$GRIND" user-guide "$out/user-guide.fodt"
 text outline "$out/user-guide.fodt" | sed -n '1,5p'
+
+# Anonymous: no name, no time and no printer left in the file; the title stays.
+say "anonymous: the author taken out again, and every date"
+"$GRIND" --anonymous meta "$doc"
 
 printf '\n%s and %s\n' "$doc" "$out/sample.odt"

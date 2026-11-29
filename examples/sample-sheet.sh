@@ -499,8 +499,12 @@ say "find and replace: every cell holding some text, then one category renamed"
 sheet find "$book" 'sum('                                  # the formula bar's text, so a formula
 run replace "$book" Entertainment Leisure --whole-cell      # one undo step, however many cells
 
+say "meta: a title and an author, which travel with every copy"
+"$GRIND" meta "$book" --title "Household budget" --author "Sample Author"
+
 say "convert: the same document as flat XML"
 "$GRIND" convert "$book" "$out/sample.fods" >/dev/null   # suite level, like info
+"$GRIND" --anonymous meta "$out/sample.fods"              # and the author out of that copy
 
 # --- CSV and TSV: the one non-ODF format, in and out ---------------------------------------
 # The delimiter is read out of the file rather than out of its name, so the German export

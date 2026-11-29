@@ -116,8 +116,14 @@ mod mac {
 
         fn save(&self, form: Form) -> Result<Vec<u8>, String> {
             match self {
-                Content::Sheet(app) => app.save_bytes(form).map_err(|e| e.to_string()),
-                Content::Text(app) => app.save_bytes(form).map_err(|e| e.to_string()),
+                Content::Sheet(app) => {
+                    app.set_anonymous(grind_core::Person::remembered().anonymous);
+                    app.save_bytes(form).map_err(|e| e.to_string())
+                }
+                Content::Text(app) => {
+                    app.set_anonymous(grind_core::Person::remembered().anonymous);
+                    app.save_bytes(form).map_err(|e| e.to_string())
+                }
             }
         }
     }

@@ -117,7 +117,10 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 // and this is that document read back — so writing it in the form the name asks
                 // for is an ordinary save of an untouched document: the flat bytes as they are,
                 // a package moved across by `odf::forms`, or a projection.
-                grind_text::write_file(&document, output).map_err(|e| e.to_string())?;
+                let form = grind_text::Form::from_path(output);
+                let bytes = grind_text::write_bytes(&document, form).map_err(|e| e.to_string())?;
+                grind_core::atomic::write(output, as_saved(bytes)?)
+                    .map_err(|e| format!("{}: {e}", output.display()))?;
             }
             Ok(Report::TextImport(Box::new(report::TextImportReport::new(
                 &show_path(input),
@@ -432,6 +435,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             let options = grind_print::Options {
                 paper: *paper,
                 title,
+                anonymous: anonymous(),
             };
             grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             let (bytes, report) = grind_print::export(&app, fonts(&app, *bundled_fonts), &options)?;
@@ -449,6 +453,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             let options = grind_print::Options {
                 paper: *paper,
                 title: None,
+                anonymous: anonymous(),
             };
             grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             let at = |caret: Option<grind_text::Caret>| {
@@ -480,6 +485,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             let options = grind_print::Options {
                 paper: *paper,
                 title: None,
+                anonymous: anonymous(),
             };
             grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             let (doc, _) = grind_print::typeset(&app, fonts(&app, *bundled_fonts), &options);
@@ -506,6 +512,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             let options = grind_print::Options {
                 paper: *paper,
                 title: None,
+                anonymous: anonymous(),
             };
             grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             let (doc, _) = grind_print::typeset(&app, fonts(&app, *bundled_fonts), &options);
@@ -534,6 +541,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             let options = grind_print::Options {
                 paper: *paper,
                 title: None,
+                anonymous: anonymous(),
             };
             grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             if !(1.0..=1200.0).contains(dpi) {

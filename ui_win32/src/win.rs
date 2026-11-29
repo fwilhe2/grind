@@ -316,8 +316,17 @@ impl Pane {
         // Each application's own `save_file`, and each its own error type — reduced to a
         // sentence here, because what a caller does with a failed save is show it.
         let result = match self {
-            Pane::Sheet(sheet) => sheet.app.save_file(path).map_err(|e| e.to_string()),
-            Pane::Text(text) => text.app.save_file(path).map_err(|e| e.to_string()),
+            Pane::Sheet(sheet) => {
+                sheet
+                    .app
+                    .set_anonymous(grind_core::Person::remembered().anonymous);
+                sheet.app.save_file(path).map_err(|e| e.to_string())
+            }
+            Pane::Text(text) => {
+                text.app
+                    .set_anonymous(grind_core::Person::remembered().anonymous);
+                text.app.save_file(path).map_err(|e| e.to_string())
+            }
             Pane::Welcome(_) => Err("There is no document to save yet.".to_owned()),
         };
         match result {
@@ -8527,6 +8536,7 @@ fn text_export_pdf(hwnd: HWND) {
         let options = grind_print::Options {
             paper: None,
             title: Some(stem.clone()),
+            anonymous: grind_core::Person::remembered().anonymous,
         };
         grind_print::export(&text.app, grind_print::fonts_for(&text.app), &options)
     });

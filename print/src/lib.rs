@@ -33,8 +33,11 @@ pub use metrics::{Substitution, Typesetter};
 pub struct Options {
     /// Print on this paper instead of the page the document states ([`text::Options::paper`]).
     pub paper: Option<PageGeometry>,
-    /// The PDF's title, shown in a viewer's title bar.
+    /// The PDF's title, shown in a viewer's title bar, when the document states none.
     pub title: Option<String>,
+    /// No author and a fixed date ([`grind_core::Moment::fixed`]), whatever the document
+    /// says.
+    pub anonymous: bool,
 }
 
 /// What an export did — part of the output, not an afterthought, as the xlsx filter's report is.
@@ -310,8 +313,21 @@ pub fn export(app: &App, fonts: Fonts, options: &Options) -> Result<(Vec<u8>, Re
             _ => 0,
         })
         .sum();
+    let meta = app.meta();
+    let (author, created) = if options.anonymous {
+        let fixed = grind_core::Moment::fixed(|name| std::env::var_os(name));
+        (None, Some(fixed))
+    } else {
+        let created = meta.created.as_deref().and_then(grind_core::Moment::parse);
+        (meta.author().map(str::to_owned), created)
+    };
     let metadata = pdf::Metadata {
-        title: options.title.clone(),
+        title: meta.title.clone().or_else(|| options.title.clone()),
+        author,
+        subject: meta.subject.clone().or(meta.description.clone()),
+        keywords: meta.keywords.clone(),
+        language: meta.language.clone(),
+        created,
         anchors: anchors(app, &doc),
     };
     let bytes = pdf::write(&doc, setter.fonts(), &metadata)?;

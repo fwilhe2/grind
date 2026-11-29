@@ -134,6 +134,24 @@ Both open in every program that reads ODF. Choose the form by the extension you 
 
 **Ctrl+Z** undoes the last change and **Ctrl+Shift+Z** redoes it. In the word processor, **Ctrl+Y** also redoes. A change that touches many cells at once, such as a fill or a replace, is undone in one step.
 
+## **2.8 Metadata and anonymous saving**
+
+A document can say what it is and who wrote it: a title, a subject, a description, keywords and an author. grind writes these only when you ask, so saving a document leaves them as they were. In a terminal, grind meta prints them and sets them one field at a time. Given --author with no name, it writes yours: the name grind identity remembers, or else your account's full name.
+
+```
+$ grind meta report.odt --title "Annual report" --keyword finance --author
+```
+
+A PDF exported from the document carries the same title, author, subject, keywords and creation date.
+
+**Anonymous saving.** To give a document away without your name in it, save it anonymously. grind then writes no name, no time and no printer, and takes out the ones the file already carries: who made, saved and printed it and when, how long it was edited, the template's path, the authors and dates of comments and tracked changes, and the printer it was last printed on. The text and its formatting are untouched, and a PDF exported anonymously has no author and a fixed date.
+
+\--anonymous does this for one command, and grind --anonymous meta letter.odt does it to a file without changing anything else. grind identity anonymous does it for every save and every export, in every window, until grind identity named turns it off. The browser version cannot read this setting; grind serve applies it to what the page saves.
+
+```
+$ grind identity anonymous
+```
+
 # **3. Working with spreadsheets**
 
 ## **3.1 Cells and addresses**

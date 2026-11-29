@@ -52,6 +52,7 @@ pub fn export_bytes(
     let options = Options {
         paper: None,
         title: Some(title.to_owned()).filter(|t| !t.is_empty()),
+        anonymous: false,
     };
     let (pdf, report) = grind_print::export(&app, fonts(files), &options)?;
     Ok((pdf, report.summary()))
