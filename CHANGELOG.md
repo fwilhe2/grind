@@ -9,9 +9,7 @@ What changed for the people who use grind, release by release. `## Unreleased` i
 the next release's notes: every change someone using grind would notice adds a line there as it
 lands, and the release workflow publishes the section as it stands.
 
-## Unreleased
-
-### Breaking changes
+## 0.4.0 — 2026-11-29
 
 ### Changes
 
@@ -19,9 +17,7 @@ lands, and the release workflow publishes the section as it stands.
   alternative to the `.deb` and `.rpm` packages on any Linux desktop with Flatpak, and the way to
   install them on Fedora Silverblue and the other atomic desktops. One command installs both for
   your user, without root, and keeps them up to date, checking daily for a new release:
-
       curl -fsSL https://raw.githubusercontent.com/fwilhe2/grind/main/scripts/flatpak-update.sh | bash -s -- --timer
-
   Without `--timer` it installs or upgrades once; `--remove` takes them away again. By hand:
   `flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo`
   for the GNOME runtime they run on, then `flatpak install --user` each of the release's two
@@ -83,7 +79,6 @@ lands, and the release workflow publishes the section as it stands.
   or Open in Sheet works when the other window is already running.
 - Links in text documents, and code blocks imported from Markdown, are written as the
   OpenDocument standard requires; before, a strict validator rejected both.
-
 - A bulleted or numbered item in a document grind wrote itself lines its wrapped lines up with
   its text, on screen and in the PDF, instead of starting them under the bullet.
 - The GNOME window's formula bar and status bar follow an edit that changes the selected
