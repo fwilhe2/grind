@@ -9,7 +9,8 @@
 /// checkout (a source tarball, say).
 pub const COMMIT: &str = env!("GRIND_BUILD_COMMIT");
 
-/// `"clean"` or `"dirty"` — whether `git status --porcelain` had anything to say.
+/// `"clean"` or `"dirty"` — whether `git status --porcelain` had anything to say — or
+/// `"unknown"` where git could not answer.
 pub const TREE: &str = env!("GRIND_BUILD_TREE");
 
 /// UTC build timestamp, `YYYY-MM-DDTHH:MM:SSZ`.

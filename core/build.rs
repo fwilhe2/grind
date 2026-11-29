@@ -28,14 +28,15 @@ fn run(args: &[&str]) -> Option<String> {
 fn main() {
     let commit = run(&["git", "rev-parse", "--short", "HEAD"])
         .map_or_else(|| "unknown".to_owned(), |s| s.trim().to_owned());
-    let dirty = run(&["git", "status", "--porcelain"]).is_some_and(|s| !s.trim().is_empty());
+    let tree = match run(&["git", "status", "--porcelain"]) {
+        Some(status) if status.trim().is_empty() => "clean",
+        Some(_) => "dirty",
+        None => "unknown",
+    };
     let date = run(&["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"])
         .map_or_else(|| "unknown".to_owned(), |s| s.trim().to_owned());
 
     println!("cargo:rustc-env=GRIND_BUILD_COMMIT={commit}");
-    println!(
-        "cargo:rustc-env=GRIND_BUILD_TREE={}",
-        if dirty { "dirty" } else { "clean" }
-    );
+    println!("cargo:rustc-env=GRIND_BUILD_TREE={tree}");
     println!("cargo:rustc-env=GRIND_BUILD_DATE={date}");
 }

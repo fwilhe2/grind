@@ -88,6 +88,13 @@ fn main() -> ExitCode {
                     args.next().unwrap_or_else(|| "document.png".into()),
                 ));
             }
+            arg if arg == "-V" || arg == "--version" => {
+                println!(
+                    "grind-text-gtk {}",
+                    grind_core::build_info::describe_version(env!("CARGO_PKG_VERSION"))
+                );
+                return ExitCode::SUCCESS;
+            }
             arg if arg == "--preview" => preview = true,
             arg if arg == "--user-guide" => guide = true,
             arg if arg == "--gapplication-service" => service = true,

@@ -86,6 +86,13 @@ fn main() -> ExitCode {
     let mut service = false;
     while let Some(flag) = args.next() {
         match flag.to_str() {
+            Some("-V" | "--version") => {
+                println!(
+                    "grind-sheet-gtk {}",
+                    grind_sheet::build_info::describe_version(env!("CARGO_PKG_VERSION"))
+                );
+                return ExitCode::SUCCESS;
+            }
             Some("--tape") => tape = true,
             Some("--gapplication-service") => service = true,
             Some("--tape-from") => {

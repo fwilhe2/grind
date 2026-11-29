@@ -27,15 +27,17 @@ finish-args:
   - --talk-name=io.github.fwilhe2.Text
 # The toolchain is the current stable (doc/rust-idioms.md), which the SDK's rust-stable
 # extension trails by a release or two, so the build installs it; and cargo fetches the crates.
+# Both homes are under `target/`, which git ignores: anywhere else in the checkout and the build
+# stamp says the tree was dirty.
 #
 # ponytail: both need the network while building, which Flathub's builders refuse. Upgrade: the
 # extension once it carries the toolchain the tree needs, and the crates vendored into
 # cargo-sources.json with flatpak-cargo-generator, made again with Cargo.lock.
 build-options:
-  append-path: /run/build/grind/cargo/bin
+  append-path: /run/build/grind/target/cargo/bin
   env:
-    CARGO_HOME: /run/build/grind/cargo
-    RUSTUP_HOME: /run/build/grind/rustup
+    CARGO_HOME: /run/build/grind/target/cargo
+    RUSTUP_HOME: /run/build/grind/target/rustup
   build-args:
     - --share=network
 modules:

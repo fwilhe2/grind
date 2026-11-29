@@ -58,7 +58,8 @@ spreadsheet, a text document or an existing file can be chosen.
                    the window does this itself when it starts, and never changes
                    which program a double-click opens
   --unregister     withdraw that offer, and exit
-  --quiet          with --register or --unregister: show no message, for an installer
+  --quiet          with --register or --unregister: show no message, for an installer;
+                   with --version: print to stderr, not a message box
   -h, --help       this text
   -V, --version    version and build stamp
 ";
@@ -168,11 +169,14 @@ mod tests {
         assert_eq!(parse_str(&["--unregister"]), Command::Unregister);
     }
 
-    /// An installer's spelling, either way round; on its own it is refused, as `--dark` is.
+    /// An installer's spelling, and a release check's, either way round; on its own it is
+    /// refused, as `--dark` is.
     #[test]
-    fn quiet_goes_with_registering_only() {
+    fn quiet_goes_with_registering_and_version_only() {
         assert_eq!(parse_str(&["--register", "--quiet"]), Command::Register);
         assert_eq!(parse_str(&["--quiet", "--unregister"]), Command::Unregister);
+        assert_eq!(parse_str(&["--quiet", "--version"]), Command::Version);
+        assert_eq!(parse_str(&["--version", "--quiet"]), Command::Version);
         assert_matches!(parse_str(&["--quiet"]), Command::Error(_));
         assert_matches!(parse_str(&["--quiet", "book.ods"]), Command::Error(_));
     }

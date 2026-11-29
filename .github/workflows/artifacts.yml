@@ -171,7 +171,7 @@ jobs:
       - name: What the binaries say they are
         run: |
           version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
-          for bin in grind grind-tui; do
+          for bin in grind grind-tui grind-sheet-gtk grind-text-gtk; do
             .github/scripts/check-version.sh "$version" "target/release/$bin"
           done
 
@@ -390,6 +390,13 @@ jobs:
         run: |
           flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
             repo "$APP.flatpak" "$APP"
+      # The bundle as a person installs it, asked what it is: the stamp is made inside the
+      # builder's copy of the checkout, which is where a stray file makes it dirty.
+      - name: What the bundle says it is
+        run: |
+          flatpak install --user -y --noninteractive --bundle "$APP.flatpak"
+          version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          .github/scripts/check-version.sh "$version" dbus-run-session -- flatpak run "$APP"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: flatpak-${{ matrix.app }}
@@ -456,6 +463,15 @@ jobs:
       # THE ONE WINDOWS BUILD.
       - name: Build the Windows shell, release
         run: cargo build --release --locked -p grind-win32
+
+      # `--quiet` sends the stamp to stderr instead of a message box nobody can click here.
+      - name: What the executable says it is
+        shell: bash
+        run: |
+          id="$(cargo pkgid -p grind-win32)"
+          version="${id##*@}"
+          .github/scripts/check-version.sh "$version" \
+            bash -c '"$0" --quiet "$@" 2>&1' target/release/grind-win32.exe
 
       # The point of this shell, made checkable.
       #

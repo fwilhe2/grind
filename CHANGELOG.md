@@ -15,7 +15,13 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- `grind-sheet-gtk --version` and `grind-text-gtk --version` print the version and the commit the
+  window was built from, as the other programs do.
+
 ### Fixes
+
+- The Flatpaks' About no longer says they were built from a dirty git tree: they are built from
+  the release's commit with nothing changed, as every other download is.
 
 ## 0.4.0 — 2026-11-29
 
