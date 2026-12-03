@@ -9,9 +9,7 @@ What changed for the people who use grind, release by release. `## Unreleased` i
 the next release's notes: every change someone using grind would notice adds a line there as it
 lands, and the release workflow publishes the section as it stands.
 
-## Unreleased
-
-### Breaking changes
+## 0.4.2 — 2026-12-03
 
 ### Changes
 
@@ -25,7 +23,6 @@ lands, and the release workflow publishes the section as it stands.
   anonymous export none of the author and a fixed date. `export-pdf --title` now names a PDF
   only when the document has no title of its own.
 - Every PDF is PDF/A-2b, the archival form, and a character no font has prints as an empty box.
-### Fixes
 
 ## 0.4.1 — 2026-11-29
 
