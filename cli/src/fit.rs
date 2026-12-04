@@ -18,6 +18,9 @@ use grind_sheet::{App, look};
 /// either side of a cell's text and its slack, so the last glyph never touches the next line.
 const PAD_PT: f64 = 2.0 * 4.0 + 4.0;
 
+/// The room a row keeps above and below its text, in points.
+const ROW_PAD_PT: f64 = 4.0;
+
 /// How much wider than measured a fitted column is made. The measuring face is LibreOffice's;
 /// a window drawing the same number in its own, wider one still has room for it.
 const ROOM: f64 = 1.25;
@@ -41,44 +44,54 @@ pub fn measure() -> impl Metrics {
     grind_print::Typesetter::new(grind_print::Fonts::bundled())
 }
 
-/// Each of `cols` with the width that fits it, `None` for one with nothing to show.
-pub fn widths(
+/// How the CLI measures: in points, with the macOS grid's padding, every width stretched by
+/// [`ROOM`] and by the document's default size against 10pt, which the viewport's sizes are
+/// relative to.
+fn room(app: &App) -> grind_sheet::fit::Room {
+    grind_sheet::fit::Room {
+        stretch: ROOM * app.default_font_pt() / look::DEFAULT_FONT_PT,
+        ..grind_sheet::fit::Room::new(25.4 / 72.0, PAD_PT, ROW_PAD_PT)
+    }
+}
+
+/// What fitting `cols` and `rows` writes (`grind_sheet::fit::plan`).
+pub fn plan(
     app: &App,
     sheet: usize,
-    cols: Range<u32>,
+    tracks: (Range<u32>, Range<u32>),
     metrics: &dyn Metrics,
-) -> Vec<(u32, Option<String>)> {
-    // The viewport's sizes are relative to the document's default, as 10pt is.
-    let scale = app.default_font_pt() / look::DEFAULT_FONT_PT;
-    cols.map(|col| {
-        let widest = grind_sheet::fit::widest(app, sheet, col, metrics, &style_of) * scale;
-        (
-            col,
-            grind_sheet::fit::width(widest * ROOM, PAD_PT, 25.4 / 72.0),
-        )
-    })
-    .collect()
+) -> grind_sheet::fit::Plan {
+    grind_sheet::fit::plan(app, sheet, tracks, metrics, &style_of, room(app))
 }
 
 /// Widen every column of a built document that was given no width and holds more than the
 /// default shows — a number that would be hashes, text cut by the cell beside it
-/// (`grind_sheet::fit::widest_held`). A width the script set is the script's.
+/// (`grind_sheet::fit::need`). A width the script set is the script's.
 pub fn widen_unsized(app: &App) -> grind_sheet::Result<()> {
     let metrics = measure();
-    let scale = app.default_font_pt() / look::DEFAULT_FONT_PT;
+    let room = room(app);
     for sheet in 0..app.sheet_count() {
         let sized = app.col_widths(sheet)?;
         let widths = grind_sheet::fit::all_columns(app, sheet)
             .filter(|col| sized.iter().all(|(sized, _)| sized != col))
             .filter_map(|col| {
-                let held =
-                    grind_sheet::fit::widest_held(app, sheet, col, &metrics, &style_of) * scale;
-                let wanted = held * ROOM + PAD_PT;
-                (wanted > DEFAULT_COL_PT)
-                    .then(|| (col, grind_sheet::fit::width(wanted, 0.0, 25.4 / 72.0)))
+                let need = grind_sheet::fit::need(app, sheet, col, &metrics, &style_of, room)?;
+                let wanted = need + PAD_PT;
+                (wanted > DEFAULT_COL_PT).then(|| {
+                    (
+                        col,
+                        Some(grind_sheet::style::mm_length(wanted * room.mm_per_unit)),
+                    )
+                })
             })
             .collect();
-        app.fit(sheet, widths, 0..0)?;
+        app.fit(
+            sheet,
+            grind_sheet::fit::Plan {
+                widths,
+                rows: Vec::new(),
+            },
+        )?;
     }
     Ok(())
 }

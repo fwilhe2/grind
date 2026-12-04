@@ -82,11 +82,14 @@ impl grind_core::layout::Metrics for Drawn {
     }
 }
 
-/// The length column `col` fits to, from [`Estimate`] — `None` for an empty column, which
-/// goes back to the default width (`grind_sheet::fit::width`).
-pub fn fit_width(app: &grind_sheet::App, sheet: usize, col: u32) -> Option<String> {
-    let widest = grind_sheet::fit::widest_drawn(app, sheet, col, &Estimate);
-    grind_sheet::fit::width(widest, FIT_PAD, 1.0 / PX_PER_MM)
+/// What fitting `cols` and `rows` writes, estimated by [`Estimate`] (`grind_sheet::fit::plan`).
+pub fn fit_plan(
+    app: &grind_sheet::App,
+    sheet: usize,
+    tracks: (std::ops::Range<u32>, std::ops::Range<u32>),
+) -> grind_sheet::fit::Plan {
+    let room = grind_sheet::fit::Room::new(1.0 / PX_PER_MM, FIT_PAD, ROW_PAD);
+    grind_sheet::fit::plan_drawn(app, sheet, tracks, &Estimate, room)
 }
 
 /// The columns of a text, counted in cells: an East Asian ideograph or full-width form takes two.
@@ -227,21 +230,18 @@ pub fn scrolled_by(scroll: Pos, rows: i64, cols: i64) -> Pos {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn a_fitted_column_grows_with_its_widest_text_and_an_empty_one_has_no_width() {
+    fn a_fitted_column_grows_with_its_text_and_an_empty_one_is_left_alone() {
         use grind_sheet::{App, RecalcMode};
         let app = App::new();
-        app.enter(0, Pos::new(0, 0), "short", RecalcMode::Document)
-            .unwrap();
-        app.enter(
-            0,
-            Pos::new(0, 1),
-            "a good deal longer",
-            RecalcMode::Document,
-        )
-        .unwrap();
-        let mm = |col| length_mm(&fit_width(&app, 0, col).unwrap()).unwrap();
+        for (col, text) in ["short", "a good deal longer", "x"].into_iter().enumerate() {
+            app.enter(0, Pos::new(0, col as u32), text, RecalcMode::Document)
+                .unwrap();
+        }
+        let widths = fit_plan(&app, 0, (0..4, 0..0)).widths;
+        let mm = |col: usize| length_mm(widths[col].1.as_deref().unwrap()).unwrap();
         assert!(mm(1) > mm(0));
-        assert_eq!(fit_width(&app, 0, 2), None);
+        assert_eq!(widths.len(), 3, "D shows nothing: {widths:?}");
+        assert_eq!(widths[2].1, None, "the x runs on into D");
         assert_eq!(text_cells("日本"), 4);
         assert_eq!(text_cells("abc"), 3);
     }

@@ -72,9 +72,9 @@ stops ratcheting.
   window's Copy and Paste Formatting (`:yank-format`/`:put-format`, Copy/Paste Style on the Mac)
 - `set_col_width` — `grind sheet width <columns> <length>` (and `--clear` to drop one)
 - `set_row_height` — `grind sheet height <rows> <length>` (and `--clear` to drop one)
-- `fit` — `grind sheet fit [tracks]`: columns to their widest text, measured in the bundled
-  Liberation faces (an estimate in a build without `pdf`), rows given back to their content;
-  with no tracks, every sheet whole. One undo step per sheet
+- `fit` — `grind sheet fit [tracks]`: `fit::plan` measured in the bundled Liberation faces —
+  columns to what they hold (`doc/fit.md`), named rows given back to their content; with no
+  tracks, every sheet whole, where a row keeps a height its text suits. One undo step per sheet
 - `set_col_hidden` — `grind sheet hide <columns>` (and `--unhide` to show it again)
 - `set_row_hidden` — `grind sheet hide <rows>` (and `--unhide` to show it again)
 - `set_filter` — `grind sheet filter <range> COLUMN=VALUE…` (and `grind sheet filter --clear`)

@@ -2291,41 +2291,38 @@ impl App {
         }
     }
 
-    /// `:fit` — each selected column as wide as its widest text in terminal cells, plus the
-    /// separator; an empty column goes back to the default. `:fit rows` gives the selected rows
-    /// back to their content, `:fit all` fits every used column and row. Each is one `App::fit`,
-    /// one `u`.
+    /// `:fit` — each selected column as wide as what it holds in terminal cells
+    /// (`grind_sheet::fit::plan`), plus the separator; an empty column keeps its width. `:fit rows`
+    /// gives the selected rows back to their content; `:fit all` fits every used column, and every
+    /// row whose height cuts or wastes lines of its text. Each is one `App::fit`, one `u`.
     fn cmd_fit(&mut self, what: &str) {
         let (start, end) = self.rect();
-        let (cols, rows) = match what {
-            "" => (
+        // A terminal line is a default row; a cell a tenth of an inch.
+        let room = grind_sheet::fit::Room {
+            mm_per_unit_down: grind_sheet::model::DEFAULT_ROW_MM,
+            ..grind_sheet::fit::Room::new(geom::MM_PER_CELL, 1.0, 0.0)
+        };
+        let cells = |tracks| {
+            grind_sheet::fit::plan_drawn(&self.core, self.sheet, tracks, &crate::text::Cells, room)
+        };
+        let plan = match what {
+            "" => cells((
                 grind_sheet::fit::columns_in_use(&self.core, self.sheet, start.col..end.col + 1),
                 0..0,
-            ),
-            "rows" => (0..0, start.row..end.row + 1),
-            "all" => (
+            )),
+            "rows" => {
+                grind_sheet::fit::Plan::rows(&self.core, self.sheet, &(start.row..end.row + 1))
+            }
+            "all" => cells((
                 grind_sheet::fit::all_columns(&self.core, self.sheet),
                 0..u32::MAX,
-            ),
+            )),
             _ => {
                 self.status = format!(":fit takes rows or all, not “{what}”");
                 return;
             }
         };
-        let widths = cols
-            .map(|col| {
-                let widest = grind_sheet::fit::widest_drawn(
-                    &self.core,
-                    self.sheet,
-                    col,
-                    &crate::text::Cells,
-                );
-                let width = (widest > 0.0)
-                    .then(|| geom::length(u16::try_from(widest as usize + 1).unwrap_or(u16::MAX)));
-                (col, width)
-            })
-            .collect();
-        match self.core.fit(self.sheet, widths, rows) {
+        match self.core.fit(self.sheet, plan) {
             Ok(n) => {
                 self.leave_visual();
                 self.status = format!("{n} track(s) fitted to their content");
@@ -4931,7 +4928,7 @@ mod tests {
     }
 
     /// `:fit rows` takes the selected rows' own heights away, and `:fit all` fits every column in
-    /// use and every row as one undo step.
+    /// use as one undo step, keeping the heights no wrapping text is cut or spread by.
     #[test]
     fn fit_rows_and_fit_all() {
         let mut app = filled();
@@ -4945,10 +4942,10 @@ mod tests {
             "row 1 only"
         );
         app.run_command("fit all");
-        assert!(
-            app.core.row_heights(app.sheet).unwrap().is_empty(),
-            "{:?}",
-            app.core.row_heights(app.sheet).unwrap()
+        assert_eq!(
+            app.core.row_heights(app.sheet).unwrap().len(),
+            2,
+            "the document's own choice"
         );
         assert!(
             !app.core.col_widths(app.sheet).unwrap().is_empty(),

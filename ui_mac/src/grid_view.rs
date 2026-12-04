@@ -439,7 +439,7 @@ impl Pane {
         true
     }
 
-    /// A double-click on an edge: a column as wide as its widest text, a row given back to its
+    /// A double-click on an edge: a column as wide as what it holds, a row given back to its
     /// content — its own height taken away, as the GNOME window does.
     fn fit_track(&self, axis: Axis, track: u32) {
         let sheet = self.sheet.get();
@@ -453,19 +453,17 @@ impl Pane {
         }
     }
 
-    /// Each of `cols` as wide as its widest text and every row of `rows` given back to its
-    /// content, as one undo step — a double-click on an edge, Format ▸ Column ▸ Fit Width to
-    /// Content and Format ▸ Fit Content to Cells (`App::fit`).
+    /// Each of `cols` as wide as what it holds and each row of `rows` whose height no longer suits
+    /// its text given it back, as one undo step — a double-click on an edge, Format ▸ Column ▸
+    /// Fit Width to Content and Format ▸ Fit Content to Cells (`App::fit`).
     pub fn fit(
         &self,
         cols: std::ops::Range<u32>,
         rows: std::ops::Range<u32>,
     ) -> Result<(), grind_sheet::Error> {
         let sheet = self.sheet.get();
-        let widths = cols
-            .map(|col| (col, resize::fit_width(&self.app, sheet, col, &self.text)))
-            .collect();
-        self.app.fit(sheet, widths, rows).map(|_| ())
+        let plan = resize::fit_plan(&self.app, sheet, (cols, rows), &self.text);
+        self.app.fit(sheet, plan).map(|_| ())
     }
 
     /// Where the bands' resize cursors go: a strip [`resize::GRAB`] either side of every shown

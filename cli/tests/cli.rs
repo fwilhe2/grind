@@ -2877,8 +2877,9 @@ fn text_link_sets_shows_and_removes_a_link() {
     );
 }
 
-/// `sheet fit`: a column as wide as its widest text — wider text, wider column — an empty one
-/// left at the default, and a row given back to its content; with no tracks, the whole sheet.
+/// `sheet fit`: a column as wide as the text it has to hold — wider text, wider column — one whose
+/// text runs on back at the default, an empty one left alone, and a named row given back to its
+/// content; with no tracks, the whole sheet, where a height that suits its text stays.
 #[test]
 fn fit_sizes_columns_to_their_text_and_rows_to_their_content() {
     let dir = Sandbox::new("fit");
@@ -2886,11 +2887,15 @@ fn fit_sizes_columns_to_their_text_and_rows_to_their_content() {
     let f = s(&file);
     ok(&["new", &f]);
     ok(&["set", &f, "A1", "short"]);
+    ok(&["set", &f, "A2", "1"]);
     ok(&["set", &f, "C1", "a label a good deal longer than that"]);
+    ok(&["set", &f, "D1", "x"]);
+    ok(&["set", &f, "F1", "a title free to run on across the sheet"]);
     ok(&["height", &f, "1:2", "2cm"]);
+    ok(&["width", &f, "F", "5cm"]);
 
-    ok(&["fit", &f, "A:C"]);
-    let widths = ok(&["width", &f, "A:C"]);
+    ok(&["fit", &f, "A:F"]);
+    let widths = ok(&["width", &f, "A:F"]);
     let mm = |col: &str| -> f64 {
         widths
             .lines()
@@ -2902,8 +2907,12 @@ fn fit_sizes_columns_to_their_text_and_rows_to_their_content() {
     };
     assert!(mm("C") > 2.0 * mm("A"), "{widths}");
     assert!(
-        !widths.contains("B\t"),
-        "an empty column keeps the default: {widths}"
+        !widths.contains("B\t") && !widths.contains("E\t"),
+        "an empty column keeps its width: {widths}"
+    );
+    assert!(
+        !widths.contains("F\t"),
+        "text free to run on needs no width of its own: {widths}"
     );
     assert_eq!(
         ok(&["height", &f, "1:2"]).lines().count(),
@@ -2914,7 +2923,11 @@ fn fit_sizes_columns_to_their_text_and_rows_to_their_content() {
     ok(&["fit", &f, "2"]);
     assert_eq!(ok(&["height", &f, "1:2"]).lines().count(), 1);
     ok(&["fit", &f]);
-    assert_eq!(ok(&["height", &f, "1:2"]), "", "the whole sheet");
+    assert_eq!(
+        ok(&["height", &f, "1:2"]),
+        "1\t2cm\n",
+        "the whole sheet keeps a height no wrapped text is cut or spread by"
+    );
 }
 
 /// `grind diff` compares what two versions say: the edited cell apart from what it recomputed,

@@ -2068,30 +2068,35 @@ impl Ui {
     }
 
     /// *Fit column width to text*, *Fit row height to content* and *Fit content to cells* — each
-    /// selected column as wide as its widest text, estimated in CSS pixels (`layout::fit_width`),
-    /// the selected rows back to their content, or both over the sheet; one `App::fit`, one undo
-    /// step.
+    /// selected column as wide as what it holds, estimated in CSS pixels (`layout::fit_plan`),
+    /// the selected rows back to their content, or both over the sheet, where a row keeps a height
+    /// its text suits; one `App::fit`, one undo step.
     fn fit(&self, cols: bool, rows: bool, whole: bool) {
         let sheet = self.sheet.get();
         let selection = self.selection.get();
-        let cols = match (cols, whole) {
-            (_, true) => grind_sheet::fit::all_columns(&self.app, sheet),
-            (true, false) => grind_sheet::fit::columns_in_use(
+        let plan = match (cols, rows, whole) {
+            (_, _, true) => layout::fit_plan(
                 &self.app,
                 sheet,
-                grind_sheet::verbs::cols(selection),
+                (grind_sheet::fit::all_columns(&self.app, sheet), 0..u32::MAX),
             ),
-            (false, false) => 0..0,
+            (true, _, false) => layout::fit_plan(
+                &self.app,
+                sheet,
+                (
+                    grind_sheet::fit::columns_in_use(
+                        &self.app,
+                        sheet,
+                        grind_sheet::verbs::cols(selection),
+                    ),
+                    0..0,
+                ),
+            ),
+            (false, _, false) => {
+                grind_sheet::fit::Plan::rows(&self.app, sheet, &grind_sheet::verbs::rows(selection))
+            }
         };
-        let rows = match (rows, whole) {
-            (_, true) => 0..u32::MAX,
-            (true, false) => grind_sheet::verbs::rows(selection),
-            (false, false) => 0..0,
-        };
-        let widths = cols
-            .map(|col| (col, layout::fit_width(&self.app, sheet, col)))
-            .collect();
-        self.set_message(match self.app.fit(sheet, widths, rows) {
+        self.set_message(match self.app.fit(sheet, plan) {
             Ok(0) => "Already fitted".to_owned(),
             Ok(n) => {
                 format!("Fitted {n} row(s) and column(s) to their content — Ctrl+Z takes it back")

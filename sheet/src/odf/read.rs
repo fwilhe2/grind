@@ -1009,8 +1009,8 @@ impl Context<Builder> for Forms {
 }
 
 /// A cell's top-left corner on its sheet, in millimetres: the widths and heights of the tracks
-/// before it, a column the file sizes nowhere taken at LibreOffice's default 2.258cm and a row at
-/// [`crate::model::DEFAULT_ROW_MM`].
+/// before it, a column the file sizes nowhere taken at [`crate::model::DEFAULT_COL_MM`] and a row
+/// at [`crate::model::DEFAULT_ROW_MM`].
 fn cell_corner_mm(sheet: &Sheet, at: Pos) -> (f64, f64) {
     let size = |length: Option<&str>, default: f64| {
         length
@@ -1018,7 +1018,7 @@ fn cell_corner_mm(sheet: &Sheet, at: Pos) -> (f64, f64) {
             .unwrap_or(default)
     };
     let left = (0..at.col)
-        .map(|col| size(sheet.col_width(col), 22.58))
+        .map(|col| size(sheet.col_width(col), crate::model::DEFAULT_COL_MM))
         .sum();
     let top = (0..at.row)
         .map(|row| size(sheet.row_height(row), crate::model::DEFAULT_ROW_MM))

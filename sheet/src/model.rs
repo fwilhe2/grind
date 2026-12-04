@@ -935,6 +935,9 @@ impl Sheet {
 /// font.
 pub const DEFAULT_ROW_MM: f64 = 4.52;
 
+/// A column's width when it states none: LibreOffice's `2.258cm`.
+pub const DEFAULT_COL_MM: f64 = 22.58;
+
 /// A checkbox drawn in a cell: ODF's `form:checkbox`, cut down to a checklist (`doc/ods-format.md`
 /// §3.5). Linked, its state is the linked cell's value — ticking writes `TRUE` — and `checked` is
 /// its own state only when it is linked to nothing.

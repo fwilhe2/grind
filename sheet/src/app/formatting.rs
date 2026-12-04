@@ -245,19 +245,14 @@ impl App {
         })
     }
 
-    /// Fit tracks to their content, as one undo step: each column of `widths` set to its width
-    /// (`None` for the default), and every row in `rows` that has a height of its own given it
-    /// back. The caller measures widths in its own font, with [`fit::widest`]. Rows without a
-    /// height are untouched, so `rows` may be the whole sheet.
-    pub fn fit(
-        &self,
-        sheet: usize,
-        widths: Vec<(u32, Option<String>)>,
-        rows: Range<u32>,
-    ) -> Result<usize> {
-        if widths.len() as u64 > u64::from(MAX_TRACK_RUN) {
+    /// Fit tracks to their content, as one undo step: each column of the plan set to its width
+    /// (`None` for the default), and each of its rows that has a height of its own given it back.
+    /// [`fit::plan`] makes one, measured in the caller's own font.
+    pub fn fit(&self, sheet: usize, plan: fit::Plan) -> Result<usize> {
+        let fit::Plan { widths, rows } = plan;
+        if widths.len().max(rows.len()) as u64 > u64::from(MAX_TRACK_RUN) {
             return Err(Error::TooLarge {
-                asked: widths.len() as u64,
+                asked: widths.len().max(rows.len()) as u64,
                 limit: MAX_TRACK_RUN.into(),
             });
         }
@@ -275,9 +270,8 @@ impl App {
                 .map(|(col, width)| Action::SetColWidth { sheet, col, width })
                 .collect::<Vec<_>>();
             updates.extend(
-                s.row_heights()
-                    .map(|(row, _)| row)
-                    .filter(|row| rows.contains(row))
+                rows.into_iter()
+                    .filter(|row| s.row_height(*row).is_some())
                     .map(|row| Action::SetRowHeight {
                         sheet,
                         row,

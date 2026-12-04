@@ -257,7 +257,7 @@ The number format decides how a number is shown. Choose from the list:
 
 **Note:** The separators depend on the document's locale (section 3.10). Formatting never changes the value itself: a cell showing 1,235 may hold 1234.5, and calculations use 1234.5.
 
-**Column widths and row heights.** Drag the line between two column letters to change a column's width. Double-click it to fit the column to its widest entry. Rows work the same way. Rows grow by themselves to fit wrapped text.
+**Column widths and row heights.** Drag the line between two column letters to change a column's width. Double-click it to fit the column to what it holds: every number, and the text the next cell would cut. A title or a note that can run on into empty cells does not widen it, and one far longer than the rest of its column is cut. Rows work the same way, and grow by themselves to fit wrapped text. **Fit Content to Cells** fits every column at once, and gives back the height of each row whose wrapped text no longer suits it.
 
 **Zoom.** Hold **Ctrl** and turn the mouse wheel, or press **Ctrl++**, **Ctrl+-** and **Ctrl+0**.
 

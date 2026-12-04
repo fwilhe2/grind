@@ -4660,8 +4660,8 @@ fn track_size(hwnd: HWND, rows: bool) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Fit Column Width — each selected column as wide as its widest text, measured in its
-/// drawing font (decision 3), with padding; an empty column goes back to the default.
+/// Sheet ▸ Fit Column Width — each selected column as wide as what it holds, measured in its
+/// drawing font (decision 3), with padding; an empty column keeps its width.
 fn fit_columns(hwnd: HWND) {
     fit_tracks(hwnd, Fit::Columns(None));
 }
@@ -4674,13 +4674,12 @@ enum Fit {
     Sheet,
 }
 
-/// Columns fitted to their widest text and rows given back to their content, as one undo step
+/// Columns fitted to what they hold and rows given back to their content, as one undo step
 /// (`App::fit`): Sheet ▸ Fit Column Width, Fit Row Height and Fit Content to Cells.
 fn fit_tracks(hwnd: HWND, fit: Fit) {
     with_sheet(hwnd, |state| {
         let sheet = state.sheet;
         let (start, end) = state.selection.rect();
-        let rows_only = matches!(fit, Fit::Rows);
         let (cols, rows) = match fit {
             Fit::Columns(cols) => (
                 grind_sheet::fit::columns_in_use(
@@ -4690,7 +4689,13 @@ fn fit_tracks(hwnd: HWND, fit: Fit) {
                 ),
                 0..0,
             ),
-            Fit::Rows => (0..0, start.row..end.row + 1),
+            Fit::Rows => {
+                let plan =
+                    grind_sheet::fit::Plan::rows(&state.app, sheet, &(start.row..end.row + 1));
+                let changed = state.app.fit(sheet, plan).unwrap_or(0);
+                state.say(Some(notice::track_sized(changed, true)));
+                return;
+            }
             Fit::Sheet => (
                 grind_sheet::fit::all_columns(&state.app, sheet),
                 0..u32::MAX,
@@ -4699,43 +4704,22 @@ fn fit_tracks(hwnd: HWND, fit: Fit) {
         let Some(dib) = gdi::Dib::new(1, 1) else {
             return;
         };
-        let dc = dib.dc();
         let dpi = state.geom.dpi;
-        let px = scale(theme::text::CELL, dpi).round() as i32;
-        let (regular, bold) = (
-            gdi::Font::new(face(), px, false),
-            gdi::Font::new(face(), px, true),
+        let metrics = crate::sheet::measure::CellMetrics {
+            dc: dib.dc(),
+            face: face(),
+            dpi,
+            default_pt: scale(theme::text::CELL, dpi).round() * 72.0 / f64::from(dpi),
+            zoom: 1.0,
+        };
+        let room = grind_sheet::fit::Room::new(
+            1.0 / crate::sheet::geom::mm_to_px(dpi)(1.0),
+            2.0 * scale(4.0, dpi) + 6.0,
+            2.0 * scale(2.0, dpi),
         );
-        let used = state.app.used_extent(sheet).unwrap_or((0, 0)).0.min(5000);
-        let pad = 2.0 * scale(4.0, dpi) + 6.0;
-        let to_mm = 1.0 / crate::sheet::geom::mm_to_px(dpi)(1.0);
-        let widths = cols
-            .map(|col| {
-                let widest =
-                    state
-                        .app
-                        .get_viewport(sheet, 0..used, col..col + 1)
-                        .map_or(0.0, |view| {
-                            (0..used)
-                                .filter_map(|row| {
-                                    let text =
-                                        view.text(row, col).filter(|text| !text.is_empty())?;
-                                    let heavy = view.style(row, col).is_some_and(|style| {
-                                        grind_sheet::format::Toggle::Bold.is_on(style)
-                                    });
-                                    let _font = gdi::Selected::font(
-                                        dc,
-                                        if heavy { &bold } else { &regular },
-                                    );
-                                    Some(f64::from(gdi::text_width(dc, text)))
-                                })
-                                .fold(0.0, f64::max)
-                        });
-                (col, grind_sheet::fit::width(widest, pad, to_mm))
-            })
-            .collect();
-        let changed = state.app.fit(sheet, widths, rows).unwrap_or(0);
-        state.say(Some(notice::track_sized(changed, rows_only)));
+        let plan = grind_sheet::fit::plan_drawn(&state.app, sheet, (cols, rows), &metrics, room);
+        let changed = state.app.fit(sheet, plan).unwrap_or(0);
+        state.say(Some(notice::track_sized(changed, false)));
     });
     refresh(hwnd);
 }

@@ -157,21 +157,20 @@ impl Grid {
         self.imp().on_zoom.borrow_mut().push(Box::new(f));
     }
 
-    /// Every used column autofit to its widest text and every explicit row height cleared,
-    /// so the whole sheet fits what is in it — the bulk form of double-clicking each column
-    /// and row boundary in turn.
+    /// Every used column fitted to what it holds and every row whose height cuts or wastes
+    /// lines of its text given it back (`grind_sheet::fit::plan`).
     pub fn autofit_all(&self) {
         self.imp().autofit_all();
     }
 
-    /// The selected columns fitted to their text (`rows: false`), or the selected rows given
+    /// The selected columns fitted to what they hold (`rows: false`), or the selected rows given
     /// back to their content — the palette's two verbs, the double-click on an edge without
     /// the mouse.
     pub fn fit_selection(&self, rows: bool) {
         let imp = self.imp();
         let (start, end) = imp.selection.get().rect();
         if rows {
-            imp.fit(0..0, start.row..end.row + 1);
+            imp.fit_rows(start.row..end.row + 1);
         } else {
             let Some(app) = imp.app.borrow().clone() else {
                 return;
@@ -3272,52 +3271,43 @@ mod imp {
             self.fit(col..col + 1, 0..0);
         }
 
-        /// The length `col` fits to — its widest text in Pango, in each cell's face, with padding
-        /// — or `None` for an empty column (`grind_sheet::fit::width`). The shell measures and the
-        /// core stores, having no font. Only the used extent, and unzoomed, since a length is
-        /// stored.
-        fn fitted_width(&self, app: &App, sheet: usize, col: u32) -> Option<String> {
-            let rows = app.used_extent(sheet).map_or(0, |(rows, _)| rows);
-            let layout = self.layout();
-            layout.set_width(-1);
-            let mut width: f64 = 0.0;
-            if let Ok(viewport) = app.get_viewport(sheet, 0..rows, col..col + 1) {
-                for row in 0..rows {
-                    let Some(text) = viewport.text(row, col).filter(|t| !t.is_empty()) else {
-                        continue;
-                    };
-                    layout.set_attributes(Some(&font(viewport.style(row, col), 1.0)));
-                    layout.set_text(text);
-                    width = width.max(f64::from(layout.pixel_size().0));
-                }
-            }
-            layout.set_attributes(None);
-            grind_sheet::fit::width(
-                width,
-                2.0 * PAD + FIT_SLACK,
-                1.0 / self.metrics.get().px_per_mm,
-            )
-        }
-
-        /// Each of `cols` fitted to its widest text and every row of `rows` given back to
-        /// its content, as one undo step (`App::fit`) — a double-click on an edge, the
-        /// palette's *Fit Column Width* and *Fit Row Height*, and *Fit Content to Cells*.
+        /// Each of `cols` as wide as what it holds and each row of `rows` whose height no longer
+        /// suits its text given it back (`grind_sheet::fit::plan`, measured in Pango unzoomed), as
+        /// one undo step — a double-click on an edge, the palette's *Fit Column Width*, and *Fit
+        /// Content to Cells*.
         pub fn fit(&self, cols: std::ops::Range<u32>, rows: std::ops::Range<u32>) {
             let Some(app) = self.app.borrow().clone() else {
                 return;
             };
             let sheet = self.sheet.get();
-            let widths = cols
-                .map(|col| (col, self.fitted_width(&app, sheet, col)))
-                .collect();
-            if let Err(error) = app.fit(sheet, widths, rows) {
+            let room = grind_sheet::fit::Room::new(
+                1.0 / self.metrics.get().px_per_mm,
+                2.0 * PAD + FIT_SLACK,
+                ROW_PAD,
+            );
+            let metrics = SheetMetrics::of(&*self.obj());
+            let plan = grind_sheet::fit::plan_drawn(&app, sheet, (cols, rows), &metrics, room);
+            self.apply_fit(&app, plan);
+        }
+
+        /// *Fit Row Height*: every selected row with a height of its own given it back.
+        pub fn fit_rows(&self, rows: std::ops::Range<u32>) {
+            let Some(app) = self.app.borrow().clone() else {
+                return;
+            };
+            let plan = grind_sheet::fit::Plan::rows(&app, self.sheet.get(), &rows);
+            self.apply_fit(&app, plan);
+        }
+
+        fn apply_fit(&self, app: &App, plan: grind_sheet::fit::Plan) {
+            if let Err(error) = app.fit(self.sheet.get(), plan) {
                 self.notice(Notice::Refused(error.to_string()));
             }
             self.obj().queue_draw();
         }
 
-        /// Every used column autofit and every explicit row height cleared, in one gesture
-        /// and one undo step.
+        /// Every used column fitted and every row whose height no longer suits its text given it
+        /// back, in one gesture and one undo step.
         pub fn autofit_all(&self) {
             let Some(app) = self.app.borrow().clone() else {
                 return;

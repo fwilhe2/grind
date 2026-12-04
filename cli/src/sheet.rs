@@ -660,19 +660,19 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             match tracks {
                 Some(spec) => {
                     let (sheet, range, is_cols) = hide_tracks(&app, spec)?;
-                    changed += if is_cols {
+                    let plan = if is_cols {
                         let cols = grind_sheet::fit::columns_in_use(&app, sheet, range);
-                        let widths = fit::widths(&app, sheet, cols, &metrics);
-                        app.fit(sheet, widths, 0..0).say()?
+                        fit::plan(&app, sheet, (cols, 0..0), &metrics)
                     } else {
-                        app.fit(sheet, Vec::new(), range).say()?
+                        grind_sheet::fit::Plan::rows(&app, sheet, &range)
                     };
+                    changed += app.fit(sheet, plan).say()?;
                 }
                 None => {
                     for sheet in 0..app.sheet_count() {
                         let cols = grind_sheet::fit::all_columns(&app, sheet);
-                        let widths = fit::widths(&app, sheet, cols, &metrics);
-                        changed += app.fit(sheet, widths, 0..u32::MAX).say()?;
+                        let plan = fit::plan(&app, sheet, (cols, 0..u32::MAX), &metrics);
+                        changed += app.fit(sheet, plan).say()?;
                     }
                 }
             }

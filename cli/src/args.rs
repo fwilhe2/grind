@@ -1866,12 +1866,17 @@ pub(crate) enum Command {
         clear: bool,
     },
 
-    /// Fit columns to their widest text and give rows back to their content
+    /// Fit columns to what they hold, and rows to their text
     ///
-    /// `sheet fit book.ods B:D` makes each column as wide as the widest thing it shows; `sheet fit
-    /// book.ods 3:7` removes those rows' fixed heights, so each grows to hold what is in it. With
-    /// no columns or rows named, fits every sheet whole — every column in use and every row — like
-    /// the windows' Fit Content to Cells. One undo step per sheet. Text is measured in the
+    /// `sheet fit book.ods B:D` makes each column wide enough for what it has to hold: every
+    /// number, and the labels a cell beside them would cut. A label free to run on into an empty
+    /// cell asks for nothing; one far longer than the others in its column is cut, or wraps if its
+    /// cell wraps; the first (its header) is cut only past five default columns. A title running
+    /// on over cells that share its fill widens them until they hold it. A column that shows
+    /// nothing keeps its width. `sheet fit book.ods 3:7` removes those rows' fixed heights, so each
+    /// grows to hold what is in it. With no columns or rows named, fits every sheet whole — every
+    /// column in use, and every row whose height cuts its wrapped text or leaves two lines spare —
+    /// like the windows' Fit Content to Cells. One undo step per sheet. Text is measured in the
     /// Liberation fonts grind ships, which match the widths of the usual spreadsheet fonts.
     Fit {
         file: PathBuf,

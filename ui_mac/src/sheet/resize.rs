@@ -84,12 +84,21 @@ pub fn length(points: f64) -> String {
     grind_sheet::style::mm_length(points / PT_PER_MM)
 }
 
-/// The length `col` fits to: its widest text in that text's own face (`grind_sheet::fit`), the
-/// cell's padding either side and a little slack — and `None`, the default width, for a column
-/// with nothing to show.
-pub fn fit_width(app: &App, sheet: usize, col: u32, metrics: &dyn Metrics) -> Option<String> {
-    let widest = grind_sheet::fit::widest_drawn(app, sheet, col, metrics);
-    grind_sheet::fit::width(widest, 2.0 * PAD_X + FIT_SLACK, 1.0 / PT_PER_MM)
+/// What fitting `cols` and `rows` writes (`grind_sheet::fit::plan`): a column as wide as what
+/// it holds with the cell's padding either side and a little slack, a row given back its height
+/// when that no longer suits its text.
+pub fn fit_plan(
+    app: &App,
+    sheet: usize,
+    tracks: (Range<u32>, Range<u32>),
+    metrics: &dyn Metrics,
+) -> grind_sheet::fit::Plan {
+    let room = grind_sheet::fit::Room::new(
+        1.0 / PT_PER_MM,
+        2.0 * PAD_X + FIT_SLACK,
+        2.0 * super::paint::PAD_Y,
+    );
+    grind_sheet::fit::plan_drawn(app, sheet, tracks, metrics, room)
 }
 
 #[cfg(test)]
@@ -136,13 +145,16 @@ mod tests {
     }
 
     #[test]
-    fn a_column_fits_its_widest_text() {
+    fn a_column_fits_the_labels_a_number_beside_them_would_cut() {
         let app = App::new();
         for (row, text) in ["a", "a much longer label", "mid"].iter().enumerate() {
             app.enter(0, Pos::new(row as u32, 0), text, RecalcMode::Document)
                 .unwrap();
+            app.enter(0, Pos::new(row as u32, 1), "1", RecalcMode::Document)
+                .unwrap();
         }
-        let fitted = fit_width(&app, 0, 0, &Fixed).unwrap();
+        let widths = fit_plan(&app, 0, (0..6, 0..0), &Fixed).widths;
+        let fitted = widths[0].1.clone().unwrap();
         let widest = width(
             &Fixed,
             "a much longer label",
@@ -150,7 +162,11 @@ mod tests {
         );
         let mm = grind_sheet::style::length_mm(&fitted).unwrap();
         assert!((mm * PT_PER_MM - (widest + 2.0 * PAD_X + FIT_SLACK)).abs() < 0.01);
-        assert_eq!(fit_width(&app, 0, 5, &Fixed), None, "an empty column");
+        assert_eq!(
+            widths.len(),
+            2,
+            "the empty columns are left alone: {widths:?}"
+        );
     }
 
     #[test]
