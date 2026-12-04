@@ -41,6 +41,8 @@ Spreadsheet:
   :across                 — the cell the selection grew from, into all of it; one undo step
   :value                  — formulas in the selection become the values they show
   :yank-values            — the selection as shown (results, not formulas) into the register
+  :yank-format            — remember the selection's look (cell style and number format)
+  :put-format             — that look over the selection, repeated to fill it
   :chart  :chart!         — a chart of the table here (drawn by the other windows); drop the chart
   :chart <words>          — change the chart: line|bar|pie  title=…|no-title  legend=top|…|none
                             width=12cm  height=8cm  range=A1:C9

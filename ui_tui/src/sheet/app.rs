@@ -120,6 +120,8 @@ pub struct App {
     /// system clipboard, which a terminal cannot reliably reach; vi's register is the convention a
     /// reader of this shell has.
     register: String,
+    /// What `:yank-format` took: the sheet and rectangle `:put-format` lays the look of.
+    format_source: Option<(usize, Pos, Pos)>,
     status: String,
     /// Which of `doc/view-modes.md`'s overlays this pane is drawing — presentation state
     /// like everything else here, because a view mode is a reading of the document and
@@ -209,6 +211,7 @@ impl App {
             mode: Mode::Normal,
             anchor: None,
             register: String::new(),
+            format_source: None,
             status: String::new(),
             overlays: grind_sheet::view::Overlays::NONE,
             formulas: false,
@@ -1560,6 +1563,8 @@ impl App {
             "chart here" => self.cmd_move_chart(),
             _ if let Some(rest) = cmd.strip_prefix("chart ") => self.cmd_restyle_chart(rest.trim()),
             "yank-values" => self.cmd_yank_values(),
+            "yank-format" => self.cmd_yank_format(),
+            "put-format" => self.cmd_put_format(),
             "find" => self.cmd_find(""),
             "spell" => self.cmd_spell(""),
             _ if let Some(rest) = cmd.strip_prefix("spell ") => self.cmd_spell(rest.trim()),
@@ -2210,6 +2215,30 @@ impl App {
         crate::app::copy_to_terminal(&self.register);
         self.leave_visual();
         "yanked the values as shown".clone_into(&mut self.status);
+    }
+
+    /// `:yank-format` — remember the selection, whose cell styles and number formats
+    /// `:put-format` lays on another.
+    fn cmd_yank_format(&mut self) {
+        let (start, end) = self.rect();
+        self.format_source = Some((self.sheet, start, end));
+        self.leave_visual();
+        "yanked the look \u{2014} :put-format lays it on a selection".clone_into(&mut self.status);
+    }
+
+    /// `:put-format` — the yanked look over the selection, repeated to fill it; one undo step.
+    fn cmd_put_format(&mut self) {
+        let Some(source) = self.format_source else {
+            ":yank-format first, on the cells whose look you want".clone_into(&mut self.status);
+            return;
+        };
+        let (start, end) = self.rect();
+        self.status = match self.core.clone_formatting(source, (self.sheet, start, end)) {
+            Ok(0) => "already looks like that".to_owned(),
+            Ok(n) => format!("{n} cells restyled \u{2014} u takes it back"),
+            Err(e) => e.to_string(),
+        };
+        self.leave_visual();
     }
 
     /// `:eval <formula>` — what it would come to, storing nothing. Display syntax, evaluated at
@@ -5278,6 +5307,34 @@ mod tests {
         app.run_command("delete-cols");
         let back = app.core.formula(0, Pos::new(3, 0)).unwrap();
         assert_eq!(back.as_deref(), Some("=[.A3]*10"));
+    }
+
+    /// `:yank-format` then `:put-format` repeats a cell's look over a selection, as one undo.
+    #[test]
+    fn put_format_repeats_the_yanked_look() {
+        let mut app = app();
+        let bold = grind_sheet::style::CellStyle {
+            font_weight: Some("bold".into()),
+            ..Default::default()
+        };
+        let origin = Pos::new(0, 0);
+        app.core
+            .set_style(0, origin, origin, Some(bold.clone()))
+            .unwrap();
+        app.run_command("put-format");
+        assert!(app.status.contains(":yank-format first"), "{}", app.status);
+        app.run_command("yank-format");
+        app.active = Pos::new(2, 1);
+        press(&mut app, KeyCode::Char('v'));
+        press(&mut app, KeyCode::Char('j'));
+        app.run_command("put-format");
+        assert_eq!(app.status, "2 cells restyled \u{2014} u takes it back");
+        for row in [2, 3] {
+            let style = app.core.style_at(0, Pos::new(row, 1)).unwrap();
+            assert_eq!(style.as_ref(), Some(&bold));
+        }
+        press(&mut app, KeyCode::Char('u'));
+        assert_eq!(app.core.style_at(0, Pos::new(3, 1)).unwrap(), None);
     }
 
     /// `:across` fills the whole selection from the active cell, `:value` freezes formulas into
