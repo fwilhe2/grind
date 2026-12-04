@@ -1196,7 +1196,7 @@ impl Ui {
                             // An import has never been saved: Save asks where the ODF goes.
                             *ui.path.borrow_mut() = imported.is_none().then(|| path.clone());
                             *ui.imported.borrow_mut() = None;
-                            ui.grid.set_sheet(0);
+                            ui.grid.set_sheet(ui.app.first_shown_sheet());
                             match imported {
                                 Some(imported) => ui.adopt_import(imported),
                                 None => remember_recent(&path),

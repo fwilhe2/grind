@@ -550,6 +550,8 @@ pub struct SheetInfo {
     pub rows: u32,
     pub cols: u32,
     pub formulas: usize,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -734,8 +736,12 @@ impl Report {
                 }
                 for sheet in &doc.sheets {
                     println!(
-                        "{}\t{} rows\t{} cols\t{} formulas",
-                        sheet.name, sheet.rows, sheet.cols, sheet.formulas
+                        "{}\t{} rows\t{} cols\t{} formulas{}",
+                        sheet.name,
+                        sheet.rows,
+                        sheet.cols,
+                        sheet.formulas,
+                        if sheet.hidden { "\thidden" } else { "" }
                     );
                 }
                 for name in &doc.names {

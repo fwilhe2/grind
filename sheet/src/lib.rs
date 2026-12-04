@@ -1474,6 +1474,27 @@ impl App {
             .ok_or(Error::NoSuchSheet(sheet))
     }
 
+    /// Whether a sheet is left out of the tabs ([`Sheet::hidden`]).
+    pub fn sheet_hidden(&self, sheet: usize) -> Result<bool> {
+        let state = self.state.read().unwrap();
+        state
+            .doc
+            .sheet(sheet)
+            .map(Sheet::hidden)
+            .ok_or(Error::NoSuchSheet(sheet))
+    }
+
+    /// The sheet a window opens on: the first one not hidden, or the first when all are.
+    pub fn first_shown_sheet(&self) -> usize {
+        let state = self.state.read().unwrap();
+        state
+            .doc
+            .sheets
+            .iter()
+            .position(|sheet| !sheet.hidden())
+            .unwrap_or(0)
+    }
+
     /// One past the last used row and column of a sheet.
     pub fn used_extent(&self, sheet: usize) -> Result<(u32, u32)> {
         let state = self.state.read().unwrap();

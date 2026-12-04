@@ -182,12 +182,13 @@ fn calculations(app: &grind_sheet::App, needle: &str) -> Vec<Row> {
     rows
 }
 
-/// A spreadsheet's rows: its sheets, its defined names, what `grind lint` finds, and — while
+/// A spreadsheet's rows: its sheets but the hidden ones, its defined names, what `grind lint` finds, and — while
 /// View ▸ Calculations… is on — the formulas matching what it asked for.
 pub fn sheet(app: &grind_sheet::App, report: &Report, calcs: Option<&str>) -> Vec<Row> {
     let mut rows = vec![Row::heading("Sheets")];
     rows.extend(
         (0..app.sheet_count())
+            .filter(|&sheet| !app.sheet_hidden(sheet).unwrap_or(false))
             .map(|sheet| Row::place(app.sheet_name(sheet).unwrap_or_default(), Go::Sheet(sheet))),
     );
     let names = app.names();

@@ -287,9 +287,9 @@ mod windows_impl {
         /// The format strip across the top — `sheet/format.rs`'s controls over the active cell.
         pub format: FormatStrip<'a>,
         pub viewport: &'a grind_sheet::Viewport,
-        /// The sheets' names, in order, and which one is on screen — the tabs the status bar's
-        /// left half is (`super::tabs`).
-        pub sheets: &'a [String],
+        /// The sheets' names, in order, `None` for a hidden one, and which one is on screen — the
+        /// tabs the status bar's left half is (`super::tabs`).
+        pub sheets: &'a [Option<String>],
         pub sheet: usize,
         /// Its right half: where the selection is and what it adds up to. Drawn from the right
         /// edge inwards, so it is the *sheet's name* that is elided on a narrow window rather
@@ -1201,10 +1201,10 @@ mod windows_impl {
         use crate::sheet::tabs::{self, Target};
         let theme = frame.theme;
         let dpi = frame.geom.dpi;
-        let widths: Vec<f64> = frame
+        let widths: Vec<Option<f64>> = frame
             .sheets
             .iter()
-            .map(|name| f64::from(gdi::text_width(dc, name)))
+            .map(|name| Some(f64::from(gdi::text_width(dc, name.as_deref()?))))
             .collect();
         let laid = tabs::layout(&widths, bar, limit, f64::from(dpi) / 96.0);
         let radius = crate::sheet::geom::scale(4.0, dpi).round() as i32;
@@ -1240,7 +1240,11 @@ mod windows_impl {
                     }
                     draw_text(
                         dc,
-                        frame.sheets.get(index).map_or("", String::as_str),
+                        frame
+                            .sheets
+                            .get(index)
+                            .and_then(Option::as_deref)
+                            .unwrap_or(""),
                         left,
                         top,
                         right,

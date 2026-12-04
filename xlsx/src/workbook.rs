@@ -207,14 +207,13 @@ pub fn resolve_parts(
 pub fn document(workbook: &Workbook, report: &mut Report) -> Document {
     let mut sheets: Vec<Sheet> = Vec::with_capacity(workbook.sheets.len());
     for entry in &workbook.sheets {
-        if entry.hidden {
-            report.drop_one(Dropped::HiddenSheet);
-        }
         let name = unique_name(&keepable(&entry.name), &sheets);
         if name != entry.name {
             report.renamed.push((entry.name.clone(), name.clone()));
         }
-        sheets.push(Sheet::new(name));
+        let mut sheet = Sheet::new(name);
+        sheet.set_hidden(entry.hidden);
+        sheets.push(sheet);
     }
     if workbook.protected {
         report.drop_one(Dropped::Protection);
@@ -415,7 +414,7 @@ mod tests {
     }
 
     #[test]
-    fn a_hidden_sheet_keeps_its_data_and_loses_its_hiddenness() {
+    fn a_hidden_sheet_stays_hidden() {
         let xml = format!(
             r#"<workbook xmlns="{MAIN}">
                  <sheets><sheet name="Secret" state="hidden"/></sheets>
@@ -424,7 +423,8 @@ mod tests {
         let (workbook, mut report) = parse(&xml);
         let document = document(&workbook, &mut report);
         assert_eq!(document.sheets[0].name, "Secret");
-        assert_eq!(report.dropped[&Dropped::HiddenSheet], 1);
+        assert!(document.sheets[0].hidden());
+        assert!(report.dropped.is_empty());
     }
 
     /// The walker's reason to exist, on the sheet list.

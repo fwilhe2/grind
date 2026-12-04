@@ -638,8 +638,8 @@ and counted.
   one) is dropped and counted, and **a formula on its sheet naming it is refused**
   (`Refusal::SheetLocalName`) rather than pointed at nothing, or at the other `Rate`. `_xlnm.Print_Area`, `_xlnm._FilterDatabase` and
   the rest are Excel's own bookkeeping, and are skipped rather than arriving as the author's.
-- **Sheets.** Order carries; `state="hidden"` imports the data and loses the visibility,
-  counted. A name LibreOffice would not keep — `[ ] * ? : / \`, or an apostrophe at either
+- **Sheets.** Order carries; `state="hidden"` and `"veryHidden"` both import as a hidden sheet
+  (`Sheet::hidden`, written as `table:display="false"`), since ODF has one kind of hidden. A name LibreOffice would not keep — `[ ] * ? : / \`, or an apostrophe at either
   end — is renamed, each offending character to `_`, every formula and name following it
   through the core's `formula::rename`, and listed in `Report::renamed`. Not because this model
   cannot address one (`['Has/Slash'.A1]` evaluates) but because the pinned oracle **drops such

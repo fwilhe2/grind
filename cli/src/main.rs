@@ -1015,6 +1015,7 @@ fn document(app: &App, file: &Path, changed: bool, written: bool, stale: usize) 
                 rows,
                 cols,
                 formulas: app.formula_count(i).unwrap_or(0),
+                hidden: app.sheet_hidden(i).unwrap_or(false),
             }
         })
         .collect();

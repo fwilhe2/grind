@@ -138,12 +138,13 @@ pub struct Pane {
 impl Pane {
     pub fn new(app: Arc<grind_sheet::App>) -> Rc<Pane> {
         let text = CoreText::new(BASE_PT);
-        let grid = Grid::measured(&app, 0, &text);
+        let first = app.first_shown_sheet();
+        let grid = Grid::measured(&app, first, &text);
         let remembered = grind_spell::preference::load(grind_core::DocumentKind::Spreadsheet);
         let pane = Rc::new_cyclic(|me| Pane {
             me: me.clone(),
             app,
-            sheet: Cell::new(0),
+            sheet: Cell::new(first),
             grid: RefCell::new(grid),
             text,
             selection: Cell::new(Selection::default()),

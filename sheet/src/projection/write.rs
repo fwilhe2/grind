@@ -79,6 +79,9 @@ pub fn project(doc: &Document) -> Projection {
         out.blank();
         out.begin("sheet");
         out.arg(sheet.name.as_str());
+        if sheet.hidden() {
+            out.prop("hidden", true);
+        }
         out.anchor(sheet.name.clone());
         out.open();
         tracks(&mut out, sheet);

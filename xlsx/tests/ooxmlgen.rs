@@ -107,6 +107,13 @@ const DECIDED_OTHERWISE: &[(&str, &str, &str)] = &[
          2026-11-15, when the Craft corpus found it lost without a word.",
     ),
     (
+        "document/sheets.xlsx",
+        "dropped:HiddenSheet",
+        "The manifest expects both hidden sheets dropped, from when the model had no hidden \
+         sheet; this build carries `hidden` and `veryHidden` alike as a hidden sheet \
+         (`table:display=\"false\"`) and counts none.",
+    ),
+    (
         "document/merged-cells.xlsx",
         "dropped:MergedCells",
         "The manifest expects all seven dropped, from when the model carried no spans; this \

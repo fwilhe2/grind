@@ -172,7 +172,7 @@ style scan, the never-worse check, the re-read that verifies the result); none d
 | Print area and print titles | `print-area-titles` | ⚠️ dropped, reported | page setup (per sheet) ×1 |
 | Document properties | `properties` | ⚠️ dropped, reported | document properties ×1 |
 | Shape and text box | `shape-textbox` | ⚠️ dropped, reported | drawing ×1 |
-| Hidden sheet | `sheet-hidden` | ⚠️ dropped, reported | hidden sheet (the data was kept) ×1 |
+| Hidden sheet | `sheet-hidden` | ✅ carried |  |
 | Protected sheet | `sheet-protection` | ⚠️ dropped, reported | protection ×1 |
 | Table slicer | `slicer` | ➖ Craft did not write it | table (its data kept) ×1 |
 | Sorted range | `sort-state` | ✅ carried |  |

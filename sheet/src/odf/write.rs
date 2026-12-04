@@ -2153,9 +2153,12 @@ struct Pool<'a> {
     /// one that cell's style carries.
     maps: Vec<String>,
     map_index: HashMap<&'a str, HashMap<Vec<usize>, usize>>,
-    /// Where each family's numbering starts (`ce`, `co`, `ro`, `N`), so a pool written into a file
-    /// that declares `ce1`…`ce9` starts at `ce10`.
-    offsets: [usize; 4],
+    /// Whether a sheet this save writes whole is hidden, and so needs the one `table` style
+    /// that says so.
+    hidden_table: bool,
+    /// Where each family's numbering starts (`ce`, `co`, `ro`, `N`, `ta`), so a pool written into
+    /// a file that declares `ce1`…`ce9` starts at `ce10`.
+    offsets: [usize; 5],
 }
 
 /// What a regenerating save writes of one sheet, when it is spliced back into the file's own
@@ -2195,10 +2198,14 @@ impl<'a> Pool<'a> {
             base_elements: Vec::new(),
             maps: Vec::new(),
             map_index: HashMap::new(),
-            offsets: [0; 4],
+            hidden_table: false,
+            offsets: [0; 5],
         };
         for (i, sheet) in doc.sheets.iter().enumerate() {
             let scope = scopes.and_then(|scopes| scopes.get(i));
+            // A sheet spliced into its own table keeps the file's table style.
+            pool.hidden_table |=
+                sheet.hidden() && (scopes.is_none() || sheet.origin.table.is_none());
             let all = scope.is_none_or(|scope| scope.all);
             let row_written = |row: u32| {
                 all || scope.is_some_and(|scope| {
@@ -2334,7 +2341,7 @@ impl<'a> Pool<'a> {
 
     /// Start every family's numbering past the names `reserved` already uses.
     fn avoid(&mut self, reserved: &HashSet<String>) {
-        for (slot, prefix) in ["ce", "co", "ro", "N"].iter().enumerate() {
+        for (slot, prefix) in ["ce", "co", "ro", "N", "ta"].iter().enumerate() {
             self.offsets[slot] = reserved
                 .iter()
                 .filter_map(|name| name.strip_prefix(prefix)?.parse::<usize>().ok())
@@ -2350,6 +2357,10 @@ impl<'a> Pool<'a> {
 
     fn co(&self, i: usize) -> String {
         format!("co{}", i + self.offsets[1])
+    }
+
+    fn ta(&self) -> String {
+        format!("ta{}", self.offsets[4])
     }
 
     fn ro(&self, i: usize) -> String {
@@ -2389,6 +2400,7 @@ impl<'a> Pool<'a> {
             && self.looks.is_empty()
             && self.cols.is_empty()
             && self.rows.is_empty()
+            && !self.hidden_table
     }
 
     /// Whether anything here spells a *cell*, which is what needs `number:` and `fo:`. A
@@ -2482,6 +2494,14 @@ impl<'a> Pool<'a> {
                 } else {
                     ""
                 }
+            );
+        }
+        if self.hidden_table {
+            let _ = writeln!(
+                out,
+                "  <style:style style:name=\"{}\" style:family=\"table\">\
+                 <style:table-properties table:display=\"false\"/></style:style>",
+                self.ta()
             );
         }
         out.push_str(" </office:automatic-styles>\n");
@@ -3129,7 +3149,16 @@ fn table(
 ) {
     let rows = cols_or_rows_extent(sheet, null_date, locale);
 
-    let _ = writeln!(out, "   <table:table table:name=\"{}\">", esc(&sheet.name));
+    let style = if sheet.hidden() && pool.hidden_table {
+        format!(" table:style-name=\"{}\"", pool.ta())
+    } else {
+        String::new()
+    };
+    let _ = writeln!(
+        out,
+        "   <table:table table:name=\"{}\"{style}>",
+        esc(&sheet.name)
+    );
     // Form controls (rng:15958), then shapes, both before the columns (rng:15961).
     write_forms(out, sheet);
     write_shapes(out, sheet, objects);

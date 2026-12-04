@@ -209,6 +209,10 @@ pub struct Sheet {
     /// (`doc/conditional-format.md`, [`crate::rule`]).
     #[serde(default)]
     rules: Vec<crate::rule::Rule>,
+    /// Whether the sheet is left out of the tabs (`table:display="false"` on its table style,
+    /// rng:13244). Its cells still count: a hidden sheet is commonly a lookup table.
+    #[serde(default)]
+    hidden: bool,
     /// Which `table:table` of the file this sheet was read from, so a regenerating save writes
     /// into that element and keeps what nobody touched (`odf::write`). Bookkeeping: never written,
     /// never projected, and ignored by equality ([`Provenance`]).
@@ -235,8 +239,19 @@ impl Sheet {
             merges: Merges::default(),
             checkboxes: BTreeMap::new(),
             rules: Vec::new(),
+            hidden: false,
             origin: Provenance::default(),
         }
+    }
+
+    /// Whether the sheet is left out of the tabs.
+    #[must_use]
+    pub fn hidden(&self) -> bool {
+        self.hidden
+    }
+
+    pub fn set_hidden(&mut self, hidden: bool) {
+        self.hidden = hidden;
     }
 
     /// The row a point `offset_mm` below the top of `row` falls in — where a control whose offset

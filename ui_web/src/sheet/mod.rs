@@ -257,7 +257,7 @@ impl Ui {
         self.app
             .open_bytes(name, bytes)
             .map_err(|e| e.to_string())?;
-        self.sheet.set(0);
+        self.sheet.set(self.app.first_shown_sheet());
         self.scroll.set(Pos::new(0, 0));
         self.selection.set(Selection::default());
         self.editing.set(false);
@@ -646,6 +646,10 @@ impl Ui {
             let Ok(name) = self.app.sheet_name(index) else {
                 continue;
             };
+            // A hidden sheet has no tab unless something went to it by name.
+            if index != self.sheet.get() && self.app.sheet_hidden(index).unwrap_or(false) {
+                continue;
+            }
             let tab = self.dom.document.create_element("button")?;
             tab.set_class_name(if index == self.sheet.get() {
                 "tab current"

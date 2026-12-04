@@ -43,16 +43,18 @@ pub struct Tab {
 }
 
 /// Lay the tabs out along `bar` from its left edge: one per name, as wide as its name (`widths`,
-/// measured) plus padding within [`MIN_W`, `MAX_W`], then the add button. Tabs that would not fit
-/// before `limit` are left out rather than squeezed — the Sheet menu and Ctrl+PageDown still reach
-/// them. `scale` is the DPI factor (1.0 at 96 DPI).
-pub fn layout(widths: &[f64], bar: Rect, limit: f64, scale: f64) -> Vec<Tab> {
+/// measured; `None` for a hidden sheet, which has no tab) plus padding within [`MIN_W`, `MAX_W`],
+/// then the add button. Tabs that would not fit before `limit` are left out rather
+/// than squeezed — the Sheet menu and Ctrl+PageDown still reach them. `scale` is the DPI factor
+/// (1.0 at 96 DPI).
+pub fn layout(widths: &[Option<f64>], bar: Rect, limit: f64, scale: f64) -> Vec<Tab> {
     let inset = 3.0 * scale;
     let (top, height) = (bar.y + inset, (bar.h - 2.0 * inset).max(1.0));
     let mut x = bar.x + 4.0 * scale;
     let mut out = Vec::with_capacity(widths.len() + 1);
     let add_w = ADD_W * scale;
     for (index, width) in widths.iter().enumerate() {
+        let Some(width) = width else { continue };
         // Two pixels of slack beyond the padding: the painter's `draw_text` insets its rectangle
         // by the padding *and* one pixel at each end, and a name given exactly its measured width
         // comes back elided — the first frame drew `Budg…` for a tab with room for `Budget`.
@@ -105,7 +107,7 @@ mod tests {
 
     #[test]
     fn a_tab_per_sheet_then_the_add_button() {
-        let tabs = layout(&[40.0, 45.0], BAR, 700.0, 1.0);
+        let tabs = layout(&[Some(40.0), Some(45.0)], BAR, 700.0, 1.0);
         let targets: Vec<Target> = tabs.iter().map(|t| t.target).collect();
         assert_eq!(targets, [Target::Sheet(0), Target::Sheet(1), Target::Add]);
         assert_eq!(
@@ -126,14 +128,14 @@ mod tests {
     /// elided rather than pushing everything else off the bar.
     #[test]
     fn a_tab_is_neither_a_sliver_nor_a_banner() {
-        let tabs = layout(&[4.0, 900.0], BAR, 700.0, 1.0);
+        let tabs = layout(&[Some(4.0), Some(900.0)], BAR, 700.0, 1.0);
         assert_eq!(tabs[0].rect.w, MIN_W);
         assert_eq!(tabs[1].rect.w, MAX_W);
     }
 
     #[test]
     fn what_does_not_fit_is_left_out_not_squeezed() {
-        let tabs = layout(&[60.0; 10], BAR, 300.0, 1.0);
+        let tabs = layout(&[Some(60.0); 10], BAR, 300.0, 1.0);
         assert!(tabs.len() < 11);
         let last = tabs.last().expect("the add button at least");
         assert!(last.rect.x + last.rect.w <= 300.0);
@@ -145,7 +147,7 @@ mod tests {
 
     #[test]
     fn a_click_finds_the_tab_it_landed_on() {
-        let tabs = layout(&[40.0, 45.0], BAR, 700.0, 1.0);
+        let tabs = layout(&[Some(40.0), Some(45.0)], BAR, 700.0, 1.0);
         let middle = |t: &Tab| (t.rect.x + t.rect.w / 2.0, t.rect.y + t.rect.h / 2.0);
         let (x, y) = middle(&tabs[1]);
         assert_eq!(hit(&tabs, x, y), Some(Target::Sheet(1)));
@@ -156,9 +158,16 @@ mod tests {
     }
 
     #[test]
+    fn a_hidden_sheet_has_no_tab_and_the_rest_keep_their_index() {
+        let tabs = layout(&[None, Some(45.0)], BAR, 700.0, 1.0);
+        let targets: Vec<Target> = tabs.iter().map(|t| t.target).collect();
+        assert_eq!(targets, [Target::Sheet(1), Target::Add]);
+    }
+
+    #[test]
     fn it_scales_with_the_display() {
-        let at_1x = layout(&[40.0], BAR, 700.0, 1.0);
-        let at_2x = layout(&[80.0], BAR, 700.0, 2.0);
+        let at_1x = layout(&[Some(40.0)], BAR, 700.0, 1.0);
+        let at_2x = layout(&[Some(80.0)], BAR, 700.0, 2.0);
         // Everything but the painter's slack scales, which is a device pixel either way.
         assert_eq!(
             at_2x[0].rect.w - 2.0 * SLACK,

@@ -15,6 +15,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A hidden sheet stays hidden: a spreadsheet opens on its first visible sheet, hidden sheets
+  have no tab, and an Excel workbook's hidden sheets come in hidden rather than shown.
+  `grind info` marks them `hidden`.
+
 ### Fixes
 
 ## 0.4.2 — 2026-12-03

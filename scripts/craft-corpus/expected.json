@@ -107,7 +107,7 @@
  "xlsx/print-area-titles": "reported-loss",
  "xlsx/properties": "reported-loss",
  "xlsx/shape-textbox": "reported-loss",
- "xlsx/sheet-hidden": "reported-loss",
+ "xlsx/sheet-hidden": "carried",
  "xlsx/sheet-protection": "reported-loss",
  "xlsx/slicer": "craft-absent",
  "xlsx/sort-state": "carried",

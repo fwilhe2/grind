@@ -88,3 +88,39 @@ fn hide_and_unhide_through_app() {
     app.set_row_hidden(0, 2..3, false).unwrap();
     assert_eq!(app.manually_hidden_rows(0).unwrap(), vec![0]);
 }
+
+/// `samples/hidden-sheet.fods`, as LibreOffice wrote it: the first sheet's table style says
+/// `table:display="false"`, the second's `"true"`.
+fn hidden_sheet() -> grind_sheet::Document {
+    let path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/samples/hidden-sheet.fods");
+    grind_sheet::read_file(&path).expect("loads")
+}
+
+#[test]
+fn a_sheet_libreoffice_hid_is_hidden() {
+    let doc = hidden_sheet();
+    assert!(doc.sheet(0).unwrap().hidden(), "Lookup");
+    assert!(!doc.sheet(1).unwrap().hidden(), "Report");
+}
+
+/// Written whole, the hidden sheet gets a table style of its own; spliced back, the file's.
+#[test]
+fn a_hidden_sheet_stays_hidden_both_ways_of_saving() {
+    let doc = hidden_sheet();
+    let spliced = grind_sheet::write_bytes(&doc, grind_sheet::Form::Flat).expect("writes");
+    let back = grind_sheet::read_bytes("out.fods", &spliced).expect("reads back");
+    assert!(back.sheet(0).unwrap().hidden() && !back.sheet(1).unwrap().hidden());
+
+    let mut fresh = grind_sheet::Document {
+        sheets: doc.sheets.clone(),
+        ..Default::default()
+    };
+    let mut sheet = grind_sheet::Sheet::new("Spare");
+    sheet.set_hidden(true);
+    fresh.sheets.push(sheet);
+    let written = grind_sheet::write_bytes(&fresh, grind_sheet::Form::Flat).expect("writes");
+    let back = grind_sheet::read_bytes("out.fods", &written).expect("reads back");
+    let hidden: Vec<bool> = back.sheets.iter().map(grind_sheet::Sheet::hidden).collect();
+    assert_eq!(hidden, [true, false, true]);
+}

@@ -73,6 +73,7 @@ pub fn read(text: &str) -> Result<Document> {
 
 fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
     let mut sheet = Sheet::new(text_arg(node, 0)?);
+    sheet.set_hidden(bool_prop(node, "hidden").unwrap_or(false));
     for child in children(node) {
         match child.name().value() {
             "col" => {

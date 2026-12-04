@@ -195,12 +195,13 @@ impl App {
         // counts its edits the same way. The document is already open: that load is not an edit.
         core.set_observer(redraw.clone());
         let saved_at = redraw.edits();
+        let sheet = core.first_shown_sheet();
         App {
             core,
             redraw,
             path,
             saved_at,
-            sheet: 0,
+            sheet,
             active: Pos::new(0, 0),
             top: Pos::new(0, 0),
             visible_rows: 20,
@@ -3055,13 +3056,21 @@ impl App {
         };
         let mut left = vec![chrome::badge("SHEET")];
         left.extend(chrome::document(&name, self.unsaved()));
-        let sheets: Vec<String> = (0..self.core.sheet_count())
-            .map(|index| self.core.sheet_name(index).unwrap_or_default())
+        // A hidden sheet has no tab unless `:sheet` went to it by name.
+        let shown: Vec<usize> = (0..self.core.sheet_count())
+            .filter(|&index| index == self.sheet || !self.core.sheet_hidden(index).unwrap_or(false))
+            .collect();
+        let sheets: Vec<String> = shown
+            .iter()
+            .map(|&index| self.core.sheet_name(index).unwrap_or_default())
             .collect();
         let taken: usize = left.iter().map(Span::width).sum();
         let right = chrome::tabs(
             &sheets,
-            self.sheet,
+            shown
+                .iter()
+                .position(|&index| index == self.sheet)
+                .unwrap_or(0),
             usize::from(title_area.width).saturating_sub(taken + 2),
         );
         frame.render_widget(

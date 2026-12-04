@@ -767,9 +767,11 @@ impl Tabs {
         let mut first: Option<gtk::ToggleButton> = None;
         for index in 0..self.app.sheet_count() {
             let name = self.app.sheet_name(index).unwrap_or_default();
+            // A hidden sheet keeps its button, unseen, so a button's place is still its index.
             let button = gtk::ToggleButton::builder()
                 .label(&name)
                 .active(index == current)
+                .visible(!self.app.sheet_hidden(index).unwrap_or(false))
                 .build();
             button.add_css_class("flat");
             // One group, so picking a sheet unpicks the last one without any bookkeeping.

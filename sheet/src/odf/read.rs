@@ -100,6 +100,8 @@ pub struct Builder {
     track_sizes: HashMap<String, String>,
     /// The `table-row` styles whose height measures the row (`style:use-optimal-row-height`).
     track_measured: HashSet<String>,
+    /// The `table` styles that say `table:display="false"`: a sheet left out of the tabs.
+    hidden_tables: HashSet<String>,
     /// Each style name's format and look as cells share them ([`Builder::shared_look`]).
     looks: HashMap<String, Look>,
     /// `style:row-height` of the row being read, applied when the row ends because
@@ -278,6 +280,7 @@ impl Builder {
             col_decl: 0,
             track_sizes: HashMap::new(),
             track_measured: HashSet::new(),
+            hidden_tables: HashSet::new(),
             looks: HashMap::new(),
             row_size: None,
             row_hidden: false,
@@ -777,6 +780,13 @@ impl Context<Builder> for Spreadsheet {
         }
         let sheet_name = attrs.get(Ns::Table, "name").unwrap_or("Sheet").to_owned();
         b.start_sheet(sheet_name);
+        if attrs
+            .get(Ns::Table, "style-name")
+            .is_some_and(|style| b.hidden_tables.contains(style))
+            && let Some(sheet) = b.doc.sheets.last_mut()
+        {
+            sheet.set_hidden(true);
+        }
         // R6 one level up: where this table sits and what its start tag says, so a save that
         // regenerates the sheet splices it back into this element (`source::Table`).
         let range = b.extent(attrs.span());
@@ -2145,6 +2155,9 @@ impl Context<Builder> for Styles {
             if let "table-column" | "table-row" = family {
                 return Some(Box::new(TrackStyleProps { name }));
             }
+            if family == "table" {
+                return Some(Box::new(TableStyleProps { name }));
+            }
             // Anything else — a `text` style inside a paragraph, a `table` style — has
             // nothing this model holds.
             if family != "table-cell" {
@@ -2359,6 +2372,22 @@ impl Context<Builder> for TrackStyleProps {
             && attrs.get(Ns::Style, "use-optimal-row-height") == Some("true")
         {
             b.track_measured.insert(self.name.clone());
+        }
+        Some(Box::new(super::context::Ignore))
+    }
+}
+
+/// The property child of a `table` `style:style`: whether a sheet using it is shown.
+struct TableStyleProps {
+    name: String,
+}
+
+impl Context<Builder> for TableStyleProps {
+    fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
+        if name.is(Ns::Style, "table-properties")
+            && attrs.get(Ns::Table, "display") == Some("false")
+        {
+            b.hidden_tables.insert(self.name.clone());
         }
         Some(Box::new(super::context::Ignore))
     }

@@ -1352,12 +1352,13 @@ fn opened_sheet(path: Option<PathBuf>, theme: Theme) -> Result<Sheet, String> {
 
 fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -> Sheet {
     let remembered = grind_spell::preference::load(DocumentKind::Spreadsheet);
+    let first = app.first_shown_sheet();
     let mut sheet = Sheet {
         app,
         tabs: std::cell::RefCell::new(Vec::new()),
         path,
         imported: None,
-        sheet: 0,
+        sheet: first,
         geom: GridGeom {
             format_h: draw::STRIP_H,
             strip_h: draw::STRIP_H,
@@ -6543,9 +6544,16 @@ fn sheet_show(hwnd: HWND, index: usize) {
 /// Ctrl+PageDown on the last sheet does nothing, as in Excel.
 fn sheet_step(hwnd: HWND, by: i64) {
     with_sheet(hwnd, |state| {
-        let last = state.app.sheet_count().saturating_sub(1) as i64;
-        let at = (state.sheet as i64 + by).clamp(0, last.max(0));
-        state.sheet = at as usize;
+        // Past the hidden sheets, which have no tab to step onto.
+        let shown = |index: &usize| !state.app.sheet_hidden(*index).unwrap_or(false);
+        let next = if by > 0 {
+            (state.sheet + 1..state.app.sheet_count()).find(shown)
+        } else {
+            (0..state.sheet).rev().find(shown)
+        };
+        if let Some(next) = next {
+            state.sheet = next;
+        }
     });
     refresh(hwnd);
 }
@@ -6991,8 +6999,12 @@ fn draw_frame(dc: HDC, state: &Sheet) {
                 .expect("an empty rectangle of the first sheet always reads")
         });
     let status_right = status::status_right(&state.app, state.sheet, state.selection);
-    let sheets: Vec<String> = (0..state.app.sheet_count())
-        .map(|index| state.app.sheet_name(index).unwrap_or_default())
+    // A hidden sheet has no tab unless something went to it by name.
+    let sheets: Vec<Option<String>> = (0..state.app.sheet_count())
+        .map(|index| {
+            (index == state.sheet || !state.app.sheet_hidden(index).unwrap_or(false))
+                .then(|| state.app.sheet_name(index).unwrap_or_default())
+        })
         .collect();
     let name = status::name_box_text(&state.app, state.sheet, state.selection);
     // While an in-cell edit is open the bar mirrors the control, which is what makes the strip a

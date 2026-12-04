@@ -255,6 +255,9 @@ stops ratcheting.
 - `formula_count` — `grind info`
 - `sheet_count` — `grind info`
 - `sheet_name` — `grind info`, and any sheet-qualified address
+- `sheet_hidden` — `grind info`, which marks a hidden sheet `hidden`
+- `first_shown_sheet` — `grind info` lists every sheet with its hidden mark, which is the whole
+  answer: the first unmarked one is where a window opens
 - `used_extent` — `grind info`, and `grind sheet view` with no range
 - `names` — `grind info`, and `grind sheet name <name>` for one
 - `locale` — `grind sheet locale <file>` with no tag, which prints the document's locale or
