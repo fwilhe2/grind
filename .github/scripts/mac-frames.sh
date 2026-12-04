@@ -465,6 +465,8 @@ say "   a click while typing a formula points at the cell"
 
 # View ▸ Freeze Rows and Columns at C3 keeps rows 1–2 and columns A–B where they are: far down
 # and right, a click where B2 shows lands on B2, and one just past the freeze on a scrolled cell.
+# The scrolled cell is typed into first: Return after the corner moves to B3, the first row that
+# scrolls, and showing it scrolls back to the top.
 "$grind" sheet new "$out/frozen.fods" > /dev/null
 cat > "$out/freeze.drive" <<'EOF'
 key cmd+l
@@ -476,11 +478,11 @@ type Z200
 key return
 wait 0.5
 snap frozen
-click 108,27
-type corner
-key return
 click 180,45
 type scrolled
+key return
+click 108,27
+type corner
 key return
 key cmd+s
 wait 2

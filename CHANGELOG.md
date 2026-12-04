@@ -58,6 +58,7 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- On the Mac, Go To reaches a cell far past the end of what is filled in.
 - In the GNOME spreadsheet window a row of wrapped text set larger or smaller than usual is as
   tall as its lines, no longer a third taller, and chart labels are measured at the size drawn.
 - Saving a large spreadsheet after fitting or resizing many of its rows takes seconds rather

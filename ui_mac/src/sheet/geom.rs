@@ -162,6 +162,19 @@ impl Grid {
         )
     }
 
+    /// Grow what shows to hold `at` with a margin after it, as a Go To far into an empty sheet
+    /// needs; whether it grew.
+    pub fn reach(&mut self, at: grind_sheet::Pos) -> bool {
+        let was = (self.shown_rows, self.shown_cols);
+        if at.row >= self.shown_rows {
+            self.shown_rows = at.row.saturating_add(1 + MARGIN_ROWS).min(MAX_ROWS);
+        }
+        if at.col >= self.shown_cols {
+            self.shown_cols = at.col.saturating_add(1 + MARGIN_COLS).min(MAX_COLS);
+        }
+        (self.shown_rows, self.shown_cols) != was
+    }
+
     /// How wide the frozen columns are and how tall the frozen rows, in points.
     pub fn frozen_size(&self) -> (f64, f64) {
         (
@@ -296,6 +309,17 @@ mod tests {
         let (w, h) = grid.size();
         assert_eq!(w, f64::from(grid.shown_cols) * COL_W);
         assert_eq!(h, f64::from(grid.shown_rows) * ROW_H);
+    }
+
+    /// A cell past what shows makes room for itself; one inside changes nothing.
+    #[test]
+    fn a_far_cell_grows_what_shows() {
+        let app = App::new();
+        let mut grid = Grid::of(&app, 0);
+        assert!(!grid.reach(Pos::new(3, 3)));
+        assert!(grid.reach(Pos::new(199, 25)));
+        assert_eq!(grid.shown_rows, 200 + MARGIN_ROWS);
+        assert_eq!(grid.shown_cols, MARGIN_COLS, "column Z already showed");
     }
 
     #[test]

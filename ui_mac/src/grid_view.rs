@@ -300,24 +300,7 @@ impl Pane {
             self.selection.set(Selection::default());
         }
         self.tell_document();
-        let grid = Grid::measured(&self.app, self.sheet.get(), &self.text);
-        let (w, h) = grid.size();
-        *self.grid.borrow_mut() = grid;
-        if let Some(view) = self.grid_view() {
-            view.setFrameSize(NSSize::new(HEADER_W + w, HEADER_H + h));
-        }
-        if let Some((columns, rows)) = self.bands.borrow().as_ref() {
-            if let Some(columns) = columns.load() {
-                columns.setFrameSize(NSSize::new(w, HEADER_H));
-            }
-            if let Some(rows) = rows.load() {
-                rows.setFrameSize(NSSize::new(HEADER_W, h));
-            }
-        }
-        self.reset_band_cursors();
-        for view in self.views.borrow().iter().filter_map(Weak::load) {
-            view.setNeedsDisplay(true);
-        }
+        self.remeasure();
         let selection = self.selection.get();
         for listener in self.listeners.borrow().iter() {
             listener(selection);
@@ -328,12 +311,21 @@ impl Pane {
         }
     }
 
-    /// The views sized to the grid as it stands, its bands' cursors placed again, and all of it
-    /// drawn — after a drag changed a track's size on screen without the document knowing yet.
+    /// The views and bands sized to the grid as it stands, the bands' cursors placed again, and
+    /// all of it drawn — after a drag changed a track's size on screen without the document
+    /// knowing yet.
     fn relayout(&self) {
         let (w, h) = self.grid.borrow().size();
         if let Some(view) = self.grid_view() {
             view.setFrameSize(NSSize::new(HEADER_W + w, HEADER_H + h));
+        }
+        if let Some((columns, rows)) = self.bands.borrow().as_ref() {
+            if let Some(columns) = columns.load() {
+                columns.setFrameSize(NSSize::new(w, HEADER_H));
+            }
+            if let Some(rows) = rows.load() {
+                rows.setFrameSize(NSSize::new(HEADER_W, h));
+            }
         }
         self.reset_band_cursors();
         for view in self.views.borrow().iter().filter_map(Weak::load) {
@@ -477,10 +469,20 @@ impl Pane {
         self.remeasure();
     }
 
-    /// The grid measured again and drawn, for a change the core does not announce.
+    /// The grid measured again, still reaching the cursor, and drawn.
     fn remeasure(&self) {
-        *self.grid.borrow_mut() = Grid::measured(&self.app, self.sheet.get(), &self.text);
+        let mut grid = Grid::measured(&self.app, self.sheet.get(), &self.text);
+        grid.reach(self.selection.get().active);
+        *self.grid.borrow_mut() = grid;
         self.relayout();
+    }
+
+    /// Where the sheet is scrolled to: the sheet point at the top left of the cells showing.
+    fn scrolled(&self) -> (f64, f64) {
+        self.grid_view().map_or((0.0, 0.0), |grid| {
+            let shown = grid.visibleRect().origin;
+            (shown.x, shown.y)
+        })
     }
 
     pub fn fit(
@@ -642,6 +644,10 @@ impl Pane {
             return;
         }
         self.selection.set(selection);
+        let grew = self.grid.borrow_mut().reach(selection.active);
+        if grew {
+            self.relayout();
+        }
         for view in self.views.borrow().iter().filter_map(Weak::load) {
             view.setNeedsDisplay(true);
         }
@@ -1671,10 +1677,10 @@ define_class!(
             // The frozen columns' letters stay where the frozen columns are drawn.
             let (frozen_w, _) = grid.frozen_size();
             if frozen_w > 0.0 {
-                let visible = rect(self.visibleRect());
-                let band = Rect::new(visible.x, 0.0, frozen_w, HEADER_H);
+                let (x, _) = pane.scrolled();
+                let band = Rect::new(x, 0.0, frozen_w, HEADER_H);
                 for op in paint::column_header(&grid, 0.0, frozen_w, pane.selection.get(), &look) {
-                    ops.extend(op.placed(visible.x, 0.0, &band));
+                    ops.extend(op.placed(x, 0.0, &band));
                 }
             }
             drop(grid);
@@ -1715,9 +1721,8 @@ impl ColumnHeader {
     fn click(&self, event: &NSEvent, extend: bool) {
         let pane = self.ivars();
         let at = located(self, event);
-        let visible = rect(self.visibleRect());
         let grid = pane.grid.borrow();
-        let (x, _) = grid.unfrozen((at.x, 0.0), (visible.x, 0.0));
+        let (x, _) = grid.unfrozen((at.x, 0.0), pane.scrolled());
         let next = select::column_click(&grid, pane.selection.get(), x, extend);
         drop(grid);
         pane.select(next);
@@ -1758,10 +1763,10 @@ define_class!(
             let mut ops = paint::row_header(&grid, dirty.y, dirty.h, pane.selection.get(), &look);
             let (_, frozen_h) = grid.frozen_size();
             if frozen_h > 0.0 {
-                let visible = rect(self.visibleRect());
-                let band = Rect::new(0.0, visible.y, HEADER_W, frozen_h);
+                let (_, y) = pane.scrolled();
+                let band = Rect::new(0.0, y, HEADER_W, frozen_h);
                 for op in paint::row_header(&grid, 0.0, frozen_h, pane.selection.get(), &look) {
-                    ops.extend(op.placed(0.0, visible.y, &band));
+                    ops.extend(op.placed(0.0, y, &band));
                 }
             }
             drop(grid);
@@ -1802,9 +1807,8 @@ impl RowHeader {
     fn click(&self, event: &NSEvent, extend: bool) {
         let pane = self.ivars();
         let at = located(self, event);
-        let visible = rect(self.visibleRect());
         let grid = pane.grid.borrow();
-        let (_, y) = grid.unfrozen((0.0, at.y), (0.0, visible.y));
+        let (_, y) = grid.unfrozen((0.0, at.y), pane.scrolled());
         let next = select::row_click(&grid, pane.selection.get(), y, extend);
         drop(grid);
         pane.select(next);
