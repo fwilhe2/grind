@@ -128,6 +128,11 @@ pub enum Command {
     /// Every column in use fitted and every row given back to its content, one undo step — the
     /// GNOME window's Fit Content to Cells.
     FitSheet,
+    /// Every spreadsheet opened fitted, shown and not written — remembered as `grind sheet
+    /// fit-on-open` remembers it — and the one open now with it.
+    FitOnOpen,
+    /// The fit Fit on Open shows, written: one undo step per sheet.
+    KeepFit,
     ColumnWidth,
     /// A name for the selection, to use in formulas instead of its address (`App::set_name`
     /// through `grind_sheet::a1::definition`, as `grind sheet name` reads one).
@@ -435,6 +440,8 @@ impl Command {
         Command::FitColumns,
         Command::FitRows,
         Command::FitSheet,
+        Command::FitOnOpen,
+        Command::KeepFit,
         Command::ColumnWidth,
         Command::DefineName,
         Command::RenameName,
@@ -1297,6 +1304,14 @@ pub const MENUS: &[Menu] = &[
                 label: "Reset &Zoom",
             },
             Item::Verb {
+                command: Command::FitOnOpen,
+                label: "Fi&t on Open",
+            },
+            Item::Verb {
+                command: Command::KeepFit,
+                label: "&Keep These Sizes",
+            },
+            Item::Verb {
                 command: Command::ToggleFriendly,
                 label: "&Friendly Formulas",
             },
@@ -1493,6 +1508,8 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::FitColumns
         | Command::FitRows
         | Command::FitSheet
+        | Command::FitOnOpen
+        | Command::KeepFit
         | Command::ColumnWidth
         | Command::DefineName
         | Command::RenameName
@@ -2000,6 +2017,8 @@ mod tests {
             Command::FitSheet,
             Command::FitRows,
             Command::FitSheet,
+            Command::FitOnOpen,
+            Command::KeepFit,
             Command::ColumnWidth,
             Command::DefineName,
             Command::RenameName,

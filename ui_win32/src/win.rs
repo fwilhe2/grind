@@ -523,6 +523,38 @@ enum Drag {
 }
 
 impl Sheet {
+    /// A fit of `tracks` measured in the cell font by GDI, as the grid draws it.
+    fn fit_plan(
+        &self,
+        sheet: usize,
+        tracks: (std::ops::Range<u32>, std::ops::Range<u32>),
+    ) -> Option<grind_sheet::fit::Plan> {
+        let dib = gdi::Dib::new(1, 1)?;
+        let dpi = self.geom.dpi;
+        let metrics = crate::sheet::measure::CellMetrics {
+            dc: dib.dc(),
+            face: face(),
+            dpi,
+            default_pt: scale(theme::text::CELL, dpi).round() * 72.0 / f64::from(dpi),
+            zoom: 1.0,
+        };
+        let room = grind_sheet::fit::Room::new(
+            1.0 / crate::sheet::geom::mm_to_px(dpi)(1.0),
+            2.0 * scale(4.0, dpi) + 6.0,
+            2.0 * scale(2.0, dpi),
+        );
+        Some(grind_sheet::fit::plan_drawn(
+            &self.app, sheet, tracks, &metrics, room,
+        ))
+    }
+
+    /// Every sheet fitted, shown and not written: Fit on Open.
+    fn show_fit(&self) {
+        grind_sheet::fit::show_all(&self.app, |sheet, tracks| {
+            self.fit_plan(sheet, tracks).unwrap_or_default()
+        });
+    }
+
     /// Attach what [`Sheet::spelling`] says to the document — on open and whenever the choice
     /// changes. A document in a language with no dictionary says so on the notice bar rather
     /// than having every word underlined.
@@ -1382,6 +1414,9 @@ fn opened_sheet(path: Option<PathBuf>, theme: Theme) -> Result<Sheet, String> {
         None
     };
     let mut sheet = opened_sheet_on(app, path, theme);
+    if grind_sheet::fit::on_open() {
+        sheet.show_fit();
+    }
     // An imported workbook: no path for Save to write over, unsaved, and the report's sentence
     // on the notice bar, where a state the document is in belongs.
     if let Some(imported) = imported {
@@ -2164,6 +2199,7 @@ fn build_menu(hwnd: HWND) {
                             Command::ToggleFriendly => Some(friendly_on),
                             Command::ToggleFormulas => Some(formulas_on),
                             Command::ToggleSpelling => Some(spelling_on),
+                            Command::FitOnOpen => Some(grind_sheet::fit::on_open()),
                             Command::ToggleGrammar => Some(grammar.0),
                             Command::GrammarStyle => Some(grammar.1),
                             _ => None,
@@ -4061,6 +4097,8 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::FitColumns => fit_columns(hwnd),
         Command::FitRows => fit_tracks(hwnd, Fit::Rows),
         Command::FitSheet => fit_tracks(hwnd, Fit::Sheet),
+        Command::FitOnOpen => toggle_fit_on_open(hwnd),
+        Command::KeepFit => keep_fit(hwnd),
         Command::ColumnWidth => track_size(hwnd, false),
         Command::DefineName => define_name(hwnd),
         Command::RenameName => rename_name(hwnd),
@@ -4701,25 +4739,47 @@ fn fit_tracks(hwnd: HWND, fit: Fit) {
                 0..u32::MAX,
             ),
         };
-        let Some(dib) = gdi::Dib::new(1, 1) else {
+        let Some(plan) = state.fit_plan(sheet, (cols, rows)) else {
             return;
         };
-        let dpi = state.geom.dpi;
-        let metrics = crate::sheet::measure::CellMetrics {
-            dc: dib.dc(),
-            face: face(),
-            dpi,
-            default_pt: scale(theme::text::CELL, dpi).round() * 72.0 / f64::from(dpi),
-            zoom: 1.0,
-        };
-        let room = grind_sheet::fit::Room::new(
-            1.0 / crate::sheet::geom::mm_to_px(dpi)(1.0),
-            2.0 * scale(4.0, dpi) + 6.0,
-            2.0 * scale(2.0, dpi),
-        );
-        let plan = grind_sheet::fit::plan_drawn(&state.app, sheet, (cols, rows), &metrics, room);
         let changed = state.app.fit(sheet, plan).unwrap_or(0);
         state.say(Some(notice::track_sized(changed, false)));
+    });
+    refresh(hwnd);
+}
+
+/// View ▸ Fit on Open: remembered for every spreadsheet, and the one open now fitted or back at
+/// its own sizes. Neither writes the document.
+fn toggle_fit_on_open(hwnd: HWND) {
+    let on = !grind_sheet::fit::on_open();
+    with_sheet(hwnd, |state| {
+        if let Err(error) = grind_sheet::fit::remember_on_open(on) {
+            return state.say(Some(error.to_string()));
+        }
+        if on {
+            state.show_fit();
+        } else {
+            for sheet in 0..state.app.sheet_count() {
+                state.app.hide_fit(sheet);
+            }
+        }
+    });
+    build_menu(hwnd);
+    refresh(hwnd);
+}
+
+/// View ▸ Keep These Sizes: the fit Fit on Open shows, written, one undo step per sheet.
+fn keep_fit(hwnd: HWND) {
+    with_sheet(hwnd, |state| {
+        let sheets = 0..state.app.sheet_count();
+        if !sheets.clone().any(|sheet| state.app.shows_fit(sheet)) {
+            return state.say(Some(notice::no_fit_to_keep()));
+        }
+        for sheet in sheets {
+            if let Err(error) = state.app.keep_fit(sheet) {
+                return state.say(Some(error.to_string()));
+            }
+        }
     });
     refresh(hwnd);
 }
@@ -6953,6 +7013,8 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::FitColumns
         | Command::FitRows
         | Command::FitSheet
+        | Command::FitOnOpen
+        | Command::KeepFit
         | Command::ColumnWidth
         | Command::DefineName
         | Command::RenameName
@@ -7989,6 +8051,8 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::FitColumns
         | Command::FitRows
         | Command::FitSheet
+        | Command::FitOnOpen
+        | Command::KeepFit
         | Command::ColumnWidth
         | Command::DefineName
         | Command::RenameName

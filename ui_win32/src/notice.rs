@@ -257,6 +257,11 @@ pub fn spelling_turned_off() -> String {
     "Spelling is off in every spreadsheet until Shift+F7 turns it back on.".to_owned()
 }
 
+/// Keep These Sizes with no fit showing.
+pub fn no_fit_to_keep() -> String {
+    "No fitted sizes to keep: View ▸ Fit on Open shows them.".to_owned()
+}
+
 /// The spreadsheet's spelling choice could not be written to the person's settings.
 pub fn spelling_not_remembered(why: &str) -> String {
     format!("Spelling changed for this window only: {why}.")

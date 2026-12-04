@@ -328,7 +328,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | Drag a track edge to resize | — | ● | ○ | ● ʷʰ | ● ʷᵈ | ● |
 | Autofit a column | ● ᶜᶦ | ● ᵍᶠ | ● ᶠⁱ | ● ʷᶠ | ● ᶠᶜ | ● ᵐᶠ |
 | Fit Content to Cells — every column and row, one undo step | ● ᶜᶦ | ● ᵍᶠ | ● ᶠⁱ | ● ʷᶠ | ● ᶠᶜ | ● ᵐᶠ |
-| Fit on Open — shown, not written; Keep These Sizes writes it | ● ᵒᵒ | ● | ● ᶠⁱ | ● ᵒʷ | ○ | ○ |
+| Fit on Open — shown, not written; Keep These Sizes writes it | ● ᵒᵒ | ● | ● ᶠⁱ | ● ᵒʷ | ● | ○ |
 | Row auto-height from content | — | ● | ● ˡⁿ | ● ʷᵗ | ● ʷʷ | ● |
 | **Honours** the document's widths and heights | ● | ● | ● ᵃ | ● | ● | ● |
 | Hide / unhide a row or column | ● | ● | ● | ● | ● | ● |
