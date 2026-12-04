@@ -50,6 +50,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- Saving a large spreadsheet after fitting or resizing many of its rows takes seconds rather
+  than minutes, when another program wrote the file without line breaks.
+
 ## 0.4.2 — 2026-12-03
 
 ### Changes

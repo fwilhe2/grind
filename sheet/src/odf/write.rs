@@ -1106,13 +1106,15 @@ fn with_leading_space(bytes: &[u8], range: std::ops::Range<usize>) -> std::ops::
 /// The whitespace in front of the element at `start`, back to its line's start — the file's
 /// own indentation, which a new sibling written beside it borrows.
 fn indent_of(bytes: &[u8], start: usize) -> String {
-    let line = bytes[..start]
+    let before = &bytes[..start];
+    let blank = before
         .iter()
-        .rposition(|c| *c == b'\n')
-        .map_or(0, |p| p + 1);
-    let lead = &bytes[line..start];
-    if lead.iter().all(u8::is_ascii_whitespace) {
-        String::from_utf8_lossy(lead).into_owned()
+        .rev()
+        .take_while(|c| c.is_ascii_whitespace() && **c != b'\n')
+        .count();
+    let line = start - blank;
+    if line == 0 || before[line - 1] == b'\n' {
+        String::from_utf8_lossy(&before[line..]).into_owned()
     } else {
         String::new()
     }
