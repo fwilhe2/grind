@@ -59,6 +59,8 @@ lands, and the release workflow publishes the section as it stands.
 ### Fixes
 
 - On the Mac, Go To reaches a cell far past the end of what is filled in.
+- A spreadsheet's language is no longer guessed from a column of codes: a sheet listing `en`
+  and `de` many times over is checked as English when its sentences are, not as Spanish.
 - In the GNOME spreadsheet window a row of wrapped text set larger or smaller than usual is as
   tall as its lines, no longer a third taller, and chart labels are measured at the size drawn.
 - Saving a large spreadsheet after fitting or resizing many of its rows takes seconds rather

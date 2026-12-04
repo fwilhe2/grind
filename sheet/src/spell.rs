@@ -68,13 +68,21 @@ pub(crate) fn check_sheet(
 }
 
 /// The first [`GUESS_SAMPLE`] checkable words, sheet by sheet in reading order, for a guess at the
-/// language.
+/// language. A cell of one word is a label or a code, counted once however often it recurs: a
+/// column of `en` is a list of locales, not Spanish.
 #[must_use]
 pub fn sample(doc: &Document) -> Vec<String> {
     let mut out = Vec::new();
+    let mut labels = std::collections::HashSet::new();
     for s in &doc.sheets {
         for (_, text) in s.text_cells() {
-            for (_, word) in grind_core::spell::candidates(&text, &[]) {
+            let words = grind_core::spell::candidates(&text, &[]);
+            if let [(_, word)] = words.as_slice()
+                && !labels.insert(word.clone())
+            {
+                continue;
+            }
+            for (_, word) in words {
                 out.push(word);
                 if out.len() == GUESS_SAMPLE {
                     return out;
@@ -232,6 +240,19 @@ mod tests {
         app.set_locale(crate::locale::Locale::parse("de-DE"))
             .unwrap();
         assert_eq!(app.stated_language().as_deref(), Some("de-DE"));
+    }
+
+    #[test]
+    fn a_recurring_one_word_cell_is_sampled_once() {
+        use grind_core::spell::Spelled;
+        let app = app(&[
+            ("A1", "en"),
+            ("A2", "en"),
+            ("A3", "de"),
+            ("B1", "with a note"),
+            ("B2", "with a note"),
+        ]);
+        assert_eq!(app.sample(), ["en", "with", "note", "with", "note", "de"]);
     }
 
     /// One cell's value, read as everything outside the core reads cells: a 1×1 viewport.
