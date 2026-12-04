@@ -104,11 +104,24 @@ pub fn row_click(grid: &Grid, selection: Selection, y: f64, extend: bool) -> Sel
 }
 
 /// What the grid view scrolls to keep in sight after the selection moves: the active cell, in the
-/// **view's** coordinates, grown up and to the left by the header bands — so the cell ends up
-/// beside them rather than under them.
-pub fn reveal(grid: &Grid, selection: Selection) -> Rect {
-    let cell = grid.cell(selection.active.row, selection.active.col);
-    Rect::new(cell.x, cell.y, cell.w + HEADER_W, cell.h + HEADER_H)
+/// **view's** coordinates, grown up and to the left by the header bands and the frozen tracks — so
+/// the cell ends up beside them rather than under them. On an axis where the cell is frozen it is
+/// in sight however the view is scrolled, so that axis keeps `visible`'s span.
+pub fn reveal(grid: &Grid, selection: Selection, visible: Rect) -> Rect {
+    let at = selection.active;
+    let cell = grid.cell(at.row, at.col);
+    let (frozen_w, frozen_h) = grid.frozen_size();
+    let (x, w) = if at.col < grid.frozen.1 {
+        (visible.x, visible.w)
+    } else {
+        (cell.x - frozen_w, cell.w + HEADER_W + frozen_w)
+    };
+    let (y, h) = if at.row < grid.frozen.0 {
+        (visible.y, visible.h)
+    } else {
+        (cell.y - frozen_h, cell.h + HEADER_H + frozen_h)
+    };
+    Rect::new(x, y, w, h)
 }
 
 #[cfg(test)]
@@ -243,8 +256,27 @@ mod tests {
     #[test]
     fn revealing_a_cell_leaves_room_for_the_bands() {
         let grid = Grid::of(&book(), 0);
-        let rect = reveal(&grid, Selection::at(Pos::new(3, 2)));
+        let visible = Rect::new(0.0, 0.0, 400.0, 300.0);
+        let rect = reveal(&grid, Selection::at(Pos::new(3, 2)), visible);
         assert_eq!((rect.x, rect.y), (2.0 * COL_W, 3.0 * ROW_H));
         assert_eq!((rect.w, rect.h), (COL_W + HEADER_W, ROW_H + HEADER_H));
+    }
+
+    /// With column A and row 1 frozen, a cell past them is revealed beside them too, and one in
+    /// them leaves that axis where it is.
+    #[test]
+    fn revealing_a_cell_leaves_room_for_the_frozen_tracks() {
+        let app = book();
+        app.set_frozen(0, 1, 1).unwrap();
+        let grid = Grid::of(&app, 0);
+        let visible = Rect::new(500.0, 700.0, 400.0, 300.0);
+        let rect = reveal(&grid, Selection::at(Pos::new(3, 2)), visible);
+        assert_eq!((rect.x, rect.y), (COL_W, 2.0 * ROW_H));
+        assert_eq!(
+            (rect.w, rect.h),
+            (2.0 * COL_W + HEADER_W, 2.0 * ROW_H + HEADER_H)
+        );
+        let rect = reveal(&grid, Selection::at(Pos::new(0, 0)), visible);
+        assert_eq!(rect, visible, "A1 is in sight wherever the view is");
     }
 }

@@ -95,6 +95,8 @@ pub struct Grid {
     /// never the whole sheet.
     pub shown_cols: u32,
     pub shown_rows: u32,
+    /// How many rows and columns stay put (`App::frozen`), as `(rows, cols)`.
+    pub frozen: (u32, u32),
 }
 
 impl Grid {
@@ -119,6 +121,7 @@ impl Grid {
             rows: Sizes::from_lengths(ROW_H, MAX_ROWS, &heights, &hidden_rows, mm).snapped(),
             shown_cols: used_cols.saturating_add(MARGIN_COLS).min(MAX_COLS),
             shown_rows: used_rows.saturating_add(MARGIN_ROWS).min(MAX_ROWS),
+            frozen: app.frozen(sheet).unwrap_or_default(),
         }
     }
 
@@ -156,6 +159,33 @@ impl Grid {
         (
             self.cols.offset_of(self.shown_cols),
             self.rows.offset_of(self.shown_rows),
+        )
+    }
+
+    /// How wide the frozen columns are and how tall the frozen rows, in points.
+    pub fn frozen_size(&self) -> (f64, f64) {
+        (
+            self.cols.offset_of(self.frozen.1),
+            self.rows.offset_of(self.frozen.0),
+        )
+    }
+
+    /// Where a point on the sheet really is, with the view scrolled to `scroll` (the sheet point
+    /// at the top left of what shows): over the frozen tracks, which are drawn there whatever the
+    /// scroll, it is that far into them; past them it is where it is.
+    pub fn unfrozen(&self, (x, y): (f64, f64), scroll: (f64, f64)) -> (f64, f64) {
+        let (frozen_w, frozen_h) = self.frozen_size();
+        (
+            if x - scroll.0 < frozen_w {
+                x - scroll.0
+            } else {
+                x
+            },
+            if y - scroll.1 < frozen_h {
+                y - scroll.1
+            } else {
+                y
+            },
         )
     }
 
@@ -302,6 +332,16 @@ mod tests {
         let grid = Grid::of(&app(), 0);
         assert_eq!(grid.hit(COL_W + 1.0, ROW_H * 2.0 + 1.0), (2, 1));
         assert_eq!(grid.hit(-5.0, -5.0), (0, 0));
+        // With column A frozen and the view scrolled three columns on, a point just past the band
+        // is A, and one past A's width is where it is.
+        let frozen = Grid {
+            frozen: (0, 1),
+            ..grid.clone()
+        };
+        let scroll = (3.0 * COL_W, 0.0);
+        assert_eq!(frozen.unfrozen((scroll.0 + 5.0, 5.0), scroll), (5.0, 5.0));
+        let past = scroll.0 + COL_W + 5.0;
+        assert_eq!(frozen.unfrozen((past, 5.0), scroll), (past, 5.0));
         let (w, h) = grid.size();
         assert_eq!(
             grid.hit(w + 1000.0, h + 1000.0),

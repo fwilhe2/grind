@@ -36,11 +36,12 @@ use objc2_app_kit::{
     NSColorPanel, NSColorSpace, NSControlStateValueOff, NSControlStateValueOn, NSCursor,
     NSCursorFrameResizeDirections, NSCursorFrameResizePosition, NSEvent, NSEventGestureAxis,
     NSEventModifierFlags, NSFontManager, NSGraphicsContext, NSMenu, NSMenuItem, NSPopUpButton,
-    NSScrollView, NSTextField, NSView,
+    NSScrollView, NSTextField, NSView, NSViewBoundsDidChangeNotification,
 };
 use objc2_core_graphics::CGContext;
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSDictionary, NSObject, NSPoint, NSRect, NSSize, NSString,
+    NSArray, NSAttributedString, NSDictionary, NSNotificationCenter, NSObject, NSPoint, NSRect,
+    NSSize, NSString,
 };
 
 use crate::banner::Banner;
@@ -617,7 +618,7 @@ impl Pane {
             view.setNeedsDisplay(true);
         }
         if let Some(grid) = self.grid_view.borrow().as_ref().and_then(Weak::load) {
-            let reveal = select::reveal(&self.grid.borrow(), selection);
+            let reveal = select::reveal(&self.grid.borrow(), selection, rect(grid.visibleRect()));
             grid.scrollRectToVisible(ns_rect(reveal));
         }
         for listener in self.listeners.borrow().iter() {
@@ -983,6 +984,22 @@ define_class!(
                 )
             }))
             .map(|op| op.shifted(HEADER_W, HEADER_H))
+            // The frozen rows and columns over the rest, where the window's top left is now —
+            // `paint::frozen` places them in a frame whose origin that is.
+            .chain({
+                let visible = rect(self.visibleRect());
+                paint::frozen(
+                    &pane.app,
+                    pane.sheet.get(),
+                    &pane.grid.borrow(),
+                    (visible.w - HEADER_W, visible.h - HEADER_H),
+                    (visible.x, visible.y),
+                    pane.selection.get(),
+                    &look,
+                )
+                .into_iter()
+                .map(move |op| op.shifted(visible.x, visible.y))
+            })
             .collect();
             draw(&ops, pane);
         }
@@ -1523,8 +1540,7 @@ impl GridView {
     /// cell was clicked.
     fn context(&self, event: &NSEvent) -> grind_sheet::Pos {
         let pane = self.ivars();
-        let at = located(self, event);
-        let (x, y) = (at.x - HEADER_W, at.y - HEADER_H);
+        let (x, y) = self.sheet_point(event);
         let clicked = select::click(&pane.grid.borrow(), Selection::default(), x, y, false);
         let (start, end) = pane.selection.get().rect();
         let cell = clicked.active;
@@ -1559,31 +1575,31 @@ impl GridView {
         pane.select(next);
     }
 
+    /// Where an event is on the sheet, the frozen tracks taken into account
+    /// (`Grid::unfrozen`).
+    fn sheet_point(&self, event: &NSEvent) -> (f64, f64) {
+        let at = located(self, event);
+        let visible = rect(self.visibleRect());
+        self.ivars()
+            .grid
+            .borrow()
+            .unfrozen((at.x - HEADER_W, at.y - HEADER_H), (visible.x, visible.y))
+    }
+
     fn click(&self, event: &NSEvent, extend: bool) {
         let pane = self.ivars();
-        let at = located(self, event);
+        let (x, y) = self.sheet_point(event);
         // A plain click on a checkbox's box ticks it — the linked cell's value — and selects it.
         if !extend
             && !pane.is_editing()
-            && let Some(cell) = select::checkbox_click(
-                &pane.app,
-                pane.sheet.get(),
-                &pane.grid.borrow(),
-                at.x - HEADER_W,
-                at.y - HEADER_H,
-            )
+            && let Some(cell) =
+                select::checkbox_click(&pane.app, pane.sheet.get(), &pane.grid.borrow(), x, y)
         {
             pane.select(Selection::at(cell));
             let _ = pane.app.toggle_checkbox(pane.sheet.get(), cell);
             return;
         }
-        let next = select::click(
-            &pane.grid.borrow(),
-            pane.selection.get(),
-            at.x - HEADER_W,
-            at.y - HEADER_H,
-            extend,
-        );
+        let next = select::click(&pane.grid.borrow(), pane.selection.get(), x, y, extend);
         // While a cell is being edited a click points at a cell or commits the edit first.
         if pane.is_editing() && !pane.click_while_editing(next, extend) {
             return;
@@ -1622,13 +1638,18 @@ define_class!(
                 overlays: pane.overlays.get(),
                 formulas: pane.formulas.get(),
             };
-            let ops = paint::column_header(
-                &pane.grid.borrow(),
-                dirty.x,
-                dirty.w,
-                pane.selection.get(),
-                &look,
-            );
+            let grid = pane.grid.borrow();
+            let mut ops = paint::column_header(&grid, dirty.x, dirty.w, pane.selection.get(), &look);
+            // The frozen columns' letters stay where the frozen columns are drawn.
+            let (frozen_w, _) = grid.frozen_size();
+            if frozen_w > 0.0 {
+                let visible = rect(self.visibleRect());
+                let band = Rect::new(visible.x, 0.0, frozen_w, HEADER_H);
+                for op in paint::column_header(&grid, 0.0, frozen_w, pane.selection.get(), &look) {
+                    ops.extend(op.placed(visible.x, 0.0, &band));
+                }
+            }
+            drop(grid);
             draw(&ops, pane);
         }
 
@@ -1666,7 +1687,11 @@ impl ColumnHeader {
     fn click(&self, event: &NSEvent, extend: bool) {
         let pane = self.ivars();
         let at = located(self, event);
-        let next = select::column_click(&pane.grid.borrow(), pane.selection.get(), at.x, extend);
+        let visible = rect(self.visibleRect());
+        let grid = pane.grid.borrow();
+        let (x, _) = grid.unfrozen((at.x, 0.0), (visible.x, 0.0));
+        let next = select::column_click(&grid, pane.selection.get(), x, extend);
+        drop(grid);
         pane.select(next);
     }
 }
@@ -1701,13 +1726,17 @@ define_class!(
                 overlays: pane.overlays.get(),
                 formulas: pane.formulas.get(),
             };
-            let ops = paint::row_header(
-                &pane.grid.borrow(),
-                dirty.y,
-                dirty.h,
-                pane.selection.get(),
-                &look,
-            );
+            let grid = pane.grid.borrow();
+            let mut ops = paint::row_header(&grid, dirty.y, dirty.h, pane.selection.get(), &look);
+            let (_, frozen_h) = grid.frozen_size();
+            if frozen_h > 0.0 {
+                let visible = rect(self.visibleRect());
+                let band = Rect::new(0.0, visible.y, HEADER_W, frozen_h);
+                for op in paint::row_header(&grid, 0.0, frozen_h, pane.selection.get(), &look) {
+                    ops.extend(op.placed(0.0, visible.y, &band));
+                }
+            }
+            drop(grid);
             draw(&ops, pane);
         }
 
@@ -1745,7 +1774,11 @@ impl RowHeader {
     fn click(&self, event: &NSEvent, extend: bool) {
         let pane = self.ivars();
         let at = located(self, event);
-        let next = select::row_click(&pane.grid.borrow(), pane.selection.get(), at.y, extend);
+        let visible = rect(self.visibleRect());
+        let grid = pane.grid.borrow();
+        let (_, y) = grid.unfrozen((0.0, at.y), (0.0, visible.y));
+        let next = select::row_click(&grid, pane.selection.get(), y, extend);
+        drop(grid);
         pane.select(next);
     }
 }
@@ -1785,6 +1818,34 @@ define_class!(
                 },
             ];
             draw(&ops, self.ivars());
+        }
+    }
+);
+
+// SAFETY: `NSObject` is the real superclass and each `#[unsafe(method)]` below has the Rust types
+// of its selector's Objective-C signature.
+define_class!(
+    /// Told when the grid scrolls: the frozen rows and columns are drawn where the window's top
+    /// left is (`paint::frozen`), and a scroll moves what is already drawn, so with a freeze the
+    /// views are drawn again.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "GrindScrollWatch"]
+    #[ivars = RcWeak<Pane>]
+    pub struct ScrollWatch;
+
+    impl ScrollWatch {
+        #[unsafe(method(scrolled:))]
+        fn scrolled(&self, _note: &AnyObject) {
+            let Some(pane) = self.ivars().upgrade() else {
+                return;
+            };
+            if pane.grid.borrow().frozen == (0, 0) {
+                return;
+            }
+            for view in pane.views.borrow().iter().filter_map(Weak::load) {
+                view.setNeedsDisplay(true);
+            }
         }
     }
 );
@@ -1852,6 +1913,25 @@ pub fn sheet_view(pane: &Rc<Pane>, size: NSSize, mtm: MainThreadMarker) -> Retai
         Weak::from_retained(&columns.clone().into_super()),
         Weak::from_retained(&rows.clone().into_super()),
     ];
+    // A scroll is a bounds change of the clip view, which says so only when asked to.
+    let clip = scroll.contentView();
+    clip.setPostsBoundsChangedNotifications(true);
+    let watch: Retained<ScrollWatch> = {
+        let this = ScrollWatch::alloc(mtm).set_ivars(Rc::downgrade(pane));
+        // SAFETY: `init` is `NSObject`'s designated initialiser.
+        unsafe { msg_send![super(this), init] }
+    };
+    // SAFETY: `scrolled:` is the watcher's own method taking the notification; the pane keeps the
+    // watcher alive as long as the clip view it watches.
+    unsafe {
+        NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
+            &watch,
+            sel!(scrolled:),
+            Some(NSViewBoundsDidChangeNotification),
+            Some(&clip),
+        );
+    }
+    pane.kept.borrow_mut().push(watch.into_super());
     *pane.grid_view.borrow_mut() = Some(Weak::from_retained(&grid));
     *pane.bands.borrow_mut() = Some((Weak::from_retained(&columns), Weak::from_retained(&rows)));
     scroll

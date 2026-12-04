@@ -541,6 +541,7 @@ impl Pane {
             view.scrollRectToVisible(crate::grid_view::ns_rect(select::reveal(
                 &self.grid.borrow(),
                 selection,
+                crate::grid_view::rect(view.visibleRect()),
             )));
             view.setNeedsDisplay(true);
         }

@@ -1056,6 +1056,15 @@ pub fn frame(
     for op in row_header(grid, scroll_y, body_h, selection, look) {
         ops.extend(op.placed(0.0, dy, &left));
     }
+    ops.extend(frozen(
+        app,
+        sheet,
+        grid,
+        (body_w, body_h),
+        (scroll_x, scroll_y),
+        selection,
+        look,
+    ));
     // The corner, over the two bands' ends, with the lines that finish both.
     ops.push(Op::Fill {
         rect: Rect::new(0.0, 0.0, HEADER_W, HEADER_H),
@@ -1069,6 +1078,83 @@ pub fn frame(
         rect: Rect::new(HEADER_W - hairline, 0.0, hairline, HEADER_H),
         color: palette.grid,
     });
+    ops
+}
+
+/// The frozen rows and columns over a frame scrolled to `(scroll_x, scroll_y)`: the frozen
+/// columns down the left of the body at the rows in view, the frozen rows along its top at the
+/// columns in view, their corner, the stretch of each header band they own, and a line where they
+/// end. Nothing without a freeze. The window draws the same pieces as views of their own
+/// (`grid_view::Frozen`).
+pub fn frozen(
+    app: &App,
+    sheet: usize,
+    grid: &Grid,
+    (body_w, body_h): (f64, f64),
+    (scroll_x, scroll_y): (f64, f64),
+    selection: Selection,
+    look: &Look,
+) -> Vec<Op> {
+    let (frozen_w, frozen_h) = grid.frozen_size();
+    let (frozen_w, frozen_h) = (frozen_w.min(body_w), frozen_h.min(body_h));
+    if frozen_w <= 0.0 && frozen_h <= 0.0 {
+        return Vec::new();
+    }
+    let mut ops = Vec::new();
+    // Each piece: what of the sheet it shows, and where in the frame that goes.
+    let pieces = [
+        (
+            Rect::new(0.0, scroll_y + frozen_h, frozen_w, body_h - frozen_h),
+            (HEADER_W, HEADER_H + frozen_h),
+        ),
+        (
+            Rect::new(scroll_x + frozen_w, 0.0, body_w - frozen_w, frozen_h),
+            (HEADER_W + frozen_w, HEADER_H),
+        ),
+        (
+            Rect::new(0.0, 0.0, frozen_w, frozen_h),
+            (HEADER_W, HEADER_H),
+        ),
+    ];
+    for (shown, (x, y)) in pieces {
+        if shown.w <= 0.0 || shown.h <= 0.0 {
+            continue;
+        }
+        let at = Rect::new(x, y, shown.w, shown.h);
+        for op in cells(app, sheet, grid, shown, selection, look) {
+            ops.extend(op.placed(x - shown.x, y - shown.y, &at));
+        }
+    }
+    if frozen_w > 0.0 {
+        let band = Rect::new(HEADER_W, 0.0, frozen_w, HEADER_H);
+        for op in column_header(grid, 0.0, frozen_w, selection, look) {
+            ops.extend(op.placed(HEADER_W, 0.0, &band));
+        }
+        ops.push(Op::Fill {
+            rect: Rect::new(
+                HEADER_W + frozen_w - look.hairline * 2.0,
+                0.0,
+                look.hairline * 2.0,
+                HEADER_H + body_h,
+            ),
+            color: look.palette.header_ink,
+        });
+    }
+    if frozen_h > 0.0 {
+        let band = Rect::new(0.0, HEADER_H, HEADER_W, frozen_h);
+        for op in row_header(grid, 0.0, frozen_h, selection, look) {
+            ops.extend(op.placed(0.0, HEADER_H, &band));
+        }
+        ops.push(Op::Fill {
+            rect: Rect::new(
+                0.0,
+                HEADER_H + frozen_h - look.hairline * 2.0,
+                HEADER_W + body_w,
+                look.hairline * 2.0,
+            ),
+            color: look.palette.header_ink,
+        });
+    }
     ops
 }
 
@@ -1393,6 +1479,32 @@ mod tests {
 
     /// The frame puts the cells under and beside the two bands, and nothing of the cells spills
     /// into them.
+    #[test]
+    fn a_frozen_cell_is_drawn_where_it_is_however_far_the_frame_scrolled() {
+        let app = sheet();
+        app.set_frozen(0, 1, 1).unwrap();
+        let grid = Grid::of(&app, 0);
+        let scrolled = frame(
+            &app,
+            0,
+            &grid,
+            (400.0, 300.0),
+            (3.0 * geom::COL_W, 6.0 * geom::ROW_H),
+            Selection::default(),
+            &LOOK,
+        );
+        let (_, x, top) = *texts(&scrolled)
+            .iter()
+            .find(|(t, ..)| *t == "Rent")
+            .expect("A1 stays in the frame");
+        assert_eq!(x, HEADER_W + PAD_X);
+        assert!(top > HEADER_H && top < HEADER_H + geom::ROW_H);
+        assert!(
+            texts(&scrolled).iter().any(|(t, ..)| *t == "A"),
+            "its letter too"
+        );
+    }
+
     #[test]
     fn a_frame_places_the_cells_inside_the_headers() {
         let app = sheet();
