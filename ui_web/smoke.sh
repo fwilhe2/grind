@@ -47,6 +47,13 @@ node "$root/ui_web/smoke-embed.js" fails
 # history is exercised too.
 cargo build -q -p grind-cli
 grind="${CARGO_TARGET_DIR:-$root/target}/debug/grind"
+# The page talks only to a server of its own commit. A debug build's stamp can lag `HEAD`
+# (core/build.rs), so two builds made at different commits disagree here, not in the page.
+commit="$("$grind" --version | sed -n 's/^commit: \([0-9a-f]*\).*/\1/p')"
+if ! grep -qa "$commit" "$module"; then
+    echo "the page and grind carry different commits; run: touch core/build.rs && ui_web/build.sh $profile" >&2
+    exit 1
+fi
 store="$(mktemp -d)"
 log="$store.log"
 trap 'kill "${server:-0}" 2>/dev/null; rm -rf "$store" "$log"' EXIT
