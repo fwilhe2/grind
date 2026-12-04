@@ -1766,7 +1766,13 @@ mod imp {
     ) -> pango::FontDescription {
         let mut font = base.clone();
         if let Some(scale) = scale_of(style.font_size.as_deref()) {
-            font.set_size((f64::from(base.size()) * scale).round() as i32);
+            // In the base's own kind of size: an absolute one is device units, not points.
+            let size = f64::from(base.size()) * scale;
+            if base.is_size_absolute() {
+                font.set_absolute_size(size.round());
+            } else {
+                font.set_size(size.round() as i32);
+            }
         }
         match style.font_weight.as_deref() {
             Some("bold") => font.set_weight(pango::Weight::Bold),
