@@ -328,7 +328,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | Drag a track edge to resize | — | ● | ○ | ● ʷʰ | ● ʷᵈ | ● |
 | Autofit a column | ● ᶜᶦ | ● ᵍᶠ | ● ᶠⁱ | ● ʷᶠ | ● ᶠᶜ | ● ᵐᶠ |
 | Fit Content to Cells — every column and row, one undo step | ● ᶜᶦ | ● ᵍᶠ | ● ᶠⁱ | ● ʷᶠ | ● ᶠᶜ | ● ᵐᶠ |
-| Fit on Open — shown, not written; Keep These Sizes writes it | ● ᵒᵒ | ● | ● ᶠⁱ | ● ᵒʷ | ● | ○ |
+| Fit on Open — shown, not written; Keep These Sizes writes it | ● ᵒᵒ | ● | ● ᶠⁱ | ● ᵒʷ | ● | ● ᵐᵒ |
 | Row auto-height from content | — | ● | ● ˡⁿ | ● ʷᵗ | ● ʷʷ | ● |
 | **Honours** the document's widths and heights | ● | ● | ● ᵃ | ● | ● | ● |
 | Hide / unhide a row or column | ● | ● | ● | ● | ● | ● |
@@ -375,6 +375,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 ᵉˣ The terminal's formula line reads a formula at rest in plain words (`assist::friendly_line`, the GNOME and Windows bars' own reading; `:friendly` shows it as stored) and `:explain` unfolds it in a list pane, one call a row (`friendly::explain`). The browser reads it beside the bar — the bar is an `<input>` somebody may type in, so it keeps the stored text — with Ctrl+K ▸ *Read formulas in plain words* to turn that off, and *Explain this formula in words* unfolds it in a `<dialog>`. Both smoke- or `TestBackend`-checked.
 ʷᵈ Drag a column's or row's header boundary: the size follows the pointer, the two-headed cursor shows over the boundary, and release writes one `set_col_width`/`set_row_height`. The geometry (`GridGeom::edge_at`) is unit-tested; the mouse path is build-checked only — no Windows pointer was available to drive it.
 ᶠᶜ Sheet ▸ Fit Column Width, measured in the cell font by GDI; from the menu, and by double-clicking the column's edge (a row's edge goes back to its content's height). Sheet ▸ Fit Row Height and Fit Content to Cells beside it.
+ᵐᵒ View ▸ Fit on Open and Keep These Sizes. Type-checked and linted, not seen.
 ᵒʷ Palette commands *Fit on open* and *Keep these sizes*; the browser remembers the setting in `localStorage`, apart from the file the other windows share. Compile-checked, not seen.
 ᵒᵒ `grind sheet fit-on-open on|off`, the setting every window reads; the CLI shows nothing, so `grind sheet fit` is its Keep These Sizes.
 ᶠⁱ `:fit` — the selection's columns, each as wide as its widest text in terminal cells (`unicode-width`) plus the blank between columns; `:fit rows` and `:fit all`; `:fit open` and `:fit keep` are Fit on Open and Keep These Sizes.

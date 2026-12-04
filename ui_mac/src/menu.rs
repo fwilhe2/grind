@@ -115,6 +115,11 @@ pub enum Command {
     /// Every column in use fitted to its text and every row given back to its content, as one
     /// undo step — Format ▸ Fit Content to Cells, the GNOME window's verb of the same name.
     FitAll,
+    /// View ▸ Fit on Open: every spreadsheet opened fitted, shown and not written — remembered
+    /// as `grind sheet fit-on-open` remembers it — and the one in front with it.
+    FitOnOpen,
+    /// View ▸ Keep These Sizes: the fit Fit on Open shows, written, one undo step per sheet.
+    KeepFit,
     /// The sheet showing loses its tab, and the nearest one shown is shown — Format ▸ Hide Sheet.
     HideSheet,
     /// A hidden sheet, by name, gets its tab back — Format ▸ Show Hidden Sheet….
@@ -391,6 +396,8 @@ impl Command {
         }
         all.extend([
             Command::FitAll,
+            Command::FitOnOpen,
+            Command::KeepFit,
             Command::HideSheet,
             Command::ShowSheet,
             Command::Freeze,
@@ -569,6 +576,8 @@ impl Command {
             | Command::Rows(_)
             | Command::Columns(_)
             | Command::FitAll
+            | Command::FitOnOpen
+            | Command::KeepFit
             | Command::HideSheet
             | Command::ShowSheet
             | Command::Freeze
@@ -1268,6 +1277,8 @@ pub static MENUS: &[Menu] = &[
             command("Show Source", key("u", OPT_CMD), Command::ShowSource),
             Item::Separator,
             command("Freeze Rows and Columns", None, Command::Freeze),
+            command("Fit on Open", None, Command::FitOnOpen),
+            command("Keep These Sizes", None, Command::KeepFit),
             Item::Separator,
             command("Zoom In", key("+", CMD), Command::Zoom(1)),
             command("Zoom Out", key("-", CMD), Command::Zoom(-1)),

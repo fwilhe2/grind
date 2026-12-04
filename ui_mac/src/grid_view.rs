@@ -142,6 +142,11 @@ impl Pane {
     pub fn new(app: Arc<grind_sheet::App>) -> Rc<Pane> {
         let text = CoreText::new(BASE_PT);
         let first = app.first_shown_sheet();
+        if grind_sheet::fit::on_open() {
+            grind_sheet::fit::show_all(&app, |sheet, tracks| {
+                resize::fit_plan(&app, sheet, tracks, &text)
+            });
+        }
         let grid = Grid::measured(&app, first, &text);
         let remembered = grind_spell::preference::load(grind_core::DocumentKind::Spreadsheet);
         let pane = Rc::new_cyclic(|me| Pane {
@@ -456,6 +461,28 @@ impl Pane {
     /// Each of `cols` as wide as what it holds and each row of `rows` whose height no longer suits
     /// its text given it back, as one undo step — a double-click on an edge, Format ▸ Column ▸
     /// Fit Width to Content and Format ▸ Fit Content to Cells (`App::fit`).
+    /// Every sheet fitted, shown and not written: Fit on Open.
+    pub fn show_fit(&self) {
+        grind_sheet::fit::show_all(&self.app, |sheet, tracks| {
+            resize::fit_plan(&self.app, sheet, tracks, &self.text)
+        });
+        self.remeasure();
+    }
+
+    /// Every sheet back at the document's own sizes.
+    pub fn hide_fit(&self) {
+        for sheet in 0..self.app.sheet_count() {
+            self.app.hide_fit(sheet);
+        }
+        self.remeasure();
+    }
+
+    /// The grid measured again and drawn, for a change the core does not announce.
+    fn remeasure(&self) {
+        *self.grid.borrow_mut() = Grid::measured(&self.app, self.sheet.get(), &self.text);
+        self.relayout();
+    }
+
     pub fn fit(
         &self,
         cols: std::ops::Range<u32>,

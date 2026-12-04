@@ -264,6 +264,8 @@ impl Delegate {
             | Command::Rows(_)
             | Command::Columns(_)
             | Command::FitAll
+            | Command::FitOnOpen
+            | Command::KeepFit
             | Command::HideSheet
             | Command::ShowSheet
             | Command::Freeze

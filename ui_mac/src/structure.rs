@@ -149,6 +149,29 @@ impl Pane {
             Command::FitAll => {
                 self.fit(grind_sheet::fit::all_columns(&self.app, sheet), 0..u32::MAX)
             }
+            Command::FitOnOpen => {
+                let on = !grind_sheet::fit::on_open();
+                match grind_sheet::fit::remember_on_open(on) {
+                    Ok(_) if on => self.show_fit(),
+                    Ok(_) => self.hide_fit(),
+                    Err(error) => self.say(Some((&error.to_string(), None))),
+                }
+                return;
+            }
+            Command::KeepFit => {
+                let sheets = 0..self.app.sheet_count();
+                if !sheets.clone().any(|sheet| self.app.shows_fit(sheet)) {
+                    prompt::tell(
+                        mtm,
+                        "No fitted sizes to keep.",
+                        "View ▸ Fit on Open shows them.",
+                    );
+                    return;
+                }
+                sheets
+                    .into_iter()
+                    .try_for_each(|sheet| self.app.keep_fit(sheet).map(|_| ()))
+            }
             Command::Rows(Track::Size) | Command::Columns(Track::Size) => {
                 let rows = matches!(command, Command::Rows(_));
                 let Some(size) = prompt::ask(
