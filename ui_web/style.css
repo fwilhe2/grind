@@ -1047,6 +1047,19 @@ input[type="text"] {
   box-shadow: inset 3px 0 0 AccentColor;
 }
 
+/* Where frozen rows and columns end: the tracks after them scroll, these do not. */
+.frozen-right {
+  box-shadow: inset -2px 0 0 GrayText;
+}
+
+.frozen-below {
+  box-shadow: inset 0 -2px 0 GrayText;
+}
+
+.frozen-right.frozen-below {
+  box-shadow: inset -2px -2px 0 GrayText;
+}
+
 .head.current {
   opacity: 1;
   font-weight: bold;

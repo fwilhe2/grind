@@ -395,6 +395,98 @@ impl Viewport {
     }
 }
 
+/// Several rectangles of one sheet read together: a sheet with frozen rows or columns shows the
+/// frozen ones beside the ones scrolled to, which are not one rectangle ([`App::get_viewports`]).
+/// Asked about a cell, the rectangle holding it answers; asked about a merge, a name or a
+/// checkbox, the first that knows it.
+#[derive(Clone, Debug)]
+pub struct Viewports {
+    parts: Vec<Viewport>,
+}
+
+impl Viewports {
+    fn part(&self, row: u32, col: u32) -> Option<&Viewport> {
+        self.parts.iter().find(|part| part.at(row, col).is_some())
+    }
+
+    #[must_use]
+    pub fn get(&self, row: u32, col: u32) -> Option<&CellValue> {
+        self.part(row, col)?.get(row, col)
+    }
+
+    /// [`Viewport::text`].
+    #[must_use]
+    pub fn text(&self, row: u32, col: u32) -> Option<&str> {
+        self.part(row, col)?.text(row, col)
+    }
+
+    /// [`Viewport::narrower`].
+    #[must_use]
+    pub fn narrower(&self, row: u32, col: u32) -> Vec<String> {
+        self.part(row, col)
+            .map_or_default(|part| part.narrower(row, col))
+    }
+
+    /// [`Viewport::style`].
+    #[must_use]
+    pub fn style(&self, row: u32, col: u32) -> Option<&style::CellStyle> {
+        self.part(row, col)?.style(row, col)
+    }
+
+    /// [`Viewport::role`].
+    #[must_use]
+    pub fn role(&self, row: u32, col: u32) -> Option<view::CellRole> {
+        self.part(row, col)?.role(row, col)
+    }
+
+    /// [`Viewport::name_at`].
+    #[must_use]
+    pub fn name_at(&self, row: u32, col: u32) -> Option<&str> {
+        self.parts.iter().find_map(|part| part.name_at(row, col))
+    }
+
+    /// Every name anchor meeting any of the rectangles, each once.
+    #[must_use]
+    pub fn names(&self) -> Vec<&view::NameAnchor> {
+        let mut names: Vec<&view::NameAnchor> = Vec::new();
+        for anchor in self.parts.iter().flat_map(Viewport::names) {
+            if !names.contains(&anchor) {
+                names.push(anchor);
+            }
+        }
+        names
+    }
+
+    /// [`Viewport::merge_at`].
+    #[must_use]
+    pub fn merge_at(&self, row: u32, col: u32) -> Option<&Merged> {
+        self.parts.iter().find_map(|part| part.merge_at(row, col))
+    }
+
+    /// [`Viewport::checkbox`].
+    #[must_use]
+    pub fn checkbox(&self, row: u32, col: u32) -> Option<bool> {
+        self.parts.iter().find_map(|part| part.checkbox(row, col))
+    }
+
+    /// [`Viewport::misspelt`].
+    #[must_use]
+    pub fn misspelt(&self, row: u32, col: u32) -> &[Range<usize>] {
+        self.parts
+            .iter()
+            .map(|part| part.misspelt(row, col))
+            .find(|ranges| !ranges.is_empty())
+            .unwrap_or_default()
+    }
+
+    /// [`Viewport::covered`].
+    #[must_use]
+    pub fn covered(&self, row: u32, col: u32) -> bool {
+        self.merge_at(row, col)
+            .is_some_and(|m| m.anchor != Pos::new(row, col))
+    }
+}
+
 /// What an [`App::mutate`] closure returns, as its `Err`, when it changed nothing.
 struct Unchanged;
 
@@ -1357,6 +1449,24 @@ impl App {
     /// neither does not pay. Nothing is written (`sheet/tests/view_modes.rs` asserts it on the
     /// bytes). More than [`MAX_VIEWPORT_CELLS`] is [`Error::TooLarge`], checked before anything is
     /// allocated; an inverted range is empty.
+    /// [`App::get_viewport_with`] for every pair of a `rows` range and a `cols` range at once —
+    /// the frozen tracks of a sheet and the ones scrolled to ([`Viewports`]).
+    pub fn get_viewports(
+        &self,
+        sheet: usize,
+        rows: &[Range<u32>],
+        cols: &[Range<u32>],
+        overlays: view::Overlays,
+    ) -> Result<Viewports> {
+        let mut parts = Vec::with_capacity(rows.len() * cols.len());
+        for rows in rows {
+            for cols in cols {
+                parts.push(self.get_viewport_with(sheet, rows.clone(), cols.clone(), overlays)?);
+            }
+        }
+        Ok(Viewports { parts })
+    }
+
     pub fn get_viewport_with(
         &self,
         sheet: usize,

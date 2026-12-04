@@ -217,6 +217,8 @@ stops ratcheting.
   cell's input text — the formula bar's — so `SUM` finds `=SUM(B2:B9)`
 - `get_viewport` — `grind sheet view` (its display text is what `view` prints; `--raw` prints the
   stored values instead), and `grind sheet get`, which is one cell's viewport
+- `get_viewports` — `grind sheet view`, one rectangle at a time: several are what a window with
+  frozen rows or columns reads together
 - `get_viewport_with` — `grind sheet view --roles` / `--names` / `--formulas`, which print
   `doc/view-modes.md`'s derived overlays instead of the values: what each cell *is*, what it is
   *called*, and what computes it. `--format json` carries every column of every cell at once, so

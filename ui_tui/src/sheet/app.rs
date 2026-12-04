@@ -2916,12 +2916,30 @@ impl App {
 
     /// Scroll just far enough to keep the active cell on screen, one axis at a time, through
     /// [`super::geom`]: columns differ in width and a hidden row is not a row.
-    fn follow_cursor(&mut self, tracks: &Tracks, hidden: &HashSet<u32>, rows: u32, room: u16) {
+    ///
+    /// `frozen` is how many rows and columns stay put: the view scrolls in the rows and the width
+    /// they leave, and never onto them.
+    fn follow_cursor(
+        &mut self,
+        tracks: &Tracks,
+        hidden: &HashSet<u32>,
+        (rows, room): (u32, u16),
+        frozen: (u32, u32),
+    ) {
         // The cell being pointed at is brought into sight, or pointing below the fold is typing
         // blind; otherwise it is the active one.
         let at = self.point.as_ref().map_or(self.active, |p| p.cell);
-        self.top.row = geom::follow_row(hidden, self.top.row, at.row, rows, super::MAX_ROWS);
-        self.top.col = geom::follow(tracks, self.top.col, at.col, room, super::MAX_COLS);
+        let top = Pos::new(self.top.row.max(frozen.0), self.top.col.max(frozen.1));
+        self.top.row = if at.row < frozen.0 {
+            top.row
+        } else {
+            geom::follow_row(hidden, top.row, at.row, rows, super::MAX_ROWS).max(frozen.0)
+        };
+        self.top.col = if at.col < frozen.1 {
+            top.col
+        } else {
+            geom::follow(tracks, top.col, at.col, room, super::MAX_COLS).max(frozen.1)
+        };
     }
 
     /// What a title calls the document: its file's **name**, not the whole path, which pushed a
@@ -3069,10 +3087,39 @@ impl App {
         let visible_rows = u32::from(grid_area.height).max(1);
         self.visible_rows = visible_rows;
         self.grid_width = room;
-        self.follow_cursor(&tracks, &hidden, visible_rows, room);
+        // Frozen rows and columns are drawn first, whatever the scroll; the rest scroll in what
+        // they leave.
+        let (frozen_rows, frozen_cols) = self.core.frozen(self.sheet).unwrap_or_default();
+        let frozen_part = if frozen_cols > 0 {
+            geom::columns(&tracks, 0, room, frozen_cols)
+        } else {
+            Vec::new()
+        };
+        let frozen_w: u16 = frozen_part.iter().map(|(_, width)| *width).sum();
+        let frozen_lines = geom::rows(&hidden, 0, visible_rows, frozen_rows);
+        let scroll_room = room.saturating_sub(frozen_w).max(1);
+        let scroll_rows = visible_rows
+            .saturating_sub(frozen_lines.len() as u32)
+            .max(1);
+        self.follow_cursor(
+            &tracks,
+            &hidden,
+            (scroll_rows, scroll_room),
+            (frozen_rows, frozen_cols),
+        );
 
-        let cols = geom::columns(&tracks, self.top.col, room, super::MAX_COLS);
-        let last_col = cols.last().map_or(self.top.col + 1, |(col, _)| col + 1);
+        let mut cols = frozen_part;
+        if frozen_w < room {
+            cols.extend(geom::columns(
+                &tracks,
+                self.top.col,
+                scroll_room,
+                super::MAX_COLS,
+            ));
+        }
+        let last_col = cols
+            .last()
+            .map_or(self.top.col + 1, |(col, _)| (col + 1).max(self.top.col));
 
         // A row takes the lines of its own height, or of its tallest wrapped cell, so the rows drawn
         // are those whose lines fit, and the view moves on until the cursor's row is one of them.
@@ -3084,22 +3131,43 @@ impl App {
             .collect();
         let at = self.point.as_ref().map_or(self.active, |p| p.cell).row;
         let (rows, viewport) = loop {
-            let rows = geom::rows(&hidden, self.top.row, visible_rows, super::MAX_ROWS);
-            let last_row = rows.last().map_or(self.top.row + 1, |row| row + 1);
+            let mut rows = frozen_lines.clone();
+            rows.extend(geom::rows(
+                &hidden,
+                self.top.row,
+                scroll_rows,
+                super::MAX_ROWS,
+            ));
+            let last_row = rows
+                .last()
+                .map_or(self.top.row + 1, |row| (row + 1).max(self.top.row));
+            // The frozen tracks and the ones scrolled to, which are not one rectangle.
+            let spans = |frozen: u32, top: u32, last: u32| {
+                [0..frozen, top..last]
+                    .into_iter()
+                    .filter(|span| !span.is_empty())
+                    .collect::<Vec<_>>()
+            };
             let viewport = self
                 .core
-                .get_viewport_with(
+                .get_viewports(
                     self.sheet,
-                    self.top.row..last_row,
-                    self.top.col..last_col,
+                    &spans(frozen_rows, self.top.row, last_row),
+                    &spans(frozen_cols, self.top.col, last_col),
                     self.overlays,
                 )
                 .ok();
             let rows = fitted(&rows, viewport.as_ref(), &cols, &heights, visible_rows);
-            if rows.iter().any(|(row, _)| *row == at) || at < self.top.row || rows.len() < 2 {
-                break (rows, viewport);
+            let next = rows
+                .iter()
+                .map(|(row, _)| *row)
+                .find(|row| *row > self.top.row);
+            match next {
+                Some(next) if !rows.iter().any(|(row, _)| *row == at) && at >= self.top.row => {
+                    self.top.row = next;
+                }
+                _ => break (rows, viewport),
             }
-            self.top.row = rows[1].0;
         };
 
         // --- the title bar: which document, and which of its sheets ---
@@ -3738,7 +3806,7 @@ fn indent_cells(style: Option<&CellStyle>, numeric: bool) -> usize {
 /// A wrapping text cell's lines at its column's width, as ranges of its characters — `None` for a
 /// cell drawn on one line. The room is what the drawing leaves: less a role's marker and the indent.
 fn cell_lines(
-    viewport: &grind_sheet::Viewport,
+    viewport: &grind_sheet::Viewports,
     r: u32,
     c: u32,
     width: u16,
@@ -3762,7 +3830,7 @@ fn cell_lines(
 /// the first.
 fn fitted(
     rows: &[u32],
-    viewport: Option<&grind_sheet::Viewport>,
+    viewport: Option<&grind_sheet::Viewports>,
     cols: &[(u32, u16)],
     heights: &std::collections::HashMap<u32, String>,
     room: u32,
@@ -3975,6 +4043,28 @@ mod tests {
                     .to_owned()
             })
             .collect()
+    }
+
+    /// `:freeze` at C3 keeps rows 1–2 and columns A–B on screen however far the cursor goes, and
+    /// `:freeze` again lets them scroll away.
+    #[test]
+    fn frozen_rows_and_columns_stay_on_screen() {
+        let mut app = app();
+        app.core.set_cell(0, Pos::new(0, 0), "corner").unwrap();
+        app.core.set_cell(0, Pos::new(0, 40), "heading").unwrap();
+        app.core.set_cell(0, Pos::new(200, 0), "label").unwrap();
+        app.core.set_cell(0, Pos::new(200, 40), "far").unwrap();
+        app.run_command("C3");
+        app.run_command("freeze");
+        assert_eq!(app.core.frozen(0).unwrap(), (2, 2));
+        app.run_command("AO201");
+        let shown = screen(&mut app, 80, 16).join("\n");
+        for word in ["corner", "heading", "label", "far"] {
+            assert!(shown.contains(word), "{word} in\n{shown}");
+        }
+        app.run_command("freeze");
+        let shown = screen(&mut app, 80, 16).join("\n");
+        assert!(!shown.contains("corner"), "{shown}");
     }
 
     /// A wrapped cell takes as many lines as it needs, its row number on the first, and the next

@@ -285,14 +285,36 @@ impl Ui {
         let sheet = self.sheet.get();
         let widths = self.widths();
         let heights = self.heights();
-        let scroll = self.scroll.get();
+        let scroll = self.scrolled();
         let visible = self.visible_with(&widths, &heights);
-        let rows = scroll.row..scroll.row.saturating_add(visible.0);
-        let cols = scroll.col..scroll.col.saturating_add(visible.1);
+        // Frozen rows and columns first, whatever the scroll, then the ones scrolled to.
+        let (frozen_rows, frozen_cols) = self.frozen();
+        let row_spans = [
+            0..frozen_rows,
+            scroll.row..scroll.row.saturating_add(visible.0),
+        ];
+        let col_spans = [
+            0..frozen_cols,
+            scroll.col..scroll.col.saturating_add(visible.1),
+        ];
+        let rows: Vec<u32> = row_spans.iter().flat_map(Clone::clone).collect();
+        let cols = col_spans.iter().flat_map(Clone::clone);
         let overlays = self.overlays.get();
+        let nonempty = |spans: &[std::ops::Range<u32>]| -> Vec<std::ops::Range<u32>> {
+            spans
+                .iter()
+                .filter(|span| !span.is_empty())
+                .cloned()
+                .collect()
+        };
         let viewport = self
             .app
-            .get_viewport_with(sheet, rows.clone(), cols.clone(), overlays)
+            .get_viewports(
+                sheet,
+                &nonempty(&row_spans),
+                &nonempty(&col_spans),
+                overlays,
+            )
             .map_err(js)?;
         // Filtered *and* manually hidden, which is what `hidden_rows` already unions —
         // a row with no height is one the document says is not there.
@@ -364,6 +386,9 @@ impl Ui {
                 )?;
             }
             cell.set_attribute("data-col", &col.to_string())?;
+            if frozen_cols > 0 && col + 1 == frozen_cols {
+                cell.class_list().add_1("frozen-right")?;
+            }
             cell.set_text_content(Some(&lex::column_name(col)));
             self.dom.head.append_child(&cell)?;
         }
@@ -377,7 +402,7 @@ impl Ui {
         let mut numbers: Vec<(web_sys::Element, Vec<String>)> = Vec::new();
         // And every plain text cell, which may run into its empty neighbours (`spill`).
         let mut texts: Vec<(web_sys::Element, Align, VAlign)> = Vec::new();
-        for row in rows.clone() {
+        for &row in &rows {
             let line = self.dom.document.create_element("tr")?;
             if hidden.contains(&row) {
                 // Drawn at no height rather than left out: the rows around it keep their
@@ -393,6 +418,9 @@ impl Ui {
                 "head row"
             });
             header.set_attribute("data-row", &row.to_string())?;
+            if frozen_rows > 0 && row + 1 == frozen_rows {
+                header.class_list().add_1("frozen-below")?;
+            }
             header.set_text_content(Some(&(row + 1).to_string()));
             line.append_child(&header)?;
 
@@ -401,7 +429,11 @@ impl Ui {
                 // first row and column on screen meet; the cells it covers are not written.
                 let merge = viewport.merge_at(row, col);
                 if let Some(m) = merge {
-                    let top = m.anchor.row.max(rows.start);
+                    let top = rows
+                        .iter()
+                        .copied()
+                        .find(|r| (m.anchor.row..=m.end.row).contains(r))
+                        .unwrap_or(row);
                     let left = shown
                         .iter()
                         .copied()
@@ -417,7 +449,10 @@ impl Ui {
                         .iter()
                         .filter(|c| (m.anchor.col..=m.end.col).contains(*c))
                         .count();
-                    let down = (m.anchor.row.max(rows.start)..=m.end.row.min(rows.end - 1)).count();
+                    let down = rows
+                        .iter()
+                        .filter(|r| (m.anchor.row..=m.end.row).contains(*r))
+                        .count();
                     cell.set_attribute("colspan", &span.to_string())?;
                     cell.set_attribute("rowspan", &down.to_string())?;
                 }
@@ -429,6 +464,13 @@ impl Ui {
                 });
                 cell.set_attribute("data-row", &pos.row.to_string())?;
                 cell.set_attribute("data-col", &pos.col.to_string())?;
+                // Where the frozen tracks end, a line (the stylesheet's `frozen-*`).
+                if frozen_cols > 0 && col + 1 == frozen_cols {
+                    cell.class_list().add_1("frozen-right")?;
+                }
+                if frozen_rows > 0 && row + 1 == frozen_rows {
+                    cell.class_list().add_1("frozen-below")?;
+                }
                 // While editing, the active cell shows what is being typed. The
                 // text still comes from the one `<input>` that holds it — this is a
                 // second *view*, never a second copy.
@@ -535,11 +577,11 @@ impl Ui {
                 }
                 if overlays.names {
                     if let Some(name) = viewport.name_at(row, col)
-                        && hint_here(&viewport, &hidden, row, col)
+                        && hint_here(&viewport.names(), (&rows, &shown), &hidden, (row, col))
                     {
                         cell.set_attribute("data-name", name)?;
                     }
-                    let edges = anchor_edges(&viewport, row, col);
+                    let edges = anchor_edges(&viewport.names(), row, col);
                     if !edges.is_empty() {
                         cell.set_attribute("data-anchor", &edges)?;
                     }
@@ -804,20 +846,43 @@ impl Ui {
         self.visible_with(&self.widths(), &self.heights())
     }
 
+    ///
+    /// With frozen rows or columns, the ones that scroll, in the room the frozen ones leave.
     fn visible_with(&self, widths: &Tracks, heights: &Tracks) -> (u32, u32) {
-        let scroll = self.scroll.get();
+        let scroll = self.scrolled();
+        let (frozen_rows, frozen_cols) = self.frozen();
         // The room is measured in the unit the tracks are, so a zoomed grid fits fewer cells.
         let zoom = self.zoom.get();
+        let frozen_h: f64 = (0..frozen_rows).map(|row| heights.size(row)).sum();
+        let frozen_w: f64 = (0..frozen_cols).map(|col| widths.size(col)).sum();
         (
             heights.fit(
                 scroll.row,
-                f64::from(self.dom.surface.client_height()) / zoom,
+                (f64::from(self.dom.surface.client_height()) / zoom - frozen_h).max(0.0),
             ),
             widths.fit(
                 scroll.col,
-                f64::from(self.dom.surface.client_width()) / zoom,
+                (f64::from(self.dom.surface.client_width()) / zoom - frozen_w).max(0.0),
             ),
         )
+    }
+
+    /// How many rows and columns of the sheet showing stay put.
+    fn frozen(&self) -> (u32, u32) {
+        self.app.frozen(self.sheet.get()).unwrap_or_default()
+    }
+
+    /// `scroll` moved past the frozen tracks, which never scroll: the first one that does is where
+    /// the frozen ones end.
+    fn past_frozen(&self, scroll: Pos) -> Pos {
+        let (rows, cols) = self.frozen();
+        Pos::new(scroll.row.max(rows), scroll.col.max(cols))
+    }
+
+    /// Where the view is scrolled to — past the frozen tracks, which a freeze made since the last
+    /// scroll may have put it on.
+    fn scrolled(&self) -> Pos {
+        self.past_frozen(self.scroll.get())
     }
 
     // --- input ---
@@ -2794,11 +2859,11 @@ impl Ui {
             _ => selection,
         };
         self.selection.set(selection);
-        self.scroll.set(layout::follow(
-            self.scroll.get(),
+        self.scroll.set(self.past_frozen(layout::follow(
+            self.scrolled(),
             selection.active,
             self.visible(),
-        ));
+        )));
         // Nothing in the core changed, so nothing will tell the page to repaint.
         self.request_repaint();
     }
@@ -3190,7 +3255,7 @@ impl Ui {
         }
         event.prevent_default();
         self.scroll
-            .set(layout::scrolled_by(self.scroll.get(), rows, cols));
+            .set(self.past_frozen(layout::scrolled_by(self.scrolled(), rows, cols)));
         self.request_repaint();
     }
 
@@ -3300,21 +3365,27 @@ fn named_format(format: Option<&numfmt::Format>) -> String {
 /// Whether this cell carries its anchor's hint (`doc/view-modes.md` §3.2, "drawn once"): the first
 /// cell of the anchor on screen, so scrolling moves the hint rather than losing it. Filtered and
 /// hidden rows are skipped.
-fn hint_here(viewport: &grind_sheet::Viewport, hidden: &[u32], row: u32, col: u32) -> bool {
-    viewport.names().iter().any(|anchor| {
-        let first_col = anchor.cols.start.max(viewport.cols.start);
-        let first_row = (anchor.rows.start.max(viewport.rows.start)..anchor.rows.end)
-            .find(|r| !hidden.contains(r));
-        first_row == Some(row) && first_col == col
+fn hint_here(
+    names: &[&grind_sheet::view::NameAnchor],
+    (rows, cols): (&[u32], &[u32]),
+    hidden: &[u32],
+    (row, col): (u32, u32),
+) -> bool {
+    names.iter().any(|anchor| {
+        let first_col = cols.iter().find(|c| anchor.cols.contains(c));
+        let first_row = rows
+            .iter()
+            .find(|r| anchor.rows.contains(r) && !hidden.contains(r));
+        first_row == Some(&row) && first_col == Some(&col)
     })
 }
 
 /// Which edges of a name anchor's range this cell sits on, space-separated for `data-anchor`: a
 /// range is outlined to say how far it reaches, and a single cell needs none. The stylesheet reads
 /// each edge word with `~=` into a `border-*`, one attribute per boundary cell.
-fn anchor_edges(viewport: &grind_sheet::Viewport, row: u32, col: u32) -> String {
+fn anchor_edges(names: &[&grind_sheet::view::NameAnchor], row: u32, col: u32) -> String {
     let mut edges = Vec::new();
-    for anchor in viewport.names() {
+    for anchor in names {
         if !anchor.is_range() || !anchor.rows.contains(&row) || !anchor.cols.contains(&col) {
             continue;
         }
@@ -3658,9 +3729,11 @@ fn wire_touch(ui: &Rc<Ui>) -> Result<(), JsValue> {
                     );
                     moved.gesture.set(Some(now));
                     if (rows, cols) != (0, 0) {
-                        moved
-                            .scroll
-                            .set(layout::scrolled_by(moved.scroll.get(), rows, cols));
+                        moved.scroll.set(moved.past_frozen(layout::scrolled_by(
+                            moved.scrolled(),
+                            rows,
+                            cols,
+                        )));
                         moved.request_repaint();
                     }
                 }
@@ -4033,16 +4106,18 @@ mod tests {
             ..Default::default()
         };
         let viewport = app.get_viewport_with(0, 0..5, 0..5, overlays).unwrap();
+        let names: Vec<_> = viewport.names().iter().collect();
 
-        assert_eq!(anchor_edges(&viewport, 0, 0), "top left");
-        assert_eq!(anchor_edges(&viewport, 0, 1), "top right");
-        assert_eq!(anchor_edges(&viewport, 1, 0), "left");
-        assert_eq!(anchor_edges(&viewport, 2, 1), "bottom right");
-        assert_eq!(anchor_edges(&viewport, 3, 0), "");
+        assert_eq!(anchor_edges(&names, 0, 0), "top left");
+        assert_eq!(anchor_edges(&names, 0, 1), "top right");
+        assert_eq!(anchor_edges(&names, 1, 0), "left");
+        assert_eq!(anchor_edges(&names, 2, 1), "bottom right");
+        assert_eq!(anchor_edges(&names, 3, 0), "");
 
         app.set_name("total", &format!("[${sheet_name}.$D$4]"))
             .unwrap();
         let viewport = app.get_viewport_with(0, 0..5, 0..5, overlays).unwrap();
-        assert_eq!(anchor_edges(&viewport, 3, 3), "");
+        let names: Vec<_> = viewport.names().iter().collect();
+        assert_eq!(anchor_edges(&names, 3, 3), "");
     }
 }
