@@ -7,6 +7,64 @@
 use crate::*;
 
 impl App {
+    /// Spell every number one way, as one undo step: the document's locale set to `to` when
+    /// given, every format whose own locale spells numbers differently given the document's, and
+    /// every text cell `number-as-text` reports made the number it is. Ambiguous text is listed,
+    /// never guessed.
+    ///
+    /// # Errors
+    /// Only what recalculating can return.
+    pub fn normalize_locale(
+        &self,
+        to: Option<Option<locale::Locale>>,
+        recalc: RecalcMode,
+    ) -> Result<locale_fix::Normalized> {
+        self.mutate(|state| {
+            let doc = &state.doc;
+            let locale = to.clone().unwrap_or_else(|| doc.locale.clone());
+            let mut edits = Vec::new();
+            if locale != doc.locale {
+                edits.push(Action::SetLocale {
+                    locale: locale.clone(),
+                });
+            }
+            let mut done = locale_fix::Normalized::default();
+            for (index, sheet) in doc.sheets.iter().enumerate() {
+                for (pos, format) in sheet.formats() {
+                    if locale_fix::foreign_to(format, locale.as_ref(), doc.null_date).is_some() {
+                        let format = format.clone().in_locale(locale.clone());
+                        edits.push(Action::SetFormat {
+                            sheet: index,
+                            pos,
+                            format: Some(Box::new(format)),
+                        });
+                        done.formats += 1;
+                    }
+                }
+                for found in crate::lint::misplaced(sheet, locale.as_ref()) {
+                    if let locale_fix::Spelled::Ambiguous(_) = found.spelled {
+                        let at = crate::a1::format(Some(&sheet.name), found.pos);
+                        done.ambiguous.push(at);
+                        continue;
+                    }
+                    edits.push(Action::SetFormula {
+                        sheet: index,
+                        pos: found.pos,
+                        formula: None,
+                        value: CellValue::Number(found.value),
+                    });
+                    done.converted += 1;
+                }
+            }
+            if edits.is_empty() {
+                return Ok(done);
+            }
+            done.changed = true;
+            done.recalc = commit(state, 0, edits, recalc)?;
+            Ok(done)
+        })
+    }
+
     /// Set — or with `None`, clear — the number format of every cell in a rectangle, as one undo
     /// step. Returns how many cells were touched.
     ///

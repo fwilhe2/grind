@@ -36,7 +36,7 @@ mod table_format;
 pub mod csv;
 pub mod diff;
 pub mod lint;
-mod locale_fix;
+pub(crate) mod locale_fix;
 pub mod odf;
 pub mod projection;
 

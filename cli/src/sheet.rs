@@ -634,23 +634,9 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
                 Some(tag) => Some(Some(locale(tag)?)),
             };
             let done = app.normalize_locale(to, mode(*recalc)).say()?;
-            let tag = app
-                .locale()
-                .map_or_else(|| "no locale".to_owned(), |l| l.tag());
-            let cells = |n: usize| {
-                if n == 1 {
-                    "1 cell".to_owned()
-                } else {
-                    format!("{n} cells")
-                }
-            };
-            eprintln!(
-                "grind: {} now format numbers as {tag} writes them; {} of text now numbers",
-                cells(done.formats),
-                cells(done.converted)
-            );
+            eprintln!("grind: {}", done.sentence(app.locale().as_ref()));
             for cell in &done.ambiguous {
-                eprintln!("grind: {cell} left as text: only you can say which number it means");
+                eprintln!("grind: {cell} left as text");
             }
             finish(&app, cli, file, done.changed)
         }

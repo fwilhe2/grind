@@ -63,7 +63,11 @@ pub(crate) fn foreign(format: &Format, doc: &Document) -> Option<String> {
     foreign_to(format, doc.locale.as_ref(), doc.null_date)
 }
 
-fn foreign_to(format: &Format, locale: Option<&Locale>, null_date: i64) -> Option<String> {
+pub(crate) fn foreign_to(
+    format: &Format,
+    locale: Option<&Locale>,
+    null_date: i64,
+) -> Option<String> {
     format.locale.as_ref()?;
     let sample = CellValue::Number(1234.5678);
     let shown = format.render_in(&sample, null_date, locale);
@@ -88,64 +92,36 @@ pub struct Normalized {
     pub recalc: Option<crate::Recalc>,
 }
 
-impl crate::App {
-    /// Spell every number one way, as one undo step: the document's locale set to `to` when
-    /// given, every format whose own locale spells numbers differently given the document's, and
-    /// every text cell `number-as-text` reports made the number it is. Ambiguous text is listed,
-    /// never guessed.
-    ///
-    /// # Errors
-    /// Only what recalculating can return.
-    pub fn normalize_locale(
-        &self,
-        to: Option<Option<Locale>>,
-        recalc: crate::RecalcMode,
-    ) -> crate::Result<Normalized> {
-        use crate::action::Action;
-        self.mutate(|state| {
-            let doc = &state.doc;
-            let locale = to.clone().unwrap_or_else(|| doc.locale.clone());
-            let mut edits = Vec::new();
-            if locale != doc.locale {
-                edits.push(Action::SetLocale {
-                    locale: locale.clone(),
-                });
-            }
-            let mut done = Normalized::default();
-            for (index, sheet) in doc.sheets.iter().enumerate() {
-                for (pos, format) in sheet.formats() {
-                    if foreign_to(format, locale.as_ref(), doc.null_date).is_some() {
-                        let format = format.clone().in_locale(locale.clone());
-                        edits.push(Action::SetFormat {
-                            sheet: index,
-                            pos,
-                            format: Some(Box::new(format)),
-                        });
-                        done.formats += 1;
-                    }
-                }
-                for found in crate::lint::misplaced(sheet, locale.as_ref()) {
-                    if let Spelled::Ambiguous(_) = found.spelled {
-                        let at = crate::a1::format(Some(&sheet.name), found.pos);
-                        done.ambiguous.push(at);
-                        continue;
-                    }
-                    edits.push(Action::SetFormula {
-                        sheet: index,
-                        pos: found.pos,
-                        formula: None,
-                        value: CellValue::Number(found.value),
-                    });
-                    done.converted += 1;
-                }
-            }
-            if edits.is_empty() {
-                return Ok(done);
-            }
-            done.changed = true;
-            done.recalc = crate::commit(state, 0, edits, recalc)?;
-            Ok(done)
-        })
+impl Normalized {
+    /// What every client says after it: how many formats and text cells changed, under `locale`
+    /// (the document's, afterwards), and the ambiguous cells left alone.
+    #[must_use]
+    pub fn sentence(&self, locale: Option<&Locale>) -> String {
+        if !self.changed && self.ambiguous.is_empty() {
+            return "Every number is already spelled one way.".to_owned();
+        }
+        let formats = match self.formats {
+            1 => "1 cell now formats numbers".to_owned(),
+            n => format!("{n} cells now format numbers"),
+        };
+        let converted = match self.converted {
+            1 => "1 cell of text is a number now".to_owned(),
+            n => format!("{n} cells of text are numbers now"),
+        };
+        let spelling = locale.map_or_else(
+            || "with no locale".to_owned(),
+            |l| format!("as {} writes them", l.tag()),
+        );
+        let left = match self.ambiguous.as_slice() {
+            [] => String::new(),
+            [one] => format!(" {one} is left as text: only you can say which number it means."),
+            many => format!(
+                " {} cells such as {} are left as text: only you can say which number they mean.",
+                many.len(),
+                many[0]
+            ),
+        };
+        format!("{formats} {spelling}; {converted}.{left}")
     }
 }
 
@@ -224,6 +200,26 @@ mod tests {
             .collect();
         assert_eq!(before, after);
         assert_eq!(app.value_text(0, at(0, 1)).unwrap(), "1.234,50");
+    }
+
+    #[test]
+    fn the_sentence_counts_and_names_what_is_left() {
+        let done = Normalized {
+            formats: 1,
+            converted: 3,
+            ambiguous: vec!["Sheet1.A4".to_owned()],
+            changed: true,
+            recalc: None,
+        };
+        assert_eq!(
+            done.sentence(de().as_ref()),
+            "1 cell now formats numbers as de-DE writes them; 3 cells of text are numbers now. \
+             Sheet1.A4 is left as text: only you can say which number it means."
+        );
+        assert_eq!(
+            Normalized::default().sentence(None),
+            "Every number is already spelled one way."
+        );
     }
 
     /// `to` sets the document's locale first, and everything follows that one.

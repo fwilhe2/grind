@@ -155,6 +155,8 @@ pub enum Command {
     ScratchCalculator,
     /// The locale the document speaks in, asked for — Format ▸ Document Locale….
     DocumentLocale,
+    /// Every number spelled the document's way, one undo step — Format ▸ Normalize Number Locale.
+    NormalizeLocale,
     /// A conditional-format rule over the selection — Format ▸ Conditional Formatting ▸ Add
     /// Rule…: the condition asked for, then the look, and `grind_sheet::rule::add_from_input`,
     /// the call every shell's rule editor makes (`doc/conditional-format.md` §4).
@@ -410,6 +412,7 @@ impl Command {
             Command::Evaluate,
             Command::ScratchCalculator,
             Command::DocumentLocale,
+            Command::NormalizeLocale,
             Command::AddRule,
             Command::RemoveRule,
             Command::ShowFormulas,
@@ -572,6 +575,7 @@ impl Command {
             | Command::Evaluate
             | Command::ScratchCalculator
             | Command::DocumentLocale
+            | Command::NormalizeLocale
             | Command::AddRule
             | Command::RemoveRule
             | Command::ShowFormulas
@@ -920,6 +924,7 @@ static NUMBER: Menu = Menu {
         command("Pound Sterling (£)", None, Command::Currency(2)),
         Item::Separator,
         command("Document Locale…", None, Command::DocumentLocale),
+        command("Normalize Number Locale", None, Command::NormalizeLocale),
     ],
 };
 

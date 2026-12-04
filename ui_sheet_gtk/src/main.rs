@@ -1813,6 +1813,17 @@ impl Ui {
         }
     }
 
+    /// *Normalize Number Locale*: every number spelled the document's way, as one undo step.
+    fn normalize_locale(self: &Rc<Self>) {
+        match self
+            .app
+            .normalize_locale(None, grind_sheet::RecalcMode::Document)
+        {
+            Ok(done) => self.toast(&done.sentence(self.app.locale().as_ref())),
+            Err(error) => self.toast(&error.to_string()),
+        }
+    }
+
     /// The function list: every function with its plain-English name and what it does — `grind
     /// sheet functions --long`'s columns from the same catalog — searchable; picking one starts
     /// an edit in the active cell seeded `=NAME(`.
@@ -2818,6 +2829,13 @@ fn actions() -> Vec<Verb> {
             "Document",
             Ui::formulas_to_values,
         ),
+        verb(
+            "normalize-locale",
+            &[],
+            "Normalize Number Locale",
+            "Document",
+            Ui::normalize_locale,
+        ),
         verb("functions", &[], "Functions…", "Document", |ui| {
             ui.explore_functions();
         }),
@@ -3074,6 +3092,10 @@ fn primary_menu() -> gio::Menu {
     document.append(Some("Find and Replace…"), Some("win.find-replace"));
     document.append(Some("Recalculate"), Some("win.recalc"));
     document.append(Some("Check the Document"), Some("win.lint"));
+    document.append(
+        Some("Normalize Number Locale"),
+        Some("win.normalize-locale"),
+    );
     document.append(Some("Find a Calculation…"), Some("win.calculations"));
     document.append(Some("Names…"), Some("win.names"));
     document.append(Some("Scratch Calculator"), Some("win.tape"));

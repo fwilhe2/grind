@@ -1108,6 +1108,7 @@ impl Ui {
             "edit.evaluate" => self.evaluate(),
             "edit.explain" => self.explain(),
             "doc.locale" => self.document_locale(),
+            "doc.normalize-locale" => self.normalize_locale(),
             "chart.insert" => self.insert_chart(None),
             "chart.insert-bar" => self.insert_chart(Some(ChartKind::Bar)),
             "chart.insert-line" => self.insert_chart(Some(ChartKind::Line)),
@@ -2485,6 +2486,20 @@ impl Ui {
             }),
             Err(_) => self.set_message(format!("“{}” is not a locale — try de-DE", typed.trim())),
         }
+    }
+
+    /// *Normalize number locale* — every number spelled the document's way, one undo step
+    /// (`App::normalize_locale`, `grind sheet normalize-locale`'s call).
+    fn normalize_locale(&self) {
+        self.set_message(
+            match self
+                .app
+                .normalize_locale(None, grind_sheet::RecalcMode::Document)
+            {
+                Ok(done) => done.sentence(self.app.locale().as_ref()),
+                Err(error) => error.to_string(),
+            },
+        );
     }
 
     /// *Explain this formula in words* — the active cell's formula unfolded, a call a line,

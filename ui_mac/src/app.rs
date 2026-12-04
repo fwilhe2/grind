@@ -282,6 +282,7 @@ impl Delegate {
             | Command::DeleteCols
             | Command::Calculations
             | Command::DocumentLocale
+            | Command::NormalizeLocale
             | Command::AddRule
             | Command::RemoveRule
             | Command::ExportCsv

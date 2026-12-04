@@ -441,6 +441,13 @@ pub const SHEET: &[Command] = &[
     cmd("chart.delete", "Delete the chart", "Charts", "", false),
     cmd("doc.locale", "Document locale…", "Document", "", false),
     cmd(
+        "doc.normalize-locale",
+        "Normalize number locale",
+        "Document",
+        "",
+        false,
+    ),
+    cmd(
         "edit.fill-across",
         "Fill the selection from its first cell",
         "Edit",

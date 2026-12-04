@@ -335,6 +335,13 @@ impl Pane {
                     return;
                 }
             }
+            Command::NormalizeLocale => self
+                .app
+                .normalize_locale(None, grind_sheet::RecalcMode::Document)
+                .map(|done| {
+                    let sentence = done.sentence(self.app.locale().as_ref());
+                    prompt::tell(mtm, "Normalize Number Locale", &sentence);
+                }),
             // On: asked what to search for, listed in the sidebar. On already: off.
             Command::Calculations => {
                 if self.calculations.borrow().is_some() {

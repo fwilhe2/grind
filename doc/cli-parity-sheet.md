@@ -121,6 +121,11 @@ stops ratcheting.
   nothing to undo. Document-level, like a name, and one undo entry: every number with no format,
   or with one that names no locale of its own, is spelled the new way at once, and a number
   typed afterwards is read the new way (`doc/ods-format.md` §5.2)
+- `normalize_locale` — `grind sheet normalize-locale <file> [--to <tag>|none] [--recalc]`: every
+  format whose own locale spells numbers otherwise follows the document's, and every text cell
+  `grind lint` reports as `number-as-text` becomes its number, in one undo entry; the ambiguous
+  cells go to stderr, listed and left alone. Every window's *Normalize Number Locale* is the same
+  call with no `--to`
 - `add_sheet` — `grind sheet add [<name>]`
 - `fresh_sheet_name` — `grind sheet add` with no name, which is the name every window's Add Sheet
   offers: the first `SheetN` no sheet already has, compared without regard to case

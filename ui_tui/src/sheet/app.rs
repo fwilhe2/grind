@@ -1546,6 +1546,7 @@ impl App {
             "rule!" => self.cmd_unrule(""),
             _ if let Some(rest) = cmd.strip_prefix("rule ") => self.cmd_rule(rest.trim()),
             _ if let Some(rest) = cmd.strip_prefix("rule! ") => self.cmd_unrule(rest.trim()),
+            "normalize-locale" => self.cmd_normalize_locale(),
             "locale" => self.cmd_locale(None),
             _ if let Some(rest) = cmd.strip_prefix("locale ") => self.cmd_locale(Some(rest.trim())),
             "chart" | "chart new" => self.cmd_chart(""),
@@ -2097,6 +2098,18 @@ impl App {
             }
             Err(_) => self.status = format!("not a locale: {tag} (a tag such as de-DE)"),
         }
+    }
+
+    /// `:normalize-locale` — every number spelled the document's way, one undo step
+    /// (`App::normalize_locale`, `grind sheet normalize-locale`'s call).
+    fn cmd_normalize_locale(&mut self) {
+        self.status = match self
+            .core
+            .normalize_locale(None, grind_sheet::RecalcMode::Document)
+        {
+            Ok(done) => done.sentence(self.core.locale().as_ref()),
+            Err(e) => e.to_string(),
+        };
     }
 
     /// `:explain` — the active cell's formula unfolded in plain words, one call a row, in a

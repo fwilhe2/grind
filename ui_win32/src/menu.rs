@@ -137,6 +137,9 @@ pub enum Command {
     /// The document's own locale, asked for as a tag (`de-DE`) — how it spells its numbers
     /// (`App::set_locale`, `grind sheet locale`'s call).
     DocumentLocale,
+    /// Every number spelled the document's way, one undo step (`App::normalize_locale`, `grind
+    /// sheet normalize-locale`'s call).
+    NormalizeLocale,
     /// Every formula in the document in a list, filtered by a word, each a jump to its cell
     /// (`App::calculations`, the GNOME window's *Find a Calculation*).
     FindCalculation,
@@ -432,6 +435,7 @@ impl Command {
         Command::InlineName,
         Command::DeleteName,
         Command::DocumentLocale,
+        Command::NormalizeLocale,
         Command::FindCalculation,
         Command::ScratchCalculator,
         Command::Evaluate,
@@ -915,6 +919,10 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::DocumentLocale,
                 label: "Docu&ment Locale…",
+            },
+            Item::Verb {
+                command: Command::NormalizeLocale,
+                label: "&Normalize Number Locale",
             },
             Item::Separator,
             Item::Verb {
@@ -1475,6 +1483,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::InlineName
         | Command::DeleteName
         | Command::DocumentLocale
+        | Command::NormalizeLocale
         | Command::FindCalculation
         | Command::ScratchCalculator
         | Command::Evaluate
@@ -1979,6 +1988,8 @@ mod tests {
             Command::InlineName,
             Command::DeleteName,
             Command::DocumentLocale,
+            Command::NormalizeLocale,
+            Command::NormalizeLocale,
             Command::FindCalculation,
             Command::ScratchCalculator,
             Command::Evaluate,

@@ -28,7 +28,7 @@ lands, and the release workflow publishes the section as it stands.
   decimals take a point), and text such as `1.234` that could be a thousand times more or less.
   `grind sheet normalize-locale` puts it right in one undo step: formats follow the document's
   locale (or the one `--to` gives it), numbers stored as text become numbers, and the
-  ambiguous ones are listed for you to decide.
+  ambiguous ones are listed for you to decide. Every window has it as *Normalize Number Locale*.
 - On Windows and macOS a new spreadsheet starts in the locale of your Region settings, as it
   does on Linux, unless `grind locale` or `GRIND_LOCALE` says otherwise.
 

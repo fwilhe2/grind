@@ -4062,6 +4062,7 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::InlineName => inline_name(hwnd),
         Command::DeleteName => delete_name(hwnd),
         Command::DocumentLocale => document_locale(hwnd),
+        Command::NormalizeLocale => normalize_locale(hwnd),
         Command::FindCalculation => find_calculation(hwnd),
         Command::ScratchCalculator => scratch_calculator(hwnd),
         Command::Evaluate => evaluate(hwnd),
@@ -4817,6 +4818,20 @@ fn document_locale(hwnd: HWND) {
                 Err(error) => error.to_string(),
             },
             Err(_) => format!("“{}” is not a locale — try de-DE.", typed.trim()),
+        }));
+    });
+    refresh(hwnd);
+}
+
+/// *Normalize Number Locale* — every number spelled the document's way, one undo step.
+fn normalize_locale(hwnd: HWND) {
+    with_sheet(hwnd, |state| {
+        let done = state
+            .app
+            .normalize_locale(None, grind_sheet::RecalcMode::Document);
+        state.say(Some(match done {
+            Ok(done) => done.sentence(state.app.locale().as_ref()),
+            Err(error) => error.to_string(),
         }));
     });
     refresh(hwnd);
@@ -6924,6 +6939,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::InlineName
         | Command::DeleteName
         | Command::DocumentLocale
+        | Command::NormalizeLocale
         | Command::FindCalculation
         | Command::ScratchCalculator
         | Command::Evaluate
@@ -7957,6 +7973,7 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::InlineName
         | Command::DeleteName
         | Command::DocumentLocale
+        | Command::NormalizeLocale
         | Command::FindCalculation
         | Command::ScratchCalculator
         | Command::Evaluate
