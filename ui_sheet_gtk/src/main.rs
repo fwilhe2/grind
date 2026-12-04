@@ -629,6 +629,31 @@ impl Ui {
         ));
         self.window.add_action(&shown);
 
+        // Fitting on opening: the person's setting, like spelling. Turned on, it fits what is open
+        // now as well; turned off, the document's own sizes come back. Neither writes the file.
+        let fit = gio::SimpleAction::new_stateful(
+            "fit-on-open",
+            None,
+            &grind_sheet::fit::on_open().to_variant(),
+        );
+        fit.connect_activate(glib::clone!(
+            #[strong(rename_to = ui)]
+            self,
+            move |action, _| {
+                let on = !grind_sheet::fit::on_open();
+                if let Err(error) = grind_sheet::fit::remember_on_open(on) {
+                    return ui.toast(&format!("Could not remember it: {error}"));
+                }
+                action.set_state(&on.to_variant());
+                if on {
+                    ui.grid.show_fit();
+                } else {
+                    ui.grid.hide_fit();
+                }
+            }
+        ));
+        self.window.add_action(&fit);
+
         // Spelling: one toggle, Shift+F7 as in every office suite, and a language choice beside
         // it. Both write the person's remembered setting, not the document — no undo entry, no
         // dirty flag — and apply to every spreadsheet window from then on, so *off* stays off.
@@ -783,6 +808,19 @@ impl Ui {
         // Undo, redo and a load all change the cell under an unmoved selection, which is
         // what the format strip is showing.
         self.strip.refresh();
+    }
+
+    /// Write the sizes Fit on Open shows, one undo step per sheet.
+    fn keep_fit(&self) {
+        let sheets = 0..self.app.sheet_count();
+        if !sheets.clone().any(|sheet| self.app.shows_fit(sheet)) {
+            return self.toast("No fitted sizes to keep: turn on View ▸ Fit on Open");
+        }
+        for sheet in sheets {
+            if let Err(error) = self.app.keep_fit(sheet) {
+                return self.toast(&format!("Could not keep them: {error}"));
+            }
+        }
     }
 
     fn toast(&self, text: &str) {
@@ -1240,6 +1278,9 @@ impl Ui {
                             *ui.path.borrow_mut() = imported.is_none().then(|| path.clone());
                             *ui.imported.borrow_mut() = None;
                             ui.grid.set_sheet(ui.app.first_shown_sheet());
+                            if grind_sheet::fit::on_open() {
+                                ui.grid.show_fit();
+                            }
                             match imported {
                                 Some(imported) => ui.adopt_import(imported),
                                 None => remember_recent(&path),
@@ -2434,7 +2475,7 @@ struct Verb {
 /// The **readings** — ways of looking at the document (`doc/view-modes.md`, `doc/dsl.md` §6).
 /// Stateful, so `wire` builds them by hand; named here so the View menu, the palette and the
 /// shortcuts window read the list the wiring does. None writes a byte.
-const READINGS: [(&str, &str, &str); 6] = [
+const READINGS: [(&str, &str, &str); 7] = [
     (
         "friendly-formulas",
         "Read Formulas as Sentences",
@@ -2447,6 +2488,7 @@ const READINGS: [(&str, &str, &str); 6] = [
     // Shift+F7 is *Automatic Spell Checking* in LibreOffice, so the key a person already has
     // in their fingers turns it off here too.
     ("spell-check", "Check Spelling", "<Shift>F7"),
+    ("fit-on-open", "Fit on Open", ""),
 ];
 
 /// The one action a menu reaches **with a target** — the Spelling Language submenu's radio
@@ -3080,6 +3122,9 @@ fn actions() -> Vec<Verb> {
         }),
         verb("autofit-all", &[], "Fit Content to Cells", "View", |ui| {
             ui.grid.autofit_all();
+        }),
+        verb("keep-fit", &[], "Keep These Sizes", "View", |ui| {
+            ui.keep_fit();
         }),
         verb("fit-cols", &[], "Fit Column Width", "View", |ui| {
             ui.grid.fit_selection(false);

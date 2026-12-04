@@ -625,6 +625,8 @@ pub fn view_menu_model() -> gio::Menu {
     slot.set_attribute_value("custom", Some(&"zoom".to_variant()));
     sizing.append_item(&slot);
     sizing.append(Some("Fit Content to Cells"), Some("win.autofit-all"));
+    sizing.append(Some("Fit on Open"), Some("win.fit-on-open"));
+    sizing.append(Some("Keep These Sizes"), Some("win.keep-fit"));
     sizing.append(Some("Freeze Rows and Columns"), Some("win.freeze"));
     model.append_section(None, &sizing);
 

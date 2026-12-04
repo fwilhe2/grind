@@ -163,6 +163,34 @@ impl Grid {
         self.imp().autofit_all();
     }
 
+    /// Every sheet fitted on screen and nothing written: the fit on opening (`doc/fit.md`).
+    pub fn show_fit(&self) {
+        let imp = self.imp();
+        let Some(app) = imp.app.borrow().clone() else {
+            return;
+        };
+        let room = imp.room();
+        let metrics = SheetMetrics::of(self);
+        grind_sheet::fit::show_all(&app, |sheet, tracks| {
+            grind_sheet::fit::plan_drawn(&app, sheet, tracks, &metrics, room)
+        });
+        imp.auto_rows.replace(None);
+        self.queue_draw();
+    }
+
+    /// Every sheet back at the document's own sizes.
+    pub fn hide_fit(&self) {
+        let imp = self.imp();
+        let Some(app) = imp.app.borrow().clone() else {
+            return;
+        };
+        for sheet in 0..app.sheet_count() {
+            app.hide_fit(sheet);
+        }
+        imp.auto_rows.replace(None);
+        self.queue_draw();
+    }
+
     /// The selected columns fitted to what they hold (`rows: false`), or the selected rows given
     /// back to their content — the palette's two verbs, the double-click on an edge without
     /// the mouse.
@@ -3279,15 +3307,24 @@ mod imp {
             let Some(app) = self.app.borrow().clone() else {
                 return;
             };
-            let sheet = self.sheet.get();
-            let room = grind_sheet::fit::Room::new(
+            let metrics = SheetMetrics::of(&*self.obj());
+            let plan = grind_sheet::fit::plan_drawn(
+                &app,
+                self.sheet.get(),
+                (cols, rows),
+                &metrics,
+                self.room(),
+            );
+            self.apply_fit(&app, plan);
+        }
+
+        /// This window's measure, for a fit.
+        pub fn room(&self) -> grind_sheet::fit::Room {
+            grind_sheet::fit::Room::new(
                 1.0 / self.metrics.get().px_per_mm,
                 2.0 * PAD + FIT_SLACK,
                 ROW_PAD,
-            );
-            let metrics = SheetMetrics::of(&*self.obj());
-            let plan = grind_sheet::fit::plan_drawn(&app, sheet, (cols, rows), &metrics, room);
-            self.apply_fit(&app, plan);
+            )
         }
 
         /// *Fit Row Height*: every selected row with a height of its own given it back.
