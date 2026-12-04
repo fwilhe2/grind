@@ -1704,3 +1704,74 @@ fn a_cache_rounded_to_ten_digits_is_not_stale() {
     app.open_bytes("cache.fods", xml.as_bytes()).unwrap();
     assert_eq!(app.stale().changed, 1, "only the 0.5 is wrong");
 }
+
+/// Clone Formatting carries a source's style and number format onto a target, repeated across a
+/// larger one, from a single cell at the source's size, onto another sheet too — values untouched,
+/// one undo step.
+#[test]
+fn clone_formatting_repeats_the_source_and_leaves_values_alone() {
+    use grind_sheet::numfmt::{Kind, preset};
+    let app = App::new();
+    let bold = grind_sheet::style::CellStyle {
+        font_weight: Some("bold".into()),
+        ..Default::default()
+    };
+    app.set_style(0, p(0, 0), p(0, 0), Some(bold.clone()))
+        .unwrap();
+    let money = preset(Kind::Currency, 2, true, "€");
+    app.set_format(0, p(0, 1), p(0, 1), Some(money.clone()))
+        .unwrap();
+    app.enter(0, p(3, 0), "42", RecalcMode::No).unwrap();
+    app.set_format(
+        0,
+        p(3, 0),
+        p(3, 0),
+        Some(preset(Kind::Percentage, 0, false, "")),
+    )
+    .unwrap();
+
+    // A1:B1 → A3:D4: the 1×2 source four times.
+    let changed = app
+        .clone_formatting((0, p(0, 0), p(0, 1)), (0, p(2, 0), p(3, 3)))
+        .unwrap();
+    assert_eq!(changed, 8);
+    for row in 2..=3 {
+        for col in [0, 2] {
+            assert_eq!(app.style_at(0, p(row, col)).unwrap().as_ref(), Some(&bold));
+            assert_eq!(app.format_at(0, p(row, col)).unwrap(), None, "{row},{col}");
+        }
+        for col in [1, 3] {
+            assert_eq!(app.style_at(0, p(row, col)).unwrap(), None);
+            assert_eq!(
+                app.format_at(0, p(row, col)).unwrap().as_ref(),
+                Some(&money)
+            );
+        }
+    }
+    assert_eq!(app.input_text(0, p(3, 0)).unwrap(), "42");
+
+    assert!(app.undo());
+    assert_eq!(app.style_at(0, p(2, 0)).unwrap(), None);
+    assert_eq!(
+        app.format_at(0, p(3, 0)).unwrap().map(|f| f.kind),
+        Some(Kind::Percentage)
+    );
+
+    // One cell picked: the source's size from there, on another sheet.
+    let data = app.add_sheet("Data").unwrap();
+    let changed = app
+        .clone_formatting((0, p(0, 0), p(0, 1)), (data, p(5, 5), p(5, 5)))
+        .unwrap();
+    assert_eq!(changed, 2);
+    assert_eq!(app.style_at(data, p(5, 5)).unwrap().as_ref(), Some(&bold));
+    assert_eq!(app.format_at(data, p(5, 6)).unwrap().as_ref(), Some(&money));
+    assert_eq!(app.format_at(data, p(5, 7)).unwrap(), None);
+    // Again: nothing left to change, no undo step.
+    let before = app.can_undo();
+    assert_eq!(
+        app.clone_formatting((0, p(0, 0), p(0, 1)), (data, p(5, 5), p(5, 5)))
+            .unwrap(),
+        0
+    );
+    assert_eq!(app.can_undo(), before);
+}

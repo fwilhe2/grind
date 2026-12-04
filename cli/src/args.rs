@@ -1769,6 +1769,20 @@ pub(crate) enum Command {
         show: bool,
     },
 
+    /// Copy one range's look onto another: cell style and number format, values untouched
+    ///
+    /// `sheet clone-format book.ods A1:B1 A3:D20` gives A3:D20 the bold, colours, borders,
+    /// alignment and number formats of A1:B1, the source repeated across a larger target; a
+    /// one-cell target (D5, Data.D5) takes the source's size from there. What every window's
+    /// Clone Formatting and Paste Formatting do. One undo step.
+    CloneFormat {
+        file: PathBuf,
+        /// The range whose look is copied, e.g. A1:B1 or Data.A1
+        source: String,
+        /// Where it goes, e.g. A3:D20, or one cell to start from
+        target: String,
+    },
+
     /// Set how a cell or range looks
     ///
     /// Replaces the cell's styling rather than adding to it, so `sheet style A1` with no options

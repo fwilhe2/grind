@@ -231,6 +231,7 @@ run style "$book" A1:H1 --bold --background silver --align center --border '0.5p
 run style "$book" A2:A7 --italic --color navy
 run style "$book" H2 --wrap --valign top --size 9pt
 run style "$book" B8 --bold --align right
+run clone-format "$book" B8 C8:E8                           # B8's look across the row, values kept
 
 # A length is ODF's own, in whatever unit it was written — LibreOffice respells them all in
 # centimetres on the way through, which is its business rather than the document's.

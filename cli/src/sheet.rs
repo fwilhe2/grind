@@ -626,6 +626,18 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             finish(&app, cli, file, changed > 0)
         }
 
+        Command::CloneFormat {
+            file,
+            source,
+            target,
+        } => {
+            let app = load(file, cli)?;
+            let source = a1::resolve(&app, &a1::parse(source).say()?).say()?;
+            let target = a1::resolve(&app, &a1::parse(target).say()?).say()?;
+            let changed = app.clone_formatting(source, target).say()?;
+            finish(&app, cli, file, changed > 0)
+        }
+
         Command::NormalizeLocale { file, to, recalc } => {
             let app = load(file, cli)?;
             let to = match to.as_deref() {

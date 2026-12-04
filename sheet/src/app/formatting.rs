@@ -128,6 +128,67 @@ impl App {
         })
     }
 
+    /// *Clone Formatting*: each cell of `target` takes the cell style and number format of the
+    /// cell of `source` at the same offset, the source repeated across a larger target; a one-cell
+    /// target takes the source's size from there. Values, formulas and every other cell stay as
+    /// they are. Each is a `(sheet, start, end)`; one undo step, bounded by
+    /// [`MAX_FORMATTED_CELLS`]. Returns how many cells changed.
+    pub fn clone_formatting(
+        &self,
+        (from, source_start, source_end): (usize, Pos, Pos),
+        (to, start, end): (usize, Pos, Pos),
+    ) -> Result<usize> {
+        let height = source_end.row.saturating_sub(source_start.row) + 1;
+        let width = source_end.col.saturating_sub(source_start.col) + 1;
+        let asked = u64::from(height) * u64::from(width);
+        if asked > MAX_FORMATTED_CELLS {
+            return Err(Error::TooLarge {
+                asked,
+                limit: MAX_FORMATTED_CELLS,
+            });
+        }
+        let end = if start == end {
+            Pos::new(
+                start.row.saturating_add(height - 1),
+                start.col.saturating_add(width - 1),
+            )
+        } else {
+            end
+        };
+        let cells = self.rectangle(start, end)?;
+        self.mutate(|state| {
+            let source = state.doc.sheet(from).ok_or(Error::NoSuchSheet(from))?;
+            let target = state.doc.sheet(to).ok_or(Error::NoSuchSheet(to))?;
+            let mut updates = Vec::new();
+            let mut changed = 0;
+            for pos in cells {
+                let at = Pos::new(
+                    source_start.row + (pos.row - start.row) % height,
+                    source_start.col + (pos.col - start.col) % width,
+                );
+                let (style, format) = (source.style(at), source.format(at));
+                let before = updates.len();
+                if target.style(pos) != style {
+                    updates.push(Action::SetStyle {
+                        sheet: to,
+                        pos,
+                        style: style.cloned().map(Box::new),
+                    });
+                }
+                if target.format(pos) != format {
+                    updates.push(Action::SetFormat {
+                        sheet: to,
+                        pos,
+                        format: format.cloned().map(Box::new),
+                    });
+                }
+                changed += usize::from(updates.len() > before);
+            }
+            self::apply_batch(state, to, updates)?;
+            Ok(changed)
+        })
+    }
+
     /// Set — or with `None`, clear — the width of a run of columns (§5.4), as one undo step,
     /// bounded by [`MAX_TRACK_RUN`]. The width is an ODF length (`"2.5cm"`, `"64pt"`), checked
     /// here: an unparseable one would be a column no renderer draws. `style::mm_length` spells a
