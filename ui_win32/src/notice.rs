@@ -138,6 +138,9 @@ pub fn filled(cells: u64, down: bool) -> String {
     }
 }
 
+/// Paste Formatting with nothing copied.
+pub const FORMAT_FIRST: &str = "Copy Formatting first, from the cells whose look you want.";
+
 /// What Formula to Value did.
 pub fn formulas_dropped(count: usize) -> String {
     match count {

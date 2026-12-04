@@ -391,6 +391,8 @@ struct Sheet {
     /// An anchor and an active cell — presentation state; a range reaches `App` as two positions
     /// when something is done to it.
     selection: Selection,
+    /// The sheet and range Copy Formatting took, whose look Paste Formatting lays down.
+    format_source: Option<(usize, Pos, Pos)>,
     /// What a held mouse button is extending, if anything.
     drag: Option<Drag>,
     /// A header boundary being dragged to size a track: which, where the pointer was and how big
@@ -1422,6 +1424,7 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
         },
         theme,
         selection: Selection::default(),
+        format_source: None,
         drag: None,
         resize: None,
         name_box: HWND::default(),
@@ -4047,6 +4050,8 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::BordersAll => borders(hwnd, true),
         Command::BordersNone => borders(hwnd, false),
         Command::CopyValue => copy_value(hwnd),
+        Command::CopyFormatting => copy_formatting(hwnd),
+        Command::PasteFormatting => paste_formatting(hwnd),
         Command::FormulaToValue => formula_to_value(hwnd),
         Command::HideRows => hide_tracks(hwnd, true, true),
         Command::ShowRows => hide_tracks(hwnd, true, false),
@@ -4550,6 +4555,35 @@ fn copy_value(hwnd: HWND) {
         let text = clip::rect_text(&state.app, state.sheet, start, end, App::value_text, "\r\n");
         clipboard::set_text(hwnd, &text);
     });
+}
+
+/// Edit ▸ Copy Formatting — the selection remembered, for Paste Formatting.
+fn copy_formatting(hwnd: HWND) {
+    with_sheet(hwnd, |state| {
+        let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let (start, end) = grind_sheet::nav::target(state.selection, used);
+        state.format_source = Some((state.sheet, start, end));
+    });
+}
+
+/// Edit ▸ Paste Formatting — the copied cell styles and number formats over the selection,
+/// repeated to fill it; one undo step.
+fn paste_formatting(hwnd: HWND) {
+    with_sheet(hwnd, |state| {
+        let Some(source) = state.format_source else {
+            state.say(Some(notice::FORMAT_FIRST.to_owned()));
+            return;
+        };
+        let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let (start, end) = grind_sheet::nav::target(state.selection, used);
+        if let Err(error) = state
+            .app
+            .clone_formatting(source, (state.sheet, start, end))
+        {
+            state.say(Some(error.to_string()));
+        }
+    });
+    refresh(hwnd);
 }
 
 /// Edit ▸ Formula to Value — every formula in the selection dropped, each cell keeping the value
@@ -6901,6 +6935,8 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::FillDown
         | Command::FillRight
         | Command::CopyValue
+        | Command::CopyFormatting
+        | Command::PasteFormatting
         | Command::FormulaToValue
         | Command::FillAcross
         | Command::MergeCells
@@ -7935,6 +7971,8 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::FillDown
         | Command::FillRight
         | Command::CopyValue
+        | Command::CopyFormatting
+        | Command::PasteFormatting
         | Command::FormulaToValue
         | Command::FillAcross
         | Command::MergeCells

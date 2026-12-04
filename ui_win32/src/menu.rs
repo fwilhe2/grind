@@ -105,6 +105,10 @@ pub enum Command {
     /// Copy the selection as it is *shown* — a formula's formatted result rather than its source
     /// (`App::value_text`), for pasting into something that is not a spreadsheet.
     CopyValue,
+    /// Remember the selection, whose cell styles and number formats Paste Formatting repeats
+    /// (`App::clone_formatting`).
+    CopyFormatting,
+    PasteFormatting,
     /// Replace every formula in the selection with the value it last computed
     /// (`grind_sheet::verbs::formulas_to_values`).
     FormulaToValue,
@@ -420,6 +424,8 @@ impl Command {
         Command::BordersAll,
         Command::BordersNone,
         Command::CopyValue,
+        Command::CopyFormatting,
+        Command::PasteFormatting,
         Command::FormulaToValue,
         Command::HideRows,
         Command::ShowRows,
@@ -758,6 +764,14 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::FormulaToValue,
                 label: "For&mula to Value",
+            },
+            Item::Verb {
+                command: Command::CopyFormatting,
+                label: "Copy Formatt&ing",
+            },
+            Item::Verb {
+                command: Command::PasteFormatting,
+                label: "P&aste Formatting",
             },
             Item::Separator,
             Item::Verb {
@@ -1445,6 +1459,8 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::FillDown
         | Command::FillRight
         | Command::CopyValue
+        | Command::CopyFormatting
+        | Command::PasteFormatting
         | Command::FormulaToValue
         | Command::FillAcross
         | Command::MergeCells
@@ -1949,6 +1965,8 @@ mod tests {
             Command::FillDown,
             Command::FillRight,
             Command::CopyValue,
+            Command::CopyFormatting,
+            Command::PasteFormatting,
             Command::FormulaToValue,
             Command::FillAcross,
             Command::MergeCells,
