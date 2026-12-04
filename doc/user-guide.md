@@ -267,7 +267,7 @@ A document can have several sheets, shown as tabs at the bottom of the window. C
 
 ## **3.10 The document's locale**
 
-Every spreadsheet can state a **locale**, which decides how numbers are written and read. In a German document you type `1.234,50`; in an English one, `1,234.50`. Because the locale is stored in the document, everybody who opens it sees the same numbers. Set it in **Document Settings…** in the main menu, which also shows a sample of how a number will look.
+Every spreadsheet can state a **locale**, which decides how numbers are written and read. In a German document you type `1.234,50`; in an English one, `1,234.50`. Because the locale is stored in the document, everybody who opens it sees the same numbers. Set it in **Document Settings…** in the main menu, which also shows a sample of how a number will look. A new spreadsheet starts in your own locale: the one you set with `grind locale`, or else your system's. A document that already states a locale keeps it.
 
 ## **3.11 Charts**
 
@@ -787,6 +787,7 @@ $ grind sheet import-csv book.ods data.csv
 $ grind sheet export-csv book.ods --delimiter tab
 $ grind sheet format book.ods B2:B9 currency
 $ grind sheet locale book.ods de-DE
+$ grind locale de-DE
 $ grind sheet functions
 ```
 

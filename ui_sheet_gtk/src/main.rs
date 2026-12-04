@@ -3201,13 +3201,11 @@ fn remember_recent(path: &Path) {
 }
 
 /// An empty document as bytes — what *New* opens and a window started without a file shows. It
-/// states a locale: `$GRIND_LOCALE` or the config file's, else the desktop's (`LC_ALL`,
-/// `LC_NUMERIC`, `LANG`), so a spreadsheet begun on a German desktop spells `1234,5`
-/// (`doc/ods-format.md` §5.2). `sheet new` states none unless told: a script's output should not
-/// depend on whose shell ran it.
+/// states the environment's locale, so a spreadsheet begun on a German desktop spells `1234,5`
+/// (`doc/ods-format.md` §5.2).
 fn fresh_document() -> Vec<u8> {
     let doc = grind_sheet::Document {
-        locale: grind_sheet::locale::from_environment().or_else(grind_sheet::locale::from_desktop),
+        locale: grind_sheet::locale::from_environment(),
         ..Default::default()
     };
     grind_sheet::write_bytes(&doc, Form::Flat).expect("an empty document always writes")

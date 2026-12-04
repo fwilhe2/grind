@@ -19,6 +19,9 @@
 
 set -euo pipefail
 
+# Numbers are spelled en-US on every machine, whatever its LANG or `grind locale` say.
+export GRIND_LOCALE=en-US
+
 GRIND=${GRIND:-grind}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 

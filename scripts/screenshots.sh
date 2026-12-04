@@ -64,14 +64,14 @@ find_bin() {
 }
 
 # A remembered spelling language or locale lives in grind's config directory; an empty one keeps
-# them out of the pictures.
+# them out of the pictures, and GRIND_LOCALE=none keeps the machine's LANG out too.
 if [ "$platform" = windows ]; then
     XDG_CONFIG_HOME=$(cygpath -w "$work/config")
 else
     XDG_CONFIG_HOME="$work/config"
 fi
 export XDG_CONFIG_HOME
-unset GRIND_LOCALE
+export GRIND_LOCALE=none
 
 GRIND=${GRIND:-$(find_bin grind)}
 sheet() { "$GRIND" sheet "$@" >/dev/null; }

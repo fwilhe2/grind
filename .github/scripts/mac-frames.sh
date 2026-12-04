@@ -46,6 +46,8 @@
 # associative arrays.
 
 set -euo pipefail
+# The runner's LANG would otherwise give new documents a locale the frames were not taken in.
+export GRIND_LOCALE=none
 
 mac="$1"
 grind="$2"

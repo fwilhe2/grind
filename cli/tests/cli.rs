@@ -43,10 +43,10 @@ impl Drop for Sandbox {
 fn grind(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_grind"))
         .args(args)
-        // A developer's own `~/.config/grind/locale` must not leak into a test that
-        // asserts specific separators — every test spawns through here, so this is the
-        // one place that needs to say so.
-        .env_remove("GRIND_LOCALE")
+        // A developer's own `grind locale` or LANG must not leak into a test that asserts
+        // specific separators — every test spawns through here, so this is the one place
+        // that needs to say so.
+        .env("GRIND_LOCALE", "none")
         .env_remove("XDG_CONFIG_HOME")
         .env_remove("HOME")
         .output()
@@ -253,6 +253,7 @@ fn display_syntax_is_read_when_asked_for() {
     );
     let pasted = Command::new(env!("CARGO_BIN_EXE_grind"))
         .args(["sheet", "paste", &path, "D1", "-", "--display"])
+        .env("GRIND_LOCALE", "none")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::null())
         .spawn()
@@ -355,7 +356,7 @@ fn every_command_in_the_guide_runs() {
             .args(["-c", command])
             .current_dir(&dir.0)
             .env("PATH", &path)
-            .env_remove("GRIND_LOCALE")
+            .env("GRIND_LOCALE", "none")
             .env_remove("XDG_CONFIG_HOME")
             .env_remove("HOME")
             .output()
@@ -1358,6 +1359,51 @@ fn the_built_in_grammar_checker_answers_from_the_command_line() {
     assert!(after.trim().is_empty(), "{after}");
     let view = succeeds(grind(&["text", "view", &s(&fodt)]), &["text", "view"]);
     assert!(view.contains("I saw the cat."), "{view}");
+}
+
+/// `grind locale` remembers a locale for new documents, between `GRIND_LOCALE` and the system's.
+#[test]
+fn the_remembered_locale_outranks_lang_and_gives_way_to_grind_locale() {
+    let home = Sandbox::new("locale-setting");
+    let run = |args: &[&str], env: &[(&str, &str)]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_grind"));
+        command
+            .args(args)
+            .env("XDG_CONFIG_HOME", home.path("config"))
+            .env_remove("GRIND_LOCALE")
+            .env_remove("LC_ALL")
+            .env_remove("LC_NUMERIC")
+            .env_remove("LANG");
+        for (name, value) in env {
+            command.env(name, value);
+        }
+        let output = command.output().expect("the binary runs");
+        assert!(output.status.success(), "{args:?}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let german = [("LANG", "de_DE.UTF-8")];
+    assert_eq!(run(&["locale"], &[]), "none\t1,234.5\tdefault\n");
+    assert_eq!(run(&["locale"], &german), "de-DE\t1.234,5\tLANG\n");
+
+    let book = home.path("book.fods");
+    let book = book.to_str().unwrap();
+    run(&["sheet", "new", book], &german);
+    assert!(run(&["sheet", "locale", book], &[]).starts_with("de-DE"));
+
+    run(&["locale", "fr-FR"], &[]);
+    assert!(run(&["locale"], &german).starts_with("fr-FR\t"));
+    assert!(
+        run(&["locale"], &[("GRIND_LOCALE", "none")]).starts_with("none\t1,234.5\tGRIND_LOCALE")
+    );
+    run(&["sheet", "new", book, "--force"], &german);
+    assert!(run(&["sheet", "locale", book], &[]).starts_with("fr-FR"));
+
+    run(&["locale", "none"], &[]);
+    run(&["sheet", "new", book, "--force"], &german);
+    assert!(run(&["sheet", "locale", book], &[]).starts_with("none"));
+
+    run(&["locale", "--clear"], &[]);
+    assert_eq!(run(&["locale"], &german), "de-DE\t1.234,5\tLANG\n");
 }
 
 /// `grind grammar` remembers the style rules and the rules ignored, and `grind text grammar`
@@ -2970,6 +3016,7 @@ fn calc_evaluates_lines_and_saves_them_as_a_spreadsheet() {
 
     let mut child = Command::new(env!("CARGO_BIN_EXE_grind"))
         .arg("calc")
+        .env("GRIND_LOCALE", "none")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .spawn()

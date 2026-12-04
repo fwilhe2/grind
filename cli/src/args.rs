@@ -101,7 +101,10 @@ Writing a script:
         decide what it is by reading it.\n\n\
         Each invocation loads the file, applies one command and writes it back. Pass \
         --session to carry undo history across invocations; without it every command starts \
-        with empty history.",
+        with empty history.\n\n\
+        Numbers in a new document, format or CSV import follow --locale, else $GRIND_LOCALE, \
+        else `grind locale`, else the system's (LANG). A script that must write the same file \
+        on every machine sets GRIND_LOCALE first: en-US, de-DE, or none.",
     after_long_help = "\
 Exit status:
   0  done
@@ -427,7 +430,8 @@ pub(crate) enum Top {
     Calc {
         /// The lines, in order
         lines: Vec<String>,
-        /// How numbers are written, e.g. de-DE for 1.234,5
+        /// How numbers are written, e.g. de-DE for 1.234,5. Defaults to $GRIND_LOCALE, then
+        /// `grind locale`, then the system's (LANG)
         #[arg(long, value_parser = crate::sheet::locale)]
         locale: Option<grind_sheet::locale::Locale>,
         /// Start from a tape saved with --save; the lines given are added after it, and its
@@ -507,6 +511,22 @@ pub(crate) enum Top {
         /// Remove this word
         #[arg(long)]
         remove: Option<String>,
+    },
+
+    /// Print or set the locale your new documents spell numbers in
+    ///
+    /// `grind locale de-DE` makes every new spreadsheet, number format, CSV import and `grind
+    /// calc` write 1.234,5, in every window too; `none` makes them state no locale, which reads
+    /// 1,234.5. `--clear` forgets it, so the system's (LC_ALL, LC_NUMERIC, LANG) answers again.
+    /// $GRIND_LOCALE outranks it. A document that states its own locale keeps it. With nothing
+    /// given, prints the locale in force and where it comes from.
+    Locale {
+        /// A language and optionally a country, de-DE, fr or pt-BR, or none
+        #[arg(conflicts_with = "clear")]
+        tag: Option<String>,
+        /// Forget the remembered locale
+        #[arg(long)]
+        clear: bool,
     },
 
     /// Print or set whether grammar is checked, and with which rules
@@ -1311,7 +1331,7 @@ pub(crate) enum Command {
         #[arg(long)]
         force: bool,
         /// The document's own locale, e.g. de-DE — how it spells its numbers (`sheet locale`).
-        /// A new document states none unless told
+        /// Defaults to $GRIND_LOCALE, then `grind locale`, then the system's (LANG)
         #[arg(long, value_parser = locale)]
         locale: Option<grind_sheet::locale::Locale>,
     },
@@ -1497,7 +1517,8 @@ pub(crate) enum Command {
     /// Each field arrives through the same typing rule as `set`, with four exceptions that
     /// keep a file's own data: `007` stays text rather than becoming 7, `NaN` and `inf` stay
     /// text, a leading `=` stays text unless you pass --formulas, and numbers are read in
-    /// --locale's convention when you give one.
+    /// --locale's convention, else the document's own, else $GRIND_LOCALE's, `grind locale`'s
+    /// or the system's.
     ///
     /// --dates reads ISO dates and times (2026-03-15, 10:30) as dates and times, and formats
     /// the cells they land in. Only ISO: 15/03/2026 and 03/15/2026 are the same characters
@@ -1722,8 +1743,8 @@ pub(crate) enum Command {
         #[arg(long, default_value = grind_sheet::numfmt::DEFAULT_CURRENCY)]
         symbol: String,
         /// Locale for the decimal and grouping characters, e.g. de-DE. Defaults to the
-        /// document's own (`sheet locale`), then $GRIND_LOCALE, then
-        /// $XDG_CONFIG_HOME/grind/locale, then none.
+        /// document's own (`sheet locale`), then $GRIND_LOCALE, then `grind locale`, then the
+        /// system's (LANG), then none.
         #[arg(long, value_parser = locale)]
         locale: Option<grind_sheet::locale::Locale>,
         /// Print the format of one cell instead of setting one

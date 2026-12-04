@@ -21,6 +21,9 @@
 
 set -euo pipefail
 
+# Numbers are spelled en-US on every machine, whatever its LANG or `grind locale` say.
+export GRIND_LOCALE=en-US
+
 GRIND=${GRIND:-grind}
 # Where this script is, so the generator's source next to it can be found whatever the
 # working directory is.

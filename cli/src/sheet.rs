@@ -63,9 +63,12 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             let app = App::new();
             // Born with its locale rather than given one, so a new document opens with nothing
             // to undo.
+            let locale = locale
+                .clone()
+                .or_else(grind_sheet::locale::from_environment);
             if locale.is_some() {
                 let doc = grind_sheet::Document {
-                    locale: locale.clone(),
+                    locale,
                     ..Default::default()
                 };
                 let bytes = grind_sheet::write_bytes(&doc, grind_sheet::Form::Flat).say()?;
@@ -294,7 +297,10 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             };
             let options = grind_sheet::csv::Import {
                 dialect,
-                locale: locale.clone(),
+                locale: locale
+                    .clone()
+                    .or_else(|| app.locale())
+                    .or_else(grind_sheet::locale::from_environment),
                 text: *text,
                 formulas: *formulas,
                 dates: *dates,

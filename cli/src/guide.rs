@@ -48,6 +48,18 @@ A text document:
   outline (§1); the last two keep finding it after an edit above. `grind text --help` lists
   every command.
 
+Numbers and locale:
+
+  A new document, a new number format, an imported CSV and `grind calc` spell numbers in a
+  locale: --locale when given, else $GRIND_LOCALE, else the one `grind locale` remembers, else
+  the system's (LC_ALL, LC_NUMERIC, LANG), else none — 1,234.5 without one being stated. So
+  a script that should write the same file on every machine sets it first:
+
+    export GRIND_LOCALE=en-US      or de-DE, or none to state no locale at all
+
+  A document that states its own locale keeps it (`grind sheet locale`). A formula always
+  writes a decimal point, whatever the locale: =[.A1]*1.5.
+
 Many changes at once:
 
   Each command rewrites the whole file, so a loop of `set` is slow: `paste` writes a

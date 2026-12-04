@@ -13,7 +13,16 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Breaking changes
 
+- The command line follows your locale as the windows do: a new spreadsheet, a new number format,
+  a CSV import and `grind calc` spell numbers the way `GRIND_LOCALE`, `grind locale` or your
+  system's `LANG` says, where they used to state none. A script that must write the same file on
+  every machine sets `GRIND_LOCALE` first (`en-US`, `de-DE`, or `none`).
+
 ### Changes
+
+- `grind locale de-DE` remembers the locale your new documents spell numbers in, `none` for no
+  locale and `--clear` to follow the system again; with nothing given it says which locale is in
+  force and where it comes from.
 
 - A hidden sheet stays hidden: a spreadsheet opens on its first visible sheet, hidden sheets
   have no tab, and an Excel workbook's hidden sheets come in hidden rather than shown.

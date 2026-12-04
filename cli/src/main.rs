@@ -374,7 +374,9 @@ fn main() -> ExitCode {
     {
         return calc::run(&calc::Options {
             lines,
-            locale: locale.clone(),
+            locale: locale
+                .clone()
+                .or_else(grind_sheet::locale::from_environment),
             open: open.as_deref(),
             save: save.as_deref(),
             force: *force,
@@ -781,6 +783,28 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
                 return Err(format!("{word:?} is not in your dictionary").into());
             }
             text_lines(personal::words())
+        }
+
+        Top::Locale { tag, clear } => {
+            use grind_sheet::locale;
+            if *clear {
+                locale::forget().map_err(|e| e.to_string())?;
+            } else if let Some(tag) = tag {
+                let chosen = if tag.eq_ignore_ascii_case("none") {
+                    None
+                } else {
+                    Some(sheet::locale(tag)?)
+                };
+                locale::remember(chosen.as_ref()).map_err(|e| e.to_string())?;
+            }
+            let (chosen, origin) = locale::explained();
+            let tag = chosen
+                .as_ref()
+                .map_or_else(|| "none".to_owned(), locale::Locale::tag);
+            text_lines(vec![format!(
+                "{tag}\t{}\t{origin}",
+                locale::sample(chosen.as_ref())
+            )])
         }
 
         Top::Grammar {

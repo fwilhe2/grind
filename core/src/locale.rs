@@ -141,19 +141,83 @@ impl Locale {
     }
 }
 
-/// The app's locale when nothing more specific says otherwise: `GRIND_LOCALE`, then the XDG
-/// config file, then none at all — the separators an unmarked format already uses. A CLI flag
-/// or a picker's own entry outranks this; a caller with one of those just skips calling it.
+/// The locale a new document and a new number format take when nothing more specific says:
+/// `$GRIND_LOCALE`, then `grind/locale` in the config directory, then the system's (`LC_ALL`,
+/// `LC_NUMERIC`, `LANG`), else none. `none` in either of the first two stops there, so a script
+/// can pin "no locale" whatever machine runs it. A CLI flag or a picker's own entry outranks this.
 #[must_use]
 pub fn from_environment() -> Option<Locale> {
     from_variables(|name| std::env::var_os(name))
 }
 
+/// [`from_environment`], and which place answered: `GRIND_LOCALE`, the settings file's path, the
+/// system variable, or `default` when none did.
+#[must_use]
+pub fn explained() -> (Option<Locale>, String) {
+    explain(|name| std::env::var_os(name))
+}
+
 /// [`from_environment`] over any set of variables, so a test need not change the process's.
 fn from_variables(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<Locale> {
-    var("GRIND_LOCALE")
-        .and_then(|tag| Locale::parse(tag.to_str()?))
-        .or_else(|| from_config_file(&var))
+    explain(var).0
+}
+
+fn explain(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> (Option<Locale>, String) {
+    if let Some(locale) = var("GRIND_LOCALE").and_then(|tag| stated(tag.to_str()?)) {
+        return (locale, "GRIND_LOCALE".to_owned());
+    }
+    if let Some((locale, path)) = from_config_file(&var) {
+        return (locale, path.display().to_string());
+    }
+    ["LC_ALL", "LC_NUMERIC", "LANG"]
+        .into_iter()
+        .find_map(|name| {
+            let value = var(name).filter(|v| !v.is_empty())?;
+            Some((from_posix(value.to_str()?), name.to_owned()))
+        })
+        .unwrap_or_else(|| (None, "default".to_owned()))
+}
+
+/// Remember `locale` as the default in the settings file, `None` as "no locale". Returns the path.
+///
+/// # Errors
+/// When there is no settings directory, or it cannot be written.
+pub fn remember(locale: Option<&Locale>) -> std::io::Result<std::path::PathBuf> {
+    let base = config_home(|name| std::env::var_os(name)).ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::NotFound, "no settings directory")
+    })?;
+    let path = base.join("grind/locale");
+    std::fs::create_dir_all(base.join("grind"))?;
+    let text = locale.map_or_else(|| "none".to_owned(), Locale::tag);
+    std::fs::write(&path, format!("{text}\n"))?;
+    Ok(path)
+}
+
+/// Forget the remembered default, so the system's answers again.
+///
+/// # Errors
+/// When a settings file exists and cannot be removed.
+pub fn forget() -> std::io::Result<()> {
+    let Some(base) = config_home(|name| std::env::var_os(name)) else {
+        return Ok(());
+    };
+    for path in [base.join("grind/locale"), base.join("sheet/locale")] {
+        match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// A setting's text as an answer: `Some(None)` for `none`, `None` for nothing usable, which leaves
+/// the question to the next place asked.
+fn stated(text: &str) -> Option<Option<Locale>> {
+    match text.trim() {
+        "" => None,
+        none if none.eq_ignore_ascii_case("none") => Some(None),
+        tag => Locale::parse(tag).map(Some),
+    }
 }
 
 /// A POSIX locale name as the environment spells one — `de_DE.UTF-8`, `sv_SE@euro`, `fr` — as
@@ -167,28 +231,30 @@ pub(crate) fn from_posix(value: &str) -> Option<Locale> {
     }
 }
 
-/// The desktop's locale for numbers: `LC_ALL`, then `LC_NUMERIC`, then `LANG`. What a window gives
-/// a new document (`doc/ods-format.md` §5.2); the CLI states none unless told, so a script's
-/// output does not depend on whose shell ran it.
+/// The desktop's locale for numbers: `LC_ALL`, then `LC_NUMERIC`, then `LANG`.
 #[must_use]
 pub fn from_desktop() -> Option<Locale> {
     ["LC_ALL", "LC_NUMERIC", "LANG"]
         .into_iter()
-        .filter_map(|var| std::env::var(var).ok())
+        .filter_map(std::env::var_os)
         .find(|value| !value.is_empty())
-        .and_then(|value| from_posix(&value))
+        .and_then(|value| from_posix(value.to_str()?))
 }
 
 /// `$XDG_CONFIG_HOME/grind/locale` (or `~/.config/grind/locale`): a bare BCP 47 tag such as
-/// `de-DE`. The old `sheet/locale` path is read when the new one is absent.
+/// `de-DE`, or `none`. The old `sheet/locale` path is read when the new one is absent.
 ///
 /// ponytail: drop that fallback once there has been a release under the new name.
-fn from_config_file(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<Locale> {
+fn from_config_file(
+    var: impl Fn(&str) -> Option<std::ffi::OsString>,
+) -> Option<(Option<Locale>, std::path::PathBuf)> {
     let base = config_home(&var)?;
-    let tag = std::fs::read_to_string(base.join("grind/locale"))
-        .or_else(|_| std::fs::read_to_string(base.join("sheet/locale")))
-        .ok()?;
-    Locale::parse(tag.trim())
+    [base.join("grind/locale"), base.join("sheet/locale")]
+        .into_iter()
+        .find_map(|path| {
+            let text = std::fs::read_to_string(&path).ok()?;
+            Some((stated(&text)?, path))
+        })
 }
 
 /// Where a person's settings live — `$XDG_CONFIG_HOME`, `~/.config`, or `%APPDATA%` on Windows —
@@ -298,6 +364,58 @@ mod tests {
             _ => None,
         };
         assert_eq!(from_variables(with), Locale::parse("de-DE"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    fn vars(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<std::ffi::OsString> {
+        let pairs: Vec<(String, String)> = pairs
+            .iter()
+            .map(|(n, v)| ((*n).to_owned(), (*v).to_owned()))
+            .collect();
+        move |name| pairs.iter().find(|(n, _)| n == name).map(|(_, v)| v.into())
+    }
+
+    #[test]
+    fn the_system_locale_comes_last_and_c_is_none() {
+        assert_eq!(
+            from_variables(vars(&[("LANG", "de_DE.UTF-8")])),
+            Locale::parse("de-DE")
+        );
+        // POSIX order: LC_ALL over LC_NUMERIC over LANG.
+        let all = [
+            ("LANG", "en_US.UTF-8"),
+            ("LC_NUMERIC", "fr_FR.UTF-8"),
+            ("LC_ALL", "sv_SE.UTF-8"),
+        ];
+        assert_eq!(from_variables(vars(&all)), Locale::parse("sv-SE"));
+        assert_eq!(from_variables(vars(&all[..2])), Locale::parse("fr-FR"));
+        // A distroless image: nothing, or C, is no locale at all.
+        assert_eq!(from_variables(vars(&[])), None);
+        assert_eq!(from_variables(vars(&[("LANG", "C.UTF-8")])), None);
+        // The setting outranks the system.
+        let both = [("GRIND_LOCALE", "it-IT"), ("LANG", "de_DE.UTF-8")];
+        assert_eq!(from_variables(vars(&both)), Locale::parse("it-IT"));
+    }
+
+    #[test]
+    fn none_pins_no_locale_whatever_the_system_says() {
+        let pinned = [("GRIND_LOCALE", "none"), ("LANG", "de_DE.UTF-8")];
+        assert_eq!(from_variables(vars(&pinned)), None);
+        // An empty or unreadable setting asks the next place instead.
+        let empty = [("GRIND_LOCALE", ""), ("LANG", "de_DE.UTF-8")];
+        assert_eq!(from_variables(vars(&empty)), Locale::parse("de-DE"));
+        let junk = [("GRIND_LOCALE", "1,5"), ("LANG", "de_DE.UTF-8")];
+        assert_eq!(from_variables(vars(&junk)), Locale::parse("de-DE"));
+
+        let dir = std::env::temp_dir().join(format!("grind-locale-none-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("grind")).unwrap();
+        std::fs::write(dir.join("grind/locale"), "none\n").unwrap();
+        let config = dir.to_str().unwrap().to_owned();
+        let file = [
+            ("XDG_CONFIG_HOME", config.as_str()),
+            ("LANG", "de_DE.UTF-8"),
+        ];
+        assert_eq!(from_variables(vars(&file)), None);
         std::fs::remove_dir_all(&dir).ok();
     }
 

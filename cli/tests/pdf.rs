@@ -11,7 +11,7 @@ use std::process::{Command, Output};
 fn grind(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_grind"))
         .args(args)
-        .env_remove("GRIND_LOCALE")
+        .env("GRIND_LOCALE", "none")
         .env_remove("XDG_CONFIG_HOME")
         .env_remove("HOME")
         .output()

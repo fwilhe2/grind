@@ -726,8 +726,9 @@ does to a number (`1.234.567,89 · 1234,5`, rendered by the core). It applies th
 changes, as one undo step, and the grid behind it follows at once: every number with no format,
 and every format that names no locale of its own, is spelled the new way, and a number typed
 afterwards is read that way too. A **new** document — *New*, or a window started with no file —
-states the desktop's locale (`$GRIND_LOCALE`, the config file, then `LC_ALL`/`LC_NUMERIC`/`LANG`),
-where `grind sheet new` states none unless told. The number popover's *Locale* is a dropdown now,
+states the environment's locale (`$GRIND_LOCALE`, then `grind locale`'s file, then
+`LC_ALL`/`LC_NUMERIC`/`LANG`), as `grind sheet new` does; `none` in either of the first two pins no
+locale. The number popover's *Locale* is a dropdown now,
 first row *Document — German (Germany)*, then every locale this build renders correctly by name
 (`locale::KNOWN`); a format made in a document carries the locale explicitly, so LibreOffice
 shows it the same on any machine. Above the popover's settings is a **live sample** — the active

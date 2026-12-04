@@ -29,6 +29,7 @@ impl Server {
         let mut child = Command::new(env!("CARGO_BIN_EXE_grind"))
             .arg("lsp")
             // Spelling follows the person's remembered setting; a test follows nobody's.
+            .env("GRIND_LOCALE", "none")
             .env_remove("XDG_CONFIG_HOME")
             .env_remove("HOME")
             .stdin(Stdio::piped())
