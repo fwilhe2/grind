@@ -14,8 +14,6 @@ const KNOWN: &[(&str, &str)] = &[
     // `#.##0,00` is an English-syntax code, as every .xlsx code is: a decimal point, then a
     // thousands comma among the decimals. The expected texts read it as a German code.
     ("TC-02", "en de"),
-    // `0.00E+00`: a scientific format has no `Part` yet, so the value shows as a plain number.
-    ("TC-16", "en de"),
     // The case asks for English in one cell; a document has one locale, and here it is German.
     ("TC-18", "de"),
 ];

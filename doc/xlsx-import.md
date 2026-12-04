@@ -566,7 +566,7 @@ questions — *is this a date?* (X1's) and *what does it display?* — so the tw
 - **What no `Part` can spell is named and counted, never approximated.**
   `numfmt::Unspellable` is the vocabulary, `Report::formats_lost` counts it per cell, and one
   question splits it in two: *would losing this piece misstate the number?* A fraction, an
-  exponent, an elapsed hour count, a ×1000 display factor and a `General` section beside others
+  exponent beside grouping, an elapsed hour count, a ×1000 display factor and a `General` section beside others
   all would, so the cell loses its **whole** format and shows its plain value — `3.75` is a
   better answer than `4`. A fill character, a blank-width pad, a colour, the one-letter month
   and meridiem markers and a format's LCID would not, so the format is carried without them.

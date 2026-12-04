@@ -25,6 +25,9 @@ lands, and the release workflow publishes the section as it stands.
   title or note that can run on into empty cells, nor all of one far longer than the rest of its
   column. A title on a coloured band keeps the band under it, an empty column keeps its width,
   and a row keeps its height unless that cuts its wrapped text or leaves two lines spare.
+- Scientific number formats show as they do in LibreOffice and Excel: `1.23E-05`, and `12.3E-6`
+  for an exponent in steps of three. They are read from ODF files and Excel workbooks, where
+  they used to show the plain number, and saved back.
 - View ▸ Fit on Open (`grind sheet fit-on-open on`) opens every spreadsheet fitted, on screen
   only: the file keeps its own sizes and is not marked changed, Keep These Sizes writes them, and
   turning it off shows the file's own again. Off unless you turn it on.

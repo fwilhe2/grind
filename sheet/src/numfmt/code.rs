@@ -641,10 +641,33 @@ fn number(chars: &[char], from: usize, out: &mut Section) -> usize {
     if trailing_commas > 0 && display_factor.is_none() {
         out.lost.insert(Unspellable::Scaling);
     }
-    // An exponent or a solidus turns the whole run into a part this model does not have.
+    // An exponent makes the run a mantissa: `0.00E+00`, or `##0.0E+0` whose exponent moves in
+    // threes, one step per placeholder before the point (`doc/ods-format.md` §5.2). Grouping or
+    // a factor beside one is a shape LibreOffice does not draw consistently.
     let next = chars.get(i).map(char::to_ascii_lowercase);
     if next == Some('e') && matches!(chars.get(i + 1), Some('+' | '-')) {
-        out.lost.insert(Unspellable::Scientific);
+        let plus = chars.get(i + 1) == Some(&'+');
+        let exponent = chars[i + 2..]
+            .iter()
+            .take_while(|c| matches!(c, '0' | '#'))
+            .count();
+        match u8::try_from(exponent) {
+            Ok(min_exp @ 1..) if !grouping && display_factor.is_none() => {
+                out.point = point;
+                out.parts.push(Part::Scientific {
+                    decimals,
+                    min_decimals,
+                    min_int,
+                    min_exp,
+                    interval: Some(whole.max(1)),
+                    plus: Some(plus),
+                });
+                return i + 2 + exponent;
+            }
+            _ => {
+                out.lost.insert(Unspellable::Scientific);
+            }
+        }
     }
     if next == Some('/') {
         out.lost.insert(Unspellable::Fraction);
@@ -1065,8 +1088,7 @@ mod tests {
             ("# ?/?", Unspellable::Fraction),
             ("# ??/??", Unspellable::Fraction),
             ("# ?/8", Unspellable::Fraction),
-            ("0.00E+00", Unspellable::Scientific),
-            ("##0.0E+0", Unspellable::Scientific),
+            ("#,##0.00E+00", Unspellable::Scientific),
             ("[h]:mm", Unspellable::Elapsed),
             ("[m]", Unspellable::Elapsed),
             ("[s]", Unspellable::Elapsed),
@@ -1078,6 +1100,18 @@ mod tests {
         }
         // And the kind survives the refusal: an elapsed-time cell is still a time.
         assert_eq!(of_code("[h]:mm").kind, Some(NumberKind::Time));
+    }
+
+    /// An exponent makes the run a scientific part, its interval the placeholders before the
+    /// point, as LibreOffice converts `0.00E+00` and `##0.0E+0` (`doc/ods-format.md` §5.2).
+    #[test]
+    fn an_exponent_is_scientific() {
+        assert_eq!(shows("0.00E+00", 0.000_012_3), "1.23E-05");
+        assert_eq!(shows("0.00E+00", 12345.678), "1.23E+04");
+        assert_eq!(shows("##0.0E+0", 0.000_012_3), "12.3E-6");
+        assert_eq!(shows("0.00E-00", 12345.678), "1.23E04");
+        assert_eq!(shows(r#"0.0E+00" m""#, 1500.0), "1.5E+03 m");
+        assert_eq!(lost("0.00E+00"), []);
     }
 
     /// A trailing comma divides what is shown by a thousand, one thousand per comma — a table

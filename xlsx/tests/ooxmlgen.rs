@@ -298,17 +298,6 @@ const DECIDED_OTHERWISE: &[(&str, &str, &str)] = &[
 const UNSPELLABLE: &[(&str, &str, &str)] = &[
     (
         "numfmt/custom-numeric.xlsx",
-        "display:Numeric!B10",
-        "Scientific — `0.00E+00`. `number:scientific-number` is an element this model has no \
-         `Part` for, and dropping the exponent would show 12345.678 as `12345.68`.",
-    ),
-    (
-        "numfmt/custom-numeric.xlsx",
-        "display:Numeric!B11",
-        "Scientific — `##0.0E+0`, the engineering spelling, whose exponent moves in threes.",
-    ),
-    (
-        "numfmt/custom-numeric.xlsx",
         "display:Numeric!B12",
         "Fraction — `# ?/?`. `number:fraction` has no `Part` either; 3.75 shown as `4` is the \
          alternative, and it is worse than `3.75`.",

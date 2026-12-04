@@ -304,8 +304,11 @@ parser over it, with three departures, each of which is a decision rather than a
 | 47 | `mmss.0` | `mm:ss.0` | minutes and seconds run together are a spelling this model does not produce; the oracle inserts the same separator |
 | 5–8, 41–44 | `"$"#,##0_);("$"#,##0)` … | **nothing** | the symbol is the *reader's* locale and appears nowhere in the file. `Unspellable::LocaleCurrency`, counted |
 
-Ids 11, 12, 13, 46 and 48 are carried by the oracle as `number:scientific-number`,
-`number:fraction` and `number:truncate-on-overflow="false"`, none of which this model has a
+Ids 11 and 48 (`0.00E+00`, `##0.0E+0`) are carried by the oracle as
+`number:scientific-number`, and arrive here as `Part::Scientific` the same way: decimals and
+integer zeros as `0.00` reads them, the exponent's zeros, its sign shown or not, and an interval
+of one step per placeholder before the point (`doc/ods-format.md` §5.2). Ids 12, 13 and 46 are
+carried as `number:fraction` and `number:truncate-on-overflow="false"`, which this model has no
 `Part` for; they are refused and counted (§3.6). Everything else — 1–4, 9, 10, 15–21, 37–40, 45,
 49 — comes through as the oracle spells it, checked cell by cell by converting both sides to CSV
 and diffing them.
@@ -385,7 +388,7 @@ From the same conversion of `numfmt/datetime-codes.xlsx`, one cell per spelling.
 
 ### 3.6 What has no `Part` at all — `MEASURED`
 
-The oracle writes `number:fraction`, `number:scientific-number`, `number:fill-character`,
+The oracle writes `number:fraction`, `number:fill-character`,
 `number:truncate-on-overflow="false"` and its own `loext:blank-width-char`;
 `grind_sheet::numfmt::Part` has none of these, and inventing one is a decision about the core's
 format model rather than about an import filter. One was taken (2026-11-28): a trailing comma's
