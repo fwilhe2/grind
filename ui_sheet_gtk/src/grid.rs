@@ -394,6 +394,12 @@ impl Grid {
         Some((sheet, start, end))
     }
 
+    /// Told when the pointer lets go of a selection it dragged or clicked — where Clone
+    /// Formatting lands.
+    pub fn connect_selection_released(&self, f: impl Fn() + 'static) {
+        self.imp().on_released.borrow_mut().push(Box::new(f));
+    }
+
     /// Called after every selection change, with the selection that resulted — what the
     /// status bar and the formula bar are driven from. The grid does not know what they
     /// are; it reports, and chrome decides.
@@ -660,6 +666,8 @@ pub fn cell_menu_model() -> gio::Menu {
     clipboard.append(Some("Copy"), Some("win.copy"));
     clipboard.append(Some("Copy Value"), Some("win.copy-value"));
     clipboard.append(Some("Paste"), Some("win.paste"));
+    clipboard.append(Some("Copy Formatting"), Some("win.copy-formatting"));
+    clipboard.append(Some("Paste Formatting"), Some("win.paste-formatting"));
     let special = gio::Menu::new();
     special.append(Some("Transposed"), Some("win.paste-transposed"));
     special.append(Some("Adding"), Some("win.paste-add"));
@@ -912,6 +920,8 @@ mod imp {
         pub on_notice: RefCell<Vec<NoticeHook>>,
         pub on_editing: RefCell<Vec<EditingHook>>,
         pub on_caret: RefCell<Vec<CaretHook>>,
+        /// Told when a pointer drag that selected cells, columns or rows lets go.
+        pub on_released: RefCell<Vec<CaretHook>>,
         /// Ready, or an edit in progress. The whole editing state, since the text lives in
         /// the buffer and the cell in the selection.
         pub mode: Cell<Mode>,
@@ -1044,6 +1054,7 @@ mod imp {
                 on_notice: RefCell::new(Vec::new()),
                 on_editing: RefCell::new(Vec::new()),
                 on_caret: RefCell::new(Vec::new()),
+                on_released: RefCell::new(Vec::new()),
                 mode: Cell::new(Mode::default()),
                 editor: gtk::Text::new(),
                 buffer: gtk::EntryBuffer::default(),
@@ -1407,10 +1418,21 @@ mod imp {
                 #[weak(rename_to = grid)]
                 widget,
                 move |_, offset_x, offset_y| {
-                    grid.imp().drag.set(None);
+                    let started = grid.imp().drag.take();
+                    let selected = !grid.imp().filling.get()
+                        && !grid.imp().mode.get().is_editing()
+                        && matches!(
+                            started,
+                            Some(Hit::Cell { .. } | Hit::RowHeader(_) | Hit::ColHeader(_))
+                        );
                     grid.imp().commit_resize();
                     grid.imp().commit_fill();
                     grid.imp().commit_chart_drag(offset_x, offset_y);
+                    if selected {
+                        for hook in grid.imp().on_released.borrow().iter() {
+                            hook();
+                        }
+                    }
                 }
             ));
             widget.add_controller(drag);

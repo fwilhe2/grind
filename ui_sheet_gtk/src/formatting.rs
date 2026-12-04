@@ -60,6 +60,8 @@ const CURRENCY: u32 = 3;
 /// change, and after an undo, redo or load changes the cell under an unmoved selection.
 pub struct Strip {
     pub widget: gtk::Box,
+    /// Clone Formatting: on, it carries the selection's look to the next one made.
+    pub brush: gtk::ToggleButton,
     refresh: Box<dyn Fn()>,
 }
 
@@ -156,8 +158,13 @@ pub fn strip(grid: &Grid, app: &Arc<App>) -> Rc<Strip> {
     let picker = Picker::new();
     numbers.set_popover(Some(&picker.popover));
 
+    let brush = toggle(
+        "edit-paste-symbolic",
+        "Clone Formatting — then select where it goes",
+    );
     for widget in [
-        emphasis.upcast_ref::<gtk::Widget>(),
+        brush.upcast_ref::<gtk::Widget>(),
+        emphasis.upcast_ref(),
         align.upcast_ref(),
         indents.upcast_ref(),
         wrap.upcast_ref(),
@@ -275,6 +282,7 @@ pub fn strip(grid: &Grid, app: &Arc<App>) -> Rc<Strip> {
 
     let strip = Rc::new(Strip {
         widget: bar,
+        brush,
         refresh: Box::new(refresh),
     });
     strip.refresh();

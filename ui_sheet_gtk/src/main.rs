@@ -48,7 +48,7 @@ use libadwaita::gtk;
 use libadwaita::prelude::*;
 
 use grind_sheet::clip::Operation;
-use grind_sheet::{App, DocumentKind, Form, Observer, RecalcMode, a1, csv};
+use grind_sheet::{App, DocumentKind, Form, Observer, Pos, RecalcMode, a1, csv};
 use gtk::{gio, glib};
 
 use grid::{Grid, Notice};
@@ -289,6 +289,9 @@ struct Ui {
     /// The guess has read all a guess reads and cannot change, so the document is no longer
     /// sampled on every edit. Cleared whenever a dictionary is attached afresh.
     settled: Cell<bool>,
+    /// What Copy Formatting or the brush picked up: the cells whose look Paste Formatting
+    /// carries.
+    format_source: Cell<Option<(usize, Pos, Pos)>>,
 }
 
 impl Ui {
@@ -432,6 +435,7 @@ impl Ui {
             }),
             checked: Cell::new(None),
             settled: Cell::new(false),
+            format_source: Cell::new(None),
         });
         ui.wire(application);
         ui.check_spelling(false);
@@ -442,7 +446,46 @@ impl Ui {
         ui
     }
 
+    /// *Copy Formatting*: remember the selection, whose look *Paste Formatting* carries.
+    fn copy_formatting(self: &Rc<Self>) {
+        self.format_source.set(self.grid.target());
+    }
+
+    /// *Paste Formatting*: the remembered cells' style and number format onto the selection,
+    /// repeated across it (`App::clone_formatting`).
+    fn paste_formatting(self: &Rc<Self>) {
+        let (Some(source), Some(target)) = (self.format_source.get(), self.grid.target()) else {
+            self.toast("Copy Formatting first, from the cells whose look you want.");
+            return;
+        };
+        if let Err(error) = self.app.clone_formatting(source, target) {
+            self.toast(&error.to_string());
+        }
+    }
+
     fn wire(self: &Rc<Self>, application: &adw::Application) {
+        // The brush: on, it picks up the selection's look; the next selection made gets it, and
+        // the brush goes off again.
+        self.strip.brush.connect_toggled(glib::clone!(
+            #[weak(rename_to = ui)]
+            self,
+            move |brush| {
+                if brush.is_active() {
+                    ui.copy_formatting();
+                }
+            }
+        ));
+        self.grid.connect_selection_released(glib::clone!(
+            #[weak(rename_to = ui)]
+            self,
+            move || {
+                if ui.strip.brush.is_active() {
+                    ui.strip.brush.set_active(false);
+                    ui.paste_formatting();
+                }
+            }
+        ));
+
         // The bridge. `Observer` is `Send + Sync` and a widget is neither, so what crosses
         // is a token; the local future does the reading, *after* the mutation that sent it
         // has released the lock.
@@ -2904,6 +2947,20 @@ fn actions() -> Vec<Verb> {
         verb("paste-divide", &[], "Paste Dividing", "Selection", |ui| {
             ui.grid.paste_operation(Operation::Divide);
         }),
+        verb(
+            "copy-formatting",
+            &[],
+            "Copy Formatting",
+            "Selection",
+            Ui::copy_formatting,
+        ),
+        verb(
+            "paste-formatting",
+            &[],
+            "Paste Formatting",
+            "Selection",
+            Ui::paste_formatting,
+        ),
         verb("copy-value", &[], "Copy Value", "Selection", |ui| {
             ui.grid.copy_value();
         }),
