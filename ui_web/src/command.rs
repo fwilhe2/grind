@@ -336,6 +336,15 @@ pub const SHEET: &[Command] = &[
     ),
     // The GNOME window's verb of the same name: every column in use and every row, one undo step.
     cmd("sheet.fit-all", "Fit content to cells", "Sheets", "", false),
+    // Fit on open: every document fitted as it opens, on screen only, until its sizes are kept.
+    cmd(
+        "sheet.fit-on-open",
+        "Fit on open (turn on or off)",
+        "Sheets",
+        "",
+        false,
+    ),
+    cmd("sheet.keep-fit", "Keep these sizes", "Sheets", "", false),
     // §6.5: a name for the selection, and the three things done to one that carries every use.
     cmd(
         "name.define",

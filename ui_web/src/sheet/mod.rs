@@ -269,7 +269,58 @@ impl Ui {
         self.chart_selected.set(None);
         self.chart_grab.set(None);
         self.close_chart_menu();
+        if fit_on_open() {
+            self.show_fit();
+        }
         Ok(())
+    }
+
+    /// Every sheet fitted, shown and not written: Fit on Open.
+    fn show_fit(&self) {
+        grind_sheet::fit::show_all(&self.app, |sheet, tracks| {
+            layout::fit_plan(&self.app, sheet, tracks)
+        });
+    }
+
+    /// *Fit on open*: remembered in the browser as `grind sheet fit-on-open` remembers it in a
+    /// file, and applied to the document open now.
+    fn toggle_fit_on_open(&self) {
+        let on = !fit_on_open();
+        let kept = web_sys::window()
+            .and_then(|w| w.local_storage().ok().flatten())
+            .is_some_and(|s| {
+                s.set_item(FIT_ON_OPEN, if on { "on" } else { "off" })
+                    .is_ok()
+            });
+        if on {
+            self.show_fit();
+        } else {
+            for sheet in 0..self.app.sheet_count() {
+                self.app.hide_fit(sheet);
+            }
+        }
+        self.set_message(match (on, kept) {
+            (_, false) => "Fit on open: the browser keeps nothing for this page".to_owned(),
+            (true, true) => {
+                "Fit on open: on — shown, not written; Keep these sizes writes them".to_owned()
+            }
+            (false, true) => "Fit on open: off — the document's own sizes".to_owned(),
+        });
+        self.refresh();
+    }
+
+    /// *Keep these sizes*: the fit shown, written, one undo step per sheet.
+    fn keep_fit(&self) {
+        let sheets = 0..self.app.sheet_count();
+        if !sheets.clone().any(|sheet| self.app.shows_fit(sheet)) {
+            return self.set_message("No fitted sizes to keep: turn on Fit on open".to_owned());
+        }
+        for sheet in sheets {
+            if let Err(error) = self.app.keep_fit(sheet) {
+                return self.set_message(error.to_string());
+            }
+        }
+        self.set_message("Kept the fitted sizes — Ctrl+Z takes them back".to_owned());
     }
 
     /// What a download is made of. An operation, not a getter — see [`App::save_bytes`].
@@ -1104,6 +1155,8 @@ impl Ui {
             "sheet.fit-cols" => self.fit(true, false, false),
             "sheet.fit-rows" => self.fit(false, true, false),
             "sheet.fit-all" => self.fit(true, true, true),
+            "sheet.fit-on-open" => self.toggle_fit_on_open(),
+            "sheet.keep-fit" => self.keep_fit(),
             "name.define" => self.define_name(),
             "name.rename" => self.rename_name(),
             "name.inline" => self.inline_name(),
@@ -4025,6 +4078,16 @@ fn spill(cells: &[(web_sys::Element, Align, VAlign)]) -> Result<(), JsValue> {
         cell.class_list().add_1("spilling")?;
     }
     Ok(())
+}
+
+/// The `localStorage` key Fit on open is remembered under: `on`, or anything else for off.
+const FIT_ON_OPEN: &str = "grind.fit-on-open";
+
+fn fit_on_open() -> bool {
+    web_sys::window()
+        .and_then(|w| w.local_storage().ok().flatten())
+        .and_then(|s| s.get_item(FIT_ON_OPEN).ok().flatten())
+        .is_some_and(|v| v == "on")
 }
 
 #[cfg(test)]
