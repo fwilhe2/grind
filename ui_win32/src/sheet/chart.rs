@@ -435,6 +435,9 @@ mod tests {
             height: 600.0,
             dpi: 96,
             zoom: 1.0,
+            frozen_rows: 0,
+            frozen_cols: 0,
+            frozen_pane: (false, false),
         }
     }
 

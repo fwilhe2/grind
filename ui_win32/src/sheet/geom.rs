@@ -142,6 +142,22 @@ pub struct GridGeom {
     /// The zoom, a factor on every cell (the tracks are built already scaled by it; this is what
     /// the painter needs to scale what it draws in them). 1.0 is 100%.
     pub zoom: f64,
+    /// How many rows and columns stay put (`App::frozen`). `first_row` and `first_col` never go
+    /// below them: the tracks that scroll start where the frozen ones end.
+    pub frozen_rows: u32,
+    pub frozen_cols: u32,
+    /// Which tracks of each axis [`GridGeom::visible_rows`] and [`GridGeom::visible_cols`] answer
+    /// with: the ones that scroll, unless this is the geometry of a frozen pane
+    /// ([`GridGeom::panes`]).
+    pub frozen_pane: (bool, bool),
+}
+
+/// One of up to four rectangles the cells are drawn in with frozen rows or columns: its own
+/// geometry, whose visible tracks are the pane's, and its clip.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pane {
+    pub geom: GridGeom,
+    pub clip: Rect,
 }
 
 impl GridGeom {
@@ -298,21 +314,86 @@ impl GridGeom {
         }
     }
 
-    /// Content-space distance from the sheet's origin to the top-left of the body.
+    /// How far the tracks that scroll have scrolled: past the frozen ones, the first of them sits
+    /// where they end.
     fn scroll_x(&self) -> f64 {
-        self.cols.offset_of(self.first_col)
+        self.cols.offset_of(self.first_col) - self.frozen_size().0
     }
 
     fn scroll_y(&self) -> f64 {
-        self.rows.offset_of(self.first_row)
+        self.rows.offset_of(self.first_row) - self.frozen_size().1
+    }
+
+    /// How wide the frozen columns are, and how tall the frozen rows.
+    pub fn frozen_size(&self) -> (f64, f64) {
+        (
+            self.cols.offset_of(self.frozen_cols),
+            self.rows.offset_of(self.frozen_rows),
+        )
+    }
+
+    /// A column's scroll: none when it is frozen.
+    fn col_scroll(&self, col: u32) -> f64 {
+        if col < self.frozen_cols {
+            0.0
+        } else {
+            self.scroll_x()
+        }
+    }
+
+    fn row_scroll(&self, row: u32) -> f64 {
+        if row < self.frozen_rows {
+            0.0
+        } else {
+            self.scroll_y()
+        }
+    }
+
+    /// The panes the body is drawn as: none with nothing frozen, else the frozen corner, band and
+    /// column beside the pane that scrolls, each where it has room.
+    pub fn panes(&self) -> Vec<Pane> {
+        if self.frozen_rows == 0 && self.frozen_cols == 0 {
+            return Vec::new();
+        }
+        let body = self.body();
+        let (frozen_w, frozen_h) = self.frozen_size();
+        let (frozen_w, frozen_h) = (frozen_w.min(body.w), frozen_h.min(body.h));
+        let axis = |frozen: u32, size: f64, room: f64| {
+            let mut parts = Vec::new();
+            if frozen > 0 && size > 0.0 {
+                parts.push((true, 0.0, size));
+            }
+            if room > size {
+                parts.push((false, size, room - size));
+            }
+            parts
+        };
+        let mut panes = Vec::new();
+        for (rows_frozen, y, h) in axis(self.frozen_rows, frozen_h, body.h) {
+            for (cols_frozen, x, w) in axis(self.frozen_cols, frozen_w, body.w) {
+                panes.push(Pane {
+                    geom: GridGeom {
+                        frozen_pane: (rows_frozen, cols_frozen),
+                        ..self.clone()
+                    },
+                    clip: Rect {
+                        x: body.x + x,
+                        y: body.y + y,
+                        w,
+                        h,
+                    },
+                });
+            }
+        }
+        panes
     }
 
     /// Where a cell is drawn, in client space. Off-screen answers are returned rather than
     /// clipped — the caller is iterating a viewport it already asked for.
     pub fn cell_rect(&self, row: u32, col: u32) -> Rect {
         Rect {
-            x: self.header_w + self.cols.offset_of(col) - self.scroll_x(),
-            y: self.header_top() + self.header_h + self.rows.offset_of(row) - self.scroll_y(),
+            x: self.header_w + self.cols.offset_of(col) - self.col_scroll(col),
+            y: self.header_top() + self.header_h + self.rows.offset_of(row) - self.row_scroll(row),
             w: self.cols.size_of(col),
             h: self.rows.size_of(row),
         }
@@ -380,16 +461,34 @@ impl GridGeom {
 
     /// The rows meeting the body, as a half-open range, one past the last partly visible row, so a
     /// half-drawn bottom row is drawn rather than left a gap.
+    ///
+    /// With frozen rows, the ones that scroll — or in a frozen pane's geometry, the frozen ones.
     pub fn visible_rows(&self) -> Range<u32> {
+        if self.frozen_pane.0 {
+            return 0..self.frozen_rows.min(self.rows.count());
+        }
         let body = self.body();
         let end = self.rows.at(self.scroll_y() + body.h) + 1;
         self.first_row..end.min(self.rows.count()).max(self.first_row)
     }
 
     pub fn visible_cols(&self) -> Range<u32> {
+        if self.frozen_pane.1 {
+            return 0..self.frozen_cols.min(self.cols.count());
+        }
         let body = self.body();
         let end = self.cols.at(self.scroll_x() + body.w) + 1;
         self.first_col..end.min(self.cols.count()).max(self.first_col)
+    }
+
+    /// Where a point `dx`, `dy` into the body is in content space: over the frozen tracks where it
+    /// is, past them scrolled.
+    fn content(&self, dx: f64, dy: f64) -> (f64, f64) {
+        let (frozen_w, frozen_h) = self.frozen_size();
+        (
+            dx + if dx < frozen_w { 0.0 } else { self.scroll_x() },
+            dy + if dy < frozen_h { 0.0 } else { self.scroll_y() },
+        )
     }
 
     /// What sits under a client-space point. The strip and the status bar answer [`Hit::Chrome`] —
@@ -400,8 +499,9 @@ impl GridGeom {
         if y < self.header_top() || y >= body.y + body.h {
             return Hit::Chrome;
         }
-        let col = || self.cols.at(x - body.x + self.scroll_x());
-        let row = || self.rows.at(y - body.y + self.scroll_y());
+        let (cx, cy) = self.content(x - body.x, y - body.y);
+        let col = || self.cols.at(cx);
+        let row = || self.rows.at(cy);
         match (x >= body.x, y >= body.y) {
             (true, true) => Hit::Cell {
                 row: row(),
@@ -423,13 +523,13 @@ impl GridGeom {
         if y >= top && y < body.y && x >= body.x {
             return self
                 .cols
-                .edge_near(x - body.x + self.scroll_x(), grab)
+                .edge_near(self.content(x - body.x, 0.0).0, grab)
                 .map(Edge::Col);
         }
         if x >= 0.0 && x < body.x && y >= body.y && y < body.y + body.h {
             return self
                 .rows
-                .edge_near(y - body.y + self.scroll_y(), grab)
+                .edge_near(self.content(0.0, y - body.y).1, grab)
                 .map(Edge::Row);
         }
         None
@@ -438,21 +538,26 @@ impl GridGeom {
     /// The scrollbar's maximum first row, so that the last row can reach the top of the body
     /// and no further.
     pub fn max_first_row(&self) -> u32 {
-        self.rows.last_start(self.body().h)
+        let room = self.body().h - self.frozen_size().1;
+        self.rows.last_start(room.max(0.0)).max(self.frozen_rows)
     }
 
     pub fn max_first_col(&self) -> u32 {
-        self.cols.last_start(self.body().w)
+        let room = self.body().w - self.frozen_size().0;
+        self.cols.last_start(room.max(0.0)).max(self.frozen_cols)
     }
 
     /// Move the view by whole tracks, skipping hidden ones and stopping at the ends — the
-    /// scrollbars and the wheel both, so a wheel notch and three arrow clicks land alike.
+    /// scrollbars and the wheel both, so a wheel notch and three arrow clicks land alike. Never
+    /// onto a frozen track: those do not scroll.
     pub fn scroll_rows(&mut self, delta: i64) {
-        self.first_row = step(&self.rows, self.first_row, delta, self.max_first_row());
+        let at = step(&self.rows, self.first_row, delta, self.max_first_row());
+        self.first_row = at.max(self.frozen_rows);
     }
 
     pub fn scroll_cols(&mut self, delta: i64) {
-        self.first_col = step(&self.cols, self.first_col, delta, self.max_first_col());
+        let at = step(&self.cols, self.first_col, delta, self.max_first_col());
+        self.first_col = at.max(self.frozen_cols);
     }
 
     /// How many rows a `PageDown` moves — the body's worth, and never fewer than one, so that a
@@ -524,7 +629,50 @@ mod tests {
             height: 600.0,
             dpi: 96,
             zoom: 1.0,
+            frozen_rows: 0,
+            frozen_cols: 0,
+            frozen_pane: (false, false),
         }
+    }
+
+    /// Column A (30px) and row 1 frozen, scrolled to D and row 5: A and 1 stay, D and 5 start right
+    /// after them, a click over A is A, and the four panes each answer with their own tracks.
+    #[test]
+    fn frozen_tracks_stay_and_the_rest_start_after_them() {
+        let g = GridGeom {
+            frozen_rows: 1,
+            frozen_cols: 1,
+            first_row: 4,
+            first_col: 3,
+            ..geom()
+        };
+        let body = g.body();
+        assert_eq!(g.cell_rect(0, 0).x, body.x);
+        assert_eq!(g.cell_rect(0, 0).y, body.y);
+        assert_eq!(g.cell_rect(4, 3).x, body.x + 30.0, "D right after A");
+        assert_eq!(g.cell_rect(4, 3).y, body.y + 20.0, "row 5 right after 1");
+        assert_eq!(
+            g.hit(body.x + 5.0, body.y + 5.0),
+            Hit::Cell { row: 0, col: 0 }
+        );
+        assert_eq!(
+            g.hit(body.x + 35.0, body.y + 25.0),
+            Hit::Cell { row: 4, col: 3 }
+        );
+        assert_eq!(g.visible_cols().start, 3);
+        let panes = g.panes();
+        assert_eq!(panes.len(), 4);
+        assert_eq!(panes[0].geom.visible_cols(), 0..1);
+        assert_eq!(panes[0].geom.visible_rows(), 0..1);
+        assert_eq!(panes[3].geom.visible_cols().start, 3);
+        assert!(
+            geom().panes().is_empty(),
+            "nothing frozen is drawn as before"
+        );
+
+        let mut scrolled = g.clone();
+        scrolled.scroll_cols(-10);
+        assert_eq!(scrolled.first_col, 1, "never onto a frozen column");
     }
 
     /// A header boundary is grabbed within a few pixels either side of it, in its own band only,

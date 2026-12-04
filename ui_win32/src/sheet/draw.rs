@@ -269,6 +269,7 @@ mod windows_impl {
 
     /// What the format strip shows: the active cell's style and number format, read fresh for this
     /// frame, and where the pointer is on the strip — presentation state.
+    #[derive(Clone)]
     pub struct FormatStrip<'a> {
         pub style: &'a grind_sheet::style::CellStyle,
         /// The number picker's face — `sheet::format::face`, already worked out by the window.
@@ -281,12 +282,19 @@ mod windows_impl {
     }
 
     /// Everything the painter needs that is not geometry or colour.
+    /// One pane's tracks on a header band, and where on the band they are drawn.
+    type HeaderPart = (std::ops::Range<u32>, (i32, i32, i32, i32));
+
+    #[derive(Clone)]
     pub struct Frame<'a> {
         pub geom: &'a GridGeom,
         pub theme: Theme,
         /// The format strip across the top — `sheet/format.rs`'s controls over the active cell.
         pub format: FormatStrip<'a>,
         pub viewport: &'a grind_sheet::Viewport,
+        /// With frozen rows or columns, each pane and the cells it draws; empty without, when the
+        /// body is drawn once from `geom` and `viewport`.
+        pub panes: &'a [(crate::sheet::geom::Pane, grind_sheet::Viewport)],
         /// The sheets' names, in order, `None` for a hidden one, and which one is on screen — the
         /// tabs the status bar's left half is (`super::tabs`).
         pub sheets: &'a [Option<String>],
@@ -425,94 +433,273 @@ mod windows_impl {
             SetBkMode(dc, TRANSPARENT);
         }
 
-        // The cells. Hidden tracks have zero width or height and are skipped rather than drawn
-        // as a line, because a zero-width column is not a boundary.
-        {
-            let _font = Selected::font(dc, &regular);
-            let mut spills: Vec<Spill> = Vec::new();
-            for row in g.visible_rows() {
-                for col in g.visible_cols() {
-                    let rect = g.cell_rect(row, col);
-                    if rect.w <= 0.0 || rect.h <= 0.0 {
+        // The body — cells, merges, borders, charts, overlays — once per pane when rows or
+        // columns are frozen (`GridGeom::panes`), each in its own clip and from its own viewport.
+        let draw_body = |frame: &Frame| {
+            let g = frame.geom;
+            // The cells. Hidden tracks have zero width or height and are skipped rather than drawn
+            // as a line, because a zero-width column is not a boundary.
+            {
+                let _font = Selected::font(dc, &regular);
+                let mut spills: Vec<Spill> = Vec::new();
+                for row in g.visible_rows() {
+                    for col in g.visible_cols() {
+                        let rect = g.cell_rect(row, col);
+                        if rect.w <= 0.0 || rect.h <= 0.0 {
+                            continue;
+                        }
+                        // A merge is drawn whole, below: one cell, with no hairline through it.
+                        if frame.viewport.merge_at(row, col).is_some() {
+                            continue;
+                        }
+                        let empty = grind_sheet::model::CellValue::Empty;
+                        let value = frame.viewport.get(row, col).unwrap_or(&empty);
+                        let look = Appearance::of(value, frame.viewport.style(row, col));
+                        let (left, top, right, bottom) = rect.edges();
+                        let selected = frame.selection.contains(row, col);
+                        let active =
+                            frame.selection.active.row == row && frame.selection.active.col == col;
+                        if let Some(fill) = super::ground(look.background, theme, selected, active)
+                        {
+                            gdi::fill(dc, left, top, right, bottom, fill);
+                        }
+                        // The grid's hairlines: every cell's right and bottom edges, so neighbours
+                        // share one line. Past the used extent they are quieter — the empty rest of
+                        // the sheet is paper.
+                        let (used_rows, used_cols) = frame.used;
+                        let line = if row < used_rows && col < used_cols {
+                            theme.grid_line
+                        } else {
+                            theme.grid_line_soft
+                        };
+                        gdi::fill(dc, right - 1, top, right, bottom, line);
+                        gdi::fill(dc, left, bottom - 1, right, bottom, line);
+
+                        // A filtered heading's text ends where its button begins, rather than running
+                        // under it (`Budgete▼`) — the same fix every other window in the suite made.
+                        let mut text_right = right;
+                        if let Some(filter) = &frame.filter
+                            && filter.buttons
+                            && row == filter.start.row
+                            && (filter.start.col..=filter.end.col).contains(&col)
+                            && let Some(button) = g.filter_button(row, col)
+                        {
+                            draw_filter_button(dc, button, theme);
+                            text_right = (button.x.round() as i32).max(left + 1);
+                        }
+
+                        // The role overlay reserves a margin at the cell's leading edge for its marker
+                        // rather than drawing over a left-aligned label. `role` is `None` for a plain
+                        // read and for an empty cell the overlay has nothing to say about; neither
+                        // wants the margin.
+                        let role = frame
+                            .viewport
+                            .role(row, col)
+                            .filter(|r| !r.marker().is_empty());
+                        let text_left = match role {
+                            Some(_) => left + marker_w,
+                            None => left,
+                        };
+
+                        if let Some(role) = role
+                            && let Some(colour) = crate::theme::role_color(role, theme)
+                        {
+                            let _marker_font = Selected::font(dc, &marker_font);
+                            draw_text(
+                                dc,
+                                role.marker(),
+                                left,
+                                top,
+                                text_left,
+                                bottom,
+                                Align::Left,
+                                colour,
+                                crate::sheet::geom::scale(2.0, g.dpi),
+                            );
+                        }
+
+                        let Some(text) = frame
+                            .formula_text
+                            .get(&(row, col))
+                            .map(String::as_str)
+                            .or_else(|| frame.viewport.text(row, col))
+                        else {
+                            continue;
+                        };
+                        if text.is_empty() {
+                            continue;
+                        }
+                        let own = sized(&look);
+                        let _face = own
+                            .as_ref()
+                            .or_else(|| face(&look))
+                            .map(|font| Selected::font(dc, font));
+                        // A cell with no colour of its own gets ODF's *automatic* — the theme's ink
+                        // where it reads on this cell's ground, black or white where not
+                        // (`theme::automatic_ink`), or a filled heading row's text vanishes in the
+                        // dark palette. A colour it chose is lifted until it reads on the dark theme's
+                        // ground (`theme::document_ink`), so navy stays visible.
+                        let ink = crate::theme::document_ink(
+                            look.text,
+                            super::ground(look.background, theme, selected, active)
+                                .unwrap_or(theme.background),
+                            look.background.is_some(),
+                            theme,
+                        );
+                        // A wrapping text cell is broken at its column's width by the core's breaker,
+                        // measured in its own font, and drawn a line at a time; what the row cannot
+                        // hold is cut by the cell.
+                        let style = frame.viewport.style(row, col);
+                        // Turned text is turned about the cell's middle and cut by the cell.
+                        if let Some(degrees) = style.and_then(CellStyle::rotation_degrees) {
+                            gdi::turned(dc, text, (left, top, text_right, bottom), degrees, ink);
+                            continue;
+                        }
+                        if grind_sheet::look::wraps(style) && !grind_sheet::numfmt::is_number(value)
+                        {
+                            let misspelt = if frame.formula_text.contains_key(&(row, col)) {
+                                &[][..]
+                            } else {
+                                frame.viewport.misspelt(row, col)
+                            };
+                            draw_wrapped(
+                                dc,
+                                frame,
+                                (text, misspelt),
+                                value,
+                                style,
+                                (left, top, right, bottom),
+                                ink,
+                            );
+                            continue;
+                        }
+                        // A number that does not fit is **never** elided — `DrawTextW`'s ellipsis made
+                        // `3,710.00 €` into `3,710.0…`, a magnitude short a digit. Measured in the
+                        // cell's own font against exactly the room `draw_text` leaves, and drawn as
+                        // `numfmt::overflow`'s hashes.
+                        let pad = number_pad(dc, text, value, text_right - text_left, g.dpi);
+                        let room = f64::from(text_right - text_left) - 2.0 * pad.round() - 1.0;
+                        let hashes;
+                        let text = if grind_sheet::numfmt::is_number(value)
+                            && f64::from(gdi::text_width(dc, text)) > room
+                        {
+                            // A plain number narrows first — fewer decimals, then scientific —
+                            // as LibreOffice's General format does (`Viewport::narrower`).
+                            let narrower = if frame.formula_text.contains_key(&(row, col)) {
+                                Vec::new()
+                            } else {
+                                frame.viewport.narrower(row, col)
+                            };
+                            hashes = narrower
+                                .into_iter()
+                                .find(|shorter| f64::from(gdi::text_width(dc, shorter)) <= room)
+                                .unwrap_or_else(|| {
+                                    let hash = f64::from(gdi::text_width(dc, "#"));
+                                    grind_sheet::numfmt::overflow(room, hash)
+                                });
+                            hashes.as_str()
+                        } else {
+                            text
+                        };
+                        // An indent (`fo:margin-left`) moves text in from the leading edge — not text
+                        // set against the right one, which a left margin does not reach.
+                        let text_left = if look.align == Align::Right {
+                            text_left
+                        } else {
+                            let px = crate::sheet::geom::scale(look.indent_mm * 96.0 / 25.4, g.dpi);
+                            (text_left + px.round() as i32).min(text_right)
+                        };
+                        // Text too wide keeps going until it meets something — rightwards from the
+                        // start, leftwards from the end, both ways from the middle — as LibreOffice
+                        // draws it. A number never does, and a filter button is in the way. Drawn
+                        // after every cell, or the next one's ground would paint over it.
+                        let room = f64::from(text_right - text_left) - 2.0 * pad.round() - 1.0;
+                        if !grind_sheet::numfmt::is_number(value)
+                            && text_right == right
+                            && f64::from(gdi::text_width(dc, text)) > room
+                        {
+                            let cols = g.visible_cols();
+                            let blocked = |c: u32| {
+                                frame.viewport.get(row, c).is_some_and(|v| !v.is_empty())
+                                    || frame.viewport.merge_at(row, c).is_some()
+                            };
+                            let edge = |c: u32| g.cell_rect(row, c).edges();
+                            let reach_right = match look.align {
+                                Align::Right => right,
+                                _ => (col + 1..cols.end)
+                                    .find(|c| blocked(*c))
+                                    .map_or(edge(cols.end - 1).2, |c| edge(c).0),
+                            };
+                            let reach_left = match look.align {
+                                Align::Left => text_left,
+                                _ => (cols.start..col)
+                                    .rev()
+                                    .find(|c| blocked(*c))
+                                    .map_or(edge(cols.start).0, |c| edge(c).2)
+                                    .min(text_left),
+                            };
+                            spills.push(Spill {
+                                text: text.to_owned(),
+                                look,
+                                ink,
+                                cell: (text_left, right),
+                                reach: (reach_left, top, reach_right, bottom),
+                                pad,
+                            });
+                            continue;
+                        }
+                        draw_text(
+                            dc, text, text_left, top, text_right, bottom, look.align, ink, pad,
+                        );
+                        // A misspelt word's squiggle — only under the text the core checked, never
+                        // a formula shown in its place (`Viewport::misspelt`).
+                        if !frame.formula_text.contains_key(&(row, col)) {
+                            draw_squiggles(
+                                dc,
+                                text,
+                                frame.viewport.misspelt(row, col),
+                                (text_left, top, text_right, bottom),
+                                look.align,
+                                pad,
+                                frame,
+                            );
+                        }
+                    }
+                }
+                for spill in &spills {
+                    let own = sized(&spill.look);
+                    let _face = own
+                        .as_ref()
+                        .or_else(|| face(&spill.look))
+                        .map(|font| Selected::font(dc, font));
+                    spill.draw(dc);
+                }
+            }
+
+            // Each merge, as one cell over its whole area: its top-left cell's ground, text and
+            // look, whether or not that cell is in view, and its hairlines only round the outside.
+            {
+                let _font = Selected::font(dc, &regular);
+                for m in frame.viewport.merges() {
+                    let area = merged_rect(frame, m);
+                    if area.w <= 0.0 || area.h <= 0.0 {
                         continue;
                     }
-                    // A merge is drawn whole, below: one cell, with no hairline through it.
-                    if frame.viewport.merge_at(row, col).is_some() {
-                        continue;
-                    }
-                    let empty = grind_sheet::model::CellValue::Empty;
-                    let value = frame.viewport.get(row, col).unwrap_or(&empty);
-                    let look = Appearance::of(value, frame.viewport.style(row, col));
-                    let (left, top, right, bottom) = rect.edges();
+                    let (left, top, right, bottom) = area.edges();
+                    let look = Appearance::of(&m.value, m.style.as_ref());
+                    let (row, col) = (m.anchor.row, m.anchor.col);
                     let selected = frame.selection.contains(row, col);
-                    let active =
-                        frame.selection.active.row == row && frame.selection.active.col == col;
-                    if let Some(fill) = super::ground(look.background, theme, selected, active) {
+                    let active = frame.selection.active == m.anchor;
+                    let ground = super::ground(look.background, theme, selected, active);
+                    if let Some(fill) = ground {
                         gdi::fill(dc, left, top, right, bottom, fill);
                     }
-                    // The grid's hairlines: every cell's right and bottom edges, so neighbours
-                    // share one line. Past the used extent they are quieter — the empty rest of
-                    // the sheet is paper.
-                    let (used_rows, used_cols) = frame.used;
-                    let line = if row < used_rows && col < used_cols {
-                        theme.grid_line
-                    } else {
-                        theme.grid_line_soft
-                    };
-                    gdi::fill(dc, right - 1, top, right, bottom, line);
-                    gdi::fill(dc, left, bottom - 1, right, bottom, line);
-
-                    // A filtered heading's text ends where its button begins, rather than running
-                    // under it (`Budgete▼`) — the same fix every other window in the suite made.
-                    let mut text_right = right;
-                    if let Some(filter) = &frame.filter
-                        && filter.buttons
-                        && row == filter.start.row
-                        && (filter.start.col..=filter.end.col).contains(&col)
-                        && let Some(button) = g.filter_button(row, col)
-                    {
-                        draw_filter_button(dc, button, theme);
-                        text_right = (button.x.round() as i32).max(left + 1);
-                    }
-
-                    // The role overlay reserves a margin at the cell's leading edge for its marker
-                    // rather than drawing over a left-aligned label. `role` is `None` for a plain
-                    // read and for an empty cell the overlay has nothing to say about; neither
-                    // wants the margin.
-                    let role = frame
-                        .viewport
-                        .role(row, col)
-                        .filter(|r| !r.marker().is_empty());
-                    let text_left = match role {
-                        Some(_) => left + marker_w,
-                        None => left,
-                    };
-
-                    if let Some(role) = role
-                        && let Some(colour) = crate::theme::role_color(role, theme)
-                    {
-                        let _marker_font = Selected::font(dc, &marker_font);
-                        draw_text(
-                            dc,
-                            role.marker(),
-                            left,
-                            top,
-                            text_left,
-                            bottom,
-                            Align::Left,
-                            colour,
-                            crate::sheet::geom::scale(2.0, g.dpi),
-                        );
-                    }
-
-                    let Some(text) = frame
+                    gdi::fill(dc, right - 1, top, right, bottom, theme.grid_line);
+                    gdi::fill(dc, left, bottom - 1, right, bottom, theme.grid_line);
+                    let text = frame
                         .formula_text
                         .get(&(row, col))
-                        .map(String::as_str)
-                        .or_else(|| frame.viewport.text(row, col))
-                    else {
-                        continue;
-                    };
+                        .map_or(m.text.as_str(), String::as_str);
                     if text.is_empty() {
                         continue;
                     }
@@ -521,344 +708,206 @@ mod windows_impl {
                         .as_ref()
                         .or_else(|| face(&look))
                         .map(|font| Selected::font(dc, font));
-                    // A cell with no colour of its own gets ODF's *automatic* — the theme's ink
-                    // where it reads on this cell's ground, black or white where not
-                    // (`theme::automatic_ink`), or a filled heading row's text vanishes in the
-                    // dark palette. A colour it chose is lifted until it reads on the dark theme's
-                    // ground (`theme::document_ink`), so navy stays visible.
                     let ink = crate::theme::document_ink(
                         look.text,
-                        super::ground(look.background, theme, selected, active)
-                            .unwrap_or(theme.background),
+                        ground.unwrap_or(theme.background),
                         look.background.is_some(),
                         theme,
                     );
-                    // A wrapping text cell is broken at its column's width by the core's breaker,
-                    // measured in its own font, and drawn a line at a time; what the row cannot
-                    // hold is cut by the cell.
-                    let style = frame.viewport.style(row, col);
-                    // Turned text is turned about the cell's middle and cut by the cell.
-                    if let Some(degrees) = style.and_then(CellStyle::rotation_degrees) {
-                        gdi::turned(dc, text, (left, top, text_right, bottom), degrees, ink);
-                        continue;
-                    }
-                    if grind_sheet::look::wraps(style) && !grind_sheet::numfmt::is_number(value) {
-                        let misspelt = if frame.formula_text.contains_key(&(row, col)) {
-                            &[][..]
-                        } else {
-                            frame.viewport.misspelt(row, col)
-                        };
+                    let style = m.style.as_ref();
+                    let misspelt = if frame.formula_text.contains_key(&(row, col)) {
+                        &[][..]
+                    } else {
+                        frame.viewport.misspelt(row, col)
+                    };
+                    if grind_sheet::look::wraps(style) && !grind_sheet::numfmt::is_number(&m.value)
+                    {
                         draw_wrapped(
                             dc,
                             frame,
                             (text, misspelt),
-                            value,
+                            &m.value,
                             style,
                             (left, top, right, bottom),
                             ink,
                         );
                         continue;
                     }
-                    // A number that does not fit is **never** elided — `DrawTextW`'s ellipsis made
-                    // `3,710.00 €` into `3,710.0…`, a magnitude short a digit. Measured in the
-                    // cell's own font against exactly the room `draw_text` leaves, and drawn as
-                    // `numfmt::overflow`'s hashes.
-                    let pad = number_pad(dc, text, value, text_right - text_left, g.dpi);
-                    let room = f64::from(text_right - text_left) - 2.0 * pad.round() - 1.0;
+                    let pad = number_pad(dc, text, &m.value, right - left, g.dpi);
+                    let room = f64::from(right - left) - 2.0 * pad.round() - 1.0;
                     let hashes;
-                    let text = if grind_sheet::numfmt::is_number(value)
+                    let text = if grind_sheet::numfmt::is_number(&m.value)
                         && f64::from(gdi::text_width(dc, text)) > room
                     {
-                        // A plain number narrows first — fewer decimals, then scientific —
-                        // as LibreOffice's General format does (`Viewport::narrower`).
-                        let narrower = if frame.formula_text.contains_key(&(row, col)) {
-                            Vec::new()
-                        } else {
-                            frame.viewport.narrower(row, col)
-                        };
-                        hashes = narrower
-                            .into_iter()
-                            .find(|shorter| f64::from(gdi::text_width(dc, shorter)) <= room)
-                            .unwrap_or_else(|| {
-                                let hash = f64::from(gdi::text_width(dc, "#"));
-                                grind_sheet::numfmt::overflow(room, hash)
-                            });
+                        let hash = f64::from(gdi::text_width(dc, "#"));
+                        hashes = grind_sheet::numfmt::overflow(room, hash);
                         hashes.as_str()
                     } else {
                         text
                     };
-                    // An indent (`fo:margin-left`) moves text in from the leading edge — not text
-                    // set against the right one, which a left margin does not reach.
-                    let text_left = if look.align == Align::Right {
-                        text_left
-                    } else {
-                        let px = crate::sheet::geom::scale(look.indent_mm * 96.0 / 25.4, g.dpi);
-                        (text_left + px.round() as i32).min(text_right)
-                    };
-                    // Text too wide keeps going until it meets something — rightwards from the
-                    // start, leftwards from the end, both ways from the middle — as LibreOffice
-                    // draws it. A number never does, and a filter button is in the way. Drawn
-                    // after every cell, or the next one's ground would paint over it.
-                    let room = f64::from(text_right - text_left) - 2.0 * pad.round() - 1.0;
-                    if !grind_sheet::numfmt::is_number(value)
-                        && text_right == right
-                        && f64::from(gdi::text_width(dc, text)) > room
-                    {
-                        let cols = g.visible_cols();
-                        let blocked = |c: u32| {
-                            frame.viewport.get(row, c).is_some_and(|v| !v.is_empty())
-                                || frame.viewport.merge_at(row, c).is_some()
-                        };
-                        let edge = |c: u32| g.cell_rect(row, c).edges();
-                        let reach_right = match look.align {
-                            Align::Right => right,
-                            _ => (col + 1..cols.end)
-                                .find(|c| blocked(*c))
-                                .map_or(edge(cols.end - 1).2, |c| edge(c).0),
-                        };
-                        let reach_left = match look.align {
-                            Align::Left => text_left,
-                            _ => (cols.start..col)
-                                .rev()
-                                .find(|c| blocked(*c))
-                                .map_or(edge(cols.start).0, |c| edge(c).2)
-                                .min(text_left),
-                        };
-                        spills.push(Spill {
-                            text: text.to_owned(),
-                            look,
-                            ink,
-                            cell: (text_left, right),
-                            reach: (reach_left, top, reach_right, bottom),
-                            pad,
-                        });
+                    draw_text(dc, text, left, top, right, bottom, look.align, ink, pad);
+                    draw_squiggles(
+                        dc,
+                        text,
+                        misspelt,
+                        (left, top, right, bottom),
+                        look.align,
+                        pad,
+                        frame,
+                    );
+                }
+            }
+
+            // Each checkbox: a box in the ink on the paper, filled with the accent and ticked when
+            // its linked cell says so.
+            {
+                let _font = Selected::font(dc, &bold);
+                for &(pos, ticked) in frame.viewport.checkboxes() {
+                    let b = g.checkbox(pos.row, pos.col);
+                    if b.w < 4.0 {
                         continue;
                     }
-                    draw_text(
-                        dc, text, text_left, top, text_right, bottom, look.align, ink, pad,
-                    );
-                    // A misspelt word's squiggle — only under the text the core checked, never
-                    // a formula shown in its place (`Viewport::misspelt`).
-                    if !frame.formula_text.contains_key(&(row, col)) {
-                        draw_squiggles(
+                    let (left, top, right, bottom) = b.edges();
+                    gdi::fill(dc, left, top, right, bottom, theme.text);
+                    let inner = if ticked {
+                        theme.accent
+                    } else {
+                        theme.background
+                    };
+                    gdi::fill(dc, left + 1, top + 1, right - 1, bottom - 1, inner);
+                    if ticked {
+                        draw_text(
                             dc,
-                            text,
-                            frame.viewport.misspelt(row, col),
-                            (text_left, top, text_right, bottom),
-                            look.align,
-                            pad,
-                            frame,
+                            "\u{2713}",
+                            left,
+                            top,
+                            right,
+                            bottom,
+                            Align::Center,
+                            theme.background,
+                            0.0,
                         );
                     }
                 }
             }
-            for spill in &spills {
-                let own = sized(&spill.look);
-                let _face = own
-                    .as_ref()
-                    .or_else(|| face(&spill.look))
-                    .map(|font| Selected::font(dc, font));
-                spill.draw(dc);
-            }
-        }
 
-        // Each merge, as one cell over its whole area: its top-left cell's ground, text and
-        // look, whether or not that cell is in view, and its hairlines only round the outside.
-        {
-            let _font = Selected::font(dc, &regular);
-            for m in frame.viewport.merges() {
-                let area = merged_rect(frame, m);
-                if area.w <= 0.0 || area.h <= 0.0 {
-                    continue;
-                }
-                let (left, top, right, bottom) = area.edges();
-                let look = Appearance::of(&m.value, m.style.as_ref());
-                let (row, col) = (m.anchor.row, m.anchor.col);
-                let selected = frame.selection.contains(row, col);
-                let active = frame.selection.active == m.anchor;
-                let ground = super::ground(look.background, theme, selected, active);
-                if let Some(fill) = ground {
-                    gdi::fill(dc, left, top, right, bottom, fill);
-                }
-                gdi::fill(dc, right - 1, top, right, bottom, theme.grid_line);
-                gdi::fill(dc, left, bottom - 1, right, bottom, theme.grid_line);
-                let text = frame
-                    .formula_text
-                    .get(&(row, col))
-                    .map_or(m.text.as_str(), String::as_str);
-                if text.is_empty() {
-                    continue;
-                }
-                let own = sized(&look);
-                let _face = own
-                    .as_ref()
-                    .or_else(|| face(&look))
-                    .map(|font| Selected::font(dc, font));
-                let ink = crate::theme::document_ink(
-                    look.text,
-                    ground.unwrap_or(theme.background),
-                    look.background.is_some(),
-                    theme,
-                );
-                let style = m.style.as_ref();
-                let misspelt = if frame.formula_text.contains_key(&(row, col)) {
-                    &[][..]
-                } else {
-                    frame.viewport.misspelt(row, col)
-                };
-                if grind_sheet::look::wraps(style) && !grind_sheet::numfmt::is_number(&m.value) {
-                    draw_wrapped(
-                        dc,
-                        frame,
-                        (text, misspelt),
-                        &m.value,
-                        style,
-                        (left, top, right, bottom),
-                        ink,
-                    );
-                    continue;
-                }
-                let pad = number_pad(dc, text, &m.value, right - left, g.dpi);
-                let room = f64::from(right - left) - 2.0 * pad.round() - 1.0;
-                let hashes;
-                let text = if grind_sheet::numfmt::is_number(&m.value)
-                    && f64::from(gdi::text_width(dc, text)) > room
-                {
-                    let hash = f64::from(gdi::text_width(dc, "#"));
-                    hashes = grind_sheet::numfmt::overflow(room, hash);
-                    hashes.as_str()
-                } else {
-                    text
-                };
-                draw_text(dc, text, left, top, right, bottom, look.align, ink, pad);
-                draw_squiggles(
-                    dc,
-                    text,
-                    misspelt,
-                    (left, top, right, bottom),
-                    look.align,
-                    pad,
-                    frame,
-                );
-            }
-        }
-
-        // Each checkbox: a box in the ink on the paper, filled with the accent and ticked when
-        // its linked cell says so.
-        {
-            let _font = Selected::font(dc, &bold);
-            for &(pos, ticked) in frame.viewport.checkboxes() {
-                let b = g.checkbox(pos.row, pos.col);
-                if b.w < 4.0 {
-                    continue;
-                }
-                let (left, top, right, bottom) = b.edges();
-                gdi::fill(dc, left, top, right, bottom, theme.text);
-                let inner = if ticked {
-                    theme.accent
-                } else {
-                    theme.background
-                };
-                gdi::fill(dc, left + 1, top + 1, right - 1, bottom - 1, inner);
-                if ticked {
-                    draw_text(
-                        dc,
-                        "\u{2713}",
-                        left,
-                        top,
-                        right,
-                        bottom,
-                        Align::Center,
-                        theme.background,
-                        0.0,
-                    );
-                }
-            }
-        }
-
-        // The cells' own borders, after every cell so a neighbour's fill cannot cover half a line
-        // centred on their shared edge. `look::border_strokes` is the geometry, in points, so the
-        // cell goes in as points and strokes come back to pixels; a hairline is one device pixel.
-        {
-            let to_pt = 72.0 / (f64::from(g.dpi) * g.zoom);
-            let to_px = f64::from(g.dpi) * g.zoom / 72.0;
-            let dark = theme.mode == crate::theme::Mode::Dark;
-            // A merge's borders are its top-left cell's, round the whole of it.
-            let plain = g.visible_rows().flat_map(|row| {
-                g.visible_cols().filter_map(move |col| {
-                    if frame.viewport.merge_at(row, col).is_some() {
-                        return None;
-                    }
-                    Some((frame.viewport.style(row, col)?, g.cell_rect(row, col)))
-                })
-            });
-            let merged = frame
-                .viewport
-                .merges()
-                .iter()
-                .filter_map(|m| Some((m.style.as_ref()?, merged_rect(frame, m))));
-            for (style, rect) in plain.chain(merged) {
-                {
-                    if style.borders.iter().all(Option::is_none) {
-                        continue;
-                    }
-                    for stroke in grind_sheet::look::border_strokes(
-                        (
-                            rect.x * to_pt,
-                            rect.y * to_pt,
-                            rect.w * to_pt,
-                            rect.h * to_pt,
-                        ),
-                        style,
-                        theme.background.into(),
-                        dark,
-                        to_pt,
-                    ) {
-                        let (x, y, w, h) = stroke.rect;
-                        let left = (x * to_px).round() as i32;
-                        let top = (y * to_px).round() as i32;
-                        let right = ((x + w) * to_px).round().max(f64::from(left) + 1.0) as i32;
-                        let bottom = ((y + h) * to_px).round().max(f64::from(top) + 1.0) as i32;
-                        gdi::fill(dc, left, top, right, bottom, stroke.color.into());
+            // The cells' own borders, after every cell so a neighbour's fill cannot cover half a line
+            // centred on their shared edge. `look::border_strokes` is the geometry, in points, so the
+            // cell goes in as points and strokes come back to pixels; a hairline is one device pixel.
+            {
+                let to_pt = 72.0 / (f64::from(g.dpi) * g.zoom);
+                let to_px = f64::from(g.dpi) * g.zoom / 72.0;
+                let dark = theme.mode == crate::theme::Mode::Dark;
+                // A merge's borders are its top-left cell's, round the whole of it.
+                let plain = g.visible_rows().flat_map(|row| {
+                    g.visible_cols().filter_map(move |col| {
+                        if frame.viewport.merge_at(row, col).is_some() {
+                            return None;
+                        }
+                        Some((frame.viewport.style(row, col)?, g.cell_rect(row, col)))
+                    })
+                });
+                let merged = frame
+                    .viewport
+                    .merges()
+                    .iter()
+                    .filter_map(|m| Some((m.style.as_ref()?, merged_rect(frame, m))));
+                for (style, rect) in plain.chain(merged) {
+                    {
+                        if style.borders.iter().all(Option::is_none) {
+                            continue;
+                        }
+                        for stroke in grind_sheet::look::border_strokes(
+                            (
+                                rect.x * to_pt,
+                                rect.y * to_pt,
+                                rect.w * to_pt,
+                                rect.h * to_pt,
+                            ),
+                            style,
+                            theme.background.into(),
+                            dark,
+                            to_pt,
+                        ) {
+                            let (x, y, w, h) = stroke.rect;
+                            let left = (x * to_px).round() as i32;
+                            let top = (y * to_px).round() as i32;
+                            let right = ((x + w) * to_px).round().max(f64::from(left) + 1.0) as i32;
+                            let bottom = ((y + h) * to_px).round().max(f64::from(top) + 1.0) as i32;
+                            gdi::fill(dc, left, top, right, bottom, stroke.color.into());
+                        }
                     }
                 }
             }
-        }
 
-        // The charts float over the cells and their borders, under the overlays and the selection.
-        crate::sheet::chart::paint(
-            dc,
-            g,
-            theme,
-            frame.face,
-            frame.charts,
-            frame.chart_data,
-            frame.chart_grab.as_ref(),
-        );
+            // The charts float over the cells and their borders, under the overlays and the selection.
+            crate::sheet::chart::paint(
+                dc,
+                g,
+                theme,
+                frame.face,
+                frame.charts,
+                frame.chart_data,
+                frame.chart_grab.as_ref(),
+            );
 
-        // `doc/view-modes.md`'s name overlay: where a defined name anchors, outlined if it
-        // covers more than one cell. Drawn after every cell so the outline sits on the grid
-        // lines the way the selection's own does, and before the headers for the same reason.
-        draw_names(dc, frame);
+            // `doc/view-modes.md`'s name overlay: where a defined name anchors, outlined if it
+            // covers more than one cell. Drawn after every cell so the outline sits on the grid
+            // lines the way the selection's own does, and before the headers for the same reason.
+            draw_names(dc, frame);
 
-        // The outline round the selected rectangle, drawn after the cells so it sits on top of
-        // their hairlines, and before the headers so those still cover it where it runs under
-        // the band.
-        outline(dc, frame);
+            // The outline round the selected rectangle, drawn after the cells so it sits on top of
+            // their hairlines, and before the headers so those still cover it where it runs under
+            // the band.
+            outline(dc, frame);
 
-        // The selected chart's outline and handles over everything in the cells, the cell
-        // selection's outline included — a chart that is selected is the thing that is selected.
-        let held = match frame.chart_grab {
-            Some(grab) => Some(grab.now),
-            None => frame.chart_selected.and_then(|index| {
-                crate::sheet::chart::frames(frame.charts, g)
-                    .get(index)
-                    .copied()
-                    .flatten()
-            }),
+            // The selected chart's outline and handles over everything in the cells, the cell
+            // selection's outline included — a chart that is selected is the thing that is selected.
+            let held = match frame.chart_grab {
+                Some(grab) => Some(grab.now),
+                None => frame.chart_selected.and_then(|index| {
+                    crate::sheet::chart::frames(frame.charts, g)
+                        .get(index)
+                        .copied()
+                        .flatten()
+                }),
+            };
+            if let Some(at) = held {
+                crate::sheet::chart::paint_held(dc, g, theme, at);
+            }
         };
-        if let Some(at) = held {
-            crate::sheet::chart::paint_held(dc, g, theme, at);
+        if frame.panes.is_empty() {
+            draw_body(frame);
+        } else {
+            use windows::Win32::Graphics::Gdi::{IntersectClipRect, RestoreDC, SaveDC};
+            for (pane, viewport) in frame.panes {
+                let mut pane_frame = frame.clone();
+                pane_frame.geom = &pane.geom;
+                pane_frame.viewport = viewport;
+                let (left, top, right, bottom) = pane.clip.edges();
+                // SAFETY: the DC is live; the clip is undone by the matching `RestoreDC`.
+                let saved = unsafe {
+                    let saved = SaveDC(dc);
+                    IntersectClipRect(dc, left, top, right, bottom);
+                    saved
+                };
+                draw_body(&pane_frame);
+                // SAFETY: as above.
+                unsafe {
+                    let _ = RestoreDC(dc, saved);
+                }
+            }
+            // Where the frozen tracks end, a line the full depth of the body.
+            let (frozen_w, frozen_h) = g.frozen_size();
+            let (left, top, right, bottom) = body.edges();
+            if g.frozen_cols > 0 {
+                let x = (body.x + frozen_w).min(body.x + body.w).round() as i32;
+                gdi::fill(dc, x - 1, top, x, bottom, theme.text_tertiary);
+            }
+            if g.frozen_rows > 0 {
+                let y = (body.y + frozen_h).min(body.y + body.h).round() as i32;
+                gdi::fill(dc, left, y - 1, right, y, theme.text_tertiary);
+            }
         }
 
         // The headers, over the cells — a cell scrolled under the header band must not show
@@ -888,57 +937,120 @@ mod windows_impl {
             let bar = crate::sheet::geom::scale(HEADER_BAR, g.dpi)
                 .round()
                 .max(1.0) as i32;
-            for col in g.visible_cols() {
-                let rect = g.col_header_rect(col);
-                if rect.w <= 0.0 {
-                    continue;
+            // Each pane's labels, clipped to its stretch of the band, so a column scrolled under
+            // the frozen ones does not show its label over theirs.
+            use windows::Win32::Graphics::Gdi::{IntersectClipRect, RestoreDC, SaveDC};
+            let header_parts = |rows: bool| -> Vec<HeaderPart> {
+                let band = |clip: crate::sheet::geom::Rect| {
+                    let (left, top, right, bottom) = clip.edges();
+                    if rows {
+                        (0, top, g.header_w.round() as i32, bottom)
+                    } else {
+                        (
+                            left,
+                            g.header_top().round() as i32,
+                            right,
+                            (g.header_top() + g.header_h).round() as i32,
+                        )
+                    }
+                };
+                if frame.panes.is_empty() {
+                    let range = if rows {
+                        g.visible_rows()
+                    } else {
+                        g.visible_cols()
+                    };
+                    return vec![(range, band(body))];
                 }
-                let (left, top, right, bottom) = rect.edges();
-                let active = (start.col..=end.col).contains(&col);
-                if active {
-                    gdi::fill(dc, left, top, right, bottom, theme.accent_soft);
-                    gdi::fill(dc, left, bottom - bar, right, bottom, theme.accent);
+                let mut parts: Vec<HeaderPart> = Vec::new();
+                for (pane, _) in frame.panes {
+                    let range = if rows {
+                        pane.geom.visible_rows()
+                    } else {
+                        pane.geom.visible_cols()
+                    };
+                    let part = (range, band(pane.clip));
+                    if !parts.contains(&part) {
+                        parts.push(part);
+                    }
                 }
-                gdi::fill(dc, right - 1, top, right, bottom, theme.divider);
-                let _weight = active.then(|| Selected::font(dc, &caption_bold));
-                draw_text(
-                    dc,
-                    &grind_sheet::formula::lex::column_name(col),
-                    left,
-                    top,
-                    right,
-                    bottom,
-                    Align::Center,
-                    header_ink(theme, active),
-                    0.0,
-                );
+                parts
+            };
+            for (tracks, (left, top, right, bottom)) in header_parts(false) {
+                // SAFETY: the DC is live; the clip is undone by the matching `RestoreDC`.
+                let saved = unsafe {
+                    let saved = SaveDC(dc);
+                    IntersectClipRect(dc, left, top, right, bottom);
+                    saved
+                };
+                for col in tracks.clone() {
+                    let rect = g.col_header_rect(col);
+                    if rect.w <= 0.0 {
+                        continue;
+                    }
+                    let (left, top, right, bottom) = rect.edges();
+                    let active = (start.col..=end.col).contains(&col);
+                    if active {
+                        gdi::fill(dc, left, top, right, bottom, theme.accent_soft);
+                        gdi::fill(dc, left, bottom - bar, right, bottom, theme.accent);
+                    }
+                    gdi::fill(dc, right - 1, top, right, bottom, theme.divider);
+                    let _weight = active.then(|| Selected::font(dc, &caption_bold));
+                    draw_text(
+                        dc,
+                        &grind_sheet::formula::lex::column_name(col),
+                        left,
+                        top,
+                        right,
+                        bottom,
+                        Align::Center,
+                        header_ink(theme, active),
+                        0.0,
+                    );
+                }
+                // SAFETY: as above.
+                unsafe {
+                    let _ = RestoreDC(dc, saved);
+                }
             }
-            for row in g.visible_rows() {
-                let rect = g.row_header_rect(row);
-                if rect.h <= 0.0 {
-                    continue;
+            for (tracks, (left, top, right, bottom)) in header_parts(true) {
+                // SAFETY: the DC is live; the clip is undone by the matching `RestoreDC`.
+                let saved = unsafe {
+                    let saved = SaveDC(dc);
+                    IntersectClipRect(dc, left, top, right, bottom);
+                    saved
+                };
+                for row in tracks.clone() {
+                    let rect = g.row_header_rect(row);
+                    if rect.h <= 0.0 {
+                        continue;
+                    }
+                    let (left, top, right, bottom) = rect.edges();
+                    let active = (start.row..=end.row).contains(&row);
+                    if active {
+                        gdi::fill(dc, left, top, right, bottom, theme.accent_soft);
+                        gdi::fill(dc, right - bar, top, right, bottom, theme.accent);
+                    }
+                    gdi::fill(dc, left, bottom - 1, right, bottom, theme.divider);
+                    let _weight = active.then(|| Selected::font(dc, &caption_bold));
+                    draw_text(
+                        dc,
+                        // The only `+ 1` in this shell, and it is a label rather than arithmetic —
+                        // `sheet/src/a1.rs` owns the conversion everywhere it is one.
+                        &(u64::from(row) + 1).to_string(),
+                        left,
+                        top,
+                        right,
+                        bottom,
+                        Align::Center,
+                        header_ink(theme, active),
+                        0.0,
+                    );
                 }
-                let (left, top, right, bottom) = rect.edges();
-                let active = (start.row..=end.row).contains(&row);
-                if active {
-                    gdi::fill(dc, left, top, right, bottom, theme.accent_soft);
-                    gdi::fill(dc, right - bar, top, right, bottom, theme.accent);
+                // SAFETY: as above.
+                unsafe {
+                    let _ = RestoreDC(dc, saved);
                 }
-                gdi::fill(dc, left, bottom - 1, right, bottom, theme.divider);
-                let _weight = active.then(|| Selected::font(dc, &caption_bold));
-                draw_text(
-                    dc,
-                    // The only `+ 1` in this shell, and it is a label rather than arithmetic —
-                    // `sheet/src/a1.rs` owns the conversion everywhere it is one.
-                    &(u64::from(row) + 1).to_string(),
-                    left,
-                    top,
-                    right,
-                    bottom,
-                    Align::Center,
-                    header_ink(theme, active),
-                    0.0,
-                );
             }
             // The line closing the header band, and the corner button.
             gdi::fill(

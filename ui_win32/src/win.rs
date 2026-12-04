@@ -600,6 +600,7 @@ impl Sheet {
             .manually_hidden_rows(self.sheet)
             .unwrap_or_default();
         hidden_rows.extend(self.app.hidden_rows(self.sheet).unwrap_or_default());
+        let (frozen_rows, frozen_cols) = self.app.frozen(self.sheet).unwrap_or_default();
         self.geom = GridGeom {
             // The format strip is one Fluent strip tall, like the name box's strip under it and
             // the text pane's own — three bands of chrome that measure the same in one window.
@@ -637,6 +638,9 @@ impl Sheet {
             height,
             dpi,
             zoom: self.geom.zoom,
+            frozen_rows,
+            frozen_cols,
+            frozen_pane: (false, false),
         };
         // Every row with no height of its own grows to hold what is in it — a wrapping cell, or
         // one in a larger face — measured in GDI, the engine that draws it.
@@ -683,8 +687,17 @@ impl Sheet {
         }
         // A window that grew may now show past the last row; clamp rather than leave the view
         // parked in blank space below the sheet.
-        self.geom.first_row = self.geom.first_row.min(self.geom.max_first_row());
-        self.geom.first_col = self.geom.first_col.min(self.geom.max_first_col());
+        // Nor scrolled onto a frozen track, which is drawn where it is whatever the scroll.
+        self.geom.first_row = self
+            .geom
+            .first_row
+            .min(self.geom.max_first_row())
+            .max(frozen_rows);
+        self.geom.first_col = self
+            .geom
+            .first_col
+            .min(self.geom.max_first_col())
+            .max(frozen_cols);
     }
 
     /// How many rows Page Down moves: the rows in view, less one kept for context, as every
@@ -727,12 +740,22 @@ impl Sheet {
         self.selection = grind_sheet::nav::onto_merge(self.selection, &merges);
         let (body, active) = (self.geom.body(), self.selection.active);
         let g = &mut self.geom;
-        let need = g.rows.start_showing(active.row, body.h);
-        g.first_row = g.first_row.clamp(need, active.row.max(need));
-        let need = g.cols.start_showing(active.col, body.w);
-        g.first_col = g.first_col.clamp(need, active.col.max(need));
-        g.first_row = g.first_row.min(g.max_first_row());
-        g.first_col = g.first_col.min(g.max_first_col());
+        // A frozen track is always in view; the others scroll in the room the frozen ones leave.
+        let (frozen_w, frozen_h) = g.frozen_size();
+        if active.row >= g.frozen_rows {
+            let need = g
+                .rows
+                .start_showing(active.row, (body.h - frozen_h).max(1.0));
+            g.first_row = g.first_row.clamp(need, active.row.max(need));
+        }
+        if active.col >= g.frozen_cols {
+            let need = g
+                .cols
+                .start_showing(active.col, (body.w - frozen_w).max(1.0));
+            g.first_col = g.first_col.clamp(need, active.col.max(need));
+        }
+        g.first_row = g.first_row.min(g.max_first_row()).max(g.frozen_rows);
+        g.first_col = g.first_col.min(g.max_first_col()).max(g.frozen_cols);
     }
 
     /// Extend a drag to whatever is under the pointer, keeping the anchor where it was.
@@ -1375,6 +1398,9 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
             height: 0.0,
             dpi: 96,
             zoom: 1.0,
+            frozen_rows: 0,
+            frozen_cols: 0,
+            frozen_pane: (false, false),
         },
         theme,
         selection: Selection::default(),
@@ -7087,6 +7113,20 @@ fn draw_frame(dc: HDC, state: &Sheet) {
                 .get_viewport(0, 0..0, 0..0)
                 .expect("an empty rectangle of the first sheet always reads")
         });
+    // With frozen rows or columns, each pane reads the cells it draws.
+    let panes: Vec<(crate::sheet::geom::Pane, grind_sheet::Viewport)> = state
+        .geom
+        .panes()
+        .into_iter()
+        .filter_map(|pane| {
+            let (rows, cols) = (pane.geom.visible_rows(), pane.geom.visible_cols());
+            let viewport = state
+                .app
+                .get_viewport_with(state.sheet, rows, cols, state.overlays)
+                .ok()?;
+            Some((pane, viewport))
+        })
+        .collect();
     let status_right = status::status_right(&state.app, state.sheet, state.selection);
     // A hidden sheet has no tab unless something went to it by name.
     let sheets: Vec<Option<String>> = (0..state.app.sheet_count())
@@ -7173,6 +7213,7 @@ fn draw_frame(dc: HDC, state: &Sheet) {
                 pressed: state.format_pressed,
             },
             viewport: &viewport,
+            panes: &panes,
             sheets: &sheets,
             sheet: state.sheet,
             status_right: &status_right,
