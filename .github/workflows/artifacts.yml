@@ -375,9 +375,15 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends flatpak
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y --noninteractive flathub \
-            org.flatpak.Builder org.gnome.Sdk//51 org.gnome.Platform//51
+          # Flathub's CDN fails now and then (a redirect loop, a reset): three tries, a minute apart.
+          for attempt in 1 2 3; do
+            flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
+              && flatpak install --user -y --noninteractive flathub \
+                org.flatpak.Builder org.gnome.Sdk//51 org.gnome.Platform//51 \
+              && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 60
+          done
       # A runner has no desktop session: a bus of its own for `flatpak run`, and no document
       # portal or FUSE, which the builder does without. Not `build` as its directory, which is
       # a crate of the workspace being built.
