@@ -183,6 +183,10 @@ pub enum Command {
     ShowFormulas,
     /// The selection's shown values on the pasteboard, not their formulas — Edit ▸ Copy Value.
     CopyValue,
+    /// The selection remembered, whose cell styles and number formats Paste Style lays on
+    /// another — Format ▸ Copy Style, the name and key Pages and Numbers give it.
+    CopyStyle,
+    PasteStyle,
     /// Every formula in the selection dropped, its last value kept — Edit ▸ Formula to Value,
     /// LibreOffice's name for it.
     FormulaToValue,
@@ -408,6 +412,8 @@ impl Command {
             Command::PreviewChart,
             Command::Filter,
             Command::CopyValue,
+            Command::CopyStyle,
+            Command::PasteStyle,
             Command::FormulaToValue,
             Command::Evaluate,
             Command::ScratchCalculator,
@@ -571,6 +577,8 @@ impl Command {
             | Command::PreviewChart
             | Command::Filter
             | Command::CopyValue
+            | Command::CopyStyle
+            | Command::PasteStyle
             | Command::FormulaToValue
             | Command::Evaluate
             | Command::ScratchCalculator
@@ -1234,6 +1242,8 @@ pub static MENUS: &[Menu] = &[
             },
             command("Fit Content to Cells", None, Command::FitAll),
             Item::Separator,
+            command("Copy Style", key("c", OPT_CMD), Command::CopyStyle),
+            command("Paste Style", key("v", OPT_CMD), Command::PasteStyle),
             command("Clear Formatting", None, Command::ClearFormatting),
             Item::Separator,
             command("Rename Sheet…", None, Command::RenameSheet),

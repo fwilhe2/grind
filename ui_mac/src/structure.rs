@@ -366,6 +366,27 @@ impl Pane {
                 self.copy_value();
                 return;
             }
+            Command::CopyStyle => {
+                let used = self.app.used_extent(sheet).unwrap_or((0, 0));
+                let (start, end) = grind_sheet::nav::target(selection, used);
+                self.style_source.set(Some((sheet, start, end)));
+                return;
+            }
+            Command::PasteStyle => {
+                let Some(source) = self.style_source.get() else {
+                    prompt::tell(
+                        mtm,
+                        "Nothing to paste",
+                        "Copy Style first, from the cells whose look you want.",
+                    );
+                    return;
+                };
+                let used = self.app.used_extent(sheet).unwrap_or((0, 0));
+                let (start, end) = grind_sheet::nav::target(selection, used);
+                self.app
+                    .clone_formatting(source, (sheet, start, end))
+                    .map(|_| ())
+            }
             Command::FormulaToValue => {
                 let used = self.app.used_extent(sheet).unwrap_or((0, 0));
                 let (start, end) = grind_sheet::nav::target(selection, used);

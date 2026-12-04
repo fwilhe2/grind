@@ -272,6 +272,8 @@ impl Delegate {
             | Command::PreviewChart
             | Command::Filter
             | Command::CopyValue
+            | Command::CopyStyle
+            | Command::PasteStyle
             | Command::FormulaToValue
             | Command::Evaluate
             | Command::FillAcross

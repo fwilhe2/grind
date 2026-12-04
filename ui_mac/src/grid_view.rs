@@ -118,6 +118,8 @@ pub struct Pane {
     /// View ▸ Calculations…: what the sidebar's Calculations section is narrowed to, while it
     /// is shown.
     pub calculations: RefCell<Option<String>>,
+    /// The sheet and range Format ▸ Copy Style took.
+    pub style_source: Cell<Option<(usize, grind_sheet::Pos, grind_sheet::Pos)>>,
     /// The selected chart, as the sheet it is on and its index there (`doc/chart-handling.md`):
     /// outlined and handled, and what ⌫, the arrows and Return mean. Read through
     /// [`Pane::chart_now`], which lets go of one on another sheet or one deleted away.
@@ -169,6 +171,7 @@ impl Pane {
             resizing: Cell::new(None),
             formulas: Cell::new(false),
             calculations: RefCell::new(None),
+            style_source: Cell::new(None),
             chart_selected: Cell::new(None),
             chart_grab: Cell::new(None),
             spelling: Cell::new(remembered),
