@@ -69,7 +69,7 @@ stops ratcheting.
 - `set_format` — `grind sheet format` (and `grind sheet format <range> general` to clear one)
 - `clone_formatting` — `grind sheet clone-format <file> <source> <target>`: style and number
   format, the source repeated across the target, or its size from a one-cell target; every
-  window's Clone Formatting and Paste Formatting
+  window's Copy and Paste Formatting (`:yank-format`/`:put-format`, Copy/Paste Style on the Mac)
 - `set_col_width` — `grind sheet width <columns> <length>` (and `--clear` to drop one)
 - `set_row_height` — `grind sheet height <rows> <length>` (and `--clear` to drop one)
 - `fit` — `grind sheet fit [tracks]`: columns to their widest text, measured in the bundled

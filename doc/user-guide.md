@@ -241,7 +241,7 @@ To raise every price by five per cent, copy a cell holding `1.05`, select the pr
 
 ## **3.8 Formatting cells**
 
-The format bar acts on the selected cells. From left to right it has bold, italic, underline and strikethrough; left, centre and right alignment; less and more indent; text wrapping; borders; text colour and fill colour; the number format; and **Clear**, which removes the formatting.
+The format bar acts on the selected cells. From left to right it has the brush; bold, italic, underline and strikethrough; left, centre and right alignment; less and more indent; text wrapping; borders; text colour and fill colour; the number format; and **Clear**, which removes the formatting. To give cells the look of others, select the others, click the brush at the very left, then select the cells that should look the same. The cell menu has the same as **Copy Formatting** and **Paste Formatting**; the value in each cell stays as it is.
 
 The number format decides how a number is shown. Choose from the list:
 

@@ -30,7 +30,9 @@ lands, and the release workflow publishes the section as it stands.
   locale (or the one `--to` gives it), numbers stored as text become numbers, and the
   ambiguous ones are listed for you to decide. Every window has it as *Normalize Number Locale*.
 - `grind sheet clone-format book.ods A1:B1 A3:D20` copies a range's look — bold, colours,
-  borders, alignment, number format — onto another, leaving the values alone.
+  borders, alignment, number format — onto another, leaving the values alone. Every window has
+  it as Copy Formatting and Paste Formatting (Copy Style and Paste Style on the Mac); in GNOME
+  the brush at the start of the formatting bar does it in one stroke.
 - On Windows and macOS a new spreadsheet starts in the locale of your Region settings, as it
   does on Linux, unless `grind locale` or `GRIND_LOCALE` says otherwise.
 
