@@ -155,6 +155,8 @@ pub struct Ui {
     // the core neither knows nor keeps it.
     sheet: Cell<usize>,
     selection: Cell<Selection>,
+    /// The range *Copy formatting* took, whose look *Paste formatting* lays on the selection.
+    format_source: Cell<Option<(usize, Pos, Pos)>>,
     /// The reference being pointed at while a formula is typed (point mode): where its text is in
     /// the formula bar, as bytes, and the cell it names.
     pointing: RefCell<Option<(std::ops::Range<usize>, Pos)>>,
@@ -220,6 +222,7 @@ impl Ui {
             changes,
             grown: RefCell::new(None),
             sheet: Cell::new(0),
+            format_source: Cell::new(None),
             selection: Cell::new(Selection::default()),
             pointing: RefCell::new(None),
             scroll: Cell::new(Pos::new(0, 0)),
@@ -1124,6 +1127,8 @@ impl Ui {
             "chart.move" => self.move_chart(),
             "edit.fill-across" => self.fill_across(),
             "edit.formula-to-value" => self.formula_to_value(),
+            "edit.copy-format" => self.copy_format(),
+            "edit.paste-format" => self.paste_format(),
             "sheet.filter" => self.toggle_filter(),
             "sheet.format-table" => self.format_table(None),
             "sheet.format-table-totals" => self.format_table_with_totals(),
@@ -2485,6 +2490,31 @@ impl Ui {
                 Err(error) => error.to_string(),
             }),
             Err(_) => self.set_message(format!("“{}” is not a locale — try de-DE", typed.trim())),
+        }
+    }
+
+    /// *Copy formatting* — remember the selection, whose look *Paste formatting* repeats.
+    fn copy_format(&self) {
+        let (start, end) = self.rect();
+        self.format_source.set(Some((self.sheet.get(), start, end)));
+        self.set_message("Now select where it goes and Paste formatting".to_owned());
+    }
+
+    /// *Paste formatting* — the copied cell styles and number formats over the selection,
+    /// repeated to fill it; one undo step.
+    fn paste_format(&self) {
+        let Some(source) = self.format_source.get() else {
+            self.set_message(
+                "Copy formatting first, from the cells whose look you want".to_owned(),
+            );
+            return;
+        };
+        let (start, end) = self.rect();
+        if let Err(error) = self
+            .app
+            .clone_formatting(source, (self.sheet.get(), start, end))
+        {
+            self.set_message(error.to_string());
         }
     }
 

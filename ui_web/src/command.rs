@@ -461,6 +461,8 @@ pub const SHEET: &[Command] = &[
         "",
         false,
     ),
+    cmd("edit.copy-format", "Copy formatting", "Edit", "", false),
+    cmd("edit.paste-format", "Paste formatting", "Edit", "", false),
     cmd(
         "edit.formula-to-value",
         "Replace formulas with their values",
