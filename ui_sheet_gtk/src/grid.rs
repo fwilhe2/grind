@@ -835,6 +835,8 @@ mod imp {
         height: f64,
         rows: std::ops::Range<u32>,
         cols: std::ops::Range<u32>,
+        /// The pane this frame draws, in widget space (`GridGeom::panes`).
+        clip: Rect,
         selection: Selection,
         /// The cells this paint draws, read **once** for its three passes (backgrounds, borders,
         /// text). Wider than `cols` by [`OVERFLOW_MARGIN`] either side, so a label just off-screen
@@ -1631,63 +1633,91 @@ mod imp {
             let width = f64::from(widget.width());
             let height = f64::from(widget.height());
             let geom = self.geom();
-            let rows = geom.visible_rows(height);
-            let cols = geom.visible_cols(width);
-            let frame = Frame {
-                snapshot,
-                palette: self.palette(),
-                cells: self.read(&rows, &cols),
-                filter: self.filter(),
-                rows,
-                cols,
-                geom,
-                width,
-                height,
-                selection: self.selection.get(),
-            };
-
-            snapshot.append_color(&frame.palette.background, &rect(0.0, 0.0, width, height));
-
-            snapshot.push_clip(&rect(
-                frame.geom.header_w,
-                frame.geom.header_h,
-                width - frame.geom.header_w,
-                height - frame.geom.header_h,
-            ));
-            // Cell backgrounds go **under** the selection wash: a tint over a yellow cell
-            // still reads as selected, where a yellow cell over the tint hides it.
-            self.draw_backgrounds(&frame);
-            self.draw_selection(&frame);
-            self.draw_lines(&frame);
-            // And a cell's own borders over the grid lines, which is what makes a ruled
-            // table look ruled rather than slightly darker.
-            self.draw_borders(&frame);
-            self.draw_cells(&frame);
-            self.draw_checkboxes(&frame);
-            // The role marks go over the values for the same reason the hints do: both are
-            // drawn in the room `draw_cells` left them.
-            self.draw_roles(&frame);
-            // Over the values, because a hint is drawn in the room the value left and has
-            // to be able to sit on the space an overflowing neighbour would otherwise use.
-            self.draw_hints(&frame);
-            // Charts float over the sheet body (`table:shapes` is a sibling of the rows, not
-            // inside one), so they are drawn over every cell's own text.
-            self.draw_charts(&frame);
-            // Over the text, because the button sits on top of the heading's right-hand end
-            // and the heading is what would otherwise run through it.
-            self.draw_filter_buttons(&frame);
-            self.draw_active(&frame);
-            self.draw_fill(&frame);
-            self.draw_references(&frame);
-            snapshot.pop();
-
-            self.draw_headers(&frame);
-            self.draw_hidden_markers(&frame);
-            self.draw_resize_hint(&frame);
+            let palette = self.palette();
+            let filter = self.filter();
+            snapshot.append_color(&palette.background, &rect(0.0, 0.0, width, height));
+            // With frozen rows or columns the sheet is drawn once per pane, each in its own
+            // rectangle and with its own scroll (`GridGeom::panes`); without, there is one.
+            let panes = geom.panes(width, height);
+            let frames: Vec<Frame> = panes
+                .into_iter()
+                .map(|pane| Frame {
+                    snapshot,
+                    palette,
+                    cells: self.read(&pane.rows, &pane.cols),
+                    filter: filter.clone(),
+                    rows: pane.rows,
+                    cols: pane.cols,
+                    geom: pane.geom,
+                    clip: pane.clip,
+                    width,
+                    height,
+                    selection: self.selection.get(),
+                })
+                .collect();
+            for frame in &frames {
+                self.draw_body(frame);
+            }
+            for frame in &frames {
+                self.draw_headers(frame);
+                self.draw_hidden_markers(frame);
+            }
+            let (frozen_w, frozen_h) = geom.frozen_size();
+            let line = with_alpha(palette.header_text, 0.55);
+            if geom.frozen_cols > 0 {
+                let x = (geom.header_w + frozen_w).min(width) - 1.0;
+                snapshot.append_color(&line, &rect(x, 0.0, 1.0, height));
+            }
+            if geom.frozen_rows > 0 {
+                let y = (geom.header_h + frozen_h).min(height) - 1.0;
+                snapshot.append_color(&line, &rect(0.0, y, width, 1.0));
+            }
+            if let Some(frame) = frames.last() {
+                self.draw_resize_hint(frame);
+            }
             // Last, and only while editing: a real child widget, drawn over its cell.
             if self.editor.is_visible() {
                 widget.snapshot_child(&self.editor, snapshot);
             }
+        }
+    }
+
+    impl Grid {
+        /// One pane of the sheet body, in its own clip: everything but the headers.
+        fn draw_body(&self, frame: &Frame) {
+            let snapshot = frame.snapshot;
+            snapshot.push_clip(&rect(
+                frame.clip.x,
+                frame.clip.y,
+                frame.clip.w,
+                frame.clip.h,
+            ));
+            // Cell backgrounds go **under** the selection wash: a tint over a yellow cell
+            // still reads as selected, where a yellow cell over the tint hides it.
+            self.draw_backgrounds(frame);
+            self.draw_selection(frame);
+            self.draw_lines(frame);
+            // And a cell's own borders over the grid lines, which is what makes a ruled
+            // table look ruled rather than slightly darker.
+            self.draw_borders(frame);
+            self.draw_cells(frame);
+            self.draw_checkboxes(frame);
+            // The role marks go over the values for the same reason the hints do: both are
+            // drawn in the room `draw_cells` left them.
+            self.draw_roles(frame);
+            // Over the values, because a hint is drawn in the room the value left and has
+            // to be able to sit on the space an overflowing neighbour would otherwise use.
+            self.draw_hints(frame);
+            // Charts float over the sheet body (`table:shapes` is a sibling of the rows, not
+            // inside one), so they are drawn over every cell's own text.
+            self.draw_charts(frame);
+            // Over the text, because the button sits on top of the heading's right-hand end
+            // and the heading is what would otherwise run through it.
+            self.draw_filter_buttons(frame);
+            self.draw_active(frame);
+            self.draw_fill(frame);
+            self.draw_references(frame);
+            snapshot.pop();
         }
     }
 
@@ -1890,6 +1920,12 @@ mod imp {
                 }) => rows = rows.with(row, size),
                 _ => {}
             }
+            let (frozen_rows, frozen_cols) = self
+                .app
+                .borrow()
+                .as_ref()
+                .and_then(|app| app.frozen(sheet).ok())
+                .unwrap_or_default();
             GridGeom {
                 header_w: (m.header_w * zoom).round(),
                 header_h: (m.header_h * zoom).round(),
@@ -1905,6 +1941,8 @@ mod imp {
                     .borrow()
                     .as_ref()
                     .map_or(0.0, |a| a.value().round()),
+                frozen_rows,
+                frozen_cols,
             }
         }
 
@@ -3701,12 +3739,8 @@ mod imp {
             if let Some(resize) = self.resize.get() {
                 let geom = self.geom();
                 let size = match resize.track {
-                    Hit::ColEdge(col) => {
-                        x - geom.header_w + geom.scroll_x - geom.cols.offset_of(col)
-                    }
-                    Hit::RowEdge(row) => {
-                        y - geom.header_h + geom.scroll_y - geom.rows.offset_of(row)
-                    }
+                    Hit::ColEdge(col) => x - geom.cell_rect(0, col).x,
+                    Hit::RowEdge(row) => y - geom.cell_rect(row, 0).y,
                     _ => return,
                 };
                 self.resize.set(Some(Resize {
@@ -4879,13 +4913,21 @@ mod imp {
                 }),
                 1.0,
             );
-            snapshot.append_color(&palette.header, &rect(0.0, 0.0, width, geom.header_h));
-            snapshot.append_color(&palette.header, &rect(0.0, 0.0, geom.header_w, height));
+            // This pane's stretch of each band, so the panes' headers sit side by side.
+            let pane = f.clip;
+            let columns = rect(pane.x, 0.0, pane.w, geom.header_h);
+            let rows_band = rect(0.0, pane.y, geom.header_w, pane.h);
+            snapshot.append_color(
+                &palette.header,
+                &rect(0.0, 0.0, geom.header_w, geom.header_h),
+            );
+            snapshot.append_color(&palette.header, &columns);
+            snapshot.append_color(&palette.header, &rows_band);
 
             let (start, end) = f.selection.rect();
             let wash = with_alpha(palette.accent, 0.30);
 
-            snapshot.push_clip(&rect(geom.header_w, 0.0, width, geom.header_h));
+            snapshot.push_clip(&columns);
             for col in cols.clone() {
                 let cell = geom.cell_rect(0, col);
                 let head = Rect {
@@ -4920,7 +4962,7 @@ mod imp {
             }
             snapshot.pop();
 
-            snapshot.push_clip(&rect(0.0, geom.header_h, geom.header_w, height));
+            snapshot.push_clip(&rows_band);
             for row in rows.clone() {
                 let cell = geom.cell_rect(row, 0);
                 let head = Rect {
@@ -5091,16 +5133,12 @@ mod imp {
             // the view, so dragging a track wider than the window keeps the number on it.
             let (x, y) = match resize.track {
                 Hit::ColEdge(col) => (
-                    f.geom.header_w + f.geom.cols.offset_of(col) - f.geom.scroll_x
-                        + resize.size
-                        + 8.0,
+                    self.geom().cell_rect(0, col).x + resize.size + 8.0,
                     f.geom.header_h + 8.0,
                 ),
                 Hit::RowEdge(row) => (
                     f.geom.header_w + 8.0,
-                    f.geom.header_h + f.geom.rows.offset_of(row) - f.geom.scroll_y
-                        + resize.size
-                        + 8.0,
+                    self.geom().cell_rect(row, 0).y + resize.size + 8.0,
                 ),
                 _ => return,
             };

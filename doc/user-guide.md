@@ -263,7 +263,7 @@ The number format decides how a number is shown. Choose from the list:
 
 ## **3.9 Sheets**
 
-A document can have several sheets, shown as tabs at the bottom of the window. Click **+** to add a sheet. Right-click a tab to rename or delete it. When you rename a sheet, grind updates every formula, name and chart that refers to it, and one **Ctrl+Z** undoes the whole rename. A sheet hidden in another program stays hidden: it has no tab, the document opens on the first sheet that is not hidden, and formulas still use its cells.
+A document can have several sheets, shown as tabs at the bottom of the window. Click **+** to add a sheet. Right-click a tab to rename or delete it. When you rename a sheet, grind updates every formula, name and chart that refers to it, and one **Ctrl+Z** undoes the whole rename. A sheet hidden in another program stays hidden: it has no tab, the document opens on the first sheet that is not hidden, and formulas still use its cells. Rows and columns frozen in another program are kept, and the GNOME window holds them in place while the rest of the sheet scrolls.
 
 ## **3.10 The document's locale**
 

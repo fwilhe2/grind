@@ -19,7 +19,8 @@ lands, and the release workflow publishes the section as it stands.
   have no tab, and an Excel workbook's hidden sheets come in hidden rather than shown.
   `grind info` marks them `hidden`.
 - Frozen rows and columns are kept: an Excel workbook's come in frozen, a document saved by grind
-  keeps them for LibreOffice, and `grind info` says how many a sheet freezes.
+  keeps them for LibreOffice, and `grind info` says how many a sheet freezes. The GNOME
+  spreadsheet window keeps them in place while the rest of the sheet scrolls.
 
 ### Fixes
 

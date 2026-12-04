@@ -328,6 +328,8 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | **Honours** the document's widths and heights | ● | ● | ● ᵃ | ● | ● | ● |
 | Hide / unhide a row or column | ● | ● | ● | ● | ● | ● |
 | **Honours** hidden tracks | ● | ● | ● | ● | ● | ● |
+| **Honours** a hidden sheet: no tab, and a window opens on the first one shown | ● ʰˢ | ● | ● ʰˢ | ● ʰˢ | ● ʰˢ | ● |
+| **Honours** frozen rows and columns | ● ᶠᶻ | ● | ○ | ○ | ○ | ○ |
 | Create or clear a filter | ● | ● | ● ᵗᵘ | ● | ● | ● |
 | **Honours** a filter | ● | ● | ● | ● | ● | ● |
 | Merge / unmerge cells | ● | ● ᵐᵍ | ● ᵐᵍ | ● ᵐᵍ | ● ᵐᵍ | ● ᵐᵍ |
@@ -383,6 +385,10 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 ᶜᶠ `grind sheet rule <range> <condition> --background …` adds one, `--remove <n>` and `--clear` take them away, and with no condition it lists them (`doc/conditional-format.md`). Drawing one needs nothing of a shell: `App::get_viewport` evaluates every rule and hands over the style the cell is drawn in, so every client that draws a cell's style draws the rule — the CLI's ● is `sheet view`'s styles and the list. Every window edits them too, each a face for `grind_sheet::rule`'s editing half — the eight `Look`s, `add_from_input`, `summary` — so no shell has its own idea of what a look writes or how `=B2>0` becomes ODF: the GNOME window's *Conditional Formatting…* dialog (the cells' context menu and Ctrl+K), `:rule <look> <condition>`, `:rules` and `:rule! [n]` in the terminal, three palette rows in the browser, Data ▸ Add/Remove Conditional Format… on Windows and Format ▸ Conditional Formatting on the Mac. A window offers the eight looks; the CLI's flags can still say more, and a rule written by either reads in the other.
 
 ᶜᵇ `grind sheet checkbox <cell> --link <cell>` adds one, `--toggle` ticks it, `--remove` takes it away, and with no cell it lists them (`doc/ods-format.md` §3.5). Every shell draws the box — a GTK/GDI/AppKit square, `[x]`/`[ ]` in the terminal, a real `<input type=checkbox>` in the browser — and ticks it on a click inside the box or Space on its cell, writing the linked cell in one undo step. Making one from a window is ○ by decision for now: `doc/not-doing.md` §3.
+ʰˢ `grind info` marks a hidden sheet `hidden`. The terminal, the browser and Windows give one a tab while it is the sheet showing, which only going to it by name (`:sheet`, an address) does; Windows' Ctrl+PageDown steps past it.
+
+ᶠᶻ `grind info` says how many rows and columns a sheet freezes, and the projection carries them (`frozen-rows=`, `frozen-cols=`). The other windows open such a document and scroll it whole; nothing sets or clears a freeze (`doc/not-doing.md`).
+
 ᵐᵈ `grind sheet merge` with no range lists them; `grind sheet view` prints the grid, and a merge's covered cells show nothing there unless they hold a value.
 ᵃ In whole terminal cells and lines (`ui_tui/src/sheet/geom.rs`): a width in cells, a height
 in lines of the default row's height, up to eight. Both are written back
@@ -635,7 +641,8 @@ Read off the ○ and ◐ cells above, largest first.
 Not a parity problem — a feature line. Each has its row in `doc/not-doing.md` or a gate in a
 shell document, and none is reachable from the CLI either.
 
-**Spreadsheet.** Freeze panes · sort · printing · pivot tables · macros (`doc/not-doing.md` §1:
+**Spreadsheet.** Setting or clearing frozen panes (a file's are kept, and the GNOME window draws
+them) · sort · printing · pivot tables · macros (`doc/not-doing.md` §1:
 the generator is the answer, and `grind build` is the CLI's by R11). Autosave is the macOS
 shell's alone, by platform convention (`doc/not-doing.md` §3).
 

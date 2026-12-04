@@ -277,9 +277,12 @@ selection, and does not virtualise 16384 columns.
   only, same palette as the token coloring) → pop → headers and corner last, so scrolled
   content never bleeds over them.
 - **Headers live inside the widget**, not as siblings: scroll sync is free, hit testing is
-  one pure function, and freeze panes later are more clip regions calling the same
-  `draw_cells(range, translate)` — sibling widgets would force the 2×2 shared-scroll
-  matrix this design exists to avoid. Cost: the scrollbar track spans the header band;
+  one pure function, and frozen panes are more clip regions drawing the same passes
+  (`GridGeom::panes`: up to four, each with its own rows, columns and scroll, the frozen
+  axes not scrolling) — sibling widgets would force the 2×2 shared-scroll matrix this
+  design exists to avoid. At a scroll of 0 a frozen sheet draws exactly as an unfrozen
+  one; scrolling slides the other tracks under the frozen ones, and a frozen cell's
+  overflow goes with them. Cost: the scrollbar track spans the header band;
   LibreOffice has the same artifact.
 - **`geom.rs` is pure**: `GridGeom { header_w/h, scroll_x/y, row_height, col_widths }`,
   `ColWidths::Uniform(f64)` now and a prefix-sum vec at the widths milestone — isolating
@@ -693,8 +696,7 @@ written correctly, but switching sheets mid-edit is not wired) · a clipboard ce
 tab or a newline (they become
 spaces, so the rectangle survives; the upgrade is quoting, in a codec shared with `sheet
 paste`) · rich clipboard flavours, so a copy carries values and formulas as text and
-nothing else · freeze panes (the same-widget-headers
-design accommodates them) · window-state persistence (needs a GSettings schema —
+nothing else · setting or clearing a freeze (one read from the file is drawn) · window-state persistence (needs a GSettings schema —
 post-packaging) · autosave (the Mac's alone, by platform convention) · a manage-names dialog (the capability exists; `sheet name`
 reaches it) · full grid accessibility · typing during a background recalc · locale argument
 separators · **moving over a filtered-out or manually hidden row**: the arrow keys still

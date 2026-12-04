@@ -69,6 +69,22 @@ pub struct GridGeom {
     pub cols: Sizes,
     pub scroll_x: f64,
     pub scroll_y: f64,
+    /// How many rows and columns stay put at the top and left (`Sheet::frozen`). The rest
+    /// scrolls past them: at a scroll of 0 every track is where it would be with nothing
+    /// frozen, and scrolling slides the others under the frozen ones.
+    pub frozen_rows: u32,
+    pub frozen_cols: u32,
+}
+
+/// One of up to four rectangles the grid is drawn in with frozen panes, each with the geometry
+/// that places its own cells: the frozen axes do not scroll, and nothing in it is frozen.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pane {
+    pub geom: GridGeom,
+    pub rows: std::ops::Range<u32>,
+    pub cols: std::ops::Range<u32>,
+    /// Widget space; nothing drawn for this pane falls outside it.
+    pub clip: Rect,
 }
 
 /// How close to a boundary a pointer counts as being *on* it.
@@ -158,6 +174,92 @@ impl GridGeom {
         Some((row, col))
     }
 
+    /// How far a column has scrolled: not at all when it is frozen.
+    fn col_scroll(&self, col: u32) -> f64 {
+        if col < self.frozen_cols {
+            0.0
+        } else {
+            self.scroll_x
+        }
+    }
+
+    fn row_scroll(&self, row: u32) -> f64 {
+        if row < self.frozen_rows {
+            0.0
+        } else {
+            self.scroll_y
+        }
+    }
+
+    /// How wide the frozen columns are, and how tall the frozen rows.
+    pub fn frozen_size(&self) -> (f64, f64) {
+        (
+            self.cols.offset_of(self.frozen_cols),
+            self.rows.offset_of(self.frozen_rows),
+        )
+    }
+
+    /// The panes a widget `width` × `height` is drawn as: one with nothing frozen, else the frozen
+    /// corner, band and column beside the pane that scrolls, each only when it has room.
+    pub fn panes(&self, width: f64, height: f64) -> Vec<Pane> {
+        let (frozen_w, frozen_h) = self.frozen_size();
+        let room_w = (width - self.header_w).max(0.0);
+        let room_h = (height - self.header_h).max(0.0);
+        // Each axis's parts: the tracks, where they are drawn, and whether they scroll.
+        let axis = |sizes: &Sizes, frozen: u32, size: f64, scroll: f64, room: f64, max: u32| {
+            let mut parts = Vec::new();
+            let size = size.min(room);
+            if frozen > 0 && size > 0.0 {
+                parts.push((0..frozen.min(max), 0.0, size, false));
+            }
+            if room > size {
+                let first = sizes.at(scroll + size).max(frozen.min(max));
+                let last = sizes.at(scroll + room);
+                parts.push((first..(last + 1).min(max), size, room - size, true));
+            }
+            parts
+        };
+        let cols = axis(
+            &self.cols,
+            self.frozen_cols,
+            frozen_w,
+            self.scroll_x,
+            room_w,
+            MAX_COLS,
+        );
+        let rows = axis(
+            &self.rows,
+            self.frozen_rows,
+            frozen_h,
+            self.scroll_y,
+            room_h,
+            MAX_ROWS,
+        );
+        let mut panes = Vec::with_capacity(4);
+        for (rows, y, h, rows_scroll) in &rows {
+            for (cols, x, w, cols_scroll) in &cols {
+                panes.push(Pane {
+                    geom: GridGeom {
+                        scroll_x: if *cols_scroll { self.scroll_x } else { 0.0 },
+                        scroll_y: if *rows_scroll { self.scroll_y } else { 0.0 },
+                        frozen_rows: 0,
+                        frozen_cols: 0,
+                        ..self.clone()
+                    },
+                    rows: rows.clone(),
+                    cols: cols.clone(),
+                    clip: Rect {
+                        x: self.header_w + x,
+                        y: self.header_h + y,
+                        w: *w,
+                        h: *h,
+                    },
+                });
+            }
+        }
+        panes
+    }
+
     /// The row containing a content-space y, clamped to the sheet.
     pub fn row_at(&self, y: f64) -> u32 {
         self.rows.at(y)
@@ -167,8 +269,8 @@ impl GridGeom {
     /// cell above the viewport is what an overflowing neighbour is drawn from.
     pub fn cell_rect(&self, row: u32, col: u32) -> Rect {
         Rect {
-            x: self.header_w + self.cols.offset_of(col) - self.scroll_x,
-            y: self.header_h + self.rows.offset_of(row) - self.scroll_y,
+            x: self.header_w + self.cols.offset_of(col) - self.col_scroll(col),
+            y: self.header_h + self.rows.offset_of(row) - self.row_scroll(row),
             w: self.cols.size_of(col),
             h: self.rows.size_of(row),
         }
@@ -222,7 +324,7 @@ impl GridGeom {
     /// the boundary it collapsed to, the full height of the header. `from` is the run's first
     /// index; [`Sizes::offset_of`] gives every index in it the same pixel.
     pub fn hidden_col_marker(&self, from: u32) -> Rect {
-        let x = self.header_w + self.cols.offset_of(from) - self.scroll_x;
+        let x = self.header_w + self.cols.offset_of(from) - self.col_scroll(from);
         Rect {
             x: x - HIDDEN_MARKER / 2.0,
             y: 0.0,
@@ -233,7 +335,7 @@ impl GridGeom {
 
     /// The row twin of [`GridGeom::hidden_col_marker`].
     pub fn hidden_row_marker(&self, from: u32) -> Rect {
-        let y = self.header_h + self.rows.offset_of(from) - self.scroll_y;
+        let y = self.header_h + self.rows.offset_of(from) - self.row_scroll(from);
         Rect {
             x: 0.0,
             y: y - HIDDEN_MARKER / 2.0,
@@ -257,19 +359,22 @@ impl GridGeom {
 
     /// The rows visible in a widget `height`, end-exclusive. A partially visible row at
     /// either edge is included: half a row still has to be drawn.
+    /// With frozen rows, the ones that scroll: the frozen ones are always in view.
     pub fn visible_rows(&self, height: f64) -> std::ops::Range<u32> {
-        let first = self.row_at(self.scroll_y);
+        let (_, frozen_h) = self.frozen_size();
+        let first = self.row_at(self.scroll_y + frozen_h).max(self.frozen_rows);
         let last = self.row_at(self.scroll_y + (height - self.header_h).max(0.0));
-        first..(last + 1).min(MAX_ROWS)
+        first.min(last)..(last + 1).min(MAX_ROWS)
     }
 
-    /// The columns visible in a widget `width`, end-exclusive.
+    /// The columns visible in a widget `width`, end-exclusive — the ones that scroll, as for rows.
     pub fn visible_cols(&self, width: f64) -> std::ops::Range<u32> {
-        let first = self.cols.at(self.scroll_x);
+        let (frozen_w, _) = self.frozen_size();
+        let first = self.cols.at(self.scroll_x + frozen_w).max(self.frozen_cols);
         let last = self
             .cols
             .at(self.scroll_x + (width - self.header_w).max(0.0));
-        first..(last + 1).min(MAX_COLS)
+        first.min(last)..(last + 1).min(MAX_COLS)
     }
 
     /// The scroll position that brings a cell fully into view, unchanged on axes where it already
@@ -286,21 +391,31 @@ impl GridGeom {
         margin_x: f64,
         margin_y: f64,
     ) -> (f64, f64) {
+        // A frozen track is always in view; the others scroll in what the frozen ones leave.
+        let (frozen_w, frozen_h) = self.frozen_size();
         (
-            keep_in(
-                self.scroll_x,
-                self.cols.offset_of(col),
-                self.cols.size_of(col),
-                page_w,
-                margin_x,
-            ),
-            keep_in(
-                self.scroll_y,
-                self.rows.offset_of(row),
-                self.rows.size_of(row),
-                page_h,
-                margin_y,
-            ),
+            if col < self.frozen_cols {
+                self.scroll_x
+            } else {
+                keep_in(
+                    self.scroll_x,
+                    self.cols.offset_of(col) - frozen_w,
+                    self.cols.size_of(col),
+                    (page_w - frozen_w).max(1.0),
+                    margin_x,
+                )
+            },
+            if row < self.frozen_rows {
+                self.scroll_y
+            } else {
+                keep_in(
+                    self.scroll_y,
+                    self.rows.offset_of(row) - frozen_h,
+                    self.rows.size_of(row),
+                    (page_h - frozen_h).max(1.0),
+                    margin_y,
+                )
+            },
         )
     }
 
@@ -309,8 +424,20 @@ impl GridGeom {
     pub fn hit(&self, x: f64, y: f64) -> Hit {
         let in_row_header = x < self.header_w;
         let in_col_header = y < self.header_h;
-        let content_x = x - self.header_w + self.scroll_x;
-        let content_y = y - self.header_h + self.scroll_y;
+        // Over the frozen tracks, a point is where it is; past them, scrolled.
+        let (frozen_w, frozen_h) = self.frozen_size();
+        let content_x = x - self.header_w
+            + if x - self.header_w < frozen_w {
+                0.0
+            } else {
+                self.scroll_x
+            };
+        let content_y = y - self.header_h
+            + if y - self.header_h < frozen_h {
+                0.0
+            } else {
+                self.scroll_y
+            };
 
         match (in_row_header, in_col_header) {
             (true, true) => Hit::Corner,
@@ -459,7 +586,62 @@ mod tests {
             cols: Sizes::new(80.0, MAX_COLS, Vec::new()),
             scroll_x: 0.0,
             scroll_y: 0.0,
+            frozen_rows: 0,
+            frozen_cols: 0,
         }
+    }
+
+    /// Column A and rows 1–2 frozen, scrolled two columns and three rows: A and rows 1–2 stay,
+    /// B and C slide under A, and a point over A is A however far the sheet scrolled.
+    #[test]
+    fn frozen_tracks_stay_and_the_rest_slide_under_them() {
+        let g = GridGeom {
+            frozen_rows: 2,
+            frozen_cols: 1,
+            scroll_x: 160.0,
+            scroll_y: 60.0,
+            ..geom()
+        };
+        assert_eq!(g.cell_rect(0, 0).x, 50.0);
+        assert_eq!(g.cell_rect(1, 0).y, 44.0);
+        assert_eq!(
+            g.cell_rect(5, 3).x,
+            50.0 + 3.0 * 80.0 - 160.0,
+            "D right after A"
+        );
+        assert_eq!(
+            g.cell_rect(5, 3).y,
+            24.0 + 5.0 * 20.0 - 60.0,
+            "row 6 right after 2"
+        );
+        assert_eq!(g.hit(60.0, 30.0), Hit::Cell { row: 0, col: 0 });
+        assert_eq!(g.hit(140.0, 70.0), Hit::Cell { row: 5, col: 3 });
+        assert_eq!(g.visible_cols(50.0 + 400.0), 3..8);
+        assert_eq!(g.visible_rows(24.0 + 100.0), 5..9);
+
+        let panes = g.panes(450.0, 124.0);
+        assert_eq!(panes.len(), 4);
+        let corner = &panes[0];
+        assert_eq!((corner.rows.clone(), corner.cols.clone()), (0..2, 0..1));
+        assert_eq!((corner.geom.scroll_x, corner.geom.scroll_y), (0.0, 0.0));
+        let body = &panes[3];
+        assert_eq!((body.rows.clone(), body.cols.clone()), (5..9, 3..8));
+        assert_eq!(body.clip.x, 130.0);
+        assert_eq!(body.geom.cell_rect(5, 3), g.cell_rect(5, 3));
+
+        // Scrolling a frozen column into view moves nothing; a scrolled one keeps clear of A.
+        assert_eq!(
+            g.scroll_into_view(0, 0, 400.0, 100.0, 0.0, 0.0),
+            (160.0, 60.0)
+        );
+        assert_eq!(g.scroll_into_view(5, 1, 400.0, 100.0, 0.0, 0.0).0, 0.0);
+    }
+
+    #[test]
+    fn nothing_frozen_is_one_pane() {
+        let panes = geom().panes(450.0, 124.0);
+        assert_eq!(panes.len(), 1);
+        assert_eq!(panes[0].cols, geom().visible_cols(450.0));
     }
 
     #[test]
