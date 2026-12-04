@@ -13,7 +13,7 @@
 //! ```text
 //! key cmd+b            a key, with its modifiers
 //! type Total           text, a character at a time
-//! click 120,40         a click at a point in the grid, in points from its top left
+//! click 120,40         a click where the grid shows that point, from its top left cell
 //! menu Format/Bold     a menu item, by its titles
 //! wait 0.5             let the run loop turn for that many seconds
 //! snap bold            the window as `bold.png` in the output directory

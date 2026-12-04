@@ -461,6 +461,39 @@ bounded 120 "$mac" "$out/clicked.fods" --drive "$out/click.drive" --out "$out/cl
     || fail "a click did not point at A1: A4 holds $("$grind" sheet get --input "$out/clicked.fods" A4)"
 say "   a click while typing a formula points at the cell"
 
+# View ▸ Freeze Rows and Columns at C3 keeps rows 1–2 and columns A–B where they are: far down
+# and right, a click where B2 shows lands on B2, and one just past the freeze on a scrolled cell.
+"$grind" sheet new "$out/frozen.fods" > /dev/null
+cat > "$out/freeze.drive" <<'EOF'
+key cmd+l
+type C3
+key return
+menu View/Freeze Rows and Columns
+key cmd+l
+type Z200
+key return
+wait 0.5
+snap frozen
+click 108,27
+type corner
+key return
+click 180,45
+type scrolled
+key return
+key cmd+s
+wait 2
+EOF
+bounded 120 "$mac" "$out/frozen.fods" --drive "$out/freeze.drive" --out "$out/frozen" \
+    > "$out/freeze.txt" || fail "the freeze drive failed: $(cat "$out/freeze.txt")"
+"$grind" info "$out/frozen.fods" | grep -F 'frozen 2 rows 2 cols' > /dev/null \
+    || fail "the freeze was not saved: $("$grind" info "$out/frozen.fods")"
+[ "$("$grind" sheet get --input "$out/frozen.fods" B2)" = "corner" ] \
+    || fail "a click on the frozen corner missed B2: $("$grind" sheet project "$out/frozen.fods" | grep corner)"
+scrolled="$("$grind" sheet find "$out/frozen.fods" scrolled | sed -n 's/^[^.]*\.\([A-Z]*\)\([0-9]*\)\t.*/\1 \2/p')"
+read -r column row <<< "${scrolled:-- 0}"
+[ "$row" -ge 100 ] || fail "a click past the freeze landed on ${column}${row}, not far into the sheet"
+say "   a freeze stays put while the sheet scrolls, and clicks land on what shows (${column}${row})"
+
 # Insert ▸ Chart charts the table the cursor is in — read by the core, as `chart-add --from` reads
 # it — and the chart is drawn: the frame after it differs from the one before.
 "$grind" sheet new "$out/charted.fods" > /dev/null

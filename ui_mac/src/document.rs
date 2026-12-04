@@ -567,11 +567,15 @@ mod mac {
         }
 
         /// The view a drive's click lands in — the grid or the page — and how far its own
-        /// origin is from the one a script counts from: the grid keeps a margin the header
-        /// bands float over, and a script's points are the sheet's.
+        /// origin is from the one a script counts from: a script's points are where the cells
+        /// show, past the header bands and however far the grid is scrolled.
         pub fn click_target(&self) -> Option<(Retained<NSView>, (f64, f64))> {
             if let Some(grid) = self.pane().and_then(|pane| pane.grid_view()) {
-                let origin = (crate::sheet::geom::HEADER_W, crate::sheet::geom::HEADER_H);
+                let shown = grid.visibleRect().origin;
+                let origin = (
+                    shown.x + crate::sheet::geom::HEADER_W,
+                    shown.y + crate::sheet::geom::HEADER_H,
+                );
                 return Some((grid.into_super(), origin));
             }
             let page = self.page()?.view()?;
