@@ -685,6 +685,31 @@ has `style:name` and is built from an ordered sequence of literal/format pieces:
   `MEASURED` (2026-10-06, LibreOffice 26.8): `decimal-places="2"` alone shows `1` as `1.00`,
   and only `min-decimal-places="0"` beside it shows `1`. The attribute is ODF 1.3's
   (OFFICE-3860), so every ODF 1.2 file states decimals without it and means them all.
+- **`number:scientific-number`** (rng:7470) — a mantissa and a power of ten. Besides
+  `number:decimal-places`, `number:min-decimal-places` and `number:min-integer-digits` it takes
+  `number:min-exponent-digits`, `number:exponent-interval` and `number:forced-exponent-sign`
+  (rng:7477). `MEASURED` 2026-12-04 (LibreOffice 26.2, a hand-written `.fods` converted to CSV
+  as shown): LibreOffice converts Excel's `0.00E+00` to decimal-places 2, min-decimal-places 2,
+  min-integer-digits 1, min-exponent-digits 2, exponent-interval 1, forced-exponent-sign true,
+  and `##0.0E+0` to the same with 1, 1, 1, 1 and an **interval of 3**. What it shows:
+  - **The exponent is a multiple of the interval**, the mantissa's whole part between one and
+    `interval` digits: under interval 3, 1.23e-5 is `12.3E-6`, 0.5 is `500.0E-3` and 123456789
+    is `123.5E+6`. **An absent interval is the minimum integer digits**: min-integer-digits 2
+    with no interval shows 12345.678 as `01.2E+4` and 1234.5 as `12.3E+2`, the exponent even.
+  - **The whole part is padded with zeros to min-integer-digits**: min 3 and interval 3 show
+    1.23e-5 as `012.30E-06`, and 0 as `000.00E+00`.
+  - **Rounding carries into the exponent**: 9.999 under two decimals is `1.00E+01`, and under
+    interval 3 with one decimal `10.0E+0`.
+  - **The exponent has at least min-exponent-digits**, more when it needs them: `1.23E-005`
+    under 3, `1.00E+100` under 2. **`number:forced-exponent-sign="false"` drops the plus only**:
+    `1.23E04`, `1.23E-05`. Absent, the plus shows.
+  - Decimals behave as `number:number`'s: an absent min-decimal-places is decimal-places
+    (`1.00E+00`), and below it trailing zeros go (decimal-places 3, min 1: `1.235E+04`,
+    `1.0E+00`, `9.999E+00`). A negative value has a leading `-`; zero is `0.00E+00`.
+  - **The decimal separator is the style's locale's**: `number:language="de"
+    number:country="DE"` shows `1,23E+04`. The `E` is the same in every locale.
+  - min-integer-digits 0 is drawn inconsistently — 1.23e-5 under two decimals as `1.20E-04`
+    — so this build draws it as 1, and loop C compares the attribute rather than the text.
 - `number:text` — literal text/separator between pieces (also used as a leading `-` for
   negative-value sub-styles).
 - `number:currency-symbol` — element content is the symbol, `number:language` /
