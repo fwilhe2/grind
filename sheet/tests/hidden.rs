@@ -124,3 +124,35 @@ fn a_hidden_sheet_stays_hidden_both_ways_of_saving() {
     let hidden: Vec<bool> = back.sheets.iter().map(grind_sheet::Sheet::hidden).collect();
     assert_eq!(hidden, [true, false, true]);
 }
+
+/// Hiding and showing through `App`, undo included, saved into the file both ways it can be:
+/// the sheet's table points at the file's own style with `table:display` changed.
+#[test]
+fn hide_and_show_a_sheet_and_save_it_into_its_file() {
+    let path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/samples/hidden-sheet.fods");
+    let bytes = std::fs::read(path).unwrap();
+    let app = grind_sheet::App::new();
+    app.open_bytes("book.fods", &bytes).expect("opens");
+    assert!(
+        app.set_sheet_hidden(1, true).is_err(),
+        "Report is the last sheet shown"
+    );
+    app.set_sheet_hidden(0, false).expect("shows Lookup");
+    app.set_sheet_hidden(1, true).expect("now Report can go");
+    assert_eq!(app.first_shown_sheet(), 0);
+    for form in [grind_sheet::Form::Flat, grind_sheet::Form::Package] {
+        let saved = app.save_bytes(form).expect("saves");
+        let back = grind_sheet::read_bytes("back", &saved).expect("reads back");
+        let hidden: Vec<bool> = back.sheets.iter().map(grind_sheet::Sheet::hidden).collect();
+        assert_eq!(hidden, [false, true], "{form:?}");
+    }
+    let flat = String::from_utf8(app.save_bytes(grind_sheet::Form::Flat).unwrap()).unwrap();
+    assert!(
+        flat.contains("style:master-page-name=\"Default\""),
+        "the new styles are the file's own, master page and all"
+    );
+    assert!(app.undo() && app.undo());
+    assert!(app.sheet_hidden(0).unwrap());
+    assert!(!app.sheet_hidden(1).unwrap());
+}

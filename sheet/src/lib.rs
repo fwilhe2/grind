@@ -1049,9 +1049,66 @@ impl App {
                     "a document needs a sheet; this is the last one".to_owned(),
                 ));
             }
+            let shown = state.doc.sheets.iter().filter(|s| !s.hidden()).count();
+            if shown <= 1 && state.doc.sheet(sheet).is_some_and(|s| !s.hidden()) {
+                return Err(Error::BadSheet(
+                    "a document has to show a sheet; this is the last one shown".to_owned(),
+                ));
+            }
             let inverse = state
                 .doc
                 .apply(Action::RemoveSheet { index: sheet })
+                .ok_or(Error::NoSuchSheet(sheet))?;
+            state.undo.push(inverse);
+            state.redo.clear();
+            Ok(())
+        })
+    }
+
+    /// Hide a sheet or show it again, one undo step. The last sheet shown cannot be hidden: a
+    /// window has to open on something, as in Excel and LibreOffice.
+    pub fn set_sheet_hidden(&self, sheet: usize, hidden: bool) -> Result<()> {
+        self.mutate(|state| {
+            let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+            if s.hidden() == hidden {
+                return Ok(());
+            }
+            let shown = state.doc.sheets.iter().filter(|s| !s.hidden()).count();
+            if hidden && shown <= 1 {
+                return Err(Error::BadSheet(
+                    "a document has to show a sheet; this is the last one shown".to_owned(),
+                ));
+            }
+            let inverse = state
+                .doc
+                .apply(Action::SetSheetHidden {
+                    index: sheet,
+                    hidden,
+                })
+                .ok_or(Error::NoSuchSheet(sheet))?;
+            state.undo.push(inverse);
+            state.redo.clear();
+            Ok(())
+        })
+    }
+
+    /// Freeze the first `rows` rows and `cols` columns of a sheet, so they stay put while the rest
+    /// scrolls; `(0, 0)` unfreezes it. One undo step.
+    pub fn set_frozen(&self, sheet: usize, rows: u32, cols: u32) -> Result<()> {
+        if rows >= MAX_ROWS || cols >= MAX_COLS {
+            return Err(Error::TooLarge {
+                asked: u64::from(rows.max(cols)),
+                limit: u64::from(MAX_COLS.min(MAX_ROWS)),
+            });
+        }
+        self.mutate(|state| {
+            let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+            if s.frozen() == (rows, cols) {
+                return Ok(());
+            }
+            let inverse = state
+                .doc
+                .apply(Action::SetFrozen { sheet, rows, cols })
                 .ok_or(Error::NoSuchSheet(sheet))?;
             state.undo.push(inverse);
             state.redo.clear();

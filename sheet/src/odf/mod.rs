@@ -6,6 +6,7 @@
 //! the spreadsheet half of styles (§5), on `grind-core`'s generic modules, re-exported below.
 
 pub mod read;
+pub(crate) mod settings;
 pub(crate) mod source;
 pub(crate) mod write;
 

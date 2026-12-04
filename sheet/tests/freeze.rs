@@ -121,3 +121,76 @@ fn a_new_document_says_what_is_frozen_in_either_form() {
             .contains("office:settings")
     );
 }
+
+fn frozen_after(
+    bytes: &[u8],
+    name: &str,
+    edit: impl Fn(&grind_sheet::App),
+    form: Form,
+) -> Document {
+    let app = grind_sheet::App::new();
+    app.open_bytes(name, bytes).expect("opens");
+    edit(&app);
+    let saved = app.save_bytes(form).expect("saves");
+    grind_sheet::read_bytes("back", &saved).expect("reads back")
+}
+
+/// Freezing, changing and unfreezing through `App`, saved into a file that has view settings:
+/// only the entries of the sheets that changed are rewritten.
+#[test]
+fn a_changed_freeze_is_patched_into_the_files_settings() {
+    let back = frozen_after(
+        SAVED.as_bytes(),
+        "saved.fods",
+        |app| {
+            app.set_frozen(0, 2, 0).unwrap();
+            app.set_frozen(1, 0, 0).unwrap();
+        },
+        Form::Flat,
+    );
+    assert_eq!(frozen(&back), [(2, 0), (0, 0)]);
+
+    let app = grind_sheet::App::new();
+    app.open_bytes("saved.fods", SAVED.as_bytes()).unwrap();
+    app.set_frozen(0, 1, 1).unwrap();
+    let text = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(
+        text.contains(r#"<config:config-item config:name="PositionRight" config:type="int">1</config:config-item>"#),
+        "the unchanged sheet keeps its own items"
+    );
+    assert!(text.contains(r#"<config:config-item config:name="CursorPositionX""#));
+    assert!(app.undo());
+    assert_eq!(app.frozen(0).unwrap(), (0, 0));
+}
+
+/// A file with no view settings, or none at all, gets them when something is frozen — in either
+/// form.
+#[test]
+fn a_freeze_goes_into_a_file_that_had_no_settings() {
+    let plain = grind_sheet::write_bytes(&Document::default(), Form::Flat).unwrap();
+    let package = grind_sheet::write_bytes(&Document::default(), Form::Package).unwrap();
+    for (bytes, name) in [(plain, "plain.fods"), (package, "plain.ods")] {
+        for form in [Form::Flat, Form::Package] {
+            let back = frozen_after(&bytes, name, |app| app.set_frozen(0, 1, 2).unwrap(), form);
+            assert_eq!(frozen(&back), [(1, 2)], "{name} as {form:?}");
+        }
+    }
+}
+
+/// View settings with no sheets in them — what a headless conversion writes — get a view holding
+/// the frozen sheet's entry.
+#[test]
+fn a_freeze_goes_into_view_settings_that_name_no_sheet() {
+    let start = SAVED.find("   <config:config-item-map-indexed").unwrap();
+    let end = SAVED.find("  </config:config-item-set>").unwrap();
+    let bare = format!("{}{}", &SAVED[..start], &SAVED[end..]);
+    let before = grind_sheet::read_bytes("bare.fods", bare.as_bytes()).unwrap();
+    assert_eq!(frozen(&before), [(0, 0), (0, 0)]);
+    let back = frozen_after(
+        bare.as_bytes(),
+        "bare.fods",
+        |app| app.set_frozen(1, 2, 0).unwrap(),
+        Form::Flat,
+    );
+    assert_eq!(frozen(&back), [(0, 0), (2, 0)]);
+}

@@ -18,6 +18,7 @@ use super::names::{
     CALCEXT, CHART, CONFIG, DRAW, FO, FORM, LOEXT, NUMBER, OF, OFFICE, STYLE, SVG, TABLE, TEXT,
     XLINK,
 };
+use super::settings::OOO;
 use crate::chart::Axis;
 use crate::formula::date;
 use crate::model::{CellValue, Document, NumberKind, Pos, Sheet};
@@ -68,7 +69,17 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
             verify(doc, &spliced)?;
         }
         return match source.and_then(|source| source.package.as_deref()) {
-            Some(original) => Ok(envelope::repackage(original, &spliced, &[], &[], &[])?),
+            Some(original) => {
+                let (replace, added) = settings_part(original, doc)?;
+                Ok(envelope::repackage(
+                    original,
+                    &spliced,
+                    &replace,
+                    &[],
+                    &added,
+                )?)
+            }
+            None if source.is_some() => frozen_into(spliced, doc),
             None => Ok(spliced),
         };
     }
@@ -174,6 +185,9 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
                 ));
                 added.extend(package::subdocument_entries(sub));
             }
+            let (settings, settings_entry) = settings_part(original, doc)?;
+            replace.extend(settings);
+            added.extend(settings_entry);
             Ok(envelope::repackage(
                 original, &content, &replace, &dropped, &added,
             )?)
@@ -186,82 +200,78 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
                 styles.as_deref(),
                 &objects,
             )?;
-            let Some(settings) = view_settings(doc) else {
+            let Some(part) = super::settings::fresh_part(doc) else {
                 return Ok(package);
             };
-            let part = format!(
-                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-settings \
-                 xmlns:office=\"{OFFICE}\" xmlns:config=\"{CONFIG}\" xmlns:ooo=\"{OOO}\" \
-                 office:version=\"{VERSION}\">\n{settings}</office:document-settings>\n"
-            );
             Ok(envelope::repackage(
                 &package,
                 &content,
                 &[("settings.xml".to_owned(), part.into_bytes())],
                 &[],
-                &["<manifest:file-entry manifest:full-path=\"settings.xml\" \
-                   manifest:media-type=\"text/xml\"/>"
-                    .to_owned()],
+                &[SETTINGS_ENTRY.to_owned()],
             )?)
         }
+        (_, _, Some(_)) => frozen_into(content, doc),
         _ => Ok(content),
     }
 }
 
-/// LibreOffice's namespace for its own names, `ooo:view-settings` among them (§3.7).
-const OOO: &str = "http://openoffice.org/2004/office";
+/// What a freeze that changed cannot be written into.
+fn freeze_refused() -> crate::Error {
+    grind_core::Error::WouldLose(vec![
+        "the frozen rows and columns (this file's view settings are not spelled as LibreOffice \
+         writes them)"
+            .to_owned(),
+    ])
+    .into()
+}
 
-/// `office:settings` saying which rows and columns of each sheet are frozen (§3.7), or nothing
-/// when none are. Only for a document with no file behind it: a file's own settings are
-/// LibreOffice's, and carried as they are.
-fn view_settings(doc: &Document) -> Option<String> {
-    if doc.source.is_some() {
-        return None;
+/// A flat document from a file, with its view settings saying what the model freezes — untouched
+/// when no freeze changed (`doc/ods-format.md` §3.7).
+fn frozen_into(xml: Vec<u8>, doc: &Document) -> Result<Vec<u8>> {
+    if !doc.edits.frozen {
+        return Ok(xml);
     }
-    let item = |name: &str, kind: &str, value: u32| {
-        format!(
-            "      <config:config-item config:name=\"{name}\" config:type=\"{kind}\">{value}\
-             </config:config-item>\n"
-        )
+    let text = String::from_utf8(xml).map_err(|_| freeze_refused())?;
+    if text.contains("<office:settings") {
+        return super::settings::patch(&text, doc)
+            .map(String::into_bytes)
+            .ok_or_else(freeze_refused);
+    }
+    super::settings::insert_flat(&text, doc)
+        .map(String::into_bytes)
+        .ok_or_else(freeze_refused)
+}
+
+/// A package's `settings.xml` saying what the model freezes, to replace or add, and its manifest
+/// entry when it is new; nothing when no freeze changed.
+fn settings_part(original: &[u8], doc: &Document) -> Result<SettingsPart> {
+    if !doc.edits.frozen {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    if let Some(own) = package::part(original, "settings.xml") {
+        let own = String::from_utf8(own).map_err(|_| freeze_refused())?;
+        let patched = super::settings::patch(&own, doc).ok_or_else(freeze_refused)?;
+        return Ok((
+            vec![("settings.xml".to_owned(), patched.into_bytes())],
+            Vec::new(),
+        ));
+    }
+    let Some(settings) = super::settings::fresh_part(doc) else {
+        return Ok((Vec::new(), Vec::new()));
     };
-    let mut tables = String::new();
-    for sheet in &doc.sheets {
-        let (rows, cols) = sheet.frozen();
-        if rows == 0 && cols == 0 {
-            continue;
-        }
-        let _ = writeln!(
-            tables,
-            "     <config:config-item-map-entry config:name=\"{}\">",
-            esc(&sheet.name)
-        );
-        if cols > 0 {
-            tables.push_str(&item("HorizontalSplitMode", "short", 2));
-        }
-        if rows > 0 {
-            tables.push_str(&item("VerticalSplitMode", "short", 2));
-        }
-        if cols > 0 {
-            tables.push_str(&item("HorizontalSplitPosition", "int", cols));
-        }
-        if rows > 0 {
-            tables.push_str(&item("VerticalSplitPosition", "int", rows));
-        }
-        tables.push_str("     </config:config-item-map-entry>\n");
-    }
-    if tables.is_empty() {
-        return None;
-    }
-    Some(format!(
-        " <office:settings>\n  <config:config-item-set config:name=\"ooo:view-settings\">\n   \
-         <config:config-item-map-indexed config:name=\"Views\">\n    \
-         <config:config-item-map-entry>\n     \
-         <config:config-item-map-named config:name=\"Tables\">\n{tables}     \
-         </config:config-item-map-named>\n    </config:config-item-map-entry>\n   \
-         </config:config-item-map-indexed>\n  </config:config-item-set>\n \
-         </office:settings>\n"
+    Ok((
+        vec![("settings.xml".to_owned(), settings.into_bytes())],
+        vec![SETTINGS_ENTRY.to_owned()],
     ))
 }
+
+/// The manifest's line for a `settings.xml` this writer adds.
+const SETTINGS_ENTRY: &str =
+    "<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/>";
+
+/// Parts for [`envelope::repackage`] to replace, and manifest entries for the ones it adds.
+type SettingsPart = (Vec<(String, Vec<u8>)>, Vec<String>);
 
 /// The paragraphs of every cell that got a new value: the text it replaced, a hyperlink or bold
 /// run included, is the edit, not a loss — as typing over a cell in LibreOffice replaces it. An
@@ -731,6 +741,7 @@ fn content(
     if let Some(source) = origin {
         pool.avoid(&envelope::automatic_style_names(&source.bytes));
         pool.adopt_bases(&source.bytes);
+        pool.adopt_table_styles(doc, source);
     }
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     // Declare only the namespaces this part actually uses (§1.4). A formula's `of:` is a prefix
@@ -775,7 +786,9 @@ fn content(
         let _ = write!(out, " xmlns:form=\"{FORM}\"");
     }
     // The flat form's view settings, ahead of the styles (§1.2).
-    let settings = (form == Form::Flat).then(|| view_settings(doc)).flatten();
+    let settings = (form == Form::Flat)
+        .then(|| super::settings::fresh(doc))
+        .flatten();
     if settings.is_some() {
         let _ = write!(out, " xmlns:config=\"{CONFIG}\" xmlns:ooo=\"{OOO}\"");
     }
@@ -1255,15 +1268,28 @@ fn patched_table(
     let mut patches: Vec<(std::ops::Range<usize>, String)> = Vec::new();
     let tag = std::str::from_utf8(&bytes[t.start.clone()]).unwrap_or("");
 
-    // Renamed: the start tag again, its other attributes the file's own.
-    if tag_attr(tag, &format!("{tp}:name")).map(unescape) != Some(sheet.name.clone()) {
+    // Renamed, hidden or shown: the start tag again, its other attributes the file's own.
+    let restyled = pool.table_style(sheet);
+    if tag_attr(tag, &format!("{tp}:name")).map(unescape) != Some(sheet.name.clone())
+        || restyled.is_some()
+    {
         let qname = tag[1..]
             .split(|c: char| c.is_whitespace() || c == '>' || c == '/')
             .next()
             .unwrap_or("table:table");
+        let keep = match restyled {
+            Some(style) => format!(
+                " {tp}:style-name=\"{style}\"{}",
+                envelope::attributes_except(
+                    tag.as_bytes(),
+                    &[&format!("{tp}:name"), &format!("{tp}:style-name")]
+                )
+            ),
+            None => t.keep.clone(),
+        };
         patches.push((
             t.start.clone(),
-            format!("<{qname} {tp}:name=\"{}\"{}>", esc(&sheet.name), t.keep),
+            format!("<{qname} {tp}:name=\"{}\"{keep}>", esc(&sheet.name)),
         ));
     }
 
@@ -2237,6 +2263,9 @@ struct Pool<'a> {
     /// Whether a sheet this save writes whole is hidden, and so needs the one `table` style
     /// that says so.
     hidden_table: bool,
+    /// For each sheet spliced into its own table and hidden or shown since, by name: the style its
+    /// table names now and that style's element — the file's own with `table:display` changed.
+    table_styles: Vec<(&'a str, String, String)>,
     /// Where each family's numbering starts (`ce`, `co`, `ro`, `N`, `ta`), so a pool written into
     /// a file that declares `ce1`…`ce9` starts at `ce10`.
     offsets: [usize; 5],
@@ -2280,6 +2309,7 @@ impl<'a> Pool<'a> {
             maps: Vec::new(),
             map_index: HashMap::new(),
             hidden_table: false,
+            table_styles: Vec::new(),
             offsets: [0; 5],
         };
         for (i, sheet) in doc.sheets.iter().enumerate() {
@@ -2387,6 +2417,56 @@ impl<'a> Pool<'a> {
         (effective(sheet, pos), sheet.style(pos), base, maps)
     }
 
+    /// A table style for each sheet of `doc` hidden or shown since it was read from `source`:
+    /// its old style with `table:display` set, under a name past every one the file uses.
+    fn adopt_table_styles(&mut self, doc: &'a Document, source: &super::source::Source) {
+        for sheet in &doc.sheets {
+            let Some(t) = sheet
+                .origin
+                .table
+                .filter(|_| sheet.origin.table_style)
+                .and_then(|ti| source.tables.get(ti))
+            else {
+                continue;
+            };
+            let tag = source.bytes.get(t.start.clone()).unwrap_or_default();
+            let tag = std::str::from_utf8(tag).unwrap_or_default();
+            let name = format!("ta{}", self.offsets[4] + 1 + self.table_styles.len());
+            let display = if sheet.hidden() { "false" } else { "true" };
+            let element = tag_attr(tag, &format!("{}:style-name", table_prefix(source)))
+                .and_then(|old| {
+                    envelope::automatic_style_range(&source.bytes, "table", &unescape(old))
+                })
+                .and_then(|range| std::str::from_utf8(&source.bytes[range]).ok())
+                .and_then(|element| {
+                    envelope::patch_style(
+                        element,
+                        &[("style:name", Some(name.as_str()))],
+                        &[(
+                            "style:table-properties",
+                            vec![("table:display".to_owned(), Some(display.to_owned()))],
+                        )],
+                        &["style:table-properties"],
+                    )
+                })
+                .unwrap_or_else(|| {
+                    format!(
+                        "<style:style style:name=\"{name}\" style:family=\"table\">\
+                         <style:table-properties table:display=\"{display}\"/></style:style>"
+                    )
+                });
+            self.table_styles.push((sheet.name.as_str(), name, element));
+        }
+    }
+
+    /// The style a spliced sheet's table names after being hidden or shown, if it was.
+    fn table_style(&self, sheet: &Sheet) -> Option<&str> {
+        self.table_styles
+            .iter()
+            .find(|(name, _, _)| *name == sheet.name)
+            .map(|(_, style, _)| style.as_str())
+    }
+
     /// Read each base's element out of the file this document came from.
     fn adopt_bases(&mut self, source: &[u8]) {
         // The patch spells attributes as LibreOffice and this writer both do; a file binding
@@ -2482,6 +2562,7 @@ impl<'a> Pool<'a> {
             && self.cols.is_empty()
             && self.rows.is_empty()
             && !self.hidden_table
+            && self.table_styles.is_empty()
     }
 
     /// Whether anything here spells a *cell*, which is what needs `number:` and `fo:`. A
@@ -2576,6 +2657,9 @@ impl<'a> Pool<'a> {
                     ""
                 }
             );
+        }
+        for (_, _, element) in &self.table_styles {
+            let _ = writeln!(out, "  {element}");
         }
         if self.hidden_table {
             let _ = writeln!(

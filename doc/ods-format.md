@@ -374,7 +374,12 @@ reading the `<pane>` it wrote:
 
 What this writer spells for a frozen sheet is exactly those four items (two for one axis) in
 that path, with `ooo` declared; a sheet with no freeze gets no entry. A document read from a
-file keeps the file's own `settings.xml` unless a freeze changed.
+file keeps the file's own `settings.xml` unless a freeze changed, and then only the entries of
+the sheets whose freeze differs from what the file says are touched: their four items and
+`PositionRight`/`PositionBottom` (where the scrolled panes start, stale once the split moves)
+replaced, every other item theirs. A file with no view settings gets the whole set; one whose
+settings are not spelled with LibreOffice's `config:` prefix refuses the save rather than drop
+the freeze (`sheet/src/odf/settings.rs`).
 
 ## 4. Formulas **[ODS]**
 

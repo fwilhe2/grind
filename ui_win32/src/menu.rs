@@ -253,6 +253,11 @@ pub enum Command {
     SheetAdd,
     SheetRename,
     SheetDelete,
+    /// Take the current sheet's tab away, or ask which hidden one to show.
+    SheetHide,
+    SheetShow,
+    /// Freeze the rows above the active cell and the columns left of it, or lift a freeze.
+    Freeze,
     SheetNext,
     SheetPrevious,
     /// Toggle bold, italic, underline or strikethrough across the selection, in **both panes** — a
@@ -470,6 +475,9 @@ impl Command {
         Command::SheetAdd,
         Command::SheetRename,
         Command::SheetDelete,
+        Command::SheetHide,
+        Command::SheetShow,
+        Command::Freeze,
         Command::SheetNext,
         Command::SheetPrevious,
         Command::Bold,
@@ -789,6 +797,18 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::SheetDelete,
                 label: "&Delete",
+            },
+            Item::Verb {
+                command: Command::SheetHide,
+                label: "Hide Sheet Awa&y",
+            },
+            Item::Verb {
+                command: Command::SheetShow,
+                label: "Bring Bac&k a Hidden Sheet…",
+            },
+            Item::Verb {
+                command: Command::Freeze,
+                label: "Free&ze Rows and Columns",
             },
             Item::Separator,
             Item::Verb {
@@ -1461,6 +1481,9 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::SheetAdd
         | Command::SheetRename
         | Command::SheetDelete
+        | Command::SheetHide
+        | Command::SheetShow
+        | Command::Freeze
         | Command::SheetNext
         | Command::SheetPrevious
         // The three formula verbs are the grid's for the plainest of reasons: a text document
@@ -1965,6 +1988,9 @@ mod tests {
             Command::SheetAdd,
             Command::SheetRename,
             Command::SheetDelete,
+            Command::SheetHide,
+            Command::SheetShow,
+            Command::Freeze,
             Command::SheetNext,
             Command::SheetPrevious,
             // In the File menu beside the universal four, and still the grid's: a text

@@ -1840,6 +1840,31 @@ pub(crate) enum Command {
         unhide: bool,
     },
 
+    /// Freeze the rows above a cell and the columns left of it, so they stay put while the rest
+    /// scrolls
+    ///
+    /// `sheet freeze book.ods B2` keeps row 1 and column A in place; `A2` only the first row, `B1`
+    /// only the first column, and `A1` freezes nothing. `Data.B2` freezes another sheet. With no
+    /// cell, prints each frozen sheet and the cell it is frozen at.
+    Freeze {
+        file: PathBuf,
+        /// The first cell that scrolls (B2, Data.B2)
+        at: Option<String>,
+    },
+
+    /// Hide a sheet, so it has no tab — or with --unhide, show it again
+    ///
+    /// Formulas still use a hidden sheet's cells. The last sheet shown cannot be hidden. With no
+    /// sheet named, prints the hidden ones.
+    HideSheet {
+        file: PathBuf,
+        /// The sheet, by name
+        sheet: Option<String>,
+        /// Show it again instead of hiding it
+        #[arg(long)]
+        unhide: bool,
+    },
+
     /// Merge a range into one cell — or with `--unmerge`, take every merge in it away
     ///
     /// `sheet merge book.ods B2:D2` draws B2's value across B2 to D2; whatever C2 and D2 held

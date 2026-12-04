@@ -1521,6 +1521,11 @@ impl App {
             "group" => self.cmd_group(),
             "sheet-new" | "sheet-add" => self.cmd_sheet_add(),
             "sheet-delete" => self.cmd_sheet_delete(),
+            "sheet-hide" => self.cmd_sheet_hide(),
+            "freeze" => self.cmd_freeze(),
+            _ if let Some(rest) = cmd.strip_prefix("sheet-show ") => {
+                self.cmd_sheet_show(rest.trim());
+            }
             // A fill in the two directions anybody means one in. `App::fill` replicates *one*
             // cell, so a selection several lines across is one call per line.
             "down" => self.cmd_fill(true),
@@ -2813,6 +2818,54 @@ impl App {
             }
             Err(e) => self.status = e.to_string(),
         }
+    }
+
+    /// `:sheet-hide` — this sheet loses its tab, and the cursor goes to the nearest one shown.
+    fn cmd_sheet_hide(&mut self) {
+        let name = self.core.sheet_name(self.sheet).unwrap_or_default();
+        match self.core.set_sheet_hidden(self.sheet, true) {
+            Ok(()) => {
+                let shown = |i: &usize| !self.core.sheet_hidden(*i).unwrap_or(true);
+                self.sheet = (self.sheet + 1..self.core.sheet_count())
+                    .find(shown)
+                    .or_else(|| (0..self.sheet).rev().find(shown))
+                    .unwrap_or(0);
+                self.active = Pos::new(0, 0);
+                self.top = Pos::new(0, 0);
+                self.status = format!("hid {name} — :sheet-show {name} brings it back");
+            }
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+
+    /// `:sheet-show <name>` — a hidden sheet gets its tab back, and is shown.
+    fn cmd_sheet_show(&mut self, name: &str) {
+        let shown = grind_sheet::a1::sheet(&self.core, name)
+            .and_then(|sheet| self.core.set_sheet_hidden(sheet, false).map(|()| sheet));
+        match shown {
+            Ok(sheet) => {
+                self.sheet = sheet;
+                self.active = Pos::new(0, 0);
+                self.top = Pos::new(0, 0);
+                self.status.clear();
+            }
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+
+    /// `:freeze` — the rows above the cursor and the columns left of it stay put, or, on a
+    /// sheet with a freeze, nothing does.
+    fn cmd_freeze(&mut self) {
+        let (rows, cols) = match self.core.frozen(self.sheet) {
+            Ok((0, 0)) => (self.active.row, self.active.col),
+            Ok(_) => (0, 0),
+            Err(e) => return self.status = e.to_string(),
+        };
+        self.status = match self.core.set_frozen(self.sheet, rows, cols) {
+            Ok(()) if (rows, cols) == (0, 0) => "unfrozen".to_owned(),
+            Ok(()) => format!("froze {rows} row(s) and {cols} column(s)"),
+            Err(e) => e.to_string(),
+        };
     }
 
     fn cmd_sheet(&mut self, target: &str) {

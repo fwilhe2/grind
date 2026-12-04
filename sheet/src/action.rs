@@ -114,6 +114,10 @@ pub enum Action {
     InsertSheet { index: usize, sheet: Box<Sheet> },
     /// Remove the sheet at `index`, cells and all.
     RemoveSheet { index: usize },
+    /// Hide or show the sheet at `index` ([`Sheet::hidden`]).
+    SetSheetHidden { index: usize, hidden: bool },
+    /// How many rows and columns of a sheet stay put while the rest scrolls ([`Sheet::frozen`]).
+    SetFrozen { sheet: usize, rows: u32, cols: u32 },
     /// Rename the sheet at `index` (`table:name`). References to it are rewritten by separate
     /// actions ([`crate::App::rename_sheet`]).
     RenameSheet { index: usize, name: String },
@@ -412,6 +416,25 @@ impl Document {
                     kinds,
                 })
             }
+            Action::SetSheetHidden { index, hidden } => {
+                let s = self.sheet_mut(index)?;
+                let previous = s.hidden();
+                s.set_hidden(hidden);
+                Some(Action::SetSheetHidden {
+                    index,
+                    hidden: previous,
+                })
+            }
+            Action::SetFrozen { sheet, rows, cols } => {
+                let s = self.sheet_mut(sheet)?;
+                let (was_rows, was_cols) = s.frozen();
+                s.set_frozen(rows, cols);
+                Some(Action::SetFrozen {
+                    sheet,
+                    rows: was_rows,
+                    cols: was_cols,
+                })
+            }
             Action::RenameSheet { index, name } => {
                 let s = self.sheet_mut(index)?;
                 let previous = std::mem::replace(&mut s.name, name);
@@ -519,6 +542,7 @@ impl Document {
             | Action::InsertSheet { .. }
             | Action::RemoveSheet { .. }
             | Action::RenameSheet { .. }
+            | Action::SetSheetHidden { .. }
             | Action::InsertRows { .. }
             | Action::RemoveRows { .. }
             | Action::InsertCols { .. }
@@ -545,6 +569,8 @@ impl Document {
                 self.edits.only_values = false;
                 self.edits.names = true;
             }
+            // The view settings are their own part, patched by any save.
+            Action::SetFrozen { .. } => self.edits.frozen = true,
             // Every cell a rule covers carries it on its own style, so restyling them is not a
             // splice; `touch` names the cells.
             // The default cell style is not a splice site: it lives in `office:styles`, which
@@ -718,8 +744,14 @@ impl Document {
                     }
                 }
             }
+            Action::SetSheetHidden { index, .. } => {
+                if let Some(p) = sheet(self, *index) {
+                    p.table_style = true;
+                }
+            }
             Action::SetName { .. }
             | Action::SetLocale { .. }
+            | Action::SetFrozen { .. }
             | Action::InsertSheet { .. }
             | Action::RemoveSheet { .. } => {}
         }
@@ -743,7 +775,8 @@ impl Document {
             | Action::InsertRows { sheet, .. }
             | Action::RemoveRows { sheet, .. }
             | Action::InsertCols { sheet, .. }
-            | Action::RemoveCols { sheet, .. } => self.sheet(*sheet).is_some(),
+            | Action::RemoveCols { sheet, .. }
+            | Action::SetFrozen { sheet, .. } => self.sheet(*sheet).is_some(),
             // Names and the locale are document-level, so there is no sheet index to be wrong
             // about.
             Action::SetName { .. } | Action::SetLocale { .. } => true,
@@ -751,7 +784,9 @@ impl Document {
             // `<=` and a removal with `<`.
             Action::InsertSheet { index, .. } => *index <= self.sheets.len(),
             Action::RemoveSheet { index } => *index < self.sheets.len(),
-            Action::RenameSheet { index, .. } => self.sheet(*index).is_some(),
+            Action::RenameSheet { index, .. } | Action::SetSheetHidden { index, .. } => {
+                self.sheet(*index).is_some()
+            }
             Action::InsertChart { sheet, index, .. } => self
                 .sheet(*sheet)
                 .is_some_and(|s| *index <= s.charts().len()),

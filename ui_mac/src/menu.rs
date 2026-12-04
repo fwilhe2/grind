@@ -115,6 +115,13 @@ pub enum Command {
     /// Every column in use fitted to its text and every row given back to its content, as one
     /// undo step — Format ▸ Fit Content to Cells, the GNOME window's verb of the same name.
     FitAll,
+    /// The sheet showing loses its tab, and the nearest one shown is shown — Format ▸ Hide Sheet.
+    HideSheet,
+    /// A hidden sheet, by name, gets its tab back — Format ▸ Show Hidden Sheet….
+    ShowSheet,
+    /// The rows above the active cell and the columns left of it stay put, or a freeze is lifted —
+    /// View ▸ Freeze Rows and Columns.
+    Freeze,
     /// A name for the selection — Insert ▸ Name….
     DefineName,
     /// The standard About panel, told the build's stamp (`grind_core::build_info`) — Grind ▸
@@ -378,6 +385,9 @@ impl Command {
         }
         all.extend([
             Command::FitAll,
+            Command::HideSheet,
+            Command::ShowSheet,
+            Command::Freeze,
             Command::DefineName,
             Command::ExportCsv,
             Command::ImportCsv,
@@ -434,6 +444,7 @@ impl Command {
             self,
             Command::GoTo
                 | Command::RenameSheet
+                | Command::ShowSheet
                 | Command::InsertFunction
                 | Command::Rows(Track::Size)
                 | Command::Columns(Track::Size)
@@ -549,6 +560,9 @@ impl Command {
             | Command::Rows(_)
             | Command::Columns(_)
             | Command::FitAll
+            | Command::HideSheet
+            | Command::ShowSheet
+            | Command::Freeze
             | Command::DefineName
             | Command::InsertChart(_)
             | Command::PreviewChart
@@ -1218,6 +1232,8 @@ pub static MENUS: &[Menu] = &[
             command("Clear Formatting", None, Command::ClearFormatting),
             Item::Separator,
             command("Rename Sheet…", None, Command::RenameSheet),
+            command("Hide Sheet", None, Command::HideSheet),
+            command("Show Hidden Sheet…", None, Command::ShowSheet),
         ],
     },
     Menu {
@@ -1235,6 +1251,8 @@ pub static MENUS: &[Menu] = &[
             command("Cell Roles", None, Command::CellRoles),
             command("Names", None, Command::Names),
             command("Show Source", key("u", OPT_CMD), Command::ShowSource),
+            Item::Separator,
+            command("Freeze Rows and Columns", None, Command::Freeze),
             Item::Separator,
             command("Zoom In", key("+", CMD), Command::Zoom(1)),
             command("Zoom Out", key("-", CMD), Command::Zoom(-1)),

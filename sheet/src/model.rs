@@ -135,6 +135,9 @@ pub struct Provenance {
     /// `calcext:conditional-formats` copy stale.
     #[serde(default)]
     pub rules: bool,
+    /// Whether the sheet was hidden or shown since, which points its table at another style.
+    #[serde(default)]
+    pub table_style: bool,
 }
 
 impl PartialEq for Provenance {
@@ -1116,6 +1119,9 @@ pub struct Edits {
     /// Whether a named expression was added, changed or removed, so a regenerating save writes
     /// `table:named-expressions`.
     pub names: bool,
+    /// Whether a sheet's frozen rows or columns changed, so a save patches the file's view
+    /// settings (`doc/ods-format.md` §3.7).
+    pub frozen: bool,
 }
 
 impl Default for Edits {
@@ -1124,6 +1130,7 @@ impl Default for Edits {
             cells: BTreeSet::default(),
             only_values: true,
             names: false,
+            frozen: false,
         }
     }
 }

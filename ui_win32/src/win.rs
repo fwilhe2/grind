@@ -2210,6 +2210,8 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
         // the one that was clicked rather than whichever happened to be showing.
         &[
             Command::SheetRename,
+            Command::SheetHide,
+            Command::SheetShow,
             Command::SheetDelete,
             Command::SheetAdd,
         ]
@@ -4042,6 +4044,9 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::SheetAdd => sheet_add(hwnd),
         Command::SheetRename => sheet_rename(hwnd),
         Command::SheetDelete => sheet_delete(hwnd),
+        Command::SheetHide => sheet_hide(hwnd),
+        Command::SheetShow => sheet_unhide(hwnd),
+        Command::Freeze => toggle_freeze(hwnd),
         Command::SheetNext => sheet_step(hwnd, 1),
         Command::SheetPrevious => sheet_step(hwnd, -1),
         Command::ShowSource => show_source(hwnd),
@@ -6646,6 +6651,87 @@ fn sheet_delete(hwnd: HWND) {
     refresh(hwnd);
 }
 
+/// Sheet ▸ Hide — this sheet loses its tab, and the nearest one still shown comes to the front.
+fn sheet_hide(hwnd: HWND) {
+    let refused = with_sheet(hwnd, |state| {
+        let sheet = state.sheet;
+        match state.app.set_sheet_hidden(sheet, true) {
+            Ok(()) => {
+                let shown = |i: &usize| !state.app.sheet_hidden(*i).unwrap_or(true);
+                state.sheet = (sheet + 1..state.app.sheet_count())
+                    .find(shown)
+                    .or_else(|| (0..sheet).rev().find(shown))
+                    .unwrap_or(0);
+                state.selection = Selection::default();
+                None
+            }
+            Err(error) => Some(error.to_string()),
+        }
+    });
+    if let Some(message) = refused.flatten() {
+        dialog::error(hwnd, &message);
+    }
+    refresh(hwnd);
+}
+
+/// Sheet ▸ Show Hidden Sheet… — which one, from a list, and then it is the one showing.
+fn sheet_unhide(hwnd: HWND) {
+    let Some(hidden) = with_sheet(hwnd, |state| {
+        (0..state.app.sheet_count())
+            .filter(|&i| state.app.sheet_hidden(i).unwrap_or(false))
+            .map(|i| (i, state.app.sheet_name(i).unwrap_or_default()))
+            .collect::<Vec<_>>()
+    }) else {
+        return;
+    };
+    if hidden.is_empty() {
+        dialog::error(hwnd, "No sheet is hidden.");
+        return;
+    }
+    let names: Vec<String> = hidden.iter().map(|(_, name)| name.clone()).collect();
+    let Some(chosen) = dialog::choose(hwnd, "Show Sheet", &names, 0) else {
+        return;
+    };
+    let Some(&(sheet, _)) = hidden.get(chosen) else {
+        return;
+    };
+    let refused = with_sheet(hwnd, |state| {
+        match state.app.set_sheet_hidden(sheet, false) {
+            Ok(()) => {
+                state.sheet = sheet;
+                state.selection = Selection::default();
+                None
+            }
+            Err(error) => Some(error.to_string()),
+        }
+    });
+    if let Some(message) = refused.flatten() {
+        dialog::error(hwnd, &message);
+    }
+    refresh(hwnd);
+}
+
+/// Sheet ▸ Freeze Rows and Columns — at the active cell, or off on a sheet with a freeze.
+fn toggle_freeze(hwnd: HWND) {
+    let refused = with_sheet(hwnd, |state| {
+        let at = state.selection.active;
+        let freeze = match state.app.frozen(state.sheet) {
+            Ok((0, 0)) => (at.row, at.col),
+            Ok(_) => (0, 0),
+            Err(error) => return Some(error.to_string()),
+        };
+        state
+            .app
+            .set_frozen(state.sheet, freeze.0, freeze.1)
+            .err()
+            .map(|error| error.to_string())
+    });
+    if let Some(message) = refused.flatten() {
+        dialog::error(hwnd, &message);
+    }
+    refresh(hwnd);
+}
+
 // --- files ---
 
 /// Save to the path the document came from, or ask for one. `true` means it is on disk.
@@ -6848,6 +6934,9 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::SheetAdd
         | Command::SheetRename
         | Command::SheetDelete
+        | Command::SheetHide
+        | Command::SheetShow
+        | Command::Freeze
         | Command::SheetNext
         | Command::SheetPrevious
         | Command::Bold
@@ -7832,6 +7921,9 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::SheetAdd
         | Command::SheetRename
         | Command::SheetDelete
+        | Command::SheetHide
+        | Command::SheetShow
+        | Command::Freeze
         | Command::SheetNext
         | Command::SheetPrevious
         | Command::FunctionList

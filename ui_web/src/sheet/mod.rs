@@ -1110,6 +1110,9 @@ impl Ui {
             "sheet.add" => self.add_sheet(),
             "sheet.rename" => self.rename_sheet(),
             "sheet.delete" => self.delete_sheet(),
+            "sheet.hide" => self.hide_sheet(),
+            "sheet.show" => self.show_sheet(),
+            "sheet.freeze" => self.toggle_freeze(),
 
             id => match (
                 id.strip_prefix("goto:"),
@@ -1762,6 +1765,67 @@ impl Ui {
                 self.set_message(format!("Deleted “{name}” — Ctrl+Z brings it back"));
             }
             Err(error) => self.set_message(error.to_string()),
+        }
+    }
+
+    /// This sheet loses its tab, and the nearest one still shown is shown.
+    fn hide_sheet(&self) {
+        let sheet = self.sheet.get();
+        let name = self.app.sheet_name(sheet).unwrap_or_default();
+        match self.app.set_sheet_hidden(sheet, true) {
+            Ok(()) => {
+                let shown = |i: &usize| !self.app.sheet_hidden(*i).unwrap_or(true);
+                let next = (sheet + 1..self.app.sheet_count())
+                    .find(shown)
+                    .or_else(|| (0..sheet).rev().find(shown))
+                    .unwrap_or(0);
+                let _ = self.switch_to(next);
+                self.set_message(format!("Hid “{name}” — Ctrl+Z brings it back"));
+            }
+            Err(error) => self.set_message(error.to_string()),
+        }
+    }
+
+    /// Ask which hidden sheet to show, by name, show it and go to it.
+    fn show_sheet(&self) {
+        let hidden: Vec<String> = (0..self.app.sheet_count())
+            .filter(|&i| self.app.sheet_hidden(i).unwrap_or(false))
+            .filter_map(|i| self.app.sheet_name(i).ok())
+            .collect();
+        let Some(first) = hidden.first() else {
+            return self.set_message("No sheet is hidden".to_owned());
+        };
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        let question = format!("Show which sheet? Hidden: {}", hidden.join(", "));
+        let Ok(Some(name)) = window.prompt_with_message_and_default(&question, first) else {
+            return;
+        };
+        let shown = grind_sheet::a1::sheet(&self.app, name.trim())
+            .and_then(|sheet| self.app.set_sheet_hidden(sheet, false).map(|()| sheet));
+        match shown {
+            Ok(sheet) => {
+                let _ = self.switch_to(sheet);
+            }
+            Err(error) => self.set_message(error.to_string()),
+        }
+    }
+
+    /// Freeze the rows above the active cell and the columns left of it, or lift the freeze a
+    /// sheet has.
+    fn toggle_freeze(&self) {
+        let sheet = self.sheet.get();
+        let (rows, cols) = match self.app.frozen(sheet) {
+            Ok((0, 0)) => {
+                let at = self.selection.get().active;
+                (at.row, at.col)
+            }
+            Ok(_) => (0, 0),
+            Err(error) => return self.set_message(error.to_string()),
+        };
+        if let Err(error) = self.app.set_frozen(sheet, rows, cols) {
+            self.set_message(error.to_string());
         }
     }
 

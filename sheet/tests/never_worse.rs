@@ -59,10 +59,31 @@ const EDITS: &[Edit] = &[
     ("add", |a| {
         a.add_sheet("Extra").unwrap();
     }),
+    // The last sheet, unless it is the only one shown: a document keeps a sheet to show.
     ("remove", |a| {
-        if a.sheet_count() > 1 {
-            a.remove_sheet(a.sheet_count() - 1).unwrap();
+        let shown = (0..a.sheet_count())
+            .filter(|&i| !a.sheet_hidden(i).unwrap())
+            .count();
+        let removable = (0..a.sheet_count())
+            .rev()
+            .find(|&i| shown > 1 || a.sheet_hidden(i).unwrap());
+        if let (true, Some(sheet)) = (a.sheet_count() > 1, removable) {
+            a.remove_sheet(sheet).unwrap();
         }
+    }),
+    ("hide-sheet", |a| {
+        if a.sheet_count() > 1 {
+            let shown = (0..a.sheet_count()).find(|&i| !a.sheet_hidden(i).unwrap());
+            let other = (0..a.sheet_count())
+                .filter(|&i| !a.sheet_hidden(i).unwrap())
+                .nth(1);
+            if let (Some(sheet), Some(_)) = (shown, other) {
+                a.set_sheet_hidden(sheet, true).unwrap();
+            }
+        }
+    }),
+    ("freeze", |a| {
+        a.set_frozen(0, 1, 1).unwrap();
     }),
     ("name", |a| {
         a.set_name("zz_new", "[.$A$1]").unwrap();
@@ -133,6 +154,23 @@ fn without_declarations(text: &str) -> String {
     out
 }
 
+/// `text` without its `office:settings` element.
+fn without_settings(text: &str) -> String {
+    match (
+        text.find("<office:settings"),
+        text.find("</office:settings>"),
+    ) {
+        (Some(from), Some(to)) => {
+            format!(
+                "{}{}",
+                &text[..from],
+                &text[to + "</office:settings>".len()..]
+            )
+        }
+        _ => text.to_owned(),
+    }
+}
+
 #[test]
 fn every_edit_to_somebody_elses_spreadsheet_saves_or_is_refused() {
     let mut refused = Vec::new();
@@ -158,9 +196,14 @@ fn every_edit_to_somebody_elses_spreadsheet_saves_or_is_refused() {
                         // A new automatic style for what the edit wrote is the one thing allowed
                         // to appear outside the body, and only by being added — with the
                         // namespace declarations it needs on the root.
+                        // A freeze is LibreOffice's view settings, which the edit itself rewrites.
+                        let settings = |text: String| match *label {
+                            "freeze" => without_settings(&text),
+                            _ => text,
+                        };
                         let added = |old: &[u8], new: &[u8]| {
-                            let old = without_declarations(&String::from_utf8_lossy(old));
-                            let new = without_declarations(&String::from_utf8_lossy(new));
+                            let old = settings(without_declarations(&String::from_utf8_lossy(old)));
+                            let new = settings(without_declarations(&String::from_utf8_lossy(new)));
                             old.lines().all(|line| new.contains(line))
                         };
                         assert!(

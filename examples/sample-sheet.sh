@@ -431,6 +431,14 @@ sheet view "$book" Archive.A1:B1 --raw
 run --session "$session" remove "$book" Archive
 run --session "$session" undo "$book"
 
+# A sheet put out of sight keeps its cells and its formulas; the heading row stays put while the
+# rest of the budget scrolls.
+say "sheets: hide one, and freeze the heading row"
+run hide-sheet "$book" Archive
+sheet hide-sheet "$book"
+run freeze "$book" Budget.A2
+sheet freeze "$book"
+
 # Rows made and taken away in the middle of a table, every reference following
 # (doc/insert-rows.md): the total grows over the new rows, and a deleted cell's reader is #REF!.
 say "rows: insert and delete, references following"

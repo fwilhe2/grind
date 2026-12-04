@@ -81,6 +81,7 @@ Spreadsheet:
                             selects the cell that line is
   :lint  :lint hints      — what the document says about itself; Enter goes to a finding
   :sheet <name>  :sheet-new  :sheet-rename <name>  :sheet-delete
+  :sheet-hide  :sheet-show <name>  :freeze (at the cursor; again to unfreeze)
   :<address>              — a cell, a range or a defined name, e.g. B12, Data.A1, tax_rate
 ";
 

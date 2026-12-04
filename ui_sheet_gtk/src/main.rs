@@ -2118,6 +2118,87 @@ impl Ui {
         }
     }
 
+    /// Take this sheet's tab away, and show the nearest one still shown.
+    fn hide_sheet(self: &Rc<Self>) {
+        let sheet = self.grid.sheet();
+        let name = self.app.sheet_name(sheet).unwrap_or_default();
+        match self.app.set_sheet_hidden(sheet, true) {
+            Ok(()) => {
+                let shown = |i: &usize| !self.app.sheet_hidden(*i).unwrap_or(true);
+                let next = (sheet + 1..self.app.sheet_count())
+                    .find(shown)
+                    .or_else(|| (0..sheet).rev().find(shown))
+                    .unwrap_or(0);
+                self.grid.set_sheet(next);
+                self.undoable_toast(&format!("Hid “{name}”"));
+            }
+            Err(error) => self.toast(&error.to_string()),
+        }
+    }
+
+    /// Ask which hidden sheet to show, show it and go to it.
+    fn show_sheet(self: &Rc<Self>) {
+        let hidden: Vec<usize> = (0..self.app.sheet_count())
+            .filter(|&i| self.app.sheet_hidden(i).unwrap_or(false))
+            .collect();
+        if hidden.is_empty() {
+            self.toast("No sheet is hidden");
+            return;
+        }
+        let names: Vec<String> = hidden
+            .iter()
+            .map(|&i| self.app.sheet_name(i).unwrap_or_default())
+            .collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let choice = gtk::DropDown::builder()
+            .model(&gtk::StringList::new(&names))
+            .build();
+        let dialog = adw::AlertDialog::new(Some("Show Sheet"), None);
+        dialog.set_extra_child(Some(&choice));
+        dialog.add_response("cancel", "Cancel");
+        dialog.add_response("show", "Show");
+        dialog.set_response_appearance("show", adw::ResponseAppearance::Suggested);
+        dialog.set_default_response(Some("show"));
+        dialog.set_close_response("cancel");
+        dialog.choose(
+            &self.window,
+            gio::Cancellable::NONE,
+            glib::clone!(
+                #[strong(rename_to = ui)]
+                self,
+                move |response| {
+                    if response != "show" {
+                        return;
+                    }
+                    let Some(&sheet) = hidden.get(choice.selected() as usize) else {
+                        return;
+                    };
+                    match ui.app.set_sheet_hidden(sheet, false) {
+                        Ok(()) => ui.grid.set_sheet(sheet),
+                        Err(error) => ui.toast(&error.to_string()),
+                    }
+                }
+            ),
+        );
+    }
+
+    /// Freeze the rows above the active cell and the columns left of it, or unfreeze a sheet that
+    /// has a freeze — one command, as in LibreOffice.
+    fn toggle_freeze(self: &Rc<Self>) {
+        let sheet = self.grid.sheet();
+        let (rows, cols) = match self.app.frozen(sheet) {
+            Ok((0, 0)) => {
+                let at = self.grid.selection().active;
+                (at.row, at.col)
+            }
+            Ok(_) => (0, 0),
+            Err(error) => return self.toast(&error.to_string()),
+        };
+        if let Err(error) = self.app.set_frozen(sheet, rows, cols) {
+            self.toast(&error.to_string());
+        }
+    }
+
     // --- closing ---
 
     /// Ask before throwing work away. `then` runs when there is nothing to lose, or once
@@ -2887,6 +2968,12 @@ fn actions() -> Vec<Verb> {
         verb("sheet-delete", &[], "Delete This Sheet", "Sheets", |ui| {
             ui.delete_sheet();
         }),
+        verb("sheet-hide", &[], "Hide This Sheet", "Sheets", |ui| {
+            ui.hide_sheet();
+        }),
+        verb("sheet-show", &[], "Show Hidden Sheet…", "Sheets", |ui| {
+            ui.show_sheet();
+        }),
         // --- the view ---
         //
         // Both spellings of the key, because a keyboard's `+` is `plus` with Shift and
@@ -2913,6 +3000,9 @@ fn actions() -> Vec<Verb> {
             "View",
             |ui| ui.grid.set_zoom(1.0),
         ),
+        verb("freeze", &[], "Freeze Rows and Columns", "View", |ui| {
+            ui.toggle_freeze();
+        }),
         verb("autofit-all", &[], "Fit Content to Cells", "View", |ui| {
             ui.grid.autofit_all();
         }),

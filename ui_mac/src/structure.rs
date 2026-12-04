@@ -102,6 +102,50 @@ impl Pane {
                     grind_sheet::fit::columns_in_use(&self.app, sheet, verbs::cols(selection));
                 self.fit(cols, 0..0)
             }
+            Command::HideSheet => {
+                let hidden = self.app.set_sheet_hidden(sheet, true);
+                if hidden.is_ok() {
+                    let shown = |i: &usize| !self.app.sheet_hidden(*i).unwrap_or(true);
+                    let next = (sheet + 1..self.app.sheet_count())
+                        .find(shown)
+                        .or_else(|| (0..sheet).rev().find(shown))
+                        .unwrap_or(0);
+                    self.show_sheet(next);
+                }
+                hidden
+            }
+            Command::ShowSheet => {
+                let hidden: Vec<String> = (0..self.app.sheet_count())
+                    .filter(|&i| self.app.sheet_hidden(i).unwrap_or(false))
+                    .filter_map(|i| self.app.sheet_name(i).ok())
+                    .collect();
+                let Some(first) = hidden.first() else {
+                    prompt::tell(mtm, "No sheet is hidden.", "");
+                    return;
+                };
+                let Some(name) = prompt::ask(
+                    mtm,
+                    "Show Hidden Sheet",
+                    &format!("Hidden: {}.", hidden.join(", ")),
+                    "Show",
+                    first,
+                ) else {
+                    return;
+                };
+                grind_sheet::a1::sheet(&self.app, name.trim()).and_then(|shown| {
+                    self.app.set_sheet_hidden(shown, false)?;
+                    self.show_sheet(shown);
+                    Ok(())
+                })
+            }
+            Command::Freeze => match self.app.frozen(sheet) {
+                Ok((0, 0)) => {
+                    self.app
+                        .set_frozen(sheet, selection.active.row, selection.active.col)
+                }
+                Ok(_) => self.app.set_frozen(sheet, 0, 0),
+                Err(error) => Err(error),
+            },
             Command::FitAll => {
                 self.fit(grind_sheet::fit::all_columns(&self.app, sheet), 0..u32::MAX)
             }

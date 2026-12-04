@@ -21,6 +21,11 @@ lands, and the release workflow publishes the section as it stands.
 - Frozen rows and columns are kept: an Excel workbook's come in frozen, a document saved by grind
   keeps them for LibreOffice, and `grind info` says how many a sheet freezes. The GNOME
   spreadsheet window keeps them in place while the rest of the sheet scrolls.
+- Hide a sheet, and show a hidden one again, from any window — the tab menu or the Sheet menu
+  — or with `grind sheet hide-sheet`. The last sheet shown stays shown.
+- Freeze Rows and Columns, in every window's menu, keeps the rows above the active cell and the
+  columns left of it in place, and unfreezes a sheet that has a freeze; `grind sheet freeze B2`
+  does the same, and `A1` unfreezes.
 
 ### Fixes
 

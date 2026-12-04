@@ -1033,6 +1033,42 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             finish(&app, cli, file, true)
         }
 
+        Command::Freeze { file, at } => {
+            let app = load(file, cli)?;
+            let Some(at) = at else {
+                let frozen = (0..app.sheet_count()).filter_map(|i| {
+                    let (rows, cols) = app.frozen(i).ok()?;
+                    ((rows, cols) != (0, 0)).then(|| {
+                        let name = app.sheet_name(i).unwrap_or_default();
+                        (name, a1::format(None, Pos::new(rows, cols)))
+                    })
+                });
+                return Ok(lines(frozen));
+            };
+            let (sheet, start, _) = a1::parse(at).and_then(|r| a1::resolve(&app, &r)).say()?;
+            let changed = app.frozen(sheet).say()? != (start.row, start.col);
+            app.set_frozen(sheet, start.row, start.col).say()?;
+            finish(&app, cli, file, changed)
+        }
+
+        Command::HideSheet {
+            file,
+            sheet,
+            unhide,
+        } => {
+            let app = load(file, cli)?;
+            let Some(sheet) = sheet else {
+                let hidden = (0..app.sheet_count())
+                    .filter(|&i| app.sheet_hidden(i).unwrap_or(false))
+                    .map(|i| (app.sheet_name(i).unwrap_or_default(), "hidden".to_owned()));
+                return Ok(lines(hidden));
+            };
+            let index = a1::sheet(&app, sheet).say()?;
+            let changed = app.sheet_hidden(index).say()? == *unhide;
+            app.set_sheet_hidden(index, !unhide).say()?;
+            finish(&app, cli, file, changed)
+        }
+
         Command::Remove { file, sheet } => {
             let app = load(file, cli)?;
             let index = a1::sheet(&app, sheet).say()?;

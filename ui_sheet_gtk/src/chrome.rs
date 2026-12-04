@@ -625,6 +625,7 @@ pub fn view_menu_model() -> gio::Menu {
     slot.set_attribute_value("custom", Some(&"zoom".to_variant()));
     sizing.append_item(&slot);
     sizing.append(Some("Fit Content to Cells"), Some("win.autofit-all"));
+    sizing.append(Some("Freeze Rows and Columns"), Some("win.freeze"));
     model.append_section(None, &sizing);
 
     // The three readings, plus the formula bar's own. Every one of them writes nothing —
@@ -745,10 +746,13 @@ impl Tabs {
         let mut child = self.strip.first_child();
         let mut index = 0;
         while let Some(widget) = child {
-            if let Some(button) = widget.downcast_ref::<gtk::ToggleButton>()
-                && button.is_active() != (index == current)
-            {
-                button.set_active(index == current);
+            if let Some(button) = widget.downcast_ref::<gtk::ToggleButton>() {
+                if button.is_active() != (index == current) {
+                    button.set_active(index == current);
+                }
+                button.set_visible(
+                    index == current || !self.app.sheet_hidden(index).unwrap_or(false),
+                );
             }
             child = widget.next_sibling();
             index += 1;
@@ -767,11 +771,12 @@ impl Tabs {
         let mut first: Option<gtk::ToggleButton> = None;
         for index in 0..self.app.sheet_count() {
             let name = self.app.sheet_name(index).unwrap_or_default();
-            // A hidden sheet keeps its button, unseen, so a button's place is still its index.
+            // A hidden sheet keeps its button, unseen, so a button's place is still its index —
+            // seen while it is the one showing, which an undo can make it.
             let button = gtk::ToggleButton::builder()
                 .label(&name)
                 .active(index == current)
-                .visible(!self.app.sheet_hidden(index).unwrap_or(false))
+                .visible(index == current || !self.app.sheet_hidden(index).unwrap_or(false))
                 .build();
             button.add_css_class("flat");
             // One group, so picking a sheet unpicks the last one without any bookkeeping.
@@ -831,11 +836,13 @@ impl Drop for Tabs {
     }
 }
 
-/// A sheet's two verbs, both `win.` actions on the current sheet, which is why opening the menu
+/// A sheet's verbs, `win.` actions on the current sheet, which is why opening the menu
 /// selects the tab first. A free function so `main.rs`'s check can walk the model.
 pub fn tab_menu_model() -> gio::Menu {
     let model = gio::Menu::new();
     model.append(Some("Rename…"), Some("win.sheet-rename"));
+    model.append(Some("Hide"), Some("win.sheet-hide"));
+    model.append(Some("Show Hidden Sheet…"), Some("win.sheet-show"));
     model.append(Some("Delete"), Some("win.sheet-delete"));
     model
 }

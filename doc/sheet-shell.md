@@ -696,7 +696,7 @@ written correctly, but switching sheets mid-edit is not wired) · a clipboard ce
 tab or a newline (they become
 spaces, so the rectangle survives; the upgrade is quoting, in a codec shared with `sheet
 paste`) · rich clipboard flavours, so a copy carries values and formulas as text and
-nothing else · setting or clearing a freeze (one read from the file is drawn) · window-state persistence (needs a GSettings schema —
+nothing else · window-state persistence (needs a GSettings schema —
 post-packaging) · autosave (the Mac's alone, by platform convention) · a manage-names dialog (the capability exists; `sheet name`
 reaches it) · full grid accessibility · typing during a background recalc · locale argument
 separators · **moving over a filtered-out or manually hidden row**: the arrow keys still

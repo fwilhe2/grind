@@ -328,7 +328,9 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | **Honours** the document's widths and heights | ● | ● | ● ᵃ | ● | ● | ● |
 | Hide / unhide a row or column | ● | ● | ● | ● | ● | ● |
 | **Honours** hidden tracks | ● | ● | ● | ● | ● | ● |
+| Hide a sheet, or show a hidden one again | ● | ● | ● | ● | ● | ● |
 | **Honours** a hidden sheet: no tab, and a window opens on the first one shown | ● ʰˢ | ● | ● ʰˢ | ● ʰˢ | ● ʰˢ | ● |
+| Freeze the rows and columns before the active cell, or unfreeze | ● ᶠᶻ | ● | ● | ● | ● | ● |
 | **Honours** frozen rows and columns | ● ᶠᶻ | ● | ○ | ○ | ○ | ○ |
 | Create or clear a filter | ● | ● | ● ᵗᵘ | ● | ● | ● |
 | **Honours** a filter | ● | ● | ● | ● | ● | ● |
@@ -387,7 +389,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 ᶜᵇ `grind sheet checkbox <cell> --link <cell>` adds one, `--toggle` ticks it, `--remove` takes it away, and with no cell it lists them (`doc/ods-format.md` §3.5). Every shell draws the box — a GTK/GDI/AppKit square, `[x]`/`[ ]` in the terminal, a real `<input type=checkbox>` in the browser — and ticks it on a click inside the box or Space on its cell, writing the linked cell in one undo step. Making one from a window is ○ by decision for now: `doc/not-doing.md` §3.
 ʰˢ `grind info` marks a hidden sheet `hidden`. The terminal, the browser and Windows give one a tab while it is the sheet showing, which only going to it by name (`:sheet`, an address) does; Windows' Ctrl+PageDown steps past it.
 
-ᶠᶻ `grind info` says how many rows and columns a sheet freezes, and the projection carries them (`frozen-rows=`, `frozen-cols=`). The other windows open such a document and scroll it whole; nothing sets or clears a freeze (`doc/not-doing.md`).
+ᶠᶻ `grind sheet freeze <cell>` sets one (`A1` clears it), and with no cell lists them; `grind info` says how many rows and columns a sheet freezes, and the projection carries them (`frozen-rows=`, `frozen-cols=`). Every window's command is one toggle at the active cell, as LibreOffice's is. The windows marked ○ keep the freeze and scroll the sheet whole.
 
 ᵐᵈ `grind sheet merge` with no range lists them; `grind sheet view` prints the grid, and a merge's covered cells show nothing there unless they hold a value.
 ᵃ In whole terminal cells and lines (`ui_tui/src/sheet/geom.rs`): a width in cells, a height
@@ -641,8 +643,7 @@ Read off the ○ and ◐ cells above, largest first.
 Not a parity problem — a feature line. Each has its row in `doc/not-doing.md` or a gate in a
 shell document, and none is reachable from the CLI either.
 
-**Spreadsheet.** Setting or clearing frozen panes (a file's are kept, and the GNOME window draws
-them) · sort · printing · pivot tables · macros (`doc/not-doing.md` §1:
+**Spreadsheet.** Sort · printing · pivot tables · macros (`doc/not-doing.md` §1:
 the generator is the answer, and `grind build` is the CLI's by R11). Autosave is the macOS
 shell's alone, by platform convention (`doc/not-doing.md` §3).
 
