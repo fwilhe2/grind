@@ -369,6 +369,17 @@ fn parts(out: &mut Format, block: &KdlDocument) -> Result<()> {
                     ),
                 },
             },
+            "scientific" => Part::Scientific {
+                decimals: small(node, "decimals")?,
+                min_decimals: small(node, "min-decimals")?,
+                min_int: small(node, "min-int")?,
+                min_exp: small(node, "min-exp")?,
+                interval: match node.get("interval") {
+                    None => None,
+                    Some(_) => Some(small(node, "interval")?).filter(|i| *i > 0),
+                },
+                plus: bool_prop(node, "plus"),
+            },
             "currency" => Part::Currency(text_arg(node, 0)?),
             "year" => Part::Year { long: long(node) },
             "month" => Part::Month {

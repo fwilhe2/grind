@@ -2556,6 +2556,32 @@ impl Context<Builder> for NumberStyle {
                     .filter(|f| f.fract() == 0.0 && *f > 1.0 && *f <= f64::from(u32::MAX))
                     .map(|f| f as u32),
             },
+            // Only the shape LibreOffice draws consistently (`doc/ods-format.md` §5.2): with no
+            // exponent digits it draws a plain number, and with no integer digits or with
+            // grouping it draws digits this model cannot say. Those stay unread, as before.
+            "scientific-number"
+                if attrs.get(Ns::Number, "min-exponent-digits").is_some()
+                    && attrs.get(Ns::Number, "min-integer-digits").is_some()
+                    && attrs.get(Ns::Number, "grouping") != Some("true") =>
+            {
+                Part::Scientific {
+                    decimals: digits(attrs, "decimal-places", 2),
+                    min_decimals: digits(
+                        attrs,
+                        "min-decimal-places",
+                        digits(attrs, "decimal-places", 2),
+                    ),
+                    min_int: digits(attrs, "min-integer-digits", 1),
+                    min_exp: digits(attrs, "min-exponent-digits", 1),
+                    interval: attrs
+                        .get(Ns::Number, "exponent-interval")
+                        .and_then(|i| i.trim().parse::<u8>().ok())
+                        .filter(|i| *i > 0),
+                    plus: attrs
+                        .get(Ns::Number, "forced-exponent-sign")
+                        .map(|v| v.trim() == "true"),
+                }
+            }
             "year" => Part::Year { long },
             "month" => Part::Month {
                 long,

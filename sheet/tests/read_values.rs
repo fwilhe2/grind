@@ -668,6 +668,53 @@ fn a_number_style_naming_no_decimals_is_general() {
     );
 }
 
+/// `number:scientific-number` as LibreOffice writes Excel's `##0.0E+0`, read, shown, and written
+/// back so it reads the same; one with no exponent digits LibreOffice draws as a plain number, so
+/// it stays unread (`doc/ods-format.md` §5.2).
+#[test]
+fn a_scientific_format_is_read_shown_and_written_back() {
+    let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+  xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+  xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+  xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0"
+  office:mimetype="application/vnd.oasis.opendocument.spreadsheet" office:version="1.4">
+ <office:automatic-styles>
+  <number:number-style style:name="N1"><number:scientific-number number:decimal-places="1" number:min-decimal-places="1" number:min-integer-digits="1" number:min-exponent-digits="1" number:exponent-interval="3" number:forced-exponent-sign="true"/></number:number-style>
+  <number:number-style style:name="N2"><number:scientific-number number:decimal-places="2" number:min-integer-digits="1"/></number:number-style>
+  <style:style style:name="ce1" style:family="table-cell" style:data-style-name="N1"/>
+  <style:style style:name="ce2" style:family="table-cell" style:data-style-name="N2"/>
+ </office:automatic-styles>
+ <office:body><office:spreadsheet><table:table table:name="S"><table:table-row>
+  <table:table-cell table:style-name="ce1" office:value-type="float" office:value="0.0000123"/>
+  <table:table-cell table:style-name="ce2" office:value-type="float" office:value="0.0000123"/>
+ </table:table-row></table:table></office:spreadsheet></office:body></office:document>"#;
+    let shown = |d: &grind_sheet::Document, col: u32| {
+        grind_sheet::render(
+            d.sheet(0).unwrap(),
+            grind_sheet::Pos::new(0, col),
+            d.null_date,
+        )
+    };
+    let d = read_bytes("t.fods", xml.as_bytes()).unwrap();
+    assert_eq!(shown(&d, 0), "12.3E-6");
+
+    let mut fresh = d.clone();
+    fresh.source = None;
+    let bytes = grind_sheet::write_bytes(&fresh, grind_sheet::Form::Flat).unwrap();
+    let written = String::from_utf8_lossy(&bytes);
+    assert!(
+        written.contains("number:exponent-interval=\"3\" number:forced-exponent-sign=\"true\""),
+        "{written}"
+    );
+    let back = read_bytes("t.fods", &bytes).unwrap();
+    assert_eq!(shown(&back, 0), "12.3E-6");
+    assert_eq!(
+        back.sheet(0).unwrap().format(grind_sheet::Pos::new(0, 0)),
+        d.sheet(0).unwrap().format(grind_sheet::Pos::new(0, 0))
+    );
+}
+
 /// Styled blanks cannot crowd values out of the reader's cell budget. A UK government workbook
 /// filled its first sheets to 1000 × 1000 with bordered blanks, and every sheet after them came
 /// back with its values gone.

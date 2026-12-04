@@ -523,6 +523,32 @@ fn part_node(out: &mut Emitter, part: &Part) {
                 return;
             }
         }
+        Part::Scientific {
+            decimals,
+            min_decimals,
+            min_int,
+            min_exp,
+            interval,
+            plus,
+        } => {
+            out.begin("scientific");
+            for (name, value) in [
+                ("decimals", decimals),
+                ("min-decimals", min_decimals),
+                ("min-int", min_int),
+                ("min-exp", min_exp),
+            ] {
+                if *value != 0 {
+                    out.prop(name, i128::from(*value));
+                }
+            }
+            if let Some(interval) = interval {
+                out.prop("interval", i128::from(*interval));
+            }
+            if let Some(plus) = plus {
+                out.prop("plus", *plus);
+            }
+        }
         Part::Currency(symbol) => {
             out.begin("currency");
             out.arg(symbol.as_str());

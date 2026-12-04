@@ -71,6 +71,22 @@ pub enum Part {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         display_factor: Option<u32>,
     },
+    /// `number:scientific-number` — a mantissa and a power of ten (`doc/ods-format.md` §5.2).
+    Scientific {
+        decimals: u8,
+        min_decimals: u8,
+        /// The mantissa's whole part, padded with zeros to this many digits.
+        min_int: u8,
+        /// `number:min-exponent-digits`.
+        min_exp: u8,
+        /// `number:exponent-interval`: the exponent is a multiple of it, or of `min_int` where
+        /// that is larger.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        interval: Option<u8>,
+        /// `number:forced-exponent-sign`: `false` drops a positive exponent's plus.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plus: Option<bool>,
+    },
     /// `number:currency-symbol` — the symbol is the element's content.
     Currency(String),
     /// `number:year`, long being four digits.
@@ -443,6 +459,23 @@ impl Format {
                     embedded,
                     locale::separators(locale).0,
                 )),
+                Part::Scientific {
+                    decimals,
+                    min_decimals,
+                    min_int,
+                    min_exp,
+                    interval,
+                    plus,
+                } => out.push_str(&scientific(
+                    scaled.abs(),
+                    (*decimals, *min_decimals, *min_int),
+                    (
+                        *min_exp,
+                        interval.unwrap_or(1).max(*min_int),
+                        plus.unwrap_or(true),
+                    ),
+                    locale::separators(locale).0,
+                )),
                 Part::Year { long } => {
                     let _ = if *long {
                         write!(out, "{y:04}")
@@ -627,6 +660,49 @@ fn digits(
     } else {
         format!("{whole}{decimal_point}{fraction}")
     }
+}
+
+/// `n` (not negative) as a mantissa and an exponent that is a multiple of `step`, the mantissa's
+/// whole part padded to `min_int` digits — drawn as one when zero — and the exponent to
+/// `min_exp`, measured against LibreOffice (`doc/ods-format.md` §5.2).
+fn scientific(
+    n: f64,
+    (decimals, min_decimals, min_int): (u8, u8, u8),
+    (min_exp, step, plus): (u8, u8, bool),
+    decimal_point: char,
+) -> String {
+    let step = i32::from(step.max(1));
+    let places = i32::from(decimals.max(min_decimals));
+    let rounded = |m: f64| {
+        let scale = 10f64.powi(places);
+        (m * scale).round() / scale
+    };
+    let mut exponent = if n > 0.0 && n.is_finite() {
+        (n.log10().floor() as i32).div_euclid(step) * step
+    } else {
+        0
+    };
+    let mut mantissa = rounded(n / 10f64.powi(exponent));
+    // Rounding can reach the next power: 9.999 under two decimals is 1.00E+01.
+    if mantissa >= 10f64.powi(step) {
+        exponent += step;
+        mantissa = rounded(n / 10f64.powi(exponent));
+    }
+    let mantissa = digits(
+        mantissa,
+        decimals,
+        min_decimals,
+        min_int.max(1),
+        false,
+        (decimal_point, ','),
+    );
+    let sign = match (exponent < 0, plus) {
+        (true, _) => "-",
+        (false, true) => "+",
+        (false, false) => "",
+    };
+    let width = usize::from(min_exp);
+    format!("{mantissa}E{sign}{:0width$}", exponent.unsigned_abs())
 }
 
 /// The currency a format gets when nobody named one: the euro, by the project's decision — one
@@ -916,6 +992,160 @@ mod tests {
             f.render(&CellValue::Number(1e20), EPOCH),
             "100,000,000,000,000,000,000"
         );
+    }
+
+    /// Scientific formats as LibreOffice draws them (`doc/ods-format.md` §5.2): each row a
+    /// format's (decimals, min decimals, min integer digits, min exponent digits, interval,
+    /// plus) and what it shows for each of [`SCIENTIFIC_VALUES`].
+    #[test]
+    fn a_scientific_format_shows_what_libreoffice_shows() {
+        type Row = (
+            (u8, u8, u8, u8, Option<u8>, Option<bool>),
+            [&'static str; 9],
+        );
+        let rows: [Row; 7] = [
+            (
+                (2, 2, 1, 2, Some(1), Some(true)),
+                [
+                    "1.23E-05",
+                    "1.23E+04",
+                    "-1.23E+04",
+                    "0.00E+00",
+                    "1.00E+100",
+                    "1.00E-100",
+                    "5.00E-01",
+                    "1.00E+01",
+                    "1.00E-03",
+                ],
+            ),
+            (
+                (1, 1, 1, 1, Some(3), Some(true)),
+                [
+                    "12.3E-6",
+                    "12.3E+3",
+                    "-12.3E+3",
+                    "0.0E+0",
+                    "10.0E+99",
+                    "100.0E-102",
+                    "500.0E-3",
+                    "10.0E+0",
+                    "1.0E-3",
+                ],
+            ),
+            (
+                (2, 2, 1, 3, None, None),
+                [
+                    "1.23E-005",
+                    "1.23E+004",
+                    "-1.23E+004",
+                    "0.00E+000",
+                    "1.00E+100",
+                    "1.00E-100",
+                    "5.00E-001",
+                    "1.00E+001",
+                    "1.00E-003",
+                ],
+            ),
+            (
+                (2, 2, 1, 2, None, Some(false)),
+                [
+                    "1.23E-05",
+                    "1.23E04",
+                    "-1.23E04",
+                    "0.00E00",
+                    "1.00E100",
+                    "1.00E-100",
+                    "5.00E-01",
+                    "1.00E01",
+                    "1.00E-03",
+                ],
+            ),
+            (
+                (1, 1, 2, 1, None, None),
+                [
+                    "12.3E-6",
+                    "01.2E+4",
+                    "-01.2E+4",
+                    "00.0E+0",
+                    "01.0E+100",
+                    "01.0E-100",
+                    "50.0E-2",
+                    "10.0E+0",
+                    "10.0E-4",
+                ],
+            ),
+            (
+                (3, 1, 1, 2, None, None),
+                [
+                    "1.23E-05",
+                    "1.235E+04",
+                    "-1.235E+04",
+                    "0.0E+00",
+                    "1.0E+100",
+                    "1.0E-100",
+                    "5.0E-01",
+                    "9.999E+00",
+                    "1.0E-03",
+                ],
+            ),
+            (
+                (2, 2, 3, 2, Some(3), None),
+                [
+                    "012.30E-06",
+                    "012.35E+03",
+                    "-012.35E+03",
+                    "000.00E+00",
+                    "010.00E+99",
+                    "100.00E-102",
+                    "500.00E-03",
+                    "010.00E+00",
+                    "001.00E-03",
+                ],
+            ),
+        ];
+        for ((decimals, min_decimals, min_int, min_exp, interval, plus), shown) in rows {
+            let mut f = Format::new(Kind::Number);
+            f.push(Part::Scientific {
+                decimals,
+                min_decimals,
+                min_int,
+                min_exp,
+                interval,
+                plus,
+            });
+            let got: Vec<String> = SCIENTIFIC_VALUES
+                .iter()
+                .map(|n| f.render(&CellValue::Number(*n), EPOCH))
+                .collect();
+            assert_eq!(got, shown, "{:?}", f.parts);
+        }
+    }
+
+    const SCIENTIFIC_VALUES: [f64; 9] = [
+        0.000_012_3,
+        12345.678,
+        -12345.678,
+        0.0,
+        1e100,
+        1e-100,
+        0.5,
+        9.999,
+        0.000_999_999,
+    ];
+
+    /// The mantissa's decimal separator is the format's locale's; the `E` is every locale's.
+    #[test]
+    fn a_scientific_format_spells_its_decimals_in_its_locale() {
+        let mut f = Format::new(Kind::Number).in_locale(Locale::parse("de-DE"));
+        f.push(Part::Scientific {
+            decimals: 2,
+            min_decimals: 2,
+            min_int: 1,
+            min_exp: 2,
+            interval: None,
+            plus: None,
+        });
+        assert_eq!(f.render(&CellValue::Number(12345.678), EPOCH), "1,23E+04");
     }
 
     fn number(decimals: u8, min_decimals: u8, grouping: bool) -> Format {

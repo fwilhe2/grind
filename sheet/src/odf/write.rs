@@ -2881,6 +2881,29 @@ fn data_style(format: &Format, i: usize, pool: &Pool) -> String {
                     out.push_str("</number:number>");
                 }
             }
+            Part::Scientific {
+                decimals,
+                min_decimals,
+                min_int,
+                min_exp,
+                interval,
+                plus,
+            } => {
+                let _ = write!(
+                    out,
+                    "<number:scientific-number number:decimal-places=\"{decimals}\" \
+                     number:min-decimal-places=\"{min_decimals}\" \
+                     number:min-integer-digits=\"{min_int}\" \
+                     number:min-exponent-digits=\"{min_exp}\""
+                );
+                if let Some(interval) = interval {
+                    let _ = write!(out, " number:exponent-interval=\"{interval}\"");
+                }
+                if let Some(plus) = plus {
+                    let _ = write!(out, " number:forced-exponent-sign=\"{plus}\"");
+                }
+                out.push_str("/>");
+            }
             Part::Year { long: l } => {
                 let _ = write!(out, "<number:year{}/>", long(l));
             }
