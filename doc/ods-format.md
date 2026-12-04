@@ -345,6 +345,37 @@ over ten ranges, `$E5=TRUE`, with a `dxf` that sets only a fill) to `.fods`, the
 - **Not carried by a rule**: a colour scale (`<cfRule type="colorScale">`, `H5` in the sample)
   comes out as a `calcext:color-scale` and no `style:map` at all.
 
+### 3.7 Frozen rows and columns — `MEASURED` (2026-12-01, LibreOffice 26.8.3)
+
+ODF has no element for them: they are LibreOffice's **view settings**, `config:` items in
+`settings.xml` (the flat form's `office:settings`), never in `content.xml`. Read from
+`sc/qa/unit/data/ods/tdf138507.ods` in a LibreOffice checkout (a sheet frozen at `B2`), then
+narrowed by converting hand-written flat documents to `.xlsx` with `soffice --convert-to` and
+reading the `<pane>` it wrote:
+
+- The path is `config:config-item-set config:name="ooo:view-settings"` →
+  `config:config-item-map-indexed config:name="Views"` → one `config:config-item-map-entry` →
+  `config:config-item-map-named config:name="Tables"` → one `config:config-item-map-entry`
+  whose `config:name` is the sheet's name.
+- In that entry, `HorizontalSplitMode` (`short`) `2` with `HorizontalSplitPosition` (`int`) *n*
+  freezes the first *n* **columns** (Excel's `xSplit`); `VerticalSplitMode` `2` with
+  `VerticalSplitPosition` *n* the first *n* **rows** (`ySplit`). Either pair alone freezes one
+  axis. Mode `0` is no split; `1` is a movable split, whose position is in pixels rather than
+  tracks, and is not a freeze.
+- Those four items are all it needs: `ViewId`, `ActiveTable`, `PositionRight`/`PositionBottom`
+  (which column and row the scrolled panes start at) and every other item may be left out.
+- **`config:name="ooo:view-settings"` is read as a qualified name**: in a flat document that
+  does not declare `xmlns:ooo="http://openoffice.org/2004/office"`, the whole set is ignored,
+  freeze and all.
+- `soffice --convert-to fods` (or `ods`) of a document with frozen panes writes **no** view
+  settings — a headless conversion has no view to save — so loop C cannot see a freeze through
+  ODF. Through `--convert-to xlsx` it can: the freeze comes out as
+  `<pane xSplit= ySplit= state="frozen">`.
+
+What this writer spells for a frozen sheet is exactly those four items (two for one axis) in
+that path, with `ooo` declared; a sheet with no freeze gets no entry. A document read from a
+file keeps the file's own `settings.xml` unless a freeze changed.
+
 ## 4. Formulas **[ODS]**
 
 `table:formula` is a plain string attribute (schema type: unrestricted `string` — the `of:`

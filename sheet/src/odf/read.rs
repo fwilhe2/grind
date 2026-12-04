@@ -102,6 +102,11 @@ pub struct Builder {
     track_measured: HashSet<String>,
     /// The `table` styles that say `table:display="false"`: a sheet left out of the tabs.
     hidden_tables: HashSet<String>,
+    /// Each sheet's frozen rows and columns, by sheet name, from the view settings (§3.7) — read
+    /// before the body, which is where they are applied.
+    frozen: HashMap<String, (u32, u32)>,
+    /// The split items of the sheet entry being read ([`SPLIT_ITEMS`]'s order).
+    split: [Option<u32>; 4],
     /// Each style name's format and look as cells share them ([`Builder::shared_look`]).
     looks: HashMap<String, Look>,
     /// `style:row-height` of the row being read, applied when the row ends because
@@ -281,6 +286,8 @@ impl Builder {
             track_sizes: HashMap::new(),
             track_measured: HashSet::new(),
             hidden_tables: HashSet::new(),
+            frozen: HashMap::new(),
+            split: [None; 4],
             looks: HashMap::new(),
             row_size: None,
             row_hidden: false,
@@ -700,15 +707,105 @@ impl Context<Builder> for Root {
         match (name.ns, name.local.as_str()) {
             // `office:document-styles` is a package's `styles.xml` root, read with the same stack
             // (§1.1).
-            (Ns::Office, "document" | "document-content" | "document-styles") => {
-                Some(Box::new(Root))
-            }
+            (
+                Ns::Office,
+                "document" | "document-content" | "document-styles" | "document-settings",
+            ) => Some(Box::new(Root)),
+            (Ns::Office, "settings") => Some(Box::new(Settings::default())),
             (Ns::Office, "body") => Some(Box::new(Body)),
             // Both style sections hold the same elements and differ only in whether a human
             // named them (§5.1), so one context reads both.
             (Ns::Office, "automatic-styles" | "styles") => Some(Box::new(Styles)),
             _ => None,
         }
+    }
+}
+
+/// `office:settings`, for the one thing in it the model holds: which rows and columns of each
+/// sheet are frozen (`doc/ods-format.md` §3.7). Followed down
+/// `ooo:view-settings` → `Views` → an entry → `Tables` → one entry per sheet; everything else in
+/// it is LibreOffice's, and carried by a save rather than read.
+#[derive(Default)]
+struct Settings {
+    /// How far down the path this element is: 0 the settings, 5 a sheet's entry.
+    depth: u8,
+    /// The sheet a depth-5 entry is for.
+    sheet: Option<String>,
+}
+
+const SPLIT_ITEMS: [&str; 4] = [
+    "VerticalSplitMode",
+    "VerticalSplitPosition",
+    "HorizontalSplitMode",
+    "HorizontalSplitPosition",
+];
+
+impl Context<Builder> for Settings {
+    fn start_child(&mut self, name: &Name, attrs: &Attrs, _b: &mut Builder) -> Option<Ctx> {
+        if name.ns != Ns::Config {
+            return None;
+        }
+        let config_name = attrs.get(Ns::Config, "name").unwrap_or_default();
+        let next = match (self.depth, name.local.as_str()) {
+            // LibreOffice resolves this name's prefix; any binding of it to its namespace will do
+            // for a reader.
+            (0, "config-item-set") if config_name.ends_with(":view-settings") => 1,
+            (1, "config-item-map-indexed") if config_name == "Views" => 2,
+            (2, "config-item-map-entry") => 3,
+            (3, "config-item-map-named") if config_name == "Tables" => 4,
+            (4, "config-item-map-entry") => {
+                return Some(Box::new(Settings {
+                    depth: 5,
+                    sheet: Some(config_name.to_owned()),
+                }));
+            }
+            (5, "config-item") => {
+                let slot = SPLIT_ITEMS.iter().position(|item| *item == config_name)?;
+                return Some(Box::new(SettingsItem {
+                    slot,
+                    text: String::new(),
+                }));
+            }
+            _ => return None,
+        };
+        Some(Box::new(Settings {
+            depth: next,
+            ..Settings::default()
+        }))
+    }
+
+    fn end(&mut self, b: &mut Builder) {
+        let Some(sheet) = self.sheet.take() else {
+            return;
+        };
+        // Mode 2 is a freeze; a movable split (1) is measured in pixels, not tracks.
+        let frozen = |mode: Option<u32>, at: Option<u32>| match (mode, at) {
+            (Some(2), Some(at)) => at.min(MAX_ROWS),
+            _ => 0,
+        };
+        let split = std::mem::take(&mut b.split);
+        let rows = frozen(split[0], split[1]);
+        let cols = frozen(split[2], split[3]).min(MAX_COLS);
+        if rows > 0 || cols > 0 {
+            b.frozen.insert(sheet, (rows, cols));
+        }
+    }
+}
+
+/// One `config:config-item` of [`SPLIT_ITEMS`], its number left in [`Builder::split`] for the
+/// sheet's entry to read when it ends.
+struct SettingsItem {
+    slot: usize,
+    text: String,
+}
+
+impl Context<Builder> for SettingsItem {
+    fn text(&mut self, text: &str, _b: &mut Builder) {
+        self.text.push_str(text);
+    }
+
+    fn end(&mut self, b: &mut Builder) {
+        b.split[self.slot] = self.text.trim().parse().ok();
     }
 }
 
@@ -786,6 +883,13 @@ impl Context<Builder> for Spreadsheet {
             && let Some(sheet) = b.doc.sheets.last_mut()
         {
             sheet.set_hidden(true);
+        }
+        if let Some(&(rows, cols)) = b
+            .frozen
+            .get(attrs.get(Ns::Table, "name").unwrap_or("Sheet"))
+            && let Some(sheet) = b.doc.sheets.last_mut()
+        {
+            sheet.set_frozen(rows, cols);
         }
         // R6 one level up: where this table sits and what its start tag says, so a save that
         // regenerates the sheet splices it back into this element (`source::Table`).

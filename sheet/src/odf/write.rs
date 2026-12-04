@@ -15,7 +15,8 @@ use std::fmt::Write as _;
 use std::sync::LazyLock;
 
 use super::names::{
-    CALCEXT, CHART, DRAW, FO, FORM, LOEXT, NUMBER, OF, OFFICE, STYLE, SVG, TABLE, TEXT, XLINK,
+    CALCEXT, CHART, CONFIG, DRAW, FO, FORM, LOEXT, NUMBER, OF, OFFICE, STYLE, SVG, TABLE, TEXT,
+    XLINK,
 };
 use crate::chart::Axis;
 use crate::formula::date;
@@ -179,15 +180,87 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
         }
         (Form::Package, _, _) => {
             let styles = common_styles_part(doc);
-            Ok(write_package(
+            let package = write_package(
                 MIMETYPE,
                 &String::from_utf8_lossy(&content),
                 styles.as_deref(),
                 &objects,
+            )?;
+            let Some(settings) = view_settings(doc) else {
+                return Ok(package);
+            };
+            let part = format!(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-settings \
+                 xmlns:office=\"{OFFICE}\" xmlns:config=\"{CONFIG}\" xmlns:ooo=\"{OOO}\" \
+                 office:version=\"{VERSION}\">\n{settings}</office:document-settings>\n"
+            );
+            Ok(envelope::repackage(
+                &package,
+                &content,
+                &[("settings.xml".to_owned(), part.into_bytes())],
+                &[],
+                &["<manifest:file-entry manifest:full-path=\"settings.xml\" \
+                   manifest:media-type=\"text/xml\"/>"
+                    .to_owned()],
             )?)
         }
         _ => Ok(content),
     }
+}
+
+/// LibreOffice's namespace for its own names, `ooo:view-settings` among them (§3.7).
+const OOO: &str = "http://openoffice.org/2004/office";
+
+/// `office:settings` saying which rows and columns of each sheet are frozen (§3.7), or nothing
+/// when none are. Only for a document with no file behind it: a file's own settings are
+/// LibreOffice's, and carried as they are.
+fn view_settings(doc: &Document) -> Option<String> {
+    if doc.source.is_some() {
+        return None;
+    }
+    let item = |name: &str, kind: &str, value: u32| {
+        format!(
+            "      <config:config-item config:name=\"{name}\" config:type=\"{kind}\">{value}\
+             </config:config-item>\n"
+        )
+    };
+    let mut tables = String::new();
+    for sheet in &doc.sheets {
+        let (rows, cols) = sheet.frozen();
+        if rows == 0 && cols == 0 {
+            continue;
+        }
+        let _ = writeln!(
+            tables,
+            "     <config:config-item-map-entry config:name=\"{}\">",
+            esc(&sheet.name)
+        );
+        if cols > 0 {
+            tables.push_str(&item("HorizontalSplitMode", "short", 2));
+        }
+        if rows > 0 {
+            tables.push_str(&item("VerticalSplitMode", "short", 2));
+        }
+        if cols > 0 {
+            tables.push_str(&item("HorizontalSplitPosition", "int", cols));
+        }
+        if rows > 0 {
+            tables.push_str(&item("VerticalSplitPosition", "int", rows));
+        }
+        tables.push_str("     </config:config-item-map-entry>\n");
+    }
+    if tables.is_empty() {
+        return None;
+    }
+    Some(format!(
+        " <office:settings>\n  <config:config-item-set config:name=\"ooo:view-settings\">\n   \
+         <config:config-item-map-indexed config:name=\"Views\">\n    \
+         <config:config-item-map-entry>\n     \
+         <config:config-item-map-named config:name=\"Tables\">\n{tables}     \
+         </config:config-item-map-named>\n    </config:config-item-map-entry>\n   \
+         </config:config-item-map-indexed>\n  </config:config-item-set>\n \
+         </office:settings>\n"
+    ))
 }
 
 /// The paragraphs of every cell that got a new value: the text it replaced, a hyperlink or bold
@@ -701,11 +774,19 @@ fn content(
         }
         let _ = write!(out, " xmlns:form=\"{FORM}\"");
     }
+    // The flat form's view settings, ahead of the styles (§1.2).
+    let settings = (form == Form::Flat).then(|| view_settings(doc)).flatten();
+    if settings.is_some() {
+        let _ = write!(out, " xmlns:config=\"{CONFIG}\" xmlns:ooo=\"{OOO}\"");
+    }
     let _ = write!(out, " office:version=\"{VERSION}\"");
     if form == Form::Flat {
         let _ = write!(out, " office:mimetype=\"{MIMETYPE}\"");
     }
     out.push_str(">\n");
+    if let Some(settings) = &settings {
+        out.push_str(settings);
+    }
     // `office:styles` before `office:automatic-styles`, which is the schema's order.
     if let Some(common) = &common {
         out.push_str(common);

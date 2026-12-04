@@ -82,6 +82,13 @@ pub fn project(doc: &Document) -> Projection {
         if sheet.hidden() {
             out.prop("hidden", true);
         }
+        let (rows, cols) = sheet.frozen();
+        if rows > 0 {
+            out.prop("frozen-rows", i128::from(rows));
+        }
+        if cols > 0 {
+            out.prop("frozen-cols", i128::from(cols));
+        }
         out.anchor(sheet.name.clone());
         out.open();
         tracks(&mut out, sheet);

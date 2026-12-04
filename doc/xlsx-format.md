@@ -836,6 +836,23 @@ LibreOffice 26.8.3.1's conversion of it to `.fods`:
   `chart:interpolation="cubic-spline"`), `c:marker`, a value axis' `c:min` and number format, and
   line widths and dashes. The import draws a smoothed line straight and a dashed one solid.
 
+### 4.16 Frozen panes — `MEASURED`
+
+Measured 2026-12-01 (LibreOffice 26.8.3) by giving a one-sheet workbook each `<pane>` below and
+converting it to `.xlsx` again with `soffice --convert-to xlsx`, which writes the pane it read:
+
+| `<pane>` in `<sheetView>` | Comes back as |
+|---|---|
+| `xSplit="1" state="frozen"` | the same, `ySplit="0"` added: one column frozen |
+| `xSplit="2" ySplit="1" state="frozenSplit"` | `state="frozen"`: two columns and one row frozen |
+| `xSplit="2400" ySplit="1200" state="split"` | `state="split"`, the positions rescaled: a movable split, not a freeze |
+| `xSplit="1" ySplit="2"`, no `state` | no pane at all |
+
+So a freeze is `state` `frozen` or `frozenSplit`, and then `xSplit` counts columns and `ySplit`
+rows — the counts `doc/ods-format.md` §3.7 writes as `HorizontalSplitPosition` and
+`VerticalSplitPosition`. A `split` pane is measured in twentieths of a point and has no home in
+the model; it stays counted as `Appearance::Pane`.
+
 ## 5. Functions whose semantics differ under the same name
 
 `doc/xlsx-import.md` Part II §3 takes the decision: the importer translates a function by its

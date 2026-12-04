@@ -134,7 +134,7 @@ pub fn read(
                 tracks.sheet_width |= tracks.default_width.is_none()
                     && number("baseColWidth").is_some_and(|base| (base - 8.0).abs() > 1e-9);
             } else if name.is("sheetViews") {
-                tracks.pane |= panes(reader)?;
+                tracks.pane |= panes(reader, sheet)?;
             } else if name.is("mergeCells") {
                 merges(reader, sheet, report)?;
             } else if name.is("conditionalFormatting") {
@@ -598,29 +598,39 @@ fn outlined(attrs: &crate::xml::Attrs) -> bool {
         .is_some_and(|level| level > 0)
 }
 
-/// Whether any `<sheetView>` freezes or splits its panes. A `<pane>` with neither split is a
-/// view with one pane, which is every sheet.
-fn panes(reader: &mut Reader<'_>) -> crate::Result<bool> {
-    let mut any = false;
+/// A `<sheetView>`'s frozen panes, onto the sheet (`doc/xlsx-format.md` §4.16). Answers whether
+/// any view splits its panes without freezing them, which has no home. A `<pane>` with neither
+/// split is a view with one pane, which is every sheet.
+fn panes(reader: &mut Reader<'_>, sheet: &mut Sheet) -> crate::Result<bool> {
+    let mut split = false;
     reader.children(|reader, name, _| {
         if !name.is("sheetView") {
             return Ok(Handled::No);
         }
         reader.children(|_, name, attrs| {
             if name.is("pane") {
-                let split = |local: &str| {
+                let at = |local: &str| {
                     attrs
                         .plain(local)
                         .and_then(|v| v.trim().parse::<f64>().ok())
-                        .is_some_and(|v| v > 0.0)
+                        .filter(|v| v.is_finite() && *v > 0.0)
                 };
-                any |= split("xSplit") || split("ySplit");
+                let (x, y) = (at("xSplit"), at("ySplit"));
+                if let Some("frozen" | "frozenSplit") = attrs.plain("state") {
+                    let count = |v: Option<f64>, max: u32| v.map_or(0, |v| (v as u32).min(max));
+                    sheet.set_frozen(
+                        count(y, grind_sheet::MAX_ROWS),
+                        count(x, grind_sheet::MAX_COLS),
+                    );
+                } else {
+                    split |= x.is_some() || y.is_some();
+                }
             }
             Ok(Handled::No)
         })?;
         Ok(Handled::Yes)
     })?;
-    Ok(any)
+    Ok(split)
 }
 
 /// The shared-formula groups of one worksheet, and the cells still waiting on one.
@@ -1657,13 +1667,27 @@ mod tests {
     }
 
     #[test]
-    fn a_frozen_pane_is_counted_and_a_zoom_is_not() {
-        let (_, report) = worksheet(
+    fn a_frozen_pane_is_carried_a_split_one_counted_and_a_zoom_neither() {
+        let (sheet, report) = worksheet(
             r#"<sheetViews><sheetView zoomScale="150" showGridLines="0">
                  <pane ySplit="1" topLeftCell="A2" state="frozen"/>
                </sheetView></sheetViews><sheetData/>"#,
             &Styles::default(),
         );
+        assert_eq!(sheet.frozen(), (1, 0));
+        assert!(report.appearance_lost.is_empty());
+        let (sheet, _) = worksheet(
+            r#"<sheetViews><sheetView><pane xSplit="2" ySplit="1" state="frozenSplit"/>
+               </sheetView></sheetViews><sheetData/>"#,
+            &Styles::default(),
+        );
+        assert_eq!(sheet.frozen(), (1, 2));
+        let (sheet, report) = worksheet(
+            r#"<sheetViews><sheetView><pane xSplit="2400" ySplit="1200" state="split"/>
+               </sheetView></sheetViews><sheetData/>"#,
+            &Styles::default(),
+        );
+        assert_eq!(sheet.frozen(), (0, 0));
         assert_eq!(report.appearance_lost[&Appearance::Pane], 1);
         let (_, report) = worksheet(
             r#"<sheetViews><sheetView zoomScale="150"/></sheetViews><sheetData/>"#,

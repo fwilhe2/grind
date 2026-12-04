@@ -41,7 +41,7 @@ body — one or more document-level nodes — and it is executable, not illustra
 
 | Node | Carries | Example |
 |---|---|---|
-| `sheet` | `Document::sheets`, `Sheet::name` as its argument, and `Sheet::hidden` as `hidden=#true` | `sheet Rates hidden=#true { }` |
+| `sheet` | `Document::sheets`, `Sheet::name` as its argument, `Sheet::hidden` as `hidden=#true`, and `Sheet::frozen` as `frozen-rows=` and `frozen-cols=`, each omitted at 0 | `sheet Sales frozen-rows=1 { }` |
 | `null-date` | `Document::null_date`, as `YYYY-MM-DD`. Omitted at its default, which is why the example is the *other* epoch a real document uses | `null-date "1904-01-01"` |
 | `null-year` | `Document::null_year`. Omitted at its default | `null-year 1919` |
 | `locale` | `Document::locale` — how the document spells its numbers, as a language and optionally a country (`doc/ods-format.md` §5.2). Omitted when the document states none | `locale "de-DE"` |
@@ -144,6 +144,7 @@ thing that grows.
 | `Document::edits` | gap: what has changed since the read, which is a fact about a session rather than about a document |
 | `Sheet::name` | `sheet` |
 | `Sheet::hidden` | `sheet` (its hidden property) |
+| `Sheet::frozen` | `sheet` (its frozen-rows and frozen-cols properties) |
 | `Sheet::cols` | `at` and `cell` — the column store is the cell values, and those are what a grid row and a `cell` node hold |
 | `Sheet::formulas` | `cell` |
 | `Sheet::kinds` | `cell` |

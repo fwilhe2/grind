@@ -213,6 +213,10 @@ pub struct Sheet {
     /// rng:13244). Its cells still count: a hidden sheet is commonly a lookup table.
     #[serde(default)]
     hidden: bool,
+    /// How many rows and columns stay put at the top and left while the rest scrolls — a view
+    /// setting of LibreOffice's, not ODF's (`doc/ods-format.md` §3.7).
+    #[serde(default)]
+    frozen: (u32, u32),
     /// Which `table:table` of the file this sheet was read from, so a regenerating save writes
     /// into that element and keeps what nobody touched (`odf::write`). Bookkeeping: never written,
     /// never projected, and ignored by equality ([`Provenance`]).
@@ -240,6 +244,7 @@ impl Sheet {
             checkboxes: BTreeMap::new(),
             rules: Vec::new(),
             hidden: false,
+            frozen: (0, 0),
             origin: Provenance::default(),
         }
     }
@@ -252,6 +257,16 @@ impl Sheet {
 
     pub fn set_hidden(&mut self, hidden: bool) {
         self.hidden = hidden;
+    }
+
+    /// The rows and columns that stay put, as `(rows, cols)` counted from the top and left.
+    #[must_use]
+    pub fn frozen(&self) -> (u32, u32) {
+        self.frozen
+    }
+
+    pub fn set_frozen(&mut self, rows: u32, cols: u32) {
+        self.frozen = (rows, cols);
     }
 
     /// The row a point `offset_mm` below the top of `row` falls in — where a control whose offset

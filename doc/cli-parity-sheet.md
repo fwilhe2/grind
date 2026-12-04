@@ -256,6 +256,7 @@ stops ratcheting.
 - `sheet_count` — `grind info`
 - `sheet_name` — `grind info`, and any sheet-qualified address
 - `sheet_hidden` — `grind info`, which marks a hidden sheet `hidden`
+- `frozen` — `grind info`, which says how many rows and columns a sheet freezes
 - `first_shown_sheet` — `grind info` lists every sheet with its hidden mark, which is the whole
   answer: the first unmarked one is where a window opens
 - `used_extent` — `grind info`, and `grind sheet view` with no range

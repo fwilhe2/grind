@@ -1,0 +1,123 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! Frozen rows and columns: LibreOffice's view settings (`doc/ods-format.md` §3.7), read, written
+//! for a document with no file behind it, and left as the file had them otherwise.
+
+use grind_sheet::{Document, Form, Sheet};
+
+/// A flat document whose settings are shaped as LibreOffice saves them: the items this model
+/// reads among the ones it does not, and two sheets, one frozen.
+const SAVED: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:ooo="http://openoffice.org/2004/office" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+ <office:settings>
+  <config:config-item-set config:name="ooo:view-settings">
+   <config:config-item config:name="VisibleAreaTop" config:type="int">0</config:config-item>
+   <config:config-item-map-indexed config:name="Views">
+    <config:config-item-map-entry>
+     <config:config-item config:name="ViewId" config:type="string">view1</config:config-item>
+     <config:config-item-map-named config:name="Tables">
+      <config:config-item-map-entry config:name="Plain">
+       <config:config-item config:name="HorizontalSplitMode" config:type="short">0</config:config-item>
+       <config:config-item config:name="VerticalSplitMode" config:type="short">0</config:config-item>
+      </config:config-item-map-entry>
+      <config:config-item-map-entry config:name="Frozen">
+       <config:config-item config:name="CursorPositionX" config:type="int">8</config:config-item>
+       <config:config-item config:name="HorizontalSplitMode" config:type="short">2</config:config-item>
+       <config:config-item config:name="VerticalSplitMode" config:type="short">2</config:config-item>
+       <config:config-item config:name="HorizontalSplitPosition" config:type="int">1</config:config-item>
+       <config:config-item config:name="VerticalSplitPosition" config:type="int">3</config:config-item>
+       <config:config-item config:name="PositionRight" config:type="int">1</config:config-item>
+      </config:config-item-map-entry>
+     </config:config-item-map-named>
+     <config:config-item config:name="ActiveTable" config:type="string">Frozen</config:config-item>
+    </config:config-item-map-entry>
+   </config:config-item-map-indexed>
+  </config:config-item-set>
+ </office:settings>
+ <office:body>
+  <office:spreadsheet>
+   <table:table table:name="Plain"><table:table-row><table:table-cell/></table:table-row></table:table>
+   <table:table table:name="Frozen"><table:table-row><table:table-cell office:value-type="float" office:value="1"/></table:table-row></table:table>
+  </office:spreadsheet>
+ </office:body>
+</office:document>
+"#;
+
+fn frozen(doc: &Document) -> Vec<(u32, u32)> {
+    doc.sheets.iter().map(Sheet::frozen).collect()
+}
+
+#[test]
+fn the_view_settings_say_which_rows_and_columns_are_frozen() {
+    let doc = grind_sheet::read_bytes("saved.fods", SAVED.as_bytes()).expect("reads");
+    assert_eq!(frozen(&doc), [(0, 0), (3, 1)], "rows, then columns");
+}
+
+/// A movable split is measured in pixels, and is no freeze.
+#[test]
+fn a_split_that_is_not_frozen_freezes_nothing() {
+    let split = SAVED.replace(
+        r#"config:type="short">2</config:config-item>"#,
+        r#"config:type="short">1</config:config-item>"#,
+    );
+    let doc = grind_sheet::read_bytes("split.fods", split.as_bytes()).expect("reads");
+    assert_eq!(frozen(&doc), [(0, 0), (0, 0)]);
+}
+
+/// A file's own settings are LibreOffice's, and a save carries them as they are.
+#[test]
+fn a_files_settings_survive_a_save() {
+    let app = grind_sheet::App::new();
+    app.open_bytes("saved.fods", SAVED.as_bytes())
+        .expect("opens");
+    // One edit that splices and one that regenerates the sheet.
+    app.enter(
+        1,
+        grind_sheet::Pos::new(1, 0),
+        "2",
+        grind_sheet::RecalcMode::Document,
+    )
+    .expect("enters");
+    app.set_col_width(1, 0..1, Some("3cm".to_owned()))
+        .expect("widens");
+    let text = String::from_utf8(app.save_bytes(Form::Flat).expect("writes")).unwrap();
+    let settings = |text: &str| {
+        let from = text.find("<office:settings>").expect("settings");
+        let to = text.find("</office:settings>").expect("settings end");
+        text[from..to].to_owned()
+    };
+    assert_eq!(settings(&text), settings(SAVED));
+}
+
+/// A document with no file behind it — an import, a new one — gets settings of its own, in both
+/// forms, and nothing for a sheet with nothing frozen.
+#[test]
+fn a_new_document_says_what_is_frozen_in_either_form() {
+    let mut doc = Document::default();
+    doc.sheets[0].set_frozen(1, 0);
+    let mut second = Sheet::new("Second");
+    second.set_frozen(2, 3);
+    doc.sheets.push(second);
+    doc.sheets.push(Sheet::new("Third"));
+    for form in [Form::Flat, Form::Package] {
+        let bytes = grind_sheet::write_bytes(&doc, form).expect("writes");
+        let back = grind_sheet::read_bytes("back", &bytes).expect("reads back");
+        assert_eq!(frozen(&back), [(1, 0), (2, 3), (0, 0)], "{form:?}");
+    }
+    let flat = grind_sheet::write_bytes(&doc, Form::Flat).expect("writes");
+    let flat = String::from_utf8(flat).unwrap();
+    assert!(
+        flat.contains("xmlns:ooo="),
+        "LibreOffice ignores the settings without it"
+    );
+    assert!(!flat.contains(r#"config:name="Third""#));
+
+    let nothing = grind_sheet::write_bytes(&Document::default(), Form::Flat).expect("writes");
+    assert!(
+        !String::from_utf8(nothing)
+            .unwrap()
+            .contains("office:settings")
+    );
+}

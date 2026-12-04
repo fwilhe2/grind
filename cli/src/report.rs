@@ -544,6 +544,14 @@ fn is_zero(n: &usize) -> bool {
     *n == 0
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's skip_serializing_if hands the field over by reference"
+)]
+fn is_zero_u32(n: &u32) -> bool {
+    *n == 0
+}
+
 #[derive(Debug, Serialize)]
 pub struct SheetInfo {
     pub name: String,
@@ -552,6 +560,10 @@ pub struct SheetInfo {
     pub formulas: usize,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub frozen_rows: u32,
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub frozen_cols: u32,
 }
 
 #[derive(Debug, Serialize)]
@@ -735,8 +747,12 @@ impl Report {
                     println!("locale\t{locale}");
                 }
                 for sheet in &doc.sheets {
+                    let frozen = match (sheet.frozen_rows, sheet.frozen_cols) {
+                        (0, 0) => String::new(),
+                        (rows, cols) => format!("\tfrozen {rows} rows {cols} cols"),
+                    };
                     println!(
-                        "{}\t{} rows\t{} cols\t{} formulas{}",
+                        "{}\t{} rows\t{} cols\t{} formulas{}{frozen}",
                         sheet.name,
                         sheet.rows,
                         sheet.cols,

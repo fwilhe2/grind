@@ -150,7 +150,7 @@ style scan, the never-worse check, the re-read that verifies the result); none d
 | VLOOKUP, INDEX/MATCH, XLOOKUP | `formula-lookup` | ✅ carried | COM.MICROSOFT.XLOOKUP ×1 |
 | Structured table references | `formula-structured` | ✅ carried | table (its data kept) ×1 |
 | Text and date functions | `formula-text-date` | ✅ carried | TEXT ×1 |
-| Frozen panes | `freeze-panes` | ⚠️ dropped, reported | frozen or split panes (per sheet) ×1 |
+| Frozen panes | `freeze-panes` | ✅ carried |  |
 | Row and column outline groups | `grouping` | ⚠️ dropped, reported | row or column outline (per sheet) ×1 |
 | Header and footer with fields | `header-footer` | ⚠️ dropped, reported | page setup (per sheet) ×1 |
 | Hidden rows and columns | `hidden-rows-cols` | ✅ carried |  |

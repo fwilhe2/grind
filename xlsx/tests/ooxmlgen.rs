@@ -1442,11 +1442,21 @@ fn the_geometry_fixtures_size_and_hide_what_their_notes_say() {
     assert!(sheet.col_hidden(4));
     assert_eq!(report.appearance_lost[&Appearance::Outline], 1);
 
-    let (_, report) = import("geometry/panes.xlsx");
+    let (panes, report) = import("geometry/panes.xlsx");
+    let frozen: Vec<(u32, u32)> = panes
+        .sheets
+        .iter()
+        .map(grind_sheet::Sheet::frozen)
+        .collect();
+    assert_eq!(
+        frozen,
+        [(1, 0), (3, 2), (0, 0), (0, 0)],
+        "rows, then columns"
+    );
     assert_eq!(
         report.appearance_lost.get(&Appearance::Pane),
-        Some(&3),
-        "two frozen and one split; the gridlines and the zoom are view state"
+        Some(&1),
+        "the split one; the frozen two are carried, the gridlines and the zoom are view state"
     );
 }
 

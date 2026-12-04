@@ -42,6 +42,15 @@ pub fn read(bytes: &[u8]) -> Result<Document> {
             &mut builder,
         );
     }
+    // `settings.xml` before the body too, which is where each sheet's frozen panes are applied.
+    // A flat document holds them in the same root, ahead of the body.
+    if let Some(settings) = package::part(bytes, "settings.xml") {
+        let _ = context::parse(
+            std::io::Cursor::new(settings),
+            Box::new(read::Root),
+            &mut builder,
+        );
+    }
     context::parse(
         std::io::Cursor::new(content),
         Box::new(read::Root),

@@ -88,7 +88,7 @@ pub enum Appearance {
     /// Rows or columns grouped into an outline (`outlineLevel`). What a collapsed group
     /// hides is carried, as hidden tracks; the grouping is not. Per sheet.
     Outline,
-    /// Frozen or split panes. Per sheet. The selection, the zoom and whether gridlines and
+    /// Panes split but not frozen. Per sheet. The selection, the zoom and whether gridlines and
     /// headers show are view state rather than document content, and are not counted.
     Pane,
     /// An autofilter criterion other than a set of values — a custom comparison, a top-ten
@@ -136,7 +136,7 @@ impl Appearance {
             Appearance::UnknownColour => "colour outside the palette",
             Appearance::ZeroSize => "zero-size row or column (carried hidden)",
             Appearance::Outline => "row or column outline (per sheet)",
-            Appearance::Pane => "frozen or split panes (per sheet)",
+            Appearance::Pane => "split panes (per sheet)",
             Appearance::FilterCriterion => "autofilter criterion (per column)",
             Appearance::SheetDefaultWidth => "sheet default column width (per sheet)",
             Appearance::RuleFormat => "number format applied by a conditional rule (per rule)",

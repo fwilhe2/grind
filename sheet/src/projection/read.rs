@@ -74,6 +74,14 @@ pub fn read(text: &str) -> Result<Document> {
 fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
     let mut sheet = Sheet::new(text_arg(node, 0)?);
     sheet.set_hidden(bool_prop(node, "hidden").unwrap_or(false));
+    let frozen = |name: &str| -> Result<u32> {
+        if node.get(name).is_none() {
+            return Ok(0);
+        }
+        u32::try_from(prop_integer(node, name)?)
+            .map_err(|_| at(node, format!("{name} counts rows or columns from 0")))
+    };
+    sheet.set_frozen(frozen("frozen-rows")?, frozen("frozen-cols")?);
     for child in children(node) {
         match child.name().value() {
             "col" => {

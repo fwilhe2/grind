@@ -1484,6 +1484,17 @@ impl App {
             .ok_or(Error::NoSuchSheet(sheet))
     }
 
+    /// How many rows and columns of a sheet stay put while the rest scrolls, as `(rows, cols)`
+    /// ([`Sheet::frozen`]).
+    pub fn frozen(&self, sheet: usize) -> Result<(u32, u32)> {
+        let state = self.state.read().unwrap();
+        state
+            .doc
+            .sheet(sheet)
+            .map(Sheet::frozen)
+            .ok_or(Error::NoSuchSheet(sheet))
+    }
+
     /// The sheet a window opens on: the first one not hidden, or the first when all are.
     pub fn first_shown_sheet(&self) -> usize {
         let state = self.state.read().unwrap();

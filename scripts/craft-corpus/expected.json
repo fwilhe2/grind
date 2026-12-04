@@ -85,7 +85,7 @@
  "xlsx/formula-lookup": "carried",
  "xlsx/formula-structured": "carried",
  "xlsx/formula-text-date": "carried",
- "xlsx/freeze-panes": "reported-loss",
+ "xlsx/freeze-panes": "carried",
  "xlsx/grouping": "reported-loss",
  "xlsx/header-footer": "reported-loss",
  "xlsx/hidden-rows-cols": "carried",
