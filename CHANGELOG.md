@@ -23,6 +23,8 @@ lands, and the release workflow publishes the section as it stands.
 - `grind locale de-DE` remembers the locale your new documents spell numbers in, `none` for no
   locale and `--clear` to follow the system again; with nothing given it says which locale is in
   force and where it comes from.
+- On Windows and macOS a new spreadsheet starts in the locale of your Region settings, as it
+  does on Linux, unless `grind locale` or `GRIND_LOCALE` says otherwise.
 
 - A hidden sheet stays hidden: a spreadsheet opens on its first visible sheet, hidden sheets
   have no tab, and an Excel workbook's hidden sheets come in hidden rather than shown.

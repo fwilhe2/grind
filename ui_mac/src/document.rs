@@ -630,13 +630,19 @@ mod mac {
         /// An empty document of `kind`, for New — `Document::default()` for either type, which is
         /// one empty sheet or one empty paragraph.
         pub fn start(&self, kind: DocumentKind) {
-            let content = match kind {
-                DocumentKind::Text => {
-                    let app = grind_text::App::new();
-                    grind_spell::ensure(&app);
-                    Content::Text(Arc::new(app))
-                }
-                _ => Content::Sheet(Arc::new(grind_sheet::App::new())),
+            let content = if kind == DocumentKind::Text {
+                let app = grind_text::App::new();
+                grind_spell::ensure(&app);
+                Content::Text(Arc::new(app))
+            } else {
+                let app = grind_sheet::App::new();
+                let doc = grind_sheet::Document {
+                    locale: crate::formatting::locale(),
+                    ..Default::default()
+                };
+                // An empty document always opens.
+                let _ = app.open_document(doc);
+                Content::Sheet(Arc::new(app))
             };
             *self.ivars().content.borrow_mut() = Some(content);
         }

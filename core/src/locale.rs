@@ -147,35 +147,44 @@ impl Locale {
 /// can pin "no locale" whatever machine runs it. A CLI flag or a picker's own entry outranks this.
 #[must_use]
 pub fn from_environment() -> Option<Locale> {
-    from_variables(|name| std::env::var_os(name))
+    from_environment_or(|| None)
+}
+
+/// [`from_environment`] with the platform's own answer last — a window on Windows or macOS, whose
+/// locale is a system setting rather than a variable.
+#[must_use]
+pub fn from_environment_or(platform: impl FnOnce() -> Option<Locale>) -> Option<Locale> {
+    with_platform(|name| std::env::var_os(name), platform)
+}
+
+fn with_platform(
+    var: impl Fn(&str) -> Option<std::ffi::OsString>,
+    platform: impl FnOnce() -> Option<Locale>,
+) -> Option<Locale> {
+    answer(var).map_or_else(platform, |(locale, _)| locale)
 }
 
 /// [`from_environment`], and which place answered: `GRIND_LOCALE`, the settings file's path, the
 /// system variable, or `default` when none did.
 #[must_use]
 pub fn explained() -> (Option<Locale>, String) {
-    explain(|name| std::env::var_os(name))
+    answer(|name| std::env::var_os(name)).unwrap_or_else(|| (None, "default".to_owned()))
 }
 
-/// [`from_environment`] over any set of variables, so a test need not change the process's.
-fn from_variables(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<Locale> {
-    explain(var).0
-}
-
-fn explain(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> (Option<Locale>, String) {
+/// The first place that says something, and what: `None` when none does. `C` and `POSIX` say
+/// nothing, so a platform's setting still answers under them.
+fn answer(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<(Option<Locale>, String)> {
     if let Some(locale) = var("GRIND_LOCALE").and_then(|tag| stated(tag.to_str()?)) {
-        return (locale, "GRIND_LOCALE".to_owned());
+        return Some((locale, "GRIND_LOCALE".to_owned()));
     }
     if let Some((locale, path)) = from_config_file(&var) {
-        return (locale, path.display().to_string());
+        return Some((locale, path.display().to_string()));
     }
-    ["LC_ALL", "LC_NUMERIC", "LANG"]
+    let (name, value) = ["LC_ALL", "LC_NUMERIC", "LANG"]
         .into_iter()
-        .find_map(|name| {
-            let value = var(name).filter(|v| !v.is_empty())?;
-            Some((from_posix(value.to_str()?), name.to_owned()))
-        })
-        .unwrap_or_else(|| (None, "default".to_owned()))
+        .find_map(|name| Some((name, var(name).filter(|v| !v.is_empty())?)))?;
+    let locale = from_posix(value.to_str()?)?;
+    Some((Some(locale), name.to_owned()))
 }
 
 /// Remember `locale` as the default in the settings file, `None` as "no locale". Returns the path.
@@ -320,6 +329,11 @@ pub fn separator_name(c: char) -> &'static str {
 mod tests {
     use super::*;
 
+    /// [`from_environment`] over any set of variables, so a test need not change the process's.
+    fn from_variables(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<Locale> {
+        with_platform(var, || None)
+    }
+
     #[test]
     fn a_tag_round_trips_through_parse() {
         for tag in ["de-DE", "de", "pt-BR"] {
@@ -392,9 +406,25 @@ mod tests {
         // A distroless image: nothing, or C, is no locale at all.
         assert_eq!(from_variables(vars(&[])), None);
         assert_eq!(from_variables(vars(&[("LANG", "C.UTF-8")])), None);
+        let c_over_german = [("LC_ALL", "C"), ("LANG", "de_DE.UTF-8")];
+        assert_eq!(from_variables(vars(&c_over_german)), None);
         // The setting outranks the system.
         let both = [("GRIND_LOCALE", "it-IT"), ("LANG", "de_DE.UTF-8")];
         assert_eq!(from_variables(vars(&both)), Locale::parse("it-IT"));
+    }
+
+    #[test]
+    fn the_platform_answers_only_when_nothing_else_does() {
+        let platform = || Locale::parse("nl-NL");
+        assert_eq!(with_platform(vars(&[]), platform), Locale::parse("nl-NL"));
+        assert_eq!(
+            with_platform(vars(&[("LANG", "C")]), platform),
+            Locale::parse("nl-NL")
+        );
+        let lang = [("LANG", "de_DE.UTF-8")];
+        assert_eq!(with_platform(vars(&lang), platform), Locale::parse("de-DE"));
+        let pinned = [("GRIND_LOCALE", "none")];
+        assert_eq!(with_platform(vars(&pinned), platform), None);
     }
 
     #[test]

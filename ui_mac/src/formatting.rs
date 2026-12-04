@@ -18,6 +18,17 @@ use objc2_app_kit::{NSColor, NSFont, NSFontManager, NSFontTraitMask};
 use objc2_foundation::NSString;
 
 use crate::grid_view::{Pane, rgb};
+
+/// The locale a new spreadsheet or format takes: grind's settings, else the Mac's Language &
+/// Region, whose identifier may carry `@` keywords (`en_US@rg=dezzzz`).
+pub(crate) fn locale() -> Option<grind_sheet::locale::Locale> {
+    grind_sheet::locale::from_environment_or(|| {
+        let id = objc2_foundation::NSLocale::currentLocale()
+            .localeIdentifier()
+            .to_string();
+        grind_sheet::locale::Locale::parse(id.split('@').next().unwrap_or_default())
+    })
+}
 use crate::menu::Command;
 use crate::metrics::BASE_PT;
 use crate::page_view::TextPane;
@@ -113,7 +124,7 @@ impl Pane {
 
     /// A Format command over the selected cells.
     pub fn format(&self, command: Command) {
-        let locale = grind_sheet::locale::from_environment();
+        let locale = locale();
         if let Some(write) = cells::write(command, &self.active(), locale) {
             self.write(write);
         }
@@ -127,10 +138,7 @@ impl Pane {
             return None;
         };
         let active = self.active();
-        let format = preset.format(
-            active.format.as_ref(),
-            grind_sheet::locale::from_environment(),
-        );
+        let format = preset.format(active.format.as_ref(), locale());
         let (sheet, at) = (self.sheet.get(), self.selection.get().active);
         self.app
             .shown_as(sheet, at, format.as_ref())

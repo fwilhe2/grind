@@ -1355,11 +1355,29 @@ fn text_pane(app: grind_text::App, path: Option<PathBuf>, theme: Theme) -> Text 
     text
 }
 
+/// The locale a new spreadsheet or format takes: grind's settings, else Windows' Region setting.
+fn locale() -> Option<grind_sheet::locale::Locale> {
+    grind_sheet::locale::from_environment_or(|| {
+        // LOCALE_NAME_MAX_LENGTH.
+        let mut name = [0u16; 85];
+        // SAFETY: the call writes at most the slice's length, which it is given.
+        let written = unsafe { windows::Win32::Globalization::GetUserDefaultLocaleName(&mut name) };
+        let len = usize::try_from(written).ok()?.checked_sub(1)?;
+        grind_sheet::locale::Locale::parse(&String::from_utf16_lossy(name.get(..len)?))
+    })
+}
+
 fn opened_sheet(path: Option<PathBuf>, theme: Theme) -> Result<Sheet, String> {
     let app = grind_sheet::App::new();
-    let imported = match &path {
-        Some(path) => read(path, |name, bytes| app.open_bytes(name, bytes))?,
-        None => None,
+    let imported = if let Some(path) = &path {
+        read(path, |name, bytes| app.open_bytes(name, bytes))?
+    } else {
+        let doc = grind_sheet::Document {
+            locale: locale(),
+            ..Default::default()
+        };
+        app.open_document(doc).map_err(|e| e.to_string())?;
+        None
     };
     let mut sheet = opened_sheet_on(app, path, theme);
     // An imported workbook: no path for Save to write over, unsaved, and the report's sentence
@@ -5312,11 +5330,7 @@ fn set_currency(hwnd: HWND, index: usize) {
             .format_at(state.sheet, state.selection.active)
             .ok()
             .flatten();
-        let format = currency::format_for(
-            current.as_ref(),
-            symbol,
-            grind_sheet::locale::from_environment(),
-        );
+        let format = currency::format_for(current.as_ref(), symbol, locale());
         if let Err(error) = state.app.set_format(state.sheet, start, end, Some(format)) {
             state.say(Some(error.to_string()));
         }
@@ -5440,7 +5454,7 @@ fn format_pick_number(hwnd: HWND) {
     let Some((current, items)) = with_sheet(hwnd, |state| {
         let at = state.selection.active;
         let current = state.app.format_at(state.sheet, at).ok().flatten();
-        let locale = grind_sheet::locale::from_environment();
+        let locale = locale();
         // The live sample: what the cell would show under each row, `App::shown_as` and
         // nothing written — the line the GNOME popover and the Mac's menu items carry.
         let items: Vec<String> = format::KINDS
@@ -5466,11 +5480,7 @@ fn format_pick_number(hwnd: HWND) {
             .format_at(state.sheet, state.selection.active)
             .ok()
             .flatten();
-        let written = format::format_for_kind(
-            current.as_ref(),
-            choice,
-            grind_sheet::locale::from_environment(),
-        );
+        let written = format::format_for_kind(current.as_ref(), choice, locale());
         state.app.set_format(state.sheet, start, end, written)
     });
 }
@@ -5495,11 +5505,7 @@ fn format_group_thousands(hwnd: HWND) {
                     .map(|text| format::decimals_shown(text, state.app.locale().as_ref()))
             })
             .unwrap_or(0);
-        match grind_sheet::format::grouped(
-            current.as_ref(),
-            shown,
-            grind_sheet::locale::from_environment(),
-        ) {
+        match grind_sheet::format::grouped(current.as_ref(), shown, locale()) {
             Some(written) => state.app.set_format(state.sheet, start, end, Some(written)),
             None => Ok(0),
         }
@@ -5523,12 +5529,7 @@ fn format_step_decimals(hwnd: HWND, step: i8) {
                     .map(|text| format::decimals_shown(text, state.app.locale().as_ref()))
             })
             .unwrap_or(0);
-        match format::stepped(
-            current.as_ref(),
-            step,
-            shown,
-            grind_sheet::locale::from_environment(),
-        ) {
+        match format::stepped(current.as_ref(), step, shown, locale()) {
             Some(written) => state.app.set_format(state.sheet, start, end, Some(written)),
             None => Ok(0),
         }
