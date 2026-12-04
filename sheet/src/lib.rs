@@ -505,6 +505,8 @@ struct State {
     defer_recalc: bool,
     /// A recalculation was deferred and nobody has done it yet ([`App::take_recalc_owed`]).
     recalc_owed: bool,
+    /// [`App::show_fit`]'s, per sheet, with the [`model::Edits::tracks`] it was shown at.
+    shown_fits: std::collections::BTreeMap<usize, (fit::Plan, u64)>,
 }
 
 /// The application. Shells hold an `Arc<App>` and call these methods; every method takes `&self`
@@ -1381,6 +1383,7 @@ impl App {
             state.doc = doc;
             state.undo.clear();
             state.redo.clear();
+            state.shown_fits.clear();
             Ok(())
         })
     }

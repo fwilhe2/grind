@@ -365,29 +365,86 @@ impl App {
         }
     }
 
+    /// Show `plan` on `sheet` without writing it: a view, as a fit on opening is
+    /// (`doc/fit.md`). Not an edit, so no undo step and no notification — the caller redraws.
+    /// It lasts until [`App::hide_fit`], [`App::keep_fit`] or any change to a sheet's tracks.
+    pub fn show_fit(&self, sheet: usize, plan: fit::Plan) -> Result<()> {
+        let mut state = self.state.write().unwrap();
+        if state.doc.sheet(sheet).is_none() {
+            return Err(Error::NoSuchSheet(sheet));
+        }
+        let at = state.doc.edits.tracks;
+        state.shown_fits.insert(sheet, (plan, at));
+        Ok(())
+    }
+
+    /// Whether a fit [`App::show_fit`] showed on `sheet` still shows.
+    #[must_use]
+    pub fn shows_fit(&self, sheet: usize) -> bool {
+        Self::shown_fit(&self.state.read().unwrap(), sheet).is_some()
+    }
+
+    /// Go back to the document's own sizes on `sheet`. Like [`App::show_fit`], no notification.
+    pub fn hide_fit(&self, sheet: usize) {
+        self.state.write().unwrap().shown_fits.remove(&sheet);
+    }
+
+    /// Write the fit shown on `sheet`, as [`App::fit`] does: one undo step. `Ok(0)` when none
+    /// shows.
+    pub fn keep_fit(&self, sheet: usize) -> Result<usize> {
+        let plan = {
+            let mut state = self.state.write().unwrap();
+            if Self::shown_fit(&state, sheet).is_none() {
+                return Ok(0);
+            }
+            state.shown_fits.remove(&sheet).map(|(plan, _)| plan)
+        };
+        plan.map_or(Ok(0), |plan| self.fit(sheet, plan))
+    }
+
+    fn shown_fit(state: &State, sheet: usize) -> Option<&fit::Plan> {
+        let (plan, at) = state.shown_fits.get(&sheet)?;
+        (*at == state.doc.edits.tracks).then_some(plan)
+    }
+
     /// Every sized column of a sheet, in order, for a renderer's prefix sums: offsets count from
     /// column zero, so the whole sheet rather than a viewport. Sparse and capped by
-    /// [`MAX_TRACK_RUN`].
+    /// [`MAX_TRACK_RUN`]. A fit [`App::show_fit`] shows is in it.
     pub fn col_widths(&self, sheet: usize) -> Result<Vec<(u32, String)>> {
         let state = self.state.read().unwrap();
+        let index = sheet;
         let sheet = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
-        Ok(sheet.col_widths().map(|(c, w)| (c, w.to_owned())).collect())
+        let mut widths: std::collections::BTreeMap<u32, String> =
+            sheet.col_widths().map(|(c, w)| (c, w.to_owned())).collect();
+        for (col, width) in Self::shown_fit(&state, index).map_or(&[][..], |p| &p.widths) {
+            match width {
+                Some(width) => widths.insert(*col, width.clone()),
+                None => widths.remove(col),
+            };
+        }
+        Ok(widths.into_iter().collect())
     }
 
     /// The rows of [`App::row_heights`] whose height measures their content, which a grid lets
     /// them outgrow ([`crate::autoheight::heights`]).
     pub fn measured_rows(&self, sheet: usize) -> Result<std::collections::BTreeSet<u32>> {
         let state = self.state.read().unwrap();
+        let fitted = Self::shown_fit(&state, sheet).map_or(&[][..], |p| &p.rows);
         let sheet = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
-        Ok(sheet.measured_rows().collect())
+        Ok(sheet
+            .measured_rows()
+            .filter(|row| !fitted.contains(row))
+            .collect())
     }
 
     /// The row twin of [`App::col_widths`].
     pub fn row_heights(&self, sheet: usize) -> Result<Vec<(u32, String)>> {
         let state = self.state.read().unwrap();
+        let fitted = Self::shown_fit(&state, sheet).map_or(&[][..], |p| &p.rows);
         let sheet = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
         Ok(sheet
             .row_heights()
+            .filter(|(row, _)| !fitted.contains(row))
             .map(|(r, h)| (r, h.to_owned()))
             .collect())
     }

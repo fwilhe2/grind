@@ -52,3 +52,12 @@ The core has no font. Each shell passes its `Metrics` and a `fit::Room`: millime
 both ways (the terminal's cell is a tenth of an inch across and a default row down), the padding a
 cell keeps either side and above and below, and a stretch for a caller measuring in another face
 (the CLI measures in Liberation and leaves a quarter more).
+
+## On opening
+
+`grind sheet fit-on-open on` makes every window fit each sheet of a document as it opens it, and
+only on screen: `App::show_fit` holds the plan beside the document, the size getters answer with
+it, and the writer never sees it. Opening a file therefore changes nothing and marks nothing as
+changed. The view lasts until the window's *Fit on Open* is turned off, until *Keep These Sizes*
+writes it as one fit, or until a column, a row or a sheet changes: a width set by hand, rows
+inserted under it. Off is the default, since a document's own sizes are its author's.

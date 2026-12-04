@@ -1884,6 +1884,20 @@ pub(crate) enum Command {
         tracks: Option<String>,
     },
 
+    /// Print or set whether every spreadsheet window fits a sheet as it opens it
+    ///
+    /// `on` makes every window open a spreadsheet fitted the way `sheet fit` fits it, but only on
+    /// screen: the file keeps its own sizes, and nothing is marked changed. A window's View ▸ Fit
+    /// on Open sets the same, and turning it off there shows the file's own sizes again; Keep
+    /// These Sizes writes the fitted ones, as one undo step. Resizing a column or row by hand
+    /// shows that sheet's own sizes again. Remembered in $XDG_CONFIG_HOME/grind/fit-on-open,
+    /// yours and not any document's; `off` is the default. With no setting, prints it.
+    FitOnOpen {
+        /// on or off
+        #[arg(value_parser = ["on", "off"])]
+        setting: Option<String>,
+    },
+
     /// Hide — or with --unhide, show — a column or a row, or a run of them
     ///
     /// `sheet hide book.ods B:D` hides columns B through D; `sheet hide book.ods 3:7` hides rows 3

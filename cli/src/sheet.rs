@@ -1243,6 +1243,18 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             finish(&app, cli, file, word != with)
         }
 
+        Command::FitOnOpen { setting } => {
+            if let Some(setting) = setting {
+                grind_sheet::fit::remember_on_open(setting == "on").map_err(|e| e.to_string())?;
+            }
+            let on = if grind_sheet::fit::on_open() {
+                "on"
+            } else {
+                "off"
+            };
+            text_lines(vec![on.to_owned()])
+        }
+
         Command::Spelling { setting } => {
             spelling_setting(DocumentKind::Spreadsheet, setting.as_deref())
         }

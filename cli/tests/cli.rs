@@ -1288,6 +1288,25 @@ fn every_example_script_builds_and_passes_its_own_tests() {
     }
 }
 
+/// Fitting on opening is the person's setting, off until they turn it on.
+#[test]
+fn fit_on_open_is_remembered_and_off_by_default() {
+    let home = Sandbox::new("fit-on-open");
+    let run = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_grind"))
+            .args(args)
+            .env("XDG_CONFIG_HOME", home.path("config"))
+            .output()
+            .expect("the binary runs");
+        assert!(output.status.success(), "{args:?}");
+        String::from_utf8_lossy(&output.stdout).trim().to_owned()
+    };
+    assert_eq!(run(&["sheet", "fit-on-open"]), "off");
+    assert_eq!(run(&["sheet", "fit-on-open", "on"]), "on");
+    assert_eq!(run(&["sheet", "fit-on-open"]), "on");
+    assert_eq!(run(&["sheet", "fit-on-open", "off"]), "off");
+}
+
 /// The spelling setting is the person's, one line per kind of document in one file
 /// (`doc/spelling.md`, decision 5): choosing a language for text leaves spreadsheets as they
 /// were, and the next command reads what the last one wrote.

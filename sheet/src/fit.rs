@@ -389,6 +389,45 @@ pub fn all_columns(app: &App, sheet: usize) -> Range<u32> {
     0..app.used_extent(sheet).map_or(0, |(_, cols)| cols)
 }
 
+/// Show every sheet fitted, as a view ([`App::show_fit`]): what a window does on opening a
+/// document when [`on_open`] says so. `plan` is the window's own fit of a sheet's tracks.
+pub fn show_all(app: &App, plan: impl Fn(usize, (Range<u32>, Range<u32>)) -> Plan) {
+    for sheet in 0..app.sheet_count() {
+        let fitted = plan(sheet, (all_columns(app, sheet), 0..u32::MAX));
+        if fitted != Plan::default() {
+            let _ = app.show_fit(sheet, fitted);
+        }
+    }
+}
+
+/// Whether a window fits every sheet as it opens it, shown and not written: what
+/// `$XDG_CONFIG_HOME/grind/fit-on-open` says, `on` or `off`, off when it says nothing.
+#[must_use]
+pub fn on_open() -> bool {
+    setting_path()
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .is_some_and(|text| text.trim() == "on")
+}
+
+/// Remember [`on_open`]'s answer for every window.
+///
+/// # Errors
+/// When there is no settings directory, or it cannot be written.
+pub fn remember_on_open(on: bool) -> std::io::Result<std::path::PathBuf> {
+    let path = setting_path().ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::NotFound, "no settings directory")
+    })?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::write(&path, if on { "on\n" } else { "off\n" })?;
+    Ok(path)
+}
+
+fn setting_path() -> Option<std::path::PathBuf> {
+    Some(grind_core::locale::config_home(|name| std::env::var_os(name))?.join("grind/fit-on-open"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -616,5 +655,62 @@ mod tests {
         app.set_row_height(0, 5..6, Some("1cm".into())).unwrap();
         app.fit(0, Plan::rows(&app, 0, &(4..8))).unwrap();
         assert_eq!(app.row_heights(0).unwrap(), vec![(0, "1cm".to_owned())]);
+    }
+
+    fn shown() -> Plan {
+        Plan {
+            widths: vec![(0, Some("40mm".to_owned())), (1, None)],
+            rows: vec![0],
+        }
+    }
+
+    #[test]
+    fn a_shown_fit_is_seen_and_not_written() {
+        let app = app();
+        app.set_col_width(0, 1..2, Some("3cm".into())).unwrap();
+        app.set_row_height(0, 0..1, Some("1cm".into())).unwrap();
+        let saved = app.save_bytes(grind_core::Form::Flat).unwrap();
+        let undo = app.can_undo();
+        app.show_fit(0, shown()).unwrap();
+        assert!(app.shows_fit(0));
+        assert_eq!(app.col_widths(0).unwrap(), vec![(0, "40mm".to_owned())]);
+        assert_eq!(app.row_heights(0).unwrap(), []);
+        assert_eq!(app.save_bytes(grind_core::Form::Flat).unwrap(), saved);
+        assert_eq!(app.can_undo(), undo);
+        app.hide_fit(0);
+        assert_eq!(app.col_widths(0).unwrap(), vec![(1, "3cm".to_owned())]);
+        assert_eq!(app.row_heights(0).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_shown_fit_kept_is_one_undo_step() {
+        let app = app();
+        app.set_col_width(0, 1..2, Some("3cm".into())).unwrap();
+        app.show_fit(0, shown()).unwrap();
+        assert_eq!(app.keep_fit(0).unwrap(), 2);
+        assert!(!app.shows_fit(0));
+        assert_eq!(app.col_widths(0).unwrap(), vec![(0, "40mm".to_owned())]);
+        assert!(app.undo());
+        assert_eq!(app.col_widths(0).unwrap(), vec![(1, "3cm".to_owned())]);
+        assert_eq!(app.keep_fit(0).unwrap(), 0, "nothing shows any more");
+    }
+
+    #[test]
+    fn a_shown_fit_lasts_until_a_track_changes() {
+        let app = app();
+        app.show_fit(0, shown()).unwrap();
+        enter(&app, 3, 0, "typing keeps it");
+        assert!(app.shows_fit(0));
+        app.set_col_width(0, 2..3, Some("1cm".into())).unwrap();
+        assert!(!app.shows_fit(0), "a width set by hand ends it");
+        assert_eq!(app.col_widths(0).unwrap(), vec![(2, "1cm".to_owned())]);
+
+        app.show_fit(0, shown()).unwrap();
+        app.insert_rows(0, 0, 1).unwrap();
+        assert!(!app.shows_fit(0), "so does moving the rows under it");
+
+        app.show_fit(0, shown()).unwrap();
+        app.open_document(crate::Document::default()).unwrap();
+        assert!(!app.shows_fit(0), "and opening another document");
     }
 }

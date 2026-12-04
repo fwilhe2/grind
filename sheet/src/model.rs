@@ -1125,6 +1125,9 @@ pub struct Edits {
     /// Whether a sheet's frozen rows or columns changed, so a save patches the file's view
     /// settings (`doc/ods-format.md` §3.7).
     pub frozen: bool,
+    /// Bumped by every change to a sheet's columns, rows or the sheets themselves: a shown fit
+    /// ([`crate::App::show_fit`]) lasts until the next.
+    pub tracks: u64,
 }
 
 impl Default for Edits {
@@ -1134,6 +1137,7 @@ impl Default for Edits {
             only_values: true,
             names: false,
             frozen: false,
+            tracks: 0,
         }
     }
 }

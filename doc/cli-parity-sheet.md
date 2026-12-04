@@ -75,6 +75,12 @@ stops ratcheting.
 - `fit` — `grind sheet fit [tracks]`: `fit::plan` measured in the bundled Liberation faces —
   columns to what they hold (`doc/fit.md`), named rows given back to their content; with no
   tracks, every sheet whole, where a row keeps a height its text suits. One undo step per sheet
+- `show_fit` — a window's fit on opening (`grind sheet fit-on-open`), shown and never written:
+  the CLI shows nothing, so the fit a window would show is `grind sheet fit --dry-run`'s
+- `shows_fit` — whether that view is up: a window's View ▸ Fit on Open tick; nothing to ask
+  without one
+- `hide_fit` — turning Fit on Open off in a window: `grind sheet fit-on-open off`
+- `keep_fit` — Keep These Sizes, which writes the fit shown: `grind sheet fit`
 - `set_col_hidden` — `grind sheet hide <columns>` (and `--unhide` to show it again)
 - `set_row_hidden` — `grind sheet hide <rows>` (and `--unhide` to show it again)
 - `set_filter` — `grind sheet filter <range> COLUMN=VALUE…` (and `grind sheet filter --clear`)

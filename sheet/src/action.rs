@@ -548,6 +548,7 @@ impl Document {
             | Action::InsertCols { .. }
             | Action::RemoveCols { .. } => {
                 self.edits.only_values = false;
+                self.edits.tracks += 1;
             }
             // `table:visibility="collapse"` is on the row or column element, not in a cell.
             // `table:database-ranges` is its own element, and the visibility it implies is on
