@@ -65,6 +65,8 @@ Spreadsheet:
                             rule touching the selection
   :width [n|auto]  :fit  :height [n]   :hide  :show   — the columns the selection covers
   :fit rows  :fit all     — the selected rows back to their content, or every column and row
+  :fit open  :fit keep    — open every document fitted, on screen only (again: stop), or
+                            write the fitted sizes
   :merge  :unmerge        — the selection into one cell, or every merge in it undone
   :insert-rows  :delete-rows — as many rows as selected, above it or taken away
   :insert-cols  :delete-cols — the same for columns, left of it

@@ -266,7 +266,8 @@ fn prepare(kind: DocumentKind, path: Option<PathBuf>) -> io::Result<Pane> {
         Ok(Pane::Sheet(Box::new(
             sheet::app::App::new(core, redraw, path)
                 .imported(imported)
-                .spelling(),
+                .spelling()
+                .fitted(),
         )))
     }
 }

@@ -100,6 +100,12 @@ impl Find {
     }
 }
 
+/// A terminal's measure for a fit: a line is a default row, a cell a tenth of an inch.
+const ROOM: grind_sheet::fit::Room = grind_sheet::fit::Room {
+    mm_per_unit_down: grind_sheet::model::DEFAULT_ROW_MM,
+    ..grind_sheet::fit::Room::new(geom::MM_PER_CELL, 1.0, 0.0)
+};
+
 pub struct App {
     core: Arc<CoreApp>,
     redraw: Arc<RedrawFlag>,
@@ -252,6 +258,21 @@ impl App {
         self.spelling = grind_spell::preference::load(grind_core::DocumentKind::Spreadsheet);
         self.check_spelling();
         self
+    }
+
+    /// Start fitted on screen when the person's setting says so (`grind sheet fit-on-open`).
+    pub fn fitted(self) -> Self {
+        if grind_sheet::fit::on_open() {
+            self.show_fit();
+        }
+        self
+    }
+
+    /// Every sheet fitted as `:fit all` would fit it, shown and not written.
+    fn show_fit(&self) {
+        grind_sheet::fit::show_all(&self.core, |sheet, tracks| {
+            grind_sheet::fit::plan_drawn(&self.core, sheet, tracks, &crate::text::Cells, ROOM)
+        });
     }
 
     /// Start as an imported workbook: named after it, unsaved, with no path to write to, and
@@ -1587,6 +1608,8 @@ impl App {
             "fit" => self.cmd_fit(""),
             "fit rows" => self.cmd_fit("rows"),
             "fit all" => self.cmd_fit("all"),
+            "fit open" => self.cmd_fit("open"),
+            "fit keep" => self.cmd_fit("keep"),
             "height" | "height auto" => self.cmd_height(None),
             "name!" => self.cmd_unname(),
             "format-table" => self.cmd_table(""),
@@ -2297,13 +2320,8 @@ impl App {
     /// row whose height cuts or wastes lines of its text. Each is one `App::fit`, one `u`.
     fn cmd_fit(&mut self, what: &str) {
         let (start, end) = self.rect();
-        // A terminal line is a default row; a cell a tenth of an inch.
-        let room = grind_sheet::fit::Room {
-            mm_per_unit_down: grind_sheet::model::DEFAULT_ROW_MM,
-            ..grind_sheet::fit::Room::new(geom::MM_PER_CELL, 1.0, 0.0)
-        };
         let cells = |tracks| {
-            grind_sheet::fit::plan_drawn(&self.core, self.sheet, tracks, &crate::text::Cells, room)
+            grind_sheet::fit::plan_drawn(&self.core, self.sheet, tracks, &crate::text::Cells, ROOM)
         };
         let plan = match what {
             "" => cells((
@@ -2317,8 +2335,10 @@ impl App {
                 grind_sheet::fit::all_columns(&self.core, self.sheet),
                 0..u32::MAX,
             )),
+            "open" => return self.toggle_fit_on_open(),
+            "keep" => return self.keep_fit(),
             _ => {
-                self.status = format!(":fit takes rows or all, not “{what}”");
+                self.status = format!(":fit takes rows, all, open or keep, not “{what}”");
                 return;
             }
         };
@@ -2329,6 +2349,41 @@ impl App {
             }
             Err(e) => self.status = e.to_string(),
         }
+    }
+
+    /// `:fit open` — fit every document on opening, shown and not written, or stop; what is open
+    /// now follows at once.
+    fn toggle_fit_on_open(&mut self) {
+        let on = !grind_sheet::fit::on_open();
+        if let Err(e) = grind_sheet::fit::remember_on_open(on) {
+            self.status = e.to_string();
+            return;
+        }
+        if on {
+            self.show_fit();
+            "fit on open: on — :fit keep writes these sizes".clone_into(&mut self.status);
+        } else {
+            for sheet in 0..self.core.sheet_count() {
+                self.core.hide_fit(sheet);
+            }
+            "fit on open: off — the document's own sizes".clone_into(&mut self.status);
+        }
+    }
+
+    /// `:fit keep` — write the sizes `:fit open` shows, one `u` per sheet.
+    fn keep_fit(&mut self) {
+        let sheets = 0..self.core.sheet_count();
+        if !sheets.clone().any(|sheet| self.core.shows_fit(sheet)) {
+            "no fitted sizes to keep: :fit open shows them".clone_into(&mut self.status);
+            return;
+        }
+        for sheet in sheets {
+            if let Err(e) = self.core.keep_fit(sheet) {
+                self.status = e.to_string();
+                return;
+            }
+        }
+        "kept the fitted sizes".clone_into(&mut self.status);
     }
 
     /// `:height [n]` — the row twin of [`App::cmd_width`], in terminal lines of a default row's
@@ -4955,6 +5010,30 @@ mod tests {
         assert!(
             app.core.col_widths(app.sheet).unwrap().is_empty(),
             "one undo step"
+        );
+    }
+
+    /// A fit shown on opening changes what is drawn and not the document; `:fit keep` writes it.
+    #[test]
+    fn a_shown_fit_is_kept_by_fit_keep() {
+        let mut app = filled();
+        app.run_command("fit keep");
+        assert!(app.status.starts_with("no fitted sizes"), "{}", app.status);
+        app.show_fit();
+        assert!(
+            !app.core.col_widths(app.sheet).unwrap().is_empty(),
+            "the fit shows"
+        );
+        app.run_command("fit keep");
+        assert!(!app.core.shows_fit(app.sheet));
+        assert!(
+            !app.core.col_widths(app.sheet).unwrap().is_empty(),
+            "and is written"
+        );
+        assert!(app.core.undo());
+        assert!(
+            app.core.col_widths(app.sheet).unwrap().is_empty(),
+            "in one undo step"
         );
     }
 
