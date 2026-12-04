@@ -626,6 +626,35 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             finish(&app, cli, file, changed > 0)
         }
 
+        Command::NormalizeLocale { file, to, recalc } => {
+            let app = load(file, cli)?;
+            let to = match to.as_deref() {
+                None => None,
+                Some(none) if none.eq_ignore_ascii_case("none") => Some(None),
+                Some(tag) => Some(Some(locale(tag)?)),
+            };
+            let done = app.normalize_locale(to, mode(*recalc)).say()?;
+            let tag = app
+                .locale()
+                .map_or_else(|| "no locale".to_owned(), |l| l.tag());
+            let cells = |n: usize| {
+                if n == 1 {
+                    "1 cell".to_owned()
+                } else {
+                    format!("{n} cells")
+                }
+            };
+            eprintln!(
+                "grind: {} now format numbers as {tag} writes them; {} of text now numbers",
+                cells(done.formats),
+                cells(done.converted)
+            );
+            for cell in &done.ambiguous {
+                eprintln!("grind: {cell} left as text: only you can say which number it means");
+            }
+            finish(&app, cli, file, done.changed)
+        }
+
         Command::Fit { file, tracks } => {
             let app = load(file, cli)?;
             let metrics = fit::measure();

@@ -570,6 +570,12 @@ say "locale: taken away again — the plain numbers follow, the format keeps its
 run locale "$german" --clear
 sheet view "$german" A1:A3
 
+say "locale: one spelling again — the German format follows the document, text numbers count"
+run set "$german" A5 "'7,25"                                # text, spelled the German way
+"$GRIND" lint "$german" || true                             # mixed-locale, number-as-text
+run normalize-locale "$german" --recalc 2>/dev/null
+sheet view "$german" A1:A5
+
 # --- R6: a flat document edits in place ---------------------------------------------------
 # Editing a `.fods` rewrites the one element that changed and leaves every other byte alone,
 # which is what makes these files live in git the way source files do. Shown against a copy,

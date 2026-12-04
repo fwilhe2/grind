@@ -36,6 +36,7 @@ mod table_format;
 pub mod csv;
 pub mod diff;
 pub mod lint;
+mod locale_fix;
 pub mod odf;
 pub mod projection;
 
@@ -71,6 +72,7 @@ pub use chart::{
 };
 pub(crate) use chart::{axis_ticks, pie_slice_at, pie_slices};
 pub use filter::Filter;
+pub use locale_fix::Normalized;
 pub use model::{CellValue, Checkbox, Document, Link, Pos, Sheet, Span};
 pub use notebook::{Done, Key, Notebook, Row, Step, TapeEditor};
 pub use reading::Reading;

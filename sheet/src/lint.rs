@@ -101,6 +101,30 @@ pub const NUMBER_WITH_UNIT: Rule = Rule {
     what: "a number written with its unit, as text, among numbers",
 };
 
+/// A number format whose own locale spells a number differently from the document's — `1.234,50`
+/// in a document that writes `1,234.5` — so one column reads one way and the next the other.
+pub const MIXED_LOCALE: Rule = Rule {
+    id: "mixed-locale",
+    severity: Severity::Warning,
+    what: "a number format spelling numbers in a locale the document does not use",
+};
+
+/// A text cell that is plainly a number: in the other spelling (`1,5` in a document writing
+/// `1.5`), or in the document's own among numbers. Arithmetic skips it, since it is text.
+pub const NUMBER_AS_TEXT: Rule = Rule {
+    id: "number-as-text",
+    severity: Severity::Warning,
+    what: "a number stored as text",
+};
+
+/// A text cell among numbers with one separator and three digits after it (`1.234`): a thousand
+/// times more in one spelling than in the other, so only a person can say which was meant.
+pub const AMBIGUOUS_NUMBER: Rule = Rule {
+    id: "ambiguous-number",
+    severity: Severity::Warning,
+    what: "a number stored as text that reads a thousand times different in another locale",
+};
+
 /// A computed cell nothing reads, beside a formula that is not its fill — the calculation went
 /// on without it. A hint, off unless asked for: a row of independent results is ordinary too.
 pub const UNREAD_RESULT: Rule = Rule {
@@ -136,7 +160,7 @@ pub const MISSPELT: Rule = Rule {
 };
 
 /// Every rule this application has, in the order `grind sheet lint --rules` prints them.
-pub const RULES: [Rule; 12] = [
+pub const RULES: [Rule; 15] = [
     STALE_VALUE,
     UNREADABLE_FORMULA,
     MISSING_SHEET,
@@ -145,6 +169,9 @@ pub const RULES: [Rule; 12] = [
     SHORT_RANGE,
     HARD_CODED_INPUT,
     NUMBER_WITH_UNIT,
+    MIXED_LOCALE,
+    NUMBER_AS_TEXT,
+    AMBIGUOUS_NUMBER,
     UNREAD_RESULT,
     OFF_PALETTE,
     UNSPELLABLE,
@@ -185,6 +212,12 @@ pub fn lint_with(doc: &Document, options: &Options, lexicon: Option<&dyn Lexicon
     }
     if options.wants(&NUMBER_WITH_UNIT) {
         numbers_with_units(doc, &mut report);
+    }
+    if options.wants(&MIXED_LOCALE) {
+        mixed_locales(doc, &mut report);
+    }
+    if options.wants(&NUMBER_AS_TEXT) || options.wants(&AMBIGUOUS_NUMBER) {
+        numbers_as_text(doc, options, &mut report);
     }
     if options.wants(&UNREAD_RESULT) {
         unread_results(doc, &mut report);
@@ -256,6 +289,176 @@ fn numbers_with_units(doc: &Document, report: &mut Report) {
     }
 }
 
+/// One diagnostic per sheet and foreign locale, at its first cell, counting the cells it shows.
+fn mixed_locales(doc: &Document, report: &mut Report) {
+    let ours = grind_core::locale::sample(doc.locale.as_ref());
+    for (index, sheet) in doc.sheets.iter().enumerate() {
+        let mut found: BTreeMap<String, (Pos, usize, String)> = BTreeMap::new();
+        for (pos, format) in sheet.formats() {
+            if sheet.get(pos).is_empty() {
+                continue;
+            }
+            let Some(shown) = crate::locale_fix::foreign(format, doc) else {
+                continue;
+            };
+            let tag = format
+                .locale
+                .as_ref()
+                .map_or_else(String::new, grind_core::locale::Locale::tag);
+            found.entry(tag).or_insert((pos, 0, shown)).1 += 1;
+        }
+        for (tag, (pos, count, shown)) in found {
+            let (cells, them) = if count == 1 {
+                ("this cell formats".to_owned(), "it")
+            } else {
+                (format!("{count} cells from here format"), "them")
+            };
+            if !report.push(Diagnostic::new(
+                &MIXED_LOCALE,
+                at(doc, Address::new(index, pos)),
+                format!(
+                    "{cells} numbers in {tag} ({shown}) where the document writes \
+                     {ours}; `grind sheet normalize-locale` makes {them} follow the document"
+                ),
+            )) {
+                return;
+            }
+        }
+    }
+}
+
+/// One `number-as-text` finding per sheet and spelling, at its first cell, naming how many more
+/// and where, since a table of numbers that arrived as text is one mistake; each
+/// `ambiguous-number` cell alone, since each wants its own answer.
+fn numbers_as_text(doc: &Document, options: &Options, report: &mut Report) {
+    use crate::locale_fix::Spelled;
+    let locale = doc.locale.as_ref();
+    for (index, sheet) in doc.sheets.iter().enumerate() {
+        // Per spelling (other first): the first cell, how many, and the corners they span.
+        let mut groups: BTreeMap<bool, (Misplaced, usize, Pos, Pos)> = BTreeMap::new();
+        for found in misplaced(sheet, locale) {
+            match found.spelled {
+                Spelled::Ambiguous(other) if options.wants(&AMBIGUOUS_NUMBER) => {
+                    let text = &found.text;
+                    if !report.push(Diagnostic::new(
+                        &AMBIGUOUS_NUMBER,
+                        at(doc, Address::new(index, found.pos)),
+                        format!(
+                            "holds {text:?} as text: {} in this document's spelling, {} in the \
+                             other, which this column also uses; type the one meant",
+                            crate::numfmt::spell_number(found.value, locale),
+                            crate::numfmt::spell_number(other, locale)
+                        ),
+                    )) {
+                        return;
+                    }
+                }
+                Spelled::Ambiguous(_) => {}
+                spelled => {
+                    let pos = found.pos;
+                    let group = groups
+                        .entry(spelled != Spelled::Other)
+                        .or_insert((found, 0, pos, pos));
+                    group.1 += 1;
+                    group.2 = Pos::new(group.2.row.min(pos.row), group.2.col.min(pos.col));
+                    group.3 = Pos::new(group.3.row.max(pos.row), group.3.col.max(pos.col));
+                }
+            }
+        }
+        if !options.wants(&NUMBER_AS_TEXT) {
+            continue;
+        }
+        for (first, count, top, bottom) in groups.into_values() {
+            let text = &first.text;
+            let more = match count - 1 {
+                0 => String::new(),
+                n => format!(
+                    ", as {} {n} more {} in {}:{}",
+                    if n == 1 { "does" } else { "do" },
+                    if n == 1 { "cell" } else { "cells" },
+                    a1::format(None, top),
+                    a1::format(None, bottom)
+                ),
+            };
+            let message = if first.spelled == Spelled::Other {
+                format!(
+                    "holds {text:?} as text, a number spelled in another locale{more}; this \
+                     document writes it {}",
+                    crate::numfmt::spell_number(first.value, locale)
+                )
+            } else {
+                format!("holds {text:?} as text among numbers{more}; arithmetic skips them")
+            };
+            let diagnostic = Diagnostic::new(
+                &NUMBER_AS_TEXT,
+                at(doc, Address::new(index, first.pos)),
+                message,
+            );
+            if !report.push(diagnostic) {
+                return;
+            }
+        }
+    }
+}
+
+/// A text cell that should be a number, as [`misplaced`] finds it.
+pub(crate) struct Misplaced {
+    pub pos: Pos,
+    pub text: String,
+    pub value: f64,
+    pub spelled: crate::locale_fix::Spelled,
+}
+
+/// The text cells of `sheet` that should be numbers: in the other spelling wherever they stand, and
+/// in the document's own only among numbers — a column of which some arrived as text still counts
+/// as one. One separator and three digits (`1,200`) is ambiguous only in a column that also spells
+/// numbers the other way; elsewhere it reads the document's way. Never a cell formatted as text.
+/// What `number-as-text` and `ambiguous-number` report and `App::normalize_locale` converts.
+pub(crate) fn misplaced(
+    sheet: &Sheet,
+    locale: Option<&grind_core::locale::Locale>,
+) -> Vec<Misplaced> {
+    use crate::locale_fix::{Spelled, text_number};
+    let numeric = |value: &CellValue| match value {
+        CellValue::Number(_) => true,
+        CellValue::Text(t) => text_number(t, locale).is_some(),
+        _ => false,
+    };
+    let candidates: Vec<Misplaced> = sheet
+        .text_cells()
+        .into_iter()
+        .filter(|(pos, _)| {
+            sheet
+                .format(*pos)
+                .is_none_or(|f| f.kind != crate::numfmt::Kind::Text)
+        })
+        .filter_map(|(pos, text)| {
+            let (value, spelled) = text_number(&text, locale)?;
+            Some(Misplaced {
+                pos,
+                text,
+                value,
+                spelled,
+            })
+        })
+        .collect();
+    let mixed: BTreeSet<u32> = candidates
+        .iter()
+        .filter(|c| c.spelled == Spelled::Other)
+        .map(|c| c.pos.col)
+        .collect();
+    candidates
+        .into_iter()
+        .map(|mut c| {
+            if matches!(c.spelled, Spelled::Ambiguous(_)) && !mixed.contains(&c.pos.col) {
+                c.spelled = Spelled::Own;
+            }
+            c
+        })
+        .filter(|c| c.spelled == Spelled::Other || around(sheet, c.pos, numeric) >= 2)
+        .collect()
+}
+
 /// `text` split into a number the typing rule reads and the unit or currency beside it: letters
 /// after it (`500 USD`, `3kg`), or a currency sign either side (`€12`, `12 €`).
 fn number_and_unit<'t>(
@@ -287,12 +490,17 @@ fn number_and_unit<'t>(
 
 /// How many of the two nearest filled cells above `pos` and the two below hold numbers.
 fn numbers_around(sheet: &Sheet, pos: Pos) -> usize {
+    around(sheet, pos, |value| matches!(value, CellValue::Number(_)))
+}
+
+/// How many of the two nearest filled cells above `pos` and the two below are `numeric`.
+fn around(sheet: &Sheet, pos: Pos, numeric: impl Fn(&CellValue) -> bool) -> usize {
     const LOOK: u32 = 50;
     let nearest = |rows: &mut dyn Iterator<Item = u32>| {
         rows.map(|row| sheet.get(Pos::new(row, pos.col)))
             .filter(|value| !value.is_empty())
             .take(2)
-            .filter(|value| matches!(value, CellValue::Number(_)))
+            .filter(|value| numeric(value))
             .count()
     };
     let above = pos.row.saturating_sub(LOOK)..pos.row;
@@ -1322,6 +1530,134 @@ mod tests {
                 rule.id
             );
         }
+    }
+
+    fn pos(address: &str) -> Pos {
+        let reference = a1::parse(address).expect("an address");
+        let start = &reference.start;
+        Pos::new(
+            start.row.expect("a row").index,
+            start.col.expect("a column").index,
+        )
+    }
+
+    fn put(doc: &mut Document, address: &str, value: CellValue) {
+        doc.sheets[0].set(pos(address), value);
+    }
+
+    fn text(s: &str) -> CellValue {
+        CellValue::Text(s.to_owned())
+    }
+
+    /// `1,5` in a document writing `1.5` is a number spelled elsewhere, wherever it stands; text in
+    /// the document's own spelling is one only among numbers, and an identifier or a year never.
+    #[test]
+    fn a_number_stored_as_text() {
+        let mut doc = doc(&[("A1", "Amount"), ("A2", "100"), ("A3", "250"), ("A6", "75")]);
+        put(&mut doc, "A4", text("12.5"));
+        put(&mut doc, "A5", text("007"));
+        put(&mut doc, "A7", text("2024"));
+        put(&mut doc, "C1", text("Note"));
+        put(&mut doc, "C2", text("1,5"));
+        put(&mut doc, "D2", text("12.5"));
+        let found = found(&doc, &NUMBER_AS_TEXT);
+        let cells: Vec<&str> = found.iter().map(|(at, _)| at.as_str()).collect();
+        assert_eq!(cells, ["Sheet1.A4", "Sheet1.C2"], "{found:?}");
+        assert!(found[1].1.contains("writes it 1.5"), "{}", found[1].1);
+
+        // Formatted as text, it was made text on purpose.
+        doc.sheets[0].set_format(
+            pos("A4"),
+            crate::numfmt::preset(crate::numfmt::Kind::Text, 0, false, ""),
+        );
+        assert_eq!(found_at(&doc, &NUMBER_AS_TEXT), ["Sheet1.C2"]);
+    }
+
+    /// `1.234` is a thousand times different in the other spelling, which matters only in a column
+    /// that uses the other spelling too: there it is its own rule, both readings named.
+    #[test]
+    fn a_number_stored_as_text_that_reads_two_ways() {
+        let mut doc = doc(&[("A1", "100"), ("A2", "250"), ("A4", "75")]);
+        doc.locale = grind_core::locale::Locale::parse("de-DE");
+        put(&mut doc, "A3", text("1.234"));
+        assert_eq!(found_at(&doc, &AMBIGUOUS_NUMBER), Vec::<String>::new());
+        let alone = found(&doc, &NUMBER_AS_TEXT);
+        assert_eq!(alone.len(), 1, "{alone:?}");
+        assert!(alone[0].1.contains("among numbers"), "{alone:?}");
+
+        put(&mut doc, "A5", text("2.5"));
+        let found = found(&doc, &AMBIGUOUS_NUMBER);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0]
+                .1
+                .contains("1234 in this document's spelling, 1,234 in the other"),
+            "{}",
+            found[0].1
+        );
+        assert_eq!(found_at(&doc, &NUMBER_AS_TEXT), ["Sheet1.A5"]);
+    }
+
+    /// A table of numbers stored as text is one finding, counting the cells and naming where.
+    #[test]
+    fn a_column_of_numbers_stored_as_text_is_one_finding() {
+        let mut doc = doc(&[("A1", "Rate")]);
+        for row in 2..=40 {
+            put(&mut doc, &format!("A{row}"), text(&format!("{row}.5")));
+        }
+        let found = found(&doc, &NUMBER_AS_TEXT);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].0, "Sheet1.A2");
+        assert!(
+            found[0].1.contains("as do 38 more cells in A2:A40"),
+            "{}",
+            found[0].1
+        );
+    }
+
+    /// A format whose locale spells numbers otherwise is reported once per sheet and locale; one
+    /// whose locale spells them alike, or that shows no separator, is not.
+    #[test]
+    fn a_format_in_another_locale() {
+        use crate::numfmt::{Kind, preset};
+        let mut doc = doc(&[
+            ("B2", "1234.5"),
+            ("B3", "99"),
+            ("C2", "1"),
+            ("D2", "2"),
+            ("E2", "3"),
+        ]);
+        let locale = |tag| grind_core::locale::Locale::parse(tag);
+        let german = preset(Kind::Number, 2, true, "").in_locale(locale("de-DE"));
+        let sheet = &mut doc.sheets[0];
+        sheet.set_format(pos("B2"), german.clone());
+        sheet.set_format(pos("B3"), german.clone());
+        // Formatted and empty: nothing shows.
+        sheet.set_format(pos("B4"), german);
+        sheet.set_format(
+            pos("C2"),
+            preset(Kind::Number, 2, true, "").in_locale(locale("en-GB")),
+        );
+        sheet.set_format(
+            pos("D2"),
+            preset(Kind::Date, 0, false, "").in_locale(locale("de-DE")),
+        );
+        sheet.set_format(
+            pos("E2"),
+            preset(Kind::Number, 0, false, "").in_locale(locale("fr-FR")),
+        );
+        let found = found(&doc, &MIXED_LOCALE);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].0, "Sheet1.B2");
+        assert!(
+            found[0]
+                .1
+                .starts_with("2 cells from here format numbers in de-DE (1.234,57)")
+        );
+    }
+
+    fn found_at(doc: &Document, rule: &Rule) -> Vec<String> {
+        found(doc, rule).into_iter().map(|(at, _)| at).collect()
     }
 
     /// `500 USD` among numbers is flagged; a heading, a rank, a code and text among text are not.

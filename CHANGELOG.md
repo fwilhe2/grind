@@ -23,6 +23,12 @@ lands, and the release workflow publishes the section as it stands.
 - `grind locale de-DE` remembers the locale your new documents spell numbers in, `none` for no
   locale and `--clear` to follow the system again; with nothing given it says which locale is in
   force and where it comes from.
+- `grind lint` finds numbers spelled two ways in one spreadsheet: a number format in another
+  locale (`1.234,50` in a document that writes `1,234.5`), a number stored as text (`1,5` where
+  decimals take a point), and text such as `1.234` that could be a thousand times more or less.
+  `grind sheet normalize-locale` puts it right in one undo step: formats follow the document's
+  locale (or the one `--to` gives it), numbers stored as text become numbers, and the
+  ambiguous ones are listed for you to decide.
 - On Windows and macOS a new spreadsheet starts in the locale of your Region settings, as it
   does on Linux, unless `grind locale` or `GRIND_LOCALE` says otherwise.
 

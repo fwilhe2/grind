@@ -1354,6 +1354,23 @@ pub(crate) enum Command {
         clear: bool,
     },
 
+    /// Spell every number one way: formats in another locale, and numbers stored as text
+    ///
+    /// Makes every number format whose own locale spells numbers differently follow the
+    /// document's (--to sets the document's first), and turns into numbers the text cells
+    /// `grind lint` reports as number-as-text — 1,5 in a document that writes 1.5, or 12.5 typed
+    /// as text among numbers. Text such as 1.234 is a thousand times different one way or the
+    /// other, so it is left as it is and listed. One undo step; --dry-run shows what it would do.
+    NormalizeLocale {
+        file: PathBuf,
+        /// Set the document's own locale first, e.g. de-DE, or none
+        #[arg(long, value_name = "LOCALE")]
+        to: Option<String>,
+        /// Recalculate the document in the same undo step, unless that would spoil a cell
+        #[arg(long)]
+        recalc: bool,
+    },
+
     /// Print a cell or a range
     ///
     /// Prints what the cell displays — its number format applied, so a date prints as a
