@@ -56,7 +56,7 @@ grind-print = { path = "../print" }
 grind-spell = { path = "../spell" }
 # The built-in grammar checker, and the remembered grammar setting (doc/grammar.md).
 grind-grammar = { path = "../grammar" }
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
