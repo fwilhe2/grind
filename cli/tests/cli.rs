@@ -1639,6 +1639,8 @@ fn the_sample_script_still_builds_its_document() {
         "Name\tScore\tDouble\napple\t3\t6\nbanana\t3\t6\nzebra\t2\t4\nÄpfel\t1\t2\n"
     );
     assert_eq!(ok(&["get", &sorted, "C4", "--formula"]).trim(), "=[.B4]*2");
+    // The same cell summed across every sheet from the budget to the archive.
+    assert_eq!(ok(&["get", &book, "Archive.B3", "--raw"]).trim(), "2000");
     // A styled and formatted header, and a currency cell whose value is untouched.
     assert_eq!(ok(&["get", &book, "B2", "--raw"]).trim(), "1800");
     assert!(ok(&["get", &book, "B2"]).contains('\u{20ac}'));

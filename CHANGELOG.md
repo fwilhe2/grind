@@ -20,6 +20,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A formula over the same cells on a run of sheets, such as `=SUM(Jan:Mar!B2)` from Excel or
+  `=SUM([$Jan.B2:$Mar.B2])`, now calculates as LibreOffice does instead of showing #REF!: totals,
+  counts, averages and the other aggregates read every sheet from the first to the last, while
+  lookups and conditional sums over one say #VALUE!.
 - A filter's list of values puts text in the order a sort does, so `Äpfel` is listed with the
   other words starting with A rather than after Z.
 - Sort Ascending and Sort Descending order the selected rows, or the table the cursor is in, by

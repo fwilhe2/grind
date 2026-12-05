@@ -14,7 +14,7 @@ use crate::a1;
 use crate::model::{Document, Pos};
 
 use super::display::{self, DisplayError};
-use super::eval::{Address, Area, Engine, Operand};
+use super::eval::{Address, Area, Cuboid, Engine, Operand};
 use super::parse::{Expr, Shape};
 use super::value::{Value, format_number};
 
@@ -61,6 +61,8 @@ pub enum CameTo {
     /// A reference to more than one cell, left as a reference: what it *becomes* depends on
     /// what reads it (a sum, an implied intersection), and that is its parent's answer.
     Range(Area),
+    /// The same rectangle on a run of sheets, left as a reference as [`CameTo::Range`] is.
+    Sheets(Cuboid),
     /// Never evaluated — a branch not taken, an argument a function did not need, or a
     /// parameter left empty (§5.6).
     Skipped,
@@ -134,6 +136,17 @@ impl CameTo {
                     area.rows.len() * area.cols.len()
                 )
             }
+            CameTo::Sheets(cuboid) => {
+                let name = |i: usize| sheets.get(i).map_or("?", String::as_str);
+                let start = Pos::new(cuboid.rows.start, cuboid.cols.start);
+                let end = Pos::new(cuboid.rows.end - 1, cuboid.cols.end - 1);
+                format!(
+                    "{}:{} ({} cells)",
+                    a1::format(Some(name(*cuboid.sheets.start())), start),
+                    a1::format(Some(name(*cuboid.sheets.end())), end),
+                    cuboid.sheets.clone().count() * cuboid.rows.len() * cuboid.cols.len()
+                )
+            }
             CameTo::Skipped => "not evaluated".to_owned(),
         }
     }
@@ -200,6 +213,7 @@ fn node(
             Some(cell) => CameTo::Value(engine.value(cell)),
             None => CameTo::Range(area.clone()),
         },
+        Some(Operand::Cuboid(cuboid)) => CameTo::Sheets(cuboid.clone()),
     };
     let kind = match expr {
         Expr::Call { .. } => Kind::Call,

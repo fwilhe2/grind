@@ -122,6 +122,7 @@ fn match_(args: &mut Args) -> Answer {
             return Err(FormulaError::Value);
         }
         Some(area) => args.values_in(&area),
+        None if args.layers(1).is_some() => return Err(FormulaError::Value),
         None => {
             let region = args.array(1);
             if region.rows > 1 && region.cols > 1 {
@@ -149,7 +150,7 @@ fn match_(args: &mut Args) -> Answer {
 fn lookup_vector(args: &mut Args) -> Answer {
     args.arity(2..=3)?;
     let key = args.value(0);
-    let (cells_found, rows, cols) = cells(args, 1);
+    let (cells_found, rows, cols) = cells(args, 1)?;
     let across = cols > rows;
     let searched: Vec<Value> = if across {
         cells_found[..cols].to_vec()
@@ -158,7 +159,7 @@ fn lookup_vector(args: &mut Args) -> Answer {
     };
     let i = search(&key, &searched, Mode::Ascending)?;
     if args.len() > 2 {
-        let (results, _, _) = cells(args, 2);
+        let (results, _, _) = cells(args, 2)?;
         return results.get(i).cloned().ok_or(FormulaError::NA);
     }
     Ok(if across {
@@ -169,14 +170,17 @@ fn lookup_vector(args: &mut Args) -> Answer {
 }
 
 /// The cells of the `i`th argument — a reference where it is, anything else as the array it
-/// evaluates to — and how many rows and columns they make.
-fn cells(args: &mut Args, i: usize) -> (Vec<Value>, usize, usize) {
+/// evaluates to — and how many rows and columns they make. A reference across sheets is no
+/// rows and columns to search: `#VALUE!`, as the oracle refuses one.
+fn cells(args: &mut Args, i: usize) -> Result<(Vec<Value>, usize, usize), FormulaError> {
     if let Some(area) = args.area(i) {
         let (rows, cols) = (area.rows.len(), area.cols.len());
-        (args.values_in(&area), rows, cols)
+        Ok((args.values_in(&area), rows, cols))
+    } else if args.layers(i).is_some() {
+        Err(FormulaError::Value)
     } else {
         let array = args.array(i);
-        (array.values().to_vec(), array.rows, array.cols)
+        Ok((array.values().to_vec(), array.rows, array.cols))
     }
 }
 
@@ -257,11 +261,11 @@ fn xlookup(args: &mut Args) -> Answer {
     args.arity(3..=6)?;
     let key = args.value(0);
     let (match_mode, search_mode) = (mode(args, 4, 0)?, mode(args, 5, 1)?);
-    let (values, rows, cols) = cells(args, 1);
+    let (values, rows, cols) = cells(args, 1)?;
     if rows > 1 && cols > 1 {
         return Err(FormulaError::Value);
     }
-    let (results, result_rows, result_cols) = cells(args, 2);
+    let (results, result_rows, result_cols) = cells(args, 2)?;
     let down = cols == 1 && rows > 1 || (rows == 1 && cols == 1 && result_cols == 1);
     if (down && result_rows != values.len()) || (!down && result_cols != values.len()) {
         return Err(FormulaError::Value);
@@ -283,7 +287,7 @@ fn xmatch(args: &mut Args) -> Answer {
     args.arity(2..=4)?;
     let key = args.value(0);
     let (match_mode, search_mode) = (mode(args, 2, 0)?, mode(args, 3, 1)?);
-    let (values, rows, cols) = cells(args, 1);
+    let (values, rows, cols) = cells(args, 1)?;
     if rows > 1 && cols > 1 {
         return Err(FormulaError::Value);
     }

@@ -53,12 +53,14 @@ fn count(args: &mut Args) -> Answer {
     let mut count = 0usize;
     for i in 0..args.len() {
         match args.operand(i) {
-            Operand::Area(area) => {
-                count += args
-                    .values_in(&area)
-                    .iter()
-                    .filter(|v| matches!(v, Value::Number(_)))
-                    .count();
+            Operand::Area(_) | Operand::Cuboid(_) => {
+                for area in args.layers(i).unwrap_or_default() {
+                    count += args
+                        .values_in(&area)
+                        .iter()
+                        .filter(|v| matches!(v, Value::Number(_)))
+                        .count();
+                }
             }
             // A scalar counts if it converts (§6.3.7 makes a lone value a sequence of one).
             Operand::Value(v) => count += usize::from(v.to_number().is_ok()),
@@ -90,17 +92,25 @@ fn count_a(args: &mut Args) -> Answer {
 /// count and says so.
 fn count_blank(args: &mut Args) -> Answer {
     args.arity(1..=1)?;
-    let area = args.area(0).ok_or(FormulaError::Value)?;
-    let values = args.values_in(&area);
-    Ok(Value::number(
-        values.iter().filter(|v| **v == Value::Empty).count() as f64,
-    ))
+    let mut blank = 0;
+    for area in args.layers(0).ok_or(FormulaError::Value)? {
+        blank += args
+            .values_in(&area)
+            .iter()
+            .filter(|v| **v == Value::Empty)
+            .count();
+    }
+    Ok(Value::number(blank as f64))
 }
 
-/// §6.13.30 `ROWS` and §6.13.5 `COLUMNS`: the shape of a reference, not its contents.
+/// §6.13.30 `ROWS` and §6.13.5 `COLUMNS`: the shape of a reference, not its contents — of a
+/// cuboid, the rectangle on each sheet, where the oracle multiplies by the sheets.
 fn shape(args: &mut Args, rows: bool) -> Answer {
     args.arity(1..=1)?;
-    let area = args.area(0).ok_or(FormulaError::Value)?;
+    let area = args
+        .layers(0)
+        .and_then(|layers| layers.into_iter().next())
+        .ok_or(FormulaError::Value)?;
     let size = if rows {
         area.rows.len()
     } else {
@@ -219,8 +229,8 @@ fn sheets(args: &mut Args) -> Answer {
     if args.is_empty() || args.omitted(0) {
         return Ok(Value::number(args.sheet_count() as f64));
     }
-    args.area(0).ok_or(FormulaError::Value)?;
-    Ok(Value::Number(1.0))
+    let layers = args.layers(0).ok_or(FormulaError::Value)?;
+    Ok(Value::number(layers.len() as f64))
 }
 
 /// §6.13.17 `ISEVEN` and §6.13.23 `ISODD`: `X` truncated, then its remainder by two. A logical is a
@@ -234,7 +244,10 @@ fn parity(args: &mut Args, remainder: i64) -> Answer {
 /// §6.13.22 `ISREF`: whether the argument is a reference — never an error, even of one that failed.
 fn is_ref(args: &mut Args) -> Answer {
     args.arity(1..=1)?;
-    Ok(Value::Bool(matches!(args.operand(0), Operand::Area(_))))
+    Ok(Value::Bool(matches!(
+        args.operand(0),
+        Operand::Area(_) | Operand::Cuboid(_)
+    )))
 }
 
 /// The first cell of a reference argument, if it is one.
@@ -244,7 +257,7 @@ fn first_cell(args: &mut Args) -> Option<super::super::eval::Address> {
             area.sheet,
             crate::model::Pos::new(area.rows.start, area.cols.start),
         )),
-        Operand::Value(_) => None,
+        Operand::Value(_) | Operand::Cuboid(_) => None,
     }
 }
 
@@ -257,6 +270,7 @@ fn one_cell(args: &mut Args) -> Result<Option<super::super::eval::Address>, Form
             crate::model::Pos::new(area.rows.start, area.cols.start),
         ))),
         Operand::Value(_) => Ok(None),
+        Operand::Cuboid(_) => Err(FormulaError::Value),
     }
 }
 

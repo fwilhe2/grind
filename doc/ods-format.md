@@ -560,6 +560,28 @@ Found in passing, not decided here and recorded so they are not lost:
 - `SUM` over a sequence with no numbers is written by this build as `office:value="-0"`
   (Rust's `f64` sum starts at −0.0); it displays as 0.
 
+### 4.3 A reference across sheets — `MEASURED` (2026-12-05, LibreOffice 26.8)
+
+Part 4 §4.8 lets a range's two ends name different sheets: the cuboid of the same rectangle on
+every sheet from the first to the last, spelled `[$Jan.A1:$Mar.B2]` in a document
+(`=SUM(Jan:Mar!A1:B2)` in Excel). Measured through UNO over three sheets `Jan`, `Feb`, `Mar`
+holding numbers, text and empty cells in `A1:B2`:
+
+| Formula | LibreOffice | The spec | This build |
+|---|---|---|---|
+| `SUM`, `COUNT`, `COUNTA`, `COUNTBLANK`, `AVERAGE`, `AVERAGEA`, `MAX`, `MIN`, `PRODUCT`, `SUMSQ`, `LARGE`, `MEDIAN`, `STDEV`, `VAR`, `SUBTOTAL` over a cuboid | every sheet's cells, as one sequence | §4.8: a reference to every cell of the cuboid | as measured |
+| `COUNTIF`, `SUMIF`, `SUMPRODUCT`, `VLOOKUP`, `MATCH` over one; `COUNTIFS` | `Err:504`; `Err:502` | silent | `#VALUE!` |
+| `INDEX` over one | `#REF!` | §6.14.6 takes one area | `#REF!` |
+| a cuboid where one value is wanted (`=[$Jan.A1:$Mar.A1]+1`) | `#VALUE!` | as for any range | `#VALUE!` |
+| `ROWS`, `COLUMNS` | rows × sheets (6 for `A1:B2` over three sheets) | §6.13.30: "the number of rows in a given range" | **the spec**: 2 |
+| `SHEETS` | 3 | §6.13.32: "the number of sheets in the given reference" | 3 |
+| `[$Mar.A1:$Jan.A1]` | the same as `Jan` to `Mar` | silent | as measured |
+| a sheet inserted or moved between the ends | counted: the ends are positions | silent | as measured |
+| renaming an end sheet | the formula names the new name | — | as measured |
+| inserting rows on any one sheet | the reference does not move | — | as measured |
+| deleting an end sheet | the range narrows to the next sheet | — | not built: no reference is rewritten when a sheet goes |
+| `~` between two cuboids | the union | §6.4.13 | not built, for any reference |
+
 ---
 
 ## 5. Styles and number formats **[ODS]**

@@ -122,6 +122,7 @@ fn criterion_at(args: &mut Args, i: usize) -> Criterion {
             value => Criterion::new(value),
         },
         Operand::Value(value) => Criterion::new(value),
+        Operand::Cuboid(_) => Criterion::new(Value::Error(FormulaError::Value)),
     }
 }
 

@@ -63,6 +63,26 @@ impl Area {
     }
 }
 
+/// The same rectangle on each of a run of sheets — a reference whose ends name two sheets (§4.8's
+/// cuboid, `doc/ods-format.md` §4.6). Only a sequence reads one: everything else is refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Cuboid {
+    pub sheets: std::ops::RangeInclusive<usize>,
+    pub rows: Range<u32>,
+    pub cols: Range<u32>,
+}
+
+impl Cuboid {
+    /// The rectangle on each sheet, first sheet first.
+    pub fn layers(&self) -> impl Iterator<Item = Area> + '_ {
+        self.sheets.clone().map(|sheet| Area {
+            sheet,
+            rows: self.rows.clone(),
+            cols: self.cols.clone(),
+        })
+    }
+}
+
 /// What an expression evaluates to before conversion. A reference stays a reference for as
 /// long as possible: §6.3.7's sequence conversions can only tell text from a *referenced*
 /// cell apart from text passed as an argument while it is still one.
@@ -70,6 +90,7 @@ impl Area {
 pub enum Operand {
     Value(Value),
     Area(Area),
+    Cuboid(Cuboid),
 }
 
 impl From<Value> for Operand {
@@ -299,10 +320,9 @@ impl<'a> Engine<'a> {
             Expr::Error(e) => Value::Error(*e).into(),
             Expr::Empty => Value::Empty.into(),
             Expr::Paren(inner) => self.operand(inner, at),
-            Expr::Ref(reference) => match self.area(reference, at) {
-                Some(area) => Operand::Area(area),
-                None => FormulaError::Ref.into(),
-            },
+            Expr::Ref(reference) => self
+                .reference(reference, at)
+                .unwrap_or_else(|| FormulaError::Ref.into()),
             Expr::Name(name) => self.named(name, at),
             Expr::Call { name, args } if name.eq_ignore_ascii_case("INDEX") => self.index(args, at),
             Expr::Call { name, args } if name.eq_ignore_ascii_case("OFFSET") => {
@@ -327,8 +347,11 @@ impl<'a> Engine<'a> {
         if args.is_empty() || args.len() > 4 {
             return FormulaError::Value.into();
         }
-        let Operand::Area(source) = self.operand(&args[0], at) else {
-            return FormulaError::Value.into();
+        let source = match self.operand(&args[0], at) {
+            Operand::Area(source) => source,
+            // The oracle's answer for a reference across sheets: no one area to pick from.
+            Operand::Cuboid(_) => return FormulaError::Ref.into(),
+            Operand::Value(_) => return FormulaError::Value.into(),
         };
         let mut number = |i: usize| match args.get(i) {
             None | Some(Expr::Empty) => Ok(0),
@@ -463,24 +486,18 @@ impl<'a> Engine<'a> {
         match op {
             Op::Range => {
                 let (a, b) = match (self.operand(lhs, at), self.operand(rhs, at)) {
-                    (Operand::Area(a), Operand::Area(b)) => (a, b),
+                    (Operand::Area(a), Operand::Area(b)) => (cuboid_of(a), cuboid_of(b)),
+                    (Operand::Area(a), Operand::Cuboid(b)) => (cuboid_of(a), b),
+                    (Operand::Cuboid(a), Operand::Area(b)) => (a, cuboid_of(b)),
+                    (Operand::Cuboid(a), Operand::Cuboid(b)) => (a, b),
                     // An end that failed says why.
                     (Operand::Value(Value::Error(e)), _) | (_, Operand::Value(Value::Error(e))) => {
                         return e.into();
                     }
                     _ => return FormulaError::Value.into(),
                 };
-                if a.sheet != b.sheet {
-                    // A cuboid across sheets (§4.8). Nothing in the Small Group evaluates
-                    // one, and quietly using the first sheet would be a wrong answer.
-                    return FormulaError::Ref.into();
-                }
-                // §6.4.11: the smallest rectangle containing both.
-                Operand::Area(Area {
-                    sheet: a.sheet,
-                    rows: a.rows.start.min(b.rows.start)..a.rows.end.max(b.rows.end),
-                    cols: a.cols.start.min(b.cols.start)..a.cols.end.max(b.cols.end),
-                })
+                // §6.4.11: the smallest cuboid containing both, one sheet's rectangle or more.
+                bounding(&a, &b)
             }
             Op::Intersect => {
                 let (Operand::Area(a), Operand::Area(b)) =
@@ -511,10 +528,12 @@ impl<'a> Engine<'a> {
         self.scalar(operand, at)
     }
 
-    /// §6.3.2 Conversion to Scalar, including §6.3.3's implied intersection.
+    /// §6.3.2 Conversion to Scalar, including §6.3.3's implied intersection — which a cuboid has
+    /// no one answer to.
     pub fn scalar(&mut self, operand: Operand, at: Address) -> Value {
         match operand {
             Operand::Value(v) => v,
+            Operand::Cuboid(_) => Value::Error(FormulaError::Value),
             Operand::Area(area) => {
                 if let Some(cell) = area.single() {
                     return self.value(cell);
@@ -559,8 +578,48 @@ impl<'a> Engine<'a> {
             .collect()
     }
 
+    /// A reference resolved to the operand it denotes: one sheet's [`Area`], or a [`Cuboid`] when
+    /// its two ends name different sheets, in either order. `None` where [`Engine::area`] is.
+    pub fn reference(&self, reference: &Reference, at: Address) -> Option<Operand> {
+        let Some(end) = reference.end.as_ref() else {
+            return self.area(reference, at).map(Operand::Area);
+        };
+        let (first, last) = (
+            self.sheet_index(&reference.start, at)?,
+            self.sheet_index(end, at)?,
+        );
+        if first == last || reference.source.is_some() {
+            return self.area(reference, at).map(Operand::Area);
+        }
+        let sheets = first.min(last)..=first.max(last);
+        let layers: Vec<Area> = sheets
+            .clone()
+            .filter_map(|sheet| {
+                let flat = |cell: &CellRef| CellRef {
+                    sheet: None,
+                    ..cell.clone()
+                };
+                let flat = Reference {
+                    source: None,
+                    start: flat(&reference.start),
+                    end: Some(flat(end)),
+                };
+                self.area(&flat, Address::new(sheet, at.pos))
+            })
+            .collect();
+        // Every layer has the same rectangle unless a whole row or column is bounded by each
+        // sheet's extent: the cuboid takes the largest.
+        let rows = layers.iter().map(|l| l.rows.end).max()?;
+        let cols = layers.iter().map(|l| l.cols.end).max()?;
+        Some(Operand::Cuboid(Cuboid {
+            sheets,
+            rows: layers[0].rows.start..rows,
+            cols: layers[0].cols.start..cols,
+        }))
+    }
+
     /// A reference (§5.8) resolved against this document; `None` when the sheet does not exist
-    /// (`#REF!`). Public so [`crate::graph`] resolves references with the same function the
+    /// (`#REF!`), or when its ends name two sheets ([`Engine::reference`] resolves those). Public so [`crate::graph`] resolves references with the same function the
     /// evaluator uses.
     pub fn area(&self, reference: &Reference, at: Address) -> Option<Area> {
         // An external document is not open, so nothing in it can be read (§5.8 Source).
@@ -612,6 +671,36 @@ impl<'a> Engine<'a> {
                 .iter()
                 .position(|s| s.name.eq_ignore_ascii_case(name)),
         }
+    }
+}
+
+/// One sheet's area as a cuboid one sheet deep.
+pub(crate) fn cuboid_of(area: Area) -> Cuboid {
+    Cuboid {
+        sheets: area.sheet..=area.sheet,
+        rows: area.rows,
+        cols: area.cols,
+    }
+}
+
+/// The smallest cuboid containing both — an [`Area`] when that is one sheet.
+pub(crate) fn bounding(a: &Cuboid, b: &Cuboid) -> Operand {
+    let first = *a.sheets.start().min(b.sheets.start());
+    let last = *a.sheets.end().max(b.sheets.end());
+    let rows = a.rows.start.min(b.rows.start)..a.rows.end.max(b.rows.end);
+    let cols = a.cols.start.min(b.cols.start)..a.cols.end.max(b.cols.end);
+    if first == last {
+        Operand::Area(Area {
+            sheet: first,
+            rows,
+            cols,
+        })
+    } else {
+        Operand::Cuboid(Cuboid {
+            sheets: first..=last,
+            rows,
+            cols,
+        })
     }
 }
 
@@ -965,7 +1054,7 @@ mod tests {
             .operand(&parse(formula).unwrap(), at)
         {
             Operand::Area(a) => Some((a.rows, a.cols)),
-            Operand::Value(_) => None,
+            Operand::Value(_) | Operand::Cuboid(_) => None,
         };
         let mut engine = engine;
         // §6.4.11: the smallest rectangle containing both ends.

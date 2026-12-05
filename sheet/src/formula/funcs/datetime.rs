@@ -204,7 +204,7 @@ fn holidays(args: &mut Args, i: usize) -> Result<BTreeSet<i64>, FormulaError> {
         return Ok(BTreeSet::new());
     }
     let dates = match args.operand(i) {
-        Operand::Area(_) => args.numbers_range(i..i + 1)?,
+        Operand::Area(_) | Operand::Cuboid(_) => args.numbers_range(i..i + 1)?,
         Operand::Value(Value::Empty) => Vec::new(),
         Operand::Value(_) => vec![args.serial(i)?],
     };
@@ -221,6 +221,7 @@ fn weekend(args: &mut Args, i: usize) -> Result<[bool; 7], FormulaError> {
     let values = match args.operand(i) {
         Operand::Area(area) => args.values_in(&area),
         Operand::Value(value) => vec![value],
+        Operand::Cuboid(_) => return Err(FormulaError::Value),
     };
     if values.len() != 7 {
         return Err(FormulaError::Value);

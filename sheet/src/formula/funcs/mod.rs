@@ -641,6 +641,11 @@ impl Args<'_, '_> {
         for i in range {
             match self.operand(i) {
                 Operand::Area(area) => self.engine.numbers_in(&area, &mut out)?,
+                Operand::Cuboid(cuboid) => {
+                    for area in cuboid.layers() {
+                        self.engine.numbers_in(&area, &mut out)?;
+                    }
+                }
                 // An omitted argument contributes nothing rather than a zero.
                 Operand::Value(Value::Empty) => {}
                 Operand::Value(v) => out.push(v.to_number()?),
@@ -656,6 +661,11 @@ impl Args<'_, '_> {
         for i in 0..self.args.len() {
             match self.operand(i) {
                 Operand::Area(area) => out.extend(self.engine.values_in(&area)),
+                Operand::Cuboid(cuboid) => {
+                    for area in cuboid.layers() {
+                        out.extend(self.engine.values_in(&area));
+                    }
+                }
                 Operand::Value(v) => out.push(v),
             }
         }
@@ -663,10 +673,21 @@ impl Args<'_, '_> {
     }
 
     /// The `i`th argument as an area, for the functions that ask about a reference's shape
-    /// rather than its contents (`ROWS`, `COLUMNS`, `COUNTBLANK`).
+    /// rather than its contents (`ROWS`, `COLUMNS`, `COUNTBLANK`). A cuboid is none: those that
+    /// read one ask for [`Args::layers`].
     pub fn area(&mut self, i: usize) -> Option<Area> {
         match self.operand(i) {
             Operand::Area(area) => Some(area),
+            Operand::Value(_) | Operand::Cuboid(_) => None,
+        }
+    }
+
+    /// The `i`th argument as the areas it covers, one per sheet — a cuboid's layers, or one
+    /// area. `None` when it is not a reference.
+    pub fn layers(&mut self, i: usize) -> Option<Vec<Area>> {
+        match self.operand(i) {
+            Operand::Area(area) => Some(vec![area]),
+            Operand::Cuboid(cuboid) => Some(cuboid.layers().collect()),
             Operand::Value(_) => None,
         }
     }
@@ -684,11 +705,10 @@ impl Args<'_, '_> {
     /// in row-major order. `None` when the argument is not a reference: §6.16.60's sequence is
     /// a range of cells, and the oracle refuses anything else.
     pub fn counted(&mut self, i: usize, collapsed: bool) -> Option<Vec<Value>> {
-        let Operand::Area(area) = self.operand(i) else {
-            return None;
-        };
-        let cells: Vec<Address> = area
-            .cells()
+        let cells: Vec<Address> = self
+            .layers(i)?
+            .iter()
+            .flat_map(Area::cells)
             .filter(|&cell| self.engine.counted_by_subtotal(cell, collapsed))
             .collect();
         Some(
@@ -714,8 +734,13 @@ impl Args<'_, '_> {
         let mut out = Vec::new();
         for i in 0..self.args.len() {
             match self.operand(i) {
-                Operand::Area(area) => {
-                    for value in self.engine.values_in(&area) {
+                Operand::Area(_) | Operand::Cuboid(_) => {
+                    for value in self
+                        .layers(i)
+                        .unwrap_or_default()
+                        .iter()
+                        .flat_map(|area| self.engine.values_in(area))
+                    {
                         match value {
                             Value::Bool(b) => out.push(b),
                             Value::Number(n) => out.push(n != 0.0),

@@ -17,7 +17,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::formula::eval::{Address, Area, Engine, intersect};
+use crate::formula::eval::{Address, Area, Engine, Operand, bounding, cuboid_of, intersect};
 use crate::formula::lex::Op;
 use crate::formula::parse::{Expr, parse};
 use crate::model::Document;
@@ -195,9 +195,11 @@ fn collect(
     depth: usize,
     out: &mut Vec<Area>,
 ) {
-    if let Some(area) = area_of(doc, engine, expr, at, depth) {
-        if !out.contains(&area) {
-            out.push(area);
+    if let Some(areas) = area_of(doc, engine, expr, at, depth) {
+        for area in areas {
+            if !out.contains(&area) {
+                out.push(area);
+            }
         }
         return;
     }
@@ -232,7 +234,7 @@ fn collect(
     }
 }
 
-/// The area a reference-valued expression denotes, when it is one. The reference operators do not
+/// The areas a reference-valued expression denotes, when it is one — one per sheet a cuboid spans. The reference operators do not
 /// read their operands: §6.4.11's `[.A1]:[.B2]` reads the whole rectangle, B1 and A2 included, and
 /// §6.4.12's `!` only the overlap.
 fn area_of(
@@ -241,30 +243,46 @@ fn area_of(
     expr: &Expr,
     at: Address,
     depth: usize,
-) -> Option<Area> {
+) -> Option<Vec<Area>> {
     match expr {
-        Expr::Ref(reference) => engine.area(reference, at),
+        Expr::Ref(reference) => Some(layers(engine.reference(reference, at)?)),
         Expr::Paren(inner) => area_of(doc, engine, inner, at, depth),
         Expr::Name(name) if depth < MAX_NAME_DEPTH => {
             let expression = doc.name(name)?.to_owned();
             area_of(doc, engine, &parse(&expression).ok()?, at, depth + 1)
         }
         Expr::Binary(Op::Range, lhs, rhs) => {
-            let a = area_of(doc, engine, lhs, at, depth)?;
-            let b = area_of(doc, engine, rhs, at, depth)?;
-            // A cuboid across sheets is `#REF!` to the evaluator and nothing to this.
-            (a.sheet == b.sheet).then(|| Area {
-                sheet: a.sheet,
-                rows: a.rows.start.min(b.rows.start)..a.rows.end.max(b.rows.end),
-                cols: a.cols.start.min(b.cols.start)..a.cols.end.max(b.cols.end),
-            })
+            let ends = |expr| {
+                let areas = area_of(doc, engine, expr, at, depth)?;
+                areas
+                    .into_iter()
+                    .map(cuboid_of)
+                    .reduce(|a, b| match bounding(&a, &b) {
+                        Operand::Area(area) => cuboid_of(area),
+                        Operand::Cuboid(cuboid) => cuboid,
+                        Operand::Value(_) => a,
+                    })
+            };
+            Some(layers(bounding(&ends(lhs)?, &ends(rhs)?)))
         }
         Expr::Binary(Op::Intersect, lhs, rhs) => {
             let a = area_of(doc, engine, lhs, at, depth)?;
             let b = area_of(doc, engine, rhs, at, depth)?;
-            intersect(&a, &b)
+            let ([a], [b]) = (a.as_slice(), b.as_slice()) else {
+                return None;
+            };
+            intersect(a, b).map(|area| vec![area])
         }
         _ => None,
+    }
+}
+
+/// An operand's areas, one per sheet; none for a value.
+fn layers(operand: Operand) -> Vec<Area> {
+    match operand {
+        Operand::Area(area) => vec![area],
+        Operand::Cuboid(cuboid) => cuboid.layers().collect(),
+        Operand::Value(_) => Vec::new(),
     }
 }
 
