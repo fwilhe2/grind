@@ -14,7 +14,8 @@ function names out of every formula, and prints:
 
 The implemented set is read out of sheet/src/formula/funcs/mod.rs's NAMES, so the script
 cannot disagree with the engine. Function names are what a formula *says*: Excel's
-`_xlfn.`/`_xlws.` prefixes and ODF's `COM.MICROSOFT.` are stripped, everything else is kept.
+`_xlfn.`/`_xlws.` prefixes and ODF's `COM.MICROSOFT.` and `LEGACY.` are stripped, from the calls
+and from the implemented names alike; everything else is kept.
 
     python3 -I scripts/function-usage.py "$GRIND_LO_CORPUS/sc/qa/unit/data" --skip functions
 
@@ -33,13 +34,14 @@ CALL = re.compile(r"((?:_xlfn\.|_xlws\.)?[A-Za-z][A-Za-z0-9._]*)\s*\(")
 STRING = re.compile(r'"(?:[^"]|"")*"')
 ODF_FORMULA = re.compile(r'table:formula="([^"]*)"')
 XLSX_FORMULA = re.compile(r"<(?:\w+:)?f(?:\s[^>]*)?>([^<]*)</(?:\w+:)?f>")
-PREFIX = re.compile(r"^(_XLFN\._XLWS\.|_XLFN\.|_XLWS\.|COM\.MICROSOFT\.|OF:)")
+PREFIX = re.compile(r"^(_XLFN\._XLWS\.|_XLFN\.|_XLWS\.|COM\.MICROSOFT\.|LEGACY\.|OF:)")
 
 
 def implemented(repo):
     src = open(os.path.join(repo, "sheet/src/formula/funcs/mod.rs"), encoding="utf-8").read()
     body = src[src.index("const NAMES") :]
-    return set(re.findall(r'"([A-Z0-9.]+)"', body[: body.index("];")]))
+    # Stripped as a call's name is, so Excel's `STDEV.S` finds `COM.MICROSOFT.STDEV.S`.
+    return {PREFIX.sub("", n) for n in re.findall(r'"([A-Z0-9.]+)"', body[: body.index("];")])}
 
 
 def formulas(path):
