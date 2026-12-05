@@ -1632,6 +1632,29 @@ pub(crate) enum Command {
         recalc: bool,
     },
 
+    /// Sort a range's rows by one or more of its columns
+    ///
+    /// `sheet sort book.ods A1:D20 C B:desc --header` orders rows 2 to 20 by column C, rows with
+    /// the same C by column B from the largest down. Numbers come before text and text before
+    /// errors; empty cells come last either way. Text is ordered the way the document's locale
+    /// orders it, ignoring case unless --case is given. A moved formula keeps pointing at the
+    /// same places relative to its row; formulas outside the range are left as they are. A
+    /// range with merged cells or a checkbox in it is refused.
+    Sort {
+        file: PathBuf,
+        /// The rows to sort, e.g. A1:D20 or Data.A1:D20
+        range: String,
+        /// A column to sort by, e.g. C, or C:desc for largest first. Repeat for a tie-breaker.
+        #[arg(required = true)]
+        keys: Vec<String>,
+        /// The range's first row is a heading and stays where it is
+        #[arg(long)]
+        header: bool,
+        /// Sort lower case before upper case, rather than treating them as the same
+        #[arg(long)]
+        case: bool,
+    },
+
     /// Insert empty rows above a cell's row, moving everything below down
     ///
     /// Every reference to the rows that move, on any sheet or in a name, follows them, and a

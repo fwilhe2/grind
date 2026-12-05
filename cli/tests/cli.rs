@@ -1632,6 +1632,13 @@ fn the_sample_script_still_builds_its_document() {
         ok(&["get", &book, "M19", "--raw"]).trim(),
         "0.848796117223352"
     );
+    // Sorted by score, largest first, ties by name; each row's formula went with it.
+    let sorted = s(&dir.path("out/sorted.fods"));
+    assert_eq!(
+        ok(&["view", &sorted]),
+        "Name\tScore\tDouble\napple\t3\t6\nbanana\t3\t6\nzebra\t2\t4\nÄpfel\t1\t2\n"
+    );
+    assert_eq!(ok(&["get", &sorted, "C4", "--formula"]).trim(), "=[.B4]*2");
     // A styled and formatted header, and a currency cell whose value is untouched.
     assert_eq!(ok(&["get", &book, "B2", "--raw"]).trim(), "1800");
     assert!(ok(&["get", &book, "B2"]).contains('\u{20ac}'));

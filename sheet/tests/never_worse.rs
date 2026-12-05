@@ -104,8 +104,8 @@ const EDITS: &[Edit] = &[
     }),
     // Refused only for a merge or a checkbox in the range, again before anything changes.
     ("sort", |a| {
-        let order = grind_sheet::sort::Order {
-            keys: vec![grind_sheet::sort::Key {
+        let order = grind_sheet::SortOrder {
+            keys: vec![grind_sheet::SortKey {
                 col: 0,
                 descending: true,
             }],

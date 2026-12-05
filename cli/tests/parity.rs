@@ -42,6 +42,10 @@ const APPS: [App; 3] = [
                 include_str!("../../sheet/src/app/rows.rs"),
             ),
             (
+                "sheet/src/app/sort.rs",
+                include_str!("../../sheet/src/app/sort.rs"),
+            ),
+            (
                 "sheet/src/app/formatting.rs",
                 include_str!("../../sheet/src/app/formatting.rs"),
             ),

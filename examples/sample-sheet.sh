@@ -458,6 +458,16 @@ run insert-cols "$out/rows.fods" A1      # the same sideways: C1 now reads from 
 sheet get "$out/rows.fods" D1 --formula
 run delete-cols "$out/rows.fods" A1
 
+# Rows ordered by a column, ties broken by another (doc/sort.md): the heading stays, text goes
+# in the locale's order, and each row's formula moves with it.
+say "sort: by score, largest first, then by name"
+run new "$out/sorted.fods" --force
+printf 'Name\tScore\tDouble\nbanana\t3\nÄpfel\t1\napple\t3\nzebra\t2\n' | run paste "$out/sorted.fods" A1 -
+run set "$out/sorted.fods" C2 '=[.B2]*2'
+run fill "$out/sorted.fods" C2 C3:C5
+run sort "$out/sorted.fods" A1:C5 B:desc A --header
+sheet view "$out/sorted.fods"
+
 say "info: what kind of document it is, sheets, extents, formula counts, names"
 "$GRIND" info "$book"          # suite level: it reads the kind out of the file
 

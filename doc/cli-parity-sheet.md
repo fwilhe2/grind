@@ -46,6 +46,8 @@ stops ratcheting.
 - `delete_rows` — `grind sheet delete-rows <cell> [--count N]`, from the cell's row down
 - `insert_cols` — `grind sheet insert-cols <cell> [--count N]`, left of the cell's column
 - `delete_cols` — `grind sheet delete-cols <cell> [--count N]`, from the cell's column right
+- `sort` — `grind sheet sort <range> <column>[:desc]… [--header] [--case]`, the rows ordered by
+  those columns, a tie on one decided by the next (`doc/sort.md`)
 - `extend` — `grind sheet extend <range> <to>`, a fill-handle drag: each line of the range goes
   on as a series where it defines one, and is repeated otherwise
 - `preview` — `grind sheet eval <address> <formula>`, which stores nothing and writes nothing

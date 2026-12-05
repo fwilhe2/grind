@@ -11,5 +11,6 @@ mod formatting;
 mod names;
 mod paste;
 mod rows;
+mod sort;
 mod spelling;
 mod structure;

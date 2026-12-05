@@ -29,7 +29,7 @@ mod grid;
 pub mod model;
 pub mod numfmt;
 pub mod rule;
-pub mod sort;
+mod sort;
 pub mod style;
 mod table_format;
 
@@ -77,6 +77,7 @@ pub use locale_fix::Normalized;
 pub use model::{CellValue, Checkbox, Document, Link, Pos, Sheet, Span};
 pub use notebook::{Done, Key, Notebook, Row, Step, TapeEditor};
 pub use reading::Reading;
+pub use sort::{SortKey, SortOrder};
 pub use spell::{Lexicon, Misspelling};
 pub use table_format::{TableOptions, TotalsFunction};
 

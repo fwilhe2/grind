@@ -6,8 +6,8 @@
 
 use grind_core::locale::Locale;
 use grind_sheet::model::Pos;
-use grind_sheet::sort::{Key, Order};
 use grind_sheet::{App, CellValue, RecalcMode};
+use grind_sheet::{SortKey, SortOrder};
 
 fn p(row: u32, col: u32) -> Pos {
     Pos::new(row, col)
@@ -17,10 +17,10 @@ fn text(s: &str) -> CellValue {
     CellValue::Text(s.to_owned())
 }
 
-fn by(col: u32, descending: bool) -> Order {
-    Order {
-        keys: vec![Key { col, descending }],
-        ..Order::default()
+fn by(col: u32, descending: bool) -> SortOrder {
+    SortOrder {
+        keys: vec![SortKey { col, descending }],
+        ..SortOrder::default()
     }
 }
 
@@ -119,7 +119,7 @@ fn descending_reverses_everything_but_where_empty_cells_go() {
 #[test]
 fn with_case_on_lower_case_sorts_first() {
     let (app, rows) = mixed();
-    let order = Order {
+    let order = SortOrder {
         case_sensitive: true,
         ..by(0, false)
     };
@@ -228,13 +228,13 @@ fn a_second_key_decides_between_rows_the_first_calls_equal_under_a_header() {
         app.set_cell(0, p(row, 0), a).unwrap();
         app.set_cell(0, p(row, 1), b).unwrap();
     }
-    let order = Order {
+    let order = SortOrder {
         keys: vec![
-            Key {
+            SortKey {
                 col: 1,
                 descending: false,
             },
-            Key {
+            SortKey {
                 col: 0,
                 descending: true,
             },

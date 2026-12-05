@@ -386,6 +386,41 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             finish(&app, cli, file, outcome.cells > 0)
         }
 
+        Command::Sort {
+            file,
+            range,
+            keys,
+            header,
+            case,
+        } => {
+            let app = load(file, cli)?;
+            let (sheet, start, end) = a1::resolve(&app, &a1::parse(range).say()?).say()?;
+            let keys = keys
+                .iter()
+                .map(|key| {
+                    let (column, descending) = match key.rsplit_once(':') {
+                        Some((column, "desc")) => (column, true),
+                        Some((column, "asc")) => (column, false),
+                        Some(_) => return Err(format!("{key}: expected a column, C or C:desc")),
+                        None => (key.as_str(), false),
+                    };
+                    let (_, at, _) = single(&app, &format!("{column}1"))
+                        .map_err(|_| format!("{key}: expected a column, C or C:desc"))?;
+                    Ok(grind_sheet::SortKey {
+                        col: at.col,
+                        descending,
+                    })
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            let order = grind_sheet::SortOrder {
+                keys,
+                header: *header,
+                case_sensitive: *case,
+            };
+            let moved = app.sort(sheet, start, end, &order).say()?;
+            finish(&app, cli, file, moved > 0)
+        }
+
         Command::InsertRows { file, at, count } | Command::DeleteRows { file, at, count } => {
             let app = load(file, cli)?;
             let (sheet, pos, _) = single(&app, at)?;
