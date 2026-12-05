@@ -339,3 +339,13 @@ fn a_header_is_guessed_only_over_rows_that_are_not_all_text() {
             .header
     );
 }
+
+#[test]
+fn a_windows_sort_keys_on_the_cursors_column_and_selects_what_it_sorted() {
+    let app = table();
+    let cursor = grind_sheet::nav::Selection::at(p(3, 2));
+    let selection = grind_sheet::nav::sort(&app, 0, cursor, true).unwrap();
+    assert_eq!(selection.rect(), (p(2, 1), p(5, 2)));
+    assert_eq!(selection.active, p(2, 1));
+    assert_eq!(column(&app, 2, 6)[3..], ["3", "2", "1"]);
+}

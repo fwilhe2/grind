@@ -3023,6 +3023,18 @@ fn actions() -> Vec<Verb> {
             "Selection",
             |ui| ui.grid.select_all(),
         ),
+        verb("sort-ascending", &[], "Sort Ascending", "Selection", |ui| {
+            ui.grid.sort(false);
+        }),
+        verb(
+            "sort-descending",
+            &[],
+            "Sort Descending",
+            "Selection",
+            |ui| {
+                ui.grid.sort(true);
+            },
+        ),
         verb("insert-rows", &[], "Insert Rows Above", "Selection", |ui| {
             ui.grid.insert_or_delete(false, true);
         }),

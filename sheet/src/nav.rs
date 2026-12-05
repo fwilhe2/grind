@@ -350,6 +350,31 @@ pub fn all(app: &App, sheet: usize) -> Selection {
     }
 }
 
+/// Sort Ascending and Sort Descending (`doc/sort.md` §2.6): the selection, or the block around a
+/// lone cell, by the active cell's column, a heading guessed. Answers the sorted range selected,
+/// the active cell at its top-left.
+pub fn sort(
+    app: &App,
+    sheet: usize,
+    selection: Selection,
+    descending: bool,
+) -> crate::Result<Selection> {
+    let (start, end) = selection.rect();
+    let order = crate::SortOrder {
+        keys: vec![crate::SortKey {
+            col: selection.active.col,
+            descending,
+        }],
+        header: None,
+        case_sensitive: false,
+    };
+    let sorted = app.sort(sheet, start, end, &order)?;
+    Ok(Selection {
+        anchor: sorted.end,
+        active: sorted.start,
+    })
+}
+
 /// Move the active cell off any hidden track it landed on, in the direction it was travelling: a
 /// hidden track has no width, so a cursor on it is invisible. The anchor stays where it is, since
 /// moving it would change what the selection covers.

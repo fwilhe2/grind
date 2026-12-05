@@ -262,6 +262,19 @@ impl Grid {
         }
     }
 
+    /// The selection, or the table around the cursor, sorted by the cursor's column, a heading
+    /// row kept in place (`grind_sheet::nav::sort`); the sorted range ends up selected.
+    pub fn sort(&self, descending: bool) {
+        let imp = self.imp();
+        let Some(app) = imp.app.borrow().clone() else {
+            return;
+        };
+        match grind_sheet::nav::sort(&app, imp.sheet.get(), imp.selection.get(), descending) {
+            Ok(sorted) => self.set_selection(sorted),
+            Err(e) => imp.notice(Notice::Refused(e.to_string())),
+        }
+    }
+
     /// As many empty rows (or with `cols`, columns) as are selected, before the selection
     /// (`App::insert_rows`), or the selected ones taken away (`App::delete_rows`); a sheet the
     /// core refuses says why.
@@ -721,6 +734,8 @@ pub fn cell_menu_model() -> gio::Menu {
     range.append(Some("Merge Cells"), Some("win.merge"));
     range.append(Some("Unmerge Cells"), Some("win.unmerge"));
     range.append(Some("Name This Range…"), Some("win.names"));
+    range.append(Some("Sort Ascending"), Some("win.sort-ascending"));
+    range.append(Some("Sort Descending"), Some("win.sort-descending"));
     range.append(Some("Filter Rows"), Some("win.filter"));
     range.append(Some("Format as Table…"), Some("win.format-table"));
     range.append(

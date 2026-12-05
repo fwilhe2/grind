@@ -1595,6 +1595,8 @@ impl App {
                 self.status = crate::dict::command(rest.trim(), self.speller.as_deref());
             }
             _ if let Some(rest) = cmd.strip_prefix("fix ") => self.cmd_fix(rest.trim()),
+            "sort" | "sort asc" => self.cmd_sort(false),
+            "sort desc" => self.cmd_sort(true),
             "insert-rows" => self.cmd_lines(false, true),
             "delete-rows" => self.cmd_lines(false, false),
             "insert-cols" => self.cmd_lines(true, true),
@@ -2411,6 +2413,24 @@ impl App {
                     Some(length) => format!("{changed} row(s) at {length}"),
                     None => format!("{changed} row(s) back to the default height"),
                 };
+            }
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+
+    /// `:sort` / `:sort desc` — the selection, or the table around the cursor, by the cursor's
+    /// column, a heading row kept in place (`nav::sort`). One undo step.
+    fn cmd_sort(&mut self, descending: bool) {
+        let selection = grind_sheet::nav::Selection {
+            anchor: self.anchor.unwrap_or(self.active),
+            active: self.active,
+        };
+        match grind_sheet::nav::sort(&self.core, self.sheet, selection, descending) {
+            Ok(sorted) => {
+                self.anchor = Some(sorted.anchor);
+                self.active = sorted.active;
+                self.mode = Mode::Visual;
+                "sorted \u{2014} u takes it back".clone_into(&mut self.status);
             }
             Err(e) => self.status = e.to_string(),
         }
@@ -5383,6 +5403,39 @@ mod tests {
             press(&mut app, KeyCode::F(4));
             assert_eq!(text(&app), expected);
         }
+    }
+
+    /// `:sort desc` with the cursor in a table orders it by the cursor's column, its heading kept.
+    #[test]
+    fn sort_orders_the_table_around_the_cursor() {
+        let mut app = app();
+        for (row, (name, score)) in [
+            ("Name", "Score"),
+            ("pear", "1"),
+            ("fig", "3"),
+            ("kiwi", "2"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let row = u32::try_from(row).unwrap();
+            app.core
+                .enter(0, Pos::new(row, 0), name, RecalcMode::No)
+                .expect("enters");
+            app.core
+                .enter(0, Pos::new(row, 1), score, RecalcMode::No)
+                .expect("enters");
+        }
+        app.active = Pos::new(2, 1);
+        app.run_command("sort desc");
+        let names: Vec<String> = (0..4)
+            .map(|row| app.core.value_text(0, Pos::new(row, 0)).unwrap())
+            .collect();
+        assert_eq!(names, ["Name", "fig", "kiwi", "pear"], "{}", app.status);
+        assert_eq!(app.rect(), (Pos::new(0, 0), Pos::new(3, 1)));
+        // The sorted table stays selected with the cursor in its first column, so again sorts by name.
+        app.run_command("sort desc");
+        assert_eq!(app.core.value_text(0, Pos::new(1, 0)).unwrap(), "pear");
     }
 
     /// `:insert-rows` makes as many empty rows as the selection spans, above it; `:delete-rows`

@@ -68,6 +68,8 @@ Spreadsheet:
   :fit open  :fit keep    — open every document fitted, on screen only (again: stop), or
                             write the fitted sizes
   :merge  :unmerge        — the selection into one cell, or every merge in it undone
+  :sort  :sort desc       — the selection, or the table around the cursor, by the
+                            cursor's column; a heading row stays put
   :insert-rows  :delete-rows — as many rows as selected, above it or taken away
   :insert-cols  :delete-cols — the same for columns, left of it
   :name <name>  :name!    — define a name over the selection, or drop the one on it
