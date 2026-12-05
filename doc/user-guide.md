@@ -2,7 +2,7 @@
 
 This guide explains how to use grind’s spreadsheet and text document programs. Some features vary by platform; the relevant sections identify those differences.
 
-This guide describes grind 0.5.0.
+This guide describes grind 0.5.1-dev.
 
 # **1. About this guide**
 
