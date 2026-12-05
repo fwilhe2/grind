@@ -273,6 +273,7 @@ impl Delegate {
             | Command::InsertChart(_)
             | Command::PreviewChart
             | Command::Filter
+            | Command::Sort(_)
             | Command::CopyValue
             | Command::CopyStyle
             | Command::PasteStyle

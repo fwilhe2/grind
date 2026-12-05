@@ -68,6 +68,10 @@ pub enum Command {
     /// and `App::delete_rows`.
     InsertRows,
     DeleteRows,
+    /// The selection, or the table around the cursor, ordered by the cursor's column, a heading
+    /// row kept in place — `grind_sheet::nav::sort`.
+    SortAscending,
+    SortDescending,
     /// The column twins of `InsertRows` and `DeleteRows`.
     InsertCols,
     DeleteCols,
@@ -474,6 +478,8 @@ impl Command {
         Command::ExplainFormula,
         Command::ToggleFriendly,
         Command::ToggleFilter,
+        Command::SortAscending,
+        Command::SortDescending,
         Command::FormatTable,
         Command::FormatTableTotals,
         Command::AddRule,
@@ -953,6 +959,14 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::ToggleFilter,
                 label: "&Autofilter\tCtrl+Shift+L",
+            },
+            Item::Verb {
+                command: Command::SortAscending,
+                label: "Sort Ascendin&g",
+            },
+            Item::Verb {
+                command: Command::SortDescending,
+                label: "Sort Des&cending",
             },
             Item::Verb {
                 command: Command::FormatTable,
@@ -1543,6 +1557,8 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::ExplainFormula
         | Command::ToggleFriendly
         | Command::ToggleFilter
+        | Command::SortAscending
+        | Command::SortDescending
         | Command::FormatTable
         | Command::FormatTableTotals
         | Command::AddRule

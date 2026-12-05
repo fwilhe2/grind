@@ -22,7 +22,8 @@ lands, and the release workflow publishes the section as it stands.
 
 - Sort Ascending and Sort Descending order the selected rows, or the table the cursor is in, by
   the cursor's column, keeping a heading row in place: in the cell menu and Find a Command in
-  the GNOME window, `:sort` and `:sort desc` in the terminal.
+  the GNOME window, the palette in the browser, Data ▸ Sort on Windows, Edit ▸ Sort on the Mac,
+  and `:sort` and `:sort desc` in the terminal.
 - `grind sheet sort book.ods A1:D20 C B:desc` sorts a range's rows by one or more of its columns,
   as LibreOffice does: numbers before text before errors, empty cells last, text in the order the
   document's language puts it (in Swedish, å, ä and ö after z), case ignored unless `--case`. A

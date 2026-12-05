@@ -703,8 +703,8 @@ separators · **moving over a filtered-out or manually hidden row**: the arrow k
 step onto a row that has no height, so the selection appears to stick until it passes the
 run (`keymap.rs` is pure and knows nothing about the document, so skipping them means
 handing it the hidden set — worth doing the first time it annoys somebody, not before).
-Sort and print keep their existing not-doing rows and gates, and **find/replace left that
-list** (above); **CSV left that
+Print keeps its not-doing row and gate; **sort left that list** (`doc/sort.md`), and so did
+**find/replace** (above); **CSV left that
 list** and has its own section below. The chart's
 own gaps moved again: creating one from the GUI — now from a dialog built around a live
 preview, which reads the table the way `chart-add --from` does and puts the chart beside it —

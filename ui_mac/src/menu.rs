@@ -199,6 +199,9 @@ pub enum Command {
     FormulaToValue,
     /// An autofilter over the selection, or off again — Edit ▸ Filter (`sheet/filter.rs`).
     Filter,
+    /// The selection, or the table around the cursor, by the cursor's column, descending when
+    /// `true` — Edit ▸ Sort Ascending and Sort Descending (`grind_sheet::nav::sort`).
+    Sort(bool),
     /// A chart of the table the selection is in, beside it — Insert ▸ Chart as the cells want,
     /// Insert ▸ Bar/Line/Pie/Area Chart as that kind (`verbs::insert_chart`'s `kind`).
     InsertChart(Option<ChartKind>),
@@ -421,6 +424,8 @@ impl Command {
             Command::InsertChart(Some(ChartKind::Area)),
             Command::PreviewChart,
             Command::Filter,
+            Command::Sort(false),
+            Command::Sort(true),
             Command::CopyValue,
             Command::CopyStyle,
             Command::PasteStyle,
@@ -589,6 +594,7 @@ impl Command {
             | Command::InsertChart(_)
             | Command::PreviewChart
             | Command::Filter
+            | Command::Sort(_)
             | Command::CopyValue
             | Command::CopyStyle
             | Command::PasteStyle
@@ -1151,6 +1157,8 @@ pub static MENUS: &[Menu] = &[
             command("Go To…", key("l", CMD), Command::GoTo),
             command("Recalculate", key("=", CMD), Command::Recalculate),
             command("Filter", key("f", SHIFT_CMD), Command::Filter),
+            command("Sort Ascending", None, Command::Sort(false)),
+            command("Sort Descending", None, Command::Sort(true)),
             command("Formula to Value", None, Command::FormulaToValue),
             command("Evaluate…", None, Command::Evaluate),
             command("Scratch Calculator…", None, Command::ScratchCalculator),

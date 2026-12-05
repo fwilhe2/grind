@@ -4121,6 +4121,8 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::ExportCsv => export_csv(hwnd),
         Command::Recalculate => recalculate(hwnd),
         Command::ToggleFilter => toggle_filter(hwnd),
+        Command::SortAscending => sort(hwnd, false),
+        Command::SortDescending => sort(hwnd, true),
         Command::FormatTable => format_table(hwnd, None),
         Command::FormatTableTotals => format_table_totals(hwnd),
         Command::AddRule => add_rule(hwnd),
@@ -4345,6 +4347,21 @@ fn merge_cells(hwnd: HWND, merge: bool) {
             }
         };
         state.say(said);
+    });
+    refresh(hwnd);
+}
+
+/// Data ▸ Sort Ascending and Sort Descending — the selection, or the table around the cursor, by
+/// the cursor's column (`grind_sheet::nav::sort`), left selected; a refusal is said.
+fn sort(hwnd: HWND, descending: bool) {
+    with_sheet(hwnd, |state| {
+        match grind_sheet::nav::sort(&state.app, state.sheet, state.selection, descending) {
+            Ok(sorted) => {
+                state.selection = sorted;
+                state.say(None);
+            }
+            Err(error) => state.say(Some(error.to_string())),
+        }
     });
     refresh(hwnd);
 }
@@ -7038,6 +7055,8 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::ExplainFormula
         | Command::ToggleFriendly
         | Command::ToggleFilter
+        | Command::SortAscending
+        | Command::SortDescending
         | Command::FormatTable
         | Command::FormatTableTotals
         | Command::AddRule
@@ -8081,6 +8100,8 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::ExplainFormula
         | Command::ToggleFriendly
         | Command::ToggleFilter
+        | Command::SortAscending
+        | Command::SortDescending
         | Command::FormatTable
         | Command::FormatTableTotals
         | Command::AddRule

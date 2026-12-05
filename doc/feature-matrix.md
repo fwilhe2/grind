@@ -323,6 +323,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | Add / rename / delete a sheet | ● | ● | ● | ● | ● | ● |
 | Insert or delete rows, every reference following (`doc/insert-rows.md`) | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ |
 | Insert or delete columns, the same sideways | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ |
+| Sort a range's rows by a column (`doc/sort.md`) | ● ˢᵒ | ● ˢᵒ | ● ˢᵒ | ● ˢᵒ | ● ˢᵒ | ● ˢᵒ |
 | Rename carries every reference with it | ● | ● | ● | ● | ● | ● |
 | Set a column width or row height | ● | ● | ● | ● ᵖᵃ | ● | ● |
 | Drag a track edge to resize | — | ● | ○ | ● ʷʰ | ● ʷᵈ | ● |
@@ -401,6 +402,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 ʰˢ `grind info` marks a hidden sheet `hidden`. The terminal, the browser and Windows give one a tab while it is the sheet showing, which only going to it by name (`:sheet`, an address) does; Windows' Ctrl+PageDown steps past it.
 
 ᶠᶻ `grind sheet freeze <cell>` sets one (`A1` clears it), and with no cell lists them; `grind info` says how many rows and columns a sheet freezes, and the projection carries them (`frozen-rows=`, `frozen-cols=`). Every window's command is one toggle at the active cell, as LibreOffice's is.
+ˢᵒ `grind sheet sort <range> [<column>[:desc]…] [--header|--no-header] [--case]`, by as many keys as are given; every window has Sort Ascending and Sort Descending by the cursor's column over the selection, or the table around a lone cursor, a heading guessed (`grind_sheet::nav::sort`): the cell menu and the palette in the GNOME window (seen under Xvfb), `:sort` and `:sort desc` in the terminal, two palette rows in the browser (smoke-checked), Data ▸ *Sort Ascending* and *Sort Descending* on Windows (unit-tested and linted, not run under Wine), Edit ▸ *Sort Ascending* and *Sort Descending* on the Mac (type-checked, not run). Text is collated by the document's locale; a merge or a checkbox in the range is refused.
 
 ᶠᵐ Drawn over the scrolled cells inside the grid view and both header bands, and drawn again on every scroll (`grid_view::ScrollWatch`); its frame, the part `--render-to` draws, is tested on Linux, the window around it is not yet seen on a Mac.
 
@@ -656,7 +658,7 @@ Read off the ○ and ◐ cells above, largest first.
 Not a parity problem — a feature line. Each has its row in `doc/not-doing.md` or a gate in a
 shell document, and none is reachable from the CLI either.
 
-**Spreadsheet.** Sort · printing · pivot tables · macros (`doc/not-doing.md` §1:
+**Spreadsheet.** Printing · pivot tables · macros (`doc/not-doing.md` §1:
 the generator is the answer, and `grind build` is the CLI's by R11). Autosave is the macOS
 shell's alone, by platform convention (`doc/not-doing.md` §3).
 

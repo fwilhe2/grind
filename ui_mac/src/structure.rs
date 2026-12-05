@@ -415,6 +415,10 @@ impl Pane {
                 let (start, end) = grind_sheet::nav::target(selection, used);
                 verbs::formulas_to_values(&self.app, sheet, start, end).map(|_| ())
             }
+            Command::Sort(descending) => {
+                grind_sheet::nav::sort(&self.app, sheet, selection, descending)
+                    .map(|sorted| self.select(sorted))
+            }
             Command::Filter => {
                 if self.app.filter(sheet).ok().flatten().is_some() {
                     self.app.set_filter(sheet, None)
