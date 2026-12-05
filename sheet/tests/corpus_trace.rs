@@ -73,9 +73,15 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
 fn children(expr: &Expr) -> Vec<&Expr> {
     match expr {
         Expr::Call { args, .. } => args.iter().collect(),
+        Expr::Array(rows) => rows.iter().flatten().collect(),
         Expr::Prefix(_, inner) | Expr::Postfix(_, inner) | Expr::Paren(inner) => vec![inner],
         Expr::Binary(_, left, right) => vec![left, right],
-        _ => Vec::new(),
+        Expr::Number(_)
+        | Expr::Text(_)
+        | Expr::Error(_)
+        | Expr::Ref(_)
+        | Expr::Name(_)
+        | Expr::Empty => Vec::new(),
     }
 }
 

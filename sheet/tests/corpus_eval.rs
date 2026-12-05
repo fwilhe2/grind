@@ -42,8 +42,9 @@ const CORPUS: &str = "sc/qa/unit/data";
 /// disagreements to 1187. The gap to the total is mostly `missing` —
 /// fixtures for functions outside the Small Group entirely (`FOURIER`, `LINEST`, the whole
 /// `addin` category) — so the number to watch is the scoreboard's `wrong` column, not this
-/// one.
-const FLOOR: usize = 14_500;
+/// one. The functions beyond the Small Group, array formulas, inline arrays and reference lists
+/// took it to 21635 on a 2026-12 checkout; the floor keeps a margin below that.
+const FLOOR: usize = 21_500;
 
 fn corpus_root() -> Option<PathBuf> {
     let root = PathBuf::from(
