@@ -107,6 +107,8 @@ lands, and the release workflow publishes the section as it stands.
 
 - A checkbox in a column to the right of everything else on its sheet, or on a sheet with nothing
   else, can be saved: it used to stop the save with an error.
+- A chart in a `.fods` file LibreOffice wrote, saved by grind as `.ods`, is still there when
+  LibreOffice opens it; it used to be gone.
 - Inside an array formula or SUMPRODUCT, a comparison counts as 1 or 0, as in LibreOffice:
   `{=SUM(A1:A4>2)}` is how many cells are over 2, where it used to be 0.
 - A sum, maximum or count inside SUMPRODUCT, MATCH or another function that works on arrays

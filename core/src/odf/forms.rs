@@ -291,7 +291,17 @@ fn lift_objects(flat: &[u8]) -> Result<(Vec<u8>, Vec<Part>)> {
             ],
         );
         out.extend_from_slice(tag.as_bytes());
-        out.extend_from_slice(b"/>");
+        // What else the object holds stays: a package's object is the same element, empty of
+        // the document.
+        let before = &flat[object.start.end..object.document.start];
+        let after = &flat[object.document.end..object.element.end];
+        if before.trim_ascii().is_empty() && after.trim_ascii().starts_with(b"</") {
+            out.extend_from_slice(b"/>");
+        } else {
+            out.push(b'>');
+            out.extend_from_slice(before);
+            out.extend_from_slice(after);
+        }
         at = object.element.end;
     }
     out.extend_from_slice(&flat[at..]);
@@ -304,6 +314,8 @@ struct Embedded {
     element: std::ops::Range<usize>,
     /// Its start tag.
     start: std::ops::Range<usize>,
+    /// The document in it.
+    document: std::ops::Range<usize>,
 }
 
 /// Every outermost `draw:object` in `flat` whose content is an `office:document`, and those
@@ -319,7 +331,8 @@ fn embedded(flat: &[u8]) -> Result<(Vec<Embedded>, Vec<Part>)> {
     let mut found = Vec::new();
     let mut documents = Vec::new();
     let mut skip_to = 0usize;
-    // A `draw:object` just opened, waiting to see whether its first child is a document.
+    // A `draw:object` just opened, waiting to see whether its first child that is not an empty
+    // element is a document (LibreOffice writes a `loext:p` before it).
     let mut pending: Option<(std::ops::Range<usize>, std::ops::Range<usize>)> = None;
     loop {
         let from = reader.buffer_position() as usize + shift;
@@ -339,20 +352,24 @@ fn embedded(flat: &[u8]) -> Result<(Vec<Embedded>, Vec<Part>)> {
                 let (ns, local) = reader.resolver().resolve_element(e.name());
                 let bound =
                     |uri: &str| matches!(ns, ResolveResult::Bound(ref n) if n.as_ref() == uri);
-                if let Some((object, element)) = pending.take()
+                let waiting = pending.take();
+                if let Some((object, element)) = waiting.clone()
                     && bound(OFFICE)
                     && local.as_ref() == "document"
                     && let Some(document) = super::xml::element_extent(flat, span.clone())
                 {
                     documents.push((
                         format!("Object {}", documents.len() + 1),
-                        declared_on(&flat[document], &declarations),
+                        declared_on(&flat[document.clone()], &declarations),
                     ));
                     skip_to = element.end;
                     found.push(Embedded {
                         element,
                         start: object,
+                        document,
                     });
+                } else if waiting.is_some() && matches!(event, Event::Empty(_)) {
+                    pending = waiting;
                 } else if matches!(event, Event::Start(_))
                     && bound(super::names::DRAW)
                     && local.as_ref() == "object"

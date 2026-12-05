@@ -53,7 +53,11 @@ sub-document in the package form**, `Object N/content.xml` rooted at
 schema's `xlink:type="simple"` (rng:1621-1640) and declared in the manifest by a directory
 entry carrying the chart's media type (`grind_core::odf::package::SubDocument`). No
 `ObjectReplacements/` preview is written — LibreOffice regenerates one, and nothing here reads
-it. Loop C now checks every chart in both forms, which is how this was found.
+it. Loop C now checks every chart in both forms, which is how this was found. LibreOffice puts
+an empty `loext:p` in the `draw:object` before the inline document, and leaves it as the
+object's only child in a package (`sheet/tests/data/samples/spreadsheet.fods` and `.ods`, the
+second its conversion of the first); a conversion between the forms keeps it and moves the
+document past it (`grind_core::odf::forms`).
 
 ### Anchored to a cell
 

@@ -112,6 +112,35 @@ fn a_flat_document_becomes_a_package_and_comes_back_with_every_element() {
     );
 }
 
+/// LibreOffice writes an empty `loext:p` before an embedded document, in both forms; the
+/// document still moves into its own directory, and the `loext:p` stays.
+#[test]
+fn an_embedded_document_after_an_empty_element_is_lifted_too() {
+    let original = String::from_utf8(flat())
+        .unwrap()
+        .replacen(
+            "<office:document ",
+            "<office:document xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" ",
+            1,
+        )
+        .replace("<draw:object>", "<draw:object><loext:p/>")
+        .into_bytes();
+    let package = convert(&original, Form::Package).expect("converts");
+    assert!(package::part(&package, "Object 1/content.xml").is_some());
+    let content = String::from_utf8(package::content_xml(&package).unwrap()).unwrap();
+    assert!(
+        content.contains("xlink:actuate=\"onLoad\"><loext:p/></draw:object>"),
+        "{content}"
+    );
+    let back = convert(&package, Form::Flat).expect("converts back");
+    assert_eq!(
+        envelope::document_vocabulary(&back),
+        envelope::document_vocabulary(&original),
+        "{}",
+        String::from_utf8_lossy(&back)
+    );
+}
+
 #[test]
 fn a_picture_in_a_package_is_inlined_into_the_flat_file() {
     let picture = b"\x89PNG not really";
