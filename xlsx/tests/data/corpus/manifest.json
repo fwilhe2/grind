@@ -1,7 +1,7 @@
 {
   "generator": "ooxmlgen 0.2.0",
   "schema": "https://github.com/fwilhe2/ooxmlgen \u2014 corpus manifest v1",
-  "generated": "2026-12-05T10:56:29Z",
+  "generated": "2026-12-05T14:24:54Z",
   "fixtures": [
     {
       "file": "document/autofilter.xlsx",
@@ -12202,17 +12202,133 @@
               "t": "s",
               "raw": "98",
               "kind": "Text",
-              "value": "SUMPRODUCT"
+              "value": "COM.MICROSOFT.AGGREGATE"
             },
             {
               "ref": "B12",
               "t": "s",
               "raw": "99",
               "kind": "Text",
-              "value": "=SUMPRODUCT(Order!B2:B6,Order!C2:C6)"
+              "value": "=_xlfn.AGGREGATE(9,5,Receipts!C2:C9)"
             },
             {
               "ref": "C12",
+              "raw": "287.1",
+              "kind": "Number",
+              "value": "287.1",
+              "excel": "_xlfn.AGGREGATE(9,5,Receipts!C2:C9)",
+              "formula": "COM.MICROSOFT.AGGREGATE(9;5;[Receipts.C2:.C9])"
+            },
+            {
+              "ref": "D12",
+              "t": "s",
+              "raw": "100",
+              "kind": "Text",
+              "value": "Excel\u0027s AGGREGATE: the receipts showing, leaving out the one hidden by hand too"
+            },
+            {
+              "ref": "A13",
+              "t": "s",
+              "raw": "98",
+              "kind": "Text",
+              "value": "COM.MICROSOFT.AGGREGATE"
+            },
+            {
+              "ref": "B13",
+              "t": "s",
+              "raw": "101",
+              "kind": "Text",
+              "value": "=_xlfn.AGGREGATE(9,4,Receipts!C2:C9)"
+            },
+            {
+              "ref": "C13",
+              "raw": "333.45",
+              "kind": "Number",
+              "value": "333.45",
+              "excel": "_xlfn.AGGREGATE(9,4,Receipts!C2:C9)",
+              "formula": "COM.MICROSOFT.AGGREGATE(9;4;[Receipts.C2:.C9])"
+            },
+            {
+              "ref": "D13",
+              "t": "s",
+              "raw": "102",
+              "kind": "Text",
+              "value": "Every receipt, hidden or not"
+            },
+            {
+              "ref": "A14",
+              "t": "s",
+              "raw": "98",
+              "kind": "Text",
+              "value": "COM.MICROSOFT.AGGREGATE"
+            },
+            {
+              "ref": "B14",
+              "t": "s",
+              "raw": "103",
+              "kind": "Text",
+              "value": "=_xlfn.AGGREGATE(14,5,Receipts!C2:C9,1)"
+            },
+            {
+              "ref": "C14",
+              "raw": "102.15",
+              "kind": "Number",
+              "value": "102.15",
+              "excel": "_xlfn.AGGREGATE(14,5,Receipts!C2:C9,1)",
+              "formula": "COM.MICROSOFT.AGGREGATE(14;5;[Receipts.C2:.C9];1)"
+            },
+            {
+              "ref": "D14",
+              "t": "s",
+              "raw": "104",
+              "kind": "Text",
+              "value": "The largest receipt showing"
+            },
+            {
+              "ref": "A15",
+              "t": "s",
+              "raw": "98",
+              "kind": "Text",
+              "value": "COM.MICROSOFT.AGGREGATE"
+            },
+            {
+              "ref": "B15",
+              "t": "s",
+              "raw": "105",
+              "kind": "Text",
+              "value": "=_xlfn.AGGREGATE(15,6,Receipts!C2:C9/(Receipts!B2:B9=\u0022Market Hall\u0022),1)"
+            },
+            {
+              "ref": "C15",
+              "raw": "74.95",
+              "kind": "Number",
+              "value": "74.95",
+              "excel": "_xlfn.AGGREGATE(15,6,Receipts!C2:C9/(Receipts!B2:B9=\u0022Market Hall\u0022),1)",
+              "formula": "COM.MICROSOFT.AGGREGATE(15;6;[Receipts.C2:.C9]/([Receipts.B2:.B9]=\u0022Market Hall\u0022);1)"
+            },
+            {
+              "ref": "D15",
+              "t": "s",
+              "raw": "106",
+              "kind": "Text",
+              "value": "The smallest Market Hall receipt: the others divide by zero and are skipped"
+            },
+            {
+              "ref": "A16",
+              "t": "s",
+              "raw": "107",
+              "kind": "Text",
+              "value": "SUMPRODUCT"
+            },
+            {
+              "ref": "B16",
+              "t": "s",
+              "raw": "108",
+              "kind": "Text",
+              "value": "=SUMPRODUCT(Order!B2:B6,Order!C2:C6)"
+            },
+            {
+              "ref": "C16",
               "raw": "148.5",
               "kind": "Number",
               "value": "148.5",
@@ -12220,28 +12336,28 @@
               "formula": "SUMPRODUCT([Order.B2:.B6];[Order.C2:.C6])"
             },
             {
-              "ref": "D12",
+              "ref": "D16",
               "t": "s",
-              "raw": "100",
+              "raw": "109",
               "kind": "Text",
               "value": "The order\u0027s total: each quantity times its price"
             },
             {
-              "ref": "A13",
+              "ref": "A17",
               "t": "s",
-              "raw": "98",
+              "raw": "107",
               "kind": "Text",
               "value": "SUMPRODUCT"
             },
             {
-              "ref": "B13",
+              "ref": "B17",
               "t": "s",
-              "raw": "101",
+              "raw": "110",
               "kind": "Text",
               "value": "=SUMPRODUCT((Ledger!B2:B14=\u0022Groceries\u0022)*(Ledger!E2:E14=\u0022Card\u0022),Ledger!D2:D14)"
             },
             {
-              "ref": "C13",
+              "ref": "C17",
               "raw": "-263.5",
               "kind": "Number",
               "value": "-263.5",
@@ -12249,28 +12365,28 @@
               "formula": "SUMPRODUCT(([Ledger.B2:.B14]=\u0022Groceries\u0022)*([Ledger.E2:.E14]=\u0022Card\u0022);[Ledger.D2:.D14])"
             },
             {
-              "ref": "D13",
+              "ref": "D17",
               "t": "s",
-              "raw": "102",
+              "raw": "111",
               "kind": "Text",
               "value": "Groceries by card, as it was written before SUMIFS"
             },
             {
-              "ref": "A14",
+              "ref": "A18",
               "t": "s",
-              "raw": "103",
+              "raw": "112",
               "kind": "Text",
               "value": "PRODUCT"
             },
             {
-              "ref": "B14",
+              "ref": "B18",
               "t": "s",
-              "raw": "104",
+              "raw": "113",
               "kind": "Text",
               "value": "=PRODUCT(Garden!B3,Garden!B4)"
             },
             {
-              "ref": "C14",
+              "ref": "C18",
               "raw": "20",
               "kind": "Number",
               "value": "20",
@@ -12278,28 +12394,28 @@
               "formula": "PRODUCT([Garden.B3];[Garden.B4])"
             },
             {
-              "ref": "D14",
+              "ref": "D18",
               "t": "s",
-              "raw": "105",
+              "raw": "114",
               "kind": "Text",
               "value": "Area of the fence, to buy stain for"
             },
             {
-              "ref": "A15",
+              "ref": "A19",
               "t": "s",
-              "raw": "106",
+              "raw": "115",
               "kind": "Text",
               "value": "ABS"
             },
             {
-              "ref": "B15",
+              "ref": "B19",
               "t": "s",
-              "raw": "107",
+              "raw": "116",
               "kind": "Text",
               "value": "=ABS(SUMIF(Ledger!D2:D14,\u0022\u003C0\u0022))"
             },
             {
-              "ref": "C15",
+              "ref": "C19",
               "raw": "2158.15",
               "kind": "Number",
               "value": "2158.15",
@@ -12307,28 +12423,28 @@
               "formula": "ABS(SUMIF([Ledger.D2:.D14];\u0022\u003C0\u0022))"
             },
             {
-              "ref": "D15",
+              "ref": "D19",
               "t": "s",
-              "raw": "108",
+              "raw": "117",
               "kind": "Text",
               "value": "Total spending, as a positive figure"
             },
             {
-              "ref": "A16",
+              "ref": "A20",
               "t": "s",
-              "raw": "109",
+              "raw": "118",
               "kind": "Text",
               "value": "SIGN"
             },
             {
-              "ref": "B16",
+              "ref": "B20",
               "t": "s",
-              "raw": "110",
+              "raw": "119",
               "kind": "Text",
               "value": "=SIGN(SUM(Ledger!D2:D14))"
             },
             {
-              "ref": "C16",
+              "ref": "C20",
               "raw": "1",
               "kind": "Number",
               "value": "1",
@@ -12336,28 +12452,28 @@
               "formula": "SIGN(SUM([Ledger.D2:.D14]))"
             },
             {
-              "ref": "D16",
+              "ref": "D20",
               "t": "s",
-              "raw": "111",
+              "raw": "120",
               "kind": "Text",
               "value": "1 if the month ended in surplus, -1 in deficit"
             },
             {
-              "ref": "A17",
+              "ref": "A21",
               "t": "s",
-              "raw": "112",
+              "raw": "121",
               "kind": "Text",
               "value": "QUOTIENT"
             },
             {
-              "ref": "B17",
+              "ref": "B21",
               "t": "s",
-              "raw": "113",
+              "raw": "122",
               "kind": "Text",
               "value": "=QUOTIENT(Garden!B12,Garden!B11)"
             },
             {
-              "ref": "C17",
+              "ref": "C21",
               "raw": "10",
               "kind": "Number",
               "value": "10",
@@ -12365,28 +12481,28 @@
               "formula": "QUOTIENT([Garden.B12];[Garden.B11])"
             },
             {
-              "ref": "D17",
+              "ref": "D21",
               "t": "s",
-              "raw": "114",
+              "raw": "123",
               "kind": "Text",
               "value": "Full boxes of tiles"
             },
             {
-              "ref": "A18",
+              "ref": "A22",
               "t": "s",
-              "raw": "115",
+              "raw": "124",
               "kind": "Text",
               "value": "MOD"
             },
             {
-              "ref": "B18",
+              "ref": "B22",
               "t": "s",
-              "raw": "116",
+              "raw": "125",
               "kind": "Text",
               "value": "=MOD(Garden!B12,Garden!B11)"
             },
             {
-              "ref": "C18",
+              "ref": "C22",
               "raw": "10",
               "kind": "Number",
               "value": "10",
@@ -12394,28 +12510,28 @@
               "formula": "MOD([Garden.B12];[Garden.B11])"
             },
             {
-              "ref": "D18",
+              "ref": "D22",
               "t": "s",
-              "raw": "117",
+              "raw": "126",
               "kind": "Text",
               "value": "Tiles needed beyond the full boxes"
             },
             {
-              "ref": "A19",
+              "ref": "A23",
               "t": "s",
-              "raw": "118",
+              "raw": "127",
               "kind": "Text",
               "value": "POWER"
             },
             {
-              "ref": "B19",
+              "ref": "B23",
               "t": "s",
-              "raw": "119",
+              "raw": "128",
               "kind": "Text",
               "value": "=Garden!B13*POWER(1\u002BGarden!B14,6)"
             },
             {
-              "ref": "C19",
+              "ref": "C23",
               "raw": "78.95290740736",
               "kind": "Number",
               "value": "78.95290740736",
@@ -12423,28 +12539,28 @@
               "formula": "[Garden.B13]*POWER(1\u002B[Garden.B14];6)"
             },
             {
-              "ref": "D19",
+              "ref": "D23",
               "t": "s",
-              "raw": "120",
+              "raw": "129",
               "kind": "Text",
               "value": "Plants after six months of 12% monthly growth"
             },
             {
-              "ref": "A20",
+              "ref": "A24",
               "t": "s",
-              "raw": "121",
+              "raw": "130",
               "kind": "Text",
               "value": "SQRT"
             },
             {
-              "ref": "B20",
+              "ref": "B24",
               "t": "s",
-              "raw": "122",
+              "raw": "131",
               "kind": "Text",
               "value": "=SQRT(Garden!B5^2\u002BGarden!B6^2)"
             },
             {
-              "ref": "C20",
+              "ref": "C24",
               "raw": "5.41871756045653",
               "kind": "Number",
               "value": "5.41871756045653",
@@ -12452,28 +12568,28 @@
               "formula": "SQRT([Garden.B5]^2\u002B[Garden.B6]^2)"
             },
             {
-              "ref": "D20",
+              "ref": "D24",
               "t": "s",
-              "raw": "123",
+              "raw": "132",
               "kind": "Text",
               "value": "Length of the ramp\u0027s surface"
             },
             {
-              "ref": "A21",
+              "ref": "A25",
               "t": "s",
-              "raw": "124",
+              "raw": "133",
               "kind": "Text",
               "value": "EXP"
             },
             {
-              "ref": "B21",
+              "ref": "B25",
               "t": "s",
-              "raw": "125",
+              "raw": "134",
               "kind": "Text",
               "value": "=Garden!B13*EXP(Garden!B14*6)"
             },
             {
-              "ref": "C21",
+              "ref": "C25",
               "raw": "82.1773284257555",
               "kind": "Number",
               "value": "82.1773284257555",
@@ -12481,28 +12597,28 @@
               "formula": "[Garden.B13]*EXP([Garden.B14]*6)"
             },
             {
-              "ref": "D21",
+              "ref": "D25",
               "t": "s",
-              "raw": "126",
+              "raw": "135",
               "kind": "Text",
               "value": "The same growth, compounded continuously"
             },
             {
-              "ref": "A22",
+              "ref": "A26",
               "t": "s",
-              "raw": "127",
+              "raw": "136",
               "kind": "Text",
               "value": "LN"
             },
             {
-              "ref": "B22",
+              "ref": "B26",
               "t": "s",
-              "raw": "128",
+              "raw": "137",
               "kind": "Text",
               "value": "=LN(2)/Garden!B14"
             },
             {
-              "ref": "C22",
+              "ref": "C26",
               "raw": "5.77622650466621",
               "kind": "Number",
               "value": "5.77622650466621",
@@ -12510,28 +12626,28 @@
               "formula": "LN(2)/[Garden.B14]"
             },
             {
-              "ref": "D22",
+              "ref": "D26",
               "t": "s",
-              "raw": "129",
+              "raw": "138",
               "kind": "Text",
               "value": "Months to double, growing continuously"
             },
             {
-              "ref": "A23",
+              "ref": "A27",
               "t": "s",
-              "raw": "130",
+              "raw": "139",
               "kind": "Text",
               "value": "LOG"
             },
             {
-              "ref": "B23",
+              "ref": "B27",
               "t": "s",
-              "raw": "131",
+              "raw": "140",
               "kind": "Text",
               "value": "=LOG(2,1\u002BGarden!B14)"
             },
             {
-              "ref": "C23",
+              "ref": "C27",
               "raw": "6.1162553741997",
               "kind": "Number",
               "value": "6.1162553741997",
@@ -12539,28 +12655,28 @@
               "formula": "LOG(2;1\u002B[Garden.B14])"
             },
             {
-              "ref": "D23",
+              "ref": "D27",
               "t": "s",
-              "raw": "132",
+              "raw": "141",
               "kind": "Text",
               "value": "Months to double, growing once a month"
             },
             {
-              "ref": "A24",
+              "ref": "A28",
               "t": "s",
-              "raw": "133",
+              "raw": "142",
               "kind": "Text",
               "value": "LOG10"
             },
             {
-              "ref": "B24",
+              "ref": "B28",
               "t": "s",
-              "raw": "134",
+              "raw": "143",
               "kind": "Text",
               "value": "=-LOG10(Garden!B15)"
             },
             {
-              "ref": "C24",
+              "ref": "C28",
               "raw": "6.49485002168009",
               "kind": "Number",
               "value": "6.49485002168009",
@@ -12568,28 +12684,28 @@
               "formula": "-LOG10([Garden.B15])"
             },
             {
-              "ref": "D24",
+              "ref": "D28",
               "t": "s",
-              "raw": "135",
+              "raw": "144",
               "kind": "Text",
               "value": "The soil\u0027s pH"
             },
             {
-              "ref": "A25",
+              "ref": "A29",
               "t": "s",
-              "raw": "136",
+              "raw": "145",
               "kind": "Text",
               "value": "FACT"
             },
             {
-              "ref": "B25",
+              "ref": "B29",
               "t": "s",
-              "raw": "137",
+              "raw": "146",
               "kind": "Text",
               "value": "=FACT(Garden!B9)"
             },
             {
-              "ref": "C25",
+              "ref": "C29",
               "raw": "720",
               "kind": "Number",
               "value": "720",
@@ -12597,28 +12713,28 @@
               "formula": "FACT([Garden.B9])"
             },
             {
-              "ref": "D25",
+              "ref": "D29",
               "t": "s",
-              "raw": "138",
+              "raw": "147",
               "kind": "Text",
               "value": "Orders in which six varieties can be planted along the border"
             },
             {
-              "ref": "A26",
+              "ref": "A30",
               "t": "s",
-              "raw": "139",
+              "raw": "148",
               "kind": "Text",
               "value": "EVEN"
             },
             {
-              "ref": "B26",
+              "ref": "B30",
               "t": "s",
-              "raw": "140",
+              "raw": "149",
               "kind": "Text",
               "value": "=EVEN(Garden!B10)"
             },
             {
-              "ref": "C26",
+              "ref": "C30",
               "raw": "48",
               "kind": "Number",
               "value": "48",
@@ -12626,28 +12742,28 @@
               "formula": "EVEN([Garden.B10])"
             },
             {
-              "ref": "D26",
+              "ref": "D30",
               "t": "s",
-              "raw": "141",
+              "raw": "150",
               "kind": "Text",
               "value": "Paving slabs to order when they come in pairs"
             },
             {
-              "ref": "A27",
+              "ref": "A31",
               "t": "s",
-              "raw": "142",
+              "raw": "151",
               "kind": "Text",
               "value": "ODD"
             },
             {
-              "ref": "B27",
+              "ref": "B31",
               "t": "s",
-              "raw": "143",
+              "raw": "152",
               "kind": "Text",
               "value": "=ODD(Garden!B3/2)"
             },
             {
-              "ref": "C27",
+              "ref": "C31",
               "raw": "7",
               "kind": "Number",
               "value": "7",
@@ -12655,28 +12771,28 @@
               "formula": "ODD([Garden.B3]/2)"
             },
             {
-              "ref": "D27",
+              "ref": "D31",
               "t": "s",
-              "raw": "144",
+              "raw": "153",
               "kind": "Text",
               "value": "Fence posts, two metres apart, an odd count so the gate is central"
             },
             {
-              "ref": "A28",
+              "ref": "A32",
               "t": "s",
-              "raw": "145",
+              "raw": "154",
               "kind": "Text",
               "value": "PI"
             },
             {
-              "ref": "B28",
+              "ref": "B32",
               "t": "s",
-              "raw": "146",
+              "raw": "155",
               "kind": "Text",
               "value": "=PI()*Garden!B2^2"
             },
             {
-              "ref": "C28",
+              "ref": "C32",
               "raw": "10.1787601976309",
               "kind": "Number",
               "value": "10.1787601976309",
@@ -12684,28 +12800,28 @@
               "formula": "PI()*[Garden.B2]^2"
             },
             {
-              "ref": "D28",
+              "ref": "D32",
               "t": "s",
-              "raw": "147",
+              "raw": "156",
               "kind": "Text",
               "value": "Area of the round flowerbed"
             },
             {
-              "ref": "A29",
+              "ref": "A33",
               "t": "s",
-              "raw": "148",
+              "raw": "157",
               "kind": "Text",
               "value": "RADIANS"
             },
             {
-              "ref": "B29",
+              "ref": "B33",
               "t": "s",
-              "raw": "149",
+              "raw": "158",
               "kind": "Text",
               "value": "=RADIANS(Garden!B7)"
             },
             {
-              "ref": "C29",
+              "ref": "C33",
               "raw": "0.610865238198015",
               "kind": "Number",
               "value": "0.610865238198015",
@@ -12713,28 +12829,28 @@
               "formula": "RADIANS([Garden.B7])"
             },
             {
-              "ref": "D29",
+              "ref": "D33",
               "t": "s",
-              "raw": "150",
+              "raw": "159",
               "kind": "Text",
               "value": "The roof pitch in radians"
             },
             {
-              "ref": "A30",
+              "ref": "A34",
               "t": "s",
-              "raw": "151",
+              "raw": "160",
               "kind": "Text",
               "value": "SIN"
             },
             {
-              "ref": "B30",
+              "ref": "B34",
               "t": "s",
-              "raw": "152",
+              "raw": "161",
               "kind": "Text",
               "value": "=Garden!B8*SIN(RADIANS(Garden!B7))"
             },
             {
-              "ref": "C30",
+              "ref": "C34",
               "raw": "2.40902103267439",
               "kind": "Number",
               "value": "2.40902103267439",
@@ -12742,28 +12858,28 @@
               "formula": "[Garden.B8]*SIN(RADIANS([Garden.B7]))"
             },
             {
-              "ref": "D30",
+              "ref": "D34",
               "t": "s",
-              "raw": "153",
+              "raw": "162",
               "kind": "Text",
               "value": "Height a rafter rises"
             },
             {
-              "ref": "A31",
+              "ref": "A35",
               "t": "s",
-              "raw": "154",
+              "raw": "163",
               "kind": "Text",
               "value": "COS"
             },
             {
-              "ref": "B31",
+              "ref": "B35",
               "t": "s",
-              "raw": "155",
+              "raw": "164",
               "kind": "Text",
               "value": "=Garden!B8*COS(RADIANS(Garden!B7))"
             },
             {
-              "ref": "C31",
+              "ref": "C35",
               "raw": "3.44043858601377",
               "kind": "Number",
               "value": "3.44043858601377",
@@ -12771,28 +12887,28 @@
               "formula": "[Garden.B8]*COS(RADIANS([Garden.B7]))"
             },
             {
-              "ref": "D31",
+              "ref": "D35",
               "t": "s",
-              "raw": "156",
+              "raw": "165",
               "kind": "Text",
               "value": "Width a rafter spans"
             },
             {
-              "ref": "A32",
+              "ref": "A36",
               "t": "s",
-              "raw": "157",
+              "raw": "166",
               "kind": "Text",
               "value": "TAN"
             },
             {
-              "ref": "B32",
+              "ref": "B36",
               "t": "s",
-              "raw": "158",
+              "raw": "167",
               "kind": "Text",
               "value": "=TAN(RADIANS(Garden!B7))"
             },
             {
-              "ref": "C32",
+              "ref": "C36",
               "raw": "0.70020753820971",
               "kind": "Number",
               "value": "0.70020753820971",
@@ -12800,28 +12916,28 @@
               "formula": "TAN(RADIANS([Garden.B7]))"
             },
             {
-              "ref": "D32",
+              "ref": "D36",
               "t": "s",
-              "raw": "159",
+              "raw": "168",
               "kind": "Text",
               "value": "Rise of the roof per metre of run"
             },
             {
-              "ref": "A33",
+              "ref": "A37",
               "t": "s",
-              "raw": "160",
+              "raw": "169",
               "kind": "Text",
               "value": "ATAN"
             },
             {
-              "ref": "B33",
+              "ref": "B37",
               "t": "s",
-              "raw": "161",
+              "raw": "170",
               "kind": "Text",
               "value": "=ATAN(Garden!B5/Garden!B6)"
             },
             {
-              "ref": "C33",
+              "ref": "C37",
               "raw": "0.0831412318884412",
               "kind": "Number",
               "value": "0.0831412318884412",
@@ -12829,28 +12945,28 @@
               "formula": "ATAN([Garden.B5]/[Garden.B6])"
             },
             {
-              "ref": "D33",
+              "ref": "D37",
               "t": "s",
-              "raw": "162",
+              "raw": "171",
               "kind": "Text",
               "value": "The ramp\u0027s slope, in radians"
             },
             {
-              "ref": "A34",
+              "ref": "A38",
               "t": "s",
-              "raw": "163",
+              "raw": "172",
               "kind": "Text",
               "value": "DEGREES"
             },
             {
-              "ref": "B34",
+              "ref": "B38",
               "t": "s",
-              "raw": "164",
+              "raw": "173",
               "kind": "Text",
               "value": "=DEGREES(ATAN(Garden!B5/Garden!B6))"
             },
             {
-              "ref": "C34",
+              "ref": "C38",
               "raw": "4.76364169072618",
               "kind": "Number",
               "value": "4.76364169072618",
@@ -12858,28 +12974,28 @@
               "formula": "DEGREES(ATAN([Garden.B5]/[Garden.B6]))"
             },
             {
-              "ref": "D34",
+              "ref": "D38",
               "t": "s",
-              "raw": "165",
+              "raw": "174",
               "kind": "Text",
               "value": "The ramp\u0027s slope, in degrees"
             },
             {
-              "ref": "A35",
+              "ref": "A39",
               "t": "s",
-              "raw": "166",
+              "raw": "175",
               "kind": "Text",
               "value": "ASIN"
             },
             {
-              "ref": "B35",
+              "ref": "B39",
               "t": "s",
-              "raw": "167",
+              "raw": "176",
               "kind": "Text",
               "value": "=DEGREES(ASIN(Garden!B5/SQRT(Garden!B5^2\u002BGarden!B6^2)))"
             },
             {
-              "ref": "C35",
+              "ref": "C39",
               "raw": "4.76364169072618",
               "kind": "Number",
               "value": "4.76364169072618",
@@ -12887,28 +13003,28 @@
               "formula": "DEGREES(ASIN([Garden.B5]/SQRT([Garden.B5]^2\u002B[Garden.B6]^2)))"
             },
             {
-              "ref": "D35",
+              "ref": "D39",
               "t": "s",
-              "raw": "168",
+              "raw": "177",
               "kind": "Text",
               "value": "The same slope, from the rise and the surface length"
             },
             {
-              "ref": "A36",
+              "ref": "A40",
               "t": "s",
-              "raw": "169",
+              "raw": "178",
               "kind": "Text",
               "value": "ACOS"
             },
             {
-              "ref": "B36",
+              "ref": "B40",
               "t": "s",
-              "raw": "170",
+              "raw": "179",
               "kind": "Text",
               "value": "=DEGREES(ACOS(Garden!B6/SQRT(Garden!B5^2\u002BGarden!B6^2)))"
             },
             {
-              "ref": "C36",
+              "ref": "C40",
               "raw": "4.76364169072622",
               "kind": "Number",
               "value": "4.76364169072622",
@@ -12916,28 +13032,28 @@
               "formula": "DEGREES(ACOS([Garden.B6]/SQRT([Garden.B5]^2\u002B[Garden.B6]^2)))"
             },
             {
-              "ref": "D36",
+              "ref": "D40",
               "t": "s",
-              "raw": "171",
+              "raw": "180",
               "kind": "Text",
               "value": "The same slope, from the run and the surface length"
             },
             {
-              "ref": "A37",
+              "ref": "A41",
               "t": "s",
-              "raw": "172",
+              "raw": "181",
               "kind": "Text",
               "value": "ATAN2"
             },
             {
-              "ref": "B37",
+              "ref": "B41",
               "t": "s",
-              "raw": "173",
+              "raw": "182",
               "kind": "Text",
               "value": "=DEGREES(ATAN2(Garden!B16,Garden!B17))"
             },
             {
-              "ref": "C37",
+              "ref": "C41",
               "raw": "36.869897645844",
               "kind": "Number",
               "value": "36.869897645844",
@@ -12945,28 +13061,28 @@
               "formula": "DEGREES(ATAN2([Garden.B16];[Garden.B17]))"
             },
             {
-              "ref": "D37",
+              "ref": "D41",
               "t": "s",
-              "raw": "174",
+              "raw": "183",
               "kind": "Text",
               "value": "Bearing of the shed above due east \u2014 ATAN2 takes x first"
             },
             {
-              "ref": "A38",
+              "ref": "A42",
               "t": "s",
-              "raw": "175",
+              "raw": "184",
               "kind": "Text",
               "value": "SUMSQ"
             },
             {
-              "ref": "B38",
+              "ref": "B42",
               "t": "s",
-              "raw": "176",
+              "raw": "185",
               "kind": "Text",
               "value": "=SUMSQ(3,4)"
             },
             {
-              "ref": "C38",
+              "ref": "C42",
               "raw": "25",
               "kind": "Number",
               "value": "25",
@@ -12974,28 +13090,28 @@
               "formula": "SUMSQ(3;4)"
             },
             {
-              "ref": "D38",
+              "ref": "D42",
               "t": "s",
-              "raw": "177",
+              "raw": "186",
               "kind": "Text",
               "value": "The squares of three and four, added"
             },
             {
-              "ref": "A39",
+              "ref": "A43",
               "t": "s",
-              "raw": "178",
+              "raw": "187",
               "kind": "Text",
               "value": "COMBIN"
             },
             {
-              "ref": "B39",
+              "ref": "B43",
               "t": "s",
-              "raw": "179",
+              "raw": "188",
               "kind": "Text",
               "value": "=COMBIN(6,2)"
             },
             {
-              "ref": "C39",
+              "ref": "C43",
               "raw": "15",
               "kind": "Number",
               "value": "15",
@@ -13003,28 +13119,28 @@
               "formula": "COMBIN(6;2)"
             },
             {
-              "ref": "D39",
+              "ref": "D43",
               "t": "s",
-              "raw": "180",
+              "raw": "189",
               "kind": "Text",
               "value": "Pairs of plants from six seedlings"
             },
             {
-              "ref": "A40",
+              "ref": "A44",
               "t": "s",
-              "raw": "181",
+              "raw": "190",
               "kind": "Text",
               "value": "ROMAN"
             },
             {
-              "ref": "B40",
+              "ref": "B44",
               "t": "s",
-              "raw": "182",
+              "raw": "191",
               "kind": "Text",
               "value": "=ROMAN(YEAR(Ledger!A2))"
             },
             {
-              "ref": "C40",
+              "ref": "C44",
               "t": "str",
               "raw": "MMXXVI",
               "kind": "Text",
@@ -13033,28 +13149,28 @@
               "formula": "ROMAN(YEAR([Ledger.A2]))"
             },
             {
-              "ref": "D40",
+              "ref": "D44",
               "t": "s",
-              "raw": "183",
+              "raw": "192",
               "kind": "Text",
               "value": "The budget\u0027s year in Roman numerals"
             },
             {
-              "ref": "A41",
+              "ref": "A45",
               "t": "s",
-              "raw": "181",
+              "raw": "190",
               "kind": "Text",
               "value": "ROMAN"
             },
             {
-              "ref": "B41",
+              "ref": "B45",
               "t": "s",
-              "raw": "184",
+              "raw": "193",
               "kind": "Text",
               "value": "=ROMAN(1999,4)"
             },
             {
-              "ref": "C41",
+              "ref": "C45",
               "t": "str",
               "raw": "MIM",
               "kind": "Text",
@@ -13063,28 +13179,28 @@
               "formula": "ROMAN(1999;4)"
             },
             {
-              "ref": "D41",
+              "ref": "D45",
               "t": "s",
-              "raw": "185",
+              "raw": "194",
               "kind": "Text",
               "value": "1999, in the fewest numerals"
             },
             {
-              "ref": "A42",
+              "ref": "A46",
               "t": "s",
-              "raw": "186",
+              "raw": "195",
               "kind": "Text",
               "value": "BASE"
             },
             {
-              "ref": "B42",
+              "ref": "B46",
               "t": "s",
-              "raw": "187",
+              "raw": "196",
               "kind": "Text",
               "value": "=BASE(255,16)"
             },
             {
-              "ref": "C42",
+              "ref": "C46",
               "t": "str",
               "raw": "FF",
               "kind": "Text",
@@ -13093,28 +13209,28 @@
               "formula": "BASE(255;16)"
             },
             {
-              "ref": "D42",
+              "ref": "D46",
               "t": "s",
-              "raw": "188",
+              "raw": "197",
               "kind": "Text",
               "value": "255 in hexadecimal"
             },
             {
-              "ref": "A43",
+              "ref": "A47",
               "t": "s",
-              "raw": "189",
+              "raw": "198",
               "kind": "Text",
               "value": "DECIMAL"
             },
             {
-              "ref": "B43",
+              "ref": "B47",
               "t": "s",
-              "raw": "190",
+              "raw": "199",
               "kind": "Text",
               "value": "=DECIMAL(\u0022FF\u0022,16)"
             },
             {
-              "ref": "C43",
+              "ref": "C47",
               "raw": "255",
               "kind": "Number",
               "value": "255",
@@ -13122,28 +13238,28 @@
               "formula": "DECIMAL(\u0022FF\u0022;16)"
             },
             {
-              "ref": "D43",
+              "ref": "D47",
               "t": "s",
-              "raw": "191",
+              "raw": "200",
               "kind": "Text",
               "value": "\u2026and back"
             },
             {
-              "ref": "A44",
+              "ref": "A48",
               "t": "s",
-              "raw": "192",
+              "raw": "201",
               "kind": "Text",
               "value": "DEC2HEX"
             },
             {
-              "ref": "B44",
+              "ref": "B48",
               "t": "s",
-              "raw": "193",
+              "raw": "202",
               "kind": "Text",
               "value": "=DEC2HEX(255,4)"
             },
             {
-              "ref": "C44",
+              "ref": "C48",
               "t": "str",
               "raw": "00FF",
               "kind": "Text",
@@ -13152,28 +13268,28 @@
               "formula": "DEC2HEX(255;4)"
             },
             {
-              "ref": "D44",
+              "ref": "D48",
               "t": "s",
-              "raw": "194",
+              "raw": "203",
               "kind": "Text",
               "value": "A colour channel as four hex digits"
             },
             {
-              "ref": "A45",
+              "ref": "A49",
               "t": "s",
-              "raw": "195",
+              "raw": "204",
               "kind": "Text",
               "value": "HEX2DEC"
             },
             {
-              "ref": "B45",
+              "ref": "B49",
               "t": "s",
-              "raw": "196",
+              "raw": "205",
               "kind": "Text",
               "value": "=HEX2DEC(\u0022FFFFFFFFFF\u0022)"
             },
             {
-              "ref": "C45",
+              "ref": "C49",
               "raw": "-1",
               "kind": "Number",
               "value": "-1",
@@ -13181,28 +13297,28 @@
               "formula": "HEX2DEC(\u0022FFFFFFFFFF\u0022)"
             },
             {
-              "ref": "D45",
+              "ref": "D49",
               "t": "s",
-              "raw": "197",
+              "raw": "206",
               "kind": "Text",
               "value": "Ten F digits are -1 in two\u0027s complement"
             },
             {
-              "ref": "A46",
+              "ref": "A50",
               "t": "s",
-              "raw": "198",
+              "raw": "207",
               "kind": "Text",
               "value": "DEC2BIN"
             },
             {
-              "ref": "B46",
+              "ref": "B50",
               "t": "s",
-              "raw": "199",
+              "raw": "208",
               "kind": "Text",
               "value": "=DEC2BIN(9,8)"
             },
             {
-              "ref": "C46",
+              "ref": "C50",
               "t": "str",
               "raw": "00001001",
               "kind": "Text",
@@ -13211,28 +13327,28 @@
               "formula": "DEC2BIN(9;8)"
             },
             {
-              "ref": "D46",
+              "ref": "D50",
               "t": "s",
-              "raw": "200",
+              "raw": "209",
               "kind": "Text",
               "value": "Nine as eight bits"
             },
             {
-              "ref": "A47",
+              "ref": "A51",
               "t": "s",
-              "raw": "201",
+              "raw": "210",
               "kind": "Text",
               "value": "BIN2DEC"
             },
             {
-              "ref": "B47",
+              "ref": "B51",
               "t": "s",
-              "raw": "202",
+              "raw": "211",
               "kind": "Text",
               "value": "=BIN2DEC(\u00221111111111\u0022)"
             },
             {
-              "ref": "C47",
+              "ref": "C51",
               "raw": "-1",
               "kind": "Number",
               "value": "-1",
@@ -13240,28 +13356,28 @@
               "formula": "BIN2DEC(\u00221111111111\u0022)"
             },
             {
-              "ref": "D47",
+              "ref": "D51",
               "t": "s",
-              "raw": "203",
+              "raw": "212",
               "kind": "Text",
               "value": "Ten ones are -1"
             },
             {
-              "ref": "A48",
+              "ref": "A52",
               "t": "s",
-              "raw": "204",
+              "raw": "213",
               "kind": "Text",
               "value": "DEC2OCT"
             },
             {
-              "ref": "B48",
+              "ref": "B52",
               "t": "s",
-              "raw": "205",
+              "raw": "214",
               "kind": "Text",
               "value": "=DEC2OCT(64)"
             },
             {
-              "ref": "C48",
+              "ref": "C52",
               "t": "str",
               "raw": "100",
               "kind": "Text",
@@ -13270,28 +13386,28 @@
               "formula": "DEC2OCT(64)"
             },
             {
-              "ref": "D48",
+              "ref": "D52",
               "t": "s",
-              "raw": "206",
+              "raw": "215",
               "kind": "Text",
               "value": "64 in octal"
             },
             {
-              "ref": "A49",
+              "ref": "A53",
               "t": "s",
-              "raw": "207",
+              "raw": "216",
               "kind": "Text",
               "value": "OCT2DEC"
             },
             {
-              "ref": "B49",
+              "ref": "B53",
               "t": "s",
-              "raw": "208",
+              "raw": "217",
               "kind": "Text",
               "value": "=OCT2DEC(\u0022755\u0022)"
             },
             {
-              "ref": "C49",
+              "ref": "C53",
               "raw": "493",
               "kind": "Number",
               "value": "493",
@@ -13299,28 +13415,28 @@
               "formula": "OCT2DEC(\u0022755\u0022)"
             },
             {
-              "ref": "D49",
+              "ref": "D53",
               "t": "s",
-              "raw": "209",
+              "raw": "218",
               "kind": "Text",
               "value": "A file mode as a number"
             },
             {
-              "ref": "A50",
+              "ref": "A54",
               "t": "s",
-              "raw": "210",
+              "raw": "219",
               "kind": "Text",
               "value": "HEX2BIN"
             },
             {
-              "ref": "B50",
+              "ref": "B54",
               "t": "s",
-              "raw": "211",
+              "raw": "220",
               "kind": "Text",
               "value": "=HEX2BIN(\u0022F\u0022,8)"
             },
             {
-              "ref": "C50",
+              "ref": "C54",
               "t": "str",
               "raw": "00001111",
               "kind": "Text",
@@ -13329,28 +13445,28 @@
               "formula": "HEX2BIN(\u0022F\u0022;8)"
             },
             {
-              "ref": "D50",
+              "ref": "D54",
               "t": "s",
-              "raw": "212",
+              "raw": "221",
               "kind": "Text",
               "value": "F as eight bits"
             },
             {
-              "ref": "A51",
+              "ref": "A55",
               "t": "s",
-              "raw": "213",
+              "raw": "222",
               "kind": "Text",
               "value": "HEX2OCT"
             },
             {
-              "ref": "B51",
+              "ref": "B55",
               "t": "s",
-              "raw": "214",
+              "raw": "223",
               "kind": "Text",
               "value": "=HEX2OCT(\u0022FF\u0022)"
             },
             {
-              "ref": "C51",
+              "ref": "C55",
               "t": "str",
               "raw": "377",
               "kind": "Text",
@@ -13359,28 +13475,28 @@
               "formula": "HEX2OCT(\u0022FF\u0022)"
             },
             {
-              "ref": "D51",
+              "ref": "D55",
               "t": "s",
-              "raw": "215",
+              "raw": "224",
               "kind": "Text",
               "value": "FF in octal"
             },
             {
-              "ref": "A52",
+              "ref": "A56",
               "t": "s",
-              "raw": "216",
+              "raw": "225",
               "kind": "Text",
               "value": "BIN2HEX"
             },
             {
-              "ref": "B52",
+              "ref": "B56",
               "t": "s",
-              "raw": "217",
+              "raw": "226",
               "kind": "Text",
               "value": "=BIN2HEX(\u00221111\u0022,4)"
             },
             {
-              "ref": "C52",
+              "ref": "C56",
               "t": "str",
               "raw": "000F",
               "kind": "Text",
@@ -13389,28 +13505,28 @@
               "formula": "BIN2HEX(\u00221111\u0022;4)"
             },
             {
-              "ref": "D52",
+              "ref": "D56",
               "t": "s",
-              "raw": "218",
+              "raw": "227",
               "kind": "Text",
               "value": "Four ones as four hex digits"
             },
             {
-              "ref": "A53",
+              "ref": "A57",
               "t": "s",
-              "raw": "219",
+              "raw": "228",
               "kind": "Text",
               "value": "BIN2OCT"
             },
             {
-              "ref": "B53",
+              "ref": "B57",
               "t": "s",
-              "raw": "220",
+              "raw": "229",
               "kind": "Text",
               "value": "=BIN2OCT(\u0022111\u0022)"
             },
             {
-              "ref": "C53",
+              "ref": "C57",
               "t": "str",
               "raw": "7",
               "kind": "Text",
@@ -13419,28 +13535,28 @@
               "formula": "BIN2OCT(\u0022111\u0022)"
             },
             {
-              "ref": "D53",
+              "ref": "D57",
               "t": "s",
-              "raw": "221",
+              "raw": "230",
               "kind": "Text",
               "value": "Three ones in octal"
             },
             {
-              "ref": "A54",
+              "ref": "A58",
               "t": "s",
-              "raw": "222",
+              "raw": "231",
               "kind": "Text",
               "value": "OCT2HEX"
             },
             {
-              "ref": "B54",
+              "ref": "B58",
               "t": "s",
-              "raw": "223",
+              "raw": "232",
               "kind": "Text",
               "value": "=OCT2HEX(\u0022377\u0022)"
             },
             {
-              "ref": "C54",
+              "ref": "C58",
               "t": "str",
               "raw": "FF",
               "kind": "Text",
@@ -13449,28 +13565,28 @@
               "formula": "OCT2HEX(\u0022377\u0022)"
             },
             {
-              "ref": "D54",
+              "ref": "D58",
               "t": "s",
-              "raw": "224",
+              "raw": "233",
               "kind": "Text",
               "value": "377 octal in hex"
             },
             {
-              "ref": "A55",
+              "ref": "A59",
               "t": "s",
-              "raw": "225",
+              "raw": "234",
               "kind": "Text",
               "value": "OCT2BIN"
             },
             {
-              "ref": "B55",
+              "ref": "B59",
               "t": "s",
-              "raw": "226",
+              "raw": "235",
               "kind": "Text",
               "value": "=OCT2BIN(\u00227\u0022,4)"
             },
             {
-              "ref": "C55",
+              "ref": "C59",
               "t": "str",
               "raw": "0111",
               "kind": "Text",
@@ -13479,28 +13595,28 @@
               "formula": "OCT2BIN(\u00227\u0022;4)"
             },
             {
-              "ref": "D55",
+              "ref": "D59",
               "t": "s",
-              "raw": "227",
+              "raw": "236",
               "kind": "Text",
               "value": "Seven as four bits"
             },
             {
-              "ref": "A56",
+              "ref": "A60",
               "t": "s",
-              "raw": "228",
+              "raw": "237",
               "kind": "Text",
               "value": "MDETERM"
             },
             {
-              "ref": "B56",
+              "ref": "B60",
               "t": "s",
-              "raw": "229",
+              "raw": "238",
               "kind": "Text",
               "value": "=MDETERM(Blend!B2:C3)"
             },
             {
-              "ref": "C56",
+              "ref": "C60",
               "raw": "5",
               "kind": "Number",
               "value": "5",
@@ -13508,28 +13624,28 @@
               "formula": "MDETERM([Blend.B2:.C3])"
             },
             {
-              "ref": "D56",
+              "ref": "D60",
               "t": "s",
-              "raw": "230",
+              "raw": "239",
               "kind": "Text",
               "value": "Not zero, so exactly one plan uses up both beans"
             },
             {
-              "ref": "A57",
+              "ref": "A61",
               "t": "s",
-              "raw": "231",
+              "raw": "240",
               "kind": "Text",
               "value": "MINVERSE"
             },
             {
-              "ref": "B57",
+              "ref": "B61",
               "t": "s",
-              "raw": "232",
+              "raw": "241",
               "kind": "Text",
               "value": "=INDEX(MMULT(MINVERSE(Blend!B2:C3),Blend!D2:D3),1,1)"
             },
             {
-              "ref": "C57",
+              "ref": "C61",
               "raw": "14",
               "kind": "Number",
               "value": "14",
@@ -13537,28 +13653,28 @@
               "formula": "INDEX(MMULT(MINVERSE([Blend.B2:.C3]);[Blend.D2:.D3]);1;1)"
             },
             {
-              "ref": "D57",
+              "ref": "D61",
               "t": "s",
-              "raw": "233",
+              "raw": "242",
               "kind": "Text",
               "value": "Lots of the house blend that use up all the beans"
             },
             {
-              "ref": "A58",
+              "ref": "A62",
               "t": "s",
-              "raw": "234",
+              "raw": "243",
               "kind": "Text",
               "value": "MMULT"
             },
             {
-              "ref": "B58",
+              "ref": "B62",
               "t": "s",
-              "raw": "235",
+              "raw": "244",
               "kind": "Text",
               "value": "=INDEX(MMULT(MINVERSE(Blend!B2:C3),Blend!D2:D3),2,1)"
             },
             {
-              "ref": "C58",
+              "ref": "C62",
               "raw": "8",
               "kind": "Number",
               "value": "8",
@@ -13566,28 +13682,28 @@
               "formula": "INDEX(MMULT(MINVERSE([Blend.B2:.C3]);[Blend.D2:.D3]);2;1)"
             },
             {
-              "ref": "D58",
+              "ref": "D62",
               "t": "s",
-              "raw": "236",
+              "raw": "245",
               "kind": "Text",
               "value": "\u2026and lots of the dark blend"
             },
             {
-              "ref": "A59",
+              "ref": "A63",
               "t": "s",
-              "raw": "234",
+              "raw": "243",
               "kind": "Text",
               "value": "MMULT"
             },
             {
-              "ref": "B59",
+              "ref": "B63",
               "t": "s",
-              "raw": "237",
+              "raw": "246",
               "kind": "Text",
               "value": "=SUM(MMULT(TRANSPOSE(Order!B2:B6),Order!C2:C6))"
             },
             {
-              "ref": "C59",
+              "ref": "C63",
               "raw": "148.5",
               "kind": "Number",
               "value": "148.5",
@@ -13595,28 +13711,28 @@
               "formula": "SUM(MMULT(TRANSPOSE([Order.B2:.B6]);[Order.C2:.C6]))"
             },
             {
-              "ref": "D59",
+              "ref": "D63",
               "t": "s",
-              "raw": "238",
+              "raw": "247",
               "kind": "Text",
               "value": "The order\u0027s total, as quantities times prices"
             },
             {
-              "ref": "A60",
+              "ref": "A64",
               "t": "s",
-              "raw": "239",
+              "raw": "248",
               "kind": "Text",
               "value": "TRANSPOSE"
             },
             {
-              "ref": "B60",
+              "ref": "B64",
               "t": "s",
-              "raw": "240",
+              "raw": "249",
               "kind": "Text",
               "value": "=INDEX(TRANSPOSE(Order!A2:C6),3,2)"
             },
             {
-              "ref": "C60",
+              "ref": "C64",
               "raw": "5.99",
               "kind": "Number",
               "value": "5.99",
@@ -13624,28 +13740,28 @@
               "formula": "INDEX(TRANSPOSE([Order.A2:.C6]);3;2)"
             },
             {
-              "ref": "D60",
+              "ref": "D64",
               "t": "s",
-              "raw": "241",
+              "raw": "250",
               "kind": "Text",
               "value": "Compost\u0027s unit price, read from the order turned on its side"
             },
             {
-              "ref": "A61",
+              "ref": "A65",
               "t": "s",
-              "raw": "242",
+              "raw": "251",
               "kind": "Text",
               "value": "MUNIT"
             },
             {
-              "ref": "B61",
+              "ref": "B65",
               "t": "s",
-              "raw": "243",
+              "raw": "252",
               "kind": "Text",
               "value": "=SUMPRODUCT(MUNIT(2)*Blend!B2:C3)"
             },
             {
-              "ref": "C61",
+              "ref": "C65",
               "raw": "5",
               "kind": "Number",
               "value": "5",
@@ -13653,9 +13769,9 @@
               "formula": "SUMPRODUCT(MUNIT(2)*[Blend.B2:.C3])"
             },
             {
-              "ref": "D61",
+              "ref": "D65",
               "t": "s",
-              "raw": "244",
+              "raw": "253",
               "kind": "Text",
               "value": "Arabica in a house lot and robusta in a dark one: the diagonal"
             }
@@ -13669,8 +13785,8 @@
         "Generated from odsgen\u0027s function samples. The cached values are LibreOffice\u0027s answers to the same formulas in OpenFormula, not Excel\u0027s: the Open XML SDK does not calculate. \u0060formula\u0060 is the OpenFormula the sample was written in.",
         "Samples whose formula Excel cannot spell \u2014 OpenFormula\u0027s own CEILING and FLOOR, whose Mode parameter Excel\u0027s namesakes lack \u2014 are left out."
       ],
-      "bytes": 9784,
-      "sha256": "fb30956afbba0b135e5813bffc6d114a741328a9341ffe3cf739686f7b7c5853"
+      "bytes": 10092,
+      "sha256": "72927a923fed1e9a11060b64815bf5150a8007acfafe141c7fcf53dbec235b7c"
     },
     {
       "file": "functions/rounding.xlsx",

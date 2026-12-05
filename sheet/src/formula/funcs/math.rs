@@ -9,6 +9,7 @@
 //! Domain errors mostly need no code: a non-finite result becomes `#NUM!` in [`Value::number`].
 //! Only where IEEE 754 disagrees with §6 — a division that must be `#DIV/0!` — is it written out.
 
+use super::super::eval::Skip;
 use super::super::value::{FormulaError, Value};
 use super::Args;
 
@@ -49,6 +50,7 @@ pub fn call(name: &str, args: &mut Args) -> Option<Answer> {
         "SUMIFS" => super::criterion::several(args, super::criterion::Mode::Sum),
         "PRODUCT" => sequence(args, product),
         "SUBTOTAL" => subtotal(args),
+        "COM.MICROSOFT.AGGREGATE" => aggregate(args),
         "SUMPRODUCT" => sumproduct(args),
         "ROUND" => scaled(args, |x| shown(x).round()),
         "TRUNC" => scaled(args, |x| shown(x).trunc()),
@@ -158,9 +160,14 @@ fn subtotal(args: &mut Args) -> Answer {
         id @ 101..=111 => (id - 100, true),
         _ => return Err(FormulaError::Value),
     };
+    let skip = Skip {
+        filtered: true,
+        by_hand: collapsed,
+        nested: true,
+    };
     let mut values = Vec::new();
     for i in 1..args.len() {
-        values.extend(args.counted(i, collapsed).ok_or(FormulaError::Value)?);
+        values.extend(args.counted(i, skip).ok_or(FormulaError::Value)?);
     }
     let count = |keep: fn(&Value) -> bool| {
         Ok(Value::number(
@@ -191,6 +198,87 @@ fn subtotal(args: &mut Args) -> Answer {
         9 => Ok(Value::number(numbers.iter().sum())),
         10 => moment_of(&numbers, true, false),
         _ => moment_of(&numbers, false, false),
+    }
+}
+
+/// Excel's `AGGREGATE( Function ; Options ; R… )`, under the oracle's name for it
+/// (`doc/ods-format.md` §4.1): `SUBTOTAL` with nineteen functions and a say in what it skips.
+/// Bit 1 of `Options` skips hidden rows, filtered or by hand; bit 2 skips errors; 0 to 3 skip other
+/// subtotals. Functions 14 to 19 take one array and a `k` after it.
+fn aggregate(args: &mut Args) -> Answer {
+    use super::stat::{
+        exclusive, extreme_of, mean, median_of, mode_of, moment_of, nth_of, percentile_of,
+        quartile_exc_of, quartile_of, ranked,
+    };
+    args.arity(3..)?;
+    let function = args.integer(0).map_err(|_| FormulaError::Value)?;
+    let option = if args.omitted(1) {
+        0
+    } else {
+        args.integer(1).map_err(|_| FormulaError::Value)?
+    };
+    if !(1..=19).contains(&function) || !(0..=7).contains(&option) {
+        return Err(FormulaError::Value);
+    }
+    let hidden = option & 1 != 0;
+    let skip = Skip {
+        filtered: hidden,
+        by_hand: hidden,
+        nested: option < 4,
+    };
+    let sequences = if function >= 14 {
+        args.arity(4..=4)?;
+        2..3
+    } else {
+        2..args.len()
+    };
+    let mut values = Vec::new();
+    for i in sequences {
+        values.extend(args.aggregated(i, skip)?);
+    }
+    if option & 2 != 0 {
+        values.retain(|v| !matches!(v, Value::Error(_)));
+    }
+    let count = |keep: fn(&Value) -> bool| {
+        Ok(Value::number(
+            values.iter().filter(|v| keep(v)).count() as f64
+        ))
+    };
+    match function {
+        2 => return count(|v| matches!(v, Value::Number(_))),
+        3 => return count(|v| !matches!(v, Value::Empty)),
+        _ => {}
+    }
+    let mut numbers = Vec::new();
+    for value in &values {
+        match value {
+            Value::Number(n) => numbers.push(*n),
+            Value::Error(e) => return Err(*e),
+            Value::Empty | Value::Text(_) | Value::Bool(_) => {}
+        }
+    }
+    match function {
+        1 => mean(&numbers),
+        4 => extreme_of(&numbers, true),
+        5 => extreme_of(&numbers, false),
+        6 => Ok(Value::number(product(&numbers))),
+        7 => moment_of(&numbers, true, true),
+        8 => moment_of(&numbers, false, true),
+        9 => Ok(Value::number(numbers.iter().sum())),
+        10 => moment_of(&numbers, true, false),
+        11 => moment_of(&numbers, false, false),
+        12 => median_of(numbers),
+        13 => mode_of(numbers),
+        14 | 15 => nth_of(numbers, args.number(3)?, function == 14),
+        _ => {
+            let data = ranked(numbers)?;
+            match function {
+                16 => percentile_of(&data, args.number(3)?),
+                17 => quartile_of(&data, args.integer(3)?),
+                18 => exclusive(&data, args.number(3)?),
+                _ => quartile_exc_of(&data, args.integer(3)?),
+            }
+        }
     }
 }
 

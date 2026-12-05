@@ -491,6 +491,17 @@ same name.
   matches, text in the range is skipped, and a matched error is the answer — which `SUMIFS` and
   its kin now give too. Decided 2026-11-09.
 
+- `COM.MICROSOFT.AGGREGATE` — §6.16
+
+  **Evidence:** `grind-xlsx` already imports Excel's `AGGREGATE` under this name, as the oracle
+  does, and an imported workbook's totals that skip errors or filtered rows recalculated to
+  `#NAME?`; LibreOffice's own test documents carry one (`aggregate.fods`). `SUBTOTAL`'s
+  machinery with nineteen functions and an option saying what to skip — hidden rows, errors,
+  other subtotals — and the statistics this build already has for each. Measured against
+  LibreOffice 26.8 (`doc/ods-format.md` §4.1): "hidden" is a filtered row and one hidden by hand
+  alike, an array is a sequence for every function, and skipping errors is how a formula filters
+  an array (`AGGREGATE(15;6;R/(R>5);1)`). Decided 2026-12-05.
+
 - `COM.MICROSOFT.GAMMA.DIST` — §6.18
 - `COM.MICROSOFT.NORM.S.DIST` — §6.18
 

@@ -283,6 +283,12 @@ static CATALOG: &[FuncInfo] = &[
         section: "6.13.5",
     },
     FuncInfo {
+        name: "COM.MICROSOFT.AGGREGATE",
+        signature: "COM.MICROSOFT.AGGREGATE( Integer Function ; Integer Options ; { ForceArray Reference|Array R }+ )",
+        brief: "Excel's AGGREGATE: one of 19 functions over R, skipping hidden rows, errors or other subtotals as Options says; 14 to 19 take a k after R.",
+        section: "6.16",
+    },
+    FuncInfo {
         name: "COM.MICROSOFT.CEILING",
         signature: "COM.MICROSOFT.CEILING( Number N ; Number Significance )",
         brief: "Excel's CEILING: rounds N up to a multiple of Significance on the number line.",

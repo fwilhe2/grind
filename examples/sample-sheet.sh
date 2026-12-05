@@ -364,6 +364,9 @@ run filter "$book" A1:H7 A=Groceries A=Transport
 run set "$book" L12 'Spend shown'
 run set "$book" M12 '=SUBTOTAL(109;[.C2:.C7])'
 sheet get "$book" M12
+# Excel's AGGREGATE says what to skip: 5 is hidden rows, filtered or not, but not errors.
+run set "$book" L27 'Spend shown, Excel'"'"'s way'
+run set "$book" M27 '=COM.MICROSOFT.AGGREGATE(9;5;[.C2:.C7])'
 
 # Format as table: Excel's own feature, built from constructs this build already writes on
 # their own — the filter above, alternating `style:style` shading, an ordinary `SUM` formula

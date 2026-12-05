@@ -171,6 +171,15 @@ struct Recorder {
     seen: HashMap<*const Expr, Operand>,
 }
 
+/// What [`Engine::counted`] leaves out of a range: rows the filter hides, rows hidden by hand,
+/// and cells that are subtotals themselves.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Skip {
+    pub filtered: bool,
+    pub by_hand: bool,
+    pub nested: bool,
+}
+
 impl<'a> Engine<'a> {
     #[must_use]
     pub fn new(doc: &'a Document) -> Self {
@@ -297,23 +306,29 @@ impl<'a> Engine<'a> {
         }
     }
 
-    /// Whether `SUBTOTAL` counts this cell (§6.16.60): not when its row is hidden by the filter
-    /// ([`crate::model::Sheet::row_hidden`], what every renderer draws), nor — when `collapsed`
-    /// asks, for functions 101 to 111 — hidden by hand, nor when its own formula calls `SUBTOTAL`,
-    /// so a grand total over subtotals does not count them twice.
-    pub(crate) fn counted_by_subtotal(&self, at: Address, collapsed: bool) -> bool {
+    /// Whether `SUBTOTAL` or `AGGREGATE` counts this cell: not when `skip` leaves out its row —
+    /// hidden by the filter ([`crate::model::Sheet::row_hidden`], what every renderer draws) or
+    /// by hand — nor, with `skip.nested`, when its own formula calls either function, so a grand
+    /// total over subtotals does not count them twice.
+    pub(crate) fn counted(&self, at: Address, skip: Skip) -> bool {
         let Some(sheet) = self.doc.sheet(at.sheet) else {
             return true;
         };
         let row = at.pos.row;
-        if (collapsed && sheet.row_manually_hidden(row))
-            || sheet.row_hidden(row, self.doc.null_date, self.doc.locale.as_ref())
+        if (skip.by_hand && sheet.row_manually_hidden(row))
+            || (skip.filtered
+                && sheet.row_hidden(row, self.doc.null_date, self.doc.locale.as_ref()))
         {
             return false;
         }
-        !sheet.formula(at.pos).is_some_and(|formula| {
-            super::funcs::used(formula).is_some_and(|names| names.iter().any(|n| n == "SUBTOTAL"))
-        })
+        !(skip.nested
+            && sheet.formula(at.pos).is_some_and(|formula| {
+                super::funcs::used(formula).is_some_and(|names| {
+                    names
+                        .iter()
+                        .any(|n| n == "SUBTOTAL" || n == "COM.MICROSOFT.AGGREGATE")
+                })
+            }))
     }
 
     /// Evaluate a formula as if it sat in cell `at` — which matters: implied intersection

@@ -279,11 +279,14 @@ pin down the rule (`sal/rtl/math.cxx`, which would say, is not in the checkout u
 LibreOffice's own fixtures for `SEARCH`, `COUNTIFS` and `AVERAGEIFS` use regular expressions,
 which this build reads as wildcards by `wildcard.rs`'s decision.
 
+**Done — `AGGREGATE` (2026-12-05).** As `COM.MICROSOFT.AGGREGATE`, the name the oracle reads
+and writes: `SUBTOTAL`'s machinery with nineteen functions and an option saying what to skip,
+measured against LibreOffice 26.8 (`doc/ods-format.md` §4.1, `sheet/tests/aggregate.rs`).
+
 **Next — each waits on a decision, not on code.** In greedy order (§3), with what it needs:
 
 | Function | Unlocks | Needs | Decision owed |
 |---|---|---|---|
-| `AGGREGATE` | — | `SUBTOTAL`'s machinery plus its option bits (errors, nested aggregates) | not Part 4: `COM.MICROSOFT.AGGREGATE`, as the next section's names are |
 | `CELL` | 3 files | an info-type vocabulary | outside every ODF group, and much of it implementation-defined |
 | The rest of Tier 2 | — | — | each is outside ODF 1.4; `COM.MICROSOFT.*` is the spelling, as for `MAXIFS` and `MINIFS` (`doc/small-group.md`), and each still needs its own evidence |
 

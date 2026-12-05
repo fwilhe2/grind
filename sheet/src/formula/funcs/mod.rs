@@ -14,7 +14,7 @@
 //! time ([`beyond_small_group`], measured in `beyond.rs`). Criteria match wildcards, never
 //! regular expressions (`wildcard.rs`).
 
-use super::eval::{Address, Area, Engine, Operand};
+use super::eval::{Address, Area, Engine, Operand, Skip};
 use super::parse::Expr;
 use super::value::{FormulaError, Value};
 
@@ -147,6 +147,7 @@ const BEYOND: &[&str] = &[
     "CLEAN",
     "CODE",
     "COLUMN",
+    "COM.MICROSOFT.AGGREGATE",
     "COM.MICROSOFT.CEILING",
     "COM.MICROSOFT.CEILING.MATH",
     "COM.MICROSOFT.CEILING.PRECISE",
@@ -318,6 +319,7 @@ const NAMES: &[&str] = &[
     "SUMIF",
     "SUMIFS",
     "SUBTOTAL",
+    "COM.MICROSOFT.AGGREGATE",
     "SUMPRODUCT",
     "SUMSQ",
     "COMBIN",
@@ -746,15 +748,15 @@ impl Args<'_, '_> {
         }
     }
 
-    /// The values of the `i`th argument that `SUBTOTAL` counts (`Engine::counted_by_subtotal`),
-    /// in row-major order. `None` when the argument is not a reference: §6.16.60's sequence is
-    /// a range of cells, and the oracle refuses anything else.
-    pub fn counted(&mut self, i: usize, collapsed: bool) -> Option<Vec<Value>> {
+    /// The values of the `i`th argument that `SUBTOTAL` counts (`Engine::counted`), in row-major
+    /// order. `None` when the argument is not a reference: §6.16.60's sequence is a range of
+    /// cells, and the oracle refuses anything else.
+    pub(crate) fn counted(&mut self, i: usize, skip: Skip) -> Option<Vec<Value>> {
         let cells: Vec<Address> = self
             .layers(i)?
             .iter()
             .flat_map(Area::cells)
-            .filter(|&cell| self.engine.counted_by_subtotal(cell, collapsed))
+            .filter(|&cell| self.engine.counted(cell, skip))
             .collect();
         Some(
             cells
@@ -762,6 +764,28 @@ impl Args<'_, '_> {
                 .map(|cell| self.engine.value(cell))
                 .collect(),
         )
+    }
+
+    /// The values `AGGREGATE` reads from its `i`th argument: a reference's cells less what
+    /// `skip` leaves out, anything computed as the array it comes to in array mode, a logical
+    /// in an array as the number it is. A text argument is `#VALUE!`, as the oracle has it.
+    pub(crate) fn aggregated(&mut self, i: usize, skip: Skip) -> Result<Vec<Value>, FormulaError> {
+        let as_number = |value: &Value| match value {
+            Value::Bool(b) => Value::Number(f64::from(u8::from(*b))),
+            other => other.clone(),
+        };
+        if self.args.get(i).is_some_and(super::array::computes) {
+            return Ok(self.array(i).values().iter().map(as_number).collect());
+        }
+        match self.operand(i) {
+            Operand::Area(_) | Operand::Cuboid(_) | Operand::List(_) => {
+                Ok(self.counted(i, skip).unwrap_or_default())
+            }
+            Operand::Array(matrix) => Ok(matrix.values().iter().map(as_number).collect()),
+            Operand::Value(Value::Empty) => Ok(Vec::new()),
+            Operand::Value(Value::Text(_)) => Err(FormulaError::Value),
+            Operand::Value(value) => Ok(vec![as_number(&value)]),
+        }
     }
 
     /// Was this parameter written but left empty — the `;;` of §5.6?

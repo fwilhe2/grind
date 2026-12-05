@@ -1601,6 +1601,7 @@ fn the_sample_script_still_builds_its_document() {
     assert_eq!(ok(&["get", &book, "M11", "--raw"]).trim(), "2000");
     // Groceries and Transport, the two rows the filter leaves showing.
     assert_eq!(ok(&["get", &book, "M12", "--raw"]).trim(), "792.19");
+    assert_eq!(ok(&["get", &book, "M27", "--raw"]).trim(), "792.19");
     // The same two rows, chosen by a condition rather than by a filter.
     assert_eq!(ok(&["get", &book, "M13", "--raw"]).trim(), "792.19");
     assert_eq!(ok(&["get", &book, "M14", "--raw"]).trim(), "612.34");

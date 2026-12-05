@@ -153,7 +153,7 @@ pub(super) fn moment_of(numbers: &[f64], sample: bool, root: bool) -> Answer {
 
 /// The numbers of a sequence, in ascending order — what `LARGE`, `SMALL` and `MEDIAN` all
 /// rank. "Nothing to rank" is `#VALUE!` for each of them, as measured.
-fn ranked(numbers: Vec<f64>) -> Result<Vec<f64>, FormulaError> {
+pub(super) fn ranked(numbers: Vec<f64>) -> Result<Vec<f64>, FormulaError> {
     if numbers.is_empty() {
         return Err(FormulaError::Value);
     }
@@ -170,8 +170,13 @@ fn nth(args: &mut Args, largest: bool) -> Answer {
     if args.omitted(1) {
         return Err(FormulaError::Value);
     }
-    let numbers = ranked(args.numbers_range(0..1)?)?;
-    let n = args.number(1)?;
+    let numbers = args.numbers_range(0..1)?;
+    nth_of(numbers, args.number(1)?, largest)
+}
+
+/// [`nth`] over numbers already in hand — `AGGREGATE`'s too.
+pub(super) fn nth_of(numbers: Vec<f64>, n: f64, largest: bool) -> Answer {
+    let numbers = ranked(numbers)?;
     let n = if largest { n.ceil() } else { n.floor() };
     if n < 1.0 || n > numbers.len() as f64 {
         return Err(FormulaError::Value);
@@ -187,7 +192,12 @@ fn nth(args: &mut Args, largest: bool) -> Answer {
 /// §6.18.47 `MEDIAN`: the middle number, or the mean of the middle two.
 fn median(args: &mut Args) -> Answer {
     args.arity(1..)?;
-    let numbers = ranked(args.numbers()?)?;
+    median_of(args.numbers()?)
+}
+
+/// [`median`] over numbers already in hand.
+pub(super) fn median_of(numbers: Vec<f64>) -> Answer {
+    let numbers = ranked(numbers)?;
     let half = numbers.len() / 2;
     Ok(Value::number(if numbers.len() % 2 == 1 {
         numbers[half]
@@ -262,11 +272,15 @@ fn interpolate(data: &[f64], x: f64) -> f64 {
 fn percentile(args: &mut Args) -> Answer {
     args.arity(2..=2)?;
     let data = sorted_data(args)?;
-    let x = args.number(1)?;
+    percentile_of(&data, args.number(1)?)
+}
+
+/// [`percentile`] over sorted numbers already in hand.
+pub(super) fn percentile_of(data: &[f64], x: f64) -> Answer {
     if !(0.0..=1.0).contains(&x) {
         return Err(FormulaError::Num);
     }
-    Ok(Value::number(interpolate(&data, x)))
+    Ok(Value::number(interpolate(data, x)))
 }
 
 /// Excel's `PERCENTILE.EXC( Data ; X )`: the interpolation at rank `X·(n + 1)`, which must fall
@@ -277,7 +291,8 @@ fn percentile_exc(args: &mut Args) -> Answer {
     exclusive(&data, args.number(1)?)
 }
 
-fn exclusive(data: &[f64], x: f64) -> Answer {
+/// [`percentile_exc`] over sorted numbers already in hand.
+pub(super) fn exclusive(data: &[f64], x: f64) -> Answer {
     let r = super::math::shown(x * (data.len() + 1) as f64);
     if !(x > 0.0 && x < 1.0) || r < 1.0 || r > data.len() as f64 {
         return Err(FormulaError::Num);
@@ -292,29 +307,41 @@ fn exclusive(data: &[f64], x: f64) -> Answer {
 fn quartile_exc(args: &mut Args) -> Answer {
     args.arity(2..=2)?;
     let data = sorted_data(args)?;
-    let quart = args.integer(1)?;
+    quartile_exc_of(&data, args.integer(1)?)
+}
+
+/// [`quartile_exc`] over sorted numbers already in hand.
+pub(super) fn quartile_exc_of(data: &[f64], quart: i64) -> Answer {
     if !(1..=3).contains(&quart) {
         return Err(FormulaError::Num);
     }
-    exclusive(&data, quart as f64 / 4.0)
+    exclusive(data, quart as f64 / 4.0)
 }
 
 /// §6.18.64 `QUARTILE( Data ; Quart )`: the percentile at a quarter step, `Quart` truncated.
 fn quartile(args: &mut Args) -> Answer {
     args.arity(2..=2)?;
     let data = sorted_data(args)?;
-    let quart = args.integer(1)?;
+    quartile_of(&data, args.integer(1)?)
+}
+
+/// [`quartile`] over sorted numbers already in hand.
+pub(super) fn quartile_of(data: &[f64], quart: i64) -> Answer {
     if !(0..=4).contains(&quart) {
         return Err(FormulaError::Num);
     }
-    Ok(Value::number(interpolate(&data, quart as f64 / 4.0)))
+    Ok(Value::number(interpolate(data, quart as f64 / 4.0)))
 }
 
 /// §6.18.50 `MODE`: the most frequent number, the smallest of a tie; `#VALUE!` when no number
 /// repeats, as the oracle answers.
 fn mode(args: &mut Args) -> Answer {
     args.arity(1..)?;
-    let mut data = args.numbers()?;
+    mode_of(args.numbers()?)
+}
+
+/// [`mode`] over numbers already in hand.
+pub(super) fn mode_of(mut data: Vec<f64>) -> Answer {
     data.sort_by(f64::total_cmp);
     let mut best: Option<(f64, usize)> = None;
     for run in data.chunk_by(|a, b| a == b) {

@@ -206,6 +206,10 @@ static ALIASES: &[(&str, &str)] = &[
     ("CODE", "Character Code"),
     ("COLUMN", "Column"),
     ("COLUMNS", "Column Count"),
+    (
+        "COM.MICROSOFT.AGGREGATE",
+        "Subtotal Skipping Errors (Excel)",
+    ),
     ("COM.MICROSOFT.CEILING", "Round Up To Multiple (Excel)"),
     (
         "COM.MICROSOFT.CEILING.MATH",
@@ -597,6 +601,7 @@ static PARAM_ALIASES: &[(&str, &str)] = &[
     ("Offset", "Working Days"),
     ("Old", "Old Text"),
     ("OmitSeparators", "Omit Separators"),
+    ("Options", "What To Skip"),
     ("Order", "Order"),
     ("P", "Probability"),
     ("PV", "Present Value"),

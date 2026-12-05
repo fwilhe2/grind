@@ -22,6 +22,10 @@ A household's September budget, a garden plan and an order of supplies for it, a
 | `SUBTOTAL` | `=SUBTOTAL(109;Receipts.C2:C9)` | 287.1 | The same, also leaving out the row hidden by hand |
 | `SUBTOTAL` | `=SUBTOTAL(2;Receipts.C2:C9)` | 5 | How many receipts are showing |
 | `SUBTOTAL` | `=SUBTOTAL(1;Receipts.C2:C9)` | 61.06 | Average of the receipts showing |
+| `COM.MICROSOFT.AGGREGATE` | `=COM.MICROSOFT.AGGREGATE(9;5;Receipts.C2:C9)` | 287.1 | Excel's AGGREGATE: the receipts showing, leaving out the one hidden by hand too |
+| `COM.MICROSOFT.AGGREGATE` | `=COM.MICROSOFT.AGGREGATE(9;4;Receipts.C2:C9)` | 333.45 | Every receipt, hidden or not |
+| `COM.MICROSOFT.AGGREGATE` | `=COM.MICROSOFT.AGGREGATE(14;5;Receipts.C2:C9;1)` | 102.15 | The largest receipt showing |
+| `COM.MICROSOFT.AGGREGATE` | `=COM.MICROSOFT.AGGREGATE(15;6;Receipts.C2:C9/(Receipts.B2:B9="Market Hall");1)` | 74.95 | The smallest Market Hall receipt: the others divide by zero and are skipped |
 | `SUMPRODUCT` | `=SUMPRODUCT(Order.B2:B6;Order.C2:C6)` | 148.5 | The order's total: each quantity times its price |
 | `SUMPRODUCT` | `=SUMPRODUCT((Ledger.B2:B14="Groceries")*(Ledger.E2:E14="Card");Ledger.D2:D14)` | -263.5 | Groceries by card, as it was written before SUMIFS |
 | `PRODUCT` | `=PRODUCT(Garden.B3;Garden.B4)` | 20 | Area of the fence, to buy stain for |

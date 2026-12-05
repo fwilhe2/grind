@@ -35,6 +35,12 @@ lands, and the release workflow publishes the section as it stands.
   do. Only an edit through the middle of an array formula is refused. A chart made in
   LibreOffice keeps everything it had, its own axes and number formats included, when rows move
   under it or its sheet is renamed, where saving used to be refused.
+- Excel's AGGREGATE calculates, in a workbook from Excel and in a LibreOffice document: a total,
+  count, average, median, largest or percentile that leaves out hidden rows, errors or other
+  subtotals, as its second argument says. Written `COM.MICROSOFT.AGGREGATE` in a formula, as
+  LibreOffice writes it: `=COM.MICROSOFT.AGGREGATE(15;6;[.A1:.A9]/([.B1:.B9]="red");1)` is the
+  smallest value on a red row, the others dividing by zero and skipped. A subtotal over cells
+  that call AGGREGATE leaves them out, as it does other subtotals.
 - MMULT, TRANSPOSE, MINVERSE, MDETERM, MUNIT and FREQUENCY calculate, as LibreOffice and Excel
   do: in an array formula each fills its cells, and inside another function it is the whole
   table — `=INDEX(FREQUENCY(B2:B30;{50;100});2)` counts the values above 50 and up to 100.
