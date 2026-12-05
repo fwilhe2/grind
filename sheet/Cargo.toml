@@ -27,6 +27,10 @@ zip = { version = "9", default-features = false, features = ["deflate", "unreser
 serde = { version = "1", features = ["derive", "rc"] }
 # erfc and the log-gamma function, for the statistical distributions.
 libm = "0.2"
+# Unicode collation with each locale's tailoring, for sorting text the way the locale orders it
+# (doc/sort.md): data, not semantics.
+icu_collator = "2"
+icu_locale_core = "2"
 
 [dev-dependencies]
 # Only to prove `Session` survives a round trip through a file; the core never writes JSON.

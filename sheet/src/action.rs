@@ -38,6 +38,13 @@ pub enum Action {
         pos: Pos,
         format: Option<Box<Format>>,
     },
+    /// Whether a cell's number is a date or a time ([`crate::model::NumberKind`]), `None` a plain
+    /// number — what moves with a value that a sort moves.
+    SetKind {
+        sheet: usize,
+        pos: Pos,
+        kind: Option<crate::model::NumberKind>,
+    },
     /// A cell's styling (`doc/ods-format.md` §5.1), separate from its format since one changes
     /// without the other.
     SetStyle {
@@ -221,6 +228,16 @@ impl Document {
                     sheet,
                     pos,
                     format: previous,
+                })
+            }
+            Action::SetKind { sheet, pos, kind } => {
+                let s = self.sheet_mut(sheet)?;
+                let previous = s.kind(pos);
+                s.put_kind(pos, kind);
+                Some(Action::SetKind {
+                    sheet,
+                    pos,
+                    kind: previous,
                 })
             }
             Action::SetStyle { sheet, pos, style } => {
@@ -528,6 +545,7 @@ impl Document {
             // A format or a style is a `style:style` the source file lacks, so it cannot be
             // spliced; still record the cell.
             Action::SetFormat { sheet, pos, .. }
+            | Action::SetKind { sheet, pos, .. }
             | Action::SetStyle { sheet, pos, .. }
             | Action::SetCheckbox { sheet, pos, .. } => {
                 self.edits.cells.insert((*sheet, *pos));
@@ -599,7 +617,9 @@ impl Document {
                     p.values.insert(*pos);
                 }
             }
-            Action::SetFormat { sheet: i, pos, .. } | Action::SetStyle { sheet: i, pos, .. } => {
+            Action::SetFormat { sheet: i, pos, .. }
+            | Action::SetKind { sheet: i, pos, .. }
+            | Action::SetStyle { sheet: i, pos, .. } => {
                 if let Some(p) = sheet(self, *i) {
                     p.cells.insert(*pos);
                     p.looks.insert(*pos);
@@ -764,6 +784,7 @@ impl Document {
             Action::SetCell { sheet, .. }
             | Action::SetFormula { sheet, .. }
             | Action::SetFormat { sheet, .. }
+            | Action::SetKind { sheet, .. }
             | Action::SetStyle { sheet, .. }
             | Action::SetColWidth { sheet, .. }
             | Action::SetRowHeight { sheet, .. }

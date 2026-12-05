@@ -102,6 +102,17 @@ const EDITS: &[Edit] = &[
     ("delete columns", |a| {
         let _ = a.delete_cols(0, 1, 1);
     }),
+    // Refused only for a merge or a checkbox in the range, again before anything changes.
+    ("sort", |a| {
+        let order = grind_sheet::sort::Order {
+            keys: vec![grind_sheet::sort::Key {
+                col: 0,
+                descending: true,
+            }],
+            ..Default::default()
+        };
+        let _ = a.sort(0, Pos::new(0, 0), Pos::new(20, 3), &order);
+    }),
 ];
 
 fn documents() -> Vec<PathBuf> {

@@ -29,6 +29,7 @@ mod grid;
 pub mod model;
 pub mod numfmt;
 pub mod rule;
+pub mod sort;
 pub mod style;
 mod table_format;
 

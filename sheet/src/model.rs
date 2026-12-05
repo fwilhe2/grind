@@ -571,6 +571,14 @@ impl Sheet {
         self.kinds.insert(pos, kind);
     }
 
+    /// Set or, with `None`, remove a cell's kind.
+    pub fn put_kind(&mut self, pos: Pos, kind: Option<NumberKind>) {
+        match kind {
+            Some(kind) => self.kinds.insert(pos, kind),
+            None => self.kinds.remove(&pos),
+        };
+    }
+
     /// Every date or time cell, in address order.
     pub fn kinds(&self) -> impl Iterator<Item = (Pos, NumberKind)> {
         self.kinds.iter().map(|(pos, kind)| (*pos, *kind))
