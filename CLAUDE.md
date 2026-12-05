@@ -82,7 +82,7 @@ semantics never are.
 | Core design | `doc/local-only.md` (no network, R12), `doc/text-layout.md` (layout in the core, Path C), `doc/view-modes.md`, `doc/flat-first.md` (in doubt, write the flat form), `doc/conditional-format.md`, `doc/formula-workbench.md`, `doc/calc.md` (the tape), `doc/spelling.md`, `doc/pdf-export.md` (paper is ISO 216, A4 by default), `doc/chart-handling.md`, `doc/insert-rows.md` (what a reference does when rows move), `doc/sort.md` (LibreOffice's sort, measured), `doc/fit.md` (what fitting a sheet makes room for), `doc/metadata.md` (authors, and saving anonymously) |
 | Projection and generator | `doc/dsl.md`, `doc/projection-sheet.md`, `doc/projection-text.md`, `doc/generator-spec.md`, `doc/projection-guide.md`, `doc/generator-guide.md`, `doc/editor-setup.md`, `doc/init.md` |
 | Import filters | `doc/xlsx-import.md`, `doc/docx-import.md`, `doc/craft-corpus.md` (the compatibility matrix and import timings) |
-| Shells | `doc/sheet-shell.md` (its "Four surfaces" governs the GTK chrome; `doc/inspector.md` proposes what may replace it), `doc/text-shell.md`, `doc/tui-shell.md`, `doc/web-shell.md`, `doc/windows-shell.md`, `doc/macos-shell.md`, `doc/flatpak.md` |
+| Shells | `doc/sheet-shell.md` (its "Four surfaces" governs the GTK chrome; `doc/native-chrome.md` proposes what may replace it), `doc/text-shell.md`, `doc/tui-shell.md`, `doc/web-shell.md`, `doc/windows-shell.md`, `doc/macos-shell.md`, `doc/flatpak.md` |
 | Parity and licences | `doc/cli-parity-sheet.md`, `doc/cli-parity-text.md`, `doc/cli-parity-calc.md`, `doc/feature-matrix.md`, `doc/third-party.md` |
 | The language | `doc/rust-idioms.md` (which spelling, what CI's lints hold, what to do when a toolchain arrives) |
 
