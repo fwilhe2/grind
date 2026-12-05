@@ -62,11 +62,12 @@ fn count(args: &mut Args) -> Answer {
                         .count();
                 }
             }
+            // A logical value in an array counts as the number it is, as the oracle has it.
             Operand::Array(matrix) => {
                 count += matrix
                     .values()
                     .iter()
-                    .filter(|v| matches!(v, Value::Number(_)))
+                    .filter(|v| matches!(v, Value::Number(_) | Value::Bool(_)))
                     .count();
             }
             // A scalar counts if it converts (§6.3.7 makes a lone value a sequence of one).
@@ -114,21 +115,17 @@ fn count_blank(args: &mut Args) -> Answer {
 /// cuboid, the rectangle on each sheet, where the oracle multiplies by the sheets.
 fn shape(args: &mut Args, rows: bool) -> Answer {
     args.arity(1..=1)?;
-    let area = args
-        .layers(0)
-        .and_then(|layers| layers.into_iter().next())
-        .ok_or(FormulaError::Value)?;
-    let size = if rows {
-        area.rows.len()
-    } else {
-        area.cols.len()
+    let (height, width) = match args.operand(0) {
+        Operand::Area(area) => (area.rows.len(), area.cols.len()),
+        Operand::Cuboid(cuboid) => (cuboid.rows.len(), cuboid.cols.len()),
+        Operand::Array(matrix) => (matrix.rows, matrix.cols),
+        Operand::Value(_) => return Err(FormulaError::Value),
     };
-    Ok(Value::number(size as f64))
+    Ok(Value::number((if rows { height } else { width }) as f64))
 }
 
 /// §6.13.29 `ROW` and §6.13.4 `COLUMN`: the cell the formula is in, or a reference's top-left
-/// corner, 1-based. The array form for a multi-row reference is out with the rest of inline arrays
-/// (§2.3.2). Beyond the Small Group because `fizzbuzz.fods`, an R7 document, is
+/// corner, 1-based; a multi-row reference gives its first row, not the array of its rows. Beyond the Small Group because `fizzbuzz.fods`, an R7 document, is
 /// `IF(MOD(ROW();15)=0;…)`.
 fn where_am_i(args: &mut Args, rows: bool) -> Answer {
     args.arity(0..=1)?;

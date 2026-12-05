@@ -64,6 +64,21 @@ fn expr(f: &mut fmt::Formatter<'_>, e: &Expr, form: Form) -> fmt::Result {
             write!(f, "$$'{}'", name.replace('\'', "''"))
         }
         Expr::Name(name) => write!(f, "{}", name_text(name)),
+        Expr::Array(rows) => {
+            f.write_str("{")?;
+            for (r, row) in rows.iter().enumerate() {
+                if r > 0 {
+                    f.write_str("|")?;
+                }
+                for (c, element) in row.iter().enumerate() {
+                    if c > 0 {
+                        f.write_str(";")?;
+                    }
+                    expr(f, element, form)?;
+                }
+            }
+            f.write_str("}")
+        }
         Expr::Call { name, args } => {
             write!(f, "{name}(")?;
             for (i, arg) in args.iter().enumerate() {

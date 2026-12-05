@@ -943,6 +943,15 @@ fn arrays() -> (String, Document) {
     sheet.set(Pos::new(1, 4), CellValue::Number(4.0));
     sheet.set_formula(Pos::new(0, 4), "of:=[.A1:.A2]*2".into());
     sheet.set_matrix(Pos::new(0, 4), Some(grind_sheet::Span { cols: 1, rows: 2 }));
+    sheet.set(Pos::new(0, 5), CellValue::Number(6.0));
+    sheet.set_formula(
+        Pos::new(0, 5),
+        "of:=SUM({1;2|-3;4})+COUNTA({\"a\";TRUE})".into(),
+    );
+    sheet.set(Pos::new(0, 6), CellValue::Number(1.0));
+    sheet.set(Pos::new(1, 6), CellValue::Number(3.0));
+    sheet.set_formula(Pos::new(0, 6), "of:={1;2|3;4}".into());
+    sheet.set_matrix(Pos::new(0, 6), Some(grind_sheet::Span { cols: 1, rows: 2 }));
     ("arrays".to_owned(), doc)
 }
 

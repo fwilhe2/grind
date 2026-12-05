@@ -378,11 +378,25 @@ impl<'a> Engine<'a> {
             Expr::Call { name, args } if name.eq_ignore_ascii_case("INDIRECT") => {
                 self.indirect(args, at)
             }
-            Expr::Call { name, args } => funcs::call(self, name, args, at).into(),
-            Expr::Prefix(op, operand) => self.prefix(*op, operand, at).into(),
+            Expr::Call { name, args } => super::array::spread_call(self, name, args, at)
+                .unwrap_or_else(|| funcs::call(self, name, args, at).into()),
+            Expr::Prefix(op, operand) => match self.operand(operand, at) {
+                array @ Operand::Array(_) => {
+                    super::array::spread(self, vec![array], at, |v| prefix(*op, v[0].clone()))
+                }
+                other => prefix(*op, self.scalar(other, at)).into(),
+            },
             // The only postfix operator is `%` (§6.4.14).
-            Expr::Postfix(_, operand) => percent(self.value_of(operand, at)).into(),
+            Expr::Postfix(_, operand) => match self.operand(operand, at) {
+                array @ Operand::Array(_) => {
+                    super::array::spread(self, vec![array], at, |v| percent(v[0].clone()))
+                }
+                other => percent(self.scalar(other, at)).into(),
+            },
             Expr::Binary(op, lhs, rhs) => self.binary(*op, lhs, rhs, at),
+            Expr::Array(rows) => {
+                super::array::inline(rows).map_or_else(Operand::from, super::array::operand)
+            }
         }
     }
 
@@ -398,7 +412,10 @@ impl<'a> Engine<'a> {
             Operand::Area(source) => source,
             // The oracle's answer for a reference across sheets: no one area to pick from.
             Operand::Cuboid(_) => return FormulaError::Ref.into(),
-            Operand::Value(_) | Operand::Array(_) => return FormulaError::Value.into(),
+            Operand::Array(_) => {
+                return super::array::operand(super::array::index(self, args, at));
+            }
+            Operand::Value(_) => return FormulaError::Value.into(),
         };
         let mut number = |i: usize| match args.get(i) {
             None | Some(Expr::Empty) => Ok(0),
@@ -523,10 +540,6 @@ impl<'a> Engine<'a> {
         operand
     }
 
-    fn prefix(&mut self, op: Op, operand: &Expr, at: Address) -> Value {
-        prefix(op, self.value_of(operand, at))
-    }
-
     fn binary(&mut self, op: Op, lhs: &Expr, rhs: &Expr, at: Address) -> Operand {
         // The reference operators work on references, so they take their operands before
         // anything is converted to a scalar.
@@ -562,8 +575,13 @@ impl<'a> Engine<'a> {
             // is the one value shape nothing else here can hold.
             Op::Union => FormulaError::Value.into(),
             _ => {
-                let left = self.value_of(lhs, at);
-                let right = self.value_of(rhs, at);
+                let (left, right) = (self.operand(lhs, at), self.operand(rhs, at));
+                if matches!(left, Operand::Array(_)) || matches!(right, Operand::Array(_)) {
+                    return super::array::spread(self, vec![left, right], at, |v| {
+                        scalar_binary(op, v[0].clone(), v[1].clone())
+                    });
+                }
+                let (left, right) = (self.scalar(left, at), self.scalar(right, at));
                 scalar_binary(op, left, right).into()
             }
         }

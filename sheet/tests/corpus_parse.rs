@@ -65,8 +65,22 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
 /// constructs §2.3.2 puts outside the Small Group, and formulas the corpus contains that
 /// §5's grammar does not describe at all.
 fn excused(formula: &str, message: &str) -> Option<&'static str> {
-    if formula.contains('{') {
-        return Some("inline array (§5.13, excluded by §2.3.2)");
+    if let Some(array) = formula.find('{').map(|at| &formula[at..]) {
+        let body = &array[..array.find('}').map_or(array.len(), |end| end + 1)];
+        // `{500|501|||}`, `{||}`: §5.13 has an Expression in every place.
+        if ["{|", "||", "|}", "{;", ";;", ";}", "|;", ";|"]
+            .iter()
+            .any(|gap| body.contains(gap))
+        {
+            return Some("an inline array with an empty element (not §5.13 Array)");
+        }
+        // `{DATE(2015|3|4)|…}`: a call's `;` written as the array's row separator.
+        if body.contains('(') {
+            return Some("a call inside an inline array, its `;` written as `|` (not §5.13 Array)");
+        }
+        if message == "unexpected character ','" {
+            return Some("Excel's `,` inside an inline array (not §5.13 Array)");
+        }
     }
     if formula.contains('~') {
         return Some("reference union `~` (excluded by §2.3.2 G)");

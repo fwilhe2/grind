@@ -62,6 +62,12 @@ pub fn shift(expr: &Expr, rows: i64, cols: i64) -> Expr {
             name: name.clone(),
             args: args.iter().map(|a| shift(a, rows, cols)).collect(),
         },
+        Expr::Array(elements) => Expr::Array(
+            elements
+                .iter()
+                .map(|row| row.iter().map(|a| shift(a, rows, cols)).collect())
+                .collect(),
+        ),
         Expr::Prefix(op, e) => Expr::Prefix(*op, Box::new(shift(e, rows, cols))),
         Expr::Postfix(op, e) => Expr::Postfix(*op, Box::new(shift(e, rows, cols))),
         Expr::Binary(op, l, r) => Expr::Binary(

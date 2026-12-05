@@ -211,6 +211,8 @@ Arguments are separated by a semicolon. When you press **Enter**, the cell shows
 
 **Array formulas.** A document from LibreOffice or Excel can hold array formulas, whose one formula fills several cells (shown in braces there, and entered with Ctrl+Shift+Enter). grind calculates them, and they stay array formulas when it saves. The cells of an array formula change together: to change one, clear all of them first. grind does not create new array formulas.
 
+**Constants in braces.** A formula can hold a small table of its own: {1;2;3} is three values in a row, and \| starts the next row, so {1;"low"\|10;"high"} is two rows of two. =SUM(COUNTIF(A1:A9;{"red";"blue"})) counts the cells that hold either colour, because COUNTIF is worked out once for each value in the braces, and =VLOOKUP(B1;{1;"low"\|10;"high"};2) looks B1 up in the table written into the formula. Only numbers, text, TRUE and FALSE can stand in the braces. Excel writes the same table as {1,"low";10,"high"}, and its workbooks import as such.
+
 ## **3.5 Functions**
 
 grind implements the functions of the OpenFormula standard's core set, plus many common ones beyond it: 246 functions in all, among them `SUM`, `AVERAGE`, `COUNTIF`, `SUMIF`, `IF`, `VLOOKUP`, `XLOOKUP`, `ROUND`, `DATE`, `TODAY`, `PMT`, `TEXT` functions such as `LEFT` and `CONCATENATE`, and many more. Workbooks from Excel that use its newer names, such as `MAXIFS`, `STDEV.S` or `NORM.DIST`, recalculate too.

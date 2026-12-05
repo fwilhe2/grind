@@ -73,6 +73,11 @@ pub(crate) fn moved(expr: &Expr, own: Option<&str>, edited: &str, edit: Edit) ->
             name: name.clone(),
             args: args.iter().map(again).collect(),
         },
+        Expr::Array(rows) => Expr::Array(
+            rows.iter()
+                .map(|row| row.iter().map(again).collect())
+                .collect(),
+        ),
         Expr::Prefix(op, e) => Expr::Prefix(*op, Box::new(again(e))),
         Expr::Postfix(op, e) => Expr::Postfix(*op, Box::new(again(e))),
         Expr::Binary(op, l, r) => Expr::Binary(*op, Box::new(again(l)), Box::new(again(r))),

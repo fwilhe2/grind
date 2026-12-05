@@ -22,7 +22,8 @@ use std::fmt::Write as _;
 
 use crate::model::Pos;
 
-use super::super::eval::{Address, Area, order};
+use super::super::array::Matrix;
+use super::super::eval::{Address, Area, Operand, order};
 use super::super::lex::column_name;
 use super::super::value::{FormulaError, Value};
 use super::super::wildcard;
@@ -300,7 +301,11 @@ fn xmatch(args: &mut Args) -> Answer {
 fn lookup(args: &mut Args, vertical: bool) -> Answer {
     args.arity(3..=4)?;
     let key = args.value(0);
-    let source = args.area(1).ok_or(FormulaError::Value)?;
+    let source = match args.operand(1) {
+        Operand::Area(area) => area,
+        Operand::Array(table) => return lookup_array(args, &key, &table, vertical),
+        Operand::Value(_) | Operand::Cuboid(_) => return Err(FormulaError::Value),
+    };
     let offset = args.integer(2)?;
     if offset < 1 {
         return Err(FormulaError::Value);
@@ -335,6 +340,35 @@ fn lookup(args: &mut Args, vertical: bool) -> Answer {
         return Err(FormulaError::Ref);
     }
     Ok(args.value_at(Address::new(source.sheet, Pos::new(row, col))))
+}
+
+/// `VLOOKUP` and `HLOOKUP` over an inline array (§5.13), searched as a range would be.
+fn lookup_array(args: &mut Args, key: &Value, table: &Matrix, vertical: bool) -> Answer {
+    let offset = args.integer(2)?;
+    if offset < 1 {
+        return Err(FormulaError::Value);
+    }
+    let sorted = args.omitted(3) || args.logical(3)?;
+    let mode = if sorted { Mode::Ascending } else { Mode::Exact };
+    let (along, across) = if vertical {
+        (table.rows, table.cols)
+    } else {
+        (table.cols, table.rows)
+    };
+    let at = |i: usize, j: usize| {
+        if vertical {
+            table.get(i, j)
+        } else {
+            table.get(j, i)
+        }
+    };
+    let first: Vec<Value> = (0..along).map(|i| at(i, 0)).collect();
+    let hit = search(key, &first, mode)?;
+    let offset = offset as usize - 1;
+    if offset >= across {
+        return Err(FormulaError::Ref);
+    }
+    Ok(at(hit, offset))
 }
 
 /// §6.14.2 `ADDRESS( Row ; Column [ ; Abs = 1 [ ; A1Style = TRUE [ ; Sheet ] ] ] )`: a reference

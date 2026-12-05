@@ -102,8 +102,13 @@ pub enum Token {
     Op(Op),
     LParen,
     RParen,
-    /// `;` — the parameter separator (§5.6). Never `,`.
+    /// `;` — the parameter separator (§5.6), and an inline array's column separator (§5.13).
     Semi,
+    /// `{` and `}` around an inline array (§5.13).
+    LBrace,
+    RBrace,
+    /// `|` — an inline array's row separator (§5.13).
+    Pipe,
 }
 
 /// One axis of a cell address: `A`, `$A`, `1`, `$1`. Stored **0-based**, like every other
@@ -177,6 +182,14 @@ pub(crate) fn lex_extents(src: &str) -> Result<Extents, SyntaxError> {
             }
             ';' => {
                 out.push(Token::Semi);
+                i += 1;
+            }
+            '{' | '}' | '|' => {
+                out.push(match c {
+                    '{' => Token::LBrace,
+                    '}' => Token::RBrace,
+                    _ => Token::Pipe,
+                });
                 i += 1;
             }
             '"' => {

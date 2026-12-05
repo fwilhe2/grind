@@ -184,3 +184,197 @@ fn arrays_survive_a_save_in_both_forms_and_a_projection() {
     let back = grind_sheet::projection::read(&projected).unwrap();
     assert_eq!(arrays(&back), before);
 }
+
+/// Inline arrays (§5.13) in plain formulas, against LibreOffice 26.8's answers in the same
+/// cells: A1:A4 is 1–4, B1:B2 `a` and `bb`. Each formula sits in column C at its row, as there,
+/// since a range beside an array is still read at the formula's row.
+#[test]
+fn inline_arrays_compute_as_the_oracle_does() {
+    let app = App::new();
+    for (row, n) in [1.0, 2.0, 3.0, 4.0].into_iter().enumerate() {
+        app.set_cell(0, Pos::new(row as u32, 0), n).unwrap();
+    }
+    app.set_cell(0, p("B1"), "a").unwrap();
+    app.set_cell(0, p("B2"), "bb").unwrap();
+    let cases = [
+        ("=SUM({1;2|3;4})", "10"),
+        ("={1;2|3;4}", "1"),
+        ("=SUM({1;2;3})", "6"),
+        ("=SUM({1|2|3})", "6"),
+        ("=SUM({-1;2|-3;4})", "2"),
+        ("=ROWS({1;2|3;4|5;6})", "3"),
+        ("=COLUMNS({1;2;3})", "3"),
+        ("=INDEX({1;2|3;4};2;1)", "3"),
+        ("=INDEX({1;2|3;4};2)", "3"),
+        // §6.14.6: row 2 of a one-row array is past it. The oracle says 2, reading the one index
+        // along the row; the spec wins.
+        ("=INDEX({1;2;3};2)", "#REF!"),
+        ("=SUM(INDEX({1;2|3;4};0;2))", "6"),
+        ("=SUMPRODUCT([.A1:.A4]*{1|2|3|4})", "30"),
+        // A column times a row is every product of the two.
+        ("=SUMPRODUCT([.A1:.A4]*{1;2;3;4})", "100"),
+        ("=COUNTIF([.A1:.A4];{\">1\";\">3\"})", "3"),
+        ("=SUM(COUNTIF([.A1:.A4];{\">1\";\">3\"}))", "4"),
+        ("=SUM(COUNTIF([.A1:.A4];{1;2}))", "2"),
+        ("=SUM(SUMIF([.A1:.A4];{1;2}))", "3"),
+        ("=VLOOKUP(3;{1;\"a\"|3;\"c\"};2;0)", "c"),
+        ("=HLOOKUP(2;{1;2|3;4};2;0)", "4"),
+        ("=MATCH(3;{1;2;3};0)", "3"),
+        ("=LOOKUP(2;{1;2;3};{\"a\";\"b\";\"c\"})", "b"),
+        ("=SUM(VLOOKUP({1;2};[.A1:.A4];1;0))", "3"),
+        ("=MAX({1;5;2})", "5"),
+        ("={1;2}+1", "2"),
+        ("=SUM({1;2}*{3;4})", "11"),
+        ("=SUM({1;2}*2)", "6"),
+        ("=SUM({1;2}*[.A1])", "3"),
+        ("=AVERAGE({1;2|3;4})", "2.5"),
+        ("=CHOOSE(2;{1;2};{3;4})", "3"),
+        ("=SUM(LEN({\"a\";\"bb\"}))", "3"),
+        ("=MAX(LEN({\"a\";\"bbb\"}))", "3"),
+        ("=SUM(MID(\"12345\";{1;2};1)*1)", "3"),
+        ("=SUM(ABS({-1;-2}))", "3"),
+        ("=SUM(-{1;2})", "-3"),
+        ("=SUM({1;2}%)", "0.03"),
+        ("=SUM(IF({1;0};5;7))", "12"),
+        ("=SUM(IF({TRUE;FALSE};{1;2};{3;4}))", "5"),
+        ("=SUM({1;2}&\"\")", "0"),
+        ("=CONCATENATE({\"a\";\"b\"})", "a"),
+        ("=ISNUMBER({1;\"a\"})", "TRUE"),
+        ("=SUM(ISNUMBER({1;\"a\"})*1)", "1"),
+        ("=AND({1;0})", "FALSE"),
+        // The range a criterion is tested on is a Reference (§6.16.62, §6.13.9), and an array is
+        // none. The oracle says 5 and 2.
+        ("=SUMIF({1;2;3};\">1\")", "#VALUE!"),
+        ("=COUNTIF({1;2;3};\">1\")", "#VALUE!"),
+        // A logical value in an array counts as a number.
+        ("=SUM({1;2}>1)", "1"),
+        ("=SUMPRODUCT({1;2}>1)", "1"),
+        ("=SUM({TRUE;TRUE})", "2"),
+        ("=COUNT({TRUE;1})", "2"),
+        ("=AVERAGE({TRUE;1})", "1"),
+        ("=MAX({TRUE;0})", "1"),
+        ("=ISLOGICAL({TRUE})", "TRUE"),
+        ("=COUNTA({\"a\";1})", "2"),
+        // An element that is no constant: the oracle's Err:539, an error here too.
+        ("=SUM({1;\"a\";TRUE()})", "#VALUE!"),
+        ("=SUM({3%})", "#VALUE!"),
+        ("=SUM({[.A1]})", "#VALUE!"),
+        ("=SUM({1+1})", "#VALUE!"),
+        // Read at row 57, past A1:A4: no value to read beside the array.
+        ("=SUM([.A1:.A4]*{1;2})", "#VALUE!"),
+    ];
+    for (row, (formula, _)) in cases.iter().enumerate() {
+        app.enter(
+            0,
+            Pos::new(row as u32, 2),
+            formula,
+            grind_sheet::RecalcMode::No,
+        )
+        .unwrap();
+    }
+    app.recalc().unwrap();
+    for (row, (formula, expected)) in cases.iter().enumerate() {
+        let got = value(&app, &format!("C{}", row + 1));
+        let same = match (&got, expected.parse::<f64>()) {
+            (CellValue::Number(n), Ok(e)) => (n - e).abs() < 1e-12,
+            (CellValue::Bool(b), _) => expected == &if *b { "TRUE" } else { "FALSE" },
+            (CellValue::Text(t), _) => t == expected,
+            _ => false,
+        };
+        assert!(
+            same,
+            "{formula} at C{}: {got:?}, the oracle {expected}",
+            row + 1
+        );
+    }
+}
+
+/// Inline arrays inside array formulas, and logical values counted as numbers, as LibreOffice
+/// 26.8 computes them: A1:A4 is 1–4.
+const INLINE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+ <office:body>
+  <office:spreadsheet>
+   <table:table table:name="Sheet1">
+    <table:table-row>
+     <table:table-cell office:value-type="float" office:value="1"/>
+     <table:table-cell table:number-columns-repeated="3"/>
+     <table:table-cell table:number-matrix-columns-spanned="3" table:number-matrix-rows-spanned="4" table:formula="of:=[.A1:.A4]*{1|2|3|4}"/>
+     <table:table-cell table:number-columns-repeated="2"/>
+     <table:table-cell table:number-matrix-columns-spanned="3" table:number-matrix-rows-spanned="3" table:formula="of:={1;2|3;4}"/>
+     <table:table-cell table:number-columns-repeated="2"/>
+     <table:table-cell table:number-matrix-columns-spanned="3" table:number-matrix-rows-spanned="2" table:formula="of:=COUNTIF([.A1:.A4];{&quot;&gt;1&quot;;&quot;&gt;3&quot;})"/>
+     <table:table-cell table:number-columns-repeated="2"/>
+     <table:table-cell table:number-matrix-columns-spanned="3" table:number-matrix-rows-spanned="3" table:formula="of:={1;2}*{1|2}"/>
+     <table:table-cell table:number-columns-repeated="2"/>
+     <table:table-cell table:number-matrix-columns-spanned="3" table:number-matrix-rows-spanned="2" table:formula="of:={1;2;3}*{1;2}"/>
+    </table:table-row>
+    <table:table-row><table:table-cell office:value-type="float" office:value="2"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="float" office:value="3"/></table:table-row>
+    <table:table-row><table:table-cell office:value-type="float" office:value="4"/></table:table-row>
+    <table:table-row><table:table-cell/></table:table-row>
+    <table:table-row>
+     <table:table-cell/>
+     <table:table-cell table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="1" table:formula="of:=SUM([.A1:.A4]&gt;2)"/>
+     <table:table-cell table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="1" table:formula="of:=COUNT([.A1:.A4]&gt;2)"/>
+     <table:table-cell table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="1" table:formula="of:=AVERAGE([.A1:.A4]&gt;2)"/>
+     <table:table-cell table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="1" table:formula="of:=MAX([.A1:.A4]&gt;5)"/>
+     <table:table-cell table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="1" table:formula="of:=SUMPRODUCT([.A1:.A4]&gt;2)"/>
+     <table:table-cell table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="1" table:formula="of:=SUM(IF([.A1:.A4]&gt;2;TRUE();1))"/>
+     <table:table-cell table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="1" table:formula="of:=PRODUCT([.A1:.A4]&gt;0)"/>
+     <table:table-cell table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="1" table:formula="of:=COUNTA(IF([.A1:.A4]&gt;2;[.A1:.A4]))"/>
+     <table:table-cell table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="1" table:formula="of:=MIN(IF([.A1:.A4]&gt;2;[.A1:.A4]))"/>
+     <table:table-cell table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="1" table:formula="of:=SUM(IF([.A1:.A4]&gt;2;[.A1:.A4])*1)"/>
+    </table:table-row>
+   </table:table>
+  </office:spreadsheet>
+ </office:body>
+</office:document>
+"#;
+
+#[test]
+fn inline_arrays_in_array_formulas_compute_as_the_oracle_does() {
+    let app = App::new();
+    app.open_bytes("inline.fods", INLINE.as_bytes()).unwrap();
+    app.recalc().unwrap();
+    let na = || CellValue::Text("#N/A".into());
+    let row = |cols: &str, row: u32| -> Vec<CellValue> {
+        cols.chars()
+            .map(|c| value(&app, &format!("{c}{row}")))
+            .collect()
+    };
+    // A column times a column: each product repeated across the three columns.
+    for (r, n) in [(1, 1.0), (2, 4.0), (3, 9.0), (4, 16.0)] {
+        assert_eq!(row("EFG", r), numbers(&[n, n, n]), "row {r}");
+    }
+    // An array smaller than its span: #N/A beyond it.
+    assert_eq!(row("HIJ", 1)[..2], numbers(&[1.0, 2.0]));
+    assert_eq!(
+        row("HIJ", 2),
+        vec![CellValue::Number(3.0), CellValue::Number(4.0), na()]
+    );
+    assert_eq!(row("HIJ", 3), vec![na(), na(), na()]);
+    // A criterion per element; one row of results repeated down the span.
+    for r in [1, 2] {
+        assert_eq!(
+            row("KLM", r),
+            vec![CellValue::Number(3.0), CellValue::Number(1.0), na()]
+        );
+    }
+    // A row times a column: every product.
+    assert_eq!(row("NOP", 1)[..2], numbers(&[1.0, 2.0]));
+    assert_eq!(row("NOP", 2)[..2], numbers(&[2.0, 4.0]));
+    // Rows of unequal length: #N/A where the shorter ends.
+    for r in [1, 2] {
+        assert_eq!(
+            row("QRS", r),
+            vec![CellValue::Number(1.0), CellValue::Number(4.0), na()]
+        );
+    }
+    assert_eq!(
+        row("BCDEFGH", 6),
+        numbers(&[2.0, 4.0, 0.5, 0.0, 2.0, 4.0, 1.0])
+    );
+    // An `IF` with no else leaves an element every sequence skips, logical though it shows.
+    assert_eq!(row("IJK", 6), numbers(&[2.0, 3.0, 7.0]));
+}

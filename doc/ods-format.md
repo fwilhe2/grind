@@ -603,13 +603,48 @@ array mode its rules; this measures what LibreOffice does with them, through UNO
 | `5` over two by two; `[.A1:.A2]` over a row of two | 5 in every cell; 1 and 1 — a single row or column repeats | as measured |
 | `[.A1:.A5]` with A5 empty | the last cell stores 0 and shows nothing | stores 0 and shows it, as it does any formula's empty result |
 | `TEXTJOIN(",";1;IF([.A1:.A4]>2;[.C1:.C4];""))` with C3 = 5, C4 empty | `5` | `5,0`: an empty cell `IF` passes on inside an array is 0 here (`array.rs`'s `literal`) |
-| `SUM([.A1:.A4]*{1;2;3;4})` | 100 | `#NAME?`: no inline arrays (§5.13) |
+| `SUM([.A1:.A4]*{1;2;3;4})` | 100 — a column times a row is every product of the two | as measured (§4.5) |
+| `SUM([.A1:.A4]>2)`, `COUNT(…)`, `AVERAGE(…)`, `SUMPRODUCT(…)`, `PRODUCT([.A1:.A4]>0)` | 2, 4, 0.5, 2, 1: a logical value in an array is the number it is, where in a range it is skipped | as measured |
+| `IF([.A1:.A4]>2;[.A1:.A4])` over A-rows; `COUNTA(…)`, `COUNT(…)`, `COUNTBLANK(…)`, `SUM(…*1)` of it | FALSE, FALSE, 3, 4; 2, 2, 2, 7 — the FALSE of an `IF` with no else is an empty element shown as FALSE, unlike every other logical value in an array | an empty element: the counts and sums as measured, the span showing 0 where the oracle shows FALSE |
 | the file | the anchor writes both spans, `1` and `1` for one cell — without them a one-cell array is a plain formula — and the formula; each other cell is a plain value cell, an error one `calcext:value-type="error"` | the spans from the model, both always; the other cells as every value cell |
 
 LibreOffice refuses to change part of an array ("You cannot change only part of an array"); so
 does this build — a value or formula in any of its cells, a sort, an insert or delete of rows or
 columns across the sheet holding it — and clearing all of its cells removes it. Entering one is
 not offered (`doc/not-doing.md`).
+
+### 4.5 Inline arrays — `MEASURED` (2026-12-05, LibreOffice 26.8)
+
+Part 4 §5.13: `{1;2|3;4}`, `;` between the columns of a row and `|` between rows, every row as
+long as the first, "with constant values for each expression"; an evaluator that cannot support
+a use "should compute an Error value". Measured through UNO's `setFormula` and a flat save, over
+A1:A4 = 1–4:
+
+| Formula | LibreOffice | This build |
+|---|---|---|
+| `SUM({1;2\|3;4})`, `SUM({1;2;3})`, `SUM({1\|2\|3})`, `SUM({-1;2})` | 10, 6, 6, 1 | as measured |
+| `{-1;+2;3%}`, `{1;"a";TRUE()}`, `{#N/A}`, `{1+1}`, `{(1)}`, `{[.A1]}` | Err:539, "unsupported inline array content" — anything but a number, a sign before one, a string or a bare `TRUE`/`FALSE` | `#VALUE!` for the whole array |
+| `ISLOGICAL({TRUE})`, `SUM({TRUE;1})` | TRUE, 2; written in the file as `{TRUE}`, the only place it writes a logical value bare | read as the logical value inside an array only; written as read |
+| `SUM({1;2\|3})` | Err:539 | refused as a syntax error on entry |
+| `{}`, `{1;;2}` | rewritten as `{#N/A}`, `{1;#N/A;2}` | refused as a syntax error |
+| `{1;2\|3;4}`, `{1;2}+1`, `ISNUMBER({1;"a"})`, `CONCATENATE({"a";"b"})` in a plain cell | 1, 2, TRUE, `a`: the top-left element | as measured |
+| `SUM({1;2}*{3;4})`, `SUM(-{1;2})`, `SUM({1;2}%)`, `SUM({1;2}*[.A1])` | 11, −3, 0.03, 3: in a plain cell too an operator over an array goes element by element | as measured |
+| `SUM(COUNTIF([.A1:.A4];{">1";">3"}))`, `SUM(LEN({"a";"bb"}))`, `SUM(IF({1;0};5;7))`, `SUM(VLOOKUP({1;2};[.A1:.A4];1;0))` | 4, 3, 12, 3: a parameter that takes one value, given an array, is called once per element and the call is that array | as measured |
+| `SUM({1;2}*[.A1:.A4])` in row 4; the same in row 5 | 12; `#VALUE!` — a range beside the array is still read at the formula's row | as measured |
+| `SUM(LEN([.B1:.B2]))` in a plain cell | `#VALUE!` — a range is not iterated outside array mode | as measured |
+| `SUM({1;2}>1)`, `SUM({TRUE;TRUE})`, `COUNT({TRUE;1})`, `AVERAGE({TRUE;1})` | 1, 2, 2, 1: a logical value in an array is a number (§4.4) | as measured |
+| `ROWS({1;2\|3;4\|5;6})`, `COLUMNS({1;2;3})`, `INDEX({1;2\|3;4};2;1)`, `SUM(INDEX({1;2\|3;4};0;2))` | 3, 3, 3, 6 | as measured |
+| `VLOOKUP(3;{1;"a"\|3;"c"};2;0)`, `HLOOKUP(2;{1;2\|3;4};2;0)`, `MATCH(3;{1;2;3};0)`, `LOOKUP(2;{1;2;3};{"a";"b";"c"})` | `c`, 4, 3, `b` | as measured |
+| `INDEX({1;2;3};2)` | 2: one index into a single row reads along it | `#REF!`: §6.14.6 makes the index a row, and the array has one |
+| `SUMIF({1;2;3};">1")`, `COUNTIF({1;2;3};">1")` | 5, 2 | `#VALUE!`: §6.16.62 and §6.13.9 test a Reference, which an array is not |
+| `[.A1:.A4]*{1\|2\|3\|4}` over three columns and four rows | 1, 4, 9, 16 in each column | as measured |
+| `{1;2\|3;4}` over three by four | the array, `#N/A` beyond it | as measured |
+| `COUNTIF([.A1:.A4];{">1";">3"})` over three by four | 3, 1, `#N/A` in every row | as measured |
+| `{1;2}*{1\|2}`; `{1;2;3}*{1;2}` | 1 2 / 2 4; 1, 4, `#N/A` — a row of two against a row of three is `#N/A` past the shorter | as measured |
+
+Excel writes `{1,2;3,4}`: `,` between columns and `;` between rows, so both separators change
+at once, and a logical value bare (`{TRUE,FALSE}`). The import carries numbers, strings and
+logical values and refuses any other element (`doc/xlsx-import.md`'s translation table).
 
 ---
 

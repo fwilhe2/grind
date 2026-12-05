@@ -24,7 +24,7 @@
 //! * a letters-only or digits-only run is a reference only in a range (`B:B`, `2:2`) or with a
 //!   sheet (`Data.B`), so `SALES` is a name;
 //! * any other bare identifier is a name, passed through;
-//! * bare `TRUE`/`FALSE` become `TRUE()`/`FALSE()` (§6.15);
+//! * bare `TRUE`/`FALSE` become `TRUE()`/`FALSE()` (§6.15), except inside an inline array;
 //! * an already-bracketed `[…]` is passed through verbatim — an external reference, or the range
 //!   operator over two references (`[Sheet2.C22]:[.C33]`, whose second end does not inherit the
 //!   sheet).
@@ -165,11 +165,21 @@ impl Canonical {
             origin_end: Vec::new(),
         };
         let mut cursor = body_start;
+        // Inside an inline array a logical value stays bare, as LibreOffice reads it there.
+        let mut braces = 0usize;
         for span in spans(text) {
             if span.range.end <= body_start {
                 continue;
             }
-            c.emit(&text[cursor..span.range.start], cursor, None);
+            let gap = &text[cursor..span.range.start];
+            for brace in gap.chars() {
+                match brace {
+                    '{' => braces += 1,
+                    '}' => braces = braces.saturating_sub(1),
+                    _ => {}
+                }
+            }
+            c.emit(gap, cursor, None);
             let source = &text[span.range.clone()];
             let at = span.range.start;
             let respelled = Some(span.range.end);
@@ -183,6 +193,7 @@ impl Canonical {
                     })?;
                     c.emit(&reference.to_string(), at, respelled);
                 }
+                TokenKind::Bool if braces > 0 => c.emit(&source.to_uppercase(), at, respelled),
                 TokenKind::Bool => {
                     c.emit(&format!("{}()", source.to_uppercase()), at, respelled);
                 }
@@ -629,6 +640,28 @@ mod tests {
         assert_eq!(
             from_display("=IF(A1;true;FALSE)").unwrap(),
             "=IF([.A1];TRUE();FALSE())"
+        );
+        // Inside an inline array they stay bare, as LibreOffice writes and reads them there.
+        let typed = "=AND({true;FALSE|\"{\";TRUE})+TRUE";
+        assert_eq!(
+            from_display(typed).unwrap(),
+            "=AND({TRUE;FALSE|\"{\";TRUE})+TRUE()"
+        );
+        assert_eq!(
+            to_display("=AND({TRUE;FALSE})").unwrap(),
+            "=AND({TRUE;FALSE})"
+        );
+    }
+
+    #[test]
+    fn an_inline_array_keeps_its_separators() {
+        assert_eq!(
+            from_display("=SUM(COUNTIF(A1:A4;{\">1\";\">3\"|-1;2.5}))").unwrap(),
+            "=SUM(COUNTIF([.A1:.A4];{\">1\";\">3\"|-1;2.5}))"
+        );
+        assert_eq!(
+            to_display("of:=VLOOKUP([.B1];{1;\"low\"|10;\"high\"};2)").unwrap(),
+            "=VLOOKUP(B1;{1;\"low\"|10;\"high\"};2)"
         );
     }
 

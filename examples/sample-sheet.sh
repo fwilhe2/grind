@@ -426,14 +426,15 @@ sheet view "$out/averages.fods" Inventory.D22:E22 --formulas    # AVERAGE, not S
 # on stderr says out loud and `sheet recalc` turns into an error. Deleting is undoable: the
 # inverse carries the whole sheet, so the cells come back.
 
-say "sheets: add, write across one, sum a cell across both, rename, and delete"
+say "sheets: add, write across one, sum a cell across both, count by two criteria, rename, and delete"
 run add "$book" Journal
 run set "$book" Journal.A1 'category count check'
 run set "$book" Journal.B1 '=COUNT([$Budget.$B$2:.$B$7])'
 run rename "$book" Journal Archive
 run set "$book" Archive.B2 200
 run set "$book" Archive.B3 '=SUM([$Budget.$B$2:$Archive.$B$2])'
-sheet view "$book" Archive.A1:B3 --raw
+run set "$book" Archive.B4 '=SUM(COUNTIF([$Budget.$B$2:.$B$7];{">300";">1000"}))'
+sheet view "$book" Archive.A1:B4 --raw
 run --session "$session" remove "$book" Archive
 run --session "$session" undo "$book"
 

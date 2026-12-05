@@ -192,8 +192,7 @@ by that evidence. It recommends nothing on its own; an entry here still needs it
   a natural pair and the omission reads as a line drawn at array-returning functions rather
   than at these. Eight lines in `info.rs`, no new machinery: `Args` already carries the
   address the formula sits at, because that is what a reference is resolved against.
-  Decided 2026-08-16. The array form of `ROW` over a multi-row reference stays out with the
-  rest of inline arrays.
+  Decided 2026-08-16. The array form of `ROW` over a multi-row reference stays out.
 
 - `IFERROR` — §6.15.5
 - `IFNA` — §6.15.6

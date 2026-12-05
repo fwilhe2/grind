@@ -654,8 +654,13 @@ impl Args<'_, '_> {
                         self.engine.numbers_in(&area, &mut out)?;
                     }
                 }
+                // A logical value in an array is a number there, as the oracle has it.
                 Operand::Array(matrix) => {
-                    super::eval::numbers_of(matrix.values().iter().cloned(), &mut out)?;
+                    let values = matrix.values().iter().map(|value| match value {
+                        Value::Bool(b) => Value::Number(f64::from(u8::from(*b))),
+                        other => other.clone(),
+                    });
+                    super::eval::numbers_of(values, &mut out)?;
                 }
                 // An omitted argument contributes nothing rather than a zero.
                 Operand::Value(Value::Empty) => {}

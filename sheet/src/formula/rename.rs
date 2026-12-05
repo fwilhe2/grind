@@ -65,6 +65,11 @@ pub fn rename(expr: &Expr, from: &str, to: &str) -> Expr {
             name: name.clone(),
             args: args.iter().map(|a| rename(a, from, to)).collect(),
         },
+        Expr::Array(rows) => Expr::Array(
+            rows.iter()
+                .map(|row| row.iter().map(|a| rename(a, from, to)).collect())
+                .collect(),
+        ),
         Expr::Prefix(op, e) => Expr::Prefix(*op, Box::new(rename(e, from, to))),
         Expr::Postfix(op, e) => Expr::Postfix(*op, Box::new(rename(e, from, to))),
         Expr::Binary(op, l, r) => Expr::Binary(
@@ -116,6 +121,11 @@ fn substitute_name(expr: &Expr, name: &str, with: &Expr) -> Expr {
                 .map(|a| substitute_name(a, name, with))
                 .collect(),
         },
+        Expr::Array(rows) => Expr::Array(
+            rows.iter()
+                .map(|row| row.iter().map(|a| substitute_name(a, name, with)).collect())
+                .collect(),
+        ),
         Expr::Prefix(op, e) => Expr::Prefix(*op, Box::new(substitute_name(e, name, with))),
         Expr::Postfix(op, e) => Expr::Postfix(*op, Box::new(substitute_name(e, name, with))),
         Expr::Binary(op, l, r) => Expr::Binary(

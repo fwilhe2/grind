@@ -41,8 +41,8 @@ pub const STALE_VALUE: Rule = Rule {
 /// A formula typing would refuse ([`crate::formula::check`]): one that does not parse, a cell
 /// address without its brackets, Excel's spelling of a sheet or of a `COM.MICROSOFT.` function.
 /// What a `.grind` or another program can still store. A warning: syntax outside what grind
-/// reads (an inline array) is this build's gap, but a slip is the document's, and either way
-/// the cell recalculates to an error.
+/// reads (a quoted label) is this build's gap, but a slip is the document's, and either way the
+/// cell recalculates to an error.
 pub const UNREADABLE_FORMULA: Rule = Rule {
     id: "unreadable-formula",
     severity: Severity::Warning,
@@ -715,6 +715,7 @@ fn sheet_names(expr: &Expr, out: &mut Vec<String>) {
             }
         }
         Expr::Call { args, .. } => args.iter().for_each(|arg| sheet_names(arg, out)),
+        Expr::Array(rows) => rows.iter().flatten().for_each(|arg| sheet_names(arg, out)),
         Expr::Prefix(_, inner) | Expr::Postfix(_, inner) | Expr::Paren(inner) => {
             sheet_names(inner, out);
         }
@@ -1003,7 +1004,8 @@ fn aggregated<'e>(expr: &'e Expr, out: &mut Vec<&'e crate::formula::lex::Referen
         | Expr::Error(_)
         | Expr::Ref(_)
         | Expr::Name(_)
-        | Expr::Empty => {}
+        | Expr::Empty
+        | Expr::Array(_) => {}
     }
 }
 
@@ -1116,6 +1118,7 @@ fn numbers(expr: &Expr, out: &mut Vec<f64>) {
             numbers(right, out);
         }
         Expr::Call { args, .. } => args.iter().for_each(|arg| numbers(arg, out)),
+        Expr::Array(rows) => rows.iter().flatten().for_each(|arg| numbers(arg, out)),
         Expr::Text(_) | Expr::Error(_) | Expr::Ref(_) | Expr::Name(_) | Expr::Empty => {}
     }
 }

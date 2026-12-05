@@ -209,6 +209,11 @@ fn collect(
                 collect(doc, engine, arg, at, depth, out);
             }
         }
+        Expr::Array(rows) => {
+            for element in rows.iter().flatten() {
+                collect(doc, engine, element, at, depth, out);
+            }
+        }
         Expr::Prefix(_, inner) | Expr::Postfix(_, inner) | Expr::Paren(inner) => {
             collect(doc, engine, inner, at, depth, out);
         }

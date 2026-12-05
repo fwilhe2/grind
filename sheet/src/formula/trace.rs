@@ -245,6 +245,7 @@ fn single(area: &Area) -> Option<Address> {
 fn children(expr: &Expr) -> Vec<&Expr> {
     match expr {
         Expr::Call { args, .. } => args.iter().collect(),
+        Expr::Array(rows) => rows.iter().flatten().collect(),
         Expr::Prefix(_, inner) | Expr::Postfix(_, inner) | Expr::Paren(inner) => vec![inner],
         Expr::Binary(_, left, right) => vec![left, right],
         Expr::Number(_)

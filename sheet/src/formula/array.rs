@@ -2,12 +2,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! `ForceArray` (§6.3.4): one parameter's expression evaluated in array mode, for a function such as
-//! `SUMPRODUCT`.
-//!
-//! Not array formulas, which `doc/not-doing.md` keeps out: the function reduces the [`Matrix`] to
-//! one value, so no cell holds an array. Within the argument, §3.3 2.2's rules apply: operators
-//! work element by element, a function expecting one value is evaluated per element
+//! Array mode (§3.3 2.2): a `ForceArray` parameter (§6.3.4) such as `SUMPRODUCT`'s, an array
+//! formula a document brings (`doc/ods-format.md` §4.4), and an inline array (§5.13), an array
+//! even in a plain formula (§4.5 there). Within array mode, §3.3 2.2's rules apply: operators work
+//! element by element, a function expecting one value is evaluated per element
 //! ([`super::funcs::takes_one_value`]), and a range parameter takes the range whole. A single
 //! value or a single row or column is repeated to fit, and a place an array does not reach is
 //! `#N/A` (§3.3 2.2.2–2.2.3).
@@ -76,6 +74,119 @@ impl Matrix {
             }
         }
         Self { rows, cols, cells }
+    }
+}
+
+/// An inline array's value (§5.13): every element a constant — a number, signed or not, a
+/// string, or the bare `TRUE` and `FALSE` LibreOffice writes — or the whole array is `#VALUE!`.
+pub(crate) fn inline(rows: &[Vec<Expr>]) -> Result<Matrix, FormulaError> {
+    let constant = |element: &Expr| match element {
+        Expr::Number(n) => Some(Value::number(*n)),
+        Expr::Text(s) => Some(Value::Text(s.clone())),
+        Expr::Prefix(op @ (Op::Add | Op::Sub), inner) => match **inner {
+            Expr::Number(n) if *op == Op::Sub => Some(Value::number(-n)),
+            Expr::Number(n) => Some(Value::number(n)),
+            _ => None,
+        },
+        Expr::Name(name) if name.eq_ignore_ascii_case("TRUE") => Some(Value::Bool(true)),
+        Expr::Name(name) if name.eq_ignore_ascii_case("FALSE") => Some(Value::Bool(false)),
+        _ => None,
+    };
+    let cells = rows
+        .iter()
+        .flatten()
+        .map(constant)
+        .collect::<Option<Vec<_>>>()
+        .ok_or(FormulaError::Value)?;
+    Ok(Matrix {
+        rows: rows.len(),
+        cols: rows[0].len(),
+        cells,
+    })
+}
+
+/// Operands of a plain formula's operator, one of them an array (§5.13): the operator element by
+/// element, a range beside the array read as one value as it would be anyway. The oracle never
+/// intersects an array, so `SUM({1;2}*{3;4})` is 11 in a plain cell.
+pub(super) fn spread(
+    engine: &mut Engine,
+    operands: Vec<Operand>,
+    at: Address,
+    f: impl FnMut(&[Value]) -> Value,
+) -> Operand {
+    let matrices: Vec<Matrix> = operands
+        .into_iter()
+        .map(|operand| match operand {
+            Operand::Array(matrix) => std::rc::Rc::unwrap_or_clone(matrix),
+            other => Matrix::single(engine.scalar(other, at)),
+        })
+        .collect();
+    let refs: Vec<&Matrix> = matrices.iter().collect();
+    operand(Matrix::combine(&refs, f))
+}
+
+/// A call in a plain formula whose one-value argument is an array (§5.13), once per element as in
+/// array mode — `SUM(COUNTIF([.A1:.A9];{"a";"b"}))` counts both. `None` when no argument is.
+pub(super) fn spread_call(
+    engine: &mut Engine,
+    name: &str,
+    args: &[Expr],
+    at: Address,
+) -> Option<Operand> {
+    if !args.iter().any(yields_array) {
+        return None;
+    }
+    let upper = name.to_uppercase();
+    let mut arrays: Vec<(usize, Matrix)> = Vec::new();
+    let mut substituted = args.to_vec();
+    for (i, arg) in args.iter().enumerate() {
+        if yields_array(arg) && funcs::takes_one_value(&upper, i) {
+            match engine.operand(arg, at) {
+                Operand::Array(matrix) => arrays.push((i, std::rc::Rc::unwrap_or_clone(matrix))),
+                other => substituted[i] = literal(&engine.scalar(other, at)),
+            }
+        }
+    }
+    if arrays.is_empty() {
+        return Some(funcs::call(engine, name, &substituted, at).into());
+    }
+    let matrices: Vec<&Matrix> = arrays.iter().map(|(_, m)| m).collect();
+    Some(operand(Matrix::combine(&matrices, |here| {
+        for ((i, _), value) in arrays.iter().zip(here) {
+            substituted[*i] = literal(value);
+        }
+        funcs::call(engine, name, &substituted, at)
+    })))
+}
+
+/// Whether `expr`, in a plain formula, may come to an array: an inline array, or an operator or a
+/// one-value argument over one. Checked before anything is evaluated, so a formula with no inline
+/// array pays a walk and no lookup.
+fn yields_array(expr: &Expr) -> bool {
+    match expr {
+        Expr::Array(rows) => rows.len() > 1 || rows[0].len() > 1,
+        Expr::Paren(inner) | Expr::Prefix(_, inner) | Expr::Postfix(_, inner) => {
+            yields_array(inner)
+        }
+        Expr::Binary(op, left, right) if !matches!(op, Op::Range | Op::Intersect | Op::Union) => {
+            yields_array(left) || yields_array(right)
+        }
+        Expr::Call { name, args } => {
+            let upper = name.to_uppercase();
+            args.iter()
+                .enumerate()
+                .any(|(i, arg)| yields_array(arg) && funcs::takes_one_value(&upper, i))
+        }
+        _ => false,
+    }
+}
+
+/// A matrix as an operand: one element is a value.
+pub(super) fn operand(matrix: Matrix) -> Operand {
+    if matrix.rows == 1 && matrix.cols == 1 {
+        matrix.get(0, 0).into()
+    } else {
+        Operand::Array(std::rc::Rc::new(matrix))
     }
 }
 
@@ -153,9 +264,15 @@ fn call(engine: &mut Engine, name: &str, args: &[Expr], at: Address) -> Matrix {
     }
     let matrices: Vec<&Matrix> = arrays.iter().map(|(_, m)| m).collect();
     let mut substituted = args.to_vec();
+    // `IF` with no else, its condition false: an element every sequence skips, where a logical
+    // value in an array counts (`doc/ods-format.md` §4.4) — `MIN(IF(…;[.B1:.B4]))` is the oracle's.
+    let no_else = upper == "IF" && args.len() == 2;
     Matrix::combine(&matrices, |here| {
         for ((i, _), value) in arrays.iter().zip(here) {
             substituted[*i] = literal(value);
+        }
+        if no_else && engine.value_of(&substituted[0], at).to_logical() == Ok(false) {
+            return Value::Empty;
         }
         funcs::call(engine, name, &substituted, at)
     })
@@ -164,7 +281,7 @@ fn call(engine: &mut Engine, name: &str, args: &[Expr], at: Address) -> Matrix {
 /// §6.14.6 `INDEX` inside an array: its `DataSource` evaluated as one, so an expression is as good
 /// as a reference, and a zero (or omitted) row or column takes the whole of it — the column
 /// `MATCH` searches in `MATCH(TRUE();INDEX([.B1:.B9]>15;0);0)`.
-fn index(engine: &mut Engine, args: &[Expr], at: Address) -> Matrix {
+pub(super) fn index(engine: &mut Engine, args: &[Expr], at: Address) -> Matrix {
     let single = |value| Matrix::single(Value::Error(value));
     if args.is_empty() || args.len() > 4 {
         return single(FormulaError::Value);
@@ -291,7 +408,8 @@ fn plain_inside(expr: &Expr) -> bool {
         | Expr::Error(_)
         | Expr::Ref(_)
         | Expr::Name(_)
-        | Expr::Empty => true,
+        | Expr::Empty
+        | Expr::Array(_) => true,
     }
 }
 
@@ -299,6 +417,7 @@ fn plain_inside(expr: &Expr) -> bool {
 fn ranged(expr: &Expr) -> bool {
     match expr {
         Expr::Ref(reference) => reference.end.is_some(),
+        Expr::Array(rows) => rows.len() > 1 || rows[0].len() > 1,
         Expr::Name(_) | Expr::Binary(Op::Range | Op::Union | Op::Intersect, ..) => true,
         Expr::Paren(inner) => ranged(inner),
         Expr::Call { name, args } if name.eq_ignore_ascii_case("INDEX") => args

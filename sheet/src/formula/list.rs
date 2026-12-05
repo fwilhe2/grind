@@ -239,6 +239,7 @@ impl ExprList {
             }
             Expr::Name(n) => out.extend(self.index_of(n)),
             Expr::Call { args, .. } => args.iter().for_each(|a| self.collect(a, out)),
+            Expr::Array(rows) => rows.iter().flatten().for_each(|a| self.collect(a, out)),
             Expr::Prefix(_, e) | Expr::Postfix(_, e) | Expr::Paren(e) => self.collect(e, out),
             Expr::Binary(_, a, b) => {
                 self.collect(a, out);
@@ -452,6 +453,11 @@ fn remap(expr: &Expr, f: &impl Fn(u32) -> Option<u32>) -> Expr {
             name: name.clone(),
             args: args.iter().map(|a| remap(a, f)).collect(),
         },
+        Expr::Array(rows) => Expr::Array(
+            rows.iter()
+                .map(|row| row.iter().map(|a| remap(a, f)).collect())
+                .collect(),
+        ),
         Expr::Prefix(op, e) => Expr::Prefix(*op, go(e)),
         Expr::Postfix(op, e) => Expr::Postfix(*op, go(e)),
         Expr::Binary(op, a, b) => Expr::Binary(*op, go(a), go(b)),

@@ -8,8 +8,8 @@
 //! `PREFIX_BP`: prefix `-` binds tighter than `^` (`-2^2` is `4`), and `^` is left-associative
 //! (`2^3^2` is `64`).
 //!
-//! Not parsed: inline arrays (§5.13) and the automatic-intersection and quoted-label forms
-//! (§5.10), all outside the Small Group (§2.3.2). They fail as syntax errors.
+//! Not parsed: the automatic-intersection and quoted-label forms (§5.10), outside the Small Group
+//! (§2.3.2). They fail as syntax errors.
 
 use std::ops::Range;
 
@@ -39,6 +39,8 @@ pub enum Expr {
     /// An omitted parameter, as in `OFFSET([.A1];1;;2)` (§5.6). Distinct from a missing
     /// one: the parameter is present and empty.
     Empty,
+    /// An inline array, `{1;2|3;4}` (§5.13): its rows, each the same length.
+    Array(Vec<Vec<Expr>>),
 }
 
 /// Binding powers, straight off §5.5 Table 1, lowest precedence first.
@@ -304,6 +306,11 @@ impl Parser {
                 let shape = self.shape(start, || vec![inner_shape]);
                 Ok((Expr::Paren(Box::new(inner)), depth + 1, shape))
             }
+            Some(Token::LBrace) => {
+                let (rows, depth, shapes) = self.nested(Self::array)?;
+                let shape = self.shape(start, || shapes);
+                Ok((Expr::Array(rows), depth + 1, shape))
+            }
             Some(Token::Op(op @ (Op::Add | Op::Sub))) => {
                 let (inner, depth, inner_shape) = self.nested(|p| p.expr(PREFIX_BP))?;
                 let shape = self.shape(start, || vec![inner_shape]);
@@ -314,6 +321,36 @@ impl Parser {
                 self.fail("expected a value")
             }
         }
+    }
+
+    /// §5.13 `Array`, the `{` already consumed: rows of one length or more, all the same. A node's
+    /// shape lists the elements row by row.
+    #[expect(clippy::type_complexity, reason = "one production's three results")]
+    fn array(&mut self) -> Result<(Vec<Vec<Expr>>, usize, Vec<Shape>), SyntaxError> {
+        let mut rows = vec![Vec::new()];
+        let mut shapes = Vec::new();
+        let mut deepest = 0;
+        loop {
+            let (element, depth, shape) = self.expr(0)?;
+            deepest = deepest.max(depth);
+            rows.last_mut().expect("one row at least").push(element);
+            if self.spanned {
+                shapes.push(shape);
+            }
+            match self.next() {
+                Some(Token::Semi) => {}
+                Some(Token::Pipe) => rows.push(Vec::new()),
+                Some(Token::RBrace) => break,
+                _ => {
+                    self.pos -= 1;
+                    return self.fail("expected `;`, `|` or `}`");
+                }
+            }
+        }
+        if rows.iter().any(|row| row.len() != rows[0].len()) {
+            return self.fail("every row of an inline array needs the same number of values");
+        }
+        Ok((rows, deepest, shapes))
     }
 
     /// §5.6 `ParameterList`, the `(` already consumed.
@@ -458,9 +495,9 @@ mod tests {
     fn syntax_errors_are_errors_rather_than_a_guess() {
         for formula in [
             "=1+", "=(1", "=SUM(1;", "=)",
-            "=SUM 1)", // §5.14: whitespace may not separate a name from its `(`
-            "={1;2}",  // inline arrays are out of scope (§2.3.2)
-            "=1 2",
+            "=SUM 1)",  // §5.14: whitespace may not separate a name from its `(`
+            "={1;2|3}", // §5.13: every row as long as the first
+            "={}", "={1;;2}", "=1 2",
         ] {
             assert!(parse(formula).is_err(), "{formula} should not parse");
         }

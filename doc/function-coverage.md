@@ -179,8 +179,9 @@ semantics. ✓ `MAXIFS`/`MINIFS`, as `COM.MICROSOFT.MAXIFS`/`COM.MICROSOFT.MINIF
 
 `FILTER`, `SORT`, `SORTBY`, `UNIQUE`, `SEQUENCE`, `TRANSPOSE`, `MMULT`, `TEXTSPLIT`, `LET`,
 `LAMBDA` and the rest of the 2021–2024 families. They return a matrix that spills into the
-neighbouring cells; the engine has no array value, and inline arrays are a syntactic exclusion
-(`doc/not-doing.md`). Adding one of these means adding the array value first.
+neighbouring cells. The engine has an array value, and an array formula a file brings is
+computed over its span (`doc/ods-format.md` §4.4); a result that spills past a span is still
+out (`doc/not-doing.md`).
 
 ### Tier 4 — low evidence
 
