@@ -574,6 +574,7 @@ sheet view "$german" A1:A3
 say "locale: one spelling again — the German format follows the document, text numbers count"
 run set "$german" A5 "'7,25"                                # text, spelled the German way
 "$GRIND" lint "$german" || true                             # mixed-locale, number-as-text
+sheet view "$german" A1:A5 --findings                       # the same, on each cell it is about
 run normalize-locale "$german" --recalc 2>/dev/null
 sheet view "$german" A1:A5
 

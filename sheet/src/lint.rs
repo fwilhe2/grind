@@ -188,53 +188,168 @@ pub fn lint(doc: &Document, options: &Options) -> Report {
 /// [`lint`], and spelling as well when there is a `lexicon` to check it against.
 #[must_use]
 pub fn lint_with(doc: &Document, options: &Options, lexicon: Option<&dyn Lexicon>) -> Report {
-    let mut report = Report::default();
+    let mut sink = Sink::new(doc, false);
+    run(&mut sink, options, lexicon);
+    let mut report = sink.report;
+    report.sort();
+    report
+}
+
+/// Every cell a finding covers, each with the findings on it — what the grid marks
+/// ([`crate::view::Overlays::findings`]). A finding about many cells (a column of numbers stored
+/// as text) marks every one of them; spelling has its own underline and is left out.
+#[must_use]
+pub fn marks(doc: &Document, options: &Options) -> Marks {
+    let mut sink = Sink::new(doc, true);
+    run(&mut sink, options, None);
+    Marks(sink.marks)
+}
+
+fn run(out: &mut Sink<'_>, options: &Options, lexicon: Option<&dyn Lexicon>) {
+    let doc = out.doc;
     if options.wants(&STALE_VALUE) {
-        stale_values(doc, &mut report);
+        stale_values(doc, out);
     }
     if options.wants(&UNREADABLE_FORMULA) {
-        unreadable_formulas(doc, &mut report);
+        unreadable_formulas(doc, out);
     }
     if options.wants(&MISSING_SHEET) {
-        missing_sheets(doc, &mut report);
+        missing_sheets(doc, out);
     }
     if options.wants(&EMPTY_REFERENCE) {
-        empty_references(doc, &mut report);
+        empty_references(doc, out);
     }
     if options.wants(&INCONSISTENT_FORMULA) {
-        inconsistent_formulas(doc, &mut report);
+        inconsistent_formulas(doc, out);
     }
     if options.wants(&SHORT_RANGE) {
-        short_ranges(doc, &mut report);
+        short_ranges(doc, out);
     }
     if options.wants(&HARD_CODED_INPUT) {
-        hard_coded_inputs(doc, &mut report);
+        hard_coded_inputs(doc, out);
     }
     if options.wants(&NUMBER_WITH_UNIT) {
-        numbers_with_units(doc, &mut report);
+        numbers_with_units(doc, out);
     }
     if options.wants(&MIXED_LOCALE) {
-        mixed_locales(doc, &mut report);
+        mixed_locales(doc, out);
     }
     if options.wants(&NUMBER_AS_TEXT) || options.wants(&AMBIGUOUS_NUMBER) {
-        numbers_as_text(doc, options, &mut report);
+        numbers_as_text(doc, options, out);
     }
     if options.wants(&UNREAD_RESULT) {
-        unread_results(doc, &mut report);
+        unread_results(doc, out);
     }
     if options.wants(&OFF_PALETTE) {
-        off_palette(doc, &mut report);
+        off_palette(doc, out);
     }
     if options.wants(&UNSPELLABLE) {
-        unspellable(doc, &mut report);
+        unspellable(doc, out);
     }
     if let Some(lexicon) = lexicon
         && options.wants(&MISSPELT)
     {
-        misspelt(doc, lexicon, &mut report);
+        misspelt(doc, lexicon, out);
     }
-    report.sort();
-    report
+}
+
+/// One finding as a marked cell carries it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finding {
+    pub rule: &'static str,
+    pub severity: Severity,
+    /// The finding's message; a group's names its first cell and how many more.
+    pub message: String,
+}
+
+/// [`marks`]' answer.
+#[derive(Clone, Debug, Default)]
+pub struct Marks(BTreeMap<Address, Vec<Finding>>);
+
+impl Marks {
+    /// The findings on one cell, worst first.
+    #[must_use]
+    pub fn at(&self, address: Address) -> &[Finding] {
+        self.0.get(&address).map_or(&[], Vec::as_slice)
+    }
+
+    /// Every marked cell in a rectangle of one sheet, in reading order: one lookup per row, so a
+    /// sheet with a column of findings costs a screenful, not the column.
+    pub fn within(
+        &self,
+        sheet: usize,
+        rows: std::ops::Range<u32>,
+        cols: std::ops::Range<u32>,
+    ) -> impl Iterator<Item = (Pos, &[Finding])> {
+        let rows = if cols.is_empty() { 0..0 } else { rows };
+        rows.flat_map(move |row| {
+            let first = Address::new(sheet, Pos::new(row, cols.start));
+            let last = Address::new(sheet, Pos::new(row, cols.end - 1));
+            self.0
+                .range(first..=last)
+                .map(|(a, found)| (a.pos, found.as_slice()))
+        })
+    }
+}
+
+/// What the rules report into: the report, and, when marking, the cells each finding covers.
+struct Sink<'d> {
+    doc: &'d Document,
+    report: Report,
+    marking: bool,
+    marks: BTreeMap<Address, Vec<Finding>>,
+}
+
+impl<'d> Sink<'d> {
+    fn new(doc: &'d Document, marking: bool) -> Self {
+        Sink {
+            doc,
+            report: Report::default(),
+            marking,
+            marks: BTreeMap::new(),
+        }
+    }
+
+    /// One finding about one cell. `false` once the report is full: stop looking.
+    fn push(&mut self, rule: &Rule, address: Address, message: String) -> bool {
+        self.push_over(rule, address, &[], message)
+    }
+
+    /// One finding at `first` that is about `more` cells as well.
+    fn push_over(
+        &mut self,
+        rule: &Rule,
+        first: Address,
+        more: &[Address],
+        message: String,
+    ) -> bool {
+        let finding = self.marking.then(|| Finding {
+            rule: rule.id,
+            severity: rule.severity,
+            message: message.clone(),
+        });
+        if !self
+            .report
+            .push(Diagnostic::new(rule, at(self.doc, first), message))
+        {
+            return false;
+        }
+        if let Some(finding) = finding {
+            for address in std::iter::once(&first).chain(more) {
+                let found = self.marks.entry(*address).or_default();
+                if !found.contains(&finding) {
+                    found.push(finding.clone());
+                    found.sort_by_key(|f| f.severity);
+                }
+            }
+        }
+        true
+    }
+
+    /// A finding about no one cell.
+    fn report(&mut self, diagnostic: Diagnostic) -> bool {
+        self.report.push(diagnostic)
+    }
 }
 
 /// `Sheet1.B12` — a cell as a person types it, which is what every rule here reports against.
@@ -243,7 +358,7 @@ fn at(doc: &Document, address: Address) -> String {
     a1::format(name, address.pos)
 }
 
-fn stale_values(doc: &Document, report: &mut Report) {
+fn stale_values(doc: &Document, out: &mut Sink<'_>) {
     for (sheet, pos, computed) in crate::stale_cells(doc) {
         let previous = doc.sheets[sheet].get(pos);
         // No cached value is not a wrong one: a hand-written document (`cell B5
@@ -251,22 +366,21 @@ fn stale_values(doc: &Document, report: &mut Report) {
         if previous.is_empty() {
             continue;
         }
-        let at = at(doc, Address::new(sheet, pos));
-        if !report.push(Diagnostic::new(
+        if !out.push(
             &STALE_VALUE,
-            at,
+            Address::new(sheet, pos),
             format!(
                 "holds {} and its formula computes {}",
                 shown(&previous),
                 shown(&computed)
             ),
-        )) {
+        ) {
             return;
         }
     }
 }
 
-fn numbers_with_units(doc: &Document, report: &mut Report) {
+fn numbers_with_units(doc: &Document, out: &mut Sink<'_>) {
     for (index, sheet) in doc.sheets.iter().enumerate() {
         for (pos, text) in sheet.text_cells() {
             let Some((number, unit)) = number_and_unit(&text, doc.locale.as_ref()) else {
@@ -275,14 +389,14 @@ fn numbers_with_units(doc: &Document, report: &mut Report) {
             if numbers_around(sheet, pos) < 2 {
                 continue;
             }
-            if !report.push(Diagnostic::new(
+            if !out.push(
                 &NUMBER_WITH_UNIT,
-                at(doc, Address::new(index, pos)),
+                Address::new(index, pos),
                 format!(
                     "holds {text:?} as text, so arithmetic over the column skips it; write {number} \
                      and put {unit} in the heading or the number format"
                 ),
-            )) {
+            ) {
                 return;
             }
         }
@@ -290,10 +404,10 @@ fn numbers_with_units(doc: &Document, report: &mut Report) {
 }
 
 /// One diagnostic per sheet and foreign locale, at its first cell, counting the cells it shows.
-fn mixed_locales(doc: &Document, report: &mut Report) {
+fn mixed_locales(doc: &Document, out: &mut Sink<'_>) {
     let ours = grind_core::locale::sample(doc.locale.as_ref());
     for (index, sheet) in doc.sheets.iter().enumerate() {
-        let mut found: BTreeMap<String, (Pos, usize, String)> = BTreeMap::new();
+        let mut found: BTreeMap<String, (Vec<Address>, String)> = BTreeMap::new();
         for (pos, format) in sheet.formats() {
             if sheet.get(pos).is_empty() {
                 continue;
@@ -305,22 +419,29 @@ fn mixed_locales(doc: &Document, report: &mut Report) {
                 .locale
                 .as_ref()
                 .map_or_else(String::new, grind_core::locale::Locale::tag);
-            found.entry(tag).or_insert((pos, 0, shown)).1 += 1;
+            found
+                .entry(tag)
+                .or_insert((Vec::new(), shown))
+                .0
+                .push(Address::new(index, pos));
         }
-        for (tag, (pos, count, shown)) in found {
+        for (tag, (cells, shown)) in found {
+            let (first, more) = cells.split_first().expect("one cell per entry");
+            let count = cells.len();
             let (cells, them) = if count == 1 {
                 ("this cell formats".to_owned(), "it")
             } else {
                 (format!("{count} cells from here format"), "them")
             };
-            if !report.push(Diagnostic::new(
+            if !out.push_over(
                 &MIXED_LOCALE,
-                at(doc, Address::new(index, pos)),
+                *first,
+                more,
                 format!(
                     "{cells} numbers in {tag} ({shown}) where the document writes \
                      {ours}; `grind sheet normalize-locale` makes {them} follow the document"
                 ),
-            )) {
+            ) {
                 return;
             }
         }
@@ -330,36 +451,39 @@ fn mixed_locales(doc: &Document, report: &mut Report) {
 /// One `number-as-text` finding per sheet and spelling, at its first cell, naming how many more
 /// and where, since a table of numbers that arrived as text is one mistake; each
 /// `ambiguous-number` cell alone, since each wants its own answer.
-fn numbers_as_text(doc: &Document, options: &Options, report: &mut Report) {
+fn numbers_as_text(doc: &Document, options: &Options, out: &mut Sink<'_>) {
     use crate::locale_fix::Spelled;
     let locale = doc.locale.as_ref();
     for (index, sheet) in doc.sheets.iter().enumerate() {
-        // Per spelling (other first): the first cell, how many, and the corners they span.
-        let mut groups: BTreeMap<bool, (Misplaced, usize, Pos, Pos)> = BTreeMap::new();
+        // Per spelling (other first): the first cell, every cell, and the corners they span.
+        let mut groups: BTreeMap<bool, (Misplaced, Vec<Address>, Pos, Pos)> = BTreeMap::new();
         for found in misplaced(sheet, locale) {
             match found.spelled {
                 Spelled::Ambiguous(other) if options.wants(&AMBIGUOUS_NUMBER) => {
                     let text = &found.text;
-                    if !report.push(Diagnostic::new(
+                    if !out.push(
                         &AMBIGUOUS_NUMBER,
-                        at(doc, Address::new(index, found.pos)),
+                        Address::new(index, found.pos),
                         format!(
                             "holds {text:?} as text: {} in this document's spelling, {} in the \
                              other, which this column also uses; type the one meant",
                             crate::numfmt::spell_number(found.value, locale),
                             crate::numfmt::spell_number(other, locale)
                         ),
-                    )) {
+                    ) {
                         return;
                     }
                 }
                 Spelled::Ambiguous(_) => {}
                 spelled => {
                     let pos = found.pos;
-                    let group = groups
-                        .entry(spelled != Spelled::Other)
-                        .or_insert((found, 0, pos, pos));
-                    group.1 += 1;
+                    let group = groups.entry(spelled != Spelled::Other).or_insert((
+                        found,
+                        Vec::new(),
+                        pos,
+                        pos,
+                    ));
+                    group.1.push(Address::new(index, pos));
                     group.2 = Pos::new(group.2.row.min(pos.row), group.2.col.min(pos.col));
                     group.3 = Pos::new(group.3.row.max(pos.row), group.3.col.max(pos.col));
                 }
@@ -368,9 +492,9 @@ fn numbers_as_text(doc: &Document, options: &Options, report: &mut Report) {
         if !options.wants(&NUMBER_AS_TEXT) {
             continue;
         }
-        for (first, count, top, bottom) in groups.into_values() {
+        for (first, cells, top, bottom) in groups.into_values() {
             let text = &first.text;
-            let more = match count - 1 {
+            let more = match cells.len() - 1 {
                 0 => String::new(),
                 n => format!(
                     ", as {} {n} more {} in {}:{}",
@@ -389,12 +513,7 @@ fn numbers_as_text(doc: &Document, options: &Options, report: &mut Report) {
             } else {
                 format!("holds {text:?} as text among numbers{more}; arithmetic skips them")
             };
-            let diagnostic = Diagnostic::new(
-                &NUMBER_AS_TEXT,
-                at(doc, Address::new(index, first.pos)),
-                message,
-            );
-            if !report.push(diagnostic) {
+            if !out.push_over(&NUMBER_AS_TEXT, cells[0], &cells[1..], message) {
                 return;
             }
         }
@@ -520,7 +639,7 @@ fn shown(value: &crate::CellValue) -> String {
     }
 }
 
-fn unreadable_formulas(doc: &Document, report: &mut Report) {
+fn unreadable_formulas(doc: &Document, out: &mut Sink<'_>) {
     for (index, sheet) in doc.sheets.iter().enumerate() {
         for (pos, formula) in sheet.formulas() {
             let message = match parse(formula) {
@@ -530,18 +649,14 @@ fn unreadable_formulas(doc: &Document, report: &mut Report) {
                     Ok(()) => continue,
                 },
             };
-            if !report.push(Diagnostic::new(
-                &UNREADABLE_FORMULA,
-                at(doc, Address::new(index, pos)),
-                message,
-            )) {
+            if !out.push(&UNREADABLE_FORMULA, Address::new(index, pos), message) {
                 return;
             }
         }
     }
 }
 
-fn missing_sheets(doc: &Document, report: &mut Report) {
+fn missing_sheets(doc: &Document, out: &mut Sink<'_>) {
     for (index, sheet) in doc.sheets.iter().enumerate() {
         // A rule's condition is a formula too, reported at its base cell
         // (`doc/conditional-format.md`).
@@ -565,11 +680,11 @@ fn missing_sheets(doc: &Document, report: &mut Report) {
                 {
                     continue;
                 }
-                if !report.push(Diagnostic::new(
+                if !out.push(
                     &MISSING_SHEET,
-                    at(doc, Address::new(index, pos)),
+                    Address::new(index, pos),
                     format!("names the sheet {name:?}, which this document does not have"),
-                )) {
+                ) {
                     return;
                 }
             }
@@ -611,7 +726,7 @@ fn sheet_names(expr: &Expr, out: &mut Vec<String>) {
     }
 }
 
-fn empty_references(doc: &Document, report: &mut Report) {
+fn empty_references(doc: &Document, out: &mut Sink<'_>) {
     let index = RefIndex::build(doc);
     for from in index.formula_cells().collect::<Vec<_>>() {
         for area in index.reads(from) {
@@ -626,14 +741,14 @@ fn empty_references(doc: &Document, report: &mut Report) {
             if !sheet.get(pos).is_empty() || sheet.formula(pos).is_some() {
                 continue;
             }
-            if !report.push(Diagnostic::new(
+            if !out.push(
                 &EMPTY_REFERENCE,
-                at(doc, from),
+                from,
                 format!(
                     "reads {}, which is empty",
                     at(doc, Address::new(area.sheet, pos))
                 ),
-            )) {
+            ) {
                 return;
             }
         }
@@ -680,7 +795,7 @@ fn parsed(sheet: &Sheet) -> BTreeMap<Pos, Expr> {
 /// The two directions a formula is filled in: down a column and along a row.
 const LINES: [(u32, u32); 2] = [(1, 0), (0, 1)];
 
-fn inconsistent_formulas(doc: &Document, report: &mut Report) {
+fn inconsistent_formulas(doc: &Document, out: &mut Sink<'_>) {
     for (index, sheet) in doc.sheets.iter().enumerate() {
         let formulas = parsed(sheet);
         let mut reported = BTreeSet::new();
@@ -712,16 +827,16 @@ fn inconsistent_formulas(doc: &Document, report: &mut Report) {
                 };
                 reported.insert(middle);
                 let address = |pos| at(doc, Address::new(index, pos));
-                if !report.push(Diagnostic::new(
+                if !out.push(
                     &INCONSISTENT_FORMULA,
-                    address(middle),
+                    Address::new(index, middle),
                     format!(
                         "{holds} where {} and {} either side fill ={}; here that would be ={expected}",
                         address(first),
                         address(last),
                         formulas[&first],
                     ),
-                )) {
+                ) {
                     return;
                 }
             }
@@ -798,7 +913,7 @@ const AGGREGATES: [&str; 8] = [
     "SUM", "AVERAGE", "COUNT", "COUNTA", "MIN", "MAX", "PRODUCT", "MEDIAN",
 ];
 
-fn short_ranges(doc: &Document, report: &mut Report) {
+fn short_ranges(doc: &Document, out: &mut Sink<'_>) {
     let engine = Engine::new(doc);
     let mut found = Vec::new();
     for (index, sheet) in doc.sheets.iter().enumerate() {
@@ -837,14 +952,14 @@ fn short_ranges(doc: &Document, report: &mut Report) {
             ),
             a1::format(None, Pos::new(area.rows.end - 1, area.cols.end - 1)),
         );
-        if !report.push(Diagnostic::new(
+        if !out.push(
             &SHORT_RANGE,
-            at(doc, from),
+            from,
             format!(
                 "reads {range} and leaves out {}, the number just {edge} it",
                 at(doc, outside),
             ),
-        )) {
+        ) {
             return;
         }
     }
@@ -933,7 +1048,7 @@ fn trivial(n: f64) -> bool {
     n.fract() == 0.0
 }
 
-fn hard_coded_inputs(doc: &Document, report: &mut Report) {
+fn hard_coded_inputs(doc: &Document, out: &mut Sink<'_>) {
     let names = Names::build(doc);
     let inputs: Vec<(f64, &str, Address)> = names
         .anchors()
@@ -962,15 +1077,15 @@ fn hard_coded_inputs(doc: &Document, report: &mut Report) {
                 let Some((_, name, input)) = inputs.iter().find(|(value, ..)| *value == n) else {
                     continue;
                 };
-                if !report.push(Diagnostic::new(
+                if !out.push(
                     &HARD_CODED_INPUT,
-                    at(doc, Address::new(index, pos)),
+                    Address::new(index, pos),
                     format!(
                         "writes {} where the name {name} ({}) holds it",
                         crate::formula::value::format_number(n),
                         at(doc, *input)
                     ),
-                )) {
+                ) {
                     return;
                 }
             }
@@ -1005,7 +1120,7 @@ fn numbers(expr: &Expr, out: &mut Vec<f64>) {
     }
 }
 
-fn unread_results(doc: &Document, report: &mut Report) {
+fn unread_results(doc: &Document, out: &mut Sink<'_>) {
     let index = RefIndex::build(doc);
     // Past the cap a cell that is read can look unread.
     if index.truncated() {
@@ -1039,14 +1154,14 @@ fn unread_results(doc: &Document, report: &mut Report) {
                 .then_some(next)
             });
             let Some(next) = next else { continue };
-            if !report.push(Diagnostic::new(
+            if !out.push(
                 &UNREAD_RESULT,
-                at(doc, here),
+                here,
                 format!(
                     "nothing reads it, though {} beside it reads the same cells and computes on",
                     at(doc, Address::new(number, next))
                 ),
-            )) {
+            ) {
                 return;
             }
         }
@@ -1061,16 +1176,16 @@ fn contains(outer: &Area, inner: &Area) -> bool {
         && inner.cols.end <= outer.cols.end
 }
 
-fn off_palette(doc: &Document, report: &mut Report) {
+fn off_palette(doc: &Document, out: &mut Sink<'_>) {
     for (index, sheet) in doc.sheets.iter().enumerate() {
         let ruled = sheet.rules().iter().map(|rule| (rule.base, &rule.style));
         for (pos, style) in sheet.styles().chain(ruled) {
             for colour in colours(style) {
-                if !report.push(Diagnostic::new(
+                if !out.push(
                     &OFF_PALETTE,
-                    at(doc, Address::new(index, pos)),
+                    Address::new(index, pos),
                     format!("{colour} is not one of the palette's colours"),
-                )) {
+                ) {
                     return;
                 }
             }
@@ -1093,10 +1208,10 @@ fn colours(style: &CellStyle) -> Vec<&str> {
         .collect()
 }
 
-fn unspellable(doc: &Document, report: &mut Report) {
+fn unspellable(doc: &Document, out: &mut Sink<'_>) {
     for sheet in &doc.sheets {
         for (index, chart) in sheet.charts().iter().enumerate() {
-            if !report.push(Diagnostic::new(
+            if !out.report(Diagnostic::new(
                 &UNSPELLABLE,
                 // A chart is anchored to a point, not a cell, so the address is the sheet and the
                 // position is in the message.
@@ -1115,10 +1230,10 @@ fn unspellable(doc: &Document, report: &mut Report) {
     }
 }
 
-fn misspelt(doc: &Document, lexicon: &dyn Lexicon, report: &mut Report) {
+fn misspelt(doc: &Document, lexicon: &dyn Lexicon, out: &mut Sink<'_>) {
     for (index, sheet) in doc.sheets.iter().enumerate() {
         for wrong in crate::spell::check_sheet(index, sheet, None, lexicon) {
-            if !report.push(Diagnostic::new(
+            if !out.report(Diagnostic::new(
                 &MISSPELT,
                 wrong.address(&sheet.name),
                 format!(
@@ -1654,6 +1769,37 @@ mod tests {
                 .1
                 .starts_with("2 cells from here format numbers in de-DE (1.234,57)")
         );
+    }
+
+    /// A finding about a group marks every cell in it, and one about a single cell marks that one;
+    /// a cell with two findings carries both.
+    #[test]
+    fn marks_cover_every_cell_a_finding_is_about() {
+        use crate::numfmt::{Kind, preset};
+        let mut doc = doc(&[("A1", "Rate"), ("B2", "1234.5"), ("B3", "99")]);
+        for row in 2..=6 {
+            put(&mut doc, &format!("A{row}"), text(&format!("{row}.5")));
+        }
+        let german =
+            preset(Kind::Number, 2, true, "").in_locale(grind_core::locale::Locale::parse("de-DE"));
+        doc.sheets[0].set_format(pos("B2"), german.clone());
+        doc.sheets[0].set_format(pos("B3"), german);
+        let marks = marks(&doc, &Options::default());
+        let rules = |address: &str| -> Vec<&str> {
+            marks
+                .at(Address::new(0, pos(address)))
+                .iter()
+                .map(|f| f.rule)
+                .collect()
+        };
+        for row in 2..=6 {
+            assert_eq!(rules(&format!("A{row}")), ["number-as-text"], "A{row}");
+        }
+        assert_eq!(rules("B2"), ["mixed-locale"]);
+        assert_eq!(rules("B3"), ["mixed-locale"]);
+        assert_eq!(rules("A1"), Vec::<&str>::new());
+        let within: Vec<Pos> = marks.within(0, 2..4, 0..1).map(|(p, _)| p).collect();
+        assert_eq!(within, [pos("A3"), pos("A4")]);
     }
 
     fn found_at(doc: &Document, rule: &Rule) -> Vec<String> {

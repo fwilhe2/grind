@@ -233,9 +233,10 @@ stops ratcheting.
   stored values instead), and `grind sheet get`, which is one cell's viewport
 - `get_viewports` — `grind sheet view`, one rectangle at a time: several are what a window with
   frozen rows or columns reads together
-- `get_viewport_with` — `grind sheet view --roles` / `--names` / `--formulas`, which print
-  `doc/view-modes.md`'s derived overlays instead of the values: what each cell *is*, what it is
-  *called*, and what computes it. `--format json` carries every column of every cell at once, so
+- `get_viewport_with` — `grind sheet view --roles` / `--names` / `--formulas` / `--findings`,
+  which print `doc/view-modes.md`'s derived overlays instead of the values: what each cell *is*,
+  what it is *called*, what computes it, and which lint rules it breaks — every cell a finding is
+  about, where `lint` names a group once. `--format json` carries every column of every cell at once, so
   "find every magic constant in this repository" is a shell loop rather than a feature request.
   The view mode is a **reading** of a document and writes nothing to it, which is why the CLI is
   not a formality here — it is the accessible surface for a feature whose entire output in a GUI

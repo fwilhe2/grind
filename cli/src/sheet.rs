@@ -148,6 +148,7 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             roles,
             names,
             formulas,
+            findings,
         } => {
             let app = load(file, cli)?;
             let (sheet, start, end) = if let Some(address) = address {
@@ -161,6 +162,7 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             // `--formulas --names` is the one combination that means something together:
             // the formula column, read through the names. The rest are one column each.
             let shown = match (*raw, *roles, *names, *formulas) {
+                _ if *findings => Shown::Findings,
                 (true, ..) => Shown::Value,
                 (_, true, ..) => Shown::Role,
                 (.., true) => Shown::Formula,
@@ -170,6 +172,7 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             let overlays = Overlays {
                 roles: *roles,
                 names: *names,
+                findings: *findings,
             };
             Ok(Report::Cells(cells(
                 &app, file, sheet, start, end, *max_rows, shown, overlays,
@@ -1943,6 +1946,15 @@ fn cells(
                     .role(row, col)
                     .map(grind_sheet::view::CellRole::name),
                 name: viewport.name_at(row, col).map(str::to_owned),
+                findings: viewport
+                    .findings(row, col)
+                    .iter()
+                    .map(|f| report::Finding {
+                        rule: f.rule,
+                        severity: f.severity,
+                        message: f.message.clone(),
+                    })
+                    .collect(),
             });
         }
     }

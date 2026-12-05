@@ -483,6 +483,17 @@ pub struct Cell {
     /// The named expression bound to this cell, when one is (`--names`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// What `lint` finds wrong with this cell, worst first (`--findings`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub findings: Vec<Finding>,
+}
+
+/// One lint finding on one cell.
+#[derive(Debug, Serialize)]
+pub struct Finding {
+    pub rule: &'static str,
+    pub severity: grind_core::lint::Severity,
+    pub message: String,
 }
 
 /// Which column of a cell the text output prints — one per line of `view`, tab-separated.
@@ -503,6 +514,8 @@ pub enum Shown {
     Name,
     /// The formula source, or nothing (`--formulas`).
     Formula,
+    /// The rules `lint` finds broken in the cell, or nothing (`--findings`).
+    Findings,
 }
 
 /// Every mutating command, plus `new` and `info`.
@@ -720,20 +733,28 @@ impl Report {
             // One cell prints as one bare field, which is what `get` wants.
             Report::Cells(cells) => {
                 for row in cells.cells.chunks(cells.cols.max(1) as usize) {
-                    let line: Vec<&str> = row
+                    let line: Vec<std::borrow::Cow<'_, str>> = row
                         .iter()
                         .map(|c| match cells.shown {
-                            Shown::Text => c.text.as_str(),
-                            Shown::Value => c.value.as_str(),
-                            Shown::Role => c.role.unwrap_or_default(),
-                            Shown::Name => c.name.as_deref().unwrap_or_default(),
+                            Shown::Text => c.text.as_str().into(),
+                            Shown::Value => c.value.as_str().into(),
+                            Shown::Role => c.role.unwrap_or_default().into(),
+                            Shown::Name => c.name.as_deref().unwrap_or_default().into(),
                             // `--formulas --names` prints the reading; `--formulas` alone
                             // prints the source.
                             Shown::Formula => c
                                 .named_formula
                                 .as_deref()
                                 .or(c.formula.as_deref())
-                                .unwrap_or_default(),
+                                .unwrap_or_default()
+                                .into(),
+                            Shown::Findings => c
+                                .findings
+                                .iter()
+                                .map(|f| f.rule)
+                                .collect::<Vec<_>>()
+                                .join(",")
+                                .into(),
                         })
                         .collect();
                     println!("{}", line.join("\t"));

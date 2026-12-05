@@ -308,6 +308,8 @@ Press **Ctrl+F** to search. grind searches what the cells show, and moves to eac
 
 Press **F8** for **Check the Document**. grind lists problems such as a formula that gives an error, a reference to an empty cell, a saved value that is out of date, or a misspelt word. It also finds mistakes inside formulas: a number typed over one cell of a formula filled down a column, a total whose range stops one row short, and a rate typed into a formula when a named cell already holds it. Among numbers, it warns about a number written with its unit as text, such as `500 USD`, `3 kg` or `€12`: a sum over the column would skip it. Click an entry to go to the cell.
 
+Press **Shift+F8** for **Mark Cells with Findings**, in the View menu. Every cell with a finding gets a small triangle in its top-left corner, orange for a warning and red for an error, so a sheet that mixes `1,5` and `2.25` shows each cell that went wrong rather than naming the column once. Point at a marked cell to read what is wrong; in the browser, on Windows and in the terminal, moving to one shows it on the status line too. Nothing in the document changes, and the same key turns the marks off. In the terminal the command is `:findings`; `grind sheet view --findings` prints the same from the command line.
+
 ## **3.15 CSV files**
 
 Opening a CSV or TSV file makes a new spreadsheet from it. To read a CSV file into the spreadsheet you have, use **Import CSV**; to write a range out, use **Export CSV**. grind finds the delimiter from the file's content. Fields that look like numbers become numbers, and a field such as `007` stays text.

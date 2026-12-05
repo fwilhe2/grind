@@ -630,12 +630,13 @@ pub fn view_menu_model() -> gio::Menu {
     sizing.append(Some("Freeze Rows and Columns"), Some("win.freeze"));
     model.append_section(None, &sizing);
 
-    // The three readings, plus the formula bar's own. Every one of them writes nothing —
+    // The readings, plus the formula bar's own. Every one of them writes nothing —
     // `doc/view-modes.md` §9 — which is exactly why they can sit in a menu with no
     // confirmation, no dirty flag and no undo entry behind them.
     let readings = gio::Menu::new();
     readings.append(Some("Show Where Names Live"), Some("win.show-names"));
     readings.append(Some("Show What Each Cell Is"), Some("win.show-roles"));
+    readings.append(Some("Mark Cells with Findings"), Some("win.show-findings"));
     readings.append(Some("Show Formulas"), Some("win.show-formulas"));
     readings.append(Some("Show the Source"), Some("win.show-source"));
     model.append_section(None, &readings);

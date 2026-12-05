@@ -155,6 +155,7 @@ impl Pane {
             Command::ShowFormulas => self.formulas.get(),
             Command::Calculations => self.calculations.borrow().is_some(),
             Command::CellRoles => self.overlays.get().roles,
+            Command::Findings => self.overlays.get().findings,
             Command::Names => self.overlays.get().names,
             Command::FitOnOpen => grind_sheet::fit::on_open(),
             Command::Spell(crate::menu::Spell::Toggle) => {

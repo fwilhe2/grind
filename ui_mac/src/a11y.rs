@@ -62,18 +62,28 @@ pub fn page_line(page: &Editor) -> usize {
 /// What a move on the grid announces: where the cursor is, as the name box says it, and what
 /// the active cell shows — "empty" rather than silence, since silence sounds like nothing
 /// happened.
-pub fn grid_announcement(app: &grind_sheet::App, sheet: usize, selection: Selection) -> String {
+pub fn grid_announcement(
+    app: &grind_sheet::App,
+    sheet: usize,
+    selection: Selection,
+    overlays: grind_sheet::view::Overlays,
+) -> String {
     let place = grind_sheet::place::name_box(app, sheet, selection);
     let at = selection.active;
-    let shown = app
-        .get_viewport(sheet, at.row..at.row + 1, at.col..at.col + 1)
-        .ok()
-        .and_then(|view| view.text(at.row, at.col).map(str::to_owned))
-        .filter(|text| !text.is_empty());
-    match shown {
+    let Ok(view) = app.get_viewport_with(sheet, at.row..at.row + 1, at.col..at.col + 1, overlays)
+    else {
+        return format!("{place}, empty");
+    };
+    let mut said = match view.text(at.row, at.col).filter(|text| !text.is_empty()) {
         Some(text) => format!("{place}, {text}"),
         None => format!("{place}, empty"),
+    };
+    // With findings marked, what is wrong with the cell, since its triangle says only that.
+    for finding in view.findings(at.row, at.col) {
+        said.push_str(". ");
+        said.push_str(&finding.message);
     }
+    said
 }
 
 #[cfg(test)]
@@ -117,7 +127,8 @@ mod tests {
             anchor: Pos::new(row, col),
             active: Pos::new(row, col),
         };
-        assert_eq!(grid_announcement(&app, 0, at(1, 1)), "B2, 42");
-        assert_eq!(grid_announcement(&app, 0, at(0, 0)), "A1, empty");
+        let none = grind_sheet::view::Overlays::NONE;
+        assert_eq!(grid_announcement(&app, 0, at(1, 1), none), "B2, 42");
+        assert_eq!(grid_announcement(&app, 0, at(0, 0), none), "A1, empty");
     }
 }

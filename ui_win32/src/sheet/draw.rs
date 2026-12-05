@@ -475,6 +475,29 @@ mod windows_impl {
                         gdi::fill(dc, right - 1, top, right, bottom, line);
                         gdi::fill(dc, left, bottom - 1, right, bottom, line);
 
+                        // A cell `App::lint` finds something wrong with: a triangle in its top-left
+                        // corner, in the colour of the worst finding.
+                        if let Some(worst) = frame.viewport.findings(row, col).first()
+                            && let Some(colour) = crate::theme::hue_color(
+                                grind_sheet::view::finding_hue(worst.severity),
+                                theme,
+                            )
+                        {
+                            let size =
+                                crate::sheet::geom::scale(6.0, g.dpi).round().max(3.0) as i32;
+                            let size = size.min((bottom - top) / 2).max(1);
+                            for step in 0..size {
+                                gdi::fill(
+                                    dc,
+                                    left,
+                                    top + step,
+                                    left + size - step,
+                                    top + step + 1,
+                                    colour,
+                                );
+                            }
+                        }
+
                         // A filtered heading's text ends where its button begins, rather than running
                         // under it (`Budgete▼`) — the same fix every other window in the suite made.
                         let mut text_right = right;

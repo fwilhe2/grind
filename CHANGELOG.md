@@ -40,6 +40,11 @@ lands, and the release workflow publishes the section as it stands.
   `grind sheet normalize-locale` puts it right in one undo step: formats follow the document's
   locale (or the one `--to` gives it), numbers stored as text become numbers, and the
   ambiguous ones are listed for you to decide. Every window has it as *Normalize Number Locale*.
+- Mark Cells with Findings (View menu, Shift+F8) puts a small triangle in the corner of every
+  cell Check the Document finds something wrong with — orange for a warning, red for an error —
+  so a column that mixes `1,5` and `2.25` shows each cell that needs fixing. Point at one, or
+  move to it, to read what is wrong. `:findings` in the terminal, and
+  `grind sheet view --findings` lists the same from the command line.
 - `grind sheet clone-format book.ods A1:B1 A3:D20` copies a range's look — bold, colours,
   borders, alignment, number format — onto another, leaving the values alone. Every window has
   it as Copy Formatting and Paste Formatting (Copy Style and Paste Style on the Mac); in GNOME

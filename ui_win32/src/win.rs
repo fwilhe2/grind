@@ -2126,6 +2126,7 @@ fn move_to(child: HWND, rect: Rect, repaint: bool) {
 fn build_menu(hwnd: HWND) {
     // The role overlay has no meaning on the text pane (`CellRole` is the grid's alone), so it
     // reads `false` there rather than a second flag nothing ever sets.
+    let findings_on = with_sheet(hwnd, |state| state.overlays.findings).unwrap_or(false);
     let (surface, roles_on, names_on, friendly_on, formulas_on, spelling_on, grammar) =
         with_pane(hwnd, |pane| {
             let surface = pane.surface();
@@ -2195,6 +2196,7 @@ fn build_menu(hwnd: HWND) {
                         // each read once above.
                         let checked = match command {
                             Command::ToggleRoles => Some(roles_on),
+                            Command::ToggleFindings => Some(findings_on),
                             Command::ToggleNames => Some(names_on),
                             Command::ToggleFriendly => Some(friendly_on),
                             Command::ToggleFormulas => Some(formulas_on),
@@ -4139,12 +4141,13 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::SheetPrevious => sheet_step(hwnd, -1),
         Command::ShowSource => show_source(hwnd),
         Command::CheckDocument => check_document(hwnd),
-        Command::ToggleRoles => toggle_overlay(hwnd, false),
+        Command::ToggleRoles => toggle_overlay(hwnd, |o| &mut o.roles),
+        Command::ToggleFindings => toggle_overlay(hwnd, |o| &mut o.findings),
         Command::ToggleFormulas => toggle_formulas(hwnd),
         Command::ZoomIn => zoom_by(hwnd, 1.25),
         Command::ZoomOut => zoom_by(hwnd, 0.8),
         Command::ZoomReset => zoom_to(hwnd, 1.0),
-        Command::ToggleNames => toggle_overlay(hwnd, true),
+        Command::ToggleNames => toggle_overlay(hwnd, |o| &mut o.names),
         // Handled above, before the commit — but the match stays exhaustive, which is what says
         // every command has a handler.
         Command::FunctionList => function_list(hwnd),
@@ -5076,13 +5079,10 @@ fn check_document(hwnd: HWND) {
 /// `doc/view-modes.md`'s two overlays, flipped. Menu-only — neither has a key of its own, the
 /// same as the four sheet verbs beside them — and the menu is rebuilt straight after so its
 /// checkmark answers with the state it just changed to rather than the one before.
-fn toggle_overlay(hwnd: HWND, names: bool) {
+fn toggle_overlay(hwnd: HWND, flag: fn(&mut grind_sheet::view::Overlays) -> &mut bool) {
     with_sheet(hwnd, |state| {
-        if names {
-            state.overlays.names = !state.overlays.names;
-        } else {
-            state.overlays.roles = !state.overlays.roles;
-        }
+        let on = flag(&mut state.overlays);
+        *on = !*on;
     });
     build_menu(hwnd);
     refresh(hwnd);
@@ -7110,6 +7110,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::ZoomOut
         | Command::ZoomReset
         | Command::ToggleRoles
+        | Command::ToggleFindings
         | Command::ToggleNames => {}
     }
 }
@@ -7226,7 +7227,12 @@ fn draw_frame(dc: HDC, state: &Sheet) {
             Some((pane, viewport))
         })
         .collect();
-    let status_right = status::status_right(&state.app, state.sheet, state.selection);
+    let mut status_right = status::status_right(&state.app, state.sheet, state.selection);
+    // With findings marked, the active cell's worst is said ahead of the arithmetic.
+    let active = state.selection.active;
+    if let Some(finding) = viewport.findings(active.row, active.col).first() {
+        status_right = format!("{}  \u{b7}  {status_right}", finding.message);
+    }
     // A hidden sheet has no tab unless something went to it by name.
     let sheets: Vec<Option<String>> = (0..state.app.sheet_count())
         .map(|index| {
@@ -8100,6 +8106,7 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::ImportCsvWith
         | Command::ExportCsv
         | Command::ToggleFormulas
+        | Command::ToggleFindings
         | Command::ToggleRoles => {}
         Command::ZoomIn => text_zoom(hwnd, |zoom| grind_print::strip::zoom_step(zoom, true)),
         Command::ZoomOut => text_zoom(hwnd, |zoom| grind_print::strip::zoom_step(zoom, false)),

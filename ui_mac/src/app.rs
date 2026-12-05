@@ -217,7 +217,7 @@ impl Delegate {
                 return;
             }
             // The overlays, on either pane.
-            Command::CellRoles | Command::Names => {
+            Command::CellRoles | Command::Findings | Command::Names => {
                 if let Some(document) = self.front_document() {
                     document.toggle_overlay(command);
                 }

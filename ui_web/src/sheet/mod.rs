@@ -629,6 +629,16 @@ impl Ui {
                         cell.set_attribute("style", &css)?;
                     }
                 }
+                // The worst finding's severity colours the corner; every message is the tooltip.
+                if let Some(worst) = viewport.findings(row, col).first() {
+                    cell.set_attribute("data-finding", worst.severity.label())?;
+                    let said: Vec<String> = viewport
+                        .findings(row, col)
+                        .iter()
+                        .map(|f| format!("{} [{}]", f.message, f.rule))
+                        .collect();
+                    cell.set_attribute("title", &said.join("\n"))?;
+                }
                 if overlays.names {
                     if let Some(name) = viewport.name_at(row, col)
                         && hint_here(&viewport.names(), (&rows, &shown), &hidden, (row, col))
@@ -831,6 +841,17 @@ impl Ui {
             if let Some(reading) = grind_sheet::formula::assist::friendly_line(&shown) {
                 summary = format!("{reading}  \u{b7}  {summary}");
             }
+        }
+        if self.overlays.get().findings
+            && let Ok(here) = self.app.get_viewport_with(
+                sheet,
+                active.row..active.row + 1,
+                active.col..active.col + 1,
+                grind_sheet::view::Overlays::FINDINGS,
+            )
+            && let Some(finding) = here.findings(active.row, active.col).first()
+        {
+            summary = format!("{}  \u{b7}  {summary}", finding.message);
         }
         if self.overlays.get().names {
             let shown = self.app.input_text(sheet, active).unwrap_or_default();
@@ -1114,8 +1135,21 @@ impl Ui {
         let style = |write: fn(&CellStyle) -> Option<CellStyle>| self.merge_style(write);
         match id {
             "sheet.recalc" => self.recalc(),
-            "view.roles" => self.overlay(true),
-            "view.names" => self.overlay(false),
+            "view.roles" => self.overlay(
+                |o| &mut o.roles,
+                "Cell colours say what each cell is",
+                "Back to the document's own colours",
+            ),
+            "view.names" => self.overlay(
+                |o| &mut o.names,
+                "Names are shown where they live",
+                "Names hidden again",
+            ),
+            "view.findings" => self.overlay(
+                |o| &mut o.findings,
+                "Each cell with a finding is marked in its corner",
+                "Findings no longer marked",
+            ),
             "view.zoom-in" => self.zoom_by(1.25),
             "view.zoom-out" => self.zoom_by(0.8),
             "view.zoom-reset" => self.zoom_to(1.0),
@@ -3146,25 +3180,21 @@ impl Ui {
 
     /// Turn one of the overlays on or off, and say which: role mode suppresses the document's
     /// colours (`doc/view-modes.md` §4.5), and §9 asks for the mode to say it is on.
-    fn overlay(&self, roles: bool) {
+    fn overlay(
+        &self,
+        flag: fn(&mut grind_sheet::view::Overlays) -> &mut bool,
+        what: &str,
+        off: &str,
+    ) {
         let mut overlays = self.overlays.get();
-        let on = if roles {
-            overlays.roles = !overlays.roles;
-            overlays.roles
-        } else {
-            overlays.names = !overlays.names;
-            overlays.names
-        };
+        let on = flag(&mut overlays);
+        *on = !*on;
+        let on = *on;
         self.overlays.set(overlays);
-        let what = if roles {
-            "Cell colours say what each cell is"
-        } else {
-            "Names are shown where they live"
-        };
         self.set_message(if on {
             format!("{what} — nothing was written; run it again to stop")
         } else {
-            "Back to the document's own colours".to_owned()
+            off.to_owned()
         });
     }
 

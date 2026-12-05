@@ -142,11 +142,17 @@ pub fn reference_palette(dark: bool) -> [gdk::RGBA; 8] {
 /// sheet can be seen. A computed cell takes the foreground — the "black" of every hand-coloured
 /// financial model — and a label the foreground muted.
 pub fn role_color(role: grind_sheet::view::CellRole, palette: &Palette) -> Option<gdk::RGBA> {
-    use grind_sheet::view::Hue;
     // Which colour each role is — the financial-modelling convention — is the core's
     // (`CellRole::hue`); what is this window's is resolving the ink and lifting a hue until it
     // is legible on this theme's ground.
-    match role.hue() {
+    hue_color(role.hue(), palette)
+}
+
+/// A core [`grind_sheet::view::Hue`] on this theme: the ink resolved, a palette colour made
+/// legible on its ground.
+pub fn hue_color(hue: grind_sheet::view::Hue, palette: &Palette) -> Option<gdk::RGBA> {
+    use grind_sheet::view::Hue;
+    match hue {
         Hue::None => None,
         Hue::Palette(name) => grind_sheet::style::palette(name)
             .and_then(|hex| hex.parse::<gdk::RGBA>().ok())

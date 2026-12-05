@@ -144,6 +144,18 @@ pub enum Hue {
     Quiet,
 }
 
+/// How a cell marked with findings is coloured, by its worst one: an error red, a warning orange,
+/// a hint quiet.
+#[must_use]
+pub fn finding_hue(severity: grind_core::lint::Severity) -> Hue {
+    use grind_core::lint::Severity;
+    match severity {
+        Severity::Error => Hue::Palette("red"),
+        Severity::Warning => Hue::Palette("orange"),
+        Severity::Hint => Hue::Quiet,
+    }
+}
+
 /// Where a named expression lives: a name and the rectangle it denotes. Only a plain reference has
 /// one; `[.A1]*2` denotes no place (§3.1).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -472,6 +484,8 @@ fn in_a_run(sheet: &Sheet, pos: Pos) -> bool {
 pub struct Overlays {
     pub roles: bool,
     pub names: bool,
+    /// Mark each cell `grind lint` finds something wrong with ([`crate::lint::marks`]).
+    pub findings: bool,
 }
 
 impl Overlays {
@@ -480,24 +494,34 @@ impl Overlays {
     pub const NONE: Overlays = Overlays {
         roles: false,
         names: false,
+        findings: false,
     };
 
     pub const ROLES: Overlays = Overlays {
         roles: true,
         names: false,
+        findings: false,
     };
 
     pub const NAMES: Overlays = Overlays {
         roles: false,
         names: true,
+        findings: false,
+    };
+
+    pub const FINDINGS: Overlays = Overlays {
+        roles: false,
+        names: false,
+        findings: true,
     };
 
     pub const ALL: Overlays = Overlays {
         roles: true,
         names: true,
+        findings: true,
     };
 
-    /// Whether anything is being asked for — whether the analysis has to exist at all.
+    /// Whether the roles or the names are asked for — whether the analysis has to exist at all.
     #[must_use]
     pub fn any(self) -> bool {
         self.roles || self.names

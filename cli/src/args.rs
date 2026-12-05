@@ -1395,9 +1395,10 @@ pub(crate) enum Command {
 
     /// Print a rectangle of values, tab-separated
     ///
-    /// --roles, --names and --formulas print something else about each cell instead: what kind of
-    /// cell it is, which name refers to it, and the formula that computes it. None of them changes
-    /// the file. `--format json` carries every column at once.
+    /// --roles, --names, --formulas and --findings print something else about each cell instead:
+    /// what kind of cell it is, which name refers to it, the formula that computes it, and what
+    /// `lint` finds wrong with it. None of them changes the file. `--format json` carries every
+    /// column at once.
     View {
         file: PathBuf,
         /// Range to print; defaults to everything the sheet uses
@@ -1420,6 +1421,12 @@ pub(crate) enum Command {
         /// display form with every reference that a name stands for spelled as that name.
         #[arg(long, conflicts_with_all = ["raw", "roles"])]
         formulas: bool,
+        /// Print the lint rules each cell breaks, comma-separated, where it breaks any
+        ///
+        /// Every cell a finding is about, where `lint` reports a group once: each number in a
+        /// column of numbers stored as text.
+        #[arg(long, conflicts_with_all = ["raw", "roles", "names", "formulas"])]
+        findings: bool,
     },
 
     /// Print the document as its projection — the plain-text form

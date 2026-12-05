@@ -502,12 +502,17 @@ mod mac {
             self.pane()?.number_sample(command)
         }
 
-        /// View ▸ Cell Roles and Names, on whichever pane this document has.
+        /// View ▸ Cell Roles, Mark Cells with Findings and Names, on whichever pane this
+        /// document has; a page has only names.
         pub fn toggle_overlay(&self, command: crate::menu::Command) {
-            let roles = command == crate::menu::Command::CellRoles;
+            use crate::menu::Command;
             if let Some(pane) = self.pane() {
-                pane.toggle_overlay(roles);
-            } else if let (Some(page), false) = (self.page(), roles) {
+                pane.toggle_overlay(match command {
+                    Command::CellRoles => |o| &mut o.roles,
+                    Command::Findings => |o| &mut o.findings,
+                    _ => |o| &mut o.names,
+                });
+            } else if let (Some(page), Command::Names) = (self.page(), command) {
                 page.toggle_names();
             }
         }

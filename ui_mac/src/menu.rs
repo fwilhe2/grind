@@ -97,6 +97,8 @@ pub enum Command {
     /// The role overlay: a marker at each cell's leading edge saying what the cell is — an input,
     /// a formula, a label, a number nobody named.
     CellRoles,
+    /// A triangle in the corner of each cell `App::lint` finds something wrong with.
+    Findings,
     /// The name overlay: an outline round each defined name's range, or each bookmark's name
     /// beside its line on a page.
     Names,
@@ -383,6 +385,7 @@ impl Command {
             Command::ExplainFormula,
             Command::InsertFunction,
             Command::CellRoles,
+            Command::Findings,
             Command::Names,
             Command::ShowSource,
             Command::Welcome,
@@ -571,6 +574,7 @@ impl Command {
             | Command::ExplainFormula
             | Command::InsertFunction
             | Command::CellRoles
+            | Command::Findings
             | Command::Recalculate
             | Command::Fill(_)
             | Command::Rows(_)
@@ -1273,6 +1277,7 @@ pub static MENUS: &[Menu] = &[
             command("Formulas", key("`", CTRL_CMD), Command::ShowFormulas),
             command("Calculations…", None, Command::Calculations),
             command("Cell Roles", None, Command::CellRoles),
+            command("Mark Cells with Findings", None, Command::Findings),
             command("Names", None, Command::Names),
             command("Show Source", key("u", OPT_CMD), Command::ShowSource),
             Item::Separator,

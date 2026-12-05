@@ -326,8 +326,13 @@ const DARK: Theme = Theme {
 /// shell offers, except the two roles that are not hues: a formula's marker is the theme's text
 /// colour, a label's its tertiary ink — Fluent's "present, but not what you are reading".
 pub fn role_color(role: grind_sheet::view::CellRole, theme: Theme) -> Option<Rgb> {
+    hue_color(role.hue(), theme)
+}
+
+/// A core [`grind_sheet::view::Hue`] in this theme.
+pub fn hue_color(hue: grind_sheet::view::Hue, theme: Theme) -> Option<Rgb> {
     use grind_sheet::view::Hue;
-    match role.hue() {
+    match hue {
         Hue::None => None,
         Hue::Palette(name) => grind_core::style::palette(name).and_then(Rgb::parse),
         Hue::Ink => Some(theme.text),

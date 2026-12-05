@@ -119,6 +119,7 @@ pub fn action_for(chord: &Chord, editing: bool) -> Option<Action> {
     match chord.key {
         "F2" => Some(Action::Begin(None)),
         "F9" => Some(Action::Run("sheet.recalc")),
+        "F8" if chord.shift => Some(Action::Run("view.findings")),
         "F3" if chord.shift => Some(Action::Run("edit.find-previous")),
         "F3" => Some(Action::Run("edit.find-next")),
         "Delete" | "Backspace" => Some(Action::Run("edit.clear")),

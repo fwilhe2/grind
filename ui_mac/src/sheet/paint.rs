@@ -527,6 +527,7 @@ pub fn cells(
             });
         }
     }
+    ops.extend(finding_marks(grid, &view, &viewport, palette));
     ops.extend(name_outlines(grid, &view, viewport.names(), palette));
     // A single cell that is a merge is outlined round the whole of it.
     let outlined = match viewport.merge_at(selection.active.row, selection.active.col) {
@@ -637,7 +638,12 @@ pub const MARKER_W: f64 = 12.0;
 /// legible on a dark page the way a document's own colour is (`color::document_ink`), the ink
 /// as the page's own, and a quieter ink for a label.
 pub fn role_color(role: CellRole, palette: &Palette) -> Option<Rgb> {
-    match role.hue() {
+    hue_color(role.hue(), palette)
+}
+
+/// A core [`Hue`] on this page, lifted to be legible as [`role_color`] says.
+fn hue_color(hue: Hue, palette: &Palette) -> Option<Rgb> {
+    match hue {
         Hue::None => None,
         Hue::Palette(name) => grind_core::style::palette(name)
             .and_then(color::parse)
@@ -663,6 +669,43 @@ fn marker(role: CellRole, cell: Rect, ink: Rgb, metrics: &dyn Metrics) -> Op {
         color: ink,
         clip: Rect::new(cell.x, cell.y, MARKER_W.min(cell.w), cell.h),
     }
+}
+
+/// A triangle in the top-left corner of each cell `App::lint` finds something wrong with, in the
+/// colour of its worst finding. Empty whenever the read did not ask for findings.
+fn finding_marks(
+    grid: &Grid,
+    view: &Rect,
+    viewport: &grind_sheet::Viewport,
+    palette: &Palette,
+) -> Vec<Op> {
+    let mut ops = Vec::new();
+    for row in viewport.rows.clone() {
+        for col in viewport.cols.clone() {
+            let Some(worst) = viewport.findings(row, col).first() else {
+                continue;
+            };
+            let cell = grid.cell(row, col);
+            let size = 6.0_f64.min(cell.h / 2.0);
+            if cell.is_empty() || within(Rect::new(cell.x, cell.y, size, size), view).is_none() {
+                continue;
+            }
+            let Some(color) = hue_color(grind_sheet::view::finding_hue(worst.severity), palette)
+            else {
+                continue;
+            };
+            ops.push(Op::Path {
+                points: vec![
+                    (cell.x, cell.y),
+                    (cell.x + size, cell.y),
+                    (cell.x, cell.y + size),
+                ],
+                fill: Some(color),
+                stroke: None,
+            });
+        }
+    }
+    ops
 }
 
 /// The name overlay: an outline round every defined name's range, in the ink moved most of the
@@ -1680,6 +1723,41 @@ mod tests {
             ..LOOK
         };
         assert_eq!(count(&names), 4, "four edges round B2");
+    }
+
+    /// A number stored as text among numbers gets a filled triangle in its top-left corner, and
+    /// only when the findings are asked for.
+    #[test]
+    fn a_cell_with_a_finding_is_marked_only_when_asked() {
+        let app = App::new();
+        for row in 0..3 {
+            app.enter(0, Pos::new(row, 0), "100", RecalcMode::Document)
+                .unwrap();
+        }
+        app.enter(0, Pos::new(3, 0), "'1,5", RecalcMode::Document)
+            .unwrap();
+        let grid = Grid::of(&app, 0);
+        let view = Rect::new(0.0, 0.0, 500.0, 200.0);
+        let corners = |look: &Look| -> Vec<(f64, f64)> {
+            cells(&app, 0, &grid, view, Selection::default(), look)
+                .into_iter()
+                .filter_map(|op| match op {
+                    Op::Path {
+                        points,
+                        fill: Some(_),
+                        ..
+                    } if points.len() == 3 => Some(points[0]),
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(corners(&LOOK), Vec::<(f64, f64)>::new());
+        let findings = Look {
+            overlays: Overlays::FINDINGS,
+            ..LOOK
+        };
+        let cell = grid.cell(3, 0);
+        assert_eq!(corners(&findings), [(cell.x, cell.y)]);
     }
 
     #[test]

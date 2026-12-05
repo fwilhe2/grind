@@ -564,15 +564,12 @@ impl Pane {
         }
     }
 
-    /// View ▸ Cell Roles or Names, on or off — a redraw and nothing else: an overlay is read
-    /// fresh on every paint and never stored in the document.
-    pub fn toggle_overlay(&self, roles: bool) {
+    /// One overlay on or off — a redraw and nothing else: an overlay is read fresh on every paint
+    /// and never stored in the document.
+    pub fn toggle_overlay(&self, flag: fn(&mut grind_sheet::view::Overlays) -> &mut bool) {
         let mut overlays = self.overlays.get();
-        if roles {
-            overlays.roles = !overlays.roles;
-        } else {
-            overlays.names = !overlays.names;
-        }
+        let on = flag(&mut overlays);
+        *on = !*on;
         self.overlays.set(overlays);
         for view in self.views.borrow().iter().filter_map(Weak::load) {
             view.setNeedsDisplay(true);
@@ -664,7 +661,12 @@ impl Pane {
 
     /// Say where the cursor went and what the cell shows — the accessibility floor's grid half.
     fn announce(&self, selection: Selection) {
-        let said = crate::a11y::grid_announcement(&self.app, self.sheet.get(), selection);
+        let said = crate::a11y::grid_announcement(
+            &self.app,
+            self.sheet.get(),
+            selection,
+            self.overlays.get(),
+        );
         if let Some(grid) = self.grid_view() {
             let text = NSString::from_str(&said);
             let value: &AnyObject = &text;

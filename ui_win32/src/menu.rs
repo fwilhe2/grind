@@ -365,6 +365,9 @@ pub enum Command {
     /// `doc/view-modes.md`'s role overlay, on or off. The grid's alone: the text pane has no
     /// `CellRole`.
     ToggleRoles,
+    /// Mark each cell `App::lint` finds something wrong with, in its top-left corner; the grid's
+    /// alone, like the roles.
+    ToggleFindings,
     /// Show each formula cell's formula instead of what it came to — `grind sheet view --formulas`,
     /// a reading like the two overlays beside it: nothing is written.
     ToggleFormulas,
@@ -533,6 +536,7 @@ impl Command {
         Command::ToggleGrammar,
         Command::GrammarStyle,
         Command::ToggleRoles,
+        Command::ToggleFindings,
         Command::ToggleFormulas,
         Command::ZoomIn,
         Command::ZoomOut,
@@ -1283,6 +1287,10 @@ pub const MENUS: &[Menu] = &[
                 label: "Cell R&oles",
             },
             Item::Verb {
+                command: Command::ToggleFindings,
+                label: "M&ark Cells with Findings\tShift+F8",
+            },
+            Item::Verb {
                 command: Command::ToggleNames,
                 label: "&Names",
             },
@@ -1414,6 +1422,7 @@ pub fn accelerator(key: Key, mods: Mods) -> Option<Command> {
         (Key::Char('L'), true, true) => Some(Command::ToggleFilter),
         (Key::F1, false, false) => Some(Command::UserGuide),
         (Key::F8, false, false) => Some(Command::CheckDocument),
+        (Key::F8, false, true) => Some(Command::ToggleFindings),
         (Key::F7, false, false) => Some(Command::NextMisspelling),
         (Key::F7, false, true) => Some(Command::ToggleSpelling),
         (Key::F7, true, false) => Some(Command::NextGrammarFinding),
@@ -1562,6 +1571,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         // `doc/view-modes.md`'s role overlay is `CellRole`, the grid's own vocabulary; the text
         // pane has no per-character role.
         | Command::ToggleFormulas
+        | Command::ToggleFindings
         | Command::ToggleRoles => matches!(kind, Spreadsheet),
         // The grid's cells and the document's pages both zoom.
         Command::ZoomIn | Command::ZoomOut | Command::ZoomReset => {
@@ -1876,6 +1886,7 @@ mod tests {
             (Key::Char('L'), ctrl_shift, Command::ToggleFilter),
             (Key::F1, Mods::default(), Command::UserGuide),
             (Key::F8, Mods::default(), Command::CheckDocument),
+            (Key::F8, shift, Command::ToggleFindings),
             (Key::F7, Mods::default(), Command::NextMisspelling),
             (Key::F7, shift, Command::ToggleSpelling),
             (Key::F7, ctrl, Command::NextGrammarFinding),

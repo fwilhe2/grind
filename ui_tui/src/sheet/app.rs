@@ -1520,8 +1520,9 @@ impl App {
             // The rules are the core's; `:lint hints` is `--hints`, off by default.
             "lint" => self.cmd_lint(false),
             "lint hints" | "lint!" => self.cmd_lint(true),
-            "roles" => self.cmd_overlay(true),
-            "names" => self.cmd_overlay(false),
+            "roles" => self.cmd_overlay("roles", |o| &mut o.roles),
+            "names" => self.cmd_overlay("names", |o| &mut o.names),
+            "findings" => self.cmd_overlay("findings", |o| &mut o.findings),
             "formulas" => {
                 self.formulas = !self.formulas;
                 self.status = if self.formulas {
@@ -2685,16 +2686,10 @@ impl App {
     /// Turn one of `doc/view-modes.md`'s overlays on or off, and say which — a terminal has
     /// no toolbar to show a mode is on, so the status line does it (§9 asks for an
     /// indication that is always visible, and here that is the only place there is).
-    fn cmd_overlay(&mut self, roles: bool) {
-        let overlays = &mut self.overlays;
-        let on = if roles {
-            overlays.roles = !overlays.roles;
-            overlays.roles
-        } else {
-            overlays.names = !overlays.names;
-            overlays.names
-        };
-        let what = if roles { "roles" } else { "names" };
+    fn cmd_overlay(&mut self, what: &str, flag: fn(&mut grind_sheet::view::Overlays) -> &mut bool) {
+        let on = flag(&mut self.overlays);
+        *on = !*on;
+        let on = *on;
         self.status = if on {
             format!("{what} on — :{what} to turn it off")
         } else {
@@ -3431,6 +3426,11 @@ impl App {
                     if viewport.as_ref().and_then(|v| v.name_at(r, c)).is_some() {
                         style = style.add_modifier(Modifier::UNDERLINED);
                     }
+                    // A cell with findings is filled in the colour of its worst, which a find
+                    // match and the cursor still draw over.
+                    if let Some(worst) = viewport.as_ref().and_then(|v| v.findings(r, c).first()) {
+                        style = style.bg(finding_color(worst.severity)).fg(Color::Black);
+                    }
                     let pos = Pos::new(r, c);
                     // A `:find` match **replaces** the document's colours rather than adding to them,
                     // as the role overlay does: a mark over a yellow cell would be invisible. Drawn
@@ -3626,6 +3626,11 @@ impl App {
             .and_then(|v| v.role(self.active.row, self.active.col))
         {
             let _ = write!(reading, "  [{}]", role.name());
+        }
+        if let Some(viewport) = &viewport {
+            for finding in viewport.findings(self.active.row, self.active.col) {
+                let _ = write!(reading, "  {} [{}]", finding.message, finding.rule);
+            }
         }
         // The name box, then what the cell holds — an `fx` badge when that is a formula, which is
         // the one thing a reader needs to know before reading the rest of the line.
@@ -3836,6 +3841,16 @@ fn role_color(role: grind_sheet::view::CellRole) -> Color {
         R::Label => Color::DarkGray,
         R::Error => Color::LightRed,
         R::Stale => Color::Magenta,
+    }
+}
+
+/// The fill of a cell with findings, by the worst: the core's hue in sixteen colours.
+fn finding_color(severity: grind_core::lint::Severity) -> Color {
+    use grind_sheet::view::Hue;
+    match grind_sheet::view::finding_hue(severity) {
+        Hue::Palette("red") => Color::LightRed,
+        Hue::Palette(_) => Color::Yellow,
+        Hue::Ink | Hue::Quiet | Hue::None => Color::Gray,
     }
 }
 
@@ -4387,6 +4402,32 @@ mod tests {
 
         app.run_command("roles");
         assert_eq!(screen(&mut app, 40, 8)[2], before[2]);
+    }
+
+    /// `:findings` fills a cell lint finds something wrong with, and the formula line says what.
+    #[test]
+    fn the_findings_mode_marks_the_cell_and_says_why() {
+        let mut app = app();
+        for row in 0..3 {
+            app.core
+                .enter(0, Pos::new(row, 0), "100", grind_sheet::RecalcMode::No)
+                .unwrap();
+        }
+        app.core
+            .enter(0, Pos::new(3, 0), "'1,5", grind_sheet::RecalcMode::No)
+            .unwrap();
+        app.active = Pos::new(3, 0);
+        let before = screen(&mut app, 60, 10);
+        app.run_command("findings");
+        let with = screen(&mut app, 60, 10);
+        let line = with
+            .iter()
+            .find(|l| l.contains("as text, a number spelled"));
+        assert!(line.is_some(), "the finding is not said: {with:?}");
+        app.run_command("findings");
+        let after = screen(&mut app, 60, 10);
+        // All but the status line, which says the mode went off.
+        assert_eq!(after[..9], before[..9]);
     }
 
     /// A named cell says so, and says *what* — the name in the formula line, since a

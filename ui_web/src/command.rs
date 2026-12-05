@@ -270,6 +270,13 @@ pub const SHEET: &[Command] = &[
     cmd("view.roles", "Show what each cell is", "View", "", true),
     cmd("view.names", "Show where names live", "View", "", false),
     cmd(
+        "view.findings",
+        "Mark cells with findings",
+        "View",
+        "Shift+F8",
+        false,
+    ),
+    cmd(
         "view.formulas",
         "Show formulas instead of results",
         "View",

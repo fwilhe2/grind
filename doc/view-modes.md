@@ -297,6 +297,13 @@ editor makes between syntax colouring and a squiggle, and for the same reason.
 The diagnostic half is `grind lint`'s sheet rules, already listed in `doc/dsl.md` §4.3. One
 analysis, two surfaces: a list from the CLI, a mark in the grid.
 
+**As built**, the mark is an overlay of its own, `Overlays::findings`, so it can be on without
+role mode's colours: `lint::marks` runs the same rules as `grind lint` and records every cell
+each finding is about — the list names a column of numbers stored as text once, the grid marks
+each of them. The mark is a triangle in the cell's *top-left* corner, leaving the top-right to the
+role triangle, coloured by the worst finding (`view::finding_hue`); spelling keeps its own
+underline. The marks are cached beside the analysis and dropped with it in `App::mutate`.
+
 ### 4.4 The dependency graph this finally justifies
 
 *Referenced by at least one formula*, *nothing reads this*, and *what changed downstream of my

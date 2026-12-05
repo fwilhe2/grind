@@ -366,6 +366,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | Open an Excel workbook (phase 11) | ● ᵏ | ● ᵏ | ● ᵏ | ● ᵏ | ● ᵏ | ● |
 | Open a CSV / TSV as a document of its own | ● ˡ | ● ˡ | ● ˡ | ● ˡ | ● ˡ | ● |
 | Cell roles overlay | ● | ● | ● | ● | ● | ● |
+| Cells with `lint` findings marked, each finding said ˡᶠ | ● | ● | ● | ● | ● | ● |
 | Name-anchor overlay | ● | ● | ● | ● | ● | ● |
 | Every cell's formula at once | ● ᵍ | ● ᶠᵒ | ● ᶠᵒ | ● ᶠᵒ | ● ᶠᵒ | ● |
 
@@ -387,6 +388,8 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 ᵗᵖ `:chart preview` draws the chart `:chart` would insert for the selection into the same pane (`verbs::preview_insert_chart`, which `insert_chart` shares its spec with) and writes nothing.
 ʷᵖ Ctrl+K ▸ *Preview the chart for the selection…* — a dialog drawing it with the sheet's own `chart::svg`, **Insert** and **Cancel** (Esc); checked in `smoke.js`.
 ʷᵛ Data ▸ Chart Preview… — a modal (`dialog::chart_preview`) drawing the chart through `sheet/chart.rs`'s `paint_in` (the grid's own marks), **Insert** or Cancel. Type-checked, clipped and unit-tested from Linux but **not yet seen running** — no Xvfb here.
+ˡᶠ `Overlays::findings` — every cell a `lint` finding is about, a group's every cell, worst first (`lint::marks`), coloured by `view::finding_hue`: `grind sheet view --findings` (and its JSON's messages); View ▸ *Mark Cells with Findings* (Shift+F8) in GNOME, a top-left triangle, the messages as a tooltip and in what a move announces (seen in a render); `:findings` in the terminal, the cell filled and the message on the formula line; *Mark cells with findings* (Shift+F8) in the browser, a CSS triangle, the messages as the cell's title and the first in the status line (lint-checked, not seen); View ▸ *Mark Cells with Findings* (Shift+F8) on Windows, a triangle of fills, the first message in the status bar (linted, not run under Wine); View ▸ *Mark Cells with Findings* on the Mac, an `Op::Path` triangle and the messages announced on a move, no key (type-checked and unit-tested, not seen).
+
 ᵐᵖ Insert ▸ Chart Preview… — an `NSAlert` whose accessory view is an `NSImageView` of the chart rendered headless from `sheet/chart.rs`'s own `Op`s (`chart_preview.rs`), Insert / Cancel. Type-checked and linted for both Apple targets; **not yet run on a Mac**.
 ᵗˢ While `:format …` is typed the status bar appends `→ <what the active cell would show>` (`App::shown_as`, nothing written); the browser's palette rows and Win32's chooser show the same beside each row.
 ᵗʷ `grind-tui` with no file and neither `--sheet` nor `--text` opens `welcome.rs` — s, t, o, the arrows and Enter, with a path prompt for Open — and `:welcome` goes back from either pane (refused over unsaved work; `:welcome!` discards).

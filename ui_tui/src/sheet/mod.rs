@@ -85,6 +85,8 @@ Spreadsheet:
   :source                 — the document as its projection, read-only; j/k moves and
                             selects the cell that line is
   :lint  :lint hints      — what the document says about itself; Enter goes to a finding
+  :findings               — mark each cell :lint finds something wrong with; the cursor's
+                            finding is on the formula line (the same word turns it off)
   :sheet <name>  :sheet-new  :sheet-rename <name>  :sheet-delete
   :sheet-hide  :sheet-show <name>  :freeze (at the cursor; again to unfreeze)
   :<address>              — a cell, a range or a defined name, e.g. B12, Data.A1, tax_rate

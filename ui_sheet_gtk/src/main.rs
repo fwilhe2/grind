@@ -76,7 +76,7 @@ fn main() -> ExitCode {
     // `--render-to <png>` draws one frame, writes it and exits — not a user feature, but how a
     // machine checks a custom-drawn widget still draws.
     let mut render_to: Option<PathBuf> = None;
-    // `--overlay names|roles|all` turns the overlays on for that frame, so the modes are
+    // `--overlay names|roles|findings|all` turns the overlays on for that frame, so the modes are
     // assertable too.
     let mut overlays = grind_sheet::view::Overlays::NONE;
     let mut tape = false;
@@ -117,10 +117,11 @@ fn main() -> ExitCode {
                 overlays = match args.next().as_deref().and_then(std::ffi::OsStr::to_str) {
                     Some("names") => grind_sheet::view::Overlays::NAMES,
                     Some("roles") => grind_sheet::view::Overlays::ROLES,
+                    Some("findings") => grind_sheet::view::Overlays::FINDINGS,
                     Some("all") => grind_sheet::view::Overlays::ALL,
                     other => {
                         eprintln!(
-                            "grind-sheet-gtk: --overlay takes names, roles or all, not {}",
+                            "grind-sheet-gtk: --overlay takes names, roles, findings or all, not {}",
                             other.unwrap_or("nothing")
                         );
                         return ExitCode::FAILURE;
@@ -184,7 +185,7 @@ fn main() -> ExitCode {
             return;
         }
         let ui = Ui::build(application, &app, path.clone());
-        if overlays.any() {
+        if overlays != grind_sheet::view::Overlays::NONE {
             ui.grid.set_overlays(overlays);
         }
         ui.window.present();
@@ -578,27 +579,25 @@ impl Ui {
         ));
         self.window.add_action(&friendly);
 
-        // The two overlays, stateful: a way of looking at the document, so the toggle carries its
+        // The overlays, stateful: a way of looking at the document, so the toggle carries its
         // own state, and neither writes a byte — no confirmation, no dirty flag, no undo entry.
-        for (name, names, roles) in [("show-names", true, false), ("show-roles", false, true)] {
-            let on = if names {
-                self.grid.overlays().names
-            } else {
-                self.grid.overlays().roles
-            };
+        type Flag = fn(&mut grind_sheet::view::Overlays) -> &mut bool;
+        let flags: [(&str, Flag); 3] = [
+            ("show-names", |o| &mut o.names),
+            ("show-roles", |o| &mut o.roles),
+            ("show-findings", |o| &mut o.findings),
+        ];
+        for (name, flag) in flags {
+            let on = *flag(&mut self.grid.overlays());
             let action = gio::SimpleAction::new_stateful(name, None, &on.to_variant());
             action.connect_activate(glib::clone!(
                 #[strong(rename_to = ui)]
                 self,
                 move |action, _| {
                     let mut overlays = ui.grid.overlays();
-                    let on = if let (true, _) = (names, roles) {
-                        overlays.names = !overlays.names;
-                        overlays.names
-                    } else {
-                        overlays.roles = !overlays.roles;
-                        overlays.roles
-                    };
+                    let on = flag(&mut overlays);
+                    *on = !*on;
+                    let on = *on;
                     ui.grid.set_overlays(overlays);
                     action.set_state(&on.to_variant());
                     // The formula bar reads the name overlay too (§3.3), and it refreshes
@@ -2475,7 +2474,7 @@ struct Verb {
 /// The **readings** — ways of looking at the document (`doc/view-modes.md`, `doc/dsl.md` §6).
 /// Stateful, so `wire` builds them by hand; named here so the View menu, the palette and the
 /// shortcuts window read the list the wiring does. None writes a byte.
-const READINGS: [(&str, &str, &str); 7] = [
+const READINGS: [(&str, &str, &str); 8] = [
     (
         "friendly-formulas",
         "Read Formulas as Sentences",
@@ -2483,6 +2482,8 @@ const READINGS: [(&str, &str, &str); 7] = [
     ),
     ("show-names", "Show Where Names Live", "<Control><Shift>n"),
     ("show-roles", "Show What Each Cell Is", "<Control><Shift>r"),
+    // Beside F8, Check the Document: the same findings, on the cells rather than in a list.
+    ("show-findings", "Mark Cells with Findings", "<Shift>F8"),
     ("show-formulas", "Show Formulas Instead of Results", ""),
     ("show-source", "Show the Source", "<Control><Shift>u"),
     // Shift+F7 is *Automatic Spell Checking* in LibreOffice, so the key a person already has

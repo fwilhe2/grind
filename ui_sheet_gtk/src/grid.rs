@@ -1194,7 +1194,12 @@ mod imp {
             // reader gets a figure off a bar without a label on every one of them.
             widget.set_has_tooltip(true);
             widget.connect_query_tooltip(|grid, x, y, _keyboard, tooltip| {
-                match grid.imp().chart_tooltip(f64::from(x), f64::from(y)) {
+                let (x, y) = (f64::from(x), f64::from(y));
+                let imp = grid.imp();
+                match imp
+                    .chart_tooltip(x, y)
+                    .or_else(|| imp.finding_tooltip(x, y))
+                {
                     Some(text) => {
                         tooltip.set_text(Some(&text));
                         true
@@ -1754,6 +1759,7 @@ mod imp {
             // The role marks go over the values for the same reason the hints do: both are
             // drawn in the room `draw_cells` left them.
             self.draw_roles(frame);
+            self.draw_findings(frame);
             // Over the values, because a hint is drawn in the room the value left and has
             // to be able to sit on the space an overflowing neighbour would otherwise use.
             self.draw_hints(frame);
@@ -3900,6 +3906,10 @@ mod imp {
                         message.push_str(", named ");
                         message.push_str(name);
                     }
+                    for finding in viewport.findings(pos.row, pos.col) {
+                        message.push_str(". ");
+                        message.push_str(&finding.message);
+                    }
                     message
                 }
                 Err(_) => address,
@@ -4861,6 +4871,58 @@ mod imp {
             layout.set_attributes(None);
         }
 
+        /// A triangle in the top-left corner of each cell `grind lint` finds something wrong with,
+        /// coloured by the worst finding; the role triangle has the other corner.
+        fn draw_findings(&self, f: &Frame) {
+            if !self.overlays.get().findings {
+                return;
+            }
+            let Some(viewport) = &f.cells else { return };
+            let size = 6.0 * self.zoom.get();
+            for row in f.rows.clone() {
+                for col in f.cols.clone() {
+                    let Some(worst) = viewport.findings(row, col).first() else {
+                        continue;
+                    };
+                    let cell = f.geom.cell_rect(row, col);
+                    if cell.w <= 0.0 || cell.h <= 0.0 {
+                        continue;
+                    }
+                    let hue = grind_sheet::view::finding_hue(worst.severity);
+                    let Some(color) = crate::theme::hue_color(hue, &f.palette) else {
+                        continue;
+                    };
+                    leading_corner(f.snapshot, cell, color, size.min(cell.h / 2.0));
+                }
+            }
+        }
+
+        /// What `grind lint` finds wrong with the cell under `(x, y)`, one finding a line, while
+        /// the findings are marked.
+        fn finding_tooltip(&self, x: f64, y: f64) -> Option<String> {
+            if !self.overlays.get().findings {
+                return None;
+            }
+            let crate::geom::Hit::Cell { row, col } = self.geom().hit(x, y) else {
+                return None;
+            };
+            let app = self.app.borrow().clone()?;
+            let viewport = app
+                .get_viewport_with(
+                    self.sheet.get(),
+                    row..row + 1,
+                    col..col + 1,
+                    grind_sheet::view::Overlays::FINDINGS,
+                )
+                .ok()?;
+            let lines: Vec<String> = viewport
+                .findings(row, col)
+                .iter()
+                .map(|f| format!("{} [{}]", f.message, f.rule))
+                .collect();
+            (!lines.is_empty()).then(|| lines.join("\n"))
+        }
+
         /// `doc/view-modes.md` Part I in the grid: a named expression drawn inside the cell it is
         /// bound to, so a model needs no label cell beside every constant. A reading that writes
         /// nothing. Three rules from §3.2: the hint sits at the end opposite the value, the value
@@ -5498,6 +5560,17 @@ mod imp {
         let (x, y) = ((cell.x + cell.w) as f32, cell.y as f32);
         builder.move_to(x - size as f32, y);
         builder.line_to(x, y);
+        builder.line_to(x, y + size as f32);
+        builder.close();
+        snapshot.append_fill(&builder.to_path(), gsk::FillRule::Winding, &color);
+    }
+
+    /// [`corner`] on the cell's top-left.
+    fn leading_corner(snapshot: &gtk::Snapshot, cell: Rect, color: gtk::gdk::RGBA, size: f64) {
+        let builder = gsk::PathBuilder::new();
+        let (x, y) = (cell.x as f32, cell.y as f32);
+        builder.move_to(x, y);
+        builder.line_to(x + size as f32, y);
         builder.line_to(x, y + size as f32);
         builder.close();
         snapshot.append_fill(&builder.to_path(), gsk::FillRule::Winding, &color);

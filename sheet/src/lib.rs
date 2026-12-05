@@ -249,6 +249,9 @@ pub struct Viewport {
     /// The misspelt words of each cell drawn here that has any, as character ranges into what it
     /// displays — empty without a dictionary ([`App::set_lexicon`]).
     misspelt: Vec<(Pos, Vec<Range<usize>>)>,
+    /// What `grind lint` finds wrong with each cell drawn here that has anything, worst first —
+    /// empty unless the read asked for it ([`view::Overlays::findings`]).
+    findings: Vec<(Pos, Vec<lint::Finding>)>,
 }
 
 /// One merged range as a renderer draws it: the whole area, with what its top-left cell shows.
@@ -378,6 +381,16 @@ impl Viewport {
             .map_or(&[], |(_, ranges)| ranges.as_slice())
     }
 
+    /// What `grind lint` finds wrong with one cell, worst first; empty unless the read asked for
+    /// [`view::Overlays::findings`].
+    #[must_use]
+    pub fn findings(&self, row: u32, col: u32) -> &[lint::Finding] {
+        self.findings
+            .iter()
+            .find(|(pos, _)| *pos == Pos::new(row, col))
+            .map_or(&[], |(_, found)| found.as_slice())
+    }
+
     /// Whether one cell is hidden under a merge — inside one and not its top-left cell.
     #[must_use]
     pub fn covered(&self, row: u32, col: u32) -> bool {
@@ -481,6 +494,13 @@ impl Viewports {
             .unwrap_or_default()
     }
 
+    /// [`Viewport::findings`].
+    #[must_use]
+    pub fn findings(&self, row: u32, col: u32) -> &[lint::Finding] {
+        self.part(row, col)
+            .map_or(&[], |part| part.findings(row, col))
+    }
+
     /// [`Viewport::covered`].
     #[must_use]
     pub fn covered(&self, row: u32, col: u32) -> bool {
@@ -520,6 +540,8 @@ pub struct App {
     /// [`App::mutate`], the one place a document changes. Its own lock, so a read can fill it
     /// without the write lock; the order is always state, then analysis.
     analysis: RwLock<Option<Arc<view::Analysis>>>,
+    /// [`lint::marks`], cached and dropped as the analysis is; locked after it.
+    marks: RwLock<Option<Arc<lint::Marks>>>,
     /// The dictionary spelling is checked against ([`App::set_lexicon`]) — beside the document
     /// rather than in it, since it is never written (`doc/spelling.md`, decision 5). Locked after
     /// `state`.
@@ -552,6 +574,7 @@ impl App {
                 state.version += 1;
                 // Under the write lock, so no reader of the new document is handed the old one's.
                 *self.analysis.write().unwrap() = None;
+                *self.marks.write().unwrap() = None;
             }
             result
         };
@@ -1604,6 +1627,15 @@ impl App {
                     .collect()
             }
         };
+        let findings = if overlays.findings {
+            let marks = self.marks(&state.doc);
+            marks
+                .within(sheet, rows.clone(), cols.clone())
+                .map(|(pos, found)| (pos, found.to_vec()))
+                .collect()
+        } else {
+            Vec::new()
+        };
         Ok(Viewport {
             rows,
             cols,
@@ -1617,11 +1649,21 @@ impl App {
             general,
             locale: state.doc.locale.clone(),
             misspelt,
+            findings,
         })
     }
 
     /// The document-wide analysis, built if missing. `doc` is passed in because every caller
     /// already holds the read lock.
+    fn marks(&self, doc: &Document) -> Arc<lint::Marks> {
+        if let Some(marks) = self.marks.read().unwrap().clone() {
+            return marks;
+        }
+        let fresh = Arc::new(lint::marks(doc, &lint::Options::default()));
+        *self.marks.write().unwrap() = Some(fresh.clone());
+        fresh
+    }
+
     fn analysis(&self, doc: &Document) -> Arc<view::Analysis> {
         if let Some(analysis) = self.analysis.read().unwrap().clone() {
             return analysis;
@@ -2663,6 +2705,31 @@ mod tests {
 
     fn analysis(app: &App) -> Option<Arc<view::Analysis>> {
         app.analysis.read().unwrap().clone()
+    }
+
+    /// The findings come with a read that asks for them, and an edit that mends the cell takes its
+    /// mark away.
+    #[test]
+    fn a_read_asking_for_findings_marks_the_cells() {
+        let app = App::new();
+        for row in 0..4 {
+            app.set_cell(0, Pos::new(row, 0), f64::from(row)).unwrap();
+        }
+        app.set_cell(0, Pos::new(4, 0), "1,5").unwrap();
+        let rule = |app: &App| {
+            let view = app
+                .get_viewport_with(0, 0..6, 0..2, view::Overlays::FINDINGS)
+                .unwrap();
+            view.findings(4, 0)
+                .iter()
+                .map(|f| f.rule)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(rule(&app), ["number-as-text"]);
+        let plain = app.get_viewport(0, 0..6, 0..2).unwrap();
+        assert_eq!(plain.findings(4, 0), []);
+        app.set_cell(0, Pos::new(4, 0), 1.5).unwrap();
+        assert_eq!(rule(&app), Vec::<&str>::new());
     }
 
     /// `recalc_in_place` writes only when the version did not move, and the analysis is rebuilt
