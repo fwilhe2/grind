@@ -3301,7 +3301,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "windows",
-        version: "0.62.2",
+        version: "0.101.0",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
@@ -3310,7 +3310,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "windows-collections",
-        version: "0.3.2",
+        version: "0.101.0",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
@@ -3319,7 +3319,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "windows-core",
-        version: "0.62.2",
+        version: "0.101.0",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
@@ -3328,7 +3328,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "windows-future",
-        version: "0.3.2",
+        version: "0.101.0",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
@@ -3337,7 +3337,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "windows-implement",
-        version: "0.60.2",
+        version: "0.101.0",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
@@ -3346,7 +3346,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "windows-interface",
-        version: "0.59.3",
+        version: "0.101.0",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
@@ -3373,7 +3373,16 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "windows-numerics",
-        version: "0.3.1",
+        version: "0.101.0",
+        licence: "MIT OR Apache-2.0",
+        copyright: "Copyright (c) Microsoft Corporation.",
+        source: "https://github.com/microsoft/windows-rs",
+        kind: Kind::Crate,
+        notices: &[239, 240],
+    },
+    Component {
+        name: "windows-reference",
+        version: "0.101.0",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
@@ -3382,7 +3391,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "windows-result",
-        version: "0.4.1",
+        version: "0.101.0",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
@@ -3391,7 +3400,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "windows-strings",
-        version: "0.5.1",
+        version: "0.101.0",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
@@ -3436,7 +3445,16 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "windows-threading",
-        version: "0.2.1",
+        version: "0.101.0",
+        licence: "MIT OR Apache-2.0",
+        copyright: "Copyright (c) Microsoft Corporation.",
+        source: "https://github.com/microsoft/windows-rs",
+        kind: Kind::Crate,
+        notices: &[239, 240],
+    },
+    Component {
+        name: "windows-time",
+        version: "0.101.0",
         licence: "MIT OR Apache-2.0",
         copyright: "Copyright (c) Microsoft Corporation.",
         source: "https://github.com/microsoft/windows-rs",
