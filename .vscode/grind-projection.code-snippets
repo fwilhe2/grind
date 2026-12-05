@@ -117,6 +117,14 @@
     ],
     "description": "A merged range: its top-left cell's value drawn over all of it. No two may overlap."
   },
+  "node: array": {
+    "scope": "kdl",
+    "prefix": "array",
+    "body": [
+      "array ${1:C1:C4}"
+    ],
+    "description": "An array formula: its top-left cell's formula, whose result fills all of it. No two may overlap."
+  },
   "node: checkbox": {
     "scope": "kdl",
     "prefix": "checkbox",

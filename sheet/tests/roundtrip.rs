@@ -284,6 +284,13 @@ fn differences(label: &str, want: &Document, got: &Document) -> Vec<String> {
                 g.merges().collect::<Vec<_>>()
             ));
         }
+        if w.matrices().collect::<Vec<_>>() != g.matrices().collect::<Vec<_>>() {
+            out.push(format!(
+                "{label}: sheet {i} array formulas {:?}, back as {:?}",
+                w.matrices().collect::<Vec<_>>(),
+                g.matrices().collect::<Vec<_>>()
+            ));
+        }
         // §5.4, compared as the measurement rather than as the string: LibreOffice respells
         // every length in centimetres and quantises it to 1/100 mm, so `2.5cm` comes back
         // `2.499cm`.
@@ -908,6 +915,37 @@ fn merged() -> (String, Document) {
     ("merged".to_owned(), doc)
 }
 
+/// Array formulas: one filling a column, one in a single cell, one a short result leaves `#N/A`
+/// in, each cell holding its element as the cached value.
+fn arrays() -> (String, Document) {
+    let mut doc = Document {
+        sheets: vec![Sheet::new("Data")],
+        ..Default::default()
+    };
+    let sheet = doc.sheet_mut(0).unwrap();
+    for row in 0..4u32 {
+        sheet.set(Pos::new(row, 0), CellValue::Number(f64::from(row + 1)));
+        sheet.set(
+            Pos::new(row, 1),
+            CellValue::Number(f64::from(row + 1) * 10.0),
+        );
+        sheet.set(
+            Pos::new(row, 2),
+            CellValue::Number(f64::from((row + 1) * (row + 1)) * 10.0),
+        );
+    }
+    sheet.set_formula(Pos::new(0, 2), "of:=[.A1:.A4]*[.B1:.B4]".into());
+    sheet.set_matrix(Pos::new(0, 2), Some(grind_sheet::Span { cols: 1, rows: 4 }));
+    sheet.set(Pos::new(0, 3), CellValue::Number(300.0));
+    sheet.set_formula(Pos::new(0, 3), "of:=SUM([.A1:.A4]*[.B1:.B4])".into());
+    sheet.set_matrix(Pos::new(0, 3), Some(grind_sheet::Span { cols: 1, rows: 1 }));
+    sheet.set(Pos::new(0, 4), CellValue::Number(2.0));
+    sheet.set(Pos::new(1, 4), CellValue::Number(4.0));
+    sheet.set_formula(Pos::new(0, 4), "of:=[.A1:.A2]*2".into());
+    sheet.set_matrix(Pos::new(0, 4), Some(grind_sheet::Span { cols: 1, rows: 2 }));
+    ("arrays".to_owned(), doc)
+}
+
 /// Checkboxes (`doc/ods-format.md` §3.5): one linked to a cell on its own sheet, one linked to
 /// another sheet, and one holding its own state with a label.
 fn checkboxes() -> (String, Document) {
@@ -1240,6 +1278,7 @@ fn cases() -> Vec<(String, Document)> {
         styles(),
         tracks(),
         merged(),
+        arrays(),
         checkboxes(),
         rules(),
         filtered(),

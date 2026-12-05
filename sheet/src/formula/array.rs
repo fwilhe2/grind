@@ -31,7 +31,7 @@ pub struct Matrix {
 const MAX_CELLS: usize = 1 << 24;
 
 impl Matrix {
-    fn single(value: Value) -> Self {
+    pub(crate) fn single(value: Value) -> Self {
         Self {
             rows: 1,
             cols: 1,

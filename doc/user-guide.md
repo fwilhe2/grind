@@ -207,6 +207,10 @@ Arguments are separated by a semicolon. When you press **Enter**, the cell shows
 
 **Recalculation.** A formula recalculates when a cell it depends on changes. Press **F9** to recalculate the whole document.
 
+**A range across sheets.** `=SUM(Jan.B2:Mar.B2)` adds up B2 on every sheet from *Jan* to *Mar*, including any sheet between them. Totals, counts, averages, minimum and maximum work across sheets this way; lookups and conditional sums such as `COUNTIF` do not, and show `#VALUE!`. Workbooks from Excel that write `Jan:Mar!B2` now calculate too.
+
+**Array formulas.** A document from LibreOffice can hold array formulas, whose one formula fills several cells (shown in braces there, and entered with Ctrl+Shift+Enter). grind calculates them and saves them as they came. The cells of an array formula change together: to change one, clear all of them first. grind does not create new array formulas.
+
 ## **3.5 Functions**
 
 grind implements the functions of the OpenFormula standard's core set, plus many common ones beyond it: 246 functions in all, among them `SUM`, `AVERAGE`, `COUNTIF`, `SUMIF`, `IF`, `VLOOKUP`, `XLOOKUP`, `ROUND`, `DATE`, `TODAY`, `PMT`, `TEXT` functions such as `LEFT` and `CONCATENATE`, and many more. Workbooks from Excel that use its newer names, such as `MAXIFS`, `STDEV.S` or `NORM.DIST`, recalculate too.

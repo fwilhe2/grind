@@ -600,10 +600,9 @@ impl App {
     pub fn set_cell(&self, sheet: usize, pos: Pos, value: impl Into<CellValue>) -> Result<()> {
         let value = value.into();
         self.mutate(|state| {
-            let inverse = state
-                .doc
-                .apply(Action::SetCell { sheet, pos, value })
-                .ok_or(Error::NoSuchSheet(sheet))?;
+            let edit = Action::SetCell { sheet, pos, value };
+            whole_arrays(&state.doc, std::slice::from_ref(&edit))?;
+            let inverse = state.doc.apply(edit).ok_or(Error::NoSuchSheet(sheet))?;
             state.undo.push(inverse);
             state.redo.clear();
             Ok(())
@@ -621,15 +620,14 @@ impl App {
                 formula::eval::Engine::new(&state.doc)
                     .eval(formula, formula::eval::Address::new(sheet, pos)),
             );
-            let inverse = state
-                .doc
-                .apply(Action::SetFormula {
-                    sheet,
-                    pos,
-                    formula: Some(formula.to_owned()),
-                    value,
-                })
-                .ok_or(Error::NoSuchSheet(sheet))?;
+            let edit = Action::SetFormula {
+                sheet,
+                pos,
+                formula: Some(formula.to_owned()),
+                value,
+            };
+            whole_arrays(&state.doc, std::slice::from_ref(&edit))?;
+            let inverse = state.doc.apply(edit).ok_or(Error::NoSuchSheet(sheet))?;
             state.undo.push(inverse);
             state.redo.clear();
             Ok(())
@@ -1012,6 +1010,25 @@ impl App {
                     value: CellValue::Empty,
                 })
                 .collect::<Vec<_>>();
+            // An array formula wholly inside goes with its cells.
+            let (first, span) = Span::between(start, end);
+            let last = span.end(first);
+            let arrays = state.doc.sheets[sheet]
+                .matrices_within(first, last)
+                .into_iter()
+                .filter(|(anchor, span)| {
+                    let end = span.end(*anchor);
+                    anchor.row >= first.row
+                        && anchor.col >= first.col
+                        && end.row <= last.row
+                        && end.col <= last.col
+                })
+                .map(|(anchor, _)| Action::SetMatrix {
+                    sheet,
+                    anchor,
+                    span: None,
+                });
+            let updates = updates.into_iter().chain(arrays).collect();
             self::apply_batch(state, sheet, updates)
         })
     }
@@ -1024,15 +1041,14 @@ impl App {
                 .sheet(sheet)
                 .ok_or(Error::NoSuchSheet(sheet))?
                 .get(pos);
-            let inverse = state
-                .doc
-                .apply(Action::SetFormula {
-                    sheet,
-                    pos,
-                    formula: None,
-                    value,
-                })
-                .ok_or(Error::NoSuchSheet(sheet))?;
+            let edit = Action::SetFormula {
+                sheet,
+                pos,
+                formula: None,
+                value,
+            };
+            whole_arrays(&state.doc, std::slice::from_ref(&edit))?;
+            let inverse = state.doc.apply(edit).ok_or(Error::NoSuchSheet(sheet))?;
             state.undo.push(inverse);
             state.redo.clear();
             Ok(())
@@ -2295,6 +2311,7 @@ fn commit_after(
     edits: Vec<Action>,
     mode: RecalcMode,
 ) -> Result<Option<Recalc>> {
+    whole_arrays(&state.doc, &edits)?;
     let mut inverses = prior;
     if !edits.is_empty() {
         inverses.push(
@@ -2338,7 +2355,52 @@ fn commit_after(
 }
 
 /// Apply a batch and record its inverse, or do nothing at all when it is empty.
+/// Refuse `edits` that change one cell of an array formula and leave the array: its cells change
+/// together or not at all, as in LibreOffice. Clearing all of one takes it away in the same step.
+fn whole_arrays(doc: &Document, edits: &[Action]) -> Result<()> {
+    fn walk<'a>(edits: &'a [Action], out: &mut Vec<&'a Action>) {
+        for edit in edits {
+            match edit {
+                Action::Batch(inner) => walk(inner, out),
+                edit => out.push(edit),
+            }
+        }
+    }
+    let mut flat = Vec::new();
+    walk(edits, &mut flat);
+    let removed: std::collections::HashSet<(usize, Pos)> = flat
+        .iter()
+        .filter_map(|edit| match edit {
+            Action::SetMatrix {
+                sheet,
+                anchor,
+                span: None,
+            } => Some((*sheet, *anchor)),
+            _ => None,
+        })
+        .collect();
+    for edit in flat {
+        let (Action::SetCell { sheet, pos, .. } | Action::SetFormula { sheet, pos, .. }) = edit
+        else {
+            continue;
+        };
+        let Some((anchor, span)) = doc.sheet(*sheet).and_then(|s| s.matrix_at(*pos)) else {
+            continue;
+        };
+        if !removed.contains(&(*sheet, anchor)) {
+            return Err(Error::BadSheet(format!(
+                "{} is part of the array formula in {}:{}; clear all of it to change it",
+                a1::format(None, *pos),
+                a1::format(None, anchor),
+                a1::format(None, span.end(anchor)),
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn apply_batch(state: &mut State, sheet: usize, updates: Vec<Action>) -> Result<usize> {
+    whole_arrays(&state.doc, &updates)?;
     let changed = updates.len();
     if changed > 0 {
         let inverse = state
@@ -2472,7 +2534,14 @@ fn differences(
     // whatever the dependency order.
     let mut engine = formula::eval::Engine::new(doc);
     for (index, sheet) in doc.sheets.iter().enumerate() {
-        for (pos, _) in sheet.formulas() {
+        // An array formula's other cells hold its result too, and no formula of their own.
+        let elements = sheet.matrices().flat_map(|(anchor, span)| {
+            let end = span.end(anchor);
+            (anchor.row..=end.row)
+                .flat_map(move |row| (anchor.col..=end.col).map(move |col| Pos::new(row, col)))
+                .filter(move |&pos| pos != anchor)
+        });
+        for pos in sheet.formulas().map(|(pos, _)| pos).chain(elements) {
             done += 1;
             if done % 2048 == 0 {
                 progress(done, total);

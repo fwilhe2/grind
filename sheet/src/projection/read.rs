@@ -195,6 +195,17 @@ fn sheet(node: &KdlNode, source: &mut Source) -> Result<Sheet> {
                 }
                 sheet.set_merge(anchor, Some(span));
             }
+            "array" => {
+                let (start, end) = rectangle(child, 0)?;
+                let (anchor, span) = crate::model::Span::between(start, end);
+                if !sheet.matrices_within(anchor, span.end(anchor)).is_empty() {
+                    return Err(at(
+                        child,
+                        "an array formula may not overlap another".to_owned(),
+                    ));
+                }
+                sheet.set_matrix(anchor, Some(span));
+            }
             other => return Err(unknown(child, other, "a sheet")),
         }
     }

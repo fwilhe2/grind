@@ -203,7 +203,12 @@ pub struct Sheet {
     /// style, as LibreOffice keeps them, and is simply not drawn. No two merges overlap:
     /// [`Sheet::set_merge`] is only told about one that does not.
     #[serde(default)]
-    merges: Merges,
+    merges: Spans,
+    /// Array formulas — `table:number-matrix-columns-spanned`/`-rows-spanned` on the cell holding
+    /// the formula (rng:16102), keyed by that cell. Every cell of the span holds one element of
+    /// the formula's result; the others carry it as their value and no formula of their own.
+    #[serde(default)]
+    matrices: Spans,
     /// Checkboxes, keyed by the cell each is drawn in (`doc/ods-format.md` §3.5) — the one form
     /// control this model carries ([`Checkbox`]).
     #[serde(default, with = "pairs")]
@@ -243,7 +248,8 @@ impl Sheet {
             manually_hidden_rows: BTreeSet::new(),
             filter: None,
             charts: Vec::new(),
-            merges: Merges::default(),
+            merges: Spans::default(),
+            matrices: Spans::default(),
             checkboxes: BTreeMap::new(),
             rules: Vec::new(),
             hidden: false,
@@ -337,11 +343,7 @@ impl Sheet {
     /// cell. Only anchors in the rows the tallest merge could reach down from are looked at.
     #[must_use]
     pub fn merge_at(&self, pos: Pos) -> Option<(Pos, Span)> {
-        self.merges
-            .reaching_down_to(pos.row, pos)
-            .rev()
-            .find(|(anchor, span)| span.contains(**anchor, pos))
-            .map(|(anchor, span)| (*anchor, *span))
+        self.merges.at(pos)
     }
 
     /// Whether `pos` is hidden under a merge: inside one, and not its top-left cell.
@@ -354,29 +356,40 @@ impl Sheet {
     /// span is stored as none. The caller has already removed any merge the new one overlaps
     /// ([`Sheet::merges_within`]).
     pub fn set_merge(&mut self, anchor: Pos, span: Option<Span>) {
-        match span.filter(|span| !span.is_single()) {
-            Some(span) => {
-                self.merges.tallest = self.merges.tallest.max(span.rows);
-                self.merges.by_anchor.insert(anchor, span)
-            }
-            None => self.merges.by_anchor.remove(&anchor),
-        };
+        self.merges
+            .set(anchor, span.filter(|span| !span.is_single()));
     }
 
     /// Every merge that overlaps the rectangle `start..=end`, by its top-left cell.
     #[must_use]
     pub fn merges_within(&self, start: Pos, end: Pos) -> Vec<(Pos, Span)> {
-        self.merges
-            .reaching_down_to(start.row, Pos::new(end.row, u32::MAX))
-            .map(|(anchor, span)| (*anchor, *span))
-            .filter(|(anchor, span)| {
-                let last = span.end(*anchor);
-                anchor.row <= end.row
-                    && last.row >= start.row
-                    && anchor.col <= end.col
-                    && last.col >= start.col
-            })
-            .collect()
+        self.merges.within(start, end)
+    }
+
+    /// Every array formula, in address order of the cell holding its formula.
+    pub fn matrices(&self) -> impl Iterator<Item = (Pos, Span)> + '_ {
+        self.matrices
+            .by_anchor
+            .iter()
+            .map(|(pos, span)| (*pos, *span))
+    }
+
+    /// The array formula `pos` holds an element of, with the cell holding its formula.
+    #[must_use]
+    pub fn matrix_at(&self, pos: Pos) -> Option<(Pos, Span)> {
+        self.matrices.at(pos)
+    }
+
+    /// Make the formula in `anchor` an array formula over `span`, or with `None` a plain one. One
+    /// cell is an array formula too. The caller has removed any it overlaps.
+    pub fn set_matrix(&mut self, anchor: Pos, span: Option<Span>) {
+        self.matrices.set(anchor, span);
+    }
+
+    /// Every array formula that overlaps the rectangle `start..=end`, by the cell holding it.
+    #[must_use]
+    pub fn matrices_within(&self, start: Pos, end: Pos) -> Vec<(Pos, Span)> {
+        self.matrices.within(start, end)
     }
 
     /// Every chart on this sheet, in document order.
@@ -761,6 +774,8 @@ impl Sheet {
             Some("a checkbox")
         } else if !self.charts.is_empty() {
             Some("a chart")
+        } else if !self.matrices.by_anchor.is_empty() {
+            Some("an array formula")
         } else {
             None
         }
@@ -993,16 +1008,17 @@ impl Link {
     }
 }
 
-/// A sheet's merges by top-left cell, with the most rows any of them has spanned — an upper
-/// bound, never lowered on removal — so a lookup reads only anchors close enough above to reach.
+/// Rectangles that do not overlap, by top-left cell — a sheet's merges or its array formulas —
+/// with the most rows any of them has spanned: an upper bound, never lowered on removal, so a
+/// lookup reads only anchors close enough above to reach.
 #[derive(Clone, Debug, Default)]
-struct Merges {
+struct Spans {
     by_anchor: BTreeMap<Pos, Span>,
     tallest: u32,
 }
 
-impl Merges {
-    /// The anchors from the first row a merge reaching `row` could start in, up to `last`.
+impl Spans {
+    /// The anchors from the first row a span reaching `row` could start in, up to `last`.
     fn reaching_down_to(
         &self,
         row: u32,
@@ -1011,25 +1027,55 @@ impl Merges {
         let first = row.saturating_sub(self.tallest.saturating_sub(1));
         self.by_anchor.range(Pos::new(first, 0)..=last)
     }
+
+    fn at(&self, pos: Pos) -> Option<(Pos, Span)> {
+        self.reaching_down_to(pos.row, pos)
+            .rev()
+            .find(|(anchor, span)| span.contains(**anchor, pos))
+            .map(|(anchor, span)| (*anchor, *span))
+    }
+
+    fn set(&mut self, anchor: Pos, span: Option<Span>) {
+        match span {
+            Some(span) => {
+                self.tallest = self.tallest.max(span.rows);
+                self.by_anchor.insert(anchor, span)
+            }
+            None => self.by_anchor.remove(&anchor),
+        };
+    }
+
+    fn within(&self, start: Pos, end: Pos) -> Vec<(Pos, Span)> {
+        self.reaching_down_to(start.row, Pos::new(end.row, u32::MAX))
+            .map(|(anchor, span)| (*anchor, *span))
+            .filter(|(anchor, span)| {
+                let last = span.end(*anchor);
+                anchor.row <= end.row
+                    && last.row >= start.row
+                    && anchor.col <= end.col
+                    && last.col >= start.col
+            })
+            .collect()
+    }
 }
 
-impl PartialEq for Merges {
+impl PartialEq for Spans {
     fn eq(&self, other: &Self) -> bool {
         self.by_anchor == other.by_anchor
     }
 }
 
-impl Serialize for Merges {
+impl Serialize for Spans {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         pairs::serialize(&self.by_anchor, s)
     }
 }
 
-impl<'de> Deserialize<'de> for Merges {
+impl<'de> Deserialize<'de> for Spans {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let by_anchor: BTreeMap<Pos, Span> = pairs::deserialize(d)?;
         let tallest = by_anchor.values().map(|span| span.rows).max().unwrap_or(0);
-        Ok(Merges { by_anchor, tallest })
+        Ok(Spans { by_anchor, tallest })
     }
 }
 

@@ -26,8 +26,8 @@ impl App {
     /// the block around it, no keys the column `start` is in, and `order.header` left `None` is
     /// guessed (§2.4). A moved formula moves as a copy does, and its format, style, date kind and
     /// hidden state move with it; nothing outside the range is rewritten. One undo step,
-    /// recalculated. Refused for a key outside the range, a merged cell or a checkbox in it, or
-    /// more than [`MAX_FORMATTED_CELLS`] cells.
+    /// recalculated. Refused for a key outside the range, a merged cell, an array formula or a
+    /// checkbox in it, or more than [`MAX_FORMATTED_CELLS`] cells.
     pub fn sort(&self, sheet: usize, start: Pos, end: Pos, order: &SortOrder) -> Result<Sorted> {
         self.mutate(|state| {
             let doc = &state.doc;
@@ -78,6 +78,11 @@ impl App {
             if s.merges().any(|(anchor, span)| overlaps(anchor, span)) {
                 return Err(Error::BadSheet(
                     "a range with merged cells in it cannot be sorted".into(),
+                ));
+            }
+            if s.matrices().any(|(anchor, span)| overlaps(anchor, span)) {
+                return Err(Error::BadSheet(
+                    "a range with an array formula in it cannot be sorted".into(),
                 ));
             }
             if s.checkboxes().any(|(pos, _)| inside(pos)) {

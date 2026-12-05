@@ -594,6 +594,33 @@ impl Builder {
         }
     }
 
+    /// `table:number-matrix-columns-spanned`/`-rows-spanned` on a formula cell starting at `col` of
+    /// the row being read (rng:16102): an array formula, held there. A span past the sheet is cut
+    /// at its edge, and one overlapping an earlier array replaces it.
+    fn matrix(&mut self, col: u32, attrs: &Attrs) {
+        let cols = attrs.get(Ns::Table, "number-matrix-columns-spanned");
+        let rows = attrs.get(Ns::Table, "number-matrix-rows-spanned");
+        if (cols.is_none() && rows.is_none()) || attrs.get(Ns::Table, "formula").is_none() {
+            return;
+        }
+        let Some(sheet) = self.doc.sheets.get_mut(self.sheet) else {
+            return;
+        };
+        let anchor = Pos::new(self.row, col);
+        let span = crate::model::Span {
+            cols: attrs
+                .count(Ns::Table, "number-matrix-columns-spanned", MAX_COLS)
+                .min(MAX_COLS - col),
+            rows: attrs
+                .count(Ns::Table, "number-matrix-rows-spanned", MAX_ROWS)
+                .min(MAX_ROWS - self.row),
+        };
+        for (other, _) in sheet.matrices_within(anchor, span.end(anchor)) {
+            sheet.set_matrix(other, None);
+        }
+        sheet.set_matrix(anchor, Some(span));
+    }
+
     /// Write the buffered row `repeat` times, then advance the row cursor. A trailing
     /// `<table:table-row table:number-rows-repeated="1048576">` with one empty cell bounds most
     /// real sheets (§3.3); with nothing buffered it costs one addition, not a million iterations.
@@ -1869,6 +1896,7 @@ impl Context<Builder> for Row {
         if !covered {
             b.merge(start, attrs);
         }
+        b.matrix(start, attrs);
         b.note_rule_cells(attrs.get(Ns::Table, "style-name"), start, repeat);
 
         // R6: where this element sits, for a splice — a repeated cell too (it is split), but not

@@ -20,6 +20,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- Array formulas in a LibreOffice document calculate: each cell of one shows its part of the
+  result, `{=SUM(A1:A4*B1:B4)}` is the sum of the products rather than one of them, and saving
+  keeps them array formulas. Their cells change together; to change one, clear all of it.
+  Recalculating such a document no longer turns their answers wrong.
 - A formula over the same cells on a run of sheets, such as `=SUM(Jan:Mar!B2)` from Excel or
   `=SUM([$Jan.B2:$Mar.B2])`, now calculates as LibreOffice does instead of showing #REF!: totals,
   counts, averages and the other aggregates read every sheet from the first to the last, while

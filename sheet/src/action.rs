@@ -92,6 +92,13 @@ pub enum Action {
         anchor: Pos,
         span: Option<crate::model::Span>,
     },
+    /// The formula in `anchor` made an array formula over `span` (rng:16102), `None` making it a
+    /// plain one again. It must not overlap another.
+    SetMatrix {
+        sheet: usize,
+        anchor: Pos,
+        span: Option<crate::model::Span>,
+    },
     /// A checkbox drawn in `pos` (`doc/ods-format.md` §3.5), `None` removing it. Ticking a linked
     /// one is a [`Action::SetCell`] on the linked cell.
     SetCheckbox {
@@ -315,6 +322,23 @@ impl Document {
                     .map(|(_, span)| span);
                 s.set_merge(anchor, span);
                 Some(Action::SetMerge {
+                    sheet,
+                    anchor,
+                    span: previous,
+                })
+            }
+            Action::SetMatrix {
+                sheet,
+                anchor,
+                span,
+            } => {
+                let s = self.sheet_mut(sheet)?;
+                let previous = s
+                    .matrix_at(anchor)
+                    .filter(|(at, _)| *at == anchor)
+                    .map(|(_, span)| span);
+                s.set_matrix(anchor, span);
+                Some(Action::SetMatrix {
                     sheet,
                     anchor,
                     span: previous,
@@ -547,7 +571,10 @@ impl Document {
             Action::SetFormat { sheet, pos, .. }
             | Action::SetKind { sheet, pos, .. }
             | Action::SetStyle { sheet, pos, .. }
-            | Action::SetCheckbox { sheet, pos, .. } => {
+            | Action::SetCheckbox { sheet, pos, .. }
+            | Action::SetMatrix {
+                sheet, anchor: pos, ..
+            } => {
                 self.edits.cells.insert((*sheet, *pos));
                 self.edits.only_values = false;
             }
@@ -660,6 +687,15 @@ impl Document {
                 p.rules = true;
                 p.cells.extend(&cells);
                 p.looks.extend(cells);
+            }
+            // The spans are attributes of the cell holding the formula.
+            Action::SetMatrix {
+                sheet: i, anchor, ..
+            } => {
+                if let Some(p) = sheet(self, *i) {
+                    p.cells.insert(*anchor);
+                    p.values.insert(*anchor);
+                }
             }
             // The cell holds the control, so it is rewritten, and the sheet's forms with it.
             Action::SetCheckbox { sheet: i, pos, .. } => {
@@ -792,6 +828,7 @@ impl Document {
             | Action::SetRowHidden { sheet, .. }
             | Action::SetFilter { sheet, .. }
             | Action::SetMerge { sheet, .. }
+            | Action::SetMatrix { sheet, .. }
             | Action::SetCheckbox { sheet, .. }
             | Action::SetRules { sheet, .. }
             | Action::InsertRows { sheet, .. }

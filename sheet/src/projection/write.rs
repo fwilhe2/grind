@@ -97,6 +97,7 @@ pub fn project(doc: &Document) -> Projection {
         styles(&mut out, sheet);
         formats(&mut out, sheet);
         merges(&mut out, sheet);
+        arrays(&mut out, sheet);
         checkboxes(&mut out, sheet);
         rules(&mut out, sheet);
         filter(&mut out, sheet);
@@ -611,6 +612,20 @@ fn merges(out: &mut Emitter, sheet: &Sheet) {
             any = true;
         }
         out.begin("merge");
+        out.arg_word(&range(anchor, span.end(anchor)));
+        out.end();
+    }
+}
+
+/// `array` — one array formula per line, written as the range its result fills.
+fn arrays(out: &mut Emitter, sheet: &Sheet) {
+    let mut any = false;
+    for (anchor, span) in sheet.matrices() {
+        if !any {
+            out.blank();
+            any = true;
+        }
+        out.begin("array");
         out.arg_word(&range(anchor, span.end(anchor)));
         out.end();
     }

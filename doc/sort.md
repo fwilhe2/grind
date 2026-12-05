@@ -46,9 +46,9 @@ was read out of its source.
 2. **One undo step of per-cell actions**, not a structural one: a cell whose content changes is
    set, so undo and the save's carrying of untouched cells need nothing new. A cell's date or time
    kind moves with it (`Action::SetKind`).
-3. **Refused, rather than half done:** a merged cell overlapping the range (§1.9 — LibreOffice
-   silently does nothing), a checkbox in it, a key outside it, more than
-   `MAX_FORMATTED_CELLS` cells.
+3. **Refused, rather than half done:** a merged cell or an array formula overlapping the range
+   (§1.9 — LibreOffice silently does nothing with a merge), a checkbox in it, a key outside it,
+   more than `MAX_FORMATTED_CELLS` cells.
 4. **The header is guessed unless the caller says** (`--header`, `--no-header`): the first row is
    one when it is a filter's range, whose first row holds the buttons, or when it holds text —
    typed, not computed — and nothing else, over rows where some cell is not text. A list of names

@@ -82,7 +82,8 @@ fn parameter(part: &str) -> Option<(String, String)> {
 /// Whether the `index`th argument of a call to `name` is one value rather than a range — which
 /// decides whether an array handed to a `ForceArray` parameter is iterated over (§3.3 2.2) or taken
 /// whole. One value when every alternative type is: `Number`, `Text|Number`, `Any`; not
-/// `NumberSequence`, `Reference|Array` or `Criteria`.
+/// `NumberSequence`, `Reference|Array` or `Criteria`, nor a repeated `{ Any … }+`, which is one
+/// sequence (`COUNTA`, `MAXA`, `TEXTJOIN`) — except `CHOOSE`'s, whose repeats are alternatives.
 #[must_use]
 pub(crate) fn takes_one_value(name: &str, index: usize) -> bool {
     const ONE: &[&str] = &[
@@ -106,6 +107,10 @@ pub(crate) fn takes_one_value(name: &str, index: usize) -> bool {
         Some(_) if group == 0 => return false,
         Some(past) => params.len() - group + past % group,
     };
+    let repeated = index >= params.len() - group;
+    if repeated && params[index].0 == "Any" && name != "CHOOSE" {
+        return false;
+    }
     params[index].0.split('|').all(|kind| ONE.contains(&kind))
 }
 

@@ -502,6 +502,8 @@ fn owned(key: &str) -> bool {
         () if is(TABLE, &["table-cell", "covered-table-cell"]) => {
             attr(TABLE, "number-columns-spanned")
                 || attr(TABLE, "number-rows-spanned")
+                || attr(TABLE, "number-matrix-columns-spanned")
+                || attr(TABLE, "number-matrix-rows-spanned")
                 || attr(OFFICE, "value-type")
                 || attr(OFFICE, "value")
                 || attr(OFFICE, "date-value")
@@ -705,7 +707,7 @@ fn rewrite(
             repeat,
             // The element's own unmanaged attributes (style name, merge spans) applied to every
             // column it covered, so every piece keeps them.
-            &at.keep,
+            &format!("{}{}", at.keep, matrix_spanned(sheet, pos)),
         );
         out.push_str(&with_control_text(
             one,
@@ -1699,7 +1701,7 @@ fn patched_row(
                 look,
                 doc.null_date,
                 1,
-                &attr,
+                &format!("{attr}{}", matrix_spanned(sheet, pos)),
             );
             let one = with_control(one, sheet, pos);
             if sheet.covered(pos) {
@@ -1860,7 +1862,7 @@ fn remerge(
                     look,
                     doc.null_date,
                     1,
-                    &format!("{keep}{style}{spans}"),
+                    &format!("{keep}{style}{spans}{}", matrix_spanned(sheet, pos)),
                 );
                 let control = doc
                     .source
@@ -2074,6 +2076,7 @@ fn rewrite_cells(
             at.keep.clone()
         };
         let mut one = String::new();
+        let attrs = format!("{attrs}{}", matrix_spanned(sheet, pos));
         cell(
             &mut one, &value, formula, kind, look, null_date, repeat, &attrs,
         );
@@ -3806,7 +3809,7 @@ fn write_row(
             look,
             null_date,
             repeat,
-            &format!("{}{spanned}", pool.attr(look)),
+            &format!("{}{spanned}{}", pool.attr(look), matrix_spanned(sheet, pos)),
         );
         out.push_str(&with_control(one, sheet, pos));
         col += repeat;
@@ -4026,6 +4029,18 @@ fn with_control_text(cell: String, control: Option<String>) -> String {
         return format!("{}>{control}</{name}>", &cell[..close - 1]);
     }
     format!("{}{control}{}", &cell[..=close], &cell[close + 1..])
+}
+
+/// ` table:number-matrix-columns-spanned="c" table:number-matrix-rows-spanned="r"` on the cell
+/// holding an array formula, both always: they are what makes even one cell an array formula.
+fn matrix_spanned(sheet: &Sheet, pos: Pos) -> String {
+    match sheet.matrix_at(pos) {
+        Some((anchor, span)) if anchor == pos && sheet.formula(pos).is_some() => format!(
+            " table:number-matrix-columns-spanned=\"{}\" table:number-matrix-rows-spanned=\"{}\"",
+            span.cols, span.rows
+        ),
+        _ => String::new(),
+    }
 }
 
 /// ` table:number-columns-spanned="c" table:number-rows-spanned="r"` on a merge's top-left

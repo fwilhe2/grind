@@ -583,6 +583,34 @@ holding numbers, text and empty cells in `A1:B2`:
 | deleting an end sheet | the range narrows to the next sheet | — | not built: no reference is rewritten when a sheet goes |
 | `~` between two cuboids | the union | §6.4.13 | not built, for any reference |
 
+### 4.4 Array formulas — `MEASURED` (2026-12-05, LibreOffice 26.8)
+
+An array formula is a formula whose result fills a rectangle: `table:number-matrix-columns-spanned`
+and `table:number-matrix-rows-spanned` on the cell holding it (rng:16102), the span's other cells
+carrying their element of the result as an ordinary value with no formula. Part 4 §3.3 2.2 gives
+array mode its rules; this measures what LibreOffice does with them, through UNO's
+`setArrayFormula` and a flat save, over A1:A4 = 1–4 and B1:B4 = 10–40:
+
+| Formula, over its span | LibreOffice | This build |
+|---|---|---|
+| `[.A1:.A4]*[.B1:.B4]` over C1:C4 | 10, 40, 90, 160 | as measured |
+| `SUM([.A1:.A4]*[.B1:.B4])`, one cell | 300 — a plain formula there is 10, the row's own product | as measured |
+| `SUM(IF([.A1:.A4]>2;[.B1:.B4];0))`, `MAX(IF(…>2;[.B1:.B4]))`, `MIN(…)` | 70, 40, 30: IF without its else is FALSE, which the sequence skips | as measured |
+| `SUM(IF(…;"a";1))`, `COUNT(…)`, `COUNTA(…)` | 2, 2, 4: text in an array is skipped as text in a range is | as measured |
+| `AVERAGE(IF([.A1:.A4]>2;[.B1:.B4];""))` | 35 | as measured |
+| `INDEX([.B1:.B4];MATCH(1;([.A1:.A4]=3)*([.B1:.B4]=30);0))` | 30 | as measured |
+| `[.A1:.A2]*2` over three rows | 2, 4, `#N/A` — §3.3 2.2.3: a place the result does not reach | as measured |
+| `5` over two by two; `[.A1:.A2]` over a row of two | 5 in every cell; 1 and 1 — a single row or column repeats | as measured |
+| `[.A1:.A5]` with A5 empty | the last cell stores 0 and shows nothing | stores 0 and shows it, as it does any formula's empty result |
+| `TEXTJOIN(",";1;IF([.A1:.A4]>2;[.C1:.C4];""))` with C3 = 5, C4 empty | `5` | `5,0`: an empty cell `IF` passes on inside an array is 0 here (`array.rs`'s `literal`) |
+| `SUM([.A1:.A4]*{1;2;3;4})` | 100 | `#NAME?`: no inline arrays (§5.13) |
+| the file | the anchor writes both spans, `1` and `1` for one cell — without them a one-cell array is a plain formula — and the formula; each other cell is a plain value cell, an error one `calcext:value-type="error"` | the spans from the model, both always; the other cells as every value cell |
+
+LibreOffice refuses to change part of an array ("You cannot change only part of an array"); so
+does this build — a value or formula in any of its cells, a sort, an insert or delete of rows or
+columns across the sheet holding it — and clearing all of its cells removes it. Entering one is
+not offered (`doc/not-doing.md`).
+
 ---
 
 ## 5. Styles and number formats **[ODS]**

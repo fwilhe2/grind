@@ -116,6 +116,8 @@ pub struct Engine<'a> {
     /// One evaluation per cell. Also the reason a diamond dependency is linear rather than
     /// exponential.
     cache: HashMap<Address, Value>,
+    /// Each array formula's result, by the cell holding it, once for all its cells.
+    matrices: HashMap<Address, super::array::Matrix>,
     visiting: HashSet<Address>,
     depth: usize,
     /// [`Sheet::cell_extent`] per sheet, asked once: it walks every formula, and a workbook with
@@ -147,6 +149,7 @@ impl<'a> Engine<'a> {
         Self {
             doc,
             cache: HashMap::new(),
+            matrices: HashMap::new(),
             visiting: HashSet::new(),
             depth: 0,
             extents: std::cell::RefCell::new(HashMap::new()),
@@ -221,6 +224,11 @@ impl<'a> Engine<'a> {
         let Some(sheet) = self.doc.sheet(at.sheet) else {
             return Value::Error(FormulaError::Ref);
         };
+        if let Some((anchor, _)) = sheet.matrix_at(at.pos).filter(|_| !self.cached) {
+            let value = self.element(at, anchor);
+            self.cache.insert(at, value.clone());
+            return value;
+        }
         let Some(formula) = sheet.formula(at.pos).filter(|_| !self.cached) else {
             return from_cell(sheet.get(at.pos));
         };
@@ -228,6 +236,37 @@ impl<'a> Engine<'a> {
         let value = self.eval(&formula, at);
         self.cache.insert(at, value.clone());
         value
+    }
+
+    /// The element of the array formula held in `anchor` that cell `at` shows (§3.3 2.2.3: a
+    /// result one row or column short of the span is repeated, and a place beyond it is `#N/A`).
+    fn element(&mut self, at: Address, anchor: Pos) -> Value {
+        let held = Address::new(at.sheet, anchor);
+        if !self.matrices.contains_key(&held) {
+            let Some(formula) = self.formula_at(held).map(str::to_owned) else {
+                return self
+                    .doc
+                    .sheet(at.sheet)
+                    .map_or(Value::Empty, |s| from_cell(s.get(at.pos)));
+            };
+            if self.depth >= MAX_DEPTH || !self.visiting.insert(held) {
+                return Value::Error(FormulaError::Num);
+            }
+            self.depth += 1;
+            let matrix = match parse(&formula) {
+                Ok(expr) => super::array::evaluate(self, &expr, held),
+                Err(_) => super::array::Matrix::single(Value::Error(FormulaError::Name)),
+            };
+            self.depth -= 1;
+            self.visiting.remove(&held);
+            self.matrices.insert(held, matrix);
+        }
+        let (row, col) = (at.pos.row - anchor.row, at.pos.col - anchor.col);
+        // Stored as a formula's empty result is: 0, as the oracle stores it.
+        match self.matrices[&held].get(row as usize, col as usize) {
+            Value::Empty => Value::Number(0.0),
+            value => value,
+        }
     }
 
     /// Whether `SUBTOTAL` counts this cell (§6.16.60): not when its row is hidden by the filter

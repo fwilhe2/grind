@@ -179,7 +179,7 @@ pub fn kept_attributes(start_tag: &[u8]) -> String {
 
 /// What [`kept_attributes`] drops: what the writer always emits, and what describes a value
 /// that is no longer the cell's.
-pub const DROP: [&str; 10] = [
+pub const DROP: [&str; 12] = [
     "office:value-type",
     "office:value",
     "office:date-value",
@@ -188,6 +188,8 @@ pub const DROP: [&str; 10] = [
     "office:string-value",
     "office:currency",
     "table:formula",
+    "table:number-matrix-columns-spanned",
+    "table:number-matrix-rows-spanned",
     "table:number-columns-repeated",
     "calcext:value-type",
 ];
