@@ -24,11 +24,17 @@ pub struct Matrix {
     cells: Vec<Value>,
 }
 
-/// The most elements one combination may produce: `[.A:.A]*[.1:.1]` must be an error, not an
-/// allocation the size of the grid.
-const MAX_CELLS: usize = 1 << 24;
-
 impl Matrix {
+    /// The most elements one result may have: `[.A:.A]*[.1:.1]` must be an error, not an
+    /// allocation the size of the grid.
+    pub(crate) const MAX_CELLS: usize = 1 << 24;
+
+    /// `cells` row by row, `rows` × `cols` of them.
+    pub(crate) fn new(rows: usize, cols: usize, cells: Vec<Value>) -> Self {
+        debug_assert_eq!(cells.len(), rows * cols);
+        Self { rows, cols, cells }
+    }
+
     pub(crate) fn single(value: Value) -> Self {
         Self {
             rows: 1,
@@ -61,7 +67,7 @@ impl Matrix {
     fn combine(matrices: &[&Matrix], mut f: impl FnMut(&[Value]) -> Value) -> Self {
         let rows = matrices.iter().map(|m| m.rows).max().unwrap_or(1);
         let cols = matrices.iter().map(|m| m.cols).max().unwrap_or(1);
-        if rows.saturating_mul(cols) > MAX_CELLS {
+        if rows.saturating_mul(cols) > Self::MAX_CELLS {
             return Self::single(Value::Error(FormulaError::Value));
         }
         let mut cells = Vec::with_capacity(rows * cols);
@@ -222,7 +228,8 @@ fn evaluated(engine: &mut Engine, expr: &Expr, at: Address) -> Matrix {
         {
             of_operand(engine, expr, at)
         }
-        Expr::Call { name, args } => call(engine, name, args, at),
+        Expr::Call { name, args } => funcs::call_array(engine, name, args, at)
+            .unwrap_or_else(|| call(engine, name, args, at)),
         _ => of_operand(engine, expr, at),
     }
 }

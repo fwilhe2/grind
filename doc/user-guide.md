@@ -213,6 +213,8 @@ Arguments are separated by a semicolon. When you press **Enter**, the cell shows
 
 **Constants in braces.** A formula can hold a small table of its own: {1;2;3} is three values in a row, and \| starts the next row, so {1;"low"\|10;"high"} is two rows of two. =SUM(COUNTIF(A1:A9;{"red";"blue"})) counts the cells that hold either colour, because COUNTIF is worked out once for each value in the braces, and =VLOOKUP(B1;{1;"low"\|10;"high"};2) looks B1 up in the table written into the formula. Only numbers, text, TRUE and FALSE can stand in the braces. Excel writes the same table as {1,"low";10,"high"}, and its workbooks import as such.
 
+**Functions that return a table.** MMULT, TRANSPOSE, MINVERSE, MUNIT and FREQUENCY work out a whole table of values. Inside another function the whole table is used: =INDEX(FREQUENCY(B2:B30;{50;100});2) counts the values above 50 and up to 100, and =SUM(MMULT(A1:B2;C1:C2)) adds up a matrix product. In an array formula from LibreOffice or Excel, each cell shows its part of the table; in an ordinary cell you see its first value.
+
 ## **3.5 Functions**
 
 grind implements the functions of the OpenFormula standard's core set, plus many common ones beyond it: 246 functions in all, among them `SUM`, `AVERAGE`, `COUNTIF`, `SUMIF`, `IF`, `VLOOKUP`, `XLOOKUP`, `ROUND`, `DATE`, `TODAY`, `PMT`, `TEXT` functions such as `LEFT` and `CONCATENATE`, and many more. Workbooks from Excel that use its newer names, such as `MAXIFS`, `STDEV.S` or `NORM.DIST`, recalculate too.

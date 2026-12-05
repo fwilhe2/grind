@@ -378,3 +378,212 @@ fn inline_arrays_in_array_formulas_compute_as_the_oracle_does() {
     // An `IF` with no else leaves an element every sequence skips, logical though it shows.
     assert_eq!(row("IJK", 6), numbers(&[2.0, 3.0, 7.0]));
 }
+
+/// The functions that return an array (§6.5, §6.18.29), in plain formulas, against LibreOffice
+/// 26.8's answers in the same cells (`doc/ods-format.md` §4.6): A1:B2 is 1 2 / 3 4, C1:C2 5 and
+/// 6, D1:D2 1 and `x`, E1:E6 1 2 2 3 5 8, F1:F2 the bins 2 and 5, G1:G2 the bins 5 and 2, and
+/// H1:I2 the singular 1 2 / 2 4. Where the oracle's answer is its own `Err:502`, the error
+/// here is the one `doc/ods-format.md` §4.6 gives.
+#[test]
+fn matrix_functions_compute_as_the_oracle_does() {
+    let app = App::new();
+    for (cell, value) in [
+        ("A1", 1.0),
+        ("B1", 2.0),
+        ("A2", 3.0),
+        ("B2", 4.0),
+        ("C1", 5.0),
+        ("C2", 6.0),
+        ("D1", 1.0),
+        ("F1", 2.0),
+        ("F2", 5.0),
+        ("G1", 5.0),
+        ("G2", 2.0),
+        ("H1", 1.0),
+        ("H2", 2.0),
+        ("I1", 2.0),
+        ("I2", 4.0),
+    ] {
+        app.set_cell(0, p(cell), value).unwrap();
+    }
+    app.set_cell(0, p("D2"), "x").unwrap();
+    for (row, n) in [1.0, 2.0, 2.0, 3.0, 5.0, 8.0].into_iter().enumerate() {
+        app.set_cell(0, Pos::new(row as u32, 4), n).unwrap();
+    }
+    let cases = [
+        ("=MDETERM([.A1:.B2])", "-2"),
+        ("=MDETERM({1;2|3;4})", "-2"),
+        ("=MDETERM([.A1:.A2])", "#VALUE!"),
+        ("=MDETERM([.H1:.I2])", "0"),
+        ("=MDETERM(5)", "5"),
+        ("=MDETERM([.D1:.D1])", "1"),
+        ("=MDETERM([.A1:.D1])", "#VALUE!"),
+        ("=SUM(MMULT([.A1:.B2];[.C1:.C2]))", "56"),
+        ("=MMULT([.A1:.B2];[.C1:.C2])", "17"),
+        ("=INDEX(MMULT([.A1:.B2];[.C1:.C2]);2;1)", "39"),
+        ("=MMULT([.A1:.B2];[.C1:.C1])", "#VALUE!"),
+        ("=MMULT([.A1:.B2];[.A1:.A2])", "7"),
+        ("=SUM(MMULT(2;3))", "6"),
+        ("=MMULT([.D1:.D2];1)", "#VALUE!"),
+        ("=MMULT([.D1:.D3];1)", "#VALUE!"),
+        ("=SUM(MINVERSE([.A1:.B2]))", "0"),
+        ("=INDEX(MINVERSE([.A1:.B2]);1;1)", "-2"),
+        ("=INDEX(MINVERSE([.A1:.B2]);2;1)", "1.5"),
+        // Singular: the oracle's Err:502, the spec's "an Error value".
+        ("=MINVERSE([.H1:.I2])", "#NUM!"),
+        ("=MINVERSE([.A1:.A2])", "#VALUE!"),
+        ("=MINVERSE(4)", "0.25"),
+        ("=SUM(MUNIT(3))", "3"),
+        ("=MUNIT(0)", "#VALUE!"),
+        ("=MUNIT(2.7)", "1"),
+        ("=ROWS(MUNIT(2.7))", "2"),
+        ("=MUNIT(-1)", "#VALUE!"),
+        ("=INDEX(MUNIT(3);2;2)", "1"),
+        ("=INDEX(TRANSPOSE([.A1:.B2]);1;2)", "3"),
+        ("=TRANSPOSE([.A1:.B2])", "1"),
+        ("=ROWS(TRANSPOSE([.C1:.C2]))", "1"),
+        ("=COLUMNS(TRANSPOSE([.C1:.C2]))", "2"),
+        ("=TRANSPOSE([.D1:.D3])", "1"),
+        // An empty element is an empty value: 0 shown, as for any formula that comes to an empty
+        // cell, and blank. The oracle shows nothing and says FALSE.
+        ("=INDEX(TRANSPOSE([.D1:.D3]);1;3)", "0"),
+        ("=ISBLANK(INDEX(TRANSPOSE([.D1:.D3]);1;3))", "TRUE"),
+        // §6.13.8 counts a Reference's cells, which an array is not. The oracle says 1.
+        ("=COUNTBLANK(TRANSPOSE([.D1:.D3]))", "#VALUE!"),
+        // Row 36, past A1:B2: no value to read beside the array.
+        ("=SUM(TRANSPOSE([.A1:.B2])*[.A1:.B2])", "#VALUE!"),
+        ("=TRANSPOSE(7)", "7"),
+        ("=SUM(FREQUENCY([.E1:.E6];[.F1:.F2]))", "6"),
+        ("=INDEX(FREQUENCY([.E1:.E6];[.F1:.F2]);1)", "3"),
+        ("=INDEX(FREQUENCY([.E1:.E6];[.F1:.F2]);2)", "2"),
+        ("=INDEX(FREQUENCY([.E1:.E6];[.F1:.F2]);3)", "1"),
+        ("=ROWS(FREQUENCY([.E1:.E6];[.F1:.F2]))", "3"),
+        // Bins out of order: counted in order, answered in the bins' own.
+        ("=INDEX(FREQUENCY([.E1:.E6];[.G1:.G2]);1)", "2"),
+        ("=INDEX(FREQUENCY([.E1:.E6];[.G1:.G2]);2)", "3"),
+        ("=INDEX(FREQUENCY([.E1:.E6];[.G1:.G2]);3)", "1"),
+        // No bins, and no data: the spec's answers, where the oracle says #VALUE!.
+        ("=ROWS(FREQUENCY([.E1:.E6];[.J1:.J2]))", "1"),
+        ("=INDEX(FREQUENCY([.E1:.E6];[.J1:.J2]);1)", "6"),
+        ("=FREQUENCY([.J1:.J2];[.F1:.F2])", "0"),
+        ("=ROWS(FREQUENCY([.E1:.E6];{2;5}))", "3"),
+        ("=INDEX(FREQUENCY([.E1:.E6];{2;5});3)", "1"),
+        ("=FREQUENCY([.D1:.D3];1)", "1"),
+        ("=ROWS(FREQUENCY([.E1:.E6];[.F1:.G2]))", "5"),
+        ("=INDEX(FREQUENCY([.E1:.E6];[.F1:.G2]);5)", "1"),
+        ("=FREQUENCY([.E1:.E6];3)", "4"),
+        ("=INDEX(FREQUENCY({1;\"a\";2};1);2)", "1"),
+        ("=MMULT({1;2};{3|4})", "11"),
+        ("=MMULT({1|2};{3;4})", "3"),
+        ("=SUM(MMULT({1|2};{3;4}))", "21"),
+    ];
+    for (row, (formula, _)) in cases.iter().enumerate() {
+        app.enter(
+            0,
+            Pos::new(row as u32, 11),
+            formula,
+            grind_sheet::RecalcMode::No,
+        )
+        .unwrap();
+    }
+    app.recalc().unwrap();
+    let mut wrong = Vec::new();
+    for (row, (formula, expected)) in cases.iter().enumerate() {
+        let got = value(&app, &format!("L{}", row + 1));
+        let same = match (&got, expected.parse::<f64>()) {
+            (CellValue::Number(n), Ok(e)) => (n - e).abs() < 1e-12,
+            (CellValue::Bool(b), _) => expected == &if *b { "TRUE" } else { "FALSE" },
+            (CellValue::Text(t), _) => t == expected,
+            (CellValue::Empty, _) => expected.is_empty(),
+            _ => false,
+        };
+        if !same {
+            wrong.push(format!(
+                "{formula} at L{}: {got:?}, the oracle {expected}",
+                row + 1
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Array formulas over the matrix functions, as LibreOffice 26.8 fills their spans: A1:B2 is
+/// 1 2 / 3 4, C1:C3 is 1, `x` and empty, E1:E6 1 2 2 3 5 8 and F1:F2 the bins 2 and 5.
+const MATRICES: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+ <office:body>
+  <office:spreadsheet>
+   <table:table table:name="Sheet1">
+    <table:table-row>
+     <table:table-cell office:value-type="float" office:value="1"/>
+     <table:table-cell office:value-type="float" office:value="2"/>
+     <table:table-cell office:value-type="float" office:value="1"/>
+     <table:table-cell/>
+     <table:table-cell office:value-type="float" office:value="1"/>
+     <table:table-cell office:value-type="float" office:value="2"/>
+     <table:table-cell/>
+     <table:table-cell table:number-matrix-columns-spanned="2" table:number-matrix-rows-spanned="2" table:formula="of:=MMULT([.A1:.B2];[.A1:.B2])"/>
+     <table:table-cell/>
+     <table:table-cell table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="4" table:formula="of:=FREQUENCY([.E1:.E6];[.F1:.F2])"/>
+     <table:table-cell table:number-matrix-columns-spanned="3" table:number-matrix-rows-spanned="3" table:formula="of:=MUNIT(2)"/>
+     <table:table-cell table:number-columns-repeated="2"/>
+     <table:table-cell table:number-matrix-columns-spanned="2" table:number-matrix-rows-spanned="2" table:formula="of:=MINVERSE([.A1:.B2])"/>
+     <table:table-cell/>
+     <table:table-cell table:number-matrix-columns-spanned="3" table:number-matrix-rows-spanned="2" table:formula="of:=TRANSPOSE([.C1:.C3])"/>
+    </table:table-row>
+    <table:table-row>
+     <table:table-cell office:value-type="float" office:value="3"/>
+     <table:table-cell office:value-type="float" office:value="4"/>
+     <table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell>
+     <table:table-cell/>
+     <table:table-cell office:value-type="float" office:value="2"/>
+     <table:table-cell office:value-type="float" office:value="5"/>
+    </table:table-row>
+    <table:table-row><table:table-cell table:number-columns-repeated="4"/><table:table-cell office:value-type="float" office:value="2"/></table:table-row>
+    <table:table-row><table:table-cell table:number-columns-repeated="4"/><table:table-cell office:value-type="float" office:value="3"/></table:table-row>
+    <table:table-row><table:table-cell table:number-columns-repeated="4"/><table:table-cell office:value-type="float" office:value="5"/></table:table-row>
+    <table:table-row><table:table-cell table:number-columns-repeated="4"/><table:table-cell office:value-type="float" office:value="8"/></table:table-row>
+   </table:table>
+  </office:spreadsheet>
+ </office:body>
+</office:document>
+"#;
+
+#[test]
+fn matrix_functions_fill_their_spans_as_the_oracle_does() {
+    let app = App::new();
+    app.open_bytes("matrices.fods", MATRICES.as_bytes())
+        .unwrap();
+    app.recalc().unwrap();
+    let na = || CellValue::Text("#N/A".into());
+    let n = CellValue::Number;
+    let row = |cols: &str, row: u32| -> Vec<CellValue> {
+        cols.chars()
+            .map(|c| value(&app, &format!("{c}{row}")))
+            .collect()
+    };
+    assert_eq!(row("HI", 1), numbers(&[7.0, 10.0]));
+    assert_eq!(row("HI", 2), numbers(&[15.0, 22.0]));
+    assert_eq!(column(&app, "J", 4), vec![n(3.0), n(2.0), n(1.0), na()]);
+    assert_eq!(row("KLM", 1), vec![n(1.0), n(0.0), na()]);
+    assert_eq!(row("KLM", 2), vec![n(0.0), n(1.0), na()]);
+    assert_eq!(row("KLM", 3), vec![na(), na(), na()]);
+    // Elimination rounds in the last place, as the oracle's does; shown, the same.
+    let close = |got: Vec<CellValue>, want: [f64; 2]| {
+        for (got, want) in got.into_iter().zip(want) {
+            assert!(
+                matches!(got, CellValue::Number(g) if (g - want).abs() < 1e-12),
+                "{got:?}"
+            );
+        }
+    };
+    close(row("NO", 1), [-2.0, 1.0]);
+    close(row("NO", 2), [1.5, -0.5]);
+    // A row repeated down the span; the empty cell an empty element, stored as 0.
+    for r in [1, 2] {
+        assert_eq!(
+            row("PQR", r),
+            vec![n(1.0), CellValue::Text("x".into()), n(0.0)]
+        );
+    }
+}

@@ -1643,6 +1643,8 @@ fn the_sample_script_still_builds_its_document() {
     assert_eq!(ok(&["get", &book, "Archive.B3", "--raw"]).trim(), "2000");
     // COUNTIF once per criterion in the braces: three budgets over 300, one over 1000.
     assert_eq!(ok(&["get", &book, "Archive.B4", "--raw"]).trim(), "4");
+    // FREQUENCY's second band: budgets above 250 and up to 1000.
+    assert_eq!(ok(&["get", &book, "Archive.B5", "--raw"]).trim(), "3");
     // A styled and formatted header, and a currency cell whose value is untouched.
     assert_eq!(ok(&["get", &book, "B2", "--raw"]).trim(), "1800");
     assert!(ok(&["get", &book, "B2"]).contains('\u{20ac}'));

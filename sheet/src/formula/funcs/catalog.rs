@@ -119,6 +119,7 @@ pub(crate) fn takes_one_value(name: &str, index: usize) -> bool {
 #[must_use]
 pub fn category(info: &FuncInfo) -> &'static str {
     match info.section.split('.').nth(1) {
+        Some("5") => "Matrix",
         Some("9") => "Database",
         Some("10") => "Date & Time",
         Some("11") => "External Access",
@@ -775,6 +776,12 @@ static CATALOG: &[FuncInfo] = &[
         section: "6.13.12",
     },
     FuncInfo {
+        name: "FREQUENCY",
+        signature: "FREQUENCY( NumberSequenceList Data ; NumberSequenceList Bins )",
+        brief: "Categorizes values into intervals and counts the number of values in each interval.",
+        section: "6.18.29",
+    },
+    FuncInfo {
         name: "FV",
         signature: "FV( Number Rate ; Number Nper ; Number Payment [ ; [ Number Pv = 0 ] [ ; Number PayType = 0 ] ] )",
         brief: "Compute the future value (FV) of an investment.",
@@ -1040,6 +1047,12 @@ static CATALOG: &[FuncInfo] = &[
         section: "6.18.46",
     },
     FuncInfo {
+        name: "MDETERM",
+        signature: "MDETERM( ForceArray Array A )",
+        brief: "Calculates the determinant of a matrix.",
+        section: "6.5.2",
+    },
+    FuncInfo {
         name: "MEDIAN",
         signature: "MEDIAN( { NumberSequenceList X } + )",
         brief: "Returns the median (middle) value in the list.",
@@ -1070,6 +1083,18 @@ static CATALOG: &[FuncInfo] = &[
         section: "6.10.13",
     },
     FuncInfo {
+        name: "MINVERSE",
+        signature: "MINVERSE( ForceArray Array A )",
+        brief: "Returns the inverse of a matrix.",
+        section: "6.5.3",
+    },
+    FuncInfo {
+        name: "MMULT",
+        signature: "MMULT( ForceArray Array A ; ForceArray Array B )",
+        brief: "Multiplies the matrices A and B.",
+        section: "6.5.4",
+    },
+    FuncInfo {
         name: "MOD",
         signature: "MOD( Number A ; Number B )",
         brief: "Return the remainder when one number is divided by another number.",
@@ -1092,6 +1117,12 @@ static CATALOG: &[FuncInfo] = &[
         signature: "MROUND( Number A ; Number B )",
         brief: "Rounds the number to given multiple.",
         section: "6.17.4",
+    },
+    FuncInfo {
+        name: "MUNIT",
+        signature: "MUNIT( Integer N )",
+        brief: "Creates a unit matrix of a specified dimension N.",
+        section: "6.5.5",
     },
     FuncInfo {
         name: "N",
@@ -1514,6 +1545,12 @@ static CATALOG: &[FuncInfo] = &[
         signature: "TODAY()",
         brief: "Returns the serial number of today.",
         section: "6.10.20",
+    },
+    FuncInfo {
+        name: "TRANSPOSE",
+        signature: "TRANSPOSE( Array A )",
+        brief: "Returns the transpose of a matrix.",
+        section: "6.5.6",
     },
     FuncInfo {
         name: "TRIM",

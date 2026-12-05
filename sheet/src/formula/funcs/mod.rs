@@ -11,9 +11,8 @@
 //! referenced `"7"` is skipped, an argument `"7"` converts — is specified behaviour.
 //!
 //! All 110 of the Small Group are here, plus the functions moved in beyond it one decision at a
-//! time ([`beyond_small_group`], measured in `beyond.rs`). Two gaps remain: criteria match
-//! wildcards, never regular expressions (`wildcard.rs`), and array formulas are read as ordinary
-//! ones.
+//! time ([`beyond_small_group`], measured in `beyond.rs`). Criteria match wildcards, never
+//! regular expressions (`wildcard.rs`).
 
 use super::eval::{Address, Area, Engine, Operand};
 use super::parse::Expr;
@@ -30,6 +29,7 @@ mod info;
 mod logical;
 mod lookup;
 mod math;
+mod matrix;
 mod stat;
 mod text;
 
@@ -51,6 +51,7 @@ pub fn call(engine: &mut Engine, name: &str, args: &[Expr], at: Address) -> Valu
         db::call,
         fin::call,
         convert::call,
+        matrix::call,
     ] {
         if let Some(answer) = category(&name, &mut args) {
             return answer.unwrap_or_else(Value::Error);
@@ -59,6 +60,24 @@ pub fn call(engine: &mut Engine, name: &str, args: &[Expr], at: Address) -> Valu
     // §5.7: an evaluator that does not support a function computes "some Error value other
     // than #N/A", and an unrecognised name is exactly what #NAME? reports.
     Value::Error(FormulaError::Name)
+}
+
+/// The array a function that returns one answers (§6.5, `FREQUENCY`): an error is a one-element
+/// array. `None` for every other function.
+pub(super) fn call_array(
+    engine: &mut Engine,
+    name: &str,
+    args: &[Expr],
+    at: Address,
+) -> Option<super::array::Matrix> {
+    let name = matrix::ARRAYS
+        .iter()
+        .find(|known| name.eq_ignore_ascii_case(known))?;
+    let mut args = Args { engine, args, at };
+    Some(
+        matrix::array(name, &mut args)?
+            .unwrap_or_else(|e| super::array::Matrix::single(Value::Error(e))),
+    )
 }
 
 /// Every function name the evaluator answers to.
@@ -183,6 +202,7 @@ const BEYOND: &[&str] = &[
     "FLOOR",
     "FORECAST",
     "FORMULA",
+    "FREQUENCY",
     "GEOMEAN",
     "HARMEAN",
     "HEX2BIN",
@@ -204,10 +224,14 @@ const BEYOND: &[&str] = &[
     "LEGACY.NORMSINV",
     "LOOKUP",
     "MAXA",
+    "MDETERM",
     "MEDIAN",
     "MINA",
+    "MINVERSE",
+    "MMULT",
     "MODE",
     "MROUND",
+    "MUNIT",
     "NETWORKDAYS",
     "NORMDIST",
     "NORMINV",
@@ -243,6 +267,7 @@ const BEYOND: &[&str] = &[
     "SUMPRODUCT",
     "SUMSQ",
     "TEXT",
+    "TRANSPOSE",
     "UNICHAR",
     "UNICODE",
     "WEEKNUM",
@@ -453,6 +478,13 @@ const NAMES: &[&str] = &[
     "DATEDIF",
     "YEARFRAC",
     "YEAR",
+    // matrix (§6.5), and FREQUENCY (§6.18.29), which returns an array too
+    "MDETERM",
+    "MINVERSE",
+    "MMULT",
+    "MUNIT",
+    "TRANSPOSE",
+    "FREQUENCY",
     // lookup (§6.14)
     "CHOOSE",
     "HLOOKUP",

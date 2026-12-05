@@ -378,8 +378,14 @@ impl<'a> Engine<'a> {
             Expr::Call { name, args } if name.eq_ignore_ascii_case("INDIRECT") => {
                 self.indirect(args, at)
             }
-            Expr::Call { name, args } => super::array::spread_call(self, name, args, at)
-                .unwrap_or_else(|| funcs::call(self, name, args, at).into()),
+            Expr::Call { name, args } => {
+                // An array even of one element, so ROWS and INDEX can take it.
+                if let Some(matrix) = funcs::call_array(self, name, args, at) {
+                    return Operand::Array(std::rc::Rc::new(matrix));
+                }
+                super::array::spread_call(self, name, args, at)
+                    .unwrap_or_else(|| funcs::call(self, name, args, at).into())
+            }
             Expr::Prefix(op, operand) => match self.operand(operand, at) {
                 array @ Operand::Array(_) => {
                     super::array::spread(self, vec![array], at, |v| prefix(*op, v[0].clone()))

@@ -405,6 +405,21 @@ by that evidence. It recommends nothing on its own; an entry here still needs it
   `IRR` an investment's flows are written with. The spec's formulas; a date before the first is
   `#NUM!` by XNPV's constraint, where the oracle discounts it forward. Decided 2026-11-27.
 
+- `MMULT` — §6.5.4
+- `TRANSPOSE` — §6.5.6
+- `MDETERM` — §6.5.2
+- `MINVERSE` — §6.5.3
+- `MUNIT` — §6.5.5
+- `FREQUENCY` — §6.18.29
+
+  **Evidence:** `TRANSPOSE` blocks five of LibreOffice's test documents and `FREQUENCY` is the
+  greedy pass's next unlock after `CELL` (`doc/function-coverage.md`); both, and `MMULT`, are
+  what an array formula a file brings is most often made of. §6.5 is small and whole: the
+  machinery was the array value and array formulas (`doc/ods-format.md` §4.4), and these return
+  one — the whole array where an array is taken, the top-left element where one value is.
+  Measured in `doc/ods-format.md` §4.6; where the oracle and the spec part, as on `FREQUENCY`'s
+  empty bins, the spec wins. Decided 2026-12-05.
+
 - `RAND` — §6.16.50
 - `RANDBETWEEN` — §6.16.51
 

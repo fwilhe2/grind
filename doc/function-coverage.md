@@ -177,11 +177,11 @@ semantics. ✓ `MAXIFS`/`MINIFS`, as `COM.MICROSOFT.MAXIFS`/`COM.MICROSOFT.MINIF
 
 ### Tier 3 — needs arrays, not functions
 
-`FILTER`, `SORT`, `SORTBY`, `UNIQUE`, `SEQUENCE`, `TRANSPOSE`, `MMULT`, `TEXTSPLIT`, `LET`,
-`LAMBDA` and the rest of the 2021–2024 families. They return a matrix that spills into the
-neighbouring cells. The engine has an array value, and an array formula a file brings is
-computed over its span (`doc/ods-format.md` §4.4); a result that spills past a span is still
-out (`doc/not-doing.md`).
+`FILTER`, `SORT`, `SORTBY`, `UNIQUE`, `SEQUENCE`, `TEXTSPLIT`, `LET`, `LAMBDA` and the rest of
+the 2021–2024 families. They return a matrix that spills into the neighbouring cells. The engine
+has an array value, an array formula a file brings is computed over its span
+(`doc/ods-format.md` §4.4), and §6.5's matrix functions and `FREQUENCY` return arrays into one
+(§4.6, 2026-12-05); a result that spills past a span is still out (`doc/not-doing.md`).
 
 ### Tier 4 — low evidence
 

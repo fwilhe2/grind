@@ -646,6 +646,33 @@ Excel writes `{1,2;3,4}`: `,` between columns and `;` between rows, so both sepa
 at once, and a logical value bare (`{TRUE,FALSE}`). The import carries numbers, strings and
 logical values and refuses any other element (`doc/xlsx-import.md`'s translation table).
 
+### 4.6 The functions that return an array — `MEASURED` (2026-12-05, LibreOffice 26.8)
+
+§6.5's `MMULT`, `TRANSPOSE`, `MINVERSE` and `MUNIT`, and §6.18.29's `FREQUENCY`, return an array:
+the whole of it where an array is taken (`SUM(…)`, `INDEX(…)`, `ROWS(…)`, an array formula's
+span), its top-left element where one value is. `MDETERM` returns a number. Measured with A1:B2
+= 1 2 / 3 4, C1:C2 = 5, 6, D1:D2 = 1, `x`, E1:E6 = 1 2 2 3 5 8, the bins F1:F2 = 2, 5 and G1:G2 =
+5, 2, and H1:I2 = 1 2 / 2 4:
+
+| Formula | LibreOffice | This build |
+|---|---|---|
+| `MDETERM([.A1:.B2])`, `MDETERM({1;2;3\|4;5;6\|7;8;10})`, `MDETERM([.H1:.I2])`, `MDETERM(5)` | −2, −3.000000000000001, 0, 5 — elimination's rounding, and a singular matrix's 0 exactly | as measured: LU with partial pivoting, a pivot of exactly 0 singular |
+| `MDETERM([.A1:.A2])`, `MMULT([.A1:.B2];[.C1:.C1])`, `MINVERSE([.A1:.A2])` | `Err:502`: not square, `COLUMNS(A) ≠ ROWS(B)` | `#VALUE!`, the shape refusal |
+| `MINVERSE([.H1:.I2])`, `MINVERSE({1;2;3\|4;5;6\|7;8;9})` | `Err:502`; `MINVERSE({1E-20;0\|0;1E-20})` is 1E+20 | `#NUM!`, Excel's answer to "should return an Error value"; only an exact zero pivot is singular |
+| an empty cell, text, a number as text or `"3"` in a matrix function's argument | `#VALUE!`; a formula's TRUE is 1 | as measured |
+| `MMULT([.A1:.B2];[.C1:.C2])` over two rows; `SUM(…)`; in a plain cell | 17, 39; 56; 17 | as measured |
+| `MMULT({1;2};{3\|4})`, `SUM(MMULT({1\|2};{3;4}))` | 11, 21 | as measured |
+| `ROWS(MUNIT(2.7))`, `MUNIT("2")` in a plain cell, `MUNIT(0)`, `MUNIT(-1)` | 2, 1, `Err:502`, `Err:502` — an Integer truncates and converts text | 2, 1, `#VALUE!` (Excel's), `#VALUE!` |
+| `MUNIT(2)` over three by three | the unit matrix, `#N/A` beyond | as measured |
+| `TRANSPOSE([.C1:.C2])`: `ROWS`, `COLUMNS` | 1, 2 | as measured |
+| `TRANSPOSE([.D1:.D3])` with D3 empty, over three by three | 1, `x` and nothing in each row; `INDEX(…;1;3)` shows nothing and `ISBLANK` of it is FALSE | an empty element: shown as 0, as any formula that comes to an empty value is, and `ISBLANK` TRUE |
+| `COUNTBLANK(TRANSPOSE([.D1:.D3]))` | 1 | `#VALUE!`: §6.13.8 counts a Reference's cells |
+| `FREQUENCY([.E1:.E6];[.F1:.F2])` over four rows | 3, 2, 1, `#N/A`: a value counts in the smallest bin at or above it, the last place everything above | as measured |
+| the bins 5, 2; the bins 2, 2 over 1 2 2 3 | 2, 3, 1 — counted in order, answered in the bins' own; 3, 0, 1 — the first of equal bins | as measured |
+| `FREQUENCY([.E1:.E6];[.J1:.J2])` with no bins; `FREQUENCY([.J1:.J2];…)` with no data | `#VALUE!`; `#VALUE!` | the spec: one count of every value; every count 0 |
+| `FREQUENCY` with the bins a two by two range, a row `{2;5}`, or `3` | five places, three, two — the bins read row by row | as measured; §6.18.29's "Bins shall be a column vector" is not enforced, as the oracle does not |
+| text in either argument; an error | skipped; `Err:539` | skipped; the error |
+
 ---
 
 ## 5. Styles and number formats **[ODS]**
