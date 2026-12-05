@@ -115,6 +115,8 @@ lands, and the release workflow publishes the section as it stands.
   covers the whole array, as LibreOffice does: `=SUMPRODUCT(SUM(A1:A4*2))` is twice the column's
   total rather than twice one cell of it.
 - On the Mac, Go To reaches a cell far past the end of what is filled in.
+- PRODUCT, and SUBTOTAL's product, of cells with no numbers in them is 0, as in LibreOffice and
+  Excel, where it used to be 1.
 - A spreadsheet's language is no longer guessed from a column of codes: a sheet listing `en`
   and `de` many times over is checked as English when its sentences are, not as Spanish.
 - In the GNOME spreadsheet window a row of wrapped text set larger or smaller than usual is as

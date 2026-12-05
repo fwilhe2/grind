@@ -474,6 +474,9 @@ fn subtotal_steps_over_filtered_rows_and_other_subtotals() {
         subtotal("=SUBTOTAL(7;[.B4:.B5])"),
         Value::Error(FormulaError::DivZero)
     );
+    // A product of nothing is 0, as the oracle and Excel answer, and as PRODUCT's own is.
+    subtotal_is("=SUBTOTAL(6;[.C1:.C7])", 0.0);
+    subtotal_is("=PRODUCT([.C1:.C7])", 0.0);
 }
 
 #[test]

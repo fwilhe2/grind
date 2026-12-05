@@ -47,7 +47,7 @@ pub fn call(name: &str, args: &mut Args) -> Option<Answer> {
         "SUM" => sequence(args, |ns| ns.iter().sum()),
         "SUMIF" => super::criterion::conditional(args, super::criterion::Mode::Sum),
         "SUMIFS" => super::criterion::several(args, super::criterion::Mode::Sum),
-        "PRODUCT" => sequence(args, |ns| ns.iter().product()),
+        "PRODUCT" => sequence(args, product),
         "SUBTOTAL" => subtotal(args),
         "SUMPRODUCT" => sumproduct(args),
         "ROUND" => scaled(args, |x| shown(x).round()),
@@ -93,6 +93,16 @@ fn choose(args: &mut Args, sets: bool) -> Answer {
 }
 
 /// A whole `NumberSequence` in, one number out — `SUM` and `PRODUCT` (§6.16.61, §6.16.47).
+/// §6.16.47 `PRODUCT`, and 0 for no numbers at all, as the oracle and Excel answer
+/// (`doc/ods-format.md` §4.1) rather than the empty product's 1.
+fn product(numbers: &[f64]) -> f64 {
+    if numbers.is_empty() {
+        0.0
+    } else {
+        numbers.iter().product()
+    }
+}
+
 fn sequence(args: &mut Args, f: impl Fn(&[f64]) -> f64) -> Answer {
     Ok(Value::number(f(&args.numbers()?)))
 }
@@ -175,7 +185,7 @@ fn subtotal(args: &mut Args) -> Answer {
         1 => mean(&numbers),
         4 => extreme_of(&numbers, true),
         5 => extreme_of(&numbers, false),
-        6 => Ok(Value::number(numbers.iter().product())),
+        6 => Ok(Value::number(product(&numbers))),
         7 => moment_of(&numbers, true, true),
         8 => moment_of(&numbers, false, true),
         9 => Ok(Value::number(numbers.iter().sum())),
