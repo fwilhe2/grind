@@ -115,7 +115,7 @@ style scan, the never-worse check, the re-read that verifies the result); none d
 
 ### Spreadsheets (`.xlsx` → `.ods`)
 
-✅ carried: 32 · 🟡 kept, altered: 1 · ⚠️ dropped, reported: 29 · ❌ silent loss: 3 · ➖ Craft did not write it: 2
+✅ carried: 36 · 🟡 kept, altered: 1 · ⚠️ dropped, reported: 25 · ❌ silent loss: 3 · ➖ Craft did not write it: 2
 
 | Feature | Probe | Result | Grind reported |
 |---|---|---|---|
@@ -141,15 +141,15 @@ style scan, the never-worse check, the re-read that verifies the result); none d
 | Fill colour and borders | `fill-borders` | ✅ carried |  |
 | Font name, size, bold, italic, colour | `font` | ✅ carried | font family ×4 |
 | Non-default font family carried | `font-family` | ⚠️ dropped, reported | font family ×24 |
-| Legacy CSE array formula | `formula-array` | ⚠️ dropped, reported | array formula ×1; array formula ×1 |
+| Legacy CSE array formula | `formula-array` | ✅ carried |  |
 | Arithmetic and SUM | `formula-basic` | ✅ carried |  |
 | SUMIFS, COUNTIFS, AVERAGEIFS | `formula-conditional` | ✅ carried |  |
 | Formulas referencing another sheet | `formula-cross-sheet` | ✅ carried |  |
-| Dynamic arrays: UNIQUE, FILTER, SORT | `formula-dynamic` | ⚠️ dropped, reported | array formula ×3; array formula ×3 |
+| Dynamic arrays: UNIQUE, FILTER, SORT | `formula-dynamic` | ✅ carried | COM.MICROSOFT.FILTER ×1; COM.MICROSOFT.SORT ×1; COM.MICROSOFT.UNIQUE ×1 |
 | IFERROR and error values | `formula-iferror` | ✅ carried |  |
-| VLOOKUP, INDEX/MATCH, XLOOKUP | `formula-lookup` | ✅ carried | COM.MICROSOFT.XLOOKUP ×1 |
+| VLOOKUP, INDEX/MATCH, XLOOKUP | `formula-lookup` | ✅ carried |  |
 | Structured table references | `formula-structured` | ✅ carried | table (its data kept) ×1 |
-| Text and date functions | `formula-text-date` | ✅ carried | TEXT ×1 |
+| Text and date functions | `formula-text-date` | ✅ carried |  |
 | Frozen panes | `freeze-panes` | ✅ carried |  |
 | Row and column outline groups | `grouping` | ⚠️ dropped, reported | row or column outline (per sheet) ×1 |
 | Header and footer with fields | `header-footer` | ⚠️ dropped, reported | page setup (per sheet) ×1 |

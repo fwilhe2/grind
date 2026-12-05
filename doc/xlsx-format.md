@@ -258,6 +258,17 @@ the same for a shared one:
 An unpaired surrogate has no character, and the oracle drops it: PhpSpreadsheet's
 `issue.4724.xlsx` writes `9_xDC05_` and the oracle's cell is `9`.
 
+### 2.7 Array formulas — `MEASURED` (2026-12-05, LibreOffice 26.8)
+
+`formulas/excluded-classes.xlsx` (the generated corpus) writes an array formula as `<f t="array"
+ref="E2:E4">A1:A3*2</f>` on the top-left cell of the range it fills, with that cell's cached
+`<v>`; the range's other cells are plain `<c r="E3"><v>42</v></c>`, no `<f>`. A one-cell array
+names its own cell twice, `ref="E1:E1"`. Converted by the oracle, every `t="array"` becomes an
+ODF array formula over its `ref` — `table:number-matrix-columns-spanned`/`-rows-spanned`, one
+cell's included — with the expression translated as any other formula is
+(`doc/ods-format.md` §4.4). The oracle recalculates on load: E1's cached 198 for
+`SUM(A1:C3*2)` over 11–33 comes back 396, which is the sum.
+
 ---
 
 ## 3. Number formats

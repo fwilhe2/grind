@@ -44,9 +44,9 @@ use crate::report::Dropped;
 /// construct not yet named.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Refusal {
-    /// `<f t="array">` — an array formula (§2.3.2). Never returned by [`translate`]: a fact about
-    /// the cell, decided before the expression is read, here so that every lost formula has a
-    /// class.
+    /// `<f t="array">` whose range does not start at its own cell or overlaps an array read
+    /// before it. Never returned by [`translate`]: a fact about the cell, here so that every lost
+    /// formula has a class.
     Array,
     /// `{1,2;3,4}` — an inline array constant (§5.13, excluded by §2.3.2). Both of Excel's
     /// separators change meaning in ODF at once, and nothing evaluates an array anyway.

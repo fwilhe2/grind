@@ -20,7 +20,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- Array formulas in a LibreOffice document calculate: each cell of one shows its part of the
+- Array formulas calculate, in a LibreOffice document and in an Excel workbook, where import
+  used to drop them and keep only their last results: each cell of one shows its part of the
   result, `{=SUM(A1:A4*B1:B4)}` is the sum of the products rather than one of them, and saving
   keeps them array formulas. Their cells change together; to change one, clear all of it.
   Recalculating such a document no longer turns their answers wrong.

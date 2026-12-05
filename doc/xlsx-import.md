@@ -490,7 +490,7 @@ translated formula is one our own parser could have produced, or it is not trans
 | `_xlfn.F.DIST`, `_xlfn.SKEW.P`, `_xlfn.FORMULATEXT` | `FDIST`, `SKEWP`, `FORMULA` | Excel 2010's names for functions ODF already had |
 | `@A1`, `_xlfn.SINGLE(A1)` | `[.A1]` | the implicit-intersection marker, dropped |
 | `-2^2` | `-2^2` | both bind prefix `-` above `^`; §5.5's surprise is Excel's too |
-| `{1,2;3,4}` | — | inline array (§5.13, excluded by §2.3.2) → `Dropped::ArrayFormula` |
+| `{1,2;3,4}` | — | inline array (§5.13, excluded by §2.3.2) → `Refusal::InlineArray`, a lost formula |
 | `Table1[Column]`, `Table1[[#This Row],[Col]]`, `[#Headers]`/`[#Data]`/`[#Totals]`/`[#All]`, `[Col1]:[Col2]` | the A1 range the table part (`xl/tables/tableN.xml`, found by relationship from the sheet) says it is — column and row item resolved, absolute except `[#This Row]`'s row (`tables.rs`) | a table, column or row item the file does not have, `[#This Row]` from outside the table's data rows, and non-contiguous row items stay `Dropped::StructuredReference`. The table is not kept: the range is as true as the file's geometry was when read |
 | `[1]Sheet1!A1` | — | external workbook → `Dropped::ExternalLink` |
 | ` ` (space) intersection, `,` union | `!`, `~` | out of the Small Group → dropped |
@@ -509,17 +509,21 @@ document order says nothing about where a master sits, and `formulas/shared-grou
 at F2 whose only follower is F1, above it. That file is also where the `#REF!` case comes from —
 the follower shifts a reference to A1 up by a row, off the sheet.
 
-**Array formulas** (`t="array"`) are out of scope by §2.3.2: the cell keeps its cached value,
-loses its formula, and is counted — **unless it fills one cell and means there what it means
-entered plainly**, when it is carried as a plain formula (`grind_sheet::formula::
-one_cell_array_is_plain`). Array mode iterates a range that stands where one value belongs —
+**Array formulas** (`t="array"`) are carried as the model's array formulas over the cells their
+`ref` names (`doc/xlsx-format.md` §2.7, `doc/ods-format.md` §4.4), as the oracle's import carries
+them; the other cells of the range keep the values Excel cached, which recalculation replaces.
+*Amended 2026-12-05*: until the model had array formulas, one was out of scope by §2.3.2 and lost
+its formula. One that does not translate is refused by its own class (an inline array inside it,
+say), and one whose `ref` starts elsewhere or overlaps an array read before it is
+`Refusal::Array`. **One that fills one cell and means there what it means entered plainly** is
+carried as a plain formula (`grind_sheet::formula::one_cell_array_is_plain`). Array mode iterates a range that stands where one value belongs —
 an operator's operand, a one-value parameter's argument, the whole formula — and a plain formula
 meets it at one cell; anywhere else a range is taken whole either way, and inside a `ForceArray`
 argument (§6.3.4: `SUMPRODUCT`'s, `MATCH`'s search region) both readings are array mode already.
 A spreadsheet service writes almost every formula it exports as a one-cell array: one workbook
 carried 8,429 of them, nearly all `INDEX`, `MAX` over a range and `SUMPRODUCT`. A name,
 a function the catalog does not know and an `INDEX` with a zero row or column may be ranges and
-count as ranges. An array over several cells is refused whatever it says.
+count as ranges.
 
 **A function is translated by name, never by rewriting.** A name OpenFormula spells
 differently gets the spelling that *means* the same function — the oracle's own import,
@@ -772,8 +776,8 @@ Six things, and the first is the one that changed the shape of the milestone:
    and why are different questions, and "four formulas lost" is a number where "four structured
    references" is something a person can act on. It is also what makes X2's exit criterion a
    scoreboard rather than a percentage.
-2. **`Refusal::Array` is a class the parser never returns.** `t="array"` is a fact about the
-   *cell*, decided before the expression is read, and giving it a variant anyway is what keeps
+2. **`Refusal::Array` is a class the parser never returns.** An array whose range cannot be held
+   is a fact about the *cell*, not the expression, and giving it a variant anyway is what keeps
    `refused` summing to `untranslated` — a report whose two halves disagree is worse than one
    half.
 3. **The range operator is not only a reference.** `SUM(H2:INDIRECT(ADDRESS(ROW()-1,COLUMN())))`

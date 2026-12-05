@@ -764,8 +764,9 @@ struct RawFormula {
     t: String,
     /// The shared group this cell belongs to.
     si: Option<u32>,
-    /// An array formula's range covers this one cell: no `ref`, a single cell, or `A1:A1`.
-    one_cell: bool,
+    /// The range `ref` names, from its top-left cell; `None` without one. An array formula's says
+    /// what it fills.
+    range: Option<(Pos, grind_sheet::Span)>,
     text: String,
 }
 
@@ -783,16 +784,20 @@ fn cell(reader: &mut Reader<'_>) -> crate::Result<Held> {
         if name.is("f") {
             let t = attrs.plain("t").unwrap_or("normal").to_owned();
             let si = attrs.plain("si").and_then(|s| s.parse().ok());
-            // A shared group's `ref` is never read: a follower names its group by number, so
-            // the range would be a second way to say the same thing. An array's says how many
+            // A shared group's `ref` is never used: a follower names its group by number, so
+            // the range would be a second way to say the same thing. An array's says which
             // cells it fills.
-            let one_cell = attrs
-                .plain("ref")
-                .is_none_or(|range| range.split_once(':').is_none_or(|(a, b)| a == b));
+            let range = attrs.plain("ref").and_then(|range| {
+                let (a, b) = range.split_once(':').unwrap_or((range, range));
+                Some(grind_sheet::Span::between(
+                    address::cell(a)?,
+                    address::cell(b)?,
+                ))
+            });
             held.f = Some(RawFormula {
                 t,
                 si,
-                one_cell,
+                range,
                 text: reader.text()?,
             });
             return Ok(Handled::Yes);
@@ -819,15 +824,28 @@ fn take_formula(
         sheet_names: context.sheet_names,
         row: at.row,
     };
-    // An array formula is §2.3.2's exclusion rather than a translation failure: the cell keeps
-    // the value Excel cached for it and the expression goes — unless it fills one cell and means
-    // there what it means entered plainly, when it is carried as a plain formula.
+    // An array formula is the model's own (`doc/xlsx-format.md` §2.7): the formula on the
+    // range's top-left cell, and the others keep the values Excel cached as their elements.
+    // One that fills one cell and means there what it means entered plainly is a plain formula.
     if f.t == "array" {
-        match formula::translate_in(&f.text, Some(&scope)) {
-            Ok(expr) if f.one_cell && grind_sheet::formula::one_cell_array_is_plain(&expr) => {
-                store_formula(sheet, at, &expr, index, context, report, true);
+        let span = match f.range {
+            None => grind_sheet::Span { cols: 1, rows: 1 },
+            Some((anchor, span)) if anchor == at => span,
+            Some(_) => return refuse(Refusal::Array, at, index, report),
+        };
+        let expr = match formula::translate_in(&f.text, Some(&scope)) {
+            Ok(expr) => expr,
+            Err(refusal) => return refuse(refusal, at, index, report),
+        };
+        if span.is_single() && grind_sheet::formula::one_cell_array_is_plain(&expr) {
+            store_formula(sheet, at, &expr, index, context, report, true);
+        } else if sheet.matrices_within(at, span.end(at)).is_empty() {
+            store_formula(sheet, at, &expr, index, context, report, true);
+            if sheet.formula(at).is_some() {
+                sheet.set_matrix(at, Some(span));
             }
-            _ => refuse(Refusal::Array, at, index, report),
+        } else {
+            refuse(Refusal::Array, at, index, report);
         }
         return;
     }
@@ -1338,7 +1356,7 @@ mod tests {
     fn a_refused_formula_keeps_its_value_and_is_counted() {
         let (sheet, report) = sheet_of(
             r#"<row r="1">
-                 <c r="A1"><f t="array" ref="A1:A1">B1:B3*2</f><v>2</v></c>
+                 <c r="A1"><f t="array" ref="A2:A3">B1:B3*2</f><v>2</v></c>
                  <c r="B1"><f>SUM(Sales[Amount])</f><v>7</v></c>
                  <c r="C1"><f>[1]Sheet1!$A$1</f><v>9</v></c>
                  <c r="D1"><f>SUM(A1:B2 B1:B3)</f><v>4</v></c>
@@ -1369,10 +1387,10 @@ mod tests {
         assert_eq!(report.refused[&Refusal::Intersection], 1);
     }
 
-    /// A one-cell array formula that reads the same entered plainly is carried as one; a range
-    /// where one value belongs, or an array over several cells, is refused as before.
+    /// A one-cell array formula that reads the same entered plainly is carried as a plain one;
+    /// any other is carried as the array formula it is, over the cells its `ref` names.
     #[test]
-    fn a_one_cell_array_formula_that_reads_plainly_is_carried() {
+    fn array_formulas_are_carried_and_plain_ones_plainly() {
         let (sheet, report) = sheet_of(
             r#"<row r="1">
                  <c r="A1"><f t="array" ref="A1">INDEX(B1:B3,2)/12</f><v>2</v></c>
@@ -1389,11 +1407,20 @@ mod tests {
             sheet.formula(at("A2")),
             Some("=SUMPRODUCT(([.B1:.B3]>1)*[.B1:.B3])")
         );
-        assert_eq!(sheet.formula(at("A3")), None);
-        assert_eq!(sheet.formula(at("A4")), None);
+        assert_eq!(sheet.matrix_at(at("A1")), None);
+        assert_eq!(sheet.formula(at("A3")), Some("=SUM([.B1:.B3]*2)"));
+        assert_eq!(
+            sheet.matrix_at(at("A3")),
+            Some((at("A3"), grind_sheet::Span { cols: 1, rows: 1 }))
+        );
+        assert_eq!(sheet.formula(at("A4")), Some("=[.B1:.B2]*2"));
+        assert_eq!(
+            sheet.matrix_at(at("A5")),
+            Some((at("A4"), grind_sheet::Span { cols: 1, rows: 2 }))
+        );
         assert_eq!(sheet.get(at("A3")), CellValue::Number(12.0));
-        assert_eq!(report.formulas, 2);
-        assert_eq!(report.dropped[&Dropped::ArrayFormula], 2);
+        assert_eq!(report.formulas, 4);
+        assert!(report.dropped.is_empty());
     }
 
     /// A name grind cannot evaluate is reported and the formula carried anyway.

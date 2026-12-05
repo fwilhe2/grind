@@ -78,6 +78,26 @@ const ORACLE_SPELLING: &str = "The manifest expects Excel's name with the `_xlfn
 /// no filter could satisfy.
 const DECIDED_OTHERWISE: &[(&str, &str, &str)] = &[
     (
+        "formulas/excluded-classes.xlsx",
+        "dropped:ArrayFormula",
+        "The manifest expects all three array formulas dropped, from when the model had no \
+         array formulas; this build carries E1 and E2 as the arrays they are since 2026-12-05 \
+         (`doc/xlsx-format.md` §2.7), as the oracle's import does, and refuses F2 for the \
+         inline array inside it, which is its own class.",
+    ),
+    (
+        "formulas/excluded-classes.xlsx",
+        "formula:Excluded!E1",
+        "A one-cell array formula over a range where one value belongs: carried as an array \
+         formula, as the oracle carries it, where the manifest expects it dropped.",
+    ),
+    (
+        "formulas/excluded-classes.xlsx",
+        "formula:Excluded!E2",
+        "The master of E2:E4: carried as an array formula over the three cells, as the oracle \
+         carries it, where the manifest expects it dropped.",
+    ),
+    (
         "document/chart.xlsx",
         "dropped:Chart",
         "The manifest expects the chart dropped, from when nothing read DrawingML; this build \
