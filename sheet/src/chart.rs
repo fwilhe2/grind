@@ -470,7 +470,7 @@ pub fn guess(
 
 /// The block around one cell: grown a row or column at a time while the line just outside it,
 /// corners included, holds anything, never past what the sheet uses.
-fn region(sheet: &crate::Sheet, at: Pos) -> (Pos, Pos) {
+pub(crate) fn region(sheet: &crate::Sheet, at: Pos) -> (Pos, Pos) {
     let (rows, cols) = (sheet.used_rows(), sheet.used_cols());
     if rows == 0 || cols == 0 || at.row >= rows || at.col >= cols {
         return (at, at);

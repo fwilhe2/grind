@@ -49,9 +49,12 @@ was read out of its source.
 3. **Refused, rather than half done:** a merged cell overlapping the range (§1.9 — LibreOffice
    silently does nothing), a checkbox in it, a key outside it, more than
    `MAX_FORMATTED_CELLS` cells.
-4. **The header is the caller's to say.** The CLI takes `--header`; a window passes the first row
-   as a header when it holds text and nothing else and some row below holds a number — the rule
-   Insert ▸ Chart already reads a block with — or when the range is a filter's, whose first row is
-   its buttons'.
-5. **A window sorts its selection, or with one cell selected the block around it** — grown while
-   the line next to it holds anything, as Insert ▸ Chart does.
+4. **The header is guessed unless the caller says** (`--header`, `--no-header`): the first row is
+   one when it is a filter's range, whose first row holds the buttons, or when it holds text —
+   typed, not computed — and nothing else, over rows where some cell is not text. A list of names
+   alone has no header by that rule, and its first name is sorted with the rest.
+5. **One cell sorts the block around it** — grown while the line next to it holds anything, as
+   Insert ▸ Chart does — **and with no key, the column of the first cell is the key**: a window's
+   Sort Ascending sorts by the column the cursor is in.
+6. **A window offers Sort Ascending and Sort Descending** on its selection, by the cursor's
+   column. More keys and case are the CLI's.

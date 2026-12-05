@@ -25,10 +25,33 @@ pub struct SortKey {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SortOrder {
     pub keys: Vec<SortKey>,
-    /// The range's first row stays where it is.
-    pub header: bool,
+    /// Whether the range's first row stays where it is; `None` to guess (`doc/sort.md` §2.4).
+    pub header: Option<bool>,
     /// `apple` before `Apple` rather than the two equal.
     pub case_sensitive: bool,
+}
+
+/// Whether `start..=end`'s first row reads as a header: a filter's range, whose first row holds
+/// its buttons, or a row of text over rows where something is not text.
+pub(crate) fn has_header(s: &Sheet, start: Pos, end: Pos) -> bool {
+    if s.filter()
+        .is_some_and(|f| f.start == start && f.contains_header)
+    {
+        return true;
+    }
+    let text = |pos: Pos| matches!(s.get(pos), CellValue::Text(_)) && s.formula(pos).is_none();
+    let cols = start.col..=end.col;
+    end.row > start.row
+        && cols.clone().any(|col| text(Pos::new(start.row, col)))
+        && cols
+            .clone()
+            .all(|col| s.get(Pos::new(start.row, col)).is_empty() || text(Pos::new(start.row, col)))
+        && (start.row + 1..=end.row).any(|row| {
+            cols.clone().any(|col| {
+                let pos = Pos::new(row, col);
+                !s.get(pos).is_empty() && !text(pos)
+            })
+        })
 }
 
 /// What one key cell sorts as, in its kind's rank (`doc/sort.md` §1.1).

@@ -109,7 +109,8 @@ const EDITS: &[Edit] = &[
                 col: 0,
                 descending: true,
             }],
-            ..Default::default()
+            header: None,
+            case_sensitive: false,
         };
         let _ = a.sort(0, Pos::new(0, 0), Pos::new(20, 3), &order);
     }),

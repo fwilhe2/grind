@@ -391,6 +391,7 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             range,
             keys,
             header,
+            no_header,
             case,
         } => {
             let app = load(file, cli)?;
@@ -414,11 +415,11 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
                 .collect::<Result<Vec<_>, String>>()?;
             let order = grind_sheet::SortOrder {
                 keys,
-                header: *header,
+                header: (*header || *no_header).then_some(*header),
                 case_sensitive: *case,
             };
-            let moved = app.sort(sheet, start, end, &order).say()?;
-            finish(&app, cli, file, moved > 0)
+            let sorted = app.sort(sheet, start, end, &order).say()?;
+            finish(&app, cli, file, sorted.moved > 0)
         }
 
         Command::InsertRows { file, at, count } | Command::DeleteRows { file, at, count } => {

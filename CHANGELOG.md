@@ -20,10 +20,12 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- `grind sheet sort book.ods A1:D20 C B:desc --header` sorts a range's rows by one or more of
-  its columns, as LibreOffice does: numbers before text before errors, empty cells last, text in
-  the order the document's language puts it (in Swedish, å, ä and ö after z), case ignored unless
-  `--case`. Each row's formulas, formats and hiding move with it, and undo takes it back.
+- `grind sheet sort book.ods A1:D20 C B:desc` sorts a range's rows by one or more of its columns,
+  as LibreOffice does: numbers before text before errors, empty cells last, text in the order the
+  document's language puts it (in Swedish, å, ä and ö after z), case ignored unless `--case`. A
+  heading row is recognised and stays put (`--header`/`--no-header` to say so), and one cell sorts
+  the table around it. Each row's formulas, formats and hiding move with it, and undo takes it
+  back.
 - Fit Content to Cells, Fit Column Width and `grind sheet fit` are gentler, in every window: a
   column makes room for its numbers and for the text the next cell would cut, but no longer for a
   title or note that can run on into empty cells, nor all of one far longer than the rest of its

@@ -12,5 +12,7 @@ mod names;
 mod paste;
 mod rows;
 mod sort;
+
+pub use sort::Sorted;
 mod spelling;
 mod structure;

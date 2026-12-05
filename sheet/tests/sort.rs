@@ -20,6 +20,7 @@ fn text(s: &str) -> CellValue {
 fn by(col: u32, descending: bool) -> SortOrder {
     SortOrder {
         keys: vec![SortKey { col, descending }],
+        header: Some(false),
         ..SortOrder::default()
     }
 }
@@ -86,7 +87,9 @@ fn mixed() -> (App, u32) {
 fn ascending_is_numbers_then_text_then_errors_with_empty_cells_last() {
     let (app, rows) = mixed();
     assert_eq!(
-        app.sort(0, p(0, 0), p(rows - 1, 1), &by(0, false)).unwrap(),
+        app.sort(0, p(0, 0), p(rows - 1, 1), &by(0, false))
+            .unwrap()
+            .moved,
         18
     );
     assert_eq!(
@@ -239,7 +242,7 @@ fn a_second_key_decides_between_rows_the_first_calls_equal_under_a_header() {
                 descending: true,
             },
         ],
-        header: true,
+        header: Some(true),
         case_sensitive: false,
     };
     app.sort(0, p(0, 0), p(4, 1), &order).unwrap();
@@ -255,14 +258,84 @@ fn a_merge_a_checkbox_or_a_key_outside_the_range_is_refused_and_nothing_moves() 
     assert!(app.sort(0, p(0, 0), p(2, 1), &by(0, false)).is_err());
     assert_eq!(column(&app, 0, 3), ["3", "1", "2"]);
     // A range beside the merge is free to sort.
-    assert_eq!(app.sort(0, p(0, 0), p(2, 0), &by(0, false)).unwrap(), 3);
+    assert_eq!(
+        app.sort(0, p(0, 0), p(2, 0), &by(0, false)).unwrap().moved,
+        3
+    );
 }
 
 #[test]
 fn an_already_sorted_range_changes_nothing_and_leaves_no_undo_step() {
     let app = numbered(&[1.0, 2.0, 3.0].map(CellValue::Number));
-    assert_eq!(app.sort(0, p(0, 0), p(2, 1), &by(0, false)).unwrap(), 0);
+    assert_eq!(
+        app.sort(0, p(0, 0), p(2, 1), &by(0, false)).unwrap().moved,
+        0
+    );
     // Undo takes back the last cell set, not a sort.
     assert!(app.undo());
     assert_eq!(value(&app, p(2, 1)), CellValue::Empty);
+}
+
+/// A table with a heading row, a gap below it and a note beside it.
+fn table() -> App {
+    let app = App::new();
+    let rows: [(CellValue, CellValue); 4] = [
+        (text("Name"), text("Score")),
+        (text("zebra"), CellValue::Number(2.0)),
+        (text("apple"), CellValue::Number(3.0)),
+        (text("mango"), CellValue::Number(1.0)),
+    ];
+    for (row, (a, b)) in (2..).zip(rows) {
+        app.set_cell(0, p(row, 1), a).unwrap();
+        app.set_cell(0, p(row, 2), b).unwrap();
+    }
+    app.set_cell(0, p(0, 5), text("a note far off")).unwrap();
+    app
+}
+
+#[test]
+fn one_cell_sorts_the_block_around_it_by_its_column_under_a_guessed_header() {
+    let app = table();
+    let order = SortOrder {
+        keys: vec![SortKey {
+            col: 2,
+            descending: true,
+        }],
+        ..SortOrder::default()
+    };
+    let sorted = app.sort(0, p(4, 2), p(4, 2), &order).unwrap();
+    assert_eq!(
+        (sorted.start, sorted.end, sorted.header, sorted.moved),
+        (p(2, 1), p(5, 2), true, 2)
+    );
+    assert_eq!(column(&app, 1, 6)[2..], ["Name", "apple", "zebra", "mango"]);
+    assert_eq!(value(&app, p(0, 5)), text("a note far off"));
+}
+
+#[test]
+fn with_no_keys_the_first_cells_column_is_the_key() {
+    let app = table();
+    let sorted = app
+        .sort(0, p(2, 1), p(5, 2), &SortOrder::default())
+        .unwrap();
+    assert!(sorted.header);
+    assert_eq!(column(&app, 1, 6)[2..], ["Name", "apple", "mango", "zebra"]);
+}
+
+#[test]
+fn a_header_is_guessed_only_over_rows_that_are_not_all_text() {
+    // Text over text could be a list of names: nothing is held back.
+    let names = numbered(&["Pear", "apple", "fig"].map(text));
+    let only_names = SortOrder::default();
+    let sorted = names.sort(0, p(0, 0), p(2, 0), &only_names).unwrap();
+    assert!(!sorted.header);
+    assert_eq!(column(&names, 0, 3), ["apple", "fig", "Pear"]);
+    // A number in the first row is never a heading.
+    let numbers = numbered(&[3.0, 1.0, 2.0].map(CellValue::Number));
+    assert!(
+        !numbers
+            .sort(0, p(0, 0), p(2, 1), &only_names)
+            .unwrap()
+            .header
+    );
 }
