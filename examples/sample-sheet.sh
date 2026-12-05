@@ -451,12 +451,16 @@ sheet freeze "$book"
 
 # Rows made and taken away in the middle of a table, every reference following
 # (doc/insert-rows.md): the total grows over the new rows, and a deleted cell's reader is #REF!.
-say "rows: insert and delete, references following"
+# A checkbox moves with its cell and its link follows; a chart's ranges follow too.
+say "rows: insert and delete, references, checkboxes and charts following"
 run new "$out/rows.fods" --force
 printf '10\n20\n30\n' | run paste "$out/rows.fods" A1 -
 run set "$out/rows.fods" B1 '=SUM([.A1:.A3])'
 run set "$out/rows.fods" C1 '=[.A3]'
+run checkbox "$out/rows.fods" E4 --link F4
+run chart-add "$out/rows.fods" --series A1:A3
 run insert-rows "$out/rows.fods" A2 --count 2
+sheet checkbox "$out/rows.fods"
 sheet get "$out/rows.fods" B1 --formula
 run delete-rows "$out/rows.fods" A5
 sheet get "$out/rows.fods" C1 --formula

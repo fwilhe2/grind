@@ -656,8 +656,35 @@ pub fn parse_range(app: &App, sheet: usize, addr: &str) -> Result<String> {
 /// the sheet replaced by `formula::rename`, printed as [`parse_range`] prints. `None` when nothing
 /// changed, when it will not parse, or when an end lacks an axis.
 pub(crate) fn rename_sheet_in_range(addr: &str, from: &str, to: &str) -> Option<String> {
+    respelled(addr, |reference| {
+        Some(crate::formula::rename::rename_in_reference(
+            reference, from, to,
+        ))
+    })
+}
+
+/// One stored range of a chart on sheet `own` after lines of sheet `edited` are inserted or
+/// deleted (`doc/insert-rows.md` §1). `None` when nothing changed — and when every line it covered
+/// is deleted, where it stays as written, as the oracle keeps it.
+pub(crate) fn moved_range(
+    addr: &str,
+    own: &str,
+    edited: &str,
+    edit: crate::formula::rows::Edit,
+) -> Option<String> {
+    respelled(addr, |reference| {
+        crate::formula::rows::moved_reference(reference, Some(own), edited, edit)
+    })
+}
+
+/// `addr` read as a reference, changed by `change`, and spelled again as [`parse_range`] spells
+/// it; `None` when `change` declines or changes nothing, or an end lacks an axis.
+fn respelled(
+    addr: &str,
+    change: impl FnOnce(&crate::formula::lex::Reference) -> Option<crate::formula::lex::Reference>,
+) -> Option<String> {
     let reference = a1::parse_bracketed(&format!("[{addr}]")).ok()?;
-    let renamed = crate::formula::rename::rename_in_reference(&reference, from, to);
+    let renamed = change(&reference)?;
     if renamed == reference {
         return None;
     }

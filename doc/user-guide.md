@@ -338,7 +338,7 @@ Opening a CSV or TSV file makes a new spreadsheet from it. To read a CSV file in
 
 Select a cell, or several rows, right-click and choose **Insert Rows Above** or **Delete Rows**; for columns, **Insert Columns Left** or **Delete Columns**. As many rows or columns are inserted as are selected.
 
-Every formula and name keeps reading the same cells. A total over `B2:B9` grows to `B2:B10` when a row is inserted inside it, and a reference to a deleted cell becomes `#REF!`, so nothing points at the wrong number without saying so. A filter, a merged range and conditional formatting move with their cells. A sheet that holds checkboxes or charts cannot have rows or columns inserted or deleted.
+Every formula and name keeps reading the same cells. A total over `B2:B9` grows to `B2:B10` when a row is inserted inside it, and a reference to a deleted cell becomes `#REF!`, so nothing points at the wrong number without saying so. A filter, a merged range and conditional formatting move with their cells. A checkbox moves with its cell, and its link and a chart's ranges follow as a formula does. Rows cannot be inserted or deleted through the middle of an array formula: clear it first.
 
 On Windows these commands are in the Sheet menu, on the Mac in the Edit menu, and in the browser in the command palette. In the terminal they are `:insert-rows`, `:delete-rows`, `:insert-cols` and `:delete-cols`, and on the command line:
 

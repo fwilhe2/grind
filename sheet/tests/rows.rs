@@ -231,33 +231,244 @@ fn a_conditional_format_moves_with_its_rows() {
     assert_eq!(app.rules(0).unwrap()[0].ranges, [(p(2, 0), p(9, 0))]);
 }
 
-/// What a later layer carries is refused by name rather than left behind — a checkbox on another
-/// sheet linked to the edited one included, since its link would go stale.
-#[test]
-fn a_sheet_with_a_checkbox_or_linked_to_one_is_refused_for_now() {
+/// Checkboxes in E2, E3, E4, E5, E9 and E10 linked to F3, F3, F5, nothing, F9 and F10, and one
+/// on a second sheet linked to `Sheet1.F4` — the measured layout of `doc/insert-rows.md` §1.
+fn checklist() -> App {
     use grind_sheet::model::{Checkbox, Link};
-    let app = sample();
-    let linked = Checkbox {
+    let app = App::new();
+    app.add_sheet("Other").unwrap();
+    let linked = |sheet: Option<&str>, row: u32| Checkbox {
         link: Some(Link {
-            sheet: Some("Sheet1".into()),
-            pos: p(5, 0),
+            sheet: sheet.map(str::to_owned),
+            pos: p(row, 5),
         }),
         ..Checkbox::default()
     };
-    app.set_checkbox(1, p(3, 3), Some(linked)).unwrap();
-    let refused = app.insert_rows(0, 4, 1).unwrap_err();
-    assert!(refused.to_string().contains("another sheet"), "{refused}");
-    app.set_checkbox(1, p(3, 3), None).unwrap();
-
-    let app = sample();
-    app.set_checkbox(0, p(20, 0), Some(grind_sheet::model::Checkbox::default()))
+    for (row, link) in [
+        (1, Some(2)),
+        (2, Some(2)),
+        (3, Some(4)),
+        (4, None),
+        (8, Some(8)),
+        (9, Some(9)),
+    ] {
+        let checkbox = link.map_or_else(Checkbox::default, |link| linked(None, link));
+        app.set_checkbox(0, p(row, 4), Some(checkbox)).unwrap();
+    }
+    app.set_checkbox(1, p(1, 1), Some(linked(Some("Sheet1"), 3)))
         .unwrap();
-    let refused = app.insert_rows(0, 4, 1).unwrap_err();
-    assert!(refused.to_string().contains("checkbox"), "{refused}");
+    app
+}
+
+/// Each checkbox as `cell → link`, every sheet.
+fn checkboxes(app: &App) -> Vec<String> {
+    let cell = |pos: Pos| grind_sheet::a1::format(None, pos);
+    (0..2)
+        .flat_map(|sheet| {
+            app.checkboxes(sheet)
+                .unwrap()
+                .into_iter()
+                .map(move |(pos, c)| {
+                    let link = c.link.map_or("-".to_owned(), |l| {
+                        format!(
+                            "{}{}",
+                            l.sheet.map_or(String::new(), |s| s + "."),
+                            cell(l.pos)
+                        )
+                    });
+                    format!("{sheet}:{} → {link}", cell(pos))
+                })
+        })
+        .collect()
+}
+
+#[test]
+fn checkboxes_move_with_their_cells_and_their_links_follow() {
+    let app = checklist();
+    let before = checkboxes(&app);
+    app.insert_rows(0, 2, 2).unwrap();
     assert_eq!(
-        value(&app, 0, p(4, 0)),
-        CellValue::Number(5.0),
+        checkboxes(&app),
+        [
+            "0:E2 → F5",
+            "0:E5 → F5",
+            "0:E6 → F7",
+            "0:E7 → -",
+            "0:E11 → F11",
+            "0:E12 → F12",
+            "1:B2 → Sheet1.F6",
+        ]
+    );
+    assert!(app.undo());
+    assert_eq!(checkboxes(&app), before);
+
+    // The checkboxes drawn in rows 3 and 4 go with them; a link into them stays as written.
+    app.delete_rows(0, 2, 2).unwrap();
+    assert_eq!(
+        checkboxes(&app),
+        [
+            "0:E2 → F3",
+            "0:E3 → -",
+            "0:E7 → F7",
+            "0:E8 → F8",
+            "1:B2 → Sheet1.F4",
+        ]
+    );
+    assert!(app.undo());
+    assert_eq!(checkboxes(&app), before);
+
+    app.delete_cols(0, 1, 1).unwrap();
+    assert_eq!(checkboxes(&app)[0], "0:D2 → E3");
+    assert_eq!(checkboxes(&app)[6], "1:B2 → Sheet1.E4");
+}
+
+/// Categories in A2:A7, series B2:B7 and C2:C7 named by B1 and C1; a second chart over A3:A4 and
+/// B3:B4; a third on another sheet over A2:A7 and B2:B7.
+fn charted() -> App {
+    use grind_sheet::chart::{ChartKind, Spec};
+    let app = App::new();
+    app.add_sheet("Other").unwrap();
+    for row in 0..7 {
+        for col in 0..3 {
+            app.set_cell(0, p(row, col), f64::from(row * 10 + col))
+                .unwrap();
+        }
+    }
+    let spec = |categories: &str, series: &[(&str, Option<&str>)]| Spec {
+        categories: Some(categories.to_owned()),
+        series: series
+            .iter()
+            .map(|(values, label)| ((*values).to_owned(), label.map(str::to_owned)))
+            .collect(),
+        ..Spec::new(ChartKind::Bar)
+    };
+    let place = |sheet: usize, spec: &Spec| {
+        app.add_chart(sheet, spec, "1cm", "1cm", "8cm", "6cm")
+            .unwrap();
+    };
+    place(
+        0,
+        &spec("A2:A7", &[("B2:B7", Some("B1")), ("C2:C7", Some("C1"))]),
+    );
+    place(0, &spec("A3:A4", &[("B3:B4", None)]));
+    place(1, &spec("Sheet1.A2:A7", &[("Sheet1.B2:B7", None)]));
+    app
+}
+
+/// Each chart's ranges, every sheet, without the sheet name they all carry.
+fn ranges(app: &App) -> Vec<String> {
+    (0..2)
+        .flat_map(|sheet| app.charts(sheet).unwrap())
+        .map(|chart| {
+            let mut all: Vec<String> = chart.categories.into_iter().collect();
+            for series in chart.series {
+                all.extend(series.label);
+                all.push(series.values);
+            }
+            all.join(" ").replace("Sheet1.", "")
+        })
+        .collect()
+}
+
+#[test]
+fn a_charts_ranges_follow_and_one_wholly_deleted_stays_as_written() {
+    let app = charted();
+    let before = ranges(&app);
+    assert_eq!(before[0], "A2:A7 B1:B1 B2:B7 C1:C1 C2:C7");
+    app.insert_rows(0, 2, 2).unwrap();
+    assert_eq!(
+        ranges(&app),
+        [
+            "A2:A9 B1:B1 B2:B9 C1:C1 C2:C9",
+            "A5:A6 B5:B6",
+            "A2:A9 B2:B9"
+        ]
+    );
+    assert_eq!(
+        app.charts(0).unwrap()[0].y,
+        "1cm",
+        "placed on the page, not moved"
+    );
+    assert!(app.undo());
+    assert_eq!(ranges(&app), before);
+
+    app.delete_rows(0, 2, 2).unwrap();
+    assert_eq!(
+        ranges(&app),
+        [
+            "A2:A5 B1:B1 B2:B5 C1:C1 C2:C5",
+            "A3:A4 B3:B4",
+            "A2:A5 B2:B5"
+        ]
+    );
+    assert!(app.undo());
+
+    app.delete_cols(0, 1, 1).unwrap();
+    assert_eq!(
+        ranges(&app),
+        [
+            "A2:A7 B1:B1 B2:B7 B1:B1 B2:B7",
+            "A3:A4 B3:B4",
+            "A2:A7 B2:B7"
+        ]
+    );
+    assert!(app.undo());
+    assert_eq!(ranges(&app), before);
+}
+
+/// Array formulas over C3:C6 and D3:E3, reading A1:A4 and A1:B1, recalculated.
+fn arrayed() -> App {
+    const ARRAYS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="Sheet1"><table:table-row><table:table-cell office:value-type="float" office:value="1"/><table:table-cell office:value-type="float" office:value="10"/></table:table-row><table:table-row><table:table-cell office:value-type="float" office:value="2"/><table:table-cell office:value-type="float" office:value="20"/></table:table-row><table:table-row><table:table-cell office:value-type="float" office:value="3"/><table:table-cell office:value-type="float" office:value="30"/><table:table-cell table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="4" table:formula="of:=[.A1:.A4]*2" office:value-type="float" office:value="0"/><table:table-cell table:number-matrix-columns-spanned="2" table:number-matrix-rows-spanned="1" table:formula="of:=[.A1:.B1]+1" office:value-type="float" office:value="0"/><table:table-cell office:value-type="float" office:value="0"/></table:table-row><table:table-row><table:table-cell office:value-type="float" office:value="4"/><table:table-cell office:value-type="float" office:value="40"/><table:table-cell office:value-type="float" office:value="0"/></table:table-row><table:table-row><table:table-cell table:number-columns-repeated="2"/><table:table-cell office:value-type="float" office:value="0"/></table:table-row><table:table-row><table:table-cell table:number-columns-repeated="2"/><table:table-cell office:value-type="float" office:value="0"/></table:table-row></table:table></office:spreadsheet></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("arrays.fods", ARRAYS.as_bytes()).unwrap();
+    app.recalc().unwrap();
+    app
+}
+
+#[test]
+fn an_array_formula_moves_whole_and_an_edit_through_one_is_refused() {
+    let app = arrayed();
+    app.insert_rows(0, 0, 2).unwrap();
+    assert_eq!(
+        formula(&app, 0, p(4, 2)).as_deref(),
+        Some("of:=[.A3:.A6]*2")
+    );
+    assert_eq!(value(&app, 0, p(7, 2)), CellValue::Number(8.0));
+    assert!(app.undo());
+
+    // At an array's first row it moves whole, whatever its height; its reference grows around the
+    // empty row, so its last element reads what was A3.
+    app.insert_rows(0, 2, 1).unwrap();
+    assert_eq!(
+        formula(&app, 0, p(3, 2)).as_deref(),
+        Some("of:=[.A1:.A5]*2")
+    );
+    assert_eq!(value(&app, 0, p(6, 2)), CellValue::Number(6.0));
+    assert!(app.undo());
+
+    for refused in [
+        app.insert_rows(0, 3, 1),
+        app.delete_rows(0, 3, 1),
+        app.delete_rows(0, 0, 3),
+        app.insert_cols(0, 4, 1),
+    ] {
+        let error = refused.unwrap_err();
+        assert!(error.to_string().contains("array formula"), "{error}");
+    }
+    assert_eq!(
+        value(&app, 0, p(5, 2)),
+        CellValue::Number(8.0),
         "nothing moved"
+    );
+
+    app.delete_rows(0, 2, 4).unwrap();
+    assert_eq!(value(&app, 0, p(2, 2)), CellValue::Empty);
+    assert!(app.undo());
+    assert_eq!(value(&app, 0, p(5, 2)), CellValue::Number(8.0));
+    assert_eq!(
+        formula(&app, 0, p(2, 2)).as_deref(),
+        Some("of:=[.A1:.A4]*2")
     );
 }
 
@@ -348,4 +559,30 @@ fn inserting_and_deleting_columns_moves_everything_sideways() {
     assert!(app.undo());
     assert_eq!(formula(&app, 0, p(4, 0)).as_deref(), Some("=[.D2]"));
     assert_eq!(value(&app, 0, p(1, 3)), CellValue::Number(4.0));
+}
+
+/// What moved is saved where it went, and reads back the same.
+#[test]
+fn moved_checkboxes_charts_and_arrays_save_where_they_went() {
+    let reopened = |app: &App| {
+        let back = App::new();
+        back.open_bytes("book.fods", &app.save_bytes(Form::Flat).unwrap())
+            .unwrap();
+        back
+    };
+    let app = checklist();
+    app.insert_rows(0, 2, 2).unwrap();
+    assert_eq!(checkboxes(&reopened(&app)), checkboxes(&app));
+    let app = charted();
+    app.delete_rows(0, 2, 2).unwrap();
+    assert_eq!(ranges(&reopened(&app)), ranges(&app));
+    let app = arrayed();
+    app.insert_rows(0, 0, 2).unwrap();
+    let back = reopened(&app);
+    back.recalc().unwrap();
+    assert_eq!(value(&back, 0, p(7, 2)), CellValue::Number(8.0));
+    assert!(
+        back.enter(0, p(5, 2), "1", RecalcMode::No).is_err(),
+        "still an array"
+    );
 }

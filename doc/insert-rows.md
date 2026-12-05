@@ -64,6 +64,26 @@ Things that span rows follow the same rule, measured the same way:
 LibreOffice keeps the column of a deleted reference (`=A#REF!`); here the whole reference is
 `#REF!`, which evaluates the same. The formulas inside the deleted rows go with them.
 
+Checkboxes, charts and array formulas, measured 2026-12-05 the same way on a file grind wrote:
+checkboxes in E2, E3, E4, E5, E9 and E10 linked to F3, F3, F5, nothing, F9 and F10, one on a second
+sheet linked to `Sheet1.F4`; a chart over A2:A7 with series B2:B7 and C2:C7 named by B1 and C1,
+one over A3:A4 and B3:B4, and one on the second sheet over A2:A7 and B2:B7; array formulas over
+C1:C4 and D1:E2, or C3:C6, C3 and C3:D3.
+
+| What | LibreOffice | This build |
+|---|---|---|
+| a checkbox | moves with its cell: inserting 2 before row 3 puts E3's in E5 | as measured |
+| a checkbox's link, on any sheet | follows the reference rule: F3 → F5, `Sheet1.F4` → `Sheet1.F6` | as measured |
+| a link into deleted rows | stays as written: deleting rows 3:4 leaves E2's link F3 and the other sheet's F4 | as measured |
+| a checkbox in deleted rows | goes when its box lies inside them; E4's 0.5 cm box reaches into row 5, so it moves to E3 | goes with its cell: a checkbox belongs to the cell it is drawn in |
+| a chart's ranges, on any sheet | follow the reference rule: A2:A7 → A2:A9, B1 → B1, A3:A4 → A5:A6 | as measured |
+| a chart range whose lines are all deleted | stays as written: A3:A4 after deleting rows 3:4; B2:B7 after deleting column B, now reading what was C | as measured |
+| a chart's place | unchanged: a chart in `table:shapes`, as grind writes every one, is placed on the page | as measured |
+| an array formula | above or left of the edit stays; below or right of it moves whole, its references following | as measured |
+| inserting lines strictly inside an array, or deleting some of its lines | refused | refused |
+| inserting lines at an array's first line | moves a one-line array; refuses one of more lines (C3:C6, rows before row 3) | moves it whole, whichever its size |
+| deleting every line of an array | it goes | as measured |
+
 ## 2. How it is built
 
 - **Two structural actions that only move**: `Action::InsertRows` shifts everything a sheet holds
@@ -80,14 +100,15 @@ LibreOffice keeps the column of a deleted reference (`=A#REF!`); here the whole 
 ## 3. In layers
 
 1. Values, formulas, formats, styles, row heights and hidden rows; references in formulas and
-   names — built. A sheet holding what a later layer moves is refused by name.
+   names — built.
 2. The filter, merges and conditional formats — built: a rule's ranges move as ranges and its
-   condition as a formula at its base, on any sheet that reads the edited one. Then checkboxes
-   and charts, each by §1; until then a sheet holding one, or read by one on another sheet, is
-   refused.
+   condition as a formula at its base, on any sheet that reads the edited one.
 3. Columns, the same way — built: `App::insert_cols`/`delete_cols`, `Action::InsertCols`/
    `RemoveCols`, and a filter's fields renumbered to stay on their columns (a deleted column's
    field goes with it).
 4. The CLI (`grind sheet insert-rows`, `delete-rows`, `insert-cols`, `delete-cols`) and every
    window — built.
-5. Checkboxes and charts: a checkbox's cell and link, a chart's ranges and anchor.
+5. Checkboxes, charts and array formulas, by the table in §1 — built. A chart whose ranges
+   change is written again from the model, as renaming a sheet writes it, so a save that would
+   drop what a file's own chart carries beyond the model (a date axis, its own number styles) is
+   refused, naming it. Patching a chart's ranges in the file's own XML is what would lift that.

@@ -674,8 +674,8 @@ impl Sheet {
     }
 
     /// `count` empty rows before row `at`: every cell, formula, format, style and row setting from
-    /// there down moves with its row. Nothing else on the sheet is told — the caller refuses a
-    /// sheet holding what this does not move ([`Sheet::moves_by_row`]).
+    /// there down moves with its row. Merges, array formulas, checkboxes and the filter are moved
+    /// by the caller's own actions.
     pub fn insert_rows(&mut self, at: u32, count: u32) {
         for column in &mut self.cols {
             column.insert_rows(at, count);
@@ -764,21 +764,6 @@ impl Sheet {
         shift_keys(&mut self.col_widths, left);
         self.hidden_cols = self.hidden_cols.iter().filter_map(|c| left(*c)).collect();
         gone
-    }
-
-    /// What [`Sheet::insert_rows`] does not move yet, named for a refusal; `None` when it moves
-    /// everything the sheet holds.
-    #[must_use]
-    pub fn moves_by_row(&self) -> Option<&'static str> {
-        if self.checkboxes.keys().next().is_some() {
-            Some("a checkbox")
-        } else if !self.charts.is_empty() {
-            Some("a chart")
-        } else if !self.matrices.by_anchor.is_empty() {
-            Some("an array formula")
-        } else {
-            None
-        }
     }
 
     /// One past the last row holding anything — a value, a formula, a date kind, a number format

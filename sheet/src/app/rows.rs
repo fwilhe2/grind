@@ -13,7 +13,7 @@ use crate::*;
 impl App {
     /// `count` empty rows before row `at` of `sheet`, everything below moved down with its row
     /// and every reference to it, on any sheet or in a name, following. One undo step, recalculated.
-    /// A sheet holding a checkbox or a chart is refused.
+    /// Refused through an array formula.
     pub fn insert_rows(&self, sheet: usize, at: u32, count: u32) -> Result<()> {
         self.insert_lines(sheet, Line::Row, at, count)
     }
@@ -37,7 +37,7 @@ impl App {
 
     fn insert_lines(&self, sheet: usize, line: Line, at: u32, count: u32) -> Result<()> {
         self.mutate(|state| {
-            let s = movable(&state.doc, sheet)?;
+            let s = movable(&state.doc, sheet, Edit::Insert { line, at, count })?;
             if count == 0 {
                 return Ok(());
             }
@@ -72,7 +72,7 @@ impl App {
 
     fn delete_lines(&self, sheet: usize, line: Line, at: u32, count: u32) -> Result<()> {
         self.mutate(|state| {
-            let s = movable(&state.doc, sheet)?;
+            let s = movable(&state.doc, sheet, Edit::Delete { line, at, count })?;
             let (used, across) = match line {
                 Line::Row => (s.used_rows(), s.used_cols()),
                 Line::Col => (s.used_cols(), s.used_rows()),
@@ -185,56 +185,29 @@ fn moved_to(pos: Pos, line: Line, index: u32) -> Pos {
     }
 }
 
-/// The sheet, when [`Sheet::insert_rows`] moves everything it holds and nothing on another sheet
-/// that is not rewritten yet — a chart or a checkbox — reads it.
-fn movable(doc: &Document, sheet: usize) -> Result<&Sheet> {
+/// The sheet, unless `edit` goes through an array formula: lines inserted after its first line,
+/// or deleted from it without all of it (`doc/insert-rows.md` §1).
+fn movable(doc: &Document, sheet: usize, edit: Edit) -> Result<&Sheet> {
     let s = doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
-    match s.moves_by_row().or_else(|| read_from_elsewhere(doc, sheet)) {
-        Some(what) => Err(Error::BadSheet(format!(
-            "rows and columns cannot be inserted or deleted yet on a sheet holding {what}"
-        ))),
-        None => Ok(s),
-    }
-}
-
-/// What on another sheet reads `sheet` and is not rewritten when its rows move.
-fn read_from_elsewhere(doc: &Document, sheet: usize) -> Option<&'static str> {
-    let edited = &doc.sheets[sheet].name;
-    let names = |own: &str, addr: &str| {
-        a1::parse_bracketed(&format!("[{addr}]")).is_ok_and(|r| {
-            r.start
-                .sheet
-                .as_deref()
-                .unwrap_or(own)
-                .eq_ignore_ascii_case(edited)
-        })
-    };
-    for (_, s) in doc.sheets.iter().enumerate().filter(|(i, _)| *i != sheet) {
-        let charted = s.charts().iter().any(|chart| {
-            chart
-                .categories
-                .iter()
-                .chain(chart.series.iter().flat_map(|series| {
-                    std::iter::once(&series.values).chain(series.label.as_ref())
-                }))
-                .any(|addr| names(&s.name, addr))
-        });
-        if charted {
-            return Some("a chart on another sheet reading it");
+    let line = edit.line();
+    let split = s.matrices().any(|(anchor, span)| {
+        let (first, last) = (along(anchor, line), along(span.end(anchor), line));
+        match edit {
+            Edit::Insert { at, .. } => first < at && at <= last,
+            Edit::Delete { at, count, .. } => {
+                let end = at.saturating_add(count);
+                at <= last && first < end && !(at <= first && last < end)
+            }
         }
-        let linked = s.checkboxes().any(|(_, checkbox)| {
-            checkbox.link.as_ref().is_some_and(|link| {
-                link.sheet
-                    .as_deref()
-                    .unwrap_or(&s.name)
-                    .eq_ignore_ascii_case(edited)
-            })
-        });
-        if linked {
-            return Some("a checkbox on another sheet linked to it");
-        }
+    });
+    if split {
+        return Err(Error::BadSheet(
+            "rows and columns cannot be inserted or deleted through an array formula: clear it \
+             first"
+                .into(),
+        ));
     }
-    None
+    Ok(s)
 }
 
 /// The edited sheet's rules after `edit`: each range moved like a range and dropped when its lines
@@ -352,12 +325,37 @@ fn moved(state: &mut State, sheet: usize, mut structural: Vec<Action>, edit: Edi
             }
         }
     }
+    let before = &state.doc;
+    let edited = before.sheets[sheet].name.clone();
+    // An array formula is taken off and put back whole where its lines went; `movable` refused an
+    // edit through one, so it either moves or is deleted with all its lines.
+    let matrices: Vec<(Pos, Span)> = before.sheets[sheet].matrices().collect();
+    for (anchor, span) in matrices {
+        if along(span.end(anchor), line) < at {
+            continue;
+        }
+        structural.insert(
+            0,
+            Action::SetMatrix {
+                sheet,
+                anchor,
+                span: None,
+            },
+        );
+        if let Some(index) = single(along(anchor, line), edit) {
+            rewrites.push(Action::SetMatrix {
+                sheet,
+                anchor: moved_to(anchor, line, index),
+                span: Some(span),
+            });
+        }
+    }
+    checkboxes_moved(before, sheet, &edited, edit, &mut structural, &mut rewrites);
     let inverse = state
         .doc
         .apply(Action::Batch(structural))
         .ok_or(Error::NoSuchSheet(sheet))?;
     let doc = &state.doc;
-    let edited = doc.sheets[sheet].name.clone();
     for (index, s) in doc.sheets.iter().enumerate() {
         for (pos, text) in s.formulas() {
             if let Some(formula) = moved_in_formula(text, Some(&s.name), &edited, edit) {
@@ -396,6 +394,32 @@ fn moved(state: &mut State, sheet: usize, mut structural: Vec<Action>, edit: Edi
             });
         }
     }
+    for (index, s) in doc.sheets.iter().enumerate() {
+        for (position, chart) in s.charts().iter().enumerate() {
+            let mut moved = chart.clone();
+            let retarget = |addr: &mut String| {
+                if let Some(new) = crate::chart::moved_range(addr, &s.name, &edited, edit) {
+                    *addr = new;
+                }
+            };
+            if let Some(categories) = moved.categories.as_mut() {
+                retarget(categories);
+            }
+            for series in &mut moved.series {
+                retarget(&mut series.values);
+                if let Some(label) = series.label.as_mut() {
+                    retarget(label);
+                }
+            }
+            if moved != *chart {
+                rewrites.push(Action::ReplaceChart {
+                    sheet: index,
+                    index: position,
+                    chart: Box::new(moved),
+                });
+            }
+        }
+    }
     for (name, expression) in &doc.names {
         if let Some(expression) = moved_in_formula(expression, None, &edited, edit) {
             rewrites.push(Action::SetName {
@@ -406,4 +430,59 @@ fn moved(state: &mut State, sheet: usize, mut structural: Vec<Action>, edit: Edi
     }
     commit_after(state, sheet, vec![inverse], rewrites, RecalcMode::Document)?;
     Ok(())
+}
+
+/// Every checkbox `edit` reaches, before the lines move: one drawn on the edited sheet at or after
+/// the edit is taken off in `structural` and put back in `rewrites` where its cell went — not at
+/// all when its cell is deleted — and a link into the edited sheet, on any sheet, follows its cell,
+/// staying as written when that cell is deleted.
+fn checkboxes_moved(
+    doc: &Document,
+    sheet: usize,
+    edited: &str,
+    edit: Edit,
+    structural: &mut Vec<Action>,
+    rewrites: &mut Vec<Action>,
+) {
+    let line = edit.line();
+    for (index, s) in doc.sheets.iter().enumerate() {
+        for (pos, checkbox) in s.checkboxes() {
+            let mut moved = checkbox.clone();
+            if let Some(link) = moved.link.as_mut()
+                && link
+                    .sheet
+                    .as_deref()
+                    .unwrap_or(&s.name)
+                    .eq_ignore_ascii_case(edited)
+                && let Some(to) = single(along(link.pos, line), edit)
+            {
+                link.pos = moved_to(link.pos, line, to);
+            }
+            let to = if index == sheet {
+                single(along(pos, line), edit).map(|to| moved_to(pos, line, to))
+            } else {
+                Some(pos)
+            };
+            if to == Some(pos) && moved == *checkbox {
+                continue;
+            }
+            if to != Some(pos) {
+                structural.insert(
+                    0,
+                    Action::SetCheckbox {
+                        sheet: index,
+                        pos,
+                        checkbox: None,
+                    },
+                );
+            }
+            if let Some(to) = to {
+                rewrites.push(Action::SetCheckbox {
+                    sheet: index,
+                    pos: to,
+                    checkbox: Some(Box::new(moved)),
+                });
+            }
+        }
+    }
 }

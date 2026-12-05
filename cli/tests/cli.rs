@@ -1632,6 +1632,11 @@ fn the_sample_script_still_builds_its_document() {
         ok(&["get", &book, "M19", "--raw"]).trim(),
         "0.848796117223352"
     );
+    // Rows and columns in and out: the checkbox went with its cell and its link with it, and the
+    // chart's range grew over two rows and lost one.
+    let rows = s(&dir.path("out/rows.fods"));
+    assert_eq!(ok(&["checkbox", &rows]).trim(), "Sheet1.E5\tlinked to F5");
+    assert!(ok(&["chart-list", &rows]).contains("Sheet1.A1:Sheet1.A4"));
     // Sorted by score, largest first, ties by name; each row's formula went with it.
     let sorted = s(&dir.path("out/sorted.fods"));
     assert_eq!(

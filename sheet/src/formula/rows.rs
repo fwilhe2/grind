@@ -89,7 +89,7 @@ pub(crate) fn moved(expr: &Expr, own: Option<&str>, edited: &str, edit: Edit) ->
 }
 
 /// One reference after `edit`; `None` when what it named is gone.
-fn moved_reference(
+pub(crate) fn moved_reference(
     r: &Reference,
     own: Option<&str>,
     edited: &str,
