@@ -57,12 +57,6 @@ pub enum Refusal {
     /// `[1]Sheet1!A1` — a reference into another workbook. Never followed: a link resolves to
     /// a path chosen by whoever sent the file.
     ExternalLink,
-    /// A space between two references — Excel's intersection operator. OpenFormula spells it `!`;
-    /// excluded by choice, as §2.3.2 leaves both reference operators out of the Small Group.
-    Intersection,
-    /// A comma between two references inside parentheses — Excel's union operator, spelled `~`
-    /// in OpenFormula and excluded for the same reason.
-    Union,
     /// Nothing this grammar recognises.
     Syntax,
     /// A name that is sheet-local where the formula stands and was dropped
@@ -81,11 +75,7 @@ impl Refusal {
             Refusal::Array => Some(Dropped::ArrayFormula),
             Refusal::StructuredReference => Some(Dropped::StructuredReference),
             Refusal::ExternalLink => Some(Dropped::ExternalLink),
-            Refusal::InlineArray
-            | Refusal::Intersection
-            | Refusal::Union
-            | Refusal::Syntax
-            | Refusal::SheetLocalName => None,
+            Refusal::InlineArray | Refusal::Syntax | Refusal::SheetLocalName => None,
         }
     }
 
@@ -96,8 +86,6 @@ impl Refusal {
             Refusal::InlineArray => "inline array",
             Refusal::StructuredReference => "structured reference",
             Refusal::ExternalLink => "external link",
-            Refusal::Intersection => "intersection operator",
-            Refusal::Union => "union operator",
             Refusal::Syntax => "unreadable expression",
             Refusal::SheetLocalName => "sheet-local name",
         }
@@ -148,6 +136,8 @@ const PREFIX_BP: u8 = 70;
 /// `H2:INDIRECT(ADDRESS(ROW()-1,COLUMN()))` — which [`Parser::reference`] cannot take whole. ODF
 /// holds it (§5.8) and the core reads it back.
 const RANGE_BP: u8 = 100;
+/// A space between two references, Excel's intersection: OpenFormula's `!`.
+const INTERSECT_BP: u8 = 90;
 
 struct Parser<'a> {
     src: &'a [char],
@@ -224,16 +214,18 @@ impl Parser<'_> {
     fn expr(&mut self, min_bp: u8) -> Result<(Expr, usize), Refusal> {
         let (mut lhs, mut depth) = self.prefix()?;
         loop {
+            let before = self.at;
             let spaced = self.space();
-            let Some((op, bp, len)) = self.peek_infix() else {
+            let (op, bp, len) = match self.peek_infix() {
+                Some(infix) => infix,
                 // Whitespace, and then something that starts an operand: the two are one
                 // expression, which means this space *is* the intersection operator.
-                if spaced && self.starts_operand() {
-                    return Err(Refusal::Intersection);
-                }
-                break;
+                None if spaced && self.starts_operand() => (Op::Intersect, INTERSECT_BP, 0),
+                None => break,
             };
             if bp < min_bp {
+                // The space is an operator the caller may bind; it is not layout to skip.
+                self.at = before;
                 break;
             }
             if depth >= MAX_DEPTH {
@@ -321,17 +313,28 @@ impl Parser<'_> {
             '#' => Ok((self.error_literal()?, 1)),
             '(' => {
                 self.at += 1;
-                let (inner, depth) = self.nested(|p| p.expr(0))?;
+                let (mut inner, mut depth) = self.nested(|p| p.expr(0))?;
                 self.space();
                 // `(A1:A2,C1:C2)` — a comma here is not an argument separator, so it is the
-                // union operator wearing the only disguise it has.
-                if self.peek() == Some(',') {
-                    return Err(Refusal::Union);
+                // union operator wearing the only disguise it has: OpenFormula's `~`, which the
+                // writer brackets where precedence needs it.
+                let union = self.peek() == Some(',');
+                while self.eat(',') {
+                    let (next, right) = self.nested(|p| p.expr(0))?;
+                    if depth.max(right) >= MAX_DEPTH {
+                        return Err(Refusal::Syntax);
+                    }
+                    inner = Expr::Binary(Op::Union, Box::new(inner), Box::new(next));
+                    depth = depth.max(right) + 1;
+                    self.space();
                 }
-                if self.eat(')') {
-                    Ok((Expr::Paren(Box::new(inner)), depth + 1))
+                if !self.eat(')') {
+                    return Err(Refusal::Syntax);
+                }
+                if union {
+                    Ok((inner, depth))
                 } else {
-                    Err(Refusal::Syntax)
+                    Ok((Expr::Paren(Box::new(inner)), depth + 1))
                 }
             }
             c if c.is_ascii_digit()
@@ -1000,6 +1003,14 @@ mod tests {
         assert_eq!(odf("A1>=A2"), "[.A1]>=[.A2]");
         assert_eq!(odf("A1<A2"), "[.A1]<[.A2]");
         assert_eq!(odf("A1>A2"), "[.A1]>[.A2]");
+        assert_eq!(odf("SUM(A1:C2 B1:B3)"), "SUM([.A1:.C2]![.B1:.B3])");
+        assert_eq!(odf("SUM((A1:A2,C1:C2))"), "SUM([.A1:.A2]~[.C1:.C2])");
+        assert_eq!(odf("AREAS((A1,B1,C1))"), "AREAS([.A1]~[.B1]~[.C1])");
+        // Range, then intersection, then union, as in OpenFormula; brackets where they differ.
+        assert_eq!(odf("SUM((A1,B1 C1:C2))"), "SUM([.A1]~[.B1]![.C1:.C2])");
+        assert_eq!(odf("SUM(A1:B2 B2 )"), "SUM([.A1:.B2]![.B2])");
+        assert_eq!(odf("SUM((A1,B1):C3)"), "SUM(([.A1]~[.B1]):[.C3])");
+        assert_eq!(odf("(A1,B1) C1"), "([.A1]~[.B1])![.C1]");
     }
 
     #[test]
@@ -1095,8 +1106,6 @@ mod tests {
         assert_eq!(refused("[1]Sheet1!$A$1"), Refusal::ExternalLink);
         assert_eq!(refused("SUM([1]Sheet1!$A$1:$A$3)"), Refusal::ExternalLink);
         assert_eq!(refused("[1]!ExternalName"), Refusal::ExternalLink);
-        assert_eq!(refused("SUM(A1:C2 B1:B3)"), Refusal::Intersection);
-        assert_eq!(refused("SUM((A1:A2,C1:C2))"), Refusal::Union);
         assert_eq!(refused(""), Refusal::Syntax);
         assert_eq!(refused("A1+"), Refusal::Syntax);
         assert_eq!(refused("SUM(A1"), Refusal::Syntax);
@@ -1136,8 +1145,6 @@ mod tests {
             Some(Dropped::StructuredReference)
         );
         assert_eq!(Refusal::ExternalLink.dropped(), Some(Dropped::ExternalLink));
-        assert_eq!(Refusal::Intersection.dropped(), None);
-        assert_eq!(Refusal::Union.dropped(), None);
         assert_eq!(Refusal::InlineArray.dropped(), None);
         assert_eq!(Refusal::Syntax.dropped(), None);
     }

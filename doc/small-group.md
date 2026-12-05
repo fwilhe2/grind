@@ -420,6 +420,13 @@ by that evidence. It recommends nothing on its own; an entry here still needs it
   Measured in `doc/ods-format.md` §4.6; where the oracle and the spec part, as on `FREQUENCY`'s
   empty bins, the spec wins. Decided 2026-12-05.
 
+- `AREAS` — §6.13.2
+
+  **Evidence:** the reference list `~` (§6.4.13), which §2.3.2 G leaves out of the Small Group,
+  is OpenFormula's spelling of Excel's `(A1:A3,C1:C3)` and of a named range made of several
+  blocks; `AREAS` is the one function that asks about a list rather than reading through it.
+  Measured in `doc/ods-format.md` §4.7. Decided 2026-12-05.
+
 - `RAND` — §6.16.50
 - `RANDBETWEEN` — §6.16.51
 

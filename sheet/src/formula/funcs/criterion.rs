@@ -84,8 +84,20 @@ impl Tally {
 /// cells of column C.
 pub fn conditional(args: &mut Args, mode: Mode) -> Result<Value, FormulaError> {
     args.arity(if mode == Mode::Count { 2..=2 } else { 2..=3 })?;
-    // "Does not accept constant values as the reference parameter" (§6.13.9 Constraints).
-    let range = args.area(0).ok_or(FormulaError::Value)?;
+    // "Does not accept constant values as the reference parameter" (§6.13.9 Constraints). A
+    // reference list is a range of each of its areas, with nothing summed in place of its cells:
+    // the oracle refuses one with a summed range, or holding a reference across sheets.
+    let ranges = match args.operand(0) {
+        Operand::Area(area) => vec![area],
+        Operand::List(list) if args.len() == 2 => list
+            .into_iter()
+            .map(|reference| match reference {
+                Operand::Area(area) => Ok(area),
+                _ => Err(FormulaError::Value),
+            })
+            .collect::<Result<_, _>>()?,
+        _ => return Err(FormulaError::Value),
+    };
     let criterion = criterion_at(args, 1);
     let values = if args.len() > 2 {
         Some(args.area(2).ok_or(FormulaError::Value)?)
@@ -94,13 +106,26 @@ pub fn conditional(args: &mut Args, mode: Mode) -> Result<Value, FormulaError> {
     };
 
     let mut tally = Tally::default();
+    for range in ranges {
+        tally_range(args, &range, &criterion, values.as_ref(), &mut tally)?;
+    }
+    tally.finish(mode)
+}
+
+fn tally_range(
+    args: &mut Args,
+    range: &super::super::eval::Area,
+    criterion: &Criterion,
+    values: Option<&super::super::eval::Area>,
+    tally: &mut Tally,
+) -> Result<(), FormulaError> {
     for (r, row) in range.rows.clone().enumerate() {
         for (c, col) in range.cols.clone().enumerate() {
             let cell = args.value_at(Address::new(range.sheet, Pos::new(row, col)));
             if !criterion.matches(&cell) {
                 continue;
             }
-            let value = match &values {
+            let value = match values {
                 None => cell,
                 Some(area) => args.value_at(Address::new(
                     area.sheet,
@@ -110,7 +135,7 @@ pub fn conditional(args: &mut Args, mode: Mode) -> Result<Value, FormulaError> {
             tally.take(value)?;
         }
     }
-    tally.finish(mode)
+    Ok(())
 }
 
 /// The `i`th argument read as a criterion. A blank criterion cell means 0 (§4.11.8), while the
@@ -123,7 +148,7 @@ fn criterion_at(args: &mut Args, i: usize) -> Criterion {
         },
         Operand::Value(value) => Criterion::new(value),
         Operand::Array(matrix) => Criterion::new(matrix.get(0, 0)),
-        Operand::Cuboid(_) => Criterion::new(Value::Error(FormulaError::Value)),
+        Operand::Cuboid(_) | Operand::List(_) => Criterion::new(Value::Error(FormulaError::Value)),
     }
 }
 

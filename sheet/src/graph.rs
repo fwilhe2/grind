@@ -250,7 +250,7 @@ fn area_of(
     depth: usize,
 ) -> Option<Vec<Area>> {
     match expr {
-        Expr::Ref(reference) => Some(layers(engine.reference(reference, at)?)),
+        Expr::Ref(reference) => engine.reference(reference, at)?.layers(),
         Expr::Paren(inner) => area_of(doc, engine, inner, at, depth),
         Expr::Name(name) if depth < MAX_NAME_DEPTH => {
             let expression = doc.name(name)?.to_owned();
@@ -265,29 +265,26 @@ fn area_of(
                     .reduce(|a, b| match bounding(&a, &b) {
                         Operand::Area(area) => cuboid_of(area),
                         Operand::Cuboid(cuboid) => cuboid,
-                        Operand::Value(_) | Operand::Array(_) => a,
+                        Operand::Value(_) | Operand::Array(_) | Operand::List(_) => a,
                     })
             };
-            Some(layers(bounding(&ends(lhs)?, &ends(rhs)?)))
+            bounding(&ends(lhs)?, &ends(rhs)?).layers()
         }
         Expr::Binary(Op::Intersect, lhs, rhs) => {
             let a = area_of(doc, engine, lhs, at, depth)?;
             let b = area_of(doc, engine, rhs, at, depth)?;
-            let ([a], [b]) = (a.as_slice(), b.as_slice()) else {
-                return None;
-            };
-            intersect(a, b).map(|area| vec![area])
+            let both: Vec<Area> = a
+                .iter()
+                .flat_map(|a| b.iter().filter_map(|b| intersect(a, b)))
+                .collect();
+            (!both.is_empty()).then_some(both)
+        }
+        Expr::Binary(Op::Union, lhs, rhs) => {
+            let mut areas = area_of(doc, engine, lhs, at, depth)?;
+            areas.extend(area_of(doc, engine, rhs, at, depth)?);
+            Some(areas)
         }
         _ => None,
-    }
-}
-
-/// An operand's areas, one per sheet; none for a value.
-fn layers(operand: Operand) -> Vec<Area> {
-    match operand {
-        Operand::Area(area) => vec![area],
-        Operand::Cuboid(cuboid) => cuboid.layers().collect(),
-        Operand::Value(_) | Operand::Array(_) => Vec::new(),
     }
 }
 

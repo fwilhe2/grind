@@ -93,6 +93,34 @@ pub enum Operand {
     Cuboid(Cuboid),
     /// What an expression came to in array mode (§3.3 2.2), more than one value.
     Array(std::rc::Rc<super::array::Matrix>),
+    /// §4.9 a reference list, what `~` makes: two or more areas and cuboids, in order, a cell
+    /// that two of them share counted in each.
+    List(Vec<Operand>),
+}
+
+impl Operand {
+    /// The references this operand is, in order — itself for one, its elements for a list, and
+    /// `None` for anything that is not a reference.
+    fn references(self) -> Option<Vec<Operand>> {
+        match self {
+            Operand::Area(_) | Operand::Cuboid(_) => Some(vec![self]),
+            Operand::List(list) => Some(list),
+            Operand::Value(_) | Operand::Array(_) => None,
+        }
+    }
+
+    /// The areas a reference covers, one per sheet of a cuboid and one per element of a list, in
+    /// order; `None` when it is not a reference.
+    pub(crate) fn layers(&self) -> Option<Vec<Area>> {
+        match self {
+            Operand::Area(area) => Some(vec![area.clone()]),
+            Operand::Cuboid(cuboid) => Some(cuboid.layers().collect()),
+            Operand::List(list) => {
+                Some(list.iter().filter_map(Operand::layers).flatten().collect())
+            }
+            Operand::Value(_) | Operand::Array(_) => None,
+        }
+    }
 }
 
 impl From<Value> for Operand {
@@ -414,8 +442,23 @@ impl<'a> Engine<'a> {
         if args.is_empty() || args.len() > 4 {
             return FormulaError::Value.into();
         }
-        let source = match self.operand(&args[0], at) {
-            Operand::Area(source) => source,
+        let (source, many) = match self.operand(&args[0], at) {
+            Operand::Area(source) => (source, false),
+            // §6.14.6 `AreaNumber` picks one of a list's references, the first when omitted.
+            Operand::List(list) => {
+                let picked = match args.get(3) {
+                    None | Some(Expr::Empty) => Ok(1.0),
+                    Some(arg) => self.value_of(arg, at).to_number().map(f64::trunc),
+                };
+                match picked {
+                    Ok(n) if n < 1.0 => return FormulaError::Value.into(),
+                    Ok(n) => match list.into_iter().nth(n as usize - 1) {
+                        Some(Operand::Area(area)) => (area, true),
+                        _ => return FormulaError::Ref.into(),
+                    },
+                    Err(error) => return error.into(),
+                }
+            }
             // The oracle's answer for a reference across sheets: no one area to pick from.
             Operand::Cuboid(_) => return FormulaError::Ref.into(),
             Operand::Array(_) => {
@@ -429,7 +472,7 @@ impl<'a> Engine<'a> {
         };
         let picked = (|| {
             let (row, col, area) = (number(1)?, number(2)?, number(3)?);
-            if row < 0 || col < 0 || area > 1 {
+            if row < 0 || col < 0 || (area > 1 && !many) {
                 return Err(FormulaError::Value);
             }
             let axis = |index: i64, range: Range<u32>| match index {
@@ -550,36 +593,24 @@ impl<'a> Engine<'a> {
         // The reference operators work on references, so they take their operands before
         // anything is converted to a scalar.
         match op {
-            Op::Range => {
-                let (a, b) = match (self.operand(lhs, at), self.operand(rhs, at)) {
-                    (Operand::Area(a), Operand::Area(b)) => (cuboid_of(a), cuboid_of(b)),
-                    (Operand::Area(a), Operand::Cuboid(b)) => (cuboid_of(a), b),
-                    (Operand::Cuboid(a), Operand::Area(b)) => (a, cuboid_of(b)),
-                    (Operand::Cuboid(a), Operand::Cuboid(b)) => (a, b),
-                    // An end that failed says why.
+            Op::Range | Op::Intersect | Op::Union => {
+                let (left, right) = match (self.operand(lhs, at), self.operand(rhs, at)) {
+                    // An operand that failed says why.
                     (Operand::Value(Value::Error(e)), _) | (_, Operand::Value(Value::Error(e))) => {
                         return e.into();
                     }
-                    _ => return FormulaError::Value.into(),
+                    (left, right) => match (left.references(), right.references()) {
+                        (Some(left), Some(right)) => (left, right),
+                        _ => return FormulaError::Value.into(),
+                    },
                 };
-                // §6.4.11: the smallest cuboid containing both, one sheet's rectangle or more.
-                bounding(&a, &b)
-            }
-            Op::Intersect => {
-                let (Operand::Area(a), Operand::Area(b)) =
-                    (self.operand(lhs, at), self.operand(rhs, at))
-                else {
-                    return FormulaError::Value.into();
-                };
-                match intersect(&a, &b) {
-                    // §6.4.12: no cells in common is an Error, and §5.12 names it.
-                    None => FormulaError::Null.into(),
-                    Some(area) => Operand::Area(area),
+                match op {
+                    Op::Range => range(left.into_iter().chain(right)),
+                    Op::Intersect => intersection(&left, &right),
+                    // §6.4.13: the left references, then the right ones.
+                    _ => Operand::List(left.into_iter().chain(right).collect()),
                 }
             }
-            // §2.3.2 G leaves reference union out of the Small Group, and a ReferenceList
-            // is the one value shape nothing else here can hold.
-            Op::Union => FormulaError::Value.into(),
             _ => {
                 let (left, right) = (self.operand(lhs, at), self.operand(rhs, at));
                 if matches!(left, Operand::Array(_)) || matches!(right, Operand::Array(_)) {
@@ -604,7 +635,7 @@ impl<'a> Engine<'a> {
     pub fn scalar(&mut self, operand: Operand, at: Address) -> Value {
         match operand {
             Operand::Value(v) => v,
-            Operand::Cuboid(_) => Value::Error(FormulaError::Value),
+            Operand::Cuboid(_) | Operand::List(_) => Value::Error(FormulaError::Value),
             Operand::Array(matrix) => matrix.get(0, 0),
             Operand::Area(area) => {
                 if let Some(cell) = area.single() {
@@ -746,6 +777,43 @@ pub(crate) fn cuboid_of(area: Area) -> Cuboid {
         sheets: area.sheet..=area.sheet,
         rows: area.rows,
         cols: area.cols,
+    }
+}
+
+/// §6.4.11: the smallest cuboid containing every reference, each element of a list included.
+fn range(references: impl Iterator<Item = Operand>) -> Operand {
+    let cuboid = |operand: Operand| match operand {
+        Operand::Area(area) => Some(cuboid_of(area)),
+        Operand::Cuboid(cuboid) => Some(cuboid),
+        _ => None,
+    };
+    let mut cuboids = references.filter_map(cuboid);
+    let Some(first) = cuboids.next() else {
+        return FormulaError::Value.into();
+    };
+    cuboids.fold(bounding(&first, &first), |sum, next| match sum {
+        Operand::Area(area) => bounding(&cuboid_of(area), &next),
+        Operand::Cuboid(sum) => bounding(&sum, &next),
+        other => other,
+    })
+}
+
+/// §6.4.12: each left reference intersected with each right one, those with no cell in common
+/// left out; none left is `#NULL!`. A reference across sheets has no one intersection.
+fn intersection(left: &[Operand], right: &[Operand]) -> Operand {
+    let mut list = Vec::new();
+    for a in left {
+        for b in right {
+            let (Operand::Area(a), Operand::Area(b)) = (a, b) else {
+                return FormulaError::Value.into();
+            };
+            list.extend(intersect(a, b).map(Operand::Area));
+        }
+    }
+    match list.len() {
+        0 => FormulaError::Null.into(),
+        1 => list.remove(0),
+        _ => Operand::List(list),
     }
 }
 
@@ -1136,7 +1204,7 @@ mod tests {
             .operand(&parse(formula).unwrap(), at)
         {
             Operand::Area(a) => Some((a.rows, a.cols)),
-            Operand::Value(_) | Operand::Cuboid(_) | Operand::Array(_) => None,
+            _ => None,
         };
         let mut engine = engine;
         // §6.4.11: the smallest rectangle containing both ends.

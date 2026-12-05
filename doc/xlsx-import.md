@@ -238,10 +238,10 @@ pub enum Dropped {
 }
 
 // X2's, and a different question: `Dropped` is what the *model* cannot express, this is what
-// the *translator* would not carry. Three of these are also a `Dropped` kind; the other four
-// are expressions ODF could hold and §2.3.2 leaves out.
+// the *translator* would not carry. Three of these are also a `Dropped` kind; the others are
+// expressions ODF could hold, or nothing readable.
 pub enum Refusal {
-    Array, InlineArray, StructuredReference, ExternalLink, Intersection, Union, Syntax,
+    Array, InlineArray, StructuredReference, ExternalLink, Syntax,
 }
 ```
 
@@ -493,7 +493,7 @@ translated formula is one our own parser could have produced, or it is not trans
 | `{1,2;3,4}`, `{TRUE,"a",-1}` | `{1;2\|3;4}`, `{TRUE;"a";-1}` | inline array (§5.13, `doc/ods-format.md` §4.5): both separators change, a logical value stays bare as the oracle writes it inside an array; an element that is no number, string or logical value → `Refusal::InlineArray`, a lost formula. *Amended 2026-12-05*: refused whole until then |
 | `Table1[Column]`, `Table1[[#This Row],[Col]]`, `[#Headers]`/`[#Data]`/`[#Totals]`/`[#All]`, `[Col1]:[Col2]` | the A1 range the table part (`xl/tables/tableN.xml`, found by relationship from the sheet) says it is — column and row item resolved, absolute except `[#This Row]`'s row (`tables.rs`) | a table, column or row item the file does not have, `[#This Row]` from outside the table's data rows, and non-contiguous row items stay `Dropped::StructuredReference`. The table is not kept: the range is as true as the file's geometry was when read |
 | `[1]Sheet1!A1` | — | external workbook → `Dropped::ExternalLink` |
-| ` ` (space) intersection, `,` union | `!`, `~` | out of the Small Group → dropped |
+| ` ` (space) intersection, `,` union inside parentheses | `!`, `~` (`doc/ods-format.md` §4.7) | — |
 
 **Shared formulas.** `<f t="shared" ref="B2:B10" si="0">A2*2</f>` defines a group; the other
 cells carry `<f t="shared" si="0"/>` and mean *the same formula with its relative references
@@ -632,58 +632,64 @@ and counted.
 ### 6. The document level (X5) — **built**
 
 - **Defined names.** `<definedName name="X">Sheet1!$A$1:$B$2</definedName>` → `Document.names`,
-  translated by `formula.rs` like any cell's formula and stored the way `odf/read.rs` stores
-  one — lower-case key, OpenFormula text. A name the core's lexer would not read as one
-  identifier, or whose expression will not translate (a union, `A1:A2,B4:B5`, the commonest),
-  is lost and listed in `Report::names_lost` by class. A name with a `localSheetId` that is the
-  **only** definition of its name is carried like a global one — `odf/read.rs` flattens ODF's
-  own sheet-local names into the same one map, and with one definition there is nothing to
-  pick between. One that **collides** (two sheets' `Rate`, or a local `Rate` beside a global
-  one) is dropped and counted, and **a formula on its sheet naming it is refused**
-  (`Refusal::SheetLocalName`) rather than pointed at nothing, or at the other `Rate`. `_xlnm.Print_Area`, `_xlnm._FilterDatabase` and
-  the rest are Excel's own bookkeeping, and are skipped rather than arriving as the author's.
-- **Sheets.** Order carries; `state="hidden"` and `"veryHidden"` both import as a hidden sheet
-  (`Sheet::hidden`, written as `table:display="false"`), since ODF has one kind of hidden. A name LibreOffice would not keep — `[ ] * ? : / \`, or an apostrophe at either
-  end — is renamed, each offending character to `_`, every formula and name following it
-  through the core's `formula::rename`, and listed in `Report::renamed`. Not because this model
-  cannot address one (`['Has/Slash'.A1]` evaluates) but because the pinned oracle **drops such
-  a sheet, cells and all**, and a document this import writes has to survive that round trip.
-- **Merged cells.** `<mergeCell ref="B2:D4"/>` → the model's merge over that range (carried
-  since 2026-10-04; until then they were counted and dropped, and a centred heading over three
-  columns drew centred in one). Nothing moves: Excel keeps the value top-left, and so does the
-  model's merge. The covered cells keep whatever style they were given, since that is where a
-  merged area's right and bottom borders live. A one-cell `ref` is no merge and is neither
-  carried nor counted. A `ref` that is not a range, or one overlapping a merge already read,
-  is counted as `MergedCells` (`doc/xlsx-format.md` §4.10). `xlsx/tests/checklist.rs` is the
-  shape of the file that found it.
-- **Checkboxes.** Excel's form-control checkboxes → the model's `Checkbox`, read from the
-  sheet's legacy VML drawing (the only copy outside an `x14` choice; `doc/xlsx-format.md`
-  §4.11): the cell its middle is over, the cell its `FmlaLink` names, its caption, and its own
-  state when it is linked to nothing. The DrawingML part that holds only the controls' twins is
-  not counted as a lost drawing. Any other form control, or a second checkbox drawn over a cell
-  that already has one, is counted as `FormControl`.
-- **Autofilters.** `<autoFilter ref="A1:C9"/>` → `Filter::new`, carried. A `<filterColumn>`
-  holding `<filters>` — the dropdown's checkboxes — is the model's own vocabulary, a set of
-  displayed values, and is carried too. Every other criterion (a custom comparison, top ten, a
-  date band, a colour) is counted as `Appearance::FilterCriterion` and left out. Excel marks
-  each filtered row `hidden="1"`; a row the carried filter hides is left to the filter, and a
-  row it does not account for stays hidden by hand, so the sheet shows what Excel showed.
-- **Conditional formats** are the model's one rule type (`doc/conditional-format.md`, since
-  2026-10-05; `xlsx/src/rules.rs`, `doc/xlsx-format.md` §4.12): every `<cfRule>` that carries a
-  formula — `expression`, `containsText`, `containsBlanks`, `timePeriod` and the rest — is that
-  formula, translated like a cell's, and `cellIs` is written as a comparison of the cell; each
-  draws its `dxf` as a partial style, in `priority` order. A colour scale, a data bar, an icon
-  set, top-N, above-average, duplicate and unique values, and a rule whose formula or `dxf` the
-  model cannot carry, are counted as `Dropped::ConditionalFormat`; a `dxf`'s number format is
+  translated by `formula.rs` like any cell's formula and stored the way `odf/read.rs` stores one —
+  lower-case key, OpenFormula text. A name the core's lexer would not read as one identifier, or
+  whose expression will not translate, is lost and listed in `Report::names_lost` by class. A name
+  with a `localSheetId` that is the **only** definition of its name is carried like a global one —
+  `odf/read.rs` flattens ODF's own sheet-local names into the same one map, and with one
+  definition there is nothing to pick between. One that **collides** (two sheets' `Rate`, or a
+  local `Rate` beside a global one) is dropped and counted, and **a formula on its sheet naming it
+  is refused** (`Refusal::SheetLocalName`) rather than pointed at nothing, or at the other `Rate`.
+  `_xlnm.Print_Area`, `_xlnm._FilterDatabase` and the rest are Excel's own bookkeeping, and are
+  skipped rather than arriving as the author's.
+- **Sheets.** Order carries; `state="hidden"` and
+  `"veryHidden"` both import as a hidden sheet (`Sheet::hidden`, written as
+  `table:display="false"`), since ODF has one kind of hidden. A name LibreOffice would not keep —
+  `[ ] * ? : / \`, or an apostrophe at either end — is renamed, each offending character to `_`,
+  every formula and name following it through the core's `formula::rename`, and listed in
+  `Report::renamed`. Not because this model cannot address one (`['Has/Slash'.A1]` evaluates) but
+  because the pinned oracle **drops such a sheet, cells and all**, and a document this import
+  writes has to survive that round trip.
+- **Merged cells.** `<mergeCell ref="B2:D4"/>` → the
+  model's merge over that range (carried since 2026-10-04; until then they were counted and
+  dropped, and a centred heading over three columns drew centred in one). Nothing moves: Excel
+  keeps the value top-left, and so does the model's merge. The covered cells keep whatever style
+  they were given, since that is where a merged area's right and bottom borders live. A one-cell
+  `ref` is no merge and is neither carried nor counted. A `ref` that is not a range, or one
+  overlapping a merge already read, is counted as `MergedCells` (`doc/xlsx-format.md` §4.10).
+  `xlsx/tests/checklist.rs` is the shape of the file that found it.
+- **Checkboxes.** Excel's
+  form-control checkboxes → the model's `Checkbox`, read from the sheet's legacy VML drawing (the
+  only copy outside an `x14` choice; `doc/xlsx-format.md` §4.11): the cell its middle is over, the
+  cell its `FmlaLink` names, its caption, and its own state when it is linked to nothing. The
+  DrawingML part that holds only the controls' twins is not counted as a lost drawing. Any other
+  form control, or a second checkbox drawn over a cell that already has one, is counted as
+  `FormControl`.
+- **Autofilters.** `<autoFilter ref="A1:C9"/>` → `Filter::new`, carried. A
+  `<filterColumn>` holding `<filters>` — the dropdown's checkboxes — is the model's own
+  vocabulary, a set of displayed values, and is carried too. Every other criterion (a custom
+  comparison, top ten, a date band, a colour) is counted as `Appearance::FilterCriterion` and left
+  out. Excel marks each filtered row `hidden="1"`; a row the carried filter hides is left to the
+  filter, and a row it does not account for stays hidden by hand, so the sheet shows what Excel
+  showed.
+- **Conditional formats** are the model's one rule type (`doc/conditional-format.md`,
+  since 2026-10-05; `xlsx/src/rules.rs`, `doc/xlsx-format.md` §4.12): every `<cfRule>` that
+  carries a formula — `expression`, `containsText`, `containsBlanks`, `timePeriod` and the rest —
+  is that formula, translated like a cell's, and `cellIs` is written as a comparison of the cell;
+  each draws its `dxf` as a partial style, in `priority` order. A colour scale, a data bar, an
+  icon set, top-N, above-average, duplicate and unique values, and a rule whose formula or `dxf`
+  the model cannot carry, are counted as `Dropped::ConditionalFormat`; a `dxf`'s number format is
   `Appearance::RuleFormat`.
-- **Everything else** — charts the model cannot hold, drawings of pictures and shapes, pivot
-  tables, comments, data validation, protection — is counted by kind and dropped, found by
-  relationship from the worksheet part (`xlsx/src/parts.rs`, `xlsx/src/drawing.rs`) or by
-  element in it: one per drawing part, per chart, per `<comment>`, per `<cfRule>` not carried, per `<dataValidation>`, per pivot table, per sheet or
-  workbook that is **actually** locked (an empty `<workbookProtection/>`, which LibreOffice's
-  own `.xlsx` writes, locks nothing).
-- **`--strict`.** `grind sheet import --strict` fails when `Report::lossless` is false, writes
-  nothing, and prints the report anyway, so a pipeline hears *that* and a person reads *what*.
+- **Everything else** — charts the model cannot hold, drawings of
+  pictures and shapes, pivot tables, comments, data validation, protection — is counted by kind
+  and dropped, found by relationship from the worksheet part (`xlsx/src/parts.rs`,
+  `xlsx/src/drawing.rs`) or by element in it: one per drawing part, per chart, per `<comment>`,
+  per `<cfRule>` not carried, per `<dataValidation>`, per pivot table, per sheet or workbook that
+  is **actually** locked (an empty `<workbookProtection/>`, which LibreOffice's own `.xlsx`
+  writes, locks nothing).
+- **`--strict`.** `grind sheet import --strict` fails when
+  `Report::lossless` is false, writes nothing, and prints the report anyway, so a pipeline hears
+  *that* and a person reads *what*.
 
 ---
 

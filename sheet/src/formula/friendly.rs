@@ -186,6 +186,7 @@ static ALIASES: &[(&str, &str)] = &[
     ("ACOS", "Arc Cosine"),
     ("ADDRESS", "Address"),
     ("AND", "And"),
+    ("AREAS", "Area Count"),
     ("ASIN", "Arc Sine"),
     ("ATAN", "Arc Tangent"),
     ("ATAN2", "Arc Tangent (2 Argument)"),

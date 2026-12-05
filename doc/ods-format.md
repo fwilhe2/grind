@@ -581,7 +581,7 @@ holding numbers, text and empty cells in `A1:B2`:
 | renaming an end sheet | the formula names the new name | — | as measured |
 | inserting rows on any one sheet | the reference does not move | — | as measured |
 | deleting an end sheet | the range narrows to the next sheet inward, `[$Jan.A1:$Feb.A1]` without `Jan` to `[$Feb.A1:$Feb.A1]`, the ends put in order; a reference to the deleted sheet alone becomes `#REF!` | — | as measured, the ends kept in the order written, and one sheet left spelled `[$Feb.A1:.A1]`; a reference to the deleted sheet alone is left naming it, so undo or a sheet of that name mends it, and it recalculates to `#REF!` |
-| `~` between two cuboids | the union | §6.4.13 | not built, for any reference |
+| `~` between two cuboids, or a cuboid and an area | the list of both (§4.7) | §6.4.13 | as measured |
 
 ### 4.4 Array formulas — `MEASURED` (2026-12-05, LibreOffice 26.8)
 
@@ -672,6 +672,34 @@ span), its top-left element where one value is. `MDETERM` returns a number. Meas
 | `FREQUENCY([.E1:.E6];[.J1:.J2])` with no bins; `FREQUENCY([.J1:.J2];…)` with no data | `#VALUE!`; `#VALUE!` | the spec: one count of every value; every count 0 |
 | `FREQUENCY` with the bins a two by two range, a row `{2;5}`, or `3` | five places, three, two — the bins read row by row | as measured; §6.18.29's "Bins shall be a column vector" is not enforced, as the oracle does not |
 | text in either argument; an error | skipped; `Err:539` | skipped; the error |
+
+### 4.7 Reference lists, `~` — `MEASURED` (2026-12-05, LibreOffice 26.8)
+
+§6.4.13's `~` makes a reference list (§4.9): its left references, then its right ones, a cell two
+of them share counted in each. A list goes "where passing one reference results in an identical
+computation as an arbitrary sequence of references" (§4.9). Measured through UNO's `setFormula`
+and a flat save, with A1:A4 = 1, 2, 3, `x`, B1:B6 = 10–60, C1:C3 = 5, 6, 7, `T.A1:A2` = 100, 200 and
+`Jan`, `Feb`, `Mar` with 1, 10, 100 in A1; the stored form is `[.A1:.A3]~[.B1:.B2]`, no
+parentheses added:
+
+| Formula | LibreOffice | The spec | This build |
+|---|---|---|---|
+| `SUM([.A1:.A3]~[.B1:.B2])`, `SUM([.A1:.A3]~[.A2:.A3])`, `SUM([.A1:.B2]~[.A1:.B2])` | 36, 11, 66 — shared cells twice | §6.4.13: "duplicate references to cells are not removed" | as measured |
+| `COUNT`, `COUNTA`, `COUNTBLANK`, `AVERAGE`, `MAX`, `MIN`, `PRODUCT`, `SUMSQ`, `STDEV`, `MEDIAN`, `LARGE`, `SUBTOTAL`, `AGGREGATE`, `AND` over a list | each reference in order, as one sequence | §6.3.8 NumberSequenceList | as measured |
+| `SUM([.A1]~[$Jan.A1:$Mar.A1])`, `SUM([.A1]~[$T.A1:.A2])` | 112, 301 | §4.9 | as measured |
+| `COUNTIF([.A1:.A3]~[.B1:.B2];">1")`, `SUMIF(…)`, `AVERAGEIF(…)` | 4, 35, 8.75 | §6.13.9, §6.16.62: `ReferenceList R` | as measured |
+| `SUMIF` over a list with a summed range; `COUNTIF` over a list holding a cuboid; `COUNTIFS` over one | `Err:504`, `Err:504`, `Err:502` | silent; §6.13.10 takes a Reference | `#VALUE!` |
+| `AREAS([.A1]~[.B1:.B2])`, `AREAS([.A1]~[.B1]~[.A1])`, `AREAS([$Jan.A1:$Mar.A1])`, `AREAS([.A1])`, `AREAS(1)` | 2, 3, 1, 1, `Err:504` | §6.13.2 | 2, 3, 1, 1, `#VALUE!` |
+| `INDEX([.A1:.A3]~[.B1:.B2];2;1;2)`, omitted `AreaNumber`, `SUM(INDEX(…;0;1;2))` | 20, 2, 30 | §6.14.6 | as measured |
+| `INDEX(…;1;1;3)` past the list; `INDEX(…;1;1;0)`; an area that is a cuboid | `#REF!`; `Err:502`; `#REF!` | `1 ≤ AreaNumber ≤` the references | `#REF!`; `#VALUE!`; `#REF!` |
+| `ISREF([.A1]~[.B1])` | TRUE | §6.13.24: TRUE for a ReferenceList | as measured |
+| `ISERROR([.A1]~[.B1])` | FALSE | `Scalar X`, and a list converts to no scalar | TRUE: the conversion's #VALUE! is an error |
+| `=[.A1]~[.B1]`, `([.A1]~[.B1])+1`, `N(…)`, `ROWS`, `COLUMNS`, `ROW`, `SHEET`, `SHEETS`, `VLOOKUP`, `MATCH` over a list | `#VALUE!` or `Err:504` | a ReferenceList only where a sequence is | `#VALUE!` |
+| `SUMPRODUCT([.A1:.A3]~[.B1:.B3])` | 140, each reference an array multiplied with the next | `ForceArray Array`: a list is none | `#VALUE!` |
+| `SUM([.A1:.A3]~1)`, `SUM([.A1]~1/0)` | `Err:502` | "If Left or Right are not of type Reference or ReferenceList, an Error shall be returned" | `#VALUE!`; the operand's own error, `#DIV/0!` |
+| `SUM(([.A1]~[.B1]):[.C3])`, `SUM([.A1]:([.B1]~[.C1]))` | the whole of A1:C3, of A1:C1 — one area | §6.4.11: "computed and extended for each element of the list(s)" | as measured |
+| `([.A1:.A3]~[.B1:.B3])![.A2:.C2]`, `(…)!([.A2:.C2]~[.A3:.C3])` | two areas, A2 and B2; four | §6.4.12: each combination, those with nothing in common omitted | as measured |
+| `([.A1:.A3]~[.C1:.C3])![.B1:.B3]`; `(…)![.A1:.B3]` | `#NULL!`; one area, A1:A3 | §6.4.12: an Error when none is left | as measured |
 
 ---
 

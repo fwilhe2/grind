@@ -134,6 +134,7 @@ pub fn beyond_small_group() -> &'static [&'static str] {
 /// Held to `doc/small-group.md`'s second half by the same test as the first.
 const BEYOND: &[&str] = &[
     "ADDRESS",
+    "AREAS",
     "AVEDEV",
     "AVERAGEA",
     "AVERAGEIFS",
@@ -339,6 +340,7 @@ const NAMES: &[&str] = &[
     "RAND",
     "RANDBETWEEN",
     // information (§6.13)
+    "AREAS",
     "COLUMN",
     "COLUMNS",
     "COUNT",
@@ -680,9 +682,8 @@ impl Args<'_, '_> {
         let mut out = Vec::new();
         for i in range {
             match self.operand(i) {
-                Operand::Area(area) => self.engine.numbers_in(&area, &mut out)?,
-                Operand::Cuboid(cuboid) => {
-                    for area in cuboid.layers() {
+                reference @ (Operand::Area(_) | Operand::Cuboid(_) | Operand::List(_)) => {
+                    for area in reference.layers().unwrap_or_default() {
                         self.engine.numbers_in(&area, &mut out)?;
                     }
                 }
@@ -708,9 +709,8 @@ impl Args<'_, '_> {
         let mut out = Vec::new();
         for i in 0..self.args.len() {
             match self.operand(i) {
-                Operand::Area(area) => out.extend(self.engine.values_in(&area)),
-                Operand::Cuboid(cuboid) => {
-                    for area in cuboid.layers() {
+                reference @ (Operand::Area(_) | Operand::Cuboid(_) | Operand::List(_)) => {
+                    for area in reference.layers().unwrap_or_default() {
                         out.extend(self.engine.values_in(&area));
                     }
                 }
@@ -722,23 +722,19 @@ impl Args<'_, '_> {
     }
 
     /// The `i`th argument as an area, for the functions that ask about a reference's shape
-    /// rather than its contents (`ROWS`, `COLUMNS`, `COUNTBLANK`). A cuboid is none: those that
+    /// rather than its contents (`ROWS`, `COLUMNS`). A cuboid or a list is none: those that
     /// read one ask for [`Args::layers`].
     pub fn area(&mut self, i: usize) -> Option<Area> {
         match self.operand(i) {
             Operand::Area(area) => Some(area),
-            Operand::Value(_) | Operand::Cuboid(_) | Operand::Array(_) => None,
+            Operand::Value(_) | Operand::Cuboid(_) | Operand::List(_) | Operand::Array(_) => None,
         }
     }
 
-    /// The `i`th argument as the areas it covers, one per sheet — a cuboid's layers, or one
-    /// area. `None` when it is not a reference.
+    /// The `i`th argument as the areas it covers, one per sheet of a cuboid and one per
+    /// reference of a list. `None` when it is not a reference.
     pub fn layers(&mut self, i: usize) -> Option<Vec<Area>> {
-        match self.operand(i) {
-            Operand::Area(area) => Some(vec![area]),
-            Operand::Cuboid(cuboid) => Some(cuboid.layers().collect()),
-            Operand::Value(_) | Operand::Array(_) => None,
-        }
+        self.operand(i).layers()
     }
 
     /// The `i`th argument evaluated in array mode — a `ForceArray` parameter (§6.3.4,
@@ -783,10 +779,11 @@ impl Args<'_, '_> {
         let mut out = Vec::new();
         for i in 0..self.args.len() {
             let values = match self.operand(i) {
-                Operand::Area(area) => self.engine.values_in(&area),
-                Operand::Cuboid(cuboid) => cuboid
+                reference @ (Operand::Area(_) | Operand::Cuboid(_) | Operand::List(_)) => reference
                     .layers()
-                    .flat_map(|area| self.engine.values_in(&area))
+                    .unwrap_or_default()
+                    .iter()
+                    .flat_map(|area| self.engine.values_in(area))
                     .collect(),
                 Operand::Array(matrix) => matrix.values().to_vec(),
                 Operand::Value(Value::Empty) => continue,

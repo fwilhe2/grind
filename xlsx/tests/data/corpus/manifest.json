@@ -1,7 +1,7 @@
 {
   "generator": "ooxmlgen 0.2.0",
   "schema": "https://github.com/fwilhe2/ooxmlgen \u2014 corpus manifest v1",
-  "generated": "2026-12-05T10:22:08Z",
+  "generated": "2026-12-05T10:56:29Z",
   "fixtures": [
     {
       "file": "document/autofilter.xlsx",
@@ -8334,17 +8334,75 @@
               "t": "s",
               "raw": "108",
               "kind": "Text",
-              "value": "ISFORMULA"
+              "value": "AREAS"
             },
             {
               "ref": "B29",
               "t": "s",
               "raw": "109",
               "kind": "Text",
-              "value": "=ISFORMULA(Stock!I2)"
+              "value": "=AREAS((Stock!C2:C3,Stock!C5:C8))"
             },
             {
               "ref": "C29",
+              "raw": "2",
+              "kind": "Number",
+              "value": "2",
+              "excel": "AREAS((Stock!C2:C3,Stock!C5:C8))",
+              "formula": "AREAS([Stock.C2:.C3]~[Stock.C5:.C8])"
+            },
+            {
+              "ref": "D29",
+              "t": "s",
+              "raw": "110",
+              "kind": "Text",
+              "value": "The counts in two blocks, either side of the washers\u0027 blank"
+            },
+            {
+              "ref": "A30",
+              "t": "s",
+              "raw": "31",
+              "kind": "Text",
+              "value": "COUNT"
+            },
+            {
+              "ref": "B30",
+              "t": "s",
+              "raw": "111",
+              "kind": "Text",
+              "value": "=COUNT((Stock!C2:C3,Stock!C5:C8))"
+            },
+            {
+              "ref": "C30",
+              "raw": "5",
+              "kind": "Number",
+              "value": "5",
+              "excel": "COUNT((Stock!C2:C3,Stock!C5:C8))",
+              "formula": "COUNT([Stock.C2:.C3]~[Stock.C5:.C8])"
+            },
+            {
+              "ref": "D30",
+              "t": "s",
+              "raw": "112",
+              "kind": "Text",
+              "value": "Numbers in those two blocks: the note is not one"
+            },
+            {
+              "ref": "A31",
+              "t": "s",
+              "raw": "113",
+              "kind": "Text",
+              "value": "ISFORMULA"
+            },
+            {
+              "ref": "B31",
+              "t": "s",
+              "raw": "114",
+              "kind": "Text",
+              "value": "=ISFORMULA(Stock!I2)"
+            },
+            {
+              "ref": "C31",
               "t": "b",
               "raw": "1",
               "kind": "Bool",
@@ -8353,28 +8411,28 @@
               "formula": "ISFORMULA([Stock.I2])"
             },
             {
-              "ref": "D29",
+              "ref": "D31",
               "t": "s",
-              "raw": "110",
+              "raw": "115",
               "kind": "Text",
               "value": "Weeks of cover is worked out, not typed"
             },
             {
-              "ref": "A30",
+              "ref": "A32",
               "t": "s",
-              "raw": "111",
+              "raw": "116",
               "kind": "Text",
               "value": "FORMULA"
             },
             {
-              "ref": "B30",
+              "ref": "B32",
               "t": "s",
-              "raw": "112",
+              "raw": "117",
               "kind": "Text",
               "value": "=FORMULA(Stock!I2)"
             },
             {
-              "ref": "C30",
+              "ref": "C32",
               "t": "str",
               "raw": "=C2/H2",
               "kind": "Text",
@@ -8383,28 +8441,28 @@
               "formula": "FORMULA([Stock.I2])"
             },
             {
-              "ref": "D30",
+              "ref": "D32",
               "t": "s",
-              "raw": "113",
+              "raw": "118",
               "kind": "Text",
               "value": "\u2026and this is how"
             },
             {
-              "ref": "A31",
+              "ref": "A33",
               "t": "s",
-              "raw": "114",
+              "raw": "119",
               "kind": "Text",
               "value": "ERROR.TYPE"
             },
             {
-              "ref": "B31",
+              "ref": "B33",
               "t": "s",
-              "raw": "115",
+              "raw": "120",
               "kind": "Text",
               "value": "=ERROR.TYPE(Stock!I7)"
             },
             {
-              "ref": "C31",
+              "ref": "C33",
               "raw": "2",
               "kind": "Number",
               "value": "2",
@@ -8412,28 +8470,28 @@
               "formula": "ERROR.TYPE([Stock.I7])"
             },
             {
-              "ref": "D31",
+              "ref": "D33",
               "t": "s",
-              "raw": "116",
+              "raw": "121",
               "kind": "Text",
               "value": "Cable ties have no weekly use: a division by zero is error 2"
             },
             {
-              "ref": "A32",
+              "ref": "A34",
               "t": "s",
-              "raw": "114",
+              "raw": "119",
               "kind": "Text",
               "value": "ERROR.TYPE"
             },
             {
-              "ref": "B32",
+              "ref": "B34",
               "t": "s",
-              "raw": "117",
+              "raw": "122",
               "kind": "Text",
               "value": "=ERROR.TYPE(MATCH(\u0022D-400\u0022,Stock!A2:A8,0))"
             },
             {
-              "ref": "C32",
+              "ref": "C34",
               "raw": "7",
               "kind": "Number",
               "value": "7",
@@ -8441,28 +8499,28 @@
               "formula": "ERROR.TYPE(MATCH(\u0022D-400\u0022;[Stock.A2:.A8];0))"
             },
             {
-              "ref": "D32",
+              "ref": "D34",
               "t": "s",
-              "raw": "118",
+              "raw": "123",
               "kind": "Text",
               "value": "An unstocked SKU: #N/A is error 7"
             },
             {
-              "ref": "A33",
+              "ref": "A35",
               "t": "s",
-              "raw": "119",
+              "raw": "124",
               "kind": "Text",
               "value": "SHEET"
             },
             {
-              "ref": "B33",
+              "ref": "B35",
               "t": "s",
-              "raw": "120",
+              "raw": "125",
               "kind": "Text",
               "value": "=SHEET()"
             },
             {
-              "ref": "C33",
+              "ref": "C35",
               "raw": "2",
               "kind": "Number",
               "value": "2",
@@ -8470,28 +8528,28 @@
               "formula": "SHEET()"
             },
             {
-              "ref": "D33",
+              "ref": "D35",
               "t": "s",
-              "raw": "121",
+              "raw": "126",
               "kind": "Text",
               "value": "The stock sheet is the first"
             },
             {
-              "ref": "A34",
+              "ref": "A36",
               "t": "s",
-              "raw": "122",
+              "raw": "127",
               "kind": "Text",
               "value": "SHEETS"
             },
             {
-              "ref": "B34",
+              "ref": "B36",
               "t": "s",
-              "raw": "123",
+              "raw": "128",
               "kind": "Text",
               "value": "=SHEETS()"
             },
             {
-              "ref": "C34",
+              "ref": "C36",
               "raw": "2",
               "kind": "Number",
               "value": "2",
@@ -8499,28 +8557,28 @@
               "formula": "SHEETS()"
             },
             {
-              "ref": "D34",
+              "ref": "D36",
               "t": "s",
-              "raw": "124",
+              "raw": "129",
               "kind": "Text",
               "value": "The document has one sheet"
             },
             {
-              "ref": "A35",
+              "ref": "A37",
               "t": "s",
-              "raw": "125",
+              "raw": "130",
               "kind": "Text",
               "value": "NUMBERVALUE"
             },
             {
-              "ref": "B35",
+              "ref": "B37",
               "t": "s",
-              "raw": "126",
+              "raw": "131",
               "kind": "Text",
               "value": "=NUMBERVALUE(\u00221.234,50\u0022,\u0022,\u0022,\u0022.\u0022)"
             },
             {
-              "ref": "C35",
+              "ref": "C37",
               "raw": "1234.5",
               "kind": "Number",
               "value": "1234.5",
@@ -8528,28 +8586,28 @@
               "formula": "NUMBERVALUE(\u00221.234,50\u0022;\u0022,\u0022;\u0022.\u0022)"
             },
             {
-              "ref": "D35",
+              "ref": "D37",
               "t": "s",
-              "raw": "127",
+              "raw": "132",
               "kind": "Text",
               "value": "A German-style amount read as a number"
             },
             {
-              "ref": "A36",
+              "ref": "A38",
               "t": "s",
-              "raw": "125",
+              "raw": "130",
               "kind": "Text",
               "value": "NUMBERVALUE"
             },
             {
-              "ref": "B36",
+              "ref": "B38",
               "t": "s",
-              "raw": "128",
+              "raw": "133",
               "kind": "Text",
               "value": "=NUMBERVALUE(\u002212,5 %\u0022,\u0022,\u0022)"
             },
             {
-              "ref": "C36",
+              "ref": "C38",
               "raw": "0.125",
               "kind": "Number",
               "value": "0.125",
@@ -8557,9 +8615,9 @@
               "formula": "NUMBERVALUE(\u002212,5 %\u0022;\u0022,\u0022)"
             },
             {
-              "ref": "D36",
+              "ref": "D38",
               "t": "s",
-              "raw": "129",
+              "raw": "134",
               "kind": "Text",
               "value": "\u2026and a percentage written the same way"
             }
@@ -8573,8 +8631,8 @@
         "Generated from odsgen\u0027s function samples. The cached values are LibreOffice\u0027s answers to the same formulas in OpenFormula, not Excel\u0027s: the Open XML SDK does not calculate. \u0060formula\u0060 is the OpenFormula the sample was written in.",
         "Samples whose formula Excel cannot spell \u2014 OpenFormula\u0027s own CEILING and FLOOR, whose Mode parameter Excel\u0027s namesakes lack \u2014 are left out."
       ],
-      "bytes": 5483,
-      "sha256": "d731270b06ef1cf04c9370ebd8f3c65c1de8be763cccc76248afc3212a0c9fdf"
+      "bytes": 5621,
+      "sha256": "a0019534ae45edd3ed2c6c8eeeb46f39c305324f7dc6e98cbb7cb3f8bff1ceaa"
     },
     {
       "file": "functions/logical.xlsx",

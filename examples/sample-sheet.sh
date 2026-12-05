@@ -427,7 +427,7 @@ sheet view "$out/averages.fods" Inventory.D22:E22 --formulas    # AVERAGE, not S
 # range across sheets that ends on it narrows to the next sheet inward. Deleting is undoable: the
 # inverse carries the whole sheet, so the cells come back.
 
-say "sheets: add, write across one, sum a cell across both, count by two criteria and by band, rename, and delete"
+say "sheets: add, write across one, sum a cell across both, count by two criteria, by band and over two ranges, rename, and delete"
 run add "$book" Journal
 run set "$book" Journal.A1 'category count check'
 run set "$book" Journal.B1 '=COUNT([$Budget.$B$2:.$B$7])'
@@ -436,7 +436,8 @@ run set "$book" Archive.B2 200
 run set "$book" Archive.B3 '=SUM([$Budget.$B$2:$Archive.$B$2])'
 run set "$book" Archive.B4 '=SUM(COUNTIF([$Budget.$B$2:.$B$7];{">300";">1000"}))'
 run set "$book" Archive.B5 '=INDEX(FREQUENCY([$Budget.$B$2:.$B$7];{250;1000});2)'
-sheet view "$book" Archive.A1:B5 --raw
+run set "$book" Archive.B6 '=COUNT([$Budget.$B$2:.$B$7]~[.B2:.B5])'
+sheet view "$book" Archive.A1:B6 --raw
 run --session "$session" remove "$book" Archive
 run --session "$session" undo "$book"
 

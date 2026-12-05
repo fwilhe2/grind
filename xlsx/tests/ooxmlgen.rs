@@ -94,6 +94,24 @@ const DECIDED_OTHERWISE: &[(&str, &str, &str)] = &[
     ),
     (
         "formulas/excluded-classes.xlsx",
+        "formula:Excluded!G1",
+        "Excel's intersection, refused when the manifest was written; carried since 2026-12-05 \
+         as OpenFormula's `!` (`doc/ods-format.md` §4.7).",
+    ),
+    (
+        "formulas/excluded-classes.xlsx",
+        "formula:Excluded!G2",
+        "Excel's union, refused when the manifest was written; carried since 2026-12-05 as \
+         OpenFormula's `~` (`doc/ods-format.md` §4.7).",
+    ),
+    (
+        "formulas/errors.xlsx",
+        "formula:Errors!C6",
+        "An intersection with no cell in common, refused when the manifest was written; carried \
+         since 2026-12-05 as `!`, which comes to the #NULL! the cell caches.",
+    ),
+    (
+        "formulas/excluded-classes.xlsx",
         "formula:Excluded!F2",
         "A one-cell array formula over an inline array: carried as the plain formula it means \
          there, the oracle's `SUM({1;2|3;4})`, where the manifest expects it dropped.",
@@ -1545,11 +1563,12 @@ fn the_document_fixtures_carry_what_their_notes_say() {
         !names.keys().any(|k| k.starts_with("_xlnm")),
         "print settings are not the author's names: {names:?}"
     );
-    // `Multi_Area` is two ranges joined by a comma — a union, which the Small Group leaves out.
+    // `Multi_Area` is two ranges joined by a comma, Excel's union: a reference list.
     assert_eq!(
-        report.names_lost,
-        [("Multi_Area".to_owned(), Refusal::Union)]
+        names.get("multi_area").map(String::as_str),
+        Some("[Data.$A$1:.$A$2]~[Data.$B$4:.$B$5]")
     );
+    assert_eq!(report.names_lost, []);
     assert_eq!(report.refused.get(&Refusal::SheetLocalName), Some(&1), "D3");
 
     let (document, report) = import("document/autofilter.xlsx");

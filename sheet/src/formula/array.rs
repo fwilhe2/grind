@@ -243,8 +243,8 @@ fn of_operand(engine: &mut Engine, expr: &Expr, at: Address) -> Matrix {
             let cells = engine.values_in(&area);
             Matrix { rows, cols, cells }
         }
-        // A cuboid has no rows and columns of its own: the oracle refuses one here.
-        Operand::Cuboid(_) => Matrix::single(Value::Error(FormulaError::Value)),
+        // A cuboid or a list has no rows and columns of its own: the oracle refuses one here.
+        Operand::Cuboid(_) | Operand::List(_) => Matrix::single(Value::Error(FormulaError::Value)),
         Operand::Array(matrix) => std::rc::Rc::unwrap_or_clone(matrix),
     }
 }

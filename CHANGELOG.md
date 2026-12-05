@@ -37,6 +37,10 @@ lands, and the release workflow publishes the section as it stands.
   counts, averages and the other aggregates read every sheet from the first to the last, while
   lookups and conditional sums over one say #VALUE!. Deleting the first or last of those sheets
   narrows the range to the sheets that are left, as LibreOffice does.
+- A formula can join references with `~`, as LibreOffice writes `=SUM(A1:A3~C1:C3)`: totals,
+  counts and COUNTIF read every part, AREAS says how many parts there are and INDEX picks one.
+  Excel workbooks that write a union `(A1:A3,C1:C3)` or an intersection `A1:C3 B2:B4`, in a
+  formula or in a name made of several blocks, now keep them instead of losing them.
 - A filter's list of values puts text in the order a sort does, so `Äpfel` is listed with the
   other words starting with A rather than after Z.
 - Sort Ascending and Sort Descending order the selected rows, or the table the cursor is in, by

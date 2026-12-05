@@ -304,7 +304,9 @@ fn lookup(args: &mut Args, vertical: bool) -> Answer {
     let source = match args.operand(1) {
         Operand::Area(area) => area,
         Operand::Array(table) => return lookup_array(args, &key, &table, vertical),
-        Operand::Value(_) | Operand::Cuboid(_) => return Err(FormulaError::Value),
+        Operand::Value(_) | Operand::Cuboid(_) | Operand::List(_) => {
+            return Err(FormulaError::Value);
+        }
     };
     let offset = args.integer(2)?;
     if offset < 1 {

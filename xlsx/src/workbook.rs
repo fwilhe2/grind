@@ -541,11 +541,12 @@ mod tests {
             doc.names["alone"], "[Data.$D$1]",
             "the only `Alone`: nothing to pick"
         );
-        assert_eq!(doc.names.len(), 4);
-        assert_eq!(report.names, 4);
+        assert_eq!(doc.names.len(), 5);
+        assert_eq!(report.names, 5);
         assert_eq!(report.dropped[&Dropped::SheetLocalName], 1);
         assert!(names.is_local(1, "RATE") && !names.is_local(0, "rate"));
-        assert_eq!(report.names_lost, [("Two".to_owned(), Refusal::Union)]);
+        assert_eq!(doc.names["two"], "[Data.$A$1]~[Data.$B$2]");
+        assert_eq!(report.names_lost, []);
     }
 
     #[test]

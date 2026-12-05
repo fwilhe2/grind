@@ -63,6 +63,8 @@ pub enum CameTo {
     Range(Area),
     /// The same rectangle on a run of sheets, left as a reference as [`CameTo::Range`] is.
     Sheets(Cuboid),
+    /// A reference list (`~`), each reference as one of the above.
+    List(Vec<CameTo>),
     /// Never evaluated — a branch not taken, an argument a function did not need, or a
     /// parameter left empty (§5.6).
     Skipped,
@@ -147,6 +149,11 @@ impl CameTo {
                     cuboid.sheets.clone().count() * cuboid.rows.len() * cuboid.cols.len()
                 )
             }
+            CameTo::List(list) => list
+                .iter()
+                .map(|reference| reference.spelled(sheets, here))
+                .collect::<Vec<_>>()
+                .join(" ~ "),
             CameTo::Skipped => "not evaluated".to_owned(),
         }
     }
@@ -199,6 +206,25 @@ pub fn trace(
     Ok(Trace { value, root })
 }
 
+fn came_to(engine: &mut Engine, operand: &Operand) -> CameTo {
+    match operand {
+        Operand::Value(value) => CameTo::Value(value.clone()),
+        Operand::Area(area) => match single(area) {
+            // Read through the same engine, whose memo already holds it.
+            Some(cell) => CameTo::Value(engine.value(cell)),
+            None => CameTo::Range(area.clone()),
+        },
+        Operand::Cuboid(cuboid) => CameTo::Sheets(cuboid.clone()),
+        Operand::List(list) => CameTo::List(
+            list.iter()
+                .map(|reference| came_to(engine, reference))
+                .collect(),
+        ),
+        // Only a function's own argument comes to an array, and the trace records the engine's.
+        Operand::Array(matrix) => CameTo::Value(matrix.get(0, 0)),
+    }
+}
+
 fn node(
     engine: &mut Engine,
     expr: &Expr,
@@ -207,15 +233,7 @@ fn node(
 ) -> Node {
     let came_to = match seen.get(&std::ptr::from_ref::<Expr>(expr)) {
         None => CameTo::Skipped,
-        Some(Operand::Value(value)) => CameTo::Value(value.clone()),
-        Some(Operand::Area(area)) => match single(area) {
-            // Read through the same engine, whose memo already holds it.
-            Some(cell) => CameTo::Value(engine.value(cell)),
-            None => CameTo::Range(area.clone()),
-        },
-        Some(Operand::Cuboid(cuboid)) => CameTo::Sheets(cuboid.clone()),
-        // Only a function's own argument comes to an array, and the trace records the engine's.
-        Some(Operand::Array(matrix)) => CameTo::Value(matrix.get(0, 0)),
+        Some(operand) => came_to(engine, operand),
     };
     let kind = match expr {
         Expr::Call { .. } => Kind::Call,

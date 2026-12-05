@@ -958,4 +958,5 @@ otherwise — which is right unless a row was both, a case the file cannot expre
 
 In a `<definedName>` a top-level `,` is the union operator (`Data!$A$1:$A$2,Data!$B$4:$B$5`,
 `document/defined-names.xlsx`'s `Multi_Area`); in a cell's formula a comma only ever separates
-arguments. Refused as `Refusal::Union`, as the same union inside parentheses already is.
+arguments. The expression is parenthesised before it is translated, which makes it the same
+union inside parentheses a cell may hold: OpenFormula's `~`.

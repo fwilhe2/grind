@@ -40,6 +40,7 @@ pub fn call(name: &str, args: &mut Args) -> Option<Answer> {
         "ISEVEN" => parity(args, 0),
         "ISODD" => parity(args, 1),
         "ISREF" => is_ref(args),
+        "AREAS" => areas(args),
         "ISFORMULA" => is_formula(args),
         "FORMULA" => formula(args),
         "ERROR.TYPE" => error_type(args),
@@ -53,7 +54,7 @@ fn count(args: &mut Args) -> Answer {
     let mut count = 0usize;
     for i in 0..args.len() {
         match args.operand(i) {
-            Operand::Area(_) | Operand::Cuboid(_) => {
+            Operand::Area(_) | Operand::Cuboid(_) | Operand::List(_) => {
                 for area in args.layers(i).unwrap_or_default() {
                     count += args
                         .values_in(&area)
@@ -119,7 +120,7 @@ fn shape(args: &mut Args, rows: bool) -> Answer {
         Operand::Area(area) => (area.rows.len(), area.cols.len()),
         Operand::Cuboid(cuboid) => (cuboid.rows.len(), cuboid.cols.len()),
         Operand::Array(matrix) => (matrix.rows, matrix.cols),
-        Operand::Value(_) => return Err(FormulaError::Value),
+        Operand::Value(_) | Operand::List(_) => return Err(FormulaError::Value),
     };
     Ok(Value::number((if rows { height } else { width }) as f64))
 }
@@ -233,6 +234,10 @@ fn sheets(args: &mut Args) -> Answer {
     if args.is_empty() || args.omitted(0) {
         return Ok(Value::number(args.sheet_count() as f64));
     }
+    // A list is refused, as the oracle refuses one.
+    if matches!(args.operand(0), Operand::List(_)) {
+        return Err(FormulaError::Value);
+    }
     let layers = args.layers(0).ok_or(FormulaError::Value)?;
     Ok(Value::number(layers.len() as f64))
 }
@@ -250,8 +255,19 @@ fn is_ref(args: &mut Args) -> Answer {
     args.arity(1..=1)?;
     Ok(Value::Bool(matches!(
         args.operand(0),
-        Operand::Area(_) | Operand::Cuboid(_)
+        Operand::Area(_) | Operand::Cuboid(_) | Operand::List(_)
     )))
+}
+
+/// §6.13.2 `AREAS`: how many references a list holds; one reference, a cuboid too, is one.
+fn areas(args: &mut Args) -> Answer {
+    args.arity(1..=1)?;
+    match args.operand(0) {
+        Operand::Area(_) | Operand::Cuboid(_) => Ok(Value::number(1.0)),
+        Operand::List(list) => Ok(Value::number(list.len() as f64)),
+        Operand::Value(Value::Error(e)) => Err(e),
+        Operand::Value(_) | Operand::Array(_) => Err(FormulaError::Value),
+    }
 }
 
 /// The first cell of a reference argument, if it is one.
@@ -261,7 +277,7 @@ fn first_cell(args: &mut Args) -> Option<super::super::eval::Address> {
             area.sheet,
             crate::model::Pos::new(area.rows.start, area.cols.start),
         )),
-        Operand::Value(_) | Operand::Cuboid(_) | Operand::Array(_) => None,
+        Operand::Value(_) | Operand::Cuboid(_) | Operand::List(_) | Operand::Array(_) => None,
     }
 }
 
@@ -274,7 +290,7 @@ fn one_cell(args: &mut Args) -> Result<Option<super::super::eval::Address>, Form
             crate::model::Pos::new(area.rows.start, area.cols.start),
         ))),
         Operand::Value(_) | Operand::Array(_) => Ok(None),
-        Operand::Cuboid(_) => Err(FormulaError::Value),
+        Operand::Cuboid(_) | Operand::List(_) => Err(FormulaError::Value),
     }
 }
 

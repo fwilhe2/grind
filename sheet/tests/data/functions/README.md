@@ -237,6 +237,8 @@ A stock-take in a hardware store: one count is missing, one was written down as 
 | `ISODD` | `=ISODD(Stock.C8)` | FALSE | Heat-shrink's count is not odd |
 | `ISREF` | `=ISREF(Stock.C2)` | TRUE | A cell is a reference |
 | `ISREF` | `=ISREF(5)` | FALSE | …a number is not |
+| `AREAS` | `=AREAS(Stock.C2:C3~Stock.C5:C8)` | 2 | The counts in two blocks, either side of the washers' blank |
+| `COUNT` | `=COUNT(Stock.C2:C3~Stock.C5:C8)` | 5 | Numbers in those two blocks: the note is not one |
 | `ISFORMULA` | `=ISFORMULA(Stock.I2)` | TRUE | Weeks of cover is worked out, not typed |
 | `FORMULA` | `=FORMULA(Stock.I2)` | =C2/H2 | …and this is how |
 | `ERROR.TYPE` | `=ERROR.TYPE(Stock.I7)` | 2 | Cable ties have no weekly use: a division by zero is error 2 |

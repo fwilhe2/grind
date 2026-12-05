@@ -209,6 +209,8 @@ Arguments are separated by a semicolon. When you press **Enter**, the cell shows
 
 **A range across sheets.** `=SUM(Jan.B2:Mar.B2)` adds up B2 on every sheet from *Jan* to *Mar*, including any sheet between them. Totals, counts, averages, minimum and maximum work across sheets this way; lookups and conditional sums such as `COUNTIF` do not, and show `#VALUE!`. Workbooks from Excel that write `Jan:Mar!B2` now calculate too. Deleting Jan or Mar narrows the range to the sheets that are left.
 
+**Several ranges at once.** `=SUM(A1:A3~C1:C3)` adds up both ranges, and a cell they share counts twice. Totals, counts and `COUNTIF` read every range in the list; `AREAS` says how many there are, and `INDEX` picks one by its number. Workbooks from Excel that write `(A1:A3,C1:C3)` calculate too.
+
 **Array formulas.** A document from LibreOffice or Excel can hold array formulas, whose one formula fills several cells (shown in braces there, and entered with Ctrl+Shift+Enter). grind calculates them, and they stay array formulas when it saves. The cells of an array formula change together: to change one, clear all of them first. grind does not create new array formulas.
 
 **Constants in braces.** A formula can hold a small table of its own: {1;2;3} is three values in a row, and \| starts the next row, so {1;"low"\|10;"high"} is two rows of two. =SUM(COUNTIF(A1:A9;{"red";"blue"})) counts the cells that hold either colour, because COUNTIF is worked out once for each value in the braces, and =VLOOKUP(B1;{1;"low"\|10;"high"};2) looks B1 up in the table written into the formula. Only numbers, text, TRUE and FALSE can stand in the braces. Excel writes the same table as {1,"low";10,"high"}, and its workbooks import as such.

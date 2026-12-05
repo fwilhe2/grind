@@ -175,6 +175,12 @@ static CATALOG: &[FuncInfo] = &[
         section: "6.16.9",
     },
     FuncInfo {
+        name: "AREAS",
+        signature: "AREAS( ReferenceList R )",
+        brief: "Returns the number of areas in a given list of references.",
+        section: "6.13.2",
+    },
+    FuncInfo {
         name: "ATAN2",
         signature: "ATAN2( Number x ; Number y )",
         brief: "Returns the principal value of the arc tangent given a coordinate of two numbers. The angle is returned in radians.",

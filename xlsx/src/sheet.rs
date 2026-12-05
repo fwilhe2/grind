@@ -1359,7 +1359,7 @@ mod tests {
                  <c r="A1"><f t="array" ref="A2:A3">B1:B3*2</f><v>2</v></c>
                  <c r="B1"><f>SUM(Sales[Amount])</f><v>7</v></c>
                  <c r="C1"><f>[1]Sheet1!$A$1</f><v>9</v></c>
-                 <c r="D1"><f>SUM(A1:B2 B1:B3)</f><v>4</v></c>
+                 <c r="D1"><f>SUM(A1:B2</f><v>4</v></c>
                </row>"#,
             &[],
             &Styles::default(),
@@ -1372,8 +1372,7 @@ mod tests {
         assert_eq!(report.dropped[&Dropped::ArrayFormula], 1);
         assert_eq!(report.dropped[&Dropped::StructuredReference], 1);
         assert_eq!(report.dropped[&Dropped::ExternalLink], 1);
-        // The intersection operator is expressible in ODF and outside the Small Group, so it
-        // is a lost formula and not a dropped construct.
+        // An unreadable formula is lost and is not a dropped construct.
         assert_eq!(report.untranslated.len(), 4);
         assert_eq!(report.formulas, 0);
         assert!(!report.lossless());
@@ -1384,7 +1383,7 @@ mod tests {
             report.untranslated.len()
         );
         assert_eq!(report.refused[&Refusal::Array], 1);
-        assert_eq!(report.refused[&Refusal::Intersection], 1);
+        assert_eq!(report.refused[&Refusal::Syntax], 1);
     }
 
     /// A one-cell array formula that reads the same entered plainly is carried as a plain one;
