@@ -979,26 +979,26 @@ define_class!(
             // The dirty rectangle in the sheet's own coordinates: the view keeps a margin the
             // header bands float over.
             let view = rect(dirty).offset(-HEADER_W, -HEADER_H);
-            // The filter's buttons sit in their heading cells; the charts float over everything.
-            let buttons = pane
-                .app
-                .filter(pane.sheet.get())
-                .ok()
-                .flatten()
-                .map_or_default(|filter| {
-                    crate::sheet::filter::ops(&filter, &pane.grid.borrow(), &view, &palette)
+            // The filter's buttons sit in their heading cells; the charts float over everything —
+            // in the frozen pieces too.
+            let filter = pane.app.filter(pane.sheet.get()).ok().flatten();
+            let over = |view: &Rect| -> Vec<Op> {
+                let buttons = filter.as_ref().map_or_default(|filter| {
+                    crate::sheet::filter::ops(filter, &pane.grid.borrow(), view, &palette)
                 });
-            let charts = crate::sheet::chart::charts(
-                &pane.app,
-                pane.sheet.get(),
-                &view,
-                &palette,
-                &pane.text,
-                crate::sheet::chart::Held {
-                    selected: pane.chart_now(),
-                    grab: pane.chart_grab.get(),
-                },
-            );
+                let charts = crate::sheet::chart::charts(
+                    &pane.app,
+                    pane.sheet.get(),
+                    view,
+                    &palette,
+                    &pane.text,
+                    crate::sheet::chart::Held {
+                        selected: pane.chart_now(),
+                        grab: pane.chart_grab.get(),
+                    },
+                );
+                buttons.into_iter().chain(charts).collect()
+            };
             let ops: Vec<Op> = paint::cells(
                 &pane.app,
                 pane.sheet.get(),
@@ -1008,8 +1008,7 @@ define_class!(
                 &look,
             )
             .into_iter()
-            .chain(buttons)
-            .chain(charts)
+            .chain(over(&view))
             // The cells a formula being typed is pointing at, over everything.
             .chain(pane.pointed().into_iter().flat_map(|pointed| {
                 paint::selection_outline(
@@ -1032,6 +1031,7 @@ define_class!(
                     (visible.x, visible.y),
                     pane.selection.get(),
                     &look,
+                    &over,
                 )
                 .into_iter()
                 .map(move |op| op.shifted(visible.x, visible.y))
@@ -1266,10 +1266,9 @@ impl GridView {
             return false;
         };
         let at = located(self, event);
+        let (x, y) = self.sheet_point(event);
         let grid = pane.grid.borrow().clone();
-        let Some(field) =
-            crate::sheet::filter::button_at(&filter, &grid, at.x - HEADER_W, at.y - HEADER_H)
-        else {
+        let Some(field) = crate::sheet::filter::button_at(&filter, &grid, x, y) else {
             return false;
         };
         let col = filter.column(field);
@@ -1335,8 +1334,10 @@ impl GridView {
         let below = buttons
             .iter()
             .find(|(at, _)| *at == field)
-            .map_or(at, |(_, rect)| {
-                NSPoint::new(rect.x + HEADER_W, rect.bottom() + HEADER_H)
+            .map_or(at, |(_, button)| {
+                let scroll = rect(self.visibleRect());
+                let (x, y) = grid.frozen_at((button.x, button.bottom()), (scroll.x, scroll.y));
+                NSPoint::new(x + HEADER_W, y + HEADER_H)
             });
         menu.popUpMenuPositioningItem_atLocation_inView(None, below, Some(self));
         true

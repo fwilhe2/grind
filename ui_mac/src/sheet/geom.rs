@@ -202,6 +202,16 @@ impl Grid {
         )
     }
 
+    /// Where a point on the sheet is drawn, with the view scrolled to `scroll`: [`Self::unfrozen`]
+    /// the other way round.
+    pub fn frozen_at(&self, (x, y): (f64, f64), scroll: (f64, f64)) -> (f64, f64) {
+        let (frozen_w, frozen_h) = self.frozen_size();
+        (
+            if x < frozen_w { x + scroll.0 } else { x },
+            if y < frozen_h { y + scroll.1 } else { y },
+        )
+    }
+
     /// Where one cell is on the sheet. A hidden track gives it no width or no height.
     pub fn cell(&self, row: u32, col: u32) -> Rect {
         Rect {
@@ -288,6 +298,18 @@ mod tests {
         app.enter(0, Pos::new(4, 2), "x", RecalcMode::Document)
             .unwrap();
         app
+    }
+
+    #[test]
+    fn a_frozen_point_is_drawn_where_unfrozen_reads_it_back() {
+        let app = app();
+        app.set_frozen(0, 2, 1).unwrap();
+        let grid = Grid::of(&app, 0);
+        let scroll = (5.0 * COL_W, 40.0 * ROW_H);
+        for point in [(3.0, 5.0), (COL_W * 7.5, ROW_H * 45.0), (3.0, ROW_H * 45.0)] {
+            let drawn = grid.frozen_at(point, scroll);
+            assert_eq!(grid.unfrozen(drawn, scroll), point, "{point:?}");
+        }
     }
 
     #[test]

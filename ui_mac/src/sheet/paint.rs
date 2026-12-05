@@ -1079,17 +1079,19 @@ pub fn frame(
     let mut ops = Vec::new();
     let view = Rect::new(scroll_x, scroll_y, body_w, body_h);
     let (dx, dy) = (HEADER_W - scroll_x, HEADER_H - scroll_y);
-    let charts = super::chart::charts(
-        app,
-        sheet,
-        &view,
-        palette,
-        look.metrics,
-        super::chart::Held::default(),
-    );
+    let charts = |view: &Rect| {
+        super::chart::charts(
+            app,
+            sheet,
+            view,
+            palette,
+            look.metrics,
+            super::chart::Held::default(),
+        )
+    };
     for op in cells(app, sheet, grid, view, selection, look)
         .into_iter()
-        .chain(charts)
+        .chain(charts(&view))
     {
         ops.extend(op.placed(dx, dy, &body));
     }
@@ -1107,6 +1109,7 @@ pub fn frame(
         (scroll_x, scroll_y),
         selection,
         look,
+        &charts,
     ));
     // The corner, over the two bands' ends, with the lines that finish both.
     ops.push(Op::Fill {
@@ -1127,8 +1130,12 @@ pub fn frame(
 /// The frozen rows and columns over a frame scrolled to `(scroll_x, scroll_y)`: the frozen
 /// columns down the left of the body at the rows in view, the frozen rows along its top at the
 /// columns in view, their corner, the stretch of each header band they own, and a line where they
-/// end. Nothing without a freeze. The window draws the same pieces as views of their own
-/// (`grid_view::Frozen`).
+/// end. Nothing without a freeze. `over` is what floats over a piece's cells — the filter's
+/// buttons, the charts — given the part of the sheet the piece shows.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each is one thing a frozen piece is drawn from"
+)]
 pub fn frozen(
     app: &App,
     sheet: usize,
@@ -1137,6 +1144,7 @@ pub fn frozen(
     (scroll_x, scroll_y): (f64, f64),
     selection: Selection,
     look: &Look,
+    over: &dyn Fn(&Rect) -> Vec<Op>,
 ) -> Vec<Op> {
     let (frozen_w, frozen_h) = grid.frozen_size();
     let (frozen_w, frozen_h) = (frozen_w.min(body_w), frozen_h.min(body_h));
@@ -1164,7 +1172,10 @@ pub fn frozen(
             continue;
         }
         let at = Rect::new(x, y, shown.w, shown.h);
-        for op in cells(app, sheet, grid, shown, selection, look) {
+        for op in cells(app, sheet, grid, shown, selection, look)
+            .into_iter()
+            .chain(over(&shown))
+        {
             ops.extend(op.placed(x - shown.x, y - shown.y, &at));
         }
     }
@@ -1546,6 +1557,44 @@ mod tests {
             texts(&scrolled).iter().any(|(t, ..)| *t == "A"),
             "its letter too"
         );
+    }
+
+    /// What floats over the cells — a filter's button, a chart — floats over the frozen ones too,
+    /// where they are drawn rather than where they would be scrolled to.
+    #[test]
+    fn a_frozen_piece_draws_what_floats_over_its_cells() {
+        let app = sheet();
+        app.set_frozen(0, 1, 0).unwrap();
+        let grid = Grid::of(&app, 0);
+        let marker: Rgb = (1, 2, 3);
+        let over = |view: &Rect| {
+            let a1 = grid.cell(0, 0);
+            if a1.intersection(view).is_empty() {
+                return Vec::new();
+            }
+            vec![Op::Fill {
+                rect: a1,
+                color: marker,
+            }]
+        };
+        let ops = frozen(
+            &app,
+            0,
+            &grid,
+            (400.0, 300.0),
+            (0.0, 6.0 * geom::ROW_H),
+            Selection::default(),
+            &LOOK,
+            &over,
+        );
+        let drawn = ops
+            .iter()
+            .find_map(|op| match op {
+                Op::Fill { rect, color } if *color == marker => Some(*rect),
+                _ => None,
+            })
+            .expect("the frozen row's overlay is drawn");
+        assert_eq!(drawn.y, HEADER_H, "at the frozen row, not scrolled away");
     }
 
     #[test]
