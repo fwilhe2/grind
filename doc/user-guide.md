@@ -207,7 +207,7 @@ Arguments are separated by a semicolon. When you press **Enter**, the cell shows
 
 **Recalculation.** A formula recalculates when a cell it depends on changes. Press **F9** to recalculate the whole document.
 
-**A range across sheets.** `=SUM(Jan.B2:Mar.B2)` adds up B2 on every sheet from *Jan* to *Mar*, including any sheet between them. Totals, counts, averages, minimum and maximum work across sheets this way; lookups and conditional sums such as `COUNTIF` do not, and show `#VALUE!`. Workbooks from Excel that write `Jan:Mar!B2` now calculate too.
+**A range across sheets.** `=SUM(Jan.B2:Mar.B2)` adds up B2 on every sheet from *Jan* to *Mar*, including any sheet between them. Totals, counts, averages, minimum and maximum work across sheets this way; lookups and conditional sums such as `COUNTIF` do not, and show `#VALUE!`. Workbooks from Excel that write `Jan:Mar!B2` now calculate too. Deleting Jan or Mar narrows the range to the sheets that are left.
 
 **Array formulas.** A document from LibreOffice or Excel can hold array formulas, whose one formula fills several cells (shown in braces there, and entered with Ctrl+Shift+Enter). grind calculates them, and they stay array formulas when it saves. The cells of an array formula change together: to change one, clear all of them first. grind does not create new array formulas.
 

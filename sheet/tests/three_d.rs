@@ -125,3 +125,103 @@ fn inserting_rows_on_one_sheet_leaves_the_reference_alone() {
     let v = app.get_viewport(3, 1..2, 0..1).unwrap();
     assert_eq!(v.get(1, 0), Some(&CellValue::Number(101.0)));
 }
+
+/// LibreOffice 26.8's answers: `Jan`, `Feb`, `Mar` and `Out` hold 1, 10, 100 and 1000 in A1, and
+/// the formula sits on a fifth sheet.
+#[test]
+fn deleting_an_end_sheet_narrows_the_range_to_the_next_sheet_inward() {
+    for (formula, gone, narrowed, sum) in [
+        (
+            "=SUM([$Jan.A1:$Mar.A1])",
+            "Jan",
+            "=SUM([$Feb.A1:$Mar.A1])",
+            Some(110.0),
+        ),
+        (
+            "=SUM([$Jan.A1:$Mar.A1])",
+            "Mar",
+            "=SUM([$Jan.A1:$Feb.A1])",
+            Some(11.0),
+        ),
+        (
+            "=SUM([$Jan.A1:$Mar.A1])",
+            "Feb",
+            "=SUM([$Jan.A1:$Mar.A1])",
+            Some(101.0),
+        ),
+        // One sheet left: the oracle writes `[$Feb.A1:$Feb.A1]`.
+        (
+            "=SUM([$Jan.A1:$Feb.A1])",
+            "Jan",
+            "=SUM([$Feb.A1:.A1])",
+            Some(10.0),
+        ),
+        (
+            "=SUM([Jan.A1:Mar.A1])",
+            "Jan",
+            "=SUM([Feb.A1:Mar.A1])",
+            Some(110.0),
+        ),
+        // The oracle also puts the ends in order, `[$Feb.A1:$Mar.A1]`: the same cells.
+        (
+            "=SUM([$Mar.A1:$Jan.A1])",
+            "Jan",
+            "=SUM([$Mar.A1:$Feb.A1])",
+            Some(110.0),
+        ),
+        (
+            "=SUM([$Jan.A1:$Mar.B2])",
+            "Mar",
+            "=SUM([$Jan.A1:$Feb.B2])",
+            Some(11.0),
+        ),
+        (
+            "=SUM([$Feb.A1:$Out.A1])",
+            "Out",
+            "=SUM([$Feb.A1:$Mar.A1])",
+            Some(110.0),
+        ),
+        // Naming the deleted sheet alone, the formula is left to say #REF!; undo mends it.
+        (
+            "=SUM([$Jan.A1:$Jan.A2])",
+            "Jan",
+            "=SUM([$Jan.A1:$Jan.A2])",
+            None,
+        ),
+    ] {
+        let app = App::new();
+        app.rename_sheet(0, "Jan").unwrap();
+        for name in ["Feb", "Mar", "Out", "X"] {
+            app.add_sheet(name).unwrap();
+        }
+        for (sheet, n) in [1.0, 10.0, 100.0, 1000.0].into_iter().enumerate() {
+            app.set_cell(sheet, p(0, 0), n).unwrap();
+        }
+        app.enter(4, p(0, 0), formula, RecalcMode::Document)
+            .unwrap();
+        let index = ["Jan", "Feb", "Mar", "Out"]
+            .iter()
+            .position(|s| *s == gone)
+            .unwrap();
+        app.remove_sheet(index).unwrap();
+        app.recalc().unwrap();
+        assert_eq!(
+            app.formula(3, p(0, 0)).unwrap().as_deref(),
+            Some(narrowed),
+            "{formula} without {gone}"
+        );
+        let got = app.get_viewport(3, 0..1, 0..1).unwrap().get(0, 0).cloned();
+        match sum {
+            Some(sum) => assert_eq!(
+                got,
+                Some(CellValue::Number(sum)),
+                "{formula} without {gone}"
+            ),
+            None => assert_eq!(got, Some(CellValue::Text("#REF!".into()))),
+        }
+        // Past the recalculation, one undo brings back the sheet and the formula as it was.
+        assert!(app.undo());
+        assert!(app.undo());
+        assert_eq!(app.formula(4, p(0, 0)).unwrap().as_deref(), Some(formula));
+    }
+}

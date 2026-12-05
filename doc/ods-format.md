@@ -580,7 +580,7 @@ holding numbers, text and empty cells in `A1:B2`:
 | a sheet inserted or moved between the ends | counted: the ends are positions | silent | as measured |
 | renaming an end sheet | the formula names the new name | — | as measured |
 | inserting rows on any one sheet | the reference does not move | — | as measured |
-| deleting an end sheet | the range narrows to the next sheet | — | not built: no reference is rewritten when a sheet goes |
+| deleting an end sheet | the range narrows to the next sheet inward, `[$Jan.A1:$Feb.A1]` without `Jan` to `[$Feb.A1:$Feb.A1]`, the ends put in order; a reference to the deleted sheet alone becomes `#REF!` | — | as measured, the ends kept in the order written, and one sheet left spelled `[$Feb.A1:.A1]`; a reference to the deleted sheet alone is left naming it, so undo or a sheet of that name mends it, and it recalculates to `#REF!` |
 | `~` between two cuboids | the union | §6.4.13 | not built, for any reference |
 
 ### 4.4 Array formulas — `MEASURED` (2026-12-05, LibreOffice 26.8)

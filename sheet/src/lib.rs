@@ -1178,8 +1178,9 @@ impl App {
         })
     }
 
-    /// Remove a sheet and everything on it; undo brings it back. The last sheet is refused.
-    /// Formulas on other sheets naming this one are left as they are, and recalculate to `#REF!`.
+    /// Remove a sheet and everything on it; undo brings it back. The last sheet is refused. A range
+    /// across sheets that ends on this one narrows to the next sheet inward; other formulas naming
+    /// it are left as they are, and recalculate to `#REF!`.
     pub fn remove_sheet(&self, sheet: usize) -> Result<()> {
         self.mutate(|state| {
             if state.doc.sheets.len() <= 1 {
@@ -1193,9 +1194,16 @@ impl App {
                     "a document has to show a sheet; this is the last one shown".to_owned(),
                 ));
             }
+            if state.doc.sheet(sheet).is_none() {
+                return Err(Error::NoSuchSheet(sheet));
+            }
+            // The sheet goes first, so the inverse's rewrites name sheets that exist before it
+            // brings the sheet back: a batch is checked whole before it applies.
+            let mut actions = vec![Action::RemoveSheet { index: sheet }];
+            actions.extend(ranges_narrowed(&state.doc, sheet));
             let inverse = state
                 .doc
-                .apply(Action::RemoveSheet { index: sheet })
+                .apply(Action::Batch(actions))
                 .ok_or(Error::NoSuchSheet(sheet))?;
             state.undo.push(inverse);
             state.redo.clear();
@@ -2574,6 +2582,36 @@ fn same_value(computed: &CellValue, cached: &CellValue) -> bool {
 /// Every edit a sheet rename implies besides the rename: each cell's formula, each named
 /// expression's definition, and each chart's ranges (address strings, through
 /// `chart::rename_sheet_in_range`). Takes the document rather than the lock, so it is testable.
+/// Every formula and conditional-format rule on another sheet whose range across sheets ends on
+/// sheet `gone`, narrowed to end one sheet inward (`formula::rename::narrow_in_formula`), each
+/// action addressed by the sheet's index once `gone` has gone.
+fn ranges_narrowed(doc: &Document, gone: usize) -> Vec<Action> {
+    let order: Vec<&str> = doc.sheets.iter().map(|s| s.name.as_str()).collect();
+    let narrow =
+        |own: usize, text: &str| formula::rename::narrow_in_formula(text, own, gone, &order);
+    let mut actions = Vec::new();
+    for (index, sheet) in doc.sheets.iter().enumerate().filter(|(i, _)| *i != gone) {
+        let after = if index > gone { index - 1 } else { index };
+        for (pos, text) in sheet.formulas() {
+            if let Some(formula) = narrow(index, text) {
+                actions.push(Action::SetFormula {
+                    sheet: after,
+                    pos,
+                    formula: Some(formula),
+                    value: sheet.get(pos),
+                });
+            }
+        }
+        if let Some(rules) = rules_rewritten(sheet, |condition| narrow(index, condition)) {
+            actions.push(Action::SetRules {
+                sheet: after,
+                rules,
+            });
+        }
+    }
+    actions
+}
+
 fn references_renamed(doc: &Document, from: &str, to: &str) -> Vec<Action> {
     let mut actions = Vec::new();
     for (index, sheet) in doc.sheets.iter().enumerate() {

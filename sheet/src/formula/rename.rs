@@ -59,31 +59,77 @@ pub(crate) fn rename_in_reference(r: &Reference, from: &str, to: &str) -> Refere
 /// Every reference in `expr` that names `from`, pointed at `to` instead.
 #[must_use]
 pub fn rename(expr: &Expr, from: &str, to: &str) -> Expr {
+    map_references(expr, &|r| rename_in_reference(r, from, to))
+}
+
+/// `expr` with every reference passed through `f`. A named expression is a name, not a reference:
+/// what it stands for is stored apart (`Document::names`) and rewritten there.
+fn map_references(expr: &Expr, f: &impl Fn(&Reference) -> Reference) -> Expr {
+    let again = |e: &Expr| map_references(e, f);
     match expr {
-        Expr::Ref(r) => Expr::Ref(rename_in_reference(r, from, to)),
+        Expr::Ref(r) => Expr::Ref(f(r)),
         Expr::Call { name, args } => Expr::Call {
             name: name.clone(),
-            args: args.iter().map(|a| rename(a, from, to)).collect(),
+            args: args.iter().map(again).collect(),
         },
         Expr::Array(rows) => Expr::Array(
             rows.iter()
-                .map(|row| row.iter().map(|a| rename(a, from, to)).collect())
+                .map(|row| row.iter().map(again).collect())
                 .collect(),
         ),
-        Expr::Prefix(op, e) => Expr::Prefix(*op, Box::new(rename(e, from, to))),
-        Expr::Postfix(op, e) => Expr::Postfix(*op, Box::new(rename(e, from, to))),
-        Expr::Binary(op, l, r) => Expr::Binary(
-            *op,
-            Box::new(rename(l, from, to)),
-            Box::new(rename(r, from, to)),
-        ),
-        Expr::Paren(e) => Expr::Paren(Box::new(rename(e, from, to))),
-        // A named expression is a name, not a reference: what it *stands for* names the sheet,
-        // and that text is rewritten where it is stored (`Document::names`) rather than here.
+        Expr::Prefix(op, e) => Expr::Prefix(*op, Box::new(again(e))),
+        Expr::Postfix(op, e) => Expr::Postfix(*op, Box::new(again(e))),
+        Expr::Binary(op, l, r) => Expr::Binary(*op, Box::new(again(l)), Box::new(again(r))),
+        Expr::Paren(e) => Expr::Paren(Box::new(again(e))),
         Expr::Number(_) | Expr::Text(_) | Expr::Error(_) | Expr::Name(_) | Expr::Empty => {
             expr.clone()
         }
     }
+}
+
+/// One stored formula on sheet `own` whose range across sheets ends on sheet `gone`, that end
+/// moved one sheet towards the other, as the oracle narrows one when an end sheet is deleted
+/// (`doc/ods-format.md` §4.3). `order` is the sheets' names before `gone` goes. `None` when
+/// nothing changed; a reference to `gone` alone is left as it is.
+#[must_use]
+pub(crate) fn narrow_in_formula(
+    formula: &str,
+    own: usize,
+    gone: usize,
+    order: &[&str],
+) -> Option<String> {
+    let index = |cell: &CellRef| match &cell.sheet {
+        None => Some(own),
+        Some(name) => order.iter().position(|s| s.eq_ignore_ascii_case(name)),
+    };
+    let narrow = |r: &Reference| -> Reference {
+        let Some(end) = r.end.as_ref().filter(|_| r.source.is_none()) else {
+            return r.clone();
+        };
+        let (Some(first), Some(last)) = (index(&r.start), index(end)) else {
+            return r.clone();
+        };
+        let other = match (first == gone, last == gone) {
+            (true, false) => last,
+            (false, true) => first,
+            _ => return r.clone(),
+        };
+        let inward = if gone < other { gone + 1 } else { gone - 1 };
+        let moved = |cell: &CellRef| CellRef {
+            sheet: Some(order[inward].to_owned()),
+            ..cell.clone()
+        };
+        let mut narrowed = r.clone();
+        if first == gone {
+            narrowed.start = moved(&r.start);
+        } else {
+            narrowed.end = Some(moved(end));
+        }
+        narrowed
+    };
+    let expr = parse(formula).ok()?;
+    let narrowed = map_references(&expr, &narrow);
+    (narrowed != expr).then(|| format!("{}{narrowed}", intro(formula)))
 }
 
 /// One stored formula with `from` renamed to `to`, or `None` when nothing changed — including when

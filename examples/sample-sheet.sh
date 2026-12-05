@@ -421,9 +421,10 @@ run format-table "$out/averages.fods" Inventory.A1:E21 --totals average --name S
 sheet view "$out/averages.fods" Inventory.A22:E22               # "Average", then the answers
 sheet view "$out/averages.fods" Inventory.D22:E22 --formulas    # AVERAGE, not SUM
 
-# A second sheet, and a formula on it reaching across to the first. Renaming does **not**
-# rewrite the formulas that mention the old name — they go stale instead, which the warning
-# on stderr says out loud and `sheet recalc` turns into an error. Deleting is undoable: the
+# A second sheet, and a formula on it reaching across to the first. Renaming rewrites the
+# formulas that mention the old name. Deleting leaves a formula naming the deleted sheet to go
+# stale, which the warning on stderr says out loud and `sheet recalc` turns into an error — but a
+# range across sheets that ends on it narrows to the next sheet inward. Deleting is undoable: the
 # inverse carries the whole sheet, so the cells come back.
 
 say "sheets: add, write across one, sum a cell across both, count by two criteria and by band, rename, and delete"
