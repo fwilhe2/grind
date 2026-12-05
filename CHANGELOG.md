@@ -9,7 +9,7 @@ What changed for the people who use grind, release by release. `## Unreleased` i
 the next release's notes: every change someone using grind would notice adds a line there as it
 lands, and the release workflow publishes the section as it stands.
 
-## Unreleased
+## 0.5.0 — 2026-12-05
 
 ### Breaking changes
 
@@ -96,7 +96,6 @@ lands, and the release workflow publishes the section as it stands.
   the brush at the start of the formatting bar does it in one stroke.
 - On Windows and macOS a new spreadsheet starts in the locale of your Region settings, as it
   does on Linux, unless `grind locale` or `GRIND_LOCALE` says otherwise.
-
 - A hidden sheet stays hidden: a spreadsheet opens on its first visible sheet, hidden sheets
   have no tab, and an Excel workbook's hidden sheets come in hidden rather than shown.
   `grind info` marks them `hidden`.
