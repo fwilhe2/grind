@@ -3461,7 +3461,8 @@ mod imp {
             ) else {
                 return;
             };
-            let values = crate::filter_ui::field_values(&cells, &filter, field);
+            let values =
+                crate::filter_ui::field_values(&cells, &filter, field, app.locale().as_ref());
             menu.open(at, field, &values, filter.keep.get(&field));
         }
 

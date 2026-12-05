@@ -30,8 +30,13 @@ const EMPTY_LABEL: &str = "(empty)";
 
 /// The distinct values a field's column holds, in list order — [`grind_sheet::filter::offered`]'s,
 /// hidden values included, as every client lists them.
-pub fn field_values(cells: &Viewport, filter: &Filter, field: u32) -> Vec<String> {
-    grind_sheet::filter::offered(cells, filter, field, MAX_VALUES)
+pub fn field_values(
+    cells: &Viewport,
+    filter: &Filter,
+    field: u32,
+    locale: Option<&grind_sheet::locale::Locale>,
+) -> Vec<String> {
+    grind_sheet::filter::offered(cells, filter, field, MAX_VALUES, locale)
 }
 
 /// What the dropdown decided, handed back to whoever opened it.
@@ -282,7 +287,7 @@ mod tests {
 
         let cells = app.get_viewport(0, 0..5, 0..3).unwrap();
         assert_eq!(
-            field_values(&cells, &filter, 0),
+            field_values(&cells, &filter, 0, None),
             vec![String::new(), "Chair".to_owned(), "Desk".to_owned()],
             "the heading is not one of its own values, and an empty cell is one"
         );
@@ -302,7 +307,7 @@ mod tests {
         let filter = Filter::new("f", Pos::new(0, 0), Pos::new(2, 0));
         let cells = app.get_viewport(0, 0..3, 0..1).unwrap();
 
-        for value in field_values(&cells, &filter, 0) {
+        for value in field_values(&cells, &filter, 0, None) {
             let mut one = filter.clone();
             one.keep.insert(0, [value.clone()].into());
             let hidden = one.hidden_rows(

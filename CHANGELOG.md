@@ -20,6 +20,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A filter's list of values puts text in the order a sort does, so `Äpfel` is listed with the
+  other words starting with A rather than after Z.
 - Sort Ascending and Sort Descending order the selected rows, or the table the cursor is in, by
   the cursor's column, keeping a heading row in place: in the cell menu and Find a Command in
   the GNOME window, the palette in the browser, Data ▸ Sort on Windows, Edit ▸ Sort on the Mac,

@@ -1279,7 +1279,13 @@ impl GridView {
         else {
             return true;
         };
-        let values = grind_sheet::filter::offered(&cells, &filter, field, FILTER_VALUES);
+        let values = grind_sheet::filter::offered(
+            &cells,
+            &filter,
+            field,
+            FILTER_VALUES,
+            pane.app.locale().as_ref(),
+        );
         let mtm = self.mtm();
         let target: Retained<FilterChoice> = {
             let this = FilterChoice::alloc(mtm).set_ivars(Choice {

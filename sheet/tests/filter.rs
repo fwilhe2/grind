@@ -82,8 +82,8 @@ fn a_filter_survives_our_own_round_trip() {
 }
 
 /// What a dropdown lists: every distinct value, the hidden ones included, numbers by value —
-/// `2,250` after `220`, which ordering by display text got backwards — and text in the model's
-/// own order, since ordering it any other way is a collation decision (`doc/not-doing.md`).
+/// `2,250` after `220`, which ordering by display text got backwards — and text as a sort orders
+/// it, accents with their letter (`doc/sort.md`).
 #[test]
 fn a_dropdown_offers_numbers_by_value_and_text_in_the_models_order() {
     let app = App::new();
@@ -104,11 +104,19 @@ fn a_dropdown_offers_numbers_by_value_and_text_in_the_models_order() {
     let filter = Filter::new("f", Pos::new(0, 0), Pos::new(7, 0));
     let viewport = app.get_viewport(0, 0..8, 0..1).expect("reads");
     assert_eq!(
-        grind_sheet::filter::offered(&viewport, &filter, 0, 500),
+        grind_sheet::filter::offered(&viewport, &filter, 0, 500, None),
         ["", "-3.5", "220", "2250", "B", "b"]
     );
+    app.set_cell(0, Pos::new(8, 0), CellValue::Text("ä".into()))
+        .expect("sets");
+    let filter = Filter::new("f", Pos::new(0, 0), Pos::new(8, 0));
+    let viewport = app.get_viewport(0, 0..9, 0..1).expect("reads");
     assert_eq!(
-        grind_sheet::filter::offered(&viewport, &filter, 0, 2),
+        grind_sheet::filter::offered(&viewport, &filter, 0, 500, None),
+        ["", "-3.5", "220", "2250", "ä", "B", "b"]
+    );
+    assert_eq!(
+        grind_sheet::filter::offered(&viewport, &filter, 0, 2, None),
         ["", "-3.5"]
     );
 }

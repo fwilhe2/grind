@@ -2872,7 +2872,7 @@ impl Ui {
                 col..col.saturating_add(1),
             )
             .map_err(js)?;
-        let values = filter_ui::field_values(&cells, &filter, field);
+        let values = filter_ui::field_values(&cells, &filter, field, self.app.locale().as_ref());
         self.filter_field.set(Some(field));
         self.build_filter_list(&values, filter.keep.get(&field))?;
 
