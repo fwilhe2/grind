@@ -807,6 +807,7 @@ impl Sheet {
             self.merges()
                 .map(|(anchor, span)| span.end(anchor).col)
                 .max(),
+            self.checkboxes.keys().map(|pos| pos.col).max(),
         ]
         .into_iter()
         .flatten()

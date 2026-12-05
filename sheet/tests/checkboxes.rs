@@ -202,6 +202,28 @@ fn checkboxes_survive_our_own_round_trip_in_both_forms() {
     assert_eq!(back.checkboxes(0).unwrap(), app.checkboxes(0).unwrap());
 }
 
+/// A checkbox past every value, to the right and below, on a sheet with nothing else: its cell is
+/// written all the same.
+#[test]
+fn a_checkbox_past_everything_else_is_saved() {
+    let app = App::new();
+    app.set_checkbox(0, Pos::new(1, 1), Some(linked(1, 2)))
+        .unwrap();
+    app.set_cell(0, Pos::new(0, 0), 1.0).unwrap();
+    app.set_checkbox(0, Pos::new(8, 4), Some(linked(8, 5)))
+        .unwrap();
+    for form in [Form::Flat, Form::Package] {
+        let back = App::new();
+        back.open_bytes("book", &app.save_bytes(form).unwrap())
+            .unwrap();
+        assert_eq!(
+            back.checkboxes(0).unwrap(),
+            app.checkboxes(0).unwrap(),
+            "{form:?}"
+        );
+    }
+}
+
 /// Typing into a checkbox's own cell keeps the checkbox — in the value-only splice and in a save
 /// that regenerates the row — under the identifier the file's form already names.
 #[test]
