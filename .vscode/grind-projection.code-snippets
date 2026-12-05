@@ -209,6 +209,14 @@
     ],
     "description": "number:embedded-text, a child of a `number` node — text among the digits, as a telephone number's hyphen: the position is how many whole digits stand to its right, and a negative one reaches into the decimals."
   },
+  "format part: scientific": {
+    "scope": "kdl",
+    "prefix": "scientific",
+    "body": [
+      "scientific decimals=${1:2} min-decimals=${2:2} min-int=${3:1} min-exp=${4:2}"
+    ],
+    "description": "number:scientific-number — a mantissa and a power of ten, as 1.23E+04. `min-exp` is the exponent's least digits; `interval=3` keeps the exponent a multiple of three, and `plus=#false` drops the plus of a positive exponent."
+  },
   "format part: text": {
     "scope": "kdl",
     "prefix": "text",

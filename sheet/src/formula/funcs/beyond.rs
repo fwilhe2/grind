@@ -1790,11 +1790,9 @@ fn text_spells_a_value_in_a_format_code() {
     ] {
         assert_eq!(text(formula), want, "{formula}");
     }
-    // A fraction or an exponent has no part to spell it with: refused, where the oracle shows 1/2
-    // and 1.23E+04.
-    for refused in ["=TEXT(0.5;\"# ?/?\")", "=TEXT(12345;\"0.00E+00\")"] {
-        assert_eq!(error(refused), FormulaError::Value, "{refused}");
-    }
+    assert_eq!(text("=TEXT(12345;\"0.00E+00\")"), "1.23E+04");
+    // A fraction has no part to spell it with: refused, where the oracle shows 1/2.
+    assert_eq!(error("=TEXT(0.5;\"# ?/?\")"), FormulaError::Value);
     // The document's locale spells the separators.
     let mut document = table();
     document.locale = Some(grind_core::locale::Locale::new("de", "DE"));
