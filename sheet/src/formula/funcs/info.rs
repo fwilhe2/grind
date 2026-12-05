@@ -62,6 +62,13 @@ fn count(args: &mut Args) -> Answer {
                         .count();
                 }
             }
+            Operand::Array(matrix) => {
+                count += matrix
+                    .values()
+                    .iter()
+                    .filter(|v| matches!(v, Value::Number(_)))
+                    .count();
+            }
             // A scalar counts if it converts (§6.3.7 makes a lone value a sequence of one).
             Operand::Value(v) => count += usize::from(v.to_number().is_ok()),
         }
@@ -257,7 +264,7 @@ fn first_cell(args: &mut Args) -> Option<super::super::eval::Address> {
             area.sheet,
             crate::model::Pos::new(area.rows.start, area.cols.start),
         )),
-        Operand::Value(_) | Operand::Cuboid(_) => None,
+        Operand::Value(_) | Operand::Cuboid(_) | Operand::Array(_) => None,
     }
 }
 
@@ -269,7 +276,7 @@ fn one_cell(args: &mut Args) -> Result<Option<super::super::eval::Address>, Form
             area.sheet,
             crate::model::Pos::new(area.rows.start, area.cols.start),
         ))),
-        Operand::Value(_) => Ok(None),
+        Operand::Value(_) | Operand::Array(_) => Ok(None),
         Operand::Cuboid(_) => Err(FormulaError::Value),
     }
 }

@@ -340,6 +340,7 @@ fn textjoin(args: &mut Args) -> Answer {
         let values = match args.operand(i) {
             super::super::eval::Operand::Area(area) => args.values_in(&area),
             super::super::eval::Operand::Cuboid(_) => return Err(FormulaError::Value),
+            super::super::eval::Operand::Array(matrix) => matrix.values().to_vec(),
             other @ super::super::eval::Operand::Value(_) => vec![args.scalar(other)],
         };
         for value in values {

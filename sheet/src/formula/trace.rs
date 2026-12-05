@@ -214,6 +214,8 @@ fn node(
             None => CameTo::Range(area.clone()),
         },
         Some(Operand::Cuboid(cuboid)) => CameTo::Sheets(cuboid.clone()),
+        // Only a function's own argument comes to an array, and the trace records the engine's.
+        Some(Operand::Array(matrix)) => CameTo::Value(matrix.get(0, 0)),
     };
     let kind = match expr {
         Expr::Call { .. } => Kind::Call,

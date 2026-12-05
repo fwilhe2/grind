@@ -82,6 +82,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A sum, maximum or count inside SUMPRODUCT, MATCH or another function that works on arrays
+  covers the whole array, as LibreOffice does: `=SUMPRODUCT(SUM(A1:A4*2))` is twice the column's
+  total rather than twice one cell of it.
 - On the Mac, Go To reaches a cell far past the end of what is filled in.
 - A spreadsheet's language is no longer guessed from a column of codes: a sheet listing `en`
   and `de` many times over is checked as English when its sentences are, not as Spanish.

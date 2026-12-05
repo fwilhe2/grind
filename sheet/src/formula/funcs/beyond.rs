@@ -533,6 +533,15 @@ fn sumproduct_multiplies_arrays_element_by_element_and_adds_the_products() {
     assert_eq!(number("=SUMPRODUCT(ISNUMBER([.B1:.B7])*1)"), 6.0);
     assert_eq!(number("=SUMPRODUCT(SUM([.B1:.B4])*[.F1:.F4])"), 400.0);
     assert_eq!(number("=SUMPRODUCT(COUNTIF([.A1:.A7];[.A1:.A2]))"), 5.0);
+    // Array mode reaches every call inside, so a sequence argument that computes something is
+    // the whole array (measured: the oracle's 20 and 160 for the first two).
+    assert_eq!(number("=SUMPRODUCT(SUM([.B1:.B4]*2))"), 200.0);
+    assert_eq!(number("=SUMPRODUCT(MAX([.B1:.B4]*[.F1:.F4]))"), 40.0);
+    assert_eq!(number("=SUMPRODUCT(COUNT(IF([.B1:.B4]>15;1;\"a\")))"), 3.0);
+    assert_eq!(number("=SUMPRODUCT(MIN(IF([.B1:.B4]>15;[.B1:.B4])))"), 20.0);
+    assert_eq!(number("=SUMPRODUCT(AND([.B1:.B4]>5))"), 1.0);
+    // A plain formula is unchanged: one value where one value belongs, and none from row 21.
+    assert_eq!(error("=SUM([.B1:.B4]*2)"), FormulaError::Value);
     // An error in any element is the answer, as it is for an operator.
     assert_eq!(
         error("=SUMPRODUCT([.B1:.B7]*[.F1:.F7])"),

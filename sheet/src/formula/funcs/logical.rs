@@ -84,7 +84,7 @@ fn if_(args: &mut Args) -> Answer {
     // A branch may be a reference, and `IF(…;[.A1:.B2])` keeps it one for the caller.
     Ok(match args.operand(branch) {
         Operand::Value(v) => v,
-        reference @ (Operand::Area(_) | Operand::Cuboid(_)) => args.scalar(reference),
+        other @ (Operand::Area(_) | Operand::Cuboid(_) | Operand::Array(_)) => args.scalar(other),
     })
 }
 

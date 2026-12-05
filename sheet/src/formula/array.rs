@@ -48,7 +48,7 @@ impl Matrix {
     /// The element at `row`, `col` of a result this matrix is one argument to (§3.3
     /// 2.2.3): a single row or column stands for every row or column, and a place beyond
     /// it is `#N/A`.
-    fn get(&self, row: usize, col: usize) -> Value {
+    pub(crate) fn get(&self, row: usize, col: usize) -> Value {
         let row = if self.rows == 1 { 0 } else { row };
         let col = if self.cols == 1 { 0 } else { col };
         if row < self.rows && col < self.cols {
@@ -79,8 +79,16 @@ impl Matrix {
     }
 }
 
-/// `expr` evaluated in array mode, as if it sat in cell `at`.
+/// `expr` evaluated in array mode, as if it sat in cell `at`: the functions it calls take their
+/// arguments in array mode too.
 pub fn evaluate(engine: &mut Engine, expr: &Expr, at: Address) -> Matrix {
+    let array_mode = std::mem::replace(&mut engine.array_mode, true);
+    let matrix = evaluated(engine, expr, at);
+    engine.array_mode = array_mode;
+    matrix
+}
+
+fn evaluated(engine: &mut Engine, expr: &Expr, at: Address) -> Matrix {
     match expr {
         Expr::Paren(inner) => evaluate(engine, inner, at),
         Expr::Prefix(op, inner) => {
@@ -119,6 +127,7 @@ fn of_operand(engine: &mut Engine, expr: &Expr, at: Address) -> Matrix {
         }
         // A cuboid has no rows and columns of its own: the oracle refuses one here.
         Operand::Cuboid(_) => Matrix::single(Value::Error(FormulaError::Value)),
+        Operand::Array(matrix) => std::rc::Rc::unwrap_or_clone(matrix),
     }
 }
 
@@ -201,6 +210,20 @@ fn index(engine: &mut Engine, args: &[Expr], at: Address) -> Matrix {
         rows: rows.len(),
         cols: cols.len(),
         cells,
+    }
+}
+
+/// Whether `expr` computes something in array mode rather than naming cells: a function's
+/// argument that does is the array it comes to (§3.3 2.2), one that names cells stays a reference.
+pub(crate) fn computes(expr: &Expr) -> bool {
+    match expr {
+        Expr::Paren(inner) => computes(inner),
+        Expr::Prefix(..) | Expr::Postfix(..) => true,
+        Expr::Binary(op, ..) => !matches!(op, Op::Range | Op::Intersect | Op::Union),
+        Expr::Call { name, .. } => !["INDEX", "OFFSET", "INDIRECT"]
+            .iter()
+            .any(|f| name.eq_ignore_ascii_case(f)),
+        _ => false,
     }
 }
 

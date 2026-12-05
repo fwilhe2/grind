@@ -91,6 +91,8 @@ pub enum Operand {
     Value(Value),
     Area(Area),
     Cuboid(Cuboid),
+    /// What an expression came to in array mode (§3.3 2.2), more than one value.
+    Array(std::rc::Rc<super::array::Matrix>),
 }
 
 impl From<Value> for Operand {
@@ -125,6 +127,9 @@ pub struct Engine<'a> {
     /// What each node of the formula being traced came to ([`Engine::trace`]); `None` except in
     /// the workbench.
     recorder: Option<Recorder>,
+    /// Whether a function's argument is evaluated in array mode (§3.3 2.2): inside a `ForceArray`
+    /// parameter or an array formula, and not in another cell's formula it reads.
+    pub(super) array_mode: bool,
 }
 
 /// The operands of one formula's nodes, keyed by node address in a tree the caller keeps alive for
@@ -147,6 +152,7 @@ impl<'a> Engine<'a> {
             extents: std::cell::RefCell::new(HashMap::new()),
             cached: false,
             recorder: None,
+            array_mode: false,
         }
     }
 
@@ -250,6 +256,7 @@ impl<'a> Engine<'a> {
             return Value::Error(FormulaError::Num);
         }
         self.depth += 1;
+        let array_mode = std::mem::replace(&mut self.array_mode, false);
         let value = match parse(formula) {
             Ok(expr) => {
                 let operand = self.operand(&expr, at);
@@ -259,6 +266,7 @@ impl<'a> Engine<'a> {
             // handle; a formula that is not OpenFormula is the same situation.
             Err(_) => Value::Error(FormulaError::Name),
         };
+        self.array_mode = array_mode;
         self.depth -= 1;
         self.visiting.remove(&at);
         // A formula's result is a stored value, and ODF has no empty value type to store (§4.7),
@@ -351,7 +359,7 @@ impl<'a> Engine<'a> {
             Operand::Area(source) => source,
             // The oracle's answer for a reference across sheets: no one area to pick from.
             Operand::Cuboid(_) => return FormulaError::Ref.into(),
-            Operand::Value(_) => return FormulaError::Value.into(),
+            Operand::Value(_) | Operand::Array(_) => return FormulaError::Value.into(),
         };
         let mut number = |i: usize| match args.get(i) {
             None | Some(Expr::Empty) => Ok(0),
@@ -534,6 +542,7 @@ impl<'a> Engine<'a> {
         match operand {
             Operand::Value(v) => v,
             Operand::Cuboid(_) => Value::Error(FormulaError::Value),
+            Operand::Array(matrix) => matrix.get(0, 0),
             Operand::Area(area) => {
                 if let Some(cell) = area.single() {
                     return self.value(cell);
@@ -558,14 +567,8 @@ impl<'a> Engine<'a> {
         area: &Area,
         out: &mut Vec<f64>,
     ) -> Result<(), FormulaError> {
-        for cell in area.cells().collect::<Vec<_>>() {
-            match self.value(cell) {
-                Value::Number(n) => out.push(n),
-                Value::Error(e) => return Err(e),
-                Value::Empty | Value::Text(_) | Value::Bool(_) => {}
-            }
-        }
-        Ok(())
+        let cells: Vec<Address> = area.cells().collect();
+        numbers_of(cells.into_iter().map(|cell| self.value(cell)), out)
     }
 
     /// Every value in an area, in row-major order, for the functions that care about more
@@ -715,6 +718,22 @@ pub(crate) fn intersect(a: &Area, b: &Area) -> Option<Area> {
         rows,
         cols,
     })
+}
+
+/// §6.3.7 over values a range or an array holds: the numbers, text and logical values skipped, the
+/// first error the answer.
+pub(crate) fn numbers_of(
+    values: impl IntoIterator<Item = Value>,
+    out: &mut Vec<f64>,
+) -> Result<(), FormulaError> {
+    for value in values {
+        match value {
+            Value::Number(n) => out.push(n),
+            Value::Error(e) => return Err(e),
+            Value::Empty | Value::Text(_) | Value::Bool(_) => {}
+        }
+    }
+    Ok(())
 }
 
 /// A stored cell as a value. The reader keeps a formula's cached result here too, which is
@@ -1054,7 +1073,7 @@ mod tests {
             .operand(&parse(formula).unwrap(), at)
         {
             Operand::Area(a) => Some((a.rows, a.cols)),
-            Operand::Value(_) | Operand::Cuboid(_) => None,
+            Operand::Value(_) | Operand::Cuboid(_) | Operand::Array(_) => None,
         };
         let mut engine = engine;
         // §6.4.11: the smallest rectangle containing both ends.

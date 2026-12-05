@@ -260,7 +260,7 @@ fn area_of(
                     .reduce(|a, b| match bounding(&a, &b) {
                         Operand::Area(area) => cuboid_of(area),
                         Operand::Cuboid(cuboid) => cuboid,
-                        Operand::Value(_) => a,
+                        Operand::Value(_) | Operand::Array(_) => a,
                     })
             };
             Some(layers(bounding(&ends(lhs)?, &ends(rhs)?)))
@@ -282,7 +282,7 @@ fn layers(operand: Operand) -> Vec<Area> {
     match operand {
         Operand::Area(area) => vec![area],
         Operand::Cuboid(cuboid) => cuboid.layers().collect(),
-        Operand::Value(_) => Vec::new(),
+        Operand::Value(_) | Operand::Array(_) => Vec::new(),
     }
 }
 

@@ -544,6 +544,14 @@ impl Args<'_, '_> {
     /// omitted optional parameter means.
     pub fn operand(&mut self, i: usize) -> Operand {
         match self.args.get(i) {
+            Some(expr) if self.engine.array_mode && super::array::computes(expr) => {
+                let matrix = super::array::evaluate(self.engine, expr, self.at);
+                if matrix.rows * matrix.cols == 1 {
+                    Operand::Value(matrix.get(0, 0))
+                } else {
+                    Operand::Array(std::rc::Rc::new(matrix))
+                }
+            }
             Some(expr) => self.engine.operand(expr, self.at),
             None => Operand::Value(Value::Empty),
         }
@@ -646,6 +654,9 @@ impl Args<'_, '_> {
                         self.engine.numbers_in(&area, &mut out)?;
                     }
                 }
+                Operand::Array(matrix) => {
+                    super::eval::numbers_of(matrix.values().iter().cloned(), &mut out)?;
+                }
                 // An omitted argument contributes nothing rather than a zero.
                 Operand::Value(Value::Empty) => {}
                 Operand::Value(v) => out.push(v.to_number()?),
@@ -666,6 +677,7 @@ impl Args<'_, '_> {
                         out.extend(self.engine.values_in(&area));
                     }
                 }
+                Operand::Array(matrix) => out.extend(matrix.values().iter().cloned()),
                 Operand::Value(v) => out.push(v),
             }
         }
@@ -678,7 +690,7 @@ impl Args<'_, '_> {
     pub fn area(&mut self, i: usize) -> Option<Area> {
         match self.operand(i) {
             Operand::Area(area) => Some(area),
-            Operand::Value(_) | Operand::Cuboid(_) => None,
+            Operand::Value(_) | Operand::Cuboid(_) | Operand::Array(_) => None,
         }
     }
 
@@ -688,7 +700,7 @@ impl Args<'_, '_> {
         match self.operand(i) {
             Operand::Area(area) => Some(vec![area]),
             Operand::Cuboid(cuboid) => Some(cuboid.layers().collect()),
-            Operand::Value(_) => None,
+            Operand::Value(_) | Operand::Array(_) => None,
         }
     }
 
@@ -733,25 +745,27 @@ impl Args<'_, '_> {
     pub fn logicals(&mut self) -> Result<Vec<bool>, FormulaError> {
         let mut out = Vec::new();
         for i in 0..self.args.len() {
-            match self.operand(i) {
-                Operand::Area(_) | Operand::Cuboid(_) => {
-                    for value in self
-                        .layers(i)
-                        .unwrap_or_default()
-                        .iter()
-                        .flat_map(|area| self.engine.values_in(area))
-                    {
-                        match value {
-                            Value::Bool(b) => out.push(b),
-                            Value::Number(n) => out.push(n != 0.0),
-                            Value::Error(e) => return Err(e),
-                            // Text and empty cells contribute nothing, as in a sequence.
-                            Value::Empty | Value::Text(_) => {}
-                        }
-                    }
+            let values = match self.operand(i) {
+                Operand::Area(area) => self.engine.values_in(&area),
+                Operand::Cuboid(cuboid) => cuboid
+                    .layers()
+                    .flat_map(|area| self.engine.values_in(&area))
+                    .collect(),
+                Operand::Array(matrix) => matrix.values().to_vec(),
+                Operand::Value(Value::Empty) => continue,
+                Operand::Value(v) => {
+                    out.push(v.to_logical()?);
+                    continue;
                 }
-                Operand::Value(Value::Empty) => {}
-                Operand::Value(v) => out.push(v.to_logical()?),
+            };
+            for value in values {
+                match value {
+                    Value::Bool(b) => out.push(b),
+                    Value::Number(n) => out.push(n != 0.0),
+                    Value::Error(e) => return Err(e),
+                    // Text and empty cells contribute nothing, as in a sequence.
+                    Value::Empty | Value::Text(_) => {}
+                }
             }
         }
         Ok(out)
