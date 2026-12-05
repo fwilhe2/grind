@@ -786,6 +786,16 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   const filterLabels = () =>
     [...document.querySelectorAll("#filter-list .filter-row span")].map((s) => s.textContent);
 
+  // Sorting the table the cursor is in by the cursor's column (`nav::sort`), and back.
+  await goTo("B1");
+  await command("Sort descending");
+  await goTo("A1");
+  check("sort descending puts the larger number's row first", shown(), "two");
+  await goTo("B1");
+  await command("Sort ascending");
+  await goTo("A1");
+  check("and sort ascending puts it back", shown(), "one");
+
   // A chart's preview: the dialog draws it, and nothing is written until Insert.
   await goTo("A1:B2");
   await command("Preview the chart");

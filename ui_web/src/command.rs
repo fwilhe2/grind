@@ -156,6 +156,8 @@ pub const SHEET: &[Command] = &[
     cmd("edit.clear", "Clear contents", "Edit", "Delete", false),
     cmd("edit.fill-down", "Fill down", "Edit", "Ctrl+D", true),
     cmd("edit.fill-right", "Fill right", "Edit", "Ctrl+R", false),
+    cmd("edit.sort-ascending", "Sort ascending", "Edit", "", false),
+    cmd("edit.sort-descending", "Sort descending", "Edit", "", false),
     cmd("edit.insert-rows", "Insert rows above", "Edit", "", false),
     cmd("edit.delete-rows", "Delete rows", "Edit", "", false),
     cmd("edit.insert-cols", "Insert columns left", "Edit", "", false),

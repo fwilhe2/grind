@@ -1173,6 +1173,8 @@ impl Ui {
             "edit.clear" => self.clear(),
             "edit.fill-down" => self.fill(true),
             "edit.fill-right" => self.fill(false),
+            "edit.sort-ascending" => self.sort(false),
+            "edit.sort-descending" => self.sort(true),
             "edit.insert-rows" => self.lines(false, true),
             "edit.delete-rows" => self.lines(false, false),
             "edit.insert-cols" => self.lines(true, true),
@@ -2022,8 +2024,19 @@ impl Ui {
         self.set_message(format!("Filled {cells} cell(s)"));
     }
 
-    /// Merge the selection into one cell, or take every merge in it away — `grind sheet merge`'s
-    /// twin, one undo step either way.
+    /// The selection, or the table around the cursor, by the cursor's column, a heading row kept in
+    /// place (`grind_sheet::nav::sort`); the sorted range ends up selected.
+    fn sort(&self, descending: bool) {
+        let sheet = self.sheet.get();
+        match grind_sheet::nav::sort(&self.app, sheet, self.selection.get(), descending) {
+            Ok(sorted) => {
+                self.set_selection(sorted);
+                self.set_message("Sorted \u{2014} Ctrl+Z takes it back".to_owned());
+            }
+            Err(error) => self.set_message(error.to_string()),
+        }
+    }
+
     /// As many rows (or with `cols`, columns) as the selection spans, before it or taken away
     /// (`App::insert_rows`), every reference following.
     fn lines(&self, cols: bool, insert: bool) {
@@ -2049,6 +2062,8 @@ impl Ui {
         self.set_message(said);
     }
 
+    /// Merge the selection into one cell, or take every merge in it away — `grind sheet merge`'s
+    /// twin, one undo step either way.
     fn merge(&self, merge: bool) {
         let sheet = self.sheet.get();
         // A whole row or column is cut to the part in use, as every verb over one is.
