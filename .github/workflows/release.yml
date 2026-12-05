@@ -36,7 +36,7 @@ on:
         description: Version component to increment
         type: choice
         options: [patch, minor, major]
-        default: patch
+        default: minor
       dry_run:
         description: Build and check everything; tag, push and release nothing
         type: boolean
