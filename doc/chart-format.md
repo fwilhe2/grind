@@ -68,6 +68,22 @@ documents), plus that offset. Saved untouched, the frame stays in its cell, byte
 that writes the sheet's charts again writes every one in `table:shapes` and takes the cell's
 frame out (`source::Table::cell_charts`), so a chart is never written twice.
 
+### Ranges moved
+
+Renaming a sheet, or inserting and deleting rows and columns a chart reads, changes nothing about
+the chart but where its ranges point. A file's chart that changed that way alone is saved as the
+file's own XML — the frame in `table:shapes`, and in a package its `Object N/content.xml` — with
+each address spelled again where it appears: `chart:values-cell-range-address`,
+`chart:label-cell-address`, `table:cell-range-address` (rng:882, rng:887, rng:456) and the frame's
+`draw:notify-on-update-of-ranges` (rng:5551), a space-separated list of the same addresses. Every
+address there must be one the model's ranges map from, or the chart is written again from the
+model instead. LibreOffice's copy of the chart's data repeats each column's range as the text of
+an `svg:desc` in a `draw:g` in its cells (seen in `sheet/tests/data/samples/spreadsheet.fods`,
+LibreOffice 26.8); one whose text is a range that moved is spelled again too. **Measured**
+(LibreOffice 26.8, `spreadsheet.ods` with a row inserted at row 3 and `Sheet1` renamed `Data`,
+then `soffice --convert-to fods`): the chart reads `Data.A2:Data.A5` and `Data.B2:Data.B5`. A
+chart anchored in a cell is always written again (`source::Table::cell_charts`).
+
 ## What a chart's own document holds
 
 ```xml

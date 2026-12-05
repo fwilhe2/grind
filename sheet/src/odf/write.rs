@@ -92,11 +92,13 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
             .tables
             .iter()
             .enumerate()
-            .filter(|(ti, _)| {
+            .filter(|(ti, t)| {
                 doc.sheets
                     .iter()
                     .find(|s| s.origin.table == Some(*ti))
-                    .is_none_or(|s| s.origin.charts)
+                    .is_none_or(|s| {
+                        s.origin.charts && super::charts::respelled(s, t, origin).is_none()
+                    })
             })
             .flat_map(|(_, t)| t.charts.iter().cloned())
             .collect(),
@@ -177,6 +179,16 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
                      manifest:media-type=\"text/xml\"/>"
                         .to_owned(),
                 );
+            }
+            if let Some(origin) = origin {
+                for sheet in &doc.sheets {
+                    if let Some(t) = sheet.origin.table.and_then(|ti| origin.tables.get(ti))
+                        && sheet.origin.charts
+                        && let Some(respelled) = super::charts::respelled(sheet, t, origin)
+                    {
+                        replace.extend(respelled.parts);
+                    }
+                }
             }
             for sub in &objects {
                 replace.push((
@@ -1297,8 +1309,15 @@ fn patched_table(
         ));
     }
 
-    // Charts: the file's own unless one changed.
-    if sheet.origin.charts {
+    // Charts: the file's own unless one changed, and only their addresses when nothing else did.
+    let respelled = sheet
+        .origin
+        .charts
+        .then(|| super::charts::respelled(sheet, t, source))
+        .flatten();
+    if let (Some(respelled), Some(range)) = (&respelled, &t.shapes) {
+        patches.push((range.clone(), respelled.shapes.clone()));
+    } else if sheet.origin.charts {
         let mut ours = String::new();
         write_shapes(&mut ours, sheet, objects);
         match &t.shapes {
@@ -1377,7 +1396,7 @@ fn patched_table(
     // Charts written again all go in `table:shapes`, so a frame the file anchored in a cell comes
     // out of it. A row rewritten drops it already; one patched around it keeps it, and the save's
     // read-back refuses the doubled chart.
-    if sheet.origin.charts {
+    if sheet.origin.charts && respelled.is_none() {
         for range in &t.cell_charts {
             let kept = t
                 .rows

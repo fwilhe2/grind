@@ -586,3 +586,48 @@ fn moved_checkboxes_charts_and_arrays_save_where_they_went() {
         "still an array"
     );
 }
+
+/// A chart LibreOffice wrote keeps everything it had when rows move under it or its sheet is
+/// renamed: only the addresses in its own XML change, in either form.
+#[test]
+fn a_files_own_chart_keeps_its_xml_and_changes_only_its_addresses() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/data/samples/spreadsheet.fods"
+    );
+    let flat = std::fs::read(path).unwrap();
+    let package = std::fs::read(path.replace(".fods", ".ods")).unwrap();
+    for (name, bytes, form) in [
+        ("spreadsheet.fods", &flat, Form::Flat),
+        ("spreadsheet.ods", &package, Form::Package),
+    ] {
+        let app = App::new();
+        app.open_bytes(name, bytes).unwrap();
+        app.insert_rows(0, 2, 1).unwrap();
+        app.rename_sheet(0, "Data").unwrap();
+        let saved = app.save_bytes(form).unwrap();
+        let chart = match form {
+            Form::Package => {
+                grind_core::odf::package::part(&saved, "Object 1/content.xml").expect(name)
+            }
+            _ => saved.clone(),
+        };
+        let chart = String::from_utf8(chart).unwrap();
+        assert!(
+            chart.contains("values-cell-range-address=\"Data.B2:Data.B5\""),
+            "{name}"
+        );
+        assert!(
+            chart.contains("cell-range-address=\"Data.A2:Data.A5\""),
+            "{name}"
+        );
+        assert!(!chart.contains("Sheet1."), "{name}");
+        assert!(
+            chart.contains("<number:number-style style:name=\"N0\">"),
+            "{name}"
+        );
+        let back = App::new();
+        back.open_bytes(name, &saved).unwrap();
+        assert_eq!(back.charts(0).unwrap(), app.charts(0).unwrap(), "{name}");
+    }
+}

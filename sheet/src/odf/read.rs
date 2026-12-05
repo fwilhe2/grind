@@ -1175,6 +1175,14 @@ impl Context<Builder> for Frame {
             }
             b.chart_parts.push(part);
         }
+        if let Some(table) = b
+            .doc
+            .source
+            .as_deref_mut()
+            .and_then(|source| source.tables.last_mut())
+        {
+            table.read_charts.push(chart.clone());
+        }
         let sheet = &mut b.doc.sheets[b.sheet];
         let index = sheet.charts().len();
         sheet.insert_chart(index, chart);

@@ -32,8 +32,9 @@ lands, and the release workflow publishes the section as it stands.
 - Rows and columns can be inserted and deleted on a sheet with checkboxes, charts or array
   formulas, or one a checkbox or chart elsewhere reads: a checkbox and an array formula move
   with their cells, and a checkbox's link and a chart's ranges follow as a formula's references
-  do. Only an edit through the middle of an array formula is refused, and a chart from another
-  program that grind cannot write again whole still stops the save, saying what it would lose.
+  do. Only an edit through the middle of an array formula is refused. A chart made in
+  LibreOffice keeps everything it had, its own axes and number formats included, when rows move
+  under it or its sheet is renamed, where saving used to be refused.
 - MMULT, TRANSPOSE, MINVERSE, MDETERM, MUNIT and FREQUENCY calculate, as LibreOffice and Excel
   do: in an array formula each fills its cells, and inside another function it is the whole
   table — `=INDEX(FREQUENCY(B2:B30;{50;100});2)` counts the values above 50 and up to 100.

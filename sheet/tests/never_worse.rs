@@ -18,22 +18,7 @@ use grind_sheet::model::Pos;
 use grind_sheet::{App, Form};
 
 /// Saves refused today, by document and edit — each for a reason the message names.
-///
-/// Renaming a sheet, or inserting and deleting lines its charts read, rewrites the ranges of every
-/// chart that reads it, and a chart is regenerated whole: its date axis, its own number styles and
-/// any drawing grouped beside it in `table:shapes` would go. Patching a chart's ranges in place is
-/// the fix. Deleting column A of `spreadsheet.fods` changes no range there.
-const REFUSED: &[(&str, &str)] = &[
-    ("Quarterly Sales Report.fods", "rename"),
-    ("Quarterly Sales Report.fods", "insert rows"),
-    ("Quarterly Sales Report.fods", "delete rows"),
-    ("Quarterly Sales Report.fods", "insert columns"),
-    ("Quarterly Sales Report.fods", "delete columns"),
-    ("spreadsheet.fods", "rename"),
-    ("spreadsheet.fods", "insert rows"),
-    ("spreadsheet.fods", "delete rows"),
-    ("spreadsheet.fods", "insert columns"),
-];
+const REFUSED: &[(&str, &str)] = &[];
 
 type Edit = (&'static str, fn(&App));
 

@@ -5,6 +5,7 @@
 //! Reading and writing ODF spreadsheets. **\[ODS\]** The ODS content model (§3), formulas (§4) and
 //! the spreadsheet half of styles (§5), on `grind-core`'s generic modules, re-exported below.
 
+mod charts;
 pub mod read;
 pub(crate) mod settings;
 pub(crate) mod source;

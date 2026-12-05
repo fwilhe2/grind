@@ -107,6 +107,9 @@ pub struct Table {
     /// Each chart's `draw:frame` that sits in a cell rather than in `table:shapes`: taken out by
     /// a save that writes this table's charts again, which puts them all in `table:shapes`.
     pub cell_charts: Vec<Range<usize>>,
+    /// The charts as read, in the model's order — what [`super::charts::respelled`] compares the
+    /// model's against.
+    pub read_charts: Vec<crate::chart::Chart>,
 }
 
 impl Table {

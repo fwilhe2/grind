@@ -108,7 +108,8 @@ C1:C4 and D1:E2, or C3:C6, C3 and C3:D3.
    field goes with it).
 4. The CLI (`grind sheet insert-rows`, `delete-rows`, `insert-cols`, `delete-cols`) and every
    window — built.
-5. Checkboxes, charts and array formulas, by the table in §1 — built. A chart whose ranges
-   change is written again from the model, as renaming a sheet writes it, so a save that would
-   drop what a file's own chart carries beyond the model (a date axis, its own number styles) is
-   refused, naming it. Patching a chart's ranges in the file's own XML is what would lift that.
+5. Checkboxes, charts and array formulas, by the table in §1 — built. A file's chart whose
+   ranges are all that changed, here or by renaming a sheet, keeps its own XML with only its
+   addresses spelled again (`doc/chart-format.md`, Ranges moved); any other change writes it
+   again from the model, and a save that would drop what the file's chart carries beyond the
+   model (a date axis, its own number styles) is refused, naming it.
