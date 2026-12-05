@@ -27,7 +27,8 @@ lands, and the release workflow publishes the section as it stands.
   Recalculating such a document no longer turns their answers wrong.
 - A formula can hold a list of constants in braces, `{1;2;3}` with `|` between rows, as
   LibreOffice writes it: `=SUM(COUNTIF(A1:A9;{"red";"blue"}))` counts both colours, and
-  `=VLOOKUP(B1;{1;"low"|10;"high"};2)` looks a value up in a table written into the formula.
+  `=VLOOKUP(B1;{1;"low"|10;"high"};2)` looks a value up in a table written into the formula. An
+  Excel workbook's `{1,2;3,4}` imports as one, where it used to lose its formula.
 - A formula over the same cells on a run of sheets, such as `=SUM(Jan:Mar!B2)` from Excel or
   `=SUM([$Jan.B2:$Mar.B2])`, now calculates as LibreOffice does instead of showing #REF!: totals,
   counts, averages and the other aggregates read every sheet from the first to the last, while

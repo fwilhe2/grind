@@ -82,8 +82,21 @@ const DECIDED_OTHERWISE: &[(&str, &str, &str)] = &[
         "dropped:ArrayFormula",
         "The manifest expects all three array formulas dropped, from when the model had no \
          array formulas; this build carries E1 and E2 as the arrays they are since 2026-12-05 \
-         (`doc/xlsx-format.md` §2.7), as the oracle's import does, and refuses F2 for the \
-         inline array inside it, which is its own class.",
+         (`doc/xlsx-format.md` §2.7), as the oracle's import does, and F2 as the plain formula \
+         it means in one cell.",
+    ),
+    (
+        "formulas/excluded-classes.xlsx",
+        "formula:Excluded!F1",
+        "An inline array, refused when the manifest was written; carried since 2026-12-05 \
+         (`doc/ods-format.md` §4.5) as the oracle's `SUM({1;2|3;4})`, the spelling the manifest \
+         itself gives.",
+    ),
+    (
+        "formulas/excluded-classes.xlsx",
+        "formula:Excluded!F2",
+        "A one-cell array formula over an inline array: carried as the plain formula it means \
+         there, the oracle's `SUM({1;2|3;4})`, where the manifest expects it dropped.",
     ),
     (
         "formulas/excluded-classes.xlsx",

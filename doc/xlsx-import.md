@@ -490,7 +490,7 @@ translated formula is one our own parser could have produced, or it is not trans
 | `_xlfn.F.DIST`, `_xlfn.SKEW.P`, `_xlfn.FORMULATEXT` | `FDIST`, `SKEWP`, `FORMULA` | Excel 2010's names for functions ODF already had |
 | `@A1`, `_xlfn.SINGLE(A1)` | `[.A1]` | the implicit-intersection marker, dropped |
 | `-2^2` | `-2^2` | both bind prefix `-` above `^`; §5.5's surprise is Excel's too |
-| `{1,2;3,4}` | — | inline array (§5.13, excluded by §2.3.2) → `Refusal::InlineArray`, a lost formula |
+| `{1,2;3,4}`, `{TRUE,"a",-1}` | `{1;2\|3;4}`, `{TRUE;"a";-1}` | inline array (§5.13, `doc/ods-format.md` §4.5): both separators change, a logical value stays bare as the oracle writes it inside an array; an element that is no number, string or logical value → `Refusal::InlineArray`, a lost formula. *Amended 2026-12-05*: refused whole until then |
 | `Table1[Column]`, `Table1[[#This Row],[Col]]`, `[#Headers]`/`[#Data]`/`[#Totals]`/`[#All]`, `[Col1]:[Col2]` | the A1 range the table part (`xl/tables/tableN.xml`, found by relationship from the sheet) says it is — column and row item resolved, absolute except `[#This Row]`'s row (`tables.rs`) | a table, column or row item the file does not have, `[#This Row]` from outside the table's data rows, and non-contiguous row items stay `Dropped::StructuredReference`. The table is not kept: the range is as true as the file's geometry was when read |
 | `[1]Sheet1!A1` | — | external workbook → `Dropped::ExternalLink` |
 | ` ` (space) intersection, `,` union | `!`, `~` | out of the Small Group → dropped |
@@ -513,8 +513,8 @@ the follower shifts a reference to A1 up by a row, off the sheet.
 `ref` names (`doc/xlsx-format.md` §2.7, `doc/ods-format.md` §4.4), as the oracle's import carries
 them; the other cells of the range keep the values Excel cached, which recalculation replaces.
 *Amended 2026-12-05*: until the model had array formulas, one was out of scope by §2.3.2 and lost
-its formula. One that does not translate is refused by its own class (an inline array inside it,
-say), and one whose `ref` starts elsewhere or overlaps an array read before it is
+its formula. One that does not translate is refused by its own class (a structured reference inside
+it, say), and one whose `ref` starts elsewhere or overlaps an array read before it is
 `Refusal::Array`. **One that fills one cell and means there what it means entered plainly** is
 carried as a plain formula (`grind_sheet::formula::one_cell_array_is_plain`). Array mode iterates a range that stands where one value belongs —
 an operator's operand, a one-value parameter's argument, the whole formula — and a plain formula

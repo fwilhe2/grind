@@ -48,8 +48,8 @@ pub enum Refusal {
     /// before it. Never returned by [`translate`]: a fact about the cell, here so that every lost
     /// formula has a class.
     Array,
-    /// `{1,2;3,4}` — an inline array constant (§5.13, excluded by §2.3.2). Both of Excel's
-    /// separators change meaning in ODF at once, and nothing evaluates an array anyway.
+    /// An inline array holding an element that is no number, string or logical value, such as
+    /// `{1,#N/A}`: LibreOffice computes no such array (§5.13).
     InlineArray,
     /// `Table1[Column]`, `Sales[[#This Row],[Amount]]` — a structured reference. It names a
     /// table's column rather than a range, and the model has no tables.
@@ -315,7 +315,7 @@ impl Parser<'_> {
                 self.at += 1;
                 self.nested(Self::primary)
             }
-            '{' => Err(Refusal::InlineArray),
+            '{' => Ok((self.inline_array()?, 2)),
             '[' => Err(Refusal::ExternalLink),
             '"' => Ok((self.string()?, 1)),
             '#' => Ok((self.error_literal()?, 1)),
@@ -386,6 +386,46 @@ impl Parser<'_> {
             return Ok((leaf, 1));
         }
         Err(Refusal::Syntax)
+    }
+
+    /// `{1,2;3,4}`, the cursor on the `{`: Excel's `,` between columns and `;` between rows are
+    /// OpenFormula's `;` and `|` (§5.13). A logical value is written bare, as LibreOffice writes
+    /// and reads it inside an array.
+    fn inline_array(&mut self) -> Result<Expr, Refusal> {
+        self.at += 1;
+        let mut rows = vec![Vec::new()];
+        loop {
+            self.space();
+            let element = match self.peek() {
+                Some('"') => self.string()?,
+                Some('-') => {
+                    self.at += 1;
+                    Expr::Prefix(Op::Sub, Box::new(self.number()?))
+                }
+                Some('+') => {
+                    self.at += 1;
+                    self.number()?
+                }
+                Some(c) if c.is_ascii_digit() || c == '.' => self.number()?,
+                _ => match self.word().map(|word| word.to_ascii_uppercase()) {
+                    Some(word) if word == "TRUE" || word == "FALSE" => Expr::Name(word),
+                    _ => return Err(Refusal::InlineArray),
+                },
+            };
+            rows.last_mut().ok_or(Refusal::Syntax)?.push(element);
+            self.space();
+            if self.eat(';') {
+                rows.push(Vec::new());
+            } else if self.eat('}') {
+                break;
+            } else if !self.eat(',') {
+                return Err(Refusal::Syntax);
+            }
+        }
+        if rows.iter().any(|row| row.len() != rows[0].len()) {
+            return Err(Refusal::Syntax);
+        }
+        Ok(Expr::Array(rows))
     }
 
     /// `Sales[…]`, the cursor on the `[`: the range the table says it is, or the refusal.
@@ -1028,13 +1068,25 @@ mod tests {
     }
 
     #[test]
+    fn an_inline_array_swaps_its_separators() {
+        assert_eq!(odf("SUM({1,2;3,4})"), "SUM({1;2|3;4})");
+        assert_eq!(
+            odf("COUNTIF(A1:A9,{\"a\",\"b\"})*{ -1.5 ; +2 }"),
+            "COUNTIF([.A1:.A9];{\"a\";\"b\"})*{-1.5|2}"
+        );
+        assert_eq!(odf("AND({true,FALSE})"), "AND({TRUE;FALSE})");
+        assert_eq!(refused("{1,2;3}"), Refusal::Syntax);
+    }
+
+    #[test]
     fn an_omitted_parameter_is_present_and_empty() {
         assert_eq!(odf("OFFSET(A1,1,,2)"), "OFFSET([.A1];1;;2)");
     }
 
     #[test]
     fn every_refusal_is_a_class_with_a_name() {
-        assert_eq!(refused("SUM({1,2;3,4})"), Refusal::InlineArray);
+        assert_eq!(refused("SUM({1,#N/A})"), Refusal::InlineArray);
+        assert_eq!(refused("SUM({1,A1})"), Refusal::InlineArray);
         assert_eq!(refused("SUM(Sales[Amount])"), Refusal::StructuredReference);
         assert_eq!(
             refused("Sales[[#This Row],[Amount]]*0.2"),
