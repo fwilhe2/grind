@@ -796,6 +796,36 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await goTo("A1");
   check("and sort ascending puts it back", shown(), "one");
 
+  // Freezing at the active cell keeps the rows above it and the columns left of it in place.
+  await goTo("B2");
+  await command("Freeze rows and columns");
+  check("freezing marks the frozen column's edge",
+    document.querySelectorAll(".frozen-right").length > 0, true);
+  check("and the frozen row's", document.querySelectorAll(".frozen-below").length > 0, true);
+  await command("Freeze rows and columns");
+  check("and freezing again unfreezes",
+    document.querySelectorAll(".frozen-right, .frozen-below").length, 0);
+
+  // Findings marked in their cells' corners, and only while asked for. jsdom lays nothing
+  // out, so the grid it draws is the active cell alone: the check stands on the cell itself.
+  await goTo("D5");
+  await enter("=Z99+1");
+  await goTo("D5");
+  const marked = () => document.querySelector("td.active").getAttribute("data-finding");
+  check("a formula over an empty cell is not marked unasked", marked(), null);
+  await command("Mark cells with findings");
+  check("and marked when asked", marked(), "warning");
+  await command("Mark cells with findings");
+  check("and unmarked again", marked(), null);
+  press("Delete");
+  await frame();
+
+  // Fit on open is remembered and says what it did each way.
+  await command("Fit on open");
+  check("fit on open turns on", byId("message").textContent.startsWith("Fit on open: on"), true);
+  await command("Fit on open");
+  check("and off", byId("message").textContent.startsWith("Fit on open: off"), true);
+
   // A chart's preview: the dialog draws it, and nothing is written until Insert.
   await goTo("A1:B2");
   await command("Preview the chart");
