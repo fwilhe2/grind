@@ -222,6 +222,11 @@ pub enum Command {
     InsertTable,
     /// A bookmark on the caret's block — Insert ▸ Bookmark….
     InsertBookmark,
+    /// Link the selection or edit the link at the caret, or put the address in as its own link —
+    /// Insert ▸ Link… (⌘K), `App::link_here`.
+    Link,
+    /// Unlink the selection, or the whole link at the caret — Insert ▸ Remove Link.
+    RemoveLink,
     /// A picture from a file, at the caret — Insert ▸ Picture….
     InsertPicture,
     /// The picture beside the caret's alternative text — Format ▸ Image Description…, Pages'
@@ -450,6 +455,8 @@ impl Command {
             Command::Calculations,
             Command::InsertTable,
             Command::InsertBookmark,
+            Command::Link,
+            Command::RemoveLink,
             Command::InsertPicture,
             Command::ImageDescription,
             Command::MoveParagraph(true),
@@ -486,6 +493,7 @@ impl Command {
                 | Command::PageSetup
                 | Command::InsertTable
                 | Command::InsertBookmark
+                | Command::Link
                 | Command::InsertPicture
                 | Command::ImageDescription
                 | Command::PreviewChart
@@ -555,6 +563,8 @@ impl Command {
             | Command::Block(_)
             | Command::InsertTable
             | Command::InsertBookmark
+            | Command::Link
+            | Command::RemoveLink
             | Command::InsertPicture
             | Command::ImageDescription
             | Command::ImportMarkdown
@@ -1219,6 +1229,9 @@ pub static MENUS: &[Menu] = &[
             command("Table…", None, Command::InsertTable),
             command("Bookmark…", None, Command::InsertBookmark),
             command("Picture…", None, Command::InsertPicture),
+            Item::Separator,
+            command("Link…", key("k", CMD), Command::Link),
+            command("Remove Link", None, Command::RemoveLink),
         ],
     },
     Menu {
@@ -1375,6 +1388,7 @@ pub static PAGE_CONTEXT: Menu = Menu {
             menu: &PARAGRAPH,
         },
         command("Image Description…", None, Command::ImageDescription),
+        command("Link…", key("k", CMD), Command::Link),
         command("Clear Formatting", None, Command::ClearFormatting),
     ],
 };

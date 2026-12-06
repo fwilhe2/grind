@@ -31,8 +31,9 @@ lands, and the release workflow publishes the section as it stands.
   in a narrow window the format bar moves to the bottom and the outline lies over the page.
 - `grind text link` at a cursor position, such as `p3+5`, now changes the link there or puts the
   target in as its own linked text, where it used to refuse.
-- The Windows program makes links: Insert ▸ Link… (Ctrl+K) links the selection or edits the link
-  under the cursor, Remove Link takes one away, and the command bar offers both.
+- The Windows and Mac programs make links: Insert ▸ Link… (Ctrl+K, ⌘K on a Mac) links the
+  selection or edits the link under the cursor, and Remove Link takes one away. The Windows
+  command bar offers both.
 - The Windows program's text documents have the command bar and the Details pane too: the bar
   offers a table, a picture or a bookmark at the insertion point, and the pane counts the words
   of the selection and says which emphases are on.

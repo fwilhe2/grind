@@ -244,6 +244,7 @@ static OBJECTS: Menu = Menu {
         command("Table…", None, Command::InsertTable),
         command("Picture…", None, Command::InsertPicture),
         command("Bookmark…", None, Command::InsertBookmark),
+        command("Link…", None, Command::Link),
     ],
 };
 

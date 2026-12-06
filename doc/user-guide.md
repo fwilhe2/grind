@@ -545,7 +545,7 @@ Right-click a paragraph and choose **Move Paragraph Up** or **Move Paragraph Dow
 
 ## **4.10 Links and bookmarks**
 
-Select some text and press Ctrl+K to make it a link, or to change or remove the link that is there. A link goes to a web address, such as `https://example.org`, or to a bookmark in the same document, written `#name`. Ctrl+click a link to follow it: a web address opens in your browser, and a bookmark takes you to its place. A plain click puts the cursor in the link, so you can still edit its text. With nothing selected, Ctrl+K puts the address you type in as its own link. On Windows, Insert ▸ Link… (Ctrl+K) and Remove Link do the same, and the command bar offers them; on the command line it is grind text link.
+Select some text and press Ctrl+K to make it a link, or to change or remove the link that is there. A link goes to a web address, such as `https://example.org`, or to a bookmark in the same document, written `#name`. Ctrl+click a link to follow it: a web address opens in your browser, and a bookmark takes you to its place. A plain click puts the cursor in the link, so you can still edit its text. With nothing selected, Ctrl+K puts the address you type in as its own link. On Windows, Insert ▸ Link… (Ctrl+K) and Remove Link do the same, and the command bar offers them; on a Mac they are in the Insert menu, with Cmd+K; on the command line it is grind text link.
 
 A bookmark names a place. Right-click a paragraph and choose Bookmark Here… to give it one. Show Bookmarks (Ctrl+Shift+N) marks where each bookmark is, since a bookmark takes up no room in the text. Go to Address (Ctrl+G) goes to a bookmark by its name.
 
