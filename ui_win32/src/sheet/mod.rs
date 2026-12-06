@@ -11,6 +11,7 @@
 //! and throws it away. Only [`draw`] has a Windows half.
 
 pub mod assist;
+pub mod bar;
 pub mod chart;
 pub mod currency;
 pub mod draw;

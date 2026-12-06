@@ -101,9 +101,6 @@ const EDGE_GRAB: f64 = 4.0;
 /// The number picker's width at 100% — room for `Date Time` or `General` and the chevron.
 pub const NUMBER_W: f64 = 104.0;
 
-/// The two decimal buttons' width at 100% — `.00` and a little air, not a square.
-pub const DECIMALS_W: f64 = 40.0;
-
 /// Everything needed to place a cell: the header band, the two axes' sizes, and which track is at
 /// the view's top-left. The scroll position is a **track index, not a pixel offset**: a Win32
 /// scrollbar's range is an `i32`, and 1048576 rows is twenty million pixels, where in rows it is
@@ -189,38 +186,10 @@ impl GridGeom {
         }
     }
 
-    /// Every control on the format strip, where it goes and the separator before it —
-    /// [`crate::strip::lay_out`] over [`format::CONTROLS`](crate::sheet::format::CONTROLS), in that
-    /// order, so an index into one is an index into the other.
-    pub fn format_controls(&self) -> Vec<crate::strip::Placed> {
-        use crate::sheet::format::{CONTROLS, Control, Shape};
-        let widths: Vec<(f64, bool)> = CONTROLS
-            .iter()
-            .map(|&(control, shape, group)| {
-                let width = match (shape, control) {
-                    (Shape::Toggle | Shape::Icon | Shape::Swatch, _) => {
-                        crate::theme::space::CONTROL_H
-                    }
-                    (Shape::Picker, _) => NUMBER_W,
-                    // The text strip's own, so the one verb both strips carry is one size.
-                    (Shape::Button, Control::Clear) => crate::text::geom::CLEAR_W,
-                    (Shape::Button, _) => DECIMALS_W,
-                };
-                (width, group)
-            })
-            .collect();
-        crate::strip::lay_out(self.format_rect(), self.dpi, &widths)
-    }
-
-    /// Which format-strip control a point is on, if any.
-    pub fn format_hit(&self, x: f64, y: f64) -> Option<crate::sheet::format::Control> {
-        if !self.format_rect().contains(x, y) {
-            return None;
-        }
-        let index = crate::strip::hit(&self.format_controls(), x, y)?;
-        crate::sheet::format::CONTROLS
-            .get(index)
-            .map(|(control, ..)| *control)
+    /// The command bar across the top, laid out over `slots` (`sheet::bar::slots`), with `…` at
+    /// its end for the formatting it leaves out.
+    pub fn bar(&self, slots: &[crate::commandbar::Slot]) -> crate::commandbar::Laid {
+        crate::commandbar::lay_out(self.format_rect(), self.dpi, slots, 0.0, true)
     }
 
     /// The strip under the format strip, holding the name box and the formula bar.
@@ -986,27 +955,28 @@ mod tests {
     }
 
     #[test]
-    fn every_format_control_is_on_the_strip_and_findable() {
-        use crate::sheet::format::CONTROLS;
+    fn the_command_bar_fits_an_800_wide_window_and_its_buttons_are_found() {
+        use grind_sheet::nav::Selection;
         let mut g = geom();
         g.format_h = 44.0;
         g.strip_h = 44.0;
-        let placed = g.format_controls();
-        assert_eq!(placed.len(), CONTROLS.len());
-        for (p, (control, ..)) in placed.iter().zip(CONTROLS) {
-            let strip = g.format_rect();
+        let app = grind_sheet::App::new();
+        let seen = grind_sheet::inspect::cells(&app, 0, Selection::at(grind_sheet::Pos::new(0, 0)));
+        let buttons = crate::sheet::bar::buttons(&seen);
+        let laid = g.bar(&crate::sheet::bar::slots(&buttons, false));
+        let strip = g.format_rect();
+        for (index, place) in laid.placed.iter().enumerate() {
+            let p = place.expect("all of the fixed part fits");
             assert!(p.rect.y >= strip.y && p.rect.y + p.rect.h <= strip.y + strip.h);
-            assert!(
-                p.rect.x + p.rect.w <= g.width,
-                "{control:?} fits an 800-wide window"
-            );
+            assert!(p.rect.x + p.rect.w <= g.width);
             let (x, y) = (p.rect.x + p.rect.w / 2.0, p.rect.y + p.rect.h / 2.0);
-            assert_eq!(g.format_hit(x, y), Some(control));
+            assert_eq!(laid.hit(x, y), Some(index));
         }
-        // Five groups, four separators between them.
-        assert_eq!(placed.iter().filter(|p| p.separator.is_some()).count(), 4);
+        let more = laid.more.expect("the formatting left out is behind …");
+        assert!(more.x + more.w <= g.width);
         // Not the name box's strip: that band belongs to the two read-outs.
         let name = g.name_box_rect();
-        assert_eq!(g.format_hit(name.x + 1.0, name.y + 1.0), None);
+        assert_eq!(laid.hit(name.x + 1.0, name.y + 1.0), None);
+        assert!(!laid.on_more(name.x + 1.0, name.y + 1.0));
     }
 }

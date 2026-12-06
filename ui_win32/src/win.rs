@@ -60,13 +60,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SB_THUMBTRACK, SB_TOP, SB_VERT, SCROLLINFO, SCROLLINFO_MASK, SIF_PAGE, SIF_POS, SIF_RANGE,
     SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOZORDER,
     SendMessageW, SetCursor, SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW,
-    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx, TranslateMessage, WHEEL_DELTA, WM_APP,
-    WM_CHAR, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_CREATE, WM_CTLCOLOREDIT, WM_DESTROY,
-    WM_DPICHANGED, WM_ERASEBKGND, WM_HSCROLL, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION,
-    WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_INITMENUPOPUP, WM_KEYDOWN, WM_KILLFOCUS,
-    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MENUSELECT, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE,
-    WM_SIZE, WM_VSCROLL, WNDCLASSW, WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_VSCROLL,
+    TPM_LEFTBUTTON, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx, TranslateMessage,
+    WHEEL_DELTA, WM_APP, WM_CHAR, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_CREATE, WM_CTLCOLOREDIT,
+    WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_HSCROLL, WM_IME_COMPOSITION,
+    WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_INITMENUPOPUP,
+    WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MENUSELECT,
+    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS,
+    WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_VSCROLL, WNDCLASSW, WS_CHILD, WS_HSCROLL,
+    WS_OVERLAPPEDWINDOW, WS_VSCROLL,
 };
 // Focus and mouse capture are Windows' input API rather than its window-management one, which
 // is where its own metadata puts them.
@@ -102,6 +103,7 @@ use crate::menubar;
 use crate::notice;
 use crate::problems;
 use crate::sheet::assist;
+use crate::sheet::bar;
 use crate::sheet::currency;
 use crate::sheet::draw::{self, FormatStrip, Frame};
 use crate::sheet::format;
@@ -461,11 +463,13 @@ struct Sheet {
     /// core and asked for fresh on every `get_viewport_with`, which keeps a save with every
     /// overlay on byte-identical.
     overlays: grind_sheet::view::Overlays,
-    /// Which format-strip control the pointer is over, and which one is held down — the text
-    /// pane's `hover`/`pressed` pair, for the grid's strip: a press acts on *release*, so it can
-    /// be taken back by moving off the control, and a control responds to the pointer at all.
-    format_hover: Option<format::Control>,
-    format_pressed: Option<format::Control>,
+    /// The command bar's button under the pointer and the one held down — the text pane's
+    /// `hover`/`pressed` pair: a press acts on *release*, so it can be taken back by moving off.
+    bar_hover: Option<bar::Target>,
+    bar_pressed: Option<bar::Target>,
+    /// The bar's buttons for a sheet, a selection and a chart, kept until one of them or the
+    /// document changes: an inspection reads cells, and the pointer repaints often.
+    bar_buttons: std::cell::RefCell<Option<(BarKey, Vec<bar::Button>)>>,
     /// The selected chart (`doc/chart-handling.md`), as its sheet and its index there: outlined
     /// and handled, and what the arrows, Delete and the Data menu's chart verbs mean. Read through
     /// [`Sheet::chart_now`], which lets go of one on another sheet or one deleted.
@@ -1483,8 +1487,9 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
         field_brush: None,
         surrogate: None,
         overlays: grind_sheet::view::Overlays::NONE,
-        format_hover: None,
-        format_pressed: None,
+        bar_hover: None,
+        bar_pressed: None,
+        bar_buttons: std::cell::RefCell::new(None),
         chart_selected: None,
         chart_grab: None,
         spelling: remembered,
@@ -1922,6 +1927,7 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
         // The document changed under us, posted by `Changed`. Every path that edits arrives
         // here, which is what makes the title's `*` impossible to forget.
         WM_DOC_CHANGED => {
+            with_sheet(hwnd, |state| state.bar_buttons.replace(None));
             let title = with_pane(hwnd, |pane| {
                 pane.set_dirty(true);
                 pane.title()
@@ -2737,9 +2743,9 @@ fn mouse_move(hwnd: HWND, lparam: LPARAM) {
             }
             return true;
         }
-        let hover = state.geom.format_hit(x, y);
-        if hover != state.format_hover {
-            state.format_hover = hover;
+        let hover = bar_hit(state, x, y);
+        if hover != state.bar_hover {
+            state.bar_hover = hover;
             if state.drag.is_none() {
                 return true;
             }
@@ -3377,15 +3383,15 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
     // being typed into would be the one just clicked.
     commit_edit(hwnd, None);
     let (x, y) = point(lparam);
-    // The format strip: **pressed here, done on release** — see `format_button_up`.
-    let control = with_sheet(hwnd, |state| state.geom.format_hit(x, y)).flatten();
-    if let Some(control) = control {
+    // The command bar: **pressed here, done on release**.
+    let target = with_sheet(hwnd, |state| bar_hit(state, x, y)).flatten();
+    if let Some(target) = target {
         // SAFETY: one borrow; assigning fields dispatches nothing. `SetCapture` and `SetFocus`
         // send messages, which is why they come after it.
         unsafe {
             with_sheet(hwnd, |state| {
-                state.format_pressed = Some(control);
-                state.format_hover = Some(control);
+                state.bar_pressed = Some(target);
+                state.bar_hover = Some(target);
             });
             let _ = SetCapture(hwnd);
             let _ = SetFocus(Some(hwnd));
@@ -3572,7 +3578,7 @@ fn double_click(hwnd: HWND, lparam: LPARAM) {
         }
         return;
     }
-    if with_sheet(hwnd, |state| state.geom.format_hit(x, y).is_some()) == Some(true) {
+    if with_sheet(hwnd, |state| bar_hit(state, x, y).is_some()) == Some(true) {
         button_down(hwnd, lparam);
         return;
     }
@@ -3723,14 +3729,14 @@ fn button_up(hwnd: HWND) {
         refresh(hwnd);
         return;
     }
-    // A strip control pressed and still under the pointer is activated now, after the borrow, since
-    // two open a modal chooser (decision 7).
+    // A bar button pressed and still under the pointer is activated now, after the borrow, since
+    // several open a modal chooser (decision 7).
     let pressed = with_sheet(hwnd, |state| {
         state.drag = None;
         state
-            .format_pressed
+            .bar_pressed
             .take()
-            .filter(|control| state.format_hover == Some(*control))
+            .filter(|target| state.bar_hover == Some(*target))
     })
     .flatten();
     // SAFETY: the borrow above is released.
@@ -3738,8 +3744,108 @@ fn button_up(hwnd: HWND) {
         let _ = ReleaseCapture();
         let _ = InvalidateRect(Some(hwnd), None, false);
     }
-    if let Some(control) = pressed {
-        format_control(hwnd, control);
+    match pressed {
+        Some(bar::Target::Button(command)) => do_command(hwnd, command),
+        Some(bar::Target::More) => bar_more(hwnd),
+        None => {}
+    }
+}
+
+/// What a sheet's command bar is keyed on: the sheet, the selection and the selected chart.
+type BarKey = (usize, Selection, Option<usize>);
+
+/// The command bar's buttons for what is selected now (`sheet::bar`).
+fn bar_buttons(state: &Sheet) -> Vec<bar::Button> {
+    let key = (state.sheet, state.selection, state.chart_now());
+    if let Some((held, buttons)) = &*state.bar_buttons.borrow()
+        && *held == key
+    {
+        return buttons.clone();
+    }
+    let seen = key
+        .2
+        .and_then(|index| grind_sheet::inspect::chart(&state.app, state.sheet, index))
+        .unwrap_or_else(|| grind_sheet::inspect::cells(&state.app, state.sheet, state.selection));
+    let buttons = bar::buttons(&seen);
+    state.bar_buttons.replace(Some((key, buttons.clone())));
+    buttons
+}
+
+/// The bar's buttons and where each went.
+fn bar_laid(state: &Sheet) -> (Vec<bar::Button>, crate::commandbar::Laid) {
+    let buttons = bar_buttons(state);
+    let laid = state
+        .geom
+        .bar(&bar::slots(&buttons, gdi::icon_face().is_some()));
+    (buttons, laid)
+}
+
+/// What on the command bar a point is on.
+fn bar_hit(state: &Sheet, x: f64, y: f64) -> Option<bar::Target> {
+    let (buttons, laid) = bar_laid(state);
+    if laid.on_more(x, y) {
+        return Some(bar::Target::More);
+    }
+    laid.hit(x, y)
+        .map(|index| bar::Target::Button(buttons[index].command))
+}
+
+/// `…`: the buttons the window is too narrow for, then the formatting the bar leaves out, as a
+/// menu under it — WinUI's overflow.
+fn bar_more(hwnd: HWND) {
+    let Some((hidden, at)) = with_sheet(hwnd, |state| {
+        let (buttons, laid) = bar_laid(state);
+        let hidden: Vec<Command> = laid
+            .overflow()
+            .into_iter()
+            .map(|index| buttons[index].command)
+            .collect();
+        laid.more.map(|more| (hidden, (more.x, more.y + more.h)))
+    })
+    .flatten() else {
+        return;
+    };
+    let mut point = POINT {
+        x: at.0.round() as i32,
+        y: at.1.round() as i32,
+    };
+    // SAFETY: the popup is built and destroyed within this call, and `TrackPopupMenuEx` is the
+    // one nested message loop in it — decision 7's rule, and nothing is borrowed across it.
+    let picked = unsafe {
+        let _ = ClientToScreen(hwnd, &raw mut point);
+        let Ok(popup) = CreatePopupMenu() else {
+            return;
+        };
+        let groups = [hidden.as_slice(), bar::SECONDARY.as_slice()];
+        for (index, group) in groups.into_iter().filter(|g| !g.is_empty()).enumerate() {
+            if index > 0 {
+                let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
+            }
+            for command in group {
+                if let Some(label) = menu::label_for(*command) {
+                    let label = gdi::wide(label);
+                    let _ = AppendMenuW(
+                        popup,
+                        MF_STRING,
+                        usize::from(command.id()),
+                        PCWSTR(label.as_ptr()),
+                    );
+                }
+            }
+        }
+        let result = TrackPopupMenuEx(
+            popup,
+            (TPM_RETURNCMD | TPM_LEFTBUTTON).0,
+            point.x,
+            point.y,
+            hwnd,
+            None,
+        );
+        let _ = DestroyMenu(popup);
+        result
+    };
+    if let Some(command) = menu::command_for(picked.0 as u16) {
+        do_command(hwnd, command);
     }
 }
 
@@ -7356,6 +7462,7 @@ fn draw_frame(dc: HDC, state: &Sheet) {
     let chart_data: Vec<Option<grind_sheet::ChartData>> = (0..charts.len())
         .map(|index| state.app.chart_data(state.sheet, index).ok())
         .collect();
+    let (bar_buttons, bar_placed) = bar_laid(state);
     let tabs = draw::paint(
         dc,
         &Frame {
@@ -7370,8 +7477,10 @@ fn draw_frame(dc: HDC, state: &Sheet) {
                 style: &style,
                 number: &format::face(number.as_ref()),
                 number_set: number.is_some(),
-                hover: state.format_hover,
-                pressed: state.format_pressed,
+                hover: state.bar_hover,
+                pressed: state.bar_pressed,
+                buttons: &bar_buttons,
+                laid: &bar_placed,
             },
             viewport: &viewport,
             panes: &panes,

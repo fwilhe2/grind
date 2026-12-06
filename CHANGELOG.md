@@ -15,6 +15,11 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- The Windows program's spreadsheet has a command bar in place of its format strip, as File
+  Explorer has: undo, the clipboard, bold, italic, underline and the number format, then buttons
+  for what is selected — sorting, filtering and a chart over a range, inserting, hiding and sizing
+  over whole columns or rows, another kind or Edit and Delete over a chart. The rest of the
+  formatting is behind … at its end.
 - The Windows program's menus are grouped the way office programs usually group them: File, Edit,
   View, Insert, Format, Sheet, Data, Tools and Help. Inserting a chart, a function, a picture, a
   table or a bookmark is in Insert; Format has submenus for alignment, numbers, cells, rows and

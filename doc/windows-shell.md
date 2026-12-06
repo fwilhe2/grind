@@ -234,7 +234,7 @@ navigation and mnemonics with no code here. So the four surfaces map across as:
 | `doc/sheet-shell.md` | here |
 |---|---|
 | Header bar, fixed at five slots | the title bar, and nothing of ours in it |
-| Format bar — "reads and writes a property of the selection" | a drawn format strip under the menu, same admission test |
+| Format bar — "reads and writes a property of the selection" | the grid's **command bar** (below); the text pane's drawn format strip, same admission test |
 | Context menus | context menus, on the cells, the headers and the text |
 | Ctrl+K palette — the one allowed to grow | **the menu bar** |
 
@@ -257,6 +257,22 @@ needing a manifest, and since W14 has one the refusal stands on the better reaso
 draws itself in the system's style and ignores this window's palette, which is exactly the half-themed
 look decision 10 was written against. The format strip is therefore **drawn**, in GDI, as part of
 the window, exactly as the grid is.
+
+**The grid's command bar** (`doc/native-chrome.md` §4.1, W2) replaces its format strip, in WinUI's
+`CommandBar` shape and drawn the same way. Its leading part is fixed — Undo, Cut, Copy, Paste, B,
+I, U and the number-format picker — and after it come up to five verbs for what is selected, from
+`grind_sheet::inspect` by way of `sheet/bar.rs`: Sort, Filter, Chart and Merge over a range; Insert,
+Delete, Hide and Width over whole columns, the same over rows; the other kinds, Edit and Delete over
+a chart. That is File Explorer's bar, whose commands change with the selection. `…` at its end
+holds what the window is too narrow for — the verbs first, latest first, then the fixed part — and
+always the formatting the strip had and the bar leaves out (`bar::SECONDARY`), as a `CommandBar`'s
+secondary commands. Every button is a menu `Command`, so a press reaches `do_command` as the menu
+item would. Icons are the system's icon font, as Explorer's are: Segoe Fluent Icons, or Segoe MDL2
+Assets on Windows 10, at the code points Microsoft's *Segoe MDL2 Assets icons* list gives (Undo
+E7A7, Cut E8C6, Copy E8C8, Paste E77F, Sort E8CB, Filter E71C, Add E710, Delete E74D, Edit E70F,
+More E712). Where neither font is installed — Wine — each button says its word instead
+(`gdi::icon_face`). The bar's buttons for a selection are kept until it or the document changes,
+since an inspection reads cells and a hover repaints.
 
 `ui_sheet_gtk/src/main.rs`'s `chrome_tests` walk every `gio::Menu` in the window to check that
 each item routes somewhere real. The equivalent here is cheaper and better: the menus are

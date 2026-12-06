@@ -253,6 +253,8 @@ To raise every price by five per cent, copy a cell holding `1.05`, select the pr
 
 The format bar acts on the selected cells. From left to right it has the brush; bold, italic, underline and strikethrough; left, centre and right alignment; less and more indent; text wrapping; borders; text colour and fill colour; the number format; and **Clear**, which removes the formatting. To give cells the look of others, select the others, click the brush at the very left, then select the cells that should look the same. The cell menu has the same as **Copy Formatting** and **Paste Formatting**; the value in each cell stays as it is.
 
+On Windows a **command bar** takes the format bar's place, as in File Explorer: undo, the clipboard, bold, italic, underline and the number format, then buttons for what is selected — sorting, filtering and a chart over a range of numbers; inserting, hiding and sizing over whole columns or rows; another kind, editing and deleting over a chart. The rest of the formatting is behind **…** at its end, and in the Format menu.
+
 The number format decides how a number is shown. Choose from the list:
 
 | **Format** | **Shows 1234.5 as** |

@@ -133,7 +133,7 @@ Each platform is independent; nothing waits for another to match it.
 |---|---|---|
 | C0 | `grind_sheet::inspect` | tested with no display; every verb a shell offers is named by a subject or by a document-wide menu |
 | W1 | Windows menus regrouped | `menu.rs`'s tests; checked under Wine, both panes |
-| W2 | Windows command bar, replacing the format strip | `--render-to` frames for a range, a cell, a column and a chart |
+| W2 | Windows command bar, replacing the format strip (the grid's built; the text pane's next) | `--render-to` frames for a range, a cell, a column and a chart |
 | W3 | Windows Details pane | the same frames with the pane open |
 | M1 | Mac toolbar made customizable; B/I/U to the inspector; Font and Colors panels | `scripts/mac-remote.sh renders` |
 | M2 | Mac inspector | the same |

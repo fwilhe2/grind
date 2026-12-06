@@ -50,39 +50,6 @@ pub enum Control {
     Clear,
 }
 
-/// How a control is drawn, which is also how wide it is: a toggle is square, a picker is a field
-/// with a chevron, a swatch is square and shows a colour, and a button carries a short label.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Shape {
-    Toggle,
-    /// Square like a toggle and drawn as an icon, but a one-shot press that is never held in.
-    Icon,
-    Swatch,
-    Picker,
-    Button,
-}
-
-/// Every control, left to right, with its shape and whether a **new group** starts before it. Five
-/// groups: the text's *weight*, its *alignment*, its *colours*, the *number* it shows, and Clear
-/// alone, undoing all four. A separator goes where a group starts.
-pub const CONTROLS: [(Control, Shape, bool); 15] = [
-    (Control::Bold, Shape::Toggle, false),
-    (Control::Italic, Shape::Toggle, false),
-    (Control::Underline, Shape::Toggle, false),
-    (Control::Strike, Shape::Toggle, false),
-    (Control::AlignLeft, Shape::Toggle, true),
-    (Control::AlignCenter, Shape::Toggle, false),
-    (Control::AlignRight, Shape::Toggle, false),
-    (Control::Outdent, Shape::Icon, false),
-    (Control::Indent, Shape::Icon, false),
-    (Control::Color, Shape::Swatch, true),
-    (Control::Background, Shape::Swatch, false),
-    (Control::Number, Shape::Picker, true),
-    (Control::FewerDecimals, Shape::Button, false),
-    (Control::MoreDecimals, Shape::Button, false),
-    (Control::Clear, Shape::Button, true),
-];
-
 impl Control {
     /// What the control is called — the title of the chooser it opens, and the name its menu item
     /// carries. Title case, as every command label in this shell is.
@@ -103,20 +70,6 @@ impl Control {
             Control::FewerDecimals => "Decrease Decimals",
             Control::MoreDecimals => "Increase Decimals",
             Control::Clear => "Clear Formatting",
-        }
-    }
-
-    /// The short label a [`Shape::Button`] carries. Plain ASCII on purpose — a rendered frame
-    /// under Wine's substitute face is how this shell learned that anything else may come back as
-    /// a missing-glyph box (`gdi::triangle_down`'s own comment).
-    pub fn label(self) -> &'static str {
-        match self {
-            // A sign rather than Excel's `.00`/`.0` pair, which only says which is which to
-            // somebody who already knows the icons: this says *fewer* and *more* by itself.
-            Control::FewerDecimals => "-.0",
-            Control::MoreDecimals => "+.0",
-            Control::Clear => "Clear",
-            _ => "",
         }
     }
 }
@@ -237,12 +190,30 @@ mod tests {
         assert!(pressed(&left, Control::AlignLeft));
     }
 
+    const ALL: [Control; 15] = [
+        Control::Bold,
+        Control::Italic,
+        Control::Underline,
+        Control::Strike,
+        Control::AlignLeft,
+        Control::AlignCenter,
+        Control::AlignRight,
+        Control::Outdent,
+        Control::Indent,
+        Control::Color,
+        Control::Background,
+        Control::Number,
+        Control::FewerDecimals,
+        Control::MoreDecimals,
+        Control::Clear,
+    ];
+
     #[test]
     fn only_a_toggle_answers_toggled() {
-        for (control, shape, _) in CONTROLS {
+        for control in ALL {
             assert_eq!(
                 toggled(&CellStyle::default(), control).is_some(),
-                shape == Shape::Toggle,
+                control.toggle().is_some(),
                 "{control:?}"
             );
         }
@@ -277,16 +248,10 @@ mod tests {
         assert_eq!(face(None), "General");
     }
 
-    /// Every control has a name, and the ones drawn as a labelled button have a label to draw.
     #[test]
-    fn every_control_can_be_named_and_every_button_labelled() {
-        for (control, shape, _) in CONTROLS {
+    fn every_control_has_a_name() {
+        for control in ALL {
             assert!(!control.name().is_empty(), "{control:?} has no name");
-            assert_eq!(
-                !control.label().is_empty(),
-                shape == Shape::Button,
-                "{control:?}"
-            );
         }
     }
 }

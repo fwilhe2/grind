@@ -64,11 +64,6 @@ pub fn lay_out(band: Rect, dpi: u32, controls: &[(f64, bool)]) -> Vec<Placed> {
     out
 }
 
-/// Which control, by index into what [`lay_out`] was given, a point at `x, y` is on.
-pub fn hit(placed: &[Placed], x: f64, y: f64) -> Option<usize> {
-    placed.iter().position(|p| p.rect.contains(x, y))
-}
-
 /// The rows a colour picker offers: *Automatic* (no colour of its own; the theme decides), then
 /// `grind_core::style::PALETTE` by name, **capitalised** as a list row is. Row `n` past the first
 /// is `PALETTE[n - 1]`. One list for both strips; the palette's own names are the lower-case words
@@ -331,14 +326,5 @@ mod tests {
             "hex case is not a colour"
         );
         assert_eq!(colour_row(Some("#123456")), 0, "not in the palette");
-    }
-
-    #[test]
-    fn a_click_finds_the_control_it_is_on() {
-        let placed = lay_out(band(), 96, &[(32.0, false), (32.0, true)]);
-        let second = placed[1].rect;
-        assert_eq!(hit(&placed, second.x + 1.0, second.y + 1.0), Some(1));
-        assert_eq!(hit(&placed, second.x - 1.0, second.y + 1.0), None, "a gap");
-        assert_eq!(hit(&placed, 5.0, 5.0), None, "above the band");
     }
 }

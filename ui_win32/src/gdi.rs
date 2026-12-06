@@ -16,11 +16,44 @@ use windows::Win32::Graphics::Gdi::{
     AC_SRC_ALPHA, AC_SRC_OVER, AlphaBlend, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
     BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateDIBSection, CreateFontIndirectW,
     CreatePen, CreateSolidBrush, DIB_RGB_COLORS, DeleteDC, DeleteObject, FW_BOLD, FW_NORMAL,
-    FillRect, GdiFlush, GetTextExtentPoint32W, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ, HPEN,
-    LOGFONTW, PS_SOLID, RoundRect, SRCCOPY, SelectObject,
+    FillRect, GdiFlush, GetTextExtentPoint32W, GetTextFaceW, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ,
+    HPEN, LOGFONTW, PS_SOLID, RoundRect, SRCCOPY, SelectObject,
 };
 
 use crate::theme::Rgb;
+
+/// The system's icon font — Segoe Fluent Icons on Windows 11, Segoe MDL2 Assets on Windows 10 —
+/// or `None` where neither is installed, and a command bar shows words instead.
+pub fn icon_face() -> Option<&'static str> {
+    static FACE: std::sync::OnceLock<Option<&'static str>> = std::sync::OnceLock::new();
+    *FACE.get_or_init(|| {
+        ["Segoe Fluent Icons", "Segoe MDL2 Assets"]
+            .into_iter()
+            .find(|face| installed(face))
+    })
+}
+
+/// Whether GDI gives `face` itself when asked for it, rather than a substitute.
+fn installed(face: &str) -> bool {
+    let font = Font::new(face, 16, false);
+    let mut name = [0u16; 32];
+    // SAFETY: a memory DC made and deleted here, the font selected into it only while `_font`
+    // lives; `name` is a live local the call writes at most its length into.
+    let copied = unsafe {
+        let dc = CreateCompatibleDC(None);
+        let copied = {
+            let _font = Selected::font(dc, &font);
+            GetTextFaceW(dc, Some(&mut name))
+        };
+        let _ = DeleteDC(dc);
+        copied
+    };
+    let len = name
+        .iter()
+        .position(|unit| *unit == 0)
+        .unwrap_or(name.len());
+    copied > 0 && String::from_utf16_lossy(&name[..len]).eq_ignore_ascii_case(face)
+}
 
 /// A brush that deletes itself.
 pub struct Brush(HBRUSH);

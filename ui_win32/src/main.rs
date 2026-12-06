@@ -40,6 +40,8 @@ mod menu;
 mod menubar;
 // The modals' geometry — ContentDialog's anatomy, and fitting one to the screen.
 #[cfg_attr(not(windows), allow(dead_code, unused_imports))]
+mod commandbar;
+#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod modal;
 #[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod notice;
