@@ -330,7 +330,9 @@ the even variant is ODF's `style:footer-left`. Without the setting Word shows no
 loss. A section with no reference of a kind shows the previous section's (§17.10.5, `SPEC`);
 where no section before it named one, a first-page variant under `w:titlePg` and an even-page
 one under `w:evenAndOddHeaders` are blank rather than the default (same clause): a title page
-shows no running header.
+shows no running header. `w:pgNumType w:start` numbers the section's first page so
+(§17.6.12, `SPEC`): `style:page-number` on its first block, which names its master page for it;
+the oracle writes the same for FedRAMP's SSP template (`w:start="0"` → `style:page-number="0"`).
 
 The schema allows a left or first-page variant only after the default one (rng:12140); a
 document with only a first-page header gets a default `style:header style:display="false"`.

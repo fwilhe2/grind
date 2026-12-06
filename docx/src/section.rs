@@ -43,6 +43,8 @@ pub struct Section {
     pub columns: Option<i64>,
     /// `w:lnNumType`: the section's lines are numbered in the margin.
     pub line_numbers: bool,
+    /// `w:pgNumType/@w:start`: the number its first page takes (§17.6.12).
+    pub page_start: Option<u32>,
 }
 
 impl Section {
@@ -113,6 +115,8 @@ pub fn read(r: &mut Reader) -> grind_ooxml::Result<Section> {
             s.columns = attrs.int("num").filter(|n| *n > 1);
         } else if name.w("lnNumType") {
             s.line_numbers = true;
+        } else if name.w("pgNumType") {
+            s.page_start = attrs.w("start").and_then(|n| n.trim().parse().ok());
         } else {
             return Ok(Handled::No);
         }

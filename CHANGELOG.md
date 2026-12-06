@@ -19,6 +19,7 @@ lands, and the release workflow publishes the section as it stands.
 
 - A header's or footer's table is drawn with its cell fills and borders, and its rows as tall as
   they are set, so a coloured header band with a white logo no longer prints white on white.
+- A Word section that starts its page numbers again (from 0, say, for a cover) is numbered so.
 - A Word document whose title page has no header or footer of its own no longer shows the
   running ones there.
 

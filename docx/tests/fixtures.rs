@@ -736,6 +736,38 @@ fn a_title_page_without_its_own_header_is_blank() {
     assert_eq!(text(left_footer).as_deref(), Some(""));
 }
 
+/// ECMA-376 §17.6.12: `w:pgNumType w:start` numbers a section's pages from that number — on
+/// the section's first block, where its page starts.
+#[test]
+fn a_section_numbers_its_pages_from_its_start() {
+    let body = format!(
+        r#"{}<w:p><w:pPr><w:sectPr><w:pgNumType w:start="0"/></w:sectPr></w:pPr><w:r><w:t>Cover</w:t></w:r></w:p>{}{}<w:sectPr><w:pgNumType w:start="7"/></w:sectPr>"#,
+        p("Title"),
+        p("Text"),
+        p("More")
+    );
+    let bytes = docx(&body, &[]);
+    let (doc, _) = import(&bytes);
+    let numbered: Vec<(String, String)> = doc
+        .blocks
+        .iter()
+        .filter_map(|b| {
+            let props = &doc.paragraph_styles.get(b.style.as_deref()?)?.props;
+            Some((b.text(), props.page_number.clone()?))
+        })
+        .collect();
+    let (odf, _) = grind_docx::convert(&bytes).unwrap();
+    let odf = String::from_utf8(odf).unwrap();
+    assert_eq!(
+        numbered,
+        [
+            ("Title".to_owned(), "0".to_owned()),
+            ("Text".to_owned(), "7".to_owned())
+        ],
+        "{odf}"
+    );
+}
+
 #[test]
 fn a_footnote_is_set_where_it_is_cited() {
     let notes = (

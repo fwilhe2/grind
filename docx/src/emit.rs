@@ -322,7 +322,8 @@ fn master_name(n: usize) -> String {
 /// §5.3): in Word it is where the section break is drawn, an empty line that was never text.
 ///
 /// And the first block of a section whose master page differs from the one before it names its
-/// own (`Para::master_page`), which is how ODF starts a page on a different page style.
+/// own (`Para::master_page`), which is how ODF starts a page on a different page style; so does
+/// that of a section restarting its page numbers, with the number (`Para::page_number`).
 fn section_starts(blocks: &[Block], sections: &[Section], masters: &[String]) -> Vec<Block> {
     let mut out: Vec<Block> = Vec::with_capacity(blocks.len());
     let mut ended = 0;
@@ -330,8 +331,17 @@ fn section_starts(blocks: &[Block], sections: &[Section], masters: &[String]) ->
     let last = blocks.len().saturating_sub(1);
     // Whether nothing has been read of the current section before this block.
     let mut fresh = true;
-    // The master page a block starting a section has to name, until one has named it.
+    // The master page a block starting a section has to name, until one has named it, and the
+    // number its page takes.
     let mut new_master: Option<String> = None;
+    let restart = |section: usize, new_master: &mut Option<String>| {
+        let start = sections.get(section).and_then(|s| s.page_start)?;
+        if new_master.is_none() {
+            new_master.clone_from(&masters.get(section).cloned());
+        }
+        Some(start)
+    };
+    let mut number = restart(0, &mut new_master);
     for (i, block) in blocks.iter().enumerate() {
         let mut block = block.clone();
         let section_is_empty = std::mem::replace(&mut fresh, false);
@@ -341,6 +351,7 @@ fn section_starts(blocks: &[Block], sections: &[Section], masters: &[String]) ->
                 if p.master_page.is_none() {
                     p.master_page = new_master.take();
                 }
+                p.page_number = p.page_number.or(number.take());
                 if p.facts.section.is_some() {
                     fresh = true;
                     ended += 1;
@@ -350,6 +361,7 @@ fn section_starts(blocks: &[Block], sections: &[Section], masters: &[String]) ->
                     {
                         new_master = Some(next.clone());
                     }
+                    number = restart(ended, &mut new_master);
                     // Not when it is the whole of its section, which would leave the section with
                     // nothing in it: the oracle keeps that one.
                     if i < last && p.inlines.is_empty() && !section_is_empty {
@@ -364,6 +376,7 @@ fn section_starts(blocks: &[Block], sections: &[Section], masters: &[String]) ->
                 if t.master_page.is_none() {
                     t.master_page = new_master.take();
                 }
+                t.page_number = t.page_number.or(number.take());
             }
         }
         out.push(block);
@@ -650,6 +663,9 @@ impl Writer<'_, '_> {
         complete_spacing(&mut direct.para, &under.para);
         if para.page_break_before {
             direct.para.set("fo:break-before", "page");
+        }
+        if let Some(number) = para.page_number {
+            direct.para.set("style:page-number", number.to_string());
         }
         // Word measures a tab stop from the page margin and ODF from the paragraph's indent.
         if let Some(tabs) = &direct.tabs {
@@ -1124,6 +1140,9 @@ impl Writer<'_, '_> {
         );
         if table.page_break_before {
             table_props.set("fo:break-before", "page");
+        }
+        if let Some(number) = table.page_number {
+            table_props.set("style:page-number", number.to_string());
         }
         table_props.set("table:border-model", "collapsing");
         let master = table

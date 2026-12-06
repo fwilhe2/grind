@@ -128,6 +128,8 @@ pub struct Para {
     pub page_break_before: bool,
     /// The master page it starts, when its section's page differs from the one before.
     pub master_page: Option<String>,
+    /// The number of the page it starts, when its section restarts the count.
+    pub page_number: Option<u32>,
 }
 
 /// `w:vMerge` (§17.4.85): the cell that starts a vertical merge, or one it covers.
@@ -173,8 +175,9 @@ pub struct Table {
     pub grid: Vec<i64>,
     pub rows: Vec<Row>,
     pub page_break_before: bool,
-    /// As [`Para::master_page`].
+    /// As [`Para::master_page`] and [`Para::page_number`].
     pub master_page: Option<String>,
+    pub page_number: Option<u32>,
 }
 
 #[derive(Clone, Debug)]
@@ -1362,6 +1365,7 @@ pub fn body_page_breaks(blocks: Vec<Block>) -> Vec<Block> {
             inlines: Vec::new(),
             page_break_before: true,
             master_page: None,
+            page_number: None,
         };
         last.facts.section = None;
         out.push(Block::Para(mark));
@@ -1448,6 +1452,7 @@ fn split_at_breaks(blocks: Vec<Block>) -> (Vec<Block>, bool) {
                         } else {
                             None
                         },
+                        page_number: if i == 0 { para.page_number } else { None },
                     });
                 }
                 if emitted.is_empty() {
@@ -1458,6 +1463,7 @@ fn split_at_breaks(blocks: Vec<Block>) -> (Vec<Block>, bool) {
                         inlines: std::mem::take(&mut leading),
                         page_break_before: para.page_break_before,
                         master_page: para.master_page.clone(),
+                        page_number: para.page_number,
                     });
                 }
                 // The section a paragraph closes is closed by its last piece only.
