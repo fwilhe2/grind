@@ -1585,7 +1585,6 @@ pub fn run(kind: Option<DocumentKind>, path: Option<PathBuf>) -> Result<(), Stri
     let _com = Com::new();
 
     let state = opened(kind, path, theme::current())?;
-    let maximize = state.kind() == Some(DocumentKind::Spreadsheet);
 
     let class = gdi::wide(CLASS_NAME);
     let title = gdi::wide(&state.title());
@@ -1631,9 +1630,7 @@ pub fn run(kind: Option<DocumentKind>, path: Option<PathBuf>) -> Result<(), Stri
 
         let _ = ShowWindow(hwnd, SW_SHOW);
         // A second call: the first takes the launcher's STARTUPINFO over its argument.
-        if maximize {
-            let _ = ShowWindow(hwnd, SW_MAXIMIZE);
-        }
+        let _ = ShowWindow(hwnd, SW_MAXIMIZE);
         let _ = UpdateWindow(hwnd);
 
         // `GetMessageW` has three answers, not two: positive for a message, zero for `WM_QUIT`,
@@ -7188,12 +7185,6 @@ fn adopt(hwnd: HWND, pane: Pane) {
     // through; one that has just become a document or the welcome screen needs nothing and gets
     // nothing.
     make_children(hwnd);
-    if with_pane(hwnd, |pane| pane.kind()).flatten() == Some(DocumentKind::Spreadsheet) {
-        // SAFETY: `hwnd` is the live main window.
-        unsafe {
-            let _ = ShowWindow(hwnd, SW_MAXIMIZE);
-        }
-    }
     // The menu is built per surface (`build_menu`), and File ▸ Open, either New or the start
     // screen can change that surface in the same window — so it is rebuilt here rather than only
     // once at `WM_CREATE`.

@@ -245,6 +245,8 @@ fn main() -> ExitCode {
         {
             ui.doc.go_to_top(caret);
         }
+        // A frame to compare is the default size, whatever screen it is drawn on.
+        ui.window.set_maximized(render_to.is_none());
         ui.window.present();
         let previewed = preview.then(|| print::preview(&ui));
         if let Some(target) = render_to.clone() {
@@ -490,6 +492,7 @@ impl Ui {
             .application(application)
             .default_width(1100)
             .default_height(760)
+            .maximized(true)
             .content(&split)
             .build();
         window.add_breakpoint(narrow_layout(
