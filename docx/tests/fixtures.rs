@@ -691,6 +691,51 @@ fn the_first_sections_page_and_its_header_and_footer() {
     );
 }
 
+/// ECMA-376 §17.10.5: a first section with a title page and no first-page header or footer of
+/// its own starts with blank ones, not its running ones — so does an even page under
+/// `w:evenAndOddHeaders`.
+#[test]
+fn a_title_page_without_its_own_header_is_blank() {
+    let header = (
+        "word/header1.xml",
+        "header",
+        format!(r#"<w:hdr xmlns:w="{W}"><w:p><w:r><w:t>Running</w:t></w:r></w:p></w:hdr>"#)
+            .into_bytes(),
+    );
+    let footer = (
+        "word/footer1.xml",
+        "footer",
+        format!(r#"<w:ftr xmlns:w="{W}"><w:p><w:r><w:t>Foot</w:t></w:r></w:p></w:ftr>"#)
+            .into_bytes(),
+    );
+    let settings = (
+        "word/settings.xml",
+        "settings",
+        format!(r#"<w:settings xmlns:w="{W}"><w:evenAndOddHeaders/></w:settings>"#).into_bytes(),
+    );
+    let body = format!(
+        r#"{}<w:sectPr><w:headerReference w:type="default" r:id="rId1"/><w:footerReference w:type="default" r:id="rId2"/><w:titlePg/></w:sectPr>"#,
+        p("Title")
+    );
+    let (doc, _) = import(&docx(&body, &[header, footer, settings]));
+    let master = &doc.masters[doc.rest_master.as_deref().expect("a master")];
+    let text = |m: &Option<grind_text::marginal::Marginal>| {
+        m.as_ref().map(|m| {
+            m.paragraphs
+                .iter()
+                .map(|p| p.text(1, 1))
+                .collect::<String>()
+        })
+    };
+    assert_eq!(text(&master.header).as_deref(), Some("Running"));
+    let (first_header, first_footer) = master.first.as_ref().expect("a first page");
+    assert_eq!(text(first_header).as_deref(), Some(""), "a blank header");
+    assert_eq!(text(first_footer).as_deref(), Some(""), "a blank footer");
+    let (left_header, left_footer) = master.left.as_ref().expect("an even page");
+    assert_eq!(text(left_header).as_deref(), Some(""));
+    assert_eq!(text(left_footer).as_deref(), Some(""));
+}
+
 #[test]
 fn a_footnote_is_set_where_it_is_cited() {
     let notes = (

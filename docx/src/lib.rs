@@ -219,19 +219,22 @@ pub fn convert(bytes: &[u8]) -> Result<(Vec<u8>, Report)> {
         }
         let mut get = |i: usize| in_effect[i].clone().and_then(|part| read(&mut ctx, &part));
         let (header, footer) = (get(0), get(1));
-        let (header_first, footer_first) = if section.title_page {
-            (get(2), get(3))
-        } else {
-            (None, None)
-        };
         // Word shows an even-page variant only when the document says even and odd pages
         // differ (`w:evenAndOddHeaders`, §17.10.1), and a first-page one only under
-        // `w:titlePg`; a variant it would not show is not carried and not a loss.
-        let (header_even, footer_even) = if settings.even_and_odd {
-            (get(4), get(5))
-        } else {
-            (None, None)
+        // `w:titlePg`; a variant it would not show is not carried and not a loss. One it shows
+        // that no section has named yet is blank (§17.10.5) where the plain one is not.
+        let mut shown = |on: bool, i: usize, plain: bool| {
+            let blank = || plain.then(|| (String::new(), Vec::new()));
+            if on { get(i).or_else(blank) } else { None }
         };
+        let (header_first, footer_first) = (
+            shown(section.title_page, 2, header.is_some()),
+            shown(section.title_page, 3, footer.is_some()),
+        );
+        let (header_even, footer_even) = (
+            shown(settings.even_and_odd, 4, header.is_some()),
+            shown(settings.even_and_odd, 5, footer.is_some()),
+        );
         pages.push(emit::Page {
             header,
             footer,

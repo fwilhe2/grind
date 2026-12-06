@@ -327,7 +327,10 @@ A hand-made document with a default and an even-page footer and `w:evenAndOddHea
 the oracle prints `ODD`, `EVEN`, `ODD` on three pages, from the `.docx` and from our ODF alike —
 the even variant is ODF's `style:footer-left`. Without the setting Word shows no even variant
 (§17.10.1, `SPEC`), and neither does a first-page variant without `w:titlePg`, so neither is a
-loss. A section with no reference of a kind shows the previous section's (§17.10.5, `SPEC`).
+loss. A section with no reference of a kind shows the previous section's (§17.10.5, `SPEC`);
+where no section before it named one, a first-page variant under `w:titlePg` and an even-page
+one under `w:evenAndOddHeaders` are blank rather than the default (same clause): a title page
+shows no running header.
 
 The schema allows a left or first-page variant only after the default one (rng:12140); a
 document with only a first-page header gets a default `style:header style:display="false"`.

@@ -17,6 +17,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A Word document whose title page has no header or footer of its own no longer shows the
+  running ones there.
+
 ## 0.5.0 — 2026-12-05
 
 ### Breaking changes
