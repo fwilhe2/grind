@@ -461,6 +461,8 @@ The toolbar also has strikethrough, code, the font and the size, the text colour
 
 On Windows a **command bar** holds undo, the clipboard, bold, italic, underline, the font and the size; at the insertion point it adds **Table**, **Picture** and **Bookmark…**, and over a picture **Describe…**. The rest of the formatting is behind **…** at its end. The **Details pane** (**View ▸ Details Pane** or **Alt+Shift+P**) says what is selected: the kind of paragraph, how many words and characters, the table cell or link it is in, and which emphases are on, off or on some of the text only.
 
+In the Linux window the **Details** button in the header bar, or **Details** in the main menu, opens a pane at the right that says the same. In a narrow window the format bar moves to the bottom, and the outline and the pane lie over the page.
+
 **Formatting as you type.** You can type formatting the way many people do in plain text. When you type `**bold**`, the asterisks disappear and the word is bold. The same works for:
 
 | **You type** | **You get** |

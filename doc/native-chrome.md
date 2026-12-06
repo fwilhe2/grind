@@ -137,8 +137,8 @@ Each platform is independent; nothing waits for another to match it.
 | W3 | Windows Details pane (built for both panes) | the same frames with the pane open |
 | M1 | Mac toolbar made customizable; B/I/U to the inspector; Font and Colors panels (built) | `scripts/mac-remote.sh renders` |
 | M2 | Mac inspector (built) | the same |
-| G1 | GNOME utility pane, and the format bar's narrow layout (built for the spreadsheet; no key yet) | `--render-to` frames, wide and narrow |
-| T* | `grind_text::inspect` (built, with `grind text inspect`), then the text windows in the same order: Windows built | as above |
+| G1 | GNOME utility pane, and the format bar's narrow layout (built for both windows; no key yet) | `--render-to` frames, wide and narrow |
+| T* | `grind_text::inspect` (built, with `grind text inspect`), then the text windows in the same order: Windows and GNOME built | as above |
 
 ## 7. Open
 

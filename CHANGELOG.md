@@ -26,6 +26,8 @@ lands, and the release workflow publishes the section as it stands.
 - The Mac toolbar has the sidebar button, Insert, Sort, Filter and Zoom, and the inspector's
   button; the formatting moved to the inspector, and View ▸ Customize Toolbar… puts any of it
   back.
+- The Linux word processor has a Details pane too, from the header bar or the main menu, and
+  in a narrow window the format bar moves to the bottom and the outline lies over the page.
 - The Windows program's text documents have the command bar and the Details pane too: the bar
   offers a table, a picture or a bookmark at the insertion point, and the pane counts the words
   of the selection and says which emphases are on.

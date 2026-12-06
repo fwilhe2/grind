@@ -24,6 +24,7 @@ mod page_setup;
 mod print;
 mod sibling;
 mod theme;
+mod utility;
 mod view;
 mod words;
 
@@ -297,6 +298,9 @@ struct Ui {
     /// The navigation pane beside them, and the split that shows or hides it.
     outline: outline::Pane,
     split: adw::OverlaySplitView,
+    /// The utility pane, and the split it trails in.
+    utility: utility::Utility,
+    details: adw::OverlaySplitView,
     source: gtk::TextView,
     /// The code view line the caret's block is on, as last marked. `updating` is not enough: GTK
     /// does not always deliver `notify::cursor-position` inside the call that caused it, so the
@@ -395,6 +399,12 @@ impl Ui {
             .tooltip_text("Main Menu")
             .build();
         header.pack_end(&menu);
+        // The utility pane's toggle, beside the primary menu, as the spreadsheet window has it.
+        let details_button = gtk::ToggleButton::builder()
+            .icon_name("sidebar-show-right-symbolic")
+            .tooltip_text("Details")
+            .build();
+        header.pack_end(&details_button);
 
         // The formatting bar, a second top bar under the header. It is connected to the document
         // in `wire`, because the `Ui` it writes through does not exist yet.
@@ -427,11 +437,40 @@ impl Ui {
         status_bar.append(&zoom);
         status_bar.append(&spelling_picker);
 
-        let content = adw::ToolbarView::builder().content(&toasts).build();
+        let utility = utility::Utility::new();
+        let details = adw::OverlaySplitView::builder()
+            .sidebar_position(gtk::PackType::End)
+            .show_sidebar(false)
+            .content(&toasts)
+            .sidebar(&utility.widget)
+            .build();
+        details_button
+            .bind_property("active", &details, "show-sidebar")
+            .bidirectional()
+            .sync_create()
+            .build();
+
+        // In a scroller, so a window narrower than the bar still fits: the bar scrolls sideways.
+        // In a narrow window it moves to the bottom, where a thumb reaches it.
+        let format_bar = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Automatic)
+            .vscrollbar_policy(gtk::PolicyType::Never)
+            .propagate_natural_width(true)
+            .propagate_natural_height(true)
+            .child(&format.widget)
+            .build();
+        let top_slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        top_slot.append(&format_bar);
+        let bottom_slot = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .visible(false)
+            .build();
+        let content = adw::ToolbarView::builder().content(&details).build();
         content.add_top_bar(&header);
-        content.add_top_bar(&format.widget);
+        content.add_top_bar(&top_slot);
         content.add_top_bar(&find.bar);
         content.add_top_bar(&banner);
+        content.add_bottom_bar(&bottom_slot);
         content.add_bottom_bar(&status_bar);
 
         let outline = outline::Pane::new();
@@ -452,6 +491,12 @@ impl Ui {
             .default_height(760)
             .content(&split)
             .build();
+        window.add_breakpoint(narrow_layout(
+            [&split, &details],
+            &format_bar,
+            &top_slot,
+            &bottom_slot,
+        ));
         // The document is what the keys are for, so it starts focused rather than waiting
         // for a click to make the arrows work.
         gtk::prelude::GtkWindowExt::set_focus(&window, Some(&doc));
@@ -463,6 +508,8 @@ impl Ui {
             stack,
             outline,
             split,
+            utility,
+            details,
             source,
             marked: Cell::new(None),
             title,
@@ -547,6 +594,11 @@ impl Ui {
             #[strong(rename_to = ui)]
             self,
             move |_| ui.refresh()
+        ));
+        self.details.connect_show_sidebar_notify(glib::clone!(
+            #[weak(rename_to = ui)]
+            self,
+            move |_| ui.show_details()
         ));
         self.doc.connect_zoomed(glib::clone!(
             #[strong(rename_to = ui)]
@@ -782,6 +834,15 @@ impl Ui {
         self.refresh();
     }
 
+    /// The utility pane says what is selected, when it is open.
+    fn show_details(&self) {
+        if self.details.shows_sidebar() {
+            let caret = self.doc.caret();
+            let (from, to) = self.doc.selection().unwrap_or((caret, caret));
+            self.utility.show(&self.app, from, to);
+        }
+    }
+
     /// Everything derived from the document, in one place, run after every change.
     fn refresh(self: &Rc<Self>) {
         self.title.set_title(&if self.app.is_read_only() {
@@ -799,6 +860,7 @@ impl Ui {
         self.undo.set_sensitive(self.app.can_undo());
         self.redo.set_sensitive(self.app.can_redo());
         self.refresh_formatting();
+        self.show_details();
         if let Some(action) = self
             .window
             .lookup_action("alt-text")
@@ -1743,6 +1805,9 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
         ("outline", &["<Control><Shift>o", "F9"][..], |ui| {
             ui.split.set_show_sidebar(!ui.split.shows_sidebar());
         }),
+        ("details", &[][..], |ui| {
+            ui.details.set_show_sidebar(!ui.details.shows_sidebar());
+        }),
         ("words", &[][..], |ui| ui.word_count()),
         // F8, the same key as `grind-sheet-gtk`'s.
         ("lint", &["F8"][..], |ui| ui.lint()),
@@ -1951,6 +2016,7 @@ fn primary_menu() -> gio::Menu {
     let structure = gio::Menu::new();
     structure.append(Some("Find…"), Some("win.find"));
     structure.append(Some("Outline"), Some("win.outline"));
+    structure.append(Some("Details"), Some("win.details"));
     structure.append(Some("Go to Address…"), Some("win.goto"));
     structure.append(Some("Word Count"), Some("win.words"));
     structure.append(Some("Check Document"), Some("win.lint"));
@@ -2173,6 +2239,40 @@ fn describe_kind(kind: &BlockKind, style: Option<&str>) -> String {
         Some(style) => format!("{name} — {}", grind_text::style::readable_name(style)),
         None => name,
     }
+}
+
+/// A narrow window's layout (`doc/native-chrome.md` §4.3): the outline and the utility pane
+/// overlay the page, and the format bar moves from the top to the bottom.
+fn narrow_layout(
+    splits: [&adw::OverlaySplitView; 2],
+    bar: &gtk::ScrolledWindow,
+    top: &gtk::Box,
+    bottom: &gtk::Box,
+) -> adw::Breakpoint {
+    let narrow = adw::Breakpoint::new(
+        adw::BreakpointCondition::parse("max-width: 640sp").expect("a valid condition"),
+    );
+    for split in splits {
+        narrow.add_setter(split, "collapsed", Some(&true.to_value()));
+    }
+    let (to_bottom, to_top) = (
+        (bar.clone(), top.clone(), bottom.clone()),
+        (bar.clone(), bottom.clone(), top.clone()),
+    );
+    narrow.connect_apply(move |_| move_bar(&to_bottom.0, &to_bottom.1, &to_bottom.2));
+    narrow.connect_unapply(move |_| move_bar(&to_top.0, &to_top.1, &to_top.2));
+    narrow
+}
+
+/// `bar` out of `from`, which hides, into `to`, which shows.
+fn move_bar(bar: &gtk::ScrolledWindow, from: &gtk::Box, to: &gtk::Box) {
+    if bar.parent().as_ref() != Some(from.upcast_ref()) {
+        return;
+    }
+    from.remove(bar);
+    from.set_visible(false);
+    to.append(bar);
+    to.set_visible(true);
 }
 
 /// What Save As puts in its name field for a document with no path: the flat extension
