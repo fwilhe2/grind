@@ -58,16 +58,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MF_STRING, MF_UNCHECKED, MSG, MoveWindow, PostMessageW, PostQuitMessage, RegisterClassW,
     SB_BOTTOM, SB_HORZ, SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN, SB_PAGEUP, SB_THUMBPOSITION,
     SB_THUMBTRACK, SB_TOP, SB_VERT, SCROLLINFO, SCROLLINFO_MASK, SIF_PAGE, SIF_POS, SIF_RANGE,
-    SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOZORDER,
-    SendMessageW, SetCursor, SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW,
-    TPM_LEFTBUTTON, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx, TranslateMessage,
-    WHEEL_DELTA, WM_APP, WM_CHAR, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_CREATE, WM_CTLCOLOREDIT,
-    WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_HSCROLL, WM_IME_COMPOSITION,
-    WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_INITMENUPOPUP,
-    WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MENUSELECT,
-    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS,
-    WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_VSCROLL, WNDCLASSW, WS_CHILD,
-    WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_VSCROLL,
+    SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_MAXIMIZE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    SWP_NOZORDER, SendMessageW, SetCursor, SetWindowPos, SetWindowTextW, ShowWindow,
+    SystemParametersInfoW, TPM_LEFTBUTTON, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx,
+    TranslateMessage, WHEEL_DELTA, WM_APP, WM_CHAR, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU,
+    WM_CREATE, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_HSCROLL,
+    WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION,
+    WM_INITMENUPOPUP, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MENUSELECT, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETCURSOR,
+    WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_VSCROLL, WNDCLASSW,
+    WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_VSCROLL,
 };
 // Focus and mouse capture are Windows' input API rather than its window-management one, which
 // is where its own metadata puts them.
@@ -1585,6 +1585,7 @@ pub fn run(kind: Option<DocumentKind>, path: Option<PathBuf>) -> Result<(), Stri
     let _com = Com::new();
 
     let state = opened(kind, path, theme::current())?;
+    let maximize = state.kind() == Some(DocumentKind::Spreadsheet);
 
     let class = gdi::wide(CLASS_NAME);
     let title = gdi::wide(&state.title());
@@ -1629,6 +1630,10 @@ pub fn run(kind: Option<DocumentKind>, path: Option<PathBuf>) -> Result<(), Stri
         .map_err(|error| format!("could not create the window: {error}"))?;
 
         let _ = ShowWindow(hwnd, SW_SHOW);
+        // A second call: the first takes the launcher's STARTUPINFO over its argument.
+        if maximize {
+            let _ = ShowWindow(hwnd, SW_MAXIMIZE);
+        }
         let _ = UpdateWindow(hwnd);
 
         // `GetMessageW` has three answers, not two: positive for a message, zero for `WM_QUIT`,
@@ -7183,6 +7188,12 @@ fn adopt(hwnd: HWND, pane: Pane) {
     // through; one that has just become a document or the welcome screen needs nothing and gets
     // nothing.
     make_children(hwnd);
+    if with_pane(hwnd, |pane| pane.kind()).flatten() == Some(DocumentKind::Spreadsheet) {
+        // SAFETY: `hwnd` is the live main window.
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_MAXIMIZE);
+        }
+    }
     // The menu is built per surface (`build_menu`), and File ▸ Open, either New or the start
     // screen can change that surface in the same window — so it is rebuilt here rather than only
     // once at `WM_CREATE`.

@@ -248,6 +248,10 @@ mod mac {
                 let window = window(mtm);
                 match self.ivars().content.borrow().as_ref() {
                     Some(Content::Sheet(app)) => {
+                        // A spreadsheet wants every column it can show: zoomed to the screen.
+                        if let Some(screen) = window.screen() {
+                            window.setFrame_display(screen.visibleFrame(), false);
+                        }
                         let pane = Pane::new(app.clone());
                         let size = window.frame().size;
                         let scroll = sheet_view(&pane, size, mtm);

@@ -189,6 +189,8 @@ fn main() -> ExitCode {
         if overlays != grind_sheet::view::Overlays::NONE {
             ui.grid.set_overlays(overlays);
         }
+        // A frame to compare is the default size, whatever screen it is drawn on.
+        ui.window.set_maximized(render_to.is_none());
         ui.window.present();
         // The tape reads numbers as the document spells them, so it opens once the file is in.
         let open_tape = {
@@ -433,6 +435,7 @@ impl Ui {
             .application(application)
             .default_width(1100)
             .default_height(700)
+            .maximized(true)
             .content(&view)
             .build();
         // The grid is what the keys are for, so it starts focused rather than waiting for a

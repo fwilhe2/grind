@@ -33,6 +33,8 @@ lands, and the release workflow publishes the section as it stands.
   target in as its own linked text, where it used to refuse.
 - The Linux windows open their Details pane with Alt+Enter, and their main menu with F10, as
   GNOME programs do.
+- A spreadsheet window opens maximised, on Linux, Windows and the Mac, to show as many cells
+  as the screen holds; a text document's window keeps its size.
 - Bookmark Here… on Windows is Ctrl+Shift+F5, as in Word, where Ctrl+Shift+B is bold.
 - The terminal links with `:link <address>` and unlinks with `:link!`, and the browser's palette
   has Link… and Remove the link.

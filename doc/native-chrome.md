@@ -132,6 +132,7 @@ facts, its properties and the verbs a surface has room for.
 | What the selection is | the **Details pane** | the top of the **inspector** | the **utility pane** |
 | Shown at first | Details pane closed, as Explorer's | inspector open, as a Mac document app's | utility pane closed |
 | Opened with | Alt+Shift+P, View ▸ Details Pane, the toggle at the bar's far end | ⌥⌘I, View ▸ Show Inspector, the toolbar's trailing button | the header bar's *Details* toggle; *Details* in the palette (spreadsheet) or the main menu (text); Alt+Return, the HIG's key for an item's properties |
+| A spreadsheet's window opens | maximised (a second `ShowWindow`, since the first takes the launcher's) | zoomed to the screen's visible frame | maximised |
 | A narrow window | commands move into `…`, latest first | the toolbar's own overflow | the format bar moves to the bottom; the panes overlay the document |
 
 ### 5.2 Verbs that follow the selection
