@@ -576,6 +576,8 @@ impl Ui {
                     Change::Size(size)
                 }),
             "char.clear" => self.change_char(Change::Clear),
+            "char.link" => self.link(),
+            "char.unlink" => self.unlink(),
             "block.body" => self.set_kind(BlockKind::Paragraph, None),
             "block.title" => self.set_kind(BlockKind::Paragraph, Some("Title")),
             "block.subtitle" => self.set_kind(BlockKind::Paragraph, Some("Subtitle")),
@@ -1016,6 +1018,63 @@ impl Ui {
                 });
                 self.set_message(format!("A {rows}×{columns} table — Ctrl+Z takes it back"));
             }
+            Err(error) => self.set_message(error.to_string()),
+        }
+    }
+
+    // --- links ---
+
+    /// The selection, or the caret twice.
+    fn span(&self) -> (Caret, Caret) {
+        let caret = self.caret();
+        self.selection().unwrap_or((caret, caret))
+    }
+
+    /// *Link…* — an address, the one already there offered, then `App::link_here`: the
+    /// selection, else the link the caret is on, else the address as its own linked text.
+    /// Emptied over a link, it unlinks.
+    fn link(&self) {
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        let (from, to) = self.span();
+        let href = self
+            .app
+            .link_span(from, to)
+            .ok()
+            .flatten()
+            .and_then(|(from, to)| self.app.link(from, to).ok().flatten());
+        let Ok(Some(answer)) = window.prompt_with_message_and_default(
+            "Link to — https://… or #bookmark",
+            href.as_deref().unwrap_or(""),
+        ) else {
+            return;
+        };
+        let answer = answer.trim();
+        if answer.is_empty() {
+            if href.is_some() {
+                self.unlink();
+            }
+            return;
+        }
+        match self.app.link_here(from, to, answer) {
+            Ok(end) => {
+                self.move_to(end);
+                self.set_message(format!("Linked to {answer}"));
+            }
+            Err(error) => self.set_message(error.to_string()),
+        }
+    }
+
+    /// *Remove the link* — from the selection, or the whole link the caret is on.
+    fn unlink(&self) {
+        let (from, to) = self.span();
+        match self.app.link_span(from, to) {
+            Ok(Some((from, to))) => match self.app.set_link(from, to, None) {
+                Ok(_) => self.set_message("Link removed — Ctrl+Z puts it back".to_owned()),
+                Err(error) => self.set_message(error.to_string()),
+            },
+            Ok(None) => self.set_message("No link here".to_owned()),
             Err(error) => self.set_message(error.to_string()),
         }
     }

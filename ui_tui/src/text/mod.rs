@@ -50,6 +50,8 @@ Word processor:
   :print                            — that PDF, sent to the printer through lp
   :move <address>                   — this block, put before that one
   :mark <name>   :mark!             — anchor a bookmark here, or drop the one that is
+  :link <address> :link!            — link the selection or the link here to a URL or #name,
+                                      or unlink it; bare, says where it goes
   :names         — show where each bookmark anchors, which is otherwise invisible
   :source        — the document as its projection, read-only; j/k moves and puts the
                    caret in the block that line is

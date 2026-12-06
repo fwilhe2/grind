@@ -706,6 +706,8 @@ pub const TEXT: &[Command] = &[
     cmd("char.family", "Font family…", "Format", "", false),
     cmd("char.size", "Font size…", "Format", "", false),
     cmd("char.clear", "Clear formatting", "Format", "", true),
+    cmd("char.link", "Link…", "Format", "", false),
+    cmd("char.unlink", "Remove the link", "Format", "", false),
     cmd("block.body", "Body text", "Structure", "Ctrl+0", true),
     cmd("block.h1", "Heading 1", "Structure", "Ctrl+1", true),
     cmd("block.h2", "Heading 2", "Structure", "Ctrl+2", true),

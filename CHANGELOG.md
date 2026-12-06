@@ -31,6 +31,8 @@ lands, and the release workflow publishes the section as it stands.
   in a narrow window the format bar moves to the bottom and the outline lies over the page.
 - `grind text link` at a cursor position, such as `p3+5`, now changes the link there or puts the
   target in as its own linked text, where it used to refuse.
+- The terminal links with `:link <address>` and unlinks with `:link!`, and the browser's palette
+  has Link… and Remove the link.
 - The Windows and Mac programs make links: Insert ▸ Link… (Ctrl+K, ⌘K on a Mac) links the
   selection or edits the link under the cursor, and Remove Link takes one away. The Windows
   command bar offers both.

@@ -570,11 +570,23 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   check("Ctrl+Z undoes in whichever document is open", blocks().length, 3);
 
+  // Link…, with nothing selected, puts the address in as its own link (`App::link_here`).
+  pressInDoc("Home");
+  const linkPrompt = dom.window.prompt;
+  dom.window.prompt = () => "#top";
+  palette("k", { ctrlKey: true });
+  paletteType("Link…");
+  paletteEnter();
+  await frame();
+  dom.window.prompt = linkPrompt;
+  check("Link… puts the address in", blocks().some((b) => b.startsWith("#top")), true);
+
   byId("save").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
   await frame();
   check("saving names the download after the document", downloads.at(-1).name, "notes.fodt");
   const written = await downloads.at(-1).text();
   check("and writes a flat text document", written.includes("office:text"), true);
+  check("with the link in it", written.includes('xlink:href="#top"'), true);
 
   // Back to a spreadsheet: the same bundle, the same buttons, the other pane.
   await openFile("again.fods", FODS);
