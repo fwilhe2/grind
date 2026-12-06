@@ -2516,6 +2516,7 @@ impl Context<Builder> for Index {
                     title: String::new(),
                     title_style: None,
                     styles: Vec::new(),
+                    links: Vec::new(),
                     origin: self.origin,
                 });
                 Some(Box::new(ContentsSource))
@@ -2565,8 +2566,25 @@ impl Context<Builder> for ContentsSource {
                     contents.styles.resize(level, None);
                 }
                 contents.styles[level - 1] = style;
+                return Some(Box::new(EntryTemplate(level)));
             }
             _ => {}
+        }
+        None
+    }
+}
+
+/// A `text:table-of-content-entry-template` of a level: its link's character style.
+struct EntryTemplate(usize);
+
+impl Context<Builder> for EntryTemplate {
+    fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
+        let contents = b.contents_source.as_mut()?;
+        if (name.ns, name.local.as_str()) == (Ns::Text, "index-entry-link-start") {
+            if contents.links.len() < self.0 {
+                contents.links.resize(self.0, None);
+            }
+            contents.links[self.0 - 1] = attrs.get(Ns::Text, "style-name").map(str::to_owned);
         }
         None
     }

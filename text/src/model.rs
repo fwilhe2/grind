@@ -440,6 +440,8 @@ pub struct Contents {
     /// The paragraph style of the title, and of each level's entries from level 1.
     pub title_style: Option<String>,
     pub styles: Vec<Option<String>>,
+    /// The character style each level's entry text wears as a link, from level 1.
+    pub links: Vec<Option<String>>,
     /// The file's element it was read from, an index into the source's siblings: a table made
     /// again keeps that element's name and `text:table-of-content-source`.
     pub origin: Option<usize>,

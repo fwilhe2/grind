@@ -55,6 +55,7 @@ impl App {
                 styles: (1..=levels)
                     .map(|level| Some(format!("{STYLE}{level}")))
                     .collect(),
+                links: Vec::new(),
                 origin: None,
             };
             let index = next_index(doc);
@@ -226,7 +227,7 @@ fn made(
 ) -> Vec<Block> {
     let worn = worn_styles(doc, contents, old);
     let labels = crate::numbering::labels(doc, doc.blocks.len());
-    let mut entries: Vec<(u32, String, String, BlockId)> = Vec::new();
+    let mut entries: Vec<(u32, Option<String>, String, String, BlockId)> = Vec::new();
     for (at, block) in doc.blocks.iter().enumerate() {
         let BlockKind::Heading { level } = block.kind else {
             continue;
@@ -238,12 +239,9 @@ fn made(
         if text.is_empty() {
             continue;
         }
-        let text = match labels.get(at).cloned().flatten() {
-            Some(label) => format!("{label} {text}"),
-            None => text,
-        };
+        let label = labels.get(at).cloned().flatten();
         let name = anchors.name(at, block);
-        entries.push((level, text, name, block.id));
+        entries.push((level, label, text, name, block.id));
     }
 
     let generated = || {
@@ -264,7 +262,7 @@ fn made(
         title.generated = generated();
         blocks.push(title);
     }
-    for (level, text, name, id) in entries {
+    for (level, label, text, name, id) in entries {
         let mut entry = Block::new(doc.next_id(), BlockKind::Paragraph);
         entry.style = worn.get(&level).cloned().or_else(|| {
             contents
@@ -274,16 +272,27 @@ fn made(
                 .flatten()
                 .or_else(|| contents.styles.last().cloned().flatten())
         });
-        let link = |text: String| Run::Text {
+        let link = |text: String, style: Option<String>| Run::Text {
             text,
-            style: None,
+            style,
             props: crate::style::CharStyle::default(),
             href: Some(format!("#{name}")),
         };
-        entry.runs.push(link(text));
+        // The template's link style dresses the heading's text, not its number or page.
+        match (
+            label,
+            contents.links.get(level as usize - 1).cloned().flatten(),
+        ) {
+            (Some(label), None) => entry.runs.push(link(format!("{label} {text}"), None)),
+            (Some(label), style) => {
+                entry.runs.push(link(format!("{label} "), None));
+                entry.runs.push(link(text, style));
+            }
+            (None, style) => entry.runs.push(link(text, style)),
+        }
         entry.runs.push(Run::Tab);
         if let Some(number) = page(id) {
-            entry.runs.push(link(number));
+            entry.runs.push(link(number, None));
         }
         entry.generated = generated();
         blocks.push(entry);
@@ -487,10 +496,11 @@ pub(crate) fn source_element(contents: &Contents) -> String {
             .cloned()
             .flatten()
             .unwrap_or_else(|| format!("{STYLE}{level}"));
+        let link = style(&contents.links.get(level as usize - 1).cloned().flatten());
         let _ = write!(
             out,
             "<text:table-of-content-entry-template text:outline-level=\"{level}\" \
-             text:style-name=\"{}\"><text:index-entry-link-start/><text:index-entry-chapter/>\
+             text:style-name=\"{}\"><text:index-entry-link-start{link}/><text:index-entry-chapter/>\
              <text:index-entry-text/><text:index-entry-tab-stop style:type=\"right\" \
              style:leader-char=\".\"/><text:index-entry-page-number/><text:index-entry-link-end/>\
              </text:table-of-content-entry-template>",

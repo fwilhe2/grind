@@ -39,6 +39,10 @@ of the file it came from.
   text's edge, level 1 bold. The writer declares them when the file does not. A table read from
   a file keeps, level by level, the style its old entries wore — found through the heading each
   linked to, since a file's templates may name styles the file never declares.
+- **The link's style.** A level's `text:index-entry-link-start` may name a character style
+  (`text:style-name`, rng:17302) — Writer's templates name `Internet_20_link`, navy and
+  underlined. A table made again dresses each entry's heading text in it; the chapter number and
+  the page number stay plain, as Writer's own template keeps them outside the link's style.
 
 ## The numbering: the pages are the caller's
 

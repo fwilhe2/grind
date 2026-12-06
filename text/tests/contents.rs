@@ -139,3 +139,31 @@ fn markdown_leaves_a_table_of_contents_out() {
     assert!(md.starts_with("# Introduction"), "{md}");
     assert!(!md.contains("Contents"), "{md}");
 }
+
+/// A table made again from a file dresses each entry's text in the link style its level's
+/// template names, as a Writer document's `Internet_20_link`; its number and page stay plain.
+#[test]
+fn a_made_entry_wears_its_templates_link_style() {
+    let fodt = r##"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:mimetype="application/vnd.oasis.opendocument.text">
+    <office:styles><style:style style:name="Internet_20_link" style:family="text"><style:text-properties fo:color="#000080" style:text-underline-style="solid"/></style:style>
+    <text:outline-style style:name="Outline"><text:outline-level-style text:level="1" style:num-format="1" style:num-suffix="."/></text:outline-style></office:styles>
+    <office:body><office:text>
+    <text:table-of-content text:name="T"><text:table-of-content-source text:outline-level="1">
+    <text:table-of-content-entry-template text:outline-level="1"><text:index-entry-link-start text:style-name="Internet_20_link"/><text:index-entry-text/><text:index-entry-link-end/><text:index-entry-tab-stop style:type="right"/><text:index-entry-page-number/></text:table-of-content-entry-template>
+    </text:table-of-content-source><text:index-body><text:p>Old<text:tab/>9</text:p></text:index-body></text:table-of-content>
+    <text:h text:outline-level="1">Introduction</text:h>
+    </office:text></office:body></office:document>"##;
+    let app = App::new();
+    app.open_bytes("toc.fodt", fodt.as_bytes()).unwrap();
+    assert!(app.update_contents(&|_| Some("1".to_owned())).unwrap());
+    let view = app.get_viewport(0..1);
+    let entry = view.iter().next().unwrap();
+    assert_eq!(entry.text, "1. Introduction\t1");
+    let styles: Vec<_> = entry.runs.iter().map(|run| run.style.as_deref()).collect();
+    assert_eq!(styles, [None, Some("Internet_20_link"), None, None]);
+    let xml = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(
+        xml.contains("<text:index-entry-link-start text:style-name=\"Internet_20_link\"/>"),
+        "{xml}"
+    );
+}
