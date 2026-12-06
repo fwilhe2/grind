@@ -9,9 +9,7 @@
 
 use std::ops::Range;
 
-pub use grind_core::spell::{
-    GUESS_SAMPLE, Lexicon, checkable, known, normalise, prose_chunk, words,
-};
+pub use grind_core::spell::{GUESS_SAMPLE, Lexicon, known, normalise};
 
 use crate::model::{Block, Run};
 use crate::style::CharStyle;
