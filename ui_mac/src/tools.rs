@@ -370,6 +370,17 @@ pub fn paragraph_name(checked: impl Fn(Command) -> bool) -> Option<&'static str>
         .map(|(name, _)| *name)
 }
 
+/// The top of the inspector: what is selected, in words, and what was found in it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Heading {
+    pub title: String,
+    /// A label and its value, a line each.
+    pub facts: Vec<(&'static str, String)>,
+    /// Whether what is selected has formatting to set — cells and text do, a chart and a picture
+    /// do not.
+    pub formatted: bool,
+}
+
 /// One part of the inspector: a name for its tab, and its controls from top to bottom.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Section {

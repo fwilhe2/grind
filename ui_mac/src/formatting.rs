@@ -32,10 +32,10 @@ pub(crate) fn locale() -> Option<grind_sheet::locale::Locale> {
 use crate::menu::Command;
 use crate::metrics::BASE_PT;
 use crate::page_view::TextPane;
-use crate::sheet::about::Heading;
 use crate::sheet::format::{self as cells, Active, Write};
 use crate::text::face;
 use crate::text::format::{self as page, Facts};
+use crate::tools::Heading;
 
 /// A colour as a document stores it.
 fn hex((r, g, b): Rgb) -> String {
@@ -222,7 +222,6 @@ impl TextPane {
         )
     }
 
-    /// The kind of the caret's block.
     /// The caret's block's kind, and the paragraph style it wears.
     fn block_kind(&self) -> (BlockKind, Option<String>) {
         let block = self.state.borrow().caret.block;
@@ -420,12 +419,12 @@ impl Formats for TextPane {
     }
 
     fn heading(&self) -> Heading {
-        Heading {
-            title: crate::tools::paragraph_name(|command| self.format_checked(command))
-                .unwrap_or("Text")
-                .to_owned(),
-            facts: Vec::new(),
-            formatted: true,
-        }
+        let (from, to) = {
+            let state = self.state.borrow();
+            state.selection().unwrap_or((state.caret, state.caret))
+        };
+        let paragraph = crate::tools::paragraph_name(|command| self.format_checked(command));
+        grind_text::inspect::at(&self.app, from, to)
+            .map_or_default(|seen| crate::text::about::heading(&seen, paragraph))
     }
 }

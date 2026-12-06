@@ -9,15 +9,7 @@ use grind_sheet::inspect::{Fact, Inspection, Subject};
 use grind_sheet::nav::Selection;
 use grind_sheet::{App, ChartKind, a1};
 
-/// The inspector's heading.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Heading {
-    pub title: String,
-    /// A label and its value, a line each.
-    pub facts: Vec<(&'static str, String)>,
-    /// Whether what is selected has formatting to set — cells do, a chart does not.
-    pub formatted: bool,
-}
+use crate::tools::Heading;
 
 /// The heading for `seen`, the inspection of `selection`.
 pub fn heading(app: &App, selection: Selection, seen: &Inspection) -> Heading {
