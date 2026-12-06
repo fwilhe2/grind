@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- The Windows program's spreadsheet has a Details pane, as File Explorer has: View ▸ Details
+  Pane, Alt+Shift+P or the button at the end of the command bar shows what is selected — its size,
+  sum and average, formulas, and which formatting is on — or a chart's kind.
 - The Windows program's spreadsheet has a command bar in place of its format strip, as File
   Explorer has: undo, the clipboard, bold, italic, underline and the number format, then buttons
   for what is selected — sorting, filtering and a chart over a range, inserting, hiding and sizing

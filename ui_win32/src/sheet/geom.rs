@@ -126,6 +126,8 @@ pub struct GridGeom {
     pub header_h: f64,
     /// The height of the status bar at the foot of the window; the grid stops above it.
     pub status_h: f64,
+    /// The Details pane's width on the right of the cells, zero when it is closed.
+    pub pane_w: f64,
     pub rows: Sizes,
     pub cols: Sizes,
     pub first_row: u32,
@@ -171,8 +173,19 @@ impl GridGeom {
         Rect {
             x: self.header_w,
             y: self.header_top() + self.header_h,
-            w: (self.width - self.header_w).max(0.0),
+            w: (self.width - self.header_w - self.pane_w).max(0.0),
             h: (self.height - self.header_top() - self.header_h - self.status_h).max(0.0),
+        }
+    }
+
+    /// The Details pane: right of the cells, from the column headers' top to the status bar.
+    pub fn pane_rect(&self) -> Rect {
+        let top = self.header_top();
+        Rect {
+            x: (self.width - self.pane_w).max(0.0),
+            y: top,
+            w: self.pane_w.min(self.width),
+            h: (self.height - top - self.status_h).max(0.0),
         }
     }
 
@@ -189,7 +202,21 @@ impl GridGeom {
     /// The command bar across the top, laid out over `slots` (`sheet::bar::slots`), with `…` at
     /// its end for the formatting it leaves out.
     pub fn bar(&self, slots: &[crate::commandbar::Slot]) -> crate::commandbar::Laid {
-        crate::commandbar::lay_out(self.format_rect(), self.dpi, slots, 0.0, true)
+        let toggle = self.details_toggle_rect();
+        let trailing = self.width - toggle.x + scale(crate::theme::space::GAP, self.dpi);
+        crate::commandbar::lay_out(self.format_rect(), self.dpi, slots, trailing, true)
+    }
+
+    /// The Details pane's toggle, at the command bar's far end where File Explorer has it.
+    pub fn details_toggle_rect(&self) -> Rect {
+        let band = self.format_rect();
+        let h = scale(crate::theme::space::CONTROL_H, self.dpi).min(band.h);
+        Rect {
+            x: (band.w - scale(crate::theme::space::GROUP, self.dpi) - h).max(0.0),
+            y: band.y + ((band.h - h) / 2.0).max(0.0),
+            w: h,
+            h,
+        }
     }
 
     /// The strip under the format strip, holding the name box and the formula bar.
@@ -465,7 +492,7 @@ impl GridGeom {
     /// click there select a million rows.
     pub fn hit(&self, x: f64, y: f64) -> Hit {
         let body = self.body();
-        if y < self.header_top() || y >= body.y + body.h {
+        if y < self.header_top() || y >= body.y + body.h || x >= body.x + body.w {
             return Hit::Chrome;
         }
         let (cx, cy) = self.content(x - body.x, y - body.y);
@@ -489,7 +516,7 @@ impl GridGeom {
         let body = self.body();
         let grab = scale(EDGE_GRAB, self.dpi);
         let top = self.header_top();
-        if y >= top && y < body.y && x >= body.x {
+        if y >= top && y < body.y && x >= body.x && x < body.x + body.w {
             return self
                 .cols
                 .edge_near(self.content(x - body.x, 0.0).0, grab)
@@ -590,6 +617,7 @@ mod tests {
             header_w: 40.0,
             header_h: 20.0,
             status_h: 22.0,
+            pane_w: 0.0,
             rows: Sizes::new(20.0, MAX_ROWS, vec![(1, 60.0)]),
             cols: Sizes::new(80.0, MAX_COLS, vec![(0, 30.0), (2, 150.0)]),
             first_row: 0,
@@ -978,5 +1006,29 @@ mod tests {
         let name = g.name_box_rect();
         assert_eq!(laid.hit(name.x + 1.0, name.y + 1.0), None);
         assert!(!laid.on_more(name.x + 1.0, name.y + 1.0));
+    }
+
+    #[test]
+    fn the_details_pane_takes_its_width_from_the_cells_and_is_not_a_cell() {
+        let mut g = geom();
+        let wide = g.body().w;
+        g.pane_w = 200.0;
+        let pane = g.pane_rect();
+        assert_eq!(g.body().w, wide - 200.0);
+        assert_eq!(pane.x + pane.w, g.width);
+        assert_eq!(pane.y, g.header_top());
+        let inside = (pane.x + 10.0, pane.y + 5.0);
+        assert_eq!(
+            g.hit(inside.0, inside.1),
+            Hit::Chrome,
+            "not a column header"
+        );
+        assert_eq!(g.hit(inside.0, pane.y + 100.0), Hit::Chrome, "not a cell");
+        assert_eq!(g.edge_at(inside.0, inside.1), None);
+        // Its toggle sits at the command bar's far end, past `…`.
+        let toggle = g.details_toggle_rect();
+        let laid = g.bar(&[]);
+        assert!(laid.more.unwrap().x + laid.more.unwrap().w <= toggle.x);
+        assert!(toggle.x + toggle.w <= g.width);
     }
 }

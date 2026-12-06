@@ -40,6 +40,8 @@ pub struct Button {
 pub enum Target {
     Button(Command),
     More,
+    /// The Details pane's toggle at the bar's far end.
+    Details,
 }
 
 /// The leading part, there whatever is selected.

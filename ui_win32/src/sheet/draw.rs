@@ -282,6 +282,9 @@ mod windows_impl {
         /// The command bar's buttons for what is selected, and where each went.
         pub buttons: &'a [crate::sheet::bar::Button],
         pub laid: &'a crate::commandbar::Laid,
+        /// The Details pane's rows (`sheet/details.rs`), empty when it is closed.
+        pub details: &'a [crate::sheet::details::Row],
+        pub details_open: bool,
     }
 
     /// Everything the painter needs that is not geometry or colour.
@@ -1099,6 +1102,7 @@ mod windows_impl {
         }
 
         draw_format(dc, frame);
+        draw_details(dc, frame);
 
         // The strip with its two read-outs: where the selection is, and what is in the cell. No
         // line under it: the strip, header band and status bar are one surface, the backdrop, and
@@ -1702,6 +1706,107 @@ mod windows_impl {
                 None => strip::label(dc, more, "\u{2026}", &label_font, theme.text),
             }
         }
+        // The Details pane's toggle, held in while the pane is open: DockRight, a pane on the
+        // right, or a letter where there is no icon font.
+        let toggle = g.details_toggle_rect();
+        let open = view.details_open;
+        strip::button_ground(dc, toggle, look(Target::Details), open, false);
+        let ink = if open { theme.accent } else { theme.text };
+        match &icon_font {
+            Some(font) => strip::label(dc, toggle, "\u{E90D}", font, ink),
+            None => strip::label(dc, toggle, "D", &label_font, ink),
+        }
+    }
+
+    /// The Details pane (`sheet/details.rs`): on the backdrop the bars sit on, a divider at its
+    /// leading edge, the selection's name, then each section's rows as a property sheet sets them
+    /// out — the label in the secondary ink, the value beside it.
+    fn draw_details(dc: HDC, frame: &Frame) {
+        use crate::sheet::details::Row;
+        use crate::sheet::geom::scale;
+        let g = frame.geom;
+        let theme = frame.theme;
+        let pane = g.pane_rect();
+        if pane.w <= 0.0 || pane.h <= 0.0 {
+            return;
+        }
+        let (left, top, right, bottom) = pane.edges();
+        gdi::fill(dc, left, top, right, bottom, theme.backdrop);
+        gdi::fill(dc, left, top, left + 1, bottom, theme.divider);
+        let pad = scale(crate::theme::space::GROUP, g.dpi);
+        let line = scale(24.0, g.dpi);
+        let title_font = Font::weighted(frame.face, scale(18.0, g.dpi).round() as i32, 600);
+        let section_font = Font::weighted(frame.face, frame.body_px, 600);
+        let body_font = Font::new(frame.face, frame.body_px, false);
+        let x = pane.x + pad;
+        let label_w = ((pane.w - pad * 2.0) * 0.45).round();
+        let mut y = pane.y + pad;
+        let edge = |v: f64| v.round() as i32;
+        for row in frame.format.details {
+            if y + line > pane.y + pane.h {
+                break;
+            }
+            match row {
+                Row::Title(text) => {
+                    let _font = Selected::font(dc, &title_font);
+                    let h = scale(32.0, g.dpi);
+                    draw_text(
+                        dc,
+                        text,
+                        edge(x),
+                        edge(y),
+                        right - edge(pad),
+                        edge(y + h),
+                        Align::Left,
+                        theme.text,
+                        0.0,
+                    );
+                    y += h + scale(8.0, g.dpi);
+                }
+                Row::Section(name) => {
+                    y += scale(8.0, g.dpi);
+                    let _font = Selected::font(dc, &section_font);
+                    draw_text(
+                        dc,
+                        name,
+                        edge(x),
+                        edge(y),
+                        right - edge(pad),
+                        edge(y + line),
+                        Align::Left,
+                        theme.text,
+                        0.0,
+                    );
+                    y += line;
+                }
+                Row::Field(label, value) => {
+                    let _font = Selected::font(dc, &body_font);
+                    draw_text(
+                        dc,
+                        label,
+                        edge(x),
+                        edge(y),
+                        edge(x + label_w),
+                        edge(y + line),
+                        Align::Left,
+                        theme.text_secondary,
+                        0.0,
+                    );
+                    draw_text(
+                        dc,
+                        value,
+                        edge(x + label_w),
+                        edge(y),
+                        right - edge(pad),
+                        edge(y + line),
+                        Align::Left,
+                        theme.text,
+                        0.0,
+                    );
+                    y += line;
+                }
+            }
+        }
     }
 
     /// The squiggle under each misspelt word of a line `draw_text` has just drawn with the same
@@ -1879,6 +1984,9 @@ pub const HEADER_H: f64 = 26.0;
 pub const HEADER_W: f64 = 48.0;
 /// The status bar's height at 100%.
 pub const STATUS_H: f64 = 28.0;
+
+/// The Details pane's width at 100%, before a narrow window caps it at two fifths of itself.
+pub const PANE_W: f64 = 280.0;
 /// The strip along the top that holds the name box and the formula bar: one Fluent control
 /// (`theme::space::CONTROL_H`) with a `GAP`-and-a-half either side of it.
 pub const STRIP_H: f64 = 44.0;

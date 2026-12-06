@@ -66,8 +66,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_INITMENUPOPUP,
     WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MENUSELECT,
     WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS,
-    WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_VSCROLL, WNDCLASSW, WS_CHILD, WS_HSCROLL,
-    WS_OVERLAPPEDWINDOW, WS_VSCROLL,
+    WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_VSCROLL, WNDCLASSW, WS_CHILD,
+    WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_VSCROLL,
 };
 // Focus and mouse capture are Windows' input API rather than its window-management one, which
 // is where its own metadata puts them.
@@ -467,9 +467,13 @@ struct Sheet {
     /// `hover`/`pressed` pair: a press acts on *release*, so it can be taken back by moving off.
     bar_hover: Option<bar::Target>,
     bar_pressed: Option<bar::Target>,
-    /// The bar's buttons for a sheet, a selection and a chart, kept until one of them or the
-    /// document changes: an inspection reads cells, and the pointer repaints often.
-    bar_buttons: std::cell::RefCell<Option<(BarKey, Vec<bar::Button>)>>,
+    /// What is selected on a sheet, inspected for the command bar and the Details pane, kept until
+    /// the sheet, the selection, the chart or the document changes: an inspection reads cells,
+    /// and the pointer repaints often.
+    inspected: std::cell::RefCell<Option<(BarKey, grind_sheet::inspect::Inspection)>>,
+    /// Whether the Details pane is open (View ▸ Details Pane, Alt+Shift+P) — closed at first, as
+    /// File Explorer's is.
+    details: bool,
     /// The selected chart (`doc/chart-handling.md`), as its sheet and its index there: outlined
     /// and handled, and what the arrows, Delete and the Data menu's chart verbs mean. Read through
     /// [`Sheet::chart_now`], which lets go of one on another sheet or one deleted.
@@ -649,6 +653,11 @@ impl Sheet {
             header_w: scale(draw::HEADER_W, dpi),
             header_h: scale(draw::HEADER_H, dpi),
             status_h: scale(draw::STATUS_H, dpi),
+            pane_w: if self.details {
+                scale(draw::PANE_W, dpi).min(width * 0.4).round()
+            } else {
+                0.0
+            },
             // Every cell track is built from the document's lengths, scaled by the zoom — the
             // arithmetic downstream stays in one space (`Sizes::scaled`) — and snapped to whole
             // pixels, or equal rows are drawn a pixel apart.
@@ -1449,6 +1458,7 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
             header_w: draw::HEADER_W,
             header_h: draw::HEADER_H,
             status_h: draw::STATUS_H,
+            pane_w: 0.0,
             rows: Sizes::new(draw::ROW_H, MAX_ROWS, Vec::new()),
             cols: Sizes::new(draw::COL_W, MAX_COLS, Vec::new()),
             first_row: 0,
@@ -1489,7 +1499,8 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
         overlays: grind_sheet::view::Overlays::NONE,
         bar_hover: None,
         bar_pressed: None,
-        bar_buttons: std::cell::RefCell::new(None),
+        inspected: std::cell::RefCell::new(None),
+        details: false,
         chart_selected: None,
         chart_grab: None,
         spelling: remembered,
@@ -1769,6 +1780,16 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
             }
             LRESULT(0)
         }
+        // Alt+Shift+P, File Explorer's key for its Details pane. Alt makes it a system key, which
+        // would otherwise reach the menu bar as a letter no title has.
+        WM_SYSKEYDOWN
+            if wparam.0 == usize::from(b'P')
+                && mods().shift
+                && with_sheet(hwnd, |_| ()).is_some() =>
+        {
+            do_command(hwnd, Command::DetailsPane);
+            LRESULT(0)
+        }
         // Alt, F10 and Alt+letter, which Windows turns into this whether or not a window has a
         // bar of its own — and the drawn one answers it.
         WM_SYSCOMMAND if (wparam.0 & 0xfff0) == SC_KEYMENU as usize => {
@@ -1927,7 +1948,7 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
         // The document changed under us, posted by `Changed`. Every path that edits arrives
         // here, which is what makes the title's `*` impossible to forget.
         WM_DOC_CHANGED => {
-            with_sheet(hwnd, |state| state.bar_buttons.replace(None));
+            with_sheet(hwnd, |state| state.inspected.replace(None));
             let title = with_pane(hwnd, |pane| {
                 pane.set_dirty(true);
                 pane.title()
@@ -2230,12 +2251,14 @@ fn build_menu(hwnd: HWND) {
         let Ok(bar) = CreateMenu() else { return };
         let mut titles = Vec::new();
         let mut popups = Vec::new();
+        let details_on = with_sheet(hwnd, |state| state.details).unwrap_or(false);
         let checked = |command: Command| match command {
             // The overlays and the readings are this bar's checkable items, each read once above.
             Command::ToggleRoles => Some(roles_on),
             Command::ToggleFindings => Some(findings_on),
             Command::ToggleNames => Some(names_on),
             Command::ToggleFriendly => Some(friendly_on),
+            Command::DetailsPane => Some(details_on),
             Command::ToggleFormulas => Some(formulas_on),
             Command::ToggleSpelling => Some(spelling_on),
             Command::FitOnOpen => Some(grind_sheet::fit::on_open()),
@@ -3747,6 +3770,7 @@ fn button_up(hwnd: HWND) {
     match pressed {
         Some(bar::Target::Button(command)) => do_command(hwnd, command),
         Some(bar::Target::More) => bar_more(hwnd),
+        Some(bar::Target::Details) => toggle_details(hwnd),
         None => {}
     }
 }
@@ -3754,26 +3778,25 @@ fn button_up(hwnd: HWND) {
 /// What a sheet's command bar is keyed on: the sheet, the selection and the selected chart.
 type BarKey = (usize, Selection, Option<usize>);
 
-/// The command bar's buttons for what is selected now (`sheet::bar`).
-fn bar_buttons(state: &Sheet) -> Vec<bar::Button> {
+/// What is selected now, inspected (`grind_sheet::inspect`) — the selected chart, else the cells.
+fn inspection(state: &Sheet) -> grind_sheet::inspect::Inspection {
     let key = (state.sheet, state.selection, state.chart_now());
-    if let Some((held, buttons)) = &*state.bar_buttons.borrow()
+    if let Some((held, seen)) = &*state.inspected.borrow()
         && *held == key
     {
-        return buttons.clone();
+        return seen.clone();
     }
     let seen = key
         .2
         .and_then(|index| grind_sheet::inspect::chart(&state.app, state.sheet, index))
         .unwrap_or_else(|| grind_sheet::inspect::cells(&state.app, state.sheet, state.selection));
-    let buttons = bar::buttons(&seen);
-    state.bar_buttons.replace(Some((key, buttons.clone())));
-    buttons
+    state.inspected.replace(Some((key, seen.clone())));
+    seen
 }
 
-/// The bar's buttons and where each went.
+/// The bar's buttons and where each went, room kept at its end for the Details pane's toggle.
 fn bar_laid(state: &Sheet) -> (Vec<bar::Button>, crate::commandbar::Laid) {
-    let buttons = bar_buttons(state);
+    let buttons = bar::buttons(&inspection(state));
     let laid = state
         .geom
         .bar(&bar::slots(&buttons, gdi::icon_face().is_some()));
@@ -3782,6 +3805,9 @@ fn bar_laid(state: &Sheet) -> (Vec<bar::Button>, crate::commandbar::Laid) {
 
 /// What on the command bar a point is on.
 fn bar_hit(state: &Sheet, x: f64, y: f64) -> Option<bar::Target> {
+    if state.geom.details_toggle_rect().contains(x, y) {
+        return Some(bar::Target::Details);
+    }
     let (buttons, laid) = bar_laid(state);
     if laid.on_more(x, y) {
         return Some(bar::Target::More);
@@ -4276,6 +4302,7 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::SheetHide => sheet_hide(hwnd),
         Command::SheetShow => sheet_unhide(hwnd),
         Command::Freeze => toggle_freeze(hwnd),
+        Command::DetailsPane => toggle_details(hwnd),
         Command::SheetNext => sheet_step(hwnd, 1),
         Command::SheetPrevious => sheet_step(hwnd, -1),
         Command::ShowSource => show_source(hwnd),
@@ -6992,6 +7019,12 @@ fn sheet_unhide(hwnd: HWND) {
 }
 
 /// View ▸ Freeze Rows and Columns — at the active cell, or off on a sheet with a freeze.
+/// View ▸ Details Pane: open or close it, the cells giving it room.
+fn toggle_details(hwnd: HWND) {
+    with_sheet(hwnd, |state| state.details = !state.details);
+    refresh(hwnd);
+}
+
 fn toggle_freeze(hwnd: HWND) {
     let refused = with_sheet(hwnd, |state| {
         let at = state.selection.active;
@@ -7224,6 +7257,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::SheetHide
         | Command::SheetShow
         | Command::Freeze
+        | Command::DetailsPane
         | Command::SheetNext
         | Command::SheetPrevious
         | Command::Bold
@@ -7463,6 +7497,12 @@ fn draw_frame(dc: HDC, state: &Sheet) {
         .map(|index| state.app.chart_data(state.sheet, index).ok())
         .collect();
     let (bar_buttons, bar_placed) = bar_laid(state);
+    let details = if state.details {
+        let name = state.app.sheet_name(state.sheet).unwrap_or_default();
+        crate::sheet::details::rows(&state.app, &name, state.selection, &inspection(state))
+    } else {
+        Vec::new()
+    };
     let tabs = draw::paint(
         dc,
         &Frame {
@@ -7481,6 +7521,8 @@ fn draw_frame(dc: HDC, state: &Sheet) {
                 pressed: state.bar_pressed,
                 buttons: &bar_buttons,
                 laid: &bar_placed,
+                details: &details,
+                details_open: state.details,
             },
             viewport: &viewport,
             panes: &panes,
@@ -8241,6 +8283,7 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::SheetHide
         | Command::SheetShow
         | Command::Freeze
+        | Command::DetailsPane
         | Command::SheetNext
         | Command::SheetPrevious
         | Command::FunctionList

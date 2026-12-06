@@ -271,8 +271,18 @@ item would. Icons are the system's icon font, as Explorer's are: Segoe Fluent Ic
 Assets on Windows 10, at the code points Microsoft's *Segoe MDL2 Assets icons* list gives (Undo
 E7A7, Cut E8C6, Copy E8C8, Paste E77F, Sort E8CB, Filter E71C, Add E710, Delete E74D, Edit E70F,
 More E712). Where neither font is installed — Wine — each button says its word instead
-(`gdi::icon_face`). The bar's buttons for a selection are kept until it or the document changes,
-since an inspection reads cells and a hover repaints.
+(`gdi::icon_face`). The selection's inspection is kept until it or the document changes, since an
+inspection reads cells and a hover repaints.
+
+**The Details pane** (W3) is File Explorer's: on the right of the cells, from the column headers'
+top to the status bar, opened and closed by View ▸ Details Pane, **Alt+Shift+P** (handled at
+`WM_SYSKEYDOWN`, since Alt makes it a system key) and a toggle at the command bar's far end, drawn
+with DockRight (E90D). Closed at first, as Explorer's is, and not remembered. It shows the same
+inspection as the bar as a property sheet (`sheet/details.rs`): what is selected, then *Contents* —
+size, filled cells, sum and average, formulas, merged — and *Formatting*, each toggle Yes, No or
+*Some cells*; for a chart, its kind. The cells give up its width (`GridGeom::pane_w`), and a click
+in it is chrome. The window's own vertical scroll bar stays at the window's edge, right of the pane
+rather than beside the cells.
 
 `ui_sheet_gtk/src/main.rs`'s `chrome_tests` walk every `gio::Menu` in the window to check that
 each item routes somewhere real. The equivalent here is cheaper and better: the menus are

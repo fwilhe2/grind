@@ -255,6 +255,8 @@ The format bar acts on the selected cells. From left to right it has the brush; 
 
 On Windows a **command bar** takes the format bar's place, as in File Explorer: undo, the clipboard, bold, italic, underline and the number format, then buttons for what is selected — sorting, filtering and a chart over a range of numbers; inserting, hiding and sizing over whole columns or rows; another kind, editing and deleting over a chart. The rest of the formatting is behind **…** at its end, and in the Format menu.
 
+The **Details pane** on Windows says what is selected without asking: its size, how many cells are filled, the sum and average of its numbers, how many formulas it holds, whether it is merged, and which formatting is on, off or on some cells only; for a chart, its kind. Open and close it with **View ▸ Details Pane**, **Alt+Shift+P** or the button at the right-hand end of the command bar. It starts closed, as File Explorer's does.
+
 The number format decides how a number is shown. Choose from the list:
 
 | **Format** | **Shows 1234.5 as** |
