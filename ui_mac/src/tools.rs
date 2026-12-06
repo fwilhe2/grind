@@ -360,16 +360,6 @@ pub fn tools(kind: DocumentKind) -> &'static [Tool] {
     }
 }
 
-/// The name of the paragraph kind the caret is in, as the paragraph pop-up spells it.
-pub fn paragraph_name(checked: impl Fn(Command) -> bool) -> Option<&'static str> {
-    let Tool::PopUp { rows, .. } = PARAGRAPH else {
-        return None;
-    };
-    rows.iter()
-        .find(|(_, command)| checked(*command))
-        .map(|(name, _)| *name)
-}
-
 /// The top of the inspector: what is selected, in words, and what was found in it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Heading {

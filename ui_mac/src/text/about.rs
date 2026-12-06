@@ -3,15 +3,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! The top of the inspector over a text document: what is selected, in words, and what
-//! `grind_text::inspect` found in it. The emphases are the controls under it.
+//! `grind_text::inspect` found in it. The paragraph and the emphases are the controls under it.
 
 use grind_text::inspect::{Fact, Inspection, Subject};
 
 use crate::tools::Heading;
 
-/// The heading for `seen`; `paragraph` is the paragraph pop-up's name for the caret's block,
-/// which knows Title and Subtitle where the inspection knows only the kind.
-pub fn heading(seen: &Inspection, paragraph: Option<&str>) -> Heading {
+/// The heading for `seen`.
+pub fn heading(seen: &Inspection) -> Heading {
     let title = match seen.subject {
         Subject::Caret => "Insertion Point",
         Subject::Text => "Selected Text",
@@ -20,11 +19,7 @@ pub fn heading(seen: &Inspection, paragraph: Option<&str>) -> Heading {
     let mut facts = Vec::new();
     for fact in &seen.facts {
         match fact {
-            Fact::Kind(_) => {
-                if let Some(name) = paragraph {
-                    facts.push(("Paragraph", name.to_owned()));
-                }
-            }
+            Fact::Kind(_) => {}
             Fact::Counted { words, characters } => {
                 facts.push(("Words", words.to_string()));
                 facts.push(("Characters", characters.to_string()));
@@ -54,14 +49,11 @@ mod tests {
         let app = App::new();
         app.import_markdown(0, markdown, &grind_text::commonmark::nowhere)
             .unwrap();
-        heading(
-            &grind_text::inspect::at(&app, from, to).unwrap(),
-            Some("Body"),
-        )
+        heading(&grind_text::inspect::at(&app, from, to).unwrap())
     }
 
     #[test]
-    fn a_span_is_counted_under_its_paragraph() {
+    fn a_span_is_counted() {
         let from = Caret {
             block: 1,
             offset: 0,
@@ -74,11 +66,7 @@ mod tests {
         assert_eq!(seen.title, "Selected Text");
         assert_eq!(
             seen.facts,
-            [
-                ("Paragraph", "Body".to_owned()),
-                ("Words", "2".to_owned()),
-                ("Characters", "9".to_owned()),
-            ]
+            [("Words", "2".to_owned()), ("Characters", "9".to_owned()),]
         );
         assert!(seen.formatted);
     }

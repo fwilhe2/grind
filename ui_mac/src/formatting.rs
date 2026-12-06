@@ -423,8 +423,7 @@ impl Formats for TextPane {
             let state = self.state.borrow();
             state.selection().unwrap_or((state.caret, state.caret))
         };
-        let paragraph = crate::tools::paragraph_name(|command| self.format_checked(command));
         grind_text::inspect::at(&self.app, from, to)
-            .map_or_default(|seen| crate::text::about::heading(&seen, paragraph))
+            .map_or_default(|seen| crate::text::about::heading(&seen))
     }
 }
