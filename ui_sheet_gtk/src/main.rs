@@ -333,6 +333,10 @@ impl Ui {
         open.set_tooltip_text(Some("Open"));
         open.set_action_name(Some("win.open"));
         header.pack_start(&open);
+        let save = gtk::Button::from_icon_name("document-save-symbolic");
+        save.set_tooltip_text(Some("Save"));
+        save.set_action_name(Some("win.save"));
+        header.pack_start(&save);
 
         let undo = gtk::Button::from_icon_name("edit-undo-symbolic");
         undo.set_action_name(Some("win.undo"));

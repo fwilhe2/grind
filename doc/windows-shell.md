@@ -259,7 +259,7 @@ look decision 10 was written against. The format strip is therefore **drawn**, i
 the window, exactly as the grid is.
 
 **The grid's command bar** (`doc/native-chrome.md` §4.1, W2) replaces its format strip, in WinUI's
-`CommandBar` shape and drawn the same way. Its leading part is fixed — Undo, Cut, Copy, Paste, B,
+`CommandBar` shape and drawn the same way. Its leading part is fixed — Save, Undo, Cut, Copy, Paste, B,
 I, U and the number-format picker — and after it come up to five verbs for what is selected, from
 `grind_sheet::inspect` by way of `sheet/bar.rs`: Sort, Filter, Chart and Merge over a range; Insert,
 Delete, Hide and Width over whole columns, the same over rows; the other kinds, Edit and Delete over
@@ -285,7 +285,7 @@ in it is chrome. The window's own vertical scroll bar stays at the window's edge
 rather than beside the cells.
 
 **The text pane** has both, from `grind_text::inspect` by way of `text/bar.rs` and
-`text/details.rs`. The bar's fixed part is Undo, Cut, Copy, Paste, B, I, U, the font and the size;
+`text/details.rs`. The bar's fixed part is Save, Undo, Cut, Copy, Paste, B, I, U, the font and the size;
 after it the inspection's verbs — Link… over text, Link… and Remove Link on a link, Table, Picture
 and Bookmark… at a caret, Describe… over a picture — and in `…` strikethrough, code, the two
 colours and Clear Formatting. Link… is Insert ▸ Link… (Ctrl+K), a prompt over `App::link_here`.

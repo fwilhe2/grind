@@ -152,7 +152,7 @@ and the palette.
 | a picture | Describe… |
 | a span of text | Link… (Cut, Copy and Paste are fixed, Clear Formatting is in `…`) |
 
-The fixed part is Undo · Cut, Copy, Paste · B, I, U · the number format over cells, the font and
+The fixed part is Save, Undo · Cut, Copy, Paste · B, I, U · the number format over cells, the font and
 size over text. `…` always holds the formatting the bar leaves out: strikethrough, alignment,
 indent, wrapping, the colours, decimals, thousands and Clear Formatting over cells; strikethrough,
 monospace, the two colours and Clear Formatting over text. Icons are Segoe Fluent Icons or Segoe

@@ -92,7 +92,7 @@ The Windows and Mac programs and the browser open to a welcome screen. Choose a 
 
 The window has four parts (Figure 1):
 
-- **The header bar** at the top, with the document name, undo and redo, and buttons for opening files, searching, viewing options and the main menu.
+- **The header bar** at the top, with the document name, undo and redo, and buttons for opening and saving files, searching, viewing options and the main menu.
 - **The format bar** below it, which changes how the selected cells look.
 - **The formula bar**, which shows the address of the selected cell on the left and its content on the right.
 - **The grid**, with the sheet tabs below it.
@@ -158,7 +158,7 @@ grind's programs can do the same things on Linux, Windows and a Mac, but each is
 
 **On Linux** the header bar at the top has a few buttons and the main menu, and the format bar under it formats the selection. In the spreadsheet, **Find a Command** (**Ctrl+K**) has everything else. The **Details** button at the right of the header bar, or Alt+Enter, opens a pane at the right that says what is selected; **Details** is also in Find a Command in the spreadsheet and in the main menu of the word processor. The pane starts closed. In a narrow window the format bar moves to the bottom, where a thumb reaches it, and scrolls sideways when it does not fit; the pane, and the word processor's outline, lie over the document.
 
-**On Windows** the menu bar has every command: File, Edit, View, Insert, Format, Sheet, Data, Tools and Help, with Sheet and Data for spreadsheets only. Under it is a **command bar**, as in File Explorer: undo, cut, copy, paste, bold, italic and underline, then the number format, or in a text document the font and the size. After those come buttons for what is selected:
+**On Windows** the menu bar has every command: File, Edit, View, Insert, Format, Sheet, Data, Tools and Help, with Sheet and Data for spreadsheets only. Under it is a **command bar**, as in File Explorer: save, undo, cut, copy, paste, bold, italic and underline, then the number format, or in a text document the font and the size. After those come buttons for what is selected:
 
 | **Selected** | **Buttons** |
 | --- | --- |

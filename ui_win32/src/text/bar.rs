@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! What the text pane's command bar holds (`doc/native-chrome.md` §4.1): undo, the clipboard,
+//! What the text pane's command bar holds (`doc/native-chrome.md` §4.1): save, undo, the clipboard,
 //! bold, italic, underline and the font's two pickers, then what can be put at a caret or done to
 //! a picture, and behind `…` the rest of the formatting. Each is a menu [`Command`].
 
@@ -12,7 +12,8 @@ use crate::commandbar::{Button, Look, button};
 use crate::menu::Command;
 
 /// The leading part, there whatever is selected.
-const FIXED: [Button; 9] = [
+const FIXED: [Button; 10] = [
+    button(Command::Save, Look::Icon, false, 9),
     button(Command::Undo, Look::Icon, false, 9),
     button(Command::Cut, Look::Icon, true, 8),
     button(Command::Copy, Look::Icon, false, 8),

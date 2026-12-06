@@ -56,6 +56,7 @@ pub const fn button(command: Command, look: Look, group: bool, priority: u8) -> 
 /// What a button says, short as a bar's labels are; the menus keep the long names.
 pub fn label(command: Command) -> &'static str {
     match command {
+        Command::Save => "Save",
         Command::Undo => "Undo",
         Command::Cut => "Cut",
         Command::Copy => "Copy",
@@ -94,6 +95,7 @@ pub fn label(command: Command) -> &'static str {
 /// The command's glyph in Segoe Fluent Icons, which keeps Segoe MDL2 Assets' code points.
 pub fn glyph(command: Command) -> Option<char> {
     Some(match command {
+        Command::Save => '\u{E74E}',
         Command::Undo => '\u{E7A7}',
         Command::Cut => '\u{E8C6}',
         Command::Copy => '\u{E8C8}',

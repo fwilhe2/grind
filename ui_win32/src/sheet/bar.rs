@@ -13,7 +13,8 @@ use crate::commandbar::{Button, Look, button};
 use crate::menu::Command;
 
 /// The leading part, there whatever is selected.
-const FIXED: [Button; 8] = [
+const FIXED: [Button; 9] = [
+    button(Command::Save, Look::Icon, false, 9),
     button(Command::Undo, Look::Icon, false, 9),
     button(Command::Cut, Look::Icon, true, 8),
     button(Command::Copy, Look::Icon, false, 8),

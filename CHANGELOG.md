@@ -34,6 +34,7 @@ lands, and the release workflow publishes the section as it stands.
 - The Linux windows open their Details pane with Alt+Enter, and their main menu with F10, as
   GNOME programs do.
 - Windows open maximised, on Linux, Windows and the Mac.
+- Linux header bars and the Windows command bar have a Save button.
 - Bookmark Here… on Windows is Ctrl+Shift+F5, as in Word, where Ctrl+Shift+B is bold.
 - The terminal links with `:link <address>` and unlinks with `:link!`, and the browser's palette
   has Link… and Remove the link.
