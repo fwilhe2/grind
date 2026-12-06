@@ -211,5 +211,3 @@ Each platform is independent; nothing waits for another to match it.
 - The GNOME pane's key.
 - Whether the Windows command bar shows labels beside its icons by default (WinUI's default is
   labels below or to the side; Explorer shows them to the side).
-- The user guide, which today describes the windows together, would describe each platform's
-  surfaces on their own terms.

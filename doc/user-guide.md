@@ -152,6 +152,28 @@ A PDF exported from the document carries the same title, author, subject, keywor
 $ grind identity anonymous
 ```
 
+## **2.9 The windows on each platform**
+
+grind's programs can do the same things on Linux, Windows and a Mac, but each is laid out the way programs on its own system are. The figures in this guide show the Linux windows.
+
+**On Linux** the header bar at the top has a few buttons and the main menu, and the format bar under it formats the selection. In the spreadsheet, **Find a Command** (**Ctrl+K**) has everything else. The **Details** button at the right of the header bar opens a pane at the right that says what is selected; **Details** is also in Find a Command in the spreadsheet and in the main menu of the word processor. The pane starts closed. In a narrow window the format bar moves to the bottom, where a thumb reaches it, and scrolls sideways when it does not fit; the pane, and the word processor's outline, lie over the document.
+
+**On Windows** the menu bar has every command: File, Edit, View, Insert, Format, Sheet, Data, Tools and Help, with Sheet and Data for spreadsheets only. Under it is a **command bar**, as in File Explorer: undo, cut, copy, paste, bold, italic and underline, then the number format, or in a text document the font and the size. After those come buttons for what is selected:
+
+| **Selected** | **Buttons** |
+| --- | --- |
+| A range of cells | Sort A–Z, Sort Z–A, Filter, Chart, Merge |
+| Whole columns or rows | Insert, Delete, Hide, Width… or Height… |
+| A chart | The other kinds of chart, Edit, Delete |
+| The insertion point in text | Table, Picture, Bookmark… |
+| A picture | Describe… |
+
+The rest of the formatting is behind **…** at the end of the bar, and in the Format menu. When the window is too narrow for every button, the last ones move behind **…** too. The **Details pane** at the right says what is selected. Open and close it with **View ▸ Details Pane**, **Alt+Shift+P** or the button at the right-hand end of the command bar. It starts closed, as File Explorer's does.
+
+**On a Mac** the menu bar has every command, and **Help** finds any of them by name. The **toolbar** has the sidebar button, **Insert**, **Sort**, **Filter** and **Zoom** (**Insert** and **Zoom** in a text document), and at its right-hand end the **inspector** button. To put other buttons on it, the formatting among them, choose **View ▸ Customize Toolbar…** or Control-click the toolbar; the Mac remembers your choice. The **inspector** at the right holds the formatting and is open at first. At its top it says what is selected. For cells it has three tabs: **Text** (bold, italic, underline, strikethrough, alignment, indent, wrapping and colour), **Number** (the format, decimals and thousands) and **Cell** (the background colour, and clearing the formatting). For text it has the paragraph's kind, the emphases and the colours. Open and close it with **View ▸ Show Inspector** (**Option+Cmd+I**) or the toolbar's button; **View ▸ Show Source** opens in its place. **Format ▸ Font ▸ Show Fonts** (**Cmd+T**) and **Show Colors** (**Shift+Cmd+C**) open the panels every Mac program shares.
+
+**What the pane says** is the same everywhere. For cells: their size, how many are filled, the sum and average of their numbers, how many formulas they hold, whether they are merged, and which formatting is on, off or on some cells only; for a chart, its kind. For text: the kind of paragraph, how many words and characters are selected, the table cell or link it is in, a picture's description, and which emphases are on, off or on some of the text only.
+
 # **3. Working with spreadsheets**
 
 ## **3.1 Cells and addresses**
@@ -253,15 +275,7 @@ To raise every price by five per cent, copy a cell holding `1.05`, select the pr
 
 The format bar acts on the selected cells. From left to right it has the brush; bold, italic, underline and strikethrough; left, centre and right alignment; less and more indent; text wrapping; borders; text colour and fill colour; the number format; and **Clear**, which removes the formatting. To give cells the look of others, select the others, click the brush at the very left, then select the cells that should look the same. The cell menu has the same as **Copy Formatting** and **Paste Formatting**; the value in each cell stays as it is.
 
-In a narrow Linux spreadsheet window the format bar moves to the bottom, where a thumb reaches it, and scrolls sideways when it does not fit. The **Details** button in the header bar, or **Details** in **Find a Command**, opens a pane at the right that says what is selected: its size, how many cells are filled, the sum and average of its numbers, how many formulas it holds, whether it is merged, and which formatting is on, off or on some cells only; for a chart, its kind. In a narrow window the pane lies over the cells. It starts closed.
-
-On Windows a **command bar** takes the format bar's place, as in File Explorer: undo, the clipboard, bold, italic, underline and the number format, then buttons for what is selected — sorting, filtering and a chart over a range of numbers; inserting, hiding and sizing over whole columns or rows; another kind, editing and deleting over a chart. The rest of the formatting is behind **…** at its end, and in the Format menu.
-
-The **Details pane** on Windows says what is selected without asking: its size, how many cells are filled, the sum and average of its numbers, how many formulas it holds, whether it is merged, and which formatting is on, off or on some cells only; for a chart, its kind. Open and close it with **View ▸ Details Pane**, **Alt+Shift+P** or the button at the right-hand end of the command bar. It starts closed, as File Explorer's does.
-
-On a Mac the **toolbar** has the sidebar button, **Insert**, **Sort**, **Filter** and **Zoom**, and at its right-hand end the **inspector** button. To put other buttons on it, the formatting among them, choose **View ▸ Customize Toolbar…** or Control-click the toolbar; the Mac remembers your choice.
-
-The **inspector** at the right of a Mac window holds the formatting. At its top it says what is selected — a cell, a range with its size, sum and average, whole columns or rows, or a chart and its kind. Under that are three tabs for cells: **Text** (bold, italic, underline, strikethrough, alignment, indent, wrapping and colour), **Number** (the format, decimals and thousands) and **Cell** (the background colour, and clearing the formatting). In a text document it says the paragraph's kind, how many words and characters are selected and the link the text is in, and holds the emphases and the colours. Open and close it with **View ▸ Show Inspector** (**Option+Cmd+I**) or the toolbar's button. **Format ▸ Font ▸ Show Fonts** (**Cmd+T**) and **Show Colors** (**Shift+Cmd+C**) open the panels every Mac program shares.
+On Windows the command bar holds the formatting, and on a Mac the inspector does; section 2.9 shows where each is, and the pane that says what is selected.
 
 The number format decides how a number is shown. Choose from the list:
 
@@ -459,9 +473,7 @@ Select text and use the toolbar or the keys:
 
 The toolbar also has strikethrough, code, the font and the size, the text colour and the highlight colour, and **Clear**, which removes direct formatting. A button that looks pressed tells you the selection already has that format.
 
-On Windows a **command bar** holds undo, the clipboard, bold, italic, underline, the font and the size; at the insertion point it adds **Table**, **Picture** and **Bookmark…**, and over a picture **Describe…**. The rest of the formatting is behind **…** at its end. The **Details pane** (**View ▸ Details Pane** or **Alt+Shift+P**) says what is selected: the kind of paragraph, how many words and characters, the table cell or link it is in, and which emphases are on, off or on some of the text only.
-
-In the Linux window the **Details** button in the header bar, or **Details** in the main menu, opens a pane at the right that says the same. In a narrow window the format bar moves to the bottom, and the outline and the pane lie over the page.
+On Windows the command bar holds bold, italic, underline, the font and the size, with the rest behind **…**; on a Mac the inspector holds them. Section 2.9 shows where each is, and the pane that says what is selected.
 
 **Formatting as you type.** You can type formatting the way many people do in plain text. When you type `**bold**`, the asterisks disappear and the word is bold. The same works for:
 
