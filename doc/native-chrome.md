@@ -6,9 +6,9 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Native chrome — each platform's best app, the same underneath
 
-**Status: decided 2026-12-06, being built in §6's order.** Where a milestone has not landed, the
-shells' own chrome sections (`doc/sheet-shell.md` "Four surfaces", `doc/windows-shell.md`
-decision 4, `doc/macos-shell.md` decision 3) still describe what is there.
+**Status: decided and built 2026-12-06, every milestone of §7.** §5 is what that came to on each
+platform. The shells' own documents (`doc/windows-shell.md`, `doc/macos-shell.md`,
+`doc/sheet-shell.md`, `doc/text-shell.md`) carry the implementation.
 
 An earlier draft of this document proposed one inspector, drawn three ways. The author turned it
 down for equalizing the platforms: **the Windows program should feel like a great Windows program
@@ -116,7 +116,73 @@ for collections of items, not for cells, and is not borrowed.
 
 Outside this pass. Both can read the inspection if a use appears.
 
-## 5. What the first draft got wrong, kept as a warning
+## 5. As built: one selection, three windows
+
+The same selection, asked the same question by `grind_sheet::inspect` or `grind_text::inspect`,
+answered by three different surfaces. What each shows is the inspection: the subject in words, its
+facts, its properties and the verbs a surface has room for.
+
+### 5.1 Where things are
+
+| | Windows | macOS | GNOME |
+|---|---|---|---|
+| The long tail of commands | menu bar: File · Edit · View · Insert · Format · Sheet · Data · Tools · Help (no Sheet or Data over text) | menu bar, searched by Help | the primary menu; in the spreadsheet also the Ctrl+K palette |
+| Frequent commands | the **command bar**, one row under the menu bar | the **toolbar**, customizable | the **header bar**, a few buttons, never about the selection |
+| Formatting the selection | the command bar's fixed part, the rest in `…` and the Format menu | the **inspector** (and the system's Font and Colors panels) | the **format bar** under the header bar |
+| What the selection is | the **Details pane** | the top of the **inspector** | the **utility pane** |
+| Shown at first | Details pane closed, as Explorer's | inspector open, as a Mac document app's | utility pane closed |
+| Opened with | Alt+Shift+P, View ▸ Details Pane, the toggle at the bar's far end | ⌥⌘I, View ▸ Show Inspector, the toolbar's trailing button | the header bar's *Details* toggle; *Details* in the palette (spreadsheet) or the main menu (text); no key yet |
+| A narrow window | commands move into `…`, latest first | the toolbar's own overflow | the format bar moves to the bottom; the panes overlay the document |
+
+### 5.2 Verbs that follow the selection
+
+Only Windows changes its commands with the selection, because File Explorer does. A Mac toolbar
+and a GNOME header bar keep theirs still; on those platforms the verbs are in menus, context menus
+and the palette.
+
+| Selected | Windows command bar, after its fixed part |
+|---|---|
+| a range of cells | Sort A–Z, Sort Z–A, Filter, Chart, Merge |
+| whole columns | Insert, Delete, Hide, Width… |
+| whole rows | Insert, Delete, Hide, Height… |
+| a chart | the other chart kinds, Edit, Delete |
+| the text cursor | Table, Picture, Bookmark… |
+| a picture | Describe… |
+| a span of text | nothing more: Cut, Copy and Paste are fixed, Clear Formatting is in `…`, and Link has no command yet |
+
+The fixed part is Undo · Cut, Copy, Paste · B, I, U · the number format over cells, the font and
+size over text. `…` always holds the formatting the bar leaves out: strikethrough, alignment,
+indent, wrapping, the colours, decimals, thousands and Clear Formatting over cells; strikethrough,
+monospace, the two colours and Clear Formatting over text. Icons are Segoe Fluent Icons or Segoe
+MDL2 Assets; without either (Wine) each button says its word.
+
+### 5.3 The facts, in each platform's words
+
+| Fact | Windows (Details pane) | macOS (inspector heading) | GNOME (utility pane) |
+|---|---|---|---|
+| subject, cells | *Cells A1:B3*, *Columns B:C*, *All of Sheet1*, *Chart* | *Cells A1:B3*, *Columns B–C*, *Whole Sheet* | *Cells A1:B3*, *Columns B to C*, *The Whole Sheet* |
+| subject, text | *Insertion point*, *Selected text*, *Picture* | *Insertion Point*, *Selected Text*, *Picture* | *Insertion Point*, *Selected Text*, *Picture* |
+| size | *2 columns by 3 rows* | *2 columns × 3 rows* | *2 columns by 3 rows* |
+| totals | Filled cells, Sum, Average, Formulas, Merged | Filled, Sum, Average, Formulas, Merged | Filled Cells, Sum, Average, Formulas, Merged |
+| text | Paragraph, Words, Characters, Paragraphs, Table cell, Link, Description | Words, Characters, Paragraphs, Table Cell, Link, Description; the paragraph is the pop-up under it | Paragraph, Words, Characters, Paragraphs, Table Cell, Link, Description |
+| properties | rows of *Yes*, *No*, *Some cells* / *Some text* | not listed: the inspector's controls show them, pressed or not | boxed rows of *On*, *Off*, *Some Cells* / *Some Text* |
+| layout | a Properties sheet: label and value side by side, *Contents* then *Formatting* | a bold title, small grey labels, then the controls; for cells, *Text*, *Number* and *Cell* tabs | an `AdwPreferencesPage`: a group per heading, a property row per fact |
+
+Capitalisation follows the platform: sentence case on Windows, title case on the Mac and GNOME.
+A Mac inspector over a chart or a picture shows only its heading, since neither has formatting the
+inspector sets.
+
+### 5.4 What a platform has that the others do not
+
+- **Windows**: verbs that change with the selection (§5.2), and the `…` overflow, a
+  `CommandBar`'s secondary commands, holding the formatting the bar has no room for.
+- **macOS**: a toolbar a person rearranges (View ▸ Customize Toolbar…, where the formatting
+  controls also live); the system's Font and Colors panels; the inspector open from the start and
+  shared with Show Source, one or the other.
+- **GNOME**: an adaptive layout below 640sp, where the format bar moves to the bottom and the
+  outline and the utility pane lie over the page.
+
+## 6. What the first draft got wrong, kept as a warning
 
 - A pane with one name, one place and one default on three platforms is a cross-platform pane,
   however native each widget in it is.
@@ -125,7 +191,7 @@ Outside this pass. Both can read the inspection if a use appears.
 - A shared verb list rendered as the same *With this selection* block everywhere would have made
   every window read like the same app. The verbs are shared; the block is not.
 
-## 6. Order of work
+## 7. Order of work
 
 Each platform is independent; nothing waits for another to match it.
 
@@ -140,7 +206,7 @@ Each platform is independent; nothing waits for another to match it.
 | G1 | GNOME utility pane, and the format bar's narrow layout (built for both windows; no key yet) | `--render-to` frames, wide and narrow |
 | T* | `grind_text::inspect` (built, with `grind text inspect`), then the text windows in the same order (built) | as above |
 
-## 7. Open
+## 8. Open
 
 - The GNOME pane's key.
 - Whether the Windows command bar shows labels beside its icons by default (WinUI's default is
