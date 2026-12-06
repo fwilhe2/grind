@@ -257,7 +257,9 @@ On Windows a **command bar** takes the format bar's place, as in File Explorer: 
 
 The **Details pane** on Windows says what is selected without asking: its size, how many cells are filled, the sum and average of its numbers, how many formulas it holds, whether it is merged, and which formatting is on, off or on some cells only; for a chart, its kind. Open and close it with **View ▸ Details Pane**, **Alt+Shift+P** or the button at the right-hand end of the command bar. It starts closed, as File Explorer's does.
 
-On a Mac the **toolbar** starts with the sidebar button, **Insert**, **Sort**, **Filter** and **Zoom**, then the formatting. Bold, italic, underline and strikethrough are in **Format ▸ Font** (**Cmd+B**, **Cmd+I**, **Cmd+U**), and **Show Fonts** (**Cmd+T**) and **Show Colors** (**Shift+Cmd+C**) open the panels every Mac program shares. To put the buttons you want on the toolbar, choose **View ▸ Customize Toolbar…** or Control-click the toolbar; the Mac remembers your choice.
+On a Mac the **toolbar** has the sidebar button, **Insert**, **Sort**, **Filter** and **Zoom**, and at its right-hand end the **inspector** button. To put other buttons on it, the formatting among them, choose **View ▸ Customize Toolbar…** or Control-click the toolbar; the Mac remembers your choice.
+
+The **inspector** at the right of a Mac window holds the formatting. At its top it says what is selected — a cell, a range with its size, sum and average, whole columns or rows, or a chart and its kind. Under that are three tabs for cells: **Text** (bold, italic, underline, strikethrough, alignment, indent, wrapping and colour), **Number** (the format, decimals and thousands) and **Cell** (the background colour, and clearing the formatting). In a text document it has the paragraph's kind, the emphases and the colours. Open and close it with **View ▸ Show Inspector** (**Option+Cmd+I**) or the toolbar's button. **Format ▸ Font ▸ Show Fonts** (**Cmd+T**) and **Show Colors** (**Shift+Cmd+C**) open the panels every Mac program shares.
 
 The number format decides how a number is shown. Choose from the list:
 

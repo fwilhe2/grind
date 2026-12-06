@@ -379,19 +379,25 @@ fn rect(w: f64, h: f64) -> NSRect {
     NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(w, h))
 }
 
-/// `content` with the sidebar before it, listing `places`, and `trailing` after it as a
-/// collapsed inspector — the source pane — as a split view controller for the window's content.
-/// Also the sidebar's list, which the caller keeps, since the table holds its data source
-/// weakly, and the trailing item, which View ▸ Show Source opens and closes.
+/// The inspector's narrowest, in points: room for a label and a pop-up beside each other.
+const INSPECTOR_WIDTH: f64 = 240.0;
+
+/// `content` with the sidebar before it, listing `places`, and two inspectors after it — the
+/// inspector, open, and the source pane, collapsed — as a split view controller for the window's
+/// content. Also the sidebar's list, which the caller keeps, since the table holds its data
+/// source weakly, and the two trailing items, which View ▸ Show Inspector and Show Source open
+/// and close.
 pub fn split(
     places: Rc<dyn Places>,
     content: &NSView,
+    inspector: &NSView,
     trailing: &NSView,
     height: f64,
     mtm: MainThreadMarker,
 ) -> (
     Retained<NSSplitViewController>,
     Retained<Sidebar>,
+    Retained<NSSplitViewItem>,
     Retained<NSSplitViewItem>,
 ) {
     let list: Retained<Sidebar> = {
@@ -441,15 +447,22 @@ pub fn split(
     let main = NSViewController::new(mtm);
     main.setView(content);
 
-    let inspector = NSViewController::new(mtm);
-    inspector.setView(trailing);
-    let source = NSSplitViewItem::inspectorWithViewController(&inspector);
+    let inspecting = NSViewController::new(mtm);
+    inspecting.setView(inspector);
+    let inspector = NSSplitViewItem::inspectorWithViewController(&inspecting);
+    inspector.setCanCollapse(true);
+    inspector.setMinimumThickness(INSPECTOR_WIDTH);
+
+    let code = NSViewController::new(mtm);
+    code.setView(trailing);
+    let source = NSSplitViewItem::inspectorWithViewController(&code);
     source.setCanCollapse(true);
     source.setCollapsed(true);
 
     let split = NSSplitViewController::new(mtm);
     split.addSplitViewItem(&NSSplitViewItem::sidebarWithViewController(&sidebar));
     split.addSplitViewItem(&NSSplitViewItem::splitViewItemWithViewController(&main));
+    split.addSplitViewItem(&inspector);
     split.addSplitViewItem(&source);
-    (split, list, source)
+    (split, list, inspector, source)
 }

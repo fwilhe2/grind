@@ -105,6 +105,8 @@ pub enum Command {
     /// The document as its projection, in a pane beside it — ⌥⌘U, Safari's key for a page's
     /// source.
     ShowSource,
+    /// The inspector beside the document, open or closed — ⌥⌘I, as in Apple's own document apps.
+    ShowInspector,
     /// Every formula recalculated now — Excel for Mac's Calculate Now, on its key, ⌘=.
     Recalculate,
     /// Fill Down (`true`, ⌘D) or Fill Right (⌘R): the top row or the left column of the
@@ -391,6 +393,7 @@ impl Command {
             Command::Findings,
             Command::Names,
             Command::ShowSource,
+            Command::ShowInspector,
             Command::Welcome,
             Command::UserGuide,
             Command::Recalculate,
@@ -536,10 +539,12 @@ impl Command {
             | Command::Welcome
             | Command::UserGuide
             | Command::About => true,
-            Command::Names | Command::ShowSource | Command::GoTo | Command::Zoom(_) => {
-                sheet || text
-            }
-            Command::Mark(
+            Command::Names
+            | Command::ShowSource
+            | Command::ShowInspector
+            | Command::GoTo
+            | Command::Zoom(_)
+            | Command::Mark(
                 Emphasis::Bold | Emphasis::Italic | Emphasis::Underline | Emphasis::Strike,
             )
             | Command::TextColor(_)
@@ -1283,6 +1288,7 @@ pub static MENUS: &[Menu] = &[
                 "runToolbarCustomizationPalette:",
             ),
             standard("Show Sidebar", key("s", CTRL_CMD), "toggleSidebar:"),
+            command("Show Inspector", key("i", OPT_CMD), Command::ShowInspector),
             Item::Separator,
             command("Friendly Formulas", None, Command::FriendlyFormulas),
             command("Explain Formula", None, Command::ExplainFormula),
@@ -1596,6 +1602,7 @@ mod tests {
             (Action::Standard("orderFrontFontPanel:"), "⌘T"),
             (Action::Standard("orderFrontColorPanel:"), "⇧⌘C"),
             (Action::Command(Command::ShowSource), "⌥⌘U"),
+            (Action::Command(Command::ShowInspector), "⌥⌘I"),
             (Action::Tagged("performFindPanelAction:", find::SHOW), "⌘F"),
             (Action::Tagged("performFindPanelAction:", find::NEXT), "⌘G"),
             (

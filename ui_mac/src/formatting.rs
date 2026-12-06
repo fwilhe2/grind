@@ -32,6 +32,7 @@ pub(crate) fn locale() -> Option<grind_sheet::locale::Locale> {
 use crate::menu::Command;
 use crate::metrics::BASE_PT;
 use crate::page_view::TextPane;
+use crate::sheet::about::Heading;
 use crate::sheet::format::{self as cells, Active, Write};
 use crate::text::face;
 use crate::text::format::{self as page, Facts};
@@ -352,6 +353,8 @@ pub trait Formats {
     fn set_color(&self, color: &NSColor, background: bool);
     /// Call `listener` whenever what the toolbar shows may have changed.
     fn watch(&self, listener: Box<dyn Fn()>);
+    /// What the inspector says is selected, over its controls.
+    fn heading(&self) -> Heading;
 }
 
 impl Formats for Pane {
@@ -376,6 +379,16 @@ impl Formats for Pane {
 
     fn watch(&self, listener: Box<dyn Fn()>) {
         self.listen(move |_| listener());
+    }
+
+    fn heading(&self) -> Heading {
+        let sheet = self.sheet.get();
+        let selection = self.selection.get();
+        let seen = self
+            .chart_now()
+            .and_then(|index| grind_sheet::inspect::chart(&self.app, sheet, index))
+            .unwrap_or_else(|| grind_sheet::inspect::cells(&self.app, sheet, selection));
+        crate::sheet::about::heading(&self.app, selection, &seen)
     }
 }
 
@@ -404,5 +417,15 @@ impl Formats for TextPane {
 
     fn watch(&self, listener: Box<dyn Fn()>) {
         self.listen(listener);
+    }
+
+    fn heading(&self) -> Heading {
+        Heading {
+            title: crate::tools::paragraph_name(|command| self.format_checked(command))
+                .unwrap_or("Text")
+                .to_owned(),
+            facts: Vec::new(),
+            formatted: true,
+        }
     }
 }

@@ -231,6 +231,12 @@ impl Delegate {
                 }
                 return;
             }
+            Command::ShowInspector => {
+                if let Some(document) = self.front_document() {
+                    document.toggle_inspector();
+                }
+                return;
+            }
             // The overlays, on either pane.
             Command::CellRoles | Command::Findings | Command::Names => {
                 if let Some(document) = self.front_document() {

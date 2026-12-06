@@ -201,7 +201,7 @@ impl Pane {
     }
 
     /// The selected chart's index, if it is on the sheet showing and still exists.
-    fn chart_now(&self) -> Option<usize> {
+    pub(crate) fn chart_now(&self) -> Option<usize> {
         let (sheet, index) = self.chart_selected.get()?;
         let count = self
             .app
@@ -210,9 +210,17 @@ impl Pane {
         (sheet == self.sheet.get() && index < count).then_some(index)
     }
 
+    /// Select a chart, or let go of one; the listeners hear of it, since a chart is what the
+    /// inspector then describes.
     fn select_chart(&self, index: Option<usize>) {
-        self.chart_selected
-            .set(index.map(|index| (self.sheet.get(), index)));
+        let chosen = index.map(|index| (self.sheet.get(), index));
+        if self.chart_selected.replace(chosen) == chosen {
+            return;
+        }
+        let selection = self.selection.get();
+        for listener in self.listeners.borrow().iter() {
+            listener(selection);
+        }
     }
 
     /// The window's find bar.

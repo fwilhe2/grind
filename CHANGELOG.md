@@ -15,9 +15,12 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- The Mac toolbar starts with the sidebar button, Insert, Sort, Filter and Zoom, and View ▸
-  Customize Toolbar… arranges it. Bold, italic, underline and strikethrough leave it for Format ▸
-  Font and can be put back from the palette.
+- Mac windows have an inspector at the right, open at first: it says what is selected, with a
+  range's size, sum and average, and holds the formatting, in Text, Number and Cell tabs for cells.
+  View ▸ Show Inspector (⌥⌘I) and the toolbar's last button open and close it.
+- The Mac toolbar has the sidebar button, Insert, Sort, Filter and Zoom, and the inspector's
+  button; the formatting moved to the inspector, and View ▸ Customize Toolbar… puts any of it
+  back.
 - The Windows program's spreadsheet has a Details pane, as File Explorer has: View ▸ Details
   Pane, Alt+Shift+P or the button at the end of the command bar shows what is selected — its size,
   sum and average, formulas, and which formatting is on — or a chart's kind.
