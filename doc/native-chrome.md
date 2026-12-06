@@ -138,7 +138,7 @@ Each platform is independent; nothing waits for another to match it.
 | M1 | Mac toolbar made customizable; B/I/U to the inspector; Font and Colors panels (built) | `scripts/mac-remote.sh renders` |
 | M2 | Mac inspector (built) | the same |
 | G1 | GNOME utility pane, and the format bar's narrow layout (built for the spreadsheet; no key yet) | `--render-to` frames, wide and narrow |
-| T* | `grind_text::inspect`, then the text windows in the same order | as above |
+| T* | `grind_text::inspect` (built, with `grind text inspect`), then the text windows in the same order | as above |
 
 ## 7. Open
 

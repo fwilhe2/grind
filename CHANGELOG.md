@@ -15,6 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- `grind text inspect` says what a caret or a range is — its kind of block, its words and
+  characters, its link, which emphases are on, off or mixed — and what can be done with it.
 - The Linux spreadsheet window has a Details pane, opened from the header bar, that says what
   is selected — its size, sum and average, formulas and formatting, or a chart's kind. In a narrow
   window the pane lies over the cells and the format bar moves to the bottom.

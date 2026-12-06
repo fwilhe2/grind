@@ -1148,6 +1148,18 @@ pub(crate) enum TextCommand {
         remove: bool,
     },
 
+    /// Say what a caret or a range is, and what can be done with it
+    ///
+    /// The kind of block it starts in, how many words and characters a range holds and how many
+    /// blocks it spans, the table cell and the link it is in, a picture's description, which
+    /// of bold, italic, underline, strikethrough and code are on, off or mixed, and the verbs
+    /// that apply, most likely first.
+    Inspect {
+        file: PathBuf,
+        /// A caret (p3+5), characters (p3+12:p3+20) or a bare address for a whole block
+        range: String,
+    },
+
     /// Check the document for problems
     ///
     /// A skipped heading level, a link to a bookmark that does not exist, a style name the

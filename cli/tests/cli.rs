@@ -2899,6 +2899,36 @@ fn a_workbook_is_refused_by_the_word_import() {
     assert!(!std::path::Path::new(&out).exists());
 }
 
+/// `grind text inspect`: a caret, a half-bold span and a link, each with what applies to it.
+#[test]
+fn text_inspect_says_what_a_caret_or_a_span_is() {
+    let dir = Sandbox::new("text-inspect");
+    let d = s(&dir.path("note.fodt"));
+    let text = |args: &[&str]| {
+        let mut argv = vec!["text"];
+        argv.extend_from_slice(args);
+        succeeds(grind(&argv), &argv)
+    };
+    text(&["new", &d]);
+    text(&["set", &d, "p1", "read the spec today"]);
+    text(&["format", &d, "p1+0:p1+4", "--bold"]);
+    text(&["link", &d, "p1+9:p1+13", "https://x.org"]);
+    let caret = text(&["inspect", &d, "p1+2"]);
+    assert!(
+        caret.starts_with("subject\tcaret\nkind\tparagraph\n"),
+        "{caret}"
+    );
+    assert!(caret.contains("bold\ton\n"), "{caret}");
+    assert!(caret.contains("insert-table"), "{caret}");
+    let span = text(&["inspect", &d, "p1+0:p1+8"]);
+    for line in ["subject\ttext", "words\t2", "characters\t8", "bold\tmixed"] {
+        assert!(span.lines().any(|l| l == line), "{line}: {span}");
+    }
+    let link = text(&["inspect", &d, "p1+10"]);
+    assert!(link.contains("link\thttps://x.org\n"), "{link}");
+    assert!(link.contains("remove-link"), "{link}");
+}
+
 /// `grind text link` — `App::set_link`, `link` and `link_at` from the outside — including the
 /// first link in a document `text new` made, whose file declares no `xlink:` that a splice could
 /// not add to the root.

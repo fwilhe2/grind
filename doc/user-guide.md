@@ -899,7 +899,7 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind project` | Print any document in its plain-text form |
 | `grind licences` | The third-party components grind is built from, and their licences |
 
-For text documents there is more: `grind text contents` inserts or updates a table of contents (section 4.12), `grind text link` and `grind text name` make links and bookmarks, `grind text notes` lists the footnotes, and `grind text export-pdf`, `preview` and `pages` print, draw and count the `pages`. `grind user-guide guide.fodt` writes this guide to a file.
+For text documents there is more: `grind text contents` inserts or updates a table of contents (section 4.12), `grind text link` and `grind text name` make links and bookmarks, `grind text inspect` says what a caret or a range is and what can be done with it, `grind text notes` lists the footnotes, and `grind text export-pdf`, `preview` and `pages` print, draw and count the `pages`. `grind user-guide guide.fodt` writes this guide to a file.
 
 # **9. Automating work**
 

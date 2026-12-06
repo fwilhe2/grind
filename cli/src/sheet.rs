@@ -2255,15 +2255,3 @@ fn chart_kind(kind: grind_sheet::ChartKind) -> &'static str {
         grind_sheet::ChartKind::Area => "area",
     }
 }
-
-/// `SortAscending` as `sort-ascending`.
-fn kebab(name: &str) -> String {
-    let mut out = String::new();
-    for c in name.chars() {
-        if c.is_uppercase() && !out.is_empty() {
-            out.push('-');
-        }
-        out.push(c.to_ascii_lowercase());
-    }
-    out
-}
