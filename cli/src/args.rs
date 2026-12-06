@@ -2470,6 +2470,25 @@ pub(crate) enum Command {
         sheet: Option<String>,
     },
 
+    /// Say what a range or a chart is, what is true of it and what can be done with it
+    ///
+    /// What a window's details pane or inspector shows for a selection: its size, what its
+    /// numbers add up to, how many formulas it holds, which of bold, italic, underline,
+    /// strikethrough, wrap and the alignments are on, off or mixed, and the verbs that apply,
+    /// most likely first. A range of whole columns is A:C, of whole rows 3:5.
+    Inspect {
+        file: PathBuf,
+        /// A cell or a range: B2, B2:D9, A:C, 3:5 or Data.B2:D9
+        #[arg(required_unless_present = "chart")]
+        range: Option<String>,
+        /// Inspect the chart at this position in `chart-list` instead, 0-based
+        #[arg(long, conflicts_with = "range")]
+        chart: Option<usize>,
+        /// The chart's sheet; defaults to the first
+        #[arg(long, requires = "chart")]
+        sheet: Option<String>,
+    },
+
     /// Remove a chart
     ChartRemove {
         file: PathBuf,

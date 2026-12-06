@@ -110,6 +110,40 @@ fn a_new_document_has_one_empty_sheet() {
 }
 
 #[test]
+fn inspect_says_what_a_selection_is_and_what_can_be_done_with_it() {
+    let dir = Sandbox::new("inspect");
+    let file = s(&dir.path("book.fods"));
+    ok(&["new", &file]);
+    for (cell, value) in [
+        ("A1", "Item"),
+        ("B1", "Cost"),
+        ("B2", "3"),
+        ("B3", "=[.B2]*2"),
+    ] {
+        ok(&["set", &file, cell, value]);
+    }
+    let range = ok(&["inspect", &file, "A1:B3"]);
+    for line in [
+        "subject\trange",
+        "size\t2 × 3",
+        "sum\t9",
+        "formulas\t1",
+        "bold\toff",
+    ] {
+        assert!(range.lines().any(|l| l == line), "{line}: {range}");
+    }
+    assert!(range.contains("insert-chart"), "{range}");
+    let column = ok(&["inspect", &file, "B:B"]);
+    assert!(column.starts_with("subject\tcolumns\n"), "{column}");
+    assert!(column.contains("hide-columns"), "{column}");
+    ok(&["chart-add", &file, "--from", "A1:B3", "--type", "line"]);
+    let chart = ok(&["inspect", &file, "--chart", "0"]);
+    assert!(chart.contains("kind\tline\n"), "{chart}");
+    assert!(chart.contains("change-to-bar"), "{chart}");
+    assert!(!sheet(&["inspect", &file, "--chart", "1"]).status.success());
+}
+
+#[test]
 fn new_refuses_to_overwrite_without_force() {
     let dir = Sandbox::new("force");
     let file = dir.path("book.ods");

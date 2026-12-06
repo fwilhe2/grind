@@ -295,6 +295,10 @@ run set "$book" A24 'Budget figures are monthly; actuals are paid to date.'
 run merge "$book" A24:H24
 sheet merge "$book"
 
+# What a window's details pane or inspector says about a selection, and the verbs it offers.
+say "inspect: what the table is and what can be done with it"
+sheet inspect "$book" A1:H8
+
 # A checkbox's state is the cell it is linked to: ticking writes TRUE there, so a formula can
 # count the ticks.
 say "checkbox: one per category, ticked once it is paid"

@@ -868,6 +868,7 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind sheet height`, `grind sheet fit` | Set row heights, or fit rows and columns to their content |
 | `grind sheet hide` | Hide or, with `--unhide`, show columns or rows |
 | `grind sheet merge` | Merge a range, or with `--unmerge` undo it |
+| `grind sheet inspect` | Say what a range or a chart is, what its numbers add up to and what can be done with it |
 | `grind sheet checkbox` | Add a checkbox, tick it, or take it away |
 | `grind sheet filter` | Filter rows by their values |
 | `grind sheet format-table` | Format a range as a table, with an optional totals row |

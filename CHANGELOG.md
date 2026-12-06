@@ -15,6 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- `grind sheet inspect` says what a range, whole columns or rows, or a chart is: its size, what its numbers add up to, its formulas, which formatting is on, off or mixed, and what can be done with it.
+
 ### Fixes
 
 ## 0.5.1 — 2026-12-06

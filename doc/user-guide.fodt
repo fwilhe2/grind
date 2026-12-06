@@ -1753,6 +1753,14 @@
      </table:table-row>
      <table:table-row>
       <table:table-cell>
+       <text:p><text:span text:style-name="T2">grind sheet inspect</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Say what a range or a chart is, what its numbers add up to and what can be done with it</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
        <text:p><text:span text:style-name="T2">grind sheet checkbox</text:span></text:p>
       </table:table-cell>
       <table:table-cell>
