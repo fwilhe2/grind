@@ -427,9 +427,19 @@ impl Format {
         // one reached as a branch had its sign decided by its condition ([`Format::render_as`]).
         let mut out = String::new();
         let signed = !branch && self.maps.is_empty() && sign_carrying(&self.parts);
-        if scaled < 0.0 && signed && !matches!(self.kind, Kind::Date | Kind::Time | Kind::Boolean) {
+        let minus =
+            scaled < 0.0 && signed && !matches!(self.kind, Kind::Date | Kind::Time | Kind::Boolean);
+        if minus {
             out.push('-');
         }
+        // Whether a number part shows a digit other than zero: a negative number rounded to
+        // nothing is shown without its minus (`doc/ods-format.md` §5.2).
+        let mut figures = false;
+        let mut nonzero = |shown: &str| {
+            figures = true;
+            nonzero_digit(shown)
+        };
+        let mut any_nonzero = false;
 
         let (y, m, d) = date::ymd(n, null_date);
         let seconds = date::seconds_of_day(n);
@@ -444,8 +454,8 @@ impl Format {
                     grouping,
                     embedded,
                     display_factor,
-                } => out.push_str(&embed(
-                    &digits(
+                } => {
+                    let shown = digits(
                         scaled.abs() / f64::from(display_factor.unwrap_or(1)),
                         *decimals,
                         *min_decimals,
@@ -455,10 +465,10 @@ impl Format {
                         // position 3, and `1,234,567X` with it at 0, after them.
                         *grouping && embedded.iter().all(|e| e.position <= 0),
                         locale::separators(locale),
-                    ),
-                    embedded,
-                    locale::separators(locale).0,
-                )),
+                    );
+                    any_nonzero |= nonzero(&shown);
+                    out.push_str(&embed(&shown, embedded, locale::separators(locale).0));
+                }
                 Part::Scientific {
                     decimals,
                     min_decimals,
@@ -466,16 +476,21 @@ impl Format {
                     min_exp,
                     interval,
                     plus,
-                } => out.push_str(&scientific(
-                    scaled.abs(),
-                    (*decimals, *min_decimals, *min_int),
-                    (
-                        *min_exp,
-                        interval.unwrap_or(1).max(*min_int),
-                        plus.unwrap_or(true),
-                    ),
-                    locale::separators(locale).0,
-                )),
+                } => {
+                    let shown = scientific(
+                        scaled.abs(),
+                        (*decimals, *min_decimals, *min_int),
+                        (
+                            *min_exp,
+                            interval.unwrap_or(1).max(*min_int),
+                            plus.unwrap_or(true),
+                        ),
+                        locale::separators(locale).0,
+                    );
+                    let mantissa = shown.split_once('E').map_or(shown.as_str(), |(m, _)| m);
+                    any_nonzero |= nonzero(mantissa);
+                    out.push_str(&shown);
+                }
                 Part::Year { long } => {
                     let _ = if *long {
                         write!(out, "{y:04}")
@@ -548,8 +563,16 @@ impl Format {
                 },
             }
         }
+        if minus && figures && !any_nonzero {
+            out.remove(0);
+        }
         out
     }
+}
+
+/// Whether `shown` has a digit other than zero.
+fn nonzero_digit(shown: &str) -> bool {
+    shown.chars().any(|c| c.is_ascii_digit() && c != '0')
 }
 
 /// Whether a format leaves its sign to the renderer: not when it opens with a literal `-`, as a
@@ -1146,6 +1169,20 @@ mod tests {
             plus: None,
         });
         assert_eq!(f.render(&CellValue::Number(12345.678), EPOCH), "1,23E+04");
+    }
+
+    /// A negative number shown as zero has no minus: LibreOffice renders -0.3 under `0` as `0`,
+    /// -0.04 under `0.0` as `0.0`, -0.3% as `0%` and -0.6 as `-1` (`doc/ods-format.md` §5.2).
+    #[test]
+    fn a_negative_number_shown_as_zero_has_no_minus() {
+        let shown = |f: &Format, n: f64| f.render(&CellValue::Number(n), EPOCH);
+        assert_eq!(shown(&number(0, 0, false), -0.3), "0");
+        assert_eq!(shown(&number(1, 1, false), -0.04), "0.0");
+        assert_eq!(shown(&number(0, 0, false), -0.6), "-1");
+        let mut percent = number(0, 0, false);
+        percent.kind = Kind::Percentage;
+        percent.push(Part::Text("%".into()));
+        assert_eq!(shown(&percent, -0.003), "0%");
     }
 
     fn number(decimals: u8, min_decimals: u8, grouping: bool) -> Format {

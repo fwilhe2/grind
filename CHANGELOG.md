@@ -17,6 +17,7 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A negative number that rounds to zero shows as `0`, not `-0`, as LibreOffice and Excel show it.
 - Rows LibreOffice sized to fit their text are at least as tall as a row of grind's own, so a
   spreadsheet made there no longer shows its text crowded against the top of each cell.
 - A header's or footer's table is drawn with its cell fills and borders, and its rows as tall as

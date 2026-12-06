@@ -960,6 +960,13 @@ So this build takes the document's language as *its* rule and makes the file say
   still keeps anything as text. `sheet/src/reading.rs` is the rule and its reasons. A CSV field
   is read strictly, since `csv::input` has already spelled it the ISO way.
 
+**A negative number shown as zero has no minus** — `MEASURED` 2026-12-06 (LibreOffice
+26.8.3.1, a hand-made `.fods` converted to CSV "as shown"): −0.3 under `0` shows `0`, −0.04 under
+`0.0` shows `0.0`, −0.279 under `0"pp"` (an embedded text, DfT's `env0502.ods`) shows `0pp`, −0.3%
+under `0%` shows `0%`, and −0.6 under `0` shows `-1`. The sign follows the digits shown, not the
+value. A `style:map` on `value()<0` still picks its branch by the value: −0.3 under a bracketed
+negative branch shows `(0)`.
+
 ### 5.3 Style pooling (minimality + correctness)
 
 Define each distinct formatting/number-format combination exactly once as a named
