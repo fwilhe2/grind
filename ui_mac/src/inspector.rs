@@ -16,8 +16,9 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSColor, NSFont, NSLayoutAttribute, NSSegmentSwitchTracking, NSSegmentedControl, NSStackView,
-    NSTextField, NSUserInterfaceLayoutOrientation, NSView,
+    NSColor, NSFont, NSLayoutAttribute, NSLayoutConstraintOrientation, NSLayoutPriorityDefaultHigh,
+    NSSegmentSwitchTracking, NSSegmentedControl, NSStackView, NSTextField,
+    NSUserInterfaceLayoutOrientation, NSView,
 };
 use objc2_foundation::{NSArray, NSEdgeInsets, NSInteger, NSObject, NSObjectProtocol, NSString};
 
@@ -71,6 +72,16 @@ fn vertical(
     stack.setOrientation(NSUserInterfaceLayoutOrientation::Vertical);
     stack.setAlignment(NSLayoutAttribute::Leading);
     stack.setSpacing(spacing);
+    stack
+}
+
+/// `stack`, as tall as what it holds: a stack view's own hugging is weak, so a stack inside the
+/// root would otherwise take the inspector's spare height and push the ones under it down.
+fn hugging(stack: Retained<NSStackView>) -> Retained<NSStackView> {
+    stack.setHuggingPriority_forOrientation(
+        NSLayoutPriorityDefaultHigh,
+        NSLayoutConstraintOrientation::Vertical,
+    );
     stack
 }
 
@@ -133,7 +144,7 @@ pub fn make(
     title.setFont(Some(
         &NSFont::boldSystemFontOfSize(NSFont::systemFontSize()),
     ));
-    let facts = vertical(&[], 4.0, mtm);
+    let facts = hugging(vertical(&[], 4.0, mtm));
     let sections: Vec<Retained<NSStackView>> = inspector(kind)
         .iter()
         .map(|section| {
@@ -151,7 +162,7 @@ pub fn make(
                 }
                 rows.push(Retained::into_super(control));
             }
-            vertical(&rows, 6.0, mtm)
+            hugging(vertical(&rows, 6.0, mtm))
         })
         .collect();
     let titles: Vec<&str> = inspector(kind)
