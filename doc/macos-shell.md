@@ -106,7 +106,7 @@ Rejected:
 
 ### 3. Native chrome, drawn document — where this shell departs from Windows
 
-**A replacement is proposed** in `doc/native-chrome.md`, each platform's chrome after its own
+**A replacement is being built** from `doc/native-chrome.md`, each platform's chrome after its own
 best apps; this section describes what is built.
 
 `ui_win32` draws everything, because Win32's own controls needed a manifest the binary

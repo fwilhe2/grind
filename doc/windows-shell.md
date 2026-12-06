@@ -222,7 +222,7 @@ being built; this shell inherits the fix and must not re-introduce it by reachin
 
 ### 4. The menu bar is the surface that grows — there is no command palette
 
-**A replacement is proposed** in `doc/native-chrome.md`, each platform's chrome after its own
+**A replacement is being built** from `doc/native-chrome.md`, each platform's chrome after its own
 best apps; this section describes what is built.
 
 `doc/sheet-shell.md`'s "Four surfaces" gives verbs to a Ctrl+K palette, and the reason is stated

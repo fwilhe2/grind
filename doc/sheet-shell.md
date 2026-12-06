@@ -451,7 +451,7 @@ recorded here rather than pretended.
 
 ## Four surfaces — normative for this window's chrome
 
-**A replacement is proposed** in `doc/native-chrome.md`, each platform's chrome after its own
+**A replacement is being built** from `doc/native-chrome.md`, each platform's chrome after its own
 best apps; this section describes what is built.
 
 The mode-switched tool row above lasted exactly as long as it took to add three more features,

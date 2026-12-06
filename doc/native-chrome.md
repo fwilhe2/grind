@@ -6,10 +6,9 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Native chrome — each platform's best app, the same underneath
 
-**Status: proposed 2026-12-05, not decided, not built.** Until the author decides, the shells' own
-chrome sections (`doc/sheet-shell.md` "Four surfaces", `doc/windows-shell.md` decision 4,
-`doc/macos-shell.md` decision 3) govern. A first cut of the Windows menus (§4.1) is kept on the
-local branch `inspector-i0`.
+**Status: decided 2026-12-06, being built in §6's order.** Where a milestone has not landed, the
+shells' own chrome sections (`doc/sheet-shell.md` "Four surfaces", `doc/windows-shell.md`
+decision 4, `doc/macos-shell.md` decision 3) still describe what is there.
 
 An earlier draft of this document proposed one inspector, drawn three ways. The author turned it
 down for equalizing the platforms: **the Windows program should feel like a great Windows program
@@ -126,14 +125,14 @@ Outside this pass. Both can read the inspection if a use appears.
 - A shared verb list rendered as the same *With this selection* block everywhere would have made
   every window read like the same app. The verbs are shared; the block is not.
 
-## 6. Order of work, if it goes ahead
+## 6. Order of work
 
 Each platform is independent; nothing waits for another to match it.
 
 | | Milestone | Done when |
 |---|---|---|
 | C0 | `grind_sheet::inspect` | tested with no display; every verb a shell offers is named by a subject or by a document-wide menu |
-| W1 | Windows menus regrouped (branch `inspector-i0`) | `menu.rs`'s tests; checked under Wine, both panes |
+| W1 | Windows menus regrouped | `menu.rs`'s tests; checked under Wine, both panes |
 | W2 | Windows command bar, replacing the format strip | `--render-to` frames for a range, a cell, a column and a chart |
 | W3 | Windows Details pane | the same frames with the pane open |
 | M1 | Mac toolbar made customizable; B/I/U to the inspector; Font and Colors panels | `scripts/mac-remote.sh renders` |
