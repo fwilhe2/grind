@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Data ▸ Scratch Calculator…: the tape (`doc/calc.md`) as a notebook in this shell's modal. The
+//! Tools ▸ Scratch Calculator…: the tape (`doc/calc.md`) as a notebook in this shell's modal. The
 //! rows are drawn, and one edit sits over the row with the caret; what a key does there is
 //! `grind_sheet::TapeEditor`'s. Here is what is portable: where the rows go, which key is which,
 //! and the colour of each kind of word. `dialog.rs` draws and pumps.

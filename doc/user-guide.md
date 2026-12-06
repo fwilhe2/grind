@@ -390,7 +390,7 @@ For a calculation that does not need a spreadsheet yet, open the **scratch calcu
 
 Currencies are written by their code, before or after the number, and a result keeps its currency; adding euros to dollars is refused. **Tab** completes the names your lines define and the functions. When the sums outgrow the calculator, **Open as Spreadsheet** turns it into a sheet: one row a line, every name a named cell, every `#3` a cell reference, all of it computing the same values.
 
-In the browser, the calculator button is over the spreadsheet; on Windows it is **Data ▸ Scratch Calculator…**, on the Mac **Edit ▸ Scratch Calculator…**, and in the terminal `grind-tui --tape` or `:tape`. On the command line, `grind calc` takes the lines as arguments and `--save` writes them as a spreadsheet:
+In the browser, the calculator button is over the spreadsheet; on Windows it is **Tools ▸ Scratch Calculator…**, on the Mac **Edit ▸ Scratch Calculator…**, and in the terminal `grind-tui --tape` or `:tape`. On the command line, `grind calc` takes the lines as arguments and `--save` writes them as a spreadsheet:
 
 ```
 $ grind calc 'vat = 19%' 'net = 1200 EUR' 'net*(1+vat)'
@@ -600,7 +600,7 @@ A finding gets a blue wavy line (Figure 7), and a suggestion about style a dotte
 **Style suggestions** flag wordy phrases, repeated intensifiers and sentences longer than 40 words. They are off by default.
 
 - In the word processor window, the main menu has a **Grammar** submenu with **Check Grammar**, which turns grammar on and off, and **Style Suggestions**.
-- On Windows, the View menu has **Check Grammar** and **Grammar Style Suggestions**, and **Ctrl+F7** goes to the next finding.
+- On Windows, the Tools menu has **Check Grammar** and **Grammar Style Suggestions**, and **Ctrl+F7** goes to the next finding.
 - On the Mac, the Spelling menu has **Check Grammar With Spelling**, **Grammar Style Suggestions** and **Next Grammar Finding** (**Option+Cmd+;**).
 - In the browser, the palette has **Grammar: check**, **Grammar: off** and **Grammar: style suggestions too**. With the cursor in a finding, **Ctrl+K** lists its replacements and **Ignore this rule**.
 - In the terminal, `}` and `{` go to the next and previous finding and show what is wrong on the status line; `:fix 1` takes the first replacement. `:grammar off`, `:grammar on` and `:grammar style on` are the switches.

@@ -15,6 +15,11 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- The Windows program's menus are grouped the way office programs usually group them: File, Edit,
+  View, Insert, Format, Sheet, Data, Tools and Help. Inserting a chart, a function, a picture, a
+  table or a bookmark is in Insert; Format has submenus for alignment, numbers, cells, rows and
+  columns, charts and paragraph styles; spelling, grammar, Check Document and the scratch
+  calculator are in Tools; names are under Sheet ▸ Names, and Freeze Rows and Columns is in View.
 - `grind sheet inspect` says what a range, whole columns or rows, or a chart is: its size, what its numbers add up to, its formulas, which formatting is on, off or mixed, and what can be done with it.
 
 ### Fixes

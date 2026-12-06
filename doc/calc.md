@@ -224,7 +224,7 @@ its keys. **The GNOME spreadsheet window** has a tape dialog (*Scratch Calculato
 `grind-sheet-gtk --tape`) and *Extract a Number into a Named Cell…*; `doc/sheet-shell.md` says
 how. Three clients show the tape as the notebook above, with completion and colour. **The
 browser shell** has it as a dialog (the calculator button over a spreadsheet, or Ctrl+K →
-*Scratch calculator*; `ui_web/src/tape.rs`). **The Windows shell** has it as *Data ▸ Scratch
+*Scratch calculator*; `ui_web/src/tape.rs`). **The Windows shell** has it as *Tools ▸ Scratch
 Calculator…*, in its modal's frame (`doc/windows-shell.md` §4). **The Mac shell** has it as
 *Edit ▸ Scratch Calculator…*, a window of its own kept for the session (`doc/macos-shell.md`
 §3). `doc/feature-matrix.md` says which shells have which.

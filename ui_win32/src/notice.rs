@@ -210,7 +210,7 @@ pub fn rule_removed(index: usize) -> String {
 
 /// Remove Conditional Format… on a sheet with none.
 pub fn no_rules() -> String {
-    "This sheet has no conditional formats. Data ▸ Add Conditional Format… makes one.".to_owned()
+    "This sheet has no conditional formats. Format ▸ Add Conditional Format… makes one.".to_owned()
 }
 
 /// What an evaluated formula came to — said, never stored.
@@ -248,7 +248,7 @@ pub fn none_misspelt(language: &str) -> String {
 
 /// F7, or a right click, with spelling turned off.
 pub fn spelling_off() -> String {
-    "Spelling is off. View ▸ Check Spelling (Shift+F7) turns it on.".to_owned()
+    "Spelling is off. Tools ▸ Check Spelling (Shift+F7) turns it on.".to_owned()
 }
 
 /// Check Spelling turned off over a spreadsheet — which is remembered, and says so, since a

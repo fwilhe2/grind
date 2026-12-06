@@ -64,9 +64,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_CHAR, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_CREATE, WM_CTLCOLOREDIT, WM_DESTROY,
     WM_DPICHANGED, WM_ERASEBKGND, WM_HSCROLL, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION,
     WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_INITMENUPOPUP, WM_KEYDOWN, WM_KILLFOCUS,
-    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE,
-    WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE,
-    WM_VSCROLL, WNDCLASSW, WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_VSCROLL,
+    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MENUSELECT, WM_MOUSEMOVE, WM_MOUSEWHEEL,
+    WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE,
+    WM_SIZE, WM_VSCROLL, WNDCLASSW, WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_VSCROLL,
 };
 // Focus and mouse capture are Windows' input API rather than its window-management one, which
 // is where its own metadata puts them.
@@ -439,7 +439,7 @@ struct Sheet {
     pointing: Option<(std::ops::Range<usize>, Pos)>,
     /// Whether a formula cell draws its formula instead of its result (View ▸ Show Formulas).
     formulas: bool,
-    /// Data ▸ Scratch Calculator's tape, made the first time it opens and kept with the window,
+    /// Tools ▸ Scratch Calculator's tape, made the first time it opens and kept with the window,
     /// carried into the spreadsheet it opens as.
     tape: Option<grind_sheet::Tape>,
     /// Whether the formula bar shows the friendly *reading* of a formula — View ▸ Friendly
@@ -942,7 +942,7 @@ struct Text {
     /// feedback is what most gives a custom-painted window away; repainting only when this changes
     /// keeps a mouse move to one comparison.
     hover: Option<text::geom::StripHit>,
-    /// Spelling (`doc/spelling.md`): the session's choice in View ▸ Spelling Language…, what it
+    /// Spelling (`doc/spelling.md`): the session's choice in Tools ▸ Spelling Language…, what it
     /// came to for this document, and the dictionary Ignore All adds to. `checked` is `None`
     /// when nothing is checked, which is also when nothing is underlined.
     spelling: grind_spell::Setting,
@@ -1828,6 +1828,15 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
         // A menu is about to open, from the bar or a right click (`TrackPopupMenuEx` sends this
         // too). The checks that depend on the selection — the active cell's currency, the strip's
         // toggles — are set here, since `build_menu` runs only when the pane changes.
+        // Where the highlight is, for the bar's Left and Right: a submenu's to open or close, or
+        // the bar's to move along. `0xFFFF` with no menu is the menu closing.
+        WM_MENUSELECT => {
+            let flags = (wparam.0 >> 16) as u32 & 0xFFFF;
+            if !(flags == 0xFFFF && lparam.0 == 0) {
+                menubar::menu_select(HMENU(lparam.0 as *mut std::ffi::c_void), flags);
+            }
+            LRESULT(0)
+        }
         WM_INITMENUPOPUP => {
             check_format(hwnd, HMENU(wparam.0 as *mut std::ffi::c_void));
             check_chart_kind(hwnd, HMENU(wparam.0 as *mut std::ffi::c_void));
@@ -2114,6 +2123,52 @@ fn move_to(child: HWND, rect: Rect, repaint: bool) {
     }
 }
 
+/// Append a menu's items to `popup`, a submenu as a popup of its own, filtered the same way.
+///
+/// # Safety
+///
+/// `popup` must be a live menu this thread owns.
+unsafe fn fill_popup(
+    popup: HMENU,
+    items: Vec<Item>,
+    surface: menu::Surface,
+    checked: &dyn Fn(Command) -> Option<bool>,
+) {
+    // SAFETY: the caller's menu; every label buffer outlives the `AppendMenuW` that reads it, and
+    // a submenu appended with `MF_POPUP` belongs to `popup` and is destroyed with it.
+    unsafe {
+        for item in items {
+            match item {
+                Item::Separator => {
+                    let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
+                }
+                Item::Sub { label, items } => {
+                    let Ok(sub) = CreatePopupMenu() else {
+                        continue;
+                    };
+                    fill_popup(sub, menu::shown(items, surface), surface, checked);
+                    let label = gdi::wide(label);
+                    let _ = AppendMenuW(popup, MF_POPUP, sub.0 as usize, PCWSTR(label.as_ptr()));
+                }
+                Item::Verb { command, label } => {
+                    let label = gdi::wide(label);
+                    let _ = AppendMenuW(
+                        popup,
+                        MF_STRING,
+                        usize::from(command.id()),
+                        PCWSTR(label.as_ptr()),
+                    );
+                    if let Some(on) = checked(command) {
+                        let flag = if on { MF_CHECKED } else { MF_UNCHECKED };
+                        let _ =
+                            CheckMenuItem(popup, u32::from(command.id()), (MF_BYCOMMAND | flag).0);
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// The menu bar, built from [`menu::MENUS`] (decision 4): a command's id comes from its position,
 /// so two items cannot share a `WM_COMMAND` id, and reachability is checked on Linux.
 ///
@@ -2169,6 +2224,19 @@ fn build_menu(hwnd: HWND) {
         let Ok(bar) = CreateMenu() else { return };
         let mut titles = Vec::new();
         let mut popups = Vec::new();
+        let checked = |command: Command| match command {
+            // The overlays and the readings are this bar's checkable items, each read once above.
+            Command::ToggleRoles => Some(roles_on),
+            Command::ToggleFindings => Some(findings_on),
+            Command::ToggleNames => Some(names_on),
+            Command::ToggleFriendly => Some(friendly_on),
+            Command::ToggleFormulas => Some(formulas_on),
+            Command::ToggleSpelling => Some(spelling_on),
+            Command::FitOnOpen => Some(grind_sheet::fit::on_open()),
+            Command::ToggleGrammar => Some(grammar.0),
+            Command::GrammarStyle => Some(grammar.1),
+            _ => None,
+        };
         for menu in menu::MENUS {
             // A menu with nothing this pane answers to — `Sheet`/`Data` on the text pane — is
             // left out of the bar entirely rather than added with an
@@ -2179,44 +2247,7 @@ fn build_menu(hwnd: HWND) {
             let Ok(popup) = CreatePopupMenu() else {
                 continue;
             };
-            for item in menu::items_for(menu, surface) {
-                match item {
-                    Item::Separator => {
-                        let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
-                    }
-                    Item::Verb { command, label } => {
-                        let label = gdi::wide(label);
-                        let _ = AppendMenuW(
-                            popup,
-                            MF_STRING,
-                            usize::from(command.id()),
-                            PCWSTR(label.as_ptr()),
-                        );
-                        // The two overlays and the friendly bar are this bar's checkable items,
-                        // each read once above.
-                        let checked = match command {
-                            Command::ToggleRoles => Some(roles_on),
-                            Command::ToggleFindings => Some(findings_on),
-                            Command::ToggleNames => Some(names_on),
-                            Command::ToggleFriendly => Some(friendly_on),
-                            Command::ToggleFormulas => Some(formulas_on),
-                            Command::ToggleSpelling => Some(spelling_on),
-                            Command::FitOnOpen => Some(grind_sheet::fit::on_open()),
-                            Command::ToggleGrammar => Some(grammar.0),
-                            Command::GrammarStyle => Some(grammar.1),
-                            _ => None,
-                        };
-                        if let Some(checked) = checked {
-                            let flag = if checked { MF_CHECKED } else { MF_UNCHECKED };
-                            let _ = CheckMenuItem(
-                                popup,
-                                u32::from(command.id()),
-                                (MF_BYCOMMAND | flag).0,
-                            );
-                        }
-                    }
-                }
-            }
+            fill_popup(popup, menu::items_for(menu, surface), surface, &checked);
             let title = gdi::wide(menu.title);
             let _ = AppendMenuW(bar, MF_POPUP, popup.0 as usize, PCWSTR(title.as_ptr()));
             titles.push(menu.title);
@@ -3373,7 +3404,7 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
             sheet_add(hwnd);
             return;
         }
-        // The status bar's spelling language: View ▸ Spelling Language…'s own chooser.
+        // The status bar's spelling language: Tools ▸ Spelling Language…'s own chooser.
         Some(crate::sheet::tabs::Target::Spelling) => {
             sheet_spelling_language(hwnd);
             return;
@@ -4326,8 +4357,8 @@ fn fill(hwnd: HWND, down: bool) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Merge Cells and Unmerge Cells — `App::merge`/`App::unmerge` over the selection, a whole
-/// row or column cut to the part in use (`nav::target`); what the covered cells held stays.
+/// Format ▸ Cells ▸ Merge Cells and Unmerge Cells — `App::merge`/`App::unmerge` over the selection,
+/// a whole row or column cut to the part in use (`nav::target`); what the covered cells held stays.
 fn merge_cells(hwnd: HWND, merge: bool) {
     with_sheet(hwnd, |state| {
         let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
@@ -4397,7 +4428,7 @@ fn insert_or_delete_cols(hwnd: HWND, insert: bool) {
     refresh(hwnd);
 }
 
-/// Chart ▸ Insert Chart, and Insert … Chart for each kind — `grind_sheet::verbs::insert_chart` over
+/// Insert ▸ Chart ▸ Suggested Chart, and each kind — `grind_sheet::verbs::insert_chart` over
 /// the selection, as `kind` or as the kind the cells want; this window says only where a column
 /// and a row sit, in millimetres.
 fn insert_chart(hwnd: HWND, kind: Option<grind_sheet::ChartKind>) {
@@ -4425,8 +4456,8 @@ fn insert_chart(hwnd: HWND, kind: Option<grind_sheet::ChartKind>) {
     refresh(hwnd);
 }
 
-/// Chart ▸ Chart Preview… — the chart Insert would make, in a dialog with the three kinds to
-/// press, opening on the one the cells want; **Insert** is the menu's `insert_chart` as the kind
+/// Insert ▸ Chart ▸ Chart Preview… — the chart Insert would make, in a dialog with the three kinds
+/// to press, opening on the one the cells want; **Insert** is the menu's `insert_chart` as the kind
 /// pressed, Cancel writes nothing. The borrow is released first (decision 7).
 fn preview_chart(hwnd: HWND) {
     let made = with_sheet(hwnd, |state| {
@@ -4461,8 +4492,8 @@ fn preview_chart(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Chart ▸ Change to … Chart for each kind, and the same on a chart's own menu — the selected
-/// chart, else the last, turned into `kind` (`verbs::set_chart_kind`).
+/// Format ▸ Chart ▸ Change to … Chart for each kind, and the same on a chart's own menu — the
+/// selected chart, else the last, turned into `kind` (`verbs::set_chart_kind`).
 fn set_chart_kind(hwnd: HWND, kind: grind_sheet::ChartKind) {
     with_sheet(hwnd, |state| {
         state.say(Some(match state.chart_target() {
@@ -4478,7 +4509,7 @@ fn set_chart_kind(hwnd: HWND, kind: grind_sheet::ChartKind) {
     refresh(hwnd);
 }
 
-/// Chart ▸ Change Chart… — the selected chart, else the last, in words
+/// Format ▸ Chart ▸ Change Chart… — the selected chart, else the last, in words
 /// (`verbs::restyle_chart`). Return on a selected chart, a double click on one, and its menu.
 fn restyle_chart(hwnd: HWND) {
     let Some(words) = dialog::prompt(
@@ -4503,8 +4534,8 @@ fn restyle_chart(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Chart ▸ Move Chart Here — the selected chart, else the last: its corner to the active cell's,
-/// its size kept (`verbs::move_chart`), over the offsets this window draws the grid at.
+/// Format ▸ Chart ▸ Move Chart Here — the selected chart, else the last: its corner to the active
+/// cell's, its size kept (`verbs::move_chart`), over the offsets this window draws the grid at.
 fn move_chart(hwnd: HWND) {
     with_sheet(hwnd, |state| {
         let px = 1.0 / (crate::sheet::geom::mm_to_px(state.geom.dpi)(1.0) * state.geom.zoom);
@@ -4530,7 +4561,7 @@ fn move_chart(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Chart ▸ Delete Chart — the selected chart (Delete, Backspace, its menu), else the last.
+/// Format ▸ Chart ▸ Delete Chart — the selected chart (Delete, Backspace, its menu), else the last.
 fn delete_chart(hwnd: HWND) {
     with_sheet(hwnd, |state| {
         let target = state.chart_target();
@@ -4546,8 +4577,8 @@ fn delete_chart(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Edit ▸ Fill Across — the cell the selection grew from, into the whole selection, references shifted, as one
-/// `App::fill` and so one undo step.
+/// Edit ▸ Fill Across — the cell the selection grew from, into the whole selection, references
+/// shifted, as one `App::fill` and so one undo step.
 fn fill_across(hwnd: HWND) {
     with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
@@ -4568,7 +4599,8 @@ fn fill_across(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Format ▸ Wrap Text — `Toggle::Wrap` flipped over the selection, from the active cell's state.
+/// Format ▸ Alignment ▸ Wrap Text — `Toggle::Wrap` flipped over the selection, from the active
+/// cell's state.
 fn wrap_text(hwnd: HWND) {
     format_write(hwnd, |state, start, end| {
         let style = active_style(state);
@@ -4581,8 +4613,9 @@ fn wrap_text(hwnd: HWND) {
     });
 }
 
-/// Format ▸ All Borders / No Borders — read the active cell's style, set or clear the hairline on
-/// every edge, write it over the selection: `grind_sheet::format::bordered`, one undo step.
+/// Format ▸ Cells ▸ All Borders / Remove Borders — read the active cell's style, set or clear the
+/// hairline on every edge, write it over the selection: `grind_sheet::format::bordered`, one undo
+/// step.
 fn borders(hwnd: HWND, on: bool) {
     with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
@@ -4660,9 +4693,9 @@ fn formula_to_value(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Hide / Show Rows or Columns — the run the selection spans, `App::set_row_hidden` /
-/// `set_col_hidden`, one undo step. Showing reaches a hidden run because a selection made with
-/// Shift+arrow across one still spans its indexes.
+/// Format ▸ Rows and Columns ▸ Hide / Show Rows or Columns — the run the selection spans,
+/// `App::set_row_hidden` / `set_col_hidden`, one undo step. Showing reaches a hidden run because a
+/// selection made with Shift+arrow across one still spans its indexes.
 fn hide_tracks(hwnd: HWND, rows: bool, hidden: bool) {
     with_sheet(hwnd, |state| {
         let result = if rows {
@@ -4686,9 +4719,10 @@ fn hide_tracks(hwnd: HWND, rows: bool, hidden: bool) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Row Height… / Column Width… — a length in a prompt (`2.5cm`, `64pt`), over every
-/// selected row or column. `App` checks the length, so a nonsense one is the notice's problem,
-/// not a column that silently vanishes. An empty answer clears the size back to the default.
+/// Format ▸ Rows and Columns ▸ Row Height… / Column Width… — a length in a prompt (`2.5cm`,
+/// `64pt`), over every selected row or column. `App` checks the length, so a nonsense one is the
+/// notice's problem, not a column that silently vanishes. An empty answer clears the size back to
+/// the default.
 fn track_size(hwnd: HWND, rows: bool) {
     let prompt = if rows {
         "Row height — 2.5cm, 1in or 64pt; empty for the default:"
@@ -4718,8 +4752,8 @@ fn track_size(hwnd: HWND, rows: bool) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Fit Column Width — each selected column as wide as what it holds, measured in its
-/// drawing font (decision 3), with padding; an empty column keeps its width.
+/// Format ▸ Rows and Columns ▸ Fit Column Width — each selected column as wide as what it holds,
+/// measured in its drawing font (decision 3), with padding; an empty column keeps its width.
 fn fit_columns(hwnd: HWND) {
     fit_tracks(hwnd, Fit::Columns(None));
 }
@@ -4733,7 +4767,8 @@ enum Fit {
 }
 
 /// Columns fitted to what they hold and rows given back to their content, as one undo step
-/// (`App::fit`): Sheet ▸ Fit Column Width, Fit Row Height and Fit Content to Cells.
+/// (`App::fit`): Format ▸ Rows and Columns ▸ Fit Column Width, Fit Row Height and Fit Content to
+/// Cells.
 fn fit_tracks(hwnd: HWND, fit: Fit) {
     with_sheet(hwnd, |state| {
         let sheet = state.sheet;
@@ -4846,7 +4881,7 @@ fn find_calculation(hwnd: HWND) {
     }
 }
 
-/// Data ▸ Scratch Calculator… — the tape as a notebook (`dialog::scratch`), kept with the window
+/// Tools ▸ Scratch Calculator… — the tape as a notebook (`dialog::scratch`), kept with the window
 /// between openings, and opened as a spreadsheet when it closes on that button.
 fn scratch_calculator(hwnd: HWND) {
     let Some(tape) = with_sheet(hwnd, |state| {
@@ -4935,8 +4970,9 @@ fn normalize_locale(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Data ▸ Define Name… — a name for the selection, sheet-qualified so it means the same place from
-/// every sheet (`grind_sheet::verbs::name_target`). Redefining one is `grind sheet name`'s.
+/// Sheet ▸ Names ▸ Define for the Selection… — a name for the selection, sheet-qualified so it
+/// means the same place from every sheet (`grind_sheet::verbs::name_target`). Redefining one is
+/// `grind sheet name`'s.
 fn define_name(hwnd: HWND) {
     let Some(target) = with_sheet(hwnd, |state| {
         let sheet = state.app.sheet_name(state.sheet).unwrap_or_default();
@@ -4974,8 +5010,8 @@ fn ask_name(hwnd: HWND, title: &str, prompt: &str, default: &str) -> Option<Stri
     (!name.is_empty()).then_some(name)
 }
 
-/// Names ▸ Rename… — the name and its new spelling; every formula and every other name that uses
-/// it follows (`App::rename_name`, one undo step).
+/// Sheet ▸ Names ▸ Rename… — the name and its new spelling; every formula and every other name that
+/// uses it follows (`App::rename_name`, one undo step).
 fn rename_name(hwnd: HWND) {
     let Some(from) = ask_name(hwnd, "Rename Name", "Rename which name:", "") else {
         return;
@@ -4994,8 +5030,8 @@ fn rename_name(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Names ▸ Inline into Formulas… — the name's definition written into every use, and the name
-/// dropped (`App::inline_name`, one undo step).
+/// Sheet ▸ Names ▸ Inline into Formulas… — the name's definition written into every use, and the
+/// name dropped (`App::inline_name`, one undo step).
 fn inline_name(hwnd: HWND) {
     let Some(name) = ask_name(hwnd, "Inline Name", "Inline which name:", "") else {
         return;
@@ -5009,7 +5045,7 @@ fn inline_name(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Names ▸ Delete… — the definition only; a formula that used it will say `#NAME?`.
+/// Sheet ▸ Names ▸ Delete… — the definition only; a formula that used it will say `#NAME?`.
 fn delete_name(hwnd: HWND) {
     let Some(name) = ask_name(hwnd, "Delete Name", "Delete which name:", "") else {
         return;
@@ -5394,7 +5430,7 @@ fn open_filter_menu(hwnd: HWND, col: u32) {
     refresh(hwnd);
 }
 
-/// Format the selection as a table — Data ▸ Format as Table. No dialog: the selection is the
+/// Format the selection as a table — Format ▸ Format as Table. No dialog: the selection is the
 /// range, its first row the heading, the name `Table1`, `Table2`, …. No un-format — ODF keeps no
 /// table object — so its effects go by Undo (one step) or by hand, as after LibreOffice's
 /// AutoFormat (`sheet/src/table_format.rs`).
@@ -5597,7 +5633,7 @@ fn format_pick_number(hwnd: HWND) {
 
 /// One decimal more or fewer — `format::stepped`, starting a plain cell from the decimals it
 /// *shows*, read off the viewport the way a renderer reads it.
-/// Format ▸ Use 1000 Separator — [`format_step_decimals`]'s shape, over `format::grouped`.
+/// Format ▸ Number ▸ Use 1000 Separator — [`format_step_decimals`]'s shape, over `format::grouped`.
 fn format_group_thousands(hwnd: HWND) {
     format_write(hwnd, |state, start, end| {
         let active = state.selection.active;
@@ -5743,7 +5779,7 @@ fn format_table_totals(hwnd: HWND) {
 
 // --- conditional formatting (`doc/conditional-format.md` §4) ---
 
-/// Data ▸ Add Conditional Format… — the condition in a prompt, the look in a chooser, then
+/// Format ▸ Add Conditional Format… — the condition in a prompt, the look in a chooser, then
 /// `grind_sheet::rule::add_from_input` over the selection. Both dialogs run nested loops, so the
 /// selection is read in one borrow and the rule written in another (decision 7).
 fn add_rule(hwnd: HWND) {
@@ -5785,7 +5821,7 @@ fn add_rule(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Data ▸ Remove Conditional Format… — the sheet's rules in a chooser, in the order they are
+/// Format ▸ Remove Conditional Format… — the sheet's rules in a chooser, in the order they are
 /// tried, the first touching the selection picked; the one chosen is taken away.
 fn remove_rule(hwnd: HWND) {
     let Some((sheet, rows, initial)) = with_sheet(hwnd, |state| {
@@ -5925,7 +5961,7 @@ fn text_next_misspelling(hwnd: HWND) {
     spelling_popup(hwnd, at, Some(wrong), &[]);
 }
 
-/// View ▸ Spelling Language… — Automatic, a dictionary by name, or Off, in the listbox every
+/// Tools ▸ Spelling Language… — Automatic, a dictionary by name, or Off, in the listbox every
 /// other chooser here uses. Remembered for every text document; the document's own language is
 /// read and never written (`doc/spelling.md`).
 fn text_spelling_language(hwnd: HWND) {
@@ -6214,7 +6250,7 @@ fn sheet_next_misspelling(hwnd: HWND) {
     sheet_spelling_popup(hwnd, at, Some(wrong), &[]);
 }
 
-/// View ▸ Spelling Language… over the grid — Automatic, a dictionary by name, or Off, in the
+/// Tools ▸ Spelling Language… over the grid — Automatic, a dictionary by name, or Off, in the
 /// listbox every chooser here uses — remembered for every spreadsheet.
 fn sheet_spelling_language(hwnd: HWND) {
     let Some(current) = with_sheet(hwnd, |state| state.spelling) else {
@@ -6231,7 +6267,7 @@ fn sheet_spelling_language(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// View ▸ Personal Dictionary… over either pane: the list in `dialog::choose`, whose first row
+/// Tools ▸ Personal Dictionary… over either pane: the list in `dialog::choose`, whose first row
 /// adds a word and each other row removes its word — asked again after each change, until Cancel.
 /// The running speller is told at once (`Speller::accept`/`forget`).
 fn personal_dictionary(hwnd: HWND) {
@@ -6300,7 +6336,7 @@ fn personal_dictionary(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// View ▸ Check Spelling (Shift+F7) over the grid: off, or back on to the language it was last
+/// Tools ▸ Check Spelling (Shift+F7) over the grid: off, or back on to the language it was last
 /// on in — remembered, so off here is off in every spreadsheet until it is turned back on.
 fn sheet_toggle_spelling(hwnd: HWND) {
     with_sheet(hwnd, |state| {
@@ -6317,7 +6353,7 @@ fn sheet_toggle_spelling(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// View ▸ Check Spelling (Shift+F7) over a text document: off, or back on — the session's, as
+/// Tools ▸ Check Spelling (Shift+F7) over a text document: off, or back on — the session's, as
 /// the text pane's Spelling Language… is.
 fn text_toggle_spelling(hwnd: HWND) {
     with_text(hwnd, |text| {
@@ -6331,7 +6367,7 @@ fn text_toggle_spelling(hwnd: HWND) {
     text_refresh(hwnd);
 }
 
-/// View ▸ Check Grammar and Grammar Style Suggestions: change the remembered setting, apply it.
+/// Tools ▸ Check Grammar and Grammar Style Suggestions: change the remembered setting, apply it.
 fn text_set_grammar(hwnd: HWND, change: impl FnOnce(&mut grind_grammar::setting::Setting)) {
     with_text(hwnd, |text| text.set_grammar(change));
     build_menu(hwnd);
@@ -6788,7 +6824,8 @@ fn sheet_delete(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Hide — this sheet loses its tab, and the nearest one still shown comes to the front.
+/// Sheet ▸ Hide Sheet Away — this sheet loses its tab, and the nearest one still shown comes to the
+/// front.
 fn sheet_hide(hwnd: HWND) {
     let refused = with_sheet(hwnd, |state| {
         let sheet = state.sheet;
@@ -6811,7 +6848,7 @@ fn sheet_hide(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Show Hidden Sheet… — which one, from a list, and then it is the one showing.
+/// Sheet ▸ Bring Back a Hidden Sheet… — which one, from a list, and then it is the one showing.
 fn sheet_unhide(hwnd: HWND) {
     let Some(hidden) = with_sheet(hwnd, |state| {
         (0..state.app.sheet_count())
@@ -6848,7 +6885,7 @@ fn sheet_unhide(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Freeze Rows and Columns — at the active cell, or off on a sheet with a freeze.
+/// View ▸ Freeze Rows and Columns — at the active cell, or off on a sheet with a freeze.
 fn toggle_freeze(hwnd: HWND) {
     let refused = with_sheet(hwnd, |state| {
         let at = state.selection.active;
@@ -7465,7 +7502,8 @@ fn draw_welcome_frame(dc: HDC, state: &Welcome) {
     );
 }
 
-/// The pointer moved over the welcome screen: which card it is on, repainted only when that changed.
+/// The pointer moved over the welcome screen: which card it is on, repainted only when that
+/// changed.
 fn welcome_mouse_move(hwnd: HWND, x: f64, y: f64) {
     let moved = with_welcome(hwnd, |state| {
         let hover = state.page.hit(x, y);
@@ -7752,9 +7790,9 @@ fn text_key(hwnd: HWND, vk: u32) -> bool {
         do_command(hwnd, command);
         return true;
     }
-    // F5 and Ctrl+G are the grid's own way into `Command::GoTo` (`sheet/keymap.rs`'s `Action::GoTo`)
-    // rather than the accelerator table's, so this pane matches them the same way instead of
-    // teaching `menu::accelerator` a second spelling for one command.
+    // F5 and Ctrl+G are the grid's own way into `Command::GoTo` (`sheet/keymap.rs`'s
+    // `Action::GoTo`) rather than the accelerator table's, so this pane matches them the same way
+    // instead of teaching `menu::accelerator` a second spelling for one command.
     if (key == keymap::Key::F5 && !mods.ctrl) || (key == keymap::Key::Char('G') && mods.ctrl) {
         text_go_to(hwnd);
         return true;
@@ -8310,8 +8348,9 @@ fn text_outline(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Which emphasis each of the strip's five toggles is, left to right — [`text::geom::Page::strip_buttons`]'s
-/// order and this array's are the one place that ordering is written down.
+/// Which emphasis each of the strip's five toggles is, left to right —
+/// [`text::geom::Page::strip_buttons`]'s order and this array's are the one place that ordering is
+/// written down.
 const STRIP_BUTTONS: [markdown::Emphasis; 5] = [
     markdown::Emphasis::Bold,
     markdown::Emphasis::Italic,
@@ -8602,7 +8641,7 @@ fn text_alt_text(hwnd: HWND) {
     }
 }
 
-/// Format ▸ Insert Table… — one prompt for the size (`3x4`, `grind_text::table::parse_size`), then
+/// Insert ▸ Table… — one prompt for the size (`3x4`, `grind_text::table::parse_size`), then
 /// the table below the caret's block, the caret on its first cell. Prompt first, borrow second:
 /// the dialog runs a nested message loop (decision 7).
 fn text_insert_table(hwnd: HWND) {
@@ -8634,7 +8673,7 @@ fn text_insert_table(hwnd: HWND) {
     }
 }
 
-/// Format ▸ Bookmark Here… — a name, then `App::set_bookmark` at the caret's block. The name
+/// Insert ▸ Bookmark Here… — a name, then `App::set_bookmark` at the caret's block. The name
 /// overlay goes on, so the anchor can be seen.
 fn text_bookmark(hwnd: HWND) {
     let Some(name) = dialog::prompt(hwnd, "Bookmark", "Bookmark name:", "") else {
@@ -8667,8 +8706,8 @@ fn text_bookmark(hwnd: HWND) {
     }
 }
 
-/// Format ▸ Paragraph Style Name… — `App::set_style` over the blocks the selection touches, an
-/// empty answer removing the name.
+/// Format ▸ Paragraph Style ▸ Style Name… — `App::set_style` over the blocks the selection touches,
+/// an empty answer removing the name.
 fn text_paragraph_style(hwnd: HWND) {
     let Some(current) = with_text(hwnd, |text| {
         let (from, _) = grind_text::caret::ordered(text.editor.anchor, text.editor.caret);
@@ -8703,13 +8742,13 @@ fn text_paragraph_style(hwnd: HWND) {
     }
 }
 
-/// Format ▸ Move Paragraph Up / Down — `Editor::move_paragraphs`, the caret and selection going
+/// Edit ▸ Move Paragraph Up / Down — `Editor::move_paragraphs`, the caret and selection going
 /// with the paragraphs.
 fn text_move_paragraphs(hwnd: HWND, up: bool) {
     text_edit(hwnd, |editor, app| editor.move_paragraphs(app, up));
 }
 
-/// Format ▸ Delete Paragraph — `Editor::delete_paragraphs`, the caret at the start of what
+/// Edit ▸ Delete Paragraph — `Editor::delete_paragraphs`, the caret at the start of what
 /// followed.
 fn text_delete_paragraphs(hwnd: HWND) {
     text_edit(hwnd, Editor::delete_paragraphs);

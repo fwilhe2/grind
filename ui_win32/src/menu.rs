@@ -641,6 +641,11 @@ pub enum Item {
         label: &'static str,
     },
     Separator,
+    /// A submenu, grouping one kind of object's verbs (`doc/inspector.md` §4).
+    Sub {
+        label: &'static str,
+        items: &'static [Item],
+    },
 }
 
 /// One top-level menu.
@@ -650,10 +655,10 @@ pub struct Menu {
     pub items: &'static [Item],
 }
 
-/// The menu bar: seven menus and nothing that is not a verb. Format carries every control of
-/// either pane's strip too — a menu they can also start from costs nothing, carries the keys and
-/// reaches them from the keyboard — each pane seeing its own through `applies_to`. View holds the
-/// source, the check and the overlays. Deliberately nothing ribbon-like.
+/// The menu bar, in the office layout people already know (`doc/inspector.md` §4): Insert for
+/// what goes into the document, Format with a submenu per kind of object, Tools for checking.
+/// Both panes share it, each seeing its own verbs through `applies_to`, and Format carries every
+/// control of either pane's strip too, so each has a key and a keyboard path.
 pub const MENUS: &[Menu] = &[
     Menu {
         title: "&File",
@@ -684,9 +689,9 @@ pub const MENUS: &[Menu] = &[
                 label: "Save &As…\tCtrl+Shift+S",
             },
             Item::Separator,
-            // The one non-ODF format (`doc/not-doing.md` §2), where Windows puts Import and
-            // Export, in its own section since importing is not a way of saving; over a text
-            // document [`applies_to`] leaves both out.
+            // The one non-ODF format (`doc/not-doing.md` §2), where Windows puts Import and Export,
+            // in its own section since importing is not a way of saving; the text pane's twins are
+            // Markdown.
             Item::Verb {
                 command: Command::ImportCsv,
                 label: "&Import CSV…",
@@ -699,7 +704,6 @@ pub const MENUS: &[Menu] = &[
                 command: Command::ExportCsv,
                 label: "&Export CSV…",
             },
-            // The word processor's twin of the three above: blocks in, blocks out.
             Item::Verb {
                 command: Command::ImportMarkdown,
                 label: "&Import Markdown…",
@@ -708,7 +712,6 @@ pub const MENUS: &[Menu] = &[
                 command: Command::ExportMarkdown,
                 label: "&Export Markdown…",
             },
-            // The page on paper (`doc/pdf-export.md`), the word processor's alone.
             Item::Verb {
                 command: Command::ExportPdf,
                 label: "Export P&DF…\tCtrl+Shift+E",
@@ -756,11 +759,11 @@ pub const MENUS: &[Menu] = &[
                 command: Command::Paste,
                 label: "&Paste\tCtrl+V",
             },
-            Item::Separator,
             Item::Verb {
                 command: Command::ClearCells,
                 label: "&Delete\tDel",
             },
+            Item::Separator,
             Item::Verb {
                 command: Command::FillDown,
                 label: "Fill Do&wn\tCtrl+D",
@@ -816,6 +819,405 @@ pub const MENUS: &[Menu] = &[
                 command: Command::Outline,
                 label: "&Outline…\tCtrl+Shift+O",
             },
+            Item::Separator,
+            Item::Verb {
+                command: Command::ParagraphUp,
+                label: "Move Paragrap&h Up",
+            },
+            Item::Verb {
+                command: Command::ParagraphDown,
+                label: "Move Paragraph Do&wn",
+            },
+            Item::Verb {
+                command: Command::ParagraphDelete,
+                label: "Delete Paragr&aph",
+            },
+        ],
+    },
+    Menu {
+        title: "&View",
+        items: &[
+            Item::Verb {
+                command: Command::ZoomIn,
+                label: "Zoom &In\tCtrl+=",
+            },
+            Item::Verb {
+                command: Command::ZoomOut,
+                label: "Zoom O&ut\tCtrl+-",
+            },
+            Item::Verb {
+                command: Command::ZoomReset,
+                label: "Reset &Zoom",
+            },
+            Item::Separator,
+            Item::Verb {
+                command: Command::ToggleFormulas,
+                label: "Show Fo&rmulas",
+            },
+            Item::Verb {
+                command: Command::ToggleFriendly,
+                label: "&Friendly Formulas",
+            },
+            Item::Separator,
+            Item::Verb {
+                command: Command::ToggleRoles,
+                label: "Cell R&oles",
+            },
+            Item::Verb {
+                command: Command::ToggleFindings,
+                label: "M&ark Cells with Findings\tShift+F8",
+            },
+            Item::Verb {
+                command: Command::ToggleNames,
+                label: "&Names",
+            },
+            Item::Separator,
+            Item::Verb {
+                command: Command::Freeze,
+                label: "Freeze Rows and &Columns",
+            },
+            Item::Separator,
+            Item::Verb {
+                command: Command::ShowSource,
+                label: "Show &Source\tCtrl+Shift+U",
+            },
+            Item::Separator,
+            Item::Verb {
+                command: Command::FitOnOpen,
+                label: "Fi&t on Open",
+            },
+            Item::Verb {
+                command: Command::KeepFit,
+                label: "&Keep These Sizes",
+            },
+        ],
+    },
+    Menu {
+        title: "&Insert",
+        items: &[
+            Item::Sub {
+                label: "&Chart",
+                items: &[
+                    Item::Verb {
+                        command: Command::InsertChart,
+                        label: "&Suggested Chart",
+                    },
+                    Item::Verb {
+                        command: Command::InsertBarChart,
+                        label: "&Bar Chart",
+                    },
+                    Item::Verb {
+                        command: Command::InsertLineChart,
+                        label: "&Line Chart",
+                    },
+                    Item::Verb {
+                        command: Command::InsertPieChart,
+                        label: "&Pie Chart",
+                    },
+                    Item::Verb {
+                        command: Command::InsertAreaChart,
+                        label: "&Area Chart",
+                    },
+                    Item::Separator,
+                    Item::Verb {
+                        command: Command::PreviewChart,
+                        label: "Chart Pre&view…",
+                    },
+                ],
+            },
+            Item::Verb {
+                command: Command::FunctionList,
+                label: "&Function…\tCtrl+Shift+F",
+            },
+            Item::Verb {
+                command: Command::InsertPicture,
+                label: "&Picture…\tCtrl+Shift+I",
+            },
+            Item::Verb {
+                command: Command::InsertTable,
+                label: "&Table…\tCtrl+Shift+T",
+            },
+            Item::Verb {
+                command: Command::Bookmark,
+                label: "&Bookmark Here…\tCtrl+Shift+B",
+            },
+        ],
+    },
+    Menu {
+        title: "F&ormat",
+        items: &[
+            Item::Verb {
+                command: Command::Bold,
+                label: "&Bold\tCtrl+B",
+            },
+            Item::Verb {
+                command: Command::Italic,
+                label: "&Italic\tCtrl+I",
+            },
+            Item::Verb {
+                command: Command::Underline,
+                label: "&Underline\tCtrl+U",
+            },
+            Item::Verb {
+                command: Command::Strike,
+                label: "&Strikethrough\tCtrl+Shift+X",
+            },
+            Item::Verb {
+                command: Command::Code,
+                label: "&Monospace\tCtrl+Shift+M",
+            },
+            Item::Separator,
+            Item::Verb {
+                command: Command::PickFamily,
+                label: "&Font…",
+            },
+            Item::Verb {
+                command: Command::PickSize,
+                label: "Si&ze…",
+            },
+            Item::Verb {
+                command: Command::PickColor,
+                label: "Text &Colour…",
+            },
+            Item::Verb {
+                command: Command::PickHighlight,
+                label: "&Highlight…",
+            },
+            Item::Separator,
+            Item::Sub {
+                label: "Ali&gnment",
+                items: &[
+                    Item::Verb {
+                        command: Command::AlignLeft,
+                        label: "Align &Left",
+                    },
+                    Item::Verb {
+                        command: Command::AlignCenter,
+                        label: "&Center",
+                    },
+                    Item::Verb {
+                        command: Command::AlignRight,
+                        label: "Align &Right",
+                    },
+                    Item::Separator,
+                    Item::Verb {
+                        command: Command::IndentLess,
+                        label: "&Decrease Indent",
+                    },
+                    Item::Verb {
+                        command: Command::IndentMore,
+                        label: "&Increase Indent",
+                    },
+                    Item::Separator,
+                    Item::Verb {
+                        command: Command::TextRotation,
+                        label: "&Text Rotation…",
+                    },
+                    Item::Verb {
+                        command: Command::WrapText,
+                        label: "&Wrap Text",
+                    },
+                ],
+            },
+            Item::Sub {
+                label: "&Number",
+                items: &[
+                    Item::Verb {
+                        command: Command::NumberFormat,
+                        label: "Number &Format…",
+                    },
+                    Item::Separator,
+                    Item::Verb {
+                        command: Command::FewerDecimals,
+                        label: "&Decrease Decimals",
+                    },
+                    Item::Verb {
+                        command: Command::MoreDecimals,
+                        label: "&Increase Decimals",
+                    },
+                    Item::Verb {
+                        command: Command::GroupThousands,
+                        label: "Use &1000 Separator",
+                    },
+                    Item::Separator,
+                    Item::Verb {
+                        command: Command::CurrencyEuro,
+                        label: "Currency: Eu&ro (€)",
+                    },
+                    Item::Verb {
+                        command: Command::CurrencyDollar,
+                        label: "Currency: US Doll&ar ($)",
+                    },
+                    Item::Verb {
+                        command: Command::CurrencyPound,
+                        label: "Currency: &Pound Sterling (£)",
+                    },
+                ],
+            },
+            Item::Sub {
+                label: "C&ells",
+                items: &[
+                    Item::Verb {
+                        command: Command::PickBackground,
+                        label: "Cell &Background…",
+                    },
+                    Item::Verb {
+                        command: Command::BordersAll,
+                        label: "&All Borders",
+                    },
+                    Item::Verb {
+                        command: Command::BordersNone,
+                        label: "&Remove Borders",
+                    },
+                    Item::Separator,
+                    Item::Verb {
+                        command: Command::MergeCells,
+                        label: "&Merge Cells",
+                    },
+                    Item::Verb {
+                        command: Command::UnmergeCells,
+                        label: "&Unmerge Cells",
+                    },
+                ],
+            },
+            Item::Sub {
+                label: "Ro&ws and Columns",
+                items: &[
+                    Item::Verb {
+                        command: Command::RowHeight,
+                        label: "Row &Height…",
+                    },
+                    Item::Verb {
+                        command: Command::ColumnWidth,
+                        label: "Column &Width…",
+                    },
+                    Item::Verb {
+                        command: Command::FitRows,
+                        label: "Fit &Row Height",
+                    },
+                    Item::Verb {
+                        command: Command::FitColumns,
+                        label: "&Fit Column Width",
+                    },
+                    Item::Separator,
+                    Item::Verb {
+                        command: Command::HideRows,
+                        label: "H&ide Rows",
+                    },
+                    Item::Verb {
+                        command: Command::ShowRows,
+                        label: "&Show Rows",
+                    },
+                    Item::Verb {
+                        command: Command::HideColumns,
+                        label: "Hi&de Columns",
+                    },
+                    Item::Verb {
+                        command: Command::ShowColumns,
+                        label: "Sh&ow Columns",
+                    },
+                ],
+            },
+            Item::Sub {
+                label: "&Paragraph Style",
+                items: &[
+                    Item::Verb {
+                        command: Command::Title,
+                        label: "&Title",
+                    },
+                    Item::Verb {
+                        command: Command::Subtitle,
+                        label: "&Subtitle",
+                    },
+                    Item::Verb {
+                        command: Command::Paragraph,
+                        label: "&Paragraph\tCtrl+0",
+                    },
+                    Item::Verb {
+                        command: Command::Heading1,
+                        label: "Heading &1\tCtrl+1",
+                    },
+                    Item::Verb {
+                        command: Command::Heading2,
+                        label: "Heading &2\tCtrl+2",
+                    },
+                    Item::Verb {
+                        command: Command::Heading3,
+                        label: "Heading &3\tCtrl+3",
+                    },
+                    Item::Separator,
+                    Item::Verb {
+                        command: Command::BlockKindDialog,
+                        label: "Block &Kind…\tCtrl+Shift+K",
+                    },
+                    Item::Verb {
+                        command: Command::ParagraphStyle,
+                        label: "Style &Name…",
+                    },
+                ],
+            },
+            Item::Verb {
+                command: Command::AltText,
+                label: "Picture &Alt Text…",
+            },
+            Item::Separator,
+            Item::Verb {
+                command: Command::AddRule,
+                label: "Add Con&ditional Format…",
+            },
+            Item::Verb {
+                command: Command::RemoveRule,
+                label: "Re&move Conditional Format…",
+            },
+            Item::Separator,
+            Item::Verb {
+                command: Command::FormatTable,
+                label: "Format as &Table",
+            },
+            Item::Verb {
+                command: Command::FormatTableTotals,
+                label: "Format as Table with T&otals…",
+            },
+            Item::Separator,
+            Item::Sub {
+                label: "C&hart",
+                items: &[
+                    Item::Verb {
+                        command: Command::ChartToBar,
+                        label: "Change to &Bar Chart",
+                    },
+                    Item::Verb {
+                        command: Command::ChartToLine,
+                        label: "Change to &Line Chart",
+                    },
+                    Item::Verb {
+                        command: Command::ChartToPie,
+                        label: "Change to &Pie Chart",
+                    },
+                    Item::Verb {
+                        command: Command::ChartToArea,
+                        label: "Change to &Area Chart",
+                    },
+                    Item::Verb {
+                        command: Command::RestyleChart,
+                        label: "Change &Chart…",
+                    },
+                    Item::Separator,
+                    Item::Verb {
+                        command: Command::MoveChart,
+                        label: "Move Chart &Here",
+                    },
+                    Item::Verb {
+                        command: Command::DeleteChart,
+                        label: "&Delete Chart",
+                    },
+                ],
+            },
+            Item::Separator,
+            Item::Verb {
+                command: Command::ClearFormatting,
+                label: "C&lear Formatting",
+            },
         ],
     },
     Menu {
@@ -841,10 +1243,6 @@ pub const MENUS: &[Menu] = &[
                 command: Command::SheetShow,
                 label: "Bring Bac&k a Hidden Sheet…",
             },
-            Item::Verb {
-                command: Command::Freeze,
-                label: "Free&ze Rows and Columns",
-            },
             Item::Separator,
             Item::Verb {
                 command: Command::SheetNext,
@@ -853,52 +1251,6 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::SheetPrevious,
                 label: "&Previous\tCtrl+PgUp",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::HideRows,
-                label: "Hide Row&s",
-            },
-            Item::Verb {
-                command: Command::ShowRows,
-                label: "Show R&ows",
-            },
-            Item::Verb {
-                command: Command::HideColumns,
-                label: "Hide &Columns",
-            },
-            Item::Verb {
-                command: Command::ShowColumns,
-                label: "Show Col&umns",
-            },
-            Item::Verb {
-                command: Command::RowHeight,
-                label: "Row &Height…",
-            },
-            Item::Verb {
-                command: Command::ColumnWidth,
-                label: "Column &Width…",
-            },
-            Item::Verb {
-                command: Command::FitColumns,
-                label: "&Fit Column Width",
-            },
-            Item::Verb {
-                command: Command::FitRows,
-                label: "Fit Row Heigh&t",
-            },
-            Item::Verb {
-                command: Command::FitSheet,
-                label: "Fit Content to Ce&lls",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::MergeCells,
-                label: "&Merge Cells",
-            },
-            Item::Verb {
-                command: Command::UnmergeCells,
-                label: "Unmer&ge Cells",
             },
             Item::Separator,
             Item::Verb {
@@ -917,6 +1269,33 @@ pub const MENUS: &[Menu] = &[
                 command: Command::DeleteCols,
                 label: "Delete Colum&ns",
             },
+            Item::Separator,
+            Item::Sub {
+                label: "Na&mes",
+                items: &[
+                    Item::Verb {
+                        command: Command::DefineName,
+                        label: "&Define for the Selection…",
+                    },
+                    Item::Verb {
+                        command: Command::RenameName,
+                        label: "&Rename…",
+                    },
+                    Item::Verb {
+                        command: Command::InlineName,
+                        label: "&Inline into Formulas…",
+                    },
+                    Item::Verb {
+                        command: Command::DeleteName,
+                        label: "De&lete…",
+                    },
+                ],
+            },
+            Item::Separator,
+            Item::Verb {
+                command: Command::FitSheet,
+                label: "Fit Content to Ce&lls",
+            },
         ],
     },
     Menu {
@@ -928,9 +1307,18 @@ pub const MENUS: &[Menu] = &[
             },
             Item::Separator,
             Item::Verb {
-                command: Command::FunctionList,
-                label: "&Function List…\tCtrl+Shift+F",
+                command: Command::SortAscending,
+                label: "Sort &Ascending",
             },
+            Item::Verb {
+                command: Command::SortDescending,
+                label: "Sort &Descending",
+            },
+            Item::Verb {
+                command: Command::ToggleFilter,
+                label: "Auto&filter\tCtrl+Shift+L",
+            },
+            Item::Separator,
             Item::Verb {
                 command: Command::ExplainFormula,
                 label: "&Explain Formula…\tCtrl+Shift+E",
@@ -943,10 +1331,7 @@ pub const MENUS: &[Menu] = &[
                 command: Command::FindCalculation,
                 label: "Find a Calc&ulation…",
             },
-            Item::Verb {
-                command: Command::ScratchCalculator,
-                label: "&Scratch Calculator…",
-            },
+            Item::Separator,
             Item::Verb {
                 command: Command::DocumentLocale,
                 label: "Docu&ment Locale…",
@@ -955,318 +1340,16 @@ pub const MENUS: &[Menu] = &[
                 command: Command::NormalizeLocale,
                 label: "&Normalize Number Locale",
             },
-            Item::Separator,
-            Item::Verb {
-                command: Command::ToggleFilter,
-                label: "&Autofilter\tCtrl+Shift+L",
-            },
-            Item::Verb {
-                command: Command::SortAscending,
-                label: "Sort Ascendin&g",
-            },
-            Item::Verb {
-                command: Command::SortDescending,
-                label: "Sort Des&cending",
-            },
-            Item::Verb {
-                command: Command::FormatTable,
-                label: "F&ormat as Table",
-            },
-            Item::Verb {
-                command: Command::FormatTableTotals,
-                label: "Format as Table with &Totals…",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::AddRule,
-                label: "Add Con&ditional Format…",
-            },
-            Item::Verb {
-                command: Command::RemoveRule,
-                label: "Remove Cond&itional Format…",
-            },
-        ],
-    },
-    // The charts' own: inserted as the cells want or as a kind somebody chose, previewed, and the
-    // selected chart (else the last) turned into another kind, restyled, moved or deleted — the
-    // GNOME dialog's three kind buttons as six items, which is what outgrew Data.
-    Menu {
-        title: "&Chart",
-        items: &[
-            Item::Verb {
-                command: Command::InsertChart,
-                label: "Insert &Chart",
-            },
-            Item::Verb {
-                command: Command::InsertBarChart,
-                label: "Insert &Bar Chart",
-            },
-            Item::Verb {
-                command: Command::InsertLineChart,
-                label: "Insert &Line Chart",
-            },
-            Item::Verb {
-                command: Command::InsertPieChart,
-                label: "Insert P&ie Chart",
-            },
-            Item::Verb {
-                command: Command::InsertAreaChart,
-                label: "Insert A&rea Chart",
-            },
-            Item::Verb {
-                command: Command::PreviewChart,
-                label: "Chart &Preview…",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::ChartToBar,
-                label: "Change to B&ar Chart",
-            },
-            Item::Verb {
-                command: Command::ChartToLine,
-                label: "Change to Li&ne Chart",
-            },
-            Item::Verb {
-                command: Command::ChartToPie,
-                label: "Change to Pi&e Chart",
-            },
-            Item::Verb {
-                command: Command::ChartToArea,
-                label: "Change to Area Char&t",
-            },
-            Item::Verb {
-                command: Command::RestyleChart,
-                label: "Chan&ge Chart…",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::MoveChart,
-                label: "Move Chart &Here",
-            },
-            Item::Verb {
-                command: Command::DeleteChart,
-                label: "&Delete Chart",
-            },
         ],
     },
     Menu {
-        title: "&Names",
+        title: "&Tools",
         items: &[
-            Item::Verb {
-                command: Command::DefineName,
-                label: "&Define for the Selection…",
-            },
-            Item::Verb {
-                command: Command::RenameName,
-                label: "&Rename…",
-            },
-            Item::Verb {
-                command: Command::InlineName,
-                label: "&Inline into Formulas…",
-            },
-            Item::Verb {
-                command: Command::DeleteName,
-                label: "De&lete…",
-            },
-        ],
-    },
-    Menu {
-        title: "F&ormat",
-        items: &[
-            // One menu over both panes; `items_for` drops what the showing pane has no answer for
-            // and collapses the separators left, so each pane sees its strip's groups in order:
-            // the text's weight, alignment, colours, the number shown, and Clear.
-            Item::Verb {
-                command: Command::Bold,
-                label: "&Bold\tCtrl+B",
-            },
-            Item::Verb {
-                command: Command::Italic,
-                label: "&Italic\tCtrl+I",
-            },
-            Item::Verb {
-                command: Command::Underline,
-                label: "&Underline\tCtrl+U",
-            },
-            Item::Verb {
-                command: Command::Strike,
-                label: "S&trikethrough\tCtrl+Shift+X",
-            },
-            Item::Verb {
-                command: Command::Code,
-                label: "&Monospace\tCtrl+Shift+M",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::AlignLeft,
-                label: "Ali&gn Left",
-            },
-            Item::Verb {
-                command: Command::AlignCenter,
-                label: "Ce&nter",
-            },
-            Item::Verb {
-                command: Command::AlignRight,
-                label: "Align Rig&ht",
-            },
-            Item::Verb {
-                command: Command::IndentLess,
-                label: "&Decrease Indent",
-            },
-            Item::Verb {
-                command: Command::IndentMore,
-                label: "Incre&ase Indent",
-            },
-            Item::Verb {
-                command: Command::TextRotation,
-                label: "Te&xt Rotation…",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::PickFamily,
-                label: "&Font…",
-            },
-            Item::Verb {
-                command: Command::PickSize,
-                label: "Si&ze…",
-            },
-            Item::Verb {
-                command: Command::PickColor,
-                label: "Text &Colour…",
-            },
-            Item::Verb {
-                command: Command::PickHighlight,
-                label: "&Highlight…",
-            },
-            Item::Verb {
-                command: Command::WrapText,
-                label: "&Wrap Text",
-            },
-            Item::Verb {
-                command: Command::BordersAll,
-                label: "All Bord&ers",
-            },
-            Item::Verb {
-                command: Command::BordersNone,
-                label: "Remo&ve Borders",
-            },
-            Item::Verb {
-                command: Command::PickBackground,
-                label: "Cell Backgr&ound…",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::NumberFormat,
-                label: "Number &Format…",
-            },
-            Item::Verb {
-                command: Command::FewerDecimals,
-                label: "Decrease Decimal&s",
-            },
-            Item::Verb {
-                command: Command::MoreDecimals,
-                label: "Increase Deci&mals",
-            },
-            // The currency verbs, one click each, the same three the other windows offer
-            // (`numfmt::CURRENCIES`) — a number format, so they sit with the number format.
-            Item::Verb {
-                command: Command::CurrencyEuro,
-                label: "Currency: Eu&ro (€)",
-            },
-            Item::Verb {
-                command: Command::CurrencyDollar,
-                label: "Currenc&y: US Dollar ($)",
-            },
-            Item::Verb {
-                command: Command::CurrencyPound,
-                label: "Currency: &Pound Sterling (£)",
-            },
-            Item::Verb {
-                command: Command::GroupThousands,
-                label: "Use &1000 Separator",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::ClearFormatting,
-                label: "C&lear Formatting",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::Title,
-                label: "Titl&e",
-            },
-            Item::Verb {
-                command: Command::Subtitle,
-                label: "&Subtitle",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::Paragraph,
-                label: "&Paragraph\tCtrl+0",
-            },
-            Item::Verb {
-                command: Command::Heading1,
-                label: "Heading &1\tCtrl+1",
-            },
-            Item::Verb {
-                command: Command::Heading2,
-                label: "Heading &2\tCtrl+2",
-            },
-            Item::Verb {
-                command: Command::Heading3,
-                label: "Heading &3\tCtrl+3",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::BlockKindDialog,
-                label: "Block &Kind…\tCtrl+Shift+K",
-            },
-            Item::Verb {
-                command: Command::InsertPicture,
-                label: "I&nsert Picture…\tCtrl+Shift+I",
-            },
-            Item::Verb {
-                command: Command::AltText,
-                label: "Picture Alt Te&xt…",
-            },
-            Item::Verb {
-                command: Command::InsertTable,
-                label: "Insert T&able…\tCtrl+Shift+T",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::Bookmark,
-                label: "B&ookmark Here…\tCtrl+Shift+B",
-            },
-            Item::Verb {
-                command: Command::ParagraphStyle,
-                label: "Paragraph St&yle Name…",
-            },
-            Item::Verb {
-                command: Command::ParagraphUp,
-                label: "Mo&ve Paragraph Up",
-            },
-            Item::Verb {
-                command: Command::ParagraphDown,
-                label: "Move Paragraph Do&wn",
-            },
-            Item::Verb {
-                command: Command::ParagraphDelete,
-                label: "Delete Para&graph",
-            },
-        ],
-    },
-    Menu {
-        title: "&View",
-        items: &[
-            Item::Verb {
-                command: Command::ShowSource,
-                label: "Show &Source\tCtrl+Shift+U",
-            },
             Item::Verb {
                 command: Command::CheckDocument,
                 label: "&Check Document\tF8",
             },
+            Item::Separator,
             Item::Verb {
                 command: Command::ToggleSpelling,
                 label: "Check S&pelling\tShift+F7",
@@ -1283,6 +1366,7 @@ pub const MENUS: &[Menu] = &[
                 command: Command::PersonalDictionary,
                 label: "Personal &Dictionary…",
             },
+            Item::Separator,
             Item::Verb {
                 command: Command::ToggleGrammar,
                 label: "Check &Grammar",
@@ -1297,45 +1381,8 @@ pub const MENUS: &[Menu] = &[
             },
             Item::Separator,
             Item::Verb {
-                command: Command::ToggleRoles,
-                label: "Cell R&oles",
-            },
-            Item::Verb {
-                command: Command::ToggleFindings,
-                label: "M&ark Cells with Findings\tShift+F8",
-            },
-            Item::Verb {
-                command: Command::ToggleNames,
-                label: "&Names",
-            },
-            Item::Verb {
-                command: Command::ToggleFormulas,
-                label: "Show Fo&rmulas",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::ZoomIn,
-                label: "Zoom &In\tCtrl+=",
-            },
-            Item::Verb {
-                command: Command::ZoomOut,
-                label: "Zoom O&ut\tCtrl+-",
-            },
-            Item::Verb {
-                command: Command::ZoomReset,
-                label: "Reset &Zoom",
-            },
-            Item::Verb {
-                command: Command::FitOnOpen,
-                label: "Fi&t on Open",
-            },
-            Item::Verb {
-                command: Command::KeepFit,
-                label: "&Keep These Sizes",
-            },
-            Item::Verb {
-                command: Command::ToggleFriendly,
-                label: "&Friendly Formulas",
+                command: Command::ScratchCalculator,
+                label: "&Scratch Calculator…",
             },
         ],
     },
@@ -1365,13 +1412,27 @@ pub const MENUS: &[Menu] = &[
 /// The label a command shows in whichever menu names it — the one copy, so a context menu shows a
 /// verb by the bar's spelling, `\t`-separated accelerator included.
 pub fn label_for(command: Command) -> Option<&'static str> {
-    MENUS
-        .iter()
-        .flat_map(|menu| menu.items)
-        .find_map(|item| match item {
-            Item::Verb { command: c, label } if *c == command => Some(*label),
-            _ => None,
-        })
+    all_verbs()
+        .into_iter()
+        .find_map(|(c, label)| (c == command).then_some(label))
+}
+
+/// Every verb in the bar with its label, submenus included, in the order a person meets them.
+fn all_verbs() -> Vec<(Command, &'static str)> {
+    fn walk(items: &'static [Item], out: &mut Vec<(Command, &'static str)>) {
+        for item in items {
+            match item {
+                Item::Verb { command, label } => out.push((*command, *label)),
+                Item::Separator => {}
+                Item::Sub { items, .. } => walk(items, out),
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for menu in MENUS {
+        walk(menu.items, &mut out);
+    }
+    out
 }
 
 /// Every command with a `\t`-separated accelerator, a line each — name, tab, key, which
@@ -1379,13 +1440,9 @@ pub fn label_for(command: Command) -> Option<&'static str> {
 /// list and the bar cannot disagree. In [`MENUS`]' order, the one a person meets them in, with the
 /// mnemonic's `&` stripped.
 pub fn shortcuts() -> Vec<String> {
-    MENUS
-        .iter()
-        .flat_map(|menu| menu.items)
-        .filter_map(|item| match item {
-            Item::Verb { label, .. } => label.split_once('\t'),
-            Item::Separator => None,
-        })
+    all_verbs()
+        .into_iter()
+        .filter_map(|(_, label)| label.split_once('\t'))
         .map(|(name, key)| format!("{}\t{key}", name.replace('&', "")))
         .collect()
 }
@@ -1593,9 +1650,9 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         Command::ZoomIn | Command::ZoomOut | Command::ZoomReset => {
             matches!(kind, Spreadsheet | Text)
         }
-        // Bold, italic, a text colour and Clear mean the same thing to a run and to a cell, and each
-        // pane answers them over its own style — `CharStyle` there, `CellStyle` here — so they are
-        // both panes' verbs, and Ctrl+B is bold wherever the window is.
+        // Bold, italic, a text colour and Clear mean the same thing to a run and to a cell, and
+        // each pane answers them over its own style — `CharStyle` there, `CellStyle` here — so they
+        // are both panes' verbs, and Ctrl+B is bold wherever the window is.
         Command::Bold
         | Command::Italic
         | Command::Underline
@@ -1680,10 +1737,16 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
 /// A menu can end up empty — [`menu_has_items`] is asked before it goes in the bar — and over the
 /// welcome screen only File and Help remain.
 pub fn items_for(menu: &Menu, surface: Surface) -> Vec<Item> {
-    let mut items: Vec<Item> = Vec::with_capacity(menu.items.len());
-    for item in menu.items {
+    shown(menu.items, surface)
+}
+
+/// [`items_for`] over any list, a submenu's included: a submenu with nothing to show goes too.
+pub fn shown(list: &'static [Item], surface: Surface) -> Vec<Item> {
+    let mut items: Vec<Item> = Vec::with_capacity(list.len());
+    for item in list {
         match item {
             Item::Verb { command, .. } if !applies(*command, surface) => {}
+            Item::Sub { items: sub, .. } if shown(sub, surface).is_empty() => {}
             Item::Separator if matches!(items.last(), None | Some(Item::Separator)) => {}
             other => items.push(*other),
         }
@@ -1700,7 +1763,7 @@ pub fn items_for(menu: &Menu, surface: Surface) -> Vec<Item> {
 pub fn menu_has_items(menu: &Menu, surface: Surface) -> bool {
     items_for(menu, surface)
         .iter()
-        .any(|item| matches!(item, Item::Verb { .. }))
+        .any(|item| !matches!(item, Item::Separator))
 }
 
 #[cfg(test)]
@@ -1709,15 +1772,51 @@ mod tests {
     use std::collections::HashSet;
 
     fn verbs() -> Vec<Command> {
-        MENUS
-            .iter()
-            .flat_map(|menu| menu.items)
-            .filter_map(|item| match item {
-                Item::Verb { command, .. } => Some(*command),
-                Item::Separator => None,
+        all_verbs()
+            .into_iter()
+            .map(|(command, _)| command)
+            .collect()
+    }
+
+    /// The verbs a surface sees in one menu, submenus opened, in order.
+    fn flat(list: &'static [Item], surface: Surface) -> Vec<Command> {
+        shown(list, surface)
+            .into_iter()
+            .flat_map(|item| match item {
+                Item::Verb { command, .. } => vec![command],
+                Item::Separator => vec![],
+                Item::Sub { items, .. } => flat(items, surface),
             })
             .collect()
     }
+
+    /// Every list a surface sees: each menu's, and each submenu's within it.
+    fn lists(surface: Surface) -> Vec<(&'static str, Vec<Item>)> {
+        fn walk(
+            label: &'static str,
+            items: Vec<Item>,
+            surface: Surface,
+            out: &mut Vec<(&'static str, Vec<Item>)>,
+        ) {
+            for item in &items {
+                if let Item::Sub { label, items: sub } = item {
+                    walk(label, shown(sub, surface), surface, out);
+                }
+            }
+            out.push((label, items));
+        }
+        let mut out = Vec::new();
+        for menu in MENUS {
+            walk(menu.title, items_for(menu, surface), surface, &mut out);
+        }
+        out
+    }
+
+    const SURFACES: [Surface; 3] = [
+        Surface::Welcome,
+        Surface::Document(grind_core::DocumentKind::Spreadsheet),
+        Surface::Document(grind_core::DocumentKind::Text),
+    ];
 
     /// Decision 4's rule made mechanical, and the half of it a Linux machine can check: a verb
     /// that is in `ALL` and in no menu is a verb nobody can find. The other half — that every
@@ -1834,21 +1933,18 @@ mod tests {
         for menu in MENUS {
             let title = mnemonic(menu.title).unwrap_or_else(|| panic!("{}", menu.title));
             assert!(titles.insert(title), "two menus answer Alt+{title}");
-            for surface in [
-                Surface::Welcome,
-                Surface::Document(grind_core::DocumentKind::Spreadsheet),
-                Surface::Document(grind_core::DocumentKind::Text),
-            ] {
+        }
+        for surface in SURFACES {
+            for (title, items) in lists(surface) {
                 let mut keys = HashSet::new();
-                for item in items_for(menu, surface) {
-                    let Item::Verb { label, .. } = item else {
+                for item in items {
+                    let (Item::Verb { label, .. } | Item::Sub { label, .. }) = item else {
                         continue;
                     };
                     let key = mnemonic(label).unwrap_or_else(|| panic!("{label} has no mnemonic"));
                     assert!(
                         keys.insert(key),
-                        "{} on {surface:?}: two items answer {key}",
-                        menu.title
+                        "{title} on {surface:?}: two items answer {key}"
                     );
                 }
             }
@@ -2114,18 +2210,14 @@ mod tests {
     /// string.
     #[test]
     fn every_menu_command_has_a_label_and_it_is_the_bars_own() {
-        for menu in MENUS {
-            for item in menu.items {
-                let Item::Verb { command, label } = item else {
-                    continue;
-                };
-                assert_eq!(label_for(*command), Some(*label), "{command:?}");
-            }
+        for (command, label) in all_verbs() {
+            assert_eq!(label_for(command), Some(label), "{command:?}");
         }
     }
 
-    /// A command in no menu — there are none, `every_command_is_reachable_from_exactly_one_menu_item`
-    /// already says so — would have no label; this is the same answer from the other function.
+    /// A command in no menu — there are none,
+    /// `every_command_is_reachable_from_exactly_one_menu_item` already says so — would have no
+    /// label; this is the same answer from the other function.
     #[test]
     fn every_command_has_a_label() {
         for command in Command::ALL {
@@ -2163,6 +2255,26 @@ mod tests {
             .unwrap_or_else(|| panic!("no menu titled {title}"))
     }
 
+    /// Insert is what goes into the document, and each pane has its own: a chart or a function
+    /// into cells, a picture, a table or a bookmark into text.
+    #[test]
+    fn insert_offers_each_pane_its_own() {
+        use grind_core::DocumentKind::{Spreadsheet, Text};
+        let grid = flat(menu("&Insert").items, Surface::Document(Spreadsheet));
+        let text = flat(menu("&Insert").items, Surface::Document(Text));
+        assert!(grid.contains(&Command::InsertBarChart));
+        assert!(grid.contains(&Command::FunctionList));
+        assert!(!grid.contains(&Command::InsertPicture));
+        assert_eq!(
+            text,
+            [
+                Command::InsertPicture,
+                Command::InsertTable,
+                Command::Bookmark
+            ]
+        );
+    }
+
     /// `Sheet` and `Data` are the grid's alone — every one of their verbs answers only to
     /// `Spreadsheet` — so a text document leaves both out of the bar rather than showing them
     /// with nothing clickable in them.
@@ -2183,48 +2295,51 @@ mod tests {
         );
     }
 
-    /// `Format` over the grid is exactly its strip's verbs in the strip's order, plus the three
-    /// currencies beside the number format — and over the text pane none of the grid's own.
+    /// `Format` over the grid holds the strip's verbs, grouped by what they set: the text's own
+    /// four and its colour at the top, then one submenu per kind of property — and over the text
+    /// pane none of the grid's own.
     #[test]
-    fn format_on_the_grid_is_its_strip() {
+    fn format_on_the_grid_groups_by_object() {
         use grind_core::DocumentKind::{Spreadsheet, Text};
-        let over = |kind| {
+        let over = |kind| flat(menu("F&ormat").items, Surface::Document(kind));
+        let subs = |kind| {
             items_for(menu("F&ormat"), Surface::Document(kind))
                 .into_iter()
                 .filter_map(|item| match item {
-                    Item::Verb { command, .. } => Some(command),
-                    Item::Separator => None,
+                    Item::Sub { label, .. } => Some(label.replace('&', "")),
+                    _ => None,
                 })
                 .collect::<Vec<_>>()
         };
         assert_eq!(
-            over(Spreadsheet),
+            subs(Spreadsheet),
+            ["Alignment", "Number", "Cells", "Rows and Columns", "Chart"]
+        );
+        assert_eq!(subs(Text), ["Paragraph Style"]);
+        let grid = over(Spreadsheet);
+        assert_eq!(
+            grid[..5],
             [
                 Command::Bold,
                 Command::Italic,
                 Command::Underline,
                 Command::Strike,
-                Command::AlignLeft,
-                Command::AlignCenter,
-                Command::AlignRight,
-                Command::IndentLess,
-                Command::IndentMore,
-                Command::TextRotation,
                 Command::PickColor,
-                Command::WrapText,
-                Command::BordersAll,
-                Command::BordersNone,
-                Command::PickBackground,
-                Command::NumberFormat,
-                Command::FewerDecimals,
-                Command::MoreDecimals,
-                Command::CurrencyEuro,
-                Command::CurrencyDollar,
-                Command::CurrencyPound,
-                Command::GroupThousands,
-                Command::ClearFormatting,
             ]
         );
+        for command in [
+            Command::AlignLeft,
+            Command::TextRotation,
+            Command::WrapText,
+            Command::BordersAll,
+            Command::PickBackground,
+            Command::NumberFormat,
+            Command::CurrencyPound,
+            Command::GroupThousands,
+            Command::ClearFormatting,
+        ] {
+            assert!(grid.contains(&command), "{command:?}");
+        }
         let text = over(Text);
         assert!(!text.iter().any(|c| c.currency().is_some()));
         for grid_only in [
@@ -2340,27 +2455,15 @@ mod tests {
     #[test]
     fn filtering_never_leaves_a_stray_separator() {
         use grind_core::DocumentKind::{Spreadsheet, Text};
-        for menu in MENUS {
-            for kind in [Spreadsheet, Text] {
-                let items = items_for(menu, Surface::Document(kind));
-                assert_ne!(
-                    items.first(),
-                    Some(&Item::Separator),
-                    "{}: {kind:?}",
-                    menu.title
-                );
-                assert_ne!(
-                    items.last(),
-                    Some(&Item::Separator),
-                    "{}: {kind:?}",
-                    menu.title
-                );
+        for kind in [Spreadsheet, Text] {
+            for (title, items) in lists(Surface::Document(kind)) {
+                assert_ne!(items.first(), Some(&Item::Separator), "{title}: {kind:?}");
+                assert_ne!(items.last(), Some(&Item::Separator), "{title}: {kind:?}");
                 assert!(
                     !items
                         .windows(2)
                         .any(|pair| pair == [Item::Separator, Item::Separator]),
-                    "{}: {kind:?} has two separators in a row",
-                    menu.title
+                    "{title}: {kind:?} has two separators in a row"
                 );
             }
         }
@@ -2390,7 +2493,7 @@ mod tests {
                 .into_iter()
                 .filter_map(|item| match item {
                     Item::Verb { command, .. } => Some(command),
-                    Item::Separator => None,
+                    _ => None,
                 })
                 .collect::<Vec<_>>()
         };
@@ -2422,7 +2525,7 @@ mod tests {
             .iter()
             .filter_map(|item| match item {
                 Item::Verb { command, .. } => Some(*command),
-                Item::Separator => None,
+                _ => None,
             })
             .collect();
         assert_eq!(
