@@ -42,6 +42,8 @@ mod menubar;
 #[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod commandbar;
 #[cfg_attr(not(windows), allow(dead_code, unused_imports))]
+mod details;
+#[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod modal;
 #[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod notice;

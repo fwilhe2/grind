@@ -137,8 +137,6 @@ mod windows_impl {
     use crate::gdi::{self, Font, Selected};
     use crate::sheet::assist::{Ink, Piece};
     use crate::sheet::format::{self, Control};
-    use crate::strip;
-    use crate::theme::Interaction;
     use crate::theme::Rgb;
 
     /// The padding between a cell's edge and its text, in pixels at 100%. Not raised with the
@@ -277,13 +275,13 @@ mod windows_impl {
         /// Whether that face is a format rather than *General*: a picker with nothing set shows
         /// its placeholder in the tertiary ink, the text strip's own "Font" rule.
         pub number_set: bool,
-        pub hover: Option<crate::sheet::bar::Target>,
-        pub pressed: Option<crate::sheet::bar::Target>,
+        pub hover: Option<crate::commandbar::Target>,
+        pub pressed: Option<crate::commandbar::Target>,
         /// The command bar's buttons for what is selected, and where each went.
-        pub buttons: &'a [crate::sheet::bar::Button],
+        pub buttons: &'a [crate::commandbar::Button],
         pub laid: &'a crate::commandbar::Laid,
         /// The Details pane's rows (`sheet/details.rs`), empty when it is closed.
-        pub details: &'a [crate::sheet::details::Row],
+        pub details: &'a [crate::details::Row],
         pub details_open: bool,
     }
 
@@ -1102,7 +1100,15 @@ mod windows_impl {
         }
 
         draw_format(dc, frame);
-        draw_details(dc, frame);
+        crate::details::draw(
+            dc,
+            frame.geom.pane_rect(),
+            frame.geom.dpi,
+            frame.theme,
+            frame.face,
+            frame.body_px,
+            frame.format.details,
+        );
 
         // The strip with its two read-outs: where the selection is, and what is in the cell. No
         // line under it: the strip, header band and status bar are one surface, the backdrop, and
@@ -1608,205 +1614,38 @@ mod windows_impl {
         }
     }
 
-    /// The command bar (`sheet/bar.rs`): each button at the place `commandbar::lay_out` gave it,
-    /// painted by the `crate::strip` functions the text pane's strip uses, then `…`. B, I and U
-    /// show what they do in their own style; an icon comes from the system's icon font, and where
-    /// there is none the button says its word.
+    /// The command bar (`sheet/bar.rs`), painted as every pane's is: B, I and U pressed by the
+    /// active cell's style, the picker showing its number format.
     fn draw_format(dc: HDC, frame: &Frame) {
-        use crate::sheet::bar::{self, Look, Target};
         let g = frame.geom;
-        let theme = frame.theme;
-        let band = g.format_rect();
-        if band.h <= 0.0 {
-            return;
-        }
-        {
-            let (left, top, right, bottom) = band.edges();
-            gdi::fill(dc, left, top, right, bottom, theme.backdrop);
-        }
         let view = &frame.format;
-        let look = |target: Target| strip::Look {
-            theme,
-            dpi: g.dpi,
-            state: match (view.pressed == Some(target), view.hover == Some(target)) {
-                (true, _) => Interaction::Pressed,
-                (false, true) => Interaction::Hover,
-                (false, false) => Interaction::Rest,
-            },
+        let on = |command: crate::menu::Command| {
+            let control = match command {
+                crate::menu::Command::Bold => Control::Bold,
+                crate::menu::Command::Italic => Control::Italic,
+                _ => Control::Underline,
+            };
+            format::pressed(view.style, control)
         };
-        let icons = gdi::icon_face();
-        let icon_px = crate::sheet::geom::scale(16.0, g.dpi).round() as i32;
-        let icon_font = icons.map(|face| Font::new(face, icon_px, false));
-        let label_font = Font::new(frame.face, frame.body_px, false);
-        for (button, place) in view.buttons.iter().zip(&view.laid.placed) {
-            let Some(place) = place else { continue };
-            if let Some(rule) = place.separator {
-                strip::separator(dc, rule, theme);
-            }
-            let rect = place.rect;
-            let target = Target::Button(button.command);
-            match button.look {
-                Look::Letter => {
-                    let control = match button.command {
-                        crate::menu::Command::Bold => Control::Bold,
-                        crate::menu::Command::Italic => Control::Italic,
-                        _ => Control::Underline,
-                    };
-                    let on = format::pressed(view.style, control);
-                    strip::button_ground(dc, rect, look(target), on, false);
-                    let ink = if on { theme.accent } else { theme.text };
-                    let font = Font::styled(
-                        frame.face,
-                        frame.body_px,
-                        control == Control::Bold,
-                        control == Control::Italic,
-                        control == Control::Underline,
-                        false,
-                    );
-                    strip::label(dc, rect, bar::label(button.command), &font, ink);
-                }
-                Look::Picker => {
-                    strip::picker(dc, rect, look(target), view.number, view.number_set);
-                }
-                Look::Icon | Look::Labelled => {
-                    strip::button_ground(dc, rect, look(target), false, false);
-                    let glyph = icon_font.as_ref().zip(bar::glyph(button.command));
-                    let word = bar::label(button.command);
-                    match (glyph, button.look) {
-                        (Some((font, glyph)), Look::Icon) => {
-                            strip::label(dc, rect, &glyph.to_string(), font, theme.text);
-                        }
-                        (Some((font, glyph)), _) => {
-                            let icon_w = crate::sheet::geom::scale(28.0, g.dpi);
-                            let icon = crate::sheet::geom::Rect { w: icon_w, ..rect };
-                            strip::label(dc, icon, &glyph.to_string(), font, theme.text);
-                            let (_, top, right, bottom) = rect.edges();
-                            let _font = Selected::font(dc, &label_font);
-                            draw_text(
-                                dc,
-                                word,
-                                (rect.x + icon_w).round() as i32,
-                                top,
-                                right,
-                                bottom,
-                                Align::Left,
-                                theme.text,
-                                0.0,
-                            );
-                        }
-                        (None, _) => strip::label(dc, rect, word, &label_font, theme.text),
-                    }
-                }
-            }
-        }
-        if let Some(more) = view.laid.more {
-            strip::button_ground(dc, more, look(Target::More), false, false);
-            match &icon_font {
-                Some(font) => strip::label(dc, more, "\u{E712}", font, theme.text),
-                None => strip::label(dc, more, "\u{2026}", &label_font, theme.text),
-            }
-        }
-        // The Details pane's toggle, held in while the pane is open: DockRight, a pane on the
-        // right, or a letter where there is no icon font.
-        let toggle = g.details_toggle_rect();
-        let open = view.details_open;
-        strip::button_ground(dc, toggle, look(Target::Details), open, false);
-        let ink = if open { theme.accent } else { theme.text };
-        match &icon_font {
-            Some(font) => strip::label(dc, toggle, "\u{E90D}", font, ink),
-            None => strip::label(dc, toggle, "D", &label_font, ink),
-        }
-    }
-
-    /// The Details pane (`sheet/details.rs`): on the backdrop the bars sit on, a divider at its
-    /// leading edge, the selection's name, then each section's rows as a property sheet sets them
-    /// out — the label in the secondary ink, the value beside it.
-    fn draw_details(dc: HDC, frame: &Frame) {
-        use crate::sheet::details::Row;
-        use crate::sheet::geom::scale;
-        let g = frame.geom;
-        let theme = frame.theme;
-        let pane = g.pane_rect();
-        if pane.w <= 0.0 || pane.h <= 0.0 {
-            return;
-        }
-        let (left, top, right, bottom) = pane.edges();
-        gdi::fill(dc, left, top, right, bottom, theme.backdrop);
-        gdi::fill(dc, left, top, left + 1, bottom, theme.divider);
-        let pad = scale(crate::theme::space::GROUP, g.dpi);
-        let line = scale(24.0, g.dpi);
-        let title_font = Font::weighted(frame.face, scale(18.0, g.dpi).round() as i32, 600);
-        let section_font = Font::weighted(frame.face, frame.body_px, 600);
-        let body_font = Font::new(frame.face, frame.body_px, false);
-        let x = pane.x + pad;
-        let label_w = ((pane.w - pad * 2.0) * 0.45).round();
-        let mut y = pane.y + pad;
-        let edge = |v: f64| v.round() as i32;
-        for row in frame.format.details {
-            if y + line > pane.y + pane.h {
-                break;
-            }
-            match row {
-                Row::Title(text) => {
-                    let _font = Selected::font(dc, &title_font);
-                    let h = scale(32.0, g.dpi);
-                    draw_text(
-                        dc,
-                        text,
-                        edge(x),
-                        edge(y),
-                        right - edge(pad),
-                        edge(y + h),
-                        Align::Left,
-                        theme.text,
-                        0.0,
-                    );
-                    y += h + scale(8.0, g.dpi);
-                }
-                Row::Section(name) => {
-                    y += scale(8.0, g.dpi);
-                    let _font = Selected::font(dc, &section_font);
-                    draw_text(
-                        dc,
-                        name,
-                        edge(x),
-                        edge(y),
-                        right - edge(pad),
-                        edge(y + line),
-                        Align::Left,
-                        theme.text,
-                        0.0,
-                    );
-                    y += line;
-                }
-                Row::Field(label, value) => {
-                    let _font = Selected::font(dc, &body_font);
-                    draw_text(
-                        dc,
-                        label,
-                        edge(x),
-                        edge(y),
-                        edge(x + label_w),
-                        edge(y + line),
-                        Align::Left,
-                        theme.text_secondary,
-                        0.0,
-                    );
-                    draw_text(
-                        dc,
-                        value,
-                        edge(x + label_w),
-                        edge(y),
-                        right - edge(pad),
-                        edge(y + line),
-                        Align::Left,
-                        theme.text,
-                        0.0,
-                    );
-                    y += line;
-                }
-            }
-        }
+        let picker = |_: crate::menu::Command| (view.number.to_owned(), view.number_set);
+        crate::commandbar::draw(
+            dc,
+            &crate::commandbar::Paint {
+                band: g.format_rect(),
+                dpi: g.dpi,
+                theme: frame.theme,
+                face: frame.face,
+                body_px: frame.body_px,
+                buttons: view.buttons,
+                laid: view.laid,
+                hover: view.hover,
+                pressed: view.pressed,
+                toggle: g.details_toggle_rect(),
+                details_open: view.details_open,
+                on: &on,
+                picker: &picker,
+            },
+        );
     }
 
     /// The squiggle under each misspelt word of a line `draw_text` has just drawn with the same

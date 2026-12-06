@@ -2,9 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! What the Details pane says (`doc/native-chrome.md` §4.1): the selection's inspection as a
-//! property sheet — a heading naming what is selected, then a label and a value a row, in
-//! sections, as a file's Properties sheet sets them out.
+//! What the Details pane says over cells or a chart (`doc/native-chrome.md` §4.1): the
+//! selection's inspection as `crate::details`'s rows.
 
 use grind_sheet::a1;
 use grind_sheet::format::Toggle;
@@ -12,16 +11,7 @@ use grind_sheet::inspect::{Fact, Inspection, State, Subject};
 use grind_sheet::nav::Selection;
 use grind_sheet::{App, ChartKind};
 
-/// One line of the pane.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Row {
-    /// What is selected, at the top.
-    Title(String),
-    /// A section's name.
-    Section(&'static str),
-    /// A property and its value.
-    Field(&'static str, String),
-}
+use crate::details::Row;
 
 /// The pane for `seen`, the inspection of `selection` on the sheet named `sheet`.
 pub fn rows(app: &App, sheet: &str, selection: Selection, seen: &Inspection) -> Vec<Row> {

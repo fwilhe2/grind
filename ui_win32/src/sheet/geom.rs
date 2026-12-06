@@ -199,7 +199,7 @@ impl GridGeom {
         }
     }
 
-    /// The command bar across the top, laid out over `slots` (`sheet::bar::slots`), with `…` at
+    /// The command bar across the top, laid out over `slots` (`commandbar::slots`), with `…` at
     /// its end for the formatting it leaves out.
     pub fn bar(&self, slots: &[crate::commandbar::Slot]) -> crate::commandbar::Laid {
         let toggle = self.details_toggle_rect();
@@ -991,7 +991,7 @@ mod tests {
         let app = grind_sheet::App::new();
         let seen = grind_sheet::inspect::cells(&app, 0, Selection::at(grind_sheet::Pos::new(0, 0)));
         let buttons = crate::sheet::bar::buttons(&seen);
-        let laid = g.bar(&crate::sheet::bar::slots(&buttons, false));
+        let laid = g.bar(&crate::commandbar::slots(&buttons, false));
         let strip = g.format_rect();
         for (index, place) in laid.placed.iter().enumerate() {
             let p = place.expect("all of the fixed part fits");

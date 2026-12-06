@@ -7,9 +7,142 @@
 //! goes first is each slot's priority, lowest first and the later of two equal ones before the
 //! earlier, as a `CommandBar` moves its primary commands into the overflow from the end.
 
+use crate::menu::Command;
 use crate::sheet::geom::{Rect, scale};
 use crate::strip::{Placed, lay_out as lay_strip};
 use crate::theme::space;
+
+/// How a command is drawn on the bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    /// An icon alone, from the system's icon font, or its label where there is none.
+    Icon,
+    /// A square toggle showing a letter in its own style: B, I, U.
+    Letter,
+    /// A picker whose face says what the selection is set to: the number format, the font, the
+    /// size.
+    Picker,
+    /// An icon, if the icon font has one, beside a label.
+    Labelled,
+}
+
+/// One button on the bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Button {
+    pub command: Command,
+    pub look: Look,
+    pub group: bool,
+    pub priority: u8,
+}
+
+/// What the pointer is over or holding down on the bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    Button(Command),
+    More,
+    /// The Details pane's toggle at the bar's far end.
+    Details,
+}
+
+pub const fn button(command: Command, look: Look, group: bool, priority: u8) -> Button {
+    Button {
+        command,
+        look,
+        group,
+        priority,
+    }
+}
+
+/// What a button says, short as a bar's labels are; the menus keep the long names.
+pub fn label(command: Command) -> &'static str {
+    match command {
+        Command::Undo => "Undo",
+        Command::Cut => "Cut",
+        Command::Copy => "Copy",
+        Command::Paste => "Paste",
+        Command::Bold => "B",
+        Command::Italic => "I",
+        Command::Underline => "U",
+        Command::Strike => "S",
+        Command::SortAscending => "Sort A–Z",
+        Command::SortDescending => "Sort Z–A",
+        Command::ToggleFilter => "Filter",
+        Command::InsertChart => "Chart",
+        Command::MergeCells => "Merge",
+        Command::UnmergeCells => "Unmerge",
+        Command::FormulaToValue => "To Values",
+        Command::InsertCols | Command::InsertRows => "Insert",
+        Command::DeleteCols | Command::DeleteRows | Command::DeleteChart => "Delete",
+        Command::HideColumns | Command::HideRows => "Hide",
+        Command::ColumnWidth => "Width…",
+        Command::RowHeight => "Height…",
+        Command::ChartToBar => "Bar",
+        Command::ChartToLine => "Line",
+        Command::ChartToPie => "Pie",
+        Command::ChartToArea => "Area",
+        Command::RestyleChart => "Edit…",
+        Command::InsertTable => "Table",
+        Command::InsertPicture => "Picture",
+        Command::Bookmark => "Bookmark…",
+        Command::AltText => "Describe…",
+        _ => "",
+    }
+}
+
+/// The command's glyph in Segoe Fluent Icons, which keeps Segoe MDL2 Assets' code points.
+pub fn glyph(command: Command) -> Option<char> {
+    Some(match command {
+        Command::Undo => '\u{E7A7}',
+        Command::Cut => '\u{E8C6}',
+        Command::Copy => '\u{E8C8}',
+        Command::Paste => '\u{E77F}',
+        Command::SortAscending | Command::SortDescending => '\u{E8CB}',
+        Command::ToggleFilter => '\u{E71C}',
+        Command::InsertCols | Command::InsertRows => '\u{E710}',
+        Command::DeleteCols | Command::DeleteRows | Command::DeleteChart => '\u{E74D}',
+        Command::RestyleChart => '\u{E70F}',
+        _ => return None,
+    })
+}
+
+/// The width a button takes at 100%, with or without the icon font.
+///
+/// ponytail: a label's width is estimated at seven pixels a character, not measured; measuring it
+/// in the bar's font is the upgrade once a label is seen to crowd.
+pub fn width(button: Button, icons: bool) -> f64 {
+    let square = space::CONTROL_H;
+    let text = |label: &str| 7.0 * label.chars().count() as f64 + 20.0;
+    match button.look {
+        Look::Letter => square,
+        Look::Picker => match button.command {
+            Command::PickFamily => crate::text::geom::PICKER_W,
+            Command::PickSize => crate::text::geom::SIZE_W,
+            _ => crate::sheet::geom::NUMBER_W,
+        },
+        Look::Icon if icons && glyph(button.command).is_some() => square,
+        Look::Icon => text(label(button.command)),
+        Look::Labelled => {
+            let icon = if icons && glyph(button.command).is_some() {
+                20.0
+            } else {
+                0.0
+            };
+            text(label(button.command)) + icon
+        }
+    }
+}
+
+/// The bar's slots, for [`crate::commandbar::lay_out`].
+pub fn slots(buttons: &[Button], icons: bool) -> Vec<Slot> {
+    buttons
+        .iter()
+        .map(|&button| Slot {
+            width: width(button, icons),
+            group: button.group,
+            priority: button.priority,
+        })
+        .collect()
+}
 
 /// One button or picker on the bar, as its owner describes it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -106,6 +239,145 @@ fn place(band: Rect, dpi: u32, slots: &[Slot], shown: &[bool]) -> Vec<Option<Pla
         .collect()
 }
 
+#[cfg(windows)]
+pub use paint::{Paint, draw};
+
+#[cfg(windows)]
+mod paint {
+    use windows::Win32::Graphics::Gdi::HDC;
+
+    use super::{Button, Laid, Look, Target, glyph, label};
+    use crate::gdi::{self, Font, Selected};
+    use crate::menu::Command;
+    use crate::sheet::draw::{Align, draw_text};
+    use crate::sheet::geom::{Rect, scale};
+    use crate::strip;
+    use crate::theme::{Interaction, Theme};
+
+    /// What a pane's bar is, to draw it: its band, its buttons and where they went, and the pane's
+    /// answers about the selection.
+    pub struct Paint<'a> {
+        pub band: Rect,
+        pub dpi: u32,
+        pub theme: Theme,
+        pub face: &'a str,
+        pub body_px: i32,
+        pub buttons: &'a [Button],
+        pub laid: &'a Laid,
+        pub hover: Option<Target>,
+        pub pressed: Option<Target>,
+        /// The Details pane's toggle, at the bar's far end, and whether the pane is open.
+        pub toggle: Rect,
+        pub details_open: bool,
+        /// Whether a letter toggle (B, I, U, S) is pressed in.
+        pub on: &'a dyn Fn(Command) -> bool,
+        /// A picker's face, and whether it says a setting rather than its placeholder.
+        pub picker: &'a dyn Fn(Command) -> (String, bool),
+    }
+
+    /// The bar: each button at the place `lay_out` gave it, painted by the `crate::strip`
+    /// functions, then `…` and the Details toggle. B, I, U and S show what they do in their own
+    /// style; an icon comes from the system's icon font, and where there is none the button says
+    /// its word.
+    pub fn draw(dc: HDC, bar: &Paint) {
+        let theme = bar.theme;
+        let band = bar.band;
+        if band.h <= 0.0 {
+            return;
+        }
+        {
+            let (left, top, right, bottom) = band.edges();
+            gdi::fill(dc, left, top, right, bottom, theme.backdrop);
+        }
+        let look = |target: Target| strip::Look {
+            theme,
+            dpi: bar.dpi,
+            state: match (bar.pressed == Some(target), bar.hover == Some(target)) {
+                (true, _) => Interaction::Pressed,
+                (false, true) => Interaction::Hover,
+                (false, false) => Interaction::Rest,
+            },
+        };
+        let icons = gdi::icon_face();
+        let icon_px = scale(16.0, bar.dpi).round() as i32;
+        let icon_font = icons.map(|face| Font::new(face, icon_px, false));
+        let label_font = Font::new(bar.face, bar.body_px, false);
+        for (button, place) in bar.buttons.iter().zip(&bar.laid.placed) {
+            let Some(place) = place else { continue };
+            if let Some(rule) = place.separator {
+                strip::separator(dc, rule, theme);
+            }
+            let rect = place.rect;
+            let target = Target::Button(button.command);
+            match button.look {
+                Look::Letter => {
+                    let on = (bar.on)(button.command);
+                    strip::button_ground(dc, rect, look(target), on, false);
+                    let ink = if on { theme.accent } else { theme.text };
+                    let font = Font::styled(
+                        bar.face,
+                        bar.body_px,
+                        button.command == Command::Bold,
+                        button.command == Command::Italic,
+                        button.command == Command::Underline,
+                        button.command == Command::Strike,
+                    );
+                    strip::label(dc, rect, label(button.command), &font, ink);
+                }
+                Look::Picker => {
+                    let (face, set) = (bar.picker)(button.command);
+                    strip::picker(dc, rect, look(target), &face, set);
+                }
+                Look::Icon | Look::Labelled => {
+                    strip::button_ground(dc, rect, look(target), false, false);
+                    let glyph = icon_font.as_ref().zip(glyph(button.command));
+                    let word = label(button.command);
+                    match (glyph, button.look) {
+                        (Some((font, glyph)), Look::Icon) => {
+                            strip::label(dc, rect, &glyph.to_string(), font, theme.text);
+                        }
+                        (Some((font, glyph)), _) => {
+                            let icon_w = scale(28.0, bar.dpi);
+                            let icon = Rect { w: icon_w, ..rect };
+                            strip::label(dc, icon, &glyph.to_string(), font, theme.text);
+                            let (_, top, right, bottom) = rect.edges();
+                            let _font = Selected::font(dc, &label_font);
+                            draw_text(
+                                dc,
+                                word,
+                                (rect.x + icon_w).round() as i32,
+                                top,
+                                right,
+                                bottom,
+                                Align::Left,
+                                theme.text,
+                                0.0,
+                            );
+                        }
+                        (None, _) => strip::label(dc, rect, word, &label_font, theme.text),
+                    }
+                }
+            }
+        }
+        if let Some(more) = bar.laid.more {
+            strip::button_ground(dc, more, look(Target::More), false, false);
+            match &icon_font {
+                Some(font) => strip::label(dc, more, "\u{E712}", font, theme.text),
+                None => strip::label(dc, more, "\u{2026}", &label_font, theme.text),
+            }
+        }
+        // The Details pane's toggle, held in while the pane is open: DockRight, a pane on the
+        // right, or a letter where there is no icon font.
+        let open = bar.details_open;
+        strip::button_ground(dc, bar.toggle, look(Target::Details), open, false);
+        let ink = if open { theme.accent } else { theme.text };
+        match &icon_font {
+            Some(font) => strip::label(dc, bar.toggle, "\u{E90D}", font, ink),
+            None => strip::label(dc, bar.toggle, "D", &label_font, ink),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,6 +465,13 @@ mod tests {
         let more = laid.more.unwrap();
         assert!(laid.on_more(more.x + 1.0, more.y + 1.0));
         assert_eq!(laid.hit(more.x + 1.0, more.y + 1.0), None);
+    }
+
+    #[test]
+    fn without_the_icon_font_an_icon_button_is_as_wide_as_its_label() {
+        let undo = button(Command::Undo, Look::Icon, false, 9);
+        assert_eq!(width(undo, true), space::CONTROL_H);
+        assert!(width(undo, false) > space::CONTROL_H);
     }
 
     #[test]

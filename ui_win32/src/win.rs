@@ -95,6 +95,7 @@ use windows::core::PCWSTR;
 
 use crate::clipboard;
 use crate::code;
+use crate::commandbar::{self, Target};
 use crate::dialog::{self, Answer, Com};
 use crate::gdi::{self, BackBuffer, Brush, Dib, Font};
 use crate::image;
@@ -465,8 +466,8 @@ struct Sheet {
     overlays: grind_sheet::view::Overlays,
     /// The command bar's button under the pointer and the one held down — the text pane's
     /// `hover`/`pressed` pair: a press acts on *release*, so it can be taken back by moving off.
-    bar_hover: Option<bar::Target>,
-    bar_pressed: Option<bar::Target>,
+    bar_hover: Option<Target>,
+    bar_pressed: Option<Target>,
     /// What is selected on a sheet, inspected for the command bar and the Details pane, kept until
     /// the sheet, the selection, the chart or the document changes: an inspection reads cells,
     /// and the pointer repaints often.
@@ -3768,9 +3769,9 @@ fn button_up(hwnd: HWND) {
         let _ = InvalidateRect(Some(hwnd), None, false);
     }
     match pressed {
-        Some(bar::Target::Button(command)) => do_command(hwnd, command),
-        Some(bar::Target::More) => bar_more(hwnd),
-        Some(bar::Target::Details) => toggle_details(hwnd),
+        Some(Target::Button(command)) => do_command(hwnd, command),
+        Some(Target::More) => bar_more(hwnd),
+        Some(Target::Details) => toggle_details(hwnd),
         None => {}
     }
 }
@@ -3795,25 +3796,25 @@ fn inspection(state: &Sheet) -> grind_sheet::inspect::Inspection {
 }
 
 /// The bar's buttons and where each went, room kept at its end for the Details pane's toggle.
-fn bar_laid(state: &Sheet) -> (Vec<bar::Button>, crate::commandbar::Laid) {
+fn bar_laid(state: &Sheet) -> (Vec<commandbar::Button>, commandbar::Laid) {
     let buttons = bar::buttons(&inspection(state));
     let laid = state
         .geom
-        .bar(&bar::slots(&buttons, gdi::icon_face().is_some()));
+        .bar(&commandbar::slots(&buttons, gdi::icon_face().is_some()));
     (buttons, laid)
 }
 
 /// What on the command bar a point is on.
-fn bar_hit(state: &Sheet, x: f64, y: f64) -> Option<bar::Target> {
+fn bar_hit(state: &Sheet, x: f64, y: f64) -> Option<Target> {
     if state.geom.details_toggle_rect().contains(x, y) {
-        return Some(bar::Target::Details);
+        return Some(Target::Details);
     }
     let (buttons, laid) = bar_laid(state);
     if laid.on_more(x, y) {
-        return Some(bar::Target::More);
+        return Some(Target::More);
     }
     laid.hit(x, y)
-        .map(|index| bar::Target::Button(buttons[index].command))
+        .map(|index| Target::Button(buttons[index].command))
 }
 
 /// `…`: the buttons the window is too narrow for, then the formatting the bar leaves out, as a

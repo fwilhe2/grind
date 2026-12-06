@@ -9,40 +9,8 @@
 
 use grind_sheet::inspect::{Inspection, Subject, Verb};
 
-use crate::commandbar::Slot;
+use crate::commandbar::{Button, Look, button};
 use crate::menu::Command;
-use crate::theme::space;
-
-/// How a command is drawn on the bar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Look {
-    /// An icon alone, from the system's icon font, or its label where there is none.
-    Icon,
-    /// A square toggle showing a letter in its own style: B, I, U.
-    Letter,
-    /// The number-format picker, whose face says what the cell is formatted as.
-    Picker,
-    /// An icon, if the icon font has one, beside a label.
-    Labelled,
-}
-
-/// One button on the bar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Button {
-    pub command: Command,
-    pub look: Look,
-    pub group: bool,
-    pub priority: u8,
-}
-
-/// What the pointer is over or holding down on the bar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Target {
-    Button(Command),
-    More,
-    /// The Details pane's toggle at the bar's far end.
-    Details,
-}
 
 /// The leading part, there whatever is selected.
 const FIXED: [Button; 8] = [
@@ -55,15 +23,6 @@ const FIXED: [Button; 8] = [
     button(Command::Underline, Look::Letter, false, 7),
     button(Command::NumberFormat, Look::Picker, true, 6),
 ];
-
-const fn button(command: Command, look: Look, group: bool, priority: u8) -> Button {
-    Button {
-        command,
-        look,
-        group,
-        priority,
-    }
-}
 
 /// How many verbs for the selection the bar shows at most; the rest are in the menus.
 const CONTEXTUAL: usize = 5;
@@ -177,88 +136,6 @@ pub fn command(verb: Verb) -> Option<Command> {
     })
 }
 
-/// What a button says, short as a bar's labels are; the menus keep the long names.
-pub fn label(command: Command) -> &'static str {
-    match command {
-        Command::Undo => "Undo",
-        Command::Cut => "Cut",
-        Command::Copy => "Copy",
-        Command::Paste => "Paste",
-        Command::Bold => "B",
-        Command::Italic => "I",
-        Command::Underline => "U",
-        Command::SortAscending => "Sort A–Z",
-        Command::SortDescending => "Sort Z–A",
-        Command::ToggleFilter => "Filter",
-        Command::InsertChart => "Chart",
-        Command::MergeCells => "Merge",
-        Command::UnmergeCells => "Unmerge",
-        Command::FormulaToValue => "To Values",
-        Command::InsertCols | Command::InsertRows => "Insert",
-        Command::DeleteCols | Command::DeleteRows | Command::DeleteChart => "Delete",
-        Command::HideColumns | Command::HideRows => "Hide",
-        Command::ColumnWidth => "Width…",
-        Command::RowHeight => "Height…",
-        Command::ChartToBar => "Bar",
-        Command::ChartToLine => "Line",
-        Command::ChartToPie => "Pie",
-        Command::ChartToArea => "Area",
-        Command::RestyleChart => "Edit…",
-        _ => "",
-    }
-}
-
-/// The command's glyph in Segoe Fluent Icons, which keeps Segoe MDL2 Assets' code points.
-pub fn glyph(command: Command) -> Option<char> {
-    Some(match command {
-        Command::Undo => '\u{E7A7}',
-        Command::Cut => '\u{E8C6}',
-        Command::Copy => '\u{E8C8}',
-        Command::Paste => '\u{E77F}',
-        Command::SortAscending | Command::SortDescending => '\u{E8CB}',
-        Command::ToggleFilter => '\u{E71C}',
-        Command::InsertCols | Command::InsertRows => '\u{E710}',
-        Command::DeleteCols | Command::DeleteRows | Command::DeleteChart => '\u{E74D}',
-        Command::RestyleChart => '\u{E70F}',
-        _ => return None,
-    })
-}
-
-/// The width a button takes at 100%, with or without the icon font.
-///
-/// ponytail: a label's width is estimated at seven pixels a character, not measured; measuring it
-/// in the bar's font is the upgrade once a label is seen to crowd.
-pub fn width(button: Button, icons: bool) -> f64 {
-    let square = space::CONTROL_H;
-    let text = |label: &str| 7.0 * label.chars().count() as f64 + 20.0;
-    match button.look {
-        Look::Letter => square,
-        Look::Picker => crate::sheet::geom::NUMBER_W,
-        Look::Icon if icons && glyph(button.command).is_some() => square,
-        Look::Icon => text(label(button.command)),
-        Look::Labelled => {
-            let icon = if icons && glyph(button.command).is_some() {
-                20.0
-            } else {
-                0.0
-            };
-            text(label(button.command)) + icon
-        }
-    }
-}
-
-/// The bar's slots, for [`crate::commandbar::lay_out`].
-pub fn slots(buttons: &[Button], icons: bool) -> Vec<Slot> {
-    buttons
-        .iter()
-        .map(|&button| Slot {
-            width: width(button, icons),
-            group: button.group,
-            priority: button.priority,
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -363,16 +240,12 @@ mod tests {
                 Verb::EditChart,
             ] {
                 if on_bar(subject, verb) {
-                    assert!(!label(command(verb).unwrap()).is_empty(), "{verb:?}");
+                    assert!(
+                        !crate::commandbar::label(command(verb).unwrap()).is_empty(),
+                        "{verb:?}"
+                    );
                 }
             }
         }
-    }
-
-    #[test]
-    fn without_the_icon_font_an_icon_button_is_as_wide_as_its_label() {
-        let undo = FIXED[0];
-        assert_eq!(width(undo, true), space::CONTROL_H);
-        assert!(width(undo, false) > space::CONTROL_H);
     }
 }
