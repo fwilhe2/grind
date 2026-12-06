@@ -1008,7 +1008,10 @@ cell alone.
 documents a row so marked comes back at whatever its content needs, taller or shorter than
 stored. A row without the flag keeps its height. The stored height is a measurement the content
 may outgrow (`Sheet::row_measured`); a column's `style:use-optimal-column-width` is not
-re-measured.
+re-measured. Since the oracle re-measures such a row in its own face, a grid re-measures it in
+its own: never shorter than the grid's row for one line of its face
+(`grind_sheet::autoheight::heights`). LibreOffice's one line of 10 pt Liberation Sans is
+0.452 cm, which left a larger grid face crowding the row's top.
 
 **A merge grows its row when it spans only one** — `MEASURED` 2026-10-26 (LibreOffice 26.8.1.1,
 an `.xlsx` with 22pt bold text in `A1`, converted to `.fods`): merged over `A1:C1`, unmerged, and

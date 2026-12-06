@@ -1961,6 +1961,7 @@ mod imp {
                 self.auto_heights(),
                 self.track_lengths(true),
                 &measured,
+                m.row_height,
             );
             // Last, so a filtered or manually hidden row is hidden whatever height it was
             // given: zero, which `Sizes` keeps as a track that displaces nothing.

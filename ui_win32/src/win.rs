@@ -699,7 +699,8 @@ impl Sheet {
                 row_h,
                 &metrics,
             );
-            if !grown.is_empty() {
+            let measured = self.app.measured_rows(self.sheet).unwrap_or_default();
+            if !grown.is_empty() || !measured.is_empty() {
                 // The document's own heights, and its hidden rows, go on after — `Sizes::new`
                 // keeps the last entry given for a row, so they win, but for one that only
                 // measures its content, which keeps the taller.
@@ -713,8 +714,7 @@ impl Sheet {
                         ))
                     })
                     .collect();
-                let measured = self.app.measured_rows(self.sheet).unwrap_or_default();
-                let mut sizes = grind_sheet::autoheight::heights(grown, sized, &measured);
+                let mut sizes = grind_sheet::autoheight::heights(grown, sized, &measured, row_h);
                 sizes.extend(hidden_rows.iter().map(|row| (*row, 0.0)));
                 self.geom.rows = Sizes::new(row_h, MAX_ROWS, sizes).snapped();
             }

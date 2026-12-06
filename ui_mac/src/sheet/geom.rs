@@ -127,14 +127,14 @@ impl Grid {
 
     /// The grid as [`Grid::of`] reads it, every unsized row grown to hold what wraps or is set
     /// larger, measured in `metrics` by `grind_core::layout::wrap`, the breaker that draws the
-    /// wrapped lines. A row is only grown, never below [`ROW_H`]; a sized row keeps its size and a
-    /// hidden one stays hidden.
+    /// wrapped lines. A row is only grown, never below [`ROW_H`]; a sized row keeps its size, but
+    /// for one whose size only measures its content, and a hidden one stays hidden.
     pub fn measured(app: &App, sheet: usize, metrics: &dyn Metrics) -> Grid {
         let mut grid = Grid::of(app, sheet);
         let grown = auto_heights(app, sheet, &grid, metrics);
-        if !grown.is_empty() {
+        let measured = app.measured_rows(sheet).unwrap_or_default();
+        if !grown.is_empty() || !measured.is_empty() {
             let heights = app.row_heights(sheet).unwrap_or_default();
-            let measured = app.measured_rows(sheet).unwrap_or_default();
             // The document's own heights, and its hidden rows, go on after — `Sizes::new` keeps
             // the last entry given for a row, so they win, but for one that only measures its
             // content, which keeps the taller.
@@ -144,7 +144,7 @@ impl Grid {
                     Some((*row, grind_core::style::length_mm(length)? * PT_PER_MM))
                 })
                 .collect();
-            let mut sizes = grind_sheet::autoheight::heights(grown, sized, &measured);
+            let mut sizes = grind_sheet::autoheight::heights(grown, sized, &measured, ROW_H);
             let mut hidden = app.manually_hidden_rows(sheet).unwrap_or_default();
             hidden.extend(app.hidden_rows(sheet).unwrap_or_default());
             sizes.extend(hidden.into_iter().map(|row| (row, 0.0)));

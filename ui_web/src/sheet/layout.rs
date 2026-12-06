@@ -131,16 +131,15 @@ impl Tracks {
         }
     }
 
-    /// With `grown`'s heights under any the document gave, and over a `measured` one they
-    /// outgrow (`grind_sheet::Sheet::row_measured`).
+    /// With `grown`'s heights under any the document gave, and over a `measured` one
+    /// (`grind_sheet::autoheight::heights`).
     pub fn grown(mut self, grown: &[(u32, f64)], measured: &BTreeSet<u32>) -> Self {
-        for (at, px) in grown {
-            let px = &px.ceil();
-            let size = self.sized.entry(*at).or_insert(*px);
-            if measured.contains(at) {
-                *size = size.max(*px);
-            }
-        }
+        let grown = grown.iter().map(|(at, px)| (*at, px.ceil())).collect();
+        let sized = self.sized.drain().collect();
+        // Later entries for a row replace earlier ones, as `heights` means them to.
+        self.sized = grind_sheet::autoheight::heights(grown, sized, measured, self.default)
+            .into_iter()
+            .collect();
         self
     }
 

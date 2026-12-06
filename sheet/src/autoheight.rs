@@ -83,19 +83,24 @@ pub fn grown_rows(
 
 /// The heights a grid gives its rows, in its own unit, for a `Sizes` that keeps the last entry
 /// per row: what [`grown_rows`] measured, then the document's own `sized` heights — each final,
-/// except a row in `measured` ([`crate::Sheet::row_measured`]), which keeps whichever is taller.
+/// except a row in `measured` ([`crate::Sheet::row_measured`]). That one was measured by another
+/// program in its own face, so it is the tallest of that, what it grows to, and `row_h`, the
+/// grid's own row for a line of its face.
 #[must_use]
 pub fn heights(
     grown: Vec<(u32, f64)>,
     sized: Vec<(u32, f64)>,
     measured: &std::collections::BTreeSet<u32>,
+    row_h: f64,
 ) -> Vec<(u32, f64)> {
     let tallest: std::collections::HashMap<u32, f64> = grown.iter().copied().collect();
     let mut out = grown;
     out.extend(sized.into_iter().map(|(row, height)| {
-        match (measured.contains(&row), tallest.get(&row)) {
-            (true, Some(grown)) => (row, height.max(*grown)),
-            _ => (row, height),
+        if measured.contains(&row) {
+            let grown = tallest.get(&row).copied().unwrap_or(0.0);
+            (row, height.max(grown).max(row_h))
+        } else {
+            (row, height)
         }
     }));
     out
@@ -139,9 +144,20 @@ mod tests {
             vec![(0, 40.0), (1, 40.0), (2, 10.0)],
             vec![(0, 20.0), (1, 20.0), (2, 30.0)],
             &measured,
+            5.0,
         );
         let last = |row: u32| out.iter().rev().find(|(r, _)| *r == row).unwrap().1;
         assert_eq!((last(0), last(1), last(2)), (20.0, 40.0, 30.0));
+    }
+
+    /// LibreOffice measures a row for its own face: 0.452 cm for one line of 10 pt Liberation
+    /// Sans. A grid whose face needs more keeps its own one-line row there, or the text crowds
+    /// the row's top; a chosen height still clips.
+    #[test]
+    fn a_measured_row_is_at_least_the_grids_own_row() {
+        let measured = std::collections::BTreeSet::from([0]);
+        let out = heights(Vec::new(), vec![(0, 17.0), (1, 17.0)], &measured, 25.0);
+        assert_eq!(out, [(0, 25.0), (1, 17.0)]);
     }
 
     /// A line break grows a row with no style at all, as LibreOffice grows it.
