@@ -574,12 +574,16 @@ impl TextPane {
         state.selection().unwrap_or((state.caret, state.caret))
     }
 
-    /// Insert ▸ Link… — the address already there offered, then `App::link_here`; emptied over a
-    /// link, it unlinks.
+    /// Insert ▸ Link… — the address already there offered, then `App::link_here`. Remove Link
+    /// unlinks: an alert's empty answer is a cancel.
     fn link(&self, mtm: MainThreadMarker) {
         let (from, to) = self.span();
-        let span = self.app.link_span(from, to).ok().flatten();
-        let href = span.and_then(|(from, to)| self.app.link(from, to).ok().flatten());
+        let href = self
+            .app
+            .link_span(from, to)
+            .ok()
+            .flatten()
+            .and_then(|(from, to)| self.app.link(from, to).ok().flatten());
         let Some(answer) = prompt::ask(
             mtm,
             "Link",
@@ -589,19 +593,9 @@ impl TextPane {
         ) else {
             return;
         };
-        let answer = answer.trim();
-        let done = match (answer.is_empty(), span) {
-            (true, Some((from, to))) if href.is_some() => {
-                self.app.set_link(from, to, None).map(|_| ())
-            }
-            (true, _) => return,
-            (false, _) => self
-                .app
-                .link_here(from, to, answer)
-                .map(|end| self.go_to(end)),
-        };
-        if let Err(error) = done {
-            prompt::tell(mtm, "That could not be done.", &error.to_string());
+        match self.app.link_here(from, to, &answer) {
+            Ok(end) => self.go_to(end),
+            Err(error) => prompt::tell(mtm, "That could not be done.", &error.to_string()),
         }
     }
 
