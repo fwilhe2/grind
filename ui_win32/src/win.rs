@@ -115,7 +115,7 @@ use crate::sheet::state::{self, Outcome, Seed};
 use crate::sheet::status;
 use crate::surrogate;
 use crate::text;
-use crate::text::geom::{Page, StripHit};
+use crate::text::geom::Page;
 use crate::theme::{self, Mode, Theme};
 use crate::welcome;
 use grind_core::DocumentKind;
@@ -949,13 +949,16 @@ struct Text {
     /// The word [`text_find`] last asked for, which F3 and Shift+F3 step through and Replace
     /// offers back.
     needle: String,
-    /// Which format-strip control is held down, and therefore the one a release over it will
+    /// What on the command bar is held down, and therefore what a release over it will
     /// activate. See `text_button_down`.
-    pressed: Option<text::geom::StripHit>,
-    /// Which format-strip control the pointer is over. A row of drawn buttons with no hover
-    /// feedback is what most gives a custom-painted window away; repainting only when this changes
-    /// keeps a mouse move to one comparison.
-    hover: Option<text::geom::StripHit>,
+    pressed: Option<Target>,
+    /// What on the command bar the pointer is over, repainted only when it changes.
+    hover: Option<Target>,
+    /// What is selected, inspected for the command bar and the Details pane, kept until the
+    /// selection or the document changes.
+    inspected: std::cell::RefCell<Option<(TextKey, grind_text::inspect::Inspection)>>,
+    /// Whether the Details pane is open, as on the grid.
+    details: bool,
     /// Spelling (`doc/spelling.md`): the session's choice in Tools ▸ Spelling Language…, what it
     /// came to for this document, and the dictionary Ignore All adds to. `checked` is `None`
     /// when nothing is checked, which is also when nothing is underlined.
@@ -1074,6 +1077,11 @@ impl Text {
             },
             strip_h: scale(text::geom::STRIP_H, dpi),
             status_h: scale(text::geom::STATUS_H, dpi),
+            pane_w: if self.details {
+                scale(draw::PANE_W, dpi).min(width * 0.4).round()
+            } else {
+                0.0
+            },
             dpi,
             scroll: self.page.scroll,
         };
@@ -1392,6 +1400,8 @@ fn text_pane(app: grind_text::App, path: Option<PathBuf>, theme: Theme) -> Text 
         needle: String::new(),
         hover: None,
         pressed: None,
+        inspected: std::cell::RefCell::new(None),
+        details: false,
         // Remembered for every text document, as the grid's is for every spreadsheet.
         spelling: grind_spell::preference::load(DocumentKind::Text),
         checked: None,
@@ -1786,7 +1796,7 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
         WM_SYSKEYDOWN
             if wparam.0 == usize::from(b'P')
                 && mods().shift
-                && with_sheet(hwnd, |_| ()).is_some() =>
+                && (with_sheet(hwnd, |_| ()).is_some() || is_text(hwnd)) =>
         {
             do_command(hwnd, Command::DetailsPane);
             LRESULT(0)
@@ -2252,7 +2262,9 @@ fn build_menu(hwnd: HWND) {
         let Ok(bar) = CreateMenu() else { return };
         let mut titles = Vec::new();
         let mut popups = Vec::new();
-        let details_on = with_sheet(hwnd, |state| state.details).unwrap_or(false);
+        let details_on = with_sheet(hwnd, |state| state.details)
+            .or_else(|| with_text(hwnd, |text| text.details))
+            .unwrap_or(false);
         let checked = |command: Command| match command {
             // The overlays and the readings are this bar's checkable items, each read once above.
             Command::ToggleRoles => Some(roles_on),
@@ -3595,7 +3607,7 @@ fn double_click(hwnd: HWND, lparam: LPARAM) {
     // clicked twice stepped once, and on the text pane the second press selected a word in the
     // document. Treated as a press, and the release activates it.
     if is_text(hwnd) {
-        let on_strip = with_text(hwnd, |text| text.page.strip_hit(x, y).is_some());
+        let on_strip = with_text(hwnd, |text| text_bar_hit(text, x, y).is_some());
         match on_strip {
             Some(true) => text_button_down(hwnd, lparam),
             _ => text_double_click(hwnd, lparam),
@@ -3670,15 +3682,11 @@ fn button_up(hwnd: HWND) {
         unsafe {
             let _ = ReleaseCapture();
         }
-        if let Some(hit) = pressed {
-            match hit {
-                StripHit::Toggle(which) => text_emphasise(hwnd, STRIP_BUTTONS[which]),
-                StripHit::Family => text_pick_family(hwnd),
-                StripHit::Size => text_pick_size(hwnd),
-                StripHit::Color => text_pick_color(hwnd, false),
-                StripHit::Highlight => text_pick_color(hwnd, true),
-                StripHit::Clear => text_format(hwnd, grind_text::format::Change::Clear),
-            }
+        match pressed {
+            Some(Target::Button(command)) => do_command(hwnd, command),
+            Some(Target::More) => bar_more(hwnd),
+            Some(Target::Details) => toggle_details(hwnd),
+            None => {}
         }
         // SAFETY: no borrow held.
         unsafe {
@@ -3817,19 +3825,79 @@ fn bar_hit(state: &Sheet, x: f64, y: f64) -> Option<Target> {
         .map(|index| Target::Button(buttons[index].command))
 }
 
+/// What a text pane's command bar is keyed on: the document's revision and the selection.
+type TextKey = (u64, Caret, Caret);
+
+/// What is selected in the text pane now, inspected (`grind_text::inspect`).
+fn text_inspection(text: &Text) -> grind_text::inspect::Inspection {
+    let (from, to) = if text.has_selection() {
+        text.range()
+    } else {
+        (text.editor.caret, text.editor.caret)
+    };
+    let key = (text.app.revision(), from, to);
+    if let Some((held, seen)) = &*text.inspected.borrow()
+        && *held == key
+    {
+        return seen.clone();
+    }
+    let Ok(seen) = grind_text::inspect::at(&text.app, from, to) else {
+        return grind_text::inspect::Inspection {
+            subject: grind_text::inspect::Subject::Caret,
+            facts: Vec::new(),
+            properties: Vec::new(),
+            verbs: Vec::new(),
+        };
+    };
+    text.inspected.replace(Some((key, seen.clone())));
+    seen
+}
+
+/// The text pane's bar buttons and where each went.
+fn text_bar_laid(text: &Text) -> (Vec<commandbar::Button>, commandbar::Laid) {
+    let buttons = text::bar::buttons(&text_inspection(text));
+    let laid = text
+        .page
+        .bar(&commandbar::slots(&buttons, gdi::icon_face().is_some()));
+    (buttons, laid)
+}
+
+/// What on the text pane's command bar a point is on.
+fn text_bar_hit(text: &Text, x: f64, y: f64) -> Option<Target> {
+    if text.page.details_toggle_rect().contains(x, y) {
+        return Some(Target::Details);
+    }
+    let (buttons, laid) = text_bar_laid(text);
+    if laid.on_more(x, y) {
+        return Some(Target::More);
+    }
+    laid.hit(x, y)
+        .map(|index| Target::Button(buttons[index].command))
+}
+
 /// `…`: the buttons the window is too narrow for, then the formatting the bar leaves out, as a
-/// menu under it — WinUI's overflow.
+/// menu under it — WinUI's overflow. Either pane's.
 fn bar_more(hwnd: HWND) {
-    let Some((hidden, at)) = with_sheet(hwnd, |state| {
-        let (buttons, laid) = bar_laid(state);
+    let overflow = |buttons: Vec<commandbar::Button>, laid: commandbar::Laid| {
         let hidden: Vec<Command> = laid
             .overflow()
             .into_iter()
             .map(|index| buttons[index].command)
             .collect();
         laid.more.map(|more| (hidden, (more.x, more.y + more.h)))
-    })
-    .flatten() else {
+    };
+    let found = if is_text(hwnd) {
+        with_text(hwnd, |text| {
+            let (buttons, laid) = text_bar_laid(text);
+            overflow(buttons, laid).map(|found| (found, text::bar::SECONDARY.as_slice()))
+        })
+    } else {
+        with_sheet(hwnd, |state| {
+            let (buttons, laid) = bar_laid(state);
+            overflow(buttons, laid).map(|found| (found, bar::SECONDARY.as_slice()))
+        })
+    };
+    let Some(((hidden, at), secondary)) = found.flatten() else {
         return;
     };
     let mut point = POINT {
@@ -3843,7 +3911,7 @@ fn bar_more(hwnd: HWND) {
         let Ok(popup) = CreatePopupMenu() else {
             return;
         };
-        let groups = [hidden.as_slice(), bar::SECONDARY.as_slice()];
+        let groups = [hidden.as_slice(), secondary];
         for (index, group) in groups.into_iter().filter(|g| !g.is_empty()).enumerate() {
             if index > 0 {
                 let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
@@ -7023,6 +7091,7 @@ fn sheet_unhide(hwnd: HWND) {
 /// View ▸ Details Pane: open or close it, the cells giving it room.
 fn toggle_details(hwnd: HWND) {
     with_sheet(hwnd, |state| state.details = !state.details);
+    with_text(hwnd, |text| text.details = !text.details);
     refresh(hwnd);
 }
 
@@ -8060,7 +8129,7 @@ fn text_button_down(hwnd: HWND, lparam: LPARAM) {
         text_spelling_language(hwnd);
         return;
     }
-    let hit = with_text(hwnd, |text| text.page.strip_hit(x, y)).flatten();
+    let hit = with_text(hwnd, |text| text_bar_hit(text, x, y)).flatten();
     if let Some(hit) = hit {
         // **Pressed here, done on release**, as every button on this platform does: a press can be
         // taken back by dragging off the control, so a mis-aimed click is not a formatting edit.
@@ -8105,7 +8174,7 @@ fn text_mouse_move(hwnd: HWND, x: f64, y: f64) {
         // The strip's hover, repainted only when it *changes*. `WM_MOUSELEAVE` is not needed:
         // the pointer cannot leave the window from inside the strip without passing the rest
         // of it, and any point off a control clears the hover.
-        let hover = text.page.strip_hit(x, y);
+        let hover = text_bar_hit(text, x, y);
         let hovered = hover != text.hover;
         text.hover = hover;
         if !text.dragging {
@@ -8220,6 +8289,7 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::GrammarStyle => text_set_grammar(hwnd, |g| g.style = !g.style),
         Command::Print => text_print(hwnd),
         Command::ShowSource => show_source(hwnd),
+        Command::DetailsPane => toggle_details(hwnd),
         Command::CheckDocument => check_document(hwnd),
         Command::ToggleNames => text_toggle_names(hwnd),
         Command::UserGuide => open_user_guide(hwnd),
@@ -8284,7 +8354,6 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::SheetHide
         | Command::SheetShow
         | Command::Freeze
-        | Command::DetailsPane
         | Command::SheetNext
         | Command::SheetPrevious
         | Command::FunctionList
@@ -8501,9 +8570,7 @@ fn text_outline(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Which emphasis each of the strip's five toggles is, left to right —
-/// [`text::geom::Page::strip_buttons`]'s order and this array's are the one place that ordering is
-/// written down.
+/// The emphases [`text::draw::Frame::format`] reports, in its order.
 const STRIP_BUTTONS: [markdown::Emphasis; 5] = [
     markdown::Emphasis::Bold,
     markdown::Emphasis::Italic,
@@ -8525,7 +8592,7 @@ fn text_style_here(text: &Text) -> grind_text::CharStyle {
     )
 }
 
-/// Which of the strip's five toggles should be drawn pressed in, for [`text::draw::paint`].
+/// Which of the five emphases the bar draws pressed in, for [`text::draw::paint`].
 fn format_state(text: &Text) -> [bool; 5] {
     let style = text_style_here(text);
     STRIP_BUTTONS.map(|emphasis| grind_text::format::has(&style, emphasis))
@@ -9327,6 +9394,12 @@ fn draw_text_frame(dc: HDC, state: &Text, system_caret: bool) {
         );
     }
     let style = text_style_here(state);
+    let (buttons, laid) = text_bar_laid(state);
+    let details = if state.details {
+        text::details::rows(&text_inspection(state))
+    } else {
+        Vec::new()
+    };
     text::draw::paint(
         dc,
         &text::draw::Frame {
@@ -9346,8 +9419,10 @@ fn draw_text_frame(dc: HDC, state: &Text, system_caret: bool) {
             format: format_state(state),
             family: style.font_family.as_deref(),
             size: style.font_size.as_deref(),
-            color: style.color.as_deref(),
-            highlight: style.background.as_deref(),
+            buttons: &buttons,
+            laid: &laid,
+            details: &details,
+            details_open: state.details,
             names: &names,
             misspelt: &misspelt,
             flagged: &flagged,

@@ -459,6 +459,8 @@ Select text and use the toolbar or the keys:
 
 The toolbar also has strikethrough, code, the font and the size, the text colour and the highlight colour, and **Clear**, which removes direct formatting. A button that looks pressed tells you the selection already has that format.
 
+On Windows a **command bar** holds undo, the clipboard, bold, italic, underline, the font and the size; at the insertion point it adds **Table**, **Picture** and **Bookmark…**, and over a picture **Describe…**. The rest of the formatting is behind **…** at its end. The **Details pane** (**View ▸ Details Pane** or **Alt+Shift+P**) says what is selected: the kind of paragraph, how many words and characters, the table cell or link it is in, and which emphases are on, off or on some of the text only.
+
 **Formatting as you type.** You can type formatting the way many people do in plain text. When you type `**bold**`, the asterisks disappear and the word is bold. The same works for:
 
 | **You type** | **You get** |

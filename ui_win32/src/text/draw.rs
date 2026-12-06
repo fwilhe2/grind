@@ -26,7 +26,9 @@ mod windows_impl {
     use crate::sheet::geom::{Rect, scale};
     use crate::theme::Theme;
 
-    use super::super::geom::{Page, StripHit};
+    use super::super::geom::Page;
+    use crate::commandbar::{Button, Laid, Target};
+    use crate::menu::Command;
 
     use super::WASH;
 
@@ -60,26 +62,22 @@ mod windows_impl {
         pub font_px: i32,
         pub body_px: i32,
         pub face: &'a str,
-        /// Which strip control the pointer is over — this pane's hover feedback, presentation
-        /// state. A control with no fill of its own is invisible until pointed at, which lets nine
-        /// sit in a row without a wall of boxes; without hover the row is dead under the pointer.
-        pub hover: Option<StripHit>,
-        /// Which one is held down, if any — drawn a step quieter than a hover, and the reason
-        /// this strip acts on *release*: a press you can take back has to look pressed first.
-        pub pressed: Option<StripHit>,
-        /// Which of the strip's toggles apply to the selection, or to the style the next character
-        /// typed would carry when there is none — Bold, Italic, Underline, Strike, Code,
-        /// [`super::super::geom::Page::strip_buttons`]' order. Presentation state.
+        /// What the pointer is over on the command bar, and what is held down on it.
+        pub hover: Option<Target>,
+        pub pressed: Option<Target>,
+        /// The command bar's buttons for what is selected (`text/bar.rs`), and where each went.
+        pub buttons: &'a [Button],
+        pub laid: &'a Laid,
+        /// Which emphases apply to the selection, or to what the next character typed would
+        /// carry — Bold, Italic, Underline, Strike, Code. Presentation state.
         pub format: [bool; 5],
-        /// The family and size the strip's two pickers show, already resolved to what
-        /// `text_style_here` says the selection or the next keystroke agrees on — `None` draws
-        /// *Font*/*Size*, the same "nothing set" the two drop-downs mean in `grind-text-gtk`.
+        /// What the font's two pickers show, already resolved to what the selection or the next
+        /// keystroke agrees on — `None` draws *Font*/*Size*.
         pub family: Option<&'a str>,
         pub size: Option<&'a str>,
-        /// The two swatches' own fill, `#rrggbb` verbatim — `None` draws the swatch hollow, which
-        /// is what *Automatic* looks like.
-        pub color: Option<&'a str>,
-        pub highlight: Option<&'a str>,
+        /// The Details pane's rows (`text/details.rs`), empty when it is closed.
+        pub details: &'a [crate::details::Row],
+        pub details_open: bool,
         /// Each bookmark in view, with `View ▸ Names` on: a tick where it anchors, and its
         /// name drawn from `x` past the end of its line (`doc/view-modes.md` §3.6).
         pub names: &'a [(Rect, f64, String)],
@@ -277,108 +275,52 @@ mod windows_impl {
         draw_strip(dc, page, theme, frame);
     }
 
-    /// The format strip: five toggles, pressed when [`Frame::format`] says so, the Family and Size
-    /// pickers, the two colour swatches, and *Clear*. Its admission test — a property of the
-    /// selection — is exactly `App::char_style`, so this is the drawn half of what
-    /// `text_emphasise` and `text_format` read and write.
+    /// The command bar, painted as every pane's is: the letters pressed by [`Frame::format`], the
+    /// pickers showing the font. Then the Details pane, when it is open.
     fn draw_strip(dc: HDC, page: &Page, theme: Theme, frame: &Frame) {
-        use crate::strip;
-        use crate::theme::Interaction;
-
-        const LABELS: [&str; 5] = ["B", "I", "U", "S", "M"];
-        let strip = page.strip();
-        let (left, top, right, bottom) = strip.edges();
-        gdi::fill(dc, left, top, right, bottom, theme.backdrop);
-
-        let state = |hit: StripHit| match (frame.pressed == Some(hit), frame.hover == Some(hit)) {
-            (true, _) => Interaction::Pressed,
-            (false, true) => Interaction::Hover,
-            (false, false) => Interaction::Rest,
+        let on = |command: Command| match command {
+            Command::Bold => frame.format[0],
+            Command::Italic => frame.format[1],
+            Command::Underline => frame.format[2],
+            Command::Strike => frame.format[3],
+            _ => false,
         };
-        let look = |hit: StripHit| strip::Look {
-            theme,
-            dpi: page.dpi,
-            state: state(hit),
+        let picker = |command: Command| match command {
+            Command::PickSize => frame
+                .size
+                .map_or(("Size".to_owned(), false), |size| (size.to_owned(), true)),
+            _ => frame.family.map_or(("Font".to_owned(), false), |family| {
+                (family.to_owned(), true)
+            }),
         };
-        // One control's ground — `strip::button_ground`, shared with the grid's strip so the two
-        // panes' controls are one kind of thing.
-        let button = |rect: Rect, hit: StripHit, checked: bool, filled: bool| {
-            strip::button_ground(dc, rect, look(hit), checked, filled);
-        };
-
-        // The five emphasis toggles. A pressed-in toggle is drawn in the accent's own ink as well
-        // as on its own ground — Fluent's `ToggleButton` does both, and one without the other is
-        // either a button that looks selected and says nothing, or ink with nothing under it.
-        let toggles = page.strip_buttons();
-        for (index, rect) in toggles.iter().enumerate() {
-            let hit = StripHit::Toggle(index);
-            let on = frame.format[index];
-            button(*rect, hit, on, false);
-            let (l, t, r, b) = rect.edges();
-            let ink = if on { theme.accent } else { theme.text };
-            // Bold's own label is bold, Italic's italic, and so on: the control shows what it
-            // does rather than naming it, which is the one place a letter can carry its own icon.
-            let font = Font::styled(
+        crate::commandbar::draw(
+            dc,
+            &crate::commandbar::Paint {
+                band: page.strip(),
+                dpi: page.dpi,
+                theme,
+                face: frame.face,
+                body_px: frame.body_px,
+                buttons: frame.buttons,
+                laid: frame.laid,
+                hover: frame.hover,
+                pressed: frame.pressed,
+                toggle: page.details_toggle_rect(),
+                details_open: frame.details_open,
+                on: &on,
+                picker: &picker,
+            },
+        );
+        if frame.details_open {
+            crate::details::draw(
+                dc,
+                page.pane_rect(),
+                page.dpi,
+                theme,
                 frame.face,
                 frame.body_px,
-                index == 0,
-                index == 1,
-                index == 2,
-                index == 3,
+                frame.details,
             );
-            let _font = Selected::font(dc, &font);
-            draw_text(dc, LABELS[index], l, t, r, b, Align::Center, ink, 0.0);
-        }
-
-        let picker = |rect: Rect, hit: StripHit, label: &str, set: bool| {
-            strip::picker(dc, rect, look(hit), label, set);
-        };
-        picker(
-            page.strip_family(),
-            StripHit::Family,
-            frame.family.unwrap_or("Font"),
-            frame.family.is_some(),
-        );
-        picker(
-            page.strip_size(),
-            StripHit::Size,
-            frame.size.unwrap_or("Size"),
-            frame.size.is_some(),
-        );
-
-        let color = page.strip_color();
-        button(color, StripHit::Color, false, false);
-        strip::swatch(
-            dc,
-            color,
-            theme,
-            frame.color,
-            false,
-            frame.body_px,
-            frame.face,
-        );
-        let highlight = page.strip_highlight();
-        button(highlight, StripHit::Highlight, false, false);
-        strip::swatch(
-            dc,
-            highlight,
-            theme,
-            frame.highlight,
-            true,
-            frame.body_px,
-            frame.face,
-        );
-
-        let clear = page.strip_clear();
-        button(clear, StripHit::Clear, false, true);
-        let (cl, ct, cr, cb) = clear.edges();
-        draw_text(dc, "Clear", cl, ct, cr, cb, Align::Center, theme.text, 0.0);
-
-        // The separators between the three groups. Fluent's `AppBarSeparator`: half a control
-        // tall, one pixel wide, in the middle of the gap — which says "a different kind of thing
-        // follows" without putting a border round anything.
-        for next in [page.strip_family(), color, clear] {
-            strip::separator(dc, page.strip_separator(next), theme);
         }
     }
 }

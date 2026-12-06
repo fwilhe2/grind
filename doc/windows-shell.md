@@ -234,7 +234,7 @@ navigation and mnemonics with no code here. So the four surfaces map across as:
 | `doc/sheet-shell.md` | here |
 |---|---|
 | Header bar, fixed at five slots | the title bar, and nothing of ours in it |
-| Format bar — "reads and writes a property of the selection" | the grid's **command bar** (below); the text pane's drawn format strip, same admission test |
+| Format bar — "reads and writes a property of the selection" | the **command bar** (below), the grid's and the text pane's |
 | Context menus | context menus, on the cells, the headers and the text |
 | Ctrl+K palette — the one allowed to grow | **the menu bar** |
 
@@ -283,6 +283,15 @@ size, filled cells, sum and average, formulas, merged — and *Formatting*, each
 *Some cells*; for a chart, its kind. The cells give up its width (`GridGeom::pane_w`), and a click
 in it is chrome. The window's own vertical scroll bar stays at the window's edge, right of the pane
 rather than beside the cells.
+
+**The text pane** has both, from `grind_text::inspect` by way of `text/bar.rs` and
+`text/details.rs`. The bar's fixed part is Undo, Cut, Copy, Paste, B, I, U, the font and the size;
+after it the inspection's verbs that have a menu command — Table, Picture and Bookmark… at a caret,
+Describe… over a picture — and in `…` strikethrough, code, the two colours and Clear Formatting.
+The link verbs have none and stay in the Insert menu. Its glyphless buttons say their word. The
+pane names the subject (*Insertion point*, *Selected text*, *Picture*), then the paragraph's kind,
+words and characters, the table cell, link and description, and each emphasis Yes, No or *Some
+text*. The page gives up its width as the cells do (`text::geom::Page::pane_w`).
 
 `ui_sheet_gtk/src/main.rs`'s `chrome_tests` walk every `gio::Menu` in the window to check that
 each item routes somewhere real. The equivalent here is cheaper and better: the menus are

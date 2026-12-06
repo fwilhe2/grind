@@ -1614,7 +1614,6 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::SheetHide
         | Command::SheetShow
         | Command::Freeze
-        | Command::DetailsPane
         | Command::SheetNext
         | Command::SheetPrevious
         // The three formula verbs are the grid's for the plainest of reasons: a text document
@@ -1655,8 +1654,8 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::ToggleFormulas
         | Command::ToggleFindings
         | Command::ToggleRoles => matches!(kind, Spreadsheet),
-        // The grid's cells and the document's pages both zoom.
-        Command::ZoomIn | Command::ZoomOut | Command::ZoomReset => {
+        // The grid's cells and the document's pages both zoom, and both have a Details pane.
+        Command::ZoomIn | Command::ZoomOut | Command::ZoomReset | Command::DetailsPane => {
             matches!(kind, Spreadsheet | Text)
         }
         // Bold, italic, a text colour and Clear mean the same thing to a run and to a cell, and
@@ -2171,7 +2170,6 @@ mod tests {
             Command::SheetHide,
             Command::SheetShow,
             Command::Freeze,
-            Command::DetailsPane,
             Command::SheetNext,
             Command::SheetPrevious,
             // In the File menu beside the universal four, and still the grid's: a text

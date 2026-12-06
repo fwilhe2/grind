@@ -133,12 +133,12 @@ Each platform is independent; nothing waits for another to match it.
 |---|---|---|
 | C0 | `grind_sheet::inspect` | tested with no display; every verb a shell offers is named by a subject or by a document-wide menu |
 | W1 | Windows menus regrouped | `menu.rs`'s tests; checked under Wine, both panes |
-| W2 | Windows command bar, replacing the format strip (the grid's built; the text pane's next) | `--render-to` frames for a range, a cell, a column and a chart |
-| W3 | Windows Details pane (built for the grid) | the same frames with the pane open |
+| W2 | Windows command bar, replacing the format strip (built for both panes) | `--render-to` frames for a range, a cell, a column and a chart |
+| W3 | Windows Details pane (built for both panes) | the same frames with the pane open |
 | M1 | Mac toolbar made customizable; B/I/U to the inspector; Font and Colors panels (built) | `scripts/mac-remote.sh renders` |
 | M2 | Mac inspector (built) | the same |
 | G1 | GNOME utility pane, and the format bar's narrow layout (built for the spreadsheet; no key yet) | `--render-to` frames, wide and narrow |
-| T* | `grind_text::inspect` (built, with `grind text inspect`), then the text windows in the same order | as above |
+| T* | `grind_text::inspect` (built, with `grind text inspect`), then the text windows in the same order: Windows built | as above |
 
 ## 7. Open
 
