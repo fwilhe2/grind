@@ -1,10 +1,10 @@
 # grind
 
-grind is an office suite written from scratch. It is 100% written using AI agents. Uses OpenDocument (odf) as its native format.
+grind is the office suite I dreamed of for years. Native ui on all platforms. Focused on the essential features. Full featured cli. [OpenDocument](https://www.oasis-open.org/tc-opendocument/) first.
 
-![](README.images/img-e2d2c068cf3d7120.png)
+![](README.images/img-ffb038a616b9c601.png)
 
-![](README.images/img-1d885cb694c634d7.png)
+![](README.images/img-2eba946faa5f8b47.png)
 
 # Why this project exists?
 
@@ -19,6 +19,8 @@ I know, many people will close this repo once they discover it is 'slop'. I don'
 This project has been in development for a few months now and the author is using it on a regular basis. I consider it quite mature at this point in time. I'd love to hear some feedback.
 
 Download the [latest release from github](https://github.com/fwilhe2/grind/releases/latest).
+
+**Note**: grind is able to import [OOXML](https://en.wikipedia.org/wiki/Office_Open_XML) files, but it does not write them. This is not a technical limitation, this is a product decision because I don't want to support it. grind's mission is to promote open standards, being import OOXML files is a practical need because they are so common.
 
 # Approach
 
@@ -120,9 +122,7 @@ s
 
 For the times where you start with a 'calculator' app first, but notice a spreadsheet would have been easier to work with later. Define variables, use familiar functions, edit your calculations, promote them to a *real* spreadsheet later.
 
-![](README.images/img-cd1ab59a25c455fb.png)
-
-![](README.images/img-bf59effb3dc2528a.png)
+![](README.images/img-369659de59670c64.png)
 
 ## 5. A CLI that can do everything
 
