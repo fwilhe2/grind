@@ -123,7 +123,7 @@ these surfaces, each with a membership rule:
 | Surface | What may go on it | Instead of |
 |---|---|---|
 | **The menu bar** | every verb. It is the surface that grows, as on Windows (`doc/windows-shell.md` decision 4). **Help ▸ Search finds any menu item**, so the menu bar is also this platform's command palette, for nothing | `ui_sheet_gtk`'s ⌘K palette |
-| **The toolbar** (`NSToolbar`) | a *property of the selection* only, which is the format bar's admission test, bounded by `CellStyle`, `numfmt::Format` and `CharStyle`. Every item also has a menu twin, because a Mac user may hide the toolbar, and a test holds that | the drawn format strip |
+| **The toolbar** (`NSToolbar`, customizable) | the sidebar's toggle, the verbs people reach for in a long session (Insert, Sort, Filter, Zoom: buttons and pull-downs sent down the responder chain), then *properties of the selection*, bounded by `CellStyle`, `numfmt::Format` and `CharStyle`. Bold and its kin start in the customisation palette only: they are Format ▸ Font's, and the font panel's. Every item also has a menu twin, because a Mac user may hide or rearrange the toolbar, and a test holds that | the drawn format strip |
 | **The sidebar** (`NSSplitViewController`, a source list) | *where you can go*: sheets and defined names, or headings and bookmarks, plus a **Problems** section whose every row is a jump | Win32's go-to, outline and lint dialogs |
 | **The titlebar accessory** (`NSTitlebarAccessoryViewController`, bottom) | the name box and the formula field, which are the two read-outs of *where* and *what* | Win32's strip |
 | **Context menus** | built from the menu table, so a row and its menu-bar twin cannot disagree | — |

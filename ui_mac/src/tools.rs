@@ -2,17 +2,20 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! The toolbar, as data — portable, held to the menu bar by its tests. Decision 3 gives it one
-//! kind of control, **a property of the selection**, bounded by `CellStyle`, `numfmt::Format` and
-//! `CharStyle`. A Mac user may hide the toolbar, so **every item has a menu twin**: each segment
-//! and pop-up row is a [`Command`] a Format menu item also sends, and a colour well's twin is the
-//! colour submenu. `toolbar.rs` builds from this alone, so a control without a twin fails a test.
+//! The toolbar, as data — portable, held to the menu bar by its tests (`doc/native-chrome.md`
+//! §4.2): the verbs people reach for in a long session (Insert, Sort, Filter, Zoom) and the
+//! selection's properties. A Mac user may hide or rearrange the toolbar, so **every item has a
+//! menu twin**: each button, pull-down row, segment and pop-up row is a [`Command`] a menu item
+//! also sends, and a colour well's twin is the colour submenu. `toolbar.rs` builds from this
+//! alone, so a control without a twin fails a test.
 
 use grind_core::DocumentKind;
 use grind_sheet::format::Preset;
 use grind_text::markdown::Emphasis;
 
-use crate::menu::{Align, Block, Command};
+use grind_sheet::ChartKind;
+
+use crate::menu::{Align, Block, Command, Item, Menu, Role, command};
 
 /// One segment of a segmented control: an SF Symbol, a label for when the symbol is missing
 /// or for VoiceOver, and the command it sends.
@@ -26,6 +29,20 @@ pub struct Segment {
 /// One toolbar item.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
+    /// A button sending one command down the responder chain, as its menu twin does.
+    Button {
+        id: &'static str,
+        label: &'static str,
+        symbol: &'static str,
+        command: Command,
+    },
+    /// A pull-down of menu rows, each built as its menu-bar twin is.
+    Pull {
+        id: &'static str,
+        label: &'static str,
+        symbol: &'static str,
+        menu: &'static Menu,
+    },
     /// Toggles side by side, each on or off by itself — the emphases, the alignments.
     Segments {
         id: &'static str,
@@ -184,16 +201,130 @@ const CLEAR: Tool = Tool::Segments {
     toggles: false,
 };
 
-/// The spreadsheet's toolbar, left to right: the text's weight, its alignment and indent, its
-/// colours, the number it shows, and Clear.
+static CHARTS: Menu = Menu {
+    title: "Insert",
+    role: Role::Plain,
+    items: &[
+        command("Chart", None, Command::InsertChart(None)),
+        command(
+            "Bar Chart",
+            None,
+            Command::InsertChart(Some(ChartKind::Bar)),
+        ),
+        command(
+            "Line Chart",
+            None,
+            Command::InsertChart(Some(ChartKind::Line)),
+        ),
+        command(
+            "Pie Chart",
+            None,
+            Command::InsertChart(Some(ChartKind::Pie)),
+        ),
+        command(
+            "Area Chart",
+            None,
+            Command::InsertChart(Some(ChartKind::Area)),
+        ),
+        Item::Separator,
+        command("Chart Preview…", None, Command::PreviewChart),
+    ],
+};
+
+static OBJECTS: Menu = Menu {
+    title: "Insert",
+    role: Role::Plain,
+    items: &[
+        command("Table…", None, Command::InsertTable),
+        command("Picture…", None, Command::InsertPicture),
+        command("Bookmark…", None, Command::InsertBookmark),
+    ],
+};
+
+static SORTS: Menu = Menu {
+    title: "Sort",
+    role: Role::Plain,
+    items: &[
+        command("Sort Ascending", None, Command::Sort(false)),
+        command("Sort Descending", None, Command::Sort(true)),
+    ],
+};
+
+static ZOOMS: Menu = Menu {
+    title: "Zoom",
+    role: Role::Plain,
+    items: &[
+        command("Zoom In", None, Command::Zoom(1)),
+        command("Zoom Out", None, Command::Zoom(-1)),
+        command("Actual Size", None, Command::Zoom(0)),
+    ],
+};
+
+const INSERT_CHART: Tool = Tool::Pull {
+    id: "insert-chart",
+    label: "Insert",
+    symbol: "chart.bar.xaxis",
+    menu: &CHARTS,
+};
+
+const INSERT_OBJECT: Tool = Tool::Pull {
+    id: "insert-object",
+    label: "Insert",
+    symbol: "plus.rectangle",
+    menu: &OBJECTS,
+};
+
+const SORT: Tool = Tool::Pull {
+    id: "sort",
+    label: "Sort",
+    symbol: "arrow.up.arrow.down",
+    menu: &SORTS,
+};
+
+const FILTER: Tool = Tool::Button {
+    id: "filter",
+    label: "Filter",
+    symbol: "line.3.horizontal.decrease.circle",
+    command: Command::Filter,
+};
+
+const ZOOM: Tool = Tool::Pull {
+    id: "zoom",
+    label: "Zoom",
+    symbol: "plus.magnifyingglass",
+    menu: &ZOOMS,
+};
+
+/// The spreadsheet's toolbar, left to right: the verbs, then the text's weight, its alignment
+/// and indent, its colours, the number it shows, and Clear.
 const SHEET: &[Tool] = &[
-    WEIGHT, ALIGN, INDENT, TEXT_COLOR, BACKGROUND, NUMBER, DECIMALS, CLEAR,
+    INSERT_CHART,
+    SORT,
+    FILTER,
+    ZOOM,
+    WEIGHT,
+    ALIGN,
+    INDENT,
+    TEXT_COLOR,
+    BACKGROUND,
+    NUMBER,
+    DECIMALS,
+    CLEAR,
 ];
 
-/// The page's: what a paragraph is, the five emphases, the two colours, and Clear.
-const TEXT: &[Tool] = &[PARAGRAPH, EMPHASIS, TEXT_COLOR, BACKGROUND, CLEAR];
+/// The page's: Insert and Zoom, what a paragraph is, the five emphases, the two colours, and
+/// Clear.
+const TEXT: &[Tool] = &[
+    INSERT_OBJECT,
+    ZOOM,
+    PARAGRAPH,
+    EMPHASIS,
+    TEXT_COLOR,
+    BACKGROUND,
+    CLEAR,
+];
 
-/// The toolbar a document of `kind` gets.
+/// Every item a document of `kind` may have on its toolbar, in their order on it.
 pub fn tools(kind: DocumentKind) -> &'static [Tool] {
     match kind {
         DocumentKind::Text => TEXT,
@@ -204,22 +335,46 @@ pub fn tools(kind: DocumentKind) -> &'static [Tool] {
 impl Tool {
     pub fn id(&self) -> &'static str {
         match self {
-            Tool::Segments { id, .. } | Tool::PopUp { id, .. } | Tool::Well { id, .. } => id,
+            Tool::Button { id, .. }
+            | Tool::Pull { id, .. }
+            | Tool::Segments { id, .. }
+            | Tool::PopUp { id, .. }
+            | Tool::Well { id, .. } => id,
         }
     }
 
     pub fn label(&self) -> &'static str {
         match self {
-            Tool::Segments { label, .. } | Tool::PopUp { label, .. } | Tool::Well { label, .. } => {
-                label
-            }
+            Tool::Button { label, .. }
+            | Tool::Pull { label, .. }
+            | Tool::Segments { label, .. }
+            | Tool::PopUp { label, .. }
+            | Tool::Well { label, .. } => label,
         }
+    }
+
+    /// Whether a new window shows it. Bold and its kin are only in the customisation palette:
+    /// on a Mac they are the Font menu's, and the font panel's.
+    pub fn shown_at_first(&self) -> bool {
+        !matches!(self.id(), "weight" | "emphasis")
     }
 
     /// Every command the item sends.
     #[cfg(test)]
     pub fn commands(&self) -> Vec<Command> {
         match self {
+            Tool::Button { command, .. } => vec![*command],
+            Tool::Pull { menu, .. } => menu
+                .items
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Entry {
+                        action: crate::menu::Action::Command(command),
+                        ..
+                    } => Some(*command),
+                    _ => None,
+                })
+                .collect(),
             Tool::Segments { segments, .. } => segments.iter().map(|s| s.command).collect(),
             Tool::PopUp { rows, .. } => rows.iter().map(|(_, command)| *command).collect(),
             Tool::Well { .. } => Vec::new(),
@@ -294,6 +449,21 @@ mod tests {
                 assert!(titles.contains(&(*row, *command)), "{row}");
             }
         }
+        for tool in [INSERT_CHART, INSERT_OBJECT, SORT, ZOOM] {
+            let Tool::Pull { menu, .. } = tool else {
+                unreachable!()
+            };
+            for item in menu.items {
+                if let Item::Entry {
+                    title,
+                    action: Action::Command(command),
+                    ..
+                } = item
+                {
+                    assert!(titles.contains(&(*title, *command)), "{title}");
+                }
+            }
+        }
     }
 
     /// Within one toolbar no two items share an identifier, since the toolbar finds an item
@@ -307,28 +477,37 @@ mod tests {
                 assert!(!tool.label().is_empty(), "{} has no label", tool.id());
             }
         }
-        assert_eq!(TEXT_COLOR, TEXT[2]);
-        assert_eq!(TEXT_COLOR, SHEET[3]);
+        let shared = |tools: &[Tool], id| tools.iter().any(|tool| tool.id() == id);
+        for id in ["text-color", "background", "clear", "zoom"] {
+            assert!(shared(SHEET, id) && shared(TEXT, id), "{id}");
+        }
     }
 
-    /// Only properties of the selection: every toolbar command is a formatting one.
+    /// `doc/native-chrome.md` §4.2: the toolbar leads with what people reach for, and the
+    /// emphases start in the palette only.
     #[test]
-    fn nothing_on_the_toolbar_is_a_verb() {
-        for tool in SHEET.iter().chain(TEXT) {
-            for command in tool.commands() {
-                assert!(
-                    !matches!(
-                        command,
-                        Command::NewSheet
-                            | Command::NewText
-                            | Command::GoTo
-                            | Command::AddSheet
-                            | Command::RenameSheet
-                            | Command::DeleteSheet
-                    ),
-                    "{command:?} is a verb, which belongs in a menu"
-                );
-            }
+    fn a_new_window_leads_with_the_verbs_and_leaves_bold_to_the_font_menu() {
+        for kind in [DocumentKind::Spreadsheet, DocumentKind::Text] {
+            let shown: Vec<&str> = tools(kind)
+                .iter()
+                .filter(|tool| tool.shown_at_first())
+                .map(Tool::id)
+                .collect();
+            assert!(shown[0].starts_with("insert"), "{shown:?}");
+            assert!(shown.contains(&"zoom"));
+            let bold = Command::Mark(Emphasis::Bold);
+            assert!(
+                tools(kind)
+                    .iter()
+                    .filter(|tool| tool.shown_at_first())
+                    .all(|tool| !tool.commands().contains(&bold))
+            );
+            assert!(
+                tools(kind)
+                    .iter()
+                    .any(|tool| tool.commands().contains(&bold)),
+                "Bold stays in the palette"
+            );
         }
     }
 }

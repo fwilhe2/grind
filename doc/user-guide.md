@@ -257,6 +257,8 @@ On Windows a **command bar** takes the format bar's place, as in File Explorer: 
 
 The **Details pane** on Windows says what is selected without asking: its size, how many cells are filled, the sum and average of its numbers, how many formulas it holds, whether it is merged, and which formatting is on, off or on some cells only; for a chart, its kind. Open and close it with **View ▸ Details Pane**, **Alt+Shift+P** or the button at the right-hand end of the command bar. It starts closed, as File Explorer's does.
 
+On a Mac the **toolbar** starts with the sidebar button, **Insert**, **Sort**, **Filter** and **Zoom**, then the formatting. Bold, italic, underline and strikethrough are in **Format ▸ Font** (**Cmd+B**, **Cmd+I**, **Cmd+U**), and **Show Fonts** (**Cmd+T**) and **Show Colors** (**Shift+Cmd+C**) open the panels every Mac program shares. To put the buttons you want on the toolbar, choose **View ▸ Customize Toolbar…** or Control-click the toolbar; the Mac remembers your choice.
+
 The number format decides how a number is shown. Choose from the list:
 
 | **Format** | **Shows 1234.5 as** |

@@ -135,7 +135,7 @@ Each platform is independent; nothing waits for another to match it.
 | W1 | Windows menus regrouped | `menu.rs`'s tests; checked under Wine, both panes |
 | W2 | Windows command bar, replacing the format strip (the grid's built; the text pane's next) | `--render-to` frames for a range, a cell, a column and a chart |
 | W3 | Windows Details pane (built for the grid) | the same frames with the pane open |
-| M1 | Mac toolbar made customizable; B/I/U to the inspector; Font and Colors panels | `scripts/mac-remote.sh renders` |
+| M1 | Mac toolbar made customizable; B/I/U to the inspector; Font and Colors panels (built: the verbs on the toolbar, B/I/U in the palette until M2) | `scripts/mac-remote.sh renders` |
 | M2 | Mac inspector | the same |
 | G1 | GNOME utility pane, and the format bar's narrow layout | `--render-to` frames, wide and narrow |
 | T* | `grind_text::inspect`, then the text windows in the same order | as above |

@@ -751,7 +751,7 @@ const fn tagged(title: &'static str, key: Option<Key>, selector: &'static str, t
     }
 }
 
-const fn command(title: &'static str, key: Option<Key>, command: Command) -> Item {
+pub const fn command(title: &'static str, key: Option<Key>, command: Command) -> Item {
     Item::Entry {
         title,
         key,
@@ -1277,6 +1277,11 @@ pub static MENUS: &[Menu] = &[
         role: Role::Plain,
         items: &[
             standard("Show Toolbar", None, "toggleToolbarShown:"),
+            standard(
+                "Customize Toolbar…",
+                None,
+                "runToolbarCustomizationPalette:",
+            ),
             standard("Show Sidebar", key("s", CTRL_CMD), "toggleSidebar:"),
             Item::Separator,
             command("Friendly Formulas", None, Command::FriendlyFormulas),
@@ -1615,6 +1620,7 @@ mod tests {
             "renameDocument:",
             "moveDocument:",
             "browseDocumentVersions:",
+            "runToolbarCustomizationPalette:",
         ];
         for (title, _, action) in entries() {
             let asks = match action {
