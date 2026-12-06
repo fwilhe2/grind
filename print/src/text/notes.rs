@@ -77,7 +77,7 @@ pub(super) fn endnote_pages(
             Some(page) => &mut page.ops,
             None => &mut pages.last_mut().expect("there is a page").ops,
         };
-        band.draw(ops, (left, y), (1, 1, &[]), &boxes);
+        band.draw(ops, (left, y), marginal::Folio::MEASURING, &boxes);
         y += band.height;
         fresh = false;
     }

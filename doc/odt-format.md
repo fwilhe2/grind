@@ -1287,6 +1287,11 @@ oracle turned out to be unable to answer the font questions (fact 4).
 79. **A table of contents is not made again on opening** — `MEASURED` (2026-11-29, 26.2). The
    same document with one entry's page number changed from 2 to 9 by hand converted to a PDF
    showing 9: LibreOffice prints the entries the file holds.
+80. **A page number is written as its page layout says** — `MEASURED` (2026-12-06, 26.8.3.1).
+   A footer `text:page-number` on a master whose `style:page-layout-properties` carries
+   `style:num-format="i"` prints `i`, `ii` on two pages; the same field with its own
+   `style:num-format="A"` prints `A`, `B`. An empty or absent format is arabic. A table of
+   contents writes each entry's page in its page's format.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

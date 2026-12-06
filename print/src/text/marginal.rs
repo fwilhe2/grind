@@ -105,7 +105,7 @@ impl<'a> Marginal<'a> {
         let content: f64 = out
             .bands()
             .into_iter()
-            .map(|band| out.band_height(band, (1, 1), &[]))
+            .map(|band| out.band_height(band, Folio::MEASURING))
             .sum();
         // `fo:min-height` counts the spacing (`doc/odt-format.md` §5c fact 47).
         out.height = content.max(pt(marginal.min_height) - out.spacing);
@@ -130,17 +130,16 @@ impl<'a> Marginal<'a> {
             .map_or(0.0, MarginalParagraph::margin_below)
     }
 
-    /// `paragraph` as printed on page `page` of `pages`: its pieces' text, each with the look it
-    /// is set in, and its lines.
+    /// `paragraph` as printed on the page `folio` describes: its pieces' text, each with the look
+    /// it is set in, and its lines.
     pub(super) fn wrap(
         &self,
         paragraph: &MarginalParagraph<'_>,
-        (page, pages): (usize, usize),
-        chapters: &[String],
+        folio: Folio<'_>,
     ) -> (Vec<(String, usize)>, grind_core::layout::Layout) {
         let pieces: Vec<(String, usize)> = paragraph
             .paragraph
-            .pieces_in(page, pages, chapters)
+            .pieces_in(folio.number, folio.count, folio.chapters, folio.format)
             .enumerate()
             .map(|(at, (text, _))| (text, at))
             .collect();
@@ -189,18 +188,18 @@ impl<'a> Marginal<'a> {
         (pieces, layout)
     }
 
-    /// Draw it with its top at `(left, top)`, on page `page` of `pages`. Decoration to a tagged
-    /// PDF: a header repeats on every page and is no part of the reading order.
+    /// Draw it with its top at `(left, top)`, on the page `folio` describes. Decoration to a
+    /// tagged PDF: a header repeats on every page and is no part of the reading order.
     pub(super) fn draw(
         &self,
         ops: &mut Vec<Op>,
         (left, top): (f64, f64),
-        (page, pages, chapters): (usize, usize, &[String]),
+        folio: Folio<'_>,
         boxes: &Boxes,
     ) {
         let mut y = top;
         for band in self.bands() {
-            let height = self.band_height(band.clone(), (page, pages), chapters);
+            let height = self.band_height(band.clone(), folio);
             // Each styled cell's fill and borders, under its text, the row's height down.
             let mut drawn: Vec<f64> = Vec::new();
             for cell in self.paragraphs[band.clone()]
@@ -228,13 +227,7 @@ impl<'a> Marginal<'a> {
                 let (x, _) = paragraph.across(self.width);
                 let pad = paragraph.cell.as_ref().map_or(0.0, |cell| cell.pad[0]);
                 let at = stack(&mut cells, x, y + pad);
-                *at += self.draw_paragraph(
-                    ops,
-                    paragraph,
-                    (left, *at),
-                    (page, pages, chapters),
-                    boxes,
-                );
+                *at += self.draw_paragraph(ops, paragraph, (left, *at), folio, boxes);
             }
             y += height;
         }
@@ -260,12 +253,7 @@ impl<'a> Marginal<'a> {
 
     /// How tall a band is: its paragraph's, or its tallest cell's with the cell's padding, and
     /// at least its row's least height.
-    fn band_height(
-        &self,
-        band: std::ops::Range<usize>,
-        (page, pages): (usize, usize),
-        chapters: &[String],
-    ) -> f64 {
+    fn band_height(&self, band: std::ops::Range<usize>, folio: Folio<'_>) -> f64 {
         let least = self.paragraphs[band.start]
             .cell
             .as_ref()
@@ -273,9 +261,7 @@ impl<'a> Marginal<'a> {
         let mut cells: Vec<(f64, f64)> = Vec::new();
         for paragraph in &self.paragraphs[band] {
             let [above, _, below, _] = paragraph.room;
-            let tall = above
-                + f64::from(paragraph.tall(&self.wrap(paragraph, (page, pages), chapters).1))
-                + below;
+            let tall = above + f64::from(paragraph.tall(&self.wrap(paragraph, folio).1)) + below;
             let (x, _) = paragraph.across(self.width);
             let pad = paragraph
                 .cell
@@ -296,7 +282,7 @@ impl<'a> Marginal<'a> {
         ops: &mut Vec<Op>,
         paragraph: &MarginalParagraph<'_>,
         (left, top): (f64, f64),
-        (page, pages, chapters): (usize, usize, &[String]),
+        folio: Folio<'_>,
         boxes: &Boxes,
     ) -> f64 {
         let (x, width) = paragraph.across(self.width);
@@ -305,7 +291,7 @@ impl<'a> Marginal<'a> {
         {
             let [above, right, below, indent] = paragraph.room;
             y += above as f32;
-            let (pieces, layout) = self.wrap(paragraph, (page, pages), chapters);
+            let (pieces, layout) = self.wrap(paragraph, folio);
             let measure = (width - indent - right).max(1.0) as f32;
             let tall = paragraph.tall(&layout);
             if let Some(frame) = &paragraph.frame {
@@ -456,6 +442,27 @@ impl<'a> Marginal<'a> {
         }
         f64::from(y) - top
     }
+}
+
+/// What a header or footer shows of the page it is printed on: its number, the number of pages,
+/// how its number is written (`style:num-format`) and the heading each outline level shows.
+#[derive(Clone, Copy)]
+pub(super) struct Folio<'a> {
+    pub(super) number: usize,
+    pub(super) count: usize,
+    pub(super) format: &'a str,
+    pub(super) chapters: &'a [String],
+}
+
+impl Folio<'_> {
+    /// Page 1 of 1, where the page does not matter: measuring, since a page number does not wrap
+    /// a header line, and a footnote, which shows none.
+    pub(super) const MEASURING: Folio<'static> = Folio {
+        number: 1,
+        count: 1,
+        format: "1",
+        chapters: &[],
+    };
 }
 
 /// The running height of the cell at `x` in a row, starting at `start` the first time it is met.

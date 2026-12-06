@@ -17,6 +17,7 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- Page numbers a page style or field writes in roman numerals or letters print so, in headers, footers and tables of contents.
 - A Word list item whose own indent differs from its list's starts its text at its own indent,
   with its wrapped lines under it, as Word sets it.
 - The GNOME window's formula bar no longer colours words in a text cell that happen to read like

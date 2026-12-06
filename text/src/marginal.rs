@@ -18,8 +18,9 @@
 pub enum Part {
     /// Text, a `text:tab` as `\t` and a `text:line-break` as `\n`, as in a body run.
     Text(String),
-    /// `text:page-number`: the number of the page it is printed on, from 1.
-    PageNumber,
+    /// `text:page-number`: the number of the page it is printed on, from 1, in its own
+    /// `style:num-format` when it states one and else its page's.
+    PageNumber(Option<String>),
     /// `text:page-count`: how many pages the document prints on.
     PageCount,
     /// `text:chapter` showing a name (rng:8596): the last heading of this outline level or
@@ -116,22 +117,26 @@ impl Paragraph {
         page: usize,
         pages: usize,
     ) -> impl Iterator<Item = (String, Option<&Look>)> {
-        self.pieces_in(page, pages, &[])
+        self.pieces_in(page, pages, &[], "1")
     }
 
-    /// [`Paragraph::pieces`] with the page's chapters: the heading each outline level from 1
-    /// shows there.
+    /// [`Paragraph::pieces`] with the page's chapters — the heading each outline level from 1
+    /// shows there — and its page's number format (`style:num-format`).
     pub fn pieces_in<'a>(
         &'a self,
         page: usize,
         pages: usize,
         chapters: &'a [String],
+        format: &'a str,
     ) -> impl Iterator<Item = (String, Option<&'a Look>)> {
         let looks = self.looks.iter().map(Some).chain(std::iter::repeat(None));
         self.parts.iter().zip(looks).map(move |(part, look)| {
             let text = match part {
                 Part::Text(text) => text.clone(),
-                Part::PageNumber => page.to_string(),
+                Part::PageNumber(own) => crate::numbering::number(
+                    u32::try_from(page).unwrap_or(u32::MAX),
+                    own.as_deref().unwrap_or(format),
+                ),
                 Part::PageCount => pages.to_string(),
                 Part::Chapter(level) => chapters
                     .get((*level as usize).saturating_sub(1))
@@ -251,7 +256,7 @@ mod tests {
         let paragraph = Paragraph {
             parts: vec![
                 Part::Text("Page ".into()),
-                Part::PageNumber,
+                Part::PageNumber(None),
                 Part::Text(" of ".into()),
                 Part::PageCount,
             ],
@@ -270,14 +275,14 @@ mod tests {
         };
         paragraph.push_text("a", &plain);
         paragraph.push_text("b", &plain);
-        paragraph.push(Part::PageNumber, &plain);
+        paragraph.push(Part::PageNumber(None), &plain);
         paragraph.push_text("c", &plain);
         paragraph.push_text("d", &named);
         assert_eq!(
             paragraph.parts,
             vec![
                 Part::Text("ab".into()),
-                Part::PageNumber,
+                Part::PageNumber(None),
                 Part::Text("c".into()),
                 Part::Text("d".into())
             ]

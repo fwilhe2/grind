@@ -276,7 +276,7 @@ pub fn update_contents(app: &App, fonts: Fonts, options: &Options) -> Result<boo
         let pages: std::collections::HashMap<_, String> = doc
             .outline
             .iter()
-            .map(|heading| (heading.block, heading.shown.to_string()))
+            .map(|heading| (heading.block, heading.shown.clone()))
             .collect();
         if !app
             .update_contents(&|id| pages.get(&id).cloned())

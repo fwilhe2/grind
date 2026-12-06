@@ -200,10 +200,10 @@ impl Page {
 pub struct Heading {
     pub level: u32,
     pub title: String,
-    /// Which block it is, and the number its page is printed with — what a table of contents
-    /// lists.
+    /// Which block it is, and the number its page is printed with, as its page writes numbers —
+    /// what a table of contents lists.
     pub block: grind_text::model::BlockId,
-    pub shown: usize,
+    pub shown: String,
     /// 0-based.
     pub page: usize,
     /// The top of its first line, from the top of the page.

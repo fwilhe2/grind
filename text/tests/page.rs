@@ -172,7 +172,7 @@ fn the_master_pages_header_and_footer_are_read() {
         footer.paragraphs[0].parts,
         vec![
             Part::Text("pg ".into()),
-            Part::PageNumber,
+            Part::PageNumber(None),
             Part::Text(" of ".into()),
             Part::PageCount,
         ]
@@ -289,7 +289,7 @@ fn a_headers_section_and_its_other_fields_are_read() {
     let footer = doc.footer.expect("a footer");
     assert_eq!(
         footer.paragraphs[0].parts,
-        vec![Part::Text("/x/test.fodt\tSeite ".into()), Part::PageNumber]
+        vec![Part::Text("/x/test.fodt\tSeite ".into()), Part::PageNumber(None)]
     );
 }
 
@@ -312,7 +312,7 @@ fn a_headers_table_and_list_are_read_as_its_paragraphs() {
         texts,
         [
             vec![Part::Text("Ref: 42".into())],
-            vec![Part::Text("Page ".into()), Part::PageNumber],
+            vec![Part::Text("Page ".into()), Part::PageNumber(None)],
             vec![Part::Text("item".into())],
         ]
     );

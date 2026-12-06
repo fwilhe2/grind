@@ -73,6 +73,8 @@ pub struct Builder {
     footnote_rules: HashMap<String, crate::marginal::Rule>,
     /// Each page layout's `style:page-usage`, where it states one.
     page_usage: HashMap<String, crate::model::PageUsage>,
+    /// Each page layout's `style:num-format`, where it states one.
+    page_formats: HashMap<String, String>,
     /// Each page layout's background picture, and the one being read.
     page_backgrounds: HashMap<String, crate::model::PageBackground>,
     page_background: Option<crate::model::PageBackground>,
@@ -260,6 +262,7 @@ impl Builder {
             page_layouts: HashMap::new(),
             footnote_rules: HashMap::new(),
             page_usage: HashMap::new(),
+            page_formats: HashMap::new(),
             page_backgrounds: HashMap::new(),
             page_background: None,
             paragraph_styles: HashMap::new(),
@@ -479,6 +482,7 @@ impl Builder {
                         first,
                         left,
                         usage: self.page_usage.get(&master.1).copied().unwrap_or_default(),
+                        number_format: self.page_formats.get(&master.1).cloned(),
                         background: self.page_backgrounds.get(&master.1).cloned(),
                         next: self.master_next.get(&master.0).cloned(),
                     },
@@ -1318,7 +1322,12 @@ impl Context<Builder> for MarginalInline {
                     });
                 }
             }
-            (Ns::Text, "page-number") => paragraph.push(Part::PageNumber, &self.look),
+            (Ns::Text, "page-number") => {
+                let own = attrs
+                    .get(Ns::Style, "num-format")
+                    .filter(|format| !format.is_empty());
+                paragraph.push(Part::PageNumber(own.map(str::to_owned)), &self.look);
+            }
             (Ns::Text, "page-count") => paragraph.push(Part::PageCount, &self.look),
             (Ns::Text, "tab") => paragraph.push_text("\t", &self.look),
             (Ns::Text, "line-break") => paragraph.push_text("\n", &self.look),
@@ -1800,6 +1809,14 @@ impl Context<Builder> for PageLayout {
             // The first of a name is the one master pages name: `styles.xml`'s, read first, and
             // not a copy `content.xml` may carry unused.
             b.page_layouts.entry(self.name.clone()).or_insert(page);
+            if let Some(format) = attrs
+                .get(Ns::Style, "num-format")
+                .filter(|format| !format.is_empty())
+            {
+                b.page_formats
+                    .entry(self.name.clone())
+                    .or_insert_with(|| format.to_owned());
+            }
             if attrs.get(Ns::Draw, "fill") != Some("bitmap") {
                 return Some(Box::new(PageLayoutProps {
                     layout: self.name.clone(),

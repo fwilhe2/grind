@@ -932,7 +932,10 @@ impl<'a> Maps<'a> {
                         level,
                         title: view.text.clone(),
                         block: view.id,
-                        shown,
+                        shown: grind_text::numbering::number(
+                            u32::try_from(shown).unwrap_or(u32::MAX),
+                            &sheet.format,
+                        ),
                         page: number,
                         y: (sheet.top + piece.top) as f32,
                     }
@@ -1018,6 +1021,12 @@ impl<'a> Maps<'a> {
         let (app, setter, viewport) = (self.app, self.setter, self.viewport);
         let (geometry, top, header, footer) =
             (sheet.geometry, sheet.top, &sheet.header, &sheet.footer);
+        let folio = marginal::Folio {
+            number: shown,
+            count,
+            format: &sheet.format,
+            chapters: chapter,
+        };
         let (left, margin_top) = (pt(geometry.left), pt(geometry.top));
         let mut ops = Vec::new();
         let mut placed: Vec<LineBox> = Vec::new();
@@ -1178,7 +1187,7 @@ impl<'a> Maps<'a> {
                 });
             }
             for band in notes {
-                band.draw(&mut ops, (left, y), (shown, count, chapter), &boxes);
+                band.draw(&mut ops, (left, y), folio, &boxes);
                 y += band.height;
             }
         }
@@ -1189,20 +1198,10 @@ impl<'a> Maps<'a> {
             }
         }
         if let Some(header) = header {
-            header.draw(
-                &mut ops,
-                (left, margin_top),
-                (shown, count, chapter),
-                &boxes,
-            );
+            header.draw(&mut ops, (left, margin_top), folio, &boxes);
         }
         if let Some(footer) = footer {
-            footer.draw(
-                &mut ops,
-                (left, bottom - footer.height),
-                (shown, count, chapter),
-                &boxes,
-            );
+            footer.draw(&mut ops, (left, bottom - footer.height), folio, &boxes);
         }
         Page {
             width: pt(geometry.width) as f32,
@@ -1417,6 +1416,8 @@ struct Sheet<'a> {
     background: Option<grind_text::model::PageBackground>,
     header: Option<Marginal<'a>>,
     footer: Option<Marginal<'a>>,
+    /// How its page numbers are written: its master's `style:num-format`, `1` when it has none.
+    format: String,
     /// Where the body starts down the page, and how tall it is — in points.
     top: f64,
     height: f64,
@@ -1466,6 +1467,10 @@ impl<'a> Sheet<'a> {
             background: master.as_ref().and_then(|m| m.background.clone()),
             header,
             footer,
+            format: master
+                .as_ref()
+                .and_then(|m| m.number_format.clone())
+                .unwrap_or_else(|| "1".to_owned()),
             top,
             height,
         }
@@ -4070,6 +4075,40 @@ mod tests {
         assert!(
             near(at["Title"].0, 153.1) && near(at["R1"].0, 442.2),
             "{at:?}"
+        );
+    }
+
+    /// §5c fact 80: a page number is written as its page layout's `style:num-format` says —
+    /// roman for front matter — unless the field states its own.
+    #[test]
+    fn a_page_number_is_written_as_its_page_layout_says() {
+        let footer = |layout: &str, field: &str| {
+            let bytes = format!(
+                r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+                <office:automatic-styles><style:page-layout style:name="pm"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm" {layout}/></style:page-layout>
+                <style:style style:name="Next" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style></office:automatic-styles>
+                <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm"><style:footer><text:p>p<text:page-number {field}>1</text:page-number></text:p></style:footer></style:master-page></office:master-styles>
+                <office:body><office:text><text:p>one</text:p><text:p text:style-name="Next">two</text:p></office:text></office:body></office:document>"#
+            );
+            let app = App::new();
+            app.open_bytes("n.fodt", bytes.as_bytes()).unwrap();
+            let doc = typeset(&app, &setter(), &Options::default());
+            doc.pages
+                .iter()
+                .map(|page| {
+                    texts(page)
+                        .into_iter()
+                        .map(|t| t.2)
+                        .filter(|t| t.starts_with('p'))
+                        .collect::<String>()
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(footer("", ""), ["p1", "p2"]);
+        assert_eq!(footer(r#"style:num-format="i""#, ""), ["pi", "pii"]);
+        assert_eq!(
+            footer(r#"style:num-format="i""#, r#"style:num-format="A""#),
+            ["pA", "pB"]
         );
     }
 

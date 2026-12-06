@@ -539,6 +539,9 @@ pub struct Master {
     )>,
     /// `style:page-usage` on its page layout (rng:12225).
     pub usage: PageUsage,
+    /// `style:num-format` on its page layout: how its pages' numbers are written, `i` for
+    /// roman; `None` is arabic.
+    pub number_format: Option<String>,
     /// The picture its page layout prints behind the page.
     pub background: Option<PageBackground>,
     /// `style:next-style-name`; `None` is the master itself.
