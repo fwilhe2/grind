@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- The Linux spreadsheet window has a Details pane, opened from the header bar, that says what
+  is selected — its size, sum and average, formulas and formatting, or a chart's kind. In a narrow
+  window the pane lies over the cells and the format bar moves to the bottom.
 - Mac windows have an inspector at the right, open at first: it says what is selected, with a
   range's size, sum and average, and holds the formatting, in Text, Number and Cell tabs for cells.
   View ▸ Show Inspector (⌥⌘I) and the toolbar's last button open and close it.

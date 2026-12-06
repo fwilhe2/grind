@@ -341,6 +341,11 @@ impl Grid {
         self.imp().sheet.get()
     }
 
+    /// The selected chart's index, if one is selected on the sheet showing.
+    pub fn selected_chart(&self) -> Option<usize> {
+        self.imp().selected_chart_now()
+    }
+
     /// Move the selection from outside the widget — what the name box navigates with, and
     /// what primes the status bar before anything has been clicked.
     pub fn set_selection(&self, selection: Selection) {
@@ -3065,6 +3070,16 @@ mod imp {
         pub fn select_chart(&self, index: Option<usize>) {
             if self.selected_chart.replace(index) != index {
                 self.obj().queue_draw();
+                self.tell_selection();
+            }
+        }
+
+        /// The selection hooks hear the selection again: a chart taken or let go of changes what
+        /// is selected without moving the cells.
+        fn tell_selection(&self) {
+            let selection = self.selection.get();
+            for hook in self.on_selection.borrow().iter() {
+                hook(selection);
             }
         }
 
@@ -3712,6 +3727,9 @@ mod imp {
             if let Some((index, grip, rect)) = self.chart_hit(x, y) {
                 let was_selected = self.selected_chart_now() == Some(index);
                 self.selected_chart.set(Some(index));
+                if !was_selected {
+                    self.tell_selection();
+                }
                 self.chart_drag.set(Some(ChartDrag {
                     index,
                     grip,

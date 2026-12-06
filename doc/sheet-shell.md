@@ -495,12 +495,18 @@ Stated as one sentence, which is the sentence to hold this window to:
 ### Where everything went
 
 - **Header bar**: Open · Undo/Redo · | · Scratch Calculator · Find a Command (Ctrl+K) · View ·
-  ☰. The *Chart* button left it — inserting a chart is a verb about a selection, so it is in the
+  Details · ☰. The *Chart* button left it — inserting a chart is a verb about a selection, so it is in the
   cell menu and the palette. The calculator came in by the author's call: it is about the window,
   not the document or the selection, and a tape is wanted before there is anything to select.
   Nothing else is added to this bar.
 - **Format bar**: exactly the old Format page, unwrapped from the stack. It is now the window's
-  only toolbar and its membership rule is the whole reason it can stay visible.
+  only toolbar and its membership rule is the whole reason it can stay visible. In a scroller,
+  so a narrow window still fits; below 640sp it moves to the bottom bar (`narrow_layout`).
+- **Utility pane** (`utility.rs`, `doc/native-chrome.md` §4.3): `grind_sheet::inspect`'s
+  subject and facts as boxed lists, read-only, in a trailing `AdwOverlaySplitView` that overlays
+  the grid below 640sp. Off at first; the header bar's *Details* toggle and the palette's
+  *Details* open it. It says what is selected and sets nothing, so it adds no surface a verb
+  could land on.
 - **View menu** (`chrome::view_menu`): the zoom group as a custom child, Fit Content, and the
   three readings plus Friendly Formulas as check items over their stateful actions. A menu
   rather than a row of toggles because none of it is about the selection; the check marks are
