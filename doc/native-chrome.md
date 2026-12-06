@@ -105,7 +105,7 @@ primary menu instead of a menu bar, popovers, and layouts that adapt down to a p
 |---|---|
 | **Header bar** | As built: a handful of buttons and the primary menu, nothing about the selection. |
 | **Format bar** | The top bar of the window's `AdwToolbarView`, as built, admission test unchanged. Under a narrow breakpoint it moves to the **bottom** bar, where a thumb reaches it. |
-| **Utility pane** | The HIG's pattern for a pane subordinate to the main view: trailing, `AdwOverlaySplitView`, overlaying the document when narrow. Shows the inspection as boxed lists. **Off at first**, toggled from the header bar. Its key is the one unsettled item: the HIG gives F9, which is Recalculate in a spreadsheet. |
+| **Utility pane** | The HIG's pattern for a pane subordinate to the main view: trailing, `AdwOverlaySplitView`, overlaying the document when narrow. Shows the inspection as boxed lists. **Off at first**, toggled from the header bar. Its key is Alt+Return, the HIG's *Properties*: F9, the HIG's sidebar key, is Recalculate in a spreadsheet and the outline in the word processor. |
 | **Command palette** | Ctrl+K, as built: GNOME has no menu bar, so this is where the long tail of verbs is searched. |
 | **Context menus** | Popover menus from the inspection's verbs, as built. |
 
@@ -131,7 +131,7 @@ facts, its properties and the verbs a surface has room for.
 | Formatting the selection | the command bar's fixed part, the rest in `…` and the Format menu | the **inspector** (and the system's Font and Colors panels) | the **format bar** under the header bar |
 | What the selection is | the **Details pane** | the top of the **inspector** | the **utility pane** |
 | Shown at first | Details pane closed, as Explorer's | inspector open, as a Mac document app's | utility pane closed |
-| Opened with | Alt+Shift+P, View ▸ Details Pane, the toggle at the bar's far end | ⌥⌘I, View ▸ Show Inspector, the toolbar's trailing button | the header bar's *Details* toggle; *Details* in the palette (spreadsheet) or the main menu (text); no key yet |
+| Opened with | Alt+Shift+P, View ▸ Details Pane, the toggle at the bar's far end | ⌥⌘I, View ▸ Show Inspector, the toolbar's trailing button | the header bar's *Details* toggle; *Details* in the palette (spreadsheet) or the main menu (text); Alt+Return, the HIG's key for an item's properties |
 | A narrow window | commands move into `…`, latest first | the toolbar's own overflow | the format bar moves to the bottom; the panes overlay the document |
 
 ### 5.2 Verbs that follow the selection
@@ -204,11 +204,10 @@ Each platform is independent; nothing waits for another to match it.
 | W3 | Windows Details pane (built for both panes) | the same frames with the pane open |
 | M1 | Mac toolbar made customizable; B/I/U to the inspector; Font and Colors panels (built) | `scripts/mac-remote.sh renders` |
 | M2 | Mac inspector (built) | the same |
-| G1 | GNOME utility pane, and the format bar's narrow layout (built for both windows; no key yet) | `--render-to` frames, wide and narrow |
+| G1 | GNOME utility pane, and the format bar's narrow layout (built for both windows) | `--render-to` frames, wide and narrow |
 | T* | `grind_text::inspect` (built, with `grind text inspect`), then the text windows in the same order (built) | as above |
 
 ## 8. Open
 
-- The GNOME pane's key.
 - Whether the Windows command bar shows labels beside its icons by default (WinUI's default is
   labels below or to the side; Explorer shows them to the side).

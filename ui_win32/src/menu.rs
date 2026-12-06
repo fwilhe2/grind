@@ -954,7 +954,7 @@ pub const MENUS: &[Menu] = &[
             },
             Item::Verb {
                 command: Command::Bookmark,
-                label: "&Bookmark Here…\tCtrl+Shift+B",
+                label: "&Bookmark Here…\tCtrl+Shift+F5",
             },
             Item::Verb {
                 command: Command::Link,
@@ -1510,7 +1510,7 @@ pub fn accelerator(key: Key, mods: Mods) -> Option<Command> {
         (Key::Char('K'), true, false) => Some(Command::Link),
         (Key::Char('I'), true, true) => Some(Command::InsertPicture),
         (Key::Char('T'), true, true) => Some(Command::InsertTable),
-        (Key::Char('B'), true, true) => Some(Command::Bookmark),
+        (Key::F5, true, true) => Some(Command::Bookmark),
         (Key::Char('U'), true, true) => Some(Command::ShowSource),
         (Key::Char('F'), true, true) => Some(Command::FunctionList),
         (Key::Char('E'), true, true) => Some(Command::ExplainFormula),

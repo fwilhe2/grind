@@ -397,6 +397,7 @@ impl Ui {
             .icon_name("open-menu-symbolic")
             .menu_model(&primary_menu())
             .tooltip_text("Main Menu")
+            .primary(true)
             .build();
         header.pack_end(&menu);
         // The utility pane's toggle, beside the primary menu, as the spreadsheet window has it.
@@ -1805,7 +1806,8 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
         ("outline", &["<Control><Shift>o", "F9"][..], |ui| {
             ui.split.set_show_sidebar(!ui.split.shows_sidebar());
         }),
-        ("details", &[][..], |ui| {
+        // Alt+Return, the GNOME HIG's key for an item's properties.
+        ("details", &["<Alt>Return"][..], |ui| {
             ui.details.set_show_sidebar(!ui.details.shows_sidebar());
         }),
         ("words", &[][..], |ui| ui.word_count()),
@@ -1911,6 +1913,8 @@ fn shortcut_rows() -> Vec<ShortcutGroup> {
                 ("Find", "<Control>f"),
                 ("Go to an address", "<Control>g"),
                 ("Show or hide the outline", "<Control><Shift>o F9"),
+                ("Show or hide the details", "<Alt>Return"),
+                ("Open the main menu", "F10"),
                 ("Check the document", "F8"),
                 ("Show bookmarks", "<Control><Shift>n"),
                 ("Show the source", "<Control><Shift>u"),

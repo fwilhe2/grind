@@ -504,8 +504,8 @@ Stated as one sentence, which is the sentence to hold this window to:
   so a narrow window still fits; below 640sp it moves to the bottom bar (`narrow_layout`).
 - **Utility pane** (`utility.rs`, `doc/native-chrome.md` §4.3): `grind_sheet::inspect`'s
   subject and facts as boxed lists, read-only, in a trailing `AdwOverlaySplitView` that overlays
-  the grid below 640sp. Off at first; the header bar's *Details* toggle and the palette's
-  *Details* open it. It says what is selected and sets nothing, so it adds no surface a verb
+  the grid below 640sp. Off at first; the header bar's *Details* toggle, the palette's
+  *Details* and Alt+Return, the HIG's key for an item's properties, open it. It says what is selected and sets nothing, so it adds no surface a verb
   could land on.
 - **View menu** (`chrome::view_menu`): the zoom group as a custom child, Fit Content, and the
   three readings plus Friendly Formulas as check items over their stateful actions. A menu

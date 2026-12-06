@@ -351,6 +351,7 @@ impl Ui {
             .icon_name("open-menu-symbolic")
             .menu_model(&primary_menu())
             .tooltip_text("Main Menu")
+            .primary(true)
             .build();
         header.pack_end(&menu);
         // The utility pane's toggle, beside the primary menu: what it shows is the selection's,
@@ -2955,7 +2956,8 @@ fn actions() -> Vec<Verb> {
             Ui::extract_constant,
         ),
         verb("tape", &[], "Scratch Calculator", "Window", Ui::open_tape),
-        verb("details", &[], "Details", "Window", |ui| {
+        // Alt+Return, the GNOME HIG's key for an item's properties.
+        verb("details", &["<Alt>Return"], "Details", "Window", |ui| {
             ui.split.set_show_sidebar(!ui.split.shows_sidebar());
         }),
         // A palette verb rather than a format-bar control: a rule is something the sheet has,

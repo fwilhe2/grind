@@ -354,7 +354,7 @@
     <text:p text:style-name="Preformatted_20_Text">$ grind identity anonymous</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc85"/><text:span text:style-name="T1">2.9 The windows on each platform</text:span></text:h>
     <text:p>grind&apos;s programs can do the same things on Linux, Windows and a Mac, but each is laid out the way programs on its own system are. The figures in this guide show the Linux windows.</text:p>
-    <text:p><text:span text:style-name="T1">On Linux</text:span><text:s/>the header bar at the top has a few buttons and the main menu, and the format bar under it formats the selection. In the spreadsheet, <text:span text:style-name="T1">Find a Command</text:span><text:s/>(<text:span text:style-name="T1">Ctrl+K</text:span>) has everything else. The <text:span text:style-name="T1">Details</text:span><text:s/>button at the right of the header bar opens a pane at the right that says what is selected; <text:span text:style-name="T1">Details</text:span><text:s/>is also in Find a Command in the spreadsheet and in the main menu of the word processor. The pane starts closed. In a narrow window the format bar moves to the bottom, where a thumb reaches it, and scrolls sideways when it does not fit; the pane, and the word processor&apos;s outline, lie over the document.</text:p>
+    <text:p><text:span text:style-name="T1">On Linux</text:span><text:s/>the header bar at the top has a few buttons and the main menu, and the format bar under it formats the selection. In the spreadsheet, <text:span text:style-name="T1">Find a Command</text:span><text:s/>(<text:span text:style-name="T1">Ctrl+K</text:span>) has everything else. The <text:span text:style-name="T1">Details</text:span><text:s/>button at the right of the header bar, or Alt+Enter, opens a pane at the right that says what is selected; <text:span text:style-name="T1">Details</text:span><text:s/>is also in Find a Command in the spreadsheet and in the main menu of the word processor. The pane starts closed. In a narrow window the format bar moves to the bottom, where a thumb reaches it, and scrolls sideways when it does not fit; the pane, and the word processor&apos;s outline, lie over the document.</text:p>
     <text:p><text:span text:style-name="T1">On Windows</text:span><text:s/>the menu bar has every command: File, Edit, View, Insert, Format, Sheet, Data, Tools and Help, with Sheet and Data for spreadsheets only. Under it is a <text:span text:style-name="T1">command bar</text:span>, as in File Explorer: undo, cut, copy, paste, bold, italic and underline, then the number format, or in a text document the font and the size. After those come buttons for what is selected:</text:p>
     <table:table table:name="Table20">
      <table:table-column table:number-columns-repeated="2"/>
@@ -2292,7 +2292,31 @@
       <table:table-cell>
        <text:p>Recalculate</text:p>
       </table:table-cell>
-      <table:table-cell/>
+      <table:table-cell>
+       <text:p>Outline</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p>F10</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Main menu</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Main menu</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p>Alt+Enter</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Details</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Details</text:p>
+      </table:table-cell>
      </table:table-row>
      <table:table-row>
       <table:table-cell>
