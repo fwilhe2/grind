@@ -17,6 +17,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- The GNOME window's formula bar no longer colours words in a text cell that happen to read like
+  cell references (`RAS0403`, `[note 5]`); only a formula's references are coloured.
 - A negative number that rounds to zero shows as `0`, not `-0`, as LibreOffice and Excel show it.
 - Rows LibreOffice sized to fit their text are at least as tall as a row of grind's own, so a
   spreadsheet made there no longer shows its text crowded against the top of each cell.

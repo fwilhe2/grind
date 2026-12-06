@@ -186,8 +186,11 @@ fn readable(hue: gdk::RGBA, palette: &Palette) -> gdk::RGBA {
 
 /// Which colour each reference gets: one per **distinct** reference, so the same range twice is
 /// one colour in both places and in the grid. The spans are `display::spans`', the scanner that
-/// decides what a reference is when the formula commits.
+/// decides what a reference is when the formula commits; text that is no formula has none.
 pub fn reference_colors(text: &str, dark: bool) -> Vec<(std::ops::Range<usize>, gdk::RGBA)> {
+    if !text.starts_with('=') {
+        return Vec::new();
+    }
     let palette = reference_palette(dark);
     let mut seen: Vec<&str> = Vec::new();
     grind_sheet::formula::display::spans(text)
@@ -324,6 +327,15 @@ pub fn with_alpha(color: gdk::RGBA, alpha: f32) -> gdk::RGBA {
 mod tests {
     use super::*;
     use grind_sheet::view::CellRole;
+
+    /// Only a formula's references are coloured: text that merely reads like one — `RAS0403`
+    /// is a cell, `[note 5]` a bracket — is text.
+    #[test]
+    fn only_a_formulas_references_are_coloured() {
+        let refs = |text: &str| reference_colors(text, false).len();
+        assert_eq!(refs("RAS0403: casualties [note 5]"), 0);
+        assert_eq!(refs("=SUM(A1:A3)+B2"), 2);
+    }
 
     fn ground(background: gdk::RGBA, foreground: gdk::RGBA) -> Palette {
         Palette {
