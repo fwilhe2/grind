@@ -1132,9 +1132,10 @@ pub(crate) enum TextCommand {
 
     /// Link text to a URL or a bookmark, unlink it, or show the link that is there
     ///
-    /// With a target, every character in the range links to it — formatting untouched, one
-    /// undo step. `--remove` unlinks; at a bare caret (`p3+5`) it unlinks the whole link the
-    /// caret touches. With neither, prints the link as `<range>\t<target>` — at a caret the
+    /// With a target, every character in the range links to it — formatting untouched. At a
+    /// bare caret (`p3+5`) it retargets the whole link the caret touches, or with none there
+    /// puts the target in as its own linked text. `--remove` unlinks the range, or the whole
+    /// link at a caret. With neither, prints the link as `<range>\t<target>` — at a caret the
     /// whole link around it, over a range the one target every character agrees on.
     Link {
         file: PathBuf,

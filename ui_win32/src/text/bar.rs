@@ -62,11 +62,17 @@ pub fn buttons(seen: &Inspection) -> Vec<Button> {
 fn on_bar(verb: Verb) -> bool {
     matches!(
         verb,
-        Verb::InsertTable | Verb::InsertPicture | Verb::InsertBookmark | Verb::DescribePicture
+        Verb::Link
+            | Verb::EditLink
+            | Verb::RemoveLink
+            | Verb::InsertTable
+            | Verb::InsertPicture
+            | Verb::InsertBookmark
+            | Verb::DescribePicture
     )
 }
 
-/// The menu command a verb is; a link has none in this window.
+/// The menu command a verb is.
 pub fn command(verb: Verb) -> Option<Command> {
     Some(match verb {
         Verb::Cut => Command::Cut,
@@ -77,7 +83,8 @@ pub fn command(verb: Verb) -> Option<Command> {
         Verb::InsertPicture => Command::InsertPicture,
         Verb::InsertBookmark => Command::Bookmark,
         Verb::DescribePicture => Command::AltText,
-        Verb::Link | Verb::EditLink | Verb::RemoveLink => return None,
+        Verb::Link | Verb::EditLink => Command::Link,
+        Verb::RemoveLink => Command::RemoveLink,
     })
 }
 
@@ -116,9 +123,26 @@ mod tests {
     }
 
     #[test]
-    fn a_span_has_the_fixed_part_only() {
+    fn a_span_offers_a_link() {
         let seen = grind_text::inspect::at(&doc(), caret(0), caret(4)).unwrap();
-        assert_eq!(commands(&buttons(&seen)), commands(&FIXED));
+        assert_eq!(commands(&buttons(&seen)[FIXED.len()..]), [Command::Link]);
+    }
+
+    #[test]
+    fn a_caret_on_a_link_leads_with_it() {
+        let app = doc();
+        app.set_link(caret(5), caret(10), Some("https://example.org"))
+            .unwrap();
+        let seen = grind_text::inspect::at(&app, caret(7), caret(7)).unwrap();
+        assert_eq!(
+            commands(&buttons(&seen)[FIXED.len()..]),
+            [
+                Command::Link,
+                Command::RemoveLink,
+                Command::InsertTable,
+                Command::InsertPicture
+            ]
+        );
     }
 
     #[test]

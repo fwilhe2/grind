@@ -286,9 +286,10 @@ rather than beside the cells.
 
 **The text pane** has both, from `grind_text::inspect` by way of `text/bar.rs` and
 `text/details.rs`. The bar's fixed part is Undo, Cut, Copy, Paste, B, I, U, the font and the size;
-after it the inspection's verbs that have a menu command — Table, Picture and Bookmark… at a caret,
-Describe… over a picture — and in `…` strikethrough, code, the two colours and Clear Formatting.
-The link verbs have none and stay in the Insert menu. Its glyphless buttons say their word. The
+after it the inspection's verbs — Link… over text, Link… and Remove Link on a link, Table, Picture
+and Bookmark… at a caret, Describe… over a picture — and in `…` strikethrough, code, the two
+colours and Clear Formatting. Link… is Insert ▸ Link… (Ctrl+K), a prompt over `App::link_here`.
+Its glyphless buttons say their word. The
 pane names the subject (*Insertion point*, *Selected text*, *Picture*), then the paragraph's kind,
 words and characters, the table cell, link and description, and each emphasis Yes, No or *Some
 text*. The page gives up its width as the cells do (`text::geom::Page::pane_w`).

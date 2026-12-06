@@ -165,10 +165,10 @@ grind's programs can do the same things on Linux, Windows and a Mac, but each is
 | A range of cells | Sort A–Z, Sort Z–A, Filter, Chart, Merge |
 | Whole columns or rows | Insert, Delete, Hide, Width… or Height… |
 | A chart | The other kinds of chart, Edit, Delete |
-| The insertion point in text | Table, Picture, Bookmark… |
+| The insertion point in text | Table, Picture, Bookmark…; on a link, Link… and Remove Link first |
 | A picture | Describe… |
 
-The rest of the formatting is behind **…** at the end of the bar, and in the Format menu. When the window is too narrow for every button, the last ones move behind **…** too. The **Details pane** at the right says what is selected. Open and close it with **View ▸ Details Pane**, **Alt+Shift+P** or the button at the right-hand end of the command bar. It starts closed, as File Explorer's does.
+Over selected text it offers Link…, which is also Insert ▸ Link… (Ctrl+K). The rest of the formatting is behind **…** at the end of the bar, and in the Format menu. When the window is too narrow for every button, the last ones move behind **…** too. The **Details pane** at the right says what is selected. Open and close it with **View ▸ Details Pane**, **Alt+Shift+P** or the button at the right-hand end of the command bar. It starts closed, as File Explorer's does.
 
 **On a Mac** the menu bar has every command, and **Help** finds any of them by name. The **toolbar** has the sidebar button, **Insert**, **Sort**, **Filter** and **Zoom** (**Insert** and **Zoom** in a text document), and at its right-hand end the **inspector** button. To put other buttons on it, the formatting among them, choose **View ▸ Customize Toolbar…** or Control-click the toolbar; the Mac remembers your choice. The **inspector** at the right holds the formatting and is open at first. At its top it says what is selected. For cells it has three tabs: **Text** (bold, italic, underline, strikethrough, alignment, indent, wrapping and colour), **Number** (the format, decimals and thousands) and **Cell** (the background colour, and clearing the formatting). For text it has the paragraph's kind, the emphases and the colours. Open and close it with **View ▸ Show Inspector** (**Option+Cmd+I**) or the toolbar's button; **View ▸ Show Source** opens in its place. **Format ▸ Font ▸ Show Fonts** (**Cmd+T**) and **Show Colors** (**Shift+Cmd+C**) open the panels every Mac program shares.
 
@@ -545,7 +545,7 @@ Right-click a paragraph and choose **Move Paragraph Up** or **Move Paragraph Dow
 
 ## **4.10 Links and bookmarks**
 
-Select some text and press Ctrl+K to make it a link, or to change or remove the link that is there. A link goes to a web address, such as `https://example.org`, or to a bookmark in the same document, written `#name`. Ctrl+click a link to follow it: a web address opens in your browser, and a bookmark takes you to its place. A plain click puts the cursor in the link, so you can still edit its text.
+Select some text and press Ctrl+K to make it a link, or to change or remove the link that is there. A link goes to a web address, such as `https://example.org`, or to a bookmark in the same document, written `#name`. Ctrl+click a link to follow it: a web address opens in your browser, and a bookmark takes you to its place. A plain click puts the cursor in the link, so you can still edit its text. With nothing selected, Ctrl+K puts the address you type in as its own link. On Windows, Insert ▸ Link… (Ctrl+K) and Remove Link do the same, and the command bar offers them; on the command line it is grind text link.
 
 A bookmark names a place. Right-click a paragraph and choose Bookmark Here… to give it one. Show Bookmarks (Ctrl+Shift+N) marks where each bookmark is, since a bookmark takes up no room in the text. Go to Address (Ctrl+G) goes to a bookmark by its name.
 

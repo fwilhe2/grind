@@ -2384,6 +2384,7 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
             Command::Strike,
             Command::Code,
             Command::ClearFormatting,
+            Command::Link,
         ]
     } else {
         &[
@@ -4423,6 +4424,8 @@ fn do_command(hwnd: HWND, command: Command) {
         | Command::AltText
         | Command::InsertTable
         | Command::Bookmark
+        | Command::Link
+        | Command::RemoveLink
         | Command::ParagraphStyle
         | Command::ParagraphUp
         | Command::ParagraphDown
@@ -7352,6 +7355,8 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::AltText
         | Command::InsertTable
         | Command::Bookmark
+        | Command::Link
+        | Command::RemoveLink
         | Command::ParagraphStyle
         | Command::ParagraphUp
         | Command::ParagraphDown
@@ -8271,6 +8276,8 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::AltText => text_alt_text(hwnd),
         Command::InsertTable => text_insert_table(hwnd),
         Command::Bookmark => text_bookmark(hwnd),
+        Command::Link => text_link(hwnd),
+        Command::RemoveLink => text_unlink(hwnd),
         Command::ParagraphStyle => text_paragraph_style(hwnd),
         Command::ParagraphUp => text_move_paragraphs(hwnd, true),
         Command::ParagraphDown => text_move_paragraphs(hwnd, false),
@@ -8885,6 +8892,74 @@ fn text_insert_table(hwnd: HWND) {
                 text.caret_on = true;
             },
         )
+    });
+    match outcome {
+        Some(Err(error)) => dialog::error(hwnd, &error.to_string()),
+        Some(Ok(())) => refresh(hwnd),
+        None => {}
+    }
+}
+
+/// The selection, or the caret twice.
+fn text_span(text: &Text) -> (Caret, Caret) {
+    if text.has_selection() {
+        text.range()
+    } else {
+        (text.editor.caret, text.editor.caret)
+    }
+}
+
+/// Insert ▸ Link… (Ctrl+K) — an address, with the one already there filled in, then
+/// `App::link_here`. Emptying the address of a link removes it.
+fn text_link(hwnd: HWND) {
+    let Some((span, href)) = with_text(hwnd, |text| {
+        let (from, to) = text_span(text);
+        let href = text
+            .app
+            .link_span(from, to)
+            .ok()
+            .flatten()
+            .and_then(|(from, to)| text.app.link(from, to).ok().flatten());
+        ((from, to), href)
+    }) else {
+        return;
+    };
+    let Some(answer) = dialog::prompt(
+        hwnd,
+        "Link",
+        "Address (https://… or #bookmark):",
+        href.as_deref().unwrap_or(""),
+    ) else {
+        return;
+    };
+    let answer = answer.trim().to_owned();
+    if answer.is_empty() {
+        if href.is_some() {
+            text_unlink(hwnd);
+        }
+        return;
+    }
+    let outcome = with_text(hwnd, |text| {
+        text.app
+            .link_here(span.0, span.1, &answer)
+            .map(|end| text.place(end, false))
+    });
+    match outcome {
+        Some(Err(error)) => dialog::error(hwnd, &error.to_string()),
+        Some(Ok(())) => refresh(hwnd),
+        None => {}
+    }
+}
+
+/// Insert ▸ Remove Link — the selection's link, or the whole link the caret is on.
+fn text_unlink(hwnd: HWND) {
+    let outcome = with_text(hwnd, |text| {
+        let (from, to) = text_span(text);
+        let Some((from, to)) = text.app.link_span(from, to)? else {
+            text.say(Some("There is no link here.".to_owned()));
+            return Ok(());
+        };
+        text.app.set_link(from, to, None).map(|_| ())
     });
     match outcome {
         Some(Err(error)) => dialog::error(hwnd, &error.to_string()),

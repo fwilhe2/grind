@@ -809,10 +809,8 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             let (from, to) = caret_span(&app, range)?;
             let link_at = |at| app.link_at(at).map_err(|e| e.to_string());
             if *remove {
-                let (from, to) = match (from == to, link_at(from)?) {
-                    (true, Some(link)) => (link.from, link.to),
-                    (true, None) => return Err(format!("no link at {range}").into()),
-                    (false, _) => (from, to),
+                let Some((from, to)) = app.link_span(from, to).map_err(|e| e.to_string())? else {
+                    return Err(format!("no link at {range}").into());
                 };
                 let changed = app.set_link(from, to, None).map_err(|e| e.to_string())?;
                 return finish_text(&app, cli, file, changed > 0);
@@ -838,13 +836,8 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                         .collect(),
                 );
             };
-            if from == to {
-                return Err(format!("{range} is a caret; link a range of characters").into());
-            }
-            let changed = app
-                .set_link(from, to, Some(target))
-                .map_err(|e| e.to_string())?;
-            finish_text(&app, cli, file, changed > 0)
+            app.link_here(from, to, target).map_err(|e| e.to_string())?;
+            finish_text(&app, cli, file, true)
         }
 
         TextCommand::Formatting { file } => {

@@ -336,6 +336,11 @@ pub enum Command {
     /// already there moves it. Switches the name overlay on, since a bookmark contributes no
     /// characters and would otherwise leave nothing on the page to say it was made.
     Bookmark,
+    /// Link the selection, or edit the link the caret is on, or with neither insert the address
+    /// as its own linked text (`App::link_here`); an empty answer over a link removes it. Ctrl+K.
+    Link,
+    /// Unlink the selection, or the whole link the caret is on.
+    RemoveLink,
     /// Name the style of the paragraph the selection touches (`App::set_style`); an empty answer
     /// takes the name away. A named style is kept and never interpreted (`doc/text-core.md`).
     ParagraphStyle,
@@ -531,6 +536,8 @@ impl Command {
         Command::AltText,
         Command::InsertTable,
         Command::Bookmark,
+        Command::Link,
+        Command::RemoveLink,
         Command::ParagraphStyle,
         Command::ParagraphUp,
         Command::ParagraphDown,
@@ -948,6 +955,14 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::Bookmark,
                 label: "&Bookmark Here…\tCtrl+Shift+B",
+            },
+            Item::Verb {
+                command: Command::Link,
+                label: "&Link…\tCtrl+K",
+            },
+            Item::Verb {
+                command: Command::RemoveLink,
+                label: "&Remove Link",
             },
         ],
     },
@@ -1492,6 +1507,7 @@ pub fn accelerator(key: Key, mods: Mods) -> Option<Command> {
         (Key::Char('3'), true, false) => Some(Command::Heading3),
         (Key::Char('O'), true, true) => Some(Command::Outline),
         (Key::Char('K'), true, true) => Some(Command::BlockKindDialog),
+        (Key::Char('K'), true, false) => Some(Command::Link),
         (Key::Char('I'), true, true) => Some(Command::InsertPicture),
         (Key::Char('T'), true, true) => Some(Command::InsertTable),
         (Key::Char('B'), true, true) => Some(Command::Bookmark),
@@ -1688,6 +1704,8 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::AltText
         | Command::InsertTable
         | Command::Bookmark
+        | Command::Link
+        | Command::RemoveLink
         | Command::ParagraphStyle
         | Command::ParagraphUp
         | Command::ParagraphDown
@@ -2000,6 +2018,7 @@ mod tests {
             (Key::Char('3'), ctrl, Command::Heading3),
             (Key::Char('O'), ctrl_shift, Command::Outline),
             (Key::Char('K'), ctrl_shift, Command::BlockKindDialog),
+            (Key::Char('K'), ctrl, Command::Link),
             (Key::Char('U'), ctrl_shift, Command::ShowSource),
             (Key::Char('F'), ctrl_shift, Command::FunctionList),
             (Key::Char('E'), ctrl_shift, Command::ExplainFormula),
@@ -2088,6 +2107,8 @@ mod tests {
             Command::AltText,
             Command::InsertTable,
             Command::Bookmark,
+            Command::Link,
+            Command::RemoveLink,
             Command::ParagraphStyle,
             Command::ParagraphUp,
             Command::ParagraphDown,
@@ -2278,7 +2299,9 @@ mod tests {
             [
                 Command::InsertPicture,
                 Command::InsertTable,
-                Command::Bookmark
+                Command::Bookmark,
+                Command::Link,
+                Command::RemoveLink
             ]
         );
     }

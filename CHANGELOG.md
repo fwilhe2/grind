@@ -21,13 +21,18 @@ lands, and the release workflow publishes the section as it stands.
   is selected — its size, sum and average, formulas and formatting, or a chart's kind. In a narrow
   window the pane lies over the cells and the format bar moves to the bottom.
 - Mac windows have an inspector at the right, open at first: it says what is selected, with a
-  range's size, sum and average, or a selection's words, characters, table cell and link, and holds the formatting, in Text, Number and Cell tabs for cells.
-  View ▸ Show Inspector (⌥⌘I) and the toolbar's last button open and close it.
+  range's size, sum and average, or a selection's words, characters, table cell and link, and holds
+  the formatting, in Text, Number and Cell tabs for cells. View ▸ Show Inspector (⌥⌘I) and the
+  toolbar's last button open and close it.
 - The Mac toolbar has the sidebar button, Insert, Sort, Filter and Zoom, and the inspector's
   button; the formatting moved to the inspector, and View ▸ Customize Toolbar… puts any of it
   back.
 - The Linux word processor has a Details pane too, from the header bar or the main menu, and
   in a narrow window the format bar moves to the bottom and the outline lies over the page.
+- `grind text link` at a cursor position, such as `p3+5`, now changes the link there or puts the
+  target in as its own linked text, where it used to refuse.
+- The Windows program makes links: Insert ▸ Link… (Ctrl+K) links the selection or edits the link
+  under the cursor, Remove Link takes one away, and the command bar offers both.
 - The Windows program's text documents have the command bar and the Details pane too: the bar
   offers a table, a picture or a bookmark at the insertion point, and the pane counts the words
   of the selection and says which emphases are on.

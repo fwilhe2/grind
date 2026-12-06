@@ -2968,16 +2968,18 @@ fn text_link_sets_shows_and_removes_a_link() {
         "read the [spec](https://x.org)! today [more](#top)"
     );
 
-    // A caret is not a range to link, and removing at one takes the whole link.
-    assert!(
-        !grind(&["text", "link", &d, "p1+3", "https://y"])
-            .status
-            .success()
-    );
-    text(&["link", &d, "p1+10", "--remove"]);
+    // At a caret: on a link it retargets the whole link, elsewhere it puts the target in;
+    // removing at one takes the whole link.
+    text(&["link", &d, "p1+10", "https://y.org"]);
+    text(&["link", &d, "p1+0", "#top"]);
     assert_eq!(
         text(&["export-md", &d]).trim(),
-        "read the spec! today [more](#top)"
+        "[#top](#top)read the [spec](https://y.org)! today [more](#top)"
+    );
+    text(&["link", &d, "p1+15", "--remove"]);
+    assert_eq!(
+        text(&["export-md", &d]).trim(),
+        "[#top](#top)read the spec! today [more](#top)"
     );
 }
 

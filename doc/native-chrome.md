@@ -147,8 +147,9 @@ and the palette.
 | whole rows | Insert, Delete, Hide, Height… |
 | a chart | the other chart kinds, Edit, Delete |
 | the text cursor | Table, Picture, Bookmark… |
+| the text cursor on a link | Link…, Remove Link, Table, Picture |
 | a picture | Describe… |
-| a span of text | nothing more: Cut, Copy and Paste are fixed, Clear Formatting is in `…`, and Link has no command yet |
+| a span of text | Link… (Cut, Copy and Paste are fixed, Clear Formatting is in `…`) |
 
 The fixed part is Undo · Cut, Copy, Paste · B, I, U · the number format over cells, the font and
 size over text. `…` always holds the formatting the bar leaves out: strikethrough, alignment,

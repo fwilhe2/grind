@@ -505,6 +505,7 @@ There is no dialog.
 | Outline, each row a jump | ● | ● | ● | ● | ● | ● ⁴ |
 | Create a bookmark | ● | ● ᵍᵖ | ● | ● ᶻ | ● ᶻ | ● |
 | Show where bookmarks anchor | ● | ● | ◐ ˡ | ● ˡ | ● | ● |
+| Link a selection, edit or remove a link | ● | ● | ◐ ʰʳ | ◐ ʰʳ | ● | ◐ ʰʳ |
 | **Pictures** | | | | | | |
 | Insert an image | ● | ● | ● ᵗⁱ | ● ᵖⁱ | ● | ● |
 | **Draws** an image | — | ● | ○ | ● | ● | ● |
@@ -600,6 +601,10 @@ either side of it, which is the `ponytail` `doc/tui-shell.md` records.
 ᶠ `:find`, then `n`/`N`, with every match marked in the line rather than only counted.
 ʷ Edit ▸ Find… (Ctrl+F), Find Next/Previous (F3/Shift+F3) and Replace… (Ctrl+H) over the page: `grind_text::find` finds (ignoring case) and steps, the hit is selected, and `App::replace` writes (exactly, one undo step).
 ʸ A second row in the find bar — *Replace with* and **Replace All** (`App::replace`: every occurrence, exact, one undo step). Its widget test skips without a display.
+ʰʳ Typed as `[label](target)` only (`App::type_markdown`); no command edits or removes one.
+The windows' commands share `App::link_span` and `App::link_here`: the selection, else the link the
+caret is on, else the address put in as its own linked text — the GNOME window's popover (Ctrl+K),
+Insert ▸ *Link…* (Ctrl+K) and *Remove Link* on Windows.
 ᶻ Each a prompt over the core's own verb: the browser's palette verbs *Insert a table…*, *Bookmark this paragraph…* and *Name this paragraph's style…*, and the Windows Format menu's *Insert Table…* (Ctrl+Shift+T), *Bookmark Here…* (Ctrl+Shift+B) and *Paragraph Style Name…*. A table's size and place are `grind_text::table`'s — below the caret's block or table, never last — which the GNOME window asks too.
 ᵗᵒ Shown and printed with the rest of the document, each entry a link to its heading; inserted and updated with `grind text contents` only.
 ᵍᵖ Move paragraph up/down and delete paragraph (`grind_text::blocks`, by caret and selection, not by address): the GNOME page's context menu, the browser's palette, the Windows Format menu. The GNOME context menu also has *Bookmark Here…* and *Paragraph Style Name…* (an alert with an entry). Insert-by-address is still the CLI's and the terminal's.

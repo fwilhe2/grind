@@ -85,6 +85,8 @@ pub fn label(command: Command) -> &'static str {
         Command::InsertPicture => "Picture",
         Command::Bookmark => "Bookmark…",
         Command::AltText => "Describe…",
+        Command::Link => "Link…",
+        Command::RemoveLink => "Remove Link",
         _ => "",
     }
 }
@@ -101,6 +103,7 @@ pub fn glyph(command: Command) -> Option<char> {
         Command::InsertCols | Command::InsertRows => '\u{E710}',
         Command::DeleteCols | Command::DeleteRows | Command::DeleteChart => '\u{E74D}',
         Command::RestyleChart => '\u{E70F}',
+        Command::Link => '\u{E71B}',
         _ => return None,
     })
 }
