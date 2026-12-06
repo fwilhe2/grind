@@ -2,17 +2,20 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! The toolbar, as data — portable, held to the menu bar by its tests. Decision 3 gives it one
-//! kind of control, **a property of the selection**, bounded by `CellStyle`, `numfmt::Format` and
-//! `CharStyle`. A Mac user may hide the toolbar, so **every item has a menu twin**: each segment
-//! and pop-up row is a [`Command`] a Format menu item also sends, and a colour well's twin is the
-//! colour submenu. `toolbar.rs` builds from this alone, so a control without a twin fails a test.
+//! The toolbar, as data — portable, held to the menu bar by its tests (`doc/native-chrome.md`
+//! §4.2): the verbs people reach for in a long session (Insert, Sort, Filter, Zoom) and the
+//! selection's properties. A Mac user may hide or rearrange the toolbar, so **every item has a
+//! menu twin**: each button, pull-down row, segment and pop-up row is a [`Command`] a menu item
+//! also sends, and a colour well's twin is the colour submenu. `toolbar.rs` builds from this
+//! alone, so a control without a twin fails a test.
 
 use grind_core::DocumentKind;
 use grind_sheet::format::Preset;
 use grind_text::markdown::Emphasis;
 
-use crate::menu::{Align, Block, Command};
+use grind_sheet::ChartKind;
+
+use crate::menu::{Align, Block, Command, Item, Menu, Role, command};
 
 /// One segment of a segmented control: an SF Symbol, a label for when the symbol is missing
 /// or for VoiceOver, and the command it sends.
@@ -26,6 +29,20 @@ pub struct Segment {
 /// One toolbar item.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
+    /// A button sending one command down the responder chain, as its menu twin does.
+    Button {
+        id: &'static str,
+        label: &'static str,
+        symbol: &'static str,
+        command: Command,
+    },
+    /// A pull-down of menu rows, each built as its menu-bar twin is.
+    Pull {
+        id: &'static str,
+        label: &'static str,
+        symbol: &'static str,
+        menu: &'static Menu,
+    },
     /// Toggles side by side, each on or off by itself — the emphases, the alignments.
     Segments {
         id: &'static str,
@@ -39,6 +56,12 @@ pub enum Tool {
         id: &'static str,
         label: &'static str,
         rows: &'static [(&'static str, Command)],
+    },
+    /// A checkbox, ticked while what it sends is true of the selection.
+    Check {
+        id: &'static str,
+        label: &'static str,
+        command: Command,
     },
     /// A colour well opening the system colour panel: the text's colour, or the fill's.
     Well {
@@ -184,16 +207,153 @@ const CLEAR: Tool = Tool::Segments {
     toggles: false,
 };
 
-/// The spreadsheet's toolbar, left to right: the text's weight, its alignment and indent, its
-/// colours, the number it shows, and Clear.
+static CHARTS: Menu = Menu {
+    title: "Insert",
+    role: Role::Plain,
+    items: &[
+        command("Chart", None, Command::InsertChart(None)),
+        command(
+            "Bar Chart",
+            None,
+            Command::InsertChart(Some(ChartKind::Bar)),
+        ),
+        command(
+            "Line Chart",
+            None,
+            Command::InsertChart(Some(ChartKind::Line)),
+        ),
+        command(
+            "Pie Chart",
+            None,
+            Command::InsertChart(Some(ChartKind::Pie)),
+        ),
+        command(
+            "Area Chart",
+            None,
+            Command::InsertChart(Some(ChartKind::Area)),
+        ),
+        Item::Separator,
+        command("Chart Preview…", None, Command::PreviewChart),
+    ],
+};
+
+static OBJECTS: Menu = Menu {
+    title: "Insert",
+    role: Role::Plain,
+    items: &[
+        command("Table…", None, Command::InsertTable),
+        command("Picture…", None, Command::InsertPicture),
+        command("Bookmark…", None, Command::InsertBookmark),
+        command("Link…", None, Command::Link),
+    ],
+};
+
+static SORTS: Menu = Menu {
+    title: "Sort",
+    role: Role::Plain,
+    items: &[
+        command("Sort Ascending", None, Command::Sort(false)),
+        command("Sort Descending", None, Command::Sort(true)),
+    ],
+};
+
+static ZOOMS: Menu = Menu {
+    title: "Zoom",
+    role: Role::Plain,
+    items: &[
+        command("Zoom In", None, Command::Zoom(1)),
+        command("Zoom Out", None, Command::Zoom(-1)),
+        command("Actual Size", None, Command::Zoom(0)),
+    ],
+};
+
+const INSERT_CHART: Tool = Tool::Pull {
+    id: "insert-chart",
+    label: "Insert",
+    symbol: "chart.bar.xaxis",
+    menu: &CHARTS,
+};
+
+const INSERT_OBJECT: Tool = Tool::Pull {
+    id: "insert-object",
+    label: "Insert",
+    symbol: "plus.rectangle",
+    menu: &OBJECTS,
+};
+
+const SORT: Tool = Tool::Pull {
+    id: "sort",
+    label: "Sort",
+    symbol: "arrow.up.arrow.down",
+    menu: &SORTS,
+};
+
+const FILTER: Tool = Tool::Button {
+    id: "filter",
+    label: "Filter",
+    symbol: "line.3.horizontal.decrease.circle",
+    command: Command::Filter,
+};
+
+const INSPECTOR: Tool = Tool::Button {
+    id: "inspector",
+    label: "Inspector",
+    symbol: "sidebar.right",
+    command: Command::ShowInspector,
+};
+
+const WRAP: Tool = Tool::Check {
+    id: "wrap",
+    label: "Wrap Text",
+    command: Command::Wrap,
+};
+
+const GROUP: Tool = Tool::Check {
+    id: "group",
+    label: "Group Thousands",
+    command: Command::Group,
+};
+
+const ZOOM: Tool = Tool::Pull {
+    id: "zoom",
+    label: "Zoom",
+    symbol: "plus.magnifyingglass",
+    menu: &ZOOMS,
+};
+
+/// The spreadsheet's toolbar, left to right: the verbs and the inspector's toggle, then — in
+/// the customisation palette — the text's weight, its alignment and indent, its colours, the
+/// number it shows, and Clear.
 const SHEET: &[Tool] = &[
-    WEIGHT, ALIGN, INDENT, TEXT_COLOR, BACKGROUND, NUMBER, DECIMALS, CLEAR,
+    INSERT_CHART,
+    SORT,
+    FILTER,
+    ZOOM,
+    INSPECTOR,
+    WEIGHT,
+    ALIGN,
+    INDENT,
+    TEXT_COLOR,
+    BACKGROUND,
+    NUMBER,
+    DECIMALS,
+    CLEAR,
 ];
 
-/// The page's: what a paragraph is, the five emphases, the two colours, and Clear.
-const TEXT: &[Tool] = &[PARAGRAPH, EMPHASIS, TEXT_COLOR, BACKGROUND, CLEAR];
+/// The page's: Insert, Zoom and the inspector's toggle, then what a paragraph is, the five
+/// emphases, the two colours, and Clear.
+const TEXT: &[Tool] = &[
+    INSERT_OBJECT,
+    ZOOM,
+    INSPECTOR,
+    PARAGRAPH,
+    EMPHASIS,
+    TEXT_COLOR,
+    BACKGROUND,
+    CLEAR,
+];
 
-/// The toolbar a document of `kind` gets.
+/// Every item a document of `kind` may have on its toolbar, in their order on it.
 pub fn tools(kind: DocumentKind) -> &'static [Tool] {
     match kind {
         DocumentKind::Text => TEXT,
@@ -201,25 +361,123 @@ pub fn tools(kind: DocumentKind) -> &'static [Tool] {
     }
 }
 
+/// The top of the inspector: what is selected, in words, and what was found in it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Heading {
+    pub title: String,
+    /// A label and its value, a line each.
+    pub facts: Vec<(&'static str, String)>,
+    /// Whether what is selected has formatting to set — cells and text do, a chart and a picture
+    /// do not.
+    pub formatted: bool,
+}
+
+/// One part of the inspector: a name for its tab, and its controls from top to bottom.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Section {
+    pub title: &'static str,
+    pub tools: &'static [Tool],
+}
+
+/// A cell's three tabs — its text, its number, its box — as `doc/native-chrome.md` §4.2 has them.
+const SHEET_INSPECTOR: &[Section] = &[
+    Section {
+        title: "Text",
+        tools: &[WEIGHT, ALIGN, INDENT, WRAP, TEXT_COLOR],
+    },
+    Section {
+        title: "Number",
+        tools: &[NUMBER, DECIMALS, GROUP],
+    },
+    Section {
+        title: "Cell",
+        tools: &[BACKGROUND, CLEAR],
+    },
+];
+
+/// A page's one: there is one kind of thing to set, so no tabs.
+const TEXT_INSPECTOR: &[Section] = &[Section {
+    title: "Text",
+    tools: &[PARAGRAPH, EMPHASIS, TEXT_COLOR, BACKGROUND, CLEAR],
+}];
+
+/// The inspector a document of `kind` gets.
+pub fn inspector(kind: DocumentKind) -> &'static [Section] {
+    match kind {
+        DocumentKind::Text => TEXT_INSPECTOR,
+        _ => SHEET_INSPECTOR,
+    }
+}
+
+/// Every tool a document of `kind` shows anywhere, each once: the toolbar's, then the inspector's
+/// own. A control's tag is its place here.
+pub fn catalog(kind: DocumentKind) -> Vec<&'static Tool> {
+    let mut all: Vec<&'static Tool> = tools(kind).iter().collect();
+    for section in inspector(kind) {
+        for tool in section.tools {
+            if all.iter().all(|seen| seen.id() != tool.id()) {
+                all.push(tool);
+            }
+        }
+    }
+    all
+}
+
 impl Tool {
     pub fn id(&self) -> &'static str {
         match self {
-            Tool::Segments { id, .. } | Tool::PopUp { id, .. } | Tool::Well { id, .. } => id,
+            Tool::Button { id, .. }
+            | Tool::Pull { id, .. }
+            | Tool::Check { id, .. }
+            | Tool::Segments { id, .. }
+            | Tool::PopUp { id, .. }
+            | Tool::Well { id, .. } => id,
         }
     }
 
     pub fn label(&self) -> &'static str {
         match self {
-            Tool::Segments { label, .. } | Tool::PopUp { label, .. } | Tool::Well { label, .. } => {
-                label
-            }
+            Tool::Button { label, .. }
+            | Tool::Pull { label, .. }
+            | Tool::Check { label, .. }
+            | Tool::Segments { label, .. }
+            | Tool::PopUp { label, .. }
+            | Tool::Well { label, .. } => label,
         }
+    }
+
+    /// Whether a new window's toolbar shows it: the verbs do; the formatting is the inspector's,
+    /// and only in the customisation palette here.
+    pub fn shown_at_first(&self) -> bool {
+        self.is_verb()
+    }
+
+    /// A button or a pull-down, sending its command down the responder chain.
+    pub fn is_verb(&self) -> bool {
+        matches!(self, Tool::Button { .. } | Tool::Pull { .. })
+    }
+
+    /// Whether it sits at the toolbar's trailing end, past a flexible space.
+    pub fn trails(&self) -> bool {
+        self.id() == "inspector"
     }
 
     /// Every command the item sends.
     #[cfg(test)]
     pub fn commands(&self) -> Vec<Command> {
         match self {
+            Tool::Button { command, .. } | Tool::Check { command, .. } => vec![*command],
+            Tool::Pull { menu, .. } => menu
+                .items
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Entry {
+                        action: crate::menu::Action::Command(command),
+                        ..
+                    } => Some(*command),
+                    _ => None,
+                })
+                .collect(),
             Tool::Segments { segments, .. } => segments.iter().map(|s| s.command).collect(),
             Tool::PopUp { rows, .. } => rows.iter().map(|(_, command)| *command).collect(),
             Tool::Well { .. } => Vec::new(),
@@ -251,7 +509,7 @@ mod tests {
     fn every_toolbar_item_has_a_menu_twin() {
         let menu = menu_commands();
         for kind in [DocumentKind::Spreadsheet, DocumentKind::Text] {
-            for tool in tools(kind) {
+            for tool in catalog(kind) {
                 for command in tool.commands() {
                     assert!(menu.contains(&command), "{}: {command:?}", tool.id());
                     assert!(
@@ -294,6 +552,21 @@ mod tests {
                 assert!(titles.contains(&(*row, *command)), "{row}");
             }
         }
+        for tool in [INSERT_CHART, INSERT_OBJECT, SORT, ZOOM] {
+            let Tool::Pull { menu, .. } = tool else {
+                unreachable!()
+            };
+            for item in menu.items {
+                if let Item::Entry {
+                    title,
+                    action: Action::Command(command),
+                    ..
+                } = item
+                {
+                    assert!(titles.contains(&(*title, *command)), "{title}");
+                }
+            }
+        }
     }
 
     /// Within one toolbar no two items share an identifier, since the toolbar finds an item
@@ -307,28 +580,51 @@ mod tests {
                 assert!(!tool.label().is_empty(), "{} has no label", tool.id());
             }
         }
-        assert_eq!(TEXT_COLOR, TEXT[2]);
-        assert_eq!(TEXT_COLOR, SHEET[3]);
+        let shared = |tools: &[Tool], id| tools.iter().any(|tool| tool.id() == id);
+        for id in ["text-color", "background", "clear", "zoom"] {
+            assert!(shared(SHEET, id) && shared(TEXT, id), "{id}");
+        }
     }
 
-    /// Only properties of the selection: every toolbar command is a formatting one.
+    /// `doc/native-chrome.md` §4.2: a new window's toolbar is the verbs and the inspector's
+    /// toggle, last; every formatting control on the palette is also in the inspector.
     #[test]
-    fn nothing_on_the_toolbar_is_a_verb() {
-        for tool in SHEET.iter().chain(TEXT) {
-            for command in tool.commands() {
-                assert!(
-                    !matches!(
-                        command,
-                        Command::NewSheet
-                            | Command::NewText
-                            | Command::GoTo
-                            | Command::AddSheet
-                            | Command::RenameSheet
-                            | Command::DeleteSheet
-                    ),
-                    "{command:?} is a verb, which belongs in a menu"
-                );
+    fn the_toolbar_holds_the_verbs_and_the_inspector_the_formatting() {
+        for kind in [DocumentKind::Spreadsheet, DocumentKind::Text] {
+            let shown: Vec<&Tool> = tools(kind)
+                .iter()
+                .filter(|tool| tool.shown_at_first())
+                .collect();
+            assert!(shown[0].id().starts_with("insert"), "{shown:?}");
+            assert!(shown.iter().all(|tool| tool.is_verb()));
+            assert_eq!(shown.iter().filter(|tool| tool.trails()).count(), 1);
+            let inspected: Vec<&Tool> = inspector(kind)
+                .iter()
+                .flat_map(|section| section.tools)
+                .collect();
+            for tool in tools(kind).iter().filter(|tool| !tool.is_verb()) {
+                assert!(inspected.contains(&tool), "{} is not inspected", tool.id());
             }
+            assert!(inspected.iter().all(|tool| !tool.is_verb()));
         }
+    }
+
+    /// A tab per kind of thing to set, and none when there is only one.
+    #[test]
+    fn a_cell_has_three_tabs_and_a_page_one() {
+        let titles = |kind| -> Vec<&str> { inspector(kind).iter().map(|s| s.title).collect() };
+        assert_eq!(
+            titles(DocumentKind::Spreadsheet),
+            ["Text", "Number", "Cell"]
+        );
+        assert_eq!(titles(DocumentKind::Text), ["Text"]);
+        let ids: Vec<&str> = catalog(DocumentKind::Spreadsheet)
+            .iter()
+            .map(|tool| tool.id())
+            .collect();
+        let mut unique = ids.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), ids.len());
     }
 }

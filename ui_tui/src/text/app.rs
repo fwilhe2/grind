@@ -1128,6 +1128,9 @@ impl App {
             "plain" => self.set_selection_style(&CharStyle::default(), "plain"),
             "find" => self.cmd_find(""),
             "mark!" => self.cmd_unmark(),
+            "link" => self.cmd_link(""),
+            "link!" => self.cmd_unlink(),
+            _ if let Some(rest) = cmd.strip_prefix("link ") => self.cmd_link(rest.trim()),
             "table" => self.cmd_table("2 2"),
             "pdf" => "usage: :pdf <file>".clone_into(&mut self.status),
             _ if let Some(rest) = cmd.strip_prefix("pdf ") => self.cmd_pdf(rest.trim()),
@@ -1549,6 +1552,57 @@ impl App {
                     format!("#{name} anchored here \u{2014} :names shows where")
                 };
             }
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+
+    /// The selection, or the caret twice.
+    fn span(&self) -> (Caret, Caret) {
+        self.selection().unwrap_or((self.caret, self.caret))
+    }
+
+    /// `:link <address>` — the selection, or the link the caret is on, linked to it; with neither,
+    /// the address goes in as its own linked text (`App::link_here`). Alone, says the link here.
+    fn cmd_link(&mut self, href: &str) {
+        let (from, to) = self.span();
+        if href.is_empty() {
+            let here = self
+                .core
+                .link_span(from, to)
+                .ok()
+                .flatten()
+                .and_then(|(from, to)| self.core.link(from, to).ok().flatten());
+            self.status = here.map_or_else(
+                || "no link here \u{2014} :link <address> makes one".to_owned(),
+                |href| format!("links to {href} \u{2014} :link! takes it away"),
+            );
+            return;
+        }
+        match self.core.link_here(from, to, href) {
+            Ok(end) => {
+                self.caret = end;
+                self.goal_x = None;
+                self.anchor = None;
+                self.mode = Mode::Normal;
+                self.status = format!("linked to {href} \u{2014} u takes it back");
+            }
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+
+    /// `:link!` — unlink the selection, or the whole link the caret is on.
+    fn cmd_unlink(&mut self) {
+        let (from, to) = self.span();
+        match self.core.link_span(from, to) {
+            Ok(Some((from, to))) => match self.core.set_link(from, to, None) {
+                Ok(_) => {
+                    self.anchor = None;
+                    self.mode = Mode::Normal;
+                    "unlinked \u{2014} u brings it back".clone_into(&mut self.status);
+                }
+                Err(e) => self.status = e.to_string(),
+            },
+            Ok(None) => "no link here".clone_into(&mut self.status),
             Err(e) => self.status = e.to_string(),
         }
     }
@@ -3489,6 +3543,56 @@ mod tests {
 
         app.run_command("mark!");
         assert!(app.core.bookmarks().is_empty(), "{}", app.status);
+    }
+
+    /// `:link` — links the selection, retargets the link the caret is on, says where it goes,
+    /// and `:link!` takes it away.
+    #[test]
+    fn the_command_line_links_and_unlinks() {
+        let mut app = app(&["read the spec"]);
+        app.anchor = Some(Caret {
+            block: 0,
+            offset: 9,
+        });
+        app.caret = Caret {
+            block: 0,
+            offset: 13,
+        };
+        app.run_command("link https://x.org");
+        assert_eq!(
+            app.core
+                .link(
+                    Caret {
+                        block: 0,
+                        offset: 9
+                    },
+                    Caret {
+                        block: 0,
+                        offset: 13
+                    }
+                )
+                .unwrap()
+                .as_deref(),
+            Some("https://x.org"),
+            "{}",
+            app.status
+        );
+        app.caret = Caret {
+            block: 0,
+            offset: 11,
+        };
+        app.run_command("link");
+        assert!(app.status.contains("https://x.org"), "{}", app.status);
+        app.run_command("link!");
+        assert_eq!(
+            app.core
+                .link_at(Caret {
+                    block: 0,
+                    offset: 11
+                })
+                .unwrap(),
+            None
+        );
     }
 
     /// `:alt` — a picture's alternative text from the command line: set, edited in place,

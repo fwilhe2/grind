@@ -186,8 +186,8 @@ mod tests {
 
 #[cfg(windows)]
 pub use native::{
-    install, key_menu, nc_button_down, nc_calc_size, nc_hit, nc_mouse_leave, nc_mouse_move,
-    nc_paint, set_theme,
+    install, key_menu, menu_select, nc_button_down, nc_calc_size, nc_hit, nc_mouse_leave,
+    nc_mouse_move, nc_paint, set_theme,
 };
 
 /// The drawing and the tracking: Windows only, and **a nested message loop** in two places —
@@ -210,11 +210,11 @@ mod native {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, DefWindowProcW, DestroyMenu, DispatchMessageW, EndMenu,
-        GetForegroundWindow, GetMessageW, GetWindowRect, HHOOK, HMENU, HTMENU, MSG, MSGF_MENU,
-        NCCALCSIZE_PARAMS, PostMessageW, PostQuitMessage, SetWindowsHookExW, TPM_LEFTALIGN,
-        TPM_LEFTBUTTON, TPM_RETURNCMD, TPM_TOPALIGN, TPM_VERTICAL, TPMPARAMS, TrackPopupMenuEx,
-        TranslateMessage, UnhookWindowsHookEx, WH_MSGFILTER, WM_CHAR, WM_KEYDOWN, WM_KEYUP,
-        WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEMOVE, WM_NCCALCSIZE, WM_NCLBUTTONDOWN,
+        GetForegroundWindow, GetMessageW, GetWindowRect, HHOOK, HMENU, HTMENU, MF_POPUP, MSG,
+        MSGF_MENU, NCCALCSIZE_PARAMS, PostMessageW, PostQuitMessage, SetWindowsHookExW,
+        TPM_LEFTALIGN, TPM_LEFTBUTTON, TPM_RETURNCMD, TPM_TOPALIGN, TPM_VERTICAL, TPMPARAMS,
+        TrackPopupMenuEx, TranslateMessage, UnhookWindowsHookEx, WH_MSGFILTER, WM_CHAR, WM_KEYDOWN,
+        WM_KEYUP, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEMOVE, WM_NCCALCSIZE, WM_NCLBUTTONDOWN,
         WM_NCRBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP,
     };
 
@@ -259,6 +259,8 @@ mod native {
             open: 0,
             next: None,
             escaped: false,
+            in_sub: false,
+            on_sub: false,
         }) };
     }
 
@@ -267,6 +269,20 @@ mod native {
         open: usize,
         next: Option<(usize, bool)>,
         escaped: bool,
+        /// The highlighted item is in a submenu, so Left closes that rather than moving along.
+        in_sub: bool,
+        /// The highlighted item opens a submenu, so Right opens it rather than moving along.
+        on_sub: bool,
+    }
+
+    /// `WM_MENUSELECT`: which menu the highlight is in, and whether its item opens a submenu.
+    pub fn menu_select(menu: HMENU, flags: u32) {
+        let top = BAR.with_borrow(|bar| bar.open.and_then(|i| bar.popups.get(i).copied()));
+        let Some(top) = top else { return };
+        SWITCH.with_borrow_mut(|switch| {
+            switch.in_sub = menu != top;
+            switch.on_sub = flags & MF_POPUP.0 != 0;
+        });
     }
 
     /// Take a freshly built bar: its `HMENU`, and the title of each popup in it, in order.
@@ -558,6 +574,8 @@ mod native {
                 switch.open = index;
                 switch.next = None;
                 switch.escaped = false;
+                switch.in_sub = false;
+                switch.on_sub = false;
             });
             // SAFETY: the hook is this thread's and is removed before this function returns; the
             // popup is the bar's own. **A nested message loop**, with nothing borrowed across it.
@@ -629,6 +647,16 @@ mod native {
                 match message.message {
                     WM_KEYDOWN => {
                         let key = VIRTUAL_KEY(message.wParam.0 as u16);
+                        if key == VK_LEFT && switch.in_sub {
+                            // Back on the item that opened the submenu: submenus are one level
+                            // deep, and not every system says so with a `WM_MENUSELECT`.
+                            switch.in_sub = false;
+                            switch.on_sub = true;
+                            return false;
+                        }
+                        if key == VK_RIGHT && switch.on_sub {
+                            return false;
+                        }
                         if key == VK_LEFT || key == VK_RIGHT {
                             switch.next =
                                 Some((super::step(switch.open, count, key == VK_RIGHT), true));

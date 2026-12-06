@@ -1599,6 +1599,42 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             Ok(Report::Text(TextReport { lines }))
         }
 
+        Command::Inspect {
+            file,
+            range,
+            chart,
+            sheet,
+        } => {
+            let app = load(file, cli)?;
+            let seen = match (range, chart) {
+                (_, Some(index)) => {
+                    let sheet = chart_sheet(&app, sheet.as_deref())?;
+                    grind_sheet::inspect::chart(&app, sheet, *index)
+                        .ok_or_else(|| format!("there is no chart {index} on that sheet"))?
+                }
+                (Some(range), None) => {
+                    let reference = a1::parse(range).say()?;
+                    let (sheet, start, mut end) = a1::resolve(&app, &reference).say()?;
+                    // A whole column or row is selected to the sheet's edge, as a header click
+                    // selects it, not only as far as the cells are used.
+                    let last = reference.end.as_ref().unwrap_or(&reference.start);
+                    if last.row.is_none() {
+                        end.row = grind_sheet::MAX_ROWS - 1;
+                    }
+                    if last.col.is_none() {
+                        end.col = grind_sheet::MAX_COLS - 1;
+                    }
+                    let selection = grind_sheet::nav::Selection {
+                        anchor: start,
+                        active: end,
+                    };
+                    grind_sheet::inspect::cells(&app, sheet, selection)
+                }
+                (None, None) => return Err("name a range or a chart".to_owned().into()),
+            };
+            Ok(lines(inspection(&app, &seen).into_iter()))
+        }
+
         Command::ChartRemove { file, index, sheet } => {
             let app = load(file, cli)?;
             let sheet_index = chart_sheet(&app, sheet.as_deref())?;
@@ -2159,5 +2195,63 @@ pub(super) fn delimiter(value: &str) -> Result<char, String> {
         // and still describe a readable file.
         '"' | '\'' | '\n' | '\r' => Err(format!("{value}: not usable as a field separator")),
         _ => Ok(delimiter),
+    }
+}
+
+/// An inspection as the lines `grind sheet inspect` prints, in a person's words.
+fn inspection(app: &App, seen: &grind_sheet::inspect::Inspection) -> Vec<(String, String)> {
+    use grind_sheet::inspect::{Fact, State, Subject, Verb};
+    let subject = match seen.subject {
+        Subject::Cell => "cell",
+        Subject::Range => "range",
+        Subject::Columns => "columns",
+        Subject::Rows => "rows",
+        Subject::Sheet => "sheet",
+        Subject::Chart(_) => "chart",
+    };
+    let mut out = vec![("subject".to_owned(), subject.to_owned())];
+    let number = |n: f64| app.display_number(n);
+    for fact in &seen.facts {
+        match fact {
+            Fact::Size { cols, rows } => out.push(("size".into(), format!("{cols} × {rows}"))),
+            Fact::Filled(n) => out.push(("filled".into(), number(*n))),
+            Fact::Totals { sum, average } => {
+                out.push(("sum".into(), number(*sum)));
+                out.push(("average".into(), number(*average)));
+            }
+            Fact::Formulas(n) => out.push(("formulas".into(), n.to_string())),
+            Fact::Merged => out.push(("merged".into(), "yes".into())),
+            Fact::ChartKind(kind) => out.push(("kind".into(), chart_kind(*kind).into())),
+        }
+    }
+    for (toggle, state) in &seen.properties {
+        let state = match state {
+            State::On => "on",
+            State::Off => "off",
+            State::Mixed => "mixed",
+        };
+        let name = format!("{toggle:?}")
+            .to_lowercase()
+            .replace("align", "align-");
+        out.push((name, state.to_owned()));
+    }
+    let verbs: Vec<String> = seen
+        .verbs
+        .iter()
+        .map(|verb| match verb {
+            Verb::ChartKind(kind) => format!("change-to-{}", chart_kind(*kind)),
+            other => kebab(&format!("{other:?}")),
+        })
+        .collect();
+    out.push(("verbs".into(), verbs.join(" ")));
+    out
+}
+
+fn chart_kind(kind: grind_sheet::ChartKind) -> &'static str {
+    match kind {
+        grind_sheet::ChartKind::Bar => "bar",
+        grind_sheet::ChartKind::Line => "line",
+        grind_sheet::ChartKind::Pie => "pie",
+        grind_sheet::ChartKind::Area => "area",
     }
 }

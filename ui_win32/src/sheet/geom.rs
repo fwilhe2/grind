@@ -101,9 +101,6 @@ const EDGE_GRAB: f64 = 4.0;
 /// The number picker's width at 100% — room for `Date Time` or `General` and the chevron.
 pub const NUMBER_W: f64 = 104.0;
 
-/// The two decimal buttons' width at 100% — `.00` and a little air, not a square.
-pub const DECIMALS_W: f64 = 40.0;
-
 /// Everything needed to place a cell: the header band, the two axes' sizes, and which track is at
 /// the view's top-left. The scroll position is a **track index, not a pixel offset**: a Win32
 /// scrollbar's range is an `i32`, and 1048576 rows is twenty million pixels, where in rows it is
@@ -129,6 +126,8 @@ pub struct GridGeom {
     pub header_h: f64,
     /// The height of the status bar at the foot of the window; the grid stops above it.
     pub status_h: f64,
+    /// The Details pane's width on the right of the cells, zero when it is closed.
+    pub pane_w: f64,
     pub rows: Sizes,
     pub cols: Sizes,
     pub first_row: u32,
@@ -174,8 +173,19 @@ impl GridGeom {
         Rect {
             x: self.header_w,
             y: self.header_top() + self.header_h,
-            w: (self.width - self.header_w).max(0.0),
+            w: (self.width - self.header_w - self.pane_w).max(0.0),
             h: (self.height - self.header_top() - self.header_h - self.status_h).max(0.0),
+        }
+    }
+
+    /// The Details pane: right of the cells, from the column headers' top to the status bar.
+    pub fn pane_rect(&self) -> Rect {
+        let top = self.header_top();
+        Rect {
+            x: (self.width - self.pane_w).max(0.0),
+            y: top,
+            w: self.pane_w.min(self.width),
+            h: (self.height - top - self.status_h).max(0.0),
         }
     }
 
@@ -189,38 +199,24 @@ impl GridGeom {
         }
     }
 
-    /// Every control on the format strip, where it goes and the separator before it —
-    /// [`crate::strip::lay_out`] over [`format::CONTROLS`](crate::sheet::format::CONTROLS), in that
-    /// order, so an index into one is an index into the other.
-    pub fn format_controls(&self) -> Vec<crate::strip::Placed> {
-        use crate::sheet::format::{CONTROLS, Control, Shape};
-        let widths: Vec<(f64, bool)> = CONTROLS
-            .iter()
-            .map(|&(control, shape, group)| {
-                let width = match (shape, control) {
-                    (Shape::Toggle | Shape::Icon | Shape::Swatch, _) => {
-                        crate::theme::space::CONTROL_H
-                    }
-                    (Shape::Picker, _) => NUMBER_W,
-                    // The text strip's own, so the one verb both strips carry is one size.
-                    (Shape::Button, Control::Clear) => crate::text::geom::CLEAR_W,
-                    (Shape::Button, _) => DECIMALS_W,
-                };
-                (width, group)
-            })
-            .collect();
-        crate::strip::lay_out(self.format_rect(), self.dpi, &widths)
+    /// The command bar across the top, laid out over `slots` (`commandbar::slots`), with `…` at
+    /// its end for the formatting it leaves out.
+    pub fn bar(&self, slots: &[crate::commandbar::Slot]) -> crate::commandbar::Laid {
+        let toggle = self.details_toggle_rect();
+        let trailing = self.width - toggle.x + scale(crate::theme::space::GAP, self.dpi);
+        crate::commandbar::lay_out(self.format_rect(), self.dpi, slots, trailing, true)
     }
 
-    /// Which format-strip control a point is on, if any.
-    pub fn format_hit(&self, x: f64, y: f64) -> Option<crate::sheet::format::Control> {
-        if !self.format_rect().contains(x, y) {
-            return None;
+    /// The Details pane's toggle, at the command bar's far end where File Explorer has it.
+    pub fn details_toggle_rect(&self) -> Rect {
+        let band = self.format_rect();
+        let h = scale(crate::theme::space::CONTROL_H, self.dpi).min(band.h);
+        Rect {
+            x: (band.w - scale(crate::theme::space::GROUP, self.dpi) - h).max(0.0),
+            y: band.y + ((band.h - h) / 2.0).max(0.0),
+            w: h,
+            h,
         }
-        let index = crate::strip::hit(&self.format_controls(), x, y)?;
-        crate::sheet::format::CONTROLS
-            .get(index)
-            .map(|(control, ..)| *control)
     }
 
     /// The strip under the format strip, holding the name box and the formula bar.
@@ -496,7 +492,7 @@ impl GridGeom {
     /// click there select a million rows.
     pub fn hit(&self, x: f64, y: f64) -> Hit {
         let body = self.body();
-        if y < self.header_top() || y >= body.y + body.h {
+        if y < self.header_top() || y >= body.y + body.h || x >= body.x + body.w {
             return Hit::Chrome;
         }
         let (cx, cy) = self.content(x - body.x, y - body.y);
@@ -520,7 +516,7 @@ impl GridGeom {
         let body = self.body();
         let grab = scale(EDGE_GRAB, self.dpi);
         let top = self.header_top();
-        if y >= top && y < body.y && x >= body.x {
+        if y >= top && y < body.y && x >= body.x && x < body.x + body.w {
             return self
                 .cols
                 .edge_near(self.content(x - body.x, 0.0).0, grab)
@@ -621,6 +617,7 @@ mod tests {
             header_w: 40.0,
             header_h: 20.0,
             status_h: 22.0,
+            pane_w: 0.0,
             rows: Sizes::new(20.0, MAX_ROWS, vec![(1, 60.0)]),
             cols: Sizes::new(80.0, MAX_COLS, vec![(0, 30.0), (2, 150.0)]),
             first_row: 0,
@@ -986,27 +983,52 @@ mod tests {
     }
 
     #[test]
-    fn every_format_control_is_on_the_strip_and_findable() {
-        use crate::sheet::format::CONTROLS;
+    fn the_command_bar_fits_an_800_wide_window_and_its_buttons_are_found() {
+        use grind_sheet::nav::Selection;
         let mut g = geom();
         g.format_h = 44.0;
         g.strip_h = 44.0;
-        let placed = g.format_controls();
-        assert_eq!(placed.len(), CONTROLS.len());
-        for (p, (control, ..)) in placed.iter().zip(CONTROLS) {
-            let strip = g.format_rect();
+        let app = grind_sheet::App::new();
+        let seen = grind_sheet::inspect::cells(&app, 0, Selection::at(grind_sheet::Pos::new(0, 0)));
+        let buttons = crate::sheet::bar::buttons(&seen);
+        let laid = g.bar(&crate::commandbar::slots(&buttons, false));
+        let strip = g.format_rect();
+        for (index, place) in laid.placed.iter().enumerate() {
+            let p = place.expect("all of the fixed part fits");
             assert!(p.rect.y >= strip.y && p.rect.y + p.rect.h <= strip.y + strip.h);
-            assert!(
-                p.rect.x + p.rect.w <= g.width,
-                "{control:?} fits an 800-wide window"
-            );
+            assert!(p.rect.x + p.rect.w <= g.width);
             let (x, y) = (p.rect.x + p.rect.w / 2.0, p.rect.y + p.rect.h / 2.0);
-            assert_eq!(g.format_hit(x, y), Some(control));
+            assert_eq!(laid.hit(x, y), Some(index));
         }
-        // Five groups, four separators between them.
-        assert_eq!(placed.iter().filter(|p| p.separator.is_some()).count(), 4);
+        let more = laid.more.expect("the formatting left out is behind …");
+        assert!(more.x + more.w <= g.width);
         // Not the name box's strip: that band belongs to the two read-outs.
         let name = g.name_box_rect();
-        assert_eq!(g.format_hit(name.x + 1.0, name.y + 1.0), None);
+        assert_eq!(laid.hit(name.x + 1.0, name.y + 1.0), None);
+        assert!(!laid.on_more(name.x + 1.0, name.y + 1.0));
+    }
+
+    #[test]
+    fn the_details_pane_takes_its_width_from_the_cells_and_is_not_a_cell() {
+        let mut g = geom();
+        let wide = g.body().w;
+        g.pane_w = 200.0;
+        let pane = g.pane_rect();
+        assert_eq!(g.body().w, wide - 200.0);
+        assert_eq!(pane.x + pane.w, g.width);
+        assert_eq!(pane.y, g.header_top());
+        let inside = (pane.x + 10.0, pane.y + 5.0);
+        assert_eq!(
+            g.hit(inside.0, inside.1),
+            Hit::Chrome,
+            "not a column header"
+        );
+        assert_eq!(g.hit(inside.0, pane.y + 100.0), Hit::Chrome, "not a cell");
+        assert_eq!(g.edge_at(inside.0, inside.1), None);
+        // Its toggle sits at the command bar's far end, past `…`.
+        let toggle = g.details_toggle_rect();
+        let laid = g.bar(&[]);
+        assert!(laid.more.unwrap().x + laid.more.unwrap().w <= toggle.x);
+        assert!(toggle.x + toggle.w <= g.width);
     }
 }

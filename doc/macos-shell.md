@@ -106,7 +106,7 @@ Rejected:
 
 ### 3. Native chrome, drawn document — where this shell departs from Windows
 
-**A replacement is proposed** in `doc/native-chrome.md`, each platform's chrome after its own
+**A replacement is being built** from `doc/native-chrome.md`, each platform's chrome after its own
 best apps; this section describes what is built.
 
 `ui_win32` draws everything, because Win32's own controls needed a manifest the binary
@@ -123,11 +123,12 @@ these surfaces, each with a membership rule:
 | Surface | What may go on it | Instead of |
 |---|---|---|
 | **The menu bar** | every verb. It is the surface that grows, as on Windows (`doc/windows-shell.md` decision 4). **Help ▸ Search finds any menu item**, so the menu bar is also this platform's command palette, for nothing | `ui_sheet_gtk`'s ⌘K palette |
-| **The toolbar** (`NSToolbar`) | a *property of the selection* only, which is the format bar's admission test, bounded by `CellStyle`, `numfmt::Format` and `CharStyle`. Every item also has a menu twin, because a Mac user may hide the toolbar, and a test holds that | the drawn format strip |
+| **The toolbar** (`NSToolbar`, customizable) | the sidebar's toggle, the verbs people reach for in a long session (Insert, Sort, Filter, Zoom: buttons and pull-downs sent down the responder chain), and the inspector's toggle last. The formatting controls are in the customisation palette only. Every item also has a menu twin, because a Mac user may hide or rearrange the toolbar, and a test holds that | the drawn format strip |
+| **The inspector** (`inspector.rs`, a trailing `NSSplitViewItem` with inspector behaviour) | what is selected, in words, and `grind_sheet::inspect`'s or `grind_text::inspect`'s facts about it (`sheet/about.rs`, `text/about.rs`), over *properties of the selection* bounded by `CellStyle`, `numfmt::Format` and `CharStyle`: `tools::inspector`'s sections, one at a time behind a segmented control when there are more than one. Open at first; View ▸ Show Inspector (⌥⌘I). Its controls are the toolbar delegate's, so a control in both places is one tool | the drawn format strip |
 | **The sidebar** (`NSSplitViewController`, a source list) | *where you can go*: sheets and defined names, or headings and bookmarks, plus a **Problems** section whose every row is a jump | Win32's go-to, outline and lint dialogs |
 | **The titlebar accessory** (`NSTitlebarAccessoryViewController`, bottom) | the name box and the formula field, which are the two read-outs of *where* and *what* | Win32's strip |
 | **Context menus** | built from the menu table, so a row and its menu-bar twin cannot disagree | — |
-| **The source pane** | The projection (`doc/dsl.md` §6), as a trailing split item with a read-only `NSTextView`, toggled by View ▸ Show Source (⌥⌘U, Safari's key for the same idea) | Win32's modal listbox |
+| **The source pane** | The projection (`doc/dsl.md` §6), as a trailing split item with a read-only `NSTextView`, toggled by View ▸ Show Source (⌥⌘U, Safari's key for the same idea); it opens in the inspector's place, and the inspector in its | Win32's modal listbox |
 
 A notice (a recalculation refused, a parse error) is a banner under the accessory. It is still
 a *state*, never an event, and `notice.rs` holds every sentence, as in `ui_win32`.

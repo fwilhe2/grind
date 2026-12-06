@@ -64,11 +64,6 @@ pub fn lay_out(band: Rect, dpi: u32, controls: &[(f64, bool)]) -> Vec<Placed> {
     out
 }
 
-/// Which control, by index into what [`lay_out`] was given, a point at `x, y` is on.
-pub fn hit(placed: &[Placed], x: f64, y: f64) -> Option<usize> {
-    placed.iter().position(|p| p.rect.contains(x, y))
-}
-
 /// The rows a colour picker offers: *Automatic* (no colour of its own; the theme decides), then
 /// `grind_core::style::PALETTE` by name, **capitalised** as a list row is. Row `n` past the first
 /// is `PALETTE[n - 1]`. One list for both strips; the palette's own names are the lower-case words
@@ -97,7 +92,7 @@ pub fn colour_row(current: Option<&str>) -> usize {
 }
 
 #[cfg(windows)]
-pub use paint::{Look, button_ground, label, picker, separator, swatch};
+pub use paint::{Look, button_ground, label, picker, separator};
 
 /// The painting half: one function per shape of control, each given the rectangle [`lay_out`]
 /// placed it at and the [`Look`] it is in. Every one of them is what the text pane's strip drew
@@ -193,81 +188,6 @@ mod paint {
         let (left, top, right, bottom) = rule.edges();
         gdi::fill(dc, left, top, right.max(left + 1), bottom, theme.divider);
     }
-
-    /// One colour swatch: an **A** showing its colour as the colour is used — a bar under the
-    /// letter for a text colour, the ground behind it for a fill — so two swatches are told apart
-    /// by what they do. *Automatic* draws the bar in the theme's ink, which is what it resolves
-    /// to; an empty fill draws a hollow ground.
-    #[allow(clippy::too_many_arguments)]
-    pub fn swatch(
-        dc: HDC,
-        rect: Rect,
-        theme: Theme,
-        hex: Option<&str>,
-        ground: bool,
-        font_px: i32,
-        face: &str,
-    ) {
-        let (left, top, right, bottom) = rect.edges();
-        let inset = ((right - left) / 5).max(2);
-        let bar = (rect.h / 6.0).round().max(3.0) as i32;
-        let fill = hex.and_then(Rgb::parse);
-        if ground {
-            gdi::round_rect(
-                dc,
-                RECT {
-                    left: left + inset,
-                    top: top + inset,
-                    right: right - inset,
-                    bottom: bottom - bar - inset / 2,
-                },
-                2,
-                fill.unwrap_or(theme.backdrop),
-                fill.unwrap_or(theme.stroke),
-            );
-        }
-        {
-            let font = Font::new(face, font_px, false);
-            let _font = Selected::font(dc, &font);
-            // On a fill the letter has to read against the *document's* colour, which can be any
-            // of `PALETTE`'s — so it is chosen for contrast rather than fixed.
-            let ink = match (ground, fill) {
-                (true, Some(colour)) => {
-                    if colour.contrast(theme.text) > 3.0 {
-                        theme.text
-                    } else {
-                        Rgb(0, 0, 0)
-                    }
-                }
-                _ => theme.text,
-            };
-            draw_text(
-                dc,
-                "A",
-                left,
-                top,
-                right,
-                bottom - bar,
-                Align::Center,
-                ink,
-                0.0,
-            );
-        }
-        if !ground {
-            gdi::round_rect(
-                dc,
-                RECT {
-                    left: left + inset,
-                    top: bottom - bar - inset,
-                    right: right - inset,
-                    bottom: bottom - inset,
-                },
-                1,
-                fill.unwrap_or(theme.text),
-                fill.unwrap_or(theme.stroke),
-            );
-        }
-    }
 }
 
 #[cfg(test)]
@@ -331,14 +251,5 @@ mod tests {
             "hex case is not a colour"
         );
         assert_eq!(colour_row(Some("#123456")), 0, "not in the palette");
-    }
-
-    #[test]
-    fn a_click_finds_the_control_it_is_on() {
-        let placed = lay_out(band(), 96, &[(32.0, false), (32.0, true)]);
-        let second = placed[1].rect;
-        assert_eq!(hit(&placed, second.x + 1.0, second.y + 1.0), Some(1));
-        assert_eq!(hit(&placed, second.x - 1.0, second.y + 1.0), None, "a gap");
-        assert_eq!(hit(&placed, 5.0, 5.0), None, "above the band");
     }
 }

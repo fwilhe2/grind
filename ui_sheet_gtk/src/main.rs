@@ -35,6 +35,7 @@ mod sibling;
 mod state;
 mod tape;
 mod theme;
+mod utility;
 mod words;
 
 use std::cell::{Cell, RefCell};
@@ -188,6 +189,8 @@ fn main() -> ExitCode {
         if overlays != grind_sheet::view::Overlays::NONE {
             ui.grid.set_overlays(overlays);
         }
+        // A frame to compare is the default size, whatever screen it is drawn on.
+        ui.window.set_maximized(render_to.is_none());
         ui.window.present();
         // The tape reads numbers as the document spells them, so it opens once the file is in.
         let open_tape = {
@@ -252,6 +255,9 @@ struct Ui {
     spelling_picker: gtk::MenuButton,
     tabs: Rc<chrome::Tabs>,
     strip: Rc<formatting::Strip>,
+    /// The utility pane, and the split it trails in.
+    utility: utility::Utility,
+    split: adw::OverlaySplitView,
     formula_bar: Rc<chrome::FormulaBar>,
     /// Ctrl+F and Ctrl+H (`find.rs`).
     find: Rc<find::Find>,
@@ -327,6 +333,10 @@ impl Ui {
         open.set_tooltip_text(Some("Open"));
         open.set_action_name(Some("win.open"));
         header.pack_start(&open);
+        let save = gtk::Button::from_icon_name("document-save-symbolic");
+        save.set_tooltip_text(Some("Save"));
+        save.set_action_name(Some("win.save"));
+        header.pack_start(&save);
 
         let undo = gtk::Button::from_icon_name("edit-undo-symbolic");
         undo.set_action_name(Some("win.undo"));
@@ -347,8 +357,16 @@ impl Ui {
             .icon_name("open-menu-symbolic")
             .menu_model(&primary_menu())
             .tooltip_text("Main Menu")
+            .primary(true)
             .build();
         header.pack_end(&menu);
+        // The utility pane's toggle, beside the primary menu: what it shows is the selection's,
+        // but opening it is a way of looking, like the View menu next to it.
+        let details = gtk::ToggleButton::builder()
+            .icon_name("sidebar-show-right-symbolic")
+            .tooltip_text("Details")
+            .build();
+        header.pack_end(&details);
         header.pack_end(&chrome::view_menu(&grid));
 
         for (icon, action, tooltip) in HEADER_BUTTONS {
@@ -371,12 +389,39 @@ impl Ui {
         let tabs = chrome::Tabs::new(&grid, app, &add_sheet);
         let strip = formatting::strip(&grid, app);
 
-        let view = adw::ToolbarView::builder().content(&toasts).build();
+        let utility = utility::Utility::new();
+        let split = adw::OverlaySplitView::builder()
+            .sidebar_position(gtk::PackType::End)
+            .show_sidebar(false)
+            .content(&toasts)
+            .sidebar(&utility.widget)
+            .build();
+        details
+            .bind_property("active", &split, "show-sidebar")
+            .bidirectional()
+            .sync_create()
+            .build();
+
+        let view = adw::ToolbarView::builder().content(&split).build();
         view.add_top_bar(&header);
         // The window's only toolbar: a control belongs there when it reads and writes a property
         // of the selection (`doc/sheet-shell.md`, "Four surfaces"); verbs go to the context menu
-        // and the palette.
-        view.add_top_bar(&chrome::format_bar(&strip.widget));
+        // and the palette. In a narrow window it moves to the bottom, where a thumb reaches it.
+        // In a scroller, so a window narrower than the bar still fits: the bar scrolls sideways.
+        let format_bar = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Automatic)
+            .vscrollbar_policy(gtk::PolicyType::Never)
+            .propagate_natural_width(true)
+            .propagate_natural_height(true)
+            .child(&chrome::format_bar(&strip.widget))
+            .build();
+        let top_slot = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        top_slot.append(&format_bar);
+        let bottom_slot = gtk::Box::builder()
+            .orientation(gtk::Orientation::Vertical)
+            .visible(false)
+            .build();
+        view.add_top_bar(&top_slot);
         let formula_bar = chrome::formula_bar(&grid, app, true);
         view.add_top_bar(&formula_bar.widget);
         // Under the formula bar, so the bar that shows a found cell's formula is directly
@@ -384,6 +429,7 @@ impl Ui {
         let find = find::Find::new(app, &grid);
         view.add_top_bar(&find.bar);
         view.add_top_bar(&banner);
+        view.add_bottom_bar(&bottom_slot);
         view.add_bottom_bar(&chrome::bottom_bar(
             &tabs.widget,
             &chrome::status_bar(&grid, app, &spelling_badge, &spelling_picker),
@@ -393,11 +439,13 @@ impl Ui {
             .application(application)
             .default_width(1100)
             .default_height(700)
+            .maximized(true)
             .content(&view)
             .build();
         // The grid is what the keys are for, so it starts focused rather than waiting for a
         // click to make the arrow keys work. Two traits spell `set_focus`; this is the one.
         gtk::prelude::GtkWindowExt::set_focus(&window, Some(&grid));
+        window.add_breakpoint(narrow_layout(&split, &format_bar, &top_slot, &bottom_slot));
 
         let remembered = grind_spell::preference::load(grind_core::DocumentKind::Spreadsheet);
         let ui = Rc::new(Self {
@@ -415,6 +463,8 @@ impl Ui {
             spelling_picker,
             tabs,
             strip,
+            utility,
+            split,
             formula_bar,
             find,
             undo,
@@ -465,6 +515,16 @@ impl Ui {
     }
 
     fn wire(self: &Rc<Self>, application: &adw::Application) {
+        self.grid.connect_selection_changed(glib::clone!(
+            #[weak(rename_to = ui)]
+            self,
+            move |_| ui.show_details()
+        ));
+        self.split.connect_show_sidebar_notify(glib::clone!(
+            #[weak(rename_to = ui)]
+            self,
+            move |_| ui.show_details()
+        ));
         // The brush: on, it picks up the selection's look; the next selection made gets it, and
         // the brush goes off again.
         self.strip.brush.connect_toggled(glib::clone!(
@@ -807,6 +867,19 @@ impl Ui {
         // Undo, redo and a load all change the cell under an unmoved selection, which is
         // what the format strip is showing.
         self.strip.refresh();
+        self.show_details();
+    }
+
+    /// The utility pane says what is selected, when it is open.
+    fn show_details(&self) {
+        if self.split.shows_sidebar() {
+            self.utility.show(
+                &self.app,
+                self.grid.sheet(),
+                self.grid.selection(),
+                self.grid.selected_chart(),
+            );
+        }
     }
 
     /// Write the sizes Fit on Open shows, one undo step per sheet.
@@ -2890,6 +2963,10 @@ fn actions() -> Vec<Verb> {
             Ui::extract_constant,
         ),
         verb("tape", &[], "Scratch Calculator", "Window", Ui::open_tape),
+        // Alt+Return, the GNOME HIG's key for an item's properties.
+        verb("details", &["<Alt>Return"], "Details", "Window", |ui| {
+            ui.split.set_show_sidebar(!ui.split.shows_sidebar());
+        }),
         // A palette verb rather than a format-bar control: a rule is something the sheet has,
         // not a property of the selection (`doc/conditional-format.md` §4).
         verb(
@@ -3365,6 +3442,38 @@ fn save_name(path: Option<&Path>) -> String {
         Some(_) => document_name(path),
         None => format!("Untitled.{}", Form::Flat.extension(KIND)),
     }
+}
+
+/// A narrow window's layout (`doc/native-chrome.md` §4.3): the utility pane overlays the grid,
+/// and the format bar moves from the top to the bottom.
+fn narrow_layout(
+    split: &adw::OverlaySplitView,
+    bar: &gtk::ScrolledWindow,
+    top: &gtk::Box,
+    bottom: &gtk::Box,
+) -> adw::Breakpoint {
+    let narrow = adw::Breakpoint::new(
+        adw::BreakpointCondition::parse("max-width: 640sp").expect("a valid condition"),
+    );
+    narrow.add_setter(split, "collapsed", Some(&true.to_value()));
+    let (to_bottom, to_top) = (
+        (bar.clone(), top.clone(), bottom.clone()),
+        (bar.clone(), bottom.clone(), top.clone()),
+    );
+    narrow.connect_apply(move |_| move_bar(&to_bottom.0, &to_bottom.1, &to_bottom.2));
+    narrow.connect_unapply(move |_| move_bar(&to_top.0, &to_top.1, &to_top.2));
+    narrow
+}
+
+/// `bar` out of `from`, which hides, into `to`, which shows.
+fn move_bar(bar: &gtk::ScrolledWindow, from: &gtk::Box, to: &gtk::Box) {
+    if bar.parent().as_ref() != Some(from.upcast_ref()) {
+        return;
+    }
+    from.remove(bar);
+    from.set_visible(false);
+    to.append(bar);
+    to.set_visible(true);
 }
 
 /// Draw one frame to a PNG and quit — `--render-to`. It waits a beat for the window to be mapped

@@ -10,6 +10,8 @@
 //! caret, [`status`] what the status bar says — all from arguments. The document lives in
 //! `grind_text::App` and the window in `win.rs`. Only [`draw`] has a Windows half.
 
+pub mod bar;
+pub mod details;
 pub mod draw;
 pub mod geom;
 pub mod keymap;

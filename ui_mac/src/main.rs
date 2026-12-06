@@ -56,6 +56,8 @@ mod formatting;
 mod grammar;
 #[cfg(target_os = "macos")]
 mod grid_view;
+#[cfg(target_os = "macos")]
+mod inspector;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]
 mod keys;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code, unused_imports))]

@@ -82,6 +82,7 @@ mod mac {
     use super::{SHEET, TEXT, kind_of, sniff};
     use crate::formatting::Formats;
     use crate::grid_view::{Pane, sheet_view};
+    use crate::inspector::{self, Inspector};
     use crate::page_view::{self, TextPane, page_view};
     use crate::sidebar::{Places, Sidebar};
     use crate::source_pane::{self, SourcePane};
@@ -139,6 +140,8 @@ mod mac {
         toolbar: RefCell<Option<Retained<Toolbar>>>,
         /// The sidebar's list, which its table holds only weakly.
         sidebar: RefCell<Option<Retained<Sidebar>>>,
+        /// The inspector's split item and its controller.
+        inspector: RefCell<Option<(Retained<NSSplitViewItem>, Retained<Inspector>)>>,
         /// The source pane's split item and its delegate.
         source: RefCell<Option<(Retained<NSSplitViewItem>, Retained<SourcePane>)>>,
         /// For an import: the ODF name it would be saved under, and the report's sentence.
@@ -243,6 +246,9 @@ mod mac {
             fn make_window_controllers(&self) {
                 let mtm = self.mtm();
                 let window = window(mtm);
+                if let Some(screen) = window.screen() {
+                    window.setFrame_display(screen.visibleFrame(), false);
+                }
                 match self.ivars().content.borrow().as_ref() {
                     Some(Content::Sheet(app)) => {
                         let pane = Pane::new(app.clone());
@@ -250,8 +256,20 @@ mod mac {
                         let scroll = sheet_view(&pane, size, mtm);
                         let places: Rc<dyn Places> = pane.clone();
                         let (code, source) = source_pane::make(pane.clone(), mtm);
-                        let (split, list, item) =
-                            sidebar::split(places, &scroll, &code, size.height, mtm);
+                        let formats: Rc<dyn Formats> = pane.clone();
+                        let bar = toolbar::attach(&window, DocumentKind::Spreadsheet, formats, mtm);
+                        let (inspector_view, inspector) =
+                            inspector::make(&bar, DocumentKind::Spreadsheet, mtm);
+                        let (split, list, inspecting, item) = sidebar::split(
+                            places,
+                            &scroll,
+                            &inspector_view,
+                            &code,
+                            size.height,
+                            mtm,
+                        );
+                        *self.ivars().toolbar.borrow_mut() = Some(bar);
+                        *self.ivars().inspector.borrow_mut() = Some((inspecting, inspector));
                         *self.ivars().sidebar.borrow_mut() = Some(list);
                         *self.ivars().source.borrow_mut() = Some((item, source));
                         window.setContentViewController(Some(&split));
@@ -279,13 +297,6 @@ mod mac {
                             }
                         });
                         grid_view::watch(&pane);
-                        let formats: Rc<dyn Formats> = pane.clone();
-                        *self.ivars().toolbar.borrow_mut() = Some(toolbar::attach(
-                            &window,
-                            DocumentKind::Spreadsheet,
-                            formats,
-                            mtm,
-                        ));
                         *self.ivars().pane.borrow_mut() = Some(pane);
                     }
                     Some(Content::Text(app)) => {
@@ -294,8 +305,20 @@ mod mac {
                         let scroll = page_view(&pane, size, mtm);
                         let places: Rc<dyn Places> = pane.clone();
                         let (code, source) = source_pane::make(pane.clone(), mtm);
-                        let (split, list, item) =
-                            sidebar::split(places, &scroll, &code, size.height, mtm);
+                        let formats: Rc<dyn Formats> = pane.clone();
+                        let bar = toolbar::attach(&window, DocumentKind::Text, formats, mtm);
+                        let (inspector_view, inspector) =
+                            inspector::make(&bar, DocumentKind::Text, mtm);
+                        let (split, list, inspecting, item) = sidebar::split(
+                            places,
+                            &scroll,
+                            &inspector_view,
+                            &code,
+                            size.height,
+                            mtm,
+                        );
+                        *self.ivars().toolbar.borrow_mut() = Some(bar);
+                        *self.ivars().inspector.borrow_mut() = Some((inspecting, inspector));
                         *self.ivars().sidebar.borrow_mut() = Some(list);
                         *self.ivars().source.borrow_mut() = Some((item, source));
                         window.setContentViewController(Some(&split));
@@ -330,9 +353,6 @@ mod mac {
                         counted();
                         pane.listen_document(counted);
                         page_view::watch(&pane);
-                        let formats: Rc<dyn Formats> = pane.clone();
-                        *self.ivars().toolbar.borrow_mut() =
-                            Some(toolbar::attach(&window, DocumentKind::Text, formats, mtm));
                         *self.ivars().page.borrow_mut() = Some(pane);
                     }
                     None => {
@@ -540,12 +560,40 @@ mod mac {
             }
         }
 
-        /// View ▸ Show Source: the source pane opened, or closed.
+        /// View ▸ Show Source: the source pane opened, in the inspector's place, or closed.
         pub fn toggle_source(&self) {
             if let Some((item, pane)) = self.ivars().source.borrow().as_ref() {
                 let shown = item.isCollapsed();
+                if shown {
+                    self.close_inspector();
+                }
                 item.setCollapsed(!shown);
                 pane.shown(shown);
+            }
+        }
+
+        /// View ▸ Show Inspector: the inspector opened, in the source pane's place, or closed.
+        pub fn toggle_inspector(&self) {
+            let opening = self
+                .ivars()
+                .inspector
+                .borrow()
+                .as_ref()
+                .is_some_and(|(item, _)| item.isCollapsed());
+            if opening && self.format_checked(crate::menu::Command::ShowSource) {
+                self.toggle_source();
+            }
+            if let Some((item, inspector)) = self.ivars().inspector.borrow().as_ref() {
+                item.setCollapsed(!opening);
+                if opening {
+                    inspector.refresh();
+                }
+            }
+        }
+
+        fn close_inspector(&self) {
+            if let Some((item, _)) = self.ivars().inspector.borrow().as_ref() {
+                item.setCollapsed(true);
             }
         }
 
@@ -555,6 +603,14 @@ mod mac {
                 return self
                     .ivars()
                     .source
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|(item, _)| !item.isCollapsed());
+            }
+            if command == crate::menu::Command::ShowInspector {
+                return self
+                    .ivars()
+                    .inspector
                     .borrow()
                     .as_ref()
                     .is_some_and(|(item, _)| !item.isCollapsed());

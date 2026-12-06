@@ -8,6 +8,7 @@
 //! where the verb needs an answer first.
 
 use grind_sheet::{Pos, RecalcMode};
+use grind_text::Caret;
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSModalResponseOK, NSOpenPanel, NSSavePanel};
 use objc2_foundation::NSString;
@@ -567,6 +568,37 @@ impl Pane {
 }
 
 impl TextPane {
+    /// The selection, or the caret twice.
+    fn span(&self) -> (Caret, Caret) {
+        let state = self.state.borrow();
+        state.selection().unwrap_or((state.caret, state.caret))
+    }
+
+    /// Insert ▸ Link… — the address already there offered, then `App::link_here`. Remove Link
+    /// unlinks: an alert's empty answer is a cancel.
+    fn link(&self, mtm: MainThreadMarker) {
+        let (from, to) = self.span();
+        let href = self
+            .app
+            .link_span(from, to)
+            .ok()
+            .flatten()
+            .and_then(|(from, to)| self.app.link(from, to).ok().flatten());
+        let Some(answer) = prompt::ask(
+            mtm,
+            "Link",
+            "A web address, or #name for a bookmark in this document.",
+            "Link",
+            href.as_deref().unwrap_or(""),
+        ) else {
+            return;
+        };
+        match self.app.link_here(from, to, &answer) {
+            Ok(end) => self.go_to(end),
+            Err(error) => prompt::tell(mtm, "That could not be done.", &error.to_string()),
+        }
+    }
+
     /// One of the page's structural verbs: a table after the caret's block, a bookmark on it, or
     /// a picture.
     pub fn structure(&self, command: Command, mtm: MainThreadMarker) {
@@ -603,6 +635,15 @@ impl TextPane {
                     return;
                 };
                 self.app.set_bookmark(&name, Some(block)).map(|_| ())
+            }
+            Command::Link => return self.link(mtm),
+            Command::RemoveLink => {
+                let (from, to) = self.span();
+                match self.app.link_span(from, to) {
+                    Ok(Some((from, to))) => self.app.set_link(from, to, None).map(|_| ()),
+                    Ok(None) => return,
+                    Err(error) => Err(error),
+                }
             }
             Command::InsertPicture => return self.insert_picture(mtm),
             Command::ImageDescription => return self.describe_picture(mtm),

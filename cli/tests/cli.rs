@@ -110,6 +110,40 @@ fn a_new_document_has_one_empty_sheet() {
 }
 
 #[test]
+fn inspect_says_what_a_selection_is_and_what_can_be_done_with_it() {
+    let dir = Sandbox::new("inspect");
+    let file = s(&dir.path("book.fods"));
+    ok(&["new", &file]);
+    for (cell, value) in [
+        ("A1", "Item"),
+        ("B1", "Cost"),
+        ("B2", "3"),
+        ("B3", "=[.B2]*2"),
+    ] {
+        ok(&["set", &file, cell, value]);
+    }
+    let range = ok(&["inspect", &file, "A1:B3"]);
+    for line in [
+        "subject\trange",
+        "size\t2 × 3",
+        "sum\t9",
+        "formulas\t1",
+        "bold\toff",
+    ] {
+        assert!(range.lines().any(|l| l == line), "{line}: {range}");
+    }
+    assert!(range.contains("insert-chart"), "{range}");
+    let column = ok(&["inspect", &file, "B:B"]);
+    assert!(column.starts_with("subject\tcolumns\n"), "{column}");
+    assert!(column.contains("hide-columns"), "{column}");
+    ok(&["chart-add", &file, "--from", "A1:B3", "--type", "line"]);
+    let chart = ok(&["inspect", &file, "--chart", "0"]);
+    assert!(chart.contains("kind\tline\n"), "{chart}");
+    assert!(chart.contains("change-to-bar"), "{chart}");
+    assert!(!sheet(&["inspect", &file, "--chart", "1"]).status.success());
+}
+
+#[test]
 fn new_refuses_to_overwrite_without_force() {
     let dir = Sandbox::new("force");
     let file = dir.path("book.ods");
@@ -2865,6 +2899,36 @@ fn a_workbook_is_refused_by_the_word_import() {
     assert!(!std::path::Path::new(&out).exists());
 }
 
+/// `grind text inspect`: a caret, a half-bold span and a link, each with what applies to it.
+#[test]
+fn text_inspect_says_what_a_caret_or_a_span_is() {
+    let dir = Sandbox::new("text-inspect");
+    let d = s(&dir.path("note.fodt"));
+    let text = |args: &[&str]| {
+        let mut argv = vec!["text"];
+        argv.extend_from_slice(args);
+        succeeds(grind(&argv), &argv)
+    };
+    text(&["new", &d]);
+    text(&["set", &d, "p1", "read the spec today"]);
+    text(&["format", &d, "p1+0:p1+4", "--bold"]);
+    text(&["link", &d, "p1+9:p1+13", "https://x.org"]);
+    let caret = text(&["inspect", &d, "p1+2"]);
+    assert!(
+        caret.starts_with("subject\tcaret\nkind\tparagraph\n"),
+        "{caret}"
+    );
+    assert!(caret.contains("bold\ton\n"), "{caret}");
+    assert!(caret.contains("insert-table"), "{caret}");
+    let span = text(&["inspect", &d, "p1+0:p1+8"]);
+    for line in ["subject\ttext", "words\t2", "characters\t8", "bold\tmixed"] {
+        assert!(span.lines().any(|l| l == line), "{line}: {span}");
+    }
+    let link = text(&["inspect", &d, "p1+10"]);
+    assert!(link.contains("link\thttps://x.org\n"), "{link}");
+    assert!(link.contains("remove-link"), "{link}");
+}
+
 /// `grind text link` — `App::set_link`, `link` and `link_at` from the outside — including the
 /// first link in a document `text new` made, whose file declares no `xlink:` that a splice could
 /// not add to the root.
@@ -2904,16 +2968,18 @@ fn text_link_sets_shows_and_removes_a_link() {
         "read the [spec](https://x.org)! today [more](#top)"
     );
 
-    // A caret is not a range to link, and removing at one takes the whole link.
-    assert!(
-        !grind(&["text", "link", &d, "p1+3", "https://y"])
-            .status
-            .success()
-    );
-    text(&["link", &d, "p1+10", "--remove"]);
+    // At a caret: on a link it retargets the whole link, elsewhere it puts the target in;
+    // removing at one takes the whole link.
+    text(&["link", &d, "p1+10", "https://y.org"]);
+    text(&["link", &d, "p1+0", "#top"]);
     assert_eq!(
         text(&["export-md", &d]).trim(),
-        "read the spec! today [more](#top)"
+        "[#top](#top)read the [spec](https://y.org)! today [more](#top)"
+    );
+    text(&["link", &d, "p1+15", "--remove"]);
+    assert_eq!(
+        text(&["export-md", &d]).trim(),
+        "[#top](#top)read the spec! today [more](#top)"
     );
 }
 

@@ -5,6 +5,7 @@
 //! The portable half of the page: its numbers, faces, state and what a frame of it draws — every
 //! decision `page_view.rs` puts on screen, tested on any host.
 
+pub mod about;
 pub mod blink;
 pub mod face;
 pub mod format;

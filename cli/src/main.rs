@@ -1064,6 +1064,18 @@ fn document(app: &App, file: &Path, changed: bool, written: bool, stale: usize) 
 }
 
 /// `key<TAB>value` lines, the shape every `--show` prints in.
+/// `SortAscending` as `sort-ascending`.
+fn kebab(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        if c.is_uppercase() && !out.is_empty() {
+            out.push('-');
+        }
+        out.push(c.to_ascii_lowercase());
+    }
+    out
+}
+
 fn lines(rows: impl Iterator<Item = (String, String)>) -> Report {
     Report::Text(TextReport {
         lines: rows.map(|(key, value)| format!("{key}\t{value}")).collect(),

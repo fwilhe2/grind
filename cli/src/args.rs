@@ -1132,9 +1132,10 @@ pub(crate) enum TextCommand {
 
     /// Link text to a URL or a bookmark, unlink it, or show the link that is there
     ///
-    /// With a target, every character in the range links to it — formatting untouched, one
-    /// undo step. `--remove` unlinks; at a bare caret (`p3+5`) it unlinks the whole link the
-    /// caret touches. With neither, prints the link as `<range>\t<target>` — at a caret the
+    /// With a target, every character in the range links to it — formatting untouched. At a
+    /// bare caret (`p3+5`) it retargets the whole link the caret touches, or with none there
+    /// puts the target in as its own linked text. `--remove` unlinks the range, or the whole
+    /// link at a caret. With neither, prints the link as `<range>\t<target>` — at a caret the
     /// whole link around it, over a range the one target every character agrees on.
     Link {
         file: PathBuf,
@@ -1146,6 +1147,18 @@ pub(crate) enum TextCommand {
         /// Unlink the range, or the link at a caret
         #[arg(long)]
         remove: bool,
+    },
+
+    /// Say what a caret or a range is, and what can be done with it
+    ///
+    /// The kind of block it starts in, how many words and characters a range holds and how many
+    /// blocks it spans, the table cell and the link it is in, a picture's description, which
+    /// of bold, italic, underline, strikethrough and code are on, off or mixed, and the verbs
+    /// that apply, most likely first.
+    Inspect {
+        file: PathBuf,
+        /// A caret (p3+5), characters (p3+12:p3+20) or a bare address for a whole block
+        range: String,
     },
 
     /// Check the document for problems
@@ -2467,6 +2480,25 @@ pub(crate) enum Command {
     ChartList {
         file: PathBuf,
         /// Defaults to the first
+        sheet: Option<String>,
+    },
+
+    /// Say what a range or a chart is, what is true of it and what can be done with it
+    ///
+    /// What a window's details pane or inspector shows for a selection: its size, what its
+    /// numbers add up to, how many formulas it holds, which of bold, italic, underline,
+    /// strikethrough, wrap and the alignments are on, off or mixed, and the verbs that apply,
+    /// most likely first. A range of whole columns is A:C, of whole rows 3:5.
+    Inspect {
+        file: PathBuf,
+        /// A cell or a range: B2, B2:D9, A:C, 3:5 or Data.B2:D9
+        #[arg(required_unless_present = "chart")]
+        range: Option<String>,
+        /// Inspect the chart at this position in `chart-list` instead, 0-based
+        #[arg(long, conflicts_with = "range")]
+        chart: Option<usize>,
+        /// The chart's sheet; defaults to the first
+        #[arg(long, requires = "chart")]
         sheet: Option<String>,
     },
 

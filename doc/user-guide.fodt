@@ -43,76 +43,77 @@
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc12">2.6 Saving documents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc12">9</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc13">2.7 Undo and redo</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc13">9</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc84">2.8 Metadata and anonymous saving</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc84">9</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc14">3. Working with spreadsheets</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc14">11</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc15">3.1 Cells and addresses</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc15">11</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc16">3.2 Moving around and selecting</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc16">11</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc17">3.3 Entering data</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc17">11</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc18">3.4 Formulas</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc18">12</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc19">3.5 Functions</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc19">13</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc20">3.6 Reading a formula in plain English</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc20">13</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc21">3.7 Filling, copying and clearing</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc21">13</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc22">3.8 Formatting cells</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc22">14</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc23">3.9 Sheets</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc23">14</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc24">3.10 The document&apos;s locale</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc24">15</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc25">3.11 Charts</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc25">15</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc26">3.12 Seeing what a spreadsheet is made of</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc26">15</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc27">3.13 Finding and replacing</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc27">16</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc28">3.14 Checking a spreadsheet</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc28">17</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc29">3.15 CSV files</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc29">17</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc30">3.16 Merging, hiding and turning cells</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc30">17</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc31">3.17 Inserting and deleting rows and columns</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc31">17</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc32">3.18 Names</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc32">18</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc33">3.19 Checkboxes</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc33">18</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc34">3.20 Filters and tables</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc34">18</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc35">3.21 Conditional formatting</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc35">19</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc36">3.22 The scratch calculator</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc36">19</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc37">3.23 Good spreadsheet habits</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc37">20</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc38">4. Working with text documents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc38">21</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc39">4.1 Blocks</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc39">21</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc40">4.2 Formatting text</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc40">21</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc41">4.3 Tables and pictures</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc41">22</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc42">4.4 Going to a place</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc42">22</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc43">4.5 Pages, print preview and PDF</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc43">22</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc44">4.6 Headers, footers and letterheads</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc44">24</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc45">4.7 Markdown</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc45">24</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc46">4.8 Word documents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc46">24</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc47">4.9 Moving and deleting paragraphs</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc47">24</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc48">4.10 Links and bookmarks</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc48">24</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc49">4.11 Footnotes</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc49">24</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc50">4.12 A table of contents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc50">25</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc51">4.13 Checking a text document</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc51">25</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc52">5. Spelling and grammar</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc52">26</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc53">5.1 Languages</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc53">26</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc54">5.2 Correcting a word</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc54">26</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc55">5.3 Your personal dictionary</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc55">27</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc56">5.4 Grammar</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc56">27</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc57">6. Using grind in a terminal</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc57">29</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc58">6.1 Normal and Visual mode</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc58">29</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc59">6.2 Commands</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc59">29</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc60">6.3 More commands</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc60">30</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc61">7. Using grind in the browser</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc61">32</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc62">7.1 The command palette</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc62">32</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc63">7.2 Opening and saving</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc63">32</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc64">7.3 Shortcuts and recent documents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc64">32</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc65">7.4 Keeping your documents in one place</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc65">33</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc66">7.5 Running it in a container</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc66">34</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc67">8. The command line</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc67">35</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc68">8.1 The shape of a command</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc68">35</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc69">8.2 A spreadsheet from the command line</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc69">35</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc70">8.3 A text document from the command line</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc70">35</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc71">8.4 Any document</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc71">36</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc72">8.5 Spelling from the command line</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc72">36</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc73">8.6 Grammar from the command line</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc73">36</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc74">8.7 More commands</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc74">37</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc75">9. Automating work</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc75">39</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc76">9.1 Scripts that build documents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc76">39</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc77">9.2 A letter to each person on a list</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc77">39</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">9.3 Checking documents automatically</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">39</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">9.4 The plain-text form</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">39</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">9.5 Writing scripts in an editor</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">39</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">10. Troubleshooting</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">41</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">Appendix A: Keyboard shortcuts</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">42</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">Appendix B: Glossary</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">44</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc85">2.9 The windows on each platform</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc85">10</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc14">3. Working with spreadsheets</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc14">12</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc15">3.1 Cells and addresses</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc15">12</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc16">3.2 Moving around and selecting</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc16">12</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc17">3.3 Entering data</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc17">12</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc18">3.4 Formulas</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc18">13</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc19">3.5 Functions</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc19">14</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc20">3.6 Reading a formula in plain English</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc20">14</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc21">3.7 Filling, copying and clearing</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc21">14</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc22">3.8 Formatting cells</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc22">15</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc23">3.9 Sheets</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc23">16</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc24">3.10 The document&apos;s locale</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc24">16</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc25">3.11 Charts</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc25">16</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc26">3.12 Seeing what a spreadsheet is made of</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc26">16</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc27">3.13 Finding and replacing</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc27">17</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc28">3.14 Checking a spreadsheet</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc28">18</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc29">3.15 CSV files</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc29">18</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc30">3.16 Merging, hiding and turning cells</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc30">18</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc31">3.17 Inserting and deleting rows and columns</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc31">18</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc32">3.18 Names</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc32">19</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc33">3.19 Checkboxes</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc33">19</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc34">3.20 Filters and tables</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc34">19</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc35">3.21 Conditional formatting</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc35">20</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc36">3.22 The scratch calculator</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc36">20</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc37">3.23 Good spreadsheet habits</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc37">21</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc38">4. Working with text documents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc38">22</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc39">4.1 Blocks</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc39">22</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc40">4.2 Formatting text</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc40">22</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc41">4.3 Tables and pictures</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc41">23</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc42">4.4 Going to a place</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc42">23</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc43">4.5 Pages, print preview and PDF</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc43">23</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc44">4.6 Headers, footers and letterheads</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc44">25</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc45">4.7 Markdown</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc45">25</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc46">4.8 Word documents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc46">25</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc47">4.9 Moving and deleting paragraphs</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc47">25</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc48">4.10 Links and bookmarks</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc48">25</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc49">4.11 Footnotes</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc49">26</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc50">4.12 A table of contents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc50">26</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc51">4.13 Checking a text document</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc51">26</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc52">5. Spelling and grammar</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc52">27</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc53">5.1 Languages</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc53">27</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc54">5.2 Correcting a word</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc54">27</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc55">5.3 Your personal dictionary</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc55">28</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc56">5.4 Grammar</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc56">28</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc57">6. Using grind in a terminal</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc57">30</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc58">6.1 Normal and Visual mode</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc58">30</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc59">6.2 Commands</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc59">30</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc60">6.3 More commands</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc60">31</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc61">7. Using grind in the browser</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc61">33</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc62">7.1 The command palette</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc62">33</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc63">7.2 Opening and saving</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc63">33</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc64">7.3 Shortcuts and recent documents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc64">33</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc65">7.4 Keeping your documents in one place</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc65">34</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc66">7.5 Running it in a container</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc66">35</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc67">8. The command line</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc67">36</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc68">8.1 The shape of a command</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc68">36</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc69">8.2 A spreadsheet from the command line</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc69">36</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc70">8.3 A text document from the command line</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc70">36</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc71">8.4 Any document</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc71">37</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc72">8.5 Spelling from the command line</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc72">37</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc73">8.6 Grammar from the command line</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc73">37</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc74">8.7 More commands</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc74">38</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc75">9. Automating work</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc75">40</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc76">9.1 Scripts that build documents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc76">40</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc77">9.2 A letter to each person on a list</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc77">40</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">9.3 Checking documents automatically</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">40</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">9.4 The plain-text form</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">40</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">9.5 Writing scripts in an editor</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">40</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">10. Troubleshooting</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">42</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">Appendix A: Keyboard shortcuts</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">43</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">Appendix B: Glossary</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">45</text:a></text:p>
      </text:index-body>
     </text:table-of-content>
     <text:h text:style-name="P13" text:outline-level="1"><text:bookmark text:name="__RefHeading___Toc1"/><text:span text:style-name="T9">1. About this guide</text:span></text:h>
@@ -293,7 +294,7 @@
     <text:p>The window has four parts (Figure 1):</text:p>
     <text:list text:style-name="Lgrind1">
      <text:list-item>
-      <text:p><text:span text:style-name="T1">The header bar</text:span><text:s/>at the top, with the document name, undo and redo, and buttons for opening files, searching, viewing options and the main menu.</text:p>
+      <text:p><text:span text:style-name="T1">The header bar</text:span><text:s/>at the top, with the document name, undo and redo, and buttons for opening and saving files, searching, viewing options and the main menu.</text:p>
      </text:list-item>
      <text:list-item>
       <text:p><text:span text:style-name="T1">The format bar</text:span><text:s/>below it, which changes how the selected cells look.</text:p>
@@ -351,6 +352,64 @@
     <text:p><text:span text:style-name="T1">Anonymous saving.</text:span><text:s/>To give a document away without your name in it, save it anonymously. grind then writes no name, no time and no printer, and takes out the ones the file already carries: who made, saved and printed it and when, how long it was edited, the template&apos;s path, the authors and dates of comments and tracked changes, and the printer it was last printed on. The text and its formatting are untouched, and a PDF exported anonymously has no author and a fixed date.</text:p>
     <text:p>--anonymous does this for one command, and grind --anonymous meta letter.odt does it to a file without changing anything else. grind identity anonymous does it for every save and every export, in every window, until grind identity named turns it off. The browser version cannot read this setting; grind serve applies it to what the page saves.</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind identity anonymous</text:p>
+    <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc85"/><text:span text:style-name="T1">2.9 The windows on each platform</text:span></text:h>
+    <text:p>grind&apos;s programs can do the same things on Linux, Windows and a Mac, but each is laid out the way programs on its own system are. The figures in this guide show the Linux windows.</text:p>
+    <text:p><text:span text:style-name="T1">On Linux</text:span><text:s/>the header bar at the top has a few buttons and the main menu, and the format bar under it formats the selection. In the spreadsheet, <text:span text:style-name="T1">Find a Command</text:span><text:s/>(<text:span text:style-name="T1">Ctrl+K</text:span>) has everything else. The <text:span text:style-name="T1">Details</text:span><text:s/>button at the right of the header bar, or Alt+Enter, opens a pane at the right that says what is selected; <text:span text:style-name="T1">Details</text:span><text:s/>is also in Find a Command in the spreadsheet and in the main menu of the word processor. The pane starts closed. In a narrow window the format bar moves to the bottom, where a thumb reaches it, and scrolls sideways when it does not fit; the pane, and the word processor&apos;s outline, lie over the document.</text:p>
+    <text:p><text:span text:style-name="T1">On Windows</text:span><text:s/>the menu bar has every command: File, Edit, View, Insert, Format, Sheet, Data, Tools and Help, with Sheet and Data for spreadsheets only. Under it is a <text:span text:style-name="T1">command bar</text:span>, as in File Explorer: save, undo, cut, copy, paste, bold, italic and underline, then the number format, or in a text document the font and the size. After those come buttons for what is selected:</text:p>
+    <table:table table:name="Table20">
+     <table:table-column table:number-columns-repeated="2"/>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T1">Selected</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T1">Buttons</text:span></text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p>A range of cells</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Sort A–Z, Sort Z–A, Filter, Chart, Merge</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p>Whole columns or rows</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Insert, Delete, Hide, Width… or Height…</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p>A chart</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>The other kinds of chart, Edit, Delete</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p>The insertion point in text</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Table, Picture, Bookmark…; on a link, Link… and Remove Link first</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p>A picture</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Describe…</text:p>
+      </table:table-cell>
+     </table:table-row>
+    </table:table>
+    <text:p>Over selected text it offers Link…, which is also Insert ▸ Link… (Ctrl+K). The rest of the formatting is behind <text:span text:style-name="T1">…</text:span><text:s/>at the end of the bar, and in the Format menu. When the window is too narrow for every button, the last ones move behind <text:span text:style-name="T1">…</text:span><text:s/>too. The <text:span text:style-name="T1">Details pane</text:span><text:s/>at the right says what is selected. Open and close it with <text:span text:style-name="T1">View ▸ Details Pane</text:span>, <text:span text:style-name="T1">Alt+Shift+P</text:span><text:s/>or the button at the right-hand end of the command bar. It starts closed, as File Explorer&apos;s does.</text:p>
+    <text:p><text:span text:style-name="T1">On a Mac</text:span><text:s/>the menu bar has every command, and <text:span text:style-name="T1">Help</text:span><text:s/>finds any of them by name. The <text:span text:style-name="T1">toolbar</text:span><text:s/>has the sidebar button, <text:span text:style-name="T1">Insert</text:span>, <text:span text:style-name="T1">Sort</text:span>, <text:span text:style-name="T1">Filter</text:span><text:s/>and <text:span text:style-name="T1">Zoom</text:span><text:s/>(<text:span text:style-name="T1">Insert</text:span><text:s/>and <text:span text:style-name="T1">Zoom</text:span><text:s/>in a text document), and at its right-hand end the <text:span text:style-name="T1">inspector</text:span><text:s/>button. To put other buttons on it, the formatting among them, choose <text:span text:style-name="T1">View ▸ Customize Toolbar…</text:span><text:s/>or Control-click the toolbar; the Mac remembers your choice. The <text:span text:style-name="T1">inspector</text:span><text:s/>at the right holds the formatting and is open at first. At its top it says what is selected. For cells it has three tabs: <text:span text:style-name="T1">Text</text:span><text:s/>(bold, italic, underline, strikethrough, alignment, indent, wrapping and colour), <text:span text:style-name="T1">Number</text:span><text:s/>(the format, decimals and thousands) and <text:span text:style-name="T1">Cell</text:span><text:s/>(the background colour, and clearing the formatting). For text it has the paragraph&apos;s kind, the emphases and the colours. Open and close it with <text:span text:style-name="T1">View ▸ Show Inspector</text:span><text:s/>(<text:span text:style-name="T1">Option+Cmd+I</text:span>) or the toolbar&apos;s button; <text:span text:style-name="T1">View ▸ Show Source</text:span><text:s/>opens in its place. <text:span text:style-name="T1">Format ▸ Font ▸ Show Fonts</text:span><text:s/>(<text:span text:style-name="T1">Cmd+T</text:span>) and <text:span text:style-name="T1">Show Colors</text:span><text:s/>(<text:span text:style-name="T1">Shift+Cmd+C</text:span>) open the panels every Mac program shares.</text:p>
+    <text:p><text:span text:style-name="T1">What the pane says</text:span><text:s/>is the same everywhere. For cells: their size, how many are filled, the sum and average of their numbers, how many formulas they hold, whether they are merged, and which formatting is on, off or on some cells only; for a chart, its kind. For text: the kind of paragraph, how many words and characters are selected, the table cell or link it is in, a picture&apos;s description, and which emphases are on, off or on some of the text only.</text:p>
     <text:h text:style-name="P15" text:outline-level="1"><text:bookmark text:name="__RefHeading___Toc14"/><text:span text:style-name="T9">3. Working with spreadsheets</text:span></text:h>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc15"/><text:span text:style-name="T10">3.1 Cells and addresses</text:span></text:h>
     <text:p>The grid is made of numbered rows and lettered columns. The place where a row and a column meet is a <text:span text:style-name="T1">cell</text:span>, named by its column and row: the cell in column B, row 3 is <text:span text:style-name="T1">B3</text:span>. A rectangle of cells is a <text:span text:style-name="T1">range</text:span>, named by two corners: <text:span text:style-name="T1">B2:B7</text:span>. A cell on another sheet carries the sheet&apos;s name: <text:span text:style-name="T1">Prices.B2</text:span>.</text:p>
@@ -510,6 +569,7 @@
     <text:p>To raise every price by five per cent, copy a cell holding <text:span text:style-name="T2">1.05</text:span>, select the prices and choose <text:span text:style-name="T1">Paste Multiplying</text:span>. A number becomes the result, and a formula is wrapped as <text:span text:style-name="T2">=(…)*1.05</text:span>; text and empty cells are left alone. It is one undo step. On the command line it is <text:span text:style-name="T2">grind sheet paste book.ods B2:B20 1.05 --op multiply</text:span>, and <text:span text:style-name="T2">--transpose</text:span><text:s/>turns rows into columns.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc22"/><text:span text:style-name="T10">3.8 Formatting cells</text:span></text:h>
     <text:p>The format bar acts on the selected cells. From left to right it has the brush; bold, italic, underline and strikethrough; left, centre and right alignment; less and more indent; text wrapping; borders; text colour and fill colour; the number format; and <text:span text:style-name="T1">Clear</text:span>, which removes the formatting. To give cells the look of others, select the others, click the brush at the very left, then select the cells that should look the same. The cell menu has the same as <text:span text:style-name="T1">Copy Formatting</text:span><text:s/>and <text:span text:style-name="T1">Paste Formatting</text:span>; the value in each cell stays as it is.</text:p>
+    <text:p>On Windows the command bar holds the formatting, and on a Mac the inspector does; section 2.9 shows where each is, and the pane that says what is selected.</text:p>
     <text:p>The number format decides how a number is shown. Choose from the list:</text:p>
     <table:table table:name="Table3">
      <table:table-column table:number-columns-repeated="2"/>
@@ -709,7 +769,7 @@
     <text:p text:style-name="Preformatted_20_Text">#3 <text:s text:c="2"/>net*(1+vat) <text:s text:c="9"/>1,428.00 €</text:p>
     <text:p text:style-name="Preformatted_20_Text">#4 <text:s text:c="2"/>#3/12 <text:s text:c="15"/>119.00 €</text:p>
     <text:p>Currencies are written by their code, before or after the number, and a result keeps its currency; adding euros to dollars is refused. <text:span text:style-name="T1">Tab</text:span><text:s/>completes the names your lines define and the functions. When the sums outgrow the calculator, <text:span text:style-name="T1">Open as Spreadsheet</text:span><text:s/>turns it into a sheet: one row a line, every name a named cell, every <text:span text:style-name="T2">#3</text:span><text:s/>a cell reference, all of it computing the same values.</text:p>
-    <text:p>In the browser, the calculator button is over the spreadsheet; on Windows it is <text:span text:style-name="T1">Data ▸ Scratch Calculator…</text:span>, on the Mac <text:span text:style-name="T1">Edit ▸ Scratch Calculator…</text:span>, and in the terminal <text:span text:style-name="T2">grind-tui --tape</text:span><text:s/>or <text:span text:style-name="T2">:tape</text:span>. On the command line, <text:span text:style-name="T2">grind calc</text:span><text:s/>takes the lines as arguments and <text:span text:style-name="T2">--save</text:span><text:s/>writes them as a spreadsheet:</text:p>
+    <text:p>In the browser, the calculator button is over the spreadsheet; on Windows it is <text:span text:style-name="T1">Tools ▸ Scratch Calculator…</text:span>, on the Mac <text:span text:style-name="T1">Edit ▸ Scratch Calculator…</text:span>, and in the terminal <text:span text:style-name="T2">grind-tui --tape</text:span><text:s/>or <text:span text:style-name="T2">:tape</text:span>. On the command line, <text:span text:style-name="T2">grind calc</text:span><text:s/>takes the lines as arguments and <text:span text:style-name="T2">--save</text:span><text:s/>writes them as a spreadsheet:</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind calc &apos;vat = 19%&apos; &apos;net = 1200 EUR&apos; &apos;net*(1+vat)&apos;</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind calc &apos;vat = 19%&apos; &apos;net = 1200 EUR&apos; &apos;net*(1+vat)&apos; --save quote.ods</text:p>
     <text:p><text:span text:style-name="T2">grind calc --open quote.ods</text:span><text:s/>reads a saved calculator back, and so does <text:span text:style-name="T1">Open Tape…</text:span><text:s/>in every window.</text:p>
@@ -894,6 +954,7 @@
      </table:table-row>
     </table:table>
     <text:p>The toolbar also has strikethrough, code, the font and the size, the text colour and the highlight colour, and <text:span text:style-name="T1">Clear</text:span>, which removes direct formatting. A button that looks pressed tells you the selection already has that format.</text:p>
+    <text:p>On Windows the command bar holds bold, italic, underline, the font and the size, with the rest behind <text:span text:style-name="T1">…</text:span>; on a Mac the inspector holds them. Section 2.9 shows where each is, and the pane that says what is selected.</text:p>
     <text:p><text:span text:style-name="T1">Formatting as you type.</text:span><text:s/>You can type formatting the way many people do in plain text. When you type <text:span text:style-name="T2">**bold**</text:span>, the asterisks disappear and the word is bold. The same works for:</text:p>
     <table:table table:name="Table7">
      <table:table-column table:number-columns-repeated="2"/>
@@ -1055,7 +1116,7 @@
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc47"/><text:span text:style-name="T10">4.9 Moving and deleting paragraphs</text:span></text:h>
     <text:p>Right-click a paragraph and choose <text:span text:style-name="T1">Move Paragraph Up</text:span><text:s/>or <text:span text:style-name="T1">Move Paragraph Down</text:span><text:s/>to swap it with its neighbour, or <text:span text:style-name="T1">Delete Paragraph</text:span><text:s/>to remove it. With several paragraphs selected, they move or go together. Each is one step for <text:span text:style-name="T1">Ctrl+Z</text:span>. A heading moved this way leaves its section behind; to move a whole section, use <text:span text:style-name="T2">grind text move</text:span><text:s/>(section 8.3).</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc48"/><text:span text:style-name="T10">4.10 Links and bookmarks</text:span></text:h>
-    <text:p>Select some text and press Ctrl+K to make it a link, or to change or remove the link that is there. A link goes to a web address, such as <text:span text:style-name="T2">https://example.org</text:span>, or to a bookmark in the same document, written <text:span text:style-name="T2">#name</text:span>. Ctrl+click a link to follow it: a web address opens in your browser, and a bookmark takes you to its place. A plain click puts the cursor in the link, so you can still edit its text.</text:p>
+    <text:p>Select some text and press Ctrl+K to make it a link, or to change or remove the link that is there. A link goes to a web address, such as <text:span text:style-name="T2">https://example.org</text:span>, or to a bookmark in the same document, written <text:span text:style-name="T2">#name</text:span>. Ctrl+click a link to follow it: a web address opens in your browser, and a bookmark takes you to its place. A plain click puts the cursor in the link, so you can still edit its text. With nothing selected, Ctrl+K puts the address you type in as its own link. On Windows, Insert ▸ Link… (Ctrl+K) and Remove Link do the same, and the command bar offers them; on a Mac they are in the Insert menu, with Cmd+K; in the browser, Link… is in the command palette, and in the terminal it is :link address; on the command line it is grind text link.</text:p>
     <text:p>A bookmark names a place. Right-click a paragraph and choose Bookmark Here… to give it one. Show Bookmarks (Ctrl+Shift+N) marks where each bookmark is, since a bookmark takes up no room in the text. Go to Address (Ctrl+G) goes to a bookmark by its name.</text:p>
     <text:p>Links and bookmarks carry over into an exported PDF: a link to a bookmark goes to its page, and a web address opens.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc49"/><text:span text:style-name="T10">4.11 Footnotes</text:span></text:h>
@@ -1111,7 +1172,7 @@
       <text:p>In the word processor window, the main menu has a <text:span text:style-name="T1">Grammar</text:span><text:s/>submenu with <text:span text:style-name="T1">Check Grammar</text:span>, which turns grammar on and off, and <text:span text:style-name="T1">Style Suggestions</text:span>.</text:p>
      </text:list-item>
      <text:list-item>
-      <text:p>On Windows, the View menu has <text:span text:style-name="T1">Check Grammar</text:span><text:s/>and <text:span text:style-name="T1">Grammar Style Suggestions</text:span>, and <text:span text:style-name="T1">Ctrl+F7</text:span><text:s/>goes to the next finding.</text:p>
+      <text:p>On Windows, the Tools menu has <text:span text:style-name="T1">Check Grammar</text:span><text:s/>and <text:span text:style-name="T1">Grammar Style Suggestions</text:span>, and <text:span text:style-name="T1">Ctrl+F7</text:span><text:s/>goes to the next finding.</text:p>
      </text:list-item>
      <text:list-item>
       <text:p>On the Mac, the Spelling menu has <text:span text:style-name="T1">Check Grammar With Spelling</text:span>, <text:span text:style-name="T1">Grammar Style Suggestions</text:span><text:s/>and <text:span text:style-name="T1">Next Grammar Finding</text:span><text:s/>(<text:span text:style-name="T1">Option+Cmd+;</text:span>).</text:p>
@@ -1374,7 +1435,7 @@
        <text:p><text:span text:style-name="T2">:mark name</text:span></text:p>
       </table:table-cell>
       <table:table-cell>
-       <text:p>Set a bookmark (text)</text:p>
+       <text:p>Set a bookmark (text); :link address links the selection, :link! unlinks it</text:p>
       </table:table-cell>
      </table:table-row>
      <table:table-row>
@@ -1753,6 +1814,14 @@
      </table:table-row>
      <table:table-row>
       <table:table-cell>
+       <text:p><text:span text:style-name="T2">grind sheet inspect</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Say what a range or a chart is, what its numbers add up to and what can be done with it</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
        <text:p><text:span text:style-name="T2">grind sheet checkbox</text:span></text:p>
       </table:table-cell>
       <table:table-cell>
@@ -1904,7 +1973,7 @@
       </table:table-cell>
      </table:table-row>
     </table:table>
-    <text:p>For text documents there is more: <text:span text:style-name="T2">grind text contents</text:span><text:s/>inserts or updates a table of contents (section 4.12), <text:span text:style-name="T2">grind text link</text:span><text:s/>and <text:span text:style-name="T2">grind text name</text:span><text:s/>make links and bookmarks, <text:span text:style-name="T2">grind text notes</text:span><text:s/>lists the footnotes, and <text:span text:style-name="T2">grind text export-pdf</text:span>, <text:span text:style-name="T2">preview</text:span><text:s/>and <text:span text:style-name="T2">pages</text:span><text:s/>print, draw and count the <text:span text:style-name="T2">pages</text:span>. <text:span text:style-name="T2">grind user-guide guide.fodt</text:span><text:s/>writes this guide to a file.</text:p>
+    <text:p>For text documents there is more: <text:span text:style-name="T2">grind text contents</text:span><text:s/>inserts or updates a table of contents (section 4.12), <text:span text:style-name="T2">grind text link</text:span><text:s/>and <text:span text:style-name="T2">grind text name</text:span><text:s/>make links and bookmarks, <text:span text:style-name="T2">grind text inspect</text:span><text:s/>says what a caret or a range is and what can be done with it, <text:span text:style-name="T2">grind text notes</text:span><text:s/>lists the footnotes, and <text:span text:style-name="T2">grind text export-pdf</text:span>, <text:span text:style-name="T2">preview</text:span><text:s/>and <text:span text:style-name="T2">pages</text:span><text:s/>print, draw and count the <text:span text:style-name="T2">pages</text:span>. <text:span text:style-name="T2">grind user-guide guide.fodt</text:span><text:s/>writes this guide to a file.</text:p>
     <text:h text:style-name="P21" text:outline-level="1"><text:bookmark text:name="__RefHeading___Toc75"/><text:span text:style-name="T9">9. Automating work</text:span></text:h>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc76"/><text:span text:style-name="T10">9.1 Scripts that build documents</text:span></text:h>
     <text:p>A Rhai script describes a document to generate. It cannot read arbitrary files, access the network or start programs. It can read one JSON data file from its own folder, so the same script and data produce the same document.</text:p>
@@ -2223,7 +2292,31 @@
       <table:table-cell>
        <text:p>Recalculate</text:p>
       </table:table-cell>
-      <table:table-cell/>
+      <table:table-cell>
+       <text:p>Outline</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p>F10</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Main menu</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Main menu</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p>Alt+Enter</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Details</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Details</text:p>
+      </table:table-cell>
      </table:table-row>
      <table:table-row>
       <table:table-cell>

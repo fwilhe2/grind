@@ -23,7 +23,8 @@ use objc2_app_kit::{
     NSAboutPanelOptionApplicationVersion, NSAboutPanelOptionCredits, NSAboutPanelOptionKey,
     NSAboutPanelOptionVersion, NSAlert, NSAlertFirstButtonReturn, NSApplication,
     NSApplicationActivationPolicy, NSApplicationDelegate, NSControlStateValueOff,
-    NSControlStateValueOn, NSEventModifierFlags, NSMenu, NSMenuItem, NSPopUpButton, NSWindow,
+    NSControlStateValueOn, NSEventModifierFlags, NSMenu, NSMenuItem, NSPopUpButton, NSToolbarItem,
+    NSWindow,
 };
 use objc2_foundation::{
     NSAttributedString, NSDictionary, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect,
@@ -92,15 +93,24 @@ define_class!(
 
     impl Delegate {
         /// Every [`Command`] item's action, reached down the responder chain, with the command in
-        /// the item's tag.
+        /// the item's tag — a menu item's, or a toolbar button's.
         #[unsafe(method(performGrindCommand:))]
         fn perform_grind_command(&self, sender: Option<&AnyObject>) {
-            let command = sender
-                .and_then(|sender| sender.downcast_ref::<NSMenuItem>())
-                .and_then(|item| Command::from_tag(item.tag()));
-            if let Some(command) = command {
+            let tag = sender.and_then(|sender| {
+                sender
+                    .downcast_ref::<NSMenuItem>()
+                    .map(NSMenuItem::tag)
+                    .or_else(|| sender.downcast_ref::<NSToolbarItem>().map(NSToolbarItem::tag))
+            });
+            if let Some(command) = tag.and_then(Command::from_tag) {
                 self.perform(command);
             }
+        }
+
+        /// A toolbar button is grey where its menu twin is.
+        #[unsafe(method(validateToolbarItem:))]
+        fn validate_toolbar_item(&self, item: &NSToolbarItem) -> bool {
+            Command::from_tag(item.tag()).is_none_or(|command| self.applies(command))
         }
 
         /// A command is grey where it means nothing — Code over a spreadsheet, a number format
@@ -130,6 +140,17 @@ impl Delegate {
         unsafe { msg_send![super(this), init] }
     }
 
+    /// Whether `command` means anything over the front document, or with none open.
+    fn applies(&self, command: Command) -> bool {
+        match self.front_document().and_then(|document| document.kind()) {
+            Some(kind) => command.applies(kind),
+            None => matches!(
+                command,
+                Command::NewSheet | Command::NewText | Command::UserGuide | Command::About
+            ),
+        }
+    }
+
     /// `validateMenuItem:`'s answer.
     fn validate(&self, item: &NSMenuItem) -> bool {
         let ours = item
@@ -139,13 +160,7 @@ impl Delegate {
             return true;
         };
         let document = self.front_document();
-        let applies = match document.as_ref().and_then(|document| document.kind()) {
-            Some(kind) => command.applies(kind),
-            None => matches!(
-                command,
-                Command::NewSheet | Command::NewText | Command::UserGuide | Command::About
-            ),
-        };
+        let applies = self.applies(command);
         // A number format's item says what the active cell would look like in it.
         if matches!(command, Command::Number(_)) {
             let sample = document
@@ -213,6 +228,12 @@ impl Delegate {
             Command::ShowSource => {
                 if let Some(document) = self.front_document() {
                     document.toggle_source();
+                }
+                return;
+            }
+            Command::ShowInspector => {
+                if let Some(document) = self.front_document() {
+                    document.toggle_inspector();
                 }
                 return;
             }
@@ -300,6 +321,8 @@ impl Delegate {
             }
             Command::InsertTable
             | Command::InsertBookmark
+            | Command::Link
+            | Command::RemoveLink
             | Command::InsertPicture
             | Command::ImageDescription
             | Command::ImportMarkdown

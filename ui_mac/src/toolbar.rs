@@ -2,10 +2,12 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! The toolbar: `tools.rs`'s table as AppKit controls — segmented controls for the toggles,
+//! The toolbar: `tools.rs`'s table as AppKit controls — buttons and pull-downs for the verbs,
+//! which go down the responder chain as their menu twins do, segmented controls for the toggles,
 //! pop-ups for the number format and the paragraph kind, colour wells for the two colours. One
-//! object is the delegate and every control's target, holding the pane as a [`Formats`], so
-//! nothing here knows which kind of document it is over. Every control **reads before it shows**:
+//! object is the delegate and every formatting control's target, holding the pane as a
+//! [`Formats`], so nothing here knows which kind of document it is over. Every control **reads
+//! before it shows**:
 //! when the pane says something changed, each segment, pop-up and well shows what the selection
 //! already is.
 
@@ -18,24 +20,28 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSColor, NSColorWell, NSColorWellStyle, NSControl, NSImage, NSPopUpButton,
-    NSSegmentSwitchTracking, NSSegmentedControl, NSToolbar, NSToolbarDelegate,
-    NSToolbarDisplayMode, NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem, NSWindow,
-    NSWindowToolbarStyle,
+    NSButton, NSColor, NSColorWell, NSColorWellStyle, NSControl, NSControlStateValueOff,
+    NSControlStateValueOn, NSImage, NSMenuToolbarItem, NSPopUpButton, NSSegmentSwitchTracking,
+    NSSegmentedControl, NSToolbar, NSToolbarDelegate, NSToolbarDisplayMode,
+    NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem, NSToolbarSpaceItemIdentifier,
+    NSToolbarToggleSidebarItemIdentifier, NSWindow, NSWindowToolbarStyle,
 };
 use objc2_foundation::{
     NSArray, NSCopying, NSInteger, NSObject, NSPoint, NSRect, NSSize, NSString,
 };
 
 use crate::formatting::Formats;
-use crate::tools::{Tool, tools};
+use crate::menu::COMMAND_SELECTOR;
+use crate::tools::{Tool, catalog, tools};
 
 /// What the toolbar's delegate holds.
 pub struct Bar {
     kind: DocumentKind,
     formats: Rc<dyn Formats>,
-    /// Each control made, by its tool's place in `tools(kind)` — which is also its tag.
-    controls: RefCell<HashMap<usize, Retained<NSControl>>>,
+    /// Every tool the window shows, on the toolbar or in the inspector (`tools::catalog`).
+    catalog: Vec<&'static Tool>,
+    /// The controls made for each tool, by its place in the catalog — which is also their tag.
+    controls: RefCell<HashMap<usize, Vec<Retained<NSControl>>>>,
 }
 
 /// A colour a document stores, as the colour a well shows — `None` as `fallback`.
@@ -100,32 +106,122 @@ define_class!(
         fn color_chosen(&self, sender: &AnyObject) {
             self.chose_color(sender);
         }
+
+        #[unsafe(method(checkChosen:))]
+        fn check_chosen(&self, sender: &AnyObject) {
+            if let Some((_, Tool::Check { command, .. })) = self.tool_of(sender) {
+                self.ivars().formats.format(*command);
+            }
+            self.refresh();
+        }
     }
 );
 
 impl Toolbar {
-    fn tools(&self) -> &'static [Tool] {
+    fn tools(&self) -> &[&'static Tool] {
+        &self.ivars().catalog
+    }
+
+    /// The tools of the toolbar alone.
+    fn bar_tools(&self) -> &'static [Tool] {
         tools(self.ivars().kind)
     }
 
-    /// Every item's identifier, and a flexible space when the customisation palette asks.
+    /// What a new window shows — the sidebar's toggle, the verbs, a flexible space, then the
+    /// inspector's toggle — or with `allowed`, everything the customisation palette offers.
     fn identifiers(&self, allowed: bool) -> Retained<NSArray<NSString>> {
-        let mut ids: Vec<Retained<NSString>> = self
-            .tools()
-            .iter()
-            .map(|tool| NSString::from_str(tool.id()))
-            .collect();
+        // SAFETY: constants AppKit exports.
+        let (sidebar, flexible, space) = unsafe {
+            (
+                NSToolbarToggleSidebarItemIdentifier,
+                NSToolbarFlexibleSpaceItemIdentifier,
+                NSToolbarSpaceItemIdentifier,
+            )
+        };
+        let mut ids: Vec<Retained<NSString>> = vec![sidebar.copy()];
+        for tool in self.bar_tools() {
+            if !allowed && !tool.shown_at_first() {
+                continue;
+            }
+            if tool.trails() && !allowed {
+                ids.push(flexible.copy());
+            }
+            ids.push(NSString::from_str(tool.id()));
+        }
         if allowed {
-            // SAFETY: a constant AppKit exports.
-            ids.push(unsafe { NSToolbarFlexibleSpaceItemIdentifier }.copy());
+            ids.extend([flexible.copy(), space.copy()]);
         }
         NSArray::from_retained_slice(&ids)
     }
 
+    /// A verb's item: an icon whose click, or whose menu's rows, go down the responder chain to
+    /// whatever answers the menu bar's twin.
+    fn verb_item(&self, identifier: &NSString, tool: &Tool) -> Option<Retained<NSToolbarItem>> {
+        let mtm = self.mtm();
+        let (symbol, label) = match tool {
+            Tool::Button { symbol, label, .. } | Tool::Pull { symbol, label, .. } => {
+                (*symbol, NSString::from_str(label))
+            }
+            _ => return None,
+        };
+        let item: Retained<NSToolbarItem> = match tool {
+            Tool::Pull { menu, .. } => {
+                let pull = NSMenuToolbarItem::initWithItemIdentifier(
+                    NSMenuToolbarItem::alloc(mtm),
+                    identifier,
+                );
+                pull.setMenu(&crate::app::context_menu(menu, mtm));
+                pull.into_super()
+            }
+            Tool::Button { command, .. } => {
+                let item =
+                    NSToolbarItem::initWithItemIdentifier(NSToolbarItem::alloc(mtm), identifier);
+                // SAFETY: a nil target sends the action down the responder chain, which ends at
+                // the application's delegate; the selector takes one sender.
+                unsafe {
+                    item.setTarget(None);
+                    item.setAction(Some(crate::app::selector(COMMAND_SELECTOR)));
+                }
+                item.setTag(command.tag());
+                item
+            }
+            _ => return None,
+        };
+        item.setImage(
+            NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                &NSString::from_str(symbol),
+                Some(&label),
+            )
+            .as_deref(),
+        );
+        item.setLabel(&label);
+        item.setPaletteLabel(&label);
+        item.setToolTip(Some(&label));
+        Some(item)
+    }
+
     /// The item for `identifier`, with its control made and remembered.
     fn make(&self, identifier: &NSString) -> Option<Retained<NSToolbarItem>> {
-        let mtm = self.mtm();
         let id = identifier.to_string();
+        let tool = self.bar_tools().iter().find(|tool| tool.id() == id)?;
+        if tool.is_verb() {
+            return self.verb_item(identifier, tool);
+        }
+        let control = self.control(tool.id())?;
+        let item =
+            NSToolbarItem::initWithItemIdentifier(NSToolbarItem::alloc(self.mtm()), identifier);
+        let label = NSString::from_str(tool.label());
+        item.setLabel(&label);
+        item.setPaletteLabel(&label);
+        item.setToolTip(Some(&label));
+        item.setView(Some(&control));
+        Some(item)
+    }
+
+    /// A new control for the formatting tool `id`, showing what the selection is and kept in
+    /// step with it — on the toolbar or in the inspector.
+    pub fn control(&self, id: &str) -> Option<Retained<NSControl>> {
+        let mtm = self.mtm();
         let (index, tool) = self
             .tools()
             .iter()
@@ -212,27 +308,36 @@ impl Toolbar {
                 }
                 well.into_super()
             }
+            Tool::Check { label, .. } => {
+                // SAFETY: as above.
+                let check = unsafe {
+                    NSButton::checkboxWithTitle_target_action(
+                        &NSString::from_str(label),
+                        Some(target),
+                        Some(sel!(checkChosen:)),
+                        mtm,
+                    )
+                };
+                check.into_super()
+            }
+            Tool::Button { .. } | Tool::Pull { .. } => return None,
         };
         control.setTag(index as NSInteger);
         self.ivars()
             .controls
             .borrow_mut()
-            .insert(index, control.clone());
-        let item = NSToolbarItem::initWithItemIdentifier(NSToolbarItem::alloc(mtm), identifier);
-        let label = NSString::from_str(tool.label());
-        item.setLabel(&label);
-        item.setPaletteLabel(&label);
-        item.setToolTip(Some(&label));
-        item.setView(Some(&control));
+            .entry(index)
+            .or_default()
+            .push(control.clone());
         self.refresh_one(index);
-        Some(item)
+        Some(control)
     }
 
     /// The tool a control is, by its tag.
     fn tool_of(&self, sender: &AnyObject) -> Option<(usize, &'static Tool)> {
         let control = sender.downcast_ref::<NSControl>()?;
         let index = usize::try_from(control.tag()).ok()?;
-        self.tools().get(index).map(|tool| (index, tool))
+        self.tools().get(index).map(|tool| (index, *tool))
     }
 
     fn chose_segment(&self, sender: &AnyObject) {
@@ -298,11 +403,22 @@ impl Toolbar {
     }
 
     fn refresh_one(&self, index: usize) {
-        let Some(control) = self.ivars().controls.borrow().get(&index).cloned() else {
-            return;
-        };
+        let controls = self
+            .ivars()
+            .controls
+            .borrow()
+            .get(&index)
+            .cloned()
+            .unwrap_or_default();
+        for control in controls {
+            self.show(index, &control);
+        }
+    }
+
+    /// `control`, made for the tool at `index`, shows what the selection is.
+    fn show(&self, index: usize, control: &NSControl) {
         let formats = &self.ivars().formats;
-        match self.tools().get(index) {
+        match self.tools().get(index).copied() {
             Some(Tool::Segments {
                 segments,
                 toggles: true,
@@ -326,6 +442,15 @@ impl Toolbar {
                     popup.selectItemAtIndex(at);
                 }
             }
+            Some(Tool::Check { command, .. }) => {
+                if let Some(check) = control.downcast_ref::<NSButton>() {
+                    check.setState(if formats.checked(*command) {
+                        NSControlStateValueOn
+                    } else {
+                        NSControlStateValueOff
+                    });
+                }
+            }
             Some(Tool::Well { background, .. }) => {
                 if let Some(well) = control.downcast_ref::<NSColorWell>() {
                     let (text, behind) = formats.colors();
@@ -340,6 +465,11 @@ impl Toolbar {
             _ => {}
         }
     }
+
+    /// The pane this toolbar formats.
+    pub fn formats(&self) -> Rc<dyn Formats> {
+        self.ivars().formats.clone()
+    }
 }
 
 /// Give `window` its toolbar for a document of `kind` over `formats`. The toolbar holds its
@@ -353,13 +483,14 @@ pub fn attach(
     let this = Toolbar::alloc(mtm).set_ivars(Bar {
         kind,
         formats: formats.clone(),
+        catalog: catalog(kind),
         controls: RefCell::new(HashMap::new()),
     });
     // SAFETY: `init` is `NSObject`'s designated initialiser.
     let delegate: Retained<Toolbar> = unsafe { msg_send![super(this), init] };
     let name = match kind {
-        DocumentKind::Text => "GrindPage",
-        _ => "GrindGrid",
+        DocumentKind::Text => "GrindText",
+        _ => "GrindSheet",
     };
     let toolbar = NSToolbar::initWithIdentifier(NSToolbar::alloc(mtm), &NSString::from_str(name));
     toolbar.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));

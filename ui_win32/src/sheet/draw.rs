@@ -136,9 +136,7 @@ mod windows_impl {
     use super::{Align, Appearance, GridGeom, Selection, Theme};
     use crate::gdi::{self, Font, Selected};
     use crate::sheet::assist::{Ink, Piece};
-    use crate::sheet::format::{self, Control, Shape};
-    use crate::strip;
-    use crate::theme::Interaction;
+    use crate::sheet::format::{self, Control};
     use crate::theme::Rgb;
 
     /// The padding between a cell's edge and its text, in pixels at 100%. Not raised with the
@@ -277,8 +275,14 @@ mod windows_impl {
         /// Whether that face is a format rather than *General*: a picker with nothing set shows
         /// its placeholder in the tertiary ink, the text strip's own "Font" rule.
         pub number_set: bool,
-        pub hover: Option<Control>,
-        pub pressed: Option<Control>,
+        pub hover: Option<crate::commandbar::Target>,
+        pub pressed: Option<crate::commandbar::Target>,
+        /// The command bar's buttons for what is selected, and where each went.
+        pub buttons: &'a [crate::commandbar::Button],
+        pub laid: &'a crate::commandbar::Laid,
+        /// The Details pane's rows (`sheet/details.rs`), empty when it is closed.
+        pub details: &'a [crate::details::Row],
+        pub details_open: bool,
     }
 
     /// Everything the painter needs that is not geometry or colour.
@@ -1096,6 +1100,15 @@ mod windows_impl {
         }
 
         draw_format(dc, frame);
+        crate::details::draw(
+            dc,
+            frame.geom.pane_rect(),
+            frame.geom.dpi,
+            frame.theme,
+            frame.face,
+            frame.body_px,
+            frame.format.details,
+        );
 
         // The strip with its two read-outs: where the selection is, and what is in the cell. No
         // line under it: the strip, header band and status bar are one surface, the backdrop, and
@@ -1601,156 +1614,38 @@ mod windows_impl {
         }
     }
 
-    /// The format strip (`sheet/format.rs`): every control in [`format::CONTROLS`]' order at
-    /// `GridGeom::format_controls`' rectangles, painted by the `crate::strip` functions the text
-    /// pane's strip uses. Each toggle's label shows what it does — bold, italic, underlined,
-    /// struck — and the three alignments are **drawn** as four ragged lines, since `L`, `C` and
-    /// `R` name a direction without showing one.
+    /// The command bar (`sheet/bar.rs`), painted as every pane's is: B, I and U pressed by the
+    /// active cell's style, the picker showing its number format.
     fn draw_format(dc: HDC, frame: &Frame) {
         let g = frame.geom;
-        let theme = frame.theme;
-        let band = g.format_rect();
-        if band.h <= 0.0 {
-            return;
-        }
-        {
-            let (left, top, right, bottom) = band.edges();
-            gdi::fill(dc, left, top, right, bottom, theme.backdrop);
-        }
-        let strip_view = &frame.format;
-        let look = |control: Control| strip::Look {
-            theme,
-            dpi: g.dpi,
-            state: match (
-                strip_view.pressed == Some(control),
-                strip_view.hover == Some(control),
-            ) {
-                (true, _) => Interaction::Pressed,
-                (false, true) => Interaction::Hover,
-                (false, false) => Interaction::Rest,
-            },
+        let view = &frame.format;
+        let on = |command: crate::menu::Command| {
+            let control = match command {
+                crate::menu::Command::Bold => Control::Bold,
+                crate::menu::Command::Italic => Control::Italic,
+                _ => Control::Underline,
+            };
+            format::pressed(view.style, control)
         };
-        let placed = g.format_controls();
-        for (place, &(control, shape, _)) in placed.iter().zip(format::CONTROLS.iter()) {
-            if let Some(rule) = place.separator {
-                strip::separator(dc, rule, theme);
-            }
-            let rect = place.rect;
-            match shape {
-                Shape::Toggle => {
-                    let on = format::pressed(strip_view.style, control);
-                    strip::button_ground(dc, rect, look(control), on, false);
-                    let ink = if on { theme.accent } else { theme.text };
-                    match control {
-                        Control::Bold | Control::Italic | Control::Underline | Control::Strike => {
-                            let font = Font::styled(
-                                frame.face,
-                                frame.body_px,
-                                control == Control::Bold,
-                                control == Control::Italic,
-                                control == Control::Underline,
-                                control == Control::Strike,
-                            );
-                            let text = match control {
-                                Control::Bold => "B",
-                                Control::Italic => "I",
-                                Control::Underline => "U",
-                                _ => "S",
-                            };
-                            strip::label(dc, rect, text, &font, ink);
-                        }
-                        _ => align_icon(dc, rect, control, ink, g.dpi),
-                    }
-                }
-                Shape::Swatch => {
-                    strip::button_ground(dc, rect, look(control), false, false);
-                    let background = control == Control::Background;
-                    let value = if background {
-                        strip_view.style.background.as_deref()
-                    } else {
-                        strip_view.style.color.as_deref()
-                    };
-                    strip::swatch(
-                        dc,
-                        rect,
-                        theme,
-                        value.filter(|v| *v != "transparent"),
-                        background,
-                        frame.body_px,
-                        frame.face,
-                    );
-                }
-                Shape::Picker => {
-                    strip::picker(
-                        dc,
-                        rect,
-                        look(control),
-                        strip_view.number,
-                        strip_view.number_set,
-                    );
-                }
-                Shape::Icon => {
-                    strip::button_ground(dc, rect, look(control), false, false);
-                    indent_icon(dc, rect, control == Control::Indent, theme.text, g.dpi);
-                }
-                Shape::Button => {
-                    strip::button_ground(dc, rect, look(control), false, true);
-                    let font = Font::new(frame.face, frame.body_px, false);
-                    strip::label(dc, rect, control.label(), &font, theme.text);
-                }
-            }
-        }
-    }
-
-    /// The alignment icon: four lines, alternately long and short, flush to the side the text is
-    /// aligned to — or centred.
-    fn align_icon(dc: HDC, rect: crate::sheet::geom::Rect, control: Control, ink: Rgb, dpi: u32) {
-        let unit = |v: f64| crate::sheet::geom::scale(v, dpi).round() as i32;
-        let (long, short, thick, step) = (unit(14.0), unit(9.0), unit(1.5).max(1), unit(4.0));
-        let height = step * 3 + thick;
-        let (left, top, right, bottom) = rect.edges();
-        let (cx, y0) = (i32::midpoint(left, right), (top + bottom - height) / 2);
-        for line in 0..4 {
-            let w = match line % 2 {
-                0 => long,
-                _ => short,
-            };
-            let x = match control {
-                Control::AlignLeft => cx - long / 2,
-                Control::AlignRight => cx + long / 2 - w,
-                _ => cx - w / 2,
-            };
-            let y = y0 + line * step;
-            gdi::fill(dc, x, y, x + w, y + thick, ink);
-        }
-    }
-
-    /// The indent icon: three short lines pushed right, and beside them a small triangle pointing
-    /// the way the text will move — right for *Increase*, left for *Decrease*.
-    fn indent_icon(dc: HDC, rect: crate::sheet::geom::Rect, more: bool, ink: Rgb, dpi: u32) {
-        let unit = |v: f64| crate::sheet::geom::scale(v, dpi).round() as i32;
-        let (long, short, thick, step) = (unit(14.0), unit(8.0), unit(1.5).max(1), unit(4.0));
-        let height = step * 3 + thick;
-        let (left, top, right, bottom) = rect.edges();
-        let (cx, y0) = (i32::midpoint(left, right), (top + bottom - height) / 2);
-        let x0 = cx - long / 2;
-        for line in 0..4 {
-            let (x, w) = match line {
-                0 | 3 => (x0, long),
-                _ => (x0 + long - short, short),
-            };
-            let y = y0 + line * step;
-            gdi::fill(dc, x, y, x + w, y + thick, ink);
-        }
-        // The arrow, one column of fills a pixel narrower each step from its base.
-        let (mid, half) = (y0 + step + i32::midpoint(step, thick), step);
-        let base = x0;
-        let depth = long - short - unit(2.0);
-        for i in 0..depth.max(1) {
-            let reach = half - half * i / depth.max(1);
-            let x = if more { base + i } else { base + depth - 1 - i };
-            gdi::fill(dc, x, mid - reach, x + 1, mid + reach, ink);
-        }
+        let picker = |_: crate::menu::Command| (view.number.to_owned(), view.number_set);
+        crate::commandbar::draw(
+            dc,
+            &crate::commandbar::Paint {
+                band: g.format_rect(),
+                dpi: g.dpi,
+                theme: frame.theme,
+                face: frame.face,
+                body_px: frame.body_px,
+                buttons: view.buttons,
+                laid: view.laid,
+                hover: view.hover,
+                pressed: view.pressed,
+                toggle: g.details_toggle_rect(),
+                details_open: view.details_open,
+                on: &on,
+                picker: &picker,
+            },
+        );
     }
 
     /// The squiggle under each misspelt word of a line `draw_text` has just drawn with the same
@@ -1928,6 +1823,9 @@ pub const HEADER_H: f64 = 26.0;
 pub const HEADER_W: f64 = 48.0;
 /// The status bar's height at 100%.
 pub const STATUS_H: f64 = 28.0;
+
+/// The Details pane's width at 100%, before a narrow window caps it at two fifths of itself.
+pub const PANE_W: f64 = 280.0;
 /// The strip along the top that holds the name box and the formula bar: one Fluent control
 /// (`theme::space::CONTROL_H`) with a `GAP`-and-a-half either side of it.
 pub const STRIP_H: f64 = 44.0;

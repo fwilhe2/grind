@@ -427,6 +427,7 @@ mod tests {
             header_w: 40.0,
             header_h: 20.0,
             status_h: 22.0,
+            pane_w: 0.0,
             rows: super::super::geom::Sizes::new(20.0, grind_sheet::MAX_ROWS, vec![]),
             cols: super::super::geom::Sizes::new(80.0, grind_sheet::MAX_COLS, vec![]),
             first_row: 0,

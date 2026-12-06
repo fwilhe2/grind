@@ -222,7 +222,7 @@ being built; this shell inherits the fix and must not re-introduce it by reachin
 
 ### 4. The menu bar is the surface that grows — there is no command palette
 
-**A replacement is proposed** in `doc/native-chrome.md`, each platform's chrome after its own
+**A replacement is being built** from `doc/native-chrome.md`, each platform's chrome after its own
 best apps; this section describes what is built.
 
 `doc/sheet-shell.md`'s "Four surfaces" gives verbs to a Ctrl+K palette, and the reason is stated
@@ -234,7 +234,7 @@ navigation and mnemonics with no code here. So the four surfaces map across as:
 | `doc/sheet-shell.md` | here |
 |---|---|
 | Header bar, fixed at five slots | the title bar, and nothing of ours in it |
-| Format bar — "reads and writes a property of the selection" | a drawn format strip under the menu, same admission test |
+| Format bar — "reads and writes a property of the selection" | the **command bar** (below), the grid's and the text pane's |
 | Context menus | context menus, on the cells, the headers and the text |
 | Ctrl+K palette — the one allowed to grow | **the menu bar** |
 
@@ -258,6 +258,42 @@ draws itself in the system's style and ignores this window's palette, which is e
 look decision 10 was written against. The format strip is therefore **drawn**, in GDI, as part of
 the window, exactly as the grid is.
 
+**The grid's command bar** (`doc/native-chrome.md` §4.1, W2) replaces its format strip, in WinUI's
+`CommandBar` shape and drawn the same way. Its leading part is fixed — Save, Undo, Cut, Copy, Paste, B,
+I, U and the number-format picker — and after it come up to five verbs for what is selected, from
+`grind_sheet::inspect` by way of `sheet/bar.rs`: Sort, Filter, Chart and Merge over a range; Insert,
+Delete, Hide and Width over whole columns, the same over rows; the other kinds, Edit and Delete over
+a chart. That is File Explorer's bar, whose commands change with the selection. `…` at its end
+holds what the window is too narrow for — the verbs first, latest first, then the fixed part — and
+always the formatting the strip had and the bar leaves out (`bar::SECONDARY`), as a `CommandBar`'s
+secondary commands. Every button is a menu `Command`, so a press reaches `do_command` as the menu
+item would. Icons are the system's icon font, as Explorer's are: Segoe Fluent Icons, or Segoe MDL2
+Assets on Windows 10, at the code points Microsoft's *Segoe MDL2 Assets icons* list gives (Undo
+E7A7, Cut E8C6, Copy E8C8, Paste E77F, Sort E8CB, Filter E71C, Add E710, Delete E74D, Edit E70F,
+More E712). Where neither font is installed — Wine — each button says its word instead
+(`gdi::icon_face`). The selection's inspection is kept until it or the document changes, since an
+inspection reads cells and a hover repaints.
+
+**The Details pane** (W3) is File Explorer's: on the right of the cells, from the column headers'
+top to the status bar, opened and closed by View ▸ Details Pane, **Alt+Shift+P** (handled at
+`WM_SYSKEYDOWN`, since Alt makes it a system key) and a toggle at the command bar's far end, drawn
+with DockRight (E90D). Closed at first, as Explorer's is, and not remembered. It shows the same
+inspection as the bar as a property sheet (`sheet/details.rs`): what is selected, then *Contents* —
+size, filled cells, sum and average, formulas, merged — and *Formatting*, each toggle Yes, No or
+*Some cells*; for a chart, its kind. The cells give up its width (`GridGeom::pane_w`), and a click
+in it is chrome. The window's own vertical scroll bar stays at the window's edge, right of the pane
+rather than beside the cells.
+
+**The text pane** has both, from `grind_text::inspect` by way of `text/bar.rs` and
+`text/details.rs`. The bar's fixed part is Save, Undo, Cut, Copy, Paste, B, I, U, the font and the size;
+after it the inspection's verbs — Link… over text, Link… and Remove Link on a link, Table, Picture
+and Bookmark… at a caret, Describe… over a picture — and in `…` strikethrough, code, the two
+colours and Clear Formatting. Link… is Insert ▸ Link… (Ctrl+K), a prompt over `App::link_here`.
+Its glyphless buttons say their word. The
+pane names the subject (*Insertion point*, *Selected text*, *Picture*), then the paragraph's kind,
+words and characters, the table cell, link and description, and each emphasis Yes, No or *Some
+text*. The page gives up its width as the cells do (`text::geom::Page::pane_w`).
+
 `ui_sheet_gtk/src/main.rs`'s `chrome_tests` walk every `gio::Menu` in the window to check that
 each item routes somewhere real. The equivalent here is cheaper and better: the menus are
 **tables of data** in a portable `menu.rs`, so the test that every command id has a handler and
@@ -273,7 +309,7 @@ take ids below `FIRST_ID`, which is what keeps a control's notification and a me
 in the one message Win32 uses for both.
 
 So where the GNOME window gives the tape (`doc/calc.md`) a header-bar button, this
-shell gives it **Data ▸ Scratch Calculator…**: a notebook (`doc/calc.md` §7) in the modal's
+shell gives it **Tools ▸ Scratch Calculator…**: a notebook (`doc/calc.md` §7) in the modal's
 own frame (`dialog/notebook.rs`, its layout, keys and colours portable in `tape.rs`). The rows are
 drawn, words coloured by `Tape::spans`; one rich edit (Msftedit's `RICHEDIT50W`, a plain `EDIT`
 where it will not load) sits over the caret's row and colours what is typed. Its keys go to
@@ -626,7 +662,9 @@ driven under Wine:
   `WM_INITMENUPOPUP` check inside a menu is exactly what it was.
 - **Moving between menus**: Left and Right inside an open menu, and the pointer crossing onto another
   title, close it and open the neighbour — a `WH_MSGFILTER` hook for the length of the menu loop, the
-  standard way a drawn bar does this. A press on the open menu's own title closes it.
+  standard way a drawn bar does this. A press on the open menu's own title closes it. Except where a
+  submenu has them: Right on an item that opens one opens it, and Left inside one closes it. The
+  hook knows which from `WM_MENUSELECT`, the highlight's menu and whether its item is a popup.
 - **The keyboard**: Windows still turns Alt, F10 and Alt+letter into `SC_KEYMENU` for a window
   with no bar of its own, and the drawn one answers it. Alt or F10 alone walks the bar (Left, Right,
   Enter, Up, Down, a title's letter, Escape, Alt again) in a message loop of its own **without moving
@@ -858,7 +896,7 @@ merge cells or set a column width, which nothing in the suite can.
 over an `IStream` `SHCreateMemStream` wraps the bytes in, a format converter to premultiplied
 `32bppPBGRA`, `CopyPixels` into a buffer `gdi::blit_image` composites with `AlphaBlend` — the
 Windows answer to the question `ui_text_gtk`'s `texture_of` asks gdk-pixbuf, catching this shell
-up with that one rather than staying a named gap. Ctrl+Shift+I or Format ▸ Insert Picture… opens
+up with that one rather than staying a named gap. Ctrl+Shift+I or Insert ▸ Picture… opens
 `dialog::open_image_path` and reaches `App::insert_image` the same way `Ui::embed_image` does: an
 empty block is used as it stands, anything else gets a fresh paragraph after it, and the picture
 is fit to the column, aspect kept, never larger than its own pixels — `grind_text::picture_of`,
@@ -912,7 +950,7 @@ it (`csv::Dialect::for_name`), and it writes a file without touching the documen
 its own notice says instead of naming a key (`notice::exported` is this file's one sentence with
 no way out in it, because there is nothing to undo). Both dialogs are opened with no borrow held
 across them, decision 7 as usual. The seven options `grind sheet import-csv` carries are a named
-gap here as in every window. Data ▸
+gap here as in every window. Format ▸
 *Format as Table* still has no dialog of its own: fixed defaults (a header, no totals row),
 the same zero-prompt shape `sheet.filter` has in the web shell, but now applies a *real*
 filter rather than an empty one with buttons and no conditions. Beside it, *Format as Table
@@ -933,7 +971,7 @@ out of `win.rs`. Named gaps: no match-case or whole-cell control (the CLI has bo
 of every hit. **The text pane has the same three verbs since 2026-10-02**: Find…, F3/Shift+F3 and
 Replace… over `grind_text::find` (case-blind hits, selected so typing replaces one) and
 `App::replace` (exact, one undo step), the sentences in `notice.rs`.
-**Conditional formatting** is Data ▸ Add Conditional Format… (`dialog::prompt` for the
+**Conditional formatting** is Format ▸ Add Conditional Format… (`dialog::prompt` for the
 condition, `dialog::choose` for the look) and Remove Conditional Format… (`dialog::choose` over
 the sheet's rules) — the banding *Format as Table* paints is static cell styling, not a rule. No **command palette**, by
 decision 4.
@@ -1040,8 +1078,8 @@ since the strip has controls that are not toggles. **Go-to has since landed too*
 Ctrl+G (the grid's own two keys for the same verb) opening a modal prompt rather than a strip
 box — this pane owns no child control to put one in — over `loc::parse` and `App::resolve_caret`,
 the same two calls `ui_tui`'s `cmd_jump` makes; `p12` / `#intro` / `§2.1.3` are all addresses it
-now understands. **A block's kind can be changed too**: the same Format menu's Paragraph and
-Heading 1/2/3 items, and `ui_text_gtk`'s own Ctrl+0/1/2/3, reach `App::set_kind` at the caret's own
+now understands. **A block's kind can be changed too**: the Format menu's Paragraph Style
+submenu, its Paragraph and Heading 1/2/3 items, and `ui_text_gtk`'s own Ctrl+0/1/2/3, reach `App::set_kind` at the caret's own
 block — no selection needed, unlike the three toggles above. **Title and Subtitle joined them**:
 `text_set_kind` now takes an optional named style alongside the `BlockKind`, and
 `grind_text::named_style_for` — the rule that a style is only ever taken off when a shell put it
@@ -1056,8 +1094,8 @@ has landed too** — Ctrl+Shift+O or Edit ▸ Outline, a modal list built on the
 control rather than a strip box (this shell's own popup type, `dialog::choose`, generic over
 strings so `dialog.rs` stays ignorant of `Heading`), one row per heading indented by depth and a
 double-click or OK jumping straight to its block. **A level past 3 and a list item both reach
-this window too now**, over the same `dialog::choose` popup: Ctrl+Shift+K or Format ▸ Block
-Kind… lists Paragraph, Heading 1 through 6 and List item at four depths, and picking one is
+this window too now**, over the same `dialog::choose` popup: Ctrl+Shift+K or Format ▸
+Paragraph Style ▸ Block Kind… lists Paragraph, Heading 1 through 6 and List item at four depths, and picking one is
 `App::set_kind` at the caret's block exactly as the three quick keys are. `doc/text-shell.md`
 names "no lists UI" as a gap in both GTK windows and the browser; this is the first window in
 the suite where a paragraph can be turned into a list item at all rather than only read back

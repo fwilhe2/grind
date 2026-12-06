@@ -792,6 +792,13 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             finish_text(&app, cli, file, changed > 0)
         }
 
+        TextCommand::Inspect { file, range } => {
+            let app = open_text(file)?;
+            let (from, to) = caret_span(&app, range)?;
+            let seen = grind_text::inspect::at(&app, from, to).map_err(|e| e.to_string())?;
+            Ok(lines(inspection(&seen).into_iter()))
+        }
+
         TextCommand::Link {
             file,
             range,
@@ -802,10 +809,8 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             let (from, to) = caret_span(&app, range)?;
             let link_at = |at| app.link_at(at).map_err(|e| e.to_string());
             if *remove {
-                let (from, to) = match (from == to, link_at(from)?) {
-                    (true, Some(link)) => (link.from, link.to),
-                    (true, None) => return Err(format!("no link at {range}").into()),
-                    (false, _) => (from, to),
+                let Some((from, to)) = app.link_span(from, to).map_err(|e| e.to_string())? else {
+                    return Err(format!("no link at {range}").into());
                 };
                 let changed = app.set_link(from, to, None).map_err(|e| e.to_string())?;
                 return finish_text(&app, cli, file, changed > 0);
@@ -831,13 +836,8 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                         .collect(),
                 );
             };
-            if from == to {
-                return Err(format!("{range} is a caret; link a range of characters").into());
-            }
-            let changed = app
-                .set_link(from, to, Some(target))
-                .map_err(|e| e.to_string())?;
-            finish_text(&app, cli, file, changed > 0)
+            app.link_here(from, to, target).map_err(|e| e.to_string())?;
+            finish_text(&app, cli, file, true)
         }
 
         TextCommand::Formatting { file } => {
@@ -1113,4 +1113,55 @@ fn describe_char_style(style: &grind_text::CharStyle) -> Vec<String> {
     .into_iter()
     .filter_map(|(name, value)| value.as_ref().map(|value| format!("{name}\t{value}")))
     .collect()
+}
+
+/// An inspection as the lines `grind text inspect` prints.
+fn inspection(seen: &grind_text::inspect::Inspection) -> Vec<(String, String)> {
+    use grind_text::inspect::{Fact, State, Subject};
+    let subject = match seen.subject {
+        Subject::Caret => "caret",
+        Subject::Text => "text",
+        Subject::Picture => "picture",
+    };
+    let mut out = vec![("subject".to_owned(), subject.to_owned())];
+    for fact in &seen.facts {
+        match fact {
+            Fact::Kind(kind) => out.push(("kind".into(), block_kind(kind))),
+            Fact::Counted { words, characters } => {
+                out.push(("words".into(), words.to_string()));
+                out.push(("characters".into(), characters.to_string()));
+            }
+            Fact::Blocks(n) => out.push(("blocks".into(), n.to_string())),
+            Fact::InTable { row, column } => out.push((
+                "table-cell".into(),
+                format!("row {} column {}", row + 1, column + 1),
+            )),
+            Fact::Link(href) => out.push(("link".into(), href.clone())),
+            Fact::Description(text) => out.push(("description".into(), text.clone())),
+        }
+    }
+    for (emphasis, state) in &seen.properties {
+        let state = match state {
+            State::On => "on",
+            State::Off => "off",
+            State::Mixed => "mixed",
+        };
+        out.push((format!("{emphasis:?}").to_lowercase(), state.to_owned()));
+    }
+    let verbs: Vec<String> = seen
+        .verbs
+        .iter()
+        .map(|verb| kebab(&format!("{verb:?}")))
+        .collect();
+    out.push(("verbs".into(), verbs.join(" ")));
+    out
+}
+
+fn block_kind(kind: &grind_text::model::BlockKind) -> String {
+    use grind_text::model::BlockKind;
+    match kind {
+        BlockKind::Paragraph => "paragraph".to_owned(),
+        BlockKind::Heading { level } => format!("heading {level}"),
+        BlockKind::ListItem { depth } => format!("list item, depth {depth}"),
+    }
 }

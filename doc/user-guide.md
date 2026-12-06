@@ -92,7 +92,7 @@ The Windows and Mac programs and the browser open to a welcome screen. Choose a 
 
 The window has four parts (Figure 1):
 
-- **The header bar** at the top, with the document name, undo and redo, and buttons for opening files, searching, viewing options and the main menu.
+- **The header bar** at the top, with the document name, undo and redo, and buttons for opening and saving files, searching, viewing options and the main menu.
 - **The format bar** below it, which changes how the selected cells look.
 - **The formula bar**, which shows the address of the selected cell on the left and its content on the right.
 - **The grid**, with the sheet tabs below it.
@@ -151,6 +151,28 @@ A PDF exported from the document carries the same title, author, subject, keywor
 ```
 $ grind identity anonymous
 ```
+
+## **2.9 The windows on each platform**
+
+grind's programs can do the same things on Linux, Windows and a Mac, but each is laid out the way programs on its own system are. The figures in this guide show the Linux windows.
+
+**On Linux** the header bar at the top has a few buttons and the main menu, and the format bar under it formats the selection. In the spreadsheet, **Find a Command** (**Ctrl+K**) has everything else. The **Details** button at the right of the header bar, or Alt+Enter, opens a pane at the right that says what is selected; **Details** is also in Find a Command in the spreadsheet and in the main menu of the word processor. The pane starts closed. In a narrow window the format bar moves to the bottom, where a thumb reaches it, and scrolls sideways when it does not fit; the pane, and the word processor's outline, lie over the document.
+
+**On Windows** the menu bar has every command: File, Edit, View, Insert, Format, Sheet, Data, Tools and Help, with Sheet and Data for spreadsheets only. Under it is a **command bar**, as in File Explorer: save, undo, cut, copy, paste, bold, italic and underline, then the number format, or in a text document the font and the size. After those come buttons for what is selected:
+
+| **Selected** | **Buttons** |
+| --- | --- |
+| A range of cells | Sort A–Z, Sort Z–A, Filter, Chart, Merge |
+| Whole columns or rows | Insert, Delete, Hide, Width… or Height… |
+| A chart | The other kinds of chart, Edit, Delete |
+| The insertion point in text | Table, Picture, Bookmark…; on a link, Link… and Remove Link first |
+| A picture | Describe… |
+
+Over selected text it offers Link…, which is also Insert ▸ Link… (Ctrl+K). The rest of the formatting is behind **…** at the end of the bar, and in the Format menu. When the window is too narrow for every button, the last ones move behind **…** too. The **Details pane** at the right says what is selected. Open and close it with **View ▸ Details Pane**, **Alt+Shift+P** or the button at the right-hand end of the command bar. It starts closed, as File Explorer's does.
+
+**On a Mac** the menu bar has every command, and **Help** finds any of them by name. The **toolbar** has the sidebar button, **Insert**, **Sort**, **Filter** and **Zoom** (**Insert** and **Zoom** in a text document), and at its right-hand end the **inspector** button. To put other buttons on it, the formatting among them, choose **View ▸ Customize Toolbar…** or Control-click the toolbar; the Mac remembers your choice. The **inspector** at the right holds the formatting and is open at first. At its top it says what is selected. For cells it has three tabs: **Text** (bold, italic, underline, strikethrough, alignment, indent, wrapping and colour), **Number** (the format, decimals and thousands) and **Cell** (the background colour, and clearing the formatting). For text it has the paragraph's kind, the emphases and the colours. Open and close it with **View ▸ Show Inspector** (**Option+Cmd+I**) or the toolbar's button; **View ▸ Show Source** opens in its place. **Format ▸ Font ▸ Show Fonts** (**Cmd+T**) and **Show Colors** (**Shift+Cmd+C**) open the panels every Mac program shares.
+
+**What the pane says** is the same everywhere. For cells: their size, how many are filled, the sum and average of their numbers, how many formulas they hold, whether they are merged, and which formatting is on, off or on some cells only; for a chart, its kind. For text: the kind of paragraph, how many words and characters are selected, the table cell or link it is in, a picture's description, and which emphases are on, off or on some of the text only.
 
 # **3. Working with spreadsheets**
 
@@ -252,6 +274,8 @@ To raise every price by five per cent, copy a cell holding `1.05`, select the pr
 ## **3.8 Formatting cells**
 
 The format bar acts on the selected cells. From left to right it has the brush; bold, italic, underline and strikethrough; left, centre and right alignment; less and more indent; text wrapping; borders; text colour and fill colour; the number format; and **Clear**, which removes the formatting. To give cells the look of others, select the others, click the brush at the very left, then select the cells that should look the same. The cell menu has the same as **Copy Formatting** and **Paste Formatting**; the value in each cell stays as it is.
+
+On Windows the command bar holds the formatting, and on a Mac the inspector does; section 2.9 shows where each is, and the pane that says what is selected.
 
 The number format decides how a number is shown. Choose from the list:
 
@@ -390,7 +414,7 @@ For a calculation that does not need a spreadsheet yet, open the **scratch calcu
 
 Currencies are written by their code, before or after the number, and a result keeps its currency; adding euros to dollars is refused. **Tab** completes the names your lines define and the functions. When the sums outgrow the calculator, **Open as Spreadsheet** turns it into a sheet: one row a line, every name a named cell, every `#3` a cell reference, all of it computing the same values.
 
-In the browser, the calculator button is over the spreadsheet; on Windows it is **Data ▸ Scratch Calculator…**, on the Mac **Edit ▸ Scratch Calculator…**, and in the terminal `grind-tui --tape` or `:tape`. On the command line, `grind calc` takes the lines as arguments and `--save` writes them as a spreadsheet:
+In the browser, the calculator button is over the spreadsheet; on Windows it is **Tools ▸ Scratch Calculator…**, on the Mac **Edit ▸ Scratch Calculator…**, and in the terminal `grind-tui --tape` or `:tape`. On the command line, `grind calc` takes the lines as arguments and `--save` writes them as a spreadsheet:
 
 ```
 $ grind calc 'vat = 19%' 'net = 1200 EUR' 'net*(1+vat)'
@@ -448,6 +472,8 @@ Select text and use the toolbar or the keys:
 | Ctrl+U | Underline |
 
 The toolbar also has strikethrough, code, the font and the size, the text colour and the highlight colour, and **Clear**, which removes direct formatting. A button that looks pressed tells you the selection already has that format.
+
+On Windows the command bar holds bold, italic, underline, the font and the size, with the rest behind **…**; on a Mac the inspector holds them. Section 2.9 shows where each is, and the pane that says what is selected.
 
 **Formatting as you type.** You can type formatting the way many people do in plain text. When you type `**bold**`, the asterisks disappear and the word is bold. The same works for:
 
@@ -519,7 +545,7 @@ Right-click a paragraph and choose **Move Paragraph Up** or **Move Paragraph Dow
 
 ## **4.10 Links and bookmarks**
 
-Select some text and press Ctrl+K to make it a link, or to change or remove the link that is there. A link goes to a web address, such as `https://example.org`, or to a bookmark in the same document, written `#name`. Ctrl+click a link to follow it: a web address opens in your browser, and a bookmark takes you to its place. A plain click puts the cursor in the link, so you can still edit its text.
+Select some text and press Ctrl+K to make it a link, or to change or remove the link that is there. A link goes to a web address, such as `https://example.org`, or to a bookmark in the same document, written `#name`. Ctrl+click a link to follow it: a web address opens in your browser, and a bookmark takes you to its place. A plain click puts the cursor in the link, so you can still edit its text. With nothing selected, Ctrl+K puts the address you type in as its own link. On Windows, Insert ▸ Link… (Ctrl+K) and Remove Link do the same, and the command bar offers them; on a Mac they are in the Insert menu, with Cmd+K; in the browser, Link… is in the command palette, and in the terminal it is :link address; on the command line it is grind text link.
 
 A bookmark names a place. Right-click a paragraph and choose Bookmark Here… to give it one. Show Bookmarks (Ctrl+Shift+N) marks where each bookmark is, since a bookmark takes up no room in the text. Go to Address (Ctrl+G) goes to a bookmark by its name.
 
@@ -600,7 +626,7 @@ A finding gets a blue wavy line (Figure 7), and a suggestion about style a dotte
 **Style suggestions** flag wordy phrases, repeated intensifiers and sentences longer than 40 words. They are off by default.
 
 - In the word processor window, the main menu has a **Grammar** submenu with **Check Grammar**, which turns grammar on and off, and **Style Suggestions**.
-- On Windows, the View menu has **Check Grammar** and **Grammar Style Suggestions**, and **Ctrl+F7** goes to the next finding.
+- On Windows, the Tools menu has **Check Grammar** and **Grammar Style Suggestions**, and **Ctrl+F7** goes to the next finding.
 - On the Mac, the Spelling menu has **Check Grammar With Spelling**, **Grammar Style Suggestions** and **Next Grammar Finding** (**Option+Cmd+;**).
 - In the browser, the palette has **Grammar: check**, **Grammar: off** and **Grammar: style suggestions too**. With the cursor in a finding, **Ctrl+K** lists its replacements and **Ignore this rule**.
 - In the terminal, `}` and `{` go to the next and previous finding and show what is wrong on the status line; `:fix 1` takes the first replacement. `:grammar off`, `:grammar on` and `:grammar style on` are the switches.
@@ -651,7 +677,7 @@ Type `:` and a command, then **Enter**.
 | `:roles` | Mark what each cell is (spreadsheet) |
 | `:outline` | List the headings (text) |
 | `:table` | Insert a table (text) |
-| `:mark name` | Set a bookmark (text) |
+| `:mark name` | Set a bookmark (text); :link address links the selection, :link! unlinks it |
 | `:pdf` | Export as PDF (text) |
 | `:spell` | Show the spelling language; `:spell de` chooses one |
 | `:fix 1` | Replace a misspelt word with the first suggestion |
@@ -868,6 +894,7 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind sheet height`, `grind sheet fit` | Set row heights, or fit rows and columns to their content |
 | `grind sheet hide` | Hide or, with `--unhide`, show columns or rows |
 | `grind sheet merge` | Merge a range, or with `--unmerge` undo it |
+| `grind sheet inspect` | Say what a range or a chart is, what its numbers add up to and what can be done with it |
 | `grind sheet checkbox` | Add a checkbox, tick it, or take it away |
 | `grind sheet filter` | Filter rows by their values |
 | `grind sheet format-table` | Format a range as a table, with an optional totals row |
@@ -888,7 +915,7 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind project` | Print any document in its plain-text form |
 | `grind licences` | The third-party components grind is built from, and their licences |
 
-For text documents there is more: `grind text contents` inserts or updates a table of contents (section 4.12), `grind text link` and `grind text name` make links and bookmarks, `grind text notes` lists the footnotes, and `grind text export-pdf`, `preview` and `pages` print, draw and count the `pages`. `grind user-guide guide.fodt` writes this guide to a file.
+For text documents there is more: `grind text contents` inserts or updates a table of contents (section 4.12), `grind text link` and `grind text name` make links and bookmarks, `grind text inspect` says what a caret or a range is and what can be done with it, `grind text notes` lists the footnotes, and `grind text export-pdf`, `preview` and `pages` print, draw and count the `pages`. `grind user-guide guide.fodt` writes this guide to a file.
 
 # **9. Automating work**
 
@@ -986,7 +1013,9 @@ These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** 
 | F2 | Edit the cell |  |
 | F4 | Cycle the `$` markers of a reference, while typing a formula |  |
 | F8 | Check the document | Check the document |
-| F9 | Recalculate |  |
+| F9 | Recalculate | Outline |
+| F10 | Main menu | Main menu |
+| Alt+Enter | Details | Details |
 | Shift+F7 | Spelling on and off |  |
 | Ctrl+? |  | List of shortcuts |
 

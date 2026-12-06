@@ -53,7 +53,11 @@ what a person expects.
 - `link` — `grind text link <range>` with no target, over a range: the one target every
   character agrees on, printed as `<range>\t<target>`. What a link button reads before it writes
 - `link_at` — `grind text link <at>` with no target, at a caret: the whole link the caret
-  touches, its extent and its target — how "edit this link" and `--remove` find one
+  touches, its extent and its target — how "edit this link" finds one
+- `link_span` — `grind text link <range> --remove`: the range itself, or at a caret the whole
+  link it touches, which is what a window's Link and Remove Link act on
+- `link_here` — `grind text link <range> <target>`: links the range, or at a caret retargets the
+  link it touches or puts the target in as its own linked text, as a window's Ctrl+K does
 - `move_blocks` — `grind text move <range> <to>`, which is the verb `§2.1.3` addressing exists
   for
 - `replace` — `grind text replace <needle> <replacement>`, one undo step for the whole document

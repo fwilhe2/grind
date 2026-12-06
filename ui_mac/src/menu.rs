@@ -105,6 +105,8 @@ pub enum Command {
     /// The document as its projection, in a pane beside it — ⌥⌘U, Safari's key for a page's
     /// source.
     ShowSource,
+    /// The inspector beside the document, open or closed — ⌥⌘I, as in Apple's own document apps.
+    ShowInspector,
     /// Every formula recalculated now — Excel for Mac's Calculate Now, on its key, ⌘=.
     Recalculate,
     /// Fill Down (`true`, ⌘D) or Fill Right (⌘R): the top row or the left column of the
@@ -220,6 +222,11 @@ pub enum Command {
     InsertTable,
     /// A bookmark on the caret's block — Insert ▸ Bookmark….
     InsertBookmark,
+    /// Link the selection or edit the link at the caret, or put the address in as its own link —
+    /// Insert ▸ Link… (⌘K), `App::link_here`.
+    Link,
+    /// Unlink the selection, or the whole link at the caret — Insert ▸ Remove Link.
+    RemoveLink,
     /// A picture from a file, at the caret — Insert ▸ Picture….
     InsertPicture,
     /// The picture beside the caret's alternative text — Format ▸ Image Description…, Pages'
@@ -391,6 +398,7 @@ impl Command {
             Command::Findings,
             Command::Names,
             Command::ShowSource,
+            Command::ShowInspector,
             Command::Welcome,
             Command::UserGuide,
             Command::Recalculate,
@@ -447,6 +455,8 @@ impl Command {
             Command::Calculations,
             Command::InsertTable,
             Command::InsertBookmark,
+            Command::Link,
+            Command::RemoveLink,
             Command::InsertPicture,
             Command::ImageDescription,
             Command::MoveParagraph(true),
@@ -483,6 +493,7 @@ impl Command {
                 | Command::PageSetup
                 | Command::InsertTable
                 | Command::InsertBookmark
+                | Command::Link
                 | Command::InsertPicture
                 | Command::ImageDescription
                 | Command::PreviewChart
@@ -536,10 +547,12 @@ impl Command {
             | Command::Welcome
             | Command::UserGuide
             | Command::About => true,
-            Command::Names | Command::ShowSource | Command::GoTo | Command::Zoom(_) => {
-                sheet || text
-            }
-            Command::Mark(
+            Command::Names
+            | Command::ShowSource
+            | Command::ShowInspector
+            | Command::GoTo
+            | Command::Zoom(_)
+            | Command::Mark(
                 Emphasis::Bold | Emphasis::Italic | Emphasis::Underline | Emphasis::Strike,
             )
             | Command::TextColor(_)
@@ -550,6 +563,8 @@ impl Command {
             | Command::Block(_)
             | Command::InsertTable
             | Command::InsertBookmark
+            | Command::Link
+            | Command::RemoveLink
             | Command::InsertPicture
             | Command::ImageDescription
             | Command::ImportMarkdown
@@ -751,7 +766,7 @@ const fn tagged(title: &'static str, key: Option<Key>, selector: &'static str, t
     }
 }
 
-const fn command(title: &'static str, key: Option<Key>, command: Command) -> Item {
+pub const fn command(title: &'static str, key: Option<Key>, command: Command) -> Item {
     Item::Entry {
         title,
         key,
@@ -1214,6 +1229,9 @@ pub static MENUS: &[Menu] = &[
             command("Table…", None, Command::InsertTable),
             command("Bookmark…", None, Command::InsertBookmark),
             command("Picture…", None, Command::InsertPicture),
+            Item::Separator,
+            command("Link…", key("k", CMD), Command::Link),
+            command("Remove Link", None, Command::RemoveLink),
         ],
     },
     Menu {
@@ -1277,7 +1295,13 @@ pub static MENUS: &[Menu] = &[
         role: Role::Plain,
         items: &[
             standard("Show Toolbar", None, "toggleToolbarShown:"),
+            standard(
+                "Customize Toolbar…",
+                None,
+                "runToolbarCustomizationPalette:",
+            ),
             standard("Show Sidebar", key("s", CTRL_CMD), "toggleSidebar:"),
+            command("Show Inspector", key("i", OPT_CMD), Command::ShowInspector),
             Item::Separator,
             command("Friendly Formulas", None, Command::FriendlyFormulas),
             command("Explain Formula", None, Command::ExplainFormula),
@@ -1364,6 +1388,7 @@ pub static PAGE_CONTEXT: Menu = Menu {
             menu: &PARAGRAPH,
         },
         command("Image Description…", None, Command::ImageDescription),
+        command("Link…", key("k", CMD), Command::Link),
         command("Clear Formatting", None, Command::ClearFormatting),
     ],
 };
@@ -1591,6 +1616,7 @@ mod tests {
             (Action::Standard("orderFrontFontPanel:"), "⌘T"),
             (Action::Standard("orderFrontColorPanel:"), "⇧⌘C"),
             (Action::Command(Command::ShowSource), "⌥⌘U"),
+            (Action::Command(Command::ShowInspector), "⌥⌘I"),
             (Action::Tagged("performFindPanelAction:", find::SHOW), "⌘F"),
             (Action::Tagged("performFindPanelAction:", find::NEXT), "⌘G"),
             (
@@ -1615,6 +1641,7 @@ mod tests {
             "renameDocument:",
             "moveDocument:",
             "browseDocumentVersions:",
+            "runToolbarCustomizationPalette:",
         ];
         for (title, _, action) in entries() {
             let asks = match action {

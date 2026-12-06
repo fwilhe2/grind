@@ -15,6 +15,50 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- `grind text inspect` says what a caret or a range is — its kind of block, its words and
+  characters, its link, which emphases are on, off or mixed — and what can be done with it.
+- The Linux spreadsheet window has a Details pane, opened from the header bar, that says what
+  is selected — its size, sum and average, formulas and formatting, or a chart's kind. In a narrow
+  window the pane lies over the cells and the format bar moves to the bottom.
+- Mac windows have an inspector at the right, open at first: it says what is selected, with a
+  range's size, sum and average, or a selection's words, characters, table cell and link, and holds
+  the formatting, in Text, Number and Cell tabs for cells. View ▸ Show Inspector (⌥⌘I) and the
+  toolbar's last button open and close it.
+- The Mac toolbar has the sidebar button, Insert, Sort, Filter and Zoom, and the inspector's
+  button; the formatting moved to the inspector, and View ▸ Customize Toolbar… puts any of it
+  back.
+- The Linux word processor has a Details pane too, from the header bar or the main menu, and
+  in a narrow window the format bar moves to the bottom and the outline lies over the page.
+- `grind text link` at a cursor position, such as `p3+5`, now changes the link there or puts the
+  target in as its own linked text, where it used to refuse.
+- The Linux windows open their Details pane with Alt+Enter, and their main menu with F10, as
+  GNOME programs do.
+- Windows open maximised, on Linux, Windows and the Mac.
+- Linux header bars and the Windows command bar have a Save button.
+- Bookmark Here… on Windows is Ctrl+Shift+F5, as in Word, where Ctrl+Shift+B is bold.
+- The terminal links with `:link <address>` and unlinks with `:link!`, and the browser's palette
+  has Link… and Remove the link.
+- The Windows and Mac programs make links: Insert ▸ Link… (Ctrl+K, ⌘K on a Mac) links the
+  selection or edits the link under the cursor, and Remove Link takes one away. The Windows
+  command bar offers both.
+- The Windows program's text documents have the command bar and the Details pane too: the bar
+  offers a table, a picture or a bookmark at the insertion point, and the pane counts the words
+  of the selection and says which emphases are on.
+- The Windows program's spreadsheet has a Details pane, as File Explorer has: View ▸ Details
+  Pane, Alt+Shift+P or the button at the end of the command bar shows what is selected — its size,
+  sum and average, formulas, and which formatting is on — or a chart's kind.
+- The Windows program's spreadsheet has a command bar in place of its format strip, as File
+  Explorer has: undo, the clipboard, bold, italic, underline and the number format, then buttons
+  for what is selected — sorting, filtering and a chart over a range, inserting, hiding and sizing
+  over whole columns or rows, another kind or Edit and Delete over a chart. The rest of the
+  formatting is behind … at its end.
+- The Windows program's menus are grouped the way office programs usually group them: File, Edit,
+  View, Insert, Format, Sheet, Data, Tools and Help. Inserting a chart, a function, a picture, a
+  table or a bookmark is in Insert; Format has submenus for alignment, numbers, cells, rows and
+  columns, charts and paragraph styles; spelling, grammar, Check Document and the scratch
+  calculator are in Tools; names are under Sheet ▸ Names, and Freeze Rows and Columns is in View.
+- `grind sheet inspect` says what a range, whole columns or rows, or a chart is: its size, what its numbers add up to, its formulas, which formatting is on, off or mixed, and what can be done with it.
+
 ### Fixes
 
 ## 0.5.1 — 2026-12-06

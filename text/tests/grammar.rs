@@ -106,7 +106,7 @@ fn each_paragraph_is_checked_in_the_language_the_document_states() {
 /// Knows no word at all, so every word spelling checks is reported.
 struct Nothing;
 
-impl grind_text::spell::Lexicon for Nothing {
+impl grind_text::Lexicon for Nothing {
     fn knows(&self, _: &str) -> bool {
         false
     }

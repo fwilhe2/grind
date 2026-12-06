@@ -58,15 +58,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MF_STRING, MF_UNCHECKED, MSG, MoveWindow, PostMessageW, PostQuitMessage, RegisterClassW,
     SB_BOTTOM, SB_HORZ, SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN, SB_PAGEUP, SB_THUMBPOSITION,
     SB_THUMBTRACK, SB_TOP, SB_VERT, SCROLLINFO, SCROLLINFO_MASK, SIF_PAGE, SIF_POS, SIF_RANGE,
-    SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOZORDER,
-    SendMessageW, SetCursor, SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW,
-    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx, TranslateMessage, WHEEL_DELTA, WM_APP,
-    WM_CHAR, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU, WM_CREATE, WM_CTLCOLOREDIT, WM_DESTROY,
-    WM_DPICHANGED, WM_ERASEBKGND, WM_HSCROLL, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION,
-    WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_INITMENUPOPUP, WM_KEYDOWN, WM_KILLFOCUS,
-    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE,
-    WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE,
-    WM_VSCROLL, WNDCLASSW, WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_VSCROLL,
+    SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_MAXIMIZE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE,
+    SWP_NOZORDER, SendMessageW, SetCursor, SetWindowPos, SetWindowTextW, ShowWindow,
+    SystemParametersInfoW, TPM_LEFTBUTTON, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx,
+    TranslateMessage, WHEEL_DELTA, WM_APP, WM_CHAR, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU,
+    WM_CREATE, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_HSCROLL,
+    WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION,
+    WM_INITMENUPOPUP, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MENUSELECT, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETCURSOR,
+    WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_VSCROLL, WNDCLASSW,
+    WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_VSCROLL,
 };
 // Focus and mouse capture are Windows' input API rather than its window-management one, which
 // is where its own metadata puts them.
@@ -94,6 +95,7 @@ use windows::core::PCWSTR;
 
 use crate::clipboard;
 use crate::code;
+use crate::commandbar::{self, Target};
 use crate::dialog::{self, Answer, Com};
 use crate::gdi::{self, BackBuffer, Brush, Dib, Font};
 use crate::image;
@@ -102,6 +104,7 @@ use crate::menubar;
 use crate::notice;
 use crate::problems;
 use crate::sheet::assist;
+use crate::sheet::bar;
 use crate::sheet::currency;
 use crate::sheet::draw::{self, FormatStrip, Frame};
 use crate::sheet::format;
@@ -112,7 +115,7 @@ use crate::sheet::state::{self, Outcome, Seed};
 use crate::sheet::status;
 use crate::surrogate;
 use crate::text;
-use crate::text::geom::{Page, StripHit};
+use crate::text::geom::Page;
 use crate::theme::{self, Mode, Theme};
 use crate::welcome;
 use grind_core::DocumentKind;
@@ -439,7 +442,7 @@ struct Sheet {
     pointing: Option<(std::ops::Range<usize>, Pos)>,
     /// Whether a formula cell draws its formula instead of its result (View ▸ Show Formulas).
     formulas: bool,
-    /// Data ▸ Scratch Calculator's tape, made the first time it opens and kept with the window,
+    /// Tools ▸ Scratch Calculator's tape, made the first time it opens and kept with the window,
     /// carried into the spreadsheet it opens as.
     tape: Option<grind_sheet::Tape>,
     /// Whether the formula bar shows the friendly *reading* of a formula — View ▸ Friendly
@@ -461,11 +464,17 @@ struct Sheet {
     /// core and asked for fresh on every `get_viewport_with`, which keeps a save with every
     /// overlay on byte-identical.
     overlays: grind_sheet::view::Overlays,
-    /// Which format-strip control the pointer is over, and which one is held down — the text
-    /// pane's `hover`/`pressed` pair, for the grid's strip: a press acts on *release*, so it can
-    /// be taken back by moving off the control, and a control responds to the pointer at all.
-    format_hover: Option<format::Control>,
-    format_pressed: Option<format::Control>,
+    /// The command bar's button under the pointer and the one held down — the text pane's
+    /// `hover`/`pressed` pair: a press acts on *release*, so it can be taken back by moving off.
+    bar_hover: Option<Target>,
+    bar_pressed: Option<Target>,
+    /// What is selected on a sheet, inspected for the command bar and the Details pane, kept until
+    /// the sheet, the selection, the chart or the document changes: an inspection reads cells,
+    /// and the pointer repaints often.
+    inspected: std::cell::RefCell<Option<(BarKey, grind_sheet::inspect::Inspection)>>,
+    /// Whether the Details pane is open (View ▸ Details Pane, Alt+Shift+P) — closed at first, as
+    /// File Explorer's is.
+    details: bool,
     /// The selected chart (`doc/chart-handling.md`), as its sheet and its index there: outlined
     /// and handled, and what the arrows, Delete and the Data menu's chart verbs mean. Read through
     /// [`Sheet::chart_now`], which lets go of one on another sheet or one deleted.
@@ -645,6 +654,11 @@ impl Sheet {
             header_w: scale(draw::HEADER_W, dpi),
             header_h: scale(draw::HEADER_H, dpi),
             status_h: scale(draw::STATUS_H, dpi),
+            pane_w: if self.details {
+                scale(draw::PANE_W, dpi).min(width * 0.4).round()
+            } else {
+                0.0
+            },
             // Every cell track is built from the document's lengths, scaled by the zoom — the
             // arithmetic downstream stays in one space (`Sizes::scaled`) — and snapped to whole
             // pixels, or equal rows are drawn a pixel apart.
@@ -935,14 +949,17 @@ struct Text {
     /// The word [`text_find`] last asked for, which F3 and Shift+F3 step through and Replace
     /// offers back.
     needle: String,
-    /// Which format-strip control is held down, and therefore the one a release over it will
+    /// What on the command bar is held down, and therefore what a release over it will
     /// activate. See `text_button_down`.
-    pressed: Option<text::geom::StripHit>,
-    /// Which format-strip control the pointer is over. A row of drawn buttons with no hover
-    /// feedback is what most gives a custom-painted window away; repainting only when this changes
-    /// keeps a mouse move to one comparison.
-    hover: Option<text::geom::StripHit>,
-    /// Spelling (`doc/spelling.md`): the session's choice in View ▸ Spelling Language…, what it
+    pressed: Option<Target>,
+    /// What on the command bar the pointer is over, repainted only when it changes.
+    hover: Option<Target>,
+    /// What is selected, inspected for the command bar and the Details pane, kept until the
+    /// selection or the document changes.
+    inspected: std::cell::RefCell<Option<(TextKey, grind_text::inspect::Inspection)>>,
+    /// Whether the Details pane is open, as on the grid.
+    details: bool,
+    /// Spelling (`doc/spelling.md`): the session's choice in Tools ▸ Spelling Language…, what it
     /// came to for this document, and the dictionary Ignore All adds to. `checked` is `None`
     /// when nothing is checked, which is also when nothing is underlined.
     spelling: grind_spell::Setting,
@@ -1060,6 +1077,11 @@ impl Text {
             },
             strip_h: scale(text::geom::STRIP_H, dpi),
             status_h: scale(text::geom::STATUS_H, dpi),
+            pane_w: if self.details {
+                scale(draw::PANE_W, dpi).min(width * 0.4).round()
+            } else {
+                0.0
+            },
             dpi,
             scroll: self.page.scroll,
         };
@@ -1378,6 +1400,8 @@ fn text_pane(app: grind_text::App, path: Option<PathBuf>, theme: Theme) -> Text 
         needle: String::new(),
         hover: None,
         pressed: None,
+        inspected: std::cell::RefCell::new(None),
+        details: false,
         // Remembered for every text document, as the grid's is for every spreadsheet.
         spelling: grind_spell::preference::load(DocumentKind::Text),
         checked: None,
@@ -1445,6 +1469,7 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
             header_w: draw::HEADER_W,
             header_h: draw::HEADER_H,
             status_h: draw::STATUS_H,
+            pane_w: 0.0,
             rows: Sizes::new(draw::ROW_H, MAX_ROWS, Vec::new()),
             cols: Sizes::new(draw::COL_W, MAX_COLS, Vec::new()),
             first_row: 0,
@@ -1483,8 +1508,10 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
         field_brush: None,
         surrogate: None,
         overlays: grind_sheet::view::Overlays::NONE,
-        format_hover: None,
-        format_pressed: None,
+        bar_hover: None,
+        bar_pressed: None,
+        inspected: std::cell::RefCell::new(None),
+        details: false,
         chart_selected: None,
         chart_grab: None,
         spelling: remembered,
@@ -1602,6 +1629,8 @@ pub fn run(kind: Option<DocumentKind>, path: Option<PathBuf>) -> Result<(), Stri
         .map_err(|error| format!("could not create the window: {error}"))?;
 
         let _ = ShowWindow(hwnd, SW_SHOW);
+        // A second call: the first takes the launcher's STARTUPINFO over its argument.
+        let _ = ShowWindow(hwnd, SW_MAXIMIZE);
         let _ = UpdateWindow(hwnd);
 
         // `GetMessageW` has three answers, not two: positive for a message, zero for `WM_QUIT`,
@@ -1764,6 +1793,16 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
             }
             LRESULT(0)
         }
+        // Alt+Shift+P, File Explorer's key for its Details pane. Alt makes it a system key, which
+        // would otherwise reach the menu bar as a letter no title has.
+        WM_SYSKEYDOWN
+            if wparam.0 == usize::from(b'P')
+                && mods().shift
+                && (with_sheet(hwnd, |_| ()).is_some() || is_text(hwnd)) =>
+        {
+            do_command(hwnd, Command::DetailsPane);
+            LRESULT(0)
+        }
         // Alt, F10 and Alt+letter, which Windows turns into this whether or not a window has a
         // bar of its own — and the drawn one answers it.
         WM_SYSCOMMAND if (wparam.0 & 0xfff0) == SC_KEYMENU as usize => {
@@ -1828,6 +1867,15 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
         // A menu is about to open, from the bar or a right click (`TrackPopupMenuEx` sends this
         // too). The checks that depend on the selection — the active cell's currency, the strip's
         // toggles — are set here, since `build_menu` runs only when the pane changes.
+        // Where the highlight is, for the bar's Left and Right: a submenu's to open or close, or
+        // the bar's to move along. `0xFFFF` with no menu is the menu closing.
+        WM_MENUSELECT => {
+            let flags = (wparam.0 >> 16) as u32 & 0xFFFF;
+            if !(flags == 0xFFFF && lparam.0 == 0) {
+                menubar::menu_select(HMENU(lparam.0 as *mut std::ffi::c_void), flags);
+            }
+            LRESULT(0)
+        }
         WM_INITMENUPOPUP => {
             check_format(hwnd, HMENU(wparam.0 as *mut std::ffi::c_void));
             check_chart_kind(hwnd, HMENU(wparam.0 as *mut std::ffi::c_void));
@@ -1913,6 +1961,7 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
         // The document changed under us, posted by `Changed`. Every path that edits arrives
         // here, which is what makes the title's `*` impossible to forget.
         WM_DOC_CHANGED => {
+            with_sheet(hwnd, |state| state.inspected.replace(None));
             let title = with_pane(hwnd, |pane| {
                 pane.set_dirty(true);
                 pane.title()
@@ -2114,6 +2163,52 @@ fn move_to(child: HWND, rect: Rect, repaint: bool) {
     }
 }
 
+/// Append a menu's items to `popup`, a submenu as a popup of its own, filtered the same way.
+///
+/// # Safety
+///
+/// `popup` must be a live menu this thread owns.
+unsafe fn fill_popup(
+    popup: HMENU,
+    items: Vec<Item>,
+    surface: menu::Surface,
+    checked: &dyn Fn(Command) -> Option<bool>,
+) {
+    // SAFETY: the caller's menu; every label buffer outlives the `AppendMenuW` that reads it, and
+    // a submenu appended with `MF_POPUP` belongs to `popup` and is destroyed with it.
+    unsafe {
+        for item in items {
+            match item {
+                Item::Separator => {
+                    let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
+                }
+                Item::Sub { label, items } => {
+                    let Ok(sub) = CreatePopupMenu() else {
+                        continue;
+                    };
+                    fill_popup(sub, menu::shown(items, surface), surface, checked);
+                    let label = gdi::wide(label);
+                    let _ = AppendMenuW(popup, MF_POPUP, sub.0 as usize, PCWSTR(label.as_ptr()));
+                }
+                Item::Verb { command, label } => {
+                    let label = gdi::wide(label);
+                    let _ = AppendMenuW(
+                        popup,
+                        MF_STRING,
+                        usize::from(command.id()),
+                        PCWSTR(label.as_ptr()),
+                    );
+                    if let Some(on) = checked(command) {
+                        let flag = if on { MF_CHECKED } else { MF_UNCHECKED };
+                        let _ =
+                            CheckMenuItem(popup, u32::from(command.id()), (MF_BYCOMMAND | flag).0);
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// The menu bar, built from [`menu::MENUS`] (decision 4): a command's id comes from its position,
 /// so two items cannot share a `WM_COMMAND` id, and reachability is checked on Linux.
 ///
@@ -2169,6 +2264,23 @@ fn build_menu(hwnd: HWND) {
         let Ok(bar) = CreateMenu() else { return };
         let mut titles = Vec::new();
         let mut popups = Vec::new();
+        let details_on = with_sheet(hwnd, |state| state.details)
+            .or_else(|| with_text(hwnd, |text| text.details))
+            .unwrap_or(false);
+        let checked = |command: Command| match command {
+            // The overlays and the readings are this bar's checkable items, each read once above.
+            Command::ToggleRoles => Some(roles_on),
+            Command::ToggleFindings => Some(findings_on),
+            Command::ToggleNames => Some(names_on),
+            Command::ToggleFriendly => Some(friendly_on),
+            Command::DetailsPane => Some(details_on),
+            Command::ToggleFormulas => Some(formulas_on),
+            Command::ToggleSpelling => Some(spelling_on),
+            Command::FitOnOpen => Some(grind_sheet::fit::on_open()),
+            Command::ToggleGrammar => Some(grammar.0),
+            Command::GrammarStyle => Some(grammar.1),
+            _ => None,
+        };
         for menu in menu::MENUS {
             // A menu with nothing this pane answers to — `Sheet`/`Data` on the text pane — is
             // left out of the bar entirely rather than added with an
@@ -2179,44 +2291,7 @@ fn build_menu(hwnd: HWND) {
             let Ok(popup) = CreatePopupMenu() else {
                 continue;
             };
-            for item in menu::items_for(menu, surface) {
-                match item {
-                    Item::Separator => {
-                        let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
-                    }
-                    Item::Verb { command, label } => {
-                        let label = gdi::wide(label);
-                        let _ = AppendMenuW(
-                            popup,
-                            MF_STRING,
-                            usize::from(command.id()),
-                            PCWSTR(label.as_ptr()),
-                        );
-                        // The two overlays and the friendly bar are this bar's checkable items,
-                        // each read once above.
-                        let checked = match command {
-                            Command::ToggleRoles => Some(roles_on),
-                            Command::ToggleFindings => Some(findings_on),
-                            Command::ToggleNames => Some(names_on),
-                            Command::ToggleFriendly => Some(friendly_on),
-                            Command::ToggleFormulas => Some(formulas_on),
-                            Command::ToggleSpelling => Some(spelling_on),
-                            Command::FitOnOpen => Some(grind_sheet::fit::on_open()),
-                            Command::ToggleGrammar => Some(grammar.0),
-                            Command::GrammarStyle => Some(grammar.1),
-                            _ => None,
-                        };
-                        if let Some(checked) = checked {
-                            let flag = if checked { MF_CHECKED } else { MF_UNCHECKED };
-                            let _ = CheckMenuItem(
-                                popup,
-                                u32::from(command.id()),
-                                (MF_BYCOMMAND | flag).0,
-                            );
-                        }
-                    }
-                }
-            }
+            fill_popup(popup, menu::items_for(menu, surface), surface, &checked);
             let title = gdi::wide(menu.title);
             let _ = AppendMenuW(bar, MF_POPUP, popup.0 as usize, PCWSTR(title.as_ptr()));
             titles.push(menu.title);
@@ -2311,6 +2386,7 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
             Command::Strike,
             Command::Code,
             Command::ClearFormatting,
+            Command::Link,
         ]
     } else {
         &[
@@ -2706,9 +2782,9 @@ fn mouse_move(hwnd: HWND, lparam: LPARAM) {
             }
             return true;
         }
-        let hover = state.geom.format_hit(x, y);
-        if hover != state.format_hover {
-            state.format_hover = hover;
+        let hover = bar_hit(state, x, y);
+        if hover != state.bar_hover {
+            state.bar_hover = hover;
             if state.drag.is_none() {
                 return true;
             }
@@ -3346,15 +3422,15 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
     // being typed into would be the one just clicked.
     commit_edit(hwnd, None);
     let (x, y) = point(lparam);
-    // The format strip: **pressed here, done on release** — see `format_button_up`.
-    let control = with_sheet(hwnd, |state| state.geom.format_hit(x, y)).flatten();
-    if let Some(control) = control {
+    // The command bar: **pressed here, done on release**.
+    let target = with_sheet(hwnd, |state| bar_hit(state, x, y)).flatten();
+    if let Some(target) = target {
         // SAFETY: one borrow; assigning fields dispatches nothing. `SetCapture` and `SetFocus`
         // send messages, which is why they come after it.
         unsafe {
             with_sheet(hwnd, |state| {
-                state.format_pressed = Some(control);
-                state.format_hover = Some(control);
+                state.bar_pressed = Some(target);
+                state.bar_hover = Some(target);
             });
             let _ = SetCapture(hwnd);
             let _ = SetFocus(Some(hwnd));
@@ -3373,7 +3449,7 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
             sheet_add(hwnd);
             return;
         }
-        // The status bar's spelling language: View ▸ Spelling Language…'s own chooser.
+        // The status bar's spelling language: Tools ▸ Spelling Language…'s own chooser.
         Some(crate::sheet::tabs::Target::Spelling) => {
             sheet_spelling_language(hwnd);
             return;
@@ -3534,14 +3610,14 @@ fn double_click(hwnd: HWND, lparam: LPARAM) {
     // clicked twice stepped once, and on the text pane the second press selected a word in the
     // document. Treated as a press, and the release activates it.
     if is_text(hwnd) {
-        let on_strip = with_text(hwnd, |text| text.page.strip_hit(x, y).is_some());
+        let on_strip = with_text(hwnd, |text| text_bar_hit(text, x, y).is_some());
         match on_strip {
             Some(true) => text_button_down(hwnd, lparam),
             _ => text_double_click(hwnd, lparam),
         }
         return;
     }
-    if with_sheet(hwnd, |state| state.geom.format_hit(x, y).is_some()) == Some(true) {
+    if with_sheet(hwnd, |state| bar_hit(state, x, y).is_some()) == Some(true) {
         button_down(hwnd, lparam);
         return;
     }
@@ -3609,15 +3685,11 @@ fn button_up(hwnd: HWND) {
         unsafe {
             let _ = ReleaseCapture();
         }
-        if let Some(hit) = pressed {
-            match hit {
-                StripHit::Toggle(which) => text_emphasise(hwnd, STRIP_BUTTONS[which]),
-                StripHit::Family => text_pick_family(hwnd),
-                StripHit::Size => text_pick_size(hwnd),
-                StripHit::Color => text_pick_color(hwnd, false),
-                StripHit::Highlight => text_pick_color(hwnd, true),
-                StripHit::Clear => text_format(hwnd, grind_text::format::Change::Clear),
-            }
+        match pressed {
+            Some(Target::Button(command)) => do_command(hwnd, command),
+            Some(Target::More) => bar_more(hwnd),
+            Some(Target::Details) => toggle_details(hwnd),
+            None => {}
         }
         // SAFETY: no borrow held.
         unsafe {
@@ -3692,14 +3764,14 @@ fn button_up(hwnd: HWND) {
         refresh(hwnd);
         return;
     }
-    // A strip control pressed and still under the pointer is activated now, after the borrow, since
-    // two open a modal chooser (decision 7).
+    // A bar button pressed and still under the pointer is activated now, after the borrow, since
+    // several open a modal chooser (decision 7).
     let pressed = with_sheet(hwnd, |state| {
         state.drag = None;
         state
-            .format_pressed
+            .bar_pressed
             .take()
-            .filter(|control| state.format_hover == Some(*control))
+            .filter(|target| state.bar_hover == Some(*target))
     })
     .flatten();
     // SAFETY: the borrow above is released.
@@ -3707,8 +3779,171 @@ fn button_up(hwnd: HWND) {
         let _ = ReleaseCapture();
         let _ = InvalidateRect(Some(hwnd), None, false);
     }
-    if let Some(control) = pressed {
-        format_control(hwnd, control);
+    match pressed {
+        Some(Target::Button(command)) => do_command(hwnd, command),
+        Some(Target::More) => bar_more(hwnd),
+        Some(Target::Details) => toggle_details(hwnd),
+        None => {}
+    }
+}
+
+/// What a sheet's command bar is keyed on: the sheet, the selection and the selected chart.
+type BarKey = (usize, Selection, Option<usize>);
+
+/// What is selected now, inspected (`grind_sheet::inspect`) — the selected chart, else the cells.
+fn inspection(state: &Sheet) -> grind_sheet::inspect::Inspection {
+    let key = (state.sheet, state.selection, state.chart_now());
+    if let Some((held, seen)) = &*state.inspected.borrow()
+        && *held == key
+    {
+        return seen.clone();
+    }
+    let seen = key
+        .2
+        .and_then(|index| grind_sheet::inspect::chart(&state.app, state.sheet, index))
+        .unwrap_or_else(|| grind_sheet::inspect::cells(&state.app, state.sheet, state.selection));
+    state.inspected.replace(Some((key, seen.clone())));
+    seen
+}
+
+/// The bar's buttons and where each went, room kept at its end for the Details pane's toggle.
+fn bar_laid(state: &Sheet) -> (Vec<commandbar::Button>, commandbar::Laid) {
+    let buttons = bar::buttons(&inspection(state));
+    let laid = state
+        .geom
+        .bar(&commandbar::slots(&buttons, gdi::icon_face().is_some()));
+    (buttons, laid)
+}
+
+/// What on the command bar a point is on.
+fn bar_hit(state: &Sheet, x: f64, y: f64) -> Option<Target> {
+    if state.geom.details_toggle_rect().contains(x, y) {
+        return Some(Target::Details);
+    }
+    let (buttons, laid) = bar_laid(state);
+    if laid.on_more(x, y) {
+        return Some(Target::More);
+    }
+    laid.hit(x, y)
+        .map(|index| Target::Button(buttons[index].command))
+}
+
+/// What a text pane's command bar is keyed on: the document's revision and the selection.
+type TextKey = (u64, Caret, Caret);
+
+/// What is selected in the text pane now, inspected (`grind_text::inspect`).
+fn text_inspection(text: &Text) -> grind_text::inspect::Inspection {
+    let (from, to) = if text.has_selection() {
+        text.range()
+    } else {
+        (text.editor.caret, text.editor.caret)
+    };
+    let key = (text.app.revision(), from, to);
+    if let Some((held, seen)) = &*text.inspected.borrow()
+        && *held == key
+    {
+        return seen.clone();
+    }
+    let Ok(seen) = grind_text::inspect::at(&text.app, from, to) else {
+        return grind_text::inspect::Inspection {
+            subject: grind_text::inspect::Subject::Caret,
+            facts: Vec::new(),
+            properties: Vec::new(),
+            verbs: Vec::new(),
+        };
+    };
+    text.inspected.replace(Some((key, seen.clone())));
+    seen
+}
+
+/// The text pane's bar buttons and where each went.
+fn text_bar_laid(text: &Text) -> (Vec<commandbar::Button>, commandbar::Laid) {
+    let buttons = text::bar::buttons(&text_inspection(text));
+    let laid = text
+        .page
+        .bar(&commandbar::slots(&buttons, gdi::icon_face().is_some()));
+    (buttons, laid)
+}
+
+/// What on the text pane's command bar a point is on.
+fn text_bar_hit(text: &Text, x: f64, y: f64) -> Option<Target> {
+    if text.page.details_toggle_rect().contains(x, y) {
+        return Some(Target::Details);
+    }
+    let (buttons, laid) = text_bar_laid(text);
+    if laid.on_more(x, y) {
+        return Some(Target::More);
+    }
+    laid.hit(x, y)
+        .map(|index| Target::Button(buttons[index].command))
+}
+
+/// `…`: the buttons the window is too narrow for, then the formatting the bar leaves out, as a
+/// menu under it — WinUI's overflow. Either pane's.
+fn bar_more(hwnd: HWND) {
+    let overflow = |buttons: Vec<commandbar::Button>, laid: commandbar::Laid| {
+        let hidden: Vec<Command> = laid
+            .overflow()
+            .into_iter()
+            .map(|index| buttons[index].command)
+            .collect();
+        laid.more.map(|more| (hidden, (more.x, more.y + more.h)))
+    };
+    let found = if is_text(hwnd) {
+        with_text(hwnd, |text| {
+            let (buttons, laid) = text_bar_laid(text);
+            overflow(buttons, laid).map(|found| (found, text::bar::SECONDARY.as_slice()))
+        })
+    } else {
+        with_sheet(hwnd, |state| {
+            let (buttons, laid) = bar_laid(state);
+            overflow(buttons, laid).map(|found| (found, bar::SECONDARY.as_slice()))
+        })
+    };
+    let Some(((hidden, at), secondary)) = found.flatten() else {
+        return;
+    };
+    let mut point = POINT {
+        x: at.0.round() as i32,
+        y: at.1.round() as i32,
+    };
+    // SAFETY: the popup is built and destroyed within this call, and `TrackPopupMenuEx` is the
+    // one nested message loop in it — decision 7's rule, and nothing is borrowed across it.
+    let picked = unsafe {
+        let _ = ClientToScreen(hwnd, &raw mut point);
+        let Ok(popup) = CreatePopupMenu() else {
+            return;
+        };
+        let groups = [hidden.as_slice(), secondary];
+        for (index, group) in groups.into_iter().filter(|g| !g.is_empty()).enumerate() {
+            if index > 0 {
+                let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
+            }
+            for command in group {
+                if let Some(label) = menu::label_for(*command) {
+                    let label = gdi::wide(label);
+                    let _ = AppendMenuW(
+                        popup,
+                        MF_STRING,
+                        usize::from(command.id()),
+                        PCWSTR(label.as_ptr()),
+                    );
+                }
+            }
+        }
+        let result = TrackPopupMenuEx(
+            popup,
+            (TPM_RETURNCMD | TPM_LEFTBUTTON).0,
+            point.x,
+            point.y,
+            hwnd,
+            None,
+        );
+        let _ = DestroyMenu(popup);
+        result
+    };
+    if let Some(command) = menu::command_for(picked.0 as u16) {
+        do_command(hwnd, command);
     }
 }
 
@@ -4139,6 +4374,7 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::SheetHide => sheet_hide(hwnd),
         Command::SheetShow => sheet_unhide(hwnd),
         Command::Freeze => toggle_freeze(hwnd),
+        Command::DetailsPane => toggle_details(hwnd),
         Command::SheetNext => sheet_step(hwnd, 1),
         Command::SheetPrevious => sheet_step(hwnd, -1),
         Command::ShowSource => show_source(hwnd),
@@ -4190,6 +4426,8 @@ fn do_command(hwnd: HWND, command: Command) {
         | Command::AltText
         | Command::InsertTable
         | Command::Bookmark
+        | Command::Link
+        | Command::RemoveLink
         | Command::ParagraphStyle
         | Command::ParagraphUp
         | Command::ParagraphDown
@@ -4326,8 +4564,8 @@ fn fill(hwnd: HWND, down: bool) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Merge Cells and Unmerge Cells — `App::merge`/`App::unmerge` over the selection, a whole
-/// row or column cut to the part in use (`nav::target`); what the covered cells held stays.
+/// Format ▸ Cells ▸ Merge Cells and Unmerge Cells — `App::merge`/`App::unmerge` over the selection,
+/// a whole row or column cut to the part in use (`nav::target`); what the covered cells held stays.
 fn merge_cells(hwnd: HWND, merge: bool) {
     with_sheet(hwnd, |state| {
         let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
@@ -4397,7 +4635,7 @@ fn insert_or_delete_cols(hwnd: HWND, insert: bool) {
     refresh(hwnd);
 }
 
-/// Chart ▸ Insert Chart, and Insert … Chart for each kind — `grind_sheet::verbs::insert_chart` over
+/// Insert ▸ Chart ▸ Suggested Chart, and each kind — `grind_sheet::verbs::insert_chart` over
 /// the selection, as `kind` or as the kind the cells want; this window says only where a column
 /// and a row sit, in millimetres.
 fn insert_chart(hwnd: HWND, kind: Option<grind_sheet::ChartKind>) {
@@ -4425,8 +4663,8 @@ fn insert_chart(hwnd: HWND, kind: Option<grind_sheet::ChartKind>) {
     refresh(hwnd);
 }
 
-/// Chart ▸ Chart Preview… — the chart Insert would make, in a dialog with the three kinds to
-/// press, opening on the one the cells want; **Insert** is the menu's `insert_chart` as the kind
+/// Insert ▸ Chart ▸ Chart Preview… — the chart Insert would make, in a dialog with the three kinds
+/// to press, opening on the one the cells want; **Insert** is the menu's `insert_chart` as the kind
 /// pressed, Cancel writes nothing. The borrow is released first (decision 7).
 fn preview_chart(hwnd: HWND) {
     let made = with_sheet(hwnd, |state| {
@@ -4461,8 +4699,8 @@ fn preview_chart(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Chart ▸ Change to … Chart for each kind, and the same on a chart's own menu — the selected
-/// chart, else the last, turned into `kind` (`verbs::set_chart_kind`).
+/// Format ▸ Chart ▸ Change to … Chart for each kind, and the same on a chart's own menu — the
+/// selected chart, else the last, turned into `kind` (`verbs::set_chart_kind`).
 fn set_chart_kind(hwnd: HWND, kind: grind_sheet::ChartKind) {
     with_sheet(hwnd, |state| {
         state.say(Some(match state.chart_target() {
@@ -4478,7 +4716,7 @@ fn set_chart_kind(hwnd: HWND, kind: grind_sheet::ChartKind) {
     refresh(hwnd);
 }
 
-/// Chart ▸ Change Chart… — the selected chart, else the last, in words
+/// Format ▸ Chart ▸ Change Chart… — the selected chart, else the last, in words
 /// (`verbs::restyle_chart`). Return on a selected chart, a double click on one, and its menu.
 fn restyle_chart(hwnd: HWND) {
     let Some(words) = dialog::prompt(
@@ -4503,8 +4741,8 @@ fn restyle_chart(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Chart ▸ Move Chart Here — the selected chart, else the last: its corner to the active cell's,
-/// its size kept (`verbs::move_chart`), over the offsets this window draws the grid at.
+/// Format ▸ Chart ▸ Move Chart Here — the selected chart, else the last: its corner to the active
+/// cell's, its size kept (`verbs::move_chart`), over the offsets this window draws the grid at.
 fn move_chart(hwnd: HWND) {
     with_sheet(hwnd, |state| {
         let px = 1.0 / (crate::sheet::geom::mm_to_px(state.geom.dpi)(1.0) * state.geom.zoom);
@@ -4530,7 +4768,7 @@ fn move_chart(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Chart ▸ Delete Chart — the selected chart (Delete, Backspace, its menu), else the last.
+/// Format ▸ Chart ▸ Delete Chart — the selected chart (Delete, Backspace, its menu), else the last.
 fn delete_chart(hwnd: HWND) {
     with_sheet(hwnd, |state| {
         let target = state.chart_target();
@@ -4546,8 +4784,8 @@ fn delete_chart(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Edit ▸ Fill Across — the cell the selection grew from, into the whole selection, references shifted, as one
-/// `App::fill` and so one undo step.
+/// Edit ▸ Fill Across — the cell the selection grew from, into the whole selection, references
+/// shifted, as one `App::fill` and so one undo step.
 fn fill_across(hwnd: HWND) {
     with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
@@ -4568,7 +4806,8 @@ fn fill_across(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Format ▸ Wrap Text — `Toggle::Wrap` flipped over the selection, from the active cell's state.
+/// Format ▸ Alignment ▸ Wrap Text — `Toggle::Wrap` flipped over the selection, from the active
+/// cell's state.
 fn wrap_text(hwnd: HWND) {
     format_write(hwnd, |state, start, end| {
         let style = active_style(state);
@@ -4581,8 +4820,9 @@ fn wrap_text(hwnd: HWND) {
     });
 }
 
-/// Format ▸ All Borders / No Borders — read the active cell's style, set or clear the hairline on
-/// every edge, write it over the selection: `grind_sheet::format::bordered`, one undo step.
+/// Format ▸ Cells ▸ All Borders / Remove Borders — read the active cell's style, set or clear the
+/// hairline on every edge, write it over the selection: `grind_sheet::format::bordered`, one undo
+/// step.
 fn borders(hwnd: HWND, on: bool) {
     with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
@@ -4660,9 +4900,9 @@ fn formula_to_value(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Hide / Show Rows or Columns — the run the selection spans, `App::set_row_hidden` /
-/// `set_col_hidden`, one undo step. Showing reaches a hidden run because a selection made with
-/// Shift+arrow across one still spans its indexes.
+/// Format ▸ Rows and Columns ▸ Hide / Show Rows or Columns — the run the selection spans,
+/// `App::set_row_hidden` / `set_col_hidden`, one undo step. Showing reaches a hidden run because a
+/// selection made with Shift+arrow across one still spans its indexes.
 fn hide_tracks(hwnd: HWND, rows: bool, hidden: bool) {
     with_sheet(hwnd, |state| {
         let result = if rows {
@@ -4686,9 +4926,10 @@ fn hide_tracks(hwnd: HWND, rows: bool, hidden: bool) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Row Height… / Column Width… — a length in a prompt (`2.5cm`, `64pt`), over every
-/// selected row or column. `App` checks the length, so a nonsense one is the notice's problem,
-/// not a column that silently vanishes. An empty answer clears the size back to the default.
+/// Format ▸ Rows and Columns ▸ Row Height… / Column Width… — a length in a prompt (`2.5cm`,
+/// `64pt`), over every selected row or column. `App` checks the length, so a nonsense one is the
+/// notice's problem, not a column that silently vanishes. An empty answer clears the size back to
+/// the default.
 fn track_size(hwnd: HWND, rows: bool) {
     let prompt = if rows {
         "Row height — 2.5cm, 1in or 64pt; empty for the default:"
@@ -4718,8 +4959,8 @@ fn track_size(hwnd: HWND, rows: bool) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Fit Column Width — each selected column as wide as what it holds, measured in its
-/// drawing font (decision 3), with padding; an empty column keeps its width.
+/// Format ▸ Rows and Columns ▸ Fit Column Width — each selected column as wide as what it holds,
+/// measured in its drawing font (decision 3), with padding; an empty column keeps its width.
 fn fit_columns(hwnd: HWND) {
     fit_tracks(hwnd, Fit::Columns(None));
 }
@@ -4733,7 +4974,8 @@ enum Fit {
 }
 
 /// Columns fitted to what they hold and rows given back to their content, as one undo step
-/// (`App::fit`): Sheet ▸ Fit Column Width, Fit Row Height and Fit Content to Cells.
+/// (`App::fit`): Format ▸ Rows and Columns ▸ Fit Column Width, Fit Row Height and Fit Content to
+/// Cells.
 fn fit_tracks(hwnd: HWND, fit: Fit) {
     with_sheet(hwnd, |state| {
         let sheet = state.sheet;
@@ -4846,7 +5088,7 @@ fn find_calculation(hwnd: HWND) {
     }
 }
 
-/// Data ▸ Scratch Calculator… — the tape as a notebook (`dialog::scratch`), kept with the window
+/// Tools ▸ Scratch Calculator… — the tape as a notebook (`dialog::scratch`), kept with the window
 /// between openings, and opened as a spreadsheet when it closes on that button.
 fn scratch_calculator(hwnd: HWND) {
     let Some(tape) = with_sheet(hwnd, |state| {
@@ -4935,8 +5177,9 @@ fn normalize_locale(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Data ▸ Define Name… — a name for the selection, sheet-qualified so it means the same place from
-/// every sheet (`grind_sheet::verbs::name_target`). Redefining one is `grind sheet name`'s.
+/// Sheet ▸ Names ▸ Define for the Selection… — a name for the selection, sheet-qualified so it
+/// means the same place from every sheet (`grind_sheet::verbs::name_target`). Redefining one is
+/// `grind sheet name`'s.
 fn define_name(hwnd: HWND) {
     let Some(target) = with_sheet(hwnd, |state| {
         let sheet = state.app.sheet_name(state.sheet).unwrap_or_default();
@@ -4974,8 +5217,8 @@ fn ask_name(hwnd: HWND, title: &str, prompt: &str, default: &str) -> Option<Stri
     (!name.is_empty()).then_some(name)
 }
 
-/// Names ▸ Rename… — the name and its new spelling; every formula and every other name that uses
-/// it follows (`App::rename_name`, one undo step).
+/// Sheet ▸ Names ▸ Rename… — the name and its new spelling; every formula and every other name that
+/// uses it follows (`App::rename_name`, one undo step).
 fn rename_name(hwnd: HWND) {
     let Some(from) = ask_name(hwnd, "Rename Name", "Rename which name:", "") else {
         return;
@@ -4994,8 +5237,8 @@ fn rename_name(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Names ▸ Inline into Formulas… — the name's definition written into every use, and the name
-/// dropped (`App::inline_name`, one undo step).
+/// Sheet ▸ Names ▸ Inline into Formulas… — the name's definition written into every use, and the
+/// name dropped (`App::inline_name`, one undo step).
 fn inline_name(hwnd: HWND) {
     let Some(name) = ask_name(hwnd, "Inline Name", "Inline which name:", "") else {
         return;
@@ -5009,7 +5252,7 @@ fn inline_name(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Names ▸ Delete… — the definition only; a formula that used it will say `#NAME?`.
+/// Sheet ▸ Names ▸ Delete… — the definition only; a formula that used it will say `#NAME?`.
 fn delete_name(hwnd: HWND) {
     let Some(name) = ask_name(hwnd, "Delete Name", "Delete which name:", "") else {
         return;
@@ -5394,7 +5637,7 @@ fn open_filter_menu(hwnd: HWND, col: u32) {
     refresh(hwnd);
 }
 
-/// Format the selection as a table — Data ▸ Format as Table. No dialog: the selection is the
+/// Format the selection as a table — Format ▸ Format as Table. No dialog: the selection is the
 /// range, its first row the heading, the name `Table1`, `Table2`, …. No un-format — ODF keeps no
 /// table object — so its effects go by Undo (one step) or by hand, as after LibreOffice's
 /// AutoFormat (`sheet/src/table_format.rs`).
@@ -5597,7 +5840,7 @@ fn format_pick_number(hwnd: HWND) {
 
 /// One decimal more or fewer — `format::stepped`, starting a plain cell from the decimals it
 /// *shows*, read off the viewport the way a renderer reads it.
-/// Format ▸ Use 1000 Separator — [`format_step_decimals`]'s shape, over `format::grouped`.
+/// Format ▸ Number ▸ Use 1000 Separator — [`format_step_decimals`]'s shape, over `format::grouped`.
 fn format_group_thousands(hwnd: HWND) {
     format_write(hwnd, |state, start, end| {
         let active = state.selection.active;
@@ -5743,7 +5986,7 @@ fn format_table_totals(hwnd: HWND) {
 
 // --- conditional formatting (`doc/conditional-format.md` §4) ---
 
-/// Data ▸ Add Conditional Format… — the condition in a prompt, the look in a chooser, then
+/// Format ▸ Add Conditional Format… — the condition in a prompt, the look in a chooser, then
 /// `grind_sheet::rule::add_from_input` over the selection. Both dialogs run nested loops, so the
 /// selection is read in one borrow and the rule written in another (decision 7).
 fn add_rule(hwnd: HWND) {
@@ -5785,7 +6028,7 @@ fn add_rule(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Data ▸ Remove Conditional Format… — the sheet's rules in a chooser, in the order they are
+/// Format ▸ Remove Conditional Format… — the sheet's rules in a chooser, in the order they are
 /// tried, the first touching the selection picked; the one chosen is taken away.
 fn remove_rule(hwnd: HWND) {
     let Some((sheet, rows, initial)) = with_sheet(hwnd, |state| {
@@ -5925,7 +6168,7 @@ fn text_next_misspelling(hwnd: HWND) {
     spelling_popup(hwnd, at, Some(wrong), &[]);
 }
 
-/// View ▸ Spelling Language… — Automatic, a dictionary by name, or Off, in the listbox every
+/// Tools ▸ Spelling Language… — Automatic, a dictionary by name, or Off, in the listbox every
 /// other chooser here uses. Remembered for every text document; the document's own language is
 /// read and never written (`doc/spelling.md`).
 fn text_spelling_language(hwnd: HWND) {
@@ -6214,7 +6457,7 @@ fn sheet_next_misspelling(hwnd: HWND) {
     sheet_spelling_popup(hwnd, at, Some(wrong), &[]);
 }
 
-/// View ▸ Spelling Language… over the grid — Automatic, a dictionary by name, or Off, in the
+/// Tools ▸ Spelling Language… over the grid — Automatic, a dictionary by name, or Off, in the
 /// listbox every chooser here uses — remembered for every spreadsheet.
 fn sheet_spelling_language(hwnd: HWND) {
     let Some(current) = with_sheet(hwnd, |state| state.spelling) else {
@@ -6231,7 +6474,7 @@ fn sheet_spelling_language(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// View ▸ Personal Dictionary… over either pane: the list in `dialog::choose`, whose first row
+/// Tools ▸ Personal Dictionary… over either pane: the list in `dialog::choose`, whose first row
 /// adds a word and each other row removes its word — asked again after each change, until Cancel.
 /// The running speller is told at once (`Speller::accept`/`forget`).
 fn personal_dictionary(hwnd: HWND) {
@@ -6300,7 +6543,7 @@ fn personal_dictionary(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// View ▸ Check Spelling (Shift+F7) over the grid: off, or back on to the language it was last
+/// Tools ▸ Check Spelling (Shift+F7) over the grid: off, or back on to the language it was last
 /// on in — remembered, so off here is off in every spreadsheet until it is turned back on.
 fn sheet_toggle_spelling(hwnd: HWND) {
     with_sheet(hwnd, |state| {
@@ -6317,7 +6560,7 @@ fn sheet_toggle_spelling(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// View ▸ Check Spelling (Shift+F7) over a text document: off, or back on — the session's, as
+/// Tools ▸ Check Spelling (Shift+F7) over a text document: off, or back on — the session's, as
 /// the text pane's Spelling Language… is.
 fn text_toggle_spelling(hwnd: HWND) {
     with_text(hwnd, |text| {
@@ -6331,7 +6574,7 @@ fn text_toggle_spelling(hwnd: HWND) {
     text_refresh(hwnd);
 }
 
-/// View ▸ Check Grammar and Grammar Style Suggestions: change the remembered setting, apply it.
+/// Tools ▸ Check Grammar and Grammar Style Suggestions: change the remembered setting, apply it.
 fn text_set_grammar(hwnd: HWND, change: impl FnOnce(&mut grind_grammar::setting::Setting)) {
     with_text(hwnd, |text| text.set_grammar(change));
     build_menu(hwnd);
@@ -6788,7 +7031,8 @@ fn sheet_delete(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Hide — this sheet loses its tab, and the nearest one still shown comes to the front.
+/// Sheet ▸ Hide Sheet Away — this sheet loses its tab, and the nearest one still shown comes to the
+/// front.
 fn sheet_hide(hwnd: HWND) {
     let refused = with_sheet(hwnd, |state| {
         let sheet = state.sheet;
@@ -6811,7 +7055,7 @@ fn sheet_hide(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Show Hidden Sheet… — which one, from a list, and then it is the one showing.
+/// Sheet ▸ Bring Back a Hidden Sheet… — which one, from a list, and then it is the one showing.
 fn sheet_unhide(hwnd: HWND) {
     let Some(hidden) = with_sheet(hwnd, |state| {
         (0..state.app.sheet_count())
@@ -6848,7 +7092,14 @@ fn sheet_unhide(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Freeze Rows and Columns — at the active cell, or off on a sheet with a freeze.
+/// View ▸ Freeze Rows and Columns — at the active cell, or off on a sheet with a freeze.
+/// View ▸ Details Pane: open or close it, the cells giving it room.
+fn toggle_details(hwnd: HWND) {
+    with_sheet(hwnd, |state| state.details = !state.details);
+    with_text(hwnd, |text| text.details = !text.details);
+    refresh(hwnd);
+}
+
 fn toggle_freeze(hwnd: HWND) {
     let refused = with_sheet(hwnd, |state| {
         let at = state.selection.active;
@@ -7081,6 +7332,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::SheetHide
         | Command::SheetShow
         | Command::Freeze
+        | Command::DetailsPane
         | Command::SheetNext
         | Command::SheetPrevious
         | Command::Bold
@@ -7105,6 +7357,8 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::AltText
         | Command::InsertTable
         | Command::Bookmark
+        | Command::Link
+        | Command::RemoveLink
         | Command::ParagraphStyle
         | Command::ParagraphUp
         | Command::ParagraphDown
@@ -7319,6 +7573,13 @@ fn draw_frame(dc: HDC, state: &Sheet) {
     let chart_data: Vec<Option<grind_sheet::ChartData>> = (0..charts.len())
         .map(|index| state.app.chart_data(state.sheet, index).ok())
         .collect();
+    let (bar_buttons, bar_placed) = bar_laid(state);
+    let details = if state.details {
+        let name = state.app.sheet_name(state.sheet).unwrap_or_default();
+        crate::sheet::details::rows(&state.app, &name, state.selection, &inspection(state))
+    } else {
+        Vec::new()
+    };
     let tabs = draw::paint(
         dc,
         &Frame {
@@ -7333,8 +7594,12 @@ fn draw_frame(dc: HDC, state: &Sheet) {
                 style: &style,
                 number: &format::face(number.as_ref()),
                 number_set: number.is_some(),
-                hover: state.format_hover,
-                pressed: state.format_pressed,
+                hover: state.bar_hover,
+                pressed: state.bar_pressed,
+                buttons: &bar_buttons,
+                laid: &bar_placed,
+                details: &details,
+                details_open: state.details,
             },
             viewport: &viewport,
             panes: &panes,
@@ -7465,7 +7730,8 @@ fn draw_welcome_frame(dc: HDC, state: &Welcome) {
     );
 }
 
-/// The pointer moved over the welcome screen: which card it is on, repainted only when that changed.
+/// The pointer moved over the welcome screen: which card it is on, repainted only when that
+/// changed.
 fn welcome_mouse_move(hwnd: HWND, x: f64, y: f64) {
     let moved = with_welcome(hwnd, |state| {
         let hover = state.page.hit(x, y);
@@ -7752,9 +8018,9 @@ fn text_key(hwnd: HWND, vk: u32) -> bool {
         do_command(hwnd, command);
         return true;
     }
-    // F5 and Ctrl+G are the grid's own way into `Command::GoTo` (`sheet/keymap.rs`'s `Action::GoTo`)
-    // rather than the accelerator table's, so this pane matches them the same way instead of
-    // teaching `menu::accelerator` a second spelling for one command.
+    // F5 and Ctrl+G are the grid's own way into `Command::GoTo` (`sheet/keymap.rs`'s
+    // `Action::GoTo`) rather than the accelerator table's, so this pane matches them the same way
+    // instead of teaching `menu::accelerator` a second spelling for one command.
     if (key == keymap::Key::F5 && !mods.ctrl) || (key == keymap::Key::Char('G') && mods.ctrl) {
         text_go_to(hwnd);
         return true;
@@ -7870,7 +8136,7 @@ fn text_button_down(hwnd: HWND, lparam: LPARAM) {
         text_spelling_language(hwnd);
         return;
     }
-    let hit = with_text(hwnd, |text| text.page.strip_hit(x, y)).flatten();
+    let hit = with_text(hwnd, |text| text_bar_hit(text, x, y)).flatten();
     if let Some(hit) = hit {
         // **Pressed here, done on release**, as every button on this platform does: a press can be
         // taken back by dragging off the control, so a mis-aimed click is not a formatting edit.
@@ -7915,7 +8181,7 @@ fn text_mouse_move(hwnd: HWND, x: f64, y: f64) {
         // The strip's hover, repainted only when it *changes*. `WM_MOUSELEAVE` is not needed:
         // the pointer cannot leave the window from inside the strip without passing the rest
         // of it, and any point off a control clears the hover.
-        let hover = text.page.strip_hit(x, y);
+        let hover = text_bar_hit(text, x, y);
         let hovered = hover != text.hover;
         text.hover = hover;
         if !text.dragging {
@@ -8012,6 +8278,8 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::AltText => text_alt_text(hwnd),
         Command::InsertTable => text_insert_table(hwnd),
         Command::Bookmark => text_bookmark(hwnd),
+        Command::Link => text_link(hwnd),
+        Command::RemoveLink => text_unlink(hwnd),
         Command::ParagraphStyle => text_paragraph_style(hwnd),
         Command::ParagraphUp => text_move_paragraphs(hwnd, true),
         Command::ParagraphDown => text_move_paragraphs(hwnd, false),
@@ -8030,6 +8298,7 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::GrammarStyle => text_set_grammar(hwnd, |g| g.style = !g.style),
         Command::Print => text_print(hwnd),
         Command::ShowSource => show_source(hwnd),
+        Command::DetailsPane => toggle_details(hwnd),
         Command::CheckDocument => check_document(hwnd),
         Command::ToggleNames => text_toggle_names(hwnd),
         Command::UserGuide => open_user_guide(hwnd),
@@ -8310,8 +8579,7 @@ fn text_outline(hwnd: HWND) {
     refresh(hwnd);
 }
 
-/// Which emphasis each of the strip's five toggles is, left to right — [`text::geom::Page::strip_buttons`]'s
-/// order and this array's are the one place that ordering is written down.
+/// The emphases [`text::draw::Frame::format`] reports, in its order.
 const STRIP_BUTTONS: [markdown::Emphasis; 5] = [
     markdown::Emphasis::Bold,
     markdown::Emphasis::Italic,
@@ -8333,7 +8601,7 @@ fn text_style_here(text: &Text) -> grind_text::CharStyle {
     )
 }
 
-/// Which of the strip's five toggles should be drawn pressed in, for [`text::draw::paint`].
+/// Which of the five emphases the bar draws pressed in, for [`text::draw::paint`].
 fn format_state(text: &Text) -> [bool; 5] {
     let style = text_style_here(text);
     STRIP_BUTTONS.map(|emphasis| grind_text::format::has(&style, emphasis))
@@ -8602,7 +8870,7 @@ fn text_alt_text(hwnd: HWND) {
     }
 }
 
-/// Format ▸ Insert Table… — one prompt for the size (`3x4`, `grind_text::table::parse_size`), then
+/// Insert ▸ Table… — one prompt for the size (`3x4`, `grind_text::table::parse_size`), then
 /// the table below the caret's block, the caret on its first cell. Prompt first, borrow second:
 /// the dialog runs a nested message loop (decision 7).
 fn text_insert_table(hwnd: HWND) {
@@ -8634,7 +8902,75 @@ fn text_insert_table(hwnd: HWND) {
     }
 }
 
-/// Format ▸ Bookmark Here… — a name, then `App::set_bookmark` at the caret's block. The name
+/// The selection, or the caret twice.
+fn text_span(text: &Text) -> (Caret, Caret) {
+    if text.has_selection() {
+        text.range()
+    } else {
+        (text.editor.caret, text.editor.caret)
+    }
+}
+
+/// Insert ▸ Link… (Ctrl+K) — an address, with the one already there filled in, then
+/// `App::link_here`. Emptying the address of a link removes it.
+fn text_link(hwnd: HWND) {
+    let Some((span, href)) = with_text(hwnd, |text| {
+        let (from, to) = text_span(text);
+        let href = text
+            .app
+            .link_span(from, to)
+            .ok()
+            .flatten()
+            .and_then(|(from, to)| text.app.link(from, to).ok().flatten());
+        ((from, to), href)
+    }) else {
+        return;
+    };
+    let Some(answer) = dialog::prompt(
+        hwnd,
+        "Link",
+        "Address (https://… or #bookmark):",
+        href.as_deref().unwrap_or(""),
+    ) else {
+        return;
+    };
+    let answer = answer.trim().to_owned();
+    if answer.is_empty() {
+        if href.is_some() {
+            text_unlink(hwnd);
+        }
+        return;
+    }
+    let outcome = with_text(hwnd, |text| {
+        text.app
+            .link_here(span.0, span.1, &answer)
+            .map(|end| text.place(end, false))
+    });
+    match outcome {
+        Some(Err(error)) => dialog::error(hwnd, &error.to_string()),
+        Some(Ok(())) => refresh(hwnd),
+        None => {}
+    }
+}
+
+/// Insert ▸ Remove Link — the selection's link, or the whole link the caret is on.
+fn text_unlink(hwnd: HWND) {
+    let outcome = with_text(hwnd, |text| {
+        let (from, to) = text_span(text);
+        let Some((from, to)) = text.app.link_span(from, to)? else {
+            text.say(Some("There is no link here.".to_owned()));
+            return Ok(());
+        };
+        text.app.set_link(from, to, None).map(|_| ())
+    });
+    match outcome {
+        Some(Err(error)) => dialog::error(hwnd, &error.to_string()),
+        Some(Ok(())) => refresh(hwnd),
+        None => {}
+    }
+}
+
+/// Insert ▸ Bookmark Here… — a name, then `App::set_bookmark` at the caret's block. The name
 /// overlay goes on, so the anchor can be seen.
 fn text_bookmark(hwnd: HWND) {
     let Some(name) = dialog::prompt(hwnd, "Bookmark", "Bookmark name:", "") else {
@@ -8667,8 +9003,8 @@ fn text_bookmark(hwnd: HWND) {
     }
 }
 
-/// Format ▸ Paragraph Style Name… — `App::set_style` over the blocks the selection touches, an
-/// empty answer removing the name.
+/// Format ▸ Paragraph Style ▸ Style Name… — `App::set_style` over the blocks the selection touches,
+/// an empty answer removing the name.
 fn text_paragraph_style(hwnd: HWND) {
     let Some(current) = with_text(hwnd, |text| {
         let (from, _) = grind_text::caret::ordered(text.editor.anchor, text.editor.caret);
@@ -8703,13 +9039,13 @@ fn text_paragraph_style(hwnd: HWND) {
     }
 }
 
-/// Format ▸ Move Paragraph Up / Down — `Editor::move_paragraphs`, the caret and selection going
+/// Edit ▸ Move Paragraph Up / Down — `Editor::move_paragraphs`, the caret and selection going
 /// with the paragraphs.
 fn text_move_paragraphs(hwnd: HWND, up: bool) {
     text_edit(hwnd, |editor, app| editor.move_paragraphs(app, up));
 }
 
-/// Format ▸ Delete Paragraph — `Editor::delete_paragraphs`, the caret at the start of what
+/// Edit ▸ Delete Paragraph — `Editor::delete_paragraphs`, the caret at the start of what
 /// followed.
 fn text_delete_paragraphs(hwnd: HWND) {
     text_edit(hwnd, Editor::delete_paragraphs);
@@ -9135,6 +9471,12 @@ fn draw_text_frame(dc: HDC, state: &Text, system_caret: bool) {
         );
     }
     let style = text_style_here(state);
+    let (buttons, laid) = text_bar_laid(state);
+    let details = if state.details {
+        text::details::rows(&text_inspection(state))
+    } else {
+        Vec::new()
+    };
     text::draw::paint(
         dc,
         &text::draw::Frame {
@@ -9154,8 +9496,10 @@ fn draw_text_frame(dc: HDC, state: &Text, system_caret: bool) {
             format: format_state(state),
             family: style.font_family.as_deref(),
             size: style.font_size.as_deref(),
-            color: style.color.as_deref(),
-            highlight: style.background.as_deref(),
+            buttons: &buttons,
+            laid: &laid,
+            details: &details,
+            details_open: state.details,
             names: &names,
             misspelt: &misspelt,
             flagged: &flagged,

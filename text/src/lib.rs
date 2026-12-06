@@ -43,12 +43,13 @@ pub mod find;
 pub mod flow;
 pub mod format;
 pub mod grammar;
+pub mod inspect;
 pub mod look;
 pub mod markdown;
 pub mod page;
 pub mod paint;
 pub mod picture;
-pub mod spell;
+mod spell;
 pub mod table;
 pub mod word;
 
@@ -2029,7 +2030,7 @@ fn generated(state: &State, index: usize) -> bool {
 }
 
 /// What `grind-spell` chooses a language through: each method the inherent one, and
-/// [`spell::sample`] for the guess.
+/// `spell::sample` for the guess.
 impl grind_core::spell::Spelled for App {
     fn set_lexicon(&self, lexicon: Option<Arc<dyn spell::Lexicon>>) {
         App::set_lexicon(self, lexicon);
