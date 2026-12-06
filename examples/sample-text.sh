@@ -158,6 +158,9 @@ run link "$doc" 'p2+0:p2+7' https://example.org/grind
 say "link at a caret: the whole link around it, which is how a shell finds one to edit"
 text link "$doc" 'p2+3'
 
+say "and with a target, the whole link around the caret points somewhere else"
+run link "$doc" 'p2+3' https://example.org/grind/guide
+
 say "inspect: what a caret or a span is — its block, its emphases, its link — and what applies"
 text inspect "$doc" 'p2+3'
 
