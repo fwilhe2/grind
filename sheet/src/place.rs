@@ -14,7 +14,7 @@ pub fn name_box(app: &App, sheet: usize, selection: Selection) -> String {
 }
 
 /// What the status bar says about a selection: nothing for one cell (the name box says where it
-/// is), otherwise [`summary::status_text`]'s sentence, `B2:C4 · Sum 21215.51 · Count 6 · Average
+/// is), otherwise what it adds up to, `B2:C4 · Sum 21215.51 · Count 6 · Average
 /// 3535.9`.
 pub fn status(app: &App, sheet: usize, selection: Selection) -> String {
     if selection.is_single() {

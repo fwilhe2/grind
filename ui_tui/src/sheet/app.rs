@@ -3071,7 +3071,7 @@ impl App {
             return spell(None, start);
         }
         let address = format!("{}:{}", spell(None, start), spell(None, end));
-        let Some(summary) = grind_sheet::summary::summarise(&self.core, self.sheet, start, end)
+        let Some(summary) = grind_sheet::inspect::summarise(&self.core, self.sheet, start, end)
         else {
             return address;
         };
