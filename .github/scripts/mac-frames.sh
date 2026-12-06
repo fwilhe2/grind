@@ -405,7 +405,7 @@ say "   Move Up swaps the caret's paragraph with the one above"
 # unlinks the whole of it (`App::link_span`). Link… itself asks in an alert, which a drive cannot
 # answer.
 "$grind" text new "$out/unlinked.fodt" > /dev/null
-printf 'type see [the spec](#top)\nmenu Insert/Remove Link\nkey cmd+s\nwait 2\n' \
+printf 'type see [the spec](https://example.org)\nmenu Insert/Remove Link\nkey cmd+s\nwait 2\n' \
     > "$out/unlink.drive"
 bounded 120 "$mac" "$out/unlinked.fodt" --drive "$out/unlink.drive" --out "$out/unlinked" \
     > "$out/unlink.txt" || fail "the unlink drive failed: $(cat "$out/unlink.txt")"
