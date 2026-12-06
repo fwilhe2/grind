@@ -1433,6 +1433,30 @@ fn a_span_is_linked_and_unlinked_in_one_step_each() {
     );
 }
 
+/// One command links a selection, edits the link a bare caret is on, or with neither puts the
+/// target in as its own linked text.
+#[test]
+fn linking_here_takes_the_selection_the_link_or_inserts_the_target() {
+    let app = app(&["read the spec"]);
+    assert_eq!(app.link_span(at(2), at(2)).unwrap(), None);
+    assert_eq!(
+        app.link_here(at(9), at(13), "https://x.org").unwrap(),
+        at(13)
+    );
+    assert_eq!(
+        app.link_span(at(11), at(11)).unwrap(),
+        Some((at(9), at(13)))
+    );
+    app.link_here(at(11), at(11), "https://y.org").unwrap();
+    assert_eq!(
+        app.link(at(9), at(13)).unwrap().as_deref(),
+        Some("https://y.org")
+    );
+    assert_eq!(app.link_here(at(0), at(0), "#top").unwrap(), at(4));
+    assert_eq!(links(&app)[0], ("#top".to_owned(), Some("#top".to_owned())));
+    assert!(app.link_here(at(0), at(0), " ").is_err(), "an empty target");
+}
+
 /// Typing just after a link, or just before it, is not more link — every word processor's
 /// rule. Typing *inside* one still is.
 #[test]

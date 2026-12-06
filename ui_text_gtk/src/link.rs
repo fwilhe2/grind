@@ -2,10 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Insert ▸ Link… (Ctrl+K) — one entry in a popover at the caret. What it links is decided as it
-//! opens: the selection; otherwise the whole link the caret is on, so the same key edits one;
-//! otherwise the target typed is inserted as its own text and linked. Every write is
-//! `App::set_link`, as `grind text link` does.
+//! Insert ▸ Link… (Ctrl+K) — one entry in a popover at the caret. What it links is
+//! `App::link_span`'s, fixed as it opens; the write is `App::link_here`.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -25,9 +23,8 @@ pub struct Editor {
     popover: gtk::Popover,
     entry: gtk::Entry,
     remove: gtk::Button,
-    /// The characters the entry's target goes on, fixed when the popover opened — `None` when
-    /// there were none and the target is inserted as its own text.
-    span: Cell<Option<(Caret, Caret)>>,
+    /// The selection, or the caret twice, when the popover opened.
+    span: Cell<(Caret, Caret)>,
 }
 
 impl Editor {
@@ -55,7 +52,10 @@ impl Editor {
             popover,
             entry,
             remove,
-            span: Cell::new(None),
+            span: Cell::new({
+                let caret = doc.caret();
+                (caret, caret)
+            }),
         });
         entry_activates(&editor, &apply);
         editor.remove.connect_clicked(glib::clone!(
@@ -91,13 +91,13 @@ impl Editor {
     /// everything [`Editor::open`] does short of showing it.
     pub(crate) fn prepare(&self) {
         let caret = self.doc.caret();
-        let (span, href) = match self.doc.selection() {
-            Some((from, to)) => (Some((from, to)), self.app.link(from, to).ok().flatten()),
-            None => match self.app.link_at(caret).ok().flatten() {
-                Some(link) => (Some((link.from, link.to)), Some(link.href)),
-                None => (None, None),
-            },
-        };
+        let span = self.doc.selection().unwrap_or((caret, caret));
+        let href = self
+            .app
+            .link_span(span.0, span.1)
+            .ok()
+            .flatten()
+            .and_then(|(from, to)| self.app.link(from, to).ok().flatten());
         self.span.set(span);
         self.entry.set_text(href.as_deref().unwrap_or(""));
         self.entry.select_region(0, -1);
@@ -117,30 +117,18 @@ impl Editor {
         if href.is_empty() {
             return Err("A link needs somewhere to point".to_owned());
         }
-        let (from, to) = if let Some(span) = self.span.get() {
-            span
-        } else {
-            // Nothing to put it on: the target becomes its own text, the way pasting a URL
-            // into a word processor's link box with nothing selected does.
-            let at = self.doc.caret();
-            self.app
-                .insert_text(at, href)
-                .map_err(|error| error.to_string())?;
-            let end = Caret {
-                block: at.block,
-                offset: at.offset + href.chars().count(),
-            };
-            (at, end)
-        };
-        self.app
-            .set_link(from, to, Some(href))
+        let (from, to) = self.span.get();
+        let end = self
+            .app
+            .link_here(from, to, href)
             .map_err(|error| error.to_string())?;
-        self.doc.go_to(to);
+        self.doc.go_to(end);
         Ok(())
     }
 
     pub(crate) fn unlink(&self) {
-        if let Some((from, to)) = self.span.get() {
+        let (from, to) = self.span.get();
+        if let Ok(Some((from, to))) = self.app.link_span(from, to) {
             let _ = self.app.set_link(from, to, None);
         }
         self.popover.popdown();

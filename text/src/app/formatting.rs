@@ -207,6 +207,35 @@ impl App {
         })
     }
 
+    /// What linking from `from` to `to` is about: the span itself when it holds characters, else
+    /// the whole link the caret is on, so the same command edits one — else nothing.
+    pub fn link_span(&self, from: Caret, to: Caret) -> Result<Option<(Caret, Caret)>> {
+        if from != to {
+            return Ok(Some((from, to)));
+        }
+        Ok(self.link_at(from)?.map(|link| (link.from, link.to)))
+    }
+
+    /// Link [`App::link_span`]'s span to `href`; with none, insert `href` at the caret as its own
+    /// linked text, as a word processor's link box does. Returns where the link ends.
+    pub fn link_here(&self, from: Caret, to: Caret, href: &str) -> Result<Caret> {
+        if href.trim().is_empty() {
+            return Err(Error::Xml("a link needs somewhere to point".to_owned()));
+        }
+        let (from, to) = if let Some(span) = self.link_span(from, to)? {
+            span
+        } else {
+            self.insert_text(from, href)?;
+            let end = Caret {
+                block: from.block,
+                offset: from.offset + href.chars().count(),
+            };
+            (from, end)
+        };
+        self.set_link(from, to, Some(href))?;
+        Ok(to)
+    }
+
     /// Set — or with `None`, clear — the named paragraph style of a run of blocks.
     pub fn set_style(&self, blocks: Range<usize>, style: Option<String>) -> Result<usize> {
         self.mutate(|state| {
