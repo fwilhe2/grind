@@ -1120,6 +1120,9 @@ impl MarginalText {
                 *column = 0;
                 let pending = b.table_pending.entry(name.clone()).or_default();
                 pending.rows = pending.rows.max(*row);
+                if let Some(style) = attrs.get(Ns::Table, "style-name") {
+                    pending.row_styles.push((*row - 1, 1, style.to_owned()));
+                }
                 None
             }
             ("table-cell" | "covered-table-cell", Some((name, row, column))) => {

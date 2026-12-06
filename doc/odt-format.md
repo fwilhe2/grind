@@ -1266,7 +1266,14 @@ oracle turned out to be unable to answer the font questions (fact 4).
    width, a merged cell across what it spans, the padding inside — and a row is as tall as its
    tallest cell. The Legislation Act 2003 compilation's footer is such a table, two rows of
    page number, title and dates; set one cell under another it took twice its height from the
-   body on every page. Not drawn here yet: a header table's borders and fills.
+   body on every page. And a header table is drawn as a body one (2026-12-06, 26.8.3.1): a
+   header of one row, `style:min-row-height="3cm"`, its cell filled red with a 1 pt border and
+   no padding, on a 1 cm top margin with no header height or spacing — the fill runs from 29 to
+   112 pt down and from 57 to 537 across, the whole text width, and `body` sets at 114.9, as
+   `head` does 1.5 pt into the cell. The row is as tall as its style says, the fill covers the
+   cell, and the body starts straight under it. The FedRAMP templates' running header is such
+   a row: a dark blue band holding a white logo and light text, which drawn without its fill
+   was white on white.
 78. **A table of contents written here, through LibreOffice** — `MEASURED` (2026-11-29, 26.2
    pinned image, a three-heading document with `grind text contents`, converted to PDF and to
    `.fodt`). It is drawn as written: the title, each level's indent, the dotted leader up to a

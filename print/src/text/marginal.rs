@@ -200,6 +200,28 @@ impl<'a> Marginal<'a> {
     ) {
         let mut y = top;
         for band in self.bands() {
+            let height = self.band_height(band.clone(), (page, pages), chapters);
+            // Each styled cell's fill and borders, under its text, the row's height down.
+            let mut drawn: Vec<f64> = Vec::new();
+            for cell in self.paragraphs[band.clone()]
+                .iter()
+                .filter_map(|p| p.cell.as_ref())
+            {
+                if drawn.contains(&cell.x) {
+                    continue;
+                }
+                drawn.push(cell.x);
+                if let Some(look) = &cell.look {
+                    let area = grind_text::flow::CellBox {
+                        top: 0.0,
+                        left: cell.x - cell.pad[3],
+                        width: cell.width + cell.pad[1] + cell.pad[3],
+                        height,
+                        first: 0,
+                    };
+                    styled_cell(ops, &area, look, cell.last_row, left, y);
+                }
+            }
             // A row's cells each from the row's top, one under the other within a cell.
             let mut cells: Vec<(f64, f64)> = Vec::new();
             for paragraph in &self.paragraphs[band.clone()] {
@@ -214,7 +236,7 @@ impl<'a> Marginal<'a> {
                     boxes,
                 );
             }
-            y += self.band_height(band, (page, pages), chapters);
+            y += height;
         }
     }
 
@@ -236,13 +258,18 @@ impl<'a> Marginal<'a> {
         out
     }
 
-    /// How tall a band is: its paragraph's, or its tallest cell's with the cell's padding.
+    /// How tall a band is: its paragraph's, or its tallest cell's with the cell's padding, and
+    /// at least its row's least height.
     fn band_height(
         &self,
         band: std::ops::Range<usize>,
         (page, pages): (usize, usize),
         chapters: &[String],
     ) -> f64 {
+        let least = self.paragraphs[band.start]
+            .cell
+            .as_ref()
+            .map_or(0.0, |cell| cell.least);
         let mut cells: Vec<(f64, f64)> = Vec::new();
         for paragraph in &self.paragraphs[band] {
             let [above, _, below, _] = paragraph.room;
@@ -256,7 +283,10 @@ impl<'a> Marginal<'a> {
                 .map_or(0.0, |cell| cell.pad[0] + cell.pad[2]);
             *stack(&mut cells, x, pad) += tall;
         }
-        cells.into_iter().map(|(_, tall)| tall).fold(0.0, f64::max)
+        cells
+            .into_iter()
+            .map(|(_, tall)| tall)
+            .fold(least, f64::max)
     }
 
     /// Draw one paragraph with its top margin at `y`, in its cell when it is in one; the height
@@ -441,12 +471,17 @@ fn stack(cells: &mut Vec<(f64, f64)>, x: f64, start: f64) -> &mut f64 {
 }
 
 /// Where a table cell's paragraphs go across a header or footer, in points from its left edge:
-/// the row they share, the cell's box inside its padding, and the padding.
+/// the row they share, the cell's box inside its padding, the padding, and how it is drawn.
 pub(super) struct InCell {
     row: (String, u32),
     x: f64,
     width: f64,
     pad: [f64; 4],
+    /// Its own look, when its table styles it.
+    look: Option<grind_text::table_look::CellLook>,
+    last_row: bool,
+    /// Its row's least height, in points.
+    least: f64,
 }
 
 impl InCell {
@@ -461,15 +496,16 @@ impl InCell {
         let columns: Vec<Option<f64>> = look.columns.iter().map(|w| w.map(pt)).collect();
         let count = (columns.len() as u32).max(cell.column + cell.columns_spanned);
         let (x, cell_width) = grind_text::flow::cell_x_with(cell, count, span, &columns);
-        let pad = look
-            .cells
-            .get(&(cell.row, cell.column))
-            .map_or([0.0; 4], |cell| cell.padding.map(pt));
+        let own = look.cells.get(&(cell.row, cell.column)).cloned();
+        let pad = own.as_ref().map_or([0.0; 4], |own| own.padding.map(pt));
         InCell {
             row: (cell.table.clone(), cell.row),
             x: offset + x + pad[3],
             width: (cell_width - pad[1] - pad[3]).max(1.0),
             pad,
+            look: own,
+            last_row: cell.row + cell.rows_spanned.max(1) >= look.rows,
+            least: look.row_heights.get(&cell.row).copied().map_or(0.0, pt),
         }
     }
 }

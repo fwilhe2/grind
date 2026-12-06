@@ -4073,6 +4073,43 @@ mod tests {
         );
     }
 
+    /// §5c fact 77: a header table's cell is drawn as a body cell is — its fill over the cell's
+    /// whole box — and its row is at least as tall as its style says, the body starting below.
+    #[test]
+    fn a_header_tables_cell_is_filled_and_its_row_as_tall_as_stated() {
+        let bytes = r##"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+            <office:automatic-styles>
+              <style:page-layout style:name="pm"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="1cm" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"/><style:header-style><style:header-footer-properties fo:min-height="0cm" fo:margin-bottom="0cm"/></style:header-style></style:page-layout>
+              <style:style style:name="R" style:family="table-row"><style:table-row-properties style:min-row-height="3cm"/></style:style>
+              <style:style style:name="C" style:family="table-cell"><style:table-cell-properties fo:background-color="#ff0000" fo:padding="0cm"/></style:style>
+            </office:automatic-styles>
+            <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm"><style:header><table:table table:name="T"><table:table-column/><table:table-row table:style-name="R"><table:table-cell table:style-name="C"><text:p>head</text:p></table:table-cell></table:table-row></table:table></style:header></style:master-page></office:master-styles>
+            <office:body><office:text><text:p>body</text:p></office:text></office:body></office:document>"##;
+        let app = App::new();
+        app.open_bytes("h.fodt", bytes.as_bytes()).unwrap();
+        let page = typeset(&app, &setter(), &Options::default())
+            .pages
+            .remove(0);
+        let cm = (72.0 / 2.54) as f32;
+        let red = Rgb::parse("#ff0000").unwrap();
+        let fill = page.ops.iter().find_map(|op| match op {
+            Op::Rect {
+                x,
+                y,
+                width,
+                height,
+                color,
+            } if *color == red => Some((*x, *y, *width, *height)),
+            _ => None,
+        });
+        let (x, y, width, height) = fill.expect("the cell's fill");
+        let near = |a: f32, b: f32| (a - b).abs() < 0.5;
+        assert!(near(x, 2.0 * cm) && near(width, 17.0 * cm), "{fill:?}");
+        assert!(near(y, cm) && near(height, 3.0 * cm), "{fill:?}");
+        let body = texts(&page).into_iter().find(|t| t.2 == "body").unwrap();
+        assert!(body.1 > 4.0 * cm, "the body under the row: {body:?}");
+    }
+
     /// A line in a header — a fold mark — is drawn on every page set on its master, in the stroke
     /// its graphic style names and counted from the box that style names (§5c fact 49).
     #[test]
