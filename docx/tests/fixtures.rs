@@ -730,6 +730,8 @@ fn a_title_page_without_its_own_header_is_blank() {
     assert_eq!(text(&master.header).as_deref(), Some("Running"));
     let (first_header, first_footer) = master.first.as_ref().expect("a first page");
     assert_eq!(text(first_header).as_deref(), Some(""), "a blank header");
+    // One empty line tall, as the oracle sets it: a one-line header's room.
+    assert_eq!(first_header.as_ref().map(|h| h.paragraphs.len()), Some(1));
     assert_eq!(text(first_footer).as_deref(), Some(""), "a blank footer");
     let (left_header, left_footer) = master.left.as_ref().expect("an even page");
     assert_eq!(text(left_header).as_deref(), Some(""));

@@ -224,7 +224,8 @@ pub fn convert(bytes: &[u8]) -> Result<(Vec<u8>, Report)> {
         // `w:titlePg`; a variant it would not show is not carried and not a loss. One it shows
         // that no section has named yet is blank (§17.10.5) where the plain one is not.
         let mut shown = |on: bool, i: usize, plain: bool| {
-            let blank = || plain.then(|| (String::new(), Vec::new()));
+            // Blank is one empty paragraph, a line tall, as the oracle sets it.
+            let blank = || plain.then(|| (String::new(), vec![Block::Para(body::Para::default())]));
             if on { get(i).or_else(blank) } else { None }
         };
         let (header_first, footer_first) = (
