@@ -289,7 +289,10 @@ fn a_headers_section_and_its_other_fields_are_read() {
     let footer = doc.footer.expect("a footer");
     assert_eq!(
         footer.paragraphs[0].parts,
-        vec![Part::Text("/x/test.fodt\tSeite ".into()), Part::PageNumber(None)]
+        vec![
+            Part::Text("/x/test.fodt\tSeite ".into()),
+            Part::PageNumber(None)
+        ]
     );
 }
 
