@@ -283,6 +283,17 @@ as a plain paragraph, neither heading nor list item. So when a style's nearest l
 and the style its `w:numId` comes from is a heading, the style gives no numbering at all.
 Numbering stated on the paragraph itself still counts.
 
+### 4.7 The tab after a label goes to the paragraph's indent — `MEASURED`
+
+FedRAMP's SAR template (2026-12-06, 26.8.3.1): a bullet level with `w:ind w:left="720"
+w:hanging="360"` and no `w:tabs`, used by paragraphs stating `w:ind w:left="426"
+w:hanging="360"`. The oracle's own import writes the level with no
+`text:list-tab-stop-position` and the paragraph with `fo:margin-left="0.2957in"`, and its PDF
+starts each item's text at 426 twips, wrapped lines under it: Word's hanging indent is where
+the label's tab stops. This filter writes every level without a tab stop, so the text goes to
+the paragraph's indent, whichever states it (`doc/odt-format.md` §5c fact 48). A level's own
+`w:tabs` is not read.
+
 Inheritance without body level is unchanged: `tdf141966_chapterNumberTortureTest.docx`'s
 `InheritOnly42` states no `w:numPr` and is numbered, "2nd.ii in MS Word 2010/2016"
 (`ooxmlexport16.cxx:332`). Whether body level stops numbering inherited from a style that is *not* a heading is

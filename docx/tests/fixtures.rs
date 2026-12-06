@@ -519,6 +519,19 @@ fn item(num: u32, level: u32, text: &str) -> String {
     )
 }
 
+/// A level stating no tab of its own sends the text after its label to the paragraph's own
+/// indent, Word's hanging indent: a paragraph moving its level's indent from 720 to 426 twips
+/// starts its text at 426, as the oracle's import does by writing no tab stop for the level
+/// (`doc/docx-format.md` §4).
+#[test]
+fn a_level_with_no_tab_leaves_the_text_at_the_paragraphs_indent() {
+    let body = r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:ind w:left="426" w:hanging="360"/></w:pPr><w:r><w:t>moved</w:t></w:r></w:p>"#;
+    let (odf, _) = grind_docx::convert(&docx(body, &[numbering()])).unwrap();
+    let odf = String::from_utf8(odf).unwrap();
+    assert!(!odf.contains("text:list-tab-stop-position"), "{odf}");
+    assert!(odf.contains(r#"fo:margin-left="21.3pt""#), "{odf}");
+}
+
 #[test]
 fn numbered_items_are_list_items_at_their_depth() {
     let body = [
@@ -1061,7 +1074,7 @@ fn numbered_headings_become_the_outline_numbering() {
     assert!(report.dropped.is_empty(), "{:?}", report.dropped);
     let (odf, _) = grind_docx::convert(&bytes).unwrap();
     let odf = String::from_utf8(odf).unwrap();
-    assert!(odf.contains(r#"<text:outline-level-style text:level="1" style:num-format="1" style:num-suffix="."><style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="36pt" fo:text-indent="-18pt" fo:margin-left="36pt"/>"#), "{odf}");
+    assert!(odf.contains(r#"<text:outline-level-style text:level="1" style:num-format="1" style:num-suffix="."><style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" fo:text-indent="-18pt" fo:margin-left="36pt"/>"#), "{odf}");
     assert!(
         odf.contains(r#"text:outline-level="1" text:is-list-header="true">Appendix"#),
         "{odf}"

@@ -17,6 +17,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A Word list item whose own indent differs from its list's starts its text at its own indent,
+  with its wrapped lines under it, as Word sets it.
 - The GNOME window's formula bar no longer colours words in a text cell that happen to read like
   cell references (`RAS0403`, `[note 5]`); only a formula's references are coloured.
 - A negative number that rounds to zero shows as `0`, not `-0`, as LibreOffice and Excel show it.

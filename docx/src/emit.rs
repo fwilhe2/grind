@@ -1662,14 +1662,15 @@ const TABLE_SPACING: [&str; 4] = [
     "style:line-height-at-least",
 ];
 
-/// Where level `n`'s label and text go: Word's indent and hanging indent, the text at the tab
-/// after the label.
+/// Where level `n`'s label and text go: Word's indent and hanging indent. The text follows the
+/// label at a tab with no stop of the level's own, which takes it to the paragraph's indent — a
+/// paragraph's `w:ind` moves the text with it, as Word's hanging indent does (`doc/docx-format.md`
+/// §4).
 fn label_position(level: &numbering::Level, n: usize) -> String {
     let left = level.left.unwrap_or(720 * n as i64);
     let hanging = level.hanging.unwrap_or(360);
     format!(
-        "<style:list-level-properties text:list-level-position-and-space-mode=\"label-alignment\"><style:list-level-label-alignment text:label-followed-by=\"listtab\" text:list-tab-stop-position=\"{}\" fo:text-indent=\"{}\" fo:margin-left=\"{}\"/></style:list-level-properties>",
-        props::twips(left),
+        "<style:list-level-properties text:list-level-position-and-space-mode=\"label-alignment\"><style:list-level-label-alignment text:label-followed-by=\"listtab\" fo:text-indent=\"{}\" fo:margin-left=\"{}\"/></style:list-level-properties>",
         props::twips(-hanging),
         props::twips(left)
     )
