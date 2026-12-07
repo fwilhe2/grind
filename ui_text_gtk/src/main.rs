@@ -871,6 +871,14 @@ impl Ui {
         self.outline.update(&self.app, self.doc.caret().block);
         self.undo.set_sensitive(self.app.can_undo());
         self.redo.set_sensitive(self.app.can_redo());
+        let said = |verb: &str, name: Option<&str>| match name {
+            Some(name) => format!("{verb} {name}"),
+            None => verb.to_owned(),
+        };
+        self.undo
+            .set_tooltip_text(Some(&said("Undo", self.app.undo_name())));
+        self.redo
+            .set_tooltip_text(Some(&said("Redo", self.app.redo_name())));
         self.refresh_formatting();
         self.show_details();
         if let Some(action) = self

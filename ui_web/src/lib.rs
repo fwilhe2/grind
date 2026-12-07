@@ -481,6 +481,19 @@ impl Shell {
             tell_parent(&[("type", "grind:dirty".into()), ("dirty", dirty.into())]);
         }
         self.dom.redo.set_disabled(!self.can_redo());
+        let (undo, redo) = self.history_names();
+        let said = |verb: &str, name: Option<String>, key: &str| match name {
+            Some(name) => format!("{verb} {name} ({key})"),
+            None => format!("{verb} ({key})"),
+        };
+        let _ = self
+            .dom
+            .undo
+            .set_attribute("title", &said("Undo", undo, "Ctrl+Z"));
+        let _ = self
+            .dom
+            .redo
+            .set_attribute("title", &said("Redo", redo, "Ctrl+Shift+Z"));
         let what = match self.mode.get() {
             Mode::Sheet => "sheet",
             Mode::Text => "text",
@@ -1166,6 +1179,18 @@ impl Shell {
             Mode::Sheet => self.sheet.app.can_redo(),
             Mode::Text => self.text.app.can_redo(),
             Mode::Welcome => false,
+        }
+    }
+
+    /// What an undo and a redo would do, as the buttons' tooltips name them.
+    fn history_names(&self) -> (Option<String>, Option<String>) {
+        match self.mode.get() {
+            Mode::Sheet => (self.sheet.app.undo_name(), self.sheet.app.redo_name()),
+            Mode::Text => (
+                self.text.app.undo_name().map(str::to_owned),
+                self.text.app.redo_name().map(str::to_owned),
+            ),
+            Mode::Welcome => (None, None),
         }
     }
 

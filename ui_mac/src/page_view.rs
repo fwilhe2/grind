@@ -926,8 +926,14 @@ define_class!(
                 .action()
                 .map(|action| action.name().to_str().unwrap_or_default().to_owned());
             match action.as_deref() {
-                Some("undo:") => pane.app.can_undo(),
-                Some("redo:") => pane.app.can_redo(),
+                Some("undo:") => {
+                    crate::grid_view::name_history(item, "Undo", pane.app.undo_name());
+                    pane.app.can_undo()
+                }
+                Some("redo:") => {
+                    crate::grid_view::name_history(item, "Redo", pane.app.redo_name());
+                    pane.app.can_redo()
+                }
                 Some("paste:") => clipboard::can_paste(),
                 Some("copy:" | "cut:" | "delete:") => selected,
                 _ => true,

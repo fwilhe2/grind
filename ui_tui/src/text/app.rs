@@ -604,12 +604,20 @@ impl App {
             Action::DeleteBlock => self.delete_block(),
             Action::Join => self.join(),
             Action::Undo => {
+                let name = self.core.undo_name();
                 let changed = self.core.undo();
                 self.history(changed, "nothing to undo");
+                if let Some(name) = name.filter(|_| changed) {
+                    self.status = format!("undid {name}");
+                }
             }
             Action::Redo => {
+                let name = self.core.redo_name();
                 let changed = self.core.redo();
                 self.history(changed, "nothing to redo");
+                if let Some(name) = name.filter(|_| changed) {
+                    self.status = format!("redid {name}");
+                }
             }
             Action::Command => self.mode = Mode::Command { buf: String::new() },
             Action::Visual => self.toggle_visual(),
@@ -3735,6 +3743,7 @@ mod tests {
         let mut app = app(&["one", "two", "three"]);
         app.core.set_text(1, "TWO").unwrap();
         press(&mut app, KeyCode::Char('u'));
+        assert_eq!(app.status, "undid Typing");
         let mut terminal = Terminal::new(TestBackend::new(40, 8)).unwrap();
         terminal.draw(|frame| app.draw(frame)).unwrap();
         let marked = terminal.backend().buffer()[(GUTTER + 1, 2)].style();

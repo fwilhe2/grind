@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- Undo and Redo say what they would do — *Undo Typing in B4*, *Redo Insert rows 4–6* — in every
+  window's menu or tooltip and on the terminal's status line, and `grind info` shows it in a
+  `--session`.
 - After an undo or a redo, the cells or paragraphs it changed light up for a moment and fade, and
   a spreadsheet scrolls to them when they are out of sight; the terminal marks them until the
   next key.

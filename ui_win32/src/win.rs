@@ -1897,6 +1897,7 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
             LRESULT(0)
         }
         WM_INITMENUPOPUP => {
+            name_history(hwnd, HMENU(wparam.0 as *mut std::ffi::c_void));
             check_format(hwnd, HMENU(wparam.0 as *mut std::ffi::c_void));
             check_chart_kind(hwnd, HMENU(wparam.0 as *mut std::ffi::c_void));
             LRESULT(0)
@@ -6081,6 +6082,43 @@ fn check_chart_kind(hwnd: HWND, popup: HMENU) {
 /// Check the format items describing the active cell — its currency and the strip's pressed
 /// toggles — and uncheck the rest, in whichever menu is opening. `MF_BYCOMMAND` on a popup holding
 /// none of them finds nothing, so this needs no idea which menu it is.
+/// Edit ▸ Undo and Redo say what they would do — *Undo Typing in B4* — as the menu opens.
+fn name_history(hwnd: HWND, popup: HMENU) {
+    let names =
+        with_sheet(hwnd, |state| (state.app.undo_name(), state.app.redo_name())).or_else(|| {
+            with_text(hwnd, |text| {
+                (
+                    text.app.undo_name().map(str::to_owned),
+                    text.app.redo_name().map(str::to_owned),
+                )
+            })
+        });
+    let Some((undo, redo)) = names else { return };
+    for (command, verb, name, key) in [
+        (Command::Undo, "&Undo", undo, "Ctrl+Z"),
+        (Command::Redo, "&Redo", redo, "Ctrl+Y"),
+    ] {
+        let label = match name {
+            Some(name) => format!("{verb} {}\t{key}", name.replace('&', "&&")),
+            None => format!("{verb}\t{key}"),
+        };
+        let wide: Vec<u16> = label.encode_utf16().chain(std::iter::once(0)).collect();
+        let id = u32::from(command.id());
+        // SAFETY: `popup` is the menu Windows is about to show, alive for this message; an id it
+        // does not hold is ignored, and the label is a NUL-terminated local Windows copies.
+        unsafe {
+            use windows::Win32::UI::WindowsAndMessaging::{MF_STRING, ModifyMenuW};
+            let _ = ModifyMenuW(
+                popup,
+                id,
+                MF_BYCOMMAND | MF_STRING,
+                id as usize,
+                PCWSTR(wide.as_ptr()),
+            );
+        }
+    }
+}
+
 fn check_format(hwnd: HWND, popup: HMENU) {
     let reported = import_report(hwnd).is_some();
     // SAFETY: `popup` is the menu Windows is about to show, alive for this message; an id it does

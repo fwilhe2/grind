@@ -1531,6 +1531,18 @@ impl App {
         self.state.read().unwrap().touched.clone()
     }
 
+    /// What [`App::undo`] would take back, as a menu names it after *Undo* — `Typing`.
+    pub fn undo_name(&self) -> Option<&'static str> {
+        let state = self.state.read().unwrap();
+        state.undo.last().map(|a| a.name(&state.doc, true))
+    }
+
+    /// What [`App::redo`] would bring back, as a menu names it after *Redo*.
+    pub fn redo_name(&self) -> Option<&'static str> {
+        let state = self.state.read().unwrap();
+        state.redo.last().map(|a| a.name(&state.doc, false))
+    }
+
     pub fn can_undo(&self) -> bool {
         !self.state.read().unwrap().undo.is_empty()
     }

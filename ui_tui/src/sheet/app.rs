@@ -1242,6 +1242,11 @@ impl App {
 
     /// Undo, or with `back` false redo, and mark what came back.
     fn step_back(&mut self, back: bool) {
+        let name = if back {
+            self.core.undo_name()
+        } else {
+            self.core.redo_name()
+        };
         let changed = if back {
             self.core.undo()
         } else {
@@ -1254,6 +1259,10 @@ impl App {
             "nothing to redo"
         };
         self.report(nothing, changed);
+        if let Some(name) = name.filter(|_| changed) {
+            let verb = if back { "undid" } else { "redid" };
+            self.status = format!("{verb} {name}");
+        }
     }
 
     fn report(&mut self, when_nothing_happened: &str, changed: bool) {
@@ -5297,6 +5306,7 @@ mod tests {
             .enter(0, Pos::new(2, 0), "7", RecalcMode::Document)
             .unwrap();
         press(&mut app, KeyCode::Char('u'));
+        assert_eq!(app.status, "undid Typing in A3");
         let mut terminal = Terminal::new(TestBackend::new(40, 10)).unwrap();
         terminal.draw(|frame| app.draw(frame)).unwrap();
         let marked = terminal.backend().buffer()[(ROW_HEADER_WIDTH, 4)].style();

@@ -869,6 +869,14 @@ impl Ui {
         });
         self.undo.set_sensitive(self.app.can_undo());
         self.redo.set_sensitive(self.app.can_redo());
+        let said = |verb: &str, name: Option<&str>| match name {
+            Some(name) => format!("{verb} {name}"),
+            None => verb.to_owned(),
+        };
+        self.undo
+            .set_tooltip_text(Some(&said("Undo", self.app.undo_name().as_deref())));
+        self.redo
+            .set_tooltip_text(Some(&said("Redo", self.app.redo_name().as_deref())));
         self.tabs.refresh();
         self.spelling_badge
             .set_label(&grind_sheet::locale::badge(self.app.locale().as_ref()));

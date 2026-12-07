@@ -274,7 +274,191 @@ impl Footprint {
     }
 }
 
+/// What one history entry did, as a menu says it after *Undo* or *Redo*.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Deed {
+    Typing,
+    Formatting,
+    Changes,
+    Size,
+    Hide,
+    Show,
+    Merge,
+    Unmerge,
+    InsertRows,
+    DeleteRows,
+    InsertColumns,
+    DeleteColumns,
+    InsertSheet,
+    DeleteSheet,
+    HideSheet,
+    ShowSheet,
+    RenameSheet,
+    Freeze,
+    InsertChart,
+    DeleteChart,
+    ChartChange,
+    Filter,
+    Rules,
+    Name,
+    Locale,
+    Properties,
+}
+
+impl Deed {
+    /// The deed `inverse` takes back — what an undo entry, which is an inverse, undoes.
+    fn undone(self) -> Self {
+        match self {
+            Self::Hide => Self::Show,
+            Self::Show => Self::Hide,
+            Self::Merge => Self::Unmerge,
+            Self::Unmerge => Self::Merge,
+            Self::InsertRows => Self::DeleteRows,
+            Self::DeleteRows => Self::InsertRows,
+            Self::InsertColumns => Self::DeleteColumns,
+            Self::DeleteColumns => Self::InsertColumns,
+            Self::InsertSheet => Self::DeleteSheet,
+            Self::DeleteSheet => Self::InsertSheet,
+            Self::HideSheet => Self::ShowSheet,
+            Self::ShowSheet => Self::HideSheet,
+            Self::InsertChart => Self::DeleteChart,
+            Self::DeleteChart => Self::InsertChart,
+            same => same,
+        }
+    }
+
+    fn noun(self) -> &'static str {
+        match self {
+            Self::Typing => "Typing",
+            Self::Formatting => "Formatting",
+            Self::Changes => "Changes",
+            Self::Size => "Resize",
+            Self::Hide => "Hide",
+            Self::Show => "Show",
+            Self::Merge => "Merge",
+            Self::Unmerge => "Unmerge",
+            Self::InsertRows | Self::InsertColumns => "Insert",
+            Self::DeleteRows | Self::DeleteColumns => "Delete",
+            Self::InsertSheet => "Insert Sheet",
+            Self::DeleteSheet => "Delete Sheet",
+            Self::HideSheet => "Hide Sheet",
+            Self::ShowSheet => "Show Sheet",
+            Self::RenameSheet => "Rename Sheet",
+            Self::Freeze => "Freeze",
+            Self::InsertChart => "Insert Chart",
+            Self::DeleteChart => "Delete Chart",
+            Self::ChartChange => "Chart Change",
+            Self::Filter => "Filter",
+            Self::Rules => "Conditional Formatting",
+            Self::Name => "Name Change",
+            Self::Locale => "Locale Change",
+            Self::Properties => "Properties",
+        }
+    }
+
+    /// How much a batch's name owes to this part: a row inserted outranks the cells it moved.
+    fn weight(self) -> u8 {
+        match self {
+            Self::Typing => 0,
+            Self::Formatting | Self::Size => 1,
+            Self::Changes => 2,
+            _ => 3,
+        }
+    }
+}
+
 impl Action {
+    /// What applying this does, or for a batch the deed that names it.
+    fn deed(&self) -> Deed {
+        match self {
+            Self::SetCell { .. }
+            | Self::SetFormula { .. }
+            | Self::SetKind { .. }
+            | Self::SetCheckbox { .. }
+            | Self::SetMatrix { .. } => Deed::Typing,
+            Self::SetFormat { .. } | Self::SetStyle { .. } => Deed::Formatting,
+            Self::SetColWidth { .. } | Self::SetRowHeight { .. } => Deed::Size,
+            Self::SetColHidden { hidden, .. } | Self::SetRowHidden { hidden, .. } => {
+                if *hidden {
+                    Deed::Hide
+                } else {
+                    Deed::Show
+                }
+            }
+            Self::SetMerge { span, .. } => {
+                if span.is_some() {
+                    Deed::Merge
+                } else {
+                    Deed::Unmerge
+                }
+            }
+            Self::InsertRows { .. } => Deed::InsertRows,
+            Self::RemoveRows { .. } => Deed::DeleteRows,
+            Self::InsertCols { .. } => Deed::InsertColumns,
+            Self::RemoveCols { .. } => Deed::DeleteColumns,
+            Self::InsertSheet { .. } => Deed::InsertSheet,
+            Self::RemoveSheet { .. } => Deed::DeleteSheet,
+            Self::SetSheetHidden { hidden, .. } => {
+                if *hidden {
+                    Deed::HideSheet
+                } else {
+                    Deed::ShowSheet
+                }
+            }
+            Self::RenameSheet { .. } => Deed::RenameSheet,
+            Self::SetFrozen { .. } => Deed::Freeze,
+            Self::InsertChart { .. } => Deed::InsertChart,
+            Self::RemoveChart { .. } => Deed::DeleteChart,
+            Self::ReshapeChart { .. } | Self::ReplaceChart { .. } => Deed::ChartChange,
+            Self::SetFilter { .. } => Deed::Filter,
+            Self::SetRules { .. } => Deed::Rules,
+            Self::SetName { .. } => Deed::Name,
+            Self::SetLocale { .. } => Deed::Locale,
+            Self::SetMeta { .. } => Deed::Properties,
+            Self::Batch(parts) => {
+                let deeds: Vec<Deed> = parts.iter().map(Self::deed).collect();
+                let typed = deeds.contains(&Deed::Typing);
+                let formatted = deeds.contains(&Deed::Formatting);
+                match deeds.iter().copied().max_by_key(|deed| deed.weight()) {
+                    Some(Deed::Typing | Deed::Formatting) if typed && formatted => Deed::Changes,
+                    Some(deed) => deed,
+                    None => Deed::Changes,
+                }
+            }
+        }
+    }
+
+    /// This history entry as *Undo* or *Redo* goes on to name it — `Typing in B4`, `Insert
+    /// rows 4–6`. `undoing` says it sits on the undo stack, where it is the inverse of what was
+    /// done and is named for that.
+    pub(crate) fn name(&self, undoing: bool) -> String {
+        let deed = if undoing {
+            self.deed().undone()
+        } else {
+            self.deed()
+        };
+        let mut name = deed.noun().to_owned();
+        if let Some(footprint) = self.footprint() {
+            let place = crate::a1::place(&footprint);
+            match deed {
+                Deed::Typing => name.push_str(" in "),
+                Deed::Formatting | Deed::Changes => name.push_str(" of "),
+                Deed::Size
+                | Deed::Hide
+                | Deed::Show
+                | Deed::Merge
+                | Deed::Unmerge
+                | Deed::InsertRows
+                | Deed::DeleteRows
+                | Deed::InsertColumns
+                | Deed::DeleteColumns => name.push(' '),
+                _ => return name,
+            }
+            name.push_str(&place);
+        }
+        name
+    }
+
     /// Where this action lands, or `None` for one with no place in a grid — a name, the locale,
     /// a whole sheet, a chart. A batch is the rectangle round its parts on its first one's sheet.
     pub(crate) fn footprint(&self) -> Option<Footprint> {

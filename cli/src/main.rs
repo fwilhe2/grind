@@ -336,6 +336,8 @@ fn text_document(app: &TextApp, file: &Path, changed: bool, written: bool) -> Te
         page: None,
         can_undo: app.can_undo(),
         can_redo: app.can_redo(),
+        undo: app.undo_name().map(str::to_owned),
+        redo: app.redo_name().map(str::to_owned),
     }
 }
 
@@ -1071,6 +1073,8 @@ fn document(app: &App, file: &Path, changed: bool, written: bool, stale: usize) 
         locale: app.locale().map(|locale| locale.tag()),
         can_undo: app.can_undo(),
         can_redo: app.can_redo(),
+        undo: app.undo_name(),
+        redo: app.redo_name(),
     }
 }
 

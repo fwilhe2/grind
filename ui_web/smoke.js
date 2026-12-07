@@ -477,6 +477,7 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   press("z", { ctrlKey: true });
   await frame();
   check("Ctrl+Z undoes", shown(), "");
+  check("and Redo says what it brings back", byId("redo").title.startsWith("Redo Typing in B1"), true);
   check("and lights up the cell it brought back", document.querySelectorAll(".cell.touched").length, 1);
   press("z", { ctrlKey: true, shiftKey: true });
   await frame();

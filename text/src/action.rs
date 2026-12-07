@@ -32,6 +32,34 @@ pub enum Action {
 }
 
 impl Action {
+    /// This history entry as *Undo* or *Redo* goes on to name it — `Typing`, `Formatting`,
+    /// `Delete Paragraph`. `undoing` says it sits on the undo stack, where it is the inverse of
+    /// what was done; `doc` is the document as it stands, which tells typing from formatting.
+    pub(crate) fn name(&self, doc: &Document, undoing: bool) -> &'static str {
+        match self {
+            // A block whose words are those it replaces was restyled, not typed into.
+            Self::SetBlock { index, block } => match doc.blocks.get(*index) {
+                Some(now) if now.text() == block.text() => "Formatting",
+                _ => "Typing",
+            },
+            Self::InsertBlock { .. } if undoing => "Delete Paragraph",
+            Self::RemoveBlock { .. } if undoing => "New Paragraph",
+            Self::InsertBlock { .. } => "New Paragraph",
+            Self::RemoveBlock { .. } => "Delete Paragraph",
+            Self::SetPage { .. } => "Page Setup",
+            Self::SetMeta { .. } => "Properties",
+            Self::Batch(parts) => {
+                let names: Vec<&str> = parts.iter().map(|part| part.name(doc, undoing)).collect();
+                let all = |name| names.iter().all(|n| *n == name);
+                match names.first() {
+                    Some(first) if all(*first) => first,
+                    _ if names.contains(&"Page Setup") => "Page Setup",
+                    _ => "Typing",
+                }
+            }
+        }
+    }
+
     /// The blocks this inverse says were just written: where an undo or a redo landed, read off
     /// the entry it pushed. A block that was removed has nowhere left to show.
     pub(crate) fn landed(&self) -> Option<std::ops::Range<usize>> {

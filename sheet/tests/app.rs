@@ -161,6 +161,34 @@ fn undo_and_redo_say_where_they_landed() {
     assert!(rows.contains(0, 5, 300) && !rows.contains(0, 6, 0) && !rows.contains(1, 4, 0));
 }
 
+/// The history names its next step as a menu says it after *Undo* or *Redo*, read off the entry
+/// itself: what was done, and where.
+#[test]
+fn undo_and_redo_name_their_next_step() {
+    let app = App::new();
+    assert_eq!(app.undo_name(), None);
+    app.set_cell(0, p(3, 1), 1.0).unwrap();
+    assert_eq!(app.undo_name().as_deref(), Some("Typing in B4"));
+
+    let style = grind_sheet::style::CellStyle {
+        font_weight: Some("bold".into()),
+        ..Default::default()
+    };
+    app.set_style(0, p(0, 0), p(2, 2), Some(style)).unwrap();
+    assert_eq!(app.undo_name().as_deref(), Some("Formatting of A1:C3"));
+
+    app.insert_rows(0, 3, 3).unwrap();
+    assert_eq!(app.undo_name().as_deref(), Some("Insert rows 4–6"));
+    assert!(app.undo());
+    assert_eq!(app.redo_name().as_deref(), Some("Insert rows 4–6"));
+    assert_eq!(app.undo_name().as_deref(), Some("Formatting of A1:C3"));
+
+    app.merge(0, p(0, 0), p(0, 1)).unwrap();
+    // Its undo entry knows only the anchor: the merge is named where it starts.
+    assert_eq!(app.undo_name().as_deref(), Some("Merge A1"));
+    assert_eq!(app.redo_name(), None, "a new edit ends the redo history");
+}
+
 #[test]
 fn undo_redo_round_trips_an_arbitrary_sequence() {
     const STEPS: usize = 300;

@@ -1697,3 +1697,25 @@ fn undo_and_redo_say_where_they_landed() {
     assert!(app.redo());
     assert_eq!(app.touched(), Some(3..4));
 }
+
+/// The history names its next step as a menu says it after *Undo* or *Redo*.
+#[test]
+fn undo_and_redo_name_their_next_step() {
+    let app = app(&["one", "two"]);
+    app.set_text(1, "TWO").unwrap();
+    assert_eq!(app.undo_name(), Some("Typing"));
+
+    let bold = grind_text::CharStyle {
+        font_weight: Some("bold".into()),
+        ..Default::default()
+    };
+    let at = |offset| Caret { block: 0, offset };
+    app.set_char_style(at(0), at(3), &bold).unwrap();
+    assert_eq!(app.undo_name(), Some("Formatting"));
+
+    app.delete(1..2).unwrap();
+    assert_eq!(app.undo_name(), Some("Delete Paragraph"));
+    assert!(app.undo());
+    assert_eq!(app.redo_name(), Some("Delete Paragraph"));
+    assert_eq!(app.undo_name(), Some("Formatting"));
+}

@@ -163,6 +163,32 @@ pub fn format(sheet: Option<&str>, pos: Pos) -> String {
     }
 }
 
+/// A footprint as a user reads it: `B4`, `A1:C3`, `rows 4–6`, `column C`.
+#[must_use]
+pub fn place(footprint: &crate::Footprint) -> String {
+    let (start, end) = (footprint.start, footprint.end);
+    let span = |a: String, b: String| if a == b { a } else { format!("{a}–{b}") };
+    if start.col == 0 && end.col >= crate::MAX_COLS - 1 {
+        let rows = span((start.row + 1).to_string(), (end.row + 1).to_string());
+        let noun = if start.row == end.row { "row" } else { "rows" };
+        return format!("{noun} {rows}");
+    }
+    if start.row == 0 && end.row >= crate::MAX_ROWS - 1 {
+        let cols = span(lex::column_name(start.col), lex::column_name(end.col));
+        let noun = if start.col == end.col {
+            "column"
+        } else {
+            "columns"
+        };
+        return format!("{noun} {cols}");
+    }
+    if start == end {
+        format(None, start)
+    } else {
+        format!("{}:{}", format(None, start), format(None, end))
+    }
+}
+
 /// A reference as a name has to be written: sheet-qualified and absolute on every axis. Without a
 /// sheet, a name would resolve against whichever sheet uses it; relative, it would shift with the
 /// formula. §5.11 names are document-level, and LibreOffice writes them so. An unqualified address

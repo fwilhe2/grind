@@ -63,6 +63,16 @@ type Listener = Box<dyn Fn(Selection)>;
 /// Something told the text being edited, or the active cell's, whenever it changes.
 type TextListener = Box<dyn Fn(&str)>;
 
+/// Edit ▸ Undo or Redo titled with what it would do — *Undo Typing in B4* — as macOS's own
+/// applications title them; `verb` alone when there is nothing.
+pub(crate) fn name_history(item: &NSMenuItem, verb: &str, name: Option<&str>) {
+    let title = match name {
+        Some(name) => format!("{verb} {name}"),
+        None => verb.to_owned(),
+    };
+    item.setTitle(&NSString::from_str(&title));
+}
+
 /// What every view of one spreadsheet window draws from and answers to: the document, which sheet
 /// is showing, where its cells are, the fonts it is measured in, and the selection.
 pub struct Pane {
@@ -1285,8 +1295,14 @@ define_class!(
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             let app = &self.ivars().app;
             match item.action().map(|action| action.name().to_str().unwrap_or_default().to_owned()) {
-                Some(name) if name == "undo:" => app.can_undo(),
-                Some(name) if name == "redo:" => app.can_redo(),
+                Some(name) if name == "undo:" => {
+                    name_history(item, "Undo", app.undo_name().as_deref());
+                    app.can_undo()
+                }
+                Some(name) if name == "redo:" => {
+                    name_history(item, "Redo", app.redo_name().as_deref());
+                    app.can_redo()
+                }
                 Some(name) if name == "paste:" => Pane::can_paste(),
                 _ => true,
             }

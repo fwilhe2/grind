@@ -1427,6 +1427,21 @@ impl App {
             .map(|(_, footprint)| footprint)
     }
 
+    /// What [`App::undo`] would take back, as a menu names it after *Undo* — `Typing in B4`.
+    pub fn undo_name(&self) -> Option<String> {
+        self.state.read().unwrap().undo.last().map(|a| a.name(true))
+    }
+
+    /// What [`App::redo`] would bring back, as a menu names it after *Redo*.
+    pub fn redo_name(&self) -> Option<String> {
+        self.state
+            .read()
+            .unwrap()
+            .redo
+            .last()
+            .map(|a| a.name(false))
+    }
+
     pub fn can_undo(&self) -> bool {
         !self.state.read().unwrap().undo.is_empty()
     }

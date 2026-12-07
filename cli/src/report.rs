@@ -547,6 +547,12 @@ pub struct DocumentReport {
     pub locale: Option<String>,
     pub can_undo: bool,
     pub can_redo: bool,
+    /// What an undo would take back, as a menu names it — `Typing in B4`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub undo: Option<String>,
+    /// What a redo would bring back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub redo: Option<String>,
 }
 
 #[expect(
@@ -635,6 +641,12 @@ pub struct TextDocumentReport {
     pub page: Option<PageReport>,
     pub can_undo: bool,
     pub can_redo: bool,
+    /// What an undo would take back, as a menu names it — `Typing in B4`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub undo: Option<String>,
+    /// What a redo would bring back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub redo: Option<String>,
 }
 
 /// The page a text document prints on (`doc/pdf-export.md`).
@@ -789,8 +801,12 @@ impl Report {
                     doc.path,
                     if doc.changed { "" } else { "  (no change)" },
                     if doc.written { "" } else { "  (not written)" },
-                    if doc.can_undo { "  undo" } else { "" },
-                    if doc.can_redo { "  redo" } else { "" },
+                    doc.undo
+                        .as_ref()
+                        .map_or(String::new(), |name| format!("  undo: {name}")),
+                    doc.redo
+                        .as_ref()
+                        .map_or(String::new(), |name| format!("  redo: {name}")),
                 );
             }
             Report::CellStyle(cell) => {
@@ -1002,8 +1018,12 @@ impl Report {
                     doc.path,
                     if doc.changed { "" } else { "  (no change)" },
                     if doc.written { "" } else { "  (not written)" },
-                    if doc.can_undo { "  undo" } else { "" },
-                    if doc.can_redo { "  redo" } else { "" },
+                    doc.undo
+                        .as_ref()
+                        .map_or(String::new(), |name| format!("  undo: {name}")),
+                    doc.redo
+                        .as_ref()
+                        .map_or(String::new(), |name| format!("  redo: {name}")),
                 );
             }
         }
