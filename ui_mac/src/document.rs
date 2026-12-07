@@ -144,8 +144,11 @@ mod mac {
         inspector: RefCell<Option<(Retained<NSSplitViewItem>, Retained<Inspector>)>>,
         /// The source pane's split item and its delegate.
         source: RefCell<Option<(Retained<NSSplitViewItem>, Retained<SourcePane>)>>,
-        /// For an import: the ODF name it would be saved under, and the report's sentence.
+        /// For an import: the ODF name it would be saved under, and the window's subtitle — a
+        /// loss, or empty for a clean import.
         imported: RefCell<Option<(String, String)>>,
+        /// The full report of the import this document came from; `None` for one that was not.
+        import_report: RefCell<Option<String>>,
     }
 
     /// Write `message` into an `NSError **` a method was handed, if it was handed one.
@@ -363,8 +366,10 @@ mod mac {
                         window.setContentView(Some(&label));
                     }
                 }
-                if let Some((_, summary)) = self.ivars().imported.borrow().as_ref() {
-                    window.setSubtitle(&NSString::from_str(summary));
+                if let Some((_, subtitle)) = self.ivars().imported.borrow().as_ref()
+                    && !subtitle.is_empty()
+                {
+                    window.setSubtitle(&NSString::from_str(subtitle));
                 }
                 let controller =
                     NSWindowController::initWithWindow(NSWindowController::alloc(mtm), Some(&window));
@@ -456,11 +461,14 @@ mod mac {
             let bytes = std::fs::read(&path).map_err(|error| format!("{name}: {error}"))?;
             let (name, bytes, imported) =
                 match grind_open::import_file(&path, &bytes).transpose()? {
-                    Some(imported) => (
-                        imported.name.clone(),
-                        imported.odf,
-                        Some((imported.name, imported.summary)),
-                    ),
+                    Some(imported) => {
+                        *self.ivars().import_report.borrow_mut() = Some(imported.report);
+                        (
+                            imported.name.clone(),
+                            imported.odf,
+                            Some((imported.name, imported.warning.unwrap_or_default())),
+                        )
+                    }
                     None => (name, bytes, None),
                 };
             let content = Content::open(&name, &bytes)?;
@@ -595,6 +603,11 @@ mod mac {
             if let Some((item, _)) = self.ivars().inspector.borrow().as_ref() {
                 item.setCollapsed(true);
             }
+        }
+
+        /// The report of the import this document came from, if it came from one.
+        pub fn import_report(&self) -> Option<String> {
+            self.ivars().import_report.borrow().clone()
         }
 
         /// Whether a Format or View command's item is ticked here.

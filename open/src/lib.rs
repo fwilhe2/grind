@@ -26,8 +26,11 @@ pub struct Imported {
     pub name: String,
     /// Flat ODF.
     pub odf: Vec<u8>,
-    /// One sentence for a notice bar: what arrived, and what did not.
-    pub summary: String,
+    /// What did not come across, in one sentence for a notice that stays until dismissed —
+    /// `None` when everything did, and a shell then says nothing.
+    pub warning: Option<String>,
+    /// The whole import report, a finding a line, for a window's Import Report.
+    pub report: String,
 }
 
 /// Whether these bytes are a workbook.
@@ -83,7 +86,8 @@ pub fn import(name: &str, bytes: &[u8], resolve: &Resolve<'_>) -> Option<Result<
                     kind: DocumentKind::Spreadsheet,
                     name: grind_xlsx::suggested_name(name),
                     odf,
-                    summary: report.summary(),
+                    warning: report.warning(file_name(name)),
+                    report: report.log(file_name(name)),
                 })
                 .map_err(|e| format!("{name}: {e}")),
         );
@@ -95,7 +99,8 @@ pub fn import(name: &str, bytes: &[u8], resolve: &Resolve<'_>) -> Option<Result<
                     kind: DocumentKind::Text,
                     name: grind_docx::suggested_name(name),
                     odf,
-                    summary: report.summary(),
+                    warning: report.warning(file_name(name)),
+                    report: report.log(file_name(name)),
                 })
                 .map_err(|e| format!("{name}: {e}")),
         );
@@ -108,7 +113,8 @@ pub fn import(name: &str, bytes: &[u8], resolve: &Resolve<'_>) -> Option<Result<
             kind: DocumentKind::Spreadsheet,
             name: o.name,
             odf: o.odf,
-            summary: o.summary,
+            warning: None,
+            report: o.summary,
         }));
     }
     grind_text::commonmark::open(name, bytes, resolve).map(|opened| {
@@ -116,9 +122,15 @@ pub fn import(name: &str, bytes: &[u8], resolve: &Resolve<'_>) -> Option<Result<
             kind: DocumentKind::Text,
             name: o.name,
             odf: o.odf,
-            summary: o.summary,
+            warning: None,
+            report: o.summary,
         })
     })
+}
+
+/// The last component of `name`, which is what a warning calls the file.
+fn file_name(name: &str) -> &str {
+    name.rsplit(['/', '\\']).next().unwrap_or(name)
 }
 
 /// The text of a file this build opens, ODF or imported, in reading order: a text document's
@@ -206,7 +218,11 @@ mod tests {
             .unwrap();
         assert_eq!(imported.kind, DocumentKind::Text);
         assert_eq!(imported.name, "/somewhere/letter.fodt");
-        assert!(imported.summary.starts_with("Imported from Word"));
+        assert!(
+            imported
+                .report
+                .starts_with("letter.docx, imported from Word")
+        );
         let core = grind_text::App::new();
         core.open_bytes(&imported.name, &imported.odf).unwrap();
         assert!(core.outline().iter().any(|h| h.text == "Field Notes"));
@@ -229,7 +245,8 @@ mod tests {
         .unwrap();
         assert_eq!(imported.kind, DocumentKind::Spreadsheet);
         assert_eq!(imported.name, "/somewhere/prices.fods");
-        assert!(imported.summary.starts_with("Imported from CSV"));
+        assert!(imported.report.starts_with("Imported from CSV"));
+        assert_eq!(imported.warning, None, "a CSV loses nothing");
         let app = grind_sheet::App::new();
         app.open_bytes(&imported.name, &imported.odf).unwrap();
         assert_eq!(
@@ -248,7 +265,7 @@ mod tests {
             .unwrap();
         assert_eq!(imported.kind, DocumentKind::Text);
         assert_eq!(imported.name, "/somewhere/notes.fodt");
-        assert!(imported.summary.starts_with("Imported from Markdown"));
+        assert!(imported.report.starts_with("Imported from Markdown"));
         let core = grind_text::App::new();
         core.open_bytes(&imported.name, &imported.odf).unwrap();
         assert_eq!(core.block_count(), 2);

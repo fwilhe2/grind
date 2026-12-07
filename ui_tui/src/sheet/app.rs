@@ -159,6 +159,9 @@ pub struct App {
     help: crate::help::Help,
     /// `:licences` — the third-party list, read-only.
     licences: crate::help::Help,
+    /// `:report` — the import report, read-only, and the report itself for an imported document.
+    report: crate::help::Help,
+    import_report: Option<String>,
     /// `:chart preview` — the scrolling text pane, holding what [`super::chartview`] drew.
     charts: crate::help::Help,
     charts_text: String,
@@ -232,6 +235,8 @@ impl App {
             point: None,
             help: crate::help::Help::default(),
             licences: crate::help::Help::default(),
+            report: crate::help::Help::default(),
+            import_report: None,
             charts: crate::help::Help::default(),
             charts_text: String::new(),
             chart_pane: super::chartpane::Charts::default(),
@@ -275,14 +280,14 @@ impl App {
         });
     }
 
-    /// Start as an imported workbook: named after it, unsaved, with no path to write to, and
-    /// the report's sentence on the status bar.
+    /// Start as an imported workbook: named after it, unsaved, with no path to write to, and a
+    /// loss on the status bar; a clean import says nothing.
     pub fn imported(mut self, imported: Option<grind_open::Imported>) -> Self {
         if let Some(imported) = imported {
-            let short = Path::new(&imported.name)
-                .file_name()
-                .map_or(imported.name.clone(), |n| n.to_string_lossy().into_owned());
-            self.status = format!("{} — :w {short} to save it", imported.summary);
+            if let Some(warning) = &imported.warning {
+                self.status = crate::help::import_warning(warning);
+            }
+            self.import_report = Some(imported.report);
             self.imported = Some(imported.name);
         }
         self
@@ -322,6 +327,14 @@ impl App {
         if self.licences.is_open() {
             let lines = crate::help::licences().lines().count();
             self.licences.on_key(key.code, lines, self.help_height());
+            return;
+        }
+        if self.report.is_open() {
+            let lines = self
+                .import_report
+                .as_deref()
+                .map_or(0, |r| r.lines().count());
+            self.report.on_key(key.code, lines, self.help_height());
             return;
         }
         if self.chart_pane.is_open() {
@@ -1063,6 +1076,7 @@ impl App {
     fn overlay_open(&self) -> bool {
         self.help.is_open()
             || self.licences.is_open()
+            || self.report.is_open()
             || self.chart_pane.is_open()
             || self.charts.is_open()
             || self.code.is_open()
@@ -1490,6 +1504,10 @@ impl App {
             "help" | "h?" => self.help.open(),
             "about" | "version" => self.status = crate::help::about(),
             "licences" | "licenses" => self.licences.open(),
+            "report" => match self.import_report {
+                Some(_) => self.report.open(),
+                None => crate::help::NOT_IMPORTED.clone_into(&mut self.status),
+            },
             "q" => self.cmd_quit(false),
             "welcome" => self.cmd_welcome(false),
             "tape" => self.cmd_tape(false),
@@ -3109,6 +3127,15 @@ impl App {
             );
             return;
         }
+        if self.report.is_open() {
+            self.report.draw_titled(
+                frame,
+                area,
+                self.import_report.as_deref().unwrap_or_default(),
+                crate::help::REPORT_TITLE,
+            );
+            return;
+        }
         // Wherever the cursor landed inside a merge — a jump, a search, a go-to — it is on the
         // merge, which is to say on its top-left cell. A Visual corner is left where it was.
         if self.anchor.is_none()
@@ -4127,16 +4154,17 @@ mod tests {
     }
 
     /// An imported workbook comes up unsaved with no path: `:q` will not lose it, and `:w` names
-    /// the file it would take instead of guessing.
+    /// the file it would take instead of guessing. A clean import says nothing.
     #[test]
     fn an_imported_workbook_is_unsaved_and_has_nowhere_to_write_yet() {
         let mut app = app().imported(Some(grind_open::Imported {
             kind: grind_core::DocumentKind::Spreadsheet,
             name: "/tmp/budget.fods".into(),
             odf: Vec::new(),
-            summary: "Imported from Excel: 1 sheet, 3 cells; nothing was lost.".into(),
+            warning: None,
+            report: "budget.xlsx, imported from Excel\n\nNothing was lost.\n".into(),
         }));
-        assert!(app.status.contains(":w budget.fods"), "{}", app.status);
+        assert_eq!(app.status, "");
         assert_eq!(app.document_name(), "budget.fods");
         type_str(&mut app, ":q");
         press(&mut app, KeyCode::Enter);

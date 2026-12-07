@@ -72,6 +72,18 @@ pub enum Flavour {
     Mixed,
 }
 
+impl Flavour {
+    /// The flavour as an import report states it.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Flavour::Transitional => "Transitional",
+            Flavour::Strict => "Strict",
+            Flavour::Mixed => "Transitional and Strict, mixed",
+        }
+    }
+}
+
 /// Which family a Part 1 URI belongs to. Collected as the reader resolves names; `Flavour`
 /// falls out of the set at the end.
 #[derive(Clone, Copy, Debug, Default)]

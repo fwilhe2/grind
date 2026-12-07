@@ -365,6 +365,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | Export CSV / TSV | ● | ● ʰ | ● | ● ⁱ | ● ʰ | ● ⁴ |
 | An import's seven options (`--text`, `--locale`, …) | ● | ● ʲʷ | ● ʲʷ | ● ʲʷ | ● ʲʷ | ● ʲʷ |
 | Open an Excel workbook (phase 11) | ● ᵏ | ● ᵏ | ● ᵏ | ● ᵏ | ● ᵏ | ● |
+| An import's **full report**, and a warning that stays only when something was lost ⁱʳ | ● | ● | ● | ● | ● | ● |
 | Open a CSV / TSV as a document of its own | ● ˡ | ● ˡ | ● ˡ | ● ˡ | ● ˡ | ● |
 | Cell roles overlay | ● | ● | ● | ● | ● | ● |
 | Cells with `lint` findings marked, each finding said ˡᶠ | ● | ● | ● | ● | ● | ● |
@@ -435,10 +436,17 @@ hand" is the row this sits under.
 ᵏ `grind sheet import`, and in every window the ordinary Open (`doc/xlsx-import.md`): sniffed
 from the bytes, imported through `grind_xlsx::open`, and opened as a **new, unsaved ODF
 document with no path** under `grind_xlsx::suggested_name` (`budget.xlsx` → `budget.fods`), so
-Save asks where to put it and nothing can write ODF over the workbook. Every shell shows the
-same `Report::summary` sentence — a toast, the status line, the page's message, the notice bar.
+Save asks where to put it and nothing can write ODF over the workbook. A clean import says
+nothing; one that lost something warns as ⁱʳ says.
 The word processor's GTK window hands a workbook to the spreadsheet one, as it does an `.ods`.
 Behind each crate's `xlsx` feature, on by default.
+ⁱʳ `grind_open::Imported`'s `warning` and `report`, written by each filter's `Report::warning` and
+`Report::log`, for a workbook and a Word document alike. The warning, only when something was
+lost, stays until dismissed: a toast with no timeout and a Details button in GNOME (both windows),
+the status line in the terminal, a strip under the toolbar in the browser, the notice bar in
+Windows, the window's subtitle on the Mac. The report, the one `grind sheet import` and `grind text
+import` print, is *Import Report* in GNOME's main menu, `:report` in the terminal, *Import report*
+in the browser's palette, File ▸ Import Report in Windows and on the Mac (type-checked only).
 ˡ The same shape as ᵏ, through `grind_sheet::csv::open`: a `.csv`, `.tsv` or `.tab` whose bytes
 are neither ODF nor a workbook — plain text has no signature, so the name is asked last — is read
 the way ʲ's *Import CSV* reads one, into `A1` of a sheet named after the file, and opened as a new,

@@ -148,6 +148,7 @@ pub fn start() -> Result<(), JsValue> {
         name: RefCell::new(String::new()),
         source: RefCell::new(None),
         problems: RefCell::new(None),
+        import_report: RefCell::new(None),
         previewing: Cell::new(false),
         pages_asked: Cell::new(false),
         fonts: RefCell::new(None),
@@ -376,6 +377,8 @@ struct Shell {
     /// The findings the problems pane shows, while it is open — a snapshot, since linting costs a
     /// recalculation. `Some` *is* "the pane is open".
     problems: RefCell<Option<problems::Listing>>,
+    /// The full report of the import the open document came from; `None` for one that was not.
+    import_report: RefCell<Option<String>>,
     /// Whether the print preview is the surface on screen (`doc/pdf-export.md` §4).
     previewing: Cell<bool>,
     /// Whether the page view has been asked for — once a visit.
@@ -667,6 +670,11 @@ impl Shell {
                     self.set_message(format!("Could not show the shortcuts: {error:?}"));
                 }
             }
+            "doc.import-report" => {
+                if let Err(error) = self.show_import_report() {
+                    self.set_message(format!("Could not show the import report: {error:?}"));
+                }
+            }
             "doc.about" => {
                 if let Err(error) = self.about() {
                     self.set_message(format!("Could not show About: {error:?}"));
@@ -742,6 +750,41 @@ impl Shell {
             _ => keys::html(command::SHEET, true),
         };
         dialog.set_inner_html(&html);
+        dialog.show_modal()
+    }
+
+    /// An imported document's report kept for the palette's *Import report*, and a loss on the
+    /// notice strip, where it stays until closed; a clean import says nothing.
+    fn adopt_import(&self, warning: Option<String>, report: String) {
+        *self.import_report.borrow_mut() = Some(report);
+        self.show_import_notice(warning.as_deref());
+    }
+
+    /// The notice strip under the toolbar, saying `warning`, or hidden for `None`.
+    fn show_import_notice(&self, warning: Option<&str>) {
+        let (Ok(notice), Ok(text)) = (
+            element::<HtmlElement>(&self.dom.document, "import-notice"),
+            element::<HtmlElement>(&self.dom.document, "import-notice-text"),
+        ) else {
+            return;
+        };
+        text.set_text_content(warning);
+        notice.set_hidden(warning.is_none());
+    }
+
+    /// *Import report*: everything the import of the open document carried and did not.
+    fn show_import_report(&self) -> Result<(), JsValue> {
+        let Some(report) = self.import_report.borrow().clone() else {
+            self.set_message("This document was not imported".to_owned());
+            return Ok(());
+        };
+        let dialog: web_sys::HtmlDialogElement = element(&self.dom.document, "import-report")?;
+        dialog.set_inner_html(&format!(
+            "<h2>Import report</h2><pre class=\"import-report-text\">{}</pre>\
+             <form method=\"dialog\"><button class=\"about-close\" type=\"submit\">Close\
+             </button></form>",
+            about::escape(&report)
+        ));
         dialog.show_modal()
     }
 
@@ -1409,8 +1452,12 @@ impl Shell {
     ) -> Result<Mode, String> {
         // An import arrives as the flat ODF document it became, under the name it will
         // download as.
-        let (name, bytes, summary) = match grind_open::import(&name, bytes, &grind_open::nowhere) {
-            Some(Ok(imported)) => (imported.name, imported.odf, Some(imported.summary)),
+        let (name, bytes, imported) = match grind_open::import(&name, bytes, &grind_open::nowhere) {
+            Some(Ok(imported)) => (
+                imported.name,
+                imported.odf,
+                Some((imported.warning, imported.report)),
+            ),
             Some(Err(error)) => {
                 self.set_message(error.clone());
                 return Err(error);
@@ -1436,8 +1483,11 @@ impl Shell {
                 if backend == server::Backend::Local {
                     recent::note(&name, bytes);
                 }
-                let message = summary.unwrap_or_else(|| format!("Opened {name}"));
+                let message = format!("Opened {name}");
                 self.arrived(mode, name, backend, message);
+                if let Some((warning, report)) = imported {
+                    self.adopt_import(warning, report);
+                }
                 Ok(mode)
             }
             // Tolerance is the reader's job, not the shell's: if the core will not take it,
@@ -1469,8 +1519,10 @@ impl Shell {
         self.versions.borrow_mut().clear();
         *self.name.borrow_mut() = name;
         // A document arriving closes the code view: what is on screen is a projection of the
-        // document that just went away.
+        // document that just went away. Its import report goes with it.
         *self.source.borrow_mut() = None;
+        *self.import_report.borrow_mut() = None;
+        self.show_import_notice(None);
         if let Err(error) = self.show(mode) {
             web_sys::console::error_1(&error);
         }
@@ -2189,6 +2241,7 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
         ("preview-export", "doc.export-pdf", false),
         ("preview-print", "doc.print-pdf", false),
         ("preview-close", "doc.print-preview", false),
+        ("import-notice-details", "doc.import-report", false),
     ];
     for (id, command, keeps_focus) in BUTTONS {
         let button: HtmlButtonElement = element(&shell.dom.document, id)?;
@@ -2209,6 +2262,14 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
         // document first, which is the reason `mousedown` was tempting above.
         keep_focus(&button)?;
     }
+
+    // The import notice's ×: closing it is the strip's own business, not a verb the palette has.
+    let close: HtmlButtonElement = element(&shell.dom.document, "import-notice-close")?;
+    let closing = shell.clone();
+    listen(&close, "click", move |_: Event| {
+        closing.show_import_notice(None);
+        let _ = closing.show(closing.mode.get());
+    })?;
 
     // The two `<select>`s are the same thing with more than two states, so they run the
     // command their chosen option names.

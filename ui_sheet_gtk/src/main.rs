@@ -29,6 +29,7 @@ mod keymap;
 mod licences;
 mod lint;
 mod palette;
+mod report;
 mod rules;
 mod settings;
 mod sibling;
@@ -269,6 +270,8 @@ struct Ui {
     /// The name an imported workbook goes by until it is saved — shown as the
     /// title and offered by Save As. `None` for every document that came from ODF.
     imported: RefCell<Option<String>>,
+    /// The full report of the import the open document came from; `None` for one that was not.
+    import_report: RefCell<Option<String>>,
     dirty: Cell<bool>,
     /// Set by a load, and consumed by the change it is about to cause — opening a document
     /// notifies like any other change, and it must not leave the new one marked as modified.
@@ -477,6 +480,7 @@ impl Ui {
             recalculating: Cell::new(false),
             parked: RefCell::new(Vec::new()),
             imported: RefCell::new(None),
+            import_report: RefCell::new(None),
             closing: Cell::new(false),
             handoff: RefCell::new(None),
             spelling: Cell::new(remembered),
@@ -1349,6 +1353,7 @@ impl Ui {
                             // An import has never been saved: Save asks where the ODF goes.
                             *ui.path.borrow_mut() = imported.is_none().then(|| path.clone());
                             *ui.imported.borrow_mut() = None;
+                            *ui.import_report.borrow_mut() = None;
                             ui.grid.set_sheet(ui.app.first_shown_sheet());
                             if grind_sheet::fit::on_open() {
                                 ui.grid.show_fit();
@@ -1402,18 +1407,31 @@ impl Ui {
         });
     }
 
-    /// An imported workbook: named after it, unsaved, and the report's sentence where it
-    /// cannot be missed. Not added to the recent files — it is not a file this window can
-    /// open *as*, and reopening it would import it again rather than open what was saved.
+    /// An imported workbook: named after it and unsaved. A loss is a toast that stays until it
+    /// is dismissed, with the whole report a click away; a clean import says nothing. Not added
+    /// to the recent files — reopening it would import it again rather than open what was saved.
     fn adopt_import(self: &Rc<Self>, imported: grind_open::Imported) {
         *self.imported.borrow_mut() = Some(imported.name);
+        *self.import_report.borrow_mut() = Some(imported.report);
         self.dirty.set(true);
         self.refresh();
-        let toast = adw::Toast::builder()
-            .title(&imported.summary)
-            .timeout(10)
-            .build();
-        self.toasts.add_toast(toast);
+        if let Some(warning) = imported.warning {
+            let toast = adw::Toast::builder()
+                .title(&warning)
+                .timeout(0)
+                .button_label("Details")
+                .action_name("win.import-report")
+                .build();
+            self.toasts.add_toast(toast);
+        }
+    }
+
+    /// *Import Report*: everything the import carried and did not.
+    fn import_report(self: &Rc<Self>) {
+        match &*self.import_report.borrow() {
+            Some(report) => report::dialog("Import Report", report).present(Some(&self.window)),
+            None => self.toast("This document was not imported"),
+        }
     }
 
     // --- CSV, the one non-ODF format (`doc/not-doing.md` §2) ---
@@ -1588,6 +1606,7 @@ impl Ui {
                 ui.loading.set(true);
                 if ui.app.open_bytes("untitled.fods", &bytes).is_ok() {
                     *ui.path.borrow_mut() = None;
+                    *ui.import_report.borrow_mut() = None;
                     ui.grid.set_sheet(0);
                 }
             }
@@ -2884,6 +2903,13 @@ fn actions() -> Vec<Verb> {
         }),
         verb("save", &["<Control>s"], "Save", "Document", Ui::save),
         verb(
+            "import-report",
+            &[],
+            "Import Report",
+            "Document",
+            Ui::import_report,
+        ),
+        verb(
             "save-as",
             &["<Control><Shift>s"],
             "Save As…",
@@ -3278,6 +3304,7 @@ fn primary_menu() -> gio::Menu {
     let interchange = gio::Menu::new();
     interchange.append(Some("Import CSV…"), Some("win.csv-import"));
     interchange.append(Some("Export CSV…"), Some("win.csv-export"));
+    interchange.append(Some("Import Report"), Some("win.import-report"));
     menu.append_section(None, &interchange);
 
     let document = gio::Menu::new();

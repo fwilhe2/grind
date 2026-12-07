@@ -195,6 +195,7 @@ pub fn import_bytes(bytes: &[u8]) -> Result<(Document, Report)> {
             other => other,
         };
     }
+    report.sheet_names = document.sheets.iter().map(|s| s.name.clone()).collect();
     Ok((document, report))
 }
 

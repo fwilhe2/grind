@@ -18,7 +18,7 @@
 //! ```no_run
 //! let bytes = std::fs::read("letter.docx")?;
 //! let (document, report) = grind_docx::import_bytes(&bytes)?;
-//! println!("{} blocks; {}", document.blocks.len(), report.summary());
+//! println!("{} blocks; {}", document.blocks.len(), report.log("letter.docx"));
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 

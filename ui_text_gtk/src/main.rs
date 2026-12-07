@@ -22,6 +22,7 @@ mod lint;
 mod outline;
 mod page_setup;
 mod print;
+mod report;
 mod sibling;
 mod theme;
 mod utility;
@@ -137,8 +138,8 @@ fn main() -> ExitCode {
     let named_path = path.clone();
     if let Some(given) = path.clone() {
         match open_path(&app, &given) {
-            Ok(Some(summary)) => {
-                notice = Some(summary);
+            Ok(Some(imported)) => {
+                notice = Some(imported);
                 path = None;
             }
             Ok(None) => {}
@@ -195,11 +196,11 @@ fn main() -> ExitCode {
         for path in files.iter().filter_map(gio::prelude::FileExt::path) {
             let app = Arc::new(App::new());
             match open_path(&app, &path) {
-                Ok(summary) => {
-                    let named = summary.is_none().then(|| path.clone());
+                Ok(imported) => {
+                    let named = imported.is_none().then(|| path.clone());
                     let ui = Ui::build(application, &app, named);
-                    if let Some(summary) = summary {
-                        ui.toast(&summary);
+                    if let Some(imported) = imported {
+                        ui.adopt_import(imported);
                     }
                     ui.window.present();
                 }
@@ -230,8 +231,8 @@ fn main() -> ExitCode {
             return;
         }
         let ui = Ui::build(application, &app, path.clone());
-        if let Some(summary) = &notice {
-            ui.toast(summary);
+        if let Some(imported) = notice.clone() {
+            ui.adopt_import(imported);
         }
         if names {
             ui.doc.set_names(true);
@@ -309,6 +310,8 @@ struct Ui {
     /// handler is made idempotent instead — the same line twice does nothing.
     marked: Cell<Option<usize>>,
     path: RefCell<Option<PathBuf>>,
+    /// The full report of the import the open document came from; `None` for one that was not.
+    import_report: RefCell<Option<String>>,
     /// The document a banner is offering to hand to the spreadsheet.
     handoff: RefCell<Option<PathBuf>>,
     dirty: Cell<bool>,
@@ -535,6 +538,7 @@ impl Ui {
             link,
             updating: Cell::new(false),
             path: RefCell::new(path),
+            import_report: RefCell::new(None),
             handoff: RefCell::new(None),
             dirty: Cell::new(false),
             loading: Cell::new(false),
@@ -973,6 +977,29 @@ impl Ui {
         self.toasts.add_toast(adw::Toast::new(text));
     }
 
+    /// An imported document's report kept for *Import Report*, and a loss as a toast that stays
+    /// until it is dismissed; a clean import says nothing.
+    fn adopt_import(&self, imported: Imported) {
+        *self.import_report.borrow_mut() = Some(imported.report);
+        if let Some(warning) = imported.warning {
+            let toast = adw::Toast::builder()
+                .title(&warning)
+                .timeout(0)
+                .button_label("Details")
+                .action_name("win.import-report")
+                .build();
+            self.toasts.add_toast(toast);
+        }
+    }
+
+    /// *Import Report*: everything the import carried and did not.
+    fn import_report(&self) {
+        match &*self.import_report.borrow() {
+            Some(report) => report::dialog("Import Report", report).present(Some(&self.window)),
+            None => self.toast("This document was not imported"),
+        }
+    }
+
     // --- files ---
 
     fn save(self: &Rc<Self>) {
@@ -1082,16 +1109,17 @@ impl Ui {
         let imported = std::fs::read(path).is_ok_and(|bytes| kind(&bytes).is_none());
         self.loading.set(!imported);
         match open_path(&self.app, path) {
-            Ok(summary) => {
-                *self.path.borrow_mut() = match summary {
+            Ok(imported) => {
+                *self.path.borrow_mut() = match imported {
                     Some(_) => None,
                     None => Some(path.to_owned()),
                 };
                 self.banner.set_revealed(false);
+                *self.import_report.borrow_mut() = None;
                 self.doc.reset();
                 self.check_spelling();
-                match summary {
-                    Some(summary) => self.toast(&summary),
+                match imported {
+                    Some(imported) => self.adopt_import(imported),
                     None => remember_recent(path),
                 }
             }
@@ -1809,6 +1837,7 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
         ("goto", &["<Control>g"][..], |ui| ui.goto.popup()),
         ("find", &["<Control>f"][..], |ui| ui.find.open()),
         ("user-guide", &["F1"][..], |ui| ui.user_guide()),
+        ("import-report", &[][..], |ui| ui.import_report()),
         ("shortcuts", &["<Control>question"][..], |ui| ui.shortcuts()),
         ("outline", &["<Control><Shift>o", "F9"][..], |ui| {
             ui.split.set_show_sidebar(!ui.split.shows_sidebar());
@@ -2005,6 +2034,7 @@ fn primary_menu() -> gio::Menu {
     markdown.append(Some("Import Markdown…"), Some("win.import-markdown"));
     markdown.append(Some("Export Markdown…"), Some("win.export-markdown"));
     markdown.append(Some("Save and Export Markdown"), Some("win.save-markdown"));
+    markdown.append(Some("Import Report"), Some("win.import-report"));
     menu.append_section(None, &markdown);
 
     let paper = gio::Menu::new();
@@ -2194,9 +2224,6 @@ fn remember_recent(path: &Path) {
     gtk::RecentManager::default().add_item(&gio::File::for_path(path).uri());
 }
 
-/// Read `path` into `app`. `Ok(Some(summary))` for a file imported as a new, unsaved document
-/// under an ODF name — no path for Save to write back over — with the notice every shell shows.
-/// `Ok(None)` for an ODF document, which keeps its path.
 /// The user guide in a window of its own, over its own read-only document.
 fn open_guide(application: &adw::Application) -> grind_text::Result<()> {
     let app = Arc::new(App::new());
@@ -2205,7 +2232,17 @@ fn open_guide(application: &adw::Application) -> grind_text::Result<()> {
     Ok(())
 }
 
-fn open_path(app: &App, path: &Path) -> Result<Option<String>, String> {
+/// What an import leaves a window: the warning a loss gives, and the whole report.
+#[derive(Clone)]
+struct Imported {
+    warning: Option<String>,
+    report: String,
+}
+
+/// Read `path` into `app`. `Ok(Some(..))` for a file imported as a new, unsaved document under an
+/// ODF name — no path for Save to write back over. `Ok(None)` for an ODF document, which keeps its
+/// path.
+fn open_path(app: &App, path: &Path) -> Result<Option<Imported>, String> {
     let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
     if grind_open::kind(&path.display().to_string(), &bytes)
         .is_some_and(|found| found != DocumentKind::Text)
@@ -2215,7 +2252,10 @@ fn open_path(app: &App, path: &Path) -> Result<Option<String>, String> {
     if let Some(imported) = grind_open::import_file(path, &bytes).transpose()? {
         app.open_bytes(&imported.name, &imported.odf)
             .map_err(|error| error.to_string())?;
-        Ok(Some(imported.summary))
+        Ok(Some(Imported {
+            warning: imported.warning,
+            report: imported.report,
+        }))
     } else {
         app.open_bytes(&path.display().to_string(), &bytes)
             .map_err(|error| error.to_string())?;

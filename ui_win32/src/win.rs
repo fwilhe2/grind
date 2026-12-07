@@ -425,6 +425,8 @@ struct Sheet {
     /// What the notice bar says, or `None` for a document with nothing to say about itself.
     /// Always set through [`Sheet::say`], which is what keeps it and `geom.banner_h` agreeing.
     banner: Option<String>,
+    /// The full report of the import this document came from; `None` for one that was not.
+    import_report: Option<String>,
     /// The word Edit ▸ Find… last asked for — what F3 and Shift+F3 step through and Replace…
     /// offers. Empty until a search.
     needle: String,
@@ -939,6 +941,8 @@ struct Text {
     /// this stays `true`, ignored.
     caret_on: bool,
     banner: Option<String>,
+    /// The full report of the import this document came from; `None` for one that was not.
+    import_report: Option<String>,
     /// A `WM_CHAR` high surrogate waiting for its low half — `Sheet::surrogate`'s twin, and the
     /// one that matters every keystroke rather than only at the start of an edit: this pane has
     /// no native control to assemble a pair for it.
@@ -1349,11 +1353,13 @@ fn opened_text(path: Option<PathBuf>, theme: Theme) -> Result<Text, String> {
     };
     let path = path.filter(|_| imported.is_none());
     let mut text = text_pane(app, path, theme);
-    // The report's sentence on the notice bar, where a state the document is in belongs.
+    // A loss on the notice bar, where a state the document is in belongs; a clean import says
+    // nothing.
     if let Some(imported) = imported {
         text.imported = Some(PathBuf::from(imported.name));
         text.dirty = true;
-        text.say(Some(imported.summary));
+        text.say(imported.warning.map(|w| notice::import_warning(&w)));
+        text.import_report = Some(imported.report);
     }
     Ok(text)
 }
@@ -1395,6 +1401,7 @@ fn text_pane(app: grind_text::App, path: Option<PathBuf>, theme: Theme) -> Text 
         // two `--render-to` frames of one document are identical, which is what that flag is for.
         caret_on: true,
         banner: None,
+        import_report: None,
         surrogate: None,
         show_names: false,
         needle: String::new(),
@@ -1441,13 +1448,14 @@ fn opened_sheet(path: Option<PathBuf>, theme: Theme) -> Result<Sheet, String> {
     if grind_sheet::fit::on_open() {
         sheet.show_fit();
     }
-    // An imported workbook: no path for Save to write over, unsaved, and the report's sentence
-    // on the notice bar, where a state the document is in belongs.
+    // An imported workbook: no path for Save to write over, unsaved, and a loss on the notice
+    // bar, where a state the document is in belongs; a clean import says nothing.
     if let Some(imported) = imported {
         sheet.path = None;
         sheet.imported = Some(PathBuf::from(imported.name));
         sheet.dirty = true;
-        sheet.say(Some(imported.summary));
+        sheet.say(imported.warning.map(|w| notice::import_warning(&w)));
+        sheet.import_report = Some(imported.report);
     }
     Ok(sheet)
 }
@@ -1494,6 +1502,7 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
         mode: state::Mode::default(),
         dirty: false,
         banner: None,
+        import_report: None,
         needle: String::new(),
         assist: assist::Assist::default(),
         hint: Vec::new(),
@@ -4473,10 +4482,25 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::SpellingLanguage => sheet_spelling_language(hwnd),
         Command::PersonalDictionary => personal_dictionary(hwnd),
         Command::ToggleSpelling => sheet_toggle_spelling(hwnd),
+        Command::ImportReport => show_import_report(hwnd),
         Command::UserGuide => open_user_guide(hwnd),
         Command::Shortcuts => show_shortcuts(hwnd),
         Command::About => dialog::about(hwnd),
         Command::Licences => dialog::licences(hwnd),
+    }
+}
+
+/// The report of the import the document in this window came from, if it came from one.
+fn import_report(hwnd: HWND) -> Option<String> {
+    with_sheet(hwnd, |state| state.import_report.clone())
+        .or_else(|| with_text(hwnd, |text| text.import_report.clone()))
+        .flatten()
+}
+
+/// File ▸ Import Report, read with no borrow held, since the dialog runs a message loop.
+fn show_import_report(hwnd: HWND) {
+    if let Some(report) = import_report(hwnd) {
+        dialog::import_report(hwnd, &report);
     }
 }
 
@@ -5950,6 +5974,18 @@ fn check_chart_kind(hwnd: HWND, popup: HMENU) {
 /// toggles — and uncheck the rest, in whichever menu is opening. `MF_BYCOMMAND` on a popup holding
 /// none of them finds nothing, so this needs no idea which menu it is.
 fn check_format(hwnd: HWND, popup: HMENU) {
+    let reported = import_report(hwnd).is_some();
+    // SAFETY: `popup` is the menu Windows is about to show, alive for this message; an id it does
+    // not hold is ignored.
+    unsafe {
+        use windows::Win32::UI::WindowsAndMessaging::{EnableMenuItem, MF_ENABLED};
+        let flag = if reported { MF_ENABLED } else { MF_GRAYED };
+        let _ = EnableMenuItem(
+            popup,
+            u32::from(Command::ImportReport.id()),
+            MF_BYCOMMAND | flag,
+        );
+    }
     // `None` off the grid, where no currency item is ever shown.
     let Some((chosen, grouped)) = with_sheet(hwnd, |state| {
         let current = state
@@ -7263,6 +7299,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         // Everything else acts on a document, and there is none. `menu::items_for` keeps all of
         // them off this pane's menu bar; these arms are what makes a stale accelerator harmless.
         Command::Welcome
+        | Command::ImportReport
         | Command::Save
         | Command::SaveAs
         | Command::Undo
@@ -8352,6 +8389,7 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::DetailsPane => toggle_details(hwnd),
         Command::CheckDocument => check_document(hwnd),
         Command::ToggleNames => text_toggle_names(hwnd),
+        Command::ImportReport => show_import_report(hwnd),
         Command::UserGuide => open_user_guide(hwnd),
         Command::Shortcuts => show_shortcuts(hwnd),
         Command::About => dialog::about(hwnd),

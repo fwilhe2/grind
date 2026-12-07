@@ -136,41 +136,56 @@ impl Report {
         self.dropped.is_empty()
     }
 
-    /// One sentence for a shell's notice bar: what arrived, and the kinds of thing that did not,
-    /// largest first, at most three named — as `grind_xlsx::Report::summary` says it.
-    #[must_use]
-    pub fn summary(&self) -> String {
-        let plural = |n: usize, one: &str| match n {
-            1 => format!("1 {one}"),
-            n => format!("{n} {one}s"),
-        };
-        let mut carried = format!(
-            "Imported from Word: {}",
-            plural(self.paragraphs, "paragraph")
-        );
-        if self.tables > 0 {
-            let _ = write!(carried, ", {}", plural(self.tables, "table"));
-        }
-        if self.images > 0 {
-            let _ = write!(carried, ", {}", plural(self.images, "picture"));
-        }
-        if self.lossless() {
-            return format!("{carried}; nothing was lost.");
-        }
-        let mut losses: Vec<(usize, &str)> =
-            self.dropped.iter().map(|(k, n)| (*n, k.label())).collect();
-        losses.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(b.1)));
-        let named: Vec<String> = losses
+    /// Every loss, largest first.
+    fn losses(&self) -> Vec<(usize, String)> {
+        let mut losses: Vec<(usize, String)> = self
+            .dropped
             .iter()
-            .take(3)
-            .map(|(n, what)| format!("{what} ×{n}"))
+            .map(|(k, n)| (*n, k.label().to_owned()))
             .collect();
-        let more = match losses.len().saturating_sub(3) {
-            0 => String::new(),
-            1 => " and 1 more kind".to_owned(),
-            n => format!(" and {n} more kinds"),
-        };
-        format!("{carried}; not carried: {}{more}.", named.join(", "))
+        losses.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        losses
+    }
+
+    /// One sentence for a shell to keep up until it is dismissed, naming the largest losses —
+    /// `None` when nothing was lost, and a shell then says nothing.
+    #[must_use]
+    pub fn warning(&self, name: &str) -> Option<String> {
+        (!self.lossless()).then(|| grind_ooxml::warning(name, &self.losses()))
+    }
+
+    /// The whole report, one finding a line, for a shell's import report.
+    #[must_use]
+    pub fn log(&self, name: &str) -> String {
+        let mut log = format!(
+            "{name}, imported from Word ({})\n{} paragraphs, {} headings, {} list items, {} \
+             tables, {} pictures, {} notes, {} comments, {} tracked changes, {} styles.\n",
+            self.flavour.label(),
+            self.paragraphs,
+            self.headings,
+            self.list_items,
+            self.tables,
+            self.images,
+            self.notes,
+            self.comments,
+            self.changes,
+            self.styles,
+        );
+        if self.lossless() {
+            log.push_str("\nNothing was lost.\n");
+        } else {
+            log.push_str("\nNot carried:\n");
+            for (n, what) in self.losses() {
+                let _ = writeln!(log, "  {what} ×{n}");
+            }
+        }
+        if !self.must_understand.is_empty() {
+            log.push_str("\nExtensions the document asks for and grind does not read:\n");
+            for namespace in &self.must_understand {
+                let _ = writeln!(log, "  {namespace}");
+            }
+        }
+        log
     }
 }
 
@@ -179,25 +194,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_summary_names_the_largest_losses_first() {
+    fn the_warning_names_the_largest_losses_first() {
         let mut report = Report {
             paragraphs: 40,
             tables: 1,
             ..Report::default()
         };
-        assert_eq!(
-            report.summary(),
-            "Imported from Word: 40 paragraphs, 1 table; nothing was lost."
-        );
+        assert_eq!(report.warning("letter.docx"), None);
+        assert!(report.log("letter.docx").contains("Nothing was lost."));
         report.drop_many(Dropped::Comment, 3);
         report.drop_one(Dropped::Equation);
         report.drop_many(Dropped::TrackedChange, 7);
         report.drop_one(Dropped::Macro);
         assert_eq!(
-            report.summary(),
-            "Imported from Word: 40 paragraphs, 1 table; not carried: tracked change \
-             (accepted) ×7, comment ×3, equation ×1 and 1 more kind."
+            report.warning("letter.docx").as_deref(),
+            Some(
+                "Not everything in letter.docx came across: tracked change (accepted) ×7, \
+                 comment ×3, equation ×1 and 1 more kind."
+            )
         );
+        assert!(report.log("letter.docx").contains("  macro ×1\n"));
     }
 
     #[test]

@@ -390,6 +390,9 @@ pub enum Command {
     /// `BlockView::marks`' bookmarks on the text pane (`:names`' equivalent there, since a
     /// bookmark contributes no characters of its own). Both document types.
     ToggleNames,
+    /// The full report of the import this document came from, in a read-only box — greyed for a
+    /// document that was not imported.
+    ImportReport,
     /// The user guide, read-only, in place of the document.
     UserGuide,
     /// The key list: every accelerator this shell answers, read off [`MENUS`]' own labels.
@@ -558,6 +561,7 @@ impl Command {
         Command::ZoomOut,
         Command::ZoomReset,
         Command::ToggleNames,
+        Command::ImportReport,
         Command::UserGuide,
         Command::Shortcuts,
         Command::About,
@@ -688,6 +692,10 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::Welcome,
                 label: "&Welcome Screen",
+            },
+            Item::Verb {
+                command: Command::ImportReport,
+                label: "Import &Report",
             },
             Item::Separator,
             Item::Verb {
@@ -1750,6 +1758,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::ShowSource
         | Command::CheckDocument
         | Command::ToggleNames
+        | Command::ImportReport
         | Command::UserGuide
         | Command::Shortcuts
         | Command::About

@@ -921,7 +921,7 @@ fn refuse(refusal: Refusal, at: Pos, index: usize, report: &mut Report) {
         report.drop_one(kind);
     }
     *report.refused.entry(refusal).or_default() += 1;
-    report.untranslated.push((index, at));
+    report.untranslated.push((index, at, refusal));
 }
 
 fn store(

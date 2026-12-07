@@ -67,6 +67,11 @@ pub fn bad_formula(message: &str) -> String {
     format!("Not a formula: {message}. Esc leaves the cell as it was.")
 }
 
+/// An import that lost something: the filter's sentence, and where the whole report is.
+pub fn import_warning(warning: &str) -> String {
+    format!("{warning} File ▸ Import Report lists everything.")
+}
+
 /// A CSV that landed. Says **where**, because an import goes to the cursor rather than to the
 /// top-left corner, and somebody who meant the other one needs to see that in one glance.
 pub fn imported(cells: usize, at: &str) -> String {
@@ -389,6 +394,16 @@ mod tests {
             );
             assert!(text.ends_with('.'), "{text}");
         }
+    }
+
+    /// A loss names where the whole report is, since the sentence names only the largest three.
+    #[test]
+    fn an_import_warning_points_at_the_report() {
+        let text = import_warning("Not everything in a.xlsx came across: chart ×1.");
+        assert!(
+            text.ends_with("File ▸ Import Report lists everything."),
+            "{text}"
+        );
     }
 
     #[test]

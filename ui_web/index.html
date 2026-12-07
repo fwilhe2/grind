@@ -80,6 +80,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
       <input id="file-input" type="file" hidden />
     </header>
 
+    <!-- What an import did not carry: stays until closed. -->
+    <div id="import-notice" class="import-notice" role="alert" hidden>
+      <span id="import-notice-text"></span>
+      <button id="import-notice-details" type="button" class="text">Details</button>
+      <button id="import-notice-close" type="button" class="icon" title="Close">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        <span class="sr">Close</span>
+      </button>
+    </div>
+
     <!-- One tool row, two contents: whichever document is open shows its own. -->
     <div id="tools" class="bar tools" hidden>
       <div id="sheet-tools" class="tool-group" hidden>
@@ -301,6 +311,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
       (doc/third-party.md), built by ui_web/src/about.rs the first time it opens.
     -->
     <dialog id="about" class="about"></dialog>
+    <dialog id="import-report" class="about"></dialog>
     <!-- The showing pane's keys (ui_web/src/keys.rs), made each time it opens. -->
     <dialog id="keys" class="about"></dialog>
     <!-- Explain this formula: the active cell's formula unfolded in plain words, read and

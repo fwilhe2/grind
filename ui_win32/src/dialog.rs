@@ -2400,6 +2400,23 @@ pub fn licences(owner: HWND) {
     );
 }
 
+/// File ▸ Import Report: everything the import of this document carried and did not, in a
+/// read-only box that scrolls.
+pub fn import_report(owner: HWND, report: &str) {
+    run(
+        Spec {
+            owner,
+            title: "Import Report",
+            body: Body::Reader {
+                label: "What came across when this document was imported, and what did not:".into(),
+                text: report.replace('\n', "\r\n"),
+            },
+            buttons: vec![(IDCANCEL.0, "Close", Role::Default)],
+        },
+        |_| (),
+    );
+}
+
 /// The three-button close question in Windows' own words: the verbs on the buttons, and **Save**
 /// the default, the safe answer.
 pub fn confirm_close(owner: HWND, name: &str) -> Answer {

@@ -7,7 +7,9 @@
 //! table's size. One function, so every question in the shell looks and behaves alike.
 
 use objc2::{MainThreadMarker, MainThreadOnly};
-use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSPopUpButton, NSTextField};
+use objc2_app_kit::{
+    NSAlert, NSAlertFirstButtonReturn, NSFont, NSPopUpButton, NSTextField, NSTextView,
+};
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
 /// Ask for one line: `title` and `detail` above a field holding `initial`, answered with
@@ -64,6 +66,30 @@ pub fn pick(
     (alert.runModal() == NSAlertFirstButtonReturn)
         .then(|| usize::try_from(popup.indexOfSelectedItem()).ok())
         .flatten()
+}
+
+/// A long read-only text under `title`, scrolling, selectable so it can be copied — the import
+/// report.
+pub fn read(mtm: MainThreadMarker, title: &str, text: &str) {
+    let alert = NSAlert::new(mtm);
+    alert.setMessageText(&NSString::from_str(title));
+    let scroll = NSTextView::scrollableTextView(mtm);
+    scroll.setFrame(NSRect::new(
+        NSPoint::new(0.0, 0.0),
+        NSSize::new(460.0, 320.0),
+    ));
+    scroll.setBorderType(objc2_app_kit::NSBorderType::BezelBorder);
+    if let Some(view) = scroll
+        .documentView()
+        .and_then(|view| view.downcast::<NSTextView>().ok())
+    {
+        view.setString(&NSString::from_str(text));
+        view.setFont(Some(&NSFont::systemFontOfSize(NSFont::systemFontSize())));
+        view.setRichText(false);
+        view.setEditable(false);
+    }
+    alert.setAccessoryView(Some(&scroll));
+    alert.runModal();
 }
 
 /// Say what went wrong, in an alert with nothing to answer but OK.

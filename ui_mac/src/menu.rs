@@ -138,6 +138,8 @@ pub enum Command {
     About,
     /// A delimited file read into the sheet at the active cell — File ▸ Import CSV….
     ImportCsv,
+    /// What the import this document came from carried and did not — File ▸ Import Report.
+    ImportReport,
     /// [`Command::ImportCsv`], having first asked for options in words — `delimiter=semicolon
     /// locale=de-DE text trim` (`csv::Import::amended`) — File ▸ Import CSV with Options….
     ImportCsvWith,
@@ -419,6 +421,7 @@ impl Command {
             Command::ExportCsv,
             Command::ImportCsv,
             Command::ImportCsvWith,
+            Command::ImportReport,
             Command::ImportMarkdown,
             Command::ExportMarkdown,
             Command::ExportPdf,
@@ -548,6 +551,7 @@ impl Command {
             | Command::UserGuide
             | Command::About => true,
             Command::Names
+            | Command::ImportReport
             | Command::ShowSource
             | Command::ShowInspector
             | Command::GoTo
@@ -1141,6 +1145,7 @@ pub static MENUS: &[Menu] = &[
             command("Import Markdown…", None, Command::ImportMarkdown),
             command("Export as Markdown…", None, Command::ExportMarkdown),
             command("Export as PDF…", None, Command::ExportPdf),
+            command("Import Report", None, Command::ImportReport),
             Item::Submenu {
                 title: "Revert To",
                 menu: &REVERT_TO,

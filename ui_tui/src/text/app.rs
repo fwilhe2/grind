@@ -298,6 +298,9 @@ pub struct App {
     help: crate::help::Help,
     /// `:licences` — the third-party list, read-only.
     licences: crate::help::Help,
+    /// `:report` — the import report, read-only, and the report itself for an imported document.
+    report: crate::help::Help,
+    import_report: Option<String>,
     /// The code view and the projection it shows, projected when the pane opens — exact, since the
     /// pane is read-only and any other key closes it.
     code: crate::code::Code,
@@ -372,6 +375,8 @@ impl App {
             dict: crate::pick::Pick::default(),
             help: crate::help::Help::default(),
             licences: crate::help::Help::default(),
+            report: crate::help::Help::default(),
+            import_report: None,
             code: crate::code::Code::default(),
             source: None,
             problems: crate::problems::Problems::default(),
@@ -520,6 +525,14 @@ impl App {
         if self.licences.is_open() {
             let lines = crate::help::licences().lines().count();
             self.licences.on_key(key.code, lines, self.help_height());
+            return;
+        }
+        if self.report.is_open() {
+            let lines = self
+                .import_report
+                .as_deref()
+                .map_or(0, |r| r.lines().count());
+            self.report.on_key(key.code, lines, self.help_height());
             return;
         }
         if self.code.is_open() {
@@ -723,6 +736,7 @@ impl App {
     fn overlay_open(&self) -> bool {
         self.help.is_open()
             || self.licences.is_open()
+            || self.report.is_open()
             || self.code.is_open()
             || self.problems.is_open()
             || self.outline.is_open()
@@ -1071,6 +1085,10 @@ impl App {
             "help" | "h?" => self.help.open(),
             "about" | "version" => self.status = crate::help::about(),
             "licences" | "licenses" => self.licences.open(),
+            "report" => match self.import_report {
+                Some(_) => self.report.open(),
+                None => crate::help::NOT_IMPORTED.clone_into(&mut self.status),
+            },
             "q" => self.cmd_quit(false),
             "welcome" => self.cmd_welcome(false),
             "tape" => self.cmd_tape(false),
@@ -1174,10 +1192,14 @@ impl App {
         }
     }
 
-    /// Start as an imported markdown file: its summary on the status bar, and no path to write to.
+    /// Start as an imported document, with no path to write to: a loss on the status bar, and
+    /// the whole report for `:report`; a clean import says nothing.
     pub fn noticed(mut self, imported: Option<grind_open::Imported>) -> Self {
         if let Some(imported) = imported {
-            self.status = imported.summary;
+            if let Some(warning) = &imported.warning {
+                self.status = crate::help::import_warning(warning);
+            }
+            self.import_report = Some(imported.report);
         }
         self
     }
@@ -2691,6 +2713,15 @@ impl App {
             );
             return;
         }
+        if self.report.is_open() {
+            self.report.draw_titled(
+                frame,
+                area,
+                self.import_report.as_deref().unwrap_or_default(),
+                crate::help::REPORT_TITLE,
+            );
+            return;
+        }
         if self.problems.is_open() {
             let title = self.document_name();
             self.problems.draw(frame, area, &title);
@@ -3221,6 +3252,38 @@ mod tests {
             before[0],
             "closing puts the document back"
         );
+    }
+
+    /// A lossy import warns on the status line and `:report` shows the whole report; any key
+    /// closes it.
+    #[test]
+    fn a_lossy_import_warns_and_report_shows_it_all() {
+        let mut app = app(&["body"]).noticed(Some(grind_open::Imported {
+            kind: grind_core::DocumentKind::Text,
+            name: "/tmp/letter.fodt".into(),
+            odf: Vec::new(),
+            warning: Some("Not everything in letter.docx came across: equation ×1.".into()),
+            report: "letter.docx, imported from Word\n\nNot carried:\n  equation ×1\n".into(),
+        }));
+        assert!(
+            app.status.ends_with(":report lists it all"),
+            "{}",
+            app.status
+        );
+        app.run_command("report");
+        let shown = render(&mut app, 70, 12).join("\n");
+        assert!(shown.contains("import report"), "{shown}");
+        assert!(shown.contains("equation ×1"), "{shown}");
+        press(&mut app, KeyCode::Esc);
+        assert!(render(&mut app, 70, 12).join("\n").contains("body"));
+    }
+
+    /// `:report` on a document that was not imported says so.
+    #[test]
+    fn report_without_an_import_says_so() {
+        let mut app = app(&["body"]);
+        app.run_command("report");
+        assert_eq!(app.status, crate::help::NOT_IMPORTED);
     }
 
     /// `:licences` is the third-party list every window's About shows, scrolled like `:help`.

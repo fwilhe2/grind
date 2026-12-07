@@ -113,7 +113,7 @@ Press **Ctrl+O** to open a document. grind opens:
 - CSV and TSV files, as spreadsheets,
 - Markdown files (`.md`), as text documents.
 
-grind decides what a file is by reading it, not by its name. An Excel workbook, a Word document, a CSV or a Markdown file is converted into a **new, unsaved document**. The original file is never changed, and a message tells you what, if anything, could not be carried over. grind reads these formats but does not write Excel or Word files.
+grind decides what a file is by reading it, not by its name. An Excel workbook, a Word document, a CSV or a Markdown file is converted into a **new, unsaved document**. The original file is never changed. When everything came across, nothing is said; when something could not be carried over, a message names it and stays until you close it, and Import Report in the menu lists everything the conversion carried and left behind. grind reads these formats but does not write Excel or Word files.
 
 **Recent documents.** The windows' open dialog lists the documents you used last under **Recent**; on Windows they are also added to the system's recent documents. The terminal's welcome pane lists the last nine, and the keys `1` to `9` open them. The browser keeps a copy of the last four documents you opened or saved, because a web page cannot reopen a file from your disk; they are on its welcome pane and in the command palette, and **Forget the recent documents** removes them.
 
@@ -537,7 +537,7 @@ Markdown is a plain-text notation for headings, lists and emphasis. A `.md` file
 
 ## **4.8 Word documents**
 
-A Word document (`.docx`) opens as a new, unsaved text document. Headings, lists, tables, pictures, headers, footers and the page come across. A message names anything that does not. Save the result as an ODF document.
+A Word document (`.docx`) opens as a new, unsaved text document. Headings, lists, tables, pictures, headers, footers and the page come across. A message names anything that does not, and Import Report lists all of it. Save the result as an ODF document.
 
 ## **4.9 Moving and deleting paragraphs**
 

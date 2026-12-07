@@ -34,6 +34,7 @@ Visual mode — one notation for emphasis, whichever document it is:
 Saving and leaving, both:
   :w [file]   :q   :q!   :wq or :x       :about  which build this is
   :licences                              the third-party components and their licences
+  :report                                what an imported file carried, and what it did not
   :new [sheet|text]   :open <file>       another document in this terminal, of either kind
   :welcome                               back to the pane that offers a new spreadsheet, a new
                                          text document or a file to open
@@ -60,6 +61,17 @@ pub fn licences() -> &'static str {
 }
 
 pub const LICENCES_TITLE: &str = " third-party licences — j/k scroll ";
+
+pub const REPORT_TITLE: &str = " import report — j/k scroll ";
+
+/// The status line after an import that lost something: the filter's sentence, and where the
+/// whole report is.
+pub fn import_warning(warning: &str) -> String {
+    format!("{warning} :report lists it all")
+}
+
+/// `:report` with nothing imported.
+pub const NOT_IMPORTED: &str = "this document was not imported";
 
 /// A help pane's scroll position, and whether it is showing — presentation state, held by each
 /// half so it can be tested twice in one process.

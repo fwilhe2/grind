@@ -103,8 +103,11 @@ pub struct Report {
     /// Functions a carried formula names that grind does not implement. The cached value is
     /// intact; recalculating would give `#NAME?`.
     pub unknown_functions: BTreeSet<String>,
-    /// Cells whose formula could not be translated at all — the value was kept.
-    pub untranslated: Vec<(usize, Pos)>,
+    /// Cells whose formula could not be translated at all, by sheet index and why — the value
+    /// was kept.
+    pub untranslated: Vec<(usize, Pos, crate::formula::Refusal)>,
+    /// The document's sheet names, by index, so [`Report::log`] can name a cell.
+    pub sheet_names: Vec<String>,
     /// The same losses by **class**. [`Report::untranslated`] says where, this says why: "four
     /// structured references" is something a person can act on. Loop A′ prints it over
     /// LibreOffice's corpus.
@@ -158,23 +161,9 @@ impl Report {
         }
     }
 
-    /// One sentence for a shell's notice bar: what arrived, and the kinds of thing that did not,
-    /// largest first, at most three named — so every shell says the same about an import.
-    #[must_use]
-    pub fn summary(&self) -> String {
-        let plural = |n: usize, one: &str| match n {
-            1 => format!("1 {one}"),
-            n => format!("{n} {one}s"),
-        };
-        let carried = format!(
-            "Imported from Excel: {}, {}",
-            plural(self.sheets, "sheet"),
-            plural(self.cells, "cell")
-        );
-        if self.lossless() {
-            return format!("{carried}; nothing was lost.");
-        }
-        // Every loss, by what a person would call it, counted the way the report counts it.
+    /// Every loss, as a person would name it, counted the way the report counts it, largest
+    /// first.
+    fn losses(&self) -> Vec<(usize, String)> {
         let mut losses: Vec<(usize, String)> = Vec::new();
         losses.extend(self.dropped.iter().map(|(k, n)| (*n, k.label().to_owned())));
         losses.extend(
@@ -208,17 +197,84 @@ impl Report {
             losses.push((self.over_budget, "cell past the size limit".to_owned()));
         }
         losses.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
-        let named: Vec<String> = losses
-            .iter()
-            .take(3)
-            .map(|(n, what)| format!("{what} ×{n}"))
-            .collect();
-        let more = match losses.len().saturating_sub(3) {
-            0 => String::new(),
-            1 => " and 1 more kind".to_owned(),
-            n => format!(" and {n} more kinds"),
-        };
-        format!("{carried}; not carried: {}{more}.", named.join(", "))
+        losses
+    }
+
+    /// One sentence for a shell to keep up until it is dismissed, naming the largest losses —
+    /// `None` when nothing was lost, and a shell then says nothing.
+    #[must_use]
+    pub fn warning(&self, name: &str) -> Option<String> {
+        (!self.lossless()).then(|| grind_ooxml::warning(name, &self.losses()))
+    }
+
+    /// The whole report, one finding a line, for a shell's import report: what came across,
+    /// then every loss, every cell whose formula became its value, every name and rename.
+    #[must_use]
+    pub fn log(&self, name: &str) -> String {
+        use std::fmt::Write as _;
+        let mut log = format!(
+            "{name}, imported from Excel ({})\n{} sheets, {} cells, {} formulas, {} defined \
+             names, {} conditional-format rules; {} cells with a number format, {} with a \
+             style.\n",
+            self.flavour.label(),
+            self.sheets,
+            self.cells,
+            self.formulas,
+            self.names,
+            self.rules,
+            self.formatted,
+            self.styled,
+        );
+        if self.lossless() {
+            log.push_str("\nNothing was lost.\n");
+        } else {
+            log.push_str("\nNot carried:\n");
+            for (n, what) in self.losses() {
+                let _ = writeln!(log, "  {what} ×{n}");
+            }
+        }
+        if !self.untranslated.is_empty() {
+            log.push_str("\nFormulas kept as their saved values:\n");
+            for (sheet, at, why) in &self.untranslated {
+                let cell =
+                    grind_sheet::a1::format(self.sheet_names.get(*sheet).map(String::as_str), *at);
+                let _ = writeln!(log, "  {cell}: {}", why.label());
+            }
+        }
+        if !self.names_lost.is_empty() {
+            log.push_str("\nDefined names not carried:\n");
+            for (lost, why) in &self.names_lost {
+                let _ = writeln!(log, "  {lost}: {}", why.label());
+            }
+        }
+        if !self.renamed.is_empty() {
+            log.push_str("\nSheets renamed, every reference following:\n");
+            for (from, to) in &self.renamed {
+                let _ = writeln!(log, "  “{from}” is now “{to}”");
+            }
+        }
+        if !self.unknown_functions.is_empty() {
+            log.push_str(
+                "\nFunctions grind does not calculate — the formulas came across and show their \
+                 saved values:\n",
+            );
+            let _ = writeln!(
+                log,
+                "  {}",
+                self.unknown_functions
+                    .iter()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        }
+        if !self.must_understand.is_empty() {
+            log.push_str("\nExtensions the workbook asks for and grind does not read:\n");
+            for namespace in &self.must_understand {
+                let _ = writeln!(log, "  {namespace}");
+            }
+        }
+        log
     }
 
     /// Did the conversion lose anything? `--strict` is this question. An untranslated formula
@@ -242,25 +298,41 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_summary_names_the_largest_losses_first() {
+    fn the_warning_names_the_largest_losses_first() {
         let mut report = Report {
             sheets: 2,
             cells: 120,
             ..Report::default()
         };
-        assert_eq!(
-            report.summary(),
-            "Imported from Excel: 2 sheets, 120 cells; nothing was lost."
-        );
+        assert_eq!(report.warning("book.xlsx"), None);
+        assert!(report.log("book.xlsx").contains("Nothing was lost."));
         report.drop_many(Dropped::MergedCells, 7);
         report.drop_one(Dropped::Chart);
         report.lose(crate::styles::Appearance::Underline);
         report.lose(crate::styles::Appearance::Underline);
         report.renamed.push(("A/B".into(), "A_B".into()));
         assert_eq!(
-            report.summary(),
-            "Imported from Excel: 2 sheets, 120 cells; not carried: merged range ×7, \
-             double underline (drawn single) ×2, chart ×1 and 1 more kind."
+            report.warning("book.xlsx").as_deref(),
+            Some(
+                "Not everything in book.xlsx came across: merged range ×7, double underline \
+                 (drawn single) ×2, chart ×1 and 1 more kind."
+            )
+        );
+    }
+
+    /// The log names every cell whose formula became its value, sheet and all.
+    #[test]
+    fn the_log_names_each_formula_kept_as_its_value() {
+        let mut report = Report {
+            sheet_names: vec!["Sales".into()],
+            ..Report::default()
+        };
+        let why = crate::formula::Refusal::Syntax;
+        report.untranslated.push((0, Pos::new(3, 1), why));
+        let log = report.log("book.xlsx");
+        assert!(
+            log.contains(&format!("  Sales.B4: {}\n", why.label())),
+            "{log}"
         );
     }
 

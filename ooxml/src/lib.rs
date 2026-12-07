@@ -17,6 +17,26 @@ pub mod xml;
 
 pub use names::Flavour;
 
+/// The sentence both filters warn with: `losses` (count, what), largest first, at most three
+/// named. A file name, since the warning outlives the moment the file was opened.
+#[must_use]
+pub fn warning(name: &str, losses: &[(usize, String)]) -> String {
+    let named: Vec<String> = losses
+        .iter()
+        .take(3)
+        .map(|(n, what)| format!("{what} ×{n}"))
+        .collect();
+    let more = match losses.len().saturating_sub(3) {
+        0 => String::new(),
+        1 => " and 1 more kind".to_owned(),
+        n => format!(" and {n} more kinds"),
+    };
+    format!(
+        "Not everything in {name} came across: {}{more}.",
+        named.join(", ")
+    )
+}
+
 pub type Result<T> = std::result::Result<T, Error>;
 
 /// A *file* that cannot be read at all — the one error type of both filters. Anything short of

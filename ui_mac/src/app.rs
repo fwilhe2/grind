@@ -219,6 +219,20 @@ impl Delegate {
                 about(self.mtm());
                 return;
             }
+            Command::ImportReport => {
+                match self
+                    .front_document()
+                    .and_then(|document| document.import_report())
+                {
+                    Some(report) => prompt::read(self.mtm(), "Import Report", &report),
+                    None => alert(
+                        self.mtm(),
+                        "No import report",
+                        "This document was not imported.",
+                    ),
+                }
+                return;
+            }
             Command::Zoom(step) => {
                 if let Some(document) = self.front_document() {
                     document.zoom(step);
