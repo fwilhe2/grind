@@ -61,6 +61,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- On Windows the yellow notice bar — after inserting a chart, say — has a close button, and Esc
+  closes it too; it no longer stays up until the next edit.
+
 ## 0.5.1 — 2026-12-06
 
 ### Fixes

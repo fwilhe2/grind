@@ -1241,16 +1241,29 @@ mod windows_impl {
                 bottom - radius,
                 theme.banner_edge,
             );
+            let close = crate::sheet::geom::dismiss_in(card).edges();
             draw_text(
                 dc,
                 notice,
                 left + stripe,
                 top,
-                right,
+                close.0,
                 bottom,
                 Align::Left,
                 theme.banner_text,
                 crate::sheet::geom::scale(BAND_PAD, g.dpi),
+            );
+            gdi::cross(
+                dc,
+                RECT {
+                    left: close.0,
+                    top: close.1,
+                    right: close.2,
+                    bottom: close.3,
+                },
+                crate::sheet::geom::scale(super::CLOSE_GLYPH, g.dpi).round() as i32,
+                theme.banner_text,
+                crate::sheet::geom::scale(1.0, g.dpi).round() as i32,
             );
         }
 
@@ -1833,6 +1846,8 @@ pub const STRIP_H: f64 = 44.0;
 /// room to breathe — a banner that needs two lines is a banner saying too much — plus the margin
 /// that makes it an inset card rather than a stripe across the window.
 pub const BANNER_H: f64 = 36.0;
+/// The notice bar's close cross at 100%, across.
+pub const CLOSE_GLYPH: f64 = 8.0;
 /// The assist band's height at 100%, when a formula is being typed. One line, like the notice
 /// bar, and for the same reason; a shade shorter, because a hint is quieter than a state.
 pub const HINT_H: f64 = 34.0;

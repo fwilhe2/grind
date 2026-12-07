@@ -2901,6 +2901,18 @@ fn key_down(hwnd: HWND, vk: u32) -> bool {
     if !mode.is_editing() && chart_key(hwnd, vk) {
         return true;
     }
+    // Escape with nothing else to let go of closes the notice bar.
+    if !mode.is_editing()
+        && keymap::key_for(vk) == keymap::Key::Escape
+        && with_sheet(hwnd, |state| {
+            let had = state.banner.is_some();
+            state.say(None);
+            had
+        }) == Some(true)
+    {
+        refresh(hwnd);
+        return true;
+    }
     on_key(hwnd, mode, vk)
 }
 
@@ -3418,10 +3430,25 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
         text_button_down(hwnd, lparam);
         return;
     }
+    let (x, y) = point(lparam);
+    // The notice bar's close button, before an open edit commits: closing a notice about a
+    // formula is not a reason to store it.
+    let closed = with_sheet(hwnd, |state| {
+        let on = state.geom.banner_h > 0.0
+            && crate::sheet::geom::dismiss_in(state.geom.card_in(state.geom.banner_rect()))
+                .contains(x, y);
+        if on {
+            state.say(None);
+        }
+        on
+    });
+    if closed == Some(true) {
+        refresh(hwnd);
+        return;
+    }
     // Clicking elsewhere commits an edit in progress — **before** the selection moves, or the cell
     // being typed into would be the one just clicked.
     commit_edit(hwnd, None);
-    let (x, y) = point(lparam);
     // The command bar: **pressed here, done on release**.
     let target = with_sheet(hwnd, |state| bar_hit(state, x, y)).flatten();
     if let Some(target) = target {
@@ -8025,6 +8052,16 @@ fn text_key(hwnd: HWND, vk: u32) -> bool {
         text_go_to(hwnd);
         return true;
     }
+    if key == keymap::Key::Escape
+        && with_text(hwnd, |text| {
+            let had = text.banner.is_some();
+            text.say(None);
+            had
+        }) == Some(true)
+    {
+        refresh(hwnd);
+        return true;
+    }
     let Some(action) = text::keymap::action_for(key, mods) else {
         return false;
     };
@@ -8131,6 +8168,20 @@ fn text_drop_selection(text: &mut Text) -> bool {
 /// dragging extends.
 fn text_button_down(hwnd: HWND, lparam: LPARAM) {
     let (x, y) = point(lparam);
+    let closed = with_text(hwnd, |text| {
+        let page = text.page;
+        let on = page.banner_h > 0.0
+            && crate::sheet::geom::dismiss_in(crate::sheet::geom::card_in(page.banner(), page.dpi))
+                .contains(x, y);
+        if on {
+            text.say(None);
+        }
+        on
+    });
+    if closed == Some(true) {
+        refresh(hwnd);
+        return;
+    }
     // The status bar's spelling language: Spelling Language…'s own chooser.
     if with_text(hwnd, |text| text.page.status_picker().contains(x, y)) == Some(true) {
         text_spelling_language(hwnd);

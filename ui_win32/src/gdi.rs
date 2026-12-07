@@ -695,6 +695,49 @@ pub fn check_mark(dc: HDC, rect: RECT, colour: Rgb, width: i32) {
     }
 }
 
+/// A cross — two strokes — centred in `rect`, `size` pixels across: the close button's glyph,
+/// drawn for the reason [`triangle_down`] gives.
+pub fn cross(dc: HDC, rect: RECT, size: i32, colour: Rgb, width: i32) {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::Graphics::Gdi::Polyline;
+    let (cx, cy) = (
+        i32::midpoint(rect.left, rect.right),
+        i32::midpoint(rect.top, rect.bottom),
+    );
+    let half = size / 2;
+    let pen = Pen::solid(colour, width.max(1));
+    let _pen = Selected::pen(dc, &pen);
+    // SAFETY: the DC is the caller's; the pen is selected for this scope.
+    unsafe {
+        let _ = Polyline(
+            dc,
+            &[
+                POINT {
+                    x: cx - half,
+                    y: cy - half,
+                },
+                POINT {
+                    x: cx + half + 1,
+                    y: cy + half + 1,
+                },
+            ],
+        );
+        let _ = Polyline(
+            dc,
+            &[
+                POINT {
+                    x: cx - half,
+                    y: cy + half,
+                },
+                POINT {
+                    x: cx + half + 1,
+                    y: cy - half - 1,
+                },
+            ],
+        );
+    }
+}
+
 /// Whether GDI has a font family by this name.
 fn has_face(name: &str) -> bool {
     use windows::Win32::Foundation::LPARAM;

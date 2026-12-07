@@ -229,16 +229,29 @@ mod windows_impl {
                 bottom - radius,
                 theme.banner_edge,
             );
+            let close = crate::sheet::geom::dismiss_in(card).edges();
             draw_text(
                 dc,
                 notice,
                 left + stripe,
                 top,
-                right,
+                close.0,
                 bottom,
                 Align::Left,
                 theme.banner_text,
                 scale(crate::theme::space::GROUP, page.dpi),
+            );
+            gdi::cross(
+                dc,
+                RECT {
+                    left: close.0,
+                    top: close.1,
+                    right: close.2,
+                    bottom: close.3,
+                },
+                scale(crate::sheet::draw::CLOSE_GLYPH, page.dpi).round() as i32,
+                theme.banner_text,
+                scale(1.0, page.dpi).round() as i32,
             );
         }
         let _chrome = Selected::font(dc, &chrome);

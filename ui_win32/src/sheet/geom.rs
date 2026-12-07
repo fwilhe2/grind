@@ -587,6 +587,18 @@ pub fn card_in(band: Rect, dpi: u32) -> Rect {
     }
 }
 
+/// The close button at the right end of a notice card: a square as tall as the card, so the
+/// notice bar can always be dismissed.
+pub fn dismiss_in(card: Rect) -> Rect {
+    let side = card.h.min(card.w);
+    Rect {
+        x: card.x + card.w - side,
+        y: card.y,
+        w: side,
+        h: side,
+    }
+}
+
 /// One axis' scroll step: `delta` visible tracks from `from`, clamped to `[0, max]`.
 fn step(sizes: &Sizes, from: u32, delta: i64, max: u32) -> u32 {
     let mut at = from;
@@ -1030,5 +1042,19 @@ mod tests {
         let laid = g.bar(&[]);
         assert!(laid.more.unwrap().x + laid.more.unwrap().w <= toggle.x);
         assert!(toggle.x + toggle.w <= g.width);
+    }
+
+    /// The close button sits inside the card, flush with its right end, and is square.
+    #[test]
+    fn the_close_button_is_the_cards_right_end() {
+        let card = Rect {
+            x: 8.0,
+            y: 4.0,
+            w: 400.0,
+            h: 24.0,
+        };
+        let close = dismiss_in(card);
+        assert_eq!(close.x + close.w, card.x + card.w);
+        assert_eq!((close.y, close.w, close.h), (card.y, 24.0, 24.0));
     }
 }
