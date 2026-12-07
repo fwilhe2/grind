@@ -31,6 +31,21 @@ pub enum Action {
     SetMeta { meta: grind_core::odf::MetaChanges },
 }
 
+impl Action {
+    /// The blocks this inverse says were just written: where an undo or a redo landed, read off
+    /// the entry it pushed. A block that was removed has nowhere left to show.
+    pub(crate) fn landed(&self) -> Option<std::ops::Range<usize>> {
+        match self {
+            Self::SetBlock { index, .. } | Self::RemoveBlock { index } => Some(*index..*index + 1),
+            Self::InsertBlock { .. } | Self::SetPage { .. } | Self::SetMeta { .. } => None,
+            Self::Batch(parts) => parts
+                .iter()
+                .filter_map(Self::landed)
+                .reduce(|a, b| a.start.min(b.start)..a.end.max(b.end)),
+        }
+    }
+}
+
 impl Document {
     /// Apply an action, returning its inverse, or `None` when it does not apply (an index past the
     /// end, from replaying an inverse against another document). `App::undo` reports that as

@@ -23,8 +23,13 @@ pub const WASH: f64 = 0.22;
 pub enum Op {
     /// A filled rectangle — a ground, a fill the document chose, a rule, a caret.
     Fill { rect: Rect, color: Rgb },
-    /// A translucent tint over what is already down, at [`WASH`] — the selection.
-    Wash { rect: Rect, color: Rgb },
+    /// A translucent tint over what is already down, at [`WASH`] times `strength` — the
+    /// selection at 1, and what an undo just changed as it fades.
+    Wash {
+        rect: Rect,
+        color: Rgb,
+        strength: f64,
+    },
     /// One line of a **cell's** text whose box starts at `(x, top)`, set in `style` as the grid
     /// sets it, drawn only inside `clip`. The renderer finds the baseline from the font it
     /// resolves `style` to — the same resolution `metrics::CoreText` measured with.
@@ -103,9 +108,14 @@ impl Op {
                 rect: rect.offset(dx, dy),
                 color,
             },
-            Op::Wash { rect, color } => Op::Wash {
+            Op::Wash {
+                rect,
+                color,
+                strength,
+            } => Op::Wash {
                 rect: rect.offset(dx, dy),
                 color,
+                strength,
             },
             Op::Text {
                 x,
@@ -191,9 +201,17 @@ impl Op {
                 let rect = rect.offset(dx, dy).intersection(clip);
                 (!rect.is_empty()).then_some(Op::Fill { rect, color })
             }
-            Op::Wash { rect, color } => {
+            Op::Wash {
+                rect,
+                color,
+                strength,
+            } => {
                 let rect = rect.offset(dx, dy).intersection(clip);
-                (!rect.is_empty()).then_some(Op::Wash { rect, color })
+                (!rect.is_empty()).then_some(Op::Wash {
+                    rect,
+                    color,
+                    strength,
+                })
             }
             Op::Text {
                 x,

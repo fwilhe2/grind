@@ -15,7 +15,7 @@ being built; *Status* says what landed.
 
 | # | Item | What it means | Status |
 |---|---|---|---|
-| 1 | **Undo shows what it did** | After an undo or a redo the cells or paragraphs it touched light up briefly and fade, so a large undo is seen rather than trusted. The core names the place (`Action::footprint`); a shell only times the fade. | |
+| 1 | **Undo shows what it did** | After an undo or a redo the cells or paragraphs it touched light up briefly and fade, so a large undo is seen rather than trusted. The core names the place (`Action::footprint`); a shell only times the fade. | Built in every window; the terminal marks until the next key. |
 | 2 | **Undo says what it will undo** | *Undo Typing in B4*, *Undo Formatting of A1:C3*, *Redo Insert Rows 4–6*, read off the history entry itself: no edit has to remember a label. | |
 | 3 | **An undo button on a destructive edit** | Deleting rows or columns, sorting, Normalize Number Locale and Fit say what they did in a passing message that carries *Undo*. | |
 | 4 | **The selection summary is a button** | A click on *Sum 1,234* copies the number; its menu inserts the formula below the selection. | |

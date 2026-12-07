@@ -155,6 +155,8 @@ pub struct Ui {
     // the core neither knows nor keeps it.
     sheet: Cell<usize>,
     selection: Cell<Selection>,
+    /// What the last undo or redo changed, and when by `Date.now()` ([`Ui::step_back`]).
+    touched: Cell<Option<(grind_sheet::Footprint, f64)>>,
     /// The range *Copy formatting* took, whose look *Paste formatting* lays on the selection.
     format_source: Cell<Option<(usize, Pos, Pos)>>,
     /// The reference being pointed at while a formula is typed (point mode): where its text is in
@@ -222,6 +224,7 @@ impl Ui {
             changes,
             grown: RefCell::new(None),
             sheet: Cell::new(0),
+            touched: Cell::new(None),
             format_source: Cell::new(None),
             selection: Cell::new(Selection::default()),
             pointing: RefCell::new(None),
@@ -628,6 +631,12 @@ impl Ui {
                     if !css.is_empty() {
                         cell.set_attribute("style", &css)?;
                     }
+                }
+                // A cell is made anew each paint, so its fade starts as far in as time has run.
+                if let Some(ago) = self.flash_ago(sheet, pos) {
+                    cell.class_list().add_1("touched")?;
+                    let css = cell.get_attribute("style").unwrap_or_default();
+                    cell.set_attribute("style", &format!("{css};animation-delay:-{ago}ms"))?;
                 }
                 // The worst finding's severity colours the corner; every message is the tooltip.
                 if let Some(worst) = viewport.findings(row, col).first() {
@@ -2996,6 +3005,44 @@ impl Ui {
             page,
             (&rows, &cols),
         ));
+    }
+
+    /// Undo, or with `back` false redo, and light up what came back; `false` if there was
+    /// nothing to step to.
+    pub fn step_back(&self, back: bool) -> bool {
+        let stepped = if back {
+            self.app.undo()
+        } else {
+            self.app.redo()
+        };
+        let touched = self.app.touched().filter(|_| stepped);
+        self.touched.set(touched.map(|t| (t, js_sys::Date::now())));
+        if let Some(print) = touched.filter(|t| t.sheet == self.sheet.get()) {
+            if let Some(at) = print.reveal(self.selection.get().active) {
+                self.scroll.set(self.past_frozen(layout::follow(
+                    self.scrolled(),
+                    at,
+                    self.visible(),
+                )));
+            }
+            // A paint after it ends drops the class.
+            crate::refresh_after(grind_core::color::FLASH_MS);
+        }
+        stepped
+    }
+
+    /// How long ago, in whole milliseconds, `pos` was lit by an undo — `None` if it was not, or
+    /// the light is over.
+    fn flash_ago(&self, sheet: usize, pos: Pos) -> Option<u64> {
+        let (print, when) = self.touched.get()?;
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a clock difference"
+        )]
+        let ago = (js_sys::Date::now() - when).max(0.0) as u64;
+        (print.contains(sheet, pos.row, pos.col) && grind_core::color::flash(ago).is_some())
+            .then_some(ago)
     }
 
     fn set_selection(&self, selection: Selection) {

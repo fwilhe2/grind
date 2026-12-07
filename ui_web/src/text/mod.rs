@@ -83,6 +83,8 @@ pub struct Ui {
     /// The caret, the selection, the goal column and the style pending for the next character,
     /// and every edit at them.
     editor: RefCell<Editor>,
+    /// The blocks the last undo or redo wrote, and when by `Date.now()` ([`Ui::step_back`]).
+    touched: RefCell<Option<(std::ops::Range<usize>, f64)>>,
     /// Whether the pointer is down and dragging out a selection.
     dragging: Cell<bool>,
     /// Whether the last press was a finger, so the keyboard goes to [`Dom::typing`].
@@ -118,6 +120,7 @@ impl Ui {
             changes,
             paged: RefCell::new(None),
             editor: RefCell::default(),
+            touched: RefCell::default(),
             dragging: Cell::new(false),
             touch: Cell::new(false),
             names: Cell::new(false),
@@ -273,6 +276,22 @@ impl Ui {
             }
         }
         let at = |block: usize, offset: usize| Caret { block, offset };
+        // The marks are made anew each paint, so a fade starts as far in as time has run.
+        if let Some((blocks, when)) = self.touched.borrow().clone() {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "a clock difference"
+            )]
+            let ago = (js_sys::Date::now() - when).max(0.0) as u64;
+            if grind_core::color::flash(ago).is_some() {
+                for band in paged.bands(at(blocks.start, 0), at(blocks.end, 0), top, bottom) {
+                    let band = mark("band touched", band)?;
+                    let css = band.get_attribute("style").unwrap_or_default();
+                    band.set_attribute("style", &format!("{css};animation-delay:-{ago}ms"))?;
+                }
+            }
+        }
         if let Some(blocks) = paged.blocks(top, bottom) {
             for wrong in self.app.misspellings(blocks.clone()) {
                 if selection.is_none() && wrong.being_typed(caret) {
@@ -1529,6 +1548,18 @@ impl Ui {
     /// headless run would make throw. The caret's place is its client rectangle less the pane's
     /// plus the pane's scroll — not `offsetTop`, which counts from the nearest positioned
     /// ancestor, a `.block`.
+    /// Undo, or with `back` false redo, and light up what came back; `false` if there was
+    /// nothing to step to.
+    pub fn step_back(&self, back: bool) -> bool {
+        let stepped = self.editor.borrow_mut().history(&self.app, back);
+        let touched = self.app.touched().filter(|_| stepped);
+        if touched.is_some() {
+            crate::refresh_after(grind_core::color::FLASH_MS);
+        }
+        *self.touched.borrow_mut() = touched.map(|blocks| (blocks, js_sys::Date::now()));
+        stepped
+    }
+
     fn follow_caret(&self) {
         let Some(caret) = self
             .dom

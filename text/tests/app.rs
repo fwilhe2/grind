@@ -1676,3 +1676,24 @@ fn properties_set_in_the_window_are_saved_and_undo() {
     assert!(app.redo());
     assert_eq!(app.meta().author(), Some("Ada"));
 }
+
+/// An undo or a redo names the blocks it wrote, so a shell can light them up; a removed block has
+/// nothing left to show, and any other edit clears it.
+#[test]
+fn undo_and_redo_say_where_they_landed() {
+    let app = app(&["one", "two", "three"]);
+    app.set_text(1, "TWO").unwrap();
+    assert_eq!(app.touched(), None, "an edit is not an undo");
+
+    assert!(app.undo());
+    assert_eq!(app.touched(), Some(1..2));
+    assert!(app.redo());
+    assert_eq!(app.touched(), Some(1..2));
+
+    app.insert(3, BlockKind::Paragraph, "four").unwrap();
+    assert_eq!(app.touched(), None);
+    assert!(app.undo());
+    assert_eq!(app.touched(), None, "the undone paragraph is gone");
+    assert!(app.redo());
+    assert_eq!(app.touched(), Some(3..4));
+}

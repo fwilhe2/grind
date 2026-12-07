@@ -189,6 +189,153 @@ pub enum Action {
     Batch(Vec<Action>),
 }
 
+/// The cells an action changes, as one rectangle on one sheet — what a shell lights up after an
+/// undo. `end` is inclusive; a whole row or column runs to the sheet's last column or row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Footprint {
+    pub sheet: usize,
+    pub start: Pos,
+    pub end: Pos,
+}
+
+impl Footprint {
+    fn cell(sheet: usize, pos: Pos) -> Self {
+        Self {
+            sheet,
+            start: pos,
+            end: pos,
+        }
+    }
+
+    fn spanned(sheet: usize, anchor: Pos, span: Option<crate::model::Span>) -> Self {
+        let span = span.unwrap_or(crate::model::Span { cols: 1, rows: 1 });
+        Self {
+            sheet,
+            start: anchor,
+            end: Pos::new(
+                anchor.row + span.rows.max(1) - 1,
+                anchor.col + span.cols.max(1) - 1,
+            ),
+        }
+    }
+
+    fn rows(sheet: usize, at: u32, count: u32) -> Self {
+        Self {
+            sheet,
+            start: Pos::new(at, 0),
+            end: Pos::new(at + count.max(1) - 1, crate::MAX_COLS - 1),
+        }
+    }
+
+    fn cols(sheet: usize, at: u32, count: u32) -> Self {
+        Self {
+            sheet,
+            start: Pos::new(0, at),
+            end: Pos::new(crate::MAX_ROWS - 1, at + count.max(1) - 1),
+        }
+    }
+
+    fn union(self, other: Self) -> Self {
+        Self {
+            sheet: self.sheet,
+            start: Pos::new(
+                self.start.row.min(other.start.row),
+                self.start.col.min(other.start.col),
+            ),
+            end: Pos::new(
+                self.end.row.max(other.end.row),
+                self.end.col.max(other.end.col),
+            ),
+        }
+    }
+
+    /// The cell to scroll to so this is seen, from a cursor at `active` on its sheet: none when
+    /// the cursor is inside already, else the top-left corner — except that whole rows keep the
+    /// cursor's column and whole columns its row.
+    #[must_use]
+    pub fn reveal(&self, active: Pos) -> Option<Pos> {
+        if self.contains(self.sheet, active.row, active.col) {
+            return None;
+        }
+        let all_rows = self.start.row == 0 && self.end.row >= crate::MAX_ROWS - 1;
+        let all_cols = self.start.col == 0 && self.end.col >= crate::MAX_COLS - 1;
+        Some(Pos::new(
+            if all_rows { active.row } else { self.start.row },
+            if all_cols { active.col } else { self.start.col },
+        ))
+    }
+
+    /// Whether `(row, col)` is inside, on `sheet`.
+    #[must_use]
+    pub fn contains(&self, sheet: usize, row: u32, col: u32) -> bool {
+        self.sheet == sheet
+            && (self.start.row..=self.end.row).contains(&row)
+            && (self.start.col..=self.end.col).contains(&col)
+    }
+}
+
+impl Action {
+    /// Where this action lands, or `None` for one with no place in a grid — a name, the locale,
+    /// a whole sheet, a chart. A batch is the rectangle round its parts on its first one's sheet.
+    pub(crate) fn footprint(&self) -> Option<Footprint> {
+        match self {
+            Self::SetCell { sheet, pos, .. }
+            | Self::SetFormula { sheet, pos, .. }
+            | Self::SetFormat { sheet, pos, .. }
+            | Self::SetKind { sheet, pos, .. }
+            | Self::SetStyle { sheet, pos, .. }
+            | Self::SetCheckbox { sheet, pos, .. } => Some(Footprint::cell(*sheet, *pos)),
+            Self::SetMerge {
+                sheet,
+                anchor,
+                span,
+            }
+            | Self::SetMatrix {
+                sheet,
+                anchor,
+                span,
+            } => Some(Footprint::spanned(*sheet, *anchor, *span)),
+            Self::SetColWidth { sheet, col, .. } | Self::SetColHidden { sheet, col, .. } => {
+                Some(Footprint::cols(*sheet, *col, 1))
+            }
+            Self::SetRowHeight { sheet, row, .. } | Self::SetRowHidden { sheet, row, .. } => {
+                Some(Footprint::rows(*sheet, *row, 1))
+            }
+            Self::InsertRows {
+                sheet, at, count, ..
+            }
+            | Self::RemoveRows { sheet, at, count } => Some(Footprint::rows(*sheet, *at, *count)),
+            Self::InsertCols {
+                sheet, at, count, ..
+            }
+            | Self::RemoveCols { sheet, at, count } => Some(Footprint::cols(*sheet, *at, *count)),
+            Self::Batch(parts) => {
+                let mut prints = parts.iter().filter_map(Self::footprint);
+                let first = prints.next()?;
+                Some(
+                    prints
+                        .filter(|p| p.sheet == first.sheet)
+                        .fold(first, Footprint::union),
+                )
+            }
+            Self::SetFilter { .. }
+            | Self::SetRules { .. }
+            | Self::SetName { .. }
+            | Self::SetLocale { .. }
+            | Self::SetMeta { .. }
+            | Self::InsertSheet { .. }
+            | Self::RemoveSheet { .. }
+            | Self::SetSheetHidden { .. }
+            | Self::SetFrozen { .. }
+            | Self::RenameSheet { .. }
+            | Self::InsertChart { .. }
+            | Self::RemoveChart { .. }
+            | Self::ReshapeChart { .. }
+            | Self::ReplaceChart { .. } => None,
+        }
+    }
+}
+
 impl Document {
     /// Apply `action`, returning the action that undoes it, or `None` if it names a sheet that
     /// does not exist.
@@ -911,6 +1058,37 @@ mod tests {
             doc.sheet(0).unwrap().get(Pos::new(0, 0)),
             CellValue::Empty,
             "the first action must not have landed"
+        );
+    }
+
+    /// Undoing a row insertion scrolls to the rows, not back to column A.
+    #[test]
+    fn a_footprint_is_revealed_without_losing_the_other_axis() {
+        let rows = Action::RemoveRows {
+            sheet: 0,
+            at: 40,
+            count: 2,
+        }
+        .footprint()
+        .unwrap();
+        assert_eq!(rows.reveal(Pos::new(3, 30)), Some(Pos::new(40, 30)));
+        let cols = Action::RemoveCols {
+            sheet: 0,
+            at: 7,
+            count: 1,
+        }
+        .footprint()
+        .unwrap();
+        assert_eq!(cols.reveal(Pos::new(90, 2)), Some(Pos::new(90, 7)));
+        let batch = Action::Batch(vec![set(5, 1.0), set(2, 1.0)])
+            .footprint()
+            .unwrap();
+        assert_eq!((batch.start, batch.end), (Pos::new(2, 0), Pos::new(5, 0)));
+        assert_eq!(batch.reveal(Pos::new(50, 50)), Some(Pos::new(2, 0)));
+        assert_eq!(
+            batch.reveal(Pos::new(4, 0)),
+            None,
+            "the cursor is in it already"
         );
     }
 }

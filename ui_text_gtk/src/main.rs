@@ -984,6 +984,18 @@ impl Ui {
         self.toasts.add_toast(adw::Toast::new(text));
     }
 
+    /// Undo, or with `back` false redo, and light up what came back.
+    fn step_back(&self, back: bool) {
+        let stepped = if back {
+            self.app.undo()
+        } else {
+            self.app.redo()
+        };
+        if let Some(blocks) = self.app.touched().filter(|_| stepped) {
+            self.doc.flash(blocks);
+        }
+    }
+
     /// An imported document's report kept for *Import Report*, and a loss as a toast that stays
     /// until it is dismissed; a clean import says nothing.
     fn adopt_import(&self, imported: Imported) {
@@ -1889,11 +1901,9 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
             let told = ui.clone();
             page_setup::present(&ui.window, &ui.app, move |message| told.toast(&message));
         }),
-        ("undo", &["<Control>z"][..], |ui| {
-            ui.app.undo();
-        }),
+        ("undo", &["<Control>z"][..], |ui| ui.step_back(true)),
         ("redo", &["<Control><Shift>z", "<Control>y"][..], |ui| {
-            ui.app.redo();
+            ui.step_back(false);
         }),
         ("goto", &["<Control>g"][..], |ui| ui.goto.popup()),
         ("find", &["<Control>f"][..], |ui| ui.find.open()),

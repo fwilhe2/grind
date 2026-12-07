@@ -98,6 +98,6 @@ fn named(widget: &gtk::Widget, name: &str) -> Option<gdk::RGBA> {
     widget.style_context().lookup_color(name)
 }
 
-fn with_alpha(color: gdk::RGBA, alpha: f32) -> gdk::RGBA {
+pub fn with_alpha(color: gdk::RGBA, alpha: f32) -> gdk::RGBA {
     gdk::RGBA::new(color.red(), color.green(), color.blue(), alpha)
 }

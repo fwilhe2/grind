@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- After an undo or a redo, the cells or paragraphs it changed light up for a moment and fade, and
+  a spreadsheet scrolls to them when they are out of sight; the terminal marks them until the
+  next key.
 - Every window shows a document's properties — its title, subject, keywords, author and dates —
   under Document Properties, and edits the title, subject, description, keywords and author
   there, as one undo step written by the next save (`:properties` and `:meta title …` in the

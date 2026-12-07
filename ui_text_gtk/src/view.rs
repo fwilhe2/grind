@@ -18,6 +18,7 @@
 //! work; the key table (`grind_text::caret::intent_for`) never sees a printable character.
 
 use std::cell::{Cell, RefCell};
+use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -33,6 +34,10 @@ glib::wrapper! {
     pub struct Doc(ObjectSubclass<imp::Doc>)
         @extends gtk::Widget,
         @implements gtk::Scrollable, gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+}
+
+fn millis(elapsed: std::time::Duration) -> u64 {
+    u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
 }
 
 impl Doc {
@@ -264,6 +269,35 @@ impl Doc {
 
     /// Mark every occurrence of `needle`, ignoring case, as the find bar finds them — or, with
     /// `None`, none. Kept up to date as the document changes.
+    /// Light up the blocks an undo or a redo just wrote, fading out over
+    /// [`grind_core::color::FLASH_MS`], and scroll the first into view.
+    pub fn flash(&self, blocks: Range<usize>) {
+        let imp = self.imp();
+        imp.reveal(Caret {
+            block: blocks.start,
+            offset: 0,
+        });
+        let ticking = imp
+            .flash
+            .replace(Some((blocks, std::time::Instant::now())))
+            .is_some();
+        if !ticking {
+            self.add_tick_callback(|doc, _| {
+                doc.queue_draw();
+                let imp = doc.imp();
+                let alive = imp.flash.borrow().as_ref().is_some_and(|(_, when)| {
+                    grind_core::color::flash(millis(when.elapsed())).is_some()
+                });
+                if alive {
+                    glib::ControlFlow::Continue
+                } else {
+                    imp.flash.replace(None);
+                    glib::ControlFlow::Break
+                }
+            });
+        }
+    }
+
     pub fn set_found(&self, needle: Option<&str>) {
         let imp = self.imp();
         imp.needle
@@ -425,7 +459,6 @@ mod imp {
     use super::*;
 
     use std::collections::HashMap;
-    use std::ops::Range;
 
     use grind_print::place;
     use grind_text::{BlockKind, loc};
@@ -502,6 +535,8 @@ mod imp {
         /// What the find bar looks for, and where it is, in document order.
         pub needle: RefCell<Option<String>>,
         pub found: RefCell<Vec<(Caret, Caret)>>,
+        /// The blocks the last undo or redo wrote, and when ([`super::Doc::flash`]).
+        pub flash: RefCell<Option<(Range<usize>, std::time::Instant)>>,
     }
 
     // Spelled out rather than derived: neither `Caret` nor `ScrollablePolicy` has a
@@ -540,6 +575,7 @@ mod imp {
                 grammar_spot: RefCell::new(None),
                 needle: RefCell::new(None),
                 found: RefCell::new(Vec::new()),
+                flash: RefCell::new(None),
             }
         }
     }
@@ -1116,6 +1152,26 @@ mod imp {
             if let Some((from, to)) = selection {
                 for (x, y, w, h) in bands(from, to) {
                     snapshot.append_color(&palette.selection, &rect(x, y, w, h));
+                }
+            }
+            if let Some((touched, when)) = self.flash.borrow().clone()
+                && let Some(strength) = grind_core::color::flash(super::millis(when.elapsed()))
+            {
+                #[expect(clippy::cast_possible_truncation, reason = "a strength in 0..=1")]
+                let wash = crate::theme::with_alpha(
+                    palette.selection,
+                    palette.selection.alpha() * strength as f32,
+                );
+                let from = Caret {
+                    block: touched.start,
+                    offset: 0,
+                };
+                let to = Caret {
+                    block: touched.end,
+                    offset: 0,
+                };
+                for (x, y, w, h) in bands(from, to) {
+                    snapshot.append_color(&wash, &rect(x, y, w, h));
                 }
             }
             // The composition is underlined until it is committed.
@@ -1785,8 +1841,14 @@ mod imp {
             // next allocation sizes the scrollbar for it, and an adjustment clamps a value past
             // its old end — so the caret stopped a line short of the view. Size it now.
             self.size_scrollbars(widget.width(), widget.height());
+            self.reveal(self.caret());
+        }
+
+        /// Scroll so `at` is in view, a little room either side.
+        pub(super) fn reveal(&self, at: Caret) {
+            let widget = self.obj();
             let Some(shown) = self.shown() else { return };
-            let Some((x, y, height)) = spot_of(&shown, self.caret()) else {
+            let Some((x, y, height)) = spot_of(&shown, at) else {
                 return;
             };
             let (across, down) = shown.strip.size();

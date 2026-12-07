@@ -477,6 +477,7 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   press("z", { ctrlKey: true });
   await frame();
   check("Ctrl+Z undoes", shown(), "");
+  check("and lights up the cell it brought back", document.querySelectorAll(".cell.touched").length, 1);
   press("z", { ctrlKey: true, shiftKey: true });
   await frame();
   check("Ctrl+Shift+Z redoes", shown(), "42");
@@ -569,6 +570,7 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   pressInDoc("z", { ctrlKey: true });
   await frame();
   check("Ctrl+Z undoes in whichever document is open", blocks().length, 3);
+  check("and lights up what it wrote", document.querySelectorAll(".band.touched").length > 0, true);
 
   // Link…, with nothing selected, puts the address in as its own link (`App::link_here`).
   pressInDoc("Home");

@@ -562,6 +562,8 @@ struct State {
     composing: Option<(usize, Block)>,
     /// Opened by [`App::open_read_only`]: every edit is refused until another document is opened.
     read_only: bool,
+    /// The blocks the last change wrote, kept only when it was an undo or a redo ([`App::touched`]).
+    touched: Option<Range<usize>>,
 }
 
 impl State {
@@ -679,6 +681,7 @@ impl App {
                 .as_ref()
                 .and_then(|(index, _)| Some((*index, state.doc.blocks.get(*index)?.clone())));
             state.uncompose();
+            state.touched = None;
             let result = f(&mut state);
             if let (Err(_), Some((index, block))) = (&result, composed)
                 && let Some(slot) = state.doc.blocks.get_mut(index)
@@ -1494,6 +1497,7 @@ impl App {
             // The inverse of an inverse is the original, so this is also the redo entry.
             Ok(match state.doc.apply(action) {
                 Some(inverse) => {
+                    state.touched = inverse.landed();
                     state.redo.push(inverse);
                     true
                 }
@@ -1511,6 +1515,7 @@ impl App {
             };
             Ok(match state.doc.apply(action) {
                 Some(inverse) => {
+                    state.touched = inverse.landed();
                     state.undo.push(inverse);
                     true
                 }
@@ -1518,6 +1523,12 @@ impl App {
             })
         })
         .unwrap_or(false)
+    }
+
+    /// The blocks the last change touched, if that change was an undo or a redo — what a shell
+    /// lights up so the user sees what came back.
+    pub fn touched(&self) -> Option<Range<usize>> {
+        self.state.read().unwrap().touched.clone()
     }
 
     pub fn can_undo(&self) -> bool {

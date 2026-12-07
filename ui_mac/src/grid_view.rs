@@ -41,7 +41,7 @@ use objc2_app_kit::{
 use objc2_core_graphics::CGContext;
 use objc2_foundation::{
     NSArray, NSAttributedString, NSDictionary, NSNotificationCenter, NSObject, NSPoint, NSRect,
-    NSSize, NSString,
+    NSSize, NSString, NSTimer,
 };
 
 use crate::banner::Banner;
@@ -98,6 +98,10 @@ pub struct Pane {
     on_change: crate::watch::OnChange,
     /// Which way the change being made goes — set around an undo or a redo.
     turn: Cell<Turn>,
+    /// What the last undo or redo changed, and when — lit while it fades.
+    touched: Cell<Option<(grind_sheet::Footprint, std::time::Instant)>>,
+    /// The timer that repaints the fade, while one runs.
+    flasher: RefCell<Option<Retained<NSTimer>>>,
     /// Told when the document or the sheet showing changed — the sidebar, which lists the
     /// sheets and what `grind lint` finds, and has nothing to say about a move of the cursor.
     document_listeners: RefCell<Vec<Box<dyn Fn()>>>,
@@ -168,6 +172,8 @@ impl Pane {
             text_listeners: RefCell::new(Vec::new()),
             on_change: RefCell::new(None),
             turn: Cell::new(Turn::Done),
+            touched: Cell::new(None),
+            flasher: RefCell::new(None),
             document_listeners: RefCell::new(Vec::new()),
             find_bar: RefCell::new(None),
             friendly: Cell::new(true),
@@ -190,6 +196,65 @@ impl Pane {
         });
         pane.check_spelling();
         pane
+    }
+
+    /// Undo, or with `back` false redo, and light up what came back.
+    fn step_back(&self, back: bool) {
+        self.turn
+            .set(if back { Turn::Undone } else { Turn::Redone });
+        let stepped = if back {
+            self.app.undo()
+        } else {
+            self.app.redo()
+        };
+        self.turn.set(Turn::Done);
+        let Some(footprint) = self.app.touched().filter(|_| stepped) else {
+            return;
+        };
+        self.touched
+            .set(Some((footprint, std::time::Instant::now())));
+        let Some(view) = self.grid_view.borrow().as_ref().and_then(Weak::load) else {
+            return;
+        };
+        if footprint.sheet == self.sheet.get()
+            && let Some(at) = footprint.reveal(self.selection.get().active)
+        {
+            let cell = self.grid.borrow().cell(at.row, at.col);
+            view.scrollRectToVisible(ns_rect(cell.offset(HEADER_W, HEADER_H)));
+        }
+        if self.flasher.borrow().is_none() {
+            // SAFETY: `flashTick:` is the grid view's own method, taking the timer; the timer
+            // holds the view until `flash_tick` invalidates it once the light is out.
+            let timer = unsafe {
+                NSTimer::scheduledTimerWithTimeInterval_target_selector_userInfo_repeats(
+                    1.0 / 30.0,
+                    &view,
+                    sel!(flashTick:),
+                    None,
+                    true,
+                )
+            };
+            *self.flasher.borrow_mut() = Some(timer);
+        }
+    }
+
+    /// One step of the fade: repaint, and stop the timer once nothing is lit.
+    fn flash_tick(&self) {
+        if self.flash().is_none() {
+            self.touched.set(None);
+            if let Some(timer) = self.flasher.borrow_mut().take() {
+                timer.invalidate();
+            }
+        }
+        self.repaint();
+    }
+
+    /// What is lit on the sheet showing, and how strongly.
+    fn flash(&self) -> Option<(grind_sheet::Footprint, f64)> {
+        let (footprint, at) = self.touched.get()?;
+        let ms = u64::try_from(at.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let strength = grind_core::color::flash(ms)?;
+        (footprint.sheet == self.sheet.get()).then_some((footprint, strength))
     }
 
     /// Ask every view of this pane to draw again — after a change the document did not make,
@@ -1016,6 +1081,15 @@ define_class!(
                 &look,
             )
             .into_iter()
+            .chain(pane.flash().into_iter().flat_map(|(footprint, strength)| {
+                paint::flash(
+                    &pane.grid.borrow(),
+                    &view,
+                    footprint,
+                    strength,
+                    palette.accent,
+                )
+            }))
             .chain(over(&view))
             // The cells a formula being typed is pointing at, over everything.
             .chain(pane.pointed().into_iter().flat_map(|pointed| {
@@ -1193,18 +1267,17 @@ define_class!(
         /// Edit ▸ Undo — the core's history, never AppKit's (architecture rule 2).
         #[unsafe(method(undo:))]
         fn undo(&self, _sender: Option<&AnyObject>) {
-            let pane = self.ivars();
-            pane.turn.set(Turn::Undone);
-            pane.app.undo();
-            pane.turn.set(Turn::Done);
+            self.ivars().step_back(true);
         }
 
         #[unsafe(method(redo:))]
         fn redo(&self, _sender: Option<&AnyObject>) {
-            let pane = self.ivars();
-            pane.turn.set(Turn::Redone);
-            pane.app.redo();
-            pane.turn.set(Turn::Done);
+            self.ivars().step_back(false);
+        }
+
+        #[unsafe(method(flashTick:))]
+        fn flash_tick(&self, _timer: &NSTimer) {
+            self.ivars().flash_tick();
         }
 
         /// Undo and Redo are grey when the core has nothing to take back or bring back.

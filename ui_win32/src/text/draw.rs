@@ -48,6 +48,9 @@ mod windows_impl {
         pub sheets: &'a [Sheet<'a>],
         /// What is selected, one rectangle per line, in client pixels.
         pub selected: &'a [Rect],
+        /// What the last undo or redo wrote, washed at `flash` (1 just after, fading to 0).
+        pub touched: &'a [Rect],
+        pub flash: f64,
         /// The caret's stroke, when it is drawn by the paint — only `render`'s windowless frame,
         /// which has no system caret.
         pub caret: Option<Rect>,
@@ -127,6 +130,9 @@ mod windows_impl {
         }
         for band in frame.selected {
             gdi::wash(dc, *band, theme.selection, WASH);
+        }
+        for band in frame.touched {
+            gdi::wash(dc, *band, theme.selection, 2.0 * WASH * frame.flash);
         }
         let below = |band: &Rect| band.y + band.h - scale(3.0, page.dpi);
         for band in frame.misspelt {

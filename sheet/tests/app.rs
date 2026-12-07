@@ -137,6 +137,30 @@ fn a_new_edit_discards_the_redo_branch() {
 
 /// The exit criterion from doc/plan.md: undo/redo round-trips an arbitrary action
 /// sequence. Deterministic, so a failure is reproducible.
+/// An undo or a redo names the cells it changed, so a shell can light them up; any other edit
+/// clears it, so a flash never outlives the step it belongs to.
+#[test]
+fn undo_and_redo_say_where_they_landed() {
+    let app = App::new();
+    app.set_cell(0, p(2, 1), 1.0).unwrap();
+    assert_eq!(app.touched(), None, "an edit is not an undo");
+
+    assert!(app.undo());
+    let landed = app.touched().expect("an undo lands somewhere");
+    assert_eq!(
+        (landed.sheet, landed.start, landed.end),
+        (0, p(2, 1), p(2, 1))
+    );
+    assert!(app.redo());
+    assert_eq!(app.touched(), Some(landed));
+
+    app.insert_rows(0, 4, 2).unwrap();
+    assert_eq!(app.touched(), None);
+    assert!(app.undo());
+    let rows = app.touched().unwrap();
+    assert!(rows.contains(0, 5, 300) && !rows.contains(0, 6, 0) && !rows.contains(1, 4, 0));
+}
+
 #[test]
 fn undo_redo_round_trips_an_arbitrary_sequence() {
     const STEPS: usize = 300;

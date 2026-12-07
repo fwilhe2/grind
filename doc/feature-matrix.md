@@ -61,6 +61,7 @@ ones.
 | New document of the *other* kind, in place | — ⁱ | ○ | ○ | ● ᵗⁿ | ● | ● | ● ² |
 | Undo / redo — spreadsheet | ◐ ᵇ | ● | — | ● | ● | ● | ● |
 | Undo / redo — text | ○ ᶜ | — | ● | ● | ● | ● | ● |
+| An undo or a redo lights up what it changed (`App::touched`, `grind_core::color::flash`) | — | ● | ● | ● ᵗᶠ | ● | ● | ● |
 | Code view — the projection, read-only | ● | ● | ● | ● | ● | ● | ● |
 | Check Document — `lint` findings, each a jump | ● | ● | ● | ● | ● | ● | ● ³ |
 | Go to an address | ● | ● | ● | ● | ● | ● | ● ⁴ |
@@ -76,6 +77,7 @@ ones.
 
 ᵗⁿ `:new [sheet|text]` and `:open <file>` (`!` to discard unsaved work) replace the pane in the same terminal; the event loop swaps it (`app::Switch`) — checked in a pty.
 ᵃ `grind-tui --sheet` / `--text` starts an empty document; there is no in-session "new".
+ᵗᶠ Marked in a colour of its own until the next key: a terminal has no fade.
 ⁱ `grind sheet new` / `grind text new` make one, which is the same capability; "in place" is a
 question only a window with one document open at a time has. The two GTK shells are one document
 type each (`doc/suite.md`), so the row means nothing there; `grind-tui` has no "new" at all — see

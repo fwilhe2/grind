@@ -1035,10 +1035,22 @@ impl Ui {
             #[strong(rename_to = ui)]
             self,
             move |_| {
-                ui.app.undo();
+                ui.step_back(true);
             }
         ));
         self.toasts.add_toast(toast);
+    }
+
+    /// Undo, or with `back` false redo, and light up what came back.
+    fn step_back(&self, back: bool) {
+        let stepped = if back {
+            self.app.undo()
+        } else {
+            self.app.redo()
+        };
+        if let Some(footprint) = self.app.touched().filter(|_| stepped) {
+            self.grid.flash(footprint);
+        }
     }
 
     fn notice(self: &Rc<Self>, notice: Notice) {
@@ -2944,9 +2956,7 @@ fn actions() -> Vec<Verb> {
         verb("undo", &["<Control>z"], "Undo", "Document", |ui| {
             match ui.open_tape_dialog() {
                 Some(tape) => tape.step(true),
-                None => {
-                    ui.app.undo();
-                }
+                None => ui.step_back(true),
             }
         }),
         verb(
@@ -2956,9 +2966,7 @@ fn actions() -> Vec<Verb> {
             "Document",
             |ui| match ui.open_tape_dialog() {
                 Some(tape) => tape.step(false),
-                None => {
-                    ui.app.redo();
-                }
+                None => ui.step_back(false),
             },
         ),
         verb("recalc", &["F9"], "Recalculate", "Document", |ui| {

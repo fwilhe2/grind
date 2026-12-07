@@ -97,6 +97,8 @@ pub struct Frame<'a> {
     pub palette: &'a Palette,
     /// The grammar rules the person ignores, which are not drawn (`doc/grammar.md`).
     pub ignored: &'a [String],
+    /// The blocks the last undo or redo wrote, and how strongly they are still lit, 1 fading to 0.
+    pub touched: Option<(std::ops::Range<usize>, f64)>,
 }
 
 /// The desk round the pages, and the hairline round each: white paper in either appearance
@@ -163,6 +165,17 @@ pub fn frame(frame: &Frame) -> Vec<Op> {
             ops.push(Op::Wash {
                 rect: Rect::new(x, y, w, h),
                 color: palette.accent,
+                strength: 1.0,
+            });
+        }
+    }
+    if let Some((blocks, strength)) = &frame.touched {
+        let edge = |block| grind_text::Caret { block, offset: 0 };
+        for [x, y, w, h] in shown.bands(edge(blocks.start), edge(blocks.end), pages.clone()) {
+            ops.push(Op::Wash {
+                rect: Rect::new(x, y, w, h),
+                color: palette.accent,
+                strength: 2.0 * strength,
             });
         }
     }
@@ -323,6 +336,7 @@ mod tests {
             names: false,
             palette: &Palette::LIGHT,
             ignored: &[],
+            touched: None,
         })
     }
 

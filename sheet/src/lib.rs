@@ -65,7 +65,7 @@ pub mod view;
 /// `grind_sheet::` for everything.
 pub use grind_core::{DocumentKind, Form, Observer, build_info, kind, locale};
 
-pub use action::Action;
+pub use action::{Action, Footprint};
 pub use app::Sorted;
 pub use calc::{Tape, TapeInk, TapeLine, TapeSpan};
 pub use chart::{
@@ -521,6 +521,8 @@ struct State {
     doc: Document,
     undo: Vec<Action>,
     redo: Vec<Action>,
+    /// Where the last undo or redo landed, with the [`State::version`] it made ([`App::touched`]).
+    touched: Option<(u64, Footprint)>,
     /// Bumped by every [`App::mutate`], so work done under a read lock can tell the document moved
     /// before it writes.
     version: u64,
@@ -1383,8 +1385,10 @@ impl App {
             };
             // The inverse of an inverse is the original, so this is also the redo entry.
             // An entry that no longer applies is dropped: the history changed, the document not.
+            let footprint = action.footprint();
             Ok(match state.doc.apply(action) {
                 Some(inverse) => {
+                    state.touched = footprint.map(|f| (state.version + 1, f));
                     state.redo.push(inverse);
                     true
                 }
@@ -1400,8 +1404,10 @@ impl App {
             let Some(action) = state.redo.pop() else {
                 return Err(Unchanged);
             };
+            let footprint = action.footprint();
             Ok(match state.doc.apply(action) {
                 Some(inverse) => {
+                    state.touched = footprint.map(|f| (state.version + 1, f));
                     state.undo.push(inverse);
                     true
                 }
@@ -1409,6 +1415,16 @@ impl App {
             })
         })
         .unwrap_or(false)
+    }
+
+    /// The cells the last change touched, if that change was an undo or a redo — what a shell
+    /// lights up so the user sees what came back.
+    pub fn touched(&self) -> Option<Footprint> {
+        let state = self.state.read().unwrap();
+        state
+            .touched
+            .filter(|(version, _)| *version == state.version)
+            .map(|(_, footprint)| footprint)
     }
 
     pub fn can_undo(&self) -> bool {

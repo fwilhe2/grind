@@ -99,6 +99,10 @@ pub struct TextPane {
     /// has the keyboard.
     blink: Cell<Blink>,
     blinker: RefCell<Option<Retained<NSTimer>>>,
+    /// The blocks the last undo or redo wrote, and when — lit while they fade — and the timer
+    /// that repaints the fade.
+    touched: RefCell<Option<(std::ops::Range<usize>, std::time::Instant)>>,
+    flasher: RefCell<Option<Retained<NSTimer>>>,
     /// Spelling (`doc/spelling.md`, `spelling.rs`): the session's choice in Edit ▸ Spelling, the
     /// dictionary *Ignore Spelling* adds to, and the misspelt word the context menu was opened
     /// over with what it might have been — what a `Spell::Correct(n)` row means.
@@ -150,6 +154,8 @@ impl TextPane {
             find_bar: RefCell::new(None),
             blink: Cell::new(Blink::default()),
             blinker: RefCell::new(None),
+            touched: RefCell::new(None),
+            flasher: RefCell::new(None),
             // Remembered for every text document (`grind_spell::preference`), as the grid's is
             // for every spreadsheet.
             spelling: Cell::new(grind_spell::preference::load(
@@ -320,6 +326,55 @@ impl TextPane {
         let mut blink = self.blink.get();
         blink.wake(now());
         self.blink.set(blink);
+    }
+
+    /// Undo, or with `back` false redo, and light up what came back.
+    fn step_back(&self, back: bool) {
+        self.turn
+            .set(if back { Turn::Undone } else { Turn::Redone });
+        let mut stepped = false;
+        self.act_on(|page, app, _| {
+            stepped = page.history(app, back);
+            Ok(())
+        });
+        self.turn.set(Turn::Done);
+        let Some(blocks) = self.app.touched().filter(|_| stepped) else {
+            return;
+        };
+        *self.touched.borrow_mut() = Some((blocks, std::time::Instant::now()));
+        let Some(view) = self.view() else { return };
+        if self.flasher.borrow().is_none() {
+            // SAFETY: `flashTick:` is the view's own method, taking the timer; the timer holds
+            // the view until `flash_tick` invalidates it once the light is out.
+            let timer = unsafe {
+                NSTimer::scheduledTimerWithTimeInterval_target_selector_userInfo_repeats(
+                    1.0 / 30.0,
+                    &view,
+                    sel!(flashTick:),
+                    None,
+                    true,
+                )
+            };
+            *self.flasher.borrow_mut() = Some(timer);
+        }
+    }
+
+    /// One step of the fade: repaint, and stop the timer once nothing is lit.
+    fn flash_tick(&self) {
+        if self.flash().is_none() {
+            self.touched.replace(None);
+            if let Some(timer) = self.flasher.borrow_mut().take() {
+                timer.invalidate();
+            }
+        }
+        self.redraw();
+    }
+
+    /// What is lit, and how strongly.
+    fn flash(&self) -> Option<(std::ops::Range<usize>, f64)> {
+        let (blocks, at) = self.touched.borrow().clone()?;
+        let ms = u64::try_from(at.elapsed().as_millis()).unwrap_or(u64::MAX);
+        Some((blocks, grind_core::color::flash(ms)?))
     }
 
     /// The blink timer, started when the page takes the keyboard — never under a drive.
@@ -674,6 +729,7 @@ define_class!(
                 names: pane.names.get(),
                 palette: &palette,
                 ignored: &pane.grammar.borrow().ignored,
+                touched: pane.flash(),
             });
             let Some(context) = NSGraphicsContext::currentContext() else {
                 return;
@@ -849,24 +905,17 @@ define_class!(
         /// Edit ▸ Undo — the core's history, never AppKit's (architecture rule 2).
         #[unsafe(method(undo:))]
         fn undo(&self, _sender: Option<&AnyObject>) {
-            let pane = self.ivars();
-            pane.turn.set(Turn::Undone);
-            pane.act_on(|page, app, _| {
-                page.history(app, true);
-                Ok(())
-            });
-            pane.turn.set(Turn::Done);
+            self.ivars().step_back(true);
+        }
+
+        #[unsafe(method(flashTick:))]
+        fn flash_tick(&self, _timer: &NSTimer) {
+            self.ivars().flash_tick();
         }
 
         #[unsafe(method(redo:))]
         fn redo(&self, _sender: Option<&AnyObject>) {
-            let pane = self.ivars();
-            pane.turn.set(Turn::Redone);
-            pane.act_on(|page, app, _| {
-                page.history(app, false);
-                Ok(())
-            });
-            pane.turn.set(Turn::Done);
+            self.ivars().step_back(false);
         }
 
         #[unsafe(method(validateMenuItem:))]

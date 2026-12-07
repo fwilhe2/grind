@@ -153,6 +153,8 @@ had no width and therefore no lines.
 - `redo` — not exposed: the same reason, and it arrives with `undo` or not at all
 - `can_undo` — `grind info`, and the `can_undo` field of every JSON report
 - `can_redo` — `grind info`, and the `can_redo` field of every JSON report
+- `touched` — not exposed: it is where a window lights up what an undo brought back, and the
+  CLI draws nothing; `grind diff` says what changed between two files
 
 ## Documents
 

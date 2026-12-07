@@ -1075,6 +1075,22 @@ input[type="text"] {
   outline-offset: -2px;
 }
 
+/* What an undo or a redo just changed, fading out (`grind_core::color::flash`, 900 ms). Each
+   paint makes the element anew with a negative delay, so the fade carries on where it was. */
+@keyframes touched {
+  0%, 28% { background-color: color-mix(in srgb, AccentColor 35%, Canvas); }
+  100% { background-color: transparent; }
+}
+
+.cell.touched {
+  animation: touched 900ms ease-in forwards;
+}
+
+.band.touched {
+  animation: touched 900ms ease-in forwards;
+  opacity: 0.6;
+}
+
 /* --- charts ------------------------------------------------------------- */
 
 .charts {

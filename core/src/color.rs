@@ -161,6 +161,21 @@ pub fn legible(color: Rgb, ground: Rgb, floor: f64) -> Rgb {
     best
 }
 
+/// How long a change stays lit after an undo or a redo, in milliseconds.
+pub const FLASH_MS: u64 = 900;
+
+/// How strong the light over a just-undone change is, `ms` after it landed: full for a moment,
+/// then easing out to nothing at [`FLASH_MS`]. `None` once it is over, so a shell stops its timer.
+#[must_use]
+pub fn flash(ms: u64) -> Option<f64> {
+    const HOLD: u64 = 250;
+    if ms >= FLASH_MS {
+        return None;
+    }
+    let t = ms.saturating_sub(HOLD) as f64 / (FLASH_MS - HOLD) as f64;
+    Some(1.0 - t * t)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,5 +283,15 @@ mod tests {
                 assert!(turned.min(360.0 - turned) < 12.0, "{name} changed hue");
             }
         }
+    }
+
+    #[test]
+    fn a_flash_holds_then_fades_out() {
+        assert_eq!(flash(0), Some(1.0));
+        assert_eq!(flash(200), Some(1.0));
+        let mid = flash(600).unwrap();
+        assert!(0.0 < mid && mid < 1.0);
+        assert!(flash(FLASH_MS - 1).unwrap() < 0.01);
+        assert_eq!(flash(FLASH_MS), None);
     }
 }

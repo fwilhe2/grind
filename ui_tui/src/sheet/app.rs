@@ -173,6 +173,8 @@ pub struct App {
     /// The selected chart, as its sheet and its index there: what `:chart <words>`, `:chart here`
     /// and `:chart!` mean, else the sheet's last (`doc/chart-handling.md`).
     chart_selected: Option<(usize, usize)>,
+    /// What the last undo or redo changed, marked until the next key: a terminal has no fade.
+    touched: Option<grind_sheet::Footprint>,
     /// The code view and the projection it shows, projected when the pane opens and dropped when
     /// it closes — exact, since the pane is read-only and any other key closes it, so the document
     /// cannot change underneath.
@@ -246,6 +248,7 @@ impl App {
             charts_text: String::new(),
             chart_pane: super::chartpane::Charts::default(),
             chart_selected: None,
+            touched: None,
             code: crate::code::Code::default(),
             source: None,
             problems: crate::problems::Problems::default(),
@@ -323,6 +326,7 @@ impl App {
             return;
         }
         self.redraw.raise();
+        self.touched = None;
         if self.help.is_open() {
             let text = crate::sheet::help();
             self.help
@@ -446,8 +450,8 @@ impl App {
             Action::Insert => self.begin_edit(false),
             Action::Change => self.begin_edit(true),
             Action::Clear => self.clear_selection(),
-            Action::Undo => self.report("nothing to undo", self.core.undo()),
-            Action::Redo => self.report("nothing to redo", self.core.redo()),
+            Action::Undo => self.step_back(true),
+            Action::Redo => self.step_back(false),
             Action::Command => self.mode = Mode::Command { buf: String::new() },
             Action::Visual => self.toggle_visual(),
             Action::Yank => self.yank(),
@@ -1234,6 +1238,22 @@ impl App {
         self.status.clear();
         self.mode = Mode::Insert { buf, cursor };
         self.refresh_assist();
+    }
+
+    /// Undo, or with `back` false redo, and mark what came back.
+    fn step_back(&mut self, back: bool) {
+        let changed = if back {
+            self.core.undo()
+        } else {
+            self.core.redo()
+        };
+        self.touched = self.core.touched().filter(|_| changed);
+        let nothing = if back {
+            "nothing to undo"
+        } else {
+            "nothing to redo"
+        };
+        self.report(nothing, changed);
     }
 
     fn report(&mut self, when_nothing_happened: &str, changed: bool) {
@@ -3522,6 +3542,9 @@ impl App {
                     if self.point.as_ref().is_some_and(|p| p.cell == pos) {
                         style = POINTED;
                     }
+                    if self.touched.is_some_and(|t| t.contains(self.sheet, r, c)) {
+                        style = TOUCHED;
+                    }
                     if pos == self.active || self.selected(pos) {
                         style = style.add_modifier(Modifier::REVERSED);
                     }
@@ -3871,6 +3894,7 @@ const NAME_BOX: Style = Style::new()
     .add_modifier(Modifier::BOLD);
 const POINTED: Style = Style::new().bg(Color::LightMagenta).fg(Color::Black);
 const MATCH: Style = Style::new().bg(Color::LightYellow).fg(Color::Black);
+const TOUCHED: Style = Style::new().bg(Color::LightCyan).fg(Color::Black);
 
 /// A number as a status bar says it: at most four decimals, since a terminal is short of width,
 /// spelled the document's way ([`CoreApp::display_number`]) — so a German document's sum reads
@@ -5263,6 +5287,25 @@ mod tests {
             !app.find.is_on(),
             "Esc puts the search away with the selection"
         );
+    }
+
+    /// An undo marks the cells it brought back until the next key — the terminal's flash.
+    #[test]
+    fn an_undo_marks_what_it_changed_until_the_next_key() {
+        let mut app = app();
+        app.core
+            .enter(0, Pos::new(2, 0), "7", RecalcMode::Document)
+            .unwrap();
+        press(&mut app, KeyCode::Char('u'));
+        let mut terminal = Terminal::new(TestBackend::new(40, 10)).unwrap();
+        terminal.draw(|frame| app.draw(frame)).unwrap();
+        let marked = terminal.backend().buffer()[(ROW_HEADER_WIDTH, 4)].style();
+        assert_eq!(marked.bg, Some(Color::LightCyan), "{marked:?}");
+
+        press(&mut app, KeyCode::Char('j'));
+        terminal.draw(|frame| app.draw(frame)).unwrap();
+        let plain = terminal.backend().buffer()[(ROW_HEADER_WIDTH, 4)].style();
+        assert_ne!(plain.bg, Some(Color::LightCyan), "{plain:?}");
     }
 
     /// A search finds a formula by what was *typed*, not only by what it came to.

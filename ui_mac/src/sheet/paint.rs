@@ -144,8 +144,34 @@ fn selection_wash(grid: &Grid, view: &Rect, selection: Selection, color: Rgb) ->
     ]
     .into_iter()
     .filter_map(|rect| within(rect, view))
-    .map(|rect| Op::Wash { rect, color })
+    .map(|rect| Op::Wash {
+        rect,
+        color,
+        strength: 1.0,
+    })
     .collect()
+}
+
+/// The wash over what an undo or a redo just changed, `strength` fading from 1 to 0.
+pub fn flash(
+    grid: &Grid,
+    view: &Rect,
+    footprint: grind_sheet::Footprint,
+    strength: f64,
+    color: Rgb,
+) -> Vec<Op> {
+    let selection = Selection {
+        anchor: footprint.start,
+        active: footprint.end,
+    };
+    within(selection_rect(grid, selection), view)
+        .map(|rect| Op::Wash {
+            rect,
+            color,
+            strength: 2.0 * strength,
+        })
+        .into_iter()
+        .collect()
 }
 
 /// The selection's outline, [`OUTLINE`] thick and straddling the range's edge.
@@ -992,6 +1018,7 @@ pub fn column_header(grid: &Grid, x: f64, w: f64, selection: Selection, look: &L
             ops.push(Op::Wash {
                 rect: clip,
                 color: palette.accent,
+                strength: 1.0,
             });
         }
         ops.push(Op::Fill {
@@ -1040,6 +1067,7 @@ pub fn row_header(grid: &Grid, y: f64, h: f64, selection: Selection, look: &Look
             ops.push(Op::Wash {
                 rect: Rect::new(0.0, cell.y, HEADER_W, cell.h),
                 color: palette.accent,
+                strength: 1.0,
             });
         }
         ops.push(Op::Fill {
@@ -1277,6 +1305,34 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    /// An undo's light covers the cells it changed, whole rows clamped to the grid, and fades
+    /// with the strength it is given.
+    #[test]
+    fn a_flash_washes_what_an_undo_changed() {
+        let app = sheet();
+        app.set_cell(0, Pos::new(1, 0), 5.0).unwrap();
+        assert!(app.undo());
+        let grid = Grid::of(&app, 0);
+        let view = Rect::new(0.0, 0.0, 500.0, 200.0);
+        let footprint = app.touched().unwrap();
+        let ops = flash(&grid, &view, footprint, 0.5, Palette::LIGHT.accent);
+        assert_eq!(washes(&ops), [grid.cell(1, 0)]);
+        assert!(matches!(ops[0], Op::Wash { strength, .. } if (strength - 1.0).abs() < 1e-9));
+
+        app.insert_rows(0, 1, 1).unwrap();
+        assert!(app.undo());
+        let row = flash(
+            &grid,
+            &view,
+            app.touched().unwrap(),
+            1.0,
+            Palette::LIGHT.accent,
+        );
+        let wash = washes(&row)[0];
+        assert_eq!((wash.x, wash.y), (0.0, grid.cell(1, 0).y));
+        assert!(wash.right() <= view.right(), "clamped to the view");
     }
 
     /// A lexicon over a fixed list — enough to make the core report a misspelling.

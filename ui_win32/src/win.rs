@@ -54,20 +54,21 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow, DispatchMessageW, EN_CHANGE,
     EN_KILLFOCUS, ES_AUTOHSCROLL, GetCursorPos, GetMessageW, GetParent, GetWindowTextLengthW,
     GetWindowTextW, HMENU, IDC_ARROW, IDC_SIZEALL, IDC_SIZENESW, IDC_SIZENS, IDC_SIZENWSE,
-    IDC_SIZEWE, LoadCursorW, MF_BYCOMMAND, MF_CHECKED, MF_GRAYED, MF_POPUP, MF_SEPARATOR,
-    MF_STRING, MF_UNCHECKED, MSG, MoveWindow, PostMessageW, PostQuitMessage, RegisterClassW,
-    SB_BOTTOM, SB_HORZ, SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN, SB_PAGEUP, SB_THUMBPOSITION,
-    SB_THUMBTRACK, SB_TOP, SB_VERT, SCROLLINFO, SCROLLINFO_MASK, SIF_PAGE, SIF_POS, SIF_RANGE,
-    SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_MAXIMIZE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-    SWP_NOZORDER, SendMessageW, SetCursor, SetWindowPos, SetWindowTextW, ShowWindow,
-    SystemParametersInfoW, TPM_LEFTBUTTON, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenuEx,
-    TranslateMessage, WHEEL_DELTA, WM_APP, WM_CHAR, WM_CLOSE, WM_COMMAND, WM_CONTEXTMENU,
-    WM_CREATE, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_HSCROLL,
-    WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION,
-    WM_INITMENUPOPUP, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MENUSELECT, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE, WM_NCDESTROY, WM_PAINT, WM_SETCURSOR,
-    WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE, WM_SYSKEYDOWN, WM_VSCROLL, WNDCLASSW,
-    WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW, WS_VSCROLL,
+    IDC_SIZEWE, KillTimer, LoadCursorW, MF_BYCOMMAND, MF_CHECKED, MF_GRAYED, MF_POPUP,
+    MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, MoveWindow, PostMessageW, PostQuitMessage,
+    RegisterClassW, SB_BOTTOM, SB_HORZ, SB_LINEDOWN, SB_LINEUP, SB_PAGEDOWN, SB_PAGEUP,
+    SB_THUMBPOSITION, SB_THUMBTRACK, SB_TOP, SB_VERT, SCROLLINFO, SCROLLINFO_MASK, SIF_PAGE,
+    SIF_POS, SIF_RANGE, SPI_GETWHEELSCROLLLINES, SW_HIDE, SW_MAXIMIZE, SW_SHOW, SWP_FRAMECHANGED,
+    SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetCursor, SetTimer, SetWindowPos, SetWindowTextW,
+    ShowWindow, SystemParametersInfoW, TPM_LEFTBUTTON, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+    TrackPopupMenuEx, TranslateMessage, WHEEL_DELTA, WM_APP, WM_CHAR, WM_CLOSE, WM_COMMAND,
+    WM_CONTEXTMENU, WM_CREATE, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND,
+    WM_HSCROLL, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT,
+    WM_IME_STARTCOMPOSITION, WM_INITMENUPOPUP, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MENUSELECT, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE,
+    WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE,
+    WM_SYSKEYDOWN, WM_TIMER, WM_VSCROLL, WNDCLASSW, WS_CHILD, WS_HSCROLL, WS_OVERLAPPEDWINDOW,
+    WS_VSCROLL,
 };
 // Focus and mouse capture are Windows' input API rather than its window-management one, which
 // is where its own metadata puts them.
@@ -394,6 +395,8 @@ struct Sheet {
     /// An anchor and an active cell — presentation state; a range reaches `App` as two positions
     /// when something is done to it.
     selection: Selection,
+    /// What the last undo or redo changed, and when, lit while it fades ([`FLASH_TIMER`]).
+    touched: Option<(grind_sheet::Footprint, std::time::Instant)>,
     /// The sheet and range Copy Formatting took, whose look Paste Formatting lays down.
     format_source: Option<(usize, Pos, Pos)>,
     /// What a held mouse button is extending, if anything.
@@ -909,6 +912,8 @@ struct Tile {
 /// where in them the caret and the view are.
 struct Text {
     app: grind_text::App,
+    /// The blocks the last undo or redo wrote, and when, lit while they fade ([`FLASH_TIMER`]).
+    touched: Option<(std::ops::Range<usize>, std::time::Instant)>,
     path: Option<PathBuf>,
     /// For an imported markdown file, which has no `path`: the ODF name beside it, where Save As
     /// starts — `Sheet::imported`'s twin.
@@ -1379,6 +1384,7 @@ fn opened_guide(theme: Theme) -> Result<Text, String> {
 fn text_pane(app: grind_text::App, path: Option<PathBuf>, theme: Theme) -> Text {
     let mut text = Text {
         app,
+        touched: None,
         imported: None,
         path,
         theme,
@@ -1465,6 +1471,7 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
     let first = app.first_shown_sheet();
     let mut sheet = Sheet {
         app,
+        touched: None,
         tabs: std::cell::RefCell::new(Vec::new()),
         path,
         imported: None,
@@ -1836,6 +1843,10 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
         }
         WM_PAINT => {
             paint(hwnd);
+            LRESULT(0)
+        }
+        WM_TIMER if wparam.0 == FLASH_TIMER => {
+            flash_tick(hwnd);
             LRESULT(0)
         }
         WM_VSCROLL => {
@@ -4566,8 +4577,56 @@ fn history(hwnd: HWND, undo: bool) {
             // Whatever the banner said was about the document as it was.
             state.say(None);
         }
+        state.touched = state
+            .app
+            .touched()
+            .filter(|_| did)
+            .map(|footprint| (footprint, std::time::Instant::now()));
     });
+    start_flash(hwnd);
     refresh(hwnd);
+}
+
+/// The timer that repaints what an undo lit until it has faded.
+const FLASH_TIMER: usize = 0x6C17;
+
+/// How strong the light over a just-undone change is now — `grind_core::color::flash`.
+fn flash_strength(since: std::time::Instant) -> Option<f64> {
+    grind_core::color::flash(u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX))
+}
+
+fn start_flash(hwnd: HWND) {
+    // SAFETY: `hwnd` is this window's; a timer with no callback posts `WM_TIMER` to it.
+    unsafe {
+        SetTimer(Some(hwnd), FLASH_TIMER, 30, None);
+    }
+}
+
+/// `WM_TIMER` for [`FLASH_TIMER`]: repaint, and stop once nothing is lit.
+fn flash_tick(hwnd: HWND) {
+    let lit = with_sheet(hwnd, |state| {
+        state.touched = state
+            .touched
+            .filter(|(_, at)| flash_strength(*at).is_some());
+        state.touched.is_some()
+    })
+    .or_else(|| {
+        with_text(hwnd, |text| {
+            text.touched = text
+                .touched
+                .take()
+                .filter(|(_, at)| flash_strength(*at).is_some());
+            text.touched.is_some()
+        })
+    })
+    .unwrap_or(false);
+    // SAFETY: `hwnd` is this window's, and so is the timer.
+    unsafe {
+        if !lit {
+            let _ = KillTimer(Some(hwnd), FLASH_TIMER);
+        }
+        let _ = InvalidateRect(Some(hwnd), None, false);
+    }
 }
 
 /// Put the selection on the clipboard as `CF_UNICODETEXT`, tab- and CRLF-separated
@@ -7728,6 +7787,9 @@ fn draw_frame(dc: HDC, state: &Sheet) {
             banner: state.banner.as_deref(),
             hint: &state.hint,
             selection: state.selection,
+            flash: state
+                .touched
+                .and_then(|(footprint, at)| Some((footprint, flash_strength(at)?))),
             filter: state.app.filter(state.sheet).ok().flatten(),
             used: state.app.used_extent(state.sheet).unwrap_or((0, 0)),
             font_px: (scale(theme::text::CELL, state.geom.dpi) * state.geom.zoom).round() as i32,
@@ -9494,11 +9556,18 @@ fn text_print(hwnd: HWND) {
 fn text_history(hwnd: HWND, undo: bool) {
     with_text(hwnd, |text| {
         // Whatever the banner said was about the document as it was.
-        if text.editor.history(&text.app, undo) {
+        let did = text.editor.history(&text.app, undo);
+        if did {
             text.say(None);
             text.reveal();
         }
+        text.touched = text
+            .app
+            .touched()
+            .filter(|_| did)
+            .map(|blocks| (blocks, std::time::Instant::now()));
     });
+    start_flash(hwnd);
     refresh(hwnd);
 }
 
@@ -9578,6 +9647,14 @@ fn draw_text_frame(dc: HDC, state: &Text, system_caret: bool) {
     } else {
         shown.bands(from, to)
     };
+    let (touched, flash) = state
+        .touched
+        .as_ref()
+        .and_then(|(blocks, at)| Some((blocks, flash_strength(*at)?)))
+        .map_or((Vec::new(), 0.0), |(blocks, strength)| {
+            let edge = |block| Caret { block, offset: 0 };
+            (shown.bands(edge(blocks.start), edge(blocks.end)), strength)
+        });
     let blocks = shown.blocks().unwrap_or(0..0);
     // The word still being typed is not underlined: the caret at its end with nothing selected
     // is somebody halfway through it, and every word processor waits.
@@ -9680,6 +9757,8 @@ fn draw_text_frame(dc: HDC, state: &Text, system_caret: bool) {
             theme: state.theme,
             sheets: &sheets,
             selected: &selected,
+            touched: &touched,
+            flash,
             caret,
             status: &status,
             status_picker: state.spelling.chip(false),

@@ -195,6 +195,8 @@ stops ratcheting.
 - `redo` — `grind redo`
 - `can_undo` — `grind info`, and the `can_undo` field of every JSON report
 - `can_redo` — `grind info`, and the `can_redo` field of every JSON report
+- `touched` — not exposed: it is where a window lights up what an undo brought back, and the
+  CLI draws nothing; `grind diff` says what changed between two files
 - `session` — written by every command when `--session` is given
 - `restore_session` — read by every command when `--session` is given
 

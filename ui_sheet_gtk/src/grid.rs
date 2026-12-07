@@ -63,6 +63,10 @@ const ZOOM_RANGE: std::ops::RangeInclusive<f64> = 0.25..=4.0;
 /// out and back in again lands where it started.
 pub const ZOOM_STEP: f64 = 1.1;
 
+fn millis(elapsed: std::time::Duration) -> u64 {
+    u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+}
+
 glib::wrapper! {
     pub struct Grid(ObjectSubclass<imp::Grid>)
         @extends gtk::Widget,
@@ -324,6 +328,37 @@ impl Grid {
     /// length on the sheet.
     pub fn anchor_beside(&self, start: Pos, end: Pos) -> (String, String) {
         self.imp().anchor_beside(start, end)
+    }
+
+    /// Light up what an undo or a redo just changed, fading out over [`grind_core::color::FLASH_MS`],
+    /// and scroll it into view if it is on this sheet.
+    pub fn flash(&self, footprint: grind_sheet::Footprint) {
+        let imp = self.imp();
+        if footprint.sheet != imp.sheet.get() {
+            return;
+        }
+        if let Some(at) = footprint.reveal(imp.selection.get().active) {
+            imp.scroll_into_view(at);
+        }
+        let ticking = imp
+            .flash
+            .replace(Some((footprint, std::time::Instant::now())))
+            .is_some();
+        if !ticking {
+            self.add_tick_callback(|grid, _| {
+                grid.queue_draw();
+                let imp = grid.imp();
+                let alive = imp.flash.get().is_some_and(|(_, at)| {
+                    grind_core::color::flash(millis(at.elapsed())).is_some()
+                });
+                if alive {
+                    glib::ControlFlow::Continue
+                } else {
+                    imp.flash.set(None);
+                    glib::ControlFlow::Break
+                }
+            });
+        }
     }
 
     /// Scroll so the chart at `index` on this sheet is in view — its top-left corner, and as
@@ -937,6 +972,8 @@ mod imp {
         pub on_overlays: RefCell<Vec<OverlaysHook>>,
         /// Presentation state, and the only state this widget has.
         pub selection: Cell<Selection>,
+        /// What the last undo or redo changed, and when ([`super::Grid::flash`]).
+        pub flash: Cell<Option<(grind_sheet::Footprint, std::time::Instant)>>,
         /// What a drag started on, so that dragging across headers selects whole columns
         /// rather than the cells the pointer happens to pass over.
         pub drag: Cell<Option<Hit>>,
@@ -1088,6 +1125,7 @@ mod imp {
                 formulas: Cell::new(false),
                 on_overlays: RefCell::new(Vec::new()),
                 selection: Cell::new(Selection::default()),
+                flash: Cell::new(None),
                 drag: Cell::new(None),
                 resize: Cell::new(None),
                 chart_drag: Cell::new(None),
@@ -1770,6 +1808,7 @@ mod imp {
             // still reads as selected, where a yellow cell over the tint hides it.
             self.draw_backgrounds(frame);
             self.draw_selection(frame);
+            self.draw_flash(frame);
             self.draw_lines(frame);
             // And a cell's own borders over the grid lines, which is what makes a ruled
             // table look ruled rather than slightly darker.
@@ -4006,7 +4045,7 @@ mod imp {
             }
         }
 
-        fn scroll_into_view(&self, pos: Pos) {
+        pub fn scroll_into_view(&self, pos: Pos) {
             // Before the first allocation there is no view to scroll into, and pretending
             // otherwise leaves the document opened halfway down its first screen.
             if self.obj().width() == 0 || self.obj().height() == 0 {
@@ -4174,6 +4213,31 @@ mod imp {
                 &f.palette.background,
                 &rect(active.x, active.y, active.w, active.h),
             );
+        }
+
+        /// The wash over what an undo or a redo just changed, under the text like the selection's.
+        fn draw_flash(&self, f: &Frame) {
+            let Some((print, at)) = self.flash.get() else {
+                return;
+            };
+            let Some(strength) = grind_core::color::flash(super::millis(at.elapsed())) else {
+                return;
+            };
+            let top_left = f.geom.cell_rect(print.start.row, print.start.col);
+            let bottom_right = f.geom.cell_rect(
+                print.end.row.min(MAX_ROWS - 1),
+                print.end.col.min(MAX_COLS - 1),
+            );
+            let x = top_left.x.max(f.geom.header_w);
+            let y = top_left.y.max(f.geom.header_h);
+            let w = (bottom_right.x + bottom_right.w).min(f.width) - x;
+            let h = (bottom_right.y + bottom_right.h).min(f.height) - y;
+            if w > 0.0 && h > 0.0 {
+                #[expect(clippy::cast_possible_truncation, reason = "a strength in 0..=1")]
+                let alpha = (0.35 * strength) as f32;
+                f.snapshot
+                    .append_color(&with_alpha(f.palette.accent, alpha), &rect(x, y, w, h));
+            }
         }
 
         /// Outline the ranges the formula being edited mentions, in the colours the text

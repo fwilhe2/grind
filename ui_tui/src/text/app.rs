@@ -262,6 +262,8 @@ pub struct App {
     /// [`RedrawFlag::edits`] as of the last open or save: a count past it is unsaved work.
     saved_at: u64,
     caret: Caret,
+    /// The blocks the last undo or redo wrote, marked until the next key.
+    touched: Option<std::ops::Range<usize>>,
     /// The first document line on screen, as a block and a line within it. Scrolling by line
     /// rather than by block, because one paragraph can be taller than the window.
     top: (usize, usize),
@@ -374,6 +376,7 @@ impl App {
             status: String::new(),
             names: false,
             find: Find::default(),
+            touched: None,
             outline: crate::pick::Pick::default(),
             dict: crate::pick::Pick::default(),
             help: crate::help::Help::default(),
@@ -521,6 +524,7 @@ impl App {
             return;
         }
         self.redraw.raise();
+        self.touched = None;
         if self.help.is_open() {
             let text = crate::text::help();
             self.help
@@ -599,8 +603,14 @@ impl App {
             }
             Action::DeleteBlock => self.delete_block(),
             Action::Join => self.join(),
-            Action::Undo => self.history(self.core.undo(), "nothing to undo"),
-            Action::Redo => self.history(self.core.redo(), "nothing to redo"),
+            Action::Undo => {
+                let changed = self.core.undo();
+                self.history(changed, "nothing to undo");
+            }
+            Action::Redo => {
+                let changed = self.core.redo();
+                self.history(changed, "nothing to redo");
+            }
             Action::Command => self.mode = Mode::Command { buf: String::new() },
             Action::Visual => self.toggle_visual(),
             Action::Yank => self.yank(),
@@ -945,6 +955,7 @@ impl App {
         } else {
             when_nothing_happened.to_owned()
         };
+        self.touched = self.core.touched().filter(|_| changed);
         // History moves blocks around underneath the caret, so put it somewhere that exists.
         self.clamp_caret();
     }
@@ -2717,6 +2728,13 @@ impl App {
             {
                 style = MATCH;
             }
+            if self
+                .touched
+                .as_ref()
+                .is_some_and(|t| t.contains(&view.index))
+            {
+                style = TOUCHED;
+            }
             // A misspelt word is underlined in red. A terminal that cannot colour an underline
             // draws it in the text's ink, like the document's own underline; `]` says which words
             // they are.
@@ -3088,6 +3106,7 @@ impl App {
 /// document's. A rule is quiet: it is the table's shape, not its content.
 const RULE: Style = Style::new().fg(Color::DarkGray);
 const MATCH: Style = Style::new().bg(Color::LightYellow).fg(Color::Black);
+const TOUCHED: Style = Style::new().bg(Color::LightCyan).fg(Color::Black);
 
 /// The indent a block's line starts with, with a list item's mark — its number or its style's
 /// bullet (`BlockView::mark`) — and a space at the end of the first one.
@@ -3708,6 +3727,25 @@ mod tests {
 
         press(&mut app, KeyCode::Esc);
         assert!(!app.find.is_on(), "Esc puts the search away");
+    }
+
+    /// An undo marks the paragraph it brought back until the next key.
+    #[test]
+    fn an_undo_marks_what_it_changed_until_the_next_key() {
+        let mut app = app(&["one", "two", "three"]);
+        app.core.set_text(1, "TWO").unwrap();
+        press(&mut app, KeyCode::Char('u'));
+        let mut terminal = Terminal::new(TestBackend::new(40, 8)).unwrap();
+        terminal.draw(|frame| app.draw(frame)).unwrap();
+        let marked = terminal.backend().buffer()[(GUTTER + 1, 2)].style();
+        assert_eq!(marked.bg, Some(Color::LightCyan), "{marked:?}");
+        let other = terminal.backend().buffer()[(GUTTER + 1, 3)].style();
+        assert_ne!(other.bg, Some(Color::LightCyan), "{other:?}");
+
+        press(&mut app, KeyCode::Char('j'));
+        terminal.draw(|frame| app.draw(frame)).unwrap();
+        let plain = terminal.backend().buffer()[(GUTTER + 1, 2)].style();
+        assert_ne!(plain.bg, Some(Color::LightCyan), "{plain:?}");
     }
 
     /// `:mark` — the verb that makes a bookmark, which is what turns `#intro` into an address

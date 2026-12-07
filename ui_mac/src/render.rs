@@ -104,8 +104,12 @@ pub fn draw(context: &CGContext, ops: &[Op], text: &CoreText) {
                 fill_color(context, *color, 1.0);
                 CGContext::fill_rect(context_ref, cg_rect(rect));
             }
-            Op::Wash { rect, color } => {
-                fill_color(context, *color, WASH);
+            Op::Wash {
+                rect,
+                color,
+                strength,
+            } => {
+                fill_color(context, *color, WASH * strength);
                 CGContext::fill_rect(context_ref, cg_rect(rect));
             }
             Op::Text {

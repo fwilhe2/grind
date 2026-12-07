@@ -293,6 +293,7 @@ fn render_to(opening: &Opening) -> Result<(), String> {
                 names: false,
                 palette: &palette,
                 ignored: &[],
+                touched: None,
             });
             let (w, h, rgba) = render::bitmap(FRAME.0, FRAME.1, SCALE, |context| {
                 render::draw(context, &ops, &fonts);

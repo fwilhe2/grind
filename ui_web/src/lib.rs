@@ -1171,8 +1171,8 @@ impl Shell {
 
     fn undo(&self) {
         let moved = match self.mode.get() {
-            Mode::Sheet => self.sheet.app.undo(),
-            Mode::Text => self.text.app.undo(),
+            Mode::Sheet => self.sheet.step_back(true),
+            Mode::Text => self.text.step_back(true),
             Mode::Welcome => false,
         };
         if !moved {
@@ -1182,8 +1182,8 @@ impl Shell {
 
     fn redo(&self) {
         let moved = match self.mode.get() {
-            Mode::Sheet => self.sheet.app.redo(),
-            Mode::Text => self.text.app.redo(),
+            Mode::Sheet => self.sheet.step_back(false),
+            Mode::Text => self.text.step_back(false),
             Mode::Welcome => false,
         };
         if !moved {
@@ -2265,6 +2265,17 @@ pub(crate) fn request_frame() {
     // a per-frame allocation acceptable.
     let callback = Closure::once_into_js(move || with_shell(Shell::refresh));
     let _ = window.request_animation_frame(callback.unchecked_ref());
+}
+
+/// Repaint once, `ms` from now — the paint after a fade, which drops what faded.
+pub(crate) fn refresh_after(ms: u64) {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let callback = Closure::once_into_js(move || with_shell(Shell::refresh));
+    let ms = i32::try_from(ms).unwrap_or(i32::MAX);
+    let _ =
+        window.set_timeout_with_callback_and_timeout_and_arguments_0(callback.unchecked_ref(), ms);
 }
 
 /// Ask the reader a yes/no question, the one modal a page gets without building one. **`true` when

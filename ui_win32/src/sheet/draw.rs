@@ -331,6 +331,8 @@ mod windows_impl {
         pub hint: &'a [Piece],
         /// The selection, which is presentation state and never leaves the shell.
         pub selection: Selection,
+        /// What the last undo or redo changed and how strongly it is still lit, 1 fading to 0.
+        pub flash: Option<(grind_sheet::Footprint, f64)>,
         /// The sheet's autofilter, if any — `App::filter`, drawn as a dropdown button per heading
         /// cell (`GridGeom::filter_button`). The rows it hides are already folded out of
         /// `geom.rows`.
@@ -466,6 +468,13 @@ mod windows_impl {
                         if let Some(fill) = super::ground(look.background, theme, selected, active)
                         {
                             gdi::fill(dc, left, top, right, bottom, fill);
+                        }
+                        if let Some((footprint, strength)) = frame.flash
+                            && footprint.contains(frame.sheet, row, col)
+                        {
+                            let under = look.background.unwrap_or(theme.background);
+                            let lit = under.blend(theme.selection, 2.0 * super::WASH * strength);
+                            gdi::fill(dc, left, top, right, bottom, lit);
                         }
                         // The grid's hairlines: every cell's right and bottom edges, so neighbours
                         // share one line. Past the used extent they are quieter — the empty rest of

@@ -132,7 +132,7 @@ Both open in every program that reads ODF. Choose the form by the extension you 
 
 ## **2.7 Undo and redo**
 
-**Ctrl+Z** undoes the last change and **Ctrl+Shift+Z** redoes it. In the word processor, **Ctrl+Y** also redoes. A change that touches many cells at once, such as a fill or a replace, is undone in one step.
+**Ctrl+Z** undoes the last change and **Ctrl+Shift+Z** redoes it. In the word processor, **Ctrl+Y** also redoes. A change that touches many cells at once, such as a fill or a replace, is undone in one step. After an undo or a redo, the cells or paragraphs it changed light up for a moment, so you can see what came back, and a spreadsheet scrolls to them when they are out of sight. The terminal marks them until the next key.
 
 ## **2.8 Metadata and anonymous saving**
 
