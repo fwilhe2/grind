@@ -16,7 +16,9 @@ lands, and the release workflow publishes the section as it stands.
 ### Changes
 
 - Every window shows a document's properties — its title, subject, keywords, author and dates —
-  under Document Properties, `:properties` in the terminal.
+  under Document Properties, and edits the title, subject, description, keywords and author
+  there, as one undo step written by the next save (`:properties` and `:meta title …` in the
+  terminal).
 - Exporting a PDF asks what it should say about the document: every property, anonymous (no
   author, a fixed date), or none at all. `grind text export-pdf --without-properties` leaves them
   all out, and `:pdf --anonymous` and `:pdf --without-properties` do it in the terminal.

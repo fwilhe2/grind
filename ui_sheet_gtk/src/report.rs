@@ -2,8 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Read-only dialogs: a long text that scrolls (the import report), and the document's
-//! properties as a list.
+//! A long text that scrolls (the import report), and the document's properties.
 
 use adw::prelude::*;
 use libadwaita as adw;
@@ -37,34 +36,60 @@ pub fn dialog(title: &str, text: &str) -> adw::Dialog {
         .build()
 }
 
-/// The document's properties (`grind_core::odf::Meta::rows`), one row each, the value
-/// selectable; [`grind_core::odf::Meta::NONE`] when it states none.
-pub fn properties(meta: &grind_core::odf::Meta) -> adw::Dialog {
+/// The document's properties: the [`grind_core::odf::Meta::editable`] ones as entries, the rest
+/// read-only. Closing it hands `edited` what changed, when anything did.
+pub fn properties(
+    meta: &grind_core::odf::Meta,
+    edited: impl Fn(grind_core::odf::MetaChanges) + 'static,
+) -> adw::Dialog {
     let page = adw::PreferencesPage::new();
     let group = adw::PreferencesGroup::new();
-    let rows = meta.rows();
-    if rows.is_empty() {
-        group.set_description(Some(grind_core::odf::Meta::NONE));
-    }
-    for (label, value) in rows {
-        let row = adw::ActionRow::builder()
-            .title(label)
-            .subtitle(glib_escape(&value))
-            .subtitle_selectable(true)
-            .build();
-        row.add_css_class("property");
-        group.add(&row);
-    }
+    let entries: Vec<adw::EntryRow> = meta
+        .editable()
+        .into_iter()
+        .map(|(label, value)| {
+            let row = adw::EntryRow::builder().title(label).text(value).build();
+            group.add(&row);
+            row
+        })
+        .collect();
     page.add(&group);
+    let rows = meta.read_only_rows();
+    if !rows.is_empty() {
+        let saved = adw::PreferencesGroup::new();
+        for (label, value) in rows {
+            let row = adw::ActionRow::builder()
+                .title(label)
+                .subtitle(glib_escape(&value))
+                .subtitle_selectable(true)
+                .build();
+            row.add_css_class("property");
+            saved.add(&row);
+        }
+        page.add(&saved);
+    }
     let toolbar = adw::ToolbarView::new();
     toolbar.add_top_bar(&adw::HeaderBar::new());
     toolbar.set_content(Some(&page));
-    adw::Dialog::builder()
+    let dialog = adw::Dialog::builder()
         .title("Document Properties")
         .content_width(480)
-        .content_height(420)
+        .content_height(520)
         .child(&toolbar)
-        .build()
+        .build();
+    let meta = meta.clone();
+    dialog.connect_closed(move |_| {
+        let fields: [String; 5] = std::array::from_fn(|i| {
+            entries
+                .get(i)
+                .map_or_else(String::new, |e| e.text().to_string())
+        });
+        let changes = grind_core::odf::MetaChanges::edited(&meta, fields);
+        if !changes.is_empty() {
+            edited(changes);
+        }
+    });
+    dialog
 }
 
 /// A subtitle is Pango markup: `&` and `<` in a title must not be read as markup.

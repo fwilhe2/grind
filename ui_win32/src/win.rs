@@ -4502,10 +4502,47 @@ fn import_report(hwnd: HWND) -> Option<String> {
 
 /// File ▸ Document Properties, read first and shown with no borrow held.
 fn show_properties(hwnd: HWND) {
-    let meta = with_sheet(hwnd, |state| state.app.meta())
-        .or_else(|| with_text(hwnd, |text| text.app.meta()));
-    if let Some(meta) = meta {
-        dialog::properties(hwnd, &meta.text());
+    let mut at = 0;
+    loop {
+        let Some(meta) = with_sheet(hwnd, |state| state.app.meta())
+            .or_else(|| with_text(hwnd, |text| text.app.meta()))
+        else {
+            return;
+        };
+        let editable = meta.editable();
+        let rows: Vec<String> = editable
+            .iter()
+            .cloned()
+            .chain(meta.read_only_rows())
+            .map(|(label, value)| format!("{label}\t{value}"))
+            .collect();
+        let Some(chosen) = dialog::properties(hwnd, &rows, at) else {
+            return;
+        };
+        at = chosen;
+        // A row past the editable ones is there to read: the list again.
+        let Some((label, value)) = editable.get(chosen) else {
+            continue;
+        };
+        let Some(text) = dialog::edit_line(hwnd, "Document Properties", label, value) else {
+            continue;
+        };
+        let Some(changes) = grind_core::odf::MetaChanges::one(&meta, label, &text) else {
+            continue;
+        };
+        let set = with_sheet(hwnd, |state| {
+            state.app.set_meta(&changes).map_err(|e| e.to_string())
+        })
+        .or_else(|| {
+            with_text(hwnd, |text| {
+                text.app.set_meta(&changes).map_err(|e| e.to_string())
+            })
+        });
+        if let Some(Err(error)) = set {
+            dialog::error(hwnd, &error);
+            return;
+        }
+        refresh(hwnd);
     }
 }
 

@@ -707,7 +707,7 @@ pub const MENUS: &[Menu] = &[
             },
             Item::Verb {
                 command: Command::Properties,
-                label: "Docu&ment Properties",
+                label: "Docu&ment Properties…",
             },
             Item::Separator,
             Item::Verb {

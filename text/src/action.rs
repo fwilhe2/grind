@@ -27,6 +27,8 @@ pub enum Action {
     SetPage {
         page: Option<grind_core::page::PageGeometry>,
     },
+    /// The properties set since the document was read ([`Document::meta`]), all of them.
+    SetMeta { meta: grind_core::odf::MetaChanges },
 }
 
 impl Document {
@@ -82,6 +84,9 @@ impl Document {
                 self.changes.forget();
                 Action::SetPage { page: old }
             }
+            Action::SetMeta { meta } => Action::SetMeta {
+                meta: std::mem::replace(&mut self.meta, meta),
+            },
             Action::Batch(actions) => {
                 // A batch undoes in reverse: each edit was made against what the one before
                 // produced.

@@ -1803,3 +1803,21 @@ fn a_spreadsheet_reads_its_metadata() {
         ]
     );
 }
+
+#[test]
+fn a_spreadsheet_sets_its_properties_as_one_undo_step() {
+    let app = grind_sheet::App::new();
+    app.set_meta(&grind_core::odf::MetaChanges {
+        title: Some("Budget".into()),
+        keywords: Some(vec!["money".into()]),
+        ..Default::default()
+    })
+    .unwrap();
+    for form in [grind_sheet::Form::Flat, grind_sheet::Form::Package] {
+        let saved = grind_core::odf::Meta::read(&app.save_bytes(form).unwrap()).unwrap();
+        assert_eq!(saved.title.as_deref(), Some("Budget"), "{form:?}");
+        assert_eq!(saved.keywords, ["money"], "{form:?}");
+    }
+    assert!(app.undo());
+    assert_eq!(app.meta(), grind_core::odf::Meta::default());
+}

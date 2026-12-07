@@ -613,6 +613,15 @@ mod mac {
             }
         }
 
+        /// Set some of its properties, as one undo step.
+        pub fn set_meta(&self, changes: &grind_core::odf::MetaChanges) -> Result<(), String> {
+            match self.ivars().content.borrow().as_ref() {
+                Some(Content::Sheet(app)) => app.set_meta(changes).map_err(|e| e.to_string()),
+                Some(Content::Text(app)) => app.set_meta(changes).map_err(|e| e.to_string()),
+                None => Ok(()),
+            }
+        }
+
         /// The report of the import this document came from, if it came from one.
         pub fn import_report(&self) -> Option<String> {
             self.ivars().import_report.borrow().clone()

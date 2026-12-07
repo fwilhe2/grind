@@ -140,7 +140,7 @@ pub enum Command {
     ImportCsv,
     /// What the import this document came from carried and did not — File ▸ Import Report.
     ImportReport,
-    /// What the document says about itself, read-only — File ▸ Document Properties.
+    /// What the document says about itself, to read and edit — File ▸ Document Properties….
     Properties,
     /// [`Command::ImportCsv`], having first asked for options in words — `delimiter=semicolon
     /// locale=de-DE text trim` (`csv::Import::amended`) — File ▸ Import CSV with Options….
@@ -487,6 +487,7 @@ impl Command {
         matches!(
             self,
             Command::GoTo
+                | Command::Properties
                 | Command::RenameSheet
                 | Command::ShowSheet
                 | Command::InsertFunction
@@ -1156,7 +1157,7 @@ pub static MENUS: &[Menu] = &[
             command("Export as Markdown…", None, Command::ExportMarkdown),
             command("Export as PDF…", None, Command::ExportPdf),
             command("Import Report", None, Command::ImportReport),
-            command("Document Properties", None, Command::Properties),
+            command("Document Properties…", None, Command::Properties),
             Item::Submenu {
                 title: "Revert To",
                 menu: &REVERT_TO,

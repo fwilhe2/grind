@@ -123,6 +123,8 @@ pub enum Action {
     SetLocale {
         locale: Option<grind_core::locale::Locale>,
     },
+    /// The properties set since the document was read ([`Document::meta`]), all of them.
+    SetMeta { meta: grind_core::odf::MetaChanges },
     /// Insert a sheet at `index`, carrying everything on it — the inverse of
     /// [`Action::RemoveSheet`].
     InsertSheet { index: usize, sheet: Box<Sheet> },
@@ -393,6 +395,9 @@ impl Document {
             Action::SetLocale { locale } => Some(Action::SetLocale {
                 locale: std::mem::replace(&mut self.locale, locale),
             }),
+            Action::SetMeta { meta } => Some(Action::SetMeta {
+                meta: std::mem::replace(&mut self.meta, meta),
+            }),
             // These shift every later sheet index. The undo stack survives it because it is
             // strictly ordered: an older entry is applied only after this one is undone and its
             // indices are back.
@@ -617,6 +622,8 @@ impl Document {
             }
             // The view settings are their own part, patched by any save.
             Action::SetFrozen { .. } => self.edits.frozen = true,
+            // Applied to the file after the writer made it (`write_bytes`).
+            Action::SetMeta { .. } => {}
             // Every cell a rule covers carries it on its own style, so restyling them is not a
             // splice; `touch` names the cells.
             // The default cell style is not a splice site: it lives in `office:styles`, which
@@ -808,6 +815,7 @@ impl Document {
             }
             Action::SetName { .. }
             | Action::SetLocale { .. }
+            | Action::SetMeta { .. }
             | Action::SetFrozen { .. }
             | Action::InsertSheet { .. }
             | Action::RemoveSheet { .. } => {}
@@ -838,7 +846,7 @@ impl Document {
             | Action::SetFrozen { sheet, .. } => self.sheet(*sheet).is_some(),
             // Names and the locale are document-level, so there is no sheet index to be wrong
             // about.
-            Action::SetName { .. } | Action::SetLocale { .. } => true,
+            Action::SetName { .. } | Action::SetLocale { .. } | Action::SetMeta { .. } => true,
             // One past the end is where a sheet is appended, so an insert is checked with
             // `<=` and a removal with `<`.
             Action::InsertSheet { index, .. } => *index <= self.sheets.len(),

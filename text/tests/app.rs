@@ -1644,3 +1644,35 @@ fn a_read_only_document_refuses_every_edit_until_another_is_opened() {
     assert!(!app.is_read_only());
     app.insert_text(start, "x").unwrap();
 }
+
+/// A window's properties edit: read back at once, written by every save in either form, undone
+/// in one step.
+#[test]
+fn properties_set_in_the_window_are_saved_and_undo() {
+    let app = app(&["Hello."]);
+    let changes = grind_core::odf::MetaChanges {
+        title: Some("Letter".into()),
+        author: Some("Ada".into()),
+        ..Default::default()
+    };
+    app.set_meta(&changes).unwrap();
+    assert_eq!(app.meta().title.as_deref(), Some("Letter"));
+    for form in [Form::Flat, Form::Package] {
+        let saved = grind_core::odf::Meta::read(&app.save_bytes(form).unwrap()).unwrap();
+        assert_eq!(saved.title.as_deref(), Some("Letter"), "{form:?}");
+        assert_eq!(saved.author(), Some("Ada"), "{form:?}");
+    }
+    let reopened = App::new();
+    reopened
+        .open_bytes("letter.odt", &app.save_bytes(Form::Package).unwrap())
+        .unwrap();
+    assert_eq!(reopened.meta().title.as_deref(), Some("Letter"));
+    assert_eq!(text(&reopened), text(&app));
+
+    assert!(app.undo());
+    assert_eq!(app.meta().title, None);
+    let saved = grind_core::odf::Meta::read(&app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert_eq!(saved.title, None);
+    assert!(app.redo());
+    assert_eq!(app.meta().author(), Some("Ada"));
+}

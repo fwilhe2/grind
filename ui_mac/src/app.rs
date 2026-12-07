@@ -220,8 +220,16 @@ impl Delegate {
                 return;
             }
             Command::Properties => {
-                if let Some(meta) = self.front_document().and_then(|document| document.meta()) {
-                    prompt::read(self.mtm(), "Document Properties", &meta.text());
+                let Some(document) = self.front_document() else {
+                    return;
+                };
+                let Some(meta) = document.meta() else {
+                    return;
+                };
+                if let Some(changes) = prompt::properties(self.mtm(), &meta)
+                    && let Err(why) = document.set_meta(&changes)
+                {
+                    alert(self.mtm(), "The properties could not be set.", &why);
                 }
                 return;
             }

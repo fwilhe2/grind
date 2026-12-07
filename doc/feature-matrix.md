@@ -365,7 +365,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | Export CSV / TSV | ● | ● ʰ | ● | ● ⁱ | ● ʰ | ● ⁴ |
 | An import's seven options (`--text`, `--locale`, …) | ● | ● ʲʷ | ● ʲʷ | ● ʲʷ | ● ʲʷ | ● ʲʷ |
 | Open an Excel workbook (phase 11) | ● ᵏ | ● ᵏ | ● ᵏ | ● ᵏ | ● ᵏ | ● |
-| A document's **properties** — title, author, dates — shown ᵈᵖ | ● | ● | ● | ● | ● | ● |
+| A document's **properties** — title, author, dates — shown and edited ᵈᵖ | ● | ● | ● | ● | ● | ● |
 | An import's **full report**, and a warning that stays only when something was lost ⁱʳ | ● | ● | ● | ● | ● | ● |
 | Open a CSV / TSV as a document of its own | ● ˡ | ● ˡ | ● ˡ | ● ˡ | ● ˡ | ● |
 | Cell roles overlay | ● | ● | ● | ● | ● | ● |
@@ -441,7 +441,7 @@ Save asks where to put it and nothing can write ODF over the workbook. A clean i
 nothing; one that lost something warns as ⁱʳ says.
 The word processor's GTK window hands a workbook to the spreadsheet one, as it does an `.ods`.
 Behind each crate's `xlsx` feature, on by default.
-ᵈᵖ `grind_core::odf::Meta::rows`, from either `App::meta`: `grind meta FILE` prints them; *Document Properties* in GNOME's main menu (a boxed list), `:properties` in the terminal, *Document properties* in the browser's palette, File ▸ Document Properties in Windows and on the Mac (type-checked only). Read-only: `grind meta` sets them.
+ᵈᵖ `grind_core::odf::Meta::rows`, from either `App::meta`: `grind meta FILE` prints them; *Document Properties* in GNOME's main menu (a boxed list), `:properties` in the terminal, *Document properties* in the browser's palette, File ▸ Document Properties… in Windows and on the Mac (type-checked only). The five `Meta::editable` fields are edited there through `App::set_meta`, one undo step, applied to every save's bytes: entries in GNOME and the browser, a field each beside its label on the Mac, a list whose row opens a one-line field in Windows, `:meta <field> [text]` in the terminal; `grind meta` sets them in the file.
 ⁱʳ `grind_open::Imported`'s `warning` and `report`, written by each filter's `Report::warning` and
 `Report::log`, for a workbook and a Word document alike. The warning, only when something was
 lost, stays until dismissed: a toast with no timeout and a Details button in GNOME (both windows),

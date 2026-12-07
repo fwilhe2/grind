@@ -174,6 +174,8 @@ had no width and therefore no lines.
 - `set_anonymous` — `--anonymous` on any command that saves, and `grind identity anonymous`
   for every one
 - `meta` — `grind meta`, which reads the same fields from the file
+- `set_meta` — `grind meta <file> --title … --subject … --description … --keyword … --author …`,
+  which writes the same fields into the file
 - `project` — `grind text project`, which prints the document as its projection
   (`doc/dsl.md` §3): the same plain text a `.grind` file holds and a shell's code view
   shows, from the same function. `--tokens` prints the token map and `--anchors` the span map,

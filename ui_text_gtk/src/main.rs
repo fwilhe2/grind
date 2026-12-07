@@ -1900,7 +1900,13 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
         ("user-guide", &["F1"][..], |ui| ui.user_guide()),
         ("import-report", &[][..], |ui| ui.import_report()),
         ("properties", &[][..], |ui| {
-            report::properties(&ui.app.meta()).present(Some(&ui.window));
+            let edited = ui.clone();
+            report::properties(&ui.app.meta(), move |changes| {
+                if let Err(error) = edited.app.set_meta(&changes) {
+                    edited.toast(&format!("Could not set the properties: {error}"));
+                }
+            })
+            .present(Some(&ui.window));
         }),
         ("shortcuts", &["<Control>question"][..], |ui| ui.shortcuts()),
         ("outline", &["<Control><Shift>o", "F9"][..], |ui| {

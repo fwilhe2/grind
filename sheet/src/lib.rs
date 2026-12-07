@@ -1459,17 +1459,37 @@ impl App {
         Ok(())
     }
 
-    /// What the document says about itself (`office:meta`), as the file it was read from has it.
+    /// What the document says about itself (`office:meta`): the file it was read from, with the
+    /// properties [`App::set_meta`] set since.
     pub fn meta(&self) -> grind_core::odf::Meta {
         let state = self.state.read().unwrap();
-        state
+        let read = state
             .doc
             .source
             .as_deref()
             .and_then(|source| {
                 grind_core::odf::Meta::read(source.package.as_deref().unwrap_or(&source.bytes)).ok()
             })
-            .unwrap_or_default()
+            .unwrap_or_default();
+        state.doc.meta.onto(read)
+    }
+
+    /// Set some of the document's properties, as one undo step; every save writes them. Fields
+    /// `changes` leaves `None` keep what they say, and changes that change nothing do nothing.
+    pub fn set_meta(&self, changes: &grind_core::odf::MetaChanges) -> Result<()> {
+        if changes.is_empty() {
+            return Ok(());
+        }
+        self.mutate(|state| {
+            let meta = state.doc.meta.then(changes);
+            let inverse = state
+                .doc
+                .apply(Action::SetMeta { meta })
+                .expect("a document-level action names no sheet");
+            state.undo.push(inverse);
+            state.redo.clear();
+            Ok(())
+        })
     }
 
     /// Save with no name, no time and no machine's settings in the file, whatever it carried
@@ -2782,7 +2802,11 @@ pub fn read_bytes(_name: &str, bytes: &[u8]) -> Result<Document> {
 
 /// Serialise a document. See [`Form`].
 pub fn write_bytes(doc: &Document, form: Form) -> Result<Vec<u8>> {
-    odf::write(doc, form)
+    let bytes = odf::write(doc, form)?;
+    if form == Form::Projection || doc.meta.is_empty() {
+        return Ok(bytes);
+    }
+    Ok(doc.meta.apply(&bytes)?)
 }
 
 /// Write a document, choosing the form from the extension: `.ods` the package, anything else flat

@@ -2417,20 +2417,35 @@ pub fn import_report(owner: HWND, report: &str) {
     );
 }
 
-/// File ▸ Document Properties: what the document says about itself, read-only.
-pub fn properties(owner: HWND, text: &str) {
+/// File ▸ Document Properties: one row a property, label and value; the row to edit on *Edit…*,
+/// `None` on Close. `initial` is the row selected on opening.
+pub fn properties(owner: HWND, rows: &[String], initial: usize) -> Option<usize> {
     run(
         Spec {
             owner,
             title: "Document Properties",
-            body: Body::Reader {
-                label: "What this document says about itself:".into(),
-                text: text.replace('\n', "\r\n"),
+            body: Body::List {
+                rows: rows.to_vec(),
+                initial,
+                multi: Vec::new(),
+                is_multi: false,
             },
-            buttons: vec![(IDCANCEL.0, "Close", Role::Default)],
+            buttons: vec![
+                (IDOK.0, "Edit…", Role::Default),
+                (IDCANCEL.0, "Close", Role::Answer),
+            ],
         },
-        |_| (),
-    );
+        |modal| {
+            if modal.answer != Some(IDOK.0) {
+                return None;
+            }
+            // SAFETY: reading the list's selection does not dispatch.
+            let selection =
+                unsafe { SendMessageW(modal.control, LB_GETCURSEL, Some(WPARAM(0)), None) }.0;
+            usize::try_from(selection).ok()
+        },
+    )
+    .flatten()
 }
 
 /// The three-button close question in Windows' own words: the verbs on the buttons, and **Save**
@@ -2482,6 +2497,11 @@ pub fn confirm(owner: HWND, title: &str, text: &str, verb: &str) -> bool {
 /// Ask for one line of text; `None` when cancelled or empty. `title` heads the dialog and `label`
 /// sits over the field (Fluent's `TextBox` *header*).
 pub fn prompt(owner: HWND, title: &str, label: &str, initial: &str) -> Option<String> {
+    edit_line(owner, title, label, initial).filter(|text| !text.trim().is_empty())
+}
+
+/// [`prompt`], where an empty answer is one: `None` only when cancelled.
+pub fn edit_line(owner: HWND, title: &str, label: &str, initial: &str) -> Option<String> {
     run(
         Spec {
             owner,
@@ -2498,7 +2518,6 @@ pub fn prompt(owner: HWND, title: &str, label: &str, initial: &str) -> Option<St
         |modal| (modal.answer == Some(IDOK.0)).then(|| window_text(modal.control)),
     )
     .flatten()
-    .filter(|text| !text.trim().is_empty())
 }
 
 /// A picture's alternative text, short and long: `Some((title, description))` on Save, `None` on

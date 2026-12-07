@@ -2910,7 +2910,13 @@ fn actions() -> Vec<Verb> {
             Ui::import_report,
         ),
         verb("properties", &[], "Document Properties", "Document", |ui| {
-            report::properties(&ui.app.meta()).present(Some(&ui.window));
+            let edited = ui.clone();
+            report::properties(&ui.app.meta(), move |changes| {
+                if let Err(error) = edited.app.set_meta(&changes) {
+                    edited.toast(&format!("Could not set the properties: {error}"));
+                }
+            })
+            .present(Some(&ui.window));
         }),
         verb(
             "save-as",

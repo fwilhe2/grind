@@ -256,6 +256,7 @@ impl Builder {
                 null_year: date::DEFAULT_NULL_YEAR,
                 locale: None,
                 default_font_size: None,
+                meta: grind_core::odf::MetaChanges::default(),
                 source: None,
                 projection_source: None,
                 edits: crate::model::Edits::default(),

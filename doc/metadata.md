@@ -53,10 +53,15 @@ The scrub works on the bytes of a whole file after the writer has made it
 (`grind_core::odf::scrub`), so both document types share it and neither model changed: every
 other byte is the writer's.
 
+A window edits the title, subject, description, keywords and author (`Meta::editable`) the same
+way: `App::set_meta` keeps what was set since the document was read as a `MetaChanges` in the
+model, one undo step, and `write_bytes` applies it to the file the writer made, before a scrub.
+`App::meta` is the file's metadata with those changes on top.
+
 ## Not covered
 
-- Every window shows the metadata, read-only (Document Properties, `Meta::rows`); none changes
-  it or the anonymous setting, which follow `grind meta` and `grind identity`.
+- No window changes the anonymous setting, which follows `grind identity`, or the fields that
+  are not `Meta::editable`: language, who saved it, the dates and the generator.
 - `officeooo:rsid` and `officeooo:paragraph-rsid`, LibreOffice's per-session edit ids, stay. They
   name no one, but two documents edited in the same session share them.
 - Fields in the body that show an author (`text:author-name`, `text:creator`) keep their text:

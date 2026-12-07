@@ -141,6 +141,7 @@ thing that grows.
 | `Document::null_year` | `null-year` |
 | `Document::locale` | `locale` |
 | `Document::default_font_size` | `font-size` |
+| `Document::meta` | gap: the properties set since the read, applied to the file a save writes (`doc/metadata.md`). The properties themselves live in `office:meta`, which no projection carries |
 | `Document::source` | gap: R6's retained bytes of the form the document was *read* from. Not state a document has — a physical form does — and a projection is a third form, which D5 gave a splice of its own |
 | `Document::projection_source` | gap: **that splice** — the projection's own retained text and the byte range of every cell in it. The same argument one row up, and the reason it is a second field rather than a variant of the first is that the two retain different things (`grind_core::projection::source`) |
 | `Document::edits` | gap: what has changed since the read, which is a fact about a session rather than about a document |

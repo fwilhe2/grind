@@ -800,35 +800,75 @@ impl Shell {
         dialog.show_modal()
     }
 
-    /// *Document properties*: what the open document says about itself, read-only.
+    /// *Document properties*: the editable ones as fields, the rest read-only; the dialog's
+    /// `close` sets what changed, when Save closed it.
     fn show_properties(&self) -> Result<(), JsValue> {
         let meta = match self.mode.get() {
             Mode::Sheet => self.sheet.app.meta(),
             Mode::Text => self.text.app.meta(),
             Mode::Welcome => return Ok(()),
         };
-        let rows = meta.rows();
-        let body = if rows.is_empty() {
-            format!("<p>{}</p>", about::escape(grind_core::odf::Meta::NONE))
-        } else {
-            let mut list = String::from("<dl class=\"properties\">");
+        let mut body = String::new();
+        for (at, (label, value)) in meta.editable().iter().enumerate() {
+            let _ = write!(
+                body,
+                "<label class=\"alt-label\" for=\"property-{at}\">{}</label>\
+                 <input id=\"property-{at}\" type=\"text\" autocomplete=\"off\" value=\"{}\">",
+                about::escape(label),
+                about::escape(value)
+            );
+        }
+        let rows = meta.read_only_rows();
+        if !rows.is_empty() {
+            body.push_str("<dl class=\"properties\">");
             for (label, value) in rows {
                 let _ = write!(
-                    list,
+                    body,
                     "<dt>{}</dt><dd>{}</dd>",
                     about::escape(label),
                     about::escape(&value)
                 );
             }
-            list.push_str("</dl>");
-            list
-        };
+            body.push_str("</dl>");
+        }
         let dialog: web_sys::HtmlDialogElement = element(&self.dom.document, "properties")?;
         dialog.set_inner_html(&format!(
-            "<h2>Document properties</h2>{body}<form method=\"dialog\">\
-             <button class=\"about-close\" type=\"submit\">Close</button></form>"
+            "<form method=\"dialog\"><h2>Document properties</h2>{body}\
+             <div class=\"alt-actions\">\
+             <button type=\"submit\" value=\"cancel\">Cancel</button>\
+             <button class=\"alt-save\" type=\"submit\" value=\"save\">Save</button>\
+             </div></form>"
         ));
         dialog.show_modal()
+    }
+
+    /// The fields [`Shell::show_properties`] closed with, set as one undo step.
+    fn properties_closed(&self) {
+        let Ok(dialog) = element::<web_sys::HtmlDialogElement>(&self.dom.document, "properties")
+        else {
+            return;
+        };
+        if dialog.return_value() != "save" {
+            return;
+        }
+        let fields: [String; 5] = std::array::from_fn(|at| {
+            element::<web_sys::HtmlInputElement>(&self.dom.document, &format!("property-{at}"))
+                .map_or_else(|_| String::new(), |input| input.value())
+        });
+        let set = match self.mode.get() {
+            Mode::Sheet => {
+                let changes = grind_core::odf::MetaChanges::edited(&self.sheet.app.meta(), fields);
+                self.sheet.app.set_meta(&changes).map_err(|e| e.to_string())
+            }
+            Mode::Text => {
+                let changes = grind_core::odf::MetaChanges::edited(&self.text.app.meta(), fields);
+                self.text.app.set_meta(&changes).map_err(|e| e.to_string())
+            }
+            Mode::Welcome => Ok(()),
+        };
+        if let Err(why) = set {
+            self.set_message(format!("Could not set the properties: {why}"));
+        }
     }
 
     /// File ▸ Export PDF asks first how much of the document's properties go with it, in the
@@ -2390,6 +2430,12 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
     listen(&close, "click", move |_: Event| {
         closing.show_import_notice(None);
         let _ = closing.show(closing.mode.get());
+    })?;
+
+    let properties: HtmlElement = element(&shell.dom.document, "properties")?;
+    let setting = shell.clone();
+    listen(&properties, "close", move |_: Event| {
+        setting.properties_closed();
     })?;
 
     let pdf_options: HtmlElement = element(&shell.dom.document, "pdf-options")?;

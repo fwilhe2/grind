@@ -99,3 +99,71 @@ pub fn tell(mtm: MainThreadMarker, message: &str, detail: &str) {
     alert.setInformativeText(&NSString::from_str(detail));
     alert.runModal();
 }
+
+/// File ▸ Document Properties…: the [`grind_core::odf::Meta::editable`] fields, a label beside
+/// each, and the rest read-only above them; what changed on Save, `None` when cancelled or
+/// nothing did.
+pub fn properties(
+    mtm: MainThreadMarker,
+    meta: &grind_core::odf::Meta,
+) -> Option<grind_core::odf::MetaChanges> {
+    use objc2_app_kit::NSView;
+    const LABEL_W: f64 = 96.0;
+    const FIELD_W: f64 = 300.0;
+    const ROW_H: f64 = 24.0;
+    const GAP: f64 = 8.0;
+    let alert = NSAlert::new(mtm);
+    alert.setMessageText(&NSString::from_str("Document Properties"));
+    let read_only: Vec<String> = meta
+        .read_only_rows()
+        .into_iter()
+        .map(|(label, value)| format!("{label}: {value}"))
+        .collect();
+    alert.setInformativeText(&NSString::from_str(&read_only.join("\n")));
+    alert.addButtonWithTitle(&NSString::from_str("Save"));
+    alert.addButtonWithTitle(&NSString::from_str("Cancel"));
+    let fields = meta.editable();
+    let height = fields.len() as f64 * (ROW_H + GAP) - GAP;
+    let accessory = NSView::initWithFrame(
+        NSView::alloc(mtm),
+        NSRect::new(
+            NSPoint::new(0.0, 0.0),
+            NSSize::new(LABEL_W + GAP + FIELD_W, height),
+        ),
+    );
+    // Bottom up: an alert's accessory view is not flipped.
+    let entries: Vec<_> = fields
+        .iter()
+        .enumerate()
+        .map(|(at, (label, value))| {
+            let y = height - (at as f64 + 1.0) * ROW_H - at as f64 * GAP;
+            let name = NSTextField::labelWithString(&NSString::from_str(label), mtm);
+            name.setFrame(NSRect::new(
+                NSPoint::new(0.0, y + 3.0),
+                NSSize::new(LABEL_W, ROW_H - 6.0),
+            ));
+            let field = NSTextField::textFieldWithString(&NSString::from_str(value), mtm);
+            field.setFrame(NSRect::new(
+                NSPoint::new(LABEL_W + GAP, y),
+                NSSize::new(FIELD_W, ROW_H),
+            ));
+            accessory.addSubview(&name);
+            accessory.addSubview(&field);
+            field
+        })
+        .collect();
+    alert.setAccessoryView(Some(&accessory));
+    alert.layout();
+    if let Some(first) = entries.first() {
+        alert.window().setInitialFirstResponder(Some(first));
+    }
+    if alert.runModal() != NSAlertFirstButtonReturn {
+        return None;
+    }
+    let typed: [String; 5] = std::array::from_fn(|at| {
+        entries
+            .get(at)
+            .map_or_else(String::new, |field| field.stringValue().to_string())
+    });
+    Some(grind_core::odf::MetaChanges::edited(meta, typed)).filter(|changes| !changes.is_empty())
+}

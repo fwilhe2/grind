@@ -90,8 +90,30 @@ impl Meta {
     }
 
     /// What a window says for a document that states no metadata.
-    pub const NONE: &'static str =
-        "This document states no title, author or other properties. grind meta sets them.";
+    pub const NONE: &'static str = "This document states no title, author or other properties.";
+
+    /// [`Meta::rows`] but the [`Meta::editable`] ones: what a window shows and does not edit.
+    #[must_use]
+    pub fn read_only_rows(&self) -> Vec<(&'static str, String)> {
+        let editable = self.editable().map(|(label, _)| label);
+        self.rows()
+            .into_iter()
+            .filter(|(label, _)| !editable.contains(label))
+            .collect()
+    }
+
+    /// The fields a window edits, labelled as [`Meta::rows`] labels them; keywords comma-separated.
+    #[must_use]
+    pub fn editable(&self) -> [(&'static str, String); 5] {
+        let field = |value: &Option<String>| value.clone().unwrap_or_default();
+        [
+            ("Title", field(&self.title)),
+            ("Subject", field(&self.subject)),
+            ("Description", field(&self.description)),
+            ("Keywords", self.keywords.join(", ")),
+            ("Author", self.author().unwrap_or_default().to_owned()),
+        ]
+    }
 
     /// Who wrote it: the person who made it, else the one who saved it last.
     #[must_use]
@@ -101,7 +123,7 @@ impl Meta {
 }
 
 /// Fields to set. `None` leaves a field as it is; an empty string or list removes it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MetaChanges {
     pub title: Option<String>,
     pub subject: Option<String>,
@@ -118,6 +140,81 @@ impl MetaChanges {
     /// When the file is not readable as ODF, or is password-protected.
     pub fn apply(&self, file: &[u8]) -> Result<Vec<u8>> {
         set(file, self)
+    }
+
+    /// What a window's [`Meta::editable`] fields, as edited, change in `meta`: only the fields
+    /// that differ, so a dialog closed without an edit changes nothing.
+    #[must_use]
+    pub fn edited(meta: &Meta, fields: [String; 5]) -> MetaChanges {
+        let [title, subject, description, keywords, author] = fields.map(|f| f.trim().to_owned());
+        let changed =
+            |was: Option<&str>, now: String| (was.unwrap_or_default() != now).then_some(now);
+        let keywords: Vec<String> = keywords
+            .split(',')
+            .map(str::trim)
+            .filter(|k| !k.is_empty())
+            .map(str::to_owned)
+            .collect();
+        MetaChanges {
+            title: changed(meta.title.as_deref(), title),
+            subject: changed(meta.subject.as_deref(), subject),
+            description: changed(meta.description.as_deref(), description),
+            keywords: (keywords != meta.keywords).then_some(keywords),
+            author: changed(meta.author(), author),
+        }
+    }
+
+    /// One [`Meta::editable`] field, named by its label in any case, set to `value` (empty
+    /// removes it); `None` for a name that is not one of them.
+    #[must_use]
+    pub fn one(meta: &Meta, field: &str, value: &str) -> Option<MetaChanges> {
+        let editable = meta.editable();
+        let at = editable
+            .iter()
+            .position(|(label, _)| label.eq_ignore_ascii_case(field))?;
+        let mut fields = editable.map(|(_, value)| value);
+        value.clone_into(&mut fields[at]);
+        Some(MetaChanges::edited(meta, fields))
+    }
+
+    /// Whether these change nothing.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        *self == MetaChanges::default()
+    }
+
+    /// These, then `later`: a field `later` sets is its, the rest are these.
+    #[must_use]
+    pub fn then(&self, later: &MetaChanges) -> MetaChanges {
+        MetaChanges {
+            title: later.title.clone().or_else(|| self.title.clone()),
+            subject: later.subject.clone().or_else(|| self.subject.clone()),
+            description: later
+                .description
+                .clone()
+                .or_else(|| self.description.clone()),
+            keywords: later.keywords.clone().or_else(|| self.keywords.clone()),
+            author: later.author.clone().or_else(|| self.author.clone()),
+        }
+    }
+
+    /// `meta` as it reads once these are applied to its file.
+    #[must_use]
+    pub fn onto(&self, mut meta: Meta) -> Meta {
+        let set = |field: &mut Option<String>, value: &Option<String>| {
+            if let Some(value) = value {
+                *field = (!value.is_empty()).then(|| value.clone());
+            }
+        };
+        set(&mut meta.title, &self.title);
+        set(&mut meta.subject, &self.subject);
+        set(&mut meta.description, &self.description);
+        if let Some(keywords) = &self.keywords {
+            meta.keywords.clone_from(keywords);
+        }
+        set(&mut meta.initial_creator, &self.author);
+        set(&mut meta.creator, &self.author);
+        meta
     }
 
     fn touches(&self, uri: &str, local: &str) -> bool {

@@ -36,6 +36,8 @@ Saving and leaving, both:
   :licences                              the third-party components and their licences
   :report                                what an imported file carried, and what it did not
   :properties                            what the document says about itself: title, author, …
+  :meta <field> [text]                   set one — title, subject, description, keywords (with
+                                         commas between) or author; no text removes it
   :new [sheet|text]   :open <file>       another document in this terminal, of either kind
   :welcome                               back to the pane that offers a new spreadsheet, a new
                                          text document or a file to open
@@ -64,6 +66,25 @@ pub fn licences() -> &'static str {
 pub const LICENCES_TITLE: &str = " third-party licences — j/k scroll ";
 
 pub const REPORT_TITLE: &str = " import report — j/k scroll ";
+
+/// The properties pane's text: what the document says, and how to change it.
+pub fn properties_text(meta: &grind_core::odf::Meta) -> String {
+    format!(
+        "{}\n:meta <field> [text] sets title, subject, description, keywords or author.",
+        meta.text().trim_end()
+    )
+}
+
+/// `:meta <field> [text]` read against `meta`: the change, or what to say instead.
+pub fn meta_command(
+    meta: &grind_core::odf::Meta,
+    rest: &str,
+) -> Result<grind_core::odf::MetaChanges, String> {
+    let (field, value) = rest.split_once(' ').unwrap_or((rest, ""));
+    grind_core::odf::MetaChanges::one(meta, field, value.trim()).ok_or_else(|| {
+        format!("{field}: not a property; title, subject, description, keywords or author")
+    })
+}
 
 pub const PROPERTIES_TITLE: &str = " document properties — any key closes ";
 

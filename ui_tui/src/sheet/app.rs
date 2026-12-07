@@ -1516,8 +1516,16 @@ impl App {
             "about" | "version" => self.status = crate::help::about(),
             "licences" | "licenses" => self.licences.open(),
             "properties" | "meta" => {
-                self.properties_text = self.core.meta().text();
+                self.properties_text = crate::help::properties_text(&self.core.meta());
                 self.properties.open();
+            }
+            _ if let Some(rest) = cmd.strip_prefix("meta ") => {
+                let set = crate::help::meta_command(&self.core.meta(), rest.trim())
+                    .and_then(|changes| self.core.set_meta(&changes).map_err(|e| e.to_string()));
+                self.status = match set {
+                    Ok(()) => "properties set — :properties shows them".to_owned(),
+                    Err(why) => why,
+                };
             }
             "report" => match self.import_report {
                 Some(_) => self.report.open(),

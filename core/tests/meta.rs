@@ -224,3 +224,57 @@ fn a_scrubbed_package_dates_every_entry_alike() {
     }
     assert!(!text(&package::content_xml(&out).unwrap()).contains("Jane"));
 }
+
+#[test]
+fn a_window_edits_five_fields_and_changes_only_those_it_edited() {
+    let meta = Meta {
+        title: Some("Budget".into()),
+        keywords: vec!["money".into(), "plan".into()],
+        initial_creator: Some("Ada".into()),
+        creator: Some("Grace".into()),
+        ..Meta::default()
+    };
+    let fields = meta.editable();
+    assert_eq!(fields[0], ("Title", "Budget".to_owned()));
+    assert_eq!(fields[3], ("Keywords", "money, plan".to_owned()));
+    assert_eq!(fields[4], ("Author", "Ada".to_owned()));
+    let unedited = MetaChanges::edited(&meta, fields.map(|(_, value)| value));
+    assert!(unedited.is_empty(), "{unedited:?}");
+
+    let edited = MetaChanges::edited(
+        &meta,
+        [
+            "Budget 2027".into(),
+            String::new(),
+            String::new(),
+            " money ,  ".into(),
+            "Ada".into(),
+        ],
+    );
+    assert_eq!(
+        edited,
+        MetaChanges {
+            title: Some("Budget 2027".into()),
+            keywords: Some(vec!["money".into()]),
+            ..MetaChanges::default()
+        }
+    );
+    let after = edited.onto(meta.clone());
+    assert_eq!(after.title.as_deref(), Some("Budget 2027"));
+    assert_eq!(after.keywords, ["money"]);
+    assert_eq!(
+        after.creator.as_deref(),
+        Some("Grace"),
+        "the author was not edited"
+    );
+
+    let cleared = MetaChanges {
+        title: Some(String::new()),
+        ..MetaChanges::default()
+    };
+    assert_eq!(
+        edited.then(&cleared).onto(meta).title,
+        None,
+        "the later one wins"
+    );
+}

@@ -589,6 +589,9 @@ pub struct Document {
     /// page, or of its first. Read, never written (the envelope carries the page layouts byte for
     /// byte). `None` means no page was stated, and printing uses A4.
     pub page: Option<grind_core::page::PageGeometry>,
+    /// The properties set since it was read (`App::set_meta`), applied to the file each save
+    /// writes; what the file already says is read from it, not held here.
+    pub meta: grind_core::odf::MetaChanges,
     /// The name of the `style:page-layout` [`Document::page`] was read from — what a page setup
     /// writes over.
     pub page_layout: Option<String>,
@@ -682,6 +685,7 @@ impl Document {
             bookmarks: BTreeMap::new(),
             styles: std::collections::BTreeSet::new(),
             page: None,
+            meta: grind_core::odf::MetaChanges::default(),
             page_layout: None,
             default_paragraph: Box::default(),
             paragraph_styles: std::collections::HashMap::new(),

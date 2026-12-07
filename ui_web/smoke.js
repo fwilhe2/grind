@@ -1122,6 +1122,21 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("the palette reaches it from beside the picture too", byId("alt").open, true);
   byId("alt").close("cancel");
 
+  // Document properties: the editable ones are fields, and Save sets what changed.
+  await command("Document properties");
+  check("Document properties opens its dialog", byId("properties").open, true);
+  check("with the title as a field", byId("property-0").value, "");
+  byId("property-0").value = "Heron notes";
+  byId("properties").close("save");
+  await frame();
+  await command("Document properties");
+  check("Save sets the title", byId("property-0").value, "Heron notes");
+  byId("property-0").value = "Not this";
+  byId("properties").close("cancel");
+  await command("Document properties");
+  check("and Cancel sets nothing", byId("property-0").value, "Heron notes");
+  byId("properties").close("cancel");
+
   // Starting a new document from a pane that already has one, and going back to the
   // welcome pane — the two halves of "the choice is reachable, not only initial".
   await command("New spreadsheet");

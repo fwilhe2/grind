@@ -1097,8 +1097,16 @@ impl App {
             "about" | "version" => self.status = crate::help::about(),
             "licences" | "licenses" => self.licences.open(),
             "properties" | "meta" => {
-                self.properties_text = self.core.meta().text();
+                self.properties_text = crate::help::properties_text(&self.core.meta());
                 self.properties.open();
+            }
+            _ if let Some(rest) = cmd.strip_prefix("meta ") => {
+                let set = crate::help::meta_command(&self.core.meta(), rest.trim())
+                    .and_then(|changes| self.core.set_meta(&changes).map_err(|e| e.to_string()));
+                self.status = match set {
+                    Ok(()) => "properties set — :properties shows them".to_owned(),
+                    Err(why) => why,
+                };
             }
             "report" => match self.import_report {
                 Some(_) => self.report.open(),
@@ -3351,6 +3359,22 @@ mod tests {
         assert!(shown.contains("states no title"), "{shown}");
         press(&mut app, KeyCode::Esc);
         assert!(render(&mut app, 100, 12).join("\n").contains("body"));
+    }
+
+    /// `:meta <field> <text>` sets one property, as one undo step; no text removes it.
+    #[test]
+    fn meta_sets_one_property() {
+        let mut app = app(&["body"]);
+        app.run_command("meta title Quarterly report");
+        assert_eq!(app.core.meta().title.as_deref(), Some("Quarterly report"));
+        app.run_command("meta Keywords money, plan");
+        assert_eq!(app.core.meta().keywords, ["money", "plan"]);
+        app.run_command("meta title");
+        assert_eq!(app.core.meta().title, None);
+        app.run_command("meta colour blue");
+        assert!(app.status.contains("not a property"), "{}", app.status);
+        assert!(app.core.undo());
+        assert_eq!(app.core.meta().title.as_deref(), Some("Quarterly report"));
     }
 
     /// `:report` on a document that was not imported says so.
