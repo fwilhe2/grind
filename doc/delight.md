@@ -1,0 +1,52 @@
+<!--
+SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# Delight
+
+Twenty small things that make grind pleasant to use rather than merely correct. Each sits inside
+the product line (`doc/not-doing.md`), each is one commit with its tests, and a decision two
+shells would hold goes into the core first (`doc/simplicity.md`). The list is in the order it is
+being built; *Status* says what landed.
+
+## 1. Feedback
+
+| # | Item | What it means | Status |
+|---|---|---|---|
+| 1 | **Undo shows what it did** | After an undo or a redo the cells or paragraphs it touched light up briefly and fade, so a large undo is seen rather than trusted. The core names the place (`Action::footprint`); a shell only times the fade. | |
+| 2 | **Undo says what it will undo** | *Undo Typing in B4*, *Undo Formatting of A1:C3*, *Redo Insert Rows 4–6*, read off the history entry itself: no edit has to remember a label. | |
+| 3 | **An undo button on a destructive edit** | Deleting rows or columns, sorting, Normalize Number Locale and Fit say what they did in a passing message that carries *Undo*. | |
+| 4 | **The selection summary is a button** | A click on *Sum 1,234* copies the number; its menu inserts the formula below the selection. | |
+| 5 | **A window remembers itself** | Size, the Details pane and the zoom of each document, kept where the platform keeps such things. | |
+
+## 2. The spreadsheet
+
+| # | Item | What it means | Status |
+|---|---|---|---|
+| 6 | **Fill handle and Paste Special everywhere** | The GNOME window's fill handle (drag, double-click) and Paste Special in every window, over `App::extend`, `nav::fill_down_to` and `App::paste_operation`. | |
+| 7 | **Drag a sheet tab to reorder** | `doc/not-doing.md` §2's gate is met: every window has a tab strip. One action, one undo step. | |
+| 8 | **Keep the header in view** | Scrolling a sheet whose first row reads as headings past it offers, once, to freeze that row. | |
+| 9 | **Typing completes from the column** | Typing text into a cell offers the rest of a matching entry already in the column, as LibreOffice's AutoInput does. | |
+| 10 | **An error says why** | A selected error cell explains itself on the status line (*B4 is text: "n/a"*) and jumps to the cell that caused it, from the formula workbench's own evaluation. | |
+| 11 | **Dark mode tones fills down** | A document's light fills are drawn darker in a dark window, for display only: nothing written changes. | |
+
+## 3. The word processor
+
+| # | Item | What it means | Status |
+|---|---|---|---|
+| 12 | **Typography as you type** | Quotes in the paragraph's language (`"…"`, `„…“`, `«…»`), `--` to an en dash, `...` to an ellipsis; one undo takes the replacement back. | |
+| 13 | **Markdown as you type** | `# ` makes a heading, `- ` and `1. ` a list item, `**word**` bold — the rules of the Markdown import grind already has. | |
+| 14 | **Move a section from the outline** | Dragging a heading in the outline moves it with everything under it. | |
+| 15 | **Word count on the status line** | Words in the document and in the selection, and a reading time. | |
+| 16 | **Focus mode** | The chrome goes and the line being typed stays near the middle of the window. | |
+
+## 4. Everywhere
+
+| # | Item | What it means | Status |
+|---|---|---|---|
+| 17 | **Drop a file on a window** | A dropped `.ods`, `.odt`, `.csv`, `.xlsx`, `.docx` or `.md` opens or imports; a picture dropped into text is inserted. | |
+| 18 | **Paste tables between programs** | An HTML table on the clipboard pastes as cells or as a text table, and cells pasted into a text document become a table. | |
+| 19 | **Templates on the welcome screen** | `grind init`'s starters as cards: one click to a new document from one. | |
+| 20 | **The palette learns** | Commands used lately come first, each shown with its key. | |
