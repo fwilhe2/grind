@@ -2417,6 +2417,22 @@ pub fn import_report(owner: HWND, report: &str) {
     );
 }
 
+/// File ▸ Document Properties: what the document says about itself, read-only.
+pub fn properties(owner: HWND, text: &str) {
+    run(
+        Spec {
+            owner,
+            title: "Document Properties",
+            body: Body::Reader {
+                label: "What this document says about itself:".into(),
+                text: text.replace('\n', "\r\n"),
+            },
+            buttons: vec![(IDCANCEL.0, "Close", Role::Default)],
+        },
+        |_| (),
+    );
+}
+
 /// The three-button close question in Windows' own words: the verbs on the buttons, and **Save**
 /// the default, the safe answer.
 pub fn confirm_close(owner: HWND, name: &str) -> Answer {

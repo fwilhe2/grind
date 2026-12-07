@@ -43,6 +43,22 @@ fn metadata_is_read_as_written() {
     assert_eq!(meta.creator.as_deref(), Some("Max"));
     assert_eq!(meta.created.as_deref(), Some("2020-01-02T03:04:05"));
     assert_eq!(Meta::read(&flat("")).unwrap(), Meta::default());
+    assert_eq!(
+        meta.rows(),
+        [
+            ("Title", "Report & notes".to_owned()),
+            ("Keywords", "a, b".to_owned()),
+            ("Author", "Jane".to_owned()),
+            ("Saved by", "Max".to_owned()),
+            ("Created", "2020-01-02T03:04:05".to_owned()),
+        ],
+        "only what the document states, labelled"
+    );
+    assert!(
+        meta.text()
+            .starts_with("Title: Report & notes\nKeywords: a, b\n")
+    );
+    assert_eq!(Meta::default().text(), Meta::NONE);
 }
 
 #[test]

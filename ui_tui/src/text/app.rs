@@ -301,6 +301,9 @@ pub struct App {
     /// `:report` — the import report, read-only, and the report itself for an imported document.
     report: crate::help::Help,
     import_report: Option<String>,
+    /// `:properties` — the document's metadata, read when the pane opens.
+    properties: crate::help::Help,
+    properties_text: String,
     /// The code view and the projection it shows, projected when the pane opens — exact, since the
     /// pane is read-only and any other key closes it.
     code: crate::code::Code,
@@ -377,6 +380,8 @@ impl App {
             licences: crate::help::Help::default(),
             report: crate::help::Help::default(),
             import_report: None,
+            properties: crate::help::Help::default(),
+            properties_text: String::new(),
             code: crate::code::Code::default(),
             source: None,
             problems: crate::problems::Problems::default(),
@@ -533,6 +538,11 @@ impl App {
                 .as_deref()
                 .map_or(0, |r| r.lines().count());
             self.report.on_key(key.code, lines, self.help_height());
+            return;
+        }
+        if self.properties.is_open() {
+            let lines = self.properties_text.lines().count();
+            self.properties.on_key(key.code, lines, self.help_height());
             return;
         }
         if self.code.is_open() {
@@ -737,6 +747,7 @@ impl App {
         self.help.is_open()
             || self.licences.is_open()
             || self.report.is_open()
+            || self.properties.is_open()
             || self.code.is_open()
             || self.problems.is_open()
             || self.outline.is_open()
@@ -1085,6 +1096,10 @@ impl App {
             "help" | "h?" => self.help.open(),
             "about" | "version" => self.status = crate::help::about(),
             "licences" | "licenses" => self.licences.open(),
+            "properties" | "meta" => {
+                self.properties_text = self.core.meta().text();
+                self.properties.open();
+            }
             "report" => match self.import_report {
                 Some(_) => self.report.open(),
                 None => crate::help::NOT_IMPORTED.clone_into(&mut self.status),
@@ -2753,6 +2768,15 @@ impl App {
             );
             return;
         }
+        if self.properties.is_open() {
+            self.properties.draw_titled(
+                frame,
+                area,
+                &self.properties_text,
+                crate::help::PROPERTIES_TITLE,
+            );
+            return;
+        }
         if self.problems.is_open() {
             let title = self.document_name();
             self.problems.draw(frame, area, &title);
@@ -3307,6 +3331,18 @@ mod tests {
         assert!(shown.contains("equation ×1"), "{shown}");
         press(&mut app, KeyCode::Esc);
         assert!(render(&mut app, 70, 12).join("\n").contains("body"));
+    }
+
+    /// `:properties` shows what the document says about itself, or that it says nothing.
+    #[test]
+    fn properties_show_the_documents_metadata() {
+        let mut app = app(&["body"]);
+        app.run_command("properties");
+        let shown = render(&mut app, 100, 12).join("\n");
+        assert!(shown.contains("document properties"), "{shown}");
+        assert!(shown.contains("states no title"), "{shown}");
+        press(&mut app, KeyCode::Esc);
+        assert!(render(&mut app, 100, 12).join("\n").contains("body"));
     }
 
     /// `:report` on a document that was not imported says so.

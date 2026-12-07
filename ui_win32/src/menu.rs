@@ -396,6 +396,9 @@ pub enum Command {
     /// The full report of the import this document came from, in a read-only box — greyed for a
     /// document that was not imported.
     ImportReport,
+    /// What the document says about itself (`office:meta`) — title, author, dates — read-only;
+    /// `grind meta` sets it.
+    Properties,
     /// The user guide, read-only, in place of the document.
     UserGuide,
     /// The key list: every accelerator this shell answers, read off [`MENUS`]' own labels.
@@ -566,6 +569,7 @@ impl Command {
         Command::ZoomReset,
         Command::ToggleNames,
         Command::ImportReport,
+        Command::Properties,
         Command::UserGuide,
         Command::Shortcuts,
         Command::About,
@@ -700,6 +704,10 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::ImportReport,
                 label: "Import &Report",
+            },
+            Item::Verb {
+                command: Command::Properties,
+                label: "Docu&ment Properties",
             },
             Item::Separator,
             Item::Verb {
@@ -1768,6 +1776,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::CheckDocument
         | Command::ToggleNames
         | Command::ImportReport
+        | Command::Properties
         | Command::UserGuide
         | Command::Shortcuts
         | Command::About

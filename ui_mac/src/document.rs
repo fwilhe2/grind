@@ -605,6 +605,14 @@ mod mac {
             }
         }
 
+        /// What the document says about itself (`office:meta`).
+        pub fn meta(&self) -> Option<grind_core::odf::Meta> {
+            match self.ivars().content.borrow().as_ref()? {
+                Content::Sheet(app) => Some(app.meta()),
+                Content::Text(app) => Some(app.meta()),
+            }
+        }
+
         /// The report of the import this document came from, if it came from one.
         pub fn import_report(&self) -> Option<String> {
             self.ivars().import_report.borrow().clone()

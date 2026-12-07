@@ -1459,6 +1459,19 @@ impl App {
         Ok(())
     }
 
+    /// What the document says about itself (`office:meta`), as the file it was read from has it.
+    pub fn meta(&self) -> grind_core::odf::Meta {
+        let state = self.state.read().unwrap();
+        state
+            .doc
+            .source
+            .as_deref()
+            .and_then(|source| {
+                grind_core::odf::Meta::read(source.package.as_deref().unwrap_or(&source.bytes)).ok()
+            })
+            .unwrap_or_default()
+    }
+
     /// Save with no name, no time and no machine's settings in the file, whatever it carried
     /// (`grind_core::odf::scrub`); off until set.
     pub fn set_anonymous(&self, on: bool) {

@@ -53,8 +53,8 @@ other byte is the writer's.
 
 ## Not covered
 
-- No window shows or changes the metadata or the anonymous setting; they follow
-  `grind identity` and `grind meta`.
+- Every window shows the metadata, read-only (Document Properties, `Meta::rows`); none changes
+  it or the anonymous setting, which follow `grind meta` and `grind identity`.
 - `officeooo:rsid` and `officeooo:paragraph-rsid`, LibreOffice's per-session edit ids, stay. They
   name no one, but two documents edited in the same session share them.
 - Fields in the body that show an author (`text:author-name`, `text:creator`) keep their text:

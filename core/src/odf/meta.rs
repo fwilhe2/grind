@@ -50,6 +50,49 @@ impl Meta {
         read(file)
     }
 
+    /// Every field the document states, labelled, in the order every window and `grind meta`
+    /// list them; a field it does not state is left out.
+    #[must_use]
+    pub fn rows(&self) -> Vec<(&'static str, String)> {
+        [
+            ("Title", self.title.clone()),
+            ("Subject", self.subject.clone()),
+            ("Description", self.description.clone()),
+            (
+                "Keywords",
+                (!self.keywords.is_empty()).then(|| self.keywords.join(", ")),
+            ),
+            ("Language", self.language.clone()),
+            ("Author", self.initial_creator.clone()),
+            ("Saved by", self.creator.clone()),
+            ("Created", self.created.clone()),
+            ("Modified", self.modified.clone()),
+            ("Generator", self.generator.clone()),
+        ]
+        .into_iter()
+        .filter_map(|(label, value)| Some((label, value?)))
+        .collect()
+    }
+
+    /// [`Meta::rows`] a line each, `Label: value`, for a window that shows plain text — or
+    /// [`Meta::NONE`] when there are none.
+    #[must_use]
+    pub fn text(&self) -> String {
+        let rows = self.rows();
+        if rows.is_empty() {
+            return Self::NONE.to_owned();
+        }
+        let mut text = String::new();
+        for (label, value) in rows {
+            let _ = writeln!(text, "{label}: {value}");
+        }
+        text
+    }
+
+    /// What a window says for a document that states no metadata.
+    pub const NONE: &'static str =
+        "This document states no title, author or other properties. grind meta sets them.";
+
     /// Who wrote it: the person who made it, else the one who saved it last.
     #[must_use]
     pub fn author(&self) -> Option<&str> {

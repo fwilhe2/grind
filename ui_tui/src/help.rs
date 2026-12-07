@@ -35,6 +35,7 @@ Saving and leaving, both:
   :w [file]   :q   :q!   :wq or :x       :about  which build this is
   :licences                              the third-party components and their licences
   :report                                what an imported file carried, and what it did not
+  :properties                            what the document says about itself: title, author, …
   :new [sheet|text]   :open <file>       another document in this terminal, of either kind
   :welcome                               back to the pane that offers a new spreadsheet, a new
                                          text document or a file to open
@@ -63,6 +64,8 @@ pub fn licences() -> &'static str {
 pub const LICENCES_TITLE: &str = " third-party licences — j/k scroll ";
 
 pub const REPORT_TITLE: &str = " import report — j/k scroll ";
+
+pub const PROPERTIES_TITLE: &str = " document properties — any key closes ";
 
 /// The status line after an import that lost something: the filter's sentence, and where the
 /// whole report is.

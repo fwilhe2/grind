@@ -1775,3 +1775,31 @@ fn clone_formatting_repeats_the_source_and_leaves_values_alone() {
     );
     assert_eq!(app.can_undo(), before);
 }
+
+/// What a spreadsheet says about itself, as the file it was read from has it — what every
+/// window's Document Properties shows.
+#[test]
+fn a_spreadsheet_reads_its_metadata() {
+    let app = grind_sheet::App::new();
+    assert_eq!(
+        app.meta(),
+        grind_core::odf::Meta::default(),
+        "a new one says nothing"
+    );
+    let bytes = app.save_bytes(grind_sheet::Form::Flat).unwrap();
+    let changes = grind_core::odf::MetaChanges {
+        title: Some("Budget".into()),
+        keywords: Some(vec!["money".into()]),
+        ..Default::default()
+    };
+    let bytes = changes.apply(&bytes).unwrap();
+    let app = grind_sheet::App::new();
+    app.open_bytes("budget.fods", &bytes).unwrap();
+    assert_eq!(
+        app.meta().rows(),
+        [
+            ("Title", "Budget".to_owned()),
+            ("Keywords", "money".to_owned())
+        ]
+    );
+}

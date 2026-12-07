@@ -4485,6 +4485,7 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::PersonalDictionary => personal_dictionary(hwnd),
         Command::ToggleSpelling => sheet_toggle_spelling(hwnd),
         Command::ImportReport => show_import_report(hwnd),
+        Command::Properties => show_properties(hwnd),
         Command::UserGuide => open_user_guide(hwnd),
         Command::Shortcuts => show_shortcuts(hwnd),
         Command::About => dialog::about(hwnd),
@@ -4497,6 +4498,15 @@ fn import_report(hwnd: HWND) -> Option<String> {
     with_sheet(hwnd, |state| state.import_report.clone())
         .or_else(|| with_text(hwnd, |text| text.import_report.clone()))
         .flatten()
+}
+
+/// File ▸ Document Properties, read first and shown with no borrow held.
+fn show_properties(hwnd: HWND) {
+    let meta = with_sheet(hwnd, |state| state.app.meta())
+        .or_else(|| with_text(hwnd, |text| text.app.meta()));
+    if let Some(meta) = meta {
+        dialog::properties(hwnd, &meta.text());
+    }
 }
 
 /// File ▸ Import Report, read with no borrow held, since the dialog runs a message loop.
@@ -7302,6 +7312,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         // them off this pane's menu bar; these arms are what makes a stale accelerator harmless.
         Command::Welcome
         | Command::ImportReport
+        | Command::Properties
         | Command::Save
         | Command::SaveAs
         | Command::Undo
@@ -8394,6 +8405,7 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::CheckDocument => check_document(hwnd),
         Command::ToggleNames => text_toggle_names(hwnd),
         Command::ImportReport => show_import_report(hwnd),
+        Command::Properties => show_properties(hwnd),
         Command::UserGuide => open_user_guide(hwnd),
         Command::Shortcuts => show_shortcuts(hwnd),
         Command::About => dialog::about(hwnd),

@@ -37,6 +37,7 @@ mod tape;
 pub mod text;
 
 use std::cell::{Cell, RefCell};
+use std::fmt::Write as _;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -672,6 +673,11 @@ impl Shell {
                     self.set_message(format!("Could not show the shortcuts: {error:?}"));
                 }
             }
+            "doc.properties" => {
+                if let Err(error) = self.show_properties() {
+                    self.set_message(format!("Could not show the properties: {error:?}"));
+                }
+            }
             "doc.import-report" => {
                 if let Err(error) = self.show_import_report() {
                     self.set_message(format!("Could not show the import report: {error:?}"));
@@ -787,6 +793,37 @@ impl Shell {
              <form method=\"dialog\"><button class=\"about-close\" type=\"submit\">Close\
              </button></form>",
             about::escape(&report)
+        ));
+        dialog.show_modal()
+    }
+
+    /// *Document properties*: what the open document says about itself, read-only.
+    fn show_properties(&self) -> Result<(), JsValue> {
+        let meta = match self.mode.get() {
+            Mode::Sheet => self.sheet.app.meta(),
+            Mode::Text => self.text.app.meta(),
+            Mode::Welcome => return Ok(()),
+        };
+        let rows = meta.rows();
+        let body = if rows.is_empty() {
+            format!("<p>{}</p>", about::escape(grind_core::odf::Meta::NONE))
+        } else {
+            let mut list = String::from("<dl class=\"properties\">");
+            for (label, value) in rows {
+                let _ = write!(
+                    list,
+                    "<dt>{}</dt><dd>{}</dd>",
+                    about::escape(label),
+                    about::escape(&value)
+                );
+            }
+            list.push_str("</dl>");
+            list
+        };
+        let dialog: web_sys::HtmlDialogElement = element(&self.dom.document, "properties")?;
+        dialog.set_inner_html(&format!(
+            "<h2>Document properties</h2>{body}<form method=\"dialog\">\
+             <button class=\"about-close\" type=\"submit\">Close</button></form>"
         ));
         dialog.show_modal()
     }

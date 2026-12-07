@@ -1899,6 +1899,9 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
         ("find", &["<Control>f"][..], |ui| ui.find.open()),
         ("user-guide", &["F1"][..], |ui| ui.user_guide()),
         ("import-report", &[][..], |ui| ui.import_report()),
+        ("properties", &[][..], |ui| {
+            report::properties(&ui.app.meta()).present(Some(&ui.window));
+        }),
         ("shortcuts", &["<Control>question"][..], |ui| ui.shortcuts()),
         ("outline", &["<Control><Shift>o", "F9"][..], |ui| {
             ui.split.set_show_sidebar(!ui.split.shows_sidebar());
@@ -2097,6 +2100,7 @@ fn primary_menu() -> gio::Menu {
     markdown.append(Some("Export Markdown…"), Some("win.export-markdown"));
     markdown.append(Some("Save and Export Markdown"), Some("win.save-markdown"));
     markdown.append(Some("Import Report"), Some("win.import-report"));
+    markdown.append(Some("Document Properties"), Some("win.properties"));
     menu.append_section(None, &markdown);
 
     let paper = gio::Menu::new();

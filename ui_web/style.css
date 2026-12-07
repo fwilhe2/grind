@@ -1950,6 +1950,15 @@ input[type="text"] {
   flex: 1;
 }
 
+.properties dt {
+  font-weight: 600;
+}
+
+.properties dd {
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
 .import-report-text {
   white-space: pre-wrap;
   max-height: 60vh;

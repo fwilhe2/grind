@@ -15,6 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- Every window shows a document's properties — its title, subject, keywords, author and dates —
+  under Document Properties, `:properties` in the terminal.
 - A picture in a text document can be replaced from its right-click menu — Replace Picture…, or
   Replace Image… on the Mac. The new one keeps the old one's width and alt text and takes its own
   shape. `grind text image --replace` does it from the command line.

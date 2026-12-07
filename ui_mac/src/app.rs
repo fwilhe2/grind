@@ -219,6 +219,12 @@ impl Delegate {
                 about(self.mtm());
                 return;
             }
+            Command::Properties => {
+                if let Some(meta) = self.front_document().and_then(|document| document.meta()) {
+                    prompt::read(self.mtm(), "Document Properties", &meta.text());
+                }
+                return;
+            }
             Command::ImportReport => {
                 match self
                     .front_document()

@@ -805,25 +805,12 @@ impl Report {
             }
             Report::Init(init) => init.print_text(),
             Report::Meta(meta) => {
-                let fields = [
-                    ("title", meta.title.clone()),
-                    ("subject", meta.subject.clone()),
-                    ("description", meta.description.clone()),
-                    (
-                        "keywords",
-                        (!meta.keywords.is_empty()).then(|| meta.keywords.join(", ")),
-                    ),
-                    ("language", meta.language.clone()),
-                    ("author", meta.initial_creator.clone()),
-                    ("saved by", meta.creator.clone()),
-                    ("created", meta.created.clone()),
-                    ("modified", meta.modified.clone()),
-                    ("generator", meta.generator.clone()),
-                ];
-                for (name, value) in fields {
-                    if let Some(value) = value {
-                        println!("{name}\t{}", value.replace(['\t', '\n'], " "));
-                    }
+                for (label, value) in meta.rows() {
+                    println!(
+                        "{}\t{}",
+                        label.to_lowercase(),
+                        value.replace(['\t', '\n'], " ")
+                    );
                 }
             }
             Report::Identity(identity) => {

@@ -162,6 +162,9 @@ pub struct App {
     /// `:report` — the import report, read-only, and the report itself for an imported document.
     report: crate::help::Help,
     import_report: Option<String>,
+    /// `:properties` — the document's metadata, read when the pane opens.
+    properties: crate::help::Help,
+    properties_text: String,
     /// `:chart preview` — the scrolling text pane, holding what [`super::chartview`] drew.
     charts: crate::help::Help,
     charts_text: String,
@@ -237,6 +240,8 @@ impl App {
             licences: crate::help::Help::default(),
             report: crate::help::Help::default(),
             import_report: None,
+            properties: crate::help::Help::default(),
+            properties_text: String::new(),
             charts: crate::help::Help::default(),
             charts_text: String::new(),
             chart_pane: super::chartpane::Charts::default(),
@@ -335,6 +340,11 @@ impl App {
                 .as_deref()
                 .map_or(0, |r| r.lines().count());
             self.report.on_key(key.code, lines, self.help_height());
+            return;
+        }
+        if self.properties.is_open() {
+            let lines = self.properties_text.lines().count();
+            self.properties.on_key(key.code, lines, self.help_height());
             return;
         }
         if self.chart_pane.is_open() {
@@ -1077,6 +1087,7 @@ impl App {
         self.help.is_open()
             || self.licences.is_open()
             || self.report.is_open()
+            || self.properties.is_open()
             || self.chart_pane.is_open()
             || self.charts.is_open()
             || self.code.is_open()
@@ -1504,6 +1515,10 @@ impl App {
             "help" | "h?" => self.help.open(),
             "about" | "version" => self.status = crate::help::about(),
             "licences" | "licenses" => self.licences.open(),
+            "properties" | "meta" => {
+                self.properties_text = self.core.meta().text();
+                self.properties.open();
+            }
             "report" => match self.import_report {
                 Some(_) => self.report.open(),
                 None => crate::help::NOT_IMPORTED.clone_into(&mut self.status),
@@ -3133,6 +3148,15 @@ impl App {
                 area,
                 self.import_report.as_deref().unwrap_or_default(),
                 crate::help::REPORT_TITLE,
+            );
+            return;
+        }
+        if self.properties.is_open() {
+            self.properties.draw_titled(
+                frame,
+                area,
+                &self.properties_text,
+                crate::help::PROPERTIES_TITLE,
             );
             return;
         }

@@ -136,7 +136,7 @@ Both open in every program that reads ODF. Choose the form by the extension you 
 
 ## **2.8 Metadata and anonymous saving**
 
-A document can say what it is and who wrote it: a title, a subject, a description, keywords and an author. grind writes these only when you ask, so saving a document leaves them as they were. In a terminal, grind meta prints them and sets them one field at a time. Given --author with no name, it writes yours: the name grind identity remembers, or else your account's full name.
+A document can say what it is and who wrote it: a title, a subject, a description, keywords and an author. grind writes these only when you ask, so saving a document leaves them as they were. Every window shows them under Document Properties, in its menu (:properties in the terminal, the command palette in the browser). In a terminal, grind meta prints them and sets them one field at a time. Given --author with no name, it writes yours: the name grind identity remembers, or else your account's full name.
 
 ```
 $ grind meta report.odt --title "Annual report" --keyword finance --author

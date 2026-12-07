@@ -2909,6 +2909,9 @@ fn actions() -> Vec<Verb> {
             "Document",
             Ui::import_report,
         ),
+        verb("properties", &[], "Document Properties", "Document", |ui| {
+            report::properties(&ui.app.meta()).present(Some(&ui.window));
+        }),
         verb(
             "save-as",
             &["<Control><Shift>s"],
@@ -3319,6 +3322,7 @@ fn primary_menu() -> gio::Menu {
     document.append(Some("Names…"), Some("win.names"));
     document.append(Some("Scratch Calculator"), Some("win.tape"));
     document.append(Some("Document Settings…"), Some("win.document-settings"));
+    document.append(Some("Document Properties"), Some("win.properties"));
     menu.append_section(None, &document);
 
     let rest = gio::Menu::new();
