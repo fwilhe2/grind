@@ -431,6 +431,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             paper,
             title,
             bundled_fonts,
+            without_properties,
         } => {
             let app = open_text(file)?;
             let title = title.clone().or_else(|| {
@@ -440,7 +441,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             let options = grind_print::Options {
                 paper: *paper,
                 title,
-                anonymous: anonymous(),
+                properties: pdf_properties(*without_properties),
             };
             grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             let (bytes, report) = grind_print::export(&app, fonts(&app, *bundled_fonts), &options)?;
@@ -458,7 +459,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             let options = grind_print::Options {
                 paper: *paper,
                 title: None,
-                anonymous: anonymous(),
+                properties: pdf_properties(false),
             };
             grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             let at = |caret: Option<grind_text::Caret>| {
@@ -490,7 +491,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             let options = grind_print::Options {
                 paper: *paper,
                 title: None,
-                anonymous: anonymous(),
+                properties: pdf_properties(false),
             };
             grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             let (doc, _) = grind_print::typeset(&app, fonts(&app, *bundled_fonts), &options);
@@ -517,7 +518,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             let options = grind_print::Options {
                 paper: *paper,
                 title: None,
-                anonymous: anonymous(),
+                properties: pdf_properties(false),
             };
             grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             let (doc, _) = grind_print::typeset(&app, fonts(&app, *bundled_fonts), &options);
@@ -546,7 +547,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             let options = grind_print::Options {
                 paper: *paper,
                 title: None,
-                anonymous: anonymous(),
+                properties: pdf_properties(false),
             };
             grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             if !(1.0..=1200.0).contains(dpi) {

@@ -427,7 +427,8 @@ const FONT_FILES: [&str; 12] = [
 /// What putting the document on paper is for.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Paper {
-    Export,
+    /// The properties the PDF carries: an index into the print module's `pdf_choices`.
+    Export(u32),
     Print,
     Preview,
 }
@@ -711,7 +712,9 @@ impl Shell {
             "block.replace-picture" => self.raise_picker(Pick::Replacement, IMAGE_TYPES),
             "doc.import-markdown" => self.raise_picker(Pick::Markdown, MARKDOWN_TYPES),
             "doc.export-markdown" => self.export_markdown(),
-            "doc.export-pdf" => spawn_local(self.clone().paper(Paper::Export)),
+            "doc.export-pdf" if self.mode.get() == Mode::Text => {
+                spawn_local(self.clone().ask_pdf_options());
+            }
             "doc.print-pdf" => spawn_local(self.clone().paper(Paper::Print)),
             "doc.print-preview" => {
                 if self.previewing.get() {
@@ -826,6 +829,74 @@ impl Shell {
              <button class=\"about-close\" type=\"submit\">Close</button></form>"
         ));
         dialog.show_modal()
+    }
+
+    /// File ▸ Export PDF asks first how much of the document's properties go with it, in the
+    /// print module's words; the dialog's `close` exports, when Export closed it.
+    async fn ask_pdf_options(self: Rc<Self>) {
+        let Some(module) = self.print_module().await else {
+            return;
+        };
+        let call = |name: &str| -> Option<JsValue> {
+            let function: js_sys::Function = js_sys::Reflect::get(&module, &name.into())
+                .ok()?
+                .dyn_into()
+                .ok()?;
+            function.call0(&JsValue::NULL).ok()
+        };
+        let question = call("pdf_question")
+            .and_then(|q| q.as_string())
+            .unwrap_or_default();
+        let labels: Vec<String> = call("pdf_choices").map_or_else(Vec::new, |labels| {
+            js_sys::Array::from(&labels)
+                .iter()
+                .filter_map(|l| l.as_string())
+                .collect()
+        });
+        let mut choices = String::new();
+        for (at, label) in labels.iter().enumerate() {
+            let _ = write!(
+                choices,
+                "<label class=\"pdf-choice\"><input type=\"radio\" name=\"pdf-properties\" \
+                 value=\"{at}\"{}> {}</label>",
+                if at == 0 { " checked" } else { "" },
+                about::escape(label)
+            );
+        }
+        let Ok(dialog) = element::<web_sys::HtmlDialogElement>(&self.dom.document, "pdf-options")
+        else {
+            return;
+        };
+        dialog.set_inner_html(&format!(
+            "<form method=\"dialog\"><h2 id=\"pdf-options-heading\">Export PDF</h2>\
+             <p class=\"alt-hint\">{}</p>{choices}<div class=\"alt-actions\">\
+             <button type=\"submit\" value=\"cancel\">Cancel</button>\
+             <button class=\"alt-save\" type=\"submit\" value=\"export\">Export</button>\
+             </div></form>",
+            about::escape(&question)
+        ));
+        let _ = dialog.show_modal();
+    }
+
+    /// The choice [`Shell::ask_pdf_options`] closed with, exported; nothing when cancelled.
+    fn pdf_options_closed(self: &Rc<Self>) {
+        let Ok(dialog) = element::<web_sys::HtmlDialogElement>(&self.dom.document, "pdf-options")
+        else {
+            return;
+        };
+        if dialog.return_value() != "export" {
+            return;
+        }
+        let chosen = self
+            .dom
+            .document
+            .query_selector("input[name=pdf-properties]:checked")
+            .ok()
+            .flatten()
+            .and_then(|input| input.get_attribute("value"))
+            .and_then(|at| at.parse::<u32>().ok())
+            .unwrap_or_default();
+        spawn_local(self.clone().paper(Paper::Export(chosen)));
     }
 
     fn about(&self) -> Result<(), JsValue> {
@@ -1292,8 +1363,13 @@ impl Shell {
                     Err(error) => self.set_message(format!("Could not preview: {error:?}")),
                 }
             }
-            Paper::Export | Paper::Print => {
-                let args = js_sys::Array::of3(&document, &stem.clone().into(), &fonts);
+            Paper::Export(_) | Paper::Print => {
+                let choice = match what {
+                    Paper::Export(choice) => choice,
+                    _ => 0,
+                };
+                let args =
+                    js_sys::Array::of4(&document, &stem.clone().into(), &choice.into(), &fonts);
                 let printed = call("export_pdf", &args);
                 let pdf = printed
                     .as_ref()
@@ -2314,6 +2390,12 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
     listen(&close, "click", move |_: Event| {
         closing.show_import_notice(None);
         let _ = closing.show(closing.mode.get());
+    })?;
+
+    let pdf_options: HtmlElement = element(&shell.dom.document, "pdf-options")?;
+    let exporting = shell.clone();
+    listen(&pdf_options, "close", move |_: Event| {
+        exporting.pdf_options_closed();
     })?;
 
     // The two `<select>`s are the same thing with more than two states, so they run the

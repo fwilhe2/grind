@@ -1332,7 +1332,7 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
     .readdirSync(path.join(root, "print/fonts"))
     .filter((name) => name.endsWith(".ttf"))
     .map((name) => new Uint8Array(fs.readFileSync(path.join(root, "print/fonts", name))));
-  const printed = print.export_pdf(new Uint8Array(writer), "numbered-list", fonts);
+  const printed = print.export_pdf(new Uint8Array(writer), "numbered-list", 0, fonts);
   check("the print module writes a PDF", String.fromCharCode(...printed.pdf.slice(0, 5)), "%PDF-");
   check("and says what it did", printed.summary, "1 page, A4.");
   const sheets = print.preview(new Uint8Array(writer), fonts, 0.25);

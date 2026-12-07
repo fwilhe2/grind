@@ -45,6 +45,8 @@ Word processor:
                                       description; bare, edit what it says now; :alt! removes both
   :pdf <file>    :pages             — the document as a PDF, ready to print; where each of its
                                       pages begins, Enter goes to one
+  :pdf --anonymous <file>           — no author and a fixed date in it; --without-properties,
+                                      nothing the document says about itself
   :page <n>                         — the top of printed page n; each page's start is ruled in
   :break                            — split here and start a page with the rest (Ctrl+Enter)
   :page-setup [a5] [landscape] [2cm] — the paper, how it lies, the margins; bare, says them

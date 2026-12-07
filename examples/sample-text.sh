@@ -367,6 +367,8 @@ text view "$doc" p1:p5
 say "export-pdf: the document on A4, and once more on A5 landscape"
 text export-pdf "$doc" "$out/sample.pdf"
 text export-pdf "$doc" "$out/sample-a5.pdf" --paper a5-landscape
+say "export-pdf --without-properties: no title, author or date of its own"
+text export-pdf "$doc" "$out/sample-bare.pdf" --without-properties
 text pages "$doc" --paper a6
 say "locate and hit: where a caret is on its page, and the caret a point there means"
 text locate "$doc" p2+8

@@ -17,6 +17,9 @@ lands, and the release workflow publishes the section as it stands.
 
 - Every window shows a document's properties — its title, subject, keywords, author and dates —
   under Document Properties, `:properties` in the terminal.
+- Exporting a PDF asks what it should say about the document: every property, anonymous (no
+  author, a fixed date), or none at all. `grind text export-pdf --without-properties` leaves them
+  all out, and `:pdf --anonymous` and `:pdf --without-properties` do it in the terminal.
 - A picture in a text document can be replaced from its right-click menu — Replace Picture…, or
   Replace Image… on the Mac. The new one keeps the old one's width and alt text and takes its own
   shape. `grind text image --replace` does it from the command line.

@@ -1964,3 +1964,8 @@ input[type="text"] {
   max-height: 60vh;
   overflow: auto;
 }
+
+.pdf-choice {
+  display: block;
+  margin: 0.35rem 0;
+}

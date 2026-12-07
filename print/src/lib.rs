@@ -35,9 +35,49 @@ pub struct Options {
     pub paper: Option<PageGeometry>,
     /// The PDF's title, shown in a viewer's title bar, when the document states none.
     pub title: Option<String>,
-    /// No author and a fixed date ([`grind_core::Moment::fixed`]), whatever the document
-    /// says.
-    pub anonymous: bool,
+    /// How much of what the document says about itself the PDF carries.
+    pub properties: Properties,
+}
+
+/// The document's properties in a PDF: title, author, subject, keywords, language and date.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Properties {
+    /// All of them.
+    #[default]
+    All,
+    /// No author and a fixed date ([`grind_core::Moment::fixed`]), whatever the document says.
+    Anonymous,
+    /// None, and a fixed date; [`Options::title`] is not used either.
+    Without,
+}
+
+impl Properties {
+    /// The choices an export offers, in the order a window lists them.
+    pub const CHOICES: [Properties; 3] =
+        [Properties::All, Properties::Anonymous, Properties::Without];
+
+    /// What a window asks above [`Properties::CHOICES`].
+    pub const QUESTION: &str = "What should the PDF say about the document?";
+
+    /// The choice, as a window lists it.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Properties::All => "Every property: title, author, date and the rest",
+            Properties::Anonymous => "Anonymous: no author, and a fixed date",
+            Properties::Without => "No properties, and a fixed date",
+        }
+    }
+
+    /// [`Properties::Anonymous`] when the remembered identity is, else [`Properties::All`].
+    #[must_use]
+    pub fn remembered() -> Self {
+        if grind_core::Person::remembered().anonymous {
+            Properties::Anonymous
+        } else {
+            Properties::All
+        }
+    }
 }
 
 /// What an export did — part of the output, not an afterthought, as the xlsx filter's report is.
@@ -313,16 +353,20 @@ pub fn export(app: &App, fonts: Fonts, options: &Options) -> Result<(Vec<u8>, Re
             _ => 0,
         })
         .sum();
-    let meta = app.meta();
-    let (author, created) = if options.anonymous {
-        let fixed = grind_core::Moment::fixed(|name| std::env::var_os(name));
-        (None, Some(fixed))
+    let (meta, title) = if options.properties == Properties::Without {
+        (grind_core::odf::Meta::default(), None)
     } else {
+        (app.meta(), options.title.clone())
+    };
+    let (author, created) = if options.properties == Properties::All {
         let created = meta.created.as_deref().and_then(grind_core::Moment::parse);
         (meta.author().map(str::to_owned), created)
+    } else {
+        let fixed = grind_core::Moment::fixed(|name| std::env::var_os(name));
+        (None, Some(fixed))
     };
     let metadata = pdf::Metadata {
-        title: meta.title.clone().or_else(|| options.title.clone()),
+        title: meta.title.clone().or(title),
         author,
         subject: meta.subject.clone().or(meta.description.clone()),
         keywords: meta.keywords.clone(),

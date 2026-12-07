@@ -1168,7 +1168,8 @@ impl App {
             "link!" => self.cmd_unlink(),
             _ if let Some(rest) = cmd.strip_prefix("link ") => self.cmd_link(rest.trim()),
             "table" => self.cmd_table("2 2"),
-            "pdf" => "usage: :pdf <file>".clone_into(&mut self.status),
+            "pdf" => "usage: :pdf [--anonymous | --without-properties] <file>"
+                .clone_into(&mut self.status),
             _ if let Some(rest) = cmd.strip_prefix("pdf ") => self.cmd_pdf(rest.trim()),
             "pages" => self.cmd_pages(),
             "break" => self.cmd_break(),
@@ -1242,16 +1243,23 @@ impl App {
         }
     }
 
-    /// `:pdf <file>` — the document typeset on its own page (A4 when it states none) and written
-    /// as a PDF; the status bar is the export's own report.
-    fn cmd_pdf(&mut self, path: &str) {
+    /// `:pdf [--anonymous | --without-properties] <file>` — the document typeset on its own page
+    /// (A4 when it states none) and written as a PDF; the status bar is the export's own report.
+    fn cmd_pdf(&mut self, rest: &str) {
+        let (properties, path) = if let Some(path) = rest.strip_prefix("--anonymous ") {
+            (grind_print::Properties::Anonymous, path.trim())
+        } else if let Some(path) = rest.strip_prefix("--without-properties ") {
+            (grind_print::Properties::Without, path.trim())
+        } else {
+            (grind_print::Properties::remembered(), rest)
+        };
         let title = std::path::Path::new(path)
             .file_stem()
             .map(|stem| stem.to_string_lossy().into_owned());
         let options = grind_print::Options {
             paper: None,
             title,
-            anonymous: grind_core::Person::remembered().anonymous,
+            properties,
         };
         let result = grind_print::export(&self.core, grind_print::fonts_for(&self.core), &options)
             .and_then(|(bytes, report)| {
@@ -1271,7 +1279,7 @@ impl App {
         let options = grind_print::Options {
             paper: None,
             title: Some(self.document_name()),
-            anonymous: grind_core::Person::remembered().anonymous,
+            properties: grind_print::Properties::remembered(),
         };
         let result = grind_print::export(&self.core, grind_print::fonts_for(&self.core), &options)
             .and_then(|(bytes, report)| {
@@ -3537,6 +3545,27 @@ mod tests {
         assert!(std::fs::read(&file).unwrap().starts_with(b"%PDF-"));
         app.run_command("pdf");
         assert!(app.status.starts_with("usage:"), "{}", app.status);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// `:pdf --without-properties` leaves the title out too, even the file's name the PDF would
+    /// otherwise carry as one.
+    #[test]
+    fn pdf_without_properties_carries_no_title() {
+        let dir = std::env::temp_dir().join(format!("grind-tui-bare-pdf-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut app = app(&["one"]);
+        let named = dir.join("quarterly.pdf");
+        app.run_command(&format!("pdf {}", named.display()));
+        let bare = dir.join("quarterly-bare.pdf");
+        app.run_command(&format!("pdf --without-properties {}", bare.display()));
+        assert!(app.status.starts_with("1 page"), "{}", app.status);
+        let has_title = |pdf: &std::path::Path| {
+            let bytes = std::fs::read(pdf).unwrap();
+            bytes.windows(9).any(|w| w == b"quarterly")
+        };
+        assert!(has_title(&named));
+        assert!(!has_title(&bare));
         std::fs::remove_dir_all(&dir).ok();
     }
 

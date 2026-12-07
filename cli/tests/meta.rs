@@ -159,7 +159,7 @@ fn an_anonymous_save_takes_out_what_writer_put_in() {
 }
 
 #[test]
-fn a_pdf_carries_the_documents_metadata_and_anonymous_none_of_the_author() {
+fn a_pdf_carries_the_documents_metadata_anonymous_no_author_and_bare_nothing() {
     let dir = Sandbox::new("pdf");
     let file = dir.path("report.fodt");
     dir.ok(&["text", "new", &file]);
@@ -195,4 +195,18 @@ fn a_pdf_carries_the_documents_metadata_and_anonymous_none_of_the_author() {
         anonymous.contains("2026-01-01"),
         "the fixed date, in the XMP"
     );
+
+    dir.ok(&[
+        "text",
+        "export-pdf",
+        &file,
+        &pdf,
+        "--bundled-fonts",
+        "--without-properties",
+    ]);
+    let bare = String::from_utf8_lossy(&std::fs::read(&pdf).expect("written")).into_owned();
+    assert!(!bare.contains("Quarterly"), "no title");
+    assert!(!bare.contains("Jane"), "no author");
+    assert!(!bare.contains("report"), "not even the file's name");
+    assert!(bare.contains("2026-01-01"), "the fixed date");
 }

@@ -825,6 +825,10 @@ pub(crate) enum TextCommand {
         /// Use only the fonts built into grind, never the machine's: the same PDF anywhere
         #[arg(long)]
         bundled_fonts: bool,
+        /// Leave out what the document says about itself: no title, author, subject, keywords
+        /// or language, and a fixed date
+        #[arg(long, conflicts_with = "title")]
+        without_properties: bool,
     },
 
     /// List the pages the document prints on: where each begins and ends

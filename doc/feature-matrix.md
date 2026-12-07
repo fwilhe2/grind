@@ -528,6 +528,7 @@ There is no dialog.
 | Merge cells, set a column width | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ |
 | **Paper** (`doc/pdf-export.md`) | | | | | | |
 | Export a PDF | ● | ● | ● | ● | ● | ● |
+| Choose what a PDF says about its document — every property, anonymous, none ᵖᵒ | ● | ● | ● | ● | ● | ● |
 | Where each page begins | ● | ● | ● | — | — | — |
 | Edit on the pages as they print (`doc/page-model.md`) | ● ᵖᵐ | ● ᵖᵐ | ◐ ᵖᵐ | ● ᵖᵐ | ● ᵖᵐ | ● ᵖᵐ |
 | Zoom | — | ● ᵖᵐ | — | ○ | ● ᵖᵐ | ● ᵖᵐ |
@@ -629,6 +630,7 @@ browser's palette.
 ᵃˡ `svg:title` and `svg:desc`, through one shared half — `grind_text::picture::at` (which picture the caret means), `set_alt` (trimmed, blank is none) and `advice` (the one sentence every dialog shows as it is typed, with a count against `picture::SHORT`); the CLI's is `grind text alt`. **GNOME**: an `adw::Dialog` with the picture on a card, *Alt text* and an optional long description, from the page's menu, Insert ▸ *Picture Alt Text…*, Ctrl+Alt+A and an *Add Alt Text* button on the toast an insert raises (`ui_text_gtk/src/alt.rs`; seen under Broadway). **Terminal**: `:alt <text>`, `:desc <text>`, `:alt!`; bare, either puts the command line back holding what the picture says now. **Browser**: a chip on every picture — *+ Alt text* in the accent until it has some, a quiet *ALT* after — opening a `<dialog>` with the picture, the advice and a collapsed long description, also *Alt text for the picture…* in the palette; the title is the page's own `alt` too (`smoke.js` drives it). **Windows**: Format ▸ *Picture Alt Text…* and the text pane's context menu over a picture, a ContentDialog with the picture decoded by WIC (`dialog::alt_text`, geometry `modal::alt_body`; seen under Wine). **Mac**: Format ▸ *Image Description…* — Pages' words — and the page's context menu, an `NSAlert` whose field's delegate keeps the advice current, VoiceOver named in it; type-checked, not run.
 ᵗⁱ `:image <file>` puts the picture in below the caret's paragraph (`grind_text::picture`); the terminal still draws it as the placeholder character — the drawing row stays ○.
 ˣ The palette is the find box, as over cells (Ctrl+F, or two characters typed after the verbs); picking a hit selects it, F3/Shift+F3 step, and Ctrl+H is *Replace in the document…*, over `grind_text::find`.
+ᵖᵒ `grind_print::Properties`, whose `CHOICES` and labels every window lists: `--without-properties` (and the global `--anonymous`) on the command line, a dialog before the file chooser in GNOME, Windows and the browser, a pop-up under the save panel on the Mac (type-checked only), `:pdf --anonymous` and `:pdf --without-properties` in the terminal. Each starts at the remembered identity's choice, except the browser, which cannot read it and starts at every property.
 ˡᵖ `:print` hands the PDF `:pdf` would write to the system's spooler, `lp`, on its standard input, and puts its answer on the status line (checked in a pty against a stand-in `lp`).
 ᵗ The model reads a `table:number-columns-spanned`, writes it back with the covered positions it
 implies, projects it as `span=` and (in `grind-text-gtk`) draws it merged. Nothing **creates**

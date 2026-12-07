@@ -785,9 +785,12 @@ impl TextPane {
     }
 
     /// The page typeset as a PDF, in the bundled faces and the Mac's own (`doc/pdf-export.md`).
-    fn pdf(&self) -> Result<(Vec<u8>, grind_print::Report), String> {
+    fn pdf(
+        &self,
+        properties: grind_print::Properties,
+    ) -> Result<(Vec<u8>, grind_print::Report), String> {
         let options = grind_print::Options {
-            anonymous: grind_core::Person::remembered().anonymous,
+            properties,
             ..grind_print::Options::default()
         };
         grind_print::export(&self.app, grind_print::fonts_for(&self.app), &options)
@@ -795,17 +798,38 @@ impl TextPane {
 
     /// File ▸ Export as PDF…: the page typeset and written where the save panel says. A family
     /// set in another face is said afterwards, since that is the one thing worth knowing about a
-    /// PDF that came out.
+    /// PDF that came out. A pop-up under the panel says how much of the document's properties
+    /// go with it.
     fn export_pdf(&self, mtm: MainThreadMarker) {
+        use objc2::MainThreadOnly;
+        use objc2_app_kit::NSPopUpButton;
+        use objc2_foundation::{NSPoint, NSRect, NSSize};
         let panel = NSSavePanel::savePanel(mtm);
         panel.setNameFieldStringValue(&NSString::from_str("Untitled.pdf"));
+        let choices = grind_print::Properties::CHOICES;
+        let popup = NSPopUpButton::initWithFrame_pullsDown(
+            NSPopUpButton::alloc(mtm),
+            NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(360.0, 26.0)),
+            false,
+        );
+        for choice in choices {
+            popup.addItemWithTitle(&NSString::from_str(choice.label()));
+        }
+        let remembered = grind_print::Properties::remembered();
+        let initial = choices.iter().position(|c| *c == remembered).unwrap_or(0);
+        popup.selectItemAtIndex(isize::try_from(initial).unwrap_or(0));
+        panel.setAccessoryView(Some(&popup));
         if panel.runModal() != NSModalResponseOK {
             return;
         }
         let Some(path) = panel.URL().and_then(|url| url.to_file_path()) else {
             return;
         };
-        let done = self.pdf().and_then(|(bytes, report)| {
+        let properties = usize::try_from(popup.indexOfSelectedItem())
+            .ok()
+            .and_then(|at| choices.get(at).copied())
+            .unwrap_or(remembered);
+        let done = self.pdf(properties).and_then(|(bytes, report)| {
             grind_core::atomic::write(&path, bytes)
                 .map(|()| report)
                 .map_err(|error| format!("{}: {error}", path.display()))
@@ -825,7 +849,7 @@ impl TextPane {
         use objc2::AllocAnyThread;
         use objc2_foundation::NSData;
         use objc2_pdf_kit::{PDFDocument, PDFPrintScalingMode};
-        let bytes = match self.pdf() {
+        let bytes = match self.pdf(grind_print::Properties::remembered()) {
             Ok((bytes, _)) => bytes,
             Err(why) => return prompt::tell(mtm, "That could not be printed.", &why),
         };

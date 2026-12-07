@@ -64,7 +64,7 @@ pub fn pixels_per_point(zoom: f64, screen_scale: f64) -> f32 {
 }
 
 /// What every export from this window asks for: the document's own page, titled after its file.
-fn options(ui: &Ui) -> grind_print::Options {
+fn options(ui: &Ui, properties: grind_print::Properties) -> grind_print::Options {
     let title = ui
         .path
         .borrow()
@@ -74,7 +74,7 @@ fn options(ui: &Ui) -> grind_print::Options {
     grind_print::Options {
         paper: None,
         title,
-        anonymous: grind_core::Person::remembered().anonymous,
+        properties,
     }
 }
 
@@ -89,8 +89,41 @@ fn pdf_filters() -> gio::ListStore {
 }
 
 /// File ▸ Export PDF… — the document typeset and written as a PDF; the toast is the export's
-/// own report, which names anything it had to substitute.
+/// own report, which names anything it had to substitute. First it asks how much of the
+/// document's properties go with it.
 pub fn export_pdf(ui: &Rc<Ui>) {
+    let dialog = adw::AlertDialog::new(Some("Export PDF"), Some(grind_print::Properties::QUESTION));
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    let remembered = grind_print::Properties::remembered();
+    let mut buttons: Vec<(gtk::CheckButton, grind_print::Properties)> = Vec::new();
+    for choice in grind_print::Properties::CHOICES {
+        let button = gtk::CheckButton::with_label(choice.label());
+        if let Some((first, _)) = buttons.first() {
+            button.set_group(Some(first));
+        }
+        button.set_active(choice == remembered);
+        body.append(&button);
+        buttons.push((button, choice));
+    }
+    dialog.set_extra_child(Some(&body));
+    dialog.add_response("cancel", "Cancel");
+    dialog.add_response("export", "Export…");
+    dialog.set_response_appearance("export", adw::ResponseAppearance::Suggested);
+    dialog.set_default_response(Some("export"));
+    dialog.set_close_response("cancel");
+    let chooser = ui.clone();
+    dialog.connect_response(Some("export"), move |_, _| {
+        let chosen = buttons
+            .iter()
+            .find(|(button, _)| button.is_active())
+            .map_or(remembered, |(_, choice)| *choice);
+        save_pdf(&chooser, chosen);
+    });
+    dialog.present(Some(&ui.window));
+}
+
+/// The file the PDF goes to, then the PDF.
+fn save_pdf(ui: &Rc<Ui>, properties: grind_print::Properties) {
     let dialog = gtk::FileDialog::builder()
         .title("Export PDF")
         .filters(&pdf_filters())
@@ -106,13 +139,16 @@ pub fn export_pdf(ui: &Rc<Ui>) {
                 let Some(path) = result.ok().and_then(|file| file.path()) else {
                     return;
                 };
-                let written =
-                    grind_print::export(&ui.app, grind_print::fonts_for(&ui.app), &options(&ui))
-                        .and_then(|(bytes, report)| {
-                            grind_core::atomic::write(&path, bytes)
-                                .map(|()| report)
-                                .map_err(|e| e.to_string())
-                        });
+                let written = grind_print::export(
+                    &ui.app,
+                    grind_print::fonts_for(&ui.app),
+                    &options(&ui, properties),
+                )
+                .and_then(|(bytes, report)| {
+                    grind_core::atomic::write(&path, bytes)
+                        .map(|()| report)
+                        .map_err(|e| e.to_string())
+                });
                 match written {
                     Ok(report) => ui.toast(&format!(
                         "Exported {} — {}",
@@ -129,7 +165,11 @@ pub fn export_pdf(ui: &Rc<Ui>) {
 /// File ▸ Print… — the same PDF, handed to the system's print dialog as a file, so the printer
 /// gets what Export would have written rather than a second drawing of it.
 pub fn print(ui: &Rc<Ui>) {
-    let bytes = match grind_print::export(&ui.app, grind_print::fonts_for(&ui.app), &options(ui)) {
+    let bytes = match grind_print::export(
+        &ui.app,
+        grind_print::fonts_for(&ui.app),
+        &options(ui, grind_print::Properties::remembered()),
+    ) {
         Ok((bytes, _)) => bytes,
         Err(error) => return ui.toast(&format!("Could not print: {error}")),
     };
@@ -182,8 +222,11 @@ fn write_private(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
 /// ponytail: every page is rasterised at each zoom, eagerly. Fine for the documents in hand (a
 /// page is a few milliseconds); a hundred-page document wants the visible pages first.
 pub fn preview(ui: &Rc<Ui>) -> adw::Window {
-    let (doc, setter) =
-        grind_print::typeset(&ui.app, grind_print::fonts_for(&ui.app), &options(ui));
+    let (doc, setter) = grind_print::typeset(
+        &ui.app,
+        grind_print::fonts_for(&ui.app),
+        &options(ui, grind_print::Properties::remembered()),
+    );
     let paper = ui.app.page().unwrap_or_default();
     let window = adw::Window::builder()
         .title("Print Preview")

@@ -53,6 +53,17 @@ fn anonymous() -> bool {
     ANONYMOUS.get().copied().unwrap_or_default()
 }
 
+/// What a PDF says about its document: nothing when asked, no person when this run is anonymous.
+fn pdf_properties(without: bool) -> grind_print::Properties {
+    if without {
+        grind_print::Properties::Without
+    } else if anonymous() {
+        grind_print::Properties::Anonymous
+    } else {
+        grind_print::Properties::All
+    }
+}
+
 fn env(name: &str) -> Option<std::ffi::OsString> {
     std::env::var_os(name)
 }
@@ -170,7 +181,7 @@ fn write_series(
                         let options = grind_print::Options {
                             paper: None,
                             title: Some(name.clone()),
-                            anonymous: anonymous(),
+                            properties: pdf_properties(false),
                         };
                         let (bytes, _) = grind_print::export(app, fonts(app, true), &options)?;
                         grind_core::atomic::write(&path, &bytes)

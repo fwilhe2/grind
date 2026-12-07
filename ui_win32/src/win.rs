@@ -9279,8 +9279,19 @@ fn text_export_markdown(hwnd: HWND) {
 }
 
 /// File ▸ Export PDF… — the document typeset and written as a PDF (`doc/pdf-export.md`); the
-/// notice bar is the export's own report, which names any family it had to substitute.
+/// notice bar is the export's own report, which names any family it had to substitute. First it
+/// asks how much of the document's properties go with it.
 fn text_export_pdf(hwnd: HWND) {
+    let remembered = grind_print::Properties::remembered();
+    let choices = grind_print::Properties::CHOICES;
+    let labels: Vec<String> = choices.iter().map(|c| c.label().to_owned()).collect();
+    let initial = choices.iter().position(|c| *c == remembered).unwrap_or(0);
+    let Some(properties) =
+        dialog::choose(hwnd, "Export PDF: Document Properties", &labels, initial)
+            .and_then(|at| choices.get(at).copied())
+    else {
+        return;
+    };
     let stem = with_text(hwnd, |text| {
         text.path
             .as_deref()
@@ -9297,7 +9308,7 @@ fn text_export_pdf(hwnd: HWND) {
         let options = grind_print::Options {
             paper: None,
             title: Some(stem.clone()),
-            anonymous: grind_core::Person::remembered().anonymous,
+            properties,
         };
         grind_print::export(&text.app, grind_print::fonts_for(&text.app), &options)
     });

@@ -142,7 +142,7 @@ A document can say what it is and who wrote it: a title, a subject, a descriptio
 $ grind meta report.odt --title "Annual report" --keyword finance --author
 ```
 
-A PDF exported from the document carries the same title, author, subject, keywords and creation date.
+A PDF exported from the document carries the same title, author, subject, keywords and creation date. Each export asks how much of that it says: every property, anonymous (no author and a fixed date), or none at all (:pdf --anonymous or :pdf --without-properties in the terminal).
 
 **Anonymous saving.** To give a document away without your name in it, save it anonymously. grind then writes no name, no time and no printer, and takes out the ones the file already carries: who made, saved and printed it and when, how long it was edited, the template's path, the authors and dates of comments and tracked changes, and the printer it was last printed on. The text and its formatting are untouched, and a PDF exported anonymously has no author and a fixed date.
 

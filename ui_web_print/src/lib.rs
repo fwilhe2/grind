@@ -46,13 +46,14 @@ fn fonts(files: Vec<Vec<u8>>) -> Fonts {
 pub fn export_bytes(
     document: &[u8],
     title: &str,
+    properties: grind_print::Properties,
     files: Vec<Vec<u8>>,
 ) -> Result<(Vec<u8>, String), String> {
     let app = open(document)?;
     let options = Options {
         paper: None,
         title: Some(title.to_owned()).filter(|t| !t.is_empty()),
-        anonymous: false,
+        properties,
     };
     let (pdf, report) = grind_print::export(&app, fonts(files), &options)?;
     Ok((pdf, report.summary()))
@@ -134,10 +135,37 @@ impl Sheet {
     }
 }
 
-/// [`export_bytes`], for the page: `fonts` is an array of `Uint8Array`, one per bundled file.
+/// What the page asks before [`export_pdf`].
 #[wasm_bindgen]
-pub fn export_pdf(document: &[u8], title: &str, fonts: &js_sys::Array) -> Result<Printed, JsValue> {
-    export_bytes(document, title, files(fonts))
+#[must_use]
+pub fn pdf_question() -> String {
+    grind_print::Properties::QUESTION.to_owned()
+}
+
+/// The answers to [`pdf_question`], in the order [`export_pdf`] indexes them.
+#[wasm_bindgen]
+#[must_use]
+pub fn pdf_choices() -> Vec<String> {
+    grind_print::Properties::CHOICES
+        .iter()
+        .map(|choice| choice.label().to_owned())
+        .collect()
+}
+
+/// [`export_bytes`], for the page: `properties` indexes [`grind_print::Properties::CHOICES`],
+/// `fonts` is an array of `Uint8Array`, one per bundled file.
+#[wasm_bindgen]
+pub fn export_pdf(
+    document: &[u8],
+    title: &str,
+    properties: u32,
+    fonts: &js_sys::Array,
+) -> Result<Printed, JsValue> {
+    let properties = usize::try_from(properties)
+        .ok()
+        .and_then(|at| grind_print::Properties::CHOICES.get(at).copied())
+        .unwrap_or_default();
+    export_bytes(document, title, properties, files(fonts))
         .map(|(pdf, summary)| Printed { pdf, summary })
         .map_err(|error| JsValue::from_str(&error))
 }
@@ -435,8 +463,13 @@ mod tests {
 
     #[test]
     fn a_document_arrives_as_bytes_and_leaves_as_a_pdf() {
-        let (pdf, summary) =
-            export_bytes(&document(&["Hello, paper."]), "note", bundled()).unwrap();
+        let (pdf, summary) = export_bytes(
+            &document(&["Hello, paper."]),
+            "note",
+            grind_print::Properties::All,
+            bundled(),
+        )
+        .unwrap();
         assert!(pdf.starts_with(b"%PDF-"));
         assert_eq!(summary, "1 page, A4.");
     }
@@ -453,7 +486,13 @@ mod tests {
 
     #[test]
     fn bytes_that_are_no_text_document_are_refused_by_name() {
-        let error = export_bytes(b"not a document", "x", bundled()).unwrap_err();
+        let error = export_bytes(
+            b"not a document",
+            "x",
+            grind_print::Properties::All,
+            bundled(),
+        )
+        .unwrap_err();
         assert!(error.contains("not a text document"), "{error}");
     }
 

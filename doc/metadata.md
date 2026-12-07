@@ -43,7 +43,9 @@ who grind says wrote it, and how to save with nothing that leads back to a perso
    is dated 1980-01-01, which is also what grind's zip writer stamps on every entry it writes.
 5. **A PDF carries the document's metadata**: title (else the file's name), author, subject
    (else the description), keywords, language, and `meta:creation-date` as its date. Anonymous,
-   it has no author and the fixed moment as its date.
+   it has no author and the fixed moment as its date. Without properties
+   (`grind_print::Properties::Without`, `--without-properties`), it has none of them, not even
+   the file's name as a title, and the fixed moment. Every export asks which of the three.
 6. **The browser shell cannot read the setting.** A page has no `~/.config`; `grind serve`
    scrubs what the page saves when it runs anonymous.
 
