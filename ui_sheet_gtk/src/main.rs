@@ -282,6 +282,9 @@ struct Ui {
     recalculating: Cell<bool>,
     /// The actions `set_busy` switched off, to switch back on.
     parked: RefCell<Vec<gio::SimpleAction>>,
+    /// The widget that had the keyboard when `set_busy` shut the page — an insensitive widget
+    /// loses it — to be given it back, or the next key typed goes nowhere.
+    refocus: RefCell<Option<gtk::Widget>>,
     /// `editor`'s latch: a close that is waiting on a save must not ask again.
     closing: Cell<bool>,
     /// A text document somebody tried to open here, waiting on the banner's *Open in Text* —
@@ -479,6 +482,7 @@ impl Ui {
             opening: Cell::new(false),
             recalculating: Cell::new(false),
             parked: RefCell::new(Vec::new()),
+            refocus: RefCell::new(None),
             imported: RefCell::new(None),
             import_report: RefCell::new(None),
             closing: Cell::new(false),
@@ -1180,6 +1184,10 @@ impl Ui {
     /// and every action — which takes the menus, the buttons and the accelerators with it. The
     /// close button stays, and so do scrolling and the tabs of the grid it is showing.
     fn set_busy(&self, busy: bool) {
+        if busy {
+            let focused = gtk::prelude::GtkWindowExt::focus(&self.window);
+            self.refocus.replace(focused);
+        }
         self.stack.set_sensitive(!busy);
         self.strip.widget.set_sensitive(!busy);
         self.formula_bar.widget.set_sensitive(!busy);
@@ -1202,6 +1210,12 @@ impl Ui {
         } else {
             for action in self.parked.borrow_mut().drain(..) {
                 action.set_enabled(true);
+            }
+            // Only into a window nothing else has taken the keyboard in meanwhile.
+            if let Some(widget) = self.refocus.take()
+                && gtk::prelude::GtkWindowExt::focus(&self.window).is_none()
+            {
+                widget.grab_focus();
             }
         }
     }

@@ -74,6 +74,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- In the Linux spreadsheet window, typing goes on into the next cell after Enter or Tab: the
+  keyboard was lost to the window while the edit's recalculation ran.
 - Opening an Excel workbook or a Word document says nothing when everything came across. When
   something did not, a warning names it and stays until you close it, and Import Report — in
   the menu, the browser's palette, or `:report` in the terminal — lists everything the import
