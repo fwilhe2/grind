@@ -26,7 +26,8 @@
 //! ([`numfmt`]), the look (`styles`, `color`, `theme`) with track sizes, and the document
 //! level — names, sheet names, autofilters, merges, rules, and the parts beside a sheet
 //! (`parts`). What the model cannot hold is a named class, counted and never approximated. A
-//! shell opens a workbook through [`open`], [`suggested_name`] and [`Report::summary`].
+//! shell opens a workbook through [`open`], [`suggested_name`], [`Report::warning`] and
+//! [`Report::log`].
 
 use std::path::Path;
 
