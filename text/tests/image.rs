@@ -461,3 +461,104 @@ fn an_inserted_picture_states_its_own_size() {
         "bytes that say no size get none"
     );
 }
+
+/// The picture at `at` as the viewport shows it.
+fn picture(app: &grind_text::App, block: usize) -> grind_text::ImageView {
+    let view = app.get_viewport(block..block + 1);
+    let block = view.iter().next().expect("the block");
+    block
+        .runs
+        .iter()
+        .find_map(|run| run.image.clone())
+        .expect("a picture")
+}
+
+/// Replacing a picture keeps its width, its anchor and its alternative text, takes its height
+/// from the new picture's shape so nothing is stretched, and is one undo step.
+#[test]
+fn a_replaced_picture_keeps_its_width_and_takes_its_new_shape() {
+    use grind_text::{App, Caret};
+    let app = App::new();
+    let at = Caret {
+        block: 0,
+        offset: 0,
+    };
+    app.insert_image(
+        at,
+        "image/png".into(),
+        png(200, 100),
+        Some("80mm".into()),
+        Some("40mm".into()),
+    )
+    .unwrap();
+    app.set_image_alt(at, Some("Logo".into()), None).unwrap();
+    app.replace_image(at, "image/png".into(), png(100, 100))
+        .unwrap();
+    let replaced = picture(&app, 0);
+    assert_eq!(replaced.data, png(100, 100));
+    assert_eq!(replaced.width.as_deref(), Some("80.000mm"));
+    assert_eq!(replaced.height.as_deref(), Some("80.000mm"), "square now");
+    assert_eq!(replaced.title.as_deref(), Some("Logo"));
+    app.undo();
+    assert_eq!(picture(&app, 0).data, png(200, 100), "one undo step");
+
+    // Saved and read back, the new picture is what the file holds.
+    app.redo();
+    let saved = app.save_bytes(Form::Flat).unwrap();
+    let doc = odf::read(&saved).expect("reads it back");
+    let Run::Image {
+        data, width, title, ..
+    } = image_run(&doc)
+    else {
+        unreachable!()
+    };
+    assert_eq!(data, &png(100, 100));
+    assert_eq!(width.as_deref(), Some("80.000mm"));
+    assert_eq!(title.as_deref(), Some("Logo"));
+}
+
+/// A picture whose shape cannot be read keeps the size the old one had; one with no size gets
+/// the size an insert would give it.
+#[test]
+fn a_replacement_of_unknown_shape_keeps_the_old_size() {
+    use grind_text::{App, Caret};
+    let at = Caret {
+        block: 0,
+        offset: 0,
+    };
+    let app = App::new();
+    app.insert_image(
+        at,
+        "image/png".into(),
+        png(200, 100),
+        Some("6cm".into()),
+        Some("3cm".into()),
+    )
+    .unwrap();
+    app.replace_image(at, "image/jpeg".into(), PIXELS.to_vec())
+        .unwrap();
+    let kept = picture(&app, 0);
+    assert_eq!(
+        (kept.width.as_deref(), kept.height.as_deref()),
+        (Some("6cm"), Some("3cm"))
+    );
+    app.replace_image(at, "image/png".into(), png(200, 100))
+        .unwrap();
+    assert_eq!(picture(&app, 0).height.as_deref(), Some("30.000mm"));
+}
+
+/// Replacing wants a picture at the caret, as alt text does.
+#[test]
+fn replacing_wants_a_picture_at_the_caret() {
+    use grind_text::{App, Caret};
+    let app = App::new();
+    let at = Caret {
+        block: 0,
+        offset: 0,
+    };
+    app.insert_text(at, "words").unwrap();
+    assert!(
+        app.replace_image(at, "image/png".into(), png(1, 1))
+            .is_err()
+    );
+}

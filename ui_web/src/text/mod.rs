@@ -861,6 +861,40 @@ impl Ui {
         }
     }
 
+    /// *Replace the picture…* — `data` in place of the picture beside the caret, which keeps its
+    /// width and its alternative text (`App::replace_image`).
+    pub fn replace_picture(&self, data: Vec<u8>) {
+        let caret = self.caret();
+        let Some(block) = self.block_at(caret.block) else {
+            return;
+        };
+        let Some((offset, image)) = grind_text::picture::at(&block, caret.offset) else {
+            return self.set_message("Put the caret beside a picture first".to_owned());
+        };
+        let had_alt = image.title.is_some();
+        let Some(mime) = grind_text::picture::mime(&data) else {
+            return self.set_message(
+                "That file is not a picture — a PNG, JPEG, GIF, WebP, BMP or SVG can go in"
+                    .to_owned(),
+            );
+        };
+        let at = Caret {
+            block: caret.block,
+            offset,
+        };
+        match self.app.replace_image(at, mime.to_owned(), data) {
+            Ok(()) => self.set_message(
+                if had_alt {
+                    "Picture replaced — its alt text was kept; check it still says what this one shows"
+                } else {
+                    "Picture replaced"
+                }
+                .to_owned(),
+            ),
+            Err(error) => self.set_message(error.to_string()),
+        }
+    }
+
     // --- alt text ---
 
     /// *Alt text for the picture…* — `index.html`'s `#alt` dialog, opened on the picture beside

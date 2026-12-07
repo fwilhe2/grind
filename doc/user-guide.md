@@ -493,7 +493,7 @@ One **Ctrl+Z** takes back the whole formatted word.
 
 **Ctrl+Shift+T** inserts a table. Click a cell to type in it; a cell can hold several paragraphs.
 
-**Ctrl+Shift+I** inserts a picture from a file. Give each picture **alternative text** with **Ctrl+Alt+A**. Screen readers speak it, and it stands in for the picture where the picture cannot be shown.
+**Ctrl+Shift+I** inserts a picture from a file. Give each picture **alternative text** with **Ctrl+Alt+A**. Screen readers speak it, and it stands in for the picture where the picture cannot be shown. To swap a picture for another, right-click it and choose Replace Picture… (Replace Image… on the Mac): the new one keeps the old one's width and alternative text.
 
 ## **4.4 Going to a place**
 
@@ -908,7 +908,7 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind text split`, `grind text join` | Split a block in two, or join it with the next |
 | `grind text erase` | Erase characters, keeping the blocks |
 | `grind text break`, `grind text page-setup` | Start a new page; choose the paper and the margins |
-| `grind text image`, `grind text alt` | Insert a picture, and give it alternative text |
+| `grind text image`, `grind text alt` | Insert or replace a picture, and give it alternative text |
 | `grind text caret` | Move a caret by lines and print where it lands |
 | `grind text words` | Count words and characters |
 | `grind words` | Your personal dictionary |

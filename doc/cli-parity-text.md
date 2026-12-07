@@ -96,6 +96,9 @@ operations that feel like they belong to a UI.
 - `insert_image` — `grind text image <at> --from <path>`. One caret position, like a tab — the
   MIME type is guessed from the file's extension unless `--mime` overrides it, and
   `--width`/`--height` are ODF lengths, both optional
+- `replace_image` — `grind text image <at> --from <path> --replace`. The picture at `<at>` given
+  new bytes: as wide as it was, its height from the new picture's shape, its anchor and
+  alternative text kept
 - `set_image_alt` — `grind text alt <at> <title> [--description <text>]`. A picture's
   alternative text (`svg:title`, `svg:desc`), which is also what Markdown's `![alt]` carries
 - `import_markdown` — `grind text import-md <source> [<at>]`, or `-` for stdin: CommonMark read

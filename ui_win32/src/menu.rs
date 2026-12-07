@@ -328,6 +328,9 @@ pub enum Command {
     /// `grind_text::picture::set_alt`. On the text pane's context menu when the pointer is on a
     /// picture, as well as in Format.
     AltText,
+    /// Format ▸ Replace Picture… and a picture's own menu: the picture beside the caret given a
+    /// file's bytes, its width and alternative text kept (`App::replace_image`).
+    ReplacePicture,
     /// Insert a table below the caret's block — a size in one prompt (`3x4`), then
     /// `grind_text::table::insert_below`, which decides where it goes and that a document never
     /// ends with one. Ctrl+Shift+T.
@@ -537,6 +540,7 @@ impl Command {
         Command::BlockKindDialog,
         Command::InsertPicture,
         Command::AltText,
+        Command::ReplacePicture,
         Command::InsertTable,
         Command::Bookmark,
         Command::Link,
@@ -1191,6 +1195,10 @@ pub const MENUS: &[Menu] = &[
                 command: Command::AltText,
                 label: "Picture &Alt Text…",
             },
+            Item::Verb {
+                command: Command::ReplacePicture,
+                label: "&Replace Picture…",
+            },
             Item::Separator,
             Item::Verb {
                 command: Command::AddRule,
@@ -1710,6 +1718,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::BlockKindDialog
         | Command::InsertPicture
         | Command::AltText
+        | Command::ReplacePicture
         | Command::InsertTable
         | Command::Bookmark
         | Command::Link
@@ -2114,6 +2123,7 @@ mod tests {
             Command::BlockKindDialog,
             Command::InsertPicture,
             Command::AltText,
+            Command::ReplacePicture,
             Command::InsertTable,
             Command::Bookmark,
             Command::Link,

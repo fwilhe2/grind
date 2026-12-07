@@ -342,6 +342,8 @@ run set "$pic" p1 'A picture follows.'
 run insert "$pic"
 run image "$pic" p2 --from "$out/dot.png"
 run alt "$pic" p2+0 'A dot' --description 'Eight pixels square, in one colour'
+# Replaced in place: as wide as before, its alternative text kept.
+run image "$pic" p2+0 --from "$out/dot.png" --replace
 text export-md "$pic" --out "$out/picture.md"
 cat "$out/picture.md"
 run new "$out/picture-back.fodt" --force

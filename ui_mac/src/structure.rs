@@ -647,6 +647,7 @@ impl TextPane {
             }
             Command::InsertPicture => return self.insert_picture(mtm),
             Command::ImageDescription => return self.describe_picture(mtm),
+            Command::ReplaceImage => return self.replace_picture(mtm),
             Command::ImportMarkdown => return self.import_markdown(mtm),
             Command::ExportMarkdown => return self.export_markdown(mtm),
             Command::ExportPdf => return self.export_pdf(mtm),
@@ -893,6 +894,57 @@ impl TextPane {
 }
 
 impl TextPane {
+    /// Format ▸ Replace Image…: a file picked for the picture beside the caret, which keeps its
+    /// width and description (`App::replace_image`) — one undo step.
+    fn replace_picture(&self, mtm: MainThreadMarker) {
+        let caret = self.state.borrow().caret;
+        let viewport = self.app.get_viewport(caret.block..caret.block + 1);
+        let Some((offset, _)) = viewport
+            .get(caret.block)
+            .and_then(|block| grind_text::picture::at(block, caret.offset))
+        else {
+            return prompt::tell(
+                mtm,
+                "There is no picture here.",
+                "Put the insertion point beside a picture, or Control-click one.",
+            );
+        };
+        let panel = NSOpenPanel::openPanel(mtm);
+        panel.setCanChooseDirectories(false);
+        panel.setAllowsMultipleSelection(false);
+        panel.setPrompt(Some(&NSString::from_str("Replace")));
+        if panel.runModal() != NSModalResponseOK {
+            return;
+        }
+        let Some(path) = panel.URL().and_then(|url| url.to_file_path()) else {
+            return;
+        };
+        let data = match std::fs::read(&path) {
+            Ok(data) => data,
+            Err(error) => {
+                return prompt::tell(
+                    mtm,
+                    "That file could not be read.",
+                    &format!("{}: {error}", path.display()),
+                );
+            }
+        };
+        let Some(mime) = picture::mime(&data) else {
+            return prompt::tell(
+                mtm,
+                "That file is not a picture.",
+                "A PNG, JPEG, GIF, TIFF, WebP, HEIC, BMP or SVG file can take its place.",
+            );
+        };
+        let at = grind_text::Caret {
+            block: caret.block,
+            offset,
+        };
+        if let Err(error) = self.app.replace_image(at, mime.to_owned(), data) {
+            prompt::tell(mtm, "That could not be done.", &error.to_string());
+        }
+    }
+
     /// Format ▸ Image Description…: the picture beside the caret (`grind_text::picture::at`),
     /// asked about in `describe.rs`, written by `picture::set_alt` — one undo step.
     fn describe_picture(&self, mtm: MainThreadMarker) {

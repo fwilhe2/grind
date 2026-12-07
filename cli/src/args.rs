@@ -898,11 +898,12 @@ pub(crate) enum TextCommand {
         bundled_fonts: bool,
     },
 
-    /// Insert an image at a caret, from a file on disk
+    /// Insert an image at a caret, from a file on disk, or replace the one there
     ///
     /// The image counts as one character position. The MIME type is guessed from the file's
     /// extension unless --mime gives it; --width and --height are lengths such as `5cm`, and both
-    /// are optional.
+    /// are optional. With --replace, the picture at that position gets the new one in its place:
+    /// as wide as it was, as tall as the new picture's shape makes it, its alternative text kept.
     Image {
         file: PathBuf,
         /// Where it goes, e.g. p3+12 — an address with no offset means the front of its block
@@ -919,6 +920,9 @@ pub(crate) enum TextCommand {
         /// Height, e.g. 5cm
         #[arg(long)]
         height: Option<String>,
+        /// Replace the picture at that position instead of inserting one
+        #[arg(long, conflicts_with_all = ["width", "height"])]
+        replace: bool,
     },
 
     /// Erase a range of characters, leaving the blocks that hold them

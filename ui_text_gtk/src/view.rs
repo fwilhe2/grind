@@ -410,6 +410,7 @@ pub fn context_menu_model() -> gtk::gio::Menu {
     link.append(Some("Link…"), Some("win.link"));
     // Greyed unless the caret is beside a picture, which a right-click on one makes it.
     link.append(Some("Alt Text…"), Some("win.alt-text"));
+    link.append(Some("Replace Picture…"), Some("win.replace-picture"));
     model.append_section(None, &link);
     paragraph.append(Some("Move Paragraph Up"), Some("win.paragraph-up"));
     paragraph.append(Some("Move Paragraph Down"), Some("win.paragraph-down"));

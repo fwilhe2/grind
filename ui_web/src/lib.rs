@@ -443,6 +443,8 @@ enum Pick {
     CsvWith,
     /// A picture to put below the caret's paragraph.
     Image,
+    /// A picture to put in place of the one beside the caret.
+    Replacement,
     /// Markdown to read into the open text document, before the caret's block.
     Markdown,
     /// A saved tape, over the tape dialog's.
@@ -700,6 +702,7 @@ impl Shell {
                 self.raise_picker(Pick::CsvWith, CSV_TYPES);
             }
             "block.picture" => self.raise_picker(Pick::Image, IMAGE_TYPES),
+            "block.replace-picture" => self.raise_picker(Pick::Replacement, IMAGE_TYPES),
             "doc.import-markdown" => self.raise_picker(Pick::Markdown, MARKDOWN_TYPES),
             "doc.export-markdown" => self.export_markdown(),
             "doc.export-pdf" => spawn_local(self.clone().paper(Paper::Export)),
@@ -1355,13 +1358,18 @@ impl Shell {
     /// The same read, for a picture to go below the caret's paragraph. The type is read from the
     /// bytes' signature (`grind_text::picture::mime`) rather than from the name, which a browser
     /// may get wrong or leave empty.
-    async fn load_image(self: Rc<Self>, file: File) {
+    /// A picked picture, inserted, or put in place of the one beside the caret.
+    async fn load_image(self: Rc<Self>, file: File, replace: bool) {
         let name = file.name();
         let Ok(buffer) = JsFuture::from(file.array_buffer()).await else {
             return self.set_message(format!("Could not read {name}"));
         };
-        self.text
-            .insert_picture(js_sys::Uint8Array::new(&buffer).to_vec());
+        let data = js_sys::Uint8Array::new(&buffer).to_vec();
+        if replace {
+            self.text.replace_picture(data);
+        } else {
+            self.text.insert_picture(data);
+        }
     }
 
     /// Hand the selection to a download as delimited text. The name carries the dialect
@@ -2604,7 +2612,8 @@ fn wire_file_input(shell: &Rc<Shell>) -> Result<(), JsValue> {
         match shell.pick.replace(Pick::Document) {
             Pick::Document => spawn_local(shell.clone().load(file)),
             Pick::Csv | Pick::CsvWith => spawn_local(shell.clone().load_csv(file)),
-            Pick::Image => spawn_local(shell.clone().load_image(file)),
+            Pick::Image => spawn_local(shell.clone().load_image(file, false)),
+            Pick::Replacement => spawn_local(shell.clone().load_image(file, true)),
             Pick::Markdown => spawn_local(shell.clone().load_markdown(file)),
             Pick::Tape => spawn_local(shell.clone().load_tape(file)),
         }

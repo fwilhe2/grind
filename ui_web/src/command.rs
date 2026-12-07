@@ -747,6 +747,13 @@ pub const TEXT: &[Command] = &[
         false,
     ),
     cmd(
+        "block.replace-picture",
+        "Replace the picture…",
+        "Structure",
+        "",
+        false,
+    ),
+    cmd(
         "block.bookmark",
         "Bookmark this paragraph…",
         "Structure",

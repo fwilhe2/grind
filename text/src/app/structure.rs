@@ -97,6 +97,50 @@ impl App {
         })
     }
 
+    /// Put `data` (of type `mime`) in place of the picture at `at`, as one undo step: as wide as
+    /// the old one, its height from its own shape, its anchor and alternative text kept. Like any
+    /// edit to a picture, a crop or a float position its frame had is not carried over.
+    pub fn replace_image(&self, at: Caret, mime: String, data: Vec<u8>) -> Result<()> {
+        self.mutate(|state| {
+            let page = state.doc.page.unwrap_or_default();
+            let measure = page.width - page.left - page.right;
+            let mut block = block_at(state, at.block)?;
+            let mut start = 0;
+            let run = block.runs.iter_mut().find(|run| {
+                let here = start;
+                start += run.len();
+                here == at.offset && matches!(run, Run::Image { .. })
+            });
+            let Some(Run::Image {
+                mime: old_mime,
+                data: old_data,
+                width,
+                height,
+                ..
+            }) = run
+            else {
+                return Err(Error::Xml(format!(
+                    "{}+{} is not in front of a picture",
+                    loc::format(at.block),
+                    at.offset
+                )));
+            };
+            let (new_width, new_height) =
+                picture::replaced_size(&data, width.as_deref(), height.as_deref(), measure);
+            *old_mime = mime;
+            *old_data = data;
+            *width = new_width;
+            *height = new_height;
+            Self::commit(
+                state,
+                Action::SetBlock {
+                    index: at.block,
+                    block: Box::new(block),
+                },
+            )
+        })
+    }
+
     /// Insert a table before `index` — `rows` by `columns`, each cell holding one empty paragraph
     /// — as one undo step; `index == block_count()` appends. A cell always has a block once it has
     /// been through a file (`doc/odt-format.md` §5b), and a cell without one cannot hold a caret.

@@ -339,6 +339,7 @@ impl Delegate {
             | Command::RemoveLink
             | Command::InsertPicture
             | Command::ImageDescription
+            | Command::ReplaceImage
             | Command::ImportMarkdown
             | Command::ExportMarkdown
             | Command::ExportPdf

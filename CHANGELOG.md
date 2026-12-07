@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A picture in a text document can be replaced from its right-click menu — Replace Picture…, or
+  Replace Image… on the Mac. The new one keeps the old one's width and alt text and takes its own
+  shape. `grind text image --replace` does it from the command line.
 - `grind text inspect` says what a caret or a range is — its kind of block, its words and
   characters, its link, which emphases are on, off or mixed — and what can be done with it.
 - The Linux spreadsheet window has a Details pane, opened from the header bar, that says what

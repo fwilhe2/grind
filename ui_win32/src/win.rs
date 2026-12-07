@@ -2459,7 +2459,8 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
         })
         .flatten();
         let with_alt: Vec<Command> = match picture {
-            Some(_) => std::iter::once(Command::AltText)
+            Some(_) => [Command::AltText, Command::ReplacePicture]
+                .into_iter()
                 .chain(commands.iter().copied())
                 .collect(),
             None => commands.to_vec(),
@@ -4460,6 +4461,7 @@ fn do_command(hwnd: HWND, command: Command) {
         | Command::BlockKindDialog
         | Command::InsertPicture
         | Command::AltText
+        | Command::ReplacePicture
         | Command::InsertTable
         | Command::Bookmark
         | Command::Link
@@ -7419,6 +7421,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::BlockKindDialog
         | Command::InsertPicture
         | Command::AltText
+        | Command::ReplacePicture
         | Command::InsertTable
         | Command::Bookmark
         | Command::Link
@@ -8364,6 +8367,7 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::BlockKindDialog => text_block_kind_dialog(hwnd),
         Command::InsertPicture => text_insert_picture(hwnd),
         Command::AltText => text_alt_text(hwnd),
+        Command::ReplacePicture => text_replace_picture(hwnd),
         Command::InsertTable => text_insert_table(hwnd),
         Command::Bookmark => text_bookmark(hwnd),
         Command::Link => text_link(hwnd),
@@ -8914,19 +8918,62 @@ fn text_insert_picture(hwnd: HWND) {
     }
 }
 
-/// Format ▸ Picture Alt Text… — the picture beside the caret (`grind_text::picture::at`), its
-/// alternative text asked for in `dialog::alt_text`, written by `picture::set_alt`. Read first,
-/// dialog second, write third: the dialog runs a nested message loop (decision 7).
-fn text_alt_text(hwnd: HWND) {
-    let here = with_text(hwnd, |text| {
+/// The picture beside the caret and where it is (`grind_text::picture::at`).
+fn picture_here(hwnd: HWND) -> Option<(Caret, grind_text::ImageView)> {
+    with_text(hwnd, |text| {
         let block = text.editor.caret.block;
         let viewport = text.app.get_viewport(block..block + 1);
         let (offset, image) =
             grind_text::picture::at(viewport.get(block)?, text.editor.caret.offset)?;
         Some((Caret { block, offset }, image.clone()))
     })
-    .flatten();
-    let Some((at, image)) = here else {
+    .flatten()
+}
+
+/// Format ▸ Replace Picture… — a file picked for the picture beside the caret, which keeps its
+/// width and its alternative text (`App::replace_image`). Picker first, borrow second.
+fn text_replace_picture(hwnd: HWND) {
+    let Some((at, image)) = picture_here(hwnd) else {
+        with_text(hwnd, |text| {
+            text.say(Some("Put the caret beside a picture first.".to_owned()));
+        });
+        refresh(hwnd);
+        return;
+    };
+    let Some(path) = dialog::open_image_path(hwnd) else {
+        return;
+    };
+    let data = match std::fs::read(&path) {
+        Ok(data) => data,
+        Err(error) => {
+            dialog::error(hwnd, &format!("Could not read {}: {error}", path.display()));
+            return;
+        }
+    };
+    let mime = image::mime_of(&path);
+    let outcome = with_text(hwnd, |text| {
+        let done = text.app.replace_image(at, mime, data);
+        // Alt text that said what the old picture showed may not say what this one does.
+        if done.is_ok() && image.title.is_some() {
+            text.say(Some(
+                "Picture replaced; its alt text was kept. Format ▸ Picture Alt Text… changes it."
+                    .to_owned(),
+            ));
+        }
+        done
+    });
+    match outcome {
+        Some(Err(error)) => dialog::error(hwnd, &error.to_string()),
+        Some(Ok(())) => refresh(hwnd),
+        None => {}
+    }
+}
+
+/// Format ▸ Picture Alt Text… — the picture beside the caret (`grind_text::picture::at`), its
+/// alternative text asked for in `dialog::alt_text`, written by `picture::set_alt`. Read first,
+/// dialog second, write third: the dialog runs a nested message loop (decision 7).
+fn text_alt_text(hwnd: HWND) {
+    let Some((at, image)) = picture_here(hwnd) else {
         with_text(hwnd, |text| {
             text.say(Some("Put the caret beside a picture first.".to_owned()));
         });

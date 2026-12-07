@@ -307,6 +307,32 @@ pub fn insert_below(app: &App, block: usize, mime: &str, data: Vec<u8>) -> Resul
     Ok(at)
 }
 
+/// The size a picture of `data` takes in place of one `width` × `height`: as wide as that one, its
+/// height from its own shape, so nothing is stretched. With no width, or a shape not known, the
+/// old size is kept, and with neither the size an insert would give it.
+pub(crate) fn replaced_size(
+    data: &[u8],
+    width: Option<&str>,
+    height: Option<&str>,
+    measure: f64,
+) -> (Option<String>, Option<String>) {
+    let shape = own_mm(data).or_else(|| {
+        let (w, h) = pixels(data)?;
+        Some((f64::from(w), f64::from(h)))
+    });
+    let across = width.and_then(grind_core::style::length_mm);
+    match (across, shape) {
+        (Some(across), Some((w, h))) if w > 0.0 => (
+            Some(grind_core::style::mm_length(across)),
+            Some(grind_core::style::mm_length(across * h / w)),
+        ),
+        _ if width.is_some() || height.is_some() => {
+            (width.map(str::to_owned), height.map(str::to_owned))
+        }
+        _ => own_size(data, measure).unzip(),
+    }
+}
+
 /// The picture a caret in `block` means, and its offset — what Alt Text… edits: the one just after
 /// the caret, else just before it, else, when the block is a picture ([`crate::picture_of`]), that
 /// one. A picture elsewhere in a long paragraph is not guessed at.

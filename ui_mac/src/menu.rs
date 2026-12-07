@@ -234,6 +234,9 @@ pub enum Command {
     /// The picture beside the caret's alternative text — Format ▸ Image Description…, Pages'
     /// own words for it (`describe.rs`).
     ImageDescription,
+    /// The picture beside the caret given a file's in its place, its width and description kept
+    /// — Format ▸ Replace Image…, Pages' words.
+    ReplaceImage,
     /// Zoom In (1), Zoom Out (-1) or Actual Size (0) — `zoom.rs`.
     Zoom(i8),
     /// The welcome window back (decision 6) — Window ▸ Welcome to Grind, ⇧⌘1, where Xcode keeps
@@ -462,6 +465,7 @@ impl Command {
             Command::RemoveLink,
             Command::InsertPicture,
             Command::ImageDescription,
+            Command::ReplaceImage,
             Command::MoveParagraph(true),
             Command::MoveParagraph(false),
             Command::DeleteParagraph,
@@ -499,6 +503,7 @@ impl Command {
                 | Command::Link
                 | Command::InsertPicture
                 | Command::ImageDescription
+                | Command::ReplaceImage
                 | Command::PreviewChart
                 | Command::Evaluate
                 | Command::ScratchCalculator
@@ -571,6 +576,7 @@ impl Command {
             | Command::RemoveLink
             | Command::InsertPicture
             | Command::ImageDescription
+            | Command::ReplaceImage
             | Command::ImportMarkdown
             | Command::ExportMarkdown
             | Command::ExportPdf
@@ -1276,6 +1282,7 @@ pub static MENUS: &[Menu] = &[
                 menu: &PARAGRAPH,
             },
             command("Image Description…", None, Command::ImageDescription),
+            command("Replace Image…", None, Command::ReplaceImage),
             Item::Submenu {
                 title: "Row",
                 menu: &ROW,
@@ -1393,6 +1400,7 @@ pub static PAGE_CONTEXT: Menu = Menu {
             menu: &PARAGRAPH,
         },
         command("Image Description…", None, Command::ImageDescription),
+        command("Replace Image…", None, Command::ReplaceImage),
         command("Link…", key("k", CMD), Command::Link),
         command("Clear Formatting", None, Command::ClearFormatting),
     ],

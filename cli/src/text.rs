@@ -259,13 +259,18 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             mime,
             width,
             height,
+            replace,
         } => {
             let app = open_text(file)?;
             let caret = caret_at(&app, address)?;
             let data = std::fs::read(from).map_err(|e| format!("{}: {e}", from.display()))?;
             let mime = mime.clone().unwrap_or_else(|| sniff_image_mime(from));
-            app.insert_image(caret, mime, data, width.clone(), height.clone())
-                .map_err(|e| e.to_string())?;
+            if *replace {
+                app.replace_image(caret, mime, data)
+            } else {
+                app.insert_image(caret, mime, data, width.clone(), height.clone())
+            }
+            .map_err(|e| e.to_string())?;
             finish_text(&app, cli, file, true)
         }
 

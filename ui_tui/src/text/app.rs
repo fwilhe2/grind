@@ -1115,6 +1115,9 @@ impl App {
             "lint" => self.cmd_lint(false),
             "lint hints" | "lint!" => self.cmd_lint(true),
             "outline" => self.cmd_outline(),
+            _ if let Some(rest) = cmd.strip_prefix("image! ") => {
+                self.cmd_replace_image(rest.trim());
+            }
             _ if let Some(rest) = cmd.strip_prefix("image ") => self.cmd_image(rest.trim()),
             "alt" => self.cmd_alt_edit(false),
             "desc" => self.cmd_alt_edit(true),
@@ -1483,6 +1486,34 @@ impl App {
             }
             Err(error) => self.status = error.to_string(),
         }
+    }
+
+    /// `:image! <file>` — the picture beside the caret replaced by the file's, as wide as it was,
+    /// its alternative text kept (`App::replace_image`).
+    fn cmd_replace_image(&mut self, path: &str) {
+        let Some((at, image)) = self.picture_here() else {
+            "no picture beside the caret".clone_into(&mut self.status);
+            return;
+        };
+        let data = match std::fs::read(path) {
+            Ok(data) => data,
+            Err(error) => {
+                self.status = format!("{path}: {error}");
+                return;
+            }
+        };
+        let Some(mime) = grind_text::picture::mime(&data) else {
+            self.status = format!("{path} is not a picture (PNG, JPEG, GIF, WebP, BMP or SVG)");
+            return;
+        };
+        self.status = match self.core.replace_image(at, mime.to_owned(), data) {
+            Ok(()) if image.title.is_some() => {
+                "picture replaced, its alt text kept \u{2014} :alt to change it; u takes it back"
+                    .to_owned()
+            }
+            Ok(()) => "picture replaced \u{2014} u takes it back".to_owned(),
+            Err(error) => error.to_string(),
+        };
     }
 
     /// The picture beside the caret and where it sits (`grind_text::picture::at`).
@@ -3773,6 +3804,28 @@ mod tests {
         app.run_command(&format!("image {}", png.display()));
         assert_eq!(app.core.block_count(), 2, "{}", app.status);
         assert_eq!(app.caret.block, 1);
+    }
+
+    /// `:image!` puts a file's picture in place of the one beside the caret, and wants one there.
+    #[test]
+    fn image_bang_replaces_the_picture_beside_the_caret() {
+        let dir = std::env::temp_dir().join("grind-tui-replace-image-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let png = dir.join("p.png");
+        std::fs::write(&png, b"\x89PNG\r\n\x1a\n-new-").unwrap();
+        let mut app = app(&["one"]);
+        app.run_command(&format!("image! {}", png.display()));
+        assert_eq!(app.status, "no picture beside the caret");
+        let at = grind_text::picture::insert_below(&app.core, 0, "image/png", b"\x89PNG".to_vec())
+            .unwrap();
+        app.caret = Caret {
+            block: at,
+            offset: 0,
+        };
+        app.run_command(&format!("image! {}", png.display()));
+        assert!(app.status.starts_with("picture replaced"), "{}", app.status);
+        let (_, image) = app.picture_here().unwrap();
+        assert_eq!(image.data, b"\x89PNG\r\n\x1a\n-new-");
     }
 
     /// `:outline` opens a pane rather than printing into the status bar, and every row is a jump.

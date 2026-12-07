@@ -880,6 +880,13 @@ impl Ui {
         {
             action.set_enabled(self.picture_here().is_some());
         }
+        if let Some(action) = self
+            .window
+            .lookup_action("replace-picture")
+            .and_downcast::<gio::SimpleAction>()
+        {
+            action.set_enabled(self.picture_here().is_some() && !self.app.is_read_only());
+        }
 
         let caret = self.doc.caret();
         let counts = self.app.counts();
@@ -1614,6 +1621,60 @@ impl Ui {
         ))
     }
 
+    /// *Replace Picture…* — `grind text image --replace`: a file picked for the picture beside the
+    /// caret, which keeps its width and its alternative text.
+    fn replace_picture(self: &Rc<Self>) {
+        let Some((at, image)) = self.picture_here() else {
+            return self.toast("Put the caret beside a picture first");
+        };
+        let dialog = gtk::FileDialog::builder()
+            .title("Replace Picture")
+            .filters(&image_filters())
+            .build();
+        dialog.open(
+            Some(&self.window),
+            gio::Cancellable::NONE,
+            glib::clone!(
+                #[strong(rename_to = ui)]
+                self,
+                move |result| {
+                    let Some(path) = result.ok().and_then(|file| file.path()) else {
+                        return;
+                    };
+                    let data = match std::fs::read(&path) {
+                        Ok(data) => data,
+                        Err(error) => {
+                            return ui
+                                .toast(&format!("Could not read {}: {error}", path.display()));
+                        }
+                    };
+                    let mime = image_mime(&path, &data);
+                    match ui.app.replace_image(at, mime, data) {
+                        // Alt text that said what the old picture showed may not say what this
+                        // one does.
+                        Ok(()) => {
+                            let toast = adw::Toast::builder()
+                                .title(if image.title.is_some() {
+                                    "Picture replaced; its alt text was kept"
+                                } else {
+                                    "Picture replaced"
+                                })
+                                .button_label(if image.title.is_some() {
+                                    "Edit Alt Text"
+                                } else {
+                                    "Add Alt Text"
+                                })
+                                .action_name("win.alt-text")
+                                .build();
+                            ui.toasts.add_toast(toast);
+                        }
+                        Err(error) => ui.toast(&error.to_string()),
+                    }
+                }
+            ),
+        );
+    }
+
     /// *Alt Text…* — the window's `grind text alt`, in `alt.rs`'s dialog.
     fn edit_alt(self: &Rc<Self>) {
         let Some((at, image)) = self.picture_here() else {
@@ -1889,6 +1950,7 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
         }),
         ("image", &["<Control><Shift>i"][..], |ui| ui.insert_image()),
         ("alt-text", &["<Control><Alt>a"][..], |ui| ui.edit_alt()),
+        ("replace-picture", &[][..], |ui| ui.replace_picture()),
         ("table", &["<Control><Shift>t"][..], |ui| ui.insert_table()),
         ("link", &["<Control>k"][..], |ui| ui.link.open()),
         ("paragraph", &["<Control>0"][..], |ui| {
