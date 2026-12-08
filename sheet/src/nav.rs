@@ -342,7 +342,7 @@ pub fn occupied(app: &App, sheet: usize) -> impl Fn(Pos) -> bool + '_ {
 
 /// Select All, one step a press: the island of filled cells around the selection, then that grown
 /// to take in the nearest filled cell outside it and its island, until everything `sheet` uses is
-/// selected, the active cell at A1.
+/// selected, the active cell at A1, and last the whole sheet.
 ///
 /// ponytail: the nearest cell is a scan of the used rectangle; fine at the sizes people press
 /// Ctrl+A on, a walk of the column store if not.
@@ -382,10 +382,15 @@ pub fn all(app: &App, sheet: usize, current: Selection) -> Selection {
             active: start,
         };
     }
-    let (rows, cols) = app.used_extent(sheet).unwrap_or((0, 0));
+    if current.rect() == everything || rows == 0 {
+        return Selection {
+            anchor: Pos::new(MAX_ROWS - 1, MAX_COLS - 1),
+            active: Pos::new(0, 0),
+        };
+    }
     Selection {
-        anchor: Pos::new(rows.saturating_sub(1), cols.saturating_sub(1)),
-        active: Pos::new(0, 0),
+        anchor: everything.1,
+        active: everything.0,
     }
 }
 
@@ -898,9 +903,9 @@ mod tests {
     fn select_all_takes_what_is_used_and_goes_home() {
         let app = App::new();
         assert_eq!(
-            all(&app, 0, Selection::default()),
-            Selection::at(Pos::new(0, 0)),
-            "an empty sheet"
+            all(&app, 0, Selection::default()).rect(),
+            (Pos::new(0, 0), Pos::new(MAX_ROWS - 1, MAX_COLS - 1)),
+            "an empty sheet selects all of it"
         );
         app.enter(0, Pos::new(4, 2), "x", crate::RecalcMode::Document)
             .unwrap();
@@ -922,10 +927,16 @@ mod tests {
             (Pos::new(1, 1), Pos::new(4, 3)),
             "then the nearest island too"
         );
+        let used = all(&app, 0, wider);
         assert_eq!(
-            all(&app, 0, wider).rect(),
+            used.rect(),
             (Pos::new(0, 0), Pos::new(4, 3)),
-            "then all"
+            "then all in use"
+        );
+        assert_eq!(
+            all(&app, 0, used).rect(),
+            (Pos::new(0, 0), Pos::new(MAX_ROWS - 1, MAX_COLS - 1)),
+            "then the whole sheet"
         );
     }
 
