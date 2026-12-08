@@ -163,8 +163,8 @@ than as a cursor on a hidden row.
 | Copy Value — the formatted result, not the formula | ● | ● | ● ᵗᵘ | ● | ● | ● |
 | Fill down / fill right | ● | ● | ● | ● | ● | ● |
 | Fill one cell across a rectangle (references shifted) | ● | ● | ● | ● | ● | ● |
-| Drag the fill handle to continue a series — `1, 2` → `3, 4`, month-ends by month | ● | ● | ● ᵉˣᵗ | ● | ● | ○ |
-| Double-click the fill handle to fill as far as the column beside it (`nav::fill_down_to`) | — | ● ᵈᶠ | ● ᵉˣᵗ | ● | ● | ○ |
+| Drag the fill handle to continue a series — `1, 2` → `3, 4`, month-ends by month | ● | ● | ● ᵉˣᵗ | ● | ● | ● |
+| Double-click the fill handle to fill as far as the column beside it (`nav::fill_down_to`) | — | ● ᵈᶠ | ● ᵉˣᵗ | ● | ● | ● |
 | Recalculate | ● | ● | ● | ● | ● | ● ² |
 | Stale-value warning | ● | ● | ● | ● | ● | ● |
 | Evaluate a formula without storing it | ● | ● ᵈ | ● | ● ᵖᵃ | ● | ● |

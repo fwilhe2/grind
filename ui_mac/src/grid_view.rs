@@ -129,6 +129,8 @@ pub struct Pane {
     pub overlays: Cell<grind_sheet::view::Overlays>,
     /// A track picked up by its edge in a header band, until the button comes up (`resize.rs`).
     resizing: Cell<Option<Drag>>,
+    /// Where a drag of the fill handle has got to, while one is under way.
+    filling: Cell<Option<grind_sheet::Pos>>,
     /// View ▸ Formulas: every formula shown rather than its value. Drawn, never written.
     pub formulas: Cell<bool>,
     /// View ▸ Calculations…: what the sidebar's Calculations section is narrowed to, while it
@@ -193,6 +195,7 @@ impl Pane {
             overlays: Cell::new(grind_sheet::view::Overlays::NONE),
             announced: RefCell::new(String::new()),
             resizing: Cell::new(None),
+            filling: Cell::new(None),
             formulas: Cell::new(false),
             calculations: RefCell::new(None),
             style_source: Cell::new(None),
@@ -373,6 +376,39 @@ impl Pane {
     /// What to do when the document changes — the document marks itself edited.
     pub fn on_change(&self, callback: impl Fn(Turn) + 'static) {
         *self.on_change.borrow_mut() = Some(Box::new(callback));
+    }
+
+    /// The selection continued to `to`, a series where it defines one (`App::extend`), and
+    /// selected with what it filled — the fill handle let go there.
+    pub(crate) fn fill_to(&self, to: grind_sheet::Pos) {
+        let (start, end) = self.selection.get().rect();
+        let grown = Selection {
+            anchor: grind_sheet::Pos::new(start.row.min(to.row), start.col.min(to.col)),
+            active: grind_sheet::Pos::new(end.row.max(to.row), end.col.max(to.col)),
+        };
+        match self.app.extend(
+            self.sheet.get(),
+            start,
+            end,
+            to,
+            grind_sheet::RecalcMode::Document,
+        ) {
+            Ok(_) => self.select(grown),
+            Err(error) => self.say(Some((&error.to_string(), None))),
+        }
+    }
+
+    /// The fill handle double-clicked: down as far as the filled column beside it goes
+    /// (`nav::fill_down_to`).
+    pub(crate) fn fill_down_beside(&self) {
+        let sheet = self.sheet.get();
+        let (start, end) = self.selection.get().rect();
+        let (rows, _) = self.app.used_extent(sheet).unwrap_or((0, 0));
+        let occupied = grind_sheet::nav::occupied(&self.app, sheet);
+        match grind_sheet::nav::fill_down_to(start, end, rows, occupied) {
+            Some(to) => self.fill_to(to),
+            None => self.say(Some(("Nothing beside the selection to fill along", None))),
+        }
     }
 
     /// The core said the document changed (architecture rule 3: it pushes, shells never poll):
@@ -1221,7 +1257,7 @@ define_class!(
         /// it up to be dragged somewhere else.
         #[unsafe(method(mouseDown:))]
         fn mouse_down(&self, event: &NSEvent) {
-            if self.filter_button(event) || self.grab_chart(event) {
+            if self.filter_button(event) || self.grab_chart(event) || self.grab_fill(event) {
                 return;
             }
             self.click(event, shifted(event));
@@ -1327,13 +1363,16 @@ define_class!(
 
         #[unsafe(method(mouseDragged:))]
         fn mouse_dragged(&self, event: &NSEvent) {
-            if !self.drag_chart(event) {
+            if !self.drag_chart(event) && !self.drag_fill(event) {
                 self.click(event, true);
             }
         }
 
         #[unsafe(method(mouseUp:))]
         fn mouse_up(&self, _event: &NSEvent) {
+            if let Some(to) = self.ivars().filling.take() {
+                self.ivars().fill_to(to);
+            }
             self.drop_chart();
         }
 
@@ -1741,6 +1780,45 @@ impl GridView {
             .grid
             .borrow()
             .unfrozen((at.x - HEADER_W, at.y - HEADER_H), (visible.x, visible.y))
+    }
+
+    /// A press on the fill handle: held to be dragged, or on a double-click filled down as far
+    /// as the column beside it goes. Answers whether it was on the handle.
+    fn grab_fill(&self, event: &NSEvent) -> bool {
+        let pane = self.ivars();
+        if pane.is_editing() {
+            return false;
+        }
+        let (x, y) = self.sheet_point(event);
+        let selection = pane.selection.get();
+        if !paint::on_fill_handle(&pane.grid.borrow(), selection, x, y) {
+            return false;
+        }
+        if event.clickCount() >= 2 {
+            pane.filling.set(None);
+            pane.fill_down_beside();
+        } else {
+            pane.filling.set(Some(selection.rect().1));
+        }
+        true
+    }
+
+    /// A drag of the fill handle under way: the banner says where it would fill to.
+    fn drag_fill(&self, event: &NSEvent) -> bool {
+        let pane = self.ivars();
+        let Some(was) = pane.filling.get() else {
+            return false;
+        };
+        let (x, y) = self.sheet_point(event);
+        let to = select::click(&pane.grid.borrow(), Selection::default(), x, y, false).active;
+        if to != was {
+            pane.filling.set(Some(to));
+            pane.say(Some((
+                &format!("Fill to {}", grind_sheet::a1::format(None, to)),
+                None,
+            )));
+        }
+        true
     }
 
     fn click(&self, event: &NSEvent, extend: bool) {

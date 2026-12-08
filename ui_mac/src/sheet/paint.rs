@@ -200,6 +200,27 @@ pub fn selection_outline(grid: &Grid, view: &Rect, selection: Selection, color: 
     .collect()
 }
 
+/// The fill handle: a small square on the selection's bottom-right corner, where a drag
+/// continues it and a double-click fills down beside it.
+pub fn fill_handle(grid: &Grid, selection: Selection) -> Rect {
+    let range = selection_rect(grid, selection);
+    let side = 6.0;
+    Rect::new(
+        range.right() - side / 2.0,
+        range.bottom() - side / 2.0,
+        side,
+        side,
+    )
+}
+
+/// Whether `(x, y)` on the sheet is on the fill handle, with a little slack round it.
+pub fn on_fill_handle(grid: &Grid, selection: Selection, x: f64, y: f64) -> bool {
+    let handle = fill_handle(grid, selection);
+    let slack = 3.0;
+    (handle.x - slack..=handle.right() + slack).contains(&x)
+        && (handle.y - slack..=handle.bottom() + slack).contains(&y)
+}
+
 /// How wide `text` is set in `style` — the last cumulative advance.
 pub fn width(metrics: &dyn Metrics, text: &str, style: &TextStyle) -> f64 {
     let mut advances = Vec::new();
@@ -564,6 +585,12 @@ pub fn cells(
         _ => selection,
     };
     ops.extend(selection_outline(grid, &view, outlined, palette.accent));
+    if let Some(rect) = within(fill_handle(grid, selection), &view) {
+        ops.push(Op::Fill {
+            rect,
+            color: palette.accent,
+        });
+    }
     ops
 }
 
@@ -1577,6 +1604,34 @@ mod tests {
     }
 
     #[test]
+    fn the_fill_handle_is_on_the_selections_last_corner() {
+        let grid = Grid::of(&sheet(), 0);
+        let selection = Selection {
+            anchor: Pos::new(0, 0),
+            active: Pos::new(1, 1),
+        };
+        let corner = grid.cell(1, 1);
+        assert!(on_fill_handle(
+            &grid,
+            selection,
+            corner.right(),
+            corner.bottom()
+        ));
+        assert!(on_fill_handle(
+            &grid,
+            selection,
+            corner.right() - 4.0,
+            corner.bottom() + 4.0
+        ));
+        assert!(!on_fill_handle(
+            &grid,
+            selection,
+            corner.x + 2.0,
+            corner.y + 2.0
+        ));
+    }
+
+    #[test]
     fn the_headers_are_labelled_and_centred_on_their_tracks() {
         let grid = Grid::of(&sheet(), 0);
         let ops = column_header(&grid, 0.0, 2.0 * geom::COL_W, Selection::default(), &LOOK);
@@ -1709,7 +1764,7 @@ mod tests {
                 )
                 .count()
         };
-        assert_eq!(outline(&drawn(&app)), 4, "four sides");
+        assert_eq!(outline(&drawn(&app)), 5, "four sides and the fill handle");
 
         // B2:C3, with the cursor in B2.
         let range = Selection {
