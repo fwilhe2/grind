@@ -68,6 +68,9 @@ Spreadsheet:
   :fit open  :fit keep    — open every document fitted, on screen only (again: stop), or
                             write the fitted sizes
   :merge  :unmerge        — the selection into one cell, or every merge in it undone
+  :total                  — yank the selection's sum (or its count)
+  :sum-below  :count-below  :average-below
+                          — each selected column's total in the row under it
   :sort  :sort desc       — the selection, or the table around the cursor, by the
                             cursor's column; a heading row stays put
   :insert-rows  :delete-rows — as many rows as selected, above it or taken away

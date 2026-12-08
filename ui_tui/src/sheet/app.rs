@@ -1672,6 +1672,10 @@ impl App {
                 self.status = crate::dict::command(rest.trim(), self.speller.as_deref());
             }
             _ if let Some(rest) = cmd.strip_prefix("fix ") => self.cmd_fix(rest.trim()),
+            "total" => self.cmd_copy_total(),
+            "sum-below" => self.cmd_total_below(grind_sheet::inspect::Total::Sum),
+            "count-below" => self.cmd_total_below(grind_sheet::inspect::Total::Count),
+            "average-below" => self.cmd_total_below(grind_sheet::inspect::Total::Average),
             "sort" | "sort asc" => self.cmd_sort(false),
             "sort desc" => self.cmd_sort(true),
             "insert-rows" => self.cmd_lines(false, true),
@@ -2497,6 +2501,34 @@ impl App {
 
     /// `:sort` / `:sort desc` — the selection, or the table around the cursor, by the cursor's
     /// column, a heading row kept in place (`nav::sort`). One undo step.
+    /// `:total` — the status line's sum (or count) into the register and the terminal's clipboard.
+    fn cmd_copy_total(&mut self) {
+        let (start, end) = self.rect();
+        let Some(number) = grind_sheet::inspect::copied(&self.core, self.sheet, start, end) else {
+            "nothing in the selection to add up".clone_into(&mut self.status);
+            return;
+        };
+        crate::app::copy_to_terminal(&number);
+        self.leave_visual();
+        self.status = format!("yanked {number}");
+        self.register = number;
+    }
+
+    /// `:sum-below`, `:count-below`, `:average-below` — each selected column's total in the row
+    /// under the selection, one undo step.
+    fn cmd_total_below(&mut self, total: grind_sheet::inspect::Total) {
+        let (start, end) = self.rect();
+        match grind_sheet::inspect::insert_below(&self.core, self.sheet, start, end, total) {
+            Ok(Some(at)) => {
+                self.leave_visual();
+                self.active = at;
+                self.status = format!("{} \u{2014} u takes it back", total.label());
+            }
+            Ok(None) => "nothing in the selection to add up".clone_into(&mut self.status),
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+
     fn cmd_sort(&mut self, descending: bool) {
         let selection = grind_sheet::nav::Selection {
             anchor: self.anchor.unwrap_or(self.active),
@@ -4606,6 +4638,29 @@ mod tests {
         assert_eq!(
             value_at(&app.core, 0, Pos::new(0, 0)).unwrap(),
             grind_sheet::CellValue::Empty
+        );
+    }
+
+    /// `:total` yanks the selection's sum; `:sum-below` writes it under the selection.
+    #[test]
+    fn the_total_is_yanked_and_written_below() {
+        let mut app = app();
+        for (row, text) in [(0, "1"), (1, "2")] {
+            app.core
+                .enter(0, Pos::new(row, 0), text, RecalcMode::Document)
+                .expect("enters");
+        }
+        press(&mut app, KeyCode::Char('v'));
+        press(&mut app, KeyCode::Char('j'));
+        app.run_command("total");
+        assert_eq!(app.register, "3");
+        press(&mut app, KeyCode::Char('v'));
+        press(&mut app, KeyCode::Char('k'));
+        app.run_command("sum-below");
+        assert_eq!(app.active, Pos::new(2, 0), "{}", app.status);
+        assert_eq!(
+            app.core.formula(0, Pos::new(2, 0)).unwrap().as_deref(),
+            Some("=SUM([.A1:.A2])")
         );
     }
 
