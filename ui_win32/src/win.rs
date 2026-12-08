@@ -2387,6 +2387,7 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
     // The welcome screen's own: the three cards, which is what a right click on a screen made of
     // three choices can usefully offer. Clipboard verbs would be items over nothing.
     let on_tab = context_on_tab(hwnd, lparam);
+    let on_summary = !on_tab && context_on_summary(hwnd, lparam);
     let on_chart = !on_tab && !is_welcome(hwnd) && !is_text(hwnd) && context_on_chart(hwnd, lparam);
     let commands: &[Command] = if is_welcome(hwnd) {
         &[Command::NewSheet, Command::NewText, Command::Open]
@@ -2401,6 +2402,13 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
             Command::RestyleChart,
             Command::MoveChart,
             Command::DeleteChart,
+        ]
+    } else if on_summary {
+        &[
+            Command::CopyTotal,
+            Command::InsertSum,
+            Command::InsertCount,
+            Command::InsertAverage,
         ]
     } else if on_tab {
         // A tab's own menu: the three verbs the Sheet menu already has, over the tab under the
@@ -3522,6 +3530,10 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
         }
         None => {}
     }
+    if with_sheet(hwnd, |state| state.geom.on_summary(x, y)) == Some(true) {
+        copy_total(hwnd);
+        return;
+    }
     // A chart floats over the cells, so it answers before any of them (`doc/chart-handling.md`): a
     // press on one selects it and takes hold of it — its body to move it, a handle of the selected
     // one to resize it. A press anywhere else lets go of a selected chart.
@@ -4422,6 +4434,10 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::ExportCsv => export_csv(hwnd),
         Command::Recalculate => recalculate(hwnd),
         Command::ToggleFilter => toggle_filter(hwnd),
+        Command::CopyTotal => copy_total(hwnd),
+        Command::InsertSum => insert_total(hwnd, grind_sheet::inspect::Total::Sum),
+        Command::InsertCount => insert_total(hwnd, grind_sheet::inspect::Total::Count),
+        Command::InsertAverage => insert_total(hwnd, grind_sheet::inspect::Total::Average),
         Command::SortAscending => sort(hwnd, false),
         Command::SortDescending => sort(hwnd, true),
         Command::FormatTable => format_table(hwnd, None),
@@ -4762,6 +4778,43 @@ fn merge_cells(hwnd: HWND, merge: bool) {
             }
         };
         state.say(said);
+    });
+    refresh(hwnd);
+}
+
+/// The status bar's arithmetic, clicked: its total on the clipboard.
+fn copy_total(hwnd: HWND) {
+    let number = with_sheet(hwnd, |state| {
+        let (start, end) = state.selection.rect();
+        grind_sheet::inspect::copied(&state.app, state.sheet, start, end)
+    })
+    .flatten();
+    match number {
+        Some(number) => {
+            clipboard::set_text(hwnd, &number);
+            with_sheet(hwnd, |state| state.say(Some(format!("Copied {number}"))));
+        }
+        None => {
+            with_sheet(hwnd, |state| {
+                state.say(Some("Nothing in the selection to add up".to_owned()));
+            });
+        }
+    }
+    refresh(hwnd);
+}
+
+/// Each selected column's total in the row under the selection, which is then selected.
+fn insert_total(hwnd: HWND, total: grind_sheet::inspect::Total) {
+    with_sheet(hwnd, |state| {
+        let (start, end) = state.selection.rect();
+        match grind_sheet::inspect::insert_below(&state.app, state.sheet, start, end, total) {
+            Ok(Some(at)) => {
+                state.selection = Selection::at(at);
+                state.say(None);
+            }
+            Ok(None) => state.say(Some("Nothing in the selection to add up".to_owned())),
+            Err(error) => state.say(Some(error.to_string())),
+        }
     });
     refresh(hwnd);
 }
@@ -7140,6 +7193,28 @@ fn context_on_tab(hwnd: HWND, lparam: LPARAM) -> bool {
     }
 }
 
+/// Whether a right click landed on the status bar's arithmetic (`Geom::on_summary`).
+fn context_on_summary(hwnd: HWND, lparam: LPARAM) -> bool {
+    if is_welcome(hwnd) || is_text(hwnd) {
+        return false;
+    }
+    let (x, y) = point(lparam);
+    if (x, y) == (-1.0, -1.0) {
+        return false;
+    }
+    let mut at = POINT {
+        x: x.round() as i32,
+        y: y.round() as i32,
+    };
+    // SAFETY: `at` is a live local the call writes through.
+    unsafe {
+        let _ = ScreenToClient(hwnd, &raw mut at);
+    }
+    with_sheet(hwnd, |state| {
+        state.geom.on_summary(f64::from(at.x), f64::from(at.y))
+    }) == Some(true)
+}
+
 /// Bring one sheet to the front — a tab clicked. Its own selection starts at `A1`, as
 /// Ctrl+PageDown's does.
 fn sheet_show(hwnd: HWND, index: usize) {
@@ -7538,6 +7613,10 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::ToggleFilter
         | Command::SortAscending
         | Command::SortDescending
+        | Command::CopyTotal
+        | Command::InsertSum
+        | Command::InsertCount
+        | Command::InsertAverage
         | Command::FormatTable
         | Command::FormatTableTotals
         | Command::AddRule
@@ -8632,6 +8711,10 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::ToggleFilter
         | Command::SortAscending
         | Command::SortDescending
+        | Command::CopyTotal
+        | Command::InsertSum
+        | Command::InsertCount
+        | Command::InsertAverage
         | Command::FormatTable
         | Command::FormatTableTotals
         | Command::AddRule

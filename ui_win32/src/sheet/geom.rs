@@ -301,6 +301,12 @@ impl GridGeom {
         }
     }
 
+    /// Where a press means the selection's arithmetic: the right half of the status bar, where
+    /// it is drawn right-aligned. The tabs and the spelling chip are hit-tested first.
+    pub fn on_summary(&self, x: f64, y: f64) -> bool {
+        self.status_rect().contains(x, y) && x >= self.width / 2.0
+    }
+
     pub fn status_rect(&self) -> Rect {
         Rect {
             x: 0.0,
@@ -642,6 +648,15 @@ mod tests {
             frozen_cols: 0,
             frozen_pane: (false, false),
         }
+    }
+
+    /// The arithmetic answers on the status bar's right half only.
+    #[test]
+    fn the_summary_is_the_status_bars_right_half() {
+        let g = geom();
+        assert!(g.on_summary(700.0, 590.0));
+        assert!(!g.on_summary(100.0, 590.0), "the tabs' half");
+        assert!(!g.on_summary(700.0, 300.0), "the grid");
     }
 
     /// Column A (30px) and row 1 frozen, scrolled to D and row 5: A and 1 stay, D and 5 start right

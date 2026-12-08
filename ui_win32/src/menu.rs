@@ -72,6 +72,12 @@ pub enum Command {
     /// row kept in place — `grind_sheet::nav::sort`.
     SortAscending,
     SortDescending,
+    /// The status bar's total on the clipboard (`grind_sheet::inspect::copied`).
+    CopyTotal,
+    /// Each selected column's total under the selection (`grind_sheet::inspect::insert_below`).
+    InsertSum,
+    InsertCount,
+    InsertAverage,
     /// The column twins of `InsertRows` and `DeleteRows`.
     InsertCols,
     DeleteCols,
@@ -496,6 +502,10 @@ impl Command {
         Command::ToggleFilter,
         Command::SortAscending,
         Command::SortDescending,
+        Command::CopyTotal,
+        Command::InsertSum,
+        Command::InsertCount,
+        Command::InsertAverage,
         Command::FormatTable,
         Command::FormatTableTotals,
         Command::AddRule,
@@ -1362,6 +1372,22 @@ pub const MENUS: &[Menu] = &[
                 label: "Sort &Descending",
             },
             Item::Verb {
+                command: Command::CopyTotal,
+                label: "Copy the Selection's &Total",
+            },
+            Item::Verb {
+                command: Command::InsertSum,
+                label: "Insert Sum &Below",
+            },
+            Item::Verb {
+                command: Command::InsertCount,
+                label: "Insert C&ount Below",
+            },
+            Item::Verb {
+                command: Command::InsertAverage,
+                label: "Insert Average Belo&w",
+            },
+            Item::Verb {
                 command: Command::ToggleFilter,
                 label: "Auto&filter\tCtrl+Shift+L",
             },
@@ -1664,6 +1690,10 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::ToggleFilter
         | Command::SortAscending
         | Command::SortDescending
+        | Command::CopyTotal
+        | Command::InsertSum
+        | Command::InsertCount
+        | Command::InsertAverage
         | Command::FormatTable
         | Command::FormatTableTotals
         | Command::AddRule
