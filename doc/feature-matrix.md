@@ -324,7 +324,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | | CLI | Sheet GTK | TUI | Web | Win32 | Mac |
 |---|---|---|---|---|---|---|
 | Add / rename / delete a sheet | ● | ● | ● | ● | ● | ● |
-| Move a sheet to another place among the tabs, one undo step | ● | ● | ● ˢᵐ | ● | ● | ○ |
+| Move a sheet to another place among the tabs, one undo step | ● | ● | ● ˢᵐ | ● | ● | ● ˢᵐ |
 | Insert or delete rows, every reference following (`doc/insert-rows.md`) | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ |
 | Insert or delete columns, the same sideways | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ |
 | Sort a range's rows by a column (`doc/sort.md`) | ● ˢᵒ | ● ˢᵒ | ● ˢᵒ | ● ˢᵒ | ● ˢᵒ | ● ˢᵒ |
@@ -377,7 +377,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | Name-anchor overlay | ● | ● | ● | ● | ● | ● |
 | Every cell's formula at once | ● ᵍ | ● ᶠᵒ | ● ᶠᵒ | ● ᶠᵒ | ● ᶠᵒ | ● |
 
-ˢᵐ The terminal has no tabs to drag: `:sheet-move 1` moves the sheet the cursor is on to that place.
+ˢᵐ The terminal has no tabs to drag: `:sheet-move 1` moves the sheet the cursor is on to that place. The Mac lists its sheets in the sidebar, and a sheet's row is dragged there (type-checked, not run).
 ᵖᵃ Palette verbs, each a `prompt()` over the core's own call — *Row height…*, *Column width…*, *Define a name for the selection…*, *Rename a name…*, *Inline a name into its uses…*, *Delete a name…*, *Evaluate a formula…*; a typed name, not a picker.
 ᵖᵇ Two more buttons on each row of the *Names…* dialog — rename (an alert with an entry) and inline — over `App::rename_name` / `inline_name`, each saying how many uses it rewrote; compile- and lint-checked only.
 ᵗᵘ Terminal verbs: `:filter` (no dropdowns drawn), `:rename`, `:inline`, `:value`, `:yank-values`, `:across`.

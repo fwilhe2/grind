@@ -21,13 +21,14 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSControlTextEditingDelegate, NSMenu, NSMenuDelegate, NSMenuItem, NSScrollView,
-    NSSplitViewController, NSSplitViewItem, NSTableColumn, NSTableView, NSTableViewDataSource,
-    NSTableViewDelegate, NSTableViewStyle, NSView, NSViewController,
+    NSControlTextEditingDelegate, NSDragOperation, NSDraggingInfo, NSMenu, NSMenuDelegate,
+    NSMenuItem, NSPasteboardItem, NSPasteboardWriting, NSScrollView, NSSplitViewController,
+    NSSplitViewItem, NSTableColumn, NSTableView, NSTableViewDataSource, NSTableViewDelegate,
+    NSTableViewDropOperation, NSTableViewStyle, NSView, NSViewController,
 };
 use objc2_foundation::{
-    NSIndexSet, NSInteger, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect, NSSize,
-    NSString, NSTimer,
+    NSArray, NSIndexSet, NSInteger, NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRect,
+    NSSize, NSString, NSTimer,
 };
 
 use crate::grid_view::Pane;
@@ -51,6 +52,16 @@ pub trait Places {
     fn watch(&self, listener: Box<dyn Fn()>);
     /// A defined name's context menu chose `verb` for `name` — a spreadsheet's only.
     fn name_verb(&self, _verb: NameVerb, _name: &str, _mtm: MainThreadMarker) {}
+    /// A sheet's row dragged to another place: the sheet moves there. Answers whether it did.
+    fn move_sheet(&self, _from: usize, _to: usize) -> bool {
+        false
+    }
+}
+
+/// What a dragged sheet row carries: its sheet's index, as text, under a type only this list
+/// reads.
+fn sheet_type() -> Retained<NSString> {
+    NSString::from_str(&format!("{}.sheet", crate::plist::BUNDLE_ID))
 }
 
 /// What the list holds.
@@ -92,6 +103,44 @@ define_class!(
             row: NSInteger,
         ) -> Option<Retained<AnyObject>> {
             self.title(row)
+        }
+
+        /// A sheet's row can be picked up; nothing else in the list can.
+        #[unsafe(method_id(tableView:pasteboardWriterForRow:))]
+        fn writer_for_row(
+            &self,
+            _table: &NSTableView,
+            row: NSInteger,
+        ) -> Option<Retained<ProtocolObject<dyn NSPasteboardWriting>>> {
+            self.writer(row)
+        }
+
+        /// A sheet is dropped between rows, above the sheet it goes before.
+        #[unsafe(method(tableView:validateDrop:proposedRow:proposedDropOperation:))]
+        fn validate_drop(
+            &self,
+            table: &NSTableView,
+            info: &ProtocolObject<dyn NSDraggingInfo>,
+            row: NSInteger,
+            _operation: NSTableViewDropOperation,
+        ) -> NSDragOperation {
+            if self.drop_place(info, row).is_none() {
+                return NSDragOperation::None;
+            }
+            table.setDropRow_dropOperation(row, NSTableViewDropOperation::Above);
+            NSDragOperation::Move
+        }
+
+        #[unsafe(method(tableView:acceptDrop:row:dropOperation:))]
+        fn accept_drop(
+            &self,
+            _table: &NSTableView,
+            info: &ProtocolObject<dyn NSDraggingInfo>,
+            row: NSInteger,
+            _operation: NSTableViewDropOperation,
+        ) -> bool {
+            self.drop_place(info, row)
+                .is_some_and(|(from, to)| self.ivars().places.move_sheet(from, to))
         }
     }
 
@@ -186,6 +235,31 @@ impl Sidebar {
             return;
         };
         list.places.name_verb(*verb, &name, self.mtm());
+    }
+
+    fn writer(&self, row: NSInteger) -> Option<Retained<ProtocolObject<dyn NSPasteboardWriting>>> {
+        let Some(Go::Sheet(sheet)) = self.row(row)?.go else {
+            return None;
+        };
+        let item = NSPasteboardItem::new();
+        item.setString_forType(&NSString::from_str(&sheet.to_string()), &sheet_type());
+        Some(ProtocolObject::from_retained(item))
+    }
+
+    /// The sheet a drag carries and where it would go dropped above `row`.
+    fn drop_place(
+        &self,
+        info: &ProtocolObject<dyn NSDraggingInfo>,
+        row: NSInteger,
+    ) -> Option<(usize, usize)> {
+        let carried = info.draggingPasteboard().stringForType(&sheet_type())?;
+        let from: usize = carried.to_string().parse().ok()?;
+        let to = places::drop_place(
+            &self.ivars().rows.borrow(),
+            from,
+            usize::try_from(row).ok()?,
+        )?;
+        Some((from, to))
     }
 
     fn row(&self, row: NSInteger) -> Option<Row> {
@@ -311,6 +385,19 @@ impl Places for Pane {
     fn name_verb(&self, verb: NameVerb, name: &str, mtm: MainThreadMarker) {
         self.act_on_name(verb, name, mtm);
     }
+
+    fn move_sheet(&self, from: usize, to: usize) -> bool {
+        match self.app.move_sheet(from, to) {
+            Ok(()) => {
+                self.show_sheet(to);
+                true
+            }
+            Err(error) => {
+                self.say(Some((&error.to_string(), None)));
+                false
+            }
+        }
+    }
 }
 
 impl Places for TextPane {
@@ -418,6 +505,7 @@ pub fn split(
     table.addTableColumn(&column);
     table.setHeaderView(None);
     table.setStyle(NSTableViewStyle::SourceList);
+    table.registerForDraggedTypes(&NSArray::from_retained_slice(&[sheet_type()]));
     // SAFETY: the list answers both protocols' methods it declares, and outlives the table —
     // the caller keeps it for as long as the window lives.
     unsafe {

@@ -267,9 +267,55 @@ pub fn caret(app: &grind_text::App, address: &str) -> Option<grind_text::Caret> 
     app.resolve_caret(&loc).ok()
 }
 
+/// Where a sheet dragged from index `from` goes when the list drops it above row `row`:
+/// before the sheet that row shows, or after the last sheet when `row` is just past it.
+pub fn drop_place(rows: &[Row], from: usize, row: usize) -> Option<usize> {
+    let sheet_of = |at: usize| match rows.get(at)?.go {
+        Some(Go::Sheet(sheet)) => Some(sheet),
+        _ => None,
+    };
+    let before = match sheet_of(row) {
+        Some(sheet) => sheet,
+        None => sheet_of(row.checked_sub(1)?)? + 1,
+    };
+    let to = if from < before { before - 1 } else { before };
+    (to != from).then_some(to)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dropped_sheet_lands_before_the_row_it_is_dropped_above() {
+        let place = |title: &str, sheet| Row {
+            title: title.to_owned(),
+            heading: false,
+            go: Some(Go::Sheet(sheet)),
+            tip: None,
+            name: None,
+        };
+        let heading = Row {
+            title: "Sheets".to_owned(),
+            heading: true,
+            go: None,
+            tip: None,
+            name: None,
+        };
+        let rows = [
+            heading.clone(),
+            place("A", 0),
+            place("B", 1),
+            place("C", 2),
+            heading,
+        ];
+        assert_eq!(drop_place(&rows, 2, 1), Some(0), "C above A goes first");
+        assert_eq!(drop_place(&rows, 0, 3), Some(1), "A above C goes between");
+        assert_eq!(drop_place(&rows, 0, 4), Some(2), "A past C goes last");
+        assert_eq!(drop_place(&rows, 1, 2), None, "B above itself stays");
+        assert_eq!(drop_place(&rows, 1, 3), None, "B above C stays too");
+        assert_eq!(drop_place(&rows, 1, 0), None, "not above the heading");
+    }
     use grind_core::lint::Options;
     use grind_sheet::{Pos, RecalcMode};
     use grind_text::BlockKind;
