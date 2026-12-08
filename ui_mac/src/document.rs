@@ -242,7 +242,16 @@ mod mac {
             fn show_windows(&self) {
                 // SAFETY: the superclass's own method, with its own signature.
                 let () = unsafe { msg_send![super(self), showWindows] };
+                self.recall_window();
                 self.take_keyboard();
+            }
+
+            /// The window's size, inspector and zoom kept for this file before it goes.
+            #[unsafe(method(close))]
+            fn close(&self) {
+                self.remember_window();
+                // SAFETY: the superclass's own method, with its own signature.
+                let () = unsafe { msg_send![super(self), close] };
             }
 
             #[unsafe(method(makeWindowControllers))]
@@ -565,6 +574,58 @@ mod mac {
             };
             if let Some(scroll) = view.enclosingScrollView() {
                 scroll.setMagnification(crate::zoom::stepped(scroll.magnification(), step));
+            }
+        }
+
+        /// The file this document was read from or saved to, with its window and the view that
+        /// zooms.
+        fn shown(&self) -> Option<(std::path::PathBuf, Retained<NSWindow>, Retained<NSView>)> {
+            let path = self.fileURL()?.to_file_path()?;
+            let (view, _) = self.click_target()?;
+            let window = view.window()?;
+            Some((path, window, view))
+        }
+
+        /// Keep this window's size, inspector and zoom for the file it shows.
+        fn remember_window(&self) {
+            let Some((path, window, view)) = self.shown() else {
+                return;
+            };
+            let frame = window.frame();
+            let zoom = view
+                .enclosingScrollView()
+                .map_or(1.0, |scroll| scroll.magnification());
+            let _ = grind_core::remember_window(
+                &path,
+                grind_core::Remembered {
+                    width: frame.size.width.round() as i32,
+                    height: frame.size.height.round() as i32,
+                    maximized: window.isZoomed(),
+                    details: self.format_checked(crate::menu::Command::ShowInspector),
+                    zoom,
+                },
+            );
+        }
+
+        /// Show the file as a window last showed it, if one did.
+        fn recall_window(&self) {
+            let Some((path, window, view)) = self.shown() else {
+                return;
+            };
+            let Some(seen) = grind_core::recall_window(&path) else {
+                return;
+            };
+            if seen.details != self.format_checked(crate::menu::Command::ShowInspector) {
+                self.toggle_inspector();
+            }
+            if let Some(scroll) = view.enclosingScrollView() {
+                scroll.setMagnification(seen.zoom);
+            }
+            if !seen.maximized {
+                let mut frame = window.frame();
+                frame.size = NSSize::new(f64::from(seen.width), f64::from(seen.height));
+                window.setFrame_display(frame, true);
+                window.center();
             }
         }
 
