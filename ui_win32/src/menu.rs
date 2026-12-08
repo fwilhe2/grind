@@ -78,6 +78,13 @@ pub enum Command {
     InsertSum,
     InsertCount,
     InsertAverage,
+    /// Paste Special: the clipboard with its rows as columns, or its numbers combined with the
+    /// cells under the selection (`App::paste_operation`).
+    PasteTransposed,
+    PasteAdd,
+    PasteSubtract,
+    PasteMultiply,
+    PasteDivide,
     /// The column twins of `InsertRows` and `DeleteRows`.
     InsertCols,
     DeleteCols,
@@ -506,6 +513,11 @@ impl Command {
         Command::InsertSum,
         Command::InsertCount,
         Command::InsertAverage,
+        Command::PasteTransposed,
+        Command::PasteAdd,
+        Command::PasteSubtract,
+        Command::PasteMultiply,
+        Command::PasteDivide,
         Command::FormatTable,
         Command::FormatTableTotals,
         Command::AddRule,
@@ -799,6 +811,31 @@ pub const MENUS: &[Menu] = &[
                 command: Command::Paste,
                 label: "&Paste\tCtrl+V",
             },
+            Item::Sub {
+                label: "Paste Specia&l",
+                items: &[
+                    Item::Verb {
+                        command: Command::PasteTransposed,
+                        label: "&Transposed",
+                    },
+                    Item::Verb {
+                        command: Command::PasteAdd,
+                        label: "&Add",
+                    },
+                    Item::Verb {
+                        command: Command::PasteSubtract,
+                        label: "&Subtract",
+                    },
+                    Item::Verb {
+                        command: Command::PasteMultiply,
+                        label: "&Multiply",
+                    },
+                    Item::Verb {
+                        command: Command::PasteDivide,
+                        label: "&Divide",
+                    },
+                ],
+            },
             Item::Verb {
                 command: Command::ClearCells,
                 label: "&Delete\tDel",
@@ -819,7 +856,7 @@ pub const MENUS: &[Menu] = &[
             Item::Separator,
             Item::Verb {
                 command: Command::CopyValue,
-                label: "Copy Va&lue",
+                label: "Cop&y Value",
             },
             Item::Verb {
                 command: Command::FormulaToValue,
@@ -1694,6 +1731,11 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::InsertSum
         | Command::InsertCount
         | Command::InsertAverage
+        | Command::PasteTransposed
+        | Command::PasteAdd
+        | Command::PasteSubtract
+        | Command::PasteMultiply
+        | Command::PasteDivide
         | Command::FormatTable
         | Command::FormatTableTotals
         | Command::AddRule

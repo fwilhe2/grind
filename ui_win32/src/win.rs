@@ -2410,6 +2410,11 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
             Command::InsertSum,
             Command::InsertCount,
             Command::InsertAverage,
+            Command::PasteTransposed,
+            Command::PasteAdd,
+            Command::PasteSubtract,
+            Command::PasteMultiply,
+            Command::PasteDivide,
         ]
     } else if on_tab {
         // A tab's own menu: the three verbs the Sheet menu already has, over the tab under the
@@ -4436,6 +4441,11 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::Recalculate => recalculate(hwnd),
         Command::ToggleFilter => toggle_filter(hwnd),
         Command::CopyTotal => copy_total(hwnd),
+        Command::PasteTransposed => paste_special(hwnd, None),
+        Command::PasteAdd => paste_special(hwnd, Some(clip::Operation::Add)),
+        Command::PasteSubtract => paste_special(hwnd, Some(clip::Operation::Subtract)),
+        Command::PasteMultiply => paste_special(hwnd, Some(clip::Operation::Multiply)),
+        Command::PasteDivide => paste_special(hwnd, Some(clip::Operation::Divide)),
         Command::InsertSum => insert_total(hwnd, grind_sheet::inspect::Total::Sum),
         Command::InsertCount => insert_total(hwnd, grind_sheet::inspect::Total::Count),
         Command::InsertAverage => insert_total(hwnd, grind_sheet::inspect::Total::Average),
@@ -4691,12 +4701,41 @@ fn paste(hwnd: HWND) {
     let Some(text) = clipboard::get_text(hwnd) else {
         return;
     };
+    paste_rows(hwnd, &clip::parse_rows(&text));
+}
+
+/// Edit ▸ Paste Special: the clipboard transposed at the active cell, or its numbers combined
+/// with the cells under the selection, a whole row or column cut to the part in use.
+fn paste_special(hwnd: HWND, operation: Option<clip::Operation>) {
+    let Some(text) = clipboard::get_text(hwnd) else {
+        return;
+    };
     let rows = clip::parse_rows(&text);
+    let Some(operation) = operation else {
+        return paste_rows(hwnd, &clip::transpose(&rows));
+    };
+    with_sheet(hwnd, |state| {
+        let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let (start, end) = grind_sheet::nav::target(state.selection, used);
+        let done = state.app.paste_operation(
+            state.sheet,
+            start,
+            end,
+            &rows,
+            operation,
+            RecalcMode::Document,
+        );
+        state.say(done.err().map(|error| error.to_string()));
+    });
+    refresh(hwnd);
+}
+
+fn paste_rows(hwnd: HWND, rows: &[Vec<String>]) {
     with_sheet(hwnd, |state| {
         let (start, _) = state.selection.rect();
         match state
             .app
-            .enter_range(state.sheet, start, &rows, RecalcMode::Document)
+            .enter_range(state.sheet, start, rows, RecalcMode::Document)
         {
             Ok(outcome) => {
                 if let Some(recalc) = outcome.recalc.filter(|r| r.spoiled > 0) {
@@ -7692,6 +7731,11 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::InsertSum
         | Command::InsertCount
         | Command::InsertAverage
+        | Command::PasteTransposed
+        | Command::PasteAdd
+        | Command::PasteSubtract
+        | Command::PasteMultiply
+        | Command::PasteDivide
         | Command::FormatTable
         | Command::FormatTableTotals
         | Command::AddRule
@@ -8791,6 +8835,11 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::InsertSum
         | Command::InsertCount
         | Command::InsertAverage
+        | Command::PasteTransposed
+        | Command::PasteAdd
+        | Command::PasteSubtract
+        | Command::PasteMultiply
+        | Command::PasteDivide
         | Command::FormatTable
         | Command::FormatTableTotals
         | Command::AddRule
