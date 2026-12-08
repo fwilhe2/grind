@@ -82,14 +82,39 @@ impl Pane {
         let Some(text) = read() else {
             return;
         };
+        self.paste_rows(&clip::parse_rows(&text));
+    }
+
+    /// Edit ▸ Paste Special: the pasteboard transposed at the active cell, or its numbers
+    /// combined with the cells under the selection, a whole row or column cut to the part in use.
+    pub fn paste_special(&self, operation: Option<clip::Operation>) {
+        let Some(text) = read() else {
+            return;
+        };
         let rows = clip::parse_rows(&text);
+        let Some(operation) = operation else {
+            return self.paste_rows(&clip::transpose(&rows));
+        };
+        let sheet = self.sheet.get();
+        let used = self.app.used_extent(sheet).unwrap_or((0, 0));
+        let (start, end) = grind_sheet::nav::target(self.selection.get(), used);
+        match self
+            .app
+            .paste_operation(sheet, start, end, &rows, operation, RecalcMode::Document)
+        {
+            Ok(_) => self.say(None),
+            Err(error) => self.say(Some((&error.to_string(), None))),
+        }
+    }
+
+    fn paste_rows(&self, rows: &[Vec<String>]) {
         if rows.is_empty() {
             return;
         }
         let active = self.selection.get().active;
         match self
             .app
-            .enter_range(self.sheet.get(), active, &rows, RecalcMode::Document)
+            .enter_range(self.sheet.get(), active, rows, RecalcMode::Document)
         {
             Ok(outcome) => match outcome.recalc.filter(|recalc| recalc.spoiled > 0) {
                 Some(recalc) => self.say(Some((

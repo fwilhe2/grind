@@ -157,8 +157,8 @@ than as a cursor on a hidden row.
 | Clear a cell or a range | ● | ● | ● | ● | ● | ● |
 | Clear only the formula, keeping the value | ● | ● ᵍᶠ | ● ᵗᵘ | ● | ● | ● |
 | Paste a rectangle of tab-separated rows | ● | ● | ● | ● | ● | ● |
-| Paste transposed — rows landing as columns | ● | ● | ● | ● | ● | ○ |
-| Paste adding, subtracting, multiplying or dividing into the cells under it | ● | ● ᵖˢ | ● | ● | ● | ○ |
+| Paste transposed — rows landing as columns | ● | ● | ● | ● | ● | ● |
+| Paste adding, subtracting, multiplying or dividing into the cells under it | ● | ● ᵖˢ | ● | ● | ● | ● |
 | System clipboard (cut / copy / paste) | — | ● | ◐ ᵇ | ● | ● | ● |
 | Copy Value — the formatted result, not the formula | ● | ● | ● ᵗᵘ | ● | ● | ● |
 | Fill down / fill right | ● | ● | ● | ● | ● | ● |

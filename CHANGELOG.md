@@ -15,11 +15,12 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- Paste Special in the terminal, the browser and on Windows: paste transposed, or adding, subtracting,
-  multiplying or dividing into the cells under the selection (`:put-transposed`, `:put-add`, …
-  in the terminal; *Paste transposed*, *Paste multiplying*, … in the browser's palette; Edit ▸
-  Paste Special on Windows).
-- A document opens at the size, zoom and Details pane its window last had, on Linux, Windows and macOS.
+- Paste Special in every window: paste transposed, or adding, subtracting, multiplying or
+  dividing into the cells under the selection — Edit ▸ Paste Special on Windows and the Mac,
+  *Paste transposed*, *Paste multiplying*, … in the browser's palette, `:put-transposed`,
+  `:put-add`, … in the terminal.
+- A document opens at the size, zoom and Details pane its window last had, on Linux, Windows and
+  macOS.
 - The sum on the status bar is a button: click it to copy the number, or right-click it to put the
   sum, count or average of each selected column in the row underneath.
 - Deleting rows or columns, sorting, fitting and Normalize Number Locale say what they did in a

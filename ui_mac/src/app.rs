@@ -324,6 +324,7 @@ impl Delegate {
             | Command::Filter
             | Command::Sort(_)
             | Command::CopyTotal
+            | Command::PasteSpecial(_)
             | Command::InsertTotal(_)
             | Command::CopyValue
             | Command::CopyStyle

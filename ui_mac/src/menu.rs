@@ -210,6 +210,8 @@ pub enum Command {
     Sort(bool),
     /// The status bar's total on the pasteboard (`grind_sheet::inspect::copied`).
     CopyTotal,
+    /// Edit ▸ Paste Special: transposed with `None`, else combined (`App::paste_operation`).
+    PasteSpecial(Option<grind_sheet::clip::Operation>),
     /// Each selected column's total under the selection (`grind_sheet::inspect::insert_below`).
     InsertTotal(grind_sheet::inspect::Total),
     /// A chart of the table the selection is in, beside it — Insert ▸ Chart as the cells want,
@@ -448,6 +450,11 @@ impl Command {
             Command::Sort(false),
             Command::Sort(true),
             Command::CopyTotal,
+            Command::PasteSpecial(None),
+            Command::PasteSpecial(Some(grind_sheet::clip::Operation::Add)),
+            Command::PasteSpecial(Some(grind_sheet::clip::Operation::Subtract)),
+            Command::PasteSpecial(Some(grind_sheet::clip::Operation::Multiply)),
+            Command::PasteSpecial(Some(grind_sheet::clip::Operation::Divide)),
             Command::InsertTotal(grind_sheet::inspect::Total::Sum),
             Command::InsertTotal(grind_sheet::inspect::Total::Count),
             Command::InsertTotal(grind_sheet::inspect::Total::Average),
@@ -634,6 +641,7 @@ impl Command {
             | Command::Filter
             | Command::Sort(_)
             | Command::CopyTotal
+            | Command::PasteSpecial(_)
             | Command::InsertTotal(_)
             | Command::CopyValue
             | Command::CopyStyle
@@ -1042,6 +1050,34 @@ static SPELLING: Menu = Menu {
     ],
 };
 
+static PASTE_SPECIAL: Menu = Menu {
+    title: "Paste Special",
+    role: Role::Plain,
+    items: &[
+        command("Transposed", None, Command::PasteSpecial(None)),
+        command(
+            "Add",
+            None,
+            Command::PasteSpecial(Some(grind_sheet::clip::Operation::Add)),
+        ),
+        command(
+            "Subtract",
+            None,
+            Command::PasteSpecial(Some(grind_sheet::clip::Operation::Subtract)),
+        ),
+        command(
+            "Multiply",
+            None,
+            Command::PasteSpecial(Some(grind_sheet::clip::Operation::Multiply)),
+        ),
+        command(
+            "Divide",
+            None,
+            Command::PasteSpecial(Some(grind_sheet::clip::Operation::Divide)),
+        ),
+    ],
+};
+
 static FILL: Menu = Menu {
     title: "Fill",
     role: Role::Plain,
@@ -1220,6 +1256,10 @@ pub static MENUS: &[Menu] = &[
             command("Formula to Value", None, Command::FormulaToValue),
             command("Evaluate…", None, Command::Evaluate),
             command("Scratch Calculator…", None, Command::ScratchCalculator),
+            Item::Submenu {
+                title: "Paste Special",
+                menu: &PASTE_SPECIAL,
+            },
             Item::Submenu {
                 title: "Fill",
                 menu: &FILL,

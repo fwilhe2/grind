@@ -419,6 +419,10 @@ impl Pane {
                 let (start, end) = grind_sheet::nav::target(selection, used);
                 verbs::formulas_to_values(&self.app, sheet, start, end).map(|_| ())
             }
+            Command::PasteSpecial(operation) => {
+                self.paste_special(operation);
+                return;
+            }
             Command::CopyTotal => {
                 self.copy_total();
                 return;
