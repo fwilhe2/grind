@@ -43,6 +43,9 @@ Spreadsheet:
   :yank-values            — the selection as shown (results, not formulas) into the register
   :yank-format            — remember the selection's look (cell style and number format)
   :put-format             — that look over the selection, repeated to fill it
+  :put-transposed         — what y yanked, its rows as columns
+  :put-add  :put-subtract  :put-multiply  :put-divide
+                          — its numbers combined with the cells under the selection
   :chart  :chart!         — a chart of the table here (drawn by the other windows); drop the chart
   :chart <words>          — change the chart: line|bar|pie  title=…|no-title  legend=top|…|none
                             width=12cm  height=8cm  range=A1:C9

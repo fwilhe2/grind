@@ -1124,6 +1124,48 @@ impl App {
         }
     }
 
+    /// `:put-transposed` — the register with its rows as columns, at the active cell; `:put-add`
+    /// and its three siblings — its numbers combined with the cells under the selection
+    /// (`App::paste_operation`), a whole row or column cut to the part in use.
+    fn cmd_put_special(&mut self, operation: Option<grind_sheet::clip::Operation>) {
+        if self.register.is_empty() {
+            "nothing yanked".clone_into(&mut self.status);
+            return;
+        }
+        let rows = grind_sheet::clip::parse_rows(&self.register);
+        let done = match operation {
+            None => self.core.enter_range(
+                self.sheet,
+                self.active,
+                &grind_sheet::clip::transpose(&rows),
+                RecalcMode::Document,
+            ),
+            Some(operation) => {
+                let used = self.core.used_extent(self.sheet).unwrap_or((0, 0));
+                let selection = grind_sheet::nav::Selection {
+                    anchor: self.anchor.unwrap_or(self.active),
+                    active: self.active,
+                };
+                let (start, end) = grind_sheet::nav::target(selection, used);
+                self.core.paste_operation(
+                    self.sheet,
+                    start,
+                    end,
+                    &rows,
+                    operation,
+                    RecalcMode::Document,
+                )
+            }
+        };
+        match done {
+            Ok(outcome) => {
+                self.leave_visual();
+                self.status = format!("put {} cell(s) \u{2014} u takes it back", outcome.cells);
+            }
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+
     // --- styling ---
 
     /// Read the active cell's style, change one field, write the whole rectangle. `App::set_style`
@@ -1664,6 +1706,11 @@ impl App {
             "yank-values" => self.cmd_yank_values(),
             "yank-format" => self.cmd_yank_format(),
             "put-format" => self.cmd_put_format(),
+            "put-transposed" => self.cmd_put_special(None),
+            "put-add" => self.cmd_put_special(Some(grind_sheet::clip::Operation::Add)),
+            "put-subtract" => self.cmd_put_special(Some(grind_sheet::clip::Operation::Subtract)),
+            "put-multiply" => self.cmd_put_special(Some(grind_sheet::clip::Operation::Multiply)),
+            "put-divide" => self.cmd_put_special(Some(grind_sheet::clip::Operation::Divide)),
             "find" => self.cmd_find(""),
             "spell" => self.cmd_spell(""),
             _ if let Some(rest) = cmd.strip_prefix("spell ") => self.cmd_spell(rest.trim()),
@@ -4639,6 +4686,22 @@ mod tests {
             value_at(&app.core, 0, Pos::new(0, 0)).unwrap(),
             grind_sheet::CellValue::Empty
         );
+    }
+
+    /// `:put-transposed` lays the register's row down a column; `:put-multiply` scales the cells
+    /// under the selection by it.
+    #[test]
+    fn the_register_puts_transposed_and_multiplied() {
+        let mut app = app();
+        app.register = "2\t3".into();
+        app.run_command("put-transposed");
+        assert_eq!(value_at(&app.core, 0, Pos::new(1, 0)).unwrap(), 3.0.into());
+        app.register = "10".into();
+        press(&mut app, KeyCode::Char('v'));
+        press(&mut app, KeyCode::Char('j'));
+        app.run_command("put-multiply");
+        assert_eq!(value_at(&app.core, 0, Pos::new(0, 0)).unwrap(), 20.0.into());
+        assert_eq!(value_at(&app.core, 0, Pos::new(1, 0)).unwrap(), 30.0.into());
     }
 
     /// `:total` yanks the selection's sum; `:sum-below` writes it under the selection.
