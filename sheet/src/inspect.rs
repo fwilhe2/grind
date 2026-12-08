@@ -9,7 +9,7 @@
 use crate::format::Toggle;
 use crate::nav::Selection;
 use crate::summary::clamp;
-pub use crate::summary::{Summary, summarise};
+pub use crate::summary::{Summary, Total, copied, insert_below, summarise};
 use crate::{App, ChartKind, MAX_COLS, MAX_ROWS, Pos};
 
 /// What is selected.

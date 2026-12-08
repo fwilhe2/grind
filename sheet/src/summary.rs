@@ -57,6 +57,70 @@ pub fn status_text(app: &App, sheet: usize, start: Pos, end: Pos) -> String {
     parts.join("  \u{00b7}  ")
 }
 
+/// What the status bar's summary copies when clicked: the sum spelled the document's way, or the
+/// count for a range with no numbers in it.
+pub fn copied(app: &App, sheet: usize, start: Pos, end: Pos) -> Option<String> {
+    let summary = summarise(app, sheet, start, end)?;
+    let number = summary.totals.map_or(summary.count, |(sum, _)| sum);
+    Some(app.display_number(number))
+}
+
+/// An aggregate the summary's menu writes into the sheet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Total {
+    Sum,
+    Count,
+    Average,
+}
+
+impl Total {
+    pub const ALL: [Self; 3] = [Self::Sum, Self::Count, Self::Average];
+
+    /// The menu's words: *Insert Sum Below*.
+    #[must_use]
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Sum => "Insert Sum Below",
+            Self::Count => "Insert Count Below",
+            Self::Average => "Insert Average Below",
+        }
+    }
+
+    fn function(self) -> &'static str {
+        match self {
+            Self::Sum => "SUM",
+            Self::Count => "COUNTA",
+            Self::Average => "AVERAGE",
+        }
+    }
+}
+
+/// Write `total` of each column of the selection into the row under it, as one undo step, and
+/// return that row's first cell. The selection is cut to the used extent first; `None` when it
+/// holds nothing.
+pub fn insert_below(
+    app: &App,
+    sheet: usize,
+    start: Pos,
+    end: Pos,
+    total: Total,
+) -> crate::Result<Option<Pos>> {
+    let (rows, cols) = app.used_extent(sheet)?;
+    let Some((start, end)) = clamp(start, end, rows, cols) else {
+        return Ok(None);
+    };
+    let row: Vec<String> = (start.col..=end.col)
+        .map(|col| {
+            let top = a1::format(None, Pos::new(start.row, col));
+            let bottom = a1::format(None, Pos::new(end.row, col));
+            format!("={}([.{top}:.{bottom}])", total.function())
+        })
+        .collect();
+    let at = Pos::new(end.row + 1, start.col);
+    app.enter_range(sheet, at, &[row], crate::RecalcMode::Document)?;
+    Ok(Some(at))
+}
+
 /// The rectangle `start..=end` cut to what the sheet uses, or `None` when they do not overlap.
 /// `rows` and `cols` are one past the last used track; an empty sheet gives zero for both.
 #[must_use]
@@ -87,6 +151,29 @@ mod tests {
 
     fn text(app: &App, a: (u32, u32), b: (u32, u32)) -> String {
         status_text(app, 0, Pos::new(a.0, a.1), Pos::new(b.0, b.1))
+    }
+
+    /// A click copies the sum; the menu writes each column's total under it, one undo step.
+    #[test]
+    fn the_summary_copies_its_sum_and_inserts_it_below() {
+        let app = book();
+        let (top, bottom) = (Pos::new(0, 1), Pos::new(MAX_ROWS - 1, 1));
+        assert_eq!(copied(&app, 0, top, bottom).as_deref(), Some("60"));
+        assert_eq!(
+            copied(&app, 0, top, top).as_deref(),
+            Some("1"),
+            "text has a count"
+        );
+
+        let at = insert_below(&app, 0, top, bottom, Total::Average).unwrap();
+        assert_eq!(at, Some(Pos::new(4, 1)));
+        assert_eq!(
+            app.formula(0, Pos::new(4, 1)).unwrap().as_deref(),
+            Some("=AVERAGE([.B1:.B4])")
+        );
+        assert_eq!(app.value_text(0, Pos::new(4, 1)).unwrap(), "20");
+        assert!(app.undo());
+        assert_eq!(app.formula(0, Pos::new(4, 1)).unwrap(), None);
     }
 
     #[test]
