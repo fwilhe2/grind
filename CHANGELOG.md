@@ -15,6 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- The sum on the status bar is a button: click it to copy the number, or right-click it to put the
+  sum, count or average of each selected column in the row underneath.
 - Deleting rows or columns, sorting, fitting and Normalize Number Locale say what they did in a
   passing message with Undo; on Windows and in the terminal it names the key that takes it back.
 - Undo and Redo say what they would do — *Undo Typing in B4*, *Redo Insert rows 4–6* — in every

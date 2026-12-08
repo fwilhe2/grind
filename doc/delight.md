@@ -18,7 +18,7 @@ being built; *Status* says what landed.
 | 1 | **Undo shows what it did** | After an undo or a redo the cells or paragraphs it touched light up briefly and fade, so a large undo is seen rather than trusted. The core names the place (`Action::footprint`); a shell only times the fade. | Built in every window; the terminal marks until the next key. |
 | 2 | **Undo says what it will undo** | *Undo Typing in B4*, *Undo Formatting of A1:C3*, *Redo Insert Rows 4–6*, read off the history entry itself: no edit has to remember a label. | Built: menus and tooltips in every window, the terminal's status line, `grind info`. A merge is named by its anchor cell. |
 | 3 | **An undo button on a destructive edit** | Deleting rows or columns, sorting, Normalize Number Locale and Fit say what they did in a passing message that carries *Undo*. | Built: the core names it (`App::undo_offer`); a button in the GNOME, browser and Mac windows, the key on the Windows banner and the terminal's status line. |
-| 4 | **The selection summary is a button** | A click on *Sum 1,234* copies the number; its menu inserts the formula below the selection. | |
+| 4 | **The selection summary is a button** | A click on *Sum 1,234* copies the number; its menu inserts the formula below the selection. | Built: `inspect::copied` and `inspect::insert_below` in the core; a split button in GNOME, a button with a menu on the Mac, click and right-click on Windows and in the browser, `:total` and `:sum-below` in the terminal. |
 | 5 | **A window remembers itself** | Size, the Details pane and the zoom of each document, kept where the platform keeps such things. | |
 
 ## 2. The spreadsheet

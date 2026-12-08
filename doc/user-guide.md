@@ -194,6 +194,8 @@ The grid is made of numbered rows and lettered columns. The place where a row an
 
 You can also click a cell, drag across a range, or click a row number or a column letter to select the whole row or column. To go to a cell, type its address, or the name of a named range, in the name box at the left of the formula bar.
 
+With more than one cell selected, the status bar adds them up: their sum, how many are filled, and their average. Click it to copy the sum; right-click it (Control-click on a Mac) to insert the sum, count or average of each column in the row under the selection. In the terminal, :total copies the sum and :sum-below, :count-below and :average-below insert them.
+
 ## **3.3 Entering data**
 
 Select a cell and type. **Enter** accepts the entry and moves down. **Tab** accepts it and moves right. **Shift** with either moves the other way. **Esc** cancels. To change what is already in a cell, press **F2** or double-click it.
