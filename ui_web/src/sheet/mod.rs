@@ -171,6 +171,8 @@ pub struct Ui {
     dragging: Cell<bool>,
     /// Where a drag of the fill handle has got to, while one is under way.
     filling: Cell<Option<Pos>>,
+    /// The sheet whose tab the pointer went down on, until it comes up on another.
+    tab_held: Cell<Option<usize>>,
     /// Whether the last press was a finger: a tap on the cell already selected edits it.
     touch: Cell<bool>,
     /// The fingers on the grid by pointer id, and what they are doing (`touch.rs`).
@@ -239,6 +241,7 @@ impl Ui {
             editing: Cell::new(false),
             dragging: Cell::new(false),
             filling: Cell::new(None),
+            tab_held: Cell::new(None),
             touch: Cell::new(false),
             fingers: RefCell::new(Vec::new()),
             gesture: Cell::new(None),
@@ -3989,6 +3992,25 @@ fn wire_grid(ui: &Rc<Ui>) -> Result<(), JsValue> {
     listen(&ui.dom.tabs, "click", move |event: MouseEvent| {
         if let Err(error) = tabs.on_click(&event) {
             web_sys::console::error_1(&error);
+        }
+    })?;
+
+    // A tab let go on another moves its sheet to that place.
+    let held = ui.clone();
+    listen(&ui.dom.tabs, "mousedown", move |event: MouseEvent| {
+        let target = event.target().and_then(|t| t.dyn_into::<Element>().ok());
+        let sheet = target.and_then(|t| closest_number(&t, "button.tab", "data-sheet"));
+        held.tab_held.set(sheet.map(|s| s as usize));
+    })?;
+    let dropped = ui.clone();
+    listen(&ui.dom.tabs, "mouseup", move |event: MouseEvent| {
+        let target = event.target().and_then(|t| t.dyn_into::<Element>().ok());
+        let onto = target.and_then(|t| closest_number(&t, "button.tab", "data-sheet"));
+        if let (Some(from), Some(to)) = (dropped.tab_held.take(), onto) {
+            let to = to as usize;
+            if from != to && dropped.app.move_sheet(from, to).is_ok() {
+                let _ = dropped.switch_to(to);
+            }
         }
     })?;
 

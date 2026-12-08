@@ -837,6 +837,24 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   press("z", { ctrlKey: true });
   await frame();
 
+  // A tab let go on another moves its sheet there, one undo step.
+  await command("Add a sheet");
+  await frame();
+  const tabNames = () => [...document.querySelectorAll("#tabs button.tab")].map((t) => t.textContent);
+  const [firstTab, addedTab] = document.querySelectorAll("#tabs button.tab");
+  const added = addedTab.textContent;
+  addedTab.dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true }));
+  firstTab.dispatchEvent(new dom.window.MouseEvent("mouseup", { bubbles: true }));
+  await frame();
+  check("a tab dragged onto the first moves its sheet there", tabNames()[0], added);
+  press("z", { ctrlKey: true });
+  await frame();
+  check("and undo moves it back", tabNames()[1], added);
+  press("z", { ctrlKey: true });
+  await frame();
+  document.querySelector("#tabs button.tab").click();
+  await frame();
+
   // Paste Special: the clipboard's number multiplies the cell under it, one undo step.
   Object.defineProperty(dom.window.navigator, "clipboard", {
     configurable: true,
