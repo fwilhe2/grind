@@ -1803,6 +1803,9 @@ impl App {
             _ if let Some(rest) = cmd.strip_prefix("format-table ") => self.cmd_table(rest.trim()),
             _ if let Some(rest) = cmd.strip_prefix("csv-in ") => self.cmd_csv_in(rest.trim()),
             _ if let Some(rest) = cmd.strip_prefix("csv-out ") => self.cmd_csv_out(rest.trim()),
+            _ if let Some(rest) = cmd.strip_prefix("sheet-move ") => {
+                self.cmd_sheet_move(rest.trim());
+            }
             _ if let Some(rest) = cmd.strip_prefix("sheet-rename ") => {
                 self.cmd_sheet_rename(rest.trim());
             }
@@ -3110,6 +3113,22 @@ impl App {
                     format!("renamed to {name} — {rewritten} reference(s) rewritten, u undoes all");
             }
             Err(e) => self.status = e.to_string(),
+        }
+    }
+
+    /// `:sheet-move 1` — this sheet to that place among the tabs, counting from 1.
+    fn cmd_sheet_move(&mut self, place: &str) {
+        let count = self.core.sheet_count();
+        let Some(to) = place.parse::<usize>().ok().and_then(|n| n.checked_sub(1)) else {
+            self.status = format!("a place among the {count} sheets, from 1");
+            return;
+        };
+        match self.core.move_sheet(self.sheet, to) {
+            Ok(()) => {
+                self.sheet = to;
+                self.status = format!("moved to place {place} — u moves it back");
+            }
+            Err(_) => self.status = format!("there are {count} sheets"),
         }
     }
 
@@ -6292,6 +6311,12 @@ mod tests {
         type_str(&mut app, "sheet-rename Data");
         press(&mut app, KeyCode::Enter);
         assert_eq!(app.core.sheet_name(1).unwrap(), "Data");
+
+        press(&mut app, KeyCode::Char(':'));
+        type_str(&mut app, "sheet-move 1");
+        press(&mut app, KeyCode::Enter);
+        assert_eq!(app.core.sheet_name(0).unwrap(), "Data");
+        assert_eq!(app.sheet, 0, "the cursor goes with it");
 
         press(&mut app, KeyCode::Char(':'));
         type_str(&mut app, "sheet-delete");

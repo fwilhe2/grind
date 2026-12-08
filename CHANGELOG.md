@@ -16,7 +16,8 @@ lands, and the release workflow publishes the section as it stands.
 ### Changes
 
 - Drag a sheet's tab onto another to move the sheet there, in one undo step; formulas keep
-  naming the sheets they named. In the GNOME window, and `grind sheet move book.ods Data 1`.
+  naming the sheets they named. In the GNOME window; `:sheet-move 1` in the terminal
+  and `grind sheet move book.ods Data 1`.
 - The browser, Windows and Mac windows have a fill handle: drag it to continue a series, or
   double-click it to fill down as far as the column beside it goes. The terminal does the same
   with `:extend` and `:extend B20`.
