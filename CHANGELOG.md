@@ -15,7 +15,7 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- A document opens at the size, zoom and Details pane its window last had (GNOME spreadsheet).
+- A document opens at the size, zoom and Details pane its window last had (GNOME).
 - The sum on the status bar is a button: click it to copy the number, or right-click it to put the
   sum, count or average of each selected column in the row underneath.
 - Deleting rows or columns, sorting, fitting and Normalize Number Locale say what they did in a

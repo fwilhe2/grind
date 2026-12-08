@@ -790,8 +790,39 @@ impl Ui {
         self.window.connect_close_request(glib::clone!(
             #[strong(rename_to = ui)]
             self,
-            move |_| ui.confirm_close()
+            move |_| {
+                ui.remember_window();
+                ui.confirm_close()
+            }
         ));
+    }
+
+    /// Keep this window's size, Details pane and zoom for the document it shows.
+    fn remember_window(&self) {
+        let Some(path) = self.path.borrow().clone() else {
+            return;
+        };
+        let _ = grind_core::remember_window(
+            &path,
+            grind_core::Remembered {
+                width: self.window.default_width(),
+                height: self.window.default_height(),
+                maximized: self.window.is_maximized(),
+                details: self.details.shows_sidebar(),
+                zoom: self.doc.zoom(),
+            },
+        );
+    }
+
+    /// Show `path` as a window last showed it, if one did.
+    fn recall_window(&self, path: &Path) {
+        let Some(seen) = grind_core::recall_window(path) else {
+            return;
+        };
+        self.window.set_default_size(seen.width, seen.height);
+        self.window.set_maximized(seen.maximized);
+        self.details.set_show_sidebar(seen.details);
+        self.doc.set_zoom(seen.zoom, None);
     }
 
     // --- the code view ---
@@ -1135,6 +1166,7 @@ impl Ui {
         // document, the one open that *should* leave the window dirty.
         let imported = std::fs::read(path).is_ok_and(|bytes| kind(&bytes).is_none());
         self.loading.set(!imported);
+        self.remember_window();
         match open_path(&self.app, path) {
             Ok(imported) => {
                 *self.path.borrow_mut() = match imported {
@@ -1145,9 +1177,11 @@ impl Ui {
                 *self.import_report.borrow_mut() = None;
                 self.doc.reset();
                 self.check_spelling();
-                match imported {
-                    Some(imported) => self.adopt_import(imported),
-                    None => remember_recent(path),
+                if let Some(imported) = imported {
+                    self.adopt_import(imported);
+                } else {
+                    remember_recent(path);
+                    self.recall_window(path);
                 }
             }
             Err(error) => {

@@ -824,9 +824,7 @@ impl Ui {
             return;
         };
         self.window.set_default_size(seen.width, seen.height);
-        if !seen.maximized {
-            self.window.unmaximize();
-        }
+        self.window.set_maximized(seen.maximized);
         self.split.set_show_sidebar(seen.details);
         self.grid.set_zoom(seen.zoom);
     }
