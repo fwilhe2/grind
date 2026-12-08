@@ -71,6 +71,16 @@ impl App {
     }
 
     fn delete_lines(&self, sheet: usize, line: Line, at: u32, count: u32) -> Result<()> {
+        self.remove_lines(sheet, line, at, count)?;
+        if count > 0
+            && let Some(name) = self.undo_name()
+        {
+            self.offer_undo(name.replacen("Delete", "Deleted", 1));
+        }
+        Ok(())
+    }
+
+    fn remove_lines(&self, sheet: usize, line: Line, at: u32, count: u32) -> Result<()> {
         self.mutate(|state| {
             let s = movable(&state.doc, sheet, Edit::Delete { line, at, count })?;
             let (used, across) = match line {

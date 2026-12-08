@@ -513,6 +513,14 @@ impl Viewports {
     }
 }
 
+/// [`App::undo_offer`]: what a destructive edit did, as a message with *Undo* says it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UndoOffer {
+    pub said: String,
+    /// The document's version the edit made, which tells two offers saying the same apart.
+    version: u64,
+}
+
 /// What an [`App::mutate`] closure returns, as its `Err`, when it changed nothing.
 struct Unchanged;
 
@@ -523,6 +531,8 @@ struct State {
     redo: Vec<Action>,
     /// Where the last undo or redo landed, with the [`State::version`] it made ([`App::touched`]).
     touched: Option<(u64, Footprint)>,
+    /// What the last destructive edit did, with the [`State::version`] it made ([`App::undo_offer`]).
+    offer: Option<UndoOffer>,
     /// Bumped by every [`App::mutate`], so work done under a read lock can tell the document moved
     /// before it writes.
     version: u64,
@@ -1425,6 +1435,24 @@ impl App {
             .touched
             .filter(|(version, _)| *version == state.version)
             .map(|(_, footprint)| footprint)
+    }
+
+    /// What the last change did, when it was one a user may regret — rows or columns deleted, a
+    /// sort, a locale normalized, a fit — for a passing message that carries *Undo*. It stands
+    /// until the next change; a shell says each one once, telling them apart by equality.
+    pub fn undo_offer(&self) -> Option<UndoOffer> {
+        let state = self.state.read().unwrap();
+        state
+            .offer
+            .clone()
+            .filter(|offer| offer.version == state.version)
+    }
+
+    /// Record [`App::undo_offer`] for the change just made.
+    fn offer_undo(&self, said: String) {
+        let mut state = self.state.write().unwrap();
+        let version = state.version;
+        state.offer = Some(UndoOffer { said, version });
     }
 
     /// What [`App::undo`] would take back, as a menu names it after *Undo* — `Typing in B4`.

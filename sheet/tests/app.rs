@@ -189,6 +189,36 @@ fn undo_and_redo_name_their_next_step() {
     assert_eq!(app.redo_name(), None, "a new edit ends the redo history");
 }
 
+/// A destructive edit offers its undo once, until the next change; a quiet one offers nothing.
+#[test]
+fn a_destructive_edit_offers_its_undo() {
+    let app = App::new();
+    let said = || app.undo_offer().map(|offer| offer.said);
+    for row in 0..3 {
+        app.set_cell(0, p(row, 0), f64::from(3 - row)).unwrap();
+    }
+    assert_eq!(said(), None, "typing is not regretted");
+
+    app.delete_rows(0, 3, 3).unwrap();
+    assert_eq!(said().as_deref(), Some("Deleted rows 4–6"));
+    app.set_cell(0, p(9, 9), 1.0).unwrap();
+    assert_eq!(said(), None, "the next change ends it");
+
+    let order = grind_sheet::SortOrder {
+        header: Some(false),
+        ..Default::default()
+    };
+    app.sort(0, p(0, 0), p(2, 0), &order).unwrap();
+    let first = app.undo_offer().unwrap();
+    assert_eq!(first.said, "Sorted A1:A3");
+    assert!(app.undo());
+    assert_eq!(said(), None, "an undo offers nothing");
+    app.sort(0, p(0, 0), p(2, 0), &order).unwrap();
+    let second = app.undo_offer().unwrap();
+    assert_eq!(second.said, first.said);
+    assert_ne!(second, first, "the same words, another offer");
+}
+
 #[test]
 fn undo_redo_round_trips_an_arbitrary_sequence() {
     const STEPS: usize = 300;

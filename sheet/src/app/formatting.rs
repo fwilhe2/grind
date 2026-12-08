@@ -19,6 +19,18 @@ impl App {
         to: Option<Option<locale::Locale>>,
         recalc: RecalcMode,
     ) -> Result<locale_fix::Normalized> {
+        let done = self.normalize(to, recalc)?;
+        if done.changed {
+            self.offer_undo(done.sentence(self.locale().as_ref()));
+        }
+        Ok(done)
+    }
+
+    fn normalize(
+        &self,
+        to: Option<Option<locale::Locale>>,
+        recalc: RecalcMode,
+    ) -> Result<locale_fix::Normalized> {
         self.mutate(|state| {
             let doc = &state.doc;
             let locale = to.clone().unwrap_or_else(|| doc.locale.clone());
@@ -249,6 +261,16 @@ impl App {
     /// (`None` for the default), and each of its rows that has a height of its own given it back.
     /// [`fit::plan`] makes one, measured in the caller's own font.
     pub fn fit(&self, sheet: usize, plan: fit::Plan) -> Result<usize> {
+        let fitted = self.fit_tracks(sheet, plan)?;
+        if fitted > 0 {
+            self.offer_undo(format!(
+                "Fitted {fitted} row(s) and column(s) to their content"
+            ));
+        }
+        Ok(fitted)
+    }
+
+    fn fit_tracks(&self, sheet: usize, plan: fit::Plan) -> Result<usize> {
         let fit::Plan { widths, rows } = plan;
         if widths.len().max(rows.len()) as u64 > u64::from(MAX_TRACK_RUN) {
             return Err(Error::TooLarge {

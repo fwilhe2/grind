@@ -29,6 +29,19 @@ impl App {
     /// recalculated. Refused for a key outside the range, a merged cell, an array formula or a
     /// checkbox in it, or more than [`MAX_FORMATTED_CELLS`] cells.
     pub fn sort(&self, sheet: usize, start: Pos, end: Pos, order: &SortOrder) -> Result<Sorted> {
+        let sorted = self.sort_rows(sheet, start, end, order)?;
+        if sorted.moved > 0 {
+            let place = a1::place(&Footprint {
+                sheet,
+                start: sorted.start,
+                end: sorted.end,
+            });
+            self.offer_undo(format!("Sorted {place}"));
+        }
+        Ok(sorted)
+    }
+
+    fn sort_rows(&self, sheet: usize, start: Pos, end: Pos, order: &SortOrder) -> Result<Sorted> {
         self.mutate(|state| {
             let doc = &state.doc;
             let s = doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;

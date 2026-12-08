@@ -200,6 +200,9 @@ stops ratcheting.
 - `redo_name` — the same, as `redo:` and the `redo` field
 - `touched` — not exposed: it is where a window lights up what an undo brought back, and the
   CLI draws nothing; `grind diff` says what changed between two files
+- `undo_offer` — not exposed: it is what a window's passing message says after a destructive
+  edit, with Undo on it; each CLI command already prints what it did, and `grind undo` takes it
+  back
 - `session` — written by every command when `--session` is given
 - `restore_session` — read by every command when `--session` is given
 
