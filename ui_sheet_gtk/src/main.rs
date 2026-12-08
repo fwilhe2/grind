@@ -248,6 +248,9 @@ struct Ui {
     marked: Cell<Option<usize>>,
     title: adw::WindowTitle,
     toasts: adw::ToastOverlay,
+    /// The last `App::undo_offer` toasted, so a refresh toasts each one once, and its toast,
+    /// dismissed when the offer no longer stands.
+    offered: RefCell<Option<(grind_sheet::UndoOffer, adw::Toast)>>,
     banner: adw::Banner,
     /// The status bar's number spelling — `1.234,5 · de-DE` — refreshed with the document.
     spelling_badge: gtk::Button,
@@ -464,6 +467,7 @@ impl Ui {
             marked: Cell::new(None),
             title,
             toasts,
+            offered: RefCell::new(None),
             banner,
             spelling_badge,
             spelling_picker,
@@ -877,6 +881,19 @@ impl Ui {
             .set_tooltip_text(Some(&said("Undo", self.app.undo_name().as_deref())));
         self.redo
             .set_tooltip_text(Some(&said("Redo", self.app.redo_name().as_deref())));
+        match self.app.undo_offer() {
+            Some(offer) if self.offered.borrow().as_ref().map(|(o, _)| o) != Some(&offer) => {
+                let toast = self.undo_toast(&offer.said);
+                self.offered.replace(Some((offer, toast)));
+            }
+            Some(_) => {}
+            // Its Undo would take back some other edit now.
+            None => {
+                if let Some((_, toast)) = self.offered.take() {
+                    toast.dismiss();
+                }
+            }
+        }
         self.tabs.refresh();
         self.spelling_badge
             .set_label(&grind_sheet::locale::badge(self.app.locale().as_ref()));
@@ -1039,6 +1056,11 @@ impl Ui {
     /// A toast with an Undo button — the HIG pattern for anything destructive that is
     /// cheaper to do and take back than to confirm first.
     fn undoable_toast(self: &Rc<Self>, text: &str) {
+        self.undo_toast(text);
+    }
+
+    /// [`Ui::undoable_toast`], handing the toast back.
+    fn undo_toast(self: &Rc<Self>, text: &str) -> adw::Toast {
         let toast = adw::Toast::builder()
             .title(text)
             .button_label("Undo")
@@ -1050,7 +1072,8 @@ impl Ui {
                 ui.step_back(true);
             }
         ));
-        self.toasts.add_toast(toast);
+        self.toasts.add_toast(toast.clone());
+        toast
     }
 
     /// Undo, or with `back` false redo, and light up what came back.
@@ -2028,6 +2051,8 @@ impl Ui {
             .app
             .normalize_locale(None, grind_sheet::RecalcMode::Document)
         {
+            // A change says itself, with Undo, when the window refreshes.
+            Ok(done) if done.changed => {}
             Ok(done) => self.toast(&done.sentence(self.app.locale().as_ref())),
             Err(error) => self.toast(&error.to_string()),
         }
