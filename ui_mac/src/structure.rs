@@ -419,6 +419,18 @@ impl Pane {
                 let (start, end) = grind_sheet::nav::target(selection, used);
                 verbs::formulas_to_values(&self.app, sheet, start, end).map(|_| ())
             }
+            Command::CopyTotal => {
+                self.copy_total();
+                return;
+            }
+            Command::InsertTotal(total) => {
+                let (start, end) = selection.rect();
+                grind_sheet::inspect::insert_below(&self.app, sheet, start, end, total).map(|at| {
+                    if let Some(at) = at {
+                        self.select(grind_sheet::nav::Selection::at(at));
+                    }
+                })
+            }
             Command::Sort(descending) => {
                 grind_sheet::nav::sort(&self.app, sheet, selection, descending)
                     .map(|sorted| self.select(sorted))

@@ -208,6 +208,10 @@ pub enum Command {
     /// The selection, or the table around the cursor, by the cursor's column, descending when
     /// `true` — Edit ▸ Sort Ascending and Sort Descending (`grind_sheet::nav::sort`).
     Sort(bool),
+    /// The status bar's total on the pasteboard (`grind_sheet::inspect::copied`).
+    CopyTotal,
+    /// Each selected column's total under the selection (`grind_sheet::inspect::insert_below`).
+    InsertTotal(grind_sheet::inspect::Total),
     /// A chart of the table the selection is in, beside it — Insert ▸ Chart as the cells want,
     /// Insert ▸ Bar/Line/Pie/Area Chart as that kind (`verbs::insert_chart`'s `kind`).
     InsertChart(Option<ChartKind>),
@@ -443,6 +447,10 @@ impl Command {
             Command::Filter,
             Command::Sort(false),
             Command::Sort(true),
+            Command::CopyTotal,
+            Command::InsertTotal(grind_sheet::inspect::Total::Sum),
+            Command::InsertTotal(grind_sheet::inspect::Total::Count),
+            Command::InsertTotal(grind_sheet::inspect::Total::Average),
             Command::CopyValue,
             Command::CopyStyle,
             Command::PasteStyle,
@@ -625,6 +633,8 @@ impl Command {
             | Command::PreviewChart
             | Command::Filter
             | Command::Sort(_)
+            | Command::CopyTotal
+            | Command::InsertTotal(_)
             | Command::CopyValue
             | Command::CopyStyle
             | Command::PasteStyle
@@ -1191,6 +1201,22 @@ pub static MENUS: &[Menu] = &[
             command("Filter", key("f", SHIFT_CMD), Command::Filter),
             command("Sort Ascending", None, Command::Sort(false)),
             command("Sort Descending", None, Command::Sort(true)),
+            command("Copy the Selection's Total", None, Command::CopyTotal),
+            command(
+                "Insert Sum Below",
+                None,
+                Command::InsertTotal(grind_sheet::inspect::Total::Sum),
+            ),
+            command(
+                "Insert Count Below",
+                None,
+                Command::InsertTotal(grind_sheet::inspect::Total::Count),
+            ),
+            command(
+                "Insert Average Below",
+                None,
+                Command::InsertTotal(grind_sheet::inspect::Total::Average),
+            ),
             command("Formula to Value", None, Command::FormulaToValue),
             command("Evaluate…", None, Command::Evaluate),
             command("Scratch Calculator…", None, Command::ScratchCalculator),

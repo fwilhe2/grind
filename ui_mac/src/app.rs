@@ -323,6 +323,8 @@ impl Delegate {
             | Command::PreviewChart
             | Command::Filter
             | Command::Sort(_)
+            | Command::CopyTotal
+            | Command::InsertTotal(_)
             | Command::CopyValue
             | Command::CopyStyle
             | Command::PasteStyle

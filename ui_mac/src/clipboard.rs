@@ -53,6 +53,15 @@ impl Pane {
         write(&text, true);
     }
 
+    /// The status bar's arithmetic, clicked: its total on the pasteboard.
+    pub fn copy_total(&self) {
+        let (start, end) = self.selection.get().rect();
+        if let Some(number) = grind_sheet::inspect::copied(&self.app, self.sheet.get(), start, end)
+        {
+            write(&number, true);
+        }
+    }
+
     /// Edit ▸ Cut: the selection on the pasteboard, then emptied — one ⌘Z brings it back.
     pub fn cut(&self) {
         self.copy();

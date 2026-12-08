@@ -20,12 +20,38 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAutoresizingMaskOptions, NSBeep, NSColor, NSLayoutAttribute, NSPopUpButton, NSTextAlignment,
-    NSTextField, NSTitlebarAccessoryViewController, NSView, NSWindow,
+    NSAutoresizingMaskOptions, NSBeep, NSButton, NSColor, NSLayoutAttribute, NSPopUpButton,
+    NSTextAlignment, NSTextField, NSTitlebarAccessoryViewController, NSView, NSWindow,
 };
 use objc2_foundation::{NSArray, NSObject, NSPoint, NSRect, NSSize, NSString};
 
 use crate::grid_view::Pane;
+use crate::menu::{Command, Item, Menu, Role, command};
+
+/// The status bar's arithmetic, Control-clicked.
+static TOTALS: Menu = Menu {
+    title: "Totals",
+    role: Role::Plain,
+    items: &[
+        command("Copy the Selection's Total", None, Command::CopyTotal),
+        Item::Separator,
+        command(
+            "Insert Sum Below",
+            None,
+            Command::InsertTotal(grind_sheet::inspect::Total::Sum),
+        ),
+        command(
+            "Insert Count Below",
+            None,
+            Command::InsertTotal(grind_sheet::inspect::Total::Count),
+        ),
+        command(
+            "Insert Average Below",
+            None,
+            Command::InsertTotal(grind_sheet::inspect::Total::Average),
+        ),
+    ],
+};
 
 /// The bar's height, the name box's width — room for `AA1048576` or a short name — and the
 /// status read-out's, room for a sum, a count and an average and then the number spelling
@@ -254,10 +280,28 @@ pub fn attach(window: &NSWindow, pane: &Rc<Pane>, mtm: MainThreadMarker) {
     formula.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
     bar.addSubview(&formula);
 
-    let status = NSTextField::labelWithString(&NSString::from_str(""), mtm);
-    status.setFrame(rect(width - STATUS_W - PICK_W - 16.0, 7.0, STATUS_W, 16.0));
+    // The arithmetic is a button: pressed, it copies the total; its menu writes totals in.
+    // SAFETY: a nil target sends the action down the responder chain, which ends at the
+    // application's delegate; the selector takes one sender.
+    let status = unsafe {
+        NSButton::buttonWithTitle_target_action(
+            &NSString::from_str(""),
+            None,
+            Some(crate::app::selector(crate::menu::COMMAND_SELECTOR)),
+            mtm,
+        )
+    };
+    status.setTag(Command::CopyTotal.tag());
+    status.setBordered(false);
+    status.setFrame(rect(width - STATUS_W - PICK_W - 16.0, 5.0, STATUS_W, 20.0));
     status.setAlignment(NSTextAlignment::Right);
-    status.setTextColor(Some(&NSColor::secondaryLabelColor()));
+    status.setContentTintColor(Some(&NSColor::secondaryLabelColor()));
+    status.setToolTip(Some(&NSString::from_str(
+        "Click to copy the total; Control-click to insert totals below",
+    )));
+    // SAFETY: the menu is a fresh one the button retains; its items' nil targets go down the
+    // responder chain as the main menu's do.
+    unsafe { status.setMenu(Some(&crate::app::context_menu(&TOTALS, mtm))) };
     status.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin);
     bar.addSubview(&status);
 
@@ -288,7 +332,7 @@ pub fn attach(window: &NSWindow, pane: &Rc<Pane>, mtm: MainThreadMarker) {
         )));
         // The arithmetic, then how the document spells a number — `1.234,5 · de-DE` — so
         // which sign is the decimal one is never a guess.
-        status.setStringValue(&NSString::from_str(&place::status_and_numbers(
+        status.setTitle(&NSString::from_str(&place::status_and_numbers(
             &pane.app, sheet, selection,
         )));
     });
