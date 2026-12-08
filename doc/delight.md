@@ -25,7 +25,7 @@ being built; *Status* says what landed.
 
 | # | Item | What it means | Status |
 |---|---|---|---|
-| 6 | **Fill handle and Paste Special everywhere** | The GNOME window's fill handle (drag, double-click) and Paste Special in every window, over `App::extend`, `nav::fill_down_to` and `App::paste_operation`. | |
+| 6 | **Fill handle and Paste Special everywhere** | The GNOME window's fill handle (drag, double-click) and Paste Special in every window, over `App::extend`, `nav::fill_down_to` and `App::paste_operation`. | Built: a fill handle in every window (`:extend` in the terminal), Paste Special transposed and with arithmetic in every window (`:put-transposed`, `:put-add` and the rest in the terminal). |
 | 7 | **Drag a sheet tab to reorder** | `doc/not-doing.md` §2's gate is met: every window has a tab strip. One action, one undo step. | |
 | 8 | **Keep the header in view** | Scrolling a sheet whose first row reads as headings past it offers, once, to freeze that row. | |
 | 9 | **Typing completes from the column** | Typing text into a cell offers the rest of a matching entry already in the column, as LibreOffice's AutoInput does. | |
