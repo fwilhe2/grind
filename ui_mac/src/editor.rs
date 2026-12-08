@@ -33,7 +33,7 @@ use objc2_foundation::{
     NSNotification, NSObject, NSObjectProtocol, NSPoint, NSRange, NSRect, NSSize, NSString,
 };
 
-use crate::banner::Action;
+use crate::banner::{Action, Banner};
 use crate::grid_view::Pane;
 use crate::keys::GridAction;
 use crate::notice;
@@ -804,7 +804,20 @@ impl Pane {
         }
     }
 
-    /// The banner's button: recalculate after all, and say what that did.
+    /// The banner's button, whichever it is now.
+    pub fn banner_pressed(&self) {
+        let action = self.banner.borrow().as_ref().and_then(Banner::action);
+        match action {
+            Some(Action::RecalculateAnyway) => self.recalculate_anyway(),
+            Some(Action::Undo) => {
+                self.say(None);
+                self.step_back(true);
+            }
+            None => {}
+        }
+    }
+
+    /// Recalculate after all, and say what that did.
     pub fn recalculate_anyway(&self) {
         match self.app.recalc() {
             Ok(recalc) => self.say(Some((

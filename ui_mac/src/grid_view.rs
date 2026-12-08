@@ -102,6 +102,8 @@ pub struct Pane {
     pub(crate) edit: RefCell<Option<Edit>>,
     /// The notice banner, once the window has one (`banner.rs`).
     pub(crate) banner: RefCell<Option<Banner>>,
+    /// The last `App::undo_offer` the banner said, so each is said once.
+    offered: RefCell<Option<grind_sheet::UndoOffer>>,
     /// Told the text being edited as it changes: the formula read-out.
     text_listeners: RefCell<Vec<TextListener>>,
     /// Told that the document changed — which is what marks it edited, and what autosave reads.
@@ -179,6 +181,7 @@ impl Pane {
             bands: RefCell::new(None),
             edit: RefCell::new(None),
             banner: RefCell::new(None),
+            offered: RefCell::new(None),
             text_listeners: RefCell::new(Vec::new()),
             on_change: RefCell::new(None),
             turn: Cell::new(Turn::Done),
@@ -209,7 +212,7 @@ impl Pane {
     }
 
     /// Undo, or with `back` false redo, and light up what came back.
-    fn step_back(&self, back: bool) {
+    pub(crate) fn step_back(&self, back: bool) {
         self.turn
             .set(if back { Turn::Undone } else { Turn::Redone });
         let stepped = if back {
@@ -381,6 +384,20 @@ impl Pane {
         if self.sheet.get() >= count {
             self.sheet.set(count - 1);
             self.selection.set(Selection::default());
+        }
+        match self.app.undo_offer() {
+            Some(offer) if self.offered.borrow().as_ref() != Some(&offer) => {
+                self.say(Some((&offer.said, Some(crate::banner::Action::Undo))));
+                self.offered.replace(Some(offer));
+            }
+            Some(_) => {}
+            // An Undo button left up would take back some other edit now.
+            None => {
+                let action = self.banner.borrow().as_ref().and_then(Banner::action);
+                if action == Some(crate::banner::Action::Undo) {
+                    self.say(None);
+                }
+            }
         }
         self.tell_document();
         self.remeasure();

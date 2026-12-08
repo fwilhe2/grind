@@ -362,9 +362,12 @@ impl Pane {
             Command::NormalizeLocale => self
                 .app
                 .normalize_locale(None, grind_sheet::RecalcMode::Document)
+                // A change says itself on the banner, with Undo.
                 .map(|done| {
-                    let sentence = done.sentence(self.app.locale().as_ref());
-                    prompt::tell(mtm, "Normalize Number Locale", &sentence);
+                    if !done.changed {
+                        let sentence = done.sentence(self.app.locale().as_ref());
+                        prompt::tell(mtm, "Normalize Number Locale", &sentence);
+                    }
                 }),
             // On: asked what to search for, listed in the sidebar. On already: off.
             Command::Calculations => {

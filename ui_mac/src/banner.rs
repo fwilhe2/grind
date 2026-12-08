@@ -28,6 +28,8 @@ const BUTTON_W: f64 = 170.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     RecalculateAnyway,
+    /// Take back the destructive edit the sentence names (`App::undo_offer`).
+    Undo,
 }
 
 /// The banner of one window: its controller, its sentence and its button.
@@ -35,11 +37,18 @@ pub struct Banner {
     controller: Retained<NSTitlebarAccessoryViewController>,
     text: Retained<NSTextField>,
     button: Retained<NSButton>,
+    action: std::cell::Cell<Option<Action>>,
 }
 
 impl Banner {
+    /// What the button does now, if it shows.
+    pub fn action(&self) -> Option<Action> {
+        self.action.get()
+    }
+
     /// Say `sentence`, with a button for `action` when there is one — or nothing, and hide.
     pub fn say(&self, said: Option<(&str, Option<Action>)>) {
+        self.action.set(said.and_then(|(_, action)| action));
         match said {
             None => self.controller.setHidden(true),
             Some((sentence, action)) => {
@@ -48,6 +57,10 @@ impl Banner {
                     Some(Action::RecalculateAnyway) => {
                         self.button
                             .setTitle(&NSString::from_str(notice::RECALCULATE_ANYWAY));
+                        self.button.setHidden(false);
+                    }
+                    Some(Action::Undo) => {
+                        self.button.setTitle(&NSString::from_str("Undo"));
                         self.button.setHidden(false);
                     }
                     None => self.button.setHidden(true),
@@ -72,7 +85,7 @@ define_class!(
         #[unsafe(method(bannerButton:))]
         fn pressed(&self, _sender: Option<&AnyObject>) {
             if let Some(pane) = self.ivars().upgrade() {
-                pane.recalculate_anyway();
+                pane.banner_pressed();
             }
         }
     }
@@ -123,5 +136,6 @@ pub fn attach(window: &NSWindow, pane: &Rc<Pane>, mtm: MainThreadMarker) -> Bann
         controller,
         text,
         button,
+        action: std::cell::Cell::new(None),
     }
 }
