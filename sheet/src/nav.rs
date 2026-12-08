@@ -340,19 +340,42 @@ pub fn occupied(app: &App, sheet: usize) -> impl Fn(Pos) -> bool + '_ {
     }
 }
 
-/// Select All, in two steps: first the island of filled cells around the active cell, then, when
-/// that is already selected or there is none, everything `sheet` uses with the active cell at A1.
+/// Select All, one step a press: the island of filled cells around the selection, then that grown
+/// to take in the nearest filled cell outside it and its island, until everything `sheet` uses is
+/// selected, the active cell at A1.
+///
+/// ponytail: the nearest cell is a scan of the used rectangle; fine at the sizes people press
+/// Ctrl+A on, a walk of the column store if not.
 pub fn all(app: &App, sheet: usize, current: Selection) -> Selection {
-    let island = {
+    let grown = {
         let state = app.state.read().unwrap();
-        state
-            .doc
-            .sheet(sheet)
-            .map(|s| crate::chart::region(s, current.active))
+        state.doc.sheet(sheet).and_then(|s| {
+            let (start, end) = current.rect();
+            let island = crate::chart::region_around(s, start, end);
+            if island != (start, end) {
+                return Some(island);
+            }
+            let (rows, cols) = (s.used_rows(), s.used_cols());
+            let distance = |p: Pos| {
+                let d = |v: u32, lo: u32, hi: u32| lo.saturating_sub(v).max(v.saturating_sub(hi));
+                d(p.row, start.row, end.row).max(d(p.col, start.col, end.col))
+            };
+            let nearest = (0..rows)
+                .flat_map(|row| (0..cols).map(move |col| Pos::new(row, col)))
+                .filter(|&p| distance(p) > 0 && !s.get(p).is_empty())
+                .min_by_key(|&p| distance(p))?;
+            let start = Pos::new(start.row.min(nearest.row), start.col.min(nearest.col));
+            let end = Pos::new(end.row.max(nearest.row), end.col.max(nearest.col));
+            Some(crate::chart::region_around(s, start, end))
+        })
     };
-    if let Some((start, end)) = island
-        && start != end
-        && (start, end) != current.rect()
+    let (rows, cols) = app.used_extent(sheet).unwrap_or((0, 0));
+    let everything = (
+        Pos::new(0, 0),
+        Pos::new(rows.saturating_sub(1), cols.saturating_sub(1)),
+    );
+    if let Some((start, end)) = grown
+        && (start, end) != everything
     {
         return Selection {
             anchor: end,
@@ -893,8 +916,14 @@ mod tests {
             (Pos::new(4, 2), Pos::new(4, 3)),
             "the island first"
         );
+        let wider = all(&app, 0, island);
         assert_eq!(
-            all(&app, 0, island).rect(),
+            wider.rect(),
+            (Pos::new(1, 1), Pos::new(4, 3)),
+            "then the nearest island too"
+        );
+        assert_eq!(
+            all(&app, 0, wider).rect(),
             (Pos::new(0, 0), Pos::new(4, 3)),
             "then all"
         );

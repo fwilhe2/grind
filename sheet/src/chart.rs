@@ -471,12 +471,17 @@ pub fn guess(
 /// The block around one cell: grown a row or column at a time while the line just outside it,
 /// corners included, holds anything, never past what the sheet uses.
 pub(crate) fn region(sheet: &crate::Sheet, at: Pos) -> (Pos, Pos) {
+    region_around(sheet, at, at)
+}
+
+/// [`region`], grown from a rectangle rather than one cell.
+pub(crate) fn region_around(sheet: &crate::Sheet, start: Pos, end: Pos) -> (Pos, Pos) {
     let (rows, cols) = (sheet.used_rows(), sheet.used_cols());
-    if rows == 0 || cols == 0 || at.row >= rows || at.col >= cols {
-        return (at, at);
+    if rows == 0 || cols == 0 || end.row >= rows || end.col >= cols {
+        return (start, end);
     }
     let filled = |row: u32, col: u32| !matches!(sheet.get(Pos::new(row, col)), CellValue::Empty);
-    let (mut top, mut left, mut bottom, mut right) = (at.row, at.col, at.row, at.col);
+    let (mut top, mut left, mut bottom, mut right) = (start.row, start.col, end.row, end.col);
     loop {
         let (l, r) = (left.saturating_sub(1), (right + 1).min(cols - 1));
         let (t, b) = (top.saturating_sub(1), (bottom + 1).min(rows - 1));

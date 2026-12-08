@@ -478,7 +478,7 @@
        <text:p>Ctrl+A</text:p>
       </table:table-cell>
       <table:table-cell>
-       <text:p>Select the block of filled cells around the cursor; press again for the whole sheet</text:p>
+       <text:p>Select the block of filled cells around the cursor; each press takes in the nearest block, up to the whole sheet</text:p>
       </table:table-cell>
      </table:table-row>
     </table:table>

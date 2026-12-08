@@ -192,7 +192,7 @@ The grid is made of numbered rows and lettered columns. The place where a row an
 | Ctrl+Home, Ctrl+End | Go to the start or end of the sheet |
 | Page Up, Page Down | Move a screenful |
 | Shift with any of these | Extend the selection |
-| Ctrl+A | Select the block of filled cells around the cursor; press again for the whole sheet |
+| Ctrl+A | Select the block of filled cells around the cursor; each press takes in the nearest block, up to the whole sheet |
 
 You can also click a cell, drag across a range, or click a row number or a column letter to select the whole row or column. To go to a cell, type its address, or the name of a named range, in the name box at the left of the formula bar.
 
