@@ -1663,6 +1663,7 @@ pub fn run(kind: Option<DocumentKind>, path: Option<PathBuf>) -> Result<(), Stri
         let _ = ShowWindow(hwnd, SW_SHOW);
         // A second call: the first takes the launcher's STARTUPINFO over its argument.
         let _ = ShowWindow(hwnd, SW_MAXIMIZE);
+        recall_window(hwnd);
         let _ = UpdateWindow(hwnd);
 
         // `GetMessageW` has three answers, not two: positive for a message, zero for `WM_QUIT`,
@@ -7472,6 +7473,7 @@ fn write(hwnd: HWND, path: &Path) -> bool {
 /// is registered again, being bound to an `App`, not the window; registering after the file is
 /// read is why no "a load is not an edit" flag is needed.
 fn adopt(hwnd: HWND, pane: Pane) {
+    remember_window(hwnd);
     with_pane(hwnd, |slot| {
         let window = hwnd.0 as isize;
         match &pane {
@@ -7492,7 +7494,80 @@ fn adopt(hwnd: HWND, pane: Pane) {
     // screen can change that surface in the same window — so it is rebuilt here rather than only
     // once at `WM_CREATE`.
     build_menu(hwnd);
+    recall_window(hwnd);
     refresh(hwnd);
+}
+
+/// Keep this window's size, Details pane and zoom for the document it shows.
+fn remember_window(hwnd: HWND) {
+    let Some((path, details, zoom)) = with_pane(hwnd, |pane| match pane {
+        Pane::Sheet(sheet) => Some((sheet.path.clone()?, sheet.details, sheet.geom.zoom)),
+        Pane::Text(text) => Some((text.path.clone()?, text.details, text.zoom)),
+        Pane::Welcome(_) => None,
+    })
+    .flatten() else {
+        return;
+    };
+    let mut placement = windows::Win32::UI::WindowsAndMessaging::WINDOWPLACEMENT {
+        length: std::mem::size_of::<windows::Win32::UI::WindowsAndMessaging::WINDOWPLACEMENT>()
+            as u32,
+        ..Default::default()
+    };
+    // SAFETY: `placement` is a live local with its `length` set, as the call requires.
+    if unsafe {
+        windows::Win32::UI::WindowsAndMessaging::GetWindowPlacement(hwnd, &raw mut placement)
+    }
+    .is_err()
+    {
+        return;
+    }
+    let normal = placement.rcNormalPosition;
+    let _ = grind_core::remember_window(
+        &path,
+        grind_core::Remembered {
+            width: normal.right - normal.left,
+            height: normal.bottom - normal.top,
+            maximized: placement.showCmd
+                == windows::Win32::UI::WindowsAndMessaging::SW_SHOWMAXIMIZED.0 as u32,
+            details,
+            zoom,
+        },
+    );
+}
+
+/// Show the document as a window last showed it, if one did.
+fn recall_window(hwnd: HWND) {
+    let Some(path) = with_pane(hwnd, |pane| pane.path()).flatten() else {
+        return;
+    };
+    let Some(seen) = grind_core::recall_window(&path) else {
+        return;
+    };
+    with_sheet(hwnd, |state| {
+        state.details = seen.details;
+        state.geom.zoom = seen.zoom.clamp(0.25, 4.0);
+    });
+    with_text(hwnd, |text| {
+        text.details = seen.details;
+        text.set_zoom(seen.zoom);
+    });
+    // SAFETY: `hwnd` is this window's; neither call needs anything else.
+    unsafe {
+        if seen.maximized {
+            let _ = ShowWindow(hwnd, SW_MAXIMIZE);
+        } else {
+            let _ = ShowWindow(hwnd, windows::Win32::UI::WindowsAndMessaging::SW_RESTORE);
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                seen.width,
+                seen.height,
+                SWP_NOZORDER | SWP_NOACTIVATE | windows::Win32::UI::WindowsAndMessaging::SWP_NOMOVE,
+            );
+        }
+    }
 }
 
 /// A new, empty document of the kind the caller names — either kind, from either pane.
@@ -7775,6 +7850,7 @@ fn close(hwnd: HWND) {
     if !offer_to_save(hwnd) {
         return;
     }
+    remember_window(hwnd);
     // SAFETY: nothing is borrowed. `DestroyWindow` sends `WM_DESTROY` and `WM_NCDESTROY`
     // synchronously, and the second of those is what frees the state.
     unsafe {
