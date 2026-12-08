@@ -794,8 +794,41 @@ impl Ui {
         self.window.connect_close_request(glib::clone!(
             #[strong(rename_to = ui)]
             self,
-            move |_| ui.confirm_close()
+            move |_| {
+                ui.remember_window();
+                ui.confirm_close()
+            }
         ));
+    }
+
+    /// Keep this window's size, Details pane and zoom for the document it shows.
+    fn remember_window(&self) {
+        let Some(path) = self.path.borrow().clone() else {
+            return;
+        };
+        let _ = grind_core::remember_window(
+            &path,
+            grind_core::Remembered {
+                width: self.window.default_width(),
+                height: self.window.default_height(),
+                maximized: self.window.is_maximized(),
+                details: self.split.shows_sidebar(),
+                zoom: self.grid.zoom(),
+            },
+        );
+    }
+
+    /// Show `path` as a window last showed it, if one did.
+    fn recall_window(&self, path: &Path) {
+        let Some(seen) = grind_core::recall_window(path) else {
+            return;
+        };
+        self.window.set_default_size(seen.width, seen.height);
+        if !seen.maximized {
+            self.window.unmaximize();
+        }
+        self.split.set_show_sidebar(seen.details);
+        self.grid.set_zoom(seen.zoom);
     }
 
     // --- the code view ---
@@ -1405,6 +1438,7 @@ impl Ui {
                     // unmodified. An imported workbook or CSV is *meant* to come up modified —
                     // nothing has saved it — so for one the notification is let through.
                     ui.loading.set(imported.is_none());
+                    ui.remember_window();
                     match ui.app.open_document(document) {
                         Ok(()) => {
                             // An import has never been saved: Save asks where the ODF goes.
@@ -1415,9 +1449,11 @@ impl Ui {
                             if grind_sheet::fit::on_open() {
                                 ui.grid.show_fit();
                             }
-                            match imported {
-                                Some(imported) => ui.adopt_import(imported),
-                                None => remember_recent(&path),
+                            if let Some(imported) = imported {
+                                ui.adopt_import(imported);
+                            } else {
+                                remember_recent(&path);
+                                ui.recall_window(&path);
                             }
                         }
                         Err(error) => {

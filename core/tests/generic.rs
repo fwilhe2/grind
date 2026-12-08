@@ -41,6 +41,7 @@ const SOURCES: [(&str, &str); 29] = [
     ("spell.rs", include_str!("../src/spell.rs")),
     ("style.rs", include_str!("../src/style.rs")),
     ("utf16.rs", include_str!("../src/utf16.rs")),
+    ("window.rs", include_str!("../src/window.rs")),
     (
         "third_party/mod.rs",
         include_str!("../src/third_party/mod.rs"),

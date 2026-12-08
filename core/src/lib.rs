@@ -30,11 +30,13 @@ pub mod spell;
 pub mod style;
 pub mod third_party;
 pub mod utf16;
+mod window;
 
 pub use kind::{DocumentKind, kind};
 pub use observer::Observer;
 pub use odf::Form;
 pub use person::{Moment, Person};
+pub use window::{Remembered, recall_window, remember_window};
 
 /// What can go wrong with an ODF document, whatever kind of document it is. Each document type's
 /// own error enum wraps this one (R8).
