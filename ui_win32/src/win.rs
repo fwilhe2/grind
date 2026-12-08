@@ -430,6 +430,9 @@ struct Sheet {
     banner: Option<String>,
     /// Where a drag of the fill handle has got to, while one is under way.
     filling: Option<Pos>,
+    /// A sheet tab held by the pointer, and the tab it is over now: let go on another, the sheet
+    /// moves there.
+    tab_held: Option<(usize, usize)>,
     /// The last `App::undo_offer` the banner said, so each is said once.
     offered: Option<grind_sheet::UndoOffer>,
     /// The full report of the import this document came from; `None` for one that was not.
@@ -1527,6 +1530,7 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
         dirty: false,
         banner: None,
         filling: None,
+        tab_held: None,
         offered: None,
         import_report: None,
         needle: String::new(),
@@ -2815,6 +2819,15 @@ fn mouse_move(hwnd: HWND, lparam: LPARAM) {
         return;
     }
     let moved = with_sheet(hwnd, |state| {
+        // Off the tabs, a release moves nothing.
+        if let Some((from, _)) = state.tab_held {
+            let over = match sheet_tab_at(state, x, y) {
+                Some(crate::sheet::tabs::Target::Sheet(over)) => over,
+                _ => from,
+            };
+            state.tab_held = Some((from, over));
+            return false;
+        }
         if state.filling.is_some() {
             if let Hit::Cell { row, col } = state.geom.hit(x, y) {
                 let to = Pos::new(row, col);
@@ -3537,6 +3550,11 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
     match tab {
         Some(crate::sheet::tabs::Target::Sheet(index)) => {
             sheet_show(hwnd, index);
+            with_sheet(hwnd, |state| state.tab_held = Some((index, index)));
+            // SAFETY: no borrow is held; capture keeps the release coming here off the tab.
+            unsafe {
+                let _ = SetCapture(hwnd);
+            }
             return;
         }
         Some(crate::sheet::tabs::Target::Add) => {
@@ -3823,6 +3841,16 @@ fn button_up(hwnd: HWND) {
         // SAFETY: no borrow held.
         unsafe {
             let _ = InvalidateRect(Some(hwnd), None, false);
+        }
+        return;
+    }
+    if let Some((from, to)) = with_sheet(hwnd, |state| state.tab_held.take()).flatten() {
+        // SAFETY: no borrow held.
+        unsafe {
+            let _ = ReleaseCapture();
+        }
+        if from != to {
+            sheet_move(hwnd, from, to);
         }
         return;
     }
@@ -7366,6 +7394,21 @@ fn sheet_show(hwnd: HWND, index: usize) {
             state.selection = Selection::default();
         }
     });
+    refresh(hwnd);
+}
+
+/// A sheet moved to another place among the tabs, and shown there.
+fn sheet_move(hwnd: HWND, from: usize, to: usize) {
+    let moved = with_sheet(hwnd, |state| match state.app.move_sheet(from, to) {
+        Ok(()) => true,
+        Err(error) => {
+            state.say(Some(error.to_string()));
+            false
+        }
+    });
+    if moved == Some(true) {
+        with_sheet(hwnd, |state| state.sheet = to);
+    }
     refresh(hwnd);
 }
 
