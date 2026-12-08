@@ -824,10 +824,44 @@ impl Tabs {
                 }
             ));
             button.add_controller(secondary);
+            self.drag_to_move(&button, index);
 
             self.strip.append(&button);
         }
         self.rebuilding.set(false);
+    }
+}
+
+impl Tabs {
+    /// A tab dragged onto another moves its sheet to that place, one undo step.
+    fn drag_to_move(self: &Rc<Self>, button: &gtk::ToggleButton, index: usize) {
+        let source = gtk::DragSource::new();
+        source.set_actions(gtk::gdk::DragAction::MOVE);
+        let carried = u32::try_from(index).unwrap_or(u32::MAX);
+        source.connect_prepare(move |_, _, _| {
+            Some(gtk::gdk::ContentProvider::for_value(&carried.to_value()))
+        });
+        button.add_controller(source);
+
+        let target = gtk::DropTarget::new(u32::static_type(), gtk::gdk::DragAction::MOVE);
+        let tabs = Rc::downgrade(self);
+        target.connect_drop(move |_, value, _, _| {
+            let (Some(tabs), Ok(from)) = (tabs.upgrade(), value.get::<u32>()) else {
+                return false;
+            };
+            let from = from as usize;
+            if from == index {
+                return false;
+            }
+            // After the drop has finished: the move rebuilds the strip, this button with it.
+            glib::idle_add_local_once(move || {
+                if tabs.app.move_sheet(from, index).is_ok() {
+                    tabs.grid.set_sheet(index);
+                }
+            });
+            true
+        });
+        button.add_controller(target);
     }
 }
 
