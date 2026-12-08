@@ -400,6 +400,17 @@ input[type="text"] {
   accent-color: AccentColor;
 }
 
+/* The fill handle: a small square on the selection's last corner. */
+.fill-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  height: 6px;
+  background: AccentColor;
+  cursor: crosshair;
+}
+
 .filter-btn {
   position: absolute;
   top: 50%;

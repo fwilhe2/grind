@@ -15,8 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- The terminal continues a series: `:extend` fills the selection down as far as the column beside
-  it goes, and `:extend B20` to that cell, as dragging a fill handle does.
+- The browser has a fill handle: drag it to continue a series, or double-click it to fill down as
+  far as the column beside it goes. The terminal does the same with `:extend` and `:extend B20`.
 - Paste Special in every window: paste transposed, or adding, subtracting, multiplying or
   dividing into the cells under the selection — Edit ▸ Paste Special on Windows and the Mac,
   *Paste transposed*, *Paste multiplying*, … in the browser's palette, `:put-transposed`,

@@ -820,6 +820,23 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   press("z", { ctrlKey: true, shiftKey: true });
   await frame();
 
+  // The fill handle: double-clicked beside a filled column, it fills down as far as that goes.
+  await goTo("J1");
+  await enter("x");
+  await enter("x");
+  await enter("x");
+  await goTo("K1");
+  await enter("each");
+  await goTo("K1");
+  const handle = document.querySelector(".fill-handle");
+  check("the selection's last cell carries the fill handle", handle !== null, true);
+  handle.dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true, detail: 2 }));
+  await frame();
+  await goTo("K3");
+  check("double-clicking it fills down beside the filled column", shown(), "each");
+  press("z", { ctrlKey: true });
+  await frame();
+
   // Paste Special: the clipboard's number multiplies the cell under it, one undo step.
   Object.defineProperty(dom.window.navigator, "clipboard", {
     configurable: true,

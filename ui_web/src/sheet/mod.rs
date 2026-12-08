@@ -169,6 +169,8 @@ pub struct Ui {
     editing: Cell<bool>,
     /// Whether the pointer is down and dragging a rectangle out.
     dragging: Cell<bool>,
+    /// Where a drag of the fill handle has got to, while one is under way.
+    filling: Cell<Option<Pos>>,
     /// Whether the last press was a finger: a tap on the cell already selected edits it.
     touch: Cell<bool>,
     /// The fingers on the grid by pointer id, and what they are doing (`touch.rs`).
@@ -236,6 +238,7 @@ impl Ui {
             scroll: Cell::new(Pos::new(0, 0)),
             editing: Cell::new(false),
             dragging: Cell::new(false),
+            filling: Cell::new(None),
             touch: Cell::new(false),
             fingers: RefCell::new(Vec::new()),
             gesture: Cell::new(None),
@@ -636,6 +639,14 @@ impl Ui {
                     if !css.is_empty() {
                         cell.set_attribute("style", &css)?;
                     }
+                }
+                // The fill handle, on the selection's last cell: dragged, it continues the
+                // selection; double-clicked, it fills down beside the next column's cells.
+                if pos == selection.rect().1 && !editing {
+                    let handle = self.dom.document.create_element("span")?;
+                    handle.set_class_name("fill-handle");
+                    handle.set_attribute("title", "Drag to fill; double-click to fill down")?;
+                    cell.append_child(&handle)?;
                 }
                 // A cell is made anew each paint, so its fade starts as far in as time has run.
                 if let Some(ago) = self.flash_ago(sheet, pos) {
@@ -1864,6 +1875,44 @@ impl Ui {
             Ok(0) => self.set_message("There was no formula in the selection".to_owned()),
             Ok(n) => self.set_message(format!("{n} formula(s) are now plain values")),
             Err(error) => self.set_message(error.to_string()),
+        }
+    }
+
+    /// The selection continued to `to`, a series where it defines one (`App::extend`), and
+    /// selected with what it filled.
+    fn fill_to(&self, to: Pos) {
+        let sheet = self.sheet.get();
+        let (start, end) = self.selection.get().rect();
+        match self.app.extend(sheet, start, end, to, RecalcMode::Document) {
+            Ok(outcome) if outcome.cells > 0 => {
+                self.set_selection(Selection {
+                    anchor: Pos::new(start.row.min(to.row), start.col.min(to.col)),
+                    active: Pos::new(end.row.max(to.row), end.col.max(to.col)),
+                });
+                self.set_message(format!(
+                    "Filled {} cell(s) \u{2014} Ctrl+Z takes it back",
+                    outcome.cells
+                ));
+            }
+            Ok(_) => self.set_message(String::new()),
+            Err(error) => self.set_message(error.to_string()),
+        }
+    }
+
+    /// The fill handle double-clicked: down as far as the filled column beside it goes
+    /// (`nav::fill_down_to`).
+    fn fill_down_beside(&self) {
+        let sheet = self.sheet.get();
+        let (start, end) = self.selection.get().rect();
+        let (rows, _) = self.app.used_extent(sheet).unwrap_or((0, 0));
+        match grind_sheet::nav::fill_down_to(
+            start,
+            end,
+            rows,
+            grind_sheet::nav::occupied(&self.app, sheet),
+        ) {
+            Some(to) => self.fill_to(to),
+            None => self.set_message("Nothing beside the selection to fill along".to_owned()),
         }
     }
 
@@ -3433,6 +3482,17 @@ impl Ui {
         if self.is_filter_open() {
             self.close_filter_menu();
         }
+        if target.class_list().contains("fill-handle") {
+            event.prevent_default();
+            self.dragging.set(false);
+            if event.detail() >= 2 {
+                self.filling.set(None);
+                self.fill_down_beside();
+            } else {
+                self.filling.set(Some(self.selection.get().rect().1));
+            }
+            return Ok(());
+        }
         // The DOM knows which box the pointer is in; the cell carries its address.
         let Some(cell) = target.closest("td.cell")? else {
             return Ok(());
@@ -3834,6 +3894,13 @@ fn wire_grid(ui: &Rc<Ui>) -> Result<(), JsValue> {
             }
             return;
         }
+        if drag.filling.get().is_some() {
+            if let Some(pos) = cell_at(&event) {
+                drag.filling.set(Some(pos));
+                drag.set_message(format!("Fill to {}", grind_sheet::a1::format(None, pos)));
+            }
+            return;
+        }
         if !drag.dragging.get() || drag.editing.get() {
             return;
         }
@@ -3867,6 +3934,9 @@ fn wire_grid(ui: &Rc<Ui>) -> Result<(), JsValue> {
         let release = ui.clone();
         listen(&window, "mouseup", move |_: MouseEvent| {
             release.dragging.set(false);
+            if let Some(to) = release.filling.take() {
+                release.fill_to(to);
+            }
             release.chart_release();
             if let Some(sizing) = release.sizing.take() {
                 release.size_column(sizing);
