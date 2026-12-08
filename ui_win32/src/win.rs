@@ -428,6 +428,8 @@ struct Sheet {
     /// What the notice bar says, or `None` for a document with nothing to say about itself.
     /// Always set through [`Sheet::say`], which is what keeps it and `geom.banner_h` agreeing.
     banner: Option<String>,
+    /// The last `App::undo_offer` the banner said, so each is said once.
+    offered: Option<grind_sheet::UndoOffer>,
     /// The full report of the import this document came from; `None` for one that was not.
     import_report: Option<String>,
     /// The word Edit ▸ Find… last asked for — what F3 and Shift+F3 step through and Replace…
@@ -858,6 +860,19 @@ impl Sheet {
     fn say(&mut self, notice: Option<String>) {
         self.geom.banner_h = banner_h(notice.as_deref(), self.geom.dpi);
         self.banner = notice;
+    }
+
+    /// Say a destructive edit's [`grind_sheet::App::undo_offer`] on the banner, once.
+    fn say_offer(&mut self) {
+        if let Some(offer) = self.app.undo_offer()
+            && self.offered.as_ref() != Some(&offer)
+        {
+            self.say(Some(format!(
+                "{} \u{2014} Ctrl+Z takes it back",
+                offer.said
+            )));
+            self.offered = Some(offer);
+        }
     }
 
     /// Recompute the assist band from what the editor holds, setting its height with it, as
@@ -1509,6 +1524,7 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
         mode: state::Mode::default(),
         dirty: false,
         banner: None,
+        offered: None,
         import_report: None,
         needle: String::new(),
         assist: assist::Assist::default(),
@@ -2128,6 +2144,7 @@ fn refresh(hwnd: HWND) {
     let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
     let after = with_sheet(hwnd, |state| {
         state.reconsider_spelling();
+        state.say_offer();
         state.relayout(
             f64::from(rect.right - rect.left),
             f64::from(rect.bottom - rect.top),
@@ -5329,10 +5346,12 @@ fn normalize_locale(hwnd: HWND) {
         let done = state
             .app
             .normalize_locale(None, grind_sheet::RecalcMode::Document);
-        state.say(Some(match done {
-            Ok(done) => done.sentence(state.app.locale().as_ref()),
-            Err(error) => error.to_string(),
-        }));
+        state.say(match done {
+            // A change says itself, with how to take it back, when the window refreshes.
+            Ok(done) if done.changed => None,
+            Ok(done) => Some(done.sentence(state.app.locale().as_ref())),
+            Err(error) => Some(error.to_string()),
+        });
     });
     refresh(hwnd);
 }
