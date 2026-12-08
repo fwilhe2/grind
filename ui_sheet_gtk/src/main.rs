@@ -2045,6 +2045,28 @@ impl Ui {
         }
     }
 
+    /// The status bar's summary, pressed: its number on the clipboard.
+    fn copy_total(self: &Rc<Self>) {
+        let (start, end) = self.grid.selection().rect();
+        match grind_sheet::inspect::copied(&self.app, self.grid.sheet(), start, end) {
+            Some(number) => {
+                self.window.clipboard().set_text(&number);
+                self.toast(&format!("Copied {number}"));
+            }
+            None => self.toast("Nothing in the selection to add up"),
+        }
+    }
+
+    /// The summary's menu: each selected column's total in the row under the selection.
+    fn insert_total(self: &Rc<Self>, total: grind_sheet::inspect::Total) {
+        let (start, end) = self.grid.selection().rect();
+        match grind_sheet::inspect::insert_below(&self.app, self.grid.sheet(), start, end, total) {
+            Ok(Some(at)) => self.grid.set_selection(keymap::Selection::at(at)),
+            Ok(None) => self.toast("Nothing in the selection to add up"),
+            Err(error) => self.toast(&error.to_string()),
+        }
+    }
+
     /// *Normalize Number Locale*: every number spelled the document's way, as one undo step.
     fn normalize_locale(self: &Rc<Self>) {
         match self
@@ -3306,6 +3328,30 @@ fn actions() -> Vec<Verb> {
         verb("keep-fit", &[], "Keep These Sizes", "View", |ui| {
             ui.keep_fit();
         }),
+        verb(
+            "copy-total",
+            &[],
+            "Copy the Selection's Total",
+            "Edit",
+            |ui| {
+                ui.copy_total();
+            },
+        ),
+        verb("insert-sum", &[], "Insert Sum Below", "Edit", |ui| {
+            ui.insert_total(grind_sheet::inspect::Total::Sum);
+        }),
+        verb("insert-count", &[], "Insert Count Below", "Edit", |ui| {
+            ui.insert_total(grind_sheet::inspect::Total::Count);
+        }),
+        verb(
+            "insert-average",
+            &[],
+            "Insert Average Below",
+            "Edit",
+            |ui| {
+                ui.insert_total(grind_sheet::inspect::Total::Average);
+            },
+        ),
         verb("fit-cols", &[], "Fit Column Width", "View", |ui| {
             ui.grid.fit_selection(false);
         }),

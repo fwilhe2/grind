@@ -864,19 +864,36 @@ pub fn status_bar(
     picker: &gtk::MenuButton,
 ) -> gtk::Box {
     // Right-aligned and dimmed: it is the far end of the bar the sheet tabs start
-    // ([`bottom_bar`]), and it is a readout rather than something to press.
+    // ([`bottom_bar`]). Pressed, it copies its number; its menu writes the totals in.
     let label = gtk::Label::builder()
         .xalign(1.0)
-        .hexpand(true)
         .ellipsize(gtk::pango::EllipsizeMode::Start)
-        .margin_start(12)
-        .margin_end(6)
         .build();
     label.add_css_class("dim-label");
     label.add_css_class("numeric");
+    let totals = gio::Menu::new();
+    for (title, action) in [
+        ("Insert Sum Below", "win.insert-sum"),
+        ("Insert Count Below", "win.insert-count"),
+        ("Insert Average Below", "win.insert-average"),
+    ] {
+        totals.append(Some(title), Some(action));
+    }
+    let summary = libadwaita::SplitButton::builder()
+        .child(&label)
+        .menu_model(&totals)
+        .direction(gtk::ArrowType::Up)
+        .action_name("win.copy-total")
+        .tooltip_text("Copy the total")
+        .halign(gtk::Align::End)
+        .hexpand(true)
+        .margin_start(12)
+        .visible(false)
+        .build();
+    summary.add_css_class("flat");
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     bar.set_hexpand(true);
-    bar.append(&label);
+    bar.append(&summary);
 
     // The zoom readout: invisible at 100%, because that is the resting state and a bar
     // full of resting-state numbers is noise — and a button, because the one thing to do
@@ -935,11 +952,14 @@ pub fn status_bar(
                 source.remove();
             }
             let (app, label, pending) = (app.clone(), label.clone(), pending.clone());
+            let summary = summary.clone();
             pending.clone().set(Some(glib::timeout_add_local_once(
                 std::time::Duration::from_millis(100),
                 move || {
                     pending.set(None);
-                    label.set_text(&status_text(&app, grid.sheet(), selection));
+                    let text = status_text(&app, grid.sheet(), selection);
+                    summary.set_visible(!text.is_empty());
+                    label.set_text(&text);
                 },
             )));
         }
