@@ -43,6 +43,8 @@ Spreadsheet:
   :yank-values            — the selection as shown (results, not formulas) into the register
   :yank-format            — remember the selection's look (cell style and number format)
   :put-format             — that look over the selection, repeated to fill it
+  :extend  :extend B20    — continue the selection, a series where it is one, as far as the
+                            column beside it goes, or to that cell
   :put-transposed         — what y yanked, its rows as columns
   :put-add  :put-subtract  :put-multiply  :put-divide
                           — its numbers combined with the cells under the selection

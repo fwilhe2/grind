@@ -1124,6 +1124,45 @@ impl App {
         }
     }
 
+    /// `:extend` — the selection continued down as far as the filled column beside it goes, a
+    /// series where it defines one (`nav::fill_down_to`, `App::extend`): the fill handle's
+    /// double-click. `:extend B20` continues it to that cell, as dragging the handle there does.
+    fn cmd_extend(&mut self, to: Option<&str>) {
+        let (start, end) = self.rect();
+        let to = match to {
+            None => {
+                let (rows, _) = self.core.used_extent(self.sheet).unwrap_or((0, 0));
+                grind_sheet::nav::fill_down_to(
+                    start,
+                    end,
+                    rows,
+                    grind_sheet::nav::occupied(&self.core, self.sheet),
+                )
+            }
+            Some(address) => grind_sheet::a1::parse(address)
+                .and_then(|r| grind_sheet::a1::resolve(&self.core, &r))
+                .ok()
+                .map(|(_, at, _)| at),
+        };
+        let Some(to) = to else {
+            "nothing beside the selection to fill along; :extend B20 names where"
+                .clone_into(&mut self.status);
+            return;
+        };
+        match self
+            .core
+            .extend(self.sheet, start, end, to, RecalcMode::Document)
+        {
+            Ok(outcome) => {
+                self.anchor = Some(start);
+                self.active = Pos::new(to.row.max(end.row), to.col.max(end.col));
+                self.mode = Mode::Visual;
+                self.status = format!("filled {} cell(s) \u{2014} u takes it back", outcome.cells);
+            }
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+
     /// `:put-transposed` — the register with its rows as columns, at the active cell; `:put-add`
     /// and its three siblings — its numbers combined with the cells under the selection
     /// (`App::paste_operation`), a whole row or column cut to the part in use.
@@ -1706,6 +1745,8 @@ impl App {
             "yank-values" => self.cmd_yank_values(),
             "yank-format" => self.cmd_yank_format(),
             "put-format" => self.cmd_put_format(),
+            "extend" => self.cmd_extend(None),
+            _ if let Some(rest) = cmd.strip_prefix("extend ") => self.cmd_extend(Some(rest.trim())),
             "put-transposed" => self.cmd_put_special(None),
             "put-add" => self.cmd_put_special(Some(grind_sheet::clip::Operation::Add)),
             "put-subtract" => self.cmd_put_special(Some(grind_sheet::clip::Operation::Subtract)),
@@ -4685,6 +4726,42 @@ mod tests {
         assert_eq!(
             value_at(&app.core, 0, Pos::new(0, 0)).unwrap(),
             grind_sheet::CellValue::Empty
+        );
+    }
+
+    /// `:extend` continues a series as far as the column beside it; `:extend A5` to a cell.
+    #[test]
+    fn extend_continues_a_series() {
+        let mut app = app();
+        for (row, text) in [(0, "1"), (1, "2"), (2, "x"), (3, "x")] {
+            app.core
+                .enter(0, Pos::new(row, 1), text, RecalcMode::Document)
+                .expect("enters");
+        }
+        for (row, text) in [(0, "1"), (1, "2")] {
+            app.core
+                .enter(0, Pos::new(row, 0), text, RecalcMode::Document)
+                .expect("enters");
+        }
+        press(&mut app, KeyCode::Char('v'));
+        press(&mut app, KeyCode::Char('j'));
+        app.run_command("extend");
+        assert_eq!(
+            value_at(&app.core, 0, Pos::new(3, 0)).unwrap(),
+            4.0.into(),
+            "{}",
+            app.status
+        );
+        assert_eq!(
+            value_at(&app.core, 0, Pos::new(4, 0)).unwrap(),
+            grind_sheet::CellValue::Empty
+        );
+        app.run_command("extend A6");
+        assert_eq!(
+            value_at(&app.core, 0, Pos::new(5, 0)).unwrap(),
+            6.0.into(),
+            "{}",
+            app.status
         );
     }
 
