@@ -621,6 +621,27 @@ fn a_sheet_can_be_added_renamed_and_removed() {
     assert_eq!(app.sheet_count(), 1);
 }
 
+/// A moved sheet takes its cells with it, a formula naming it follows, and one undo puts it back.
+#[test]
+fn a_sheet_moves_and_one_undo_puts_it_back() {
+    let app = App::new();
+    app.add_sheet("Data").unwrap();
+    app.add_sheet("Notes").unwrap();
+    app.set_cell(1, p(0, 0), 7.0).unwrap();
+    app.set_formula(0, p(0, 0), "=[Data.A1]*2").unwrap();
+    app.move_sheet(1, 0).unwrap();
+    let names: Vec<String> = (0..3).map(|i| app.sheet_name(i).unwrap()).collect();
+    assert_eq!(names, ["Data", "Sheet1", "Notes"]);
+    assert_eq!(value_at(&app, 0, p(0, 0)).unwrap(), CellValue::Number(7.0));
+    assert_eq!(value_at(&app, 1, p(0, 0)).unwrap(), CellValue::Number(14.0));
+    assert_eq!(app.undo_name().as_deref(), Some("Move Sheet"));
+    assert!(app.undo());
+    assert_eq!(app.sheet_name(1).unwrap(), "Data");
+    app.move_sheet(0, 2).unwrap();
+    assert_eq!(app.sheet_name(2).unwrap(), "Sheet1");
+    assert!(app.move_sheet(0, 3).is_err(), "past the last sheet");
+}
+
 /// Renaming a sheet carries every reference that named it: a formula on another sheet, a named
 /// expression, and a chart's ranges.
 #[test]

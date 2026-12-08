@@ -1089,6 +1089,24 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             finish(&app, cli, file, true)
         }
 
+        Command::Move {
+            file,
+            sheet,
+            position,
+        } => {
+            let app = load(file, cli)?;
+            let index = a1::sheet(&app, sheet).say()?;
+            let Some(to) = position.checked_sub(1).filter(|&to| to < app.sheet_count()) else {
+                return Err(format!(
+                    "position {position} is not among the {} sheets",
+                    app.sheet_count()
+                )
+                .into());
+            };
+            app.move_sheet(index, to).say()?;
+            finish(&app, cli, file, index != to)
+        }
+
         Command::Rename { file, sheet, name } => {
             let app = load(file, cli)?;
             let index = a1::sheet(&app, sheet).say()?;

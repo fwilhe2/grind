@@ -130,6 +130,8 @@ pub enum Action {
     InsertSheet { index: usize, sheet: Box<Sheet> },
     /// Remove the sheet at `index`, cells and all.
     RemoveSheet { index: usize },
+    /// Move the sheet at `from` so it is at `to`, the sheets between shifting over by one.
+    MoveSheet { from: usize, to: usize },
     /// Hide or show the sheet at `index` ([`Sheet::hidden`]).
     SetSheetHidden { index: usize, hidden: bool },
     /// How many rows and columns of a sheet stay put while the rest scrolls ([`Sheet::frozen`]).
@@ -294,6 +296,7 @@ enum Deed {
     HideSheet,
     ShowSheet,
     RenameSheet,
+    MoveSheet,
     Freeze,
     InsertChart,
     DeleteChart,
@@ -344,6 +347,7 @@ impl Deed {
             Self::HideSheet => "Hide Sheet",
             Self::ShowSheet => "Show Sheet",
             Self::RenameSheet => "Rename Sheet",
+            Self::MoveSheet => "Move Sheet",
             Self::Freeze => "Freeze",
             Self::InsertChart => "Insert Chart",
             Self::DeleteChart => "Delete Chart",
@@ -398,6 +402,7 @@ impl Action {
             Self::RemoveCols { .. } => Deed::DeleteColumns,
             Self::InsertSheet { .. } => Deed::InsertSheet,
             Self::RemoveSheet { .. } => Deed::DeleteSheet,
+            Self::MoveSheet { .. } => Deed::MoveSheet,
             Self::SetSheetHidden { hidden, .. } => {
                 if *hidden {
                     Deed::HideSheet
@@ -509,6 +514,7 @@ impl Action {
             | Self::SetMeta { .. }
             | Self::InsertSheet { .. }
             | Self::RemoveSheet { .. }
+            | Self::MoveSheet { .. }
             | Self::SetSheetHidden { .. }
             | Self::SetFrozen { .. }
             | Self::RenameSheet { .. }
@@ -749,6 +755,14 @@ impl Document {
                     sheet: Box::new(sheet),
                 })
             }
+            Action::MoveSheet { from, to } => {
+                if from >= self.sheets.len() || to >= self.sheets.len() {
+                    return None;
+                }
+                let sheet = self.sheets.remove(from);
+                self.sheets.insert(to, sheet);
+                Some(Action::MoveSheet { from: to, to: from })
+            }
             Action::InsertRows {
                 sheet,
                 at,
@@ -922,6 +936,7 @@ impl Document {
             | Action::SetRowHidden { .. }
             | Action::InsertSheet { .. }
             | Action::RemoveSheet { .. }
+            | Action::MoveSheet { .. }
             | Action::RenameSheet { .. }
             | Action::SetSheetHidden { .. }
             | Action::InsertRows { .. }
@@ -1149,7 +1164,8 @@ impl Document {
             | Action::SetMeta { .. }
             | Action::SetFrozen { .. }
             | Action::InsertSheet { .. }
-            | Action::RemoveSheet { .. } => {}
+            | Action::RemoveSheet { .. }
+            | Action::MoveSheet { .. } => {}
         }
     }
 
@@ -1182,6 +1198,7 @@ impl Document {
             // `<=` and a removal with `<`.
             Action::InsertSheet { index, .. } => *index <= self.sheets.len(),
             Action::RemoveSheet { index } => *index < self.sheets.len(),
+            Action::MoveSheet { from, to } => *from.max(to) < self.sheets.len(),
             Action::RenameSheet { index, .. } | Action::SetSheetHidden { index, .. } => {
                 self.sheet(*index).is_some()
             }

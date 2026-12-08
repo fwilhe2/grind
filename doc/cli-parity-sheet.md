@@ -147,6 +147,8 @@ stops ratcheting.
   references were rewritten, and the command says so on stderr — stdout stays the report a
   script parses
 - `remove_sheet` — `grind sheet remove <sheet>`
+- `move_sheet` — `grind sheet move <sheet> <position>`, counting from 1 as the tabs are read;
+  every window's dragged tab
 - `recalc` — `grind sheet recalc`
 - `stale` — every command that writes: the warning on stderr, and the `stale` field of its
   JSON report. Not a command of its own, because the answer is only interesting *after* an

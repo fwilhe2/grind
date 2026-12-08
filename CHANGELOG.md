@@ -15,6 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- `grind sheet move book.ods Data 1` moves a sheet to another place among the tabs, in one
+  undo step. Formulas keep naming the sheets they named.
 - The browser, Windows and Mac windows have a fill handle: drag it to continue a series, or
   double-click it to fill down as far as the column beside it goes. The terminal does the same
   with `:extend` and `:extend B20`.

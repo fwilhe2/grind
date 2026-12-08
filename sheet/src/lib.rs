@@ -1128,7 +1128,7 @@ impl App {
     // --- sheets ---
     //
     // Adding or removing a sheet shifts every later index; the undo stack survives because it is
-    // strictly ordered (`Document::apply`). A new sheet is appended; there is no move yet.
+    // strictly ordered (`Document::apply`).
 
     /// The name a new sheet is offered: the first `SheetN` no sheet has, compared without regard
     /// to case.
@@ -1220,6 +1220,29 @@ impl App {
                 .ok_or(Error::NoSuchSheet(sheet))?;
             state.undo.push(inverse);
             state.redo.clear();
+            Ok(())
+        })
+    }
+
+    /// Move a sheet so it is at index `to`, one undo step. Formulas name sheets, so none is
+    /// rewritten; a range across sheets covers whichever lie between its ends afterwards.
+    pub fn move_sheet(&self, sheet: usize, to: usize) -> Result<()> {
+        self.mutate(|state| {
+            let count = state.doc.sheets.len();
+            if sheet >= count {
+                return Err(Error::NoSuchSheet(sheet));
+            }
+            if to >= count {
+                return Err(Error::NoSuchSheet(to));
+            }
+            if sheet != to {
+                let inverse = state
+                    .doc
+                    .apply(Action::MoveSheet { from: sheet, to })
+                    .ok_or(Error::NoSuchSheet(sheet))?;
+                state.undo.push(inverse);
+                state.redo.clear();
+            }
             Ok(())
         })
     }

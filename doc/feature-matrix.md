@@ -324,6 +324,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | | CLI | Sheet GTK | TUI | Web | Win32 | Mac |
 |---|---|---|---|---|---|---|
 | Add / rename / delete a sheet | ● | ● | ● | ● | ● | ● |
+| Move a sheet to another place among the tabs, one undo step | ● | ○ | ○ | ○ | ○ | ○ |
 | Insert or delete rows, every reference following (`doc/insert-rows.md`) | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ |
 | Insert or delete columns, the same sideways | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ | ● ⁱʳ |
 | Sort a range's rows by a column (`doc/sort.md`) | ● ˢᵒ | ● ˢᵒ | ● ˢᵒ | ● ˢᵒ | ● ˢᵒ | ● ˢᵒ |

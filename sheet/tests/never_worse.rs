@@ -64,6 +64,11 @@ const EDITS: &[Edit] = &[
             a.remove_sheet(sheet).unwrap();
         }
     }),
+    // The last sheet to the front: every table in the file changes place.
+    ("move-sheet", |a| {
+        let last = a.sheet_count() - 1;
+        a.move_sheet(last, 0).unwrap();
+    }),
     ("hide-sheet", |a| {
         if a.sheet_count() > 1 {
             let shown = (0..a.sheet_count()).find(|&i| !a.sheet_hidden(i).unwrap());

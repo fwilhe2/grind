@@ -2183,6 +2183,18 @@ pub(crate) enum Command {
         name: String,
     },
 
+    /// Move a sheet to another place among the tabs
+    ///
+    /// `sheet move book.ods Data 1` makes Data the first sheet. Formulas name sheets, so none
+    /// changes; a range across sheets covers whichever sheets lie between its ends afterwards.
+    Move {
+        file: PathBuf,
+        /// The sheet to move
+        sheet: String,
+        /// Where it goes, counting the first sheet as 1
+        position: usize,
+    },
+
     /// Delete a sheet and everything on it
     ///
     /// The document's last sheet cannot be deleted. Undo brings the cells back.

@@ -447,6 +447,8 @@ run set "$book" Archive.B6 '=COUNT([$Budget.$B$2:.$B$7]~[.B2:.B5])'
 sheet view "$book" Archive.A1:B6 --raw
 run --session "$session" remove "$book" Archive
 run --session "$session" undo "$book"
+run move "$book" Archive 1
+run move "$book" Budget 1
 
 # A sheet put out of sight keeps its cells and its formulas; the heading row stays put while the
 # rest of the budget scrolls.

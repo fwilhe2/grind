@@ -1179,12 +1179,18 @@ fn origin_body(
     let mut cursor = first_table.or(epilogue).unwrap_or(inner.end);
     let mut cursor_is_end = false;
     let anchor = source.tables.first().map_or(cursor, |t| t.range.start);
+    // A sheet moved among the others takes the place its new position has in the file: the
+    // kept tables' places, in file order, filled in the model's order.
+    let mut places: Vec<usize> = kept.into_iter().collect();
+    places.sort_unstable();
+    let mut places = places.into_iter().map(|ti| source.tables[ti].range.clone());
     for (plan, sheet) in plans.iter().zip(&doc.sheets) {
         if let Some(ti) = plan.table {
             let t = &source.tables[ti];
             let text = patched_table(doc, sheet, t, plan, source, pool, objects);
-            patches.push((t.range.clone(), text));
-            cursor = t.range.end;
+            let place = places.next().unwrap_or_else(|| t.range.clone());
+            cursor = place.end;
+            patches.push((place, text));
             cursor_is_end = true;
         } else {
             let mut text = String::new();

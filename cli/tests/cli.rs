@@ -2486,6 +2486,13 @@ fn a_sheet_can_be_added_renamed_and_deleted_from_the_cli() {
     let output = sheet(&["add", &s(&file), "q3 actuals"]);
     assert!(!output.status.success(), "a duplicate name is refused");
 
+    ok(&["move", &s(&file), "Q3 Actuals", "1"]);
+    let json = ok_top(&["--format", "json", "info", &s(&file)]);
+    let first = json.find("Q3 Actuals").unwrap();
+    assert!(first < json.find("Sheet1").unwrap(), "moved first: {json}");
+    let output = sheet(&["move", &s(&file), "Sheet1", "3"]);
+    assert!(!output.status.success(), "there is no third place");
+
     ok(&["remove", &s(&file), "Q3 Actuals"]);
     let json = ok_top(&["--format", "json", "info", &s(&file)]);
     assert!(!json.contains("Q3 Actuals"), "gone from the file: {json}");
