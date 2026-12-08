@@ -2408,6 +2408,7 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
         ("save", "doc.save", false),
         ("undo", "doc.undo", false),
         ("redo", "doc.redo", false),
+        ("message-undo", "doc.undo", false),
         ("recalc", "sheet.recalc", false),
         // Keeps the focus: it belongs in the dialog's entry.
         ("tape-button", "sheet.tape", true),

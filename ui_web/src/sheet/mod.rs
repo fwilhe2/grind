@@ -99,6 +99,8 @@ struct Dom {
     /// A chart's own menu, opened by a right click on it (`grab.rs`).
     chart_menu: HtmlElement,
     message: HtmlElement,
+    /// *Undo* beside a message that says a destructive edit (`App::undo_offer`).
+    message_undo: HtmlElement,
     summary: HtmlElement,
     /// `grind_sheet::locale::badge` — which sign is this document's decimal one.
     numbers: HtmlElement,
@@ -126,6 +128,7 @@ impl Dom {
             charts: element(document, "charts")?,
             chart_menu: element(document, "chart-menu")?,
             message: element(document, "message")?,
+            message_undo: element(document, "message-undo")?,
             summary: element(document, "summary")?,
             numbers: element(document, "numbers")?,
             filter_menu: element(document, "filter-menu")?,
@@ -191,6 +194,8 @@ pub struct Ui {
     /// `zoom`; hit-testing is the DOM's, so only how many cells fit needs to know.
     zoom: Cell<f64>,
     message: RefCell<String>,
+    /// The last `App::undo_offer` the message said.
+    offered: RefCell<Option<grind_sheet::UndoOffer>>,
     /// The word the last cell picked from the palette was found by — what F3 and Shift+F3 step
     /// through and *Replace in every cell…* offers.
     needle: RefCell<String>,
@@ -241,6 +246,7 @@ impl Ui {
             friendly: Cell::new(true),
             zoom: Cell::new(1.0),
             message: RefCell::new(String::new()),
+            offered: RefCell::new(None),
             needle: RefCell::new(String::new()),
             filter_field: Cell::new(None),
             filter_checks: RefCell::new(Vec::new()),
@@ -323,7 +329,6 @@ impl Ui {
                 return self.set_message(error.to_string());
             }
         }
-        self.set_message("Kept the fitted sizes — Ctrl+Z takes them back".to_owned());
     }
 
     /// What a download is made of. An operation, not a getter — see [`App::save_bytes`].
@@ -835,6 +840,16 @@ impl Ui {
             self.dom.formula.set_value(&text);
         }
 
+        let offer = self.app.undo_offer();
+        if let Some(new) = &offer
+            && self.offered.borrow().as_ref() != Some(new)
+        {
+            self.message.borrow_mut().clone_from(&new.said);
+            self.offered.borrow_mut().clone_from(&offer);
+        }
+        self.dom
+            .message_undo
+            .set_hidden(offer.is_none() || *self.offered.borrow() != offer);
         self.dom
             .message
             .set_text_content(Some(&self.message.borrow()));
@@ -2038,10 +2053,8 @@ impl Ui {
     fn sort(&self, descending: bool) {
         let sheet = self.sheet.get();
         match grind_sheet::nav::sort(&self.app, sheet, self.selection.get(), descending) {
-            Ok(sorted) => {
-                self.set_selection(sorted);
-                self.set_message("Sorted \u{2014} Ctrl+Z takes it back".to_owned());
-            }
+            // It says itself, with Undo, at the next paint.
+            Ok(sorted) => self.set_selection(sorted),
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -2065,7 +2078,7 @@ impl Ui {
         let what = if cols { "column" } else { "row" };
         let said = match done {
             Ok(()) if insert => format!("Inserted {count} {what}(s)"),
-            Ok(()) => format!("Deleted {count} {what}(s)"),
+            Ok(()) => return,
             Err(error) => error.to_string(),
         };
         self.set_message(said);
@@ -2207,13 +2220,11 @@ impl Ui {
                 grind_sheet::fit::Plan::rows(&self.app, sheet, &grind_sheet::verbs::rows(selection))
             }
         };
-        self.set_message(match self.app.fit(sheet, plan) {
-            Ok(0) => "Already fitted".to_owned(),
-            Ok(n) => {
-                format!("Fitted {n} row(s) and column(s) to their content — Ctrl+Z takes it back")
-            }
-            Err(error) => error.to_string(),
-        });
+        match self.app.fit(sheet, plan) {
+            Ok(0) => self.set_message("Already fitted".to_owned()),
+            Ok(_) => {}
+            Err(error) => self.set_message(error.to_string()),
+        }
     }
 
     /// *Define a name for the selection…* — sheet-qualified so it means the same place from every
@@ -2642,6 +2653,8 @@ impl Ui {
                 .app
                 .normalize_locale(None, grind_sheet::RecalcMode::Document)
             {
+                // A change says itself, with Undo, at the next paint.
+                Ok(done) if done.changed => return,
                 Ok(done) => done.sentence(self.app.locale().as_ref()),
                 Err(error) => error.to_string(),
             },
@@ -3466,6 +3479,7 @@ impl Ui {
     /// Change something only the shell knows about, and show it.
     pub fn set_message(&self, message: String) {
         *self.message.borrow_mut() = message;
+        *self.offered.borrow_mut() = None;
         self.request_repaint();
     }
 }

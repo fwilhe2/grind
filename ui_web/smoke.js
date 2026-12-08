@@ -810,6 +810,15 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await command("Sort ascending");
   await goTo("A1");
   check("and sort ascending puts it back", shown(), "one");
+  check("a sort says what it did", byId("message").textContent.startsWith("Sorted "), true);
+  check("with Undo beside it", byId("message-undo").hidden, false);
+  byId("message-undo").click();
+  await frame();
+  await goTo("A1");
+  check("which takes the sort back", shown(), "two");
+  check("and goes away", byId("message-undo").hidden, true);
+  press("z", { ctrlKey: true, shiftKey: true });
+  await frame();
 
   // Freezing at the active cell keeps the rows above it and the columns left of it in place.
   await goTo("B2");
