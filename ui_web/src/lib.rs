@@ -2461,6 +2461,21 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
         keep_focus(&button)?;
     }
 
+    // The summary: a click copies the total, the context menu offers to write totals in.
+    let summary: HtmlElement = element(&shell.dom.document, "summary")?;
+    let copying = shell.clone();
+    listen(&summary, "click", move |_: Event| {
+        if copying.mode.get() == Mode::Sheet {
+            copying.run("edit.copy-total");
+        }
+    })?;
+    let offering = shell.clone();
+    listen(&summary, "contextmenu", move |event: Event| {
+        if offering.mode.get() == Mode::Sheet {
+            event.prevent_default();
+            offering.open_palette_with("below");
+        }
+    })?;
     // The import notice's ×: closing it is the strip's own business, not a verb the palette has.
     let close: HtmlButtonElement = element(&shell.dom.document, "import-notice-close")?;
     let closing = shell.clone();

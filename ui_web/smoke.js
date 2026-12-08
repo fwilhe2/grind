@@ -820,6 +820,14 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   press("z", { ctrlKey: true, shiftKey: true });
   await frame();
 
+  // The summary copies its total and, from the palette, writes totals under the selection.
+  await goTo("B1:B2");
+  await command("Insert sum below");
+  await goTo("B3");
+  check("Insert sum below writes the total under the selection", byId("formula").value.startsWith("=SUM("), true);
+  press("z", { ctrlKey: true });
+  await frame();
+
   // Freezing at the active cell keeps the rows above it and the columns left of it in place.
   await goTo("B2");
   await command("Freeze rows and columns");

@@ -886,6 +886,10 @@ impl Ui {
             }
         }
         self.dom.summary.set_text_content(Some(&summary));
+        let _ = self.dom.summary.set_attribute(
+            "title",
+            "Click to copy the total; right-click to insert totals below",
+        );
         self.dom
             .numbers
             .set_text_content(Some(&grind_sheet::locale::badge(
@@ -1197,6 +1201,10 @@ impl Ui {
             "edit.clear" => self.clear(),
             "edit.fill-down" => self.fill(true),
             "edit.fill-right" => self.fill(false),
+            "edit.copy-total" => self.copy_total(),
+            "edit.insert-sum" => self.insert_total(grind_sheet::inspect::Total::Sum),
+            "edit.insert-count" => self.insert_total(grind_sheet::inspect::Total::Count),
+            "edit.insert-average" => self.insert_total(grind_sheet::inspect::Total::Average),
             "edit.sort-ascending" => self.sort(false),
             "edit.sort-descending" => self.sort(true),
             "edit.insert-rows" => self.lines(false, true),
@@ -2046,6 +2054,30 @@ impl Ui {
             }
         }
         self.set_message(format!("Filled {cells} cell(s)"));
+    }
+
+    /// The summary, clicked: its number on the clipboard.
+    fn copy_total(&self) {
+        let (start, end) = self.selection.get().rect();
+        let Some(number) = grind_sheet::inspect::copied(&self.app, self.sheet.get(), start, end)
+        else {
+            return self.set_message("Nothing in the selection to add up".to_owned());
+        };
+        let Some(clipboard) = crate::clipboard() else {
+            return self.set_message("The browser's clipboard is not available here".to_owned());
+        };
+        let _ = clipboard.write_text(&number);
+        self.set_message(format!("Copied {number}"));
+    }
+
+    /// Each selected column's total in the row under the selection, which is then selected.
+    fn insert_total(&self, total: grind_sheet::inspect::Total) {
+        let (start, end) = self.selection.get().rect();
+        match grind_sheet::inspect::insert_below(&self.app, self.sheet.get(), start, end, total) {
+            Ok(Some(at)) => self.set_selection(Selection::at(at)),
+            Ok(None) => self.set_message("Nothing in the selection to add up".to_owned()),
+            Err(error) => self.set_message(error.to_string()),
+        }
     }
 
     /// The selection, or the table around the cursor, by the cursor's column, a heading row kept in
