@@ -820,6 +820,25 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   press("z", { ctrlKey: true, shiftKey: true });
   await frame();
 
+  // Paste Special: the clipboard's number multiplies the cell under it, one undo step.
+  Object.defineProperty(dom.window.navigator, "clipboard", {
+    configurable: true,
+    value: { readText: async () => "10", writeText: async () => {} },
+  });
+  await goTo("H1");
+  await enter("4");
+  await goTo("H1");
+  await command("Paste multiplying");
+  await frame();
+  await frame();
+  await new Promise((r) => setTimeout(r, 50));
+  await frame();
+  check("Paste multiplying multiplies the cell under it", shown(), "40");
+  press("z", { ctrlKey: true });
+  await frame();
+  press("z", { ctrlKey: true });
+  await frame();
+
   // The summary copies its total and, from the palette, writes totals under the selection.
   await goTo("B1:B2");
   await command("Insert sum below");

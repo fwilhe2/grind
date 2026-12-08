@@ -43,6 +43,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use grind_core::{DocumentKind, Form, Observer, kind};
+use grind_sheet::clip::Operation;
 use grind_sheet::csv;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
@@ -744,7 +745,18 @@ impl Shell {
             "edit.copy" => self.copy_out(false),
             "edit.cut" => self.copy_out(true),
             "edit.copy-value" => self.copy_value(),
-            "edit.paste" => self.paste_in(),
+            "edit.paste" => self.paste_in(None),
+            "edit.paste-transposed" => self.paste_in(Some(sheet::Special::Transposed)),
+            "edit.paste-add" => self.paste_in(Some(sheet::Special::Combined(Operation::Add))),
+            "edit.paste-subtract" => {
+                self.paste_in(Some(sheet::Special::Combined(Operation::Subtract)));
+            }
+            "edit.paste-multiply" => {
+                self.paste_in(Some(sheet::Special::Combined(Operation::Multiply)));
+            }
+            "edit.paste-divide" => {
+                self.paste_in(Some(sheet::Special::Combined(Operation::Divide)));
+            }
             id if id.starts_with("spell.") => self.run_spelling(id),
             id if id.starts_with("grammar.") => self.run_grammar(id),
             "view.source" => self.toggle_source(),
@@ -1151,14 +1163,23 @@ impl Shell {
     /// Paste from a command. Reading the clipboard is the half browsers guard: it may prompt,
     /// and in some it is not there at all — so a failure says which key does work rather than
     /// leaving the command looking broken.
-    fn paste_in(self: &Rc<Self>) {
+    /// `special` is Paste Special's, over a spreadsheet only.
+    fn paste_in(self: &Rc<Self>, special: Option<sheet::Special>) {
         let Some(clipboard) = clipboard() else {
             return self.set_message("Press Ctrl+V to paste".to_owned());
         };
         let shell = self.clone();
         spawn_local(async move {
             match JsFuture::from(clipboard.read_text()).await {
-                Ok(text) => shell.paste_text(&text.as_string().unwrap_or_default()),
+                Ok(text) => {
+                    let text = text.as_string().unwrap_or_default();
+                    match special {
+                        Some(how) if shell.mode.get() == Mode::Sheet => {
+                            shell.sheet.paste_special(&text, how);
+                        }
+                        _ => shell.paste_text(&text),
+                    }
+                }
                 Err(_) => shell.set_message("Press Ctrl+V to paste".to_owned()),
             }
         });

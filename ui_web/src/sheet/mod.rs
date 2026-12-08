@@ -1867,19 +1867,51 @@ impl Ui {
         }
     }
 
+    /// Paste Special: `text` transposed at the active cell, or its numbers combined with the
+    /// cells under the selection (`App::paste_operation`), a whole row or column cut to the part
+    /// in use. One undo step either way.
+    pub fn paste_special(&self, text: &str, how: Special) {
+        let rows = grind_sheet::clip::parse_rows(text);
+        if rows.is_empty() {
+            return;
+        }
+        let sheet = self.sheet.get();
+        let done = match how {
+            Special::Transposed => {
+                return self.paste_rows(&grind_sheet::clip::transpose(&rows));
+            }
+            Special::Combined(operation) => {
+                let used = self.app.used_extent(sheet).unwrap_or((0, 0));
+                let (start, end) = grind_sheet::nav::target(self.selection.get(), used);
+                self.app
+                    .paste_operation(sheet, start, end, &rows, operation, RecalcMode::Document)
+            }
+        };
+        self.set_message(match done {
+            Ok(outcome) => format!(
+                "Pasted into {} cell(s) \u{2014} Ctrl+Z takes it back",
+                outcome.cells
+            ),
+            Err(error) => error.to_string(),
+        });
+    }
+
     /// Tab-separated text, entered as a rectangle from the active cell — one undo step,
     /// because `App::enter_range` is one action.
     pub fn paste_text(&self, text: &str) {
         // Display syntax back to ODF's (`grind_sheet::clip`) — without it a formula copied here
         // pasted back as `#NAME?`.
-        let rows = grind_sheet::clip::parse_rows(text);
+        self.paste_rows(&grind_sheet::clip::parse_rows(text));
+    }
+
+    fn paste_rows(&self, rows: &[Vec<String>]) {
         if rows.is_empty() {
             return;
         }
         let anchor = self.selection.get().active;
         match self
             .app
-            .enter_range(self.sheet.get(), anchor, &rows, RecalcMode::Document)
+            .enter_range(self.sheet.get(), anchor, rows, RecalcMode::Document)
         {
             Ok(outcome) => {
                 let last = Pos::new(
@@ -3514,6 +3546,13 @@ impl Ui {
         *self.offered.borrow_mut() = None;
         self.request_repaint();
     }
+}
+
+/// What Paste Special does with the clipboard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Special {
+    Transposed,
+    Combined(grind_sheet::clip::Operation),
 }
 
 /// What a replace says in the message line — pure, so it is tested on the host.

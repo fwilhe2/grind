@@ -15,8 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- Paste Special in the terminal: `:put-transposed`, and `:put-add`, `:put-subtract`,
-  `:put-multiply` and `:put-divide` combine what `y` yanked with the cells under the selection.
+- Paste Special in the terminal and the browser: paste transposed, or adding, subtracting,
+  multiplying or dividing into the cells under the selection (`:put-transposed`, `:put-add`, …
+  in the terminal; *Paste transposed*, *Paste multiplying*, … in the browser's palette).
 - A document opens at the size, zoom and Details pane its window last had, on Linux, Windows and macOS.
 - The sum on the status bar is a button: click it to copy the number, or right-click it to put the
   sum, count or average of each selected column in the row underneath.
