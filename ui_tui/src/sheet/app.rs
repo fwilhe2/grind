@@ -1537,6 +1537,13 @@ impl App {
     }
 
     fn run_command(&mut self, cmd: &str) {
+        self.command(cmd);
+        if let Some(offer) = self.core.undo_offer() {
+            self.status = format!("{} \u{2014} u takes it back", offer.said);
+        }
+    }
+
+    fn command(&mut self, cmd: &str) {
         if cmd.is_empty() {
             return;
         }
@@ -5082,7 +5089,7 @@ mod tests {
         let widths = app.core.col_widths(app.sheet).expect("widths");
         // "Party" is five cells, and one blank follows it.
         assert_eq!(widths, vec![(0, geom::length(6))]);
-        assert!(app.status.contains("fitted"), "{}", app.status);
+        assert!(app.status.starts_with("Fitted"), "{}", app.status);
     }
 
     /// `:group` puts the thousands separator in, and takes it out again.
@@ -5577,6 +5584,11 @@ mod tests {
         );
         app.active = Pos::new(1, 0);
         app.run_command("delete-rows");
+        assert!(
+            app.status.ends_with("\u{2014} u takes it back"),
+            "{}",
+            app.status
+        );
         assert_eq!(
             app.core.formula(0, Pos::new(3, 0)).unwrap().as_deref(),
             Some("=[.A3]*10")
