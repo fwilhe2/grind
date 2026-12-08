@@ -428,6 +428,8 @@ struct Sheet {
     /// What the notice bar says, or `None` for a document with nothing to say about itself.
     /// Always set through [`Sheet::say`], which is what keeps it and `geom.banner_h` agreeing.
     banner: Option<String>,
+    /// Where a drag of the fill handle has got to, while one is under way.
+    filling: Option<Pos>,
     /// The last `App::undo_offer` the banner said, so each is said once.
     offered: Option<grind_sheet::UndoOffer>,
     /// The full report of the import this document came from; `None` for one that was not.
@@ -1524,6 +1526,7 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
         mode: state::Mode::default(),
         dirty: false,
         banner: None,
+        filling: None,
         offered: None,
         import_report: None,
         needle: String::new(),
@@ -2812,6 +2815,17 @@ fn mouse_move(hwnd: HWND, lparam: LPARAM) {
         return;
     }
     let moved = with_sheet(hwnd, |state| {
+        if state.filling.is_some() {
+            if let Hit::Cell { row, col } = state.geom.hit(x, y) {
+                let to = Pos::new(row, col);
+                if state.filling != Some(to) {
+                    state.filling = Some(to);
+                    state.say(Some(format!("Fill to {}", a1::format(None, to))));
+                    return true;
+                }
+            }
+            return false;
+        }
         // A held chart follows the pointer; nothing is written until the button comes up.
         if let Some(grab) = state.chart_grab.as_mut() {
             grab.follow(x, y, mods().shift, &state.geom);
@@ -3540,6 +3554,26 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
         copy_total(hwnd);
         return;
     }
+    // The fill handle: a drag from it continues the selection where the button comes up.
+    let on_handle = with_sheet(hwnd, |state| {
+        let end = state.selection.rect().1;
+        let on = !state.mode.is_editing()
+            && state
+                .geom
+                .fill_handle(end)
+                .is_some_and(|r| r.contains(x, y));
+        if on {
+            state.filling = Some(end);
+        }
+        on
+    });
+    if on_handle == Some(true) {
+        // SAFETY: no borrow is held; capture keeps the release coming here off the window.
+        unsafe {
+            let _ = SetCapture(hwnd);
+        }
+        return;
+    }
     // A chart floats over the cells, so it answers before any of them (`doc/chart-handling.md`): a
     // press on one selects it and takes hold of it — its body to move it, a handle of the selected
     // one to resize it. A press anywhere else lets go of a selected chart.
@@ -3705,6 +3739,17 @@ fn double_click(hwnd: HWND, lparam: LPARAM) {
         button_down(hwnd, lparam);
         return;
     }
+    let on_handle = with_sheet(hwnd, |state| {
+        state.filling = None;
+        state
+            .geom
+            .fill_handle(state.selection.rect().1)
+            .is_some_and(|r| r.contains(x, y))
+    });
+    if on_handle == Some(true) {
+        fill_down_beside(hwnd);
+        return;
+    }
     // A double-click on a chart changes it — Return on a selected one, with the mouse. The first
     // click has selected it, so the verb means this one.
     let on_chart = with_sheet(hwnd, |state| {
@@ -3779,6 +3824,14 @@ fn button_up(hwnd: HWND) {
         unsafe {
             let _ = InvalidateRect(Some(hwnd), None, false);
         }
+        return;
+    }
+    if let Some(to) = with_sheet(hwnd, |state| state.filling.take()).flatten() {
+        // SAFETY: no borrow held.
+        unsafe {
+            let _ = ReleaseCapture();
+        }
+        fill_to(hwnd, to);
         return;
     }
     // A chart let go: a press that barely moved only selected it; any other is one
@@ -4841,6 +4894,54 @@ fn copy_total(hwnd: HWND) {
         }
     }
     refresh(hwnd);
+}
+
+/// The selection continued to `to`, a series where it defines one (`App::extend`), and selected
+/// with what it filled — the fill handle let go there.
+fn fill_to(hwnd: HWND, to: Pos) {
+    with_sheet(hwnd, |state| {
+        let (start, end) = state.selection.rect();
+        match state
+            .app
+            .extend(state.sheet, start, end, to, RecalcMode::Document)
+        {
+            Ok(_) => {
+                state.selection = Selection {
+                    anchor: Pos::new(start.row.min(to.row), start.col.min(to.col)),
+                    active: Pos::new(end.row.max(to.row), end.col.max(to.col)),
+                };
+                state.say(None);
+            }
+            Err(error) => state.say(Some(error.to_string())),
+        }
+    });
+    refresh(hwnd);
+}
+
+/// The fill handle double-clicked: down as far as the filled column beside it goes
+/// (`nav::fill_down_to`).
+fn fill_down_beside(hwnd: HWND) {
+    let to = with_sheet(hwnd, |state| {
+        let (start, end) = state.selection.rect();
+        let (rows, _) = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        grind_sheet::nav::fill_down_to(
+            start,
+            end,
+            rows,
+            grind_sheet::nav::occupied(&state.app, state.sheet),
+        )
+    })
+    .flatten();
+    if let Some(to) = to {
+        fill_to(hwnd, to);
+    } else {
+        with_sheet(hwnd, |state| {
+            state.say(Some(
+                "Nothing beside the selection to fill along".to_owned(),
+            ));
+        });
+        refresh(hwnd);
+    }
 }
 
 /// Each selected column's total in the row under the selection, which is then selected.

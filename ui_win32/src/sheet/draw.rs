@@ -1607,6 +1607,17 @@ mod windows_impl {
         if last.y + last.h <= body.y + body.h {
             gdi::fill(dc, left, bottom - weight, right, bottom, edge);
         }
+        if let Some(handle) = g.fill_handle(end) {
+            let round = |v: f64| v.round() as i32;
+            gdi::fill(
+                dc,
+                round(handle.x),
+                round(handle.y),
+                round(handle.x + handle.w),
+                round(handle.y + handle.h),
+                edge,
+            );
+        }
     }
 
     /// The name overlay: an outline round every defined name's range, in the theme's ink moved

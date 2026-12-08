@@ -15,7 +15,7 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- The browser has a fill handle: drag it to continue a series, or double-click it to fill down as
+- The browser and the Windows window have a fill handle: drag it to continue a series, or double-click it to fill down as
   far as the column beside it goes. The terminal does the same with `:extend` and `:extend B20`.
 - Paste Special in every window: paste transposed, or adding, subtracting, multiplying or
   dividing into the cells under the selection — Edit ▸ Paste Special on Windows and the Mac,

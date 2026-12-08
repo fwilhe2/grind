@@ -301,6 +301,21 @@ impl GridGeom {
         }
     }
 
+    /// The fill handle: a small square on the bottom-right corner of the cell `end`, the
+    /// selection's last. `None` when that corner is outside the body.
+    pub fn fill_handle(&self, end: grind_sheet::Pos) -> Option<Rect> {
+        let cell = self.cell_rect(end.row, end.col);
+        let side = scale(7.0, self.dpi);
+        let (x, y) = (cell.x + cell.w, cell.y + cell.h);
+        let body = self.body();
+        (x > body.x && x <= body.x + body.w && y > body.y && y <= body.y + body.h).then_some(Rect {
+            x: x - side / 2.0 - 1.0,
+            y: y - side / 2.0 - 1.0,
+            w: side,
+            h: side,
+        })
+    }
+
     /// Where a press means the selection's arithmetic: the right half of the status bar, where
     /// it is drawn right-aligned. The tabs and the spelling chip are hit-tested first.
     pub fn on_summary(&self, x: f64, y: f64) -> bool {
@@ -648,6 +663,18 @@ mod tests {
             frozen_cols: 0,
             frozen_pane: (false, false),
         }
+    }
+
+    /// The handle sits on the last cell's corner, and off-screen it is not there.
+    #[test]
+    fn the_fill_handle_is_on_the_last_cells_corner() {
+        let g = geom();
+        let end = grind_sheet::Pos::new(1, 1);
+        let cell = g.cell_rect(1, 1);
+        let handle = g.fill_handle(end).unwrap();
+        assert!(handle.contains(cell.x + cell.w - 1.0, cell.y + cell.h - 1.0));
+        assert!(!handle.contains(cell.x + 2.0, cell.y + 2.0));
+        assert_eq!(g.fill_handle(grind_sheet::Pos::new(10_000, 0)), None);
     }
 
     /// The arithmetic answers on the status bar's right half only.
