@@ -174,6 +174,8 @@ Over selected text it offers Link…, which is also Insert ▸ Link… (Ctrl+K).
 
 **What the pane says** is the same everywhere. For cells: their size, how many are filled, the sum and average of their numbers, how many formulas they hold, whether they are merged, and which formatting is on, off or on some cells only; for a chart, its kind. For text: the kind of paragraph, how many words and characters are selected, the table cell or link it is in, a picture's description, and which emphases are on, off or on some of the text only.
 
+Each window remembers, for every document, the size it last had, whether it filled the screen, whether the Details pane was open, and the zoom, and opens that document the same way next time. It keeps these on your computer, never in the document.
+
 # **3. Working with spreadsheets**
 
 ## **3.1 Cells and addresses**
