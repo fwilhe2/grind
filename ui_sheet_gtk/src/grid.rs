@@ -307,7 +307,11 @@ impl Grid {
         let Some(app) = self.imp().app.borrow().clone() else {
             return;
         };
-        self.set_selection(grind_sheet::nav::all(&app, self.imp().sheet.get()));
+        self.set_selection(grind_sheet::nav::all(
+            &app,
+            self.imp().sheet.get(),
+            self.selection(),
+        ));
     }
 
     /// Filter the selection, or clear the filter the sheet already has (§9.4) — the
@@ -2431,7 +2435,7 @@ mod imp {
                     let Some(app) = self.app.borrow().clone() else {
                         return glib::Propagation::Stop;
                     };
-                    grind_sheet::nav::all(&app, self.sheet.get())
+                    grind_sheet::nav::all(&app, self.sheet.get(), self.selection.get())
                 }
                 Action::Copy => {
                     self.copy(false);

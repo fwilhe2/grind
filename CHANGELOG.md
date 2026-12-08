@@ -15,6 +15,7 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- Ctrl+A in a sheet first selects the block of filled cells around the cursor, ready to make a table or chart from; a second press selects the whole sheet.
 - Drag a sheet's tab onto another to move the sheet there, in one undo step; formulas keep
   naming the sheets they named. On the Mac, drag the sheet's row in the sidebar; in the terminal,
   `:sheet-move 1`; on the command line, `grind sheet move book.ods Data 1`.

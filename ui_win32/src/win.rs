@@ -784,7 +784,7 @@ impl Sheet {
             // Everything the sheet *uses*, with the active cell at A1 so that the view goes
             // home rather than to the far corner. An empty sheet selects the one cell it has.
             keymap::Action::SelectAll => {
-                self.selection = grind_sheet::nav::all(&self.app, self.sheet);
+                self.selection = grind_sheet::nav::all(&self.app, self.sheet, self.selection);
             }
             keymap::Action::GoTo => {}
         }

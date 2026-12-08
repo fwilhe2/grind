@@ -446,7 +446,17 @@ impl App {
             Action::Edge(dir) => self.edge(dir),
             Action::SelectRow => self.select_extent(true, false),
             Action::SelectColumn => self.select_extent(false, true),
-            Action::SelectAll => self.select_extent(true, true),
+            Action::SelectAll => {
+                let current = grind_sheet::nav::Selection {
+                    anchor: self.anchor.unwrap_or(self.active),
+                    active: self.active,
+                };
+                let all = grind_sheet::nav::all(&self.core, self.sheet, current);
+                self.anchor = Some(all.anchor);
+                self.active = all.active;
+                self.mode = Mode::Visual;
+                self.status.clear();
+            }
             Action::Insert => self.begin_edit(false),
             Action::Change => self.begin_edit(true),
             Action::Clear => self.clear_selection(),

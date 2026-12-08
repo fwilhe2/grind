@@ -1315,7 +1315,7 @@ define_class!(
         #[unsafe(method(selectAll:))]
         fn select_all(&self, _sender: Option<&AnyObject>) {
             let pane = self.ivars();
-            pane.select(grind_sheet::nav::all(&pane.app, pane.sheet.get()));
+            pane.select(grind_sheet::nav::all(&pane.app, pane.sheet.get(), pane.selection.get()));
         }
 
         /// Edit ▸ Find's four items, told apart by the sender's tag (`find_bar.rs`).

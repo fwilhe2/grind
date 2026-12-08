@@ -2105,14 +2105,13 @@ impl Ui {
         }
     }
 
-    /// Everything in the used region — Ctrl+A, and what "the whole sheet" means when the
-    /// address space is a million rows of mostly nothing.
+    /// Ctrl+A: the island around the active cell, then everything the sheet uses.
     fn select_all(&self) {
-        let (rows, cols) = self.app.used_extent(self.sheet.get()).unwrap_or((1, 1));
-        self.set_selection(Selection {
-            anchor: Pos::new(0, 0),
-            active: Pos::new(rows.saturating_sub(1), cols.saturating_sub(1)),
-        });
+        self.set_selection(grind_sheet::nav::all(
+            &self.app,
+            self.sheet.get(),
+            self.selection.get(),
+        ));
     }
 
     /// Replicate each column's top cell down the selection, or each row's left cell across it —

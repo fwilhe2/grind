@@ -340,9 +340,25 @@ pub fn occupied(app: &App, sheet: usize) -> impl Fn(Pos) -> bool + '_ {
     }
 }
 
-/// Select All: everything `sheet` uses, with the active cell at A1 so the view goes home. An empty
-/// sheet selects its one cell.
-pub fn all(app: &App, sheet: usize) -> Selection {
+/// Select All, in two steps: first the island of filled cells around the active cell, then, when
+/// that is already selected or there is none, everything `sheet` uses with the active cell at A1.
+pub fn all(app: &App, sheet: usize, current: Selection) -> Selection {
+    let island = {
+        let state = app.state.read().unwrap();
+        state
+            .doc
+            .sheet(sheet)
+            .map(|s| crate::chart::region(s, current.active))
+    };
+    if let Some((start, end)) = island
+        && start != end
+        && (start, end) != current.rect()
+    {
+        return Selection {
+            anchor: end,
+            active: start,
+        };
+    }
     let (rows, cols) = app.used_extent(sheet).unwrap_or((0, 0));
     Selection {
         anchor: Pos::new(rows.saturating_sub(1), cols.saturating_sub(1)),
@@ -859,15 +875,29 @@ mod tests {
     fn select_all_takes_what_is_used_and_goes_home() {
         let app = App::new();
         assert_eq!(
-            all(&app, 0),
+            all(&app, 0, Selection::default()),
             Selection::at(Pos::new(0, 0)),
             "an empty sheet"
         );
         app.enter(0, Pos::new(4, 2), "x", crate::RecalcMode::Document)
             .unwrap();
-        let every = all(&app, 0);
+        let every = all(&app, 0, Selection::default());
         assert_eq!(every.active, Pos::new(0, 0), "the view goes home");
         assert_eq!(every.rect(), (Pos::new(0, 0), Pos::new(4, 2)));
+        for pos in [Pos::new(4, 3), Pos::new(1, 1)] {
+            app.enter(0, pos, "y", crate::RecalcMode::Document).unwrap();
+        }
+        let island = all(&app, 0, Selection::at(Pos::new(4, 2)));
+        assert_eq!(
+            island.rect(),
+            (Pos::new(4, 2), Pos::new(4, 3)),
+            "the island first"
+        );
+        assert_eq!(
+            all(&app, 0, island).rect(),
+            (Pos::new(0, 0), Pos::new(4, 3)),
+            "then all"
+        );
     }
 
     #[test]
