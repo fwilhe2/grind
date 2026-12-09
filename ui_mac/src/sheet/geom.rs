@@ -6,7 +6,7 @@
 //! flipped `NSView` as large as the part of the sheet worth scrolling to, inside an `NSScrollView`
 //! that scrolls (decision 3), so everything here is in **document coordinates**: a cell's
 //! rectangle is where it is on the sheet, and the scroll view's clip decides what is on screen.
-//! The header bands are floating subviews using the same coordinates along their axis. The axes
+//! The header bands scroll by their bounds and use the same coordinates along their axis. The axes
 //! are `grind_sheet::tracks::Sizes`, at 72 points to the inch.
 
 use std::ops::Range;

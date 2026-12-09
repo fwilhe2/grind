@@ -6,8 +6,8 @@
 //! draws a sheet (decision 3: AppKit draws the chrome, this the document).
 //!
 //! Four flipped views over one [`Pane`]: the grid as the scroll view's document view, as large as
-//! the part of the sheet worth scrolling to; the column and row header bands as **floating
-//! subviews**, so each stays put along its own axis; and the corner over both. The scroll view
+//! the part of the sheet worth scrolling to; the column and row header bands as subviews
+//! of the scroll view, scrolled and zoomed by their bounds so each stays put along its own axis; and the corner over both. The scroll view
 //! scrolls, elastic, with the system's scrollers, and every view draws through `sheet::paint` and
 //! [`crate::render::draw`], `--render-to`'s path too.
 //!
@@ -34,10 +34,10 @@ use objc2_app_kit::{
     NSAccessibilityAnnouncementKey, NSAccessibilityAnnouncementRequestedNotification,
     NSAccessibilityPostNotificationWithUserInfo, NSAutoresizingMaskOptions, NSBeep, NSColor,
     NSColorPanel, NSColorSpace, NSControlStateValueOff, NSControlStateValueOn, NSCursor,
-    NSCursorFrameResizeDirections, NSCursorFrameResizePosition, NSEvent, NSEventGestureAxis,
-    NSEventModifierFlags, NSFontManager, NSGraphicsContext, NSMenu, NSMenuItem, NSPopUpButton,
-    NSScrollView, NSScrollViewDidEndLiveMagnifyNotification, NSTextField, NSView,
-    NSViewBoundsDidChangeNotification,
+    NSCursorFrameResizeDirections, NSCursorFrameResizePosition, NSEvent, NSEventModifierFlags,
+    NSFontManager, NSGraphicsContext, NSMenu, NSMenuItem, NSPopUpButton, NSScrollView,
+    NSScrollViewDidEndLiveMagnifyNotification, NSTextField, NSView,
+    NSViewBoundsDidChangeNotification, NSViewFrameDidChangeNotification,
 };
 use objc2_core_graphics::CGContext;
 use objc2_foundation::{
@@ -465,35 +465,46 @@ impl Pane {
         }
     }
 
-    /// The bands and the corner sized to the grid and to the scroll view's magnification, which
-    /// floating subviews do not follow: the frame grows with it, the bounds stay the sheet's.
+    /// The bands and the corner at the scroll view's magnification, over the clip view's top and
+    /// left edges, scrolled with it by their bounds.
     pub fn fit_bands(&self) {
-        let (w, h) = self.grid.borrow().size();
         let Some(view) = self.grid_view() else { return };
         let Some(scroll) = view.enclosingScrollView() else {
             return;
         };
         let m = scroll.magnification();
-        let fit = |band: &NSView, x: f64, y: f64, bw: f64, bh: f64| {
-            band.setFrame(frame(x * m, y * m, bw * m, bh * m));
-            band.setBoundsSize(NSSize::new(bw, bh));
+        let clip = scroll.contentView();
+        let (at, shown) = (clip.bounds().origin, clip.frame());
+        let (bw, bh) = (HEADER_W * m, HEADER_H * m);
+        // Where the clip view's top is in the scroll view, flipped or not.
+        let (top_y, below) = if scroll.isFlipped() {
+            (shown.origin.y, shown.origin.y + bh)
+        } else {
+            (shown.origin.y + shown.size.height - bh, shown.origin.y)
+        };
+        let x0 = shown.origin.x;
+        let place = |band: &NSView, f: NSRect, origin: NSPoint| {
+            band.setFrame(f);
+            band.setBoundsSize(NSSize::new(f.size.width / m, f.size.height / m));
+            band.setBoundsOrigin(origin);
             band.setNeedsDisplay(true);
         };
         if let Some((columns, rows)) = self.bands.borrow().as_ref() {
             if let Some(columns) = columns.load() {
-                fit(&columns, HEADER_W, 0.0, w, HEADER_H);
+                let w = (shown.size.width - bw).max(0.0);
+                place(
+                    &columns,
+                    frame(x0 + bw, top_y, w, bh),
+                    NSPoint::new(at.x, 0.0),
+                );
             }
             if let Some(rows) = rows.load() {
-                fit(&rows, 0.0, HEADER_H, HEADER_W, h);
+                let h = (shown.size.height - bh).max(0.0);
+                place(&rows, frame(x0, below, bw, h), NSPoint::new(0.0, at.y));
             }
         }
         if let Some(corner) = self.corner.borrow().as_ref().and_then(Weak::load) {
-            let top = if scroll.isFlipped() {
-                0.0
-            } else {
-                scroll.frame().size.height / m - HEADER_H
-            };
-            fit(&corner, 0.0, top, HEADER_W, HEADER_H);
+            place(&corner, frame(x0, top_y, bw, bh), NSPoint::new(0.0, 0.0));
         }
     }
 
@@ -1858,7 +1869,7 @@ impl GridView {
 // SAFETY: `NSView` is the real superclass and each `#[unsafe(method)]` below has the Rust types of
 // its selector's Objective-C signature.
 define_class!(
-    /// The column letters, floating over the grid's top margin. A click selects the column; one
+    /// The column letters, over the grid's top margin. A click selects the column; one
     /// on a column's right edge picks it up to be dragged wider or narrower, and a double-click
     /// there fits it to what it holds.
     #[unsafe(super(NSView))]
@@ -1945,7 +1956,7 @@ impl ColumnHeader {
 // SAFETY: `NSView` is the real superclass and each `#[unsafe(method)]` below has the Rust types of
 // its selector's Objective-C signature.
 define_class!(
-    /// The row numbers, floating over the grid's left margin. A click selects the row; one on a
+    /// The row numbers, over the grid's left margin. A click selects the row; one on a
     /// row's bottom edge picks it up to be dragged, and a double-click there gives the row back
     /// to its content.
     #[unsafe(super(NSView))]
@@ -2085,6 +2096,7 @@ define_class!(
             let Some(pane) = self.ivars().upgrade() else {
                 return;
             };
+            pane.fit_bands();
             if pane.grid.borrow().frozen == (0, 0) {
                 return;
             }
@@ -2106,7 +2118,7 @@ fn frame(x: f64, y: f64, w: f64, h: f64) -> NSRect {
     NSRect::new(NSPoint::new(x, y), NSSize::new(w, h))
 }
 
-/// The spreadsheet's scroll view, with the grid in it and the bands floating over it. The views
+/// The spreadsheet's scroll view, with the grid in it and the bands over it. The views
 /// hold `pane` between them, and the scroll view holds the views.
 pub fn sheet_view(pane: &Rc<Pane>, size: NSSize, mtm: MainThreadMarker) -> Retained<NSScrollView> {
     let scroll = NSScrollView::initWithFrame(
@@ -2149,15 +2161,11 @@ pub fn sheet_view(pane: &Rc<Pane>, size: NSSize, mtm: MainThreadMarker) -> Retai
 
     scroll.setDocumentView(Some(&grid));
     // The column band never moves down with the cells, and the row band never moves across.
-    scroll.addFloatingSubview_forAxis(&columns, NSEventGestureAxis::Vertical);
-    scroll.addFloatingSubview_forAxis(&rows, NSEventGestureAxis::Horizontal);
+    scroll.addSubview(&columns);
+    scroll.addSubview(&rows);
     // The corner moves with neither: it is the scroll view's own, over its content's top left,
     // added last so it is over both bands. A scroll view need not be flipped, so where its top is
     // — and which margin stretches as it grows — is asked rather than assumed.
-    if !scroll.isFlipped() {
-        corner.setFrameOrigin(NSPoint::new(0.0, size.height - HEADER_H));
-        corner.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinYMargin);
-    }
     scroll.addSubview(&corner);
 
     *pane.views.borrow_mut() = vec![
@@ -2168,6 +2176,7 @@ pub fn sheet_view(pane: &Rc<Pane>, size: NSSize, mtm: MainThreadMarker) -> Retai
     // A scroll is a bounds change of the clip view, which says so only when asked to.
     let clip = scroll.contentView();
     clip.setPostsBoundsChangedNotifications(true);
+    clip.setPostsFrameChangedNotifications(true);
     let watch: Retained<ScrollWatch> = {
         let this = ScrollWatch::alloc(mtm).set_ivars(Rc::downgrade(pane));
         // SAFETY: `init` is `NSObject`'s designated initialiser.
@@ -2182,13 +2191,19 @@ pub fn sheet_view(pane: &Rc<Pane>, size: NSSize, mtm: MainThreadMarker) -> Retai
             Some(NSViewBoundsDidChangeNotification),
             Some(&clip),
         );
+        NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
+            &watch,
+            sel!(scrolled:),
+            Some(NSViewFrameDidChangeNotification),
+            Some(&clip),
+        );
     }
     let watch_magnify = watch.clone();
     pane.kept.borrow_mut().push(watch.into_super());
     *pane.grid_view.borrow_mut() = Some(Weak::from_retained(&grid));
     *pane.bands.borrow_mut() = Some((Weak::from_retained(&columns), Weak::from_retained(&rows)));
     *pane.corner.borrow_mut() = Some(Weak::from_retained(&corner));
-    // A pinch ends here; the View menu's zoom calls `fit_bands` itself.
+    // A pinch ends here, and the View menu's zoom announces the same (`zoom::announce`).
     // SAFETY: as for `scrolled:` above.
     unsafe {
         NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
