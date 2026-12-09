@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Runner retry
+
+# GitHub cancels a job no hosted runner picked up within about 15 minutes, which happens to the
+# macOS arm64 runners when they are short. Such a run is rerun, failed jobs only, a few times;
+# a job that started and failed is left alone. A rerun of a release builds from its tag.
+on:
+  workflow_run:
+    workflows: [Release, artifacts, macos, ci]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion != 'success'
+      && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          REPO: ${{ github.repository }}
+        run: |
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs" --paginate \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')
+          unacquired=0
+          for job in $jobs; do
+            if gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message' \
+                | grep -q 'not acquired by Runner'; then
+              unacquired=1
+            else
+              steps=$(gh api "repos/$REPO/actions/jobs/$job" --jq '.steps | length')
+              if [ "$steps" -gt 0 ]; then
+                echo "job $job ran and failed: not retrying"
+                exit 0
+              fi
+            fi
+          done
+          if [ "$unacquired" = 1 ]; then
+            echo "rerunning run $RUN (attempt $ATTEMPT): a job got no runner"
+            gh run rerun "$RUN" --failed --repo "$REPO"
+          fi

@@ -216,7 +216,8 @@ CLI, and the page with `grind serve`); `documents.yml`, `screenshots.yml` and `m
 compile nothing and use published binaries; `mac-session.yml` is dispatch-only;
 `setup-action.yml` runs the root `action.yml` (the GitHub Action that installs the released CLI,
 `doc/github-action.md`) on every runner kind; `dependabot-third-party.yml` commits the
-regenerated licence list on Dependabot's branches.
+regenerated licence list on Dependabot's branches; `runner-retry.yml` reruns a run's failed jobs
+when one got no hosted runner (macOS arm64 capacity), up to three times.
 
 Things that bite if forgotten:
 
