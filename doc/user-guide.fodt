@@ -22,7 +22,7 @@
   <office:text>
     <text:p text:style-name="Title"><text:span text:style-name="T5">grind User Guide</text:span></text:p>
     <text:p><text:span text:style-name="T6">This guide explains how to use grind’s spreadsheet and text document programs. Some features vary by platform; the relevant sections identify those differences.</text:span></text:p>
-    <text:p><text:bookmark text:name="version"/>This guide describes grind 0.6.1-dev.</text:p>
+    <text:p><text:bookmark text:name="version"/>This guide describes grind 0.6.1.</text:p>
     <text:table-of-content text:name="Contents">
      <text:table-of-content-source text:outline-level="2"><text:index-title-template text:style-name="Cgrind0">Contents</text:index-title-template><text:table-of-content-entry-template text:outline-level="1" text:style-name="Cgrind1"><text:index-entry-link-start/><text:index-entry-chapter/><text:index-entry-text/><text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/><text:index-entry-link-end/></text:table-of-content-entry-template><text:table-of-content-entry-template text:outline-level="2" text:style-name="Cgrind2"><text:index-entry-link-start/><text:index-entry-chapter/><text:index-entry-text/><text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/><text:index-entry-link-end/></text:table-of-content-entry-template></text:table-of-content-source>
      <text:index-body>
