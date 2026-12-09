@@ -574,6 +574,7 @@ mod mac {
             };
             if let Some(scroll) = view.enclosingScrollView() {
                 scroll.setMagnification(crate::zoom::stepped(scroll.magnification(), step));
+                crate::zoom::announce(&scroll);
             }
         }
 
@@ -620,6 +621,7 @@ mod mac {
             }
             if let Some(scroll) = view.enclosingScrollView() {
                 scroll.setMagnification(seen.zoom);
+                crate::zoom::announce(&scroll);
             }
             if !seen.maximized {
                 let mut frame = window.frame();

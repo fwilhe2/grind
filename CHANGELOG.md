@@ -17,6 +17,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- On the Mac, zooming a spreadsheet now zooms the column letters and row numbers with the cells.
+
 ## 0.6.0 — 2026-12-08
 
 ### Changes

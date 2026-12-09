@@ -36,7 +36,8 @@ use objc2_app_kit::{
     NSColorPanel, NSColorSpace, NSControlStateValueOff, NSControlStateValueOn, NSCursor,
     NSCursorFrameResizeDirections, NSCursorFrameResizePosition, NSEvent, NSEventGestureAxis,
     NSEventModifierFlags, NSFontManager, NSGraphicsContext, NSMenu, NSMenuItem, NSPopUpButton,
-    NSScrollView, NSTextField, NSView, NSViewBoundsDidChangeNotification,
+    NSScrollView, NSScrollViewDidEndLiveMagnifyNotification, NSTextField, NSView,
+    NSViewBoundsDidChangeNotification,
 };
 use objc2_core_graphics::CGContext;
 use objc2_foundation::{
@@ -98,6 +99,7 @@ pub struct Pane {
     spelling_picker: RefCell<Option<Weak<NSPopUpButton>>>,
     /// The two bands, which change size with the sheet.
     bands: RefCell<Option<(Weak<ColumnHeader>, Weak<RowHeader>)>>,
+    corner: RefCell<Option<Weak<Corner>>>,
     /// The cell being edited, if one is (`editor.rs`).
     pub(crate) edit: RefCell<Option<Edit>>,
     /// The notice banner, once the window has one (`banner.rs`).
@@ -181,6 +183,7 @@ impl Pane {
             name_box: RefCell::new(None),
             spelling_picker: RefCell::new(None),
             bands: RefCell::new(None),
+            corner: RefCell::new(None),
             edit: RefCell::new(None),
             banner: RefCell::new(None),
             offered: RefCell::new(None),
@@ -455,17 +458,42 @@ impl Pane {
         if let Some(view) = self.grid_view() {
             view.setFrameSize(NSSize::new(HEADER_W + w, HEADER_H + h));
         }
-        if let Some((columns, rows)) = self.bands.borrow().as_ref() {
-            if let Some(columns) = columns.load() {
-                columns.setFrameSize(NSSize::new(w, HEADER_H));
-            }
-            if let Some(rows) = rows.load() {
-                rows.setFrameSize(NSSize::new(HEADER_W, h));
-            }
-        }
+        self.fit_bands();
         self.reset_band_cursors();
         for view in self.views.borrow().iter().filter_map(Weak::load) {
             view.setNeedsDisplay(true);
+        }
+    }
+
+    /// The bands and the corner sized to the grid and to the scroll view's magnification, which
+    /// floating subviews do not follow: the frame grows with it, the bounds stay the sheet's.
+    pub fn fit_bands(&self) {
+        let (w, h) = self.grid.borrow().size();
+        let Some(view) = self.grid_view() else { return };
+        let Some(scroll) = view.enclosingScrollView() else {
+            return;
+        };
+        let m = scroll.magnification();
+        let fit = |band: &NSView, x: f64, y: f64, bw: f64, bh: f64| {
+            band.setFrame(frame(x * m, y * m, bw * m, bh * m));
+            band.setBoundsSize(NSSize::new(bw, bh));
+            band.setNeedsDisplay(true);
+        };
+        if let Some((columns, rows)) = self.bands.borrow().as_ref() {
+            if let Some(columns) = columns.load() {
+                fit(&columns, HEADER_W, 0.0, w, HEADER_H);
+            }
+            if let Some(rows) = rows.load() {
+                fit(&rows, 0.0, HEADER_H, HEADER_W, h);
+            }
+        }
+        if let Some(corner) = self.corner.borrow().as_ref().and_then(Weak::load) {
+            let top = if scroll.isFlipped() {
+                0.0
+            } else {
+                scroll.frame().size.height / m - HEADER_H
+            };
+            fit(&corner, 0.0, top, HEADER_W, HEADER_H);
         }
     }
 
@@ -532,15 +560,6 @@ impl Pane {
             match drag.axis {
                 Axis::Columns => grid.cols = grid.cols.with(drag.track, size),
                 Axis::Rows => grid.rows = grid.rows.with(drag.track, size),
-            }
-        }
-        if let Some((columns, rows)) = self.bands.borrow().as_ref() {
-            let (w, h) = self.grid.borrow().size();
-            if let Some(columns) = columns.load() {
-                columns.setFrameSize(NSSize::new(w, HEADER_H));
-            }
-            if let Some(rows) = rows.load() {
-                rows.setFrameSize(NSSize::new(HEADER_W, h));
             }
         }
         self.relayout();
@@ -665,14 +684,7 @@ impl Pane {
             view.setFrameSize(NSSize::new(HEADER_W + w, HEADER_H + h));
             view.scrollPoint(NSPoint::new(0.0, 0.0));
         }
-        if let Some((columns, rows)) = self.bands.borrow().as_ref() {
-            if let Some(columns) = columns.load() {
-                columns.setFrameSize(NSSize::new(w, HEADER_H));
-            }
-            if let Some(rows) = rows.load() {
-                rows.setFrameSize(NSSize::new(HEADER_W, h));
-            }
-        }
+        self.fit_bands();
         self.tell_document();
         // Another sheet is another selection, even when both are at A1: the listeners' words
         // depend on the sheet, so they are told whether or not the cell moved.
@@ -2080,6 +2092,13 @@ define_class!(
                 view.setNeedsDisplay(true);
             }
         }
+
+        #[unsafe(method(magnified:))]
+        fn magnified(&self, _note: &AnyObject) {
+            if let Some(pane) = self.ivars().upgrade() {
+                pane.fit_bands();
+            }
+        }
     }
 );
 
@@ -2164,9 +2183,23 @@ pub fn sheet_view(pane: &Rc<Pane>, size: NSSize, mtm: MainThreadMarker) -> Retai
             Some(&clip),
         );
     }
+    let watch_magnify = watch.clone();
     pane.kept.borrow_mut().push(watch.into_super());
     *pane.grid_view.borrow_mut() = Some(Weak::from_retained(&grid));
     *pane.bands.borrow_mut() = Some((Weak::from_retained(&columns), Weak::from_retained(&rows)));
+    *pane.corner.borrow_mut() = Some(Weak::from_retained(&corner));
+    // A pinch ends here; the View menu's zoom calls `fit_bands` itself.
+    // SAFETY: as for `scrolled:` above.
+    unsafe {
+        NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
+            &watch_magnify,
+            sel!(magnified:),
+            Some(NSScrollViewDidEndLiveMagnifyNotification),
+            Some(&scroll),
+        );
+    }
+    pane.kept.borrow_mut().push(watch_magnify.into_super());
+    pane.fit_bands();
     scroll
 }
 

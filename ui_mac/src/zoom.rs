@@ -27,6 +27,19 @@ pub fn stepped(current: f64, step: i8) -> f64 {
     }
 }
 
+/// Tells the scroll view's watchers a zoom ended, as a pinch does: a menu's or a restored zoom
+/// would otherwise leave the grid's header bands at the old size.
+#[cfg(target_os = "macos")]
+pub fn announce(scroll: &objc2_app_kit::NSScrollView) {
+    // SAFETY: the notification name is AppKit's own constant.
+    let name = unsafe { objc2_app_kit::NSScrollViewDidEndLiveMagnifyNotification };
+    // SAFETY: posting a notification with the scroll view as its object.
+    unsafe {
+        objc2_foundation::NSNotificationCenter::defaultCenter()
+            .postNotificationName_object(name, Some(scroll));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
