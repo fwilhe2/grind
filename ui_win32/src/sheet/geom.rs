@@ -620,6 +620,20 @@ pub fn dismiss_in(card: Rect) -> Rect {
     }
 }
 
+/// The action button inside a notice card, immediately left of [`dismiss_in`].
+pub fn banner_action_in(card: Rect, dpi: u32) -> Rect {
+    let close = dismiss_in(card);
+    let pad = scale(3.0, dpi);
+    let w = scale(96.0, dpi).min((close.x - card.x - pad * 2.0).max(0.0));
+    let h = (card.h - pad * 2.0).max(0.0);
+    Rect {
+        x: close.x - pad - w,
+        y: card.y + pad,
+        w,
+        h,
+    }
+}
+
 /// One axis' scroll step: `delta` visible tracks from `from`, clamped to `[0, max]`.
 fn step(sizes: &Sizes, from: u32, delta: i64, max: u32) -> u32 {
     let mut at = from;
@@ -1098,5 +1112,8 @@ mod tests {
         let close = dismiss_in(card);
         assert_eq!(close.x + close.w, card.x + card.w);
         assert_eq!((close.y, close.w, close.h), (card.y, 24.0, 24.0));
+        let action = banner_action_in(card, 96);
+        assert!(action.x + action.w < close.x);
+        assert!(action.w > 0.0 && action.h > 0.0);
     }
 }

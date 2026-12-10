@@ -428,6 +428,10 @@ struct Sheet {
     /// What the notice bar says, or `None` for a document with nothing to say about itself.
     /// Always set through [`Sheet::say`], which is what keeps it and `geom.banner_h` agreeing.
     banner: Option<String>,
+    /// What the notice bar's action button does, when it shows one.
+    banner_action: Option<BannerAction>,
+    /// Sheets already offered a header freeze in this window, so each is offered once.
+    freeze_offered: std::collections::HashSet<String>,
     /// Where a drag of the fill handle has got to, while one is under way.
     filling: Option<Pos>,
     /// A sheet tab held by the pointer, and the tab it is over now: let go on another, the sheet
@@ -444,6 +448,8 @@ struct Sheet {
     /// `sheet/assist.rs`, recomputed from the editor's text on every keystroke rather than
     /// updated in place.
     assist: assist::Assist,
+    /// Matching text in the active column while ordinary text is being entered.
+    text_completion: Option<String>,
     /// The assist band's runs, as [`assist::band`] renders `assist`. Kept here rather than
     /// computed in the paint because their emptiness decides `geom.hint_h` — a band with height
     /// and nothing in it is a gap, one with runs and no height draws over the headers. Always set
@@ -506,6 +512,11 @@ struct Sheet {
     /// The misspelt word F7 last stopped on, so the next F7 goes on to the word after it — in
     /// the same cell when it has another — rather than back to the cell's first.
     spell_stop: Option<grind_sheet::Misspelling>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BannerAction {
+    FreezeHeader,
 }
 
 /// What a click on the strip landed on. The two fields there are *drawn* until somebody clicks
@@ -863,8 +874,23 @@ impl Sheet {
     /// Put something in the notice bar, or take it away — the sentence and the height change
     /// together, since one without the other is nothing drawn or a bar nobody can dismiss.
     fn say(&mut self, notice: Option<String>) {
+        self.banner_action = None;
         self.geom.banner_h = banner_h(notice.as_deref(), self.geom.dpi);
         self.banner = notice;
+    }
+
+    /// Offer once per sheet to freeze row 1 when the user scrolls past a heading row.
+    fn maybe_offer_freeze_header(&mut self) {
+        if !self.mode.is_editing()
+            && self.geom.first_row > 0
+            && self.banner.is_none()
+            && grind_sheet::verbs::should_offer_freeze_header(&self.app, self.sheet)
+            && let Ok(name) = self.app.sheet_name(self.sheet)
+            && self.freeze_offered.insert(name)
+        {
+            self.say(Some(grind_sheet::verbs::FREEZE_HEADER_OFFER.to_owned()));
+            self.banner_action = Some(BannerAction::FreezeHeader);
+        }
     }
 
     /// Say a destructive edit's [`grind_sheet::App::undo_offer`] on the banner, once.
@@ -888,7 +914,27 @@ impl Sheet {
     fn assist(&mut self, text: &str, caret: usize) -> bool {
         let names: Vec<String> = self.app.names().into_iter().map(|(name, _)| name).collect();
         self.assist.refresh(text, caret, &names);
-        let pieces = assist::band(&self.assist, self.friendly);
+        self.text_completion = if !text.starts_with('=') && caret == text.len() {
+            self.app
+                .text_completion(self.sheet, self.selection.active, text)
+        } else {
+            None
+        };
+        let pieces = self.text_completion.as_ref().map_or_else(
+            || assist::band(&self.assist, self.friendly),
+            |completion| {
+                vec![
+                    assist::Piece {
+                        text: completion.clone(),
+                        ink: assist::Ink::Strong,
+                    },
+                    assist::Piece {
+                        text: "   Tab accepts".to_owned(),
+                        ink: assist::Ink::Muted,
+                    },
+                ]
+            },
+        );
         self.hint(pieces)
     }
 
@@ -903,6 +949,7 @@ impl Sheet {
     /// An edit ended, by any door: no offers, no signature, no band.
     fn assist_done(&mut self) {
         self.assist.clear();
+        self.text_completion = None;
         self.hint(Vec::new());
     }
 
@@ -1529,12 +1576,15 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
         mode: state::Mode::default(),
         dirty: false,
         banner: None,
+        banner_action: None,
+        freeze_offered: std::collections::HashSet::new(),
         filling: None,
         tab_held: None,
         offered: None,
         import_report: None,
         needle: String::new(),
         assist: assist::Assist::default(),
+        text_completion: None,
         hint: Vec::new(),
         pointing: None,
         formulas: false,
@@ -2161,6 +2211,7 @@ fn refresh(hwnd: HWND) {
         // A window that grew or changed monitor may now show the active cell where it did
         // not, and — more to the point — may not show it any more.
         state.reveal();
+        state.maybe_offer_freeze_header();
         sync_scrollbars(hwnd, state);
         // At most one child is ever up: the name box and the editor are opened by the same
         // keys, and each closes the other on its way in.
@@ -2747,6 +2798,7 @@ fn scroll(hwnd: HWND, wparam: WPARAM, vertical: bool) {
             };
             if vertical {
                 g.scroll_rows(delta);
+                state.maybe_offer_freeze_header();
             } else {
                 g.scroll_cols(delta);
             }
@@ -2800,6 +2852,7 @@ fn wheel(hwnd: HWND, wparam: WPARAM) {
             // Down on the wheel is a *negative* notch count and a *positive* row delta.
             let delta = -(notches * lines as f64).round() as i64;
             state.geom.scroll_rows(delta);
+            state.maybe_offer_freeze_header();
             sync_scrollbars(hwnd, state);
         });
         let _ = InvalidateRect(Some(hwnd), None, false);
@@ -3114,6 +3167,16 @@ fn child_key(hwnd: HWND, vk: u32, child: HWND) -> bool {
 
 /// A keystroke aimed at the completion list, if one is up. `true` means it was claimed.
 fn assist_key(hwnd: HWND, vk: u32) -> bool {
+    let held = mods();
+    if keymap::key_for(vk) == keymap::Key::Tab
+        && !held.ctrl
+        && !held.shift
+        && !held.alt
+        && with_sheet(hwnd, |state| state.text_completion.is_some()).unwrap_or(false)
+    {
+        accept_text_offer(hwnd);
+        return true;
+    }
     let offering = with_sheet(hwnd, |state| state.assist.is_offering()).unwrap_or(false);
     let Some(reply) = assist::on_key(offering, keymap::key_for(vk), mods()) else {
         return false;
@@ -3141,6 +3204,30 @@ fn assist_key(hwnd: HWND, vk: u32) -> bool {
         }
     }
     true
+}
+
+/// Replace the typed text with its matching column entry, in one edit-control undo step.
+fn accept_text_offer(hwnd: HWND) {
+    let Some((edit, text)) = editor_text(hwnd) else {
+        return;
+    };
+    let Some(Some(completion)) = with_sheet(hwnd, |state| state.text_completion.take()) else {
+        return;
+    };
+    let wide = gdi::wide(&completion);
+    let end = i32::try_from(text.encode_utf16().count()).unwrap_or(i32::MAX);
+    // SAFETY: nothing is borrowed, and the buffer is a NUL-terminated local that outlives the
+    // call. Both messages go to this window's own control and dispatch synchronously.
+    unsafe {
+        select(edit, 0, end);
+        SendMessageW(
+            edit,
+            EM_REPLACESEL,
+            Some(WPARAM(1)),
+            Some(LPARAM(wide.as_ptr() as isize)),
+        );
+    }
+    editor_changed(hwnd);
 }
 
 /// Put the highlighted offer into the editor in place of the word being typed — `EM_REPLACESEL`,
@@ -3514,13 +3601,22 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
     // The notice bar's close button, before an open edit commits: closing a notice about a
     // formula is not a reason to store it.
     let closed = with_sheet(hwnd, |state| {
-        let on = state.geom.banner_h > 0.0
-            && crate::sheet::geom::dismiss_in(state.geom.card_in(state.geom.banner_rect()))
-                .contains(x, y);
-        if on {
-            state.say(None);
+        if state.geom.banner_h <= 0.0 {
+            return false;
         }
-        on
+        let card = state.geom.card_in(state.geom.banner_rect());
+        if crate::sheet::geom::dismiss_in(card).contains(x, y) {
+            state.say(None);
+            return true;
+        }
+        if state.banner_action == Some(BannerAction::FreezeHeader)
+            && crate::sheet::geom::banner_action_in(card, state.geom.dpi).contains(x, y)
+        {
+            let _ = grind_sheet::verbs::freeze_first_row(&state.app, state.sheet);
+            state.say(None);
+            return true;
+        }
+        false
     });
     if closed == Some(true) {
         refresh(hwnd);
@@ -3697,6 +3793,7 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
             _ => None,
         };
         state.reveal();
+        state.maybe_offer_freeze_header();
         sync_scrollbars(hwnd, state);
         Click::Strip(Strip::Neither)
     });
@@ -8185,6 +8282,9 @@ fn draw_frame(dc: HDC, state: &Sheet) {
             formula: friendly.as_deref().unwrap_or(&formula),
             friendly: friendly.is_some(),
             banner: state.banner.as_deref(),
+            banner_action: state
+                .banner_action
+                .map(|_| grind_sheet::verbs::FREEZE_HEADER_BUTTON),
             hint: &state.hint,
             selection: state.selection,
             flash: state

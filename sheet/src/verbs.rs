@@ -13,6 +13,26 @@ use crate::locale::Locale;
 use crate::nav::Selection;
 use crate::{App, CellValue, Pos};
 
+/// What a window says when a sheet whose first row reads as headings scrolls past it.
+pub const FREEZE_HEADER_OFFER: &str = "Row 1 reads as headings — freeze it to keep it in view?";
+/// The button beside [`FREEZE_HEADER_OFFER`].
+pub const FREEZE_HEADER_BUTTON: &str = "Freeze Row 1";
+/// The terminal's status-line counterpart to [`FREEZE_HEADER_OFFER`].
+pub const FREEZE_HEADER_TUI: &str = "Row 1 reads as headings \u{2014} :freeze 1 keeps it in view";
+
+/// Whether scrolling past row 1 on `sheet` should offer to freeze it: row 1 reads as headings
+/// and is not already frozen.
+#[must_use]
+pub fn should_offer_freeze_header(app: &App, sheet: usize) -> bool {
+    app.frozen(sheet).is_ok_and(|(rows, _)| rows == 0) && app.first_row_is_header(sheet)
+}
+
+/// Freeze row 1 of `sheet` while keeping any frozen columns.
+pub fn freeze_first_row(app: &App, sheet: usize) -> crate::Result<()> {
+    let (_, cols) = app.frozen(sheet)?;
+    app.set_frozen(sheet, 1, cols)
+}
+
 /// The rows the selection covers.
 #[must_use]
 pub fn rows(selection: Selection) -> Range<u32> {

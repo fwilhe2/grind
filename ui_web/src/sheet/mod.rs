@@ -17,7 +17,7 @@ mod layout;
 mod touch;
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -101,6 +101,8 @@ struct Dom {
     message: HtmlElement,
     /// *Undo* beside a message that says a destructive edit (`App::undo_offer`).
     message_undo: HtmlElement,
+    /// *Freeze Row 1* beside a message offering to keep a heading row in view.
+    message_freeze: HtmlElement,
     summary: HtmlElement,
     /// `grind_sheet::locale::badge` — which sign is this document's decimal one.
     numbers: HtmlElement,
@@ -129,6 +131,7 @@ impl Dom {
             chart_menu: element(document, "chart-menu")?,
             message: element(document, "message")?,
             message_undo: element(document, "message-undo")?,
+            message_freeze: element(document, "message-freeze")?,
             summary: element(document, "summary")?,
             numbers: element(document, "numbers")?,
             filter_menu: element(document, "filter-menu")?,
@@ -184,6 +187,8 @@ pub struct Ui {
     /// The formula assist band's own state — autocomplete offers or a signature hint,
     /// recomputed from the formula bar's text and caret on every change (`assist.rs`).
     assist: RefCell<assist::Assist>,
+    /// Matching text in the active column while ordinary text is being entered.
+    text_completion: RefCell<Option<String>>,
     /// Which of `doc/view-modes.md`'s overlays this pane draws. Presentation state, like
     /// everything else here: a view mode is a reading of the document and never a change to
     /// it, so turning one off puts the page back exactly.
@@ -200,6 +205,10 @@ pub struct Ui {
     message: RefCell<String>,
     /// The last `App::undo_offer` the message said.
     offered: RefCell<Option<grind_sheet::UndoOffer>>,
+    /// Sheets already offered a header freeze in this document, so each is offered once.
+    freeze_offered: RefCell<HashSet<String>>,
+    /// Whether `#message` is currently showing a header-freeze offer with its button.
+    freeze_offering: Cell<bool>,
     /// The word the last cell picked from the palette was found by — what F3 and Shift+F3 step
     /// through and *Replace in every cell…* offers.
     needle: RefCell<String>,
@@ -247,12 +256,15 @@ impl Ui {
             gesture: Cell::new(None),
             sizing: Cell::new(None),
             assist: RefCell::new(assist::Assist::default()),
+            text_completion: RefCell::new(None),
             overlays: Cell::new(grind_sheet::view::Overlays::NONE),
             formulas: Cell::new(false),
             friendly: Cell::new(true),
             zoom: Cell::new(1.0),
             message: RefCell::new(String::new()),
             offered: RefCell::new(None),
+            freeze_offered: RefCell::new(HashSet::new()),
+            freeze_offering: Cell::new(false),
             needle: RefCell::new(String::new()),
             filter_field: Cell::new(None),
             filter_checks: RefCell::new(Vec::new()),
@@ -277,6 +289,8 @@ impl Ui {
             .map_err(|e| e.to_string())?;
         self.sheet.set(self.app.first_shown_sheet());
         self.scroll.set(Pos::new(0, 0));
+        self.freeze_offered.borrow_mut().clear();
+        self.freeze_offering.set(false);
         self.selection.set(Selection::default());
         self.editing.set(false);
         self.assist.borrow_mut().clear();
@@ -861,9 +875,22 @@ impl Ui {
             self.message.borrow_mut().clone_from(&new.said);
             self.offered.borrow_mut().clone_from(&offer);
         }
-        self.dom
-            .message_undo
-            .set_hidden(offer.is_none() || *self.offered.borrow() != offer);
+        let undo_showing = offer.is_some() && *self.offered.borrow() == offer;
+        if self.scrolled().row > 0
+            && grind_sheet::verbs::should_offer_freeze_header(&self.app, sheet)
+            && let Ok(name) = self.app.sheet_name(sheet)
+            && self.freeze_offered.borrow_mut().insert(name)
+        {
+            if !undo_showing {
+                grind_sheet::verbs::FREEZE_HEADER_OFFER.clone_into(&mut self.message.borrow_mut());
+            }
+            self.freeze_offering.set(true);
+        }
+        self.dom.message_undo.set_hidden(!undo_showing);
+        self.dom.message_freeze.set_hidden(
+            !self.freeze_offering.get()
+                || !grind_sheet::verbs::should_offer_freeze_header(&self.app, sheet),
+        );
         self.dom
             .message
             .set_text_content(Some(&self.message.borrow()));
@@ -1010,6 +1037,21 @@ impl Ui {
             return;
         }
         let key = event.key();
+        if self.editing.get()
+            && key == "Tab"
+            && !(event.ctrl_key() || event.meta_key() || event.alt_key() || event.shift_key())
+            && let Some(completion) = self.text_completion.borrow_mut().take()
+        {
+            event.prevent_default();
+            self.dom.formula.set_value(&completion);
+            let end = utf16::units_before(&completion, completion.len()) as u32;
+            let _ = self.dom.formula.set_selection_range(end, end);
+            self.request_repaint();
+            if let Err(error) = self.refresh_assist() {
+                web_sys::console::error_1(&error);
+            }
+            return;
+        }
         // The assist band gets first refusal on Tab, the arrows and Escape while it offers;
         // everything else stays with the `<input>`.
         let offering = self.editing.get() && self.assist.borrow().is_offering();
@@ -1319,6 +1361,7 @@ impl Ui {
             "sheet.hide" => self.hide_sheet(),
             "sheet.show" => self.show_sheet(),
             "sheet.freeze" => self.toggle_freeze(),
+            "sheet.freeze-row" => self.freeze_first_row(),
 
             id => match (
                 id.strip_prefix("goto:"),
@@ -1485,6 +1528,8 @@ impl Ui {
         if sheet != self.sheet.get() {
             self.sheet.set(sheet);
             self.scroll.set(Pos::new(0, 0));
+            self.freeze_offered.borrow_mut().clear();
+            self.freeze_offering.set(false);
         }
         self.set_selection(Selection::at(pos));
         let _ = self.dom.surface.focus();
@@ -1649,6 +1694,8 @@ impl Ui {
         if wrong.sheet != self.sheet.get() {
             self.sheet.set(wrong.sheet);
             self.scroll.set(Pos::new(0, 0));
+            self.freeze_offered.borrow_mut().clear();
+            self.freeze_offering.set(false);
         }
         self.set_selection(Selection::at(wrong.pos));
         let suggestions: Vec<String> = self.app.suggest(&wrong.word).into_iter().take(3).collect();
@@ -1694,6 +1741,8 @@ impl Ui {
                 if sheet != self.sheet.get() {
                     self.sheet.set(sheet);
                     self.scroll.set(Pos::new(0, 0));
+                    self.freeze_offered.borrow_mut().clear();
+                    self.freeze_offering.set(false);
                 }
                 self.set_selection(Selection {
                     anchor: end,
@@ -2102,6 +2151,17 @@ impl Ui {
         };
         if let Err(error) = self.app.set_frozen(sheet, rows, cols) {
             self.set_message(error.to_string());
+        }
+    }
+
+    /// Freeze row 1 of the active sheet while keeping any frozen columns.
+    fn freeze_first_row(&self) {
+        match grind_sheet::verbs::freeze_first_row(&self.app, self.sheet.get()) {
+            Ok(()) => {
+                self.freeze_offering.set(false);
+                self.set_message(String::new());
+            }
+            Err(error) => self.set_message(error.to_string()),
         }
     }
 
@@ -3242,6 +3302,7 @@ impl Ui {
     fn refresh_assist(&self) -> Result<(), JsValue> {
         if !self.editing.get() {
             self.assist.borrow_mut().clear();
+            self.text_completion.borrow_mut().take();
             return self.render_assist();
         }
         let text = self.dom.formula.value();
@@ -3250,6 +3311,12 @@ impl Ui {
         // place off.
         let units = self.dom.formula.selection_start()?.unwrap_or(0) as usize;
         let caret = utf16::byte_of(&text, units);
+        *self.text_completion.borrow_mut() = if !text.starts_with('=') && caret == text.len() {
+            self.app
+                .text_completion(self.sheet.get(), self.selection.get().active, &text)
+        } else {
+            None
+        };
         let names: Vec<String> = self.app.names().into_iter().map(|(name, _)| name).collect();
         self.assist.borrow_mut().refresh(&text, caret, &names);
         self.render_assist()
@@ -3258,6 +3325,17 @@ impl Ui {
     /// Draw the band `assist::band` describes, one `<span>` per run — or hide it, when there
     /// is nothing to say.
     fn render_assist(&self) -> Result<(), JsValue> {
+        if let Some(completion) = self.text_completion.borrow().as_ref() {
+            self.dom.assist.set_text_content(None);
+            self.dom.assist.set_hidden(false);
+            for (class, text) in [("strong", completion.as_str()), ("muted", "   Tab accepts")] {
+                let span = self.dom.document.create_element("span")?;
+                span.set_class_name(class);
+                span.set_text_content(Some(text));
+                self.dom.assist.append_child(&span)?;
+            }
+            return Ok(());
+        }
         let pieces = assist::band(&self.assist.borrow());
         self.dom.assist.set_text_content(None);
         self.dom.assist.set_hidden(pieces.is_empty());
@@ -3556,6 +3634,8 @@ impl Ui {
         }
         self.sheet.set(sheet);
         self.scroll.set(Pos::new(0, 0));
+        self.freeze_offered.borrow_mut().clear();
+        self.freeze_offering.set(false);
         self.chart_selected.set(None);
         self.close_chart_menu();
         self.set_selection(Selection::default());

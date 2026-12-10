@@ -30,6 +30,8 @@ pub enum Action {
     RecalculateAnyway,
     /// Take back the destructive edit the sentence names (`App::undo_offer`).
     Undo,
+    /// Freeze row 1 to keep headings in view (`grind_sheet::verbs::freeze_first_row`).
+    FreezeHeader,
 }
 
 /// The banner of one window: its controller, its sentence and its button.
@@ -44,6 +46,11 @@ impl Banner {
     /// What the button does now, if it shows.
     pub fn action(&self) -> Option<Action> {
         self.action.get()
+    }
+
+    /// Whether the banner is currently hidden.
+    pub fn is_hidden(&self) -> bool {
+        self.controller.isHidden()
     }
 
     /// Say `sentence`, with a button for `action` when there is one — or nothing, and hide.
@@ -61,6 +68,12 @@ impl Banner {
                     }
                     Some(Action::Undo) => {
                         self.button.setTitle(&NSString::from_str("Undo"));
+                        self.button.setHidden(false);
+                    }
+                    Some(Action::FreezeHeader) => {
+                        self.button.setTitle(&NSString::from_str(
+                            grind_sheet::verbs::FREEZE_HEADER_BUTTON,
+                        ));
                         self.button.setHidden(false);
                     }
                     None => self.button.setHidden(true),

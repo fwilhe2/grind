@@ -175,6 +175,10 @@ pub struct App {
     chart_selected: Option<(usize, usize)>,
     /// What the last undo or redo changed, marked until the next key: a terminal has no fade.
     touched: Option<grind_sheet::Footprint>,
+    /// The matching text in the active column, while plain text is being entered.
+    text_completion: Option<String>,
+    /// Sheets already offered a header freeze in this pane, so each is offered once.
+    freeze_offered: HashSet<String>,
     /// The code view and the projection it shows, projected when the pane opens and dropped when
     /// it closes — exact, since the pane is read-only and any other key closes it, so the document
     /// cannot change underneath.
@@ -249,6 +253,8 @@ impl App {
             chart_pane: super::chartpane::Charts::default(),
             chart_selected: None,
             touched: None,
+            text_completion: None,
+            freeze_offered: HashSet::new(),
             code: crate::code::Code::default(),
             source: None,
             problems: crate::problems::Problems::default(),
@@ -1367,6 +1373,16 @@ impl App {
     // --- Insert mode ---
 
     fn on_insert_key(&mut self, code: KeyCode) {
+        if self.text_completion.is_some() && code == KeyCode::Tab {
+            if let (Some(completion), Mode::Insert { buf, cursor }) =
+                (self.text_completion.take(), &mut self.mode)
+            {
+                *buf = completion.chars().collect();
+                *cursor = buf.len();
+            }
+            self.refresh_assist();
+            return;
+        }
         // A list of offers claims Tab, Up, Down and Escape while it is up; Enter still commits
         // (`super::assist`).
         if self.assist.is_offering() {
@@ -1504,9 +1520,15 @@ impl App {
     fn refresh_assist(&mut self) {
         let Mode::Insert { buf, cursor } = &self.mode else {
             self.assist.clear();
+            self.text_completion = None;
             return;
         };
         let text: String = buf.iter().collect();
+        self.text_completion = if text.starts_with('=') || *cursor != buf.len() {
+            None
+        } else {
+            self.core.text_completion(self.sheet, self.active, &text)
+        };
         // `assist` counts bytes and the buffer counts characters — one conversion, here.
         let caret = text
             .char_indices()
@@ -1715,7 +1737,8 @@ impl App {
             "sheet-new" | "sheet-add" => self.cmd_sheet_add(),
             "sheet-delete" => self.cmd_sheet_delete(),
             "sheet-hide" => self.cmd_sheet_hide(),
-            "freeze" => self.cmd_freeze(),
+            "freeze" => self.cmd_freeze(None),
+            _ if let Some(rest) = cmd.strip_prefix("freeze ") => self.cmd_freeze(Some(rest.trim())),
             _ if let Some(rest) = cmd.strip_prefix("sheet-show ") => {
                 self.cmd_sheet_show(rest.trim());
             }
@@ -3189,12 +3212,16 @@ impl App {
     }
 
     /// `:freeze` — the rows above the cursor and the columns left of it stay put, or, on a
-    /// sheet with a freeze, nothing does.
-    fn cmd_freeze(&mut self) {
-        let (rows, cols) = match self.core.frozen(self.sheet) {
-            Ok((0, 0)) => (self.active.row, self.active.col),
-            Ok(_) => (0, 0),
-            Err(e) => return self.status = e.to_string(),
+    /// sheet with a freeze, nothing does; `:freeze N` freezes `N` rows.
+    fn cmd_freeze(&mut self, arg: Option<&str>) {
+        let (rows, cols) = match (arg, self.core.frozen(self.sheet)) {
+            (Some(arg), Ok((_, cols))) => match arg.parse::<u32>() {
+                Ok(rows) => (rows, cols),
+                Err(_) => return "usage: :freeze [rows]".clone_into(&mut self.status),
+            },
+            (None, Ok((0, 0))) => (self.active.row, self.active.col),
+            (None, Ok(_)) => (0, 0),
+            (_, Err(e)) => return self.status = e.to_string(),
         };
         self.status = match self.core.set_frozen(self.sheet, rows, cols) {
             Ok(()) if (rows, cols) == (0, 0) => "unfrozen".to_owned(),
@@ -3408,7 +3435,8 @@ impl App {
         }
         // The completion band takes a row only while it has something to say, so a document
         // being read is never a row shorter than one being edited.
-        let band = matches!(self.mode, Mode::Insert { .. }) && super::assist::showing(&self.assist);
+        let band = matches!(self.mode, Mode::Insert { .. })
+            && (super::assist::showing(&self.assist) || self.text_completion.is_some());
         let [
             title_area,
             col_header_area,
@@ -3522,6 +3550,14 @@ impl App {
                 _ => break (rows, viewport),
             }
         };
+        if self.top.row > 0
+            && self.status.is_empty()
+            && grind_sheet::verbs::should_offer_freeze_header(&self.core, self.sheet)
+            && let Ok(name) = self.core.sheet_name(self.sheet)
+            && self.freeze_offered.insert(name)
+        {
+            grind_sheet::verbs::FREEZE_HEADER_TUI.clone_into(&mut self.status);
+        }
 
         // --- the title bar: which document, and which of its sheets ---
         let name = match (&self.path, &self.imported) {
@@ -3941,10 +3977,19 @@ impl App {
         }
 
         if band {
-            frame.render_widget(
-                Line::from(super::assist::line(&self.assist, false)),
-                assist_area,
-            );
+            let line = if let Some(completion) = &self.text_completion {
+                vec![
+                    Span::styled(" ▸ ", Style::default().add_modifier(Modifier::DIM)),
+                    Span::styled(completion.clone(), Style::default().fg(Color::Cyan)),
+                    Span::styled(
+                        "   Tab accepts",
+                        Style::default().add_modifier(Modifier::DIM),
+                    ),
+                ]
+            } else {
+                super::assist::line(&self.assist, false)
+            };
+            frame.render_widget(Line::from(line), assist_area);
         }
 
         let mode = match &self.mode {
@@ -4443,6 +4488,36 @@ mod tests {
         app.run_command("freeze");
         let shown = screen(&mut app, 80, 16).join("\n");
         assert!(!shown.contains("corner"), "{shown}");
+    }
+
+    #[test]
+    fn scrolling_past_a_header_row_offers_once_to_freeze_it() {
+        let mut app = app();
+        app.core.set_cell(0, Pos::new(0, 0), "Item").unwrap();
+        app.core.set_cell(0, Pos::new(0, 1), "Amount").unwrap();
+        for r in 1..25 {
+            app.core
+                .set_cell(0, Pos::new(r, 0), format!("Row {r}").as_str())
+                .unwrap();
+            app.core.set_cell(0, Pos::new(r, 1), f64::from(r)).unwrap();
+        }
+        app.run_command("A20");
+        let status = status_line(&mut app, 80, 10);
+        assert!(
+            status.contains(":freeze 1"),
+            "offered on scrolling past row 1: {status:?}"
+        );
+        // Clearing the status and scrolling again does not repeat the offer.
+        app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        app.run_command("A25");
+        let status = status_line(&mut app, 80, 10);
+        assert!(
+            !status.contains(":freeze 1"),
+            "offered only once: {status:?}"
+        );
+        // `:freeze 1` freezes the heading row.
+        app.run_command("freeze 1");
+        assert_eq!(app.core.frozen(0).unwrap(), (1, 0));
     }
 
     /// A wrapped cell takes as many lines as it needs, its row number on the first, and the next

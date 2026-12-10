@@ -892,6 +892,37 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("and freezing again unfreezes",
     document.querySelectorAll(".frozen-right, .frozen-below").length, 0);
 
+  // Scrolling past a first row that reads as headings offers once to freeze row 1.
+  await command("Add a sheet");
+  await goTo("A1");
+  await enter("Item");
+  await goTo("B1");
+  await enter("Amount");
+  await goTo("A2");
+  await enter("Rent");
+  await goTo("B2");
+  await enter("1200");
+  await goTo("A1");
+  byId("message").textContent = "";
+  byId("surface").dispatchEvent(
+    new dom.window.WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true })
+  );
+  await frame();
+  check("scrolling past a header row offers to freeze row 1", byId("message-freeze").hidden, false);
+  byId("message-freeze").click();
+  await frame();
+  check("clicking Freeze Row 1 freezes it", document.querySelectorAll(".frozen-below").length > 0, true);
+  check("and clears the offer", byId("message-freeze").hidden, true);
+  await command("Freeze rows and columns");
+  await frame();
+  byId("surface").dispatchEvent(
+    new dom.window.WheelEvent("wheel", { deltaY: 100, bubbles: true, cancelable: true })
+  );
+  await frame();
+  check("scrolling past it again does not repeat the offer", byId("message-freeze").hidden, true);
+  document.querySelector("#tabs button.tab").click();
+  await frame();
+
   // Findings marked in their cells' corners, and only while asked for. jsdom lays nothing
   // out, so the grid it draws is the active cell alone: the check stands on the cell itself.
   await goTo("D5");

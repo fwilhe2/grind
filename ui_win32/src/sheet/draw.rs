@@ -326,6 +326,8 @@ mod windows_impl {
         /// geometry's, so a frame whose banner text is `Some` and whose `banner_h` is zero draws
         /// nothing — the two are set together by the window.
         pub banner: Option<&'a str>,
+        /// Optional action button beside the notice bar's close button.
+        pub banner_action: Option<&'a str>,
         /// The assist band's runs, empty when there is nothing to assist with — and paired with
         /// `geom.hint_h` exactly as the notice bar is with `banner_h`.
         pub hint: &'a [Piece],
@@ -1251,12 +1253,46 @@ mod windows_impl {
                 theme.banner_edge,
             );
             let close = crate::sheet::geom::dismiss_in(card).edges();
+            let text_right = if let Some(action) = frame.banner_action {
+                let button = crate::sheet::geom::banner_action_in(card, g.dpi);
+                let (al, at, ar, ab) = button.edges();
+                if ar > al {
+                    gdi::round_rect(
+                        dc,
+                        RECT {
+                            left: al,
+                            top: at,
+                            right: ar,
+                            bottom: ab,
+                        },
+                        radius,
+                        theme.background,
+                        theme.divider,
+                    );
+                    draw_text(
+                        dc,
+                        action,
+                        al,
+                        at,
+                        ar,
+                        ab,
+                        Align::Center,
+                        theme.banner_text,
+                        0.0,
+                    );
+                    al
+                } else {
+                    close.0
+                }
+            } else {
+                close.0
+            };
             draw_text(
                 dc,
                 notice,
                 left + stripe,
                 top,
-                close.0,
+                text_right,
                 bottom,
                 Align::Left,
                 theme.banner_text,

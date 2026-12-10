@@ -857,6 +857,27 @@ impl Sheet {
         out
     }
 
+    /// Typed text in one column, for `AutoInput`'s lookup without walking unrelated columns.
+    pub(crate) fn text_cells_in_column(&self, col: u32) -> Vec<(Pos, String)> {
+        let Some(column) = self.cols.get(col as usize) else {
+            return Vec::new();
+        };
+        column
+            .occupied()
+            .flatten()
+            .filter_map(|row| {
+                let pos = Pos::new(row, col);
+                if self.formulas.contains_key(&pos) {
+                    return None;
+                }
+                match column.get(row) {
+                    CellValue::Text(text) => Some((pos, text)),
+                    _ => None,
+                }
+            })
+            .collect()
+    }
+
     /// Every row holding anything ([`Sheet::used_rows`]'s rule) as sorted, disjoint ranges. The
     /// writer asks this rather than every cell: a sheet with cells at `A1` and `XFD1048576` has a
     /// used rectangle of seventeen billion cells. One step per value block and per side-table

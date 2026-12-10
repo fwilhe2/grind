@@ -1924,3 +1924,49 @@ fn a_spreadsheet_sets_its_properties_as_one_undo_step() {
     assert!(app.undo());
     assert_eq!(app.meta(), grind_core::odf::Meta::default());
 }
+
+#[test]
+fn first_row_is_header_recognises_headings_and_skips_titles_and_lists() {
+    let app = App::new();
+    assert!(!app.first_row_is_header(0), "empty sheet");
+
+    // Text over numbers: row 1 reads as headings and is offered until frozen.
+    app.set_cell(0, p(0, 0), "Item").unwrap();
+    app.set_cell(0, p(0, 1), "Amount").unwrap();
+    app.set_cell(0, p(1, 0), "Rent").unwrap();
+    app.set_cell(0, p(1, 1), 1200.0).unwrap();
+    assert!(app.first_row_is_header(0));
+    assert!(grind_sheet::verbs::should_offer_freeze_header(&app, 0));
+
+    // Freezing column A alone keeps offering row 1, and accepting keeps column A frozen.
+    app.set_frozen(0, 0, 1).unwrap();
+    assert!(grind_sheet::verbs::should_offer_freeze_header(&app, 0));
+    grind_sheet::verbs::freeze_first_row(&app, 0).unwrap();
+    assert_eq!(app.frozen(0).unwrap(), (1, 1));
+    assert!(!grind_sheet::verbs::should_offer_freeze_header(&app, 0));
+
+    // A lone title in A1 over a wider row of headings in row 2 is not a heading row.
+    let titled = App::new();
+    titled.set_cell(0, p(0, 0), "Budget 2026").unwrap();
+    titled.set_cell(0, p(1, 0), "Item").unwrap();
+    titled.set_cell(0, p(1, 1), "Amount").unwrap();
+    titled.set_cell(0, p(2, 0), "Rent").unwrap();
+    titled.set_cell(0, p(2, 1), 1200.0).unwrap();
+    assert!(!titled.first_row_is_header(0));
+
+    // A title separated by a blank row from the table is not a heading row either.
+    let gapped = App::new();
+    gapped.set_cell(0, p(0, 0), "Title").unwrap();
+    gapped.set_cell(0, p(0, 1), "2026").unwrap();
+    gapped.set_cell(0, p(2, 0), "Item").unwrap();
+    gapped.set_cell(0, p(2, 1), "Amount").unwrap();
+    gapped.set_cell(0, p(3, 0), "Rent").unwrap();
+    gapped.set_cell(0, p(3, 1), 1200.0).unwrap();
+    assert!(!gapped.first_row_is_header(0));
+
+    // A plain list of names has no heading row.
+    let names = App::new();
+    names.set_cell(0, p(0, 0), "Alice").unwrap();
+    names.set_cell(0, p(1, 0), "Bob").unwrap();
+    assert!(!names.first_row_is_header(0));
+}

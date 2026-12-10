@@ -86,6 +86,8 @@ pub struct Edit {
     _delegate: Retained<EditorDelegate>,
     mode: Mode,
     assist: Assist,
+    /// Matching text in the active column while ordinary text is being entered.
+    text_completion: Option<String>,
     /// One line under the field: the offers for the word being typed, or the signature of the
     /// call the caret is in — `formula::assist::band`'s runs, hidden when there is nothing to say.
     hint: Retained<NSTextField>,
@@ -235,6 +237,7 @@ impl Pane {
             _delegate: delegate,
             mode: seed.mode(),
             assist: Assist::default(),
+            text_completion: None,
             hint,
             pending: None,
             applying: false,
@@ -294,6 +297,7 @@ impl Pane {
             _delegate: delegate,
             mode,
             assist: Assist::default(),
+            text_completion: None,
             hint,
             pending: None,
             applying: false,
@@ -326,16 +330,35 @@ impl Pane {
             "noop:" if f4(text_view) => state::CYCLE,
             _ => selector,
         };
-        let Some((mode, offering, pending, field)) = self.edit.borrow().as_ref().map(|edit| {
-            (
-                edit.mode,
-                edit.assist.is_offering(),
-                edit.pending.is_some(),
-                edit.field.clone(),
-            )
-        }) else {
+        let Some((mode, offering, text_completion, pending, field)) =
+            self.edit.borrow().as_ref().map(|edit| {
+                (
+                    edit.mode,
+                    edit.assist.is_offering(),
+                    edit.text_completion.clone(),
+                    edit.pending.is_some(),
+                    edit.field.clone(),
+                )
+            })
+        else {
             return false;
         };
+        if selector == "insertTab:"
+            && let Some(completion) = text_completion
+        {
+            if let Some(editor) = field.currentEditor() {
+                let text = field.stringValue().to_string();
+                let range = NSRange::new(0, utf16::units_before(&text, text.len()));
+                editor.replaceCharactersInRange_withString(range, &NSString::from_str(&completion));
+                editor.setSelectedRange(NSRange::new(
+                    utf16::units_before(&completion, completion.len()),
+                    0,
+                ));
+            }
+            self.refresh_assist();
+            self.edit_changed();
+            return true;
+        }
         // A list of offers claims Tab, the arrows and Esc before the edit machine sees them.
         if let Some(reply) = assist::on_selector(offering, selector) {
             self.assist_reply(reply);
@@ -683,6 +706,12 @@ impl Pane {
         });
         let names: Vec<String> = self.app.names().into_iter().map(|(name, _)| name).collect();
         if let Some(edit) = self.edit.borrow_mut().as_mut() {
+            edit.text_completion = if !text.starts_with('=') && caret == text.len() {
+                self.app
+                    .text_completion(self.sheet.get(), self.selection.get().active, &text)
+            } else {
+                None
+            };
             edit.assist.refresh(&text, caret, &names);
         }
         self.show_hint();
@@ -692,7 +721,21 @@ impl Pane {
     fn show_hint(&self) {
         let edit = self.edit.borrow();
         let Some(edit) = edit.as_ref() else { return };
-        let pieces = assist::band(&edit.assist, self.friendly.get());
+        let pieces = edit.text_completion.as_ref().map_or_else(
+            || assist::band(&edit.assist, self.friendly.get()),
+            |completion| {
+                vec![
+                    Piece {
+                        text: completion.clone(),
+                        ink: Ink::Strong,
+                    },
+                    Piece {
+                        text: "   Tab accepts".to_owned(),
+                        ink: Ink::Muted,
+                    },
+                ]
+            },
+        );
         if pieces.is_empty() {
             edit.hint.setHidden(true);
             return;
@@ -812,6 +855,10 @@ impl Pane {
             Some(Action::Undo) => {
                 self.say(None);
                 self.step_back(true);
+            }
+            Some(Action::FreezeHeader) => {
+                self.say(None);
+                let _ = grind_sheet::verbs::freeze_first_row(&self.app, self.sheet.get());
             }
             None => {}
         }
