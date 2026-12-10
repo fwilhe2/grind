@@ -887,12 +887,10 @@ impl Ui {
             self.freeze_offering.set(true);
         }
         self.dom.message_undo.set_hidden(!undo_showing);
-        self.dom
-            .message_freeze
-            .set_hidden(
-                !self.freeze_offering.get()
-                    || !grind_sheet::verbs::should_offer_freeze_header(&self.app, sheet),
-            );
+        self.dom.message_freeze.set_hidden(
+            !self.freeze_offering.get()
+                || !grind_sheet::verbs::should_offer_freeze_header(&self.app, sheet),
+        );
         self.dom
             .message
             .set_text_content(Some(&self.message.borrow()));
