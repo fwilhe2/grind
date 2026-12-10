@@ -4,7 +4,7 @@
 
 # Puts the released `grind` and `grind-tui` on the PATH of a workflow job (doc/github-action.md).
 name: Set up grind
-description: Install the grind command line, the ODF office suite's CLI, from its GitHub releases
+description: Install Grind's office suite command line from its GitHub releases
 author: Florian Wilhelm
 branding:
   icon: file-text

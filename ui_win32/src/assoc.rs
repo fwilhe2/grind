@@ -102,7 +102,7 @@ pub const TYPES: &[FileType] = &[
 pub const APPLICATION: &str = "Grind";
 
 /// What Default apps says under the name.
-pub const DESCRIPTION: &str = "An ODF-native office suite. Opens OpenDocument spreadsheets and \
+pub const DESCRIPTION: &str = "Your work, made simple. Opens OpenDocument spreadsheets and \
 text documents, and Excel workbooks, Word documents and CSV files by importing them into a new \
 ODF document — never writing one back.";
 

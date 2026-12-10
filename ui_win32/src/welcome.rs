@@ -72,7 +72,7 @@ impl Choice {
 /// The suite's name and what it is, over the cards. Not a version string: that is About's job,
 /// and a welcome screen that leads with a build stamp is a welcome screen written by a compiler.
 pub const TITLE: &str = "Grind";
-pub const SUBTITLE: &str = "An ODF-native office suite";
+pub const SUBTITLE: &str = "Your work, made simple.";
 
 /// The line under the cards. Both halves of it are true of this shell and of nothing else here:
 /// a document can be dropped on the window in no shell at all, so it is *not* offered.

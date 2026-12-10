@@ -5,7 +5,7 @@
 [package]
 name = "grind-mac"
 version.workspace = true
-description = "An ODF-native office suite — the macOS shell"
+description = "Your work, made simple — the macOS shell"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

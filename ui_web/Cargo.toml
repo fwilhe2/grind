@@ -5,7 +5,7 @@
 [package]
 name = "grind-web"
 version.workspace = true
-description = "An ODF-native office suite — the browser shell"
+description = "Your work, made simple — the browser shell"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

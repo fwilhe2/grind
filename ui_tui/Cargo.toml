@@ -5,7 +5,7 @@
 [package]
 name = "grind-tui"
 version.workspace = true
-description = "An ODF-native spreadsheet and word processor for the terminal"
+description = "A simple spreadsheet and word processor for the terminal"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

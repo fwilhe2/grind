@@ -66,7 +66,7 @@ impl Choice {
 }
 
 pub const TITLE: &str = "Grind";
-pub const SUBTITLE: &str = "An ODF-native office suite";
+pub const SUBTITLE: &str = "Your work, made simple.";
 
 /// The window's size, in points.
 pub const WIDTH: f64 = 520.0;

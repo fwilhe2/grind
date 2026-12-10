@@ -51,7 +51,7 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "CompanyName",      "Florian Wilhelm"
-            VALUE "FileDescription",  "Grind - an ODF-native office suite"
+            VALUE "FileDescription",  "Grind - Your work, made simple."
             VALUE "FileVersion",      "@NUMBER@"
             VALUE "InternalName",     "grind-win32"
             VALUE "LegalCopyright",   "Copyright (C) 2026 Florian Wilhelm"

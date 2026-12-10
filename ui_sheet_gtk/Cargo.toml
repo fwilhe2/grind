@@ -5,7 +5,7 @@
 [package]
 name = "grind-sheet-gtk"
 version.workspace = true
-description = "An ODF-native spreadsheet for GNOME"
+description = "A simple spreadsheet for GNOME"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

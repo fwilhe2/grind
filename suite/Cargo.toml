@@ -12,7 +12,7 @@
 [package]
 name = "grind"
 version.workspace = true
-description = "An ODF-native office suite — the spreadsheet, the word processor, the terminal shell and the CLI"
+description = "Your work, made simple — the spreadsheet, word processor, terminal shell and CLI"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

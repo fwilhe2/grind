@@ -9,7 +9,7 @@ SPDX-License-Identifier: CC0-1.0
 <component type="desktop-application">
   <id>io.github.fwilhe2.Sheet</id>
   <name>Sheet</name>
-  <summary>An ODF-native spreadsheet</summary>
+  <summary>A simple spreadsheet</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-or-later</project_license>
   <developer id="io.github.fwilhe2">

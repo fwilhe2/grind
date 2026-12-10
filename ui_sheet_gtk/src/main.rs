@@ -2678,7 +2678,7 @@ impl Ui {
             .version(env!("CARGO_PKG_VERSION"))
             .website("https://github.com/fwilhe2/grind")
             .license_type(gtk::License::Agpl30)
-            .comments("An ODF-native spreadsheet.")
+            .comments("A simple spreadsheet.")
             .debug_info(grind_sheet::build_info::describe(
                 "grind-sheet-gtk",
                 env!("CARGO_PKG_VERSION"),

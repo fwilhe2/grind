@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Sheet
-Comment=An ODF-native spreadsheet
+Comment=A simple spreadsheet
 Exec=grind-sheet-gtk %f
 Icon=io.github.fwilhe2.Sheet
 Terminal=false

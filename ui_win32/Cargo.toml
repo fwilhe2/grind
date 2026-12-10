@@ -5,7 +5,7 @@
 [package]
 name = "grind-win32"
 version.workspace = true
-description = "An ODF-native office suite — the Windows shell"
+description = "Your work, made simple — the Windows shell"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true

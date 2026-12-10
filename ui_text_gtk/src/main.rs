@@ -1866,7 +1866,7 @@ impl Ui {
             .version(env!("CARGO_PKG_VERSION"))
             .website("https://github.com/fwilhe2/grind")
             .license_type(gtk::License::Agpl30)
-            .comments("An ODF-native word processor.")
+            .comments("A simple word processor.")
             .debug_info(grind_core::build_info::describe(
                 "grind-text-gtk",
                 env!("CARGO_PKG_VERSION"),

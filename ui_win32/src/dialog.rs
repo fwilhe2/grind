@@ -2372,7 +2372,7 @@ pub fn error(owner: HWND, text: &str) {
 /// client.
 pub fn about(owner: HWND) {
     let text = format!(
-        "An ODF-native office suite.\n\n{}\n\nhttps://github.com/fwilhe2/grind\n\n\
+        "Your work, made simple.\n\n{}\n\nhttps://github.com/fwilhe2/grind\n\n\
          Free software under the GNU Affero General Public License, version 3 or later. \
          Help ▸ Third-Party Licences lists the components it is built from.",
         grind_core::build_info::describe("grind-win32", env!("CARGO_PKG_VERSION"))

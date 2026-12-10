@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Text
-Comment=An ODF-native word processor
+Comment=A simple word processor
 Exec=grind-text-gtk %f
 Icon=io.github.fwilhe2.Text
 Terminal=false
