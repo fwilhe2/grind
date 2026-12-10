@@ -2640,6 +2640,7 @@ mod imp {
             }
             let text = self.buffer.text();
             if !text.starts_with('=')
+                && self.caret() == text.len()
                 && let Some(suggestion) = self.app.borrow().as_ref().and_then(|app| {
                     app.text_completion(self.sheet.get(), self.selection.get().active, &text)
                 })
