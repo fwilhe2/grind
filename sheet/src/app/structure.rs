@@ -288,11 +288,10 @@ impl App {
         let state = self.state.read().unwrap();
         let s = state.doc.sheet(sheet)?;
         let prefix = prefix.to_lowercase();
-        s.text_cells()
+        s.text_cells_in_column(pos.col)
             .into_iter()
             .filter(|(at, value)| {
-                at.col == pos.col
-                    && at.row != pos.row
+                at.row != pos.row
                     && value.to_lowercase().starts_with(&prefix)
                     && value.chars().count() > prefix.chars().count()
             })
