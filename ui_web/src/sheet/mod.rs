@@ -874,23 +874,25 @@ impl Ui {
         {
             self.message.borrow_mut().clone_from(&new.said);
             self.offered.borrow_mut().clone_from(&offer);
-            self.freeze_offering.set(false);
         }
         let undo_showing = offer.is_some() && *self.offered.borrow() == offer;
-        if !undo_showing
-            && self.scrolled().row > 0
-            && self.message.borrow().is_empty()
+        if self.scrolled().row > 0
             && grind_sheet::verbs::should_offer_freeze_header(&self.app, sheet)
             && let Ok(name) = self.app.sheet_name(sheet)
             && self.freeze_offered.borrow_mut().insert(name)
         {
-            grind_sheet::verbs::FREEZE_HEADER_OFFER.clone_into(&mut self.message.borrow_mut());
+            if !undo_showing {
+                grind_sheet::verbs::FREEZE_HEADER_OFFER.clone_into(&mut self.message.borrow_mut());
+            }
             self.freeze_offering.set(true);
         }
         self.dom.message_undo.set_hidden(!undo_showing);
         self.dom
             .message_freeze
-            .set_hidden(!self.freeze_offering.get() || undo_showing);
+            .set_hidden(
+                !self.freeze_offering.get()
+                    || !grind_sheet::verbs::should_offer_freeze_header(&self.app, sheet),
+            );
         self.dom
             .message
             .set_text_content(Some(&self.message.borrow()));
@@ -2157,7 +2159,10 @@ impl Ui {
     /// Freeze row 1 of the active sheet while keeping any frozen columns.
     fn freeze_first_row(&self) {
         match grind_sheet::verbs::freeze_first_row(&self.app, self.sheet.get()) {
-            Ok(()) => self.set_message(String::new()),
+            Ok(()) => {
+                self.freeze_offering.set(false);
+                self.set_message(String::new());
+            }
             Err(error) => self.set_message(error.to_string()),
         }
     }
@@ -3683,7 +3688,6 @@ impl Ui {
     pub fn set_message(&self, message: String) {
         *self.message.borrow_mut() = message;
         *self.offered.borrow_mut() = None;
-        self.freeze_offering.set(false);
         self.request_repaint();
     }
 }
