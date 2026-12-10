@@ -187,6 +187,8 @@ pub struct Ui {
     /// The formula assist band's own state — autocomplete offers or a signature hint,
     /// recomputed from the formula bar's text and caret on every change (`assist.rs`).
     assist: RefCell<assist::Assist>,
+    /// Matching text in the active column while ordinary text is being entered.
+    text_completion: RefCell<Option<String>>,
     /// Which of `doc/view-modes.md`'s overlays this pane draws. Presentation state, like
     /// everything else here: a view mode is a reading of the document and never a change to
     /// it, so turning one off puts the page back exactly.
@@ -254,6 +256,7 @@ impl Ui {
             gesture: Cell::new(None),
             sizing: Cell::new(None),
             assist: RefCell::new(assist::Assist::default()),
+            text_completion: RefCell::new(None),
             overlays: Cell::new(grind_sheet::view::Overlays::NONE),
             formulas: Cell::new(false),
             friendly: Cell::new(true),
@@ -1034,6 +1037,21 @@ impl Ui {
             return;
         }
         let key = event.key();
+        if self.editing.get()
+            && key == "Tab"
+            && !(event.ctrl_key() || event.meta_key() || event.alt_key() || event.shift_key())
+            && let Some(completion) = self.text_completion.borrow_mut().take()
+        {
+            event.prevent_default();
+            self.dom.formula.set_value(&completion);
+            let end = utf16::units_before(&completion, completion.len()) as u32;
+            let _ = self.dom.formula.set_selection_range(end, end);
+            self.request_repaint();
+            if let Err(error) = self.refresh_assist() {
+                web_sys::console::error_1(&error);
+            }
+            return;
+        }
         // The assist band gets first refusal on Tab, the arrows and Escape while it offers;
         // everything else stays with the `<input>`.
         let offering = self.editing.get() && self.assist.borrow().is_offering();
@@ -3281,6 +3299,7 @@ impl Ui {
     fn refresh_assist(&self) -> Result<(), JsValue> {
         if !self.editing.get() {
             self.assist.borrow_mut().clear();
+            self.text_completion.borrow_mut().take();
             return self.render_assist();
         }
         let text = self.dom.formula.value();
@@ -3289,6 +3308,12 @@ impl Ui {
         // place off.
         let units = self.dom.formula.selection_start()?.unwrap_or(0) as usize;
         let caret = utf16::byte_of(&text, units);
+        *self.text_completion.borrow_mut() = if !text.starts_with('=') && caret == text.len() {
+            self.app
+                .text_completion(self.sheet.get(), self.selection.get().active, &text)
+        } else {
+            None
+        };
         let names: Vec<String> = self.app.names().into_iter().map(|(name, _)| name).collect();
         self.assist.borrow_mut().refresh(&text, caret, &names);
         self.render_assist()
@@ -3297,6 +3322,17 @@ impl Ui {
     /// Draw the band `assist::band` describes, one `<span>` per run — or hide it, when there
     /// is nothing to say.
     fn render_assist(&self) -> Result<(), JsValue> {
+        if let Some(completion) = self.text_completion.borrow().as_ref() {
+            self.dom.assist.set_text_content(None);
+            self.dom.assist.set_hidden(false);
+            for (class, text) in [("strong", completion.as_str()), ("muted", "   Tab accepts")] {
+                let span = self.dom.document.create_element("span")?;
+                span.set_class_name(class);
+                span.set_text_content(Some(text));
+                self.dom.assist.append_child(&span)?;
+            }
+            return Ok(());
+        }
         let pieces = assist::band(&self.assist.borrow());
         self.dom.assist.set_text_content(None);
         self.dom.assist.set_hidden(pieces.is_empty());
