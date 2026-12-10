@@ -90,6 +90,19 @@ impl Appearance {
             },
         }
     }
+
+    /// The document's fill as it appears in this window. The style remains untouched.
+    fn for_theme(mut self, theme: Theme) -> Self {
+        self.background = self.background.map(|fill| {
+            grind_core::color::display_fill(
+                fill.into(),
+                theme.background.into(),
+                theme.mode == crate::theme::Mode::Dark,
+            )
+            .into()
+        });
+        self
+    }
 }
 
 /// One cell's text as a single line. A cell's text can hold a line break (`text:line-break`, kept
@@ -462,7 +475,8 @@ mod windows_impl {
                         }
                         let empty = grind_sheet::model::CellValue::Empty;
                         let value = frame.viewport.get(row, col).unwrap_or(&empty);
-                        let look = Appearance::of(value, frame.viewport.style(row, col));
+                        let look =
+                            Appearance::of(value, frame.viewport.style(row, col)).for_theme(theme);
                         let (left, top, right, bottom) = rect.edges();
                         let selected = frame.selection.contains(row, col);
                         let active =
@@ -724,7 +738,7 @@ mod windows_impl {
                         continue;
                     }
                     let (left, top, right, bottom) = area.edges();
-                    let look = Appearance::of(&m.value, m.style.as_ref());
+                    let look = Appearance::of(&m.value, m.style.as_ref()).for_theme(theme);
                     let (row, col) = (m.anchor.row, m.anchor.col);
                     let selected = frame.selection.contains(row, col);
                     let active = frame.selection.active == m.anchor;

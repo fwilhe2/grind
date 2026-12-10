@@ -236,7 +236,12 @@ pub fn reference_attributes(text: &str, dark: bool) -> gtk::pango::AttrList {
 ///   it is.
 pub fn ink(color: Option<&str>, fill: Option<&str>, palette: &Palette) -> gdk::RGBA {
     let own = color.and_then(self::color);
-    let fill = fill.and_then(self::color);
+    let fill = fill
+        .and_then(self::color)
+        .map(|fill| {
+            grind_core::color::display_fill(rgb8(fill), rgb8(palette.background), is_dark(palette))
+        })
+        .map(rgba);
     match (own, fill) {
         // The page's own ink and a document's own colour are handed back as they were, rather
         // than through three bytes and back — a theme's ink need not be 8-bit.
@@ -319,6 +324,16 @@ pub fn color(value: &str) -> Option<gdk::RGBA> {
     }
 }
 
+/// A document fill as it appears in this theme. The style itself stays as written.
+pub(crate) fn display_color(value: &str, palette: &Palette) -> Option<gdk::RGBA> {
+    let fill = color(value)?;
+    Some(rgba(grind_core::color::display_fill(
+        rgb8(fill),
+        rgb8(palette.background),
+        is_dark(palette),
+    )))
+}
+
 pub fn with_alpha(color: gdk::RGBA, alpha: f32) -> gdk::RGBA {
     gdk::RGBA::new(color.red(), color.green(), color.blue(), alpha)
 }
@@ -375,9 +390,8 @@ mod tests {
         }
     }
 
-    /// Every palette colour a document can give its text reads on a dark sheet, a fill it chose
-    /// gets automatic ink that reads on it, and in a light theme the document's colours are drawn
-    /// as they are.
+    /// Every palette colour a document can give its text reads on a dark sheet, automatic ink
+    /// reads on the fill as the theme draws it, and a light theme leaves document colours alone.
     #[test]
     fn a_documents_ink_reads_on_whatever_it_is_drawn_on() {
         use grind_core::color::{TEXT, contrast};
@@ -396,16 +410,18 @@ mod tests {
             // Automatic ink on the document's own fill, in either theme.
             for palette in [&dark, &light] {
                 let on_fill = ink(None, Some(hex), palette);
-                let fill = rgb8(color(hex).unwrap());
+                let fill = grind_core::color::display_fill(
+                    rgb8(color(hex).unwrap()),
+                    rgb8(palette.background),
+                    is_dark(palette),
+                );
                 assert!(
-                    contrast(rgb8(on_fill), fill) >= TEXT
-                        || contrast(rgb8(on_fill), fill)
-                            >= contrast((0, 0, 0), fill).max(contrast((255, 255, 255), fill)),
+                    contrast(rgb8(on_fill), fill) >= TEXT,
                     "automatic ink on {name} does not read"
                 );
             }
         }
-        // The silver heading row that started it: white theme ink gives way to black.
+        // The silver heading row is toned down but keeps the black ink that reads on it.
         assert_eq!(ink(None, Some("#dddddd"), &dark), gdk::RGBA::BLACK);
     }
 

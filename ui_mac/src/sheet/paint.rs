@@ -273,6 +273,7 @@ pub fn cells(
             .as_ref()
             .and_then(|style| style.background.as_deref())
             .and_then(color::parse)
+            .map(|fill| color::display_fill(fill, palette.page, palette.dark))
     };
 
     // Grounds the document chose. `transparent` is a real value and means no fill.
@@ -396,7 +397,8 @@ pub fn cells(
             let style = viewport.style(row, col);
             let fill = style
                 .and_then(|style| style.background.as_deref())
-                .and_then(color::parse);
+                .and_then(color::parse)
+                .map(|fill| color::display_fill(fill, palette.page, palette.dark));
             let ink = color::document_ink(
                 style
                     .and_then(|style| style.color.as_deref())

@@ -279,6 +279,8 @@ To raise every price by five per cent, copy a cell holding `1.05`, select the pr
 
 The format bar acts on the selected cells. From left to right it has the brush; bold, italic, underline and strikethrough; left, centre and right alignment; less and more indent; text wrapping; borders; text colour and fill colour; the number format; and **Clear**, which removes the formatting. To give cells the look of others, select the others, click the brush at the very left, then select the cells that should look the same. The cell menu has the same as **Copy Formatting** and **Paste Formatting**; the value in each cell stays as it is.
 
+In a dark theme, light cell fills are toned down on screen so the sheet is easier to read; the saved colour stays as you chose it.
+
 On Windows the command bar holds the formatting, and on a Mac the inspector does; section 2.9 shows where each is, and the pane that says what is selected.
 
 The number format decides how a number is shown. Choose from the list:

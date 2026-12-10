@@ -25,6 +25,8 @@ pub(crate) const DARK: (Rgb, Rgb) = ((18, 18, 18), (255, 255, 255));
 /// The CSS `color` a run or a cell is drawn in, or `None` for the page's own.
 pub fn color(own: Option<&str>, fill: Option<&str>, dark: bool) -> Option<String> {
     let (ground, ink) = if dark { DARK } else { LIGHT };
+    let fill = fill.map(|value| fill_color(value, dark));
+    let fill = fill.as_deref();
     match (own, own.and_then(parse), fill.and_then(parse)) {
         // A colour this shell cannot parse is still the document's, and CSS may know it.
         (None, _, None) => None,
@@ -32,6 +34,20 @@ pub fn color(own: Option<&str>, fill: Option<&str>, dark: bool) -> Option<String
         (Some(own), Some(_), None) if !dark => Some(own.to_owned()),
         (_, rgb, fill) => Some(hex(color::document_ink(rgb, fill, ground, ink, dark))),
     }
+}
+
+/// A cell fill's CSS spelling for the current page. Unknown CSS colours pass through unchanged.
+pub(crate) fn fill_color(value: &str, dark: bool) -> String {
+    parse(value).map_or_else(
+        || value.to_owned(),
+        |fill| {
+            if dark {
+                hex(color::display_fill(fill, DARK.0, true))
+            } else {
+                value.to_owned()
+            }
+        },
+    )
 }
 
 /// Whether the page is being painted dark — `prefers-color-scheme`, which is what `Canvas`
