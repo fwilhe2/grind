@@ -2638,17 +2638,20 @@ mod imp {
             if !self.mode.get().is_editing() {
                 return completion.hide();
             }
+            let text = self.buffer.text();
+            if !text.starts_with('=')
+                && let Some(suggestion) = self.app.borrow().as_ref().and_then(|app| {
+                    app.text_completion(self.sheet.get(), self.selection.get().active, &text)
+                })
+            {
+                return completion.update_text(&text, &suggestion, self.editor_rect.get());
+            }
             let names: Vec<String> = self
                 .app
                 .borrow()
                 .as_ref()
                 .map_or_default(|app| app.names().into_iter().map(|(name, _)| name).collect());
-            completion.update(
-                &self.buffer.text(),
-                self.caret(),
-                &names,
-                self.editor_rect.get(),
-            );
+            completion.update(&text, self.caret(), &names, self.editor_rect.get());
         }
 
         /// Fan out a caret move: what can be offered and what the hint says both change.

@@ -116,6 +116,26 @@ impl Completion {
             return self.hide();
         }
 
+        self.show(offers.into_iter().take(MAX_OFFERS).collect(), span, at);
+    }
+
+    /// Show the one matching cell value that completes ordinary text in the active column.
+    pub fn update_text(&self, text: &str, completion: &str, at: Rect) {
+        if completion.eq_ignore_ascii_case(text) {
+            return self.hide();
+        }
+        self.show(
+            vec![Candidate {
+                insert: completion.to_owned(),
+                name: completion.to_owned(),
+                detail: "In this column".to_owned(),
+            }],
+            0..text.len(),
+            at,
+        );
+    }
+
+    fn show(&self, offers: Vec<Candidate>, span: Range<usize>, at: Rect) {
         while let Some(row) = self.list.first_child() {
             self.list.remove(&row);
         }
@@ -135,8 +155,7 @@ impl Completion {
             row.set_margin_end(6);
             self.list.append(&row);
         }
-        self.offers
-            .replace(offers.into_iter().take(MAX_OFFERS).collect());
+        self.offers.replace(offers);
         *self.span.borrow_mut() = span;
         self.choose(0);
         self.popover.set_pointing_to(Some(&gtk::gdk::Rectangle::new(
