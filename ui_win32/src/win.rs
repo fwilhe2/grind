@@ -3216,6 +3216,8 @@ fn accept_text_offer(hwnd: HWND) {
     };
     let wide = gdi::wide(&completion);
     let end = i32::try_from(text.encode_utf16().count()).unwrap_or(i32::MAX);
+    // SAFETY: nothing is borrowed, and the buffer is a NUL-terminated local that outlives the
+    // call. Both messages go to this window's own control and dispatch synchronously.
     unsafe {
         select(edit, 0, end);
         SendMessageW(
