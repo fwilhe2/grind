@@ -1510,8 +1510,8 @@ impl Ui {
         if sheet != self.sheet.get() {
             self.sheet.set(sheet);
             self.scroll.set(Pos::new(0, 0));
-        self.freeze_offered.borrow_mut().clear();
-        self.freeze_offering.set(false);
+            self.freeze_offered.borrow_mut().clear();
+            self.freeze_offering.set(false);
         }
         self.set_selection(Selection::at(pos));
         let _ = self.dom.surface.focus();
@@ -1676,8 +1676,8 @@ impl Ui {
         if wrong.sheet != self.sheet.get() {
             self.sheet.set(wrong.sheet);
             self.scroll.set(Pos::new(0, 0));
-        self.freeze_offered.borrow_mut().clear();
-        self.freeze_offering.set(false);
+            self.freeze_offered.borrow_mut().clear();
+            self.freeze_offering.set(false);
         }
         self.set_selection(Selection::at(wrong.pos));
         let suggestions: Vec<String> = self.app.suggest(&wrong.word).into_iter().take(3).collect();
@@ -1723,8 +1723,8 @@ impl Ui {
                 if sheet != self.sheet.get() {
                     self.sheet.set(sheet);
                     self.scroll.set(Pos::new(0, 0));
-        self.freeze_offered.borrow_mut().clear();
-        self.freeze_offering.set(false);
+                    self.freeze_offered.borrow_mut().clear();
+                    self.freeze_offering.set(false);
                 }
                 self.set_selection(Selection {
                     anchor: end,

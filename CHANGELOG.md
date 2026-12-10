@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- Scroll past a row Grind recognizes as column headings and it offers to keep that row in view;
+  accept once with *Freeze Row 1*. In the terminal, the status line offers `:freeze 1`.
+
 ### Fixes
 
 ## 0.6.1 — 2026-12-09

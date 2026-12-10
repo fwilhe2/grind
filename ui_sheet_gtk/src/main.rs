@@ -1159,7 +1159,8 @@ impl Ui {
                         #[strong(rename_to = ui)]
                         self,
                         move |_| {
-                            if let Err(error) = grind_sheet::verbs::freeze_first_row(&ui.app, sheet) {
+                            if let Err(error) = grind_sheet::verbs::freeze_first_row(&ui.app, sheet)
+                            {
                                 ui.toast(&error.to_string());
                             }
                         }

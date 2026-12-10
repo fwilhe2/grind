@@ -425,11 +425,6 @@ struct Sheet {
     /// different question — so the flag lives here, and it is set by [`Changed`] rather than by
     /// each handler remembering to.
     dirty: bool,
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum BannerAction {
-    FreezeHeader,
-}
-
     /// What the notice bar says, or `None` for a document with nothing to say about itself.
     /// Always set through [`Sheet::say`], which is what keeps it and `geom.banner_h` agreeing.
     banner: Option<String>,
@@ -515,6 +510,11 @@ enum BannerAction {
     /// The misspelt word F7 last stopped on, so the next F7 goes on to the word after it — in
     /// the same cell when it has another — rather than back to the cell's first.
     spell_stop: Option<grind_sheet::Misspelling>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BannerAction {
+    FreezeHeader,
 }
 
 /// What a click on the strip landed on. The two fields there are *drawn* until somebody clicks
@@ -1451,8 +1451,6 @@ fn text_pane(app: grind_text::App, path: Option<PathBuf>, theme: Theme) -> Text 
         // two `--render-to` frames of one document are identical, which is what that flag is for.
         caret_on: true,
         banner: None,
-        banner_action: None,
-        freeze_offered: std::collections::HashSet::new(),
         import_report: None,
         surrogate: None,
         show_names: false,
@@ -10216,9 +10214,6 @@ fn draw_text_frame(dc: HDC, state: &Text, system_caret: bool) {
             status: &status,
             status_picker: state.spelling.chip(false),
             banner: state.banner.as_deref(),
-            banner_action: state
-                .banner_action
-                .map(|_| grind_sheet::verbs::FREEZE_HEADER_BUTTON),
             font_px: scale(theme::text::CAPTION, state.page.dpi).round() as i32,
             body_px: scale(theme::text::BODY, state.page.dpi).round() as i32,
             face: face(),

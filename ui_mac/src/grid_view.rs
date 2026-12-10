@@ -716,11 +716,7 @@ impl Pane {
         if sheet == self.sheet.get() || sheet >= self.app.sheet_count() {
             return;
         }
-        if self
-            .banner
-            .borrow()
-            .as_ref()
-            .and_then(Banner::action)
+        if self.banner.borrow().as_ref().and_then(Banner::action)
             == Some(crate::banner::Action::FreezeHeader)
         {
             self.say(None);

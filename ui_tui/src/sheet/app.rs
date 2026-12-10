@@ -4482,7 +4482,10 @@ mod tests {
         app.on_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
         app.run_command("A25");
         let status = status_line(&mut app, 80, 10);
-        assert!(!status.contains(":freeze 1"), "offered only once: {status:?}");
+        assert!(
+            !status.contains(":freeze 1"),
+            "offered only once: {status:?}"
+        );
         // `:freeze 1` freezes the heading row.
         app.run_command("freeze 1");
         assert_eq!(app.core.frozen(0).unwrap(), (1, 0));
