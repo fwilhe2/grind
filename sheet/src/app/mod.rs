@@ -16,3 +16,4 @@ mod sort;
 pub use sort::Sorted;
 mod spelling;
 mod structure;
+pub use structure::ErrorCause;

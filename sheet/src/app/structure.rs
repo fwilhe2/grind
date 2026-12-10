@@ -7,6 +7,41 @@
 use crate::*;
 
 impl App {
+    /// What in a formula's direct cell references made its error: the first referenced text cell
+    /// whose value the trace shows participating in the failed evaluation.
+    #[must_use]
+    pub fn error_cause(&self, sheet: usize, pos: Pos) -> Option<ErrorCause> {
+        use crate::formula::trace::CameTo;
+
+        let formula = self.input_text(sheet, pos).ok()?;
+        if !self.formula(sheet, pos).ok().flatten().is_some() {
+            return None;
+        }
+        let trace = self
+            .trace(
+                sheet,
+                pos,
+                &formula,
+                &crate::formula::trace::Overlay::default(),
+            )
+            .ok()?;
+        if !matches!(trace.value, crate::formula::value::Value::Error(_)) {
+            return None;
+        }
+        trace.rows().into_iter().find_map(|(_, node)| {
+            let CameTo::Value(crate::formula::value::Value::Text(text)) = &node.came_to else {
+                return None;
+            };
+            let reference = crate::a1::parse_bracketed(formula.get(node.range.clone())?).ok()?;
+            let (cause_sheet, start, end) = crate::a1::resolve_in(self, sheet, &reference).ok()?;
+            (start == end).then(|| ErrorCause {
+                sheet: cause_sheet,
+                pos: start,
+                reason: format!("is text: {text:?}"),
+            })
+        })
+    }
+
     /// Set — or with `None`, remove — a sheet's autofilter (§9.4), one per sheet, replaced rather
     /// than merged. The hidden rows are derived, not stored ([`crate::filter`]), so a value edit
     /// changes them at once.
@@ -301,6 +336,17 @@ impl App {
             })
             .map(|(_, value)| value)
     }
+}
+
+/// A referenced text cell that participated in a formula error.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ErrorCause {
+    /// The sheet holding the cell.
+    pub sheet: usize,
+    /// The referenced cell.
+    pub pos: Pos,
+    /// What its value says about the failed formula, for example `is text: "n/a"`.
+    pub reason: String,
 }
 
 fn sheet_first_row_is_header(s: &Sheet) -> bool {

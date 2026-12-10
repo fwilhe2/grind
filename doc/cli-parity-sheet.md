@@ -57,6 +57,8 @@ stops ratcheting.
   else for one evaluation, read by the typing rule, never stored (`doc/formula-workbench.md` §3.3)
 - `trace` — `grind sheet eval <address> <formula> --trace`: the same evaluation taken apart, one
   sub-expression a line with what it comes to in place (`doc/formula-workbench.md` §3.2)
+- `error_cause` — not exposed separately: `grind sheet eval --trace` already shows the traced
+  cell values; this is the concise status-line reading for a selected cell in a window
 - `set_cell` — not exposed directly: `grind sheet set` goes through `App::enter`, which is the
   typing rule every shell shares and which *replaces* whatever the cell held, formula
   included. `set_cell` is the primitive underneath it, and the one shape that can leave a
