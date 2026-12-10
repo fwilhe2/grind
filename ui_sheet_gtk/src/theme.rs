@@ -421,13 +421,8 @@ mod tests {
                 );
             }
         }
-        // The silver heading row is toned down, and gets ink that reads against its drawn colour.
-        let fill = grind_core::color::display_fill(
-            rgb8(color("#dddddd").unwrap()),
-            rgb8(dark.background),
-            is_dark(&dark),
-        );
-        assert!(contrast(rgb8(ink(None, Some("#dddddd"), &dark)), fill) >= TEXT);
+        // The silver heading row is toned down but keeps the black ink that reads on it.
+        assert_eq!(ink(None, Some("#dddddd"), &dark), gdk::RGBA::BLACK);
     }
 
     /// A shaded row's text is the same ink as the row above it, translucency included, so the

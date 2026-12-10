@@ -112,7 +112,7 @@ pub fn mix(a: Rgb, b: Rgb, t: f64) -> Rgb {
 #[must_use]
 pub fn display_fill(fill: Rgb, page: Rgb, dark: bool) -> Rgb {
     if dark && luminance(fill) > luminance(page) + 0.15 {
-        mix(fill, page, 0.55)
+        mix(fill, page, 0.4)
     } else {
         fill
     }
