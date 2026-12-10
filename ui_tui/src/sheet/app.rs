@@ -3217,7 +3217,7 @@ impl App {
         let (rows, cols) = match (arg, self.core.frozen(self.sheet)) {
             (Some(arg), Ok((_, cols))) => match arg.parse::<u32>() {
                 Ok(rows) => (rows, cols),
-                Err(_) => return self.status = "usage: :freeze [rows]".to_owned(),
+                Err(_) => return "usage: :freeze [rows]".clone_into(&mut self.status),
             },
             (None, Ok((0, 0))) => (self.active.row, self.active.col),
             (None, Ok(_)) => (0, 0),
@@ -3556,7 +3556,7 @@ impl App {
             && let Ok(name) = self.core.sheet_name(self.sheet)
             && self.freeze_offered.insert(name)
         {
-            self.status = grind_sheet::verbs::FREEZE_HEADER_TUI.to_owned();
+            grind_sheet::verbs::FREEZE_HEADER_TUI.clone_into(&mut self.status);
         }
 
         // --- the title bar: which document, and which of its sheets ---

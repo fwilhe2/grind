@@ -857,7 +857,7 @@ impl Sheet {
         out
     }
 
-    /// Typed text in one column, for AutoInput's lookup without walking unrelated columns.
+    /// Typed text in one column, for `AutoInput`'s lookup without walking unrelated columns.
     pub(crate) fn text_cells_in_column(&self, col: u32) -> Vec<(Pos, String)> {
         let Some(column) = self.cols.get(col as usize) else {
             return Vec::new();

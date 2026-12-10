@@ -14,9 +14,7 @@ impl App {
         use crate::formula::trace::CameTo;
 
         let formula = self.input_text(sheet, pos).ok()?;
-        if !self.formula(sheet, pos).ok().flatten().is_some() {
-            return None;
-        }
+        self.formula(sheet, pos).ok().flatten()?;
         let trace = self
             .trace(
                 sheet,
