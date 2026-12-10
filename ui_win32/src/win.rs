@@ -448,6 +448,8 @@ struct Sheet {
     /// `sheet/assist.rs`, recomputed from the editor's text on every keystroke rather than
     /// updated in place.
     assist: assist::Assist,
+    /// Matching text in the active column while ordinary text is being entered.
+    text_completion: Option<String>,
     /// The assist band's runs, as [`assist::band`] renders `assist`. Kept here rather than
     /// computed in the paint because their emptiness decides `geom.hint_h` — a band with height
     /// and nothing in it is a gap, one with runs and no height draws over the headers. Always set
@@ -912,7 +914,27 @@ impl Sheet {
     fn assist(&mut self, text: &str, caret: usize) -> bool {
         let names: Vec<String> = self.app.names().into_iter().map(|(name, _)| name).collect();
         self.assist.refresh(text, caret, &names);
-        let pieces = assist::band(&self.assist, self.friendly);
+        self.text_completion = if !text.starts_with('=') && caret == text.len() {
+            self.app
+                .text_completion(self.sheet, self.selection.active, text)
+        } else {
+            None
+        };
+        let pieces = self.text_completion.as_ref().map_or_else(
+            || assist::band(&self.assist, self.friendly),
+            |completion| {
+                vec![
+                    assist::Piece {
+                        text: completion.clone(),
+                        ink: assist::Ink::Strong,
+                    },
+                    assist::Piece {
+                        text: "   Tab accepts".to_owned(),
+                        ink: assist::Ink::Muted,
+                    },
+                ]
+            },
+        );
         self.hint(pieces)
     }
 
@@ -927,6 +949,7 @@ impl Sheet {
     /// An edit ended, by any door: no offers, no signature, no band.
     fn assist_done(&mut self) {
         self.assist.clear();
+        self.text_completion = None;
         self.hint(Vec::new());
     }
 
@@ -1561,6 +1584,7 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
         import_report: None,
         needle: String::new(),
         assist: assist::Assist::default(),
+        text_completion: None,
         hint: Vec::new(),
         pointing: None,
         formulas: false,
@@ -3143,6 +3167,16 @@ fn child_key(hwnd: HWND, vk: u32, child: HWND) -> bool {
 
 /// A keystroke aimed at the completion list, if one is up. `true` means it was claimed.
 fn assist_key(hwnd: HWND, vk: u32) -> bool {
+    let held = mods();
+    if keymap::key_for(vk) == keymap::Key::Tab
+        && !held.ctrl
+        && !held.shift
+        && !held.alt
+        && with_sheet(hwnd, |state| state.text_completion.is_some()).unwrap_or(false)
+    {
+        accept_text_offer(hwnd);
+        return true;
+    }
     let offering = with_sheet(hwnd, |state| state.assist.is_offering()).unwrap_or(false);
     let Some(reply) = assist::on_key(offering, keymap::key_for(vk), mods()) else {
         return false;
@@ -3170,6 +3204,28 @@ fn assist_key(hwnd: HWND, vk: u32) -> bool {
         }
     }
     true
+}
+
+/// Replace the typed text with its matching column entry, in one edit-control undo step.
+fn accept_text_offer(hwnd: HWND) {
+    let Some((edit, text)) = editor_text(hwnd) else {
+        return;
+    };
+    let Some(Some(completion)) = with_sheet(hwnd, |state| state.text_completion.take()) else {
+        return;
+    };
+    let wide = gdi::wide(&completion);
+    let end = i32::try_from(text.encode_utf16().count()).unwrap_or(i32::MAX);
+    unsafe {
+        select(edit, 0, end);
+        SendMessageW(
+            edit,
+            EM_REPLACESEL,
+            Some(WPARAM(1)),
+            Some(LPARAM(wide.as_ptr() as isize)),
+        );
+    }
+    editor_changed(hwnd);
 }
 
 /// Put the highlighted offer into the editor in place of the word being typed — `EM_REPLACESEL`,
