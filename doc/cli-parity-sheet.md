@@ -290,6 +290,8 @@ stops ratcheting.
 - `sheet_name` — `grind info`, and any sheet-qualified address
 - `sheet_hidden` — `grind info`, which marks a hidden sheet `hidden`
 - `frozen` — `grind info`, which says how many rows and columns a sheet freezes
+- `first_row_is_header` — not exposed: a UI hint telling windows when scrolling past row 1 can
+  offer to freeze it; `grind sheet freeze` already freezes any row
 - `set_sheet_hidden` — `grind sheet hide-sheet <sheet>`, and `--unhide`
 - `set_frozen` — `grind sheet freeze <cell>`, where `A1` freezes nothing
 - `first_shown_sheet` — `grind info` lists every sheet with its hidden mark, which is the whole

@@ -17,7 +17,7 @@ mod layout;
 mod touch;
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -101,6 +101,8 @@ struct Dom {
     message: HtmlElement,
     /// *Undo* beside a message that says a destructive edit (`App::undo_offer`).
     message_undo: HtmlElement,
+    /// *Freeze Row 1* beside a message offering to keep a heading row in view.
+    message_freeze: HtmlElement,
     summary: HtmlElement,
     /// `grind_sheet::locale::badge` — which sign is this document's decimal one.
     numbers: HtmlElement,
@@ -129,6 +131,7 @@ impl Dom {
             chart_menu: element(document, "chart-menu")?,
             message: element(document, "message")?,
             message_undo: element(document, "message-undo")?,
+            message_freeze: element(document, "message-freeze")?,
             summary: element(document, "summary")?,
             numbers: element(document, "numbers")?,
             filter_menu: element(document, "filter-menu")?,
@@ -200,6 +203,10 @@ pub struct Ui {
     message: RefCell<String>,
     /// The last `App::undo_offer` the message said.
     offered: RefCell<Option<grind_sheet::UndoOffer>>,
+    /// Sheets already offered a header freeze in this document, so each is offered once.
+    freeze_offered: RefCell<HashSet<String>>,
+    /// Whether `#message` is currently showing a header-freeze offer with its button.
+    freeze_offering: Cell<bool>,
     /// The word the last cell picked from the palette was found by — what F3 and Shift+F3 step
     /// through and *Replace in every cell…* offers.
     needle: RefCell<String>,
@@ -253,6 +260,8 @@ impl Ui {
             zoom: Cell::new(1.0),
             message: RefCell::new(String::new()),
             offered: RefCell::new(None),
+            freeze_offered: RefCell::new(HashSet::new()),
+            freeze_offering: Cell::new(false),
             needle: RefCell::new(String::new()),
             filter_field: Cell::new(None),
             filter_checks: RefCell::new(Vec::new()),
@@ -277,6 +286,8 @@ impl Ui {
             .map_err(|e| e.to_string())?;
         self.sheet.set(self.app.first_shown_sheet());
         self.scroll.set(Pos::new(0, 0));
+        self.freeze_offered.borrow_mut().clear();
+        self.freeze_offering.set(false);
         self.selection.set(Selection::default());
         self.editing.set(false);
         self.assist.borrow_mut().clear();
@@ -860,10 +871,23 @@ impl Ui {
         {
             self.message.borrow_mut().clone_from(&new.said);
             self.offered.borrow_mut().clone_from(&offer);
+            self.freeze_offering.set(false);
         }
+        let undo_showing = offer.is_some() && *self.offered.borrow() == offer;
+        if !undo_showing
+            && self.scrolled().row > 0
+            && self.message.borrow().is_empty()
+            && grind_sheet::verbs::should_offer_freeze_header(&self.app, sheet)
+            && let Ok(name) = self.app.sheet_name(sheet)
+            && self.freeze_offered.borrow_mut().insert(name)
+        {
+            grind_sheet::verbs::FREEZE_HEADER_OFFER.clone_into(&mut self.message.borrow_mut());
+            self.freeze_offering.set(true);
+        }
+        self.dom.message_undo.set_hidden(!undo_showing);
         self.dom
-            .message_undo
-            .set_hidden(offer.is_none() || *self.offered.borrow() != offer);
+            .message_freeze
+            .set_hidden(!self.freeze_offering.get() || undo_showing);
         self.dom
             .message
             .set_text_content(Some(&self.message.borrow()));
@@ -1319,6 +1343,7 @@ impl Ui {
             "sheet.hide" => self.hide_sheet(),
             "sheet.show" => self.show_sheet(),
             "sheet.freeze" => self.toggle_freeze(),
+            "sheet.freeze-row" => self.freeze_first_row(),
 
             id => match (
                 id.strip_prefix("goto:"),
@@ -1485,6 +1510,8 @@ impl Ui {
         if sheet != self.sheet.get() {
             self.sheet.set(sheet);
             self.scroll.set(Pos::new(0, 0));
+        self.freeze_offered.borrow_mut().clear();
+        self.freeze_offering.set(false);
         }
         self.set_selection(Selection::at(pos));
         let _ = self.dom.surface.focus();
@@ -1649,6 +1676,8 @@ impl Ui {
         if wrong.sheet != self.sheet.get() {
             self.sheet.set(wrong.sheet);
             self.scroll.set(Pos::new(0, 0));
+        self.freeze_offered.borrow_mut().clear();
+        self.freeze_offering.set(false);
         }
         self.set_selection(Selection::at(wrong.pos));
         let suggestions: Vec<String> = self.app.suggest(&wrong.word).into_iter().take(3).collect();
@@ -1694,6 +1723,8 @@ impl Ui {
                 if sheet != self.sheet.get() {
                     self.sheet.set(sheet);
                     self.scroll.set(Pos::new(0, 0));
+        self.freeze_offered.borrow_mut().clear();
+        self.freeze_offering.set(false);
                 }
                 self.set_selection(Selection {
                     anchor: end,
@@ -2102,6 +2133,14 @@ impl Ui {
         };
         if let Err(error) = self.app.set_frozen(sheet, rows, cols) {
             self.set_message(error.to_string());
+        }
+    }
+
+    /// Freeze row 1 of the active sheet while keeping any frozen columns.
+    fn freeze_first_row(&self) {
+        match grind_sheet::verbs::freeze_first_row(&self.app, self.sheet.get()) {
+            Ok(()) => self.set_message(String::new()),
+            Err(error) => self.set_message(error.to_string()),
         }
     }
 
@@ -3556,6 +3595,8 @@ impl Ui {
         }
         self.sheet.set(sheet);
         self.scroll.set(Pos::new(0, 0));
+        self.freeze_offered.borrow_mut().clear();
+        self.freeze_offering.set(false);
         self.chart_selected.set(None);
         self.close_chart_menu();
         self.set_selection(Selection::default());
@@ -3606,6 +3647,7 @@ impl Ui {
     pub fn set_message(&self, message: String) {
         *self.message.borrow_mut() = message;
         *self.offered.borrow_mut() = None;
+        self.freeze_offering.set(false);
         self.request_repaint();
     }
 }

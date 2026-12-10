@@ -251,6 +251,8 @@ struct Ui {
     /// The last `App::undo_offer` toasted, so a refresh toasts each one once, and its toast,
     /// dismissed when the offer no longer stands.
     offered: RefCell<Option<(grind_sheet::UndoOffer, adw::Toast)>>,
+    /// Sheets already offered a header freeze in this document, so each is offered once.
+    freeze_offered: RefCell<std::collections::HashSet<String>>,
     banner: adw::Banner,
     /// The status bar's number spelling — `1.234,5 · de-DE` — refreshed with the document.
     spelling_badge: gtk::Button,
@@ -468,6 +470,7 @@ impl Ui {
             title,
             toasts,
             offered: RefCell::new(None),
+            freeze_offered: RefCell::new(std::collections::HashSet::new()),
             banner,
             spelling_badge,
             spelling_picker,
@@ -1143,6 +1146,27 @@ impl Ui {
             }
             Notice::EditChart(index) => self.chart_dialog(Some(index)),
             Notice::DeleteChart(index) => self.delete_chart(index),
+            Notice::FreezeHeader(sheet) => {
+                if grind_sheet::verbs::should_offer_freeze_header(&self.app, sheet)
+                    && let Ok(name) = self.app.sheet_name(sheet)
+                    && self.freeze_offered.borrow_mut().insert(name)
+                {
+                    let toast = adw::Toast::builder()
+                        .title(grind_sheet::verbs::FREEZE_HEADER_OFFER)
+                        .button_label(grind_sheet::verbs::FREEZE_HEADER_BUTTON)
+                        .build();
+                    toast.connect_button_clicked(glib::clone!(
+                        #[strong(rename_to = ui)]
+                        self,
+                        move |_| {
+                            if let Err(error) = grind_sheet::verbs::freeze_first_row(&ui.app, sheet) {
+                                ui.toast(&error.to_string());
+                            }
+                        }
+                    ));
+                    self.toasts.add_toast(toast);
+                }
+            }
         }
     }
 
@@ -1443,6 +1467,7 @@ impl Ui {
                             *ui.path.borrow_mut() = imported.is_none().then(|| path.clone());
                             *ui.imported.borrow_mut() = None;
                             *ui.import_report.borrow_mut() = None;
+                            ui.freeze_offered.borrow_mut().clear();
                             ui.grid.set_sheet(ui.app.first_shown_sheet());
                             if grind_sheet::fit::on_open() {
                                 ui.grid.show_fit();
@@ -1698,6 +1723,7 @@ impl Ui {
                 if ui.app.open_bytes("untitled.fods", &bytes).is_ok() {
                     *ui.path.borrow_mut() = None;
                     *ui.import_report.borrow_mut() = None;
+                    ui.freeze_offered.borrow_mut().clear();
                     ui.grid.set_sheet(0);
                 }
             }
@@ -1746,6 +1772,7 @@ impl Ui {
                 }
                 *ui.path.borrow_mut() = None;
                 *ui.imported.borrow_mut() = Some("tape.fods".to_owned());
+                ui.freeze_offered.borrow_mut().clear();
                 ui.grid.set_sheet(0);
                 ui.refresh();
                 ui.window.present();

@@ -813,6 +813,10 @@ impl Pane {
                 self.say(None);
                 self.step_back(true);
             }
+            Some(Action::FreezeHeader) => {
+                self.say(None);
+                let _ = grind_sheet::verbs::freeze_first_row(&self.app, self.sheet.get());
+            }
             None => {}
         }
     }

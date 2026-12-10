@@ -106,6 +106,8 @@ pub struct Pane {
     pub(crate) banner: RefCell<Option<Banner>>,
     /// The last `App::undo_offer` the banner said, so each is said once.
     offered: RefCell<Option<grind_sheet::UndoOffer>>,
+    /// Sheets already offered a header freeze in this window, so each is offered once.
+    freeze_offered: RefCell<std::collections::HashSet<String>>,
     /// Told the text being edited as it changes: the formula read-out.
     text_listeners: RefCell<Vec<TextListener>>,
     /// Told that the document changed — which is what marks it edited, and what autosave reads.
@@ -187,6 +189,7 @@ impl Pane {
             edit: RefCell::new(None),
             banner: RefCell::new(None),
             offered: RefCell::new(None),
+            freeze_offered: RefCell::new(std::collections::HashSet::new()),
             text_listeners: RefCell::new(Vec::new()),
             on_change: RefCell::new(None),
             turn: Cell::new(Turn::Done),
@@ -450,6 +453,32 @@ impl Pane {
         }
     }
 
+    /// Offer once per sheet to freeze row 1 when the user scrolls past a heading row.
+    pub(crate) fn maybe_offer_freeze_header(&self) {
+        let row0 = self.grid.borrow().rows.size_of(0);
+        if row0 <= 0.0 || self.scrolled().1 < row0 {
+            return;
+        }
+        if self
+            .banner
+            .borrow()
+            .as_ref()
+            .is_some_and(|banner| !banner.is_hidden())
+        {
+            return;
+        }
+        let sheet = self.sheet.get();
+        if grind_sheet::verbs::should_offer_freeze_header(&self.app, sheet)
+            && let Ok(name) = self.app.sheet_name(sheet)
+            && self.freeze_offered.borrow_mut().insert(name)
+        {
+            self.say(Some((
+                grind_sheet::verbs::FREEZE_HEADER_OFFER,
+                Some(crate::banner::Action::FreezeHeader),
+            )));
+        }
+    }
+
     /// The views and bands sized to the grid as it stands, the bands' cursors placed again, and
     /// all of it drawn — after a drag changed a track's size on screen without the document
     /// knowing yet.
@@ -686,6 +715,15 @@ impl Pane {
     pub fn show_sheet(&self, sheet: usize) {
         if sheet == self.sheet.get() || sheet >= self.app.sheet_count() {
             return;
+        }
+        if self
+            .banner
+            .borrow()
+            .as_ref()
+            .and_then(Banner::action)
+            == Some(crate::banner::Action::FreezeHeader)
+        {
+            self.say(None);
         }
         self.sheet.set(sheet);
         let grid = Grid::measured(&self.app, sheet, &self.text);
@@ -2097,6 +2135,7 @@ define_class!(
                 return;
             };
             pane.fit_bands();
+            pane.maybe_offer_freeze_header();
             if pane.grid.borrow().frozen == (0, 0) {
                 return;
             }

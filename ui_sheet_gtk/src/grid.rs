@@ -83,6 +83,9 @@ impl Grid {
     /// Which sheet is drawn. Sheet switching is a later milestone; this is how it will
     /// arrive.
     pub fn set_sheet(&self, sheet: usize) {
+        self.imp().stop_glide();
+        self.imp().scroll_to(0.0, 0.0);
+        self.imp().last_scroll_y.set(0.0);
         self.imp().sheet.set(sheet);
         self.imp().selected_chart.set(None);
         self.set_selection(Selection::default());
@@ -514,6 +517,8 @@ pub enum Notice {
     EditChart(usize),
     /// The user asked to delete that chart, from the same menu.
     DeleteChart(usize),
+    /// Scrolling past row 1 on a sheet whose first row reads as headings.
+    FreezeHeader(usize),
 }
 
 impl Default for Grid {
@@ -947,6 +952,8 @@ mod imp {
         pub sheet: Cell<usize>,
         pub hadjustment: RefCell<Option<gtk::Adjustment>>,
         pub vadjustment: RefCell<Option<gtk::Adjustment>>,
+        /// Previous vertical scroll offset, so only scrolling down past row 1 offers to freeze it.
+        pub last_scroll_y: Cell<f64>,
         pub hscroll_policy: Cell<gtk::ScrollablePolicy>,
         pub vscroll_policy: Cell<gtk::ScrollablePolicy>,
         pub metrics: Cell<Metrics>,
@@ -1118,6 +1125,7 @@ mod imp {
                 sheet: Cell::new(0),
                 hadjustment: RefCell::new(None),
                 vadjustment: RefCell::new(None),
+                last_scroll_y: Cell::new(0.0),
                 hscroll_policy: Cell::new(gtk::ScrollablePolicy::Minimum),
                 vscroll_policy: Cell::new(gtk::ScrollablePolicy::Minimum),
                 metrics: Cell::new(Metrics::default()),
@@ -2260,14 +2268,18 @@ mod imp {
             adjustment: Option<gtk::Adjustment>,
         ) {
             let adjustment = adjustment.unwrap_or_default();
+            let vertical = !matches!(orientation, gtk::Orientation::Horizontal);
             adjustment.connect_value_changed(glib::clone!(
                 #[weak(rename_to = grid)]
                 self.obj(),
-                move |_| {
+                move |adj| {
                     // The editor is allocated over a cell, so scrolling has to move it as
                     // well as repaint — otherwise it stays put while the sheet slides.
                     if grid.imp().editor.is_visible() {
                         grid.queue_allocate();
+                    }
+                    if vertical {
+                        grid.imp().check_freeze_offer(adj.value());
                     }
                     grid.queue_draw();
                 }
@@ -2310,6 +2322,14 @@ mod imp {
                 .as_ref()
                 .and_then(|app| app.used_extent(self.sheet.get()).ok())
                 .unwrap_or((0, 0))
+        }
+
+        fn check_freeze_offer(&self, value: f64) {
+            let prev = self.last_scroll_y.replace(value);
+            let row0 = self.geom().rows.size_of(0);
+            if row0 > 0.0 && value > prev && value >= row0 {
+                self.notice(Notice::FreezeHeader(self.sheet.get()));
+            }
         }
 
         // --- events ---
@@ -4111,7 +4131,7 @@ mod imp {
         /// Jump both adjustments. `upper` is grown first when the target lies past it —
         /// [`configure`] recovers the exact upper on the next allocation, and growing it
         /// here is what `configure` itself does with a value past the used extent.
-        fn scroll_to(&self, x: f64, y: f64) {
+        pub fn scroll_to(&self, x: f64, y: f64) {
             for (adjustment, value) in [
                 (self.hadjustment.borrow(), x),
                 (self.vadjustment.borrow(), y),
@@ -4127,7 +4147,7 @@ mod imp {
         }
 
         /// A newer scroll or a zoom outranks a glide in flight.
-        fn stop_glide(&self) {
+        pub fn stop_glide(&self) {
             if let Some(glide) = self.glide.take() {
                 glide.pause();
             }

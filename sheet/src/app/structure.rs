@@ -264,4 +264,44 @@ impl App {
             Ok(plan.name)
         })
     }
+
+    /// Whether `sheet`'s first row reads as headings: a filter whose header sits in row 1, or a
+    /// row of plain text over a contiguous table holding something besides text (not a lone title
+    /// above a wider row of headings).
+    #[must_use]
+    pub fn first_row_is_header(&self, sheet: usize) -> bool {
+        let state = self.state.read().unwrap();
+        let Some(s) = state.doc.sheet(sheet) else {
+            return false;
+        };
+        sheet_first_row_is_header(s)
+    }
+}
+
+fn sheet_first_row_is_header(s: &Sheet) -> bool {
+    let (rows, cols) = (s.used_rows(), s.used_cols());
+    if rows < 2 || cols == 0 {
+        return false;
+    }
+    if s.filter()
+        .is_some_and(|f| f.start.row == 0 && f.contains_header)
+    {
+        return true;
+    }
+    let Some(first_col) = (0..cols).find(|&col| !s.get(Pos::new(0, col)).is_empty()) else {
+        return false;
+    };
+    let (start, end) = chart::region(s, Pos::new(0, first_col));
+    if start.row != 0 || end.row == 0 || !sort::has_header(s, start, end) {
+        return false;
+    }
+    // A single cell in row 1 above a wider row of text headings is a title, not the headings.
+    let text = |pos: Pos| matches!(s.get(pos), CellValue::Text(_)) && s.formula(pos).is_none();
+    let row0_filled = (start.col..=end.col)
+        .filter(|&col| !s.get(Pos::new(0, col)).is_empty())
+        .count();
+    let row1_text = (start.col..=end.col)
+        .filter(|&col| text(Pos::new(1, col)))
+        .count();
+    !(row0_filled == 1 && row1_text > 1)
 }
