@@ -276,6 +276,32 @@ impl App {
         };
         sheet_first_row_is_header(s)
     }
+
+    /// The nearest text in `pos`'s column that starts with `prefix`, for in-cell completion.
+    /// Prefer a match above the active row, as it is the entry most recently used in that column;
+    /// otherwise use the nearest match below. The active cell and formula results are not offers.
+    #[must_use]
+    pub fn text_completion(&self, sheet: usize, pos: Pos, prefix: &str) -> Option<String> {
+        if prefix.is_empty() {
+            return None;
+        }
+        let state = self.state.read().unwrap();
+        let s = state.doc.sheet(sheet)?;
+        let prefix = prefix.to_lowercase();
+        s.text_cells()
+            .into_iter()
+            .filter(|(at, value)| {
+                at.col == pos.col
+                    && at.row != pos.row
+                    && value.to_lowercase().starts_with(&prefix)
+                    && value.chars().count() > prefix.chars().count()
+            })
+            .min_by_key(|(at, _)| {
+                // Entries above take precedence over entries below, then the closest row wins.
+                (at.row >= pos.row, pos.row.abs_diff(at.row))
+            })
+            .map(|(_, value)| value)
+    }
 }
 
 fn sheet_first_row_is_header(s: &Sheet) -> bool {
