@@ -175,6 +175,8 @@ pub struct App {
     chart_selected: Option<(usize, usize)>,
     /// What the last undo or redo changed, marked until the next key: a terminal has no fade.
     touched: Option<grind_sheet::Footprint>,
+    /// The matching text in the active column, while plain text is being entered.
+    text_completion: Option<String>,
     /// Sheets already offered a header freeze in this pane, so each is offered once.
     freeze_offered: HashSet<String>,
     /// The code view and the projection it shows, projected when the pane opens and dropped when
@@ -251,6 +253,7 @@ impl App {
             chart_pane: super::chartpane::Charts::default(),
             chart_selected: None,
             touched: None,
+            text_completion: None,
             freeze_offered: HashSet::new(),
             code: crate::code::Code::default(),
             source: None,
@@ -1370,6 +1373,16 @@ impl App {
     // --- Insert mode ---
 
     fn on_insert_key(&mut self, code: KeyCode) {
+        if self.text_completion.is_some() && code == KeyCode::Tab {
+            if let (Some(completion), Mode::Insert { buf, cursor }) =
+                (self.text_completion.take(), &mut self.mode)
+            {
+                *buf = completion.chars().collect();
+                *cursor = buf.len();
+            }
+            self.refresh_assist();
+            return;
+        }
         // A list of offers claims Tab, Up, Down and Escape while it is up; Enter still commits
         // (`super::assist`).
         if self.assist.is_offering() {
@@ -1507,9 +1520,15 @@ impl App {
     fn refresh_assist(&mut self) {
         let Mode::Insert { buf, cursor } = &self.mode else {
             self.assist.clear();
+            self.text_completion = None;
             return;
         };
         let text: String = buf.iter().collect();
+        self.text_completion = if text.starts_with('=') || *cursor != buf.len() {
+            None
+        } else {
+            self.core.text_completion(self.sheet, self.active, &text)
+        };
         // `assist` counts bytes and the buffer counts characters — one conversion, here.
         let caret = text
             .char_indices()
@@ -3416,7 +3435,8 @@ impl App {
         }
         // The completion band takes a row only while it has something to say, so a document
         // being read is never a row shorter than one being edited.
-        let band = matches!(self.mode, Mode::Insert { .. }) && super::assist::showing(&self.assist);
+        let band = matches!(self.mode, Mode::Insert { .. })
+            && (super::assist::showing(&self.assist) || self.text_completion.is_some());
         let [
             title_area,
             col_header_area,
@@ -3957,10 +3977,19 @@ impl App {
         }
 
         if band {
-            frame.render_widget(
-                Line::from(super::assist::line(&self.assist, false)),
-                assist_area,
-            );
+            let line = if let Some(completion) = &self.text_completion {
+                vec![
+                    Span::styled(" ▸ ", Style::default().add_modifier(Modifier::DIM)),
+                    Span::styled(completion.clone(), Style::default().fg(Color::Cyan)),
+                    Span::styled(
+                        "   Tab accepts",
+                        Style::default().add_modifier(Modifier::DIM),
+                    ),
+                ]
+            } else {
+                super::assist::line(&self.assist, false)
+            };
+            frame.render_widget(Line::from(line), assist_area);
         }
 
         let mode = match &self.mode {
