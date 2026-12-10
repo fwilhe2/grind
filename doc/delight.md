@@ -30,7 +30,7 @@ being built; *Status* says what landed.
 | 8 | **Keep the header in view** | Scrolling a sheet whose first row reads as headings past it offers, once, to freeze that row. | Built: the core recognizes heading rows; every window offers *Freeze Row 1* once per sheet, and the terminal offers `:freeze 1`. |
 | 9 | **Typing completes from the column** | Typing text into a cell offers the rest of a matching entry already in the column. | Built in every spreadsheet window: the matching entry appears under the editor; Tab accepts it. The shared core chooses the nearest match in that column, preferring one above the active row. |
 | 10 | **An error says why** | A selected error cell explains itself on the status line (*B4 is text: "n/a"*) and jumps to the cell that caused it, from the formula workbench's own evaluation. | Core groundwork: `App::error_cause` traces the formula and identifies a referenced text cell; no window shows it yet. |
-| 11 | **Dark mode tones fills down** | A document's light fills are drawn darker in a dark window, for display only: nothing written changes. | |
+| 11 | **Dark mode tones fills down** | A document's light fills are drawn darker in a dark window, for display only: nothing written changes. | Built in GTK, Windows, Mac and browser through one core transform; the terminal keeps its user's terminal colours. |
 
 ## 3. The word processor
 

@@ -236,7 +236,12 @@ pub fn reference_attributes(text: &str, dark: bool) -> gtk::pango::AttrList {
 ///   it is.
 pub fn ink(color: Option<&str>, fill: Option<&str>, palette: &Palette) -> gdk::RGBA {
     let own = color.and_then(self::color);
-    let fill = fill.and_then(self::color);
+    let fill = fill
+        .and_then(self::color)
+        .map(|fill| {
+            grind_core::color::display_fill(rgb8(fill), rgb8(palette.background), is_dark(palette))
+        })
+        .map(rgba);
     match (own, fill) {
         // The page's own ink and a document's own colour are handed back as they were, rather
         // than through three bytes and back — a theme's ink need not be 8-bit.
@@ -317,6 +322,16 @@ pub fn color(value: &str) -> Option<gdk::RGBA> {
         "transparent" | "none" => None,
         value => value.parse().ok(),
     }
+}
+
+/// A document fill as it appears in this theme. The style itself stays as written.
+pub(crate) fn display_color(value: &str, palette: &Palette) -> Option<gdk::RGBA> {
+    let fill = color(value)?;
+    Some(rgba(grind_core::color::display_fill(
+        rgb8(fill),
+        rgb8(palette.background),
+        is_dark(palette),
+    )))
 }
 
 pub fn with_alpha(color: gdk::RGBA, alpha: f32) -> gdk::RGBA {

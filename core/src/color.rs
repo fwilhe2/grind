@@ -107,6 +107,17 @@ pub fn mix(a: Rgb, b: Rgb, t: f64) -> Rgb {
     (channel(a.0, b.0), channel(a.1, b.1), channel(a.2, b.2))
 }
 
+/// A fill as a dark window draws it. Light fills move toward the page so they do not glare; the
+/// document's colour is never changed. Dark fills keep their colour.
+#[must_use]
+pub fn display_fill(fill: Rgb, page: Rgb, dark: bool) -> Rgb {
+    if dark && luminance(fill) > luminance(page) + 0.15 {
+        mix(fill, page, 0.55)
+    } else {
+        fill
+    }
+}
+
 /// The ink for text the document did not colour, on a ground the document did choose — ODF's
 /// automatic colour: the theme's `ink` where it reads, else black or white, whichever reads
 /// better. Without the fallback, a dark theme's near-white text on a document's pale heading row

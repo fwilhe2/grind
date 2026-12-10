@@ -19,6 +19,8 @@ lands, and the release workflow publishes the section as it stands.
   accept once with *Freeze Row 1*. In the terminal, the status line offers `:freeze 1`.
 - While typing at the end of a spreadsheet cell's text, Grind offers a matching entry already in
   that column; press Tab to complete it.
+- In a dark theme, light cell fills are toned down on screen, while the saved colours stay as
+  chosen.
 
 ### Fixes
 

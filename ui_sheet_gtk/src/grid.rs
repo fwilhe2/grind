@@ -4451,7 +4451,7 @@ mod imp {
                     };
                     // ODF's `"transparent"` is a colour that means "do not paint", and GDK
                     // parses it as opaque black — which would be a very visible bug.
-                    let Some(color) = crate::theme::color(fill) else {
+                    let Some(color) = crate::theme::display_color(fill, &f.palette) else {
                         continue;
                     };
                     let cell = f.geom.cell_rect(row, col);
@@ -4465,7 +4465,7 @@ mod imp {
                     .style
                     .as_ref()
                     .and_then(|s| s.background.as_deref())
-                    .and_then(crate::theme::color)
+                    .and_then(|fill| crate::theme::display_color(fill, &f.palette))
                 else {
                     continue;
                 };

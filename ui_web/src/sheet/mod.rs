@@ -3909,7 +3909,11 @@ fn css_of(style: Option<&CellStyle>, numeric: bool, dark: bool) -> String {
     // The document's colour, made to read on the page it lands on (`crate::ink`).
     let ink = crate::ink::color(style.color.as_deref(), style.background.as_deref(), dark);
     set(&mut css, "color", ink.as_ref());
-    set(&mut css, "background-color", style.background.as_ref());
+    let fill = style
+        .background
+        .as_deref()
+        .map(|fill| crate::ink::fill_color(fill, dark));
+    set(&mut css, "background-color", fill.as_ref());
     set(&mut css, "text-align", style.align.as_ref());
     // `automatic` is ODF's "you decide", which in CSS is saying nothing at all.
     if style
