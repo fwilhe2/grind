@@ -390,9 +390,8 @@ mod tests {
         }
     }
 
-    /// Every palette colour a document can give its text reads on a dark sheet, a fill it chose
-    /// gets automatic ink that reads on it, and in a light theme the document's colours are drawn
-    /// as they are.
+    /// Every palette colour a document can give its text reads on a dark sheet, automatic ink
+    /// reads on the fill as the theme draws it, and a light theme leaves document colours alone.
     #[test]
     fn a_documents_ink_reads_on_whatever_it_is_drawn_on() {
         use grind_core::color::{TEXT, contrast};
@@ -411,17 +410,24 @@ mod tests {
             // Automatic ink on the document's own fill, in either theme.
             for palette in [&dark, &light] {
                 let on_fill = ink(None, Some(hex), palette);
-                let fill = rgb8(color(hex).unwrap());
+                let fill = grind_core::color::display_fill(
+                    rgb8(color(hex).unwrap()),
+                    rgb8(palette.background),
+                    is_dark(palette),
+                );
                 assert!(
-                    contrast(rgb8(on_fill), fill) >= TEXT
-                        || contrast(rgb8(on_fill), fill)
-                            >= contrast((0, 0, 0), fill).max(contrast((255, 255, 255), fill)),
+                    contrast(rgb8(on_fill), fill) >= TEXT,
                     "automatic ink on {name} does not read"
                 );
             }
         }
-        // The silver heading row that started it: white theme ink gives way to black.
-        assert_eq!(ink(None, Some("#dddddd"), &dark), gdk::RGBA::BLACK);
+        // The silver heading row is toned down, and gets ink that reads against its drawn colour.
+        let fill = grind_core::color::display_fill(
+            rgb8(color("#dddddd").unwrap()),
+            rgb8(dark.background),
+            is_dark(&dark),
+        );
+        assert!(contrast(rgb8(ink(None, Some("#dddddd"), &dark)), fill) >= TEXT);
     }
 
     /// A shaded row's text is the same ink as the row above it, translucency included, so the
