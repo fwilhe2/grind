@@ -2162,13 +2162,9 @@ impl Ui {
         }
     }
 
-    /// What made the error in the one selected cell, and where that is (`verbs::error_status`).
+    /// What made the error in the one selected cell, and where that is.
     fn error_cause(&self) -> Option<(String, usize, Pos)> {
-        let selection = self.selection.get();
-        if !selection.is_single() {
-            return None;
-        }
-        grind_sheet::verbs::error_status(&self.app, self.sheet.get(), selection.active)
+        grind_sheet::place::error_cause(&self.app, self.sheet.get(), self.selection.get())
     }
 
     /// The selection to the cell that made the selected cell's error.
