@@ -805,6 +805,25 @@ impl App {
         self.status = format!("{} of {count}", self.find.at + 1);
     }
 
+    /// What made the error under a lone cursor, and where that is (`verbs::error_status`).
+    fn error_cause(&self) -> Option<(String, usize, Pos)> {
+        if self.anchor.is_some() {
+            return None;
+        }
+        grind_sheet::verbs::error_status(&self.core, self.sheet, self.active)
+    }
+
+    /// `:cause` — the cursor to the cell that made the error under it.
+    fn cmd_cause(&mut self) {
+        match self.error_cause() {
+            Some((_, sheet, pos)) => {
+                self.sheet = sheet;
+                self.active = pos;
+            }
+            None => "no traced cause for this cell".clone_into(&mut self.status),
+        }
+    }
+
     /// Put the cursor on the match the search is currently on.
     fn go_to_match(&mut self) {
         if let Some((sheet, pos)) = self.find.hits.get(self.find.at).copied() {
@@ -1794,6 +1813,7 @@ impl App {
             }
             _ if let Some(rest) = cmd.strip_prefix("fix ") => self.cmd_fix(rest.trim()),
             "total" => self.cmd_copy_total(),
+            "cause" => self.cmd_cause(),
             "sum-below" => self.cmd_total_below(grind_sheet::inspect::Total::Sum),
             "count-below" => self.cmd_total_below(grind_sheet::inspect::Total::Count),
             "average-below" => self.cmd_total_below(grind_sheet::inspect::Total::Average),
@@ -4017,6 +4037,9 @@ impl App {
                 )
             }
             _ if !self.status.is_empty() => self.status.clone(),
+            Mode::Normal if let Some((why, ..)) = self.error_cause() => {
+                format!("{why} \u{2014} :cause goes there")
+            }
             Mode::Normal => {
                 "hjkl move  i edit  v select  x clear  y/p yank put  u undo  :help".to_owned()
             }
@@ -4488,6 +4511,21 @@ mod tests {
         app.run_command("freeze");
         let shown = screen(&mut app, 80, 16).join("\n");
         assert!(!shown.contains("corner"), "{shown}");
+    }
+
+    #[test]
+    fn an_error_cell_names_its_cause_and_cause_goes_there() {
+        let mut app = app();
+        app.core.set_cell(0, Pos::new(3, 1), "n/a").unwrap();
+        app.core
+            .enter(0, Pos::new(0, 0), "=[.B4]*2", RecalcMode::Document)
+            .unwrap();
+        let line = status_line(&mut app, 100, 12);
+        assert!(line.contains(r#"B4 is text: "n/a""#), "{line}");
+        app.run_command("cause");
+        assert_eq!(app.active, Pos::new(3, 1));
+        app.run_command("cause");
+        assert_eq!(app.status, "no traced cause for this cell");
     }
 
     #[test]

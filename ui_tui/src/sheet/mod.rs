@@ -74,6 +74,7 @@ Spreadsheet:
                             write the fitted sizes
   :merge  :unmerge        — the selection into one cell, or every merge in it undone
   :total                  — yank the selection's sum (or its count)
+  :cause                  — to the cell that made the error under the cursor
   :sum-below  :count-below  :average-below
                           — each selected column's total in the row under it
   :sort  :sort desc       — the selection, or the table around the cursor, by the
