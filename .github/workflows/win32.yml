@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-pc-windows-msvc
+          targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           # Its own key: this job builds for a target no other job here does, and every step
@@ -60,6 +60,10 @@ jobs:
       # same `cfg`s and produced the same lints.
       - name: Lint it, for Windows, without Windows
         run: cargo clippy --locked -p grind-win32 --target x86_64-pc-windows-msvc --all-targets -- -D warnings
+      # The same for arm64 Windows, which `artifacts.yml` builds on `windows-11-arm` and the
+      # arm64 Wine loop links from Linux (`scripts/run.sh win32` on an arm64 host).
+      - name: Lint it, for arm64 Windows, without Windows
+        run: cargo clippy --locked -p grind-win32 --target aarch64-pc-windows-msvc --all-targets -- -D warnings
       # `ci.yml`'s `docs` job runs this crate too, but on the *host* target, where every
       # `cfg(windows)` item is compiled out — so a broken intra-doc link in `win.rs` or
       # `metrics.rs` was invisible to it. Six of them had accumulated by W8. rustdoc does not
@@ -74,3 +78,52 @@ jobs:
       # against the real `winuser.h` values, runs on `windows-latest` in `artifacts.yml`.
       - name: Test the windowless modules
         run: cargo test --locked -p grind-win32
+
+  # The Windows shell on arm64 Linux, the way a developer there runs it: linked with cargo-xwin
+  # for `aarch64-pc-windows-msvc` and started under the distribution's own arm64 Wine, which
+  # runs arm64 Windows programs natively. One frame through `--render-to`, checked for its size,
+  # in each palette. An inspection loop, never a build path or a gate (`doc/windows-shell.md`,
+  # Verification): it runs only when dispatched, and what ships comes off `windows-11-arm` in
+  # `artifacts.yml`.
+  arm64-wine:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: arm64-wine
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Wine, and what cargo-xwin links with
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq wine clang lld llvm
+          wine --version
+          cargo install cargo-xwin --locked
+      - name: Link the shell for arm64 Windows
+        run: cargo xwin build --locked -p grind-win32 --target aarch64-pc-windows-msvc
+      - name: Draw a frame under Wine, in each palette
+        env:
+          WINEDEBUG: -all
+          WINEDLLOVERRIDES: mscoree,mshtml=
+        run: |
+          exe=target/aarch64-pc-windows-msvc/debug/grind-win32.exe
+          wineboot --init
+          doc="sheet/tests/data/samples/Sales Dashboard.fods"
+          timeout 300 env -u DISPLAY wine "$exe" "$doc" --render-to light.bmp
+          timeout 300 env -u DISPLAY wine "$exe" "$doc" --render-to dark.bmp --dark
+          for frame in light.bmp dark.bmp; do
+            size=$(stat -c %s "$frame")
+            test "$size" -eq $((54 + 1280 * 3 * 800)) || { echo "$frame is $size bytes"; exit 1; }
+          done
+          ! cmp -s light.bmp dark.bmp || { echo "the dark frame is the light one"; exit 1; }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: grind-win32-arm64-wine-frames
+          path: '*.bmp'
+          if-no-files-found: ignore
