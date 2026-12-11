@@ -367,6 +367,13 @@ pub const SHEET: &[Command] = &[
     // At the active cell, as LibreOffice's; on a sheet with a freeze, the same command lifts it.
     cmd("sheet.freeze", "Freeze rows and columns", "View", "", false),
     cmd("sheet.freeze-row", "Freeze row 1", "View", "", false),
+    cmd(
+        "sheet.error-cause",
+        "Go to the error's cause",
+        "View",
+        "",
+        false,
+    ),
     // §5.4, the CLI's `sheet hide`/`--unhide` reached from here: hide or show the rows or
     // columns the selection spans.
     cmd("sheet.hide-rows", "Hide row(s)", "Sheets", "", false),

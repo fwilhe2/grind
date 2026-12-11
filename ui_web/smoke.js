@@ -920,6 +920,18 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   );
   await frame();
   check("scrolling past it again does not repeat the offer", byId("message-freeze").hidden, true);
+
+  // A selected error cell names the text cell that caused it, and the button goes there.
+  await goTo("D1");
+  await enter("n/a");
+  await goTo("E1");
+  await enter("=D1*2");
+  await goTo("E1");
+  check("an error cell names its cause", byId("error-cause").textContent, 'D1 is text: "n/a"');
+  byId("error-cause").click();
+  await frame();
+  check("and the cause is a way there", byId("address").value, "D1");
+  check("where nothing is explained", byId("error-cause").hidden, true);
   document.querySelector("#tabs button.tab").click();
   await frame();
 

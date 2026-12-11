@@ -103,6 +103,7 @@ struct Dom {
     message_undo: HtmlElement,
     /// *Freeze Row 1* beside a message offering to keep a heading row in view.
     message_freeze: HtmlElement,
+    error_cause: HtmlElement,
     summary: HtmlElement,
     /// `grind_sheet::locale::badge` — which sign is this document's decimal one.
     numbers: HtmlElement,
@@ -132,6 +133,7 @@ impl Dom {
             message: element(document, "message")?,
             message_undo: element(document, "message-undo")?,
             message_freeze: element(document, "message-freeze")?,
+            error_cause: element(document, "error-cause")?,
             summary: element(document, "summary")?,
             numbers: element(document, "numbers")?,
             filter_menu: element(document, "filter-menu")?,
@@ -927,6 +929,11 @@ impl Ui {
             }
         }
         self.dom.summary.set_text_content(Some(&summary));
+        let why = self.error_cause();
+        self.dom.error_cause.set_hidden(why.is_none());
+        self.dom
+            .error_cause
+            .set_text_content(why.as_ref().map(|(text, ..)| text.as_str()));
         let _ = self.dom.summary.set_attribute(
             "title",
             "Click to copy the total; right-click to insert totals below",
@@ -1362,6 +1369,7 @@ impl Ui {
             "sheet.show" => self.show_sheet(),
             "sheet.freeze" => self.toggle_freeze(),
             "sheet.freeze-row" => self.freeze_first_row(),
+            "sheet.error-cause" => self.go_to_cause(),
 
             id => match (
                 id.strip_prefix("goto:"),
@@ -2152,6 +2160,26 @@ impl Ui {
         if let Err(error) = self.app.set_frozen(sheet, rows, cols) {
             self.set_message(error.to_string());
         }
+    }
+
+    /// What made the error in the one selected cell, and where that is (`verbs::error_status`).
+    fn error_cause(&self) -> Option<(String, usize, Pos)> {
+        let selection = self.selection.get();
+        if !selection.is_single() {
+            return None;
+        }
+        grind_sheet::verbs::error_status(&self.app, self.sheet.get(), selection.active)
+    }
+
+    /// The selection to the cell that made the selected cell's error.
+    fn go_to_cause(&self) {
+        let Some((_, sheet, pos)) = self.error_cause() else {
+            return self.set_message("No traced cause for this cell".to_owned());
+        };
+        if sheet != self.sheet.get() {
+            let _ = self.switch_to(sheet);
+        }
+        self.set_selection(Selection::at(pos));
     }
 
     /// Freeze row 1 of the active sheet while keeping any frozen columns.
