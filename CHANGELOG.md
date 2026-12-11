@@ -29,6 +29,8 @@ lands, and the release workflow publishes the section as it stands.
 - Drag a heading in a text document's outline onto another to move its whole section there, in
   one undo step. On Windows, Move Up and Move Down in the Outline dialog; in the browser, Move
   section up and down in the command palette; in the terminal, J and K in `:outline`.
+- Windows on Arm gets its own build of the Windows app, attached to each release as
+  `grind-win32-…-aarch64.exe`, running natively instead of emulated.
 
 ### Fixes
 

@@ -273,7 +273,8 @@ jobs:
       ref: ${{ needs.version.outputs.commit }}
 
   # grind-X.Y.Z-x86_64.msi: the Windows shell, `grind` and `grind-tui` for the current user,
-  # upgrading any earlier one. x64 only, as the shell is; Windows on Arm runs it emulated.
+  # upgrading any earlier one. x64 only; Windows on Arm runs it emulated, or takes the arm64
+  # shell attached beside it.
   installer:
     needs: [version, binaries, artifacts]
     runs-on: windows-latest
@@ -319,7 +320,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '{deb-packages-*,rpm-packages-*,flatpak-*,grind-win32-x64,grind-msi,grind-mac-dmg-macos-15,grind-vscode}'
+          pattern: '{deb-packages-*,rpm-packages-*,flatpak-*,grind-win32-x64,grind-win32-arm64,grind-msi,grind-mac-dmg-macos-15,grind-vscode}'
           path: artifacts
       - name: Attach them
         run: |
@@ -330,6 +331,7 @@ jobs:
               "release/io.github.fwilhe2.$app-$VERSION-x86_64.flatpak"
           done
           mv artifacts/grind-win32-x64/grind-win32.exe "release/grind-win32-$VERSION-x86_64.exe"
+          mv artifacts/grind-win32-arm64/grind-win32.exe "release/grind-win32-$VERSION-aarch64.exe"
           mv "artifacts/grind-msi/grind-$VERSION-x86_64.msi" release/
           mv artifacts/grind-mac-dmg-macos-15/Grind.pkg "release/Grind-$VERSION.pkg"
           mv artifacts/grind-mac-dmg-macos-15/Grind.dmg "release/Grind-$VERSION.dmg"

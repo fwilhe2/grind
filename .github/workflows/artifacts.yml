@@ -417,12 +417,28 @@ jobs:
   #
   # The three checks and the two renders used to be two jobs on two runners that each compiled
   # this executable, plus a third in the size workflow that compiled it again.
+  # Once per Windows architecture, each on its own hardware: the arm64 shell is built natively
+  # on `windows-11-arm` and held to every check the x64 one is.
   windows:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            arch: x64
+            platform: windows-x86_64
+            vcvars: vcvars64.bat
+            tools: Microsoft.VisualStudio.Component.VC.Tools.x86.x64
+          - runner: windows-11-arm
+            arch: arm64
+            platform: windows-aarch64
+            vcvars: vcvarsarm64.bat
+            tools: Microsoft.VisualStudio.Component.VC.Tools.ARM64
+    runs-on: ${{ matrix.runner }}
     # A failing render puts its message in a *message box*, because this is a GUI-subsystem
     # binary with no stderr — and a message box on a headless runner is a wait with no end. The
     # limit turns that into a failed job rather than a hung one.
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       PY: python
     steps:
@@ -432,6 +448,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          key: windows-${{ matrix.arch }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # `embed-resource` (W8) needs `rc.exe`, and `windows-latest` does not put it on `PATH`
@@ -442,13 +459,15 @@ jobs:
       # `.exe` would be a few kilobytes lighter than the real one.
       - name: Developer Command Prompt environment
         shell: pwsh
+        env:
+          VCVARS: ${{ matrix.vcvars }}
+          TOOLS: ${{ matrix.tools }}
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" `
-            -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
-            -property installationPath
-          if (-not $vs) { throw "no Visual Studio with the x64 C++ tools" }
-          $lines = cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set"
-          if ($LASTEXITCODE -ne 0) { throw "vcvars64.bat failed" }
+            -latest -products * -requires $env:TOOLS -property installationPath
+          if (-not $vs) { throw "no Visual Studio with $env:TOOLS" }
+          $lines = cmd /c "`"$vs\VC\Auxiliary\Build\$env:VCVARS`" >nul && set"
+          if ($LASTEXITCODE -ne 0) { throw "$env:VCVARS failed" }
           foreach ($line in $lines) {
             if ($line -match '^([^=]+)=(.*)$' -and
                 [Environment]::GetEnvironmentVariable($Matches[1]) -ne $Matches[2]) {
@@ -718,28 +737,31 @@ jobs:
         shell: bash
         run: |
           $PY .github/scripts/sizes.py record \
-            --artifact grind-win32.exe --platform windows-x86_64 \
+            --artifact grind-win32.exe --platform "$PLATFORM" \
             --file target/release/grind-win32.exe \
             --note 'the Windows shell — static CRT' \
-            --out sizes-windows.jsonl
+            --out "sizes-windows-$ARCH.jsonl"
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sizes-windows
-          path: sizes-windows.jsonl
+          name: sizes-windows-${{ matrix.arch }}
+          path: sizes-windows-${{ matrix.arch }}.jsonl
           if-no-files-found: error
 
       - name: Upload the executable
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: grind-win32-x64
+          name: grind-win32-${{ matrix.arch }}
           path: target/release/grind-win32.exe
           if-no-files-found: error
 
       - name: Upload the frames
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: grind-win32-frame
+          name: grind-win32-frame-${{ matrix.arch }}
           path: |
             one.bmp
             text-one.bmp
