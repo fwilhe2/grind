@@ -1643,28 +1643,19 @@ impl App {
         self.status.clear();
     }
 
-    /// `J` and `K` in the outline: the highlighted section after the next one, or before the
-    /// heading above it — an outline drop by keyboard (`App::move_section`), one `u` back.
+    /// `J` and `K` in the outline: the highlighted section past the next one or the heading above
+    /// it (`App::move_section_by`), one `u` back.
     fn move_outline_section(&mut self, down: bool) {
-        let headings = self.core.outline();
-        let Some(at) = self
-            .outline
-            .selected()
-            .and_then(|row| headings.iter().position(|h| h.address() == row.address))
-        else {
+        let Some(from) = self.outline.selected().and_then(|row| {
+            self.core
+                .outline()
+                .into_iter()
+                .find(|h| h.address() == row.address)
+                .map(|h| h.index)
+        }) else {
             return;
         };
-        let from = headings[at].index;
-        let onto = if down {
-            let end = self.core.section(from).map_or(from + 1, |s| s.end);
-            headings.iter().find(|h| h.index >= end)
-        } else {
-            at.checked_sub(1).and_then(|before| headings.get(before))
-        };
-        let Some(onto) = onto.map(|h| h.index) else {
-            return;
-        };
-        match self.core.move_section(from, onto) {
+        match self.core.move_section_by(from, down) {
             Ok(moved) => {
                 self.caret = Caret {
                     block: moved.start,
