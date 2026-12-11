@@ -42,6 +42,11 @@ pub struct Input<'a> {
     pub anchors: HashSet<String>,
     /// `w:defaultTabStop`, in twips.
     pub default_tab: Option<i64>,
+    /// Whether two paragraphs' spaces below and above add; Word's default keeps the larger.
+    pub spaces_add: bool,
+    /// `overrideTableStyleFontSizeAndJustification`: the default paragraph style's font size
+    /// and alignment override a table style's like any other style's.
+    pub table_style_overridden: bool,
     /// Every tracked change, by its index (`crate::body::Change`).
     pub changes: Vec<crate::body::Change>,
     /// Every comment, by id (`word/comments.xml`).
@@ -108,7 +113,7 @@ pub fn write(input: Input, report: &mut Report) -> String {
         lists_seen: HashSet::new(),
         outline_list: None,
         outline_levels: BTreeSet::new(),
-        table_spacing: Props::default(),
+        table_layer: ParaProps::default(),
         footnotes: 0,
         endnotes: 0,
         notes_written: 0,
@@ -116,6 +121,7 @@ pub fn write(input: Input, report: &mut Report) -> String {
         comments_written: HashSet::new(),
         images: 0,
         in_note: false,
+        contents_link: None,
     };
     let mut body = String::new();
     // One master page per distinct page — the size, the margins and the marginals — in section
@@ -214,10 +220,20 @@ pub fn write(input: Input, report: &mut Report) -> String {
 
     let mut out = String::new();
     out.push_str(PROLOG);
-    // Word sets endnotes straight after the text, which LibreOffice's own import says so
-    // (`doc/docx-format.md` §2.9).
+    // Word keeps the larger of a paragraph's space below and the next one's above
+    // (`doc/docx-format.md` §3.5), and sets endnotes straight after the text (§2.9).
+    let mut settings = String::new();
+    if !input.spaces_add {
+        settings.push_str("<config:config-item config:name=\"AddParaTableSpacing\" config:type=\"boolean\">false</config:config-item>");
+    }
     if w.endnotes > 0 {
-        out.push_str(" <office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"ContinuousEndnotes\" config:type=\"boolean\">true</config:config-item></config:config-item-set></office:settings>\n");
+        settings.push_str("<config:config-item config:name=\"ContinuousEndnotes\" config:type=\"boolean\">true</config:config-item>");
+    }
+    if !settings.is_empty() {
+        let _ = writeln!(
+            out,
+            " <office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">{settings}</config:config-item-set></office:settings>"
+        );
     }
     if !input.fonts.is_empty() {
         out.push_str(" <office:font-face-decls>\n");
@@ -234,6 +250,12 @@ pub fn write(input: Input, report: &mut Report) -> String {
     out.push_str(" <office:styles>\n");
     w.default_style(&mut out);
     w.named_styles(&mut out);
+    if let Some(name) = &w.contents_link {
+        let _ = writeln!(
+            out,
+            "  <style:style style:name=\"{name}\" style:display-name=\"Index Link\" style:family=\"text\"/>"
+        );
+    }
     w.outline_style(&mut out);
     out.push_str(" </office:styles>\n");
     out.push_str(" <office:automatic-styles>\n");
@@ -404,8 +426,11 @@ struct Writer<'i, 'r> {
     /// The outline levels it numbers a heading at: only these place a label, so a heading Word
     /// left unnumbered at any other level keeps its own indent.
     outline_levels: BTreeSet<i64>,
-    /// The spacing the style of the table being written gives the paragraphs in its cells.
-    table_spacing: Props,
+    /// The character style a table of contents' links name, once one is written.
+    contents_link: Option<String>,
+    /// What the style of the table being written gives the paragraphs in the cell being
+    /// written: its own paragraph and run properties, with its conditions' for the cell over them.
+    table_layer: ParaProps,
     /// The lists already opened once, by numId — a later one continues it.
     lists_seen: HashSet<i64>,
     footnotes: usize,
@@ -643,20 +668,34 @@ impl Writer<'_, '_> {
             .and_then(|id| self.styles().odf_name(id))
             .map(str::to_owned);
         let mut direct = para.facts.props.clone();
-        // A table style's spacing is under the paragraph's own style chain and over the
-        // document's defaults (`doc/docx-format.md` §6.4).
-        if !self.table_spacing.is_empty() {
+        // A table style is under the paragraph's own style chain and over the document's
+        // defaults (`doc/docx-format.md` §6.4), but the default paragraph style's 11 or 12 points
+        // and left alignment do not override it (§6.7).
+        if !self.table_layer.is_empty() {
             let chain = style_id
                 .as_deref()
                 .map_or_default(|id| styles::resolved(self.styles(), id));
-            for (key, value) in &self.table_spacing.0 {
-                if chain.para.get(key).is_none() && direct.para.get(key).is_none() {
-                    direct.para.set(key, value.clone());
+            let exempt = !self.input.table_style_overridden
+                && style_id.is_some()
+                && style_id == self.styles().default_paragraph;
+            let table = &self.table_layer;
+            for (own, stated, layer) in [
+                (&mut direct.para, &chain.para, &table.para),
+                (&mut direct.text, &chain.text, &table.text),
+            ] {
+                for (key, value) in &layer.0 {
+                    let yields = match stated.get(key) {
+                        None => true,
+                        Some(stated) => exempt && yields_to_table_style(key, stated),
+                    };
+                    if yields && own.get(key).is_none() {
+                        own.set(key, value.clone());
+                    }
                 }
             }
         }
         let mut under = self.styles().defaults.clone();
-        under.para.layer(&self.table_spacing);
+        under.para.layer(&self.table_layer.para);
         if let Some(id) = style_id.as_deref() {
             under.layer(&styles::resolved(self.styles(), id));
         }
@@ -667,11 +706,7 @@ impl Writer<'_, '_> {
         if let Some(number) = para.page_number {
             direct.para.set("style:page-number", number.to_string());
         }
-        // Word measures a tab stop from the page margin and ODF from the paragraph's indent.
-        if let Some(tabs) = &direct.tabs {
-            let indent = self.left_indent(style_id.as_deref(), &direct);
-            direct.tabs = Some(shift_tabs(tabs, indent));
-        }
+        direct.tabs = self.tab_stops(style_id.as_deref(), style_id.as_deref(), &direct);
         let style = if direct.is_empty() && para.master_page.is_none() {
             named
         } else {
@@ -707,18 +742,34 @@ impl Writer<'_, '_> {
         }
     }
 
-    /// The left indent a paragraph's tab stops are measured from, in twips.
-    fn left_indent(&self, style: Option<&str>, direct: &ParaProps) -> i64 {
-        let mut resolved = self.styles().defaults.clone();
-        if let Some(style) = style {
-            resolved.layer(&styles::resolved(self.styles(), style));
-        }
-        resolved.layer(direct);
-        resolved
-            .para
-            .get("fo:margin-left")
-            .and_then(points)
-            .map_or(0, |pt| (pt * 20.0).round() as i64)
+    /// The tab stops to write on a paragraph or style that resolves as `here` plus `direct`,
+    /// over one that resolves as `under`; `None` where those inherited still stand. A Word stop
+    /// adds to the stops inherited and is measured from the page margin, an ODF one replaces
+    /// them and is measured from the indent (`doc/docx-format.md` §3.4), so the whole list is
+    /// written wherever the stops or the indent change.
+    fn tab_stops(
+        &self,
+        under: Option<&str>,
+        here: Option<&str>,
+        direct: &ParaProps,
+    ) -> Option<Vec<Tab>> {
+        let resolve = |style: Option<&str>, direct: &ParaProps| {
+            let mut resolved = self.styles().defaults.clone();
+            if let Some(style) = style {
+                resolved.layer(&styles::resolved(self.styles(), style));
+            }
+            resolved.layer(direct);
+            let indent = resolved
+                .para
+                .get("fo:margin-left")
+                .and_then(points)
+                .map_or(0, |pt| (pt * 20.0).round() as i64);
+            (resolved.tabs.unwrap_or_default(), indent)
+        };
+        let (inherited, from) = resolve(under, &ParaProps::default());
+        let (tabs, indent) = resolve(here, direct);
+        let changed = direct.tabs.is_some() || indent != from;
+        (changed && !(tabs.is_empty() && inherited.is_empty())).then(|| shift_tabs(&tabs, indent))
     }
 
     fn paragraph_style(
@@ -756,16 +807,17 @@ impl Writer<'_, '_> {
 
     fn inlines(&mut self, out: &mut String, inlines: &[Inline]) {
         // Group by hyperlink: a `text:a` around every stretch of runs naming the same target.
-        let href_of = |inline: &Inline| -> Option<String> {
+        fn run_of(inline: &Inline) -> Option<&Run> {
             match inline {
                 Inline::Text(_, run)
                 | Inline::Tab(run)
                 | Inline::Break(run)
                 | Inline::PageNumber(run)
-                | Inline::PageCount(run) => run.href.clone(),
+                | Inline::PageCount(run) => Some(run),
                 _ => None,
             }
-        };
+        }
+        let href_of = |inline: &Inline| run_of(inline).and_then(|run| run.href.clone());
         // Whether the last character written was a space, or nothing yet — a space there must
         // be `text:s`, because XML collapses it (`doc/odt-format.md` §3.3).
         let mut space = true;
@@ -779,9 +831,29 @@ impl Writer<'_, '_> {
             if let Some(href) = &href {
                 let _ = write!(
                     out,
-                    "<text:a xlink:type=\"simple\" xlink:href=\"{}\">",
+                    "<text:a xlink:type=\"simple\" xlink:href=\"{}\"",
                     esc(href)
                 );
+                // A link naming a style that states nothing is drawn as its text is.
+                if inlines[i..j]
+                    .iter()
+                    .any(|inline| run_of(inline).is_some_and(|run| run.contents))
+                {
+                    let styles = self.input.styles;
+                    let name = self.contents_link.get_or_insert_with(|| {
+                        let taken: HashSet<String> = styles
+                            .odf_names
+                            .values()
+                            .map(|n| n.to_ascii_lowercase())
+                            .collect();
+                        std::iter::once("Index_20_Link".to_owned())
+                            .chain((2..=taken.len() + 2).map(|n| format!("Index_20_Link_{n}")))
+                            .find(|name| !taken.contains(&name.to_ascii_lowercase()))
+                            .unwrap_or_default()
+                    });
+                    let _ = write!(out, " text:style-name=\"{name}\"");
+                }
+                out.push('>');
             }
             for inline in &inlines[i..j] {
                 self.inline(out, inline, &mut space);
@@ -1087,19 +1159,15 @@ impl Writer<'_, '_> {
         let mut look = style_id
             .as_deref()
             .map_or_default(|id| self.styles().table_look(id));
-        if look.conditional {
-            self.report.drop_one(Dropped::TableStyleCondition);
-        }
-        let mut spacing = Props::default();
-        if let Some(id) = style_id.as_deref() {
-            let resolved = styles::resolved(self.styles(), id).para;
-            for key in TABLE_SPACING {
-                if let Some(value) = resolved.get(key) {
-                    spacing.set(key, value);
-                }
+        let base = style_id.as_deref().map_or_default(|id| {
+            let resolved = styles::resolved(self.styles(), id);
+            ParaProps {
+                tabs: None,
+                ..resolved
             }
-        }
-        let outer = std::mem::replace(&mut self.table_spacing, spacing);
+        });
+        let on = table.conditions.unwrap_or_default();
+        let outer = std::mem::take(&mut self.table_layer);
         for (k, v) in &table.look.borders {
             look.borders.insert(k, v.clone());
         }
@@ -1280,15 +1348,16 @@ impl Writer<'_, '_> {
                         down += 1;
                     }
                 }
-                let last_row = r + down >= rows;
-                let cell_props = cell_look(
-                    cell,
-                    &look,
-                    r == 0,
-                    last_row,
-                    column == 0,
-                    column + span >= columns,
-                );
+                let at = Place {
+                    top: r == 0,
+                    bottom: r + down >= rows,
+                    left: column == 0,
+                    right: column + span >= columns,
+                };
+                let condition = conditions_at(&look, on, at, r, column);
+                let cell_props = cell_look(cell, &look, &condition, at);
+                self.table_layer = base.clone();
+                self.table_layer.layer(&condition.props);
                 let style = self.cell_style(cell_props);
                 let _ = write!(
                     out,
@@ -1322,7 +1391,7 @@ impl Writer<'_, '_> {
             }
         }
         let _ = writeln!(out, "{}</table:table>", pad(depth));
-        self.table_spacing = outer;
+        self.table_layer = outer;
     }
 
     fn cell_style(&mut self, props: Props) -> String {
@@ -1412,9 +1481,16 @@ impl Writer<'_, '_> {
             if style.kind == Kind::Character {
                 props.para = Props::default();
                 props.tabs = None;
-            } else if let Some(tabs) = &props.tabs {
-                let indent = self.left_indent(Some(id), &ParaProps::default());
-                props.tabs = Some(shift_tabs(tabs, indent));
+            } else {
+                let parent = style
+                    .based_on
+                    .as_deref()
+                    .filter(|p| styles.get(p).is_some_and(|p| p.kind == style.kind));
+                let own = ParaProps {
+                    tabs: style.props.tabs.clone(),
+                    ..ParaProps::default()
+                };
+                props.tabs = self.tab_stops(parent, Some(id), &own);
             }
             if props.is_empty() {
                 out.push_str("/>\n");
@@ -1654,13 +1730,17 @@ fn complete_spacing(props: &mut Props, under: &Props) {
     }
 }
 
-/// What `w:spacing` sets, which is what a table style gives its cells' paragraphs.
-const TABLE_SPACING: [&str; 4] = [
-    "fo:margin-top",
-    "fo:margin-bottom",
-    "fo:line-height",
-    "style:line-height-at-least",
-];
+/// Whether the default paragraph style's `stated` value of `key` gives way to a table
+/// style's: 11 or 12 points, and left alignment ([MS-DOCX] §2.3.1, `doc/docx-format.md` §6.7).
+fn yields_to_table_style(key: &str, stated: &str) -> bool {
+    match key {
+        "fo:font-size" | "style:font-size-asian" | "style:font-size-complex" => {
+            matches!(stated, "11pt" | "12pt")
+        }
+        "fo:text-align" => matches!(stated, "start" | "left"),
+        _ => false,
+    }
+}
 
 /// Where level `n`'s label and text go: Word's indent and hanging indent. The text follows the
 /// label at a tab with no stop of the level's own, which takes it to the paragraph's indent — a
@@ -1743,7 +1823,10 @@ fn write_props(out: &mut String, props: &ParaProps, indent: &str) {
             props.para.attributes()
         );
         match &props.tabs {
-            Some(tabs) if !tabs.is_empty() => {
+            Some(tabs) if tabs.is_empty() => {
+                out.push_str("><style:tab-stops/></style:paragraph-properties>\n");
+            }
+            Some(tabs) => {
                 out.push_str("><style:tab-stops>");
                 for tab in tabs {
                     let _ = write!(
@@ -1795,22 +1878,146 @@ fn points(length: &str) -> Option<f64> {
     length.trim().strip_suffix("pt")?.trim().parse().ok()
 }
 
-/// A cell's look: its own borders, fill, alignment and margins over the table's.
+/// Where a cell is in its table: on which of its edges.
+#[derive(Clone, Copy, Debug)]
 #[expect(
-    clippy::fn_params_excessive_bools,
-    reason = "one flag per side of the cell, for whether it is on the table's edge"
+    clippy::struct_excessive_bools,
+    reason = "one flag per edge of the table"
 )]
-fn cell_look(
-    cell: &crate::body::Cell,
-    table: &styles::TableLook,
+struct Place {
     top: bool,
     bottom: bool,
     left: bool,
     right: bool,
+}
+
+/// What its table style's conditions give the cell at row `r` and column `column`, laid over
+/// each other in Word's order (`doc/docx-format.md` §6.6), its borders resolved to its own four
+/// sides.
+fn conditions_at(
+    look: &styles::TableLook,
+    on: crate::body::Conditions,
+    at: Place,
+    r: usize,
+    column: usize,
+) -> styles::CellLook {
+    /// The part of the table a condition picks out, which says which of a cell's sides are
+    /// that part's edges rather than lines inside it.
+    #[derive(Clone, Copy)]
+    enum Part {
+        Row,
+        Column,
+        Cell,
+    }
+    let first_row = on.first_row && at.top;
+    let last_row = on.last_row && at.bottom;
+    let first_column = on.first_column && at.left;
+    let last_column = on.last_column && at.right;
+    // A band size of 0 shows no column bands; for rows Word's answer is not known, and it is
+    // read as unstated.
+    let band =
+        |index: usize, skip: bool, size: Option<i64>, odd: &'static str, even: &'static str| {
+            let index = index.checked_sub(usize::from(skip))?;
+            let size = usize::try_from(size.unwrap_or(1)).ok().filter(|n| *n > 0)?;
+            Some(if (index / size).is_multiple_of(2) {
+                odd
+            } else {
+                even
+            })
+        };
+    let row_band_size = look.row_band.filter(|n| *n > 0);
+    let row_band = (on.row_bands && !first_row && !last_row)
+        .then(|| band(r, on.first_row, row_band_size, "band1Horz", "band2Horz"))
+        .flatten();
+    let column_band = (on.column_bands && !first_column && !last_column)
+        .then(|| {
+            band(
+                column,
+                on.first_column,
+                look.column_band,
+                "band1Vert",
+                "band2Vert",
+            )
+        })
+        .flatten();
+    let parts = [
+        row_band.map(|kind| (kind, Part::Row)),
+        column_band.map(|kind| (kind, Part::Column)),
+        first_column.then_some(("firstCol", Part::Column)),
+        last_column.then_some(("lastCol", Part::Column)),
+        first_row.then_some(("firstRow", Part::Row)),
+        last_row.then_some(("lastRow", Part::Row)),
+        (first_row && first_column).then_some(("nwCell", Part::Cell)),
+        (first_row && last_column).then_some(("neCell", Part::Cell)),
+        (last_row && first_column).then_some(("swCell", Part::Cell)),
+        (last_row && last_column).then_some(("seCell", Part::Cell)),
+    ];
+    let mut out = styles::CellLook::default();
+    for (kind, part) in parts.into_iter().flatten() {
+        let Some(condition) = look.conditions.get(kind) else {
+            continue;
+        };
+        out.props.layer(&condition.props);
+        if condition.fill.is_some() {
+            out.fill.clone_from(&condition.fill);
+        }
+        let (across, down) = match part {
+            Part::Row => (false, true),
+            Part::Column => (true, false),
+            Part::Cell => (true, true),
+        };
+        for (side, edge, outer, inner) in [
+            ("top", down || at.top, "top", "insideH"),
+            ("bottom", down || at.bottom, "bottom", "insideH"),
+            ("left", across || at.left, "left", "insideV"),
+            ("right", across || at.right, "right", "insideV"),
+        ] {
+            if let Some(line) = condition.borders.get(if edge { outer } else { inner }) {
+                out.borders.insert(side, line.clone());
+            }
+        }
+    }
+    // A condition's vertical alignment is its rows', whatever part it picks out: a first
+    // column's aligns every row, a corner's its row.
+    let whole_rows = [
+        (on.row_bands && !first_row && !last_row)
+            .then(|| band(r, on.first_row, row_band_size, "band1Horz", "band2Horz"))
+            .flatten(),
+        on.column_bands.then_some("band1Vert"),
+        on.column_bands.then_some("band2Vert"),
+        on.first_column.then_some("firstCol"),
+        on.last_column.then_some("lastCol"),
+        first_row.then_some("firstRow"),
+        last_row.then_some("lastRow"),
+        (first_row && on.first_column).then_some("nwCell"),
+        (first_row && on.last_column).then_some("neCell"),
+        (last_row && on.first_column).then_some("swCell"),
+        (last_row && on.last_column).then_some("seCell"),
+    ];
+    for kind in whole_rows.into_iter().flatten() {
+        if let Some(valign) = look.conditions.get(kind).and_then(|c| c.valign) {
+            out.valign = Some(valign);
+        }
+    }
+    out
+}
+
+/// A cell's look: its own borders, fill, alignment and margins over its table style's
+/// conditions, over the table's.
+fn cell_look(
+    cell: &crate::body::Cell,
+    table: &styles::TableLook,
+    condition: &styles::CellLook,
+    at: Place,
 ) -> Props {
     let mut p = Props::default();
     let side = |own: &str, edge: bool, outer: &str, inner: &str| -> Option<String> {
-        match cell.borders.get(own) {
+        match cell
+            .look
+            .borders
+            .get(own)
+            .or_else(|| condition.borders.get(own))
+        {
             Some(line) => line.clone(),
             None => table
                 .borders
@@ -1820,20 +2027,26 @@ fn cell_look(
         }
     };
     for (key, line) in [
-        ("fo:border-top", side("top", top, "top", "insideH")),
+        ("fo:border-top", side("top", at.top, "top", "insideH")),
         (
             "fo:border-bottom",
-            side("bottom", bottom, "bottom", "insideH"),
+            side("bottom", at.bottom, "bottom", "insideH"),
         ),
-        ("fo:border-left", side("left", left, "left", "insideV")),
-        ("fo:border-right", side("right", right, "right", "insideV")),
+        ("fo:border-left", side("left", at.left, "left", "insideV")),
+        (
+            "fo:border-right",
+            side("right", at.right, "right", "insideV"),
+        ),
     ] {
         p.set(key, line.unwrap_or_else(|| "none".into()));
     }
-    if let Some(fill) = cell.fill.clone().or_else(|| table.fill.clone()) {
+    if let Some(fill) = [&cell.look.fill, &condition.fill, &table.fill]
+        .into_iter()
+        .find_map(Clone::clone)
+    {
         p.set("fo:background-color", fill);
     }
-    if let Some(valign) = cell.valign {
+    if let Some(valign) = cell.look.valign.or(condition.valign) {
         p.set("style:vertical-align", valign);
     }
     // Word's cell margins: the cell's own, then the table's, then what is assumed — 108 twips

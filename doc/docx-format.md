@@ -189,6 +189,16 @@ LibreOffice's import says so: the ODT it writes of a Word document carries `Cont
 true (`doc/odt-format.md` §5c fact 69). This filter writes the same item when the document has
 an endnote.
 
+### 2.10 A table of contents' entries are not shown as links — `MEASURED`
+
+Word's own PDF of `[MS-DOCX]` (§3.5's): the entries of its `TOC \o "1-9" \h \z` field are
+`w:hyperlink`s whose runs state `w:rStyle w:val="Hyperlink"`, a character style of blue,
+underlined text, and Word prints them black and not underlined; the same style on a link in the
+body prints blue and underlined. LibreOffice 26.8.3.1 prints the entries plain too, and its ODF
+of the file writes them as links naming its `Index Link` style, which states nothing. This filter
+drops the style named `Hyperlink` from runs inside a `TOC` field's result and writes each link
+naming an `Index Link` of its own, so it is drawn as its text (`doc/odt-format.md` §5c fact 12).
+
 ## 3. Paragraphs and styles
 
 ### 3.1 `start` and `end` — `MEASURED`
@@ -229,6 +239,31 @@ Word's own behaviour with no styles part was not measured.
 `style:tab-stop/@style:position` is measured from the paragraph's left indent (ODF 1.4 Part 3
 §17.8). This filter subtracts the paragraph's resolved left indent, and drops a stop that would
 fall before it.
+
+A style's or paragraph's `w:tabs` (§17.3.1.38) adds to the stops it inherits, and a `w:tab
+w:val="clear"` removes the inherited one at its position; an ODF `style:tab-stops` replaces its
+parent's list whole. So the filter writes the whole resolved list wherever a style or a paragraph
+states stops, or moves its left indent away from what it inherits — a stop's ODF position moves
+with the indent. Word's PDF of `[MS-DOCX]` (§3.5's) shows the need: its `toc 3` style states one
+left stop over `TOC Base`'s right-aligned, dot-led stop at 8820 twips, and every level-3 entry
+prints its page number there.
+
+### 3.5 The space between two paragraphs is the larger — `MEASURED`
+
+Word's own PDF of its `[MS-DOCX]` specification (revision 23.0, downloaded 2026-12-11 with the
+`.docx` it was printed from, neither kept): `Normal` states `w:spacing w:before="180"
+w:after="180"`, and two consecutive `Normal` paragraphs of 9-point text stand 9 pt apart, not
+18; a `heading 2` stating 16 pt before stands 16 pt below a `Normal` paragraph, and its 3 pt
+after leaves 9 pt above the next `Normal` one. So the space between two paragraphs is the
+larger of the first's space after and the second's space before.
+
+`w:compat/w:doNotUseHTMLParagraphAutoSpacing`, one of the compatibility settings (§17.15.3),
+turns this off: measured 2026-12-11 on LibreOffice 26.8.3.1 with three hand-made paragraphs
+stating 12 pt before and 6 pt
+after, without it they stand 12 pt apart, with it 18 pt, and its ODF of each says so with
+`AddParaTableSpacing` `false` and `true`. This filter writes `AddParaTableSpacing` `false`
+unless the setting is on, and `grind_text` keeps the larger under it (`doc/odt-format.md` §5c
+fact 46).
 
 ---
 
@@ -397,6 +432,55 @@ holds rows or cells, and can hold further `w:sdt`. A repeating section does this
 `ooxmlimport/data/tdf168567.docx`, a `w15:repeatingSection` control holds a
 `w15:repeatingSectionItem` control, which holds the row. This filter reads the rows and cells
 through any depth of them.
+
+### 6.6 A table style's conditions — `SPEC`, `MEASURED`
+
+A table style's `w:tblStylePr` (§17.7.6.6) gives the cells of one part of the table — its
+`w:type` (`ST_TblStyleOverrideType`, §17.18.89): `firstRow`, `lastRow`, `firstCol`, `lastCol`,
+the bands `band1Horz`, `band2Horz`, `band1Vert`, `band2Vert`, the corners `nwCell`, `neCell`,
+`swCell`, `seCell`, and `wholeTable` — paragraph and run properties and a `w:tcPr`. A table's
+`w:tblLook` (§17.4.55) says which parts it shows: the attributes `firstRow`, `lastRow`,
+`firstColumn`, `lastColumn`, `noHBand` and `noVBand`, or Part 4's hexadecimal `w:val` with the
+bits `0x0020`, `0x0040`, `0x0080`, `0x0100`, `0x0200` and `0x0400` for the same. A band is
+`w:tblStyleRowBandSize` rows or `w:tblStyleColBandSize` columns, one when unstated.
+
+Where Word departs from the standard, Microsoft's implementer notes say so (`[MS-OI29500]`,
+the notes on §17.4.55, §17.7.6.6 and §17.18.89):
+
+- Word reads `w:val` only when none of the attributes is there, and a table with no `w:tblLook`
+  shows what `0x04A0` says: its first row, its first column and its row bands.
+- Word applies the parts in this order, each over the ones before: row bands, column bands,
+  first and last column, first and last row, corners. The standard's own order puts columns
+  after rows; Word's is followed here.
+- A corner shows only when both its row and its column do.
+- Word ignores `wholeTable`, and a column band size of 0 shows no column bands.
+- A condition's `w:vAlign` applies to whole rows, whatever part the condition picks out.
+
+Measured 2026-12-11 on LibreOffice 26.8.3.1 with hand-made tables of five and six rows and three
+and four columns, on a style giving each part its own fill and some their own run properties,
+read from the oracle's ODF: the oracle agrees on all of the above. Where parts overlap, a fill
+is the last of row band, column band, first or last column, first or last row, corner; run
+properties add up, so a first-column cell in `band1Horz` takes both's. The bands skip the first
+and last row and column while those show: the second row is `band1Horz`, the second column
+`band1Vert`. The oracle ignores band sizes; this filter follows the standard.
+
+A condition's `w:tcBorders` are the borders of its part: `insideH` and `insideV` are the lines
+inside it, so a first row's `insideV` is between its cells. The cell's own `w:tcPr` is over all
+of the conditions, and they are over the table's own `w:tblPr`.
+
+### 6.7 A table style under `Normal` — `SPEC`, `MEASURED`
+
+A table style's `w:pPr` and `w:rPr` reach the text of its cells under the paragraph's style
+chain (§6.4) — with one exception that `[MS-DOCX]` §2.3.1 states: unless the compatibility
+setting `overrideTableStyleFontSizeAndJustification` is on, the default paragraph style's font
+size of 11 or 12 points and its left alignment do not override the table style's.
+
+Measured 2026-12-11 on LibreOffice 26.8.3.1, a one-cell table on a style stating 8 points, bold
+and centred, its cell's paragraph in `Normal`: with `Normal` at 12 or 11 points the text is set
+at 8, at 14 at 14, and with no size of its own at 8 (over document defaults of 10); with
+`Normal` left-aligned it is centred, justified it is justified; with the setting on, `Normal`'s
+12 points win. A paragraph in a style based on `Normal` and stating nothing is set at `Normal`'s
+12: the exception is for the default paragraph style itself, not for what inherits from it.
 
 ## 7. Pictures
 

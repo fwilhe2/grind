@@ -1260,3 +1260,83 @@ fn an_unanchored_reply_a_format_change_and_line_numbers_are_counted() {
     assert_eq!(report.dropped[&grind_docx::Dropped::FormatChange], 1);
     assert_eq!(report.dropped[&grind_docx::Dropped::LineNumbering], 1);
 }
+
+/// Word keeps the larger of two paragraphs' spaces unless its compatibility setting says to add
+/// them (`doc/docx-format.md` §3.5): the import says which in its settings.
+#[test]
+fn the_import_says_whether_paragraph_spaces_add() {
+    let (doc, _) = import(&docx(&p("x"), &[]));
+    assert!(!doc.paragraph_spaces_add);
+    let settings = |inner: &str| {
+        (
+            "word/settings.xml",
+            "settings",
+            format!(r#"<w:settings xmlns:w="{W}"><w:compat>{inner}</w:compat></w:settings>"#)
+                .into_bytes(),
+        )
+    };
+    let (doc, _) = import(&docx(
+        &p("x"),
+        &[settings("<w:doNotUseHTMLParagraphAutoSpacing/>")],
+    ));
+    assert!(doc.paragraph_spaces_add);
+    let (doc, _) = import(&docx(
+        &p("x"),
+        &[settings(
+            r#"<w:doNotUseHTMLParagraphAutoSpacing w:val="false"/>"#,
+        )],
+    ));
+    assert!(!doc.paragraph_spaces_add);
+}
+
+/// Endnotes and the larger space share the one settings element the schema allows.
+#[test]
+fn endnotes_and_spacing_share_one_settings_element() {
+    let notes = (
+        "word/endnotes.xml",
+        "endnotes",
+        format!(
+            r#"<w:endnotes xmlns:w="{W}"><w:endnote w:id="1"><w:p><w:r><w:t>one</w:t></w:r></w:p></w:endnote></w:endnotes>"#
+        )
+        .into_bytes(),
+    );
+    let cited = r#"<w:p><w:r><w:t>text</w:t></w:r><w:r><w:endnoteReference w:id="1"/></w:r></w:p>"#;
+    let (fodt, _) = grind_docx::convert(&docx(cited, &[notes])).expect("a document");
+    let fodt = String::from_utf8(fodt).unwrap();
+    assert_eq!(fodt.matches("<office:settings>").count(), 1, "{fodt}");
+    assert!(fodt.contains(r#"config:name="AddParaTableSpacing" config:type="boolean">false<"#));
+    assert!(fodt.contains(r#"config:name="ContinuousEndnotes" config:type="boolean">true<"#));
+}
+
+/// A table of contents' links name a character style that states nothing, declared once, under
+/// a name no style of the document's has taken (`doc/docx-format.md` §2.10).
+#[test]
+fn a_table_of_contents_links_name_a_style_of_their_own() {
+    let styles = styles(
+        r#"<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:u w:val="single"/></w:rPr></w:style>
+           <w:style w:type="character" w:styleId="IndexLink"><w:name w:val="Index Link"/><w:rPr><w:b/></w:rPr></w:style>"#,
+    );
+    let entry = |anchor: &str, text: &str| {
+        format!(
+            r#"<w:hyperlink w:anchor="{anchor}"><w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>{text}</w:t></w:r></w:hyperlink>"#
+        )
+    };
+    let body = format!(
+        r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>TOC \h</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{}</w:p><w:p>{}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p><w:p>{}</w:p>"#,
+        entry("a", "One"),
+        entry("b", "Two"),
+        entry("c", "After")
+    );
+    let (fodt, report) = grind_docx::convert(&docx(&body, &[styles])).expect("a document");
+    let fodt = String::from_utf8(fodt).unwrap();
+    assert!(fodt.contains(r##"<text:a xlink:type="simple" xlink:href="#a" text:style-name="Index_20_Link_2">One</text:a>"##), "{fodt}");
+    assert!(fodt.contains(r##"xlink:href="#b" text:style-name="Index_20_Link_2">Two"##));
+    assert_eq!(
+        fodt.matches(r#"style:name="Index_20_Link_2""#).count(),
+        1,
+        "declared once"
+    );
+    // After the field the style is the document's own again.
+    assert!(fodt.contains(r##"<text:a xlink:type="simple" xlink:href="#c"><text:span text:style-name="Hyperlink">After</text:span></text:a>"##), "{fodt}");
+    assert_eq!(report.dropped[&Dropped::Field], 1, "the TOC field itself");
+}

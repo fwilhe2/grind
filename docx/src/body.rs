@@ -35,6 +35,8 @@ pub struct Run {
     /// A character style *id*.
     pub style: Option<String>,
     pub href: Option<String>,
+    /// Inside a table of contents, whose links look like the rest of its text (§2.10).
+    pub contents: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -145,10 +147,8 @@ pub enum VMerge {
 pub struct Cell {
     pub span: u32,
     pub vmerge: VMerge,
-    pub fill: Option<String>,
-    /// `w:tcBorders`, by side — `Some(None)` is a border explicitly removed.
-    pub borders: BTreeMap<&'static str, Option<String>>,
-    pub valign: Option<&'static str>,
+    /// Its own fill, borders and vertical alignment.
+    pub look: crate::styles::CellLook,
     pub margins: BTreeMap<&'static str, i64>,
     pub blocks: Vec<Block>,
 }
@@ -171,6 +171,8 @@ pub struct Table {
     pub look: crate::styles::TableLook,
     /// `w:tblPr/w:jc`.
     pub align: Option<&'static str>,
+    /// Which of its style's conditions it shows (`w:tblLook`), if it says.
+    pub conditions: Option<Conditions>,
     /// Column widths in twips (`w:tblGrid`).
     pub grid: Vec<i64>,
     pub rows: Vec<Row>,
@@ -178,6 +180,69 @@ pub struct Table {
     /// As [`Para::master_page`] and [`Para::page_number`].
     pub master_page: Option<String>,
     pub page_number: Option<u32>,
+}
+
+/// `w:tblLook` (§17.4.56): which of a table style's conditions a table shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one switch per condition, as the element has"
+)]
+pub struct Conditions {
+    pub first_row: bool,
+    pub last_row: bool,
+    pub first_column: bool,
+    pub last_column: bool,
+    pub row_bands: bool,
+    pub column_bands: bool,
+}
+
+impl Conditions {
+    /// The attributes, or when none is there — as the first edition wrote it — the bits of the
+    /// hexadecimal `w:val` (`doc/docx-format.md` §6.6).
+    fn read(attrs: &Attrs) -> Self {
+        const NAMES: [&str; 6] = [
+            "firstRow",
+            "lastRow",
+            "firstColumn",
+            "lastColumn",
+            "noHBand",
+            "noVBand",
+        ];
+        let named = NAMES.iter().any(|name| attrs.w(name).is_some());
+        let bits = attrs
+            .val()
+            .filter(|_| !named)
+            .and_then(|hex| i64::from_str_radix(hex.trim(), 16).ok())
+            .unwrap_or(0);
+        let flag = |name: &str, bit: i64| match attrs.w(name) {
+            Some(value) => matches!(value, "1" | "true" | "on"),
+            None => bits & bit != 0,
+        };
+        Conditions {
+            first_row: flag("firstRow", 0x0020),
+            last_row: flag("lastRow", 0x0040),
+            first_column: flag("firstColumn", 0x0080),
+            last_column: flag("lastColumn", 0x0100),
+            row_bands: !flag("noHBand", 0x0200),
+            column_bands: !flag("noVBand", 0x0400),
+        }
+    }
+}
+
+/// A table that states no `w:tblLook` shows its first row, its first column and its row bands
+/// (`doc/docx-format.md` §6.6).
+impl Default for Conditions {
+    fn default() -> Self {
+        Conditions {
+            first_row: true,
+            last_row: false,
+            first_column: true,
+            last_column: false,
+            row_bands: true,
+            column_bands: false,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -197,6 +262,9 @@ struct Field {
     /// The href to put back when a `HYPERLINK` field's result ends.
     outer_href: Option<Option<String>>,
     emitted: bool,
+    /// A `TOC` field: its entries do not look like the links they are (`doc/docx-format.md`
+    /// §2.10).
+    contents: bool,
 }
 
 /// What reading a story needs beside the XML.
@@ -222,6 +290,8 @@ pub struct Ctx<'p, 'a> {
     pub floating: Vec<Block>,
     /// Pictures already read, by part — one image used twice is read once.
     images: HashMap<String, Option<(Vec<u8>, String)>>,
+    /// The id of the built-in character style `Hyperlink`, if the document has one.
+    pub hyperlink_style: Option<String>,
 }
 
 impl<'p, 'a> Ctx<'p, 'a> {
@@ -245,6 +315,7 @@ impl<'p, 'a> Ctx<'p, 'a> {
             floating: Vec::new(),
             commented: HashSet::new(),
             changes: Vec::new(),
+            hyperlink_style: None,
         }
     }
 
@@ -273,6 +344,11 @@ impl<'p, 'a> Ctx<'p, 'a> {
     /// Whether a field's instruction is being read — any field, however deep.
     fn in_instruction(&self) -> bool {
         self.fields.iter().any(|f| !f.in_result)
+    }
+
+    /// Whether the text being read is a table of contents' entry.
+    fn in_contents(&self) -> bool {
+        self.fields.iter().any(|f| f.in_result && f.contents)
     }
 
     /// Whether a run's text is shown here: not inside any field's instruction, and not inside
@@ -646,6 +722,10 @@ fn separate_field(ctx: &mut Ctx, out: &mut Vec<Inline>, run: &Run) {
                 ctx.href = href;
             }
         }
+        "TOC" => {
+            field.contents = true;
+            ctx.report.drop_one(Dropped::Field);
+        }
         "FORMTEXT" | "FORMCHECKBOX" | "FORMDROPDOWN" => ctx.report.drop_one(Dropped::FormField),
         // `ASK` and `SET` give a bookmark a value and show nothing themselves (§17.16.5.4,
         // §17.16.5.56) — their cached result is what a later `REF` shows, not what they do
@@ -707,6 +787,7 @@ fn hyperlink_target(instruction: &str) -> Option<String> {
 fn read_run(r: &mut Reader, ctx: &mut Ctx, out: &mut Vec<Inline>) -> grind_ooxml::Result<()> {
     let mut run = Run {
         href: ctx.href.clone(),
+        contents: ctx.in_contents(),
         ..Run::default()
     };
     let fonts = ctx.fonts;
@@ -724,7 +805,9 @@ fn read_run(r: &mut Reader, ctx: &mut Ctx, out: &mut Vec<Inline>) -> grind_ooxml
                     ctx.report.drop_one(Dropped::FormatChange);
                 }
                 run.props = facts.props;
-                run.style = facts.style;
+                run.style = facts
+                    .style
+                    .filter(|id| !(run.contents && ctx.hyperlink_style.as_ref() == Some(id)));
             }
             "t" => {
                 let preserve = attrs.get(Ns::Other, "space") == Some("preserve");
@@ -1144,7 +1227,9 @@ fn read_table(r: &mut Reader, ctx: &mut Ctx) -> grind_ooxml::Result<Table> {
                         align = attrs.val().and_then(props::alignment);
                     } else if name.w("shd") {
                         fill = props::shading(attrs);
-                    } else if crate::styles::table_look_child(r, name, &mut own)? {
+                    } else if name.w("tblLook") {
+                        table.conditions = Some(Conditions::read(attrs));
+                    } else if crate::styles::table_look_child(r, name, attrs, &mut own)? {
                     } else if name.w("tblpPr") {
                         ctx.report.drop_one(Dropped::Frame);
                         return Ok(Handled::No);
@@ -1266,29 +1351,7 @@ fn read_cell(r: &mut Reader, ctx: &mut Ctx) -> grind_ooxml::Result<Cell> {
                         }
                     }
                     "hMerge" => {}
-                    "shd" => cell.fill = props::shading(attrs),
-                    "vAlign" => {
-                        cell.valign = match attrs.val() {
-                            Some("center") => Some("middle"),
-                            Some("bottom") => Some("bottom"),
-                            Some("top") => Some("top"),
-                            _ => None,
-                        }
-                    }
-                    "tcBorders" => {
-                        r.children(|_, name, attrs| {
-                            let side = match name.local.as_str() {
-                                "top" => "top",
-                                "bottom" => "bottom",
-                                "left" | "start" => "left",
-                                "right" | "end" => "right",
-                                _ => return Ok(Handled::No),
-                            };
-                            cell.borders
-                                .insert(side, props::border(attrs).map(|(line, _)| line));
-                            Ok(Handled::Yes)
-                        })?;
-                    }
+                    _ if crate::styles::cell_look_child(r, name, attrs, &mut cell.look)? => {}
                     "tcMar" => {
                         r.children(|_, name, attrs| {
                             let side = match name.local.as_str() {

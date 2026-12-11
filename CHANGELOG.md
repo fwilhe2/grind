@@ -23,6 +23,16 @@ lands, and the release workflow publishes the section as it stands.
   than in navy and underlined, as LibreOffice prints it.
 - A Word list whose bullets are written in Wingdings or Symbol as ordinary letters shows its
   squares, arrows and ticks rather than a `§` or an `l`.
+- A Word document's paragraphs keep Word's gap between them: the larger of one's space below and
+  the next one's space above, not both added, so long documents no longer run pages over.
+- Tab stops a Word paragraph inherits from its style stay where Word puts them, including stops
+  a style clears and stops under an indented paragraph.
+- A Word table styled with a header row, banded rows or a first column shows them: their
+  shading, borders, bold text and alignment, in Word's order, as the table asks for them.
+- Text in a Word table keeps its table style's font size and alignment where Word lets the
+  table style decide.
+- A Word table of contents shows its entries as plain text with dot leaders, not as blue
+  underlined links.
 
 ## 0.6.2 — 2026-12-11
 

@@ -109,6 +109,8 @@ pub fn convert(bytes: &[u8]) -> Result<(Vec<u8>, Report)> {
         .map_or_default(|bytes| settings(&bytes));
     let default_tab = settings.default_tab;
     let note_formats = settings.note_formats.clone();
+    let spaces_add = settings.spaces_add;
+    let table_style_overridden = settings.table_style_overridden;
     if rels
         .iter()
         .any(|rel| rel.target.ends_with("vbaproject.bin"))
@@ -124,6 +126,15 @@ pub fn convert(bytes: &[u8]) -> Result<(Vec<u8>, Report)> {
     }
 
     let mut ctx = Ctx::new(&mut package, &fonts, &mut report, &mut seen);
+    ctx.hyperlink_style = styles.order.iter().find_map(|id| {
+        let style = styles.get(id)?;
+        (style.kind == styles::Kind::Character
+            && style
+                .name
+                .as_deref()
+                .is_some_and(|name| name.eq_ignore_ascii_case("hyperlink")))
+        .then(|| id.clone())
+    });
 
     // The notes first: the body cites them, and `emit` writes each where it is cited.
     let footnotes = match target(RelType::Footnotes) {
@@ -261,6 +272,8 @@ pub fn convert(bytes: &[u8]) -> Result<(Vec<u8>, Report)> {
         note_formats,
         anchors,
         default_tab,
+        spaces_add,
+        table_style_overridden,
         fonts: fonts_table,
         comments,
         changes,
@@ -386,6 +399,11 @@ struct Settings {
     even_and_odd: bool,
     /// `w:footnotePr/w:numFmt` and `w:endnotePr/w:numFmt`: how each kind of note counts.
     note_formats: emit::NoteFormats,
+    /// `w:compat/w:doNotUseHTMLParagraphAutoSpacing`: a paragraph's space below and the next
+    /// one's above add, rather than the larger standing for both (`doc/docx-format.md` §3.5).
+    spaces_add: bool,
+    /// `w:compatSetting` `overrideTableStyleFontSizeAndJustification` ([MS-DOCX] §2.3.1).
+    table_style_overridden: bool,
 }
 
 fn settings(bytes: &[u8]) -> Settings {
@@ -399,6 +417,19 @@ fn settings(bytes: &[u8]) -> Settings {
             match name.local.as_str() {
                 "defaultTabStop" => out.default_tab = attrs.int("val"),
                 "evenAndOddHeaders" => out.even_and_odd = attrs.on(),
+                "compat" => {
+                    r.children(|_, name, attrs| {
+                        if name.w("doNotUseHTMLParagraphAutoSpacing") {
+                            out.spaces_add = attrs.on();
+                        } else if name.w("compatSetting")
+                            && attrs.w("name") == Some("overrideTableStyleFontSizeAndJustification")
+                        {
+                            out.table_style_overridden = attrs.on();
+                        }
+                        Ok(Handled::No)
+                    })?;
+                    return Ok(Handled::Yes);
+                }
                 kind @ ("footnotePr" | "endnotePr") => {
                     let mut format = None;
                     r.children(|_, name, attrs| {

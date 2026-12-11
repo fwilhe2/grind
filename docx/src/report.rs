@@ -49,8 +49,6 @@ pub enum Dropped {
     ContentControl,
     /// A section set in more than one column.
     Columns,
-    /// A table style's conditional formatting — banded rows, a bold first row.
-    TableStyleCondition,
     /// A paragraph positioned on the page (`w:framePr`). Its text is kept where it stands.
     Frame,
     /// A VBA project in a macro-enabled document. **Never executed.**
@@ -85,7 +83,6 @@ impl Dropped {
             Dropped::FormField => "form field (kept as its text)",
             Dropped::ContentControl => "content control (kept as its text)",
             Dropped::Columns => "multi-column section",
-            Dropped::TableStyleCondition => "table style banding",
             Dropped::Frame => "positioned paragraph",
             Dropped::Macro => "macro",
             Dropped::Damaged => "damaged remainder of the document",

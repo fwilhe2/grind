@@ -240,7 +240,7 @@ style scan, the never-worse check, the re-read that verifies the result); none d
 | Table with 500 rows | `table-large` | ✅ carried |  |
 | Merged table cells | `table-merge` | ✅ carried |  |
 | Text before, between and after tables | `table-nested` | ✅ carried |  |
-| Table style, header shading, repeat header | `table-styled` | ✅ carried | table style banding ×1 |
+| Table style, header shading, repeat header | `table-styled` | ✅ carried |  |
 | Tab stops with leaders | `tabs` | ✅ carried |  |
 | Floating text box | `text-box` | 🟡 kept, altered | text box (its text kept in the flow) ×1 |
 | Title and Subtitle styles | `title-subtitle` | ✅ carried |  |

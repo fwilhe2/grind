@@ -38,9 +38,42 @@ pub struct TableLook {
     pub margins: BTreeMap<&'static str, i64>,
     /// The cells' fill, `w:tcPr/w:shd`.
     pub fill: Option<String>,
-    /// Whether the style has conditional parts (`w:tblStylePr` — banded rows, a first row in
-    /// bold), which a cell cannot carry and `tables.rs` counts.
-    pub conditional: bool,
+    /// `w:tblStylePr` by its `w:type` (§17.7.6.6, `ST_TblStyleOverrideType` §17.18.89): how the
+    /// cells a condition picks out look — the first row, the last column, every other row.
+    pub conditions: BTreeMap<&'static str, CellLook>,
+    /// `w:tblStyleRowBandSize` and `w:tblStyleColBandSize` (§17.7.6.7, §17.7.6.5): how many
+    /// rows or columns one band is.
+    pub row_band: Option<i64>,
+    pub column_band: Option<i64>,
+}
+
+/// What a `w:tcPr` says about a cell's look, and — in a table style's condition — the
+/// paragraph and run properties the cells it picks out give their text.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CellLook {
+    pub props: ParaProps,
+    pub fill: Option<String>,
+    /// `w:tcBorders`, by side — `top`, `bottom`, `left`, `right`, and in a condition `insideH`
+    /// and `insideV` — `Some(None)` is a border explicitly removed.
+    pub borders: BTreeMap<&'static str, Option<String>>,
+    /// ODF's `style:vertical-align`.
+    pub valign: Option<&'static str>,
+}
+
+impl CellLook {
+    /// Lay `over` on top: what it states replaces this one's.
+    pub fn layer(&mut self, over: &CellLook) {
+        self.props.layer(&over.props);
+        if over.fill.is_some() {
+            self.fill.clone_from(&over.fill);
+        }
+        for (side, line) in &over.borders {
+            self.borders.insert(side, line.clone());
+        }
+        if over.valign.is_some() {
+            self.valign = over.valign;
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -157,7 +190,11 @@ impl Styles {
             if style.table.fill.is_some() {
                 look.fill.clone_from(&style.table.fill);
             }
-            look.conditional |= style.table.conditional;
+            for (kind, condition) in &style.table.conditions {
+                look.conditions.entry(kind).or_default().layer(condition);
+            }
+            look.row_band = style.table.row_band.or(look.row_band);
+            look.column_band = style.table.column_band.or(look.column_band);
         }
         look
     }
@@ -271,19 +308,28 @@ pub fn read(bytes: &[u8], fonts: &Fonts) -> Styles {
                 "pPr" => {
                     let facts = props::read_ppr(r)?;
                     style.props.layer(&facts.props);
+                    // A stop it clears is kept as said, to clear the one it inherits.
+                    style.props.tabs = facts.props.tabs;
                     style.numbering = facts.numbering;
                     style.outline = facts.outline;
                 }
                 "tblPr" => read_table_look(r, &mut style.table)?,
                 "tcPr" => {
-                    r.children(|_, name, attrs| {
-                        if name.w("shd") {
-                            style.table.fill = props::shading(attrs);
-                        }
-                        Ok(Handled::Yes)
-                    })?;
+                    let mut cell = CellLook::default();
+                    read_cell_look(r, &mut cell)?;
+                    style.table.fill = cell.fill;
                 }
-                "tblStylePr" => style.table.conditional = true,
+                "tblStylePr" => {
+                    if let Some(kind) = attrs.w("type").and_then(condition_kind) {
+                        let condition = read_condition(r, fonts)?;
+                        style
+                            .table
+                            .conditions
+                            .entry(kind)
+                            .or_default()
+                            .layer(&condition);
+                    }
+                }
                 _ => return Ok(Handled::No),
             }
             Ok(Handled::Yes)
@@ -308,8 +354,8 @@ pub fn read(bytes: &[u8], fonts: &Fonts) -> Styles {
 
 /// `w:tblPr`'s borders and cell margins.
 pub fn read_table_look(r: &mut Reader, look: &mut TableLook) -> grind_ooxml::Result<()> {
-    r.children(|r, name, _| {
-        Ok(if table_look_child(r, name, look)? {
+    r.children(|r, name, attrs| {
+        Ok(if table_look_child(r, name, attrs, look)? {
             Handled::Yes
         } else {
             Handled::No
@@ -317,11 +363,106 @@ pub fn read_table_look(r: &mut Reader, look: &mut TableLook) -> grind_ooxml::Res
     })
 }
 
-/// One child of a `w:tblPr` that has just been opened, if it is `w:tblBorders` or
-/// `w:tblCellMar` — whether it was. Shared by a table style's `w:tblPr` and a table's own.
+/// `ST_TblStyleOverrideType` (§17.18.89), as a name that lives as long as the program.
+fn condition_kind(kind: &str) -> Option<&'static str> {
+    Some(match kind {
+        "wholeTable" => "wholeTable",
+        "firstRow" => "firstRow",
+        "lastRow" => "lastRow",
+        "firstCol" => "firstCol",
+        "lastCol" => "lastCol",
+        "band1Vert" => "band1Vert",
+        "band2Vert" => "band2Vert",
+        "band1Horz" => "band1Horz",
+        "band2Horz" => "band2Horz",
+        "neCell" => "neCell",
+        "nwCell" => "nwCell",
+        "seCell" => "seCell",
+        "swCell" => "swCell",
+        _ => return None,
+    })
+}
+
+/// One `w:tblStylePr`: its `w:pPr`, `w:rPr` and `w:tcPr`. Its `w:tblPr` and `w:trPr` say
+/// nothing a cell shows.
+fn read_condition(r: &mut Reader, fonts: &Fonts) -> grind_ooxml::Result<CellLook> {
+    let mut condition = CellLook::default();
+    r.children(|r, name, _| {
+        match name.local.as_str() {
+            _ if name.ns != grind_ooxml::names::Ns::Word => return Ok(Handled::No),
+            "rPr" => condition
+                .props
+                .text
+                .layer(&props::read_rpr(r, fonts)?.props),
+            "pPr" => condition.props.layer(&props::read_ppr(r)?.props),
+            "tcPr" => read_cell_look(r, &mut condition)?,
+            _ => return Ok(Handled::No),
+        }
+        Ok(Handled::Yes)
+    })?;
+    Ok(condition)
+}
+
+/// A `w:tcPr` that has just been opened: its fill, borders and vertical alignment.
+pub fn read_cell_look(r: &mut Reader, look: &mut CellLook) -> grind_ooxml::Result<()> {
+    r.children(|r, name, attrs| {
+        Ok(if cell_look_child(r, name, attrs, look)? {
+            Handled::Yes
+        } else {
+            Handled::No
+        })
+    })
+}
+
+/// One child of a `w:tcPr` that has just been opened, if it is `w:shd`, `w:vAlign` or
+/// `w:tcBorders` — whether it was. Shared by a cell and a table style's conditions.
+pub fn cell_look_child(
+    r: &mut Reader,
+    name: &crate::xml::Name,
+    attrs: &grind_ooxml::xml::Attrs,
+    look: &mut CellLook,
+) -> grind_ooxml::Result<bool> {
+    if name.ns != grind_ooxml::names::Ns::Word {
+        return Ok(false);
+    }
+    match name.local.as_str() {
+        "shd" => look.fill = props::shading(attrs),
+        "vAlign" => {
+            look.valign = match attrs.val() {
+                Some("center") => Some("middle"),
+                Some("bottom") => Some("bottom"),
+                Some("top") => Some("top"),
+                _ => None,
+            }
+        }
+        "tcBorders" => {
+            r.children(|_, name, attrs| {
+                let side = match name.local.as_str() {
+                    "top" => "top",
+                    "bottom" => "bottom",
+                    "left" | "start" => "left",
+                    "right" | "end" => "right",
+                    "insideH" => "insideH",
+                    "insideV" => "insideV",
+                    _ => return Ok(Handled::No),
+                };
+                look.borders
+                    .insert(side, props::border(attrs).map(|(line, _)| line));
+                Ok(Handled::Yes)
+            })?;
+        }
+        _ => return Ok(false),
+    }
+    Ok(true)
+}
+
+/// One child of a `w:tblPr` that has just been opened, if it is `w:tblBorders`,
+/// `w:tblCellMar` or a band size — whether it was. Shared by a table style's `w:tblPr` and a
+/// table's own.
 pub fn table_look_child(
     r: &mut Reader,
     name: &crate::xml::Name,
+    attrs: &grind_ooxml::xml::Attrs,
     look: &mut TableLook,
 ) -> grind_ooxml::Result<bool> {
     if name.w("tblBorders") {
@@ -358,6 +499,14 @@ pub fn table_look_child(
             }
             Ok(Handled::Yes)
         })?;
+        Ok(true)
+    } else if name.w("tblStyleRowBandSize") || name.w("tblStyleColBandSize") {
+        let size = attrs.int("val").filter(|n| *n >= 0);
+        if name.local == "tblStyleRowBandSize" {
+            look.row_band = size;
+        } else {
+            look.column_band = size;
+        }
         Ok(true)
     } else {
         Ok(false)
