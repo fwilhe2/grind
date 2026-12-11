@@ -402,18 +402,12 @@ impl Editor {
         Ok(())
     }
 
-    /// Return: one block becomes two, and the caret goes to the front of the second.
+    /// Return: one block becomes two, and the caret goes to the front of the second — or on an
+    /// empty list item, the list is left (`App::enter`).
     pub fn split(&mut self, app: &App) -> Result<(), String> {
         self.drop_selection(app)?;
-        let at = self.caret;
-        app.split_block(at).map_err(|error| error.to_string())?;
-        self.place(
-            Caret {
-                block: at.block + 1,
-                offset: 0,
-            },
-            false,
-        );
+        let to = app.enter(self.caret).map_err(|error| error.to_string())?;
+        self.place(to, false);
         Ok(())
     }
 

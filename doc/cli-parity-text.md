@@ -89,8 +89,10 @@ operations that feel like they belong to a UI.
   address for a whole block's text. Crossing a block boundary closes it up and leaves one block
   carrying the first one's kind and style, in **one** undo step; a bookmark inside the erased
   span survives, collapsed to the caret, and one whose whole block goes does not
-- `split_block` — `grind text split <at>`. The Return key. The second half keeps the first's
-  kind and style, except that a heading split at its very end leaves a body paragraph
+- `enter` — `grind text split <at>`. The Return key: `split_block`, except that on an empty list
+  item it leaves the list a level, which is how a second Return ends a list
+- `split_block` — `grind text split <at>` everywhere but an empty list item. The second half keeps
+  the first's kind and style, except that a heading split at its very end leaves a body paragraph
 - `break_page` — `grind text break <file> p3+12`. Ctrl+Enter: the paragraph split there and the
   second part starting a page, written as LibreOffice writes it (`doc/odt-format.md` §5c fact 58).
 - `set_page_break` — `grind text break <file> p3`, and `--remove` to take one away: a break

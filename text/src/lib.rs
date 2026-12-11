@@ -1287,6 +1287,32 @@ impl App {
         })
     }
 
+    /// What Enter does at `at`: [`App::split_block`], except that an empty list item leaves its
+    /// list a level instead, as a second Enter after the last item does. Returns where the caret
+    /// goes. One undo step.
+    pub fn enter(&self, at: Caret) -> Result<Caret> {
+        let empty_item = self
+            .get_viewport(at.block..at.block + 1)
+            .get(at.block)
+            .filter(|view| view.text.is_empty())
+            .and_then(|view| match view.kind {
+                BlockKind::ListItem { .. } => indent_kind(&view.kind, 0, -1),
+                _ => None,
+            });
+        if let Some(kind) = empty_item {
+            self.set_kind(at.block, kind)?;
+            return Ok(Caret {
+                block: at.block,
+                offset: 0,
+            });
+        }
+        self.split_block(at)?;
+        Ok(Caret {
+            block: at.block + 1,
+            offset: 0,
+        })
+    }
+
     /// Split the block at `at` and start a page with the second part — Ctrl+Enter, as Writer
     /// does it (`doc/odt-format.md` §5c fact 58). One undo step. Backspace at the front of the
     /// new page's first block joins them again, and the break goes with the join.

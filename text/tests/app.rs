@@ -1226,6 +1226,44 @@ fn typed_quotes_follow_the_document_language() {
     );
 }
 
+/// A second Enter after the last list item ends the list: the empty item becomes a paragraph, a
+/// nested one first steps out a level, and the caret stays on it.
+#[test]
+fn enter_on_an_empty_list_item_leaves_the_list() {
+    let app = App::new();
+    app.insert(0, BlockKind::Paragraph, "").expect("inserts");
+    let end = type_markdown(
+        &app,
+        Caret {
+            block: 0,
+            offset: 0,
+        },
+        "- one",
+    );
+    let next = app.enter(end).expect("enters");
+    assert_eq!(
+        next,
+        Caret {
+            block: 1,
+            offset: 0
+        }
+    );
+    let kind = |app: &App, i: usize| app.get_viewport(i..i + 1).get(i).unwrap().kind.clone();
+    assert_eq!(kind(&app, 1), BlockKind::ListItem { depth: 1 });
+
+    let blocks = app.block_count();
+    assert_eq!(app.enter(next).expect("enters"), next, "the caret stays");
+    assert_eq!(app.block_count(), blocks, "no block added");
+    assert_eq!(kind(&app, 1), BlockKind::Paragraph);
+    assert!(app.undo());
+    assert_eq!(kind(&app, 1), BlockKind::ListItem { depth: 1 });
+
+    app.set_kind(1, BlockKind::ListItem { depth: 2 })
+        .expect("nests");
+    app.enter(next).expect("enters");
+    assert_eq!(kind(&app, 1), BlockKind::ListItem { depth: 1 });
+}
+
 /// **One action, one undo step.** A shell doing this as "erase, erase, restyle" would need
 /// three presses, and the third would be the one that surprised somebody.
 #[test]

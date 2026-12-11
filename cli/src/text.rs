@@ -284,7 +284,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
         TextCommand::Split { file, at: address } => {
             let app = open_text(file)?;
             let caret = caret_at(&app, address)?;
-            app.split_block(caret).map_err(|e| e.to_string())?;
+            app.enter(caret).map_err(|e| e.to_string())?;
             finish_text(&app, cli, file, true)
         }
 

@@ -944,7 +944,8 @@ pub(crate) enum TextCommand {
     /// Split a block in two at a caret
     ///
     /// The Return key. The second half keeps the first's kind and style, except that a heading
-    /// split at its very end leaves a body paragraph behind it.
+    /// split at its very end leaves a body paragraph behind it. On an empty list item it ends the
+    /// list instead, as a second Return after the last item does.
     Split {
         file: PathBuf,
         /// Where to cut, e.g. p3+12
