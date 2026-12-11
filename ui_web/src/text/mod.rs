@@ -609,6 +609,12 @@ impl Ui {
             "block.list" => self.set_kind(BlockKind::ListItem { depth: 1 }, None),
             "block.up" => self.move_blocks(true),
             "block.down" => self.move_blocks(false),
+            "section.up" => {
+                self.edit(|editor, app| editor.move_section(app, true));
+            }
+            "section.down" => {
+                self.edit(|editor, app| editor.move_section(app, false));
+            }
             "block.delete" => self.delete_blocks(),
             "block.table" => self.insert_table(),
             "block.alt" => self.open_alt(),

@@ -797,6 +797,8 @@ pub const TEXT: &[Command] = &[
     ),
     cmd("block.up", "Move paragraph up", "Structure", "", false),
     cmd("block.down", "Move paragraph down", "Structure", "", false),
+    cmd("section.up", "Move section up", "Structure", "", false),
+    cmd("section.down", "Move section down", "Structure", "", false),
     cmd("block.delete", "Delete paragraph", "Structure", "", false),
     cmd("block.table", "Insert a table…", "Structure", "", false),
     cmd("block.picture", "Insert a picture…", "Structure", "", false),
