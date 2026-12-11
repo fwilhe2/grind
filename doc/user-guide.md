@@ -465,7 +465,7 @@ Choose a block's kind from the box at the left of the toolbar, or with the keybo
 
 The box also offers Title, Subtitle and Headings 4 to 6. Press **Tab** at the start of a list item to indent it one level, and **Shift+Tab** to bring it back.
 
-Headings make up the document's outline. The outline pane beside the page lists them and marks the section the cursor is in; choosing a heading takes you there. **F9** or **Ctrl+Shift+O** shows or hides the pane.
+Headings make up the document's outline. The outline pane beside the page lists them and marks the section the cursor is in; choosing a heading takes you there. **F9** or **Ctrl+Shift+O** shows or hides the pane. Drag a heading onto another to move its section, with everything under it, to that place; one Ctrl+Z puts it back. On Windows, use Move Up and Move Down in the Outline dialog; in the browser, Move section up and Move section down in the command palette; in the terminal, J and K in :outline.
 
 ## **4.2 Formatting text**
 

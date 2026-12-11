@@ -918,7 +918,7 @@
      </table:table-row>
     </table:table>
     <text:p>The box also offers Title, Subtitle and Headings 4 to 6. Press <text:span text:style-name="T1">Tab</text:span><text:s/>at the start of a list item to indent it one level, and <text:span text:style-name="T1">Shift+Tab</text:span><text:s/>to bring it back.</text:p>
-    <text:p>Headings make up the document&apos;s outline. The outline pane beside the page lists them and marks the section the cursor is in; choosing a heading takes you there. <text:span text:style-name="T1">F9</text:span><text:s/>or <text:span text:style-name="T1">Ctrl+Shift+O</text:span><text:s/>shows or hides the pane.</text:p>
+    <text:p>Headings make up the document&apos;s outline. The outline pane beside the page lists them and marks the section the cursor is in; choosing a heading takes you there. <text:span text:style-name="T1">F9</text:span><text:s/>or <text:span text:style-name="T1">Ctrl+Shift+O</text:span><text:s/>shows or hides the pane. Drag a heading onto another to move its section, with everything under it, to that place; one Ctrl+Z puts it back. On Windows, use Move Up and Move Down in the Outline dialog; in the browser, Move section up and Move section down in the command palette; in the terminal, J and K in :outline.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc40"/><text:span text:style-name="T10">4.2 Formatting text</text:span></text:h>
     <text:p>Select text and use the toolbar or the keys:</text:p>
     <table:table table:name="Table6">

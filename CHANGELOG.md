@@ -26,6 +26,9 @@ lands, and the release workflow publishes the section as it stands.
 - Typing in a text document sets quotes in the paragraph's language (“…” in English, „…“ in
   German, «…» in French), turns `--` into an en dash and `...` into an ellipsis, and leaves code
   as typed. Ctrl+Z once gives back the characters as typed.
+- Drag a heading in a text document's outline onto another to move its whole section there, in
+  one undo step. On Windows, Move Up and Move Down in the Outline dialog; in the browser, Move
+  section up and down in the command palette; in the terminal, J and K in `:outline`.
 
 ### Fixes
 
