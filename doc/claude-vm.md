@@ -46,7 +46,7 @@ longer "the tests" but **every check this repository has**:
 |---|---|
 | `jing`, `soffice` (Calc + Writer, `-l10n-de`) | R2's schema validation, loops C, D and E |
 | `libgtk-4-dev`, `libadwaita-1-dev`, Xvfb, DejaVu + Liberation fonts | `cargo test -p grind-sheet-gtk` / `-p grind-text-gtk`, and `--render-to` |
-| `x86_64-pc-windows-msvc`, `cargo-xwin`, `llvm-windres`, Wine 10 (amd64 hosts only) | `scripts/run.sh win32` — link the Windows shell and run it. No `wine32:i386`, which costs nothing: the shell this repository builds is 64-bit |
+| `x86_64-pc-windows-msvc`, `cargo-xwin`, `llvm-windres`, Wine 10 (amd64 hosts only; an arm64 host would need `aarch64-pc-windows-msvc` and arm64 Wine, which `scripts/run.sh` picks by itself) | `scripts/run.sh win32` — link the Windows shell and run it. No `wine32:i386`, which costs nothing: the shell this repository builds is 64-bit |
 | `wasm32-unknown-unknown`, `wasm-bindgen-cli` 0.2.127, `binaryen`, node | `ui_web/build.sh` and `ui_web/smoke.sh` |
 | `reuse` | `reuse lint`, which CI gates on |
 | `cargo-deb`, `cargo-generate-rpm`, `cargo-bloat`, `twiggy` | what `artifacts.yml`'s jobs do after the release build |

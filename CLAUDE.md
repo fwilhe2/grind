@@ -148,8 +148,10 @@ proved one when the frame comes back byte-identical. Not a user feature.
 ```sh
 cargo check  -p grind-win32 --target x86_64-pc-windows-msvc
 cargo clippy -p grind-win32 --target x86_64-pc-windows-msvc --all-targets -- -D warnings
+cargo clippy -p grind-win32 --target aarch64-pc-windows-msvc --all-targets -- -D warnings
 cargo test   -p grind-win32                                # the portable half, on any host
 scripts/run.sh win32                                       # link with cargo-xwin, run under Wine
+                                                           #   (arm64 Windows on an arm64 host)
 env -u DISPLAY wine target/x86_64-pc-windows-msvc/debug/grind-win32.exe book.fods --render-to /tmp/f.bmp
 ```
 

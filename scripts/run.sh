@@ -81,7 +81,13 @@ case "$shell" in
                 exit 1
             fi
         done
-        target="${GRIND_WIN32_TARGET:-x86_64-pc-windows-msvc}"
+        # Wine runs Windows programs of the host's own architecture, so an arm64 Linux host
+        # builds for arm64 Windows. `GRIND_WIN32_TARGET` overrides it.
+        case "$(uname -m)" in
+            aarch64 | arm64) native=aarch64-pc-windows-msvc ;;
+            *) native=x86_64-pc-windows-msvc ;;
+        esac
+        target="${GRIND_WIN32_TARGET:-$native}"
         # `cargo build` cannot link here and `cargo xwin build` can: it supplies Microsoft's
         # own CRT and SDK to `lld-link`. A debug build is fine under Wine *because*
         # `.cargo/config.toml` reserves 8 MB of stack — with the MSVC default of 1 MB it

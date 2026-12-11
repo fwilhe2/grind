@@ -128,6 +128,7 @@ through a lint that had grown stricter. When one arrives:
 rustup update stable
 cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy -p grind-win32 --target x86_64-pc-windows-msvc --all-targets -- -D warnings
+cargo clippy -p grind-win32 --target aarch64-pc-windows-msvc --all-targets -- -D warnings
 cargo clippy -p grind-mac --target aarch64-apple-darwin --all-targets -- -D warnings
 ```
 

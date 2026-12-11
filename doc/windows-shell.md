@@ -848,8 +848,10 @@ reports to stderr instead of a message box, which would wait forever under `msie
 UpgradeCode never changes, so any later package replaces the installed one (a major upgrade,
 which skips `--unregister`: the path is the same) and an earlier one is refused. The release
 job installs an older build, upgrades it, reinstalls the same version, is refused the downgrade,
-and uninstalls, checking files, `PATH`, shortcut and registry at each step. x64 only, as the
-window is; Windows on Arm runs it emulated.
+and uninstalls, checking files, `PATH`, shortcut and registry at each step. x64 only; Windows on
+Arm runs it emulated, or takes the arm64 window, which the release attaches as
+`grind-win32-X.Y.Z-aarch64.exe`, built and checked on `windows-11-arm` as the x64 one is on
+`windows-latest`.
 
 **Measured under Wine**, with the caveat that matters: every value lands where the table says,
 a pre-existing `.xlsx` default (`Excel.Sheet.12`) survives registration and `--unregister`, a
@@ -1151,6 +1153,7 @@ and are gated with the rest of them in `doc/not-doing.md`.
 rustup target add x86_64-pc-windows-msvc          # already installed here
 cargo check   -p grind-win32 --target x86_64-pc-windows-msvc
 cargo clippy  -p grind-win32 --target x86_64-pc-windows-msvc --all-targets -- -D warnings
+cargo clippy  -p grind-win32 --target aarch64-pc-windows-msvc --all-targets -- -D warnings
 cargo test    -p grind-win32                      # the portable half: geom, keymap, state,
                                                   # status, menus, notices and surrogate pairs
 ```
@@ -1169,6 +1172,14 @@ cargo install cargo-xwin
 scripts/run.sh win32                # builds the sample, links with cargo-xwin, runs under Wine
 scripts/run.sh win32 book.fods      # or a document of your own
 ```
+
+Wine runs Windows programs of its host's architecture, so on an **arm64 Linux** host (a Linux VM
+on an Apple Silicon Mac, an arm64 laptop, a Raspberry Pi) `scripts/run.sh win32` links for
+`aarch64-pc-windows-msvc` instead and runs it under the distribution's arm64 Wine, with no x86
+emulation; `GRIND_WIN32_TARGET` overrides the choice. Wine on arm64 needs a kernel with 4K pages:
+Linux VMs on a Mac have one, while Raspberry Pi OS's Pi 5 kernel and Asahi Linux use 16K and must
+boot their 4K kernel first. `win32.yml`'s `arm64-wine` job, run by hand (`gh workflow run
+win32.yml`), does the same on GitHub's arm64 runner and keeps the frames it draws.
 
 It builds **debug**, which works only because `.cargo/config.toml` reserves 8 MB of stack; with
 the MSVC default of 1 MB it overflowed before `main` did anything (W0, below). Under a nested
@@ -1206,7 +1217,8 @@ DISPLAY=:99 wine target/x86_64-pc-windows-msvc/debug/grind-win32.exe book.fods
 ```
 
 `cargo-xwin` links a real msvc binary with `lld-link` against Microsoft's own CRT and SDK. **The
-artifact that ships comes off `windows-latest` and nowhere else**, the same rule
+artifacts that ship come off `windows-latest` (x64) and `windows-11-arm` (arm64) and nowhere
+else**, the same rule
 `.github/workflows/gtk.yml` states for the GTK shells: "its own workflow on its own runner,
 never cross-compiled". A green Wine run is not evidence that Windows is happy, and putting one
 in CI would quietly turn a debugging convenience into a release path.
