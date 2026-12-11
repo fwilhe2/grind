@@ -2561,9 +2561,39 @@ pub fn alt_text(
 /// no document type. A double-click accepts like OK. A row with a tab in it is two columns.
 /// `initial` is the row selected on opening, clamped rather than refused.
 pub fn choose(owner: HWND, title: &str, items: &[String], initial: usize) -> Option<usize> {
+    match choose_or_move(owner, title, items, initial, false)? {
+        Chosen::Row(row) => Some(row),
+        Chosen::Move(..) => None,
+    }
+}
+
+/// What [`choose_or_move`] was answered with: a row to go to, or a row to move up or down.
+pub enum Chosen {
+    Row(usize),
+    /// The row, and whether down.
+    Move(usize, bool),
+}
+
+/// [`choose`], with *Move Up* and *Move Down* beside OK when `movable`.
+pub fn choose_or_move(
+    owner: HWND,
+    title: &str,
+    items: &[String],
+    initial: usize,
+    movable: bool,
+) -> Option<Chosen> {
+    const UP: i32 = 0x7101;
+    const DOWN: i32 = 0x7102;
     if items.is_empty() {
         return None;
     }
+    let mut buttons = Vec::new();
+    if movable {
+        buttons.push((UP, "Move &Up", Role::Answer));
+        buttons.push((DOWN, "Move &Down", Role::Answer));
+    }
+    buttons.push((IDOK.0, "OK", Role::Default));
+    buttons.push((IDCANCEL.0, "Cancel", Role::Answer));
     run(
         Spec {
             owner,
@@ -2574,19 +2604,19 @@ pub fn choose(owner: HWND, title: &str, items: &[String], initial: usize) -> Opt
                 multi: Vec::new(),
                 is_multi: false,
             },
-            buttons: vec![
-                (IDOK.0, "OK", Role::Default),
-                (IDCANCEL.0, "Cancel", Role::Answer),
-            ],
+            buttons,
         },
         |modal| {
-            if modal.answer != Some(IDOK.0) {
-                return None;
-            }
             // SAFETY: reading the list's selection does not dispatch.
             let selection =
                 unsafe { SendMessageW(modal.control, LB_GETCURSEL, Some(WPARAM(0)), None) }.0;
-            (selection >= 0).then_some(selection as usize)
+            let row = usize::try_from(selection).ok()?;
+            match modal.answer? {
+                id if id == IDOK.0 => Some(Chosen::Row(row)),
+                UP => Some(Chosen::Move(row, false)),
+                DOWN => Some(Chosen::Move(row, true)),
+                _ => None,
+            }
         },
     )
     .flatten()

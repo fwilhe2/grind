@@ -9284,27 +9284,44 @@ fn text_replace(hwnd: HWND) {
 }
 
 /// The outline dialog: every heading, indented by its depth, each a jump — straight to the block
-/// index, rather than round-tripping the `§2.1.3` address through `loc::parse`.
+/// index, rather than round-tripping the `§2.1.3` address through `loc::parse`. Move Up and Move
+/// Down move the chosen heading's section (`Editor::move_section`) and open it again there.
 fn text_outline(hwnd: HWND) {
-    let headings = with_text(hwnd, |text| text.app.outline()).unwrap_or_default();
-    if headings.is_empty() {
-        dialog::error(hwnd, "This document has no headings.");
-        return;
-    }
-    let items: Vec<String> = headings
-        .iter()
-        .map(|heading| {
-            let indent = "    ".repeat(heading.path.len().saturating_sub(1));
-            format!("{indent}{}  {}", heading.address(), heading.text)
-        })
-        .collect();
-    let Some(choice) = dialog::choose(hwnd, "Outline", &items, 0) else {
-        return;
+    let mut initial = 0;
+    let block = loop {
+        let headings = with_text(hwnd, |text| text.app.outline()).unwrap_or_default();
+        if headings.is_empty() {
+            dialog::error(hwnd, "This document has no headings.");
+            return;
+        }
+        let items: Vec<String> = headings
+            .iter()
+            .map(|heading| {
+                let indent = "    ".repeat(heading.path.len().saturating_sub(1));
+                format!("{indent}{}  {}", heading.address(), heading.text)
+            })
+            .collect();
+        match dialog::choose_or_move(hwnd, "Outline", &items, initial, true) {
+            Some(dialog::Chosen::Row(row)) => match headings.get(row) {
+                Some(heading) => break heading.index,
+                None => return,
+            },
+            Some(dialog::Chosen::Move(row, down)) => {
+                let Some(block) = headings.get(row).map(|h| h.index) else {
+                    return;
+                };
+                with_text(hwnd, |text| text.place(Caret { block, offset: 0 }, false));
+                text_edit(hwnd, |editor, app| editor.move_section(app, !down));
+                let at = with_text(hwnd, |text| text.editor.caret.block).unwrap_or(block);
+                initial = with_text(hwnd, |text| text.app.outline())
+                    .unwrap_or_default()
+                    .iter()
+                    .position(|h| h.index == at)
+                    .unwrap_or(0);
+            }
+            None => return,
+        }
     };
-    let Some(heading) = headings.get(choice) else {
-        return;
-    };
-    let block = heading.index;
     with_text(hwnd, |text| {
         text.place(Caret { block, offset: 0 }, false);
         text.caret_on = true;
