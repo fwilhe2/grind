@@ -51,6 +51,7 @@ pub mod paint;
 pub mod picture;
 mod spell;
 pub mod table;
+mod typography;
 pub mod word;
 
 pub use action::Action;
@@ -1135,10 +1136,15 @@ impl App {
             });
         }
         let mut resume = resume.cloned();
+        let last = text.chars().count() - 1;
         self.mutate(|state| {
             let mut block = block_at(state, at.block)?;
             let mut caret = at.offset.min(block.len());
-            for c in text.chars() {
+            let language = block_language(state, &block);
+            // The last keystroke as typed, when typography replaced it: its own undo step, so one
+            // undo gives `--` back for `–`.
+            let mut literal = None;
+            for (i, c) in text.chars().enumerate() {
                 let mut buffer = [0u8; 4];
                 let typed = c.encode_utf8(&mut buffer);
                 // The character itself, in the caret's formatting or in what the last completed
@@ -1159,8 +1165,25 @@ impl App {
                 block.runs = runs;
                 caret += 1;
 
+                if let Some((from, with)) = typographic(&block, caret, language.as_deref()) {
+                    if i == last {
+                        literal = Some(block.clone());
+                    }
+                    block.runs = replaced(&block, from, caret, with);
+                    caret = from + with.chars().count();
+                    continue;
+                }
                 // And now: did that character *finish* something?
                 resume = apply_notation(&mut block, &mut caret);
+            }
+            if let Some(literal) = literal {
+                Self::commit(
+                    state,
+                    Action::SetBlock {
+                        index: at.block,
+                        block: Box::new(literal),
+                    },
+                )?;
             }
             Self::commit(
                 state,
@@ -1631,6 +1654,50 @@ fn apply_notation(block: &mut Block, caret: &mut usize) -> Option<CharStyle> {
     }
     *caret = end;
     Some(before)
+}
+
+/// What [`typography::substitution`] makes of the character before `caret`, except in a code
+/// paragraph or a monospace run, where quotes and dashes are meant as typed.
+fn typographic(
+    block: &Block,
+    caret: usize,
+    language: Option<&str>,
+) -> Option<(usize, &'static str)> {
+    if markdown::is_preformatted(block.style.as_deref())
+        || props_at(block, caret).font_family.as_deref() == Some(markdown::MONOSPACE)
+    {
+        return None;
+    }
+    typography::substitution(&block.text(), caret, language)
+}
+
+/// The language a block's paragraph style states, or the document's.
+fn block_language(state: &State, block: &Block) -> Option<String> {
+    let props = paragraph::resolve(
+        &state.doc.paragraph_styles,
+        &state.doc.default_paragraph,
+        block.style.as_deref().or(Some("Standard")),
+    );
+    props
+        .language
+        .filter(|l| !l.is_empty() && l != "none" && l != "zxx")
+}
+
+/// A block's runs with `from..to` replaced by `with`, in the formatting of the first character
+/// replaced.
+fn replaced(block: &Block, from: usize, to: usize, with: &str) -> Vec<Run> {
+    let (mut head, rest) = model::split_runs(&block.runs, from);
+    let (middle, tail) = model::split_runs(&rest, to.saturating_sub(from));
+    let (style, props, href) = caret_formatting(&[], &middle);
+    head.push(Run::Text {
+        text: with.to_owned(),
+        style,
+        props,
+        href,
+    });
+    head.extend(tail);
+    model::coalesce(&mut head);
+    head
 }
 
 /// A block's runs with the characters in `from..to` removed.

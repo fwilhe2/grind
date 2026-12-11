@@ -1132,6 +1132,68 @@ fn typing_markdown_formats_the_span_and_takes_the_markers_out() {
     }
 }
 
+/// Quotes, dashes and dots as typed become their typographic forms, and one undo gives back
+/// the characters typed.
+#[test]
+fn typing_sets_quotes_and_dashes_and_undo_gives_back_what_was_typed() {
+    let app = App::new();
+    app.insert(0, BlockKind::Paragraph, "").expect("inserts");
+    let at = Caret {
+        block: 0,
+        offset: 0,
+    };
+    type_markdown(&app, at, "\"Pages 4--6...\" `a--b`");
+    assert_eq!(
+        app.input_text(0).unwrap(),
+        "\u{201c}Pages 4\u{2013}6\u{2026}\u{201d} a--b"
+    );
+
+    let app = App::new();
+    app.insert(0, BlockKind::Paragraph, "").expect("inserts");
+    let end = type_markdown(&app, at, "a--");
+    assert_eq!(app.input_text(0).unwrap(), "a\u{2013}");
+    assert_eq!(end.offset, 2);
+    assert!(app.undo());
+    assert_eq!(app.input_text(0).unwrap(), "a--", "the dashes as typed");
+    assert!(app.undo());
+    assert_eq!(app.input_text(0).unwrap(), "a-");
+}
+
+/// The marks are the paragraph language's: German opens low.
+#[test]
+fn typed_quotes_follow_the_document_language() {
+    let app = App::new();
+    app.open_bytes(
+        "de.fodt",
+        br#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+  xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+  xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+  office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:styles>
+  <style:default-style style:family="paragraph">
+   <style:text-properties fo:language="de" fo:country="DE"/>
+  </style:default-style>
+ </office:styles>
+ <office:body><office:text><text:p/></office:text></office:body>
+</office:document>"#,
+    )
+    .expect("opens");
+    type_markdown(
+        &app,
+        Caret {
+            block: 0,
+            offset: 0,
+        },
+        "\"Ja\", sagt's.",
+    );
+    assert_eq!(
+        app.input_text(0).unwrap(),
+        "\u{201e}Ja\u{201c}, sagt\u{2019}s."
+    );
+}
+
 /// **One action, one undo step.** A shell doing this as "erase, erase, restyle" would need
 /// three presses, and the third would be the one that surprised somebody.
 #[test]
