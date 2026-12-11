@@ -101,21 +101,25 @@ jobs:
       - name: Wine, and what cargo-xwin links with
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq wine clang lld llvm
+          sudo apt-get install -y -qq wine clang lld llvm xvfb
           wine --version
           cargo install cargo-xwin --locked
       - name: Link the shell for arm64 Windows
         run: cargo xwin build --locked -p grind-win32 --target aarch64-pc-windows-msvc
+      # Under a virtual display, since `wineboot` waits on one without it, and every Wine call
+      # bounded: a hang is a failure in minutes, not a job that runs to its limit.
       - name: Draw a frame under Wine, in each palette
         env:
-          WINEDEBUG: -all
+          WINEDEBUG: fixme-all
           WINEDLLOVERRIDES: mscoree,mshtml=
         run: |
           exe=target/aarch64-pc-windows-msvc/debug/grind-win32.exe
-          wineboot --init
           doc="sheet/tests/data/samples/Sales Dashboard.fods"
-          timeout 300 env -u DISPLAY wine "$exe" "$doc" --render-to light.bmp
-          timeout 300 env -u DISPLAY wine "$exe" "$doc" --render-to dark.bmp --dark
+          run() { timeout -k 10 300 xvfb-run -a "$@"; }
+          run wineboot --init
+          run wine "$exe" "$doc" --render-to light.bmp
+          run wine "$exe" "$doc" --render-to dark.bmp --dark
+          wineserver -k || true
           for frame in light.bmp dark.bmp; do
             size=$(stat -c %s "$frame")
             test "$size" -eq $((54 + 1280 * 3 * 800)) || { echo "$frame is $size bytes"; exit 1; }
