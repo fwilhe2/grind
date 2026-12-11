@@ -558,6 +558,10 @@ impl App {
             return;
         }
         if self.outline.is_open() {
+            if let KeyCode::Char(c @ ('J' | 'K')) = key.code {
+                self.move_outline_section(c == 'J');
+                return;
+            }
             let height = self.help_height();
             if let crate::pick::Nav::Chose(address) = self.outline.on_key(key.code, height) {
                 self.cmd_jump(&address);
@@ -1637,6 +1641,41 @@ impl App {
             .map(|heading| heading.address());
         self.outline.open("Outline", rows, here.as_deref());
         self.status.clear();
+    }
+
+    /// `J` and `K` in the outline: the highlighted section after the next one, or before the
+    /// heading above it — an outline drop by keyboard (`App::move_section`), one `u` back.
+    fn move_outline_section(&mut self, down: bool) {
+        let headings = self.core.outline();
+        let Some(at) = self
+            .outline
+            .selected()
+            .and_then(|row| headings.iter().position(|h| h.address() == row.address))
+        else {
+            return;
+        };
+        let from = headings[at].index;
+        let onto = if down {
+            let end = self.core.section(from).map_or(from + 1, |s| s.end);
+            headings.iter().find(|h| h.index >= end)
+        } else {
+            at.checked_sub(1).and_then(|before| headings.get(before))
+        };
+        let Some(onto) = onto.map(|h| h.index) else {
+            return;
+        };
+        match self.core.move_section(from, onto) {
+            Ok(moved) => {
+                self.caret = Caret {
+                    block: moved.start,
+                    offset: 0,
+                };
+                self.goal_x = None;
+                self.cmd_outline();
+                "moved \u{2014} u takes it back".clone_into(&mut self.status);
+            }
+            Err(e) => self.status = e.to_string(),
+        }
     }
 
     /// `:mark <name>` — a bookmark at the caret's block: what makes `#intro` an address that
@@ -3984,6 +4023,31 @@ mod tests {
         press(&mut app, KeyCode::Enter);
         assert!(!app.outline.is_open(), "going there closes it");
         assert_eq!(app.caret.block, 2, "and it went there");
+    }
+
+    /// `J` and `K` in the outline move the highlighted section, which stays highlighted.
+    #[test]
+    fn j_and_k_in_the_outline_move_a_section() {
+        let mut app = app(&["One", "under it", "Two"]);
+        for block in [0, 2] {
+            app.core
+                .set_kind(block, BlockKind::Heading { level: 1 })
+                .unwrap();
+        }
+        app.caret = Caret {
+            block: 0,
+            offset: 0,
+        };
+        app.run_command("outline");
+        press(&mut app, KeyCode::Char('J'));
+        let text = |app: &App| -> Vec<String> {
+            (0..3).map(|b| app.core.input_text(b).unwrap()).collect()
+        };
+        assert_eq!(text(&app), ["Two", "One", "under it"]);
+        assert!(app.outline.is_open());
+        assert_eq!(app.outline.selected().unwrap().label, "One");
+        press(&mut app, KeyCode::Char('K'));
+        assert_eq!(text(&app), ["One", "under it", "Two"]);
     }
 
     /// The title bar says which document is open, whether it has unsaved changes, and which
