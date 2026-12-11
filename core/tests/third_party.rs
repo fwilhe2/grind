@@ -75,6 +75,9 @@ const NOT_SHIPPED: &[&str] = &[
     "packaging/ansible/",
     // The GitHub Action that downloads the released CLI into somebody else's workflow.
     "action.yml",
+    // Work items and agent skills: prose about the repository, in no package.
+    "issues/",
+    ".claude/",
 ];
 
 /// Our own files under a licence other than the suite's **on purpose**, as path prefixes — so
