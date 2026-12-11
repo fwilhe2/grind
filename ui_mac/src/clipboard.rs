@@ -53,8 +53,16 @@ impl Pane {
         write(&text, true);
     }
 
-    /// The status bar's arithmetic, clicked: its total on the pasteboard.
+    /// The status bar's arithmetic, clicked: its total on the pasteboard — or, where it names
+    /// what made a lone cell's error (`place::error_cause`), the selection to that cell.
     pub fn copy_total(&self) {
+        if let Some((_, sheet, pos)) =
+            grind_sheet::place::error_cause(&self.app, self.sheet.get(), self.selection.get())
+        {
+            self.show_sheet(sheet);
+            self.select(grind_sheet::nav::Selection::at(pos));
+            return;
+        }
         let (start, end) = self.selection.get().rect();
         if let Some(number) = grind_sheet::inspect::copied(&self.app, self.sheet.get(), start, end)
         {
