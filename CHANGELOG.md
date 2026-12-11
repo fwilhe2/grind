@@ -17,6 +17,11 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A table of contents whose entries hang their numbers prints the dot leaders up to every page
+  number, however short the entry's title.
+- A link that names a character style stating no look of its own prints as plain text rather
+  than in navy and underlined, as LibreOffice prints it.
+
 ## 0.6.2 — 2026-12-11
 
 ### Changes

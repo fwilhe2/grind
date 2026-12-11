@@ -2285,7 +2285,7 @@ fn lines(
     let layout = app
         .layout_block_set(view.index, piece.width as f32, face, setting)
         .ok()?;
-    let (first_indent, tabs) = (setting.first, &setting.tabs);
+    let tabs = &setting.tabs;
     let first = layout.lines().get(piece.lines.start)?;
     let last = layout.lines().get(piece.lines.end.checked_sub(1)?)?;
     let span = (first.start, last.end);
@@ -2403,14 +2403,14 @@ fn lines(
         // Each tab's gap filled with its stop's leader — a table of contents' dots — from just
         // after the text before it to just before the text after it (fact 16).
         for i in (line.start..line.end).filter(|&i| chars.get(i) == Some(&'\t')) {
-            let origin = if at == 0 { first_indent } else { 0.0 };
+            // Measured from the paragraph's indent, the first line's own indent included.
             let (from, to) = (layout.x_at(i), layout.x_at(i + 1));
             let to = if i + 1 == line.end {
                 line.shift + line.width
             } else {
                 to
             };
-            let Some(leader) = tabs.next(origin + from).and_then(|stop| stop.leader) else {
+            let Some(leader) = tabs.next(from).and_then(|stop| stop.leader) else {
                 continue;
             };
             let style = face.style(&TextStyle::default());
@@ -2517,14 +2517,16 @@ fn lines(
                         );
                     }
                 }
-                // A link with no colour of its own is drawn as Writer draws an unstyled one,
-                // navy and underlined (`doc/odt-format.md` §5c, fact 12) — but not an index's
-                // entry, whose link Writer styles `Index Link`, plain (fact 16).
+                // A link naming no character style is drawn as Writer draws an unstyled one,
+                // navy and underlined (`doc/odt-format.md` §5c, fact 12); one naming a style, even
+                // an empty one, and an index's entry are drawn as their text is (fact 16).
                 let link = !view.generated
-                    && view
-                        .runs
-                        .iter()
-                        .any(|run| run.href.is_some() && run.start <= start && start < run.end());
+                    && view.runs.iter().any(|run| {
+                        run.href.is_some()
+                            && run.style.is_none()
+                            && run.start <= start
+                            && start < run.end()
+                    });
                 let color = match (cut.props.color.as_deref().and_then(Rgb::parse), link) {
                     (Some(color), _) => color,
                     (None, true) => LINK,
@@ -5131,6 +5133,54 @@ mod tests {
             }
         )));
         assert_eq!(colour("see "), Some(Rgb::BLACK));
+    }
+
+    /// A hanging first line's tab finds its leader where its text does: after a short title
+    /// that ends inside the hang, the dots still lead to the right-aligned stop.
+    #[test]
+    fn a_hanging_lines_leader_is_its_stops() {
+        let bytes = r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+            <office:styles><style:style style:name="Entry" style:family="paragraph"><style:paragraph-properties fo:margin-left="72pt" fo:text-indent="-54pt"><style:tab-stops><style:tab-stop style:position="0pt" style:type="left"/><style:tab-stop style:position="360pt" style:type="right" style:leader-text="."/></style:tab-stops></style:paragraph-properties></style:style></office:styles>
+            <office:body><office:text><text:p text:style-name="Entry">2.1<text:tab/>Title<text:tab/>17</text:p></office:text></office:body></office:document>"#;
+        let app = App::new();
+        app.open_bytes("t.fodt", bytes.as_bytes()).unwrap();
+        let page = &typeset(&app, &setter(), &Options::default()).pages[0];
+        assert!(
+            page.ops
+                .iter()
+                .any(|op| matches!(op, Op::Text { text, .. } if text.starts_with("....."))),
+            "{:?}",
+            page.ops
+        );
+    }
+
+    /// `doc/odt-format.md` §5c fact 12: a link naming a character style that states nothing is
+    /// drawn as its paragraph's text, not navy and underlined.
+    #[test]
+    fn a_link_naming_an_empty_style_is_drawn_plain() {
+        let bytes = r##"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:mimetype="application/vnd.oasis.opendocument.text">
+            <office:styles><style:style style:name="Index_20_Link" style:family="text"/></office:styles>
+            <office:body><office:text>
+              <text:p><text:a xlink:href="#h" text:style-name="Index_20_Link">styled</text:a></text:p>
+              <text:p><text:a xlink:href="#h">unstyled</text:a></text:p>
+            </office:text></office:body></office:document>"##;
+        let app = App::new();
+        app.open_bytes("l.fodt", bytes.as_bytes()).unwrap();
+        let page = &typeset(&app, &setter(), &Options::default()).pages[0];
+        let colour = |want: &str| {
+            page.ops.iter().find_map(|op| match op {
+                Op::Text { text, color, .. } if text == want => Some(*color),
+                _ => None,
+            })
+        };
+        assert_eq!(colour("styled"), Some(Rgb::BLACK));
+        assert_eq!(colour("unstyled"), Some(Rgb(0, 0, 0x80)));
+        let lines = page
+            .ops
+            .iter()
+            .filter(|op| matches!(op, Op::Line { .. }))
+            .count();
+        assert_eq!(lines, 1, "only the unstyled link is underlined");
     }
 
     /// `doc/odt-format.md` §5c fact 39: a link's own character style is drawn — here red and

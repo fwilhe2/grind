@@ -650,7 +650,11 @@ oracle turned out to be unable to answer the font questions (fact 4).
    56.69 pt in; the line breaks shorter by as much and the rest start at the margin (26.8.1.1).
 12. **An unstyled hyperlink** — a `text:a` naming no character style — is drawn navy and
    underlined (26.8.1.1, observed in its rendering of a generated sample: the colour of
-   Writer's own *Internet Link* style, which it applies to a link nothing else styles).
+   Writer's own *Internet Link* style, which it applies to a link nothing else styles). A
+   `text:a` naming a style that states nothing is drawn as the paragraph's text, black and not
+   underlined (26.8.3.1, 2026-12-11, the two side by side). The printer goes by the run's named
+   style, so an unstyled link around a span with a named style is drawn plain, where Writer
+   draws it navy.
 13. **Tabs** — `MEASURED` (2026-10-06, 26.8.1.1, a generated sample converted to PDF and read
    back with `pdftotext -bbox`). A tab goes to the first of the paragraph's own `style:tab-stop`s
    past the text before it — `Name:` and its tab reach a 5 cm stop, not the 1.25 cm default
