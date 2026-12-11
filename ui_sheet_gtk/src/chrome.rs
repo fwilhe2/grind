@@ -1016,12 +1016,7 @@ pub fn status_bar(
                     let text = status_text(&app, grid.sheet(), selection);
                     summary.set_visible(!text.is_empty());
                     label.set_text(&text);
-                    let why = selection
-                        .is_single()
-                        .then(|| {
-                            grind_sheet::verbs::error_status(&app, grid.sheet(), selection.active)
-                        })
-                        .flatten();
+                    let why = grind_sheet::place::error_cause(&app, grid.sheet(), selection);
                     cause.set_visible(why.is_some());
                     cause_at.set(why.as_ref().map(|(_, sheet, pos)| (*sheet, *pos)));
                     if let Some((text, ..)) = why {
