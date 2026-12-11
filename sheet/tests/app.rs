@@ -1926,6 +1926,31 @@ fn a_spreadsheet_sets_its_properties_as_one_undo_step() {
 }
 
 #[test]
+fn an_error_names_the_text_cell_that_caused_it() {
+    let app = App::new();
+    app.set_cell(0, p(3, 1), "n/a").unwrap();
+    app.enter(0, p(0, 0), "=[.B4]*2", RecalcMode::Document)
+        .unwrap();
+    let (status, sheet, at) = grind_sheet::verbs::error_status(&app, 0, p(0, 0)).unwrap();
+    assert_eq!(status, r#"B4 is text: "n/a""#);
+    assert_eq!((sheet, at), (0, p(3, 1)));
+
+    // A formula that does not fail, and a plain value, explain nothing.
+    app.enter(0, p(0, 1), "=1+1", RecalcMode::Document).unwrap();
+    assert!(grind_sheet::verbs::error_status(&app, 0, p(0, 1)).is_none());
+    assert!(grind_sheet::verbs::error_status(&app, 0, p(3, 1)).is_none());
+
+    // A cause on another sheet is named with its sheet.
+    assert_eq!(app.add_sheet("Rates").unwrap(), 1);
+    app.set_cell(1, p(0, 0), "tbd").unwrap();
+    app.enter(0, p(1, 0), "=[$Rates.A1]+1", RecalcMode::Document)
+        .unwrap();
+    let (status, sheet, at) = grind_sheet::verbs::error_status(&app, 0, p(1, 0)).unwrap();
+    assert_eq!(status, r#"Rates.A1 is text: "tbd""#);
+    assert_eq!((sheet, at), (1, p(0, 0)));
+}
+
+#[test]
 fn first_row_is_header_recognises_headings_and_skips_titles_and_lists() {
     let app = App::new();
     assert!(!app.first_row_is_header(0), "empty sheet");

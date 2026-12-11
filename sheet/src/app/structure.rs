@@ -30,7 +30,7 @@ impl App {
             let CameTo::Value(crate::formula::value::Value::Text(text)) = &node.came_to else {
                 return None;
             };
-            let reference = crate::a1::parse_bracketed(formula.get(node.range.clone())?).ok()?;
+            let reference = crate::a1::parse(formula.get(node.range.clone())?).ok()?;
             let (cause_sheet, start, end) = crate::a1::resolve_in(self, sheet, &reference).ok()?;
             (start == end).then(|| ErrorCause {
                 sheet: cause_sheet,

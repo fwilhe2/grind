@@ -33,6 +33,18 @@ pub fn freeze_first_row(app: &App, sheet: usize) -> crate::Result<()> {
     app.set_frozen(sheet, 1, cols)
 }
 
+/// What a selected error cell says on the status line — `B4 is text: "n/a"`, sheet-qualified
+/// when the cause is on another sheet — and the cell to jump to.
+#[must_use]
+pub fn error_status(app: &App, sheet: usize, pos: Pos) -> Option<(String, usize, Pos)> {
+    let cause = app.error_cause(sheet, pos)?;
+    let name = (cause.sheet != sheet)
+        .then(|| app.sheet_name(cause.sheet).ok())
+        .flatten();
+    let place = crate::a1::format(name.as_deref(), cause.pos);
+    Some((format!("{place} {}", cause.reason), cause.sheet, cause.pos))
+}
+
 /// The rows the selection covers.
 #[must_use]
 pub fn rows(selection: Selection) -> Range<u32> {
