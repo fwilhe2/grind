@@ -695,6 +695,29 @@ fn moving_a_section_takes_its_blocks_with_it() {
     assert_eq!(text(&app), "A\na-text\nB\nb-text\nC");
 }
 
+/// A heading dropped on another in an outline: its section goes before that heading when it came
+/// from below, after that heading's section when it came from above.
+#[test]
+fn a_dropped_section_takes_the_place_of_the_heading_it_lands_on() {
+    let app = app(&["A", "a-text", "B", "B1", "b-text", "C"]);
+    for (index, level) in [(0, 1), (2, 1), (3, 2), (5, 1)] {
+        app.set_kind(index, BlockKind::Heading { level })
+            .expect("h");
+    }
+
+    assert_eq!(app.move_section(0, 2).expect("moves"), 3..5);
+    assert_eq!(text(&app), "B\nB1\nb-text\nA\na-text\nC");
+    assert!(app.undo());
+
+    assert_eq!(app.move_section(5, 0).expect("moves"), 0..1);
+    assert_eq!(text(&app), "C\nA\na-text\nB\nB1\nb-text");
+    assert!(app.undo());
+
+    assert!(app.move_section(2, 3).is_err(), "into itself");
+    assert!(app.move_section(1, 0).is_err(), "not a heading");
+    assert_eq!(text(&app), "A\na-text\nB\nB1\nb-text\nC");
+}
+
 #[test]
 fn a_range_cannot_be_moved_into_its_own_middle() {
     let app = app(&["a", "b", "c", "d"]);

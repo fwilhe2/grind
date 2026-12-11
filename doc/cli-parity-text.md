@@ -60,6 +60,9 @@ what a person expects.
   link it touches or puts the target in as its own linked text, as a window's Ctrl+K does
 - `move_blocks` — `grind text move <range> <to>`, which is the verb `§2.1.3` addressing exists
   for
+- `move_section` — `grind text move §3 §1`, a heading's section to before another heading; an
+  outline drop downwards lands after the target's section, which is before the heading that
+  follows it
 - `replace` — `grind text replace <needle> <replacement>`, one undo step for the whole document
 - `set_bookmark` — `grind text name <name> <at>`, and `--delete` to remove one
 

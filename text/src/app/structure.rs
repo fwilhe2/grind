@@ -311,6 +311,27 @@ impl App {
         })
     }
 
+    /// Move the section of the heading at `heading` to where the heading at `onto` is, as a heading
+    /// dropped in an outline: before it when coming from below, after its section when coming from
+    /// above. One undo step; returns where the section now is. Into itself is refused.
+    pub fn move_section(&self, heading: usize, onto: usize) -> Result<Range<usize>> {
+        let not_a_heading = || Error::Xml("that block is not a heading".to_owned());
+        let from = self.section(heading).ok_or_else(not_a_heading)?;
+        let target = self.section(onto).ok_or_else(not_a_heading)?;
+        if heading == onto {
+            return Ok(from);
+        }
+        if from.contains(&onto) {
+            return Err(Error::Xml(
+                "a section cannot be moved into itself".to_owned(),
+            ));
+        }
+        let to = if onto < heading { onto } else { target.end };
+        let count = self.move_blocks(from.clone(), to)?;
+        let start = if to > from.start { to - count } else { to };
+        Ok(start..start + count)
+    }
+
     /// Move a run of blocks so it starts at `to`, an index in the document before the move. Moving
     /// a range into itself is refused.
     pub fn move_blocks(&self, blocks: Range<usize>, to: usize) -> Result<usize> {
