@@ -925,8 +925,30 @@ pub fn status_bar(
         .visible(false)
         .build();
     summary.add_css_class("flat");
+    // A selected error cell's cause, pressed: the cursor goes to the cell named.
+    let cause = gtk::Button::builder()
+        .visible(false)
+        .tooltip_text("Go to the cell that caused the error")
+        .build();
+    cause.add_css_class("flat");
+    let cause_at: Rc<Cell<Option<(usize, grind_sheet::Pos)>>> = Rc::new(Cell::new(None));
+    cause.connect_clicked(glib::clone!(
+        #[weak]
+        grid,
+        #[strong]
+        cause_at,
+        move |_| {
+            if let Some((sheet, pos)) = cause_at.get() {
+                if sheet != grid.sheet() {
+                    grid.set_sheet(sheet);
+                }
+                grid.set_selection(Selection::at(pos));
+            }
+        }
+    ));
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     bar.set_hexpand(true);
+    bar.append(&cause);
     bar.append(&summary);
 
     // The zoom readout: invisible at 100%, because that is the resting state and a bar
@@ -986,7 +1008,7 @@ pub fn status_bar(
                 source.remove();
             }
             let (app, label, pending) = (app.clone(), label.clone(), pending.clone());
-            let summary = summary.clone();
+            let (summary, cause, cause_at) = (summary.clone(), cause.clone(), cause_at.clone());
             pending.clone().set(Some(glib::timeout_add_local_once(
                 std::time::Duration::from_millis(100),
                 move || {
@@ -994,6 +1016,17 @@ pub fn status_bar(
                     let text = status_text(&app, grid.sheet(), selection);
                     summary.set_visible(!text.is_empty());
                     label.set_text(&text);
+                    let why = selection
+                        .is_single()
+                        .then(|| {
+                            grind_sheet::verbs::error_status(&app, grid.sheet(), selection.active)
+                        })
+                        .flatten();
+                    cause.set_visible(why.is_some());
+                    cause_at.set(why.as_ref().map(|(_, sheet, pos)| (*sheet, *pos)));
+                    if let Some((text, ..)) = why {
+                        cause.set_label(&text);
+                    }
                 },
             )));
         }
