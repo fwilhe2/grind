@@ -592,6 +592,17 @@ impl Ui {
                 ui.doc.grab_focus();
             }
         ));
+        self.outline.connect_move(glib::clone!(
+            #[weak(rename_to = ui)]
+            self,
+            move |from, onto| match ui.app.move_section(from, onto) {
+                Ok(moved) => ui.doc.go_to_top(grind_text::Caret {
+                    block: moved.start,
+                    offset: 0,
+                }),
+                Err(error) => ui.toast(&error.to_string()),
+            }
+        ));
         self.doc.connect_notice(glib::clone!(
             #[strong(rename_to = ui)]
             self,
