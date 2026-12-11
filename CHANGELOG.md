@@ -21,6 +21,8 @@ lands, and the release workflow publishes the section as it stands.
   that column; press Tab to complete it.
 - In a dark theme, light cell fills are toned down on screen, while the saved colours stay as
   chosen.
+- Select a cell showing an error and the status bar says which cell caused it, such as
+  *B4 is text: "n/a"*; click it to go there. In the terminal, `:cause` goes there.
 
 ### Fixes
 
