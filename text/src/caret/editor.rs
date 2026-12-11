@@ -542,6 +542,22 @@ impl Editor {
         Ok(())
     }
 
+    /// Move Section Up or Down: the section the caret is in past its neighbour
+    /// (`App::move_section_by`), one undo step, the caret going with it to its heading.
+    pub fn move_section(&mut self, app: &App, up: bool) -> Result<(), String> {
+        let moved = app
+            .move_section_by(self.caret.block, !up)
+            .map_err(|error| error.to_string())?;
+        self.place(
+            Caret {
+                block: moved.start,
+                offset: 0,
+            },
+            false,
+        );
+        Ok(())
+    }
+
     /// Format ▸ Paragraph ▸ Delete: those blocks gone, in one `App::delete`, and the caret at the
     /// start of what followed them. Refused when they are every block there is, since a page
     /// always has somewhere for a caret to be (`Document::default`).
