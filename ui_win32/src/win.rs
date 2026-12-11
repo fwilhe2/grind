@@ -3665,7 +3665,9 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
         None => {}
     }
     if with_sheet(hwnd, |state| state.geom.on_summary(x, y)) == Some(true) {
-        copy_total(hwnd);
+        if !go_to_error_cause(hwnd) {
+            copy_total(hwnd);
+        }
         return;
     }
     // The fill handle: a drag from it continues the selection where the button comes up.
@@ -5001,6 +5003,24 @@ fn merge_cells(hwnd: HWND, merge: bool) {
 }
 
 /// The status bar's arithmetic, clicked: its total on the clipboard.
+/// The selection to the cell that made a lone selected cell's error, which the status bar names
+/// (`place::error_cause`); `false` when there is none.
+fn go_to_error_cause(hwnd: HWND) -> bool {
+    let went = with_sheet(hwnd, |state| {
+        let (_, sheet, pos) =
+            grind_sheet::place::error_cause(&state.app, state.sheet, state.selection)?;
+        state.sheet = sheet;
+        state.selection = Selection::at(pos);
+        Some(())
+    })
+    .flatten()
+    .is_some();
+    if went {
+        refresh(hwnd);
+    }
+    went
+}
+
 fn copy_total(hwnd: HWND) {
     let number = with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
