@@ -121,7 +121,7 @@ jobs:
 
       - name: Push architecture image
         if: ${{ github.event_name != 'pull_request' && !inputs.dry_run }}
-        run: docker push "$IMAGE:$TAG-${{ matrix.arch }}"
+        run: .github/scripts/retry.sh docker push "$IMAGE:$TAG-${{ matrix.arch }}"
 
   cli-manifest:
     if: ${{ github.event_name != 'pull_request' && !inputs.dry_run }}
@@ -156,7 +156,7 @@ jobs:
         run: |
           tags=(--tag "$IMAGE:$TAG")
           if [ -n "${{ inputs.version }}" ]; then tags+=(--tag "$IMAGE:latest"); fi
-          docker buildx imagetools create "${tags[@]}" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"
+          .github/scripts/retry.sh docker buildx imagetools create "${tags[@]}" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"
           digest="$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Manifest.Digest}}' | tr -d '"')"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
@@ -244,7 +244,7 @@ jobs:
 
       - name: Push architecture image
         if: ${{ github.event_name != 'pull_request' && !inputs.dry_run }}
-        run: docker push "$IMAGE:$TAG-${{ matrix.arch }}"
+        run: .github/scripts/retry.sh docker push "$IMAGE:$TAG-${{ matrix.arch }}"
 
   web-manifest:
     if: ${{ github.event_name != 'pull_request' && !inputs.dry_run }}
@@ -279,7 +279,7 @@ jobs:
         run: |
           tags=(--tag "$IMAGE:$TAG")
           if [ -n "${{ inputs.version }}" ]; then tags+=(--tag "$IMAGE:latest"); fi
-          docker buildx imagetools create "${tags[@]}" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"
+          .github/scripts/retry.sh docker buildx imagetools create "${tags[@]}" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"
           digest="$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Manifest.Digest}}' | tr -d '"')"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 

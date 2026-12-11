@@ -3,12 +3,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 name: Runner retry
 
-# GitHub cancels a job no hosted runner picked up within about 15 minutes, which happens to the
-# macOS arm64 runners when they are short. Such a run is rerun, failed jobs only, a few times;
-# a job that started and failed is left alone. A rerun of a release builds from its tag.
+# A run is rerun, failed jobs only, up to three times, when every job that failed either got no
+# hosted runner (GitHub cancels one not picked up within about 15 minutes, which happens to the
+# macOS arm64 runners) or failed on the network: a registry timeout, a 5xx, a reset connection.
+# Any other failure leaves the run alone. A rerun of a release builds from its tag.
 on:
   workflow_run:
-    workflows: [Release, artifacts, macos, ci]
+    workflows: [Release, artifacts, macos, ci, Container Image]
     types: [completed]
 
 permissions:
@@ -30,20 +31,24 @@ jobs:
         run: |
           jobs=$(gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs" --paginate \
             --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')
-          unacquired=0
+          transient='DeadlineExceeded|context deadline exceeded|TLS handshake timeout|i/o timeout|connection reset by peer|unexpected EOF|502 Bad Gateway|503 Service Unavailable|504 Gateway Time-?out|toomanyrequests|Could not resolve host'
+          retry=0
           for job in $jobs; do
             if gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message' \
                 | grep -q 'not acquired by Runner'; then
-              unacquired=1
+              echo "job $job got no runner"
+            elif [ "$(gh api "repos/$REPO/actions/jobs/$job" --jq '.steps | length')" = 0 ]; then
+              continue
+            elif curl -sfL -H "Authorization: Bearer $GH_TOKEN" \
+                "$GITHUB_API_URL/repos/$REPO/actions/jobs/$job/logs" | tail -n 100 | grep -E "$transient" | grep -m1 -iE 'error|fail'; then
+              echo "job $job failed on the network"
             else
-              steps=$(gh api "repos/$REPO/actions/jobs/$job" --jq '.steps | length')
-              if [ "$steps" -gt 0 ]; then
-                echo "job $job ran and failed: not retrying"
-                exit 0
-              fi
+              echo "job $job ran and failed: not retrying"
+              exit 0
             fi
+            retry=1
           done
-          if [ "$unacquired" = 1 ]; then
-            echo "rerunning run $RUN (attempt $ATTEMPT): a job got no runner"
+          if [ "$retry" = 1 ]; then
+            echo "rerunning run $RUN (attempt $ATTEMPT)"
             gh run rerun "$RUN" --failed --repo "$REPO"
           fi
