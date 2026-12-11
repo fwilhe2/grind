@@ -332,7 +332,7 @@ update: check `../clerk` for callers, and name the change in the commit message.
 - **Issues are files in `issues/`**, not GitHub issues: one Markdown file per issue (CC-BY-4.0
   header; *Problem*, *Proposal*, *To do* with checkboxes), so an agent reads and updates them
   with the code. Tick boxes as work lands; the commit that finishes an issue deletes its file,
-  and git keeps the history. Start work by reading `issues/`.
+  and git keeps the history. Start work by reading `issues/`; `/new-issue` writes a new one.
 - **Release notes are kept as work lands.** A change someone using grind would notice adds a
   line to `CHANGELOG.md`'s `## Unreleased`, under *Breaking changes*, *Changes* or *Fixes*, in
   the same commit: what changes for that person, in their words — no crate names, paths, R-ids
