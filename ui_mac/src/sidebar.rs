@@ -56,6 +56,24 @@ pub trait Places {
     fn move_sheet(&self, _from: usize, _to: usize) -> bool {
         false
     }
+    /// A heading's row dropped on another's: its section moves there (`App::move_section`). Both
+    /// are outline addresses. Answers whether it did.
+    fn move_section(&self, _from: &str, _onto: &str) -> bool {
+        false
+    }
+}
+
+/// What a dragged heading row carries: its outline address (`§2.1`).
+fn heading_type() -> Retained<NSString> {
+    NSString::from_str(&format!("{}.heading", crate::plist::BUNDLE_ID))
+}
+
+/// A row's outline address, when it is a heading's.
+fn heading_of(row: &Row) -> Option<&str> {
+    match &row.go {
+        Some(Go::Address(address)) if address.starts_with('\u{a7}') => Some(address),
+        _ => None,
+    }
 }
 
 /// What a dragged sheet row carries: its sheet's index, as text, under a type only this list
@@ -124,6 +142,10 @@ define_class!(
             row: NSInteger,
             _operation: NSTableViewDropOperation,
         ) -> NSDragOperation {
+            if self.section_drop(info, row).is_some() {
+                table.setDropRow_dropOperation(row, NSTableViewDropOperation::On);
+                return NSDragOperation::Move;
+            }
             if self.drop_place(info, row).is_none() {
                 return NSDragOperation::None;
             }
@@ -139,8 +161,12 @@ define_class!(
             row: NSInteger,
             _operation: NSTableViewDropOperation,
         ) -> bool {
-            self.drop_place(info, row)
-                .is_some_and(|(from, to)| self.ivars().places.move_sheet(from, to))
+            match self.section_drop(info, row) {
+                Some((from, onto)) => self.ivars().places.move_section(&from, &onto),
+                None => self
+                    .drop_place(info, row)
+                    .is_some_and(|(from, to)| self.ivars().places.move_sheet(from, to)),
+            }
         }
     }
 
@@ -238,12 +264,31 @@ impl Sidebar {
     }
 
     fn writer(&self, row: NSInteger) -> Option<Retained<ProtocolObject<dyn NSPasteboardWriting>>> {
-        let Some(Go::Sheet(sheet)) = self.row(row)?.go else {
+        let row = self.row(row)?;
+        let item = NSPasteboardItem::new();
+        if let Some(address) = heading_of(&row) {
+            item.setString_forType(&NSString::from_str(address), &heading_type());
+            return Some(ProtocolObject::from_retained(item));
+        }
+        let Some(Go::Sheet(sheet)) = row.go else {
             return None;
         };
-        let item = NSPasteboardItem::new();
         item.setString_forType(&NSString::from_str(&sheet.to_string()), &sheet_type());
         Some(ProtocolObject::from_retained(item))
+    }
+
+    /// The heading a drag carries and the one at `row` it would be dropped on.
+    fn section_drop(
+        &self,
+        info: &ProtocolObject<dyn NSDraggingInfo>,
+        row: NSInteger,
+    ) -> Option<(String, String)> {
+        let from = info
+            .draggingPasteboard()
+            .stringForType(&heading_type())?
+            .to_string();
+        let onto = heading_of(&self.row(row)?)?.to_owned();
+        (from != onto).then_some((from, onto))
     }
 
     /// The sheet a drag carries and where it would go dropped above `row`.
@@ -419,6 +464,23 @@ impl Places for TextPane {
         None
     }
 
+    fn move_section(&self, from: &str, onto: &str) -> bool {
+        let block = |address| places::caret(&self.app, address).map(|caret| caret.block);
+        let (Some(from), Some(onto)) = (block(from), block(onto)) else {
+            return false;
+        };
+        match self.app.move_section(from, onto) {
+            Ok(moved) => {
+                self.go_to(grind_text::Caret {
+                    block: moved.start,
+                    offset: 0,
+                });
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
     fn watch(&self, listener: Box<dyn Fn()>) {
         self.listen_document(listener);
     }
@@ -505,7 +567,10 @@ pub fn split(
     table.addTableColumn(&column);
     table.setHeaderView(None);
     table.setStyle(NSTableViewStyle::SourceList);
-    table.registerForDraggedTypes(&NSArray::from_retained_slice(&[sheet_type()]));
+    table.registerForDraggedTypes(&NSArray::from_retained_slice(&[
+        sheet_type(),
+        heading_type(),
+    ]));
     // SAFETY: the list answers both protocols' methods it declares, and outlives the table —
     // the caller keeps it for as long as the window lives.
     unsafe {
