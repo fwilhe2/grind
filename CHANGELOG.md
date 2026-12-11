@@ -23,6 +23,9 @@ lands, and the release workflow publishes the section as it stands.
   chosen.
 - Select a cell showing an error and the status bar says which cell caused it, such as
   *B4 is text: "n/a"*; click it to go there. In the terminal, `:cause` goes there.
+- Typing in a text document sets quotes in the paragraph's language (“…” in English, „…“ in
+  German, «…» in French), turns `--` into an en dash and `...` into an ellipsis, and leaves code
+  as typed. Ctrl+Z once gives back the characters as typed.
 
 ### Fixes
 

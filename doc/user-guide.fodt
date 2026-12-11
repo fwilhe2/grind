@@ -1027,6 +1027,7 @@
      </table:table-row>
     </table:table>
     <text:p>One <text:span text:style-name="T1">Ctrl+Z</text:span><text:s/>takes back the whole formatted word.</text:p>
+    <text:p>Quotes, dashes and dots are set as you type, too. A straight quote becomes the quotation marks of the paragraph’s language: “…” in English, „…“ in German, «…» in French. Two hyphens become an en dash (–) and three dots an ellipsis (…). Code is left as typed. If you wanted the characters as typed, press <text:span text:style-name="T1">Ctrl+Z</text:span><text:s/>once.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc41"/><text:span text:style-name="T10">4.3 Tables and pictures</text:span></text:h>
     <text:p><text:span text:style-name="T1">Ctrl+Shift+T</text:span><text:s/>inserts a table. Click a cell to type in it; a cell can hold several paragraphs.</text:p>
     <text:p><text:span text:style-name="T1">Ctrl+Shift+I</text:span><text:s/>inserts a picture from a file. Give each picture <text:span text:style-name="T1">alternative text</text:span><text:s/>with <text:span text:style-name="T1">Ctrl+Alt+A</text:span>. Screen readers speak it, and it stands in for the picture where the picture cannot be shown. To swap a picture for another, right-click it and choose Replace Picture… (Replace Image… on the Mac): the new one keeps the old one&apos;s width and alternative text.</text:p>

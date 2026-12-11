@@ -36,8 +36,8 @@ being built; *Status* says what landed.
 
 | # | Item | What it means | Status |
 |---|---|---|---|
-| 12 | **Typography as you type** | Quotes in the paragraph's language (`"…"`, `„…“`, `«…»`), `--` to an en dash, `...` to an ellipsis; one undo takes the replacement back. | |
-| 13 | **Markdown as you type** | `# ` makes a heading, `- ` and `1. ` a list item, `**word**` bold — the rules of the Markdown import grind already has. | |
+| 12 | **Typography as you type** | Quotes in the paragraph's language (`"…"`, `„…“`, `«…»`), `--` to an en dash, `...` to an ellipsis; one undo takes the replacement back. | Built in the core's typing (`App::type_markdown`), so in every window, the terminal and `grind text type --markdown`; the language is the paragraph style's, then the document's. |
+| 13 | **Markdown as you type** | `# ` makes a heading, `- ` and `1. ` a list item, `**word**` bold — the rules of the Markdown import grind already has. | Built except `1. `: headings, `- ` lists, bold, italic, underline, strike, code, fences and links, in the core's typing. The model has no numbered list to make, and the Markdown import reads one as bullets. |
 | 14 | **Move a section from the outline** | Dragging a heading in the outline moves it with everything under it. | |
 | 15 | **Word count on the status line** | Words in the document and in the selection, and a reading time. | |
 | 16 | **Focus mode** | The chrome goes and the line being typed stays near the middle of the window. | |
