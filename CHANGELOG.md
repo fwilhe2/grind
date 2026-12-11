@@ -29,6 +29,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- Pressing Enter on an empty list item in a text document now ends the list instead of adding
+  another empty item; in a nested list it steps out one level.
+
 ## 0.6.1 — 2026-12-09
 
 ### Fixes

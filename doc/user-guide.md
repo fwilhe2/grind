@@ -493,7 +493,7 @@ On Windows the command bar holds bold, italic, underline, the font and the size,
 | `#`  at the start of a line | a heading |
 | `-`  at the start of a line | a list item |
 
-One **Ctrl+Z** takes back the whole formatted word.
+One **Ctrl+Z** takes back the whole formatted word. Press Enter on an empty list item to end the list; in a nested list, each Enter steps out one level.
 
 Quotes, dashes and dots are set as you type, too. A straight quote becomes the quotation marks of the paragraph’s language: “…” in English, „…“ in German, «…» in French. Two hyphens become an en dash (–) and three dots an ellipsis (…). Code is left as typed. If you wanted the characters as typed, press **Ctrl+Z** once.
 
