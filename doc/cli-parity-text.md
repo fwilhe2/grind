@@ -63,6 +63,8 @@ what a person expects.
 - `move_section` — `grind text move §3 §1`, a heading's section to before another heading; an
   outline drop downwards lands after the target's section, which is before the heading that
   follows it
+- `move_section_by` — the same command, naming the heading before or after: Move Section Up and
+  Down in a window pick that heading for you
 - `replace` — `grind text replace <needle> <replacement>`, one undo step for the whole document
 - `set_bookmark` — `grind text name <name> <at>`, and `--delete` to remove one
 

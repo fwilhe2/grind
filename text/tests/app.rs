@@ -713,6 +713,15 @@ fn a_dropped_section_takes_the_place_of_the_heading_it_lands_on() {
     assert_eq!(text(&app), "C\nA\na-text\nB\nB1\nb-text");
     assert!(app.undo());
 
+    // By keyboard, from inside a section: B1's own subsection goes up past B.
+    assert_eq!(app.move_section_by(4, false).expect("moves"), 2..4);
+    assert_eq!(text(&app), "A\na-text\nB1\nb-text\nB\nC");
+    assert!(app.undo());
+    assert_eq!(app.move_section_by(1, true).expect("moves"), 3..5);
+    assert_eq!(text(&app), "B\nB1\nb-text\nA\na-text\nC");
+    assert!(app.undo());
+    assert!(app.move_section_by(0, false).is_err(), "the first section");
+
     assert!(app.move_section(2, 3).is_err(), "into itself");
     assert!(app.move_section(1, 0).is_err(), "not a heading");
     assert_eq!(text(&app), "A\na-text\nB\nB1\nb-text\nC");

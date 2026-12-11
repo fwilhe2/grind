@@ -332,6 +332,34 @@ impl App {
         Ok(start..start + count)
     }
 
+    /// Move the section `block` is in — under the last heading at or before it — past the heading
+    /// before it, or with `down` past the section after it: [`App::move_section`] by keyboard.
+    pub fn move_section_by(&self, block: usize, down: bool) -> Result<Range<usize>> {
+        let headings: Vec<usize> = self.outline().into_iter().map(|h| h.index).collect();
+        let at = headings
+            .iter()
+            .rposition(|&index| index <= block)
+            .ok_or_else(|| Error::Xml("there is no heading above this".to_owned()))?;
+        let heading = headings[at];
+        let onto = if down {
+            let end = self.section(heading).map_or(heading + 1, |s| s.end);
+            headings.iter().find(|&&index| index >= end)
+        } else {
+            at.checked_sub(1).and_then(|before| headings.get(before))
+        };
+        let onto = *onto.ok_or_else(|| {
+            Error::Xml(
+                if down {
+                    "this is the last section"
+                } else {
+                    "this is the first section"
+                }
+                .to_owned(),
+            )
+        })?;
+        self.move_section(heading, onto)
+    }
+
     /// Move a run of blocks so it starts at `to`, an index in the document before the move. Moving
     /// a range into itself is refused.
     pub fn move_blocks(&self, blocks: Range<usize>, to: usize) -> Result<usize> {
