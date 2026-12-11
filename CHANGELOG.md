@@ -21,6 +21,8 @@ lands, and the release workflow publishes the section as it stands.
   number, however short the entry's title.
 - A link that names a character style stating no look of its own prints as plain text rather
   than in navy and underlined, as LibreOffice prints it.
+- A Word list whose bullets are written in Wingdings or Symbol as ordinary letters shows its
+  squares, arrows and ticks rather than a `§` or an `l`.
 
 ## 0.6.2 — 2026-12-11
 

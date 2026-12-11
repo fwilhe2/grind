@@ -254,6 +254,12 @@ often a private-use code point in *Symbol* (`U+F0B7`, the round bullet) or *Wing
 the handful seen (`U+F0B7`, `U+F06C` → •; `o` → ◦; `U+F0A7`, `U+F06E`, `U+F0A8` → ▪; `U+F0D8` →
 ➢; `U+F0FC` → ✓; `U+F076` → ❖; `U+F0A1` → ○) and any other private-use bullet to •.
 
+The same glyphs are as often written as the font's low character: Word's PDF of `[MS-DOCX]`
+(§3.5's) draws a level whose `w:lvlText` is `§` in Wingdings as a small square, with Wingdings
+embedded — its glyph for `0xA7`, which `U+F0A7` names. In Symbol, Wingdings and Webdings a
+`w:lvlText` character from `U+0020` to `U+00FF` is read as the one `U+F000` above it, then
+mapped as above; in any other font it is itself.
+
 ### 4.4 A style's numbering resolves in halves — `MEASURED`
 
 `sw/qa/extras/uiwriter/data/tdf76817.docx`: the `Heading2` style states `w:numPr` with only

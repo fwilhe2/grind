@@ -189,10 +189,21 @@ fn read_level(r: &mut Reader, fonts: &Fonts) -> grind_ooxml::Result<Level> {
 /// *Wingdings* font — `U+F0B7` is Symbol's round bullet — which in any other font is nothing at
 /// all. The handful every document uses are mapped to their Unicode meaning
 /// (`doc/docx-format.md` §4.3); anything else is the round bullet, which is what it most likely
-/// was, rather than a missing glyph.
+/// was, rather than a missing glyph. In those fonts a character below `U+0100` is the same
+/// glyph as the one `U+F000` above it: Wingdings' `§` is its square (§4.3).
 #[must_use]
-pub fn bullet(text: &str) -> char {
-    match text.chars().next() {
+pub fn bullet(text: &str, font: Option<&str>) -> char {
+    let symbolic = font.is_some_and(|font| {
+        let font = font.trim_matches(['\'', '"']).to_ascii_lowercase();
+        ["symbol", "wingdings", "webdings"]
+            .iter()
+            .any(|symbol| font.starts_with(symbol))
+    });
+    let first = text.chars().next().map(|c| match u32::from(c) {
+        code @ 0x20..=0xFF if symbolic => char::from_u32(0xF000 + code).unwrap_or(c),
+        _ => c,
+    });
+    match first {
         Some('\u{F0B7}' | '\u{F06C}' | '\u{2022}') | None => '•',
         Some('o') => '◦',
         Some('\u{F0A7}' | '\u{F06E}' | '\u{F0A8}') => '▪',
@@ -281,7 +292,7 @@ mod tests {
         assert_eq!(one.level(1).unwrap().format, "lowerLetter");
         assert_ne!(one.levels[0].format, "bullet");
         assert_eq!(n.lists[&2].levels[0].format, "bullet");
-        assert_eq!(bullet(&n.lists[&2].level(0).unwrap().text), '•');
+        assert_eq!(bullet(&n.lists[&2].level(0).unwrap().text, None), '•');
         assert_eq!(
             n.lists[&3].level(0).unwrap().start,
             5,
@@ -297,5 +308,27 @@ mod tests {
         assert_eq!(label_parts("%1.%2.%3"), (String::new(), String::new(), 3));
         assert_eq!(label_parts("Step %1:"), ("Step ".into(), ":".into(), 1));
         assert_eq!(label_parts("•"), ("•".into(), String::new(), 0));
+    }
+
+    /// A symbol font's bullet written as the low character, as Word's own lists often are, is
+    /// the same glyph as its private-use twin: Wingdings' `§` is its square, `l` its round
+    /// bullet, `Ø` its arrowhead; Symbol's `·` its round bullet (`doc/docx-format.md` §4.3).
+    #[test]
+    fn a_symbol_fonts_low_character_is_its_glyph() {
+        assert_eq!(bullet("§", Some("Wingdings")), '▪');
+        assert_eq!(bullet("l", Some("Wingdings")), '•');
+        assert_eq!(bullet("n", Some("Wingdings")), '▪');
+        assert_eq!(bullet("Ø", Some("'Wingdings 2'")), '➢');
+        assert_eq!(bullet("ü", Some("Wingdings")), '✓');
+        assert_eq!(bullet("·", Some("Symbol")), '•');
+        // In a text font a character is itself, and a bullet with no font is read as text.
+        assert_eq!(bullet("§", Some("Arial")), '§');
+        assert_eq!(bullet("§", None), '§');
+        assert_eq!(bullet("o", Some("'Courier New'")), '◦');
+        assert_eq!(
+            bullet("–", Some("Wingdings")),
+            '–',
+            "past U+00FF nothing moves"
+        );
     }
 }

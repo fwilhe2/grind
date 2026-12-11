@@ -1599,7 +1599,7 @@ impl Writer<'_, '_> {
             let n = i + 1;
             let position = label_position(level, n);
             if level.format == "bullet" {
-                let bullet = numbering::bullet(&level.text);
+                let bullet = numbering::bullet(&level.text, level.props.get("fo:font-family"));
                 let _ = writeln!(
                     out,
                     "   <text:list-level-style-bullet text:level=\"{n}\" text:bullet-char=\"{}\">{position}</text:list-level-style-bullet>",
