@@ -1025,12 +1025,9 @@ impl App {
         // A code block continues over Enter with nothing done here: `App::split_block` already
         // carries a named paragraph style to the second block, so a run of preformatted
         // paragraphs is what a fence opens and `` ``` `` is what ends it.
-        match self.core.split_block(self.caret) {
-            Ok(()) => {
-                self.caret = Caret {
-                    block: self.caret.block + 1,
-                    offset: 0,
-                };
+        match self.core.enter(self.caret) {
+            Ok(to) => {
+                self.caret = to;
                 self.resume = None;
                 self.goal_x = None;
                 self.status.clear();
