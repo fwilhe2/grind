@@ -710,7 +710,8 @@ pub(crate) enum TextCommand {
         /// The text; "-" reads it from stdin
         #[arg(allow_hyphen_values = true)]
         text: String,
-        /// Read **bold**, *italic*, __underline__, ~~struck~~, `code`, "# " and ``` as they land
+        /// Read **bold**, *italic*, __underline__, ~~struck~~, `code`, "# " and ``` as they land,
+        /// and set quotes, -- and ... as the paragraph's language writes them, as typing does
         #[arg(long)]
         markdown: bool,
     },

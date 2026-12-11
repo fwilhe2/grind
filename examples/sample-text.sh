@@ -104,6 +104,10 @@ say "type: characters at a caret — find prints an address you can hand straigh
 run insert "$doc" --text 'One keystroke is line of git diff.'
 run type "$doc" "$(text find "$doc" 'line of' | cut -f1)" 'one '
 
+say "typed with --markdown, quotes and dashes come out as a typesetter sets them"
+run insert "$doc" --text ' (typed with --markdown)'
+run type "$doc" "$(text find "$doc" ' (typed with' | cut -f1)" --markdown '"Pages 4--6", say...'
+
 # An offset composes with *any* spelling of a block, and that is the whole reason it is a
 # separate part of an address rather than part of the p12 spelling: #typed+3 means the same
 # place next week, and p15+3 stops meaning it the moment anything is inserted above. The
