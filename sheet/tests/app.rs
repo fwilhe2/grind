@@ -1948,6 +1948,21 @@ fn an_error_names_the_text_cell_that_caused_it() {
     let (status, sheet, at) = grind_sheet::verbs::error_status(&app, 0, p(1, 0)).unwrap();
     assert_eq!(status, r#"Rates.A1 is text: "tbd""#);
     assert_eq!((sheet, at), (1, p(0, 0)));
+
+    // A one-string status bar says it before the number spelling, for one cell only.
+    let one = grind_sheet::nav::Selection::at(p(0, 0));
+    assert_eq!(
+        grind_sheet::place::status_and_numbers(&app, 0, one),
+        format!(
+            "B4 is text: \"n/a\"  \u{b7}  {}",
+            grind_sheet::locale::badge(app.locale().as_ref())
+        )
+    );
+    let two = grind_sheet::nav::Selection {
+        anchor: p(0, 0),
+        active: p(1, 0),
+    };
+    assert!(grind_sheet::place::error_cause(&app, 0, two).is_none());
 }
 
 #[test]

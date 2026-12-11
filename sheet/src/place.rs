@@ -6,7 +6,7 @@
 //! the name box's other half. Everything resolves through [`crate::a1`].
 
 use crate::nav::Selection;
-use crate::{App, a1, summary};
+use crate::{App, Pos, a1, summary};
 
 /// What the name box shows for a selection: what it is called, or where its active cell is.
 pub fn name_box(app: &App, sheet: usize, selection: Selection) -> String {
@@ -24,13 +24,27 @@ pub fn status(app: &App, sheet: usize, selection: Selection) -> String {
     summary::status_text(app, sheet, start, end)
 }
 
-/// [`status`], then how the document spells a number (`locale::badge`, `1.234,5 · de-DE`), for a
-/// status bar with one string.
+/// What made the error in a lone selected cell, and where that is (`verbs::error_status`): a
+/// status bar says the first and goes to the second when pressed.
+pub fn error_cause(app: &App, sheet: usize, selection: Selection) -> Option<(String, usize, Pos)> {
+    if !selection.is_single() {
+        return None;
+    }
+    crate::verbs::error_status(app, sheet, selection.active)
+}
+
+/// [`status`], or a lone error cell's [`error_cause`], then how the document spells a number
+/// (`locale::badge`, `1.234,5 · de-DE`), for a status bar with one string.
 pub fn status_and_numbers(app: &App, sheet: usize, selection: Selection) -> String {
     let badge = crate::locale::badge(app.locale().as_ref());
-    match status(app, sheet, selection) {
-        arithmetic if arithmetic.is_empty() => badge,
-        arithmetic => format!("{arithmetic}  \u{00b7}  {badge}"),
+    let said = match error_cause(app, sheet, selection) {
+        Some((why, ..)) => why,
+        None => status(app, sheet, selection),
+    };
+    if said.is_empty() {
+        badge
+    } else {
+        format!("{said}  \u{00b7}  {badge}")
     }
 }
 
