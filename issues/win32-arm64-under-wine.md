@@ -33,18 +33,26 @@ Much of this is in place already:
 
 ## To do
 
-- [ ] `cargo check -p grind-win32 --target aarch64-pc-windows-msvc` and the clippy run: does the
+- [x] `cargo check -p grind-win32 --target aarch64-pc-windows-msvc` and the clippy run: does the
       shell itself compile for arm64 Windows (`windows` crate features, any x86-only code)?
-- [ ] `cargo xwin build -p grind-win32 --target aarch64-pc-windows-msvc` links, `build.rs`'s
+- [x] `cargo xwin build -p grind-win32 --target aarch64-pc-windows-msvc` links, `build.rs`'s
       resource step included (`llvm-windres` with an arm64 target).
 - [ ] It starts under arm64 Wine and `--render-to` produces a frame identical to the x86_64
       one's, in both palettes.
-- [ ] `scripts/run.sh`: default `GRIND_WIN32_TARGET` to the host's architecture
+- [x] `scripts/run.sh`: default `GRIND_WIN32_TARGET` to the host's architecture
       (`uname -m` → `aarch64-pc-windows-msvc` on `aarch64`), so `scripts/run.sh win32` just works.
-- [ ] Docs: `doc/windows-shell.md` (*Driving it on Linux*), `doc/claude-vm.md` ("amd64 hosts
+- [x] Docs: `doc/windows-shell.md` (*Driving it on Linux*), `doc/claude-vm.md` ("amd64 hosts
       only"), and the target list in `CLAUDE.md` / `doc/rust-idioms.md` if one is kept there.
-- [ ] Optional: a `cargo check`/clippy line for the arm64 target in `win32.yml`, so it keeps
+- [x] Optional: a `cargo check`/clippy line for the arm64 target in `win32.yml`, so it keeps
       compiling.
+
+## Progress
+
+Checked and linted clean for `aarch64-pc-windows-msvc`; links with cargo-xwin from an x86_64 host
+(an ARM64 PE). This host has no `llvm-rc`, so the resource step was not attempted here, as for
+x64. `artifacts.yml` now builds and checks the arm64 shell on `windows-11-arm` (resource,
+manifest, imports, stack, renders) and the release attaches it. Running under arm64 Wine is
+`win32.yml`'s dispatch-only `arm64-wine` job on `ubuntu-24.04-arm`.
 
 ## Caveats
 
