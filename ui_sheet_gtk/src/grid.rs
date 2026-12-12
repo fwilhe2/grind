@@ -45,7 +45,8 @@ const CHART_MARGIN_MM: f64 = 6.0;
 /// a feature with its own UI rather than something to arrive at by dragging past the edge.
 const MIN_TRACK: f64 = 6.0;
 
-use grind_sheet::chart_frame::{self, Grip};
+use grind_core::Grip;
+use grind_sheet::chart_frame;
 
 /// What a filter button is marked with. A glyph rather than a drawn triangle: the layout is
 /// already here for every other piece of text in the grid, and a path builder for one arrow
@@ -3127,7 +3128,7 @@ mod imp {
             ))
         }
 
-        /// What a point hits among this sheet's charts (`chart_frame::hit`): a selected chart's
+        /// What a point hits among this sheet's charts (`grind_core::Frame::hit`): a selected chart's
         /// handle, which reaches outside its frame, before any body, and the last chart in
         /// `table:shapes` order before an earlier one, since it is drawn on top.
         fn chart_hit(&self, x: f64, y: f64) -> Option<(usize, Grip, Rect)> {
@@ -3138,15 +3139,15 @@ mod imp {
                 .iter()
                 .map(|chart| self.chart_widget_rect(&geom, chart))
                 .collect();
-            let frames: Vec<Option<chart_frame::Frame>> =
+            let frames: Vec<Option<grind_core::Frame>> =
                 rects.iter().map(|r| r.map(frame_of)).collect();
-            let (index, grip) = chart_frame::hit(
+            let (index, grip) = grind_core::Frame::hit(
                 &frames,
                 self.selected_chart.get(),
                 x,
                 y,
-                chart_frame::HANDLE,
-                chart_frame::HANDLE_SLOP,
+                grind_core::Frame::HANDLE,
+                grind_core::Frame::HANDLE_SLOP,
             )?;
             Some((index, grip, rects[index]?))
         }
@@ -3265,7 +3266,9 @@ mod imp {
                 // pointer and not selected: a faint outline, so it reads as something to pick up.
                 if dragging == Some(index) || selected == Some(index) {
                     outline(f.snapshot, at, f.palette.accent, 2.0);
-                    for (_, square) in chart_frame::handles(&frame_of(at), chart_frame::HANDLE) {
+                    for (_, square) in
+                        grind_core::Frame::handles(&frame_of(at), grind_core::Frame::HANDLE)
+                    {
                         let square = rect(square.x, square.y, square.w, square.h);
                         f.snapshot.append_color(&f.palette.background, &square);
                         f.snapshot.append_border(
@@ -3290,7 +3293,7 @@ mod imp {
             let Some(rect) = self.chart_drag_rect.take() else {
                 return;
             };
-            if chart_frame::is_click(offset_x, offset_y, chart_frame::CLICK_SLOP) {
+            if grind_core::Frame::is_click(offset_x, offset_y, grind_core::Frame::CLICK_SLOP) {
                 self.obj().queue_draw();
                 if drag.was_selected && drag.grip == Grip::Body {
                     self.open_chart_color_popover(drag.index, drag.from_x, drag.from_y);
@@ -3309,7 +3312,7 @@ mod imp {
             let geom = self.geom();
             let zoom = self.zoom.get();
             let to_mm = |px: f64| px / zoom / self.metrics.get().px_per_mm;
-            let on_sheet = chart_frame::kept_on_sheet(chart_frame::Frame::new(
+            let on_sheet = chart_frame::kept_on_sheet(grind_core::Frame::new(
                 to_mm(rect.x - geom.header_w + geom.scroll_x),
                 to_mm(rect.y - geom.header_h + geom.scroll_y),
                 to_mm(rect.w),
@@ -3902,12 +3905,12 @@ mod imp {
             // document until the pointer is released (`commit_chart_drag`), which is the
             // whole reason dragging a chart here does not feel like LibreOffice's own.
             if let Some(drag) = self.chart_drag.get() {
-                let moved = chart_frame::dragged(
+                let moved = grind_core::Frame::dragged(
                     &frame_of(drag.start),
                     drag.grip,
                     x - drag.from_x,
                     y - drag.from_y,
-                    chart_frame::MIN_SIZE * self.zoom.get(),
+                    grind_core::Frame::MIN_SIZE * self.zoom.get(),
                     self.chart_shift.get(),
                 );
                 let rect = Rect {
@@ -5747,8 +5750,8 @@ mod imp {
     }
 
     /// A widget-space rect as `chart_frame`'s frame.
-    fn frame_of(r: Rect) -> chart_frame::Frame {
-        chart_frame::Frame::new(r.x, r.y, r.w, r.h)
+    fn frame_of(r: Rect) -> grind_core::Frame {
+        grind_core::Frame::new(r.x, r.y, r.w, r.h)
     }
 
     fn rect(x: f64, y: f64, w: f64, h: f64) -> graphene::Rect {

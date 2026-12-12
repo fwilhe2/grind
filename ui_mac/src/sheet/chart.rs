@@ -13,7 +13,8 @@
 //! CSS pixels to use its sizes as they are.
 
 use grind_core::layout::Metrics;
-use grind_sheet::chart_frame::{self, Frame, Grip};
+use grind_core::{Frame, Grip};
+use grind_sheet::chart_frame;
 use grind_sheet::{App, Chart, ChartData, ChartKind, ChartLegend};
 
 use super::geom::{PT_PER_MM, Rect};
@@ -82,7 +83,7 @@ pub fn charts(
 /// page's colour inside an accent border — half outside the frame, where they read as handles.
 pub fn held_ops(frame: Rect, palette: &Palette) -> Vec<Op> {
     let mut ops = ring(frame, 2.0, palette.accent);
-    for (_, square) in chart_frame::handles(&self::frame(frame), chart_frame::HANDLE) {
+    for (_, square) in grind_core::Frame::handles(&self::frame(frame), grind_core::Frame::HANDLE) {
         let square = rect(square);
         ops.push(Op::Fill {
             rect: square,
@@ -122,7 +123,7 @@ pub fn frames(app: &App, sheet: usize) -> Vec<Option<Frame>> {
         .collect()
 }
 
-/// What `(x, y)` has of the charts on `sheet` (`chart_frame::hit`): a handle of the selected one,
+/// What `(x, y)` has of the charts on `sheet` (`grind_core::Frame::hit`): a handle of the selected one,
 /// which reach a little outside it, before the topmost chart's body.
 pub fn hit(
     app: &App,
@@ -131,13 +132,13 @@ pub fn hit(
     x: f64,
     y: f64,
 ) -> Option<(usize, Grip)> {
-    chart_frame::hit(
+    grind_core::Frame::hit(
         &frames(app, sheet),
         selected,
         x,
         y,
-        chart_frame::HANDLE,
-        chart_frame::HANDLE_SLOP,
+        grind_core::Frame::HANDLE,
+        grind_core::Frame::HANDLE_SLOP,
     )
 }
 
@@ -168,21 +169,25 @@ impl Grab {
     /// The pointer at `(x, y)`, ⇧ held or not: where the chart is now.
     pub fn follow(&mut self, x: f64, y: f64, keep_ratio: bool) {
         let keep = keep_ratio && self.grip.is_corner();
-        self.now = chart_frame::dragged(
+        self.now = grind_core::Frame::dragged(
             &self.start,
             self.grip,
             x - self.from.0,
             y - self.from.1,
-            chart_frame::MIN_SIZE,
+            grind_core::Frame::MIN_SIZE,
             keep,
         );
     }
 
     /// Whether the press never moved far enough to be a move — a click, which only selects.
     pub fn is_click(&self) -> bool {
-        let slop = chart_frame::CLICK_SLOP;
-        chart_frame::is_click(self.now.x - self.start.x, self.now.y - self.start.y, slop)
-            && chart_frame::is_click(self.now.w - self.start.w, self.now.h - self.start.h, slop)
+        let slop = grind_core::Frame::CLICK_SLOP;
+        grind_core::Frame::is_click(self.now.x - self.start.x, self.now.y - self.start.y, slop)
+            && grind_core::Frame::is_click(
+                self.now.w - self.start.w,
+                self.now.h - self.start.h,
+                slop,
+            )
     }
 }
 

@@ -15,6 +15,7 @@ use std::fmt;
 pub mod atomic;
 pub mod build_info;
 pub mod color;
+mod frame;
 pub mod grammar;
 mod html;
 pub mod kind;
@@ -33,6 +34,7 @@ pub mod third_party;
 pub mod utf16;
 mod window;
 
+pub use frame::{Frame, Grip};
 pub use html::{table_from_html, table_to_html};
 pub use kind::{DocumentKind, kind};
 pub use observer::Observer;

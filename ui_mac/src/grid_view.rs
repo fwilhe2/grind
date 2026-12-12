@@ -1039,8 +1039,8 @@ impl ChartChoice {
 
 /// The cursor a selected chart's handle shows: AppKit's own for resizing a rectangular frame from
 /// that edge or corner, both ways — the view is flipped, so north is the top.
-fn frame_cursor(grip: grind_sheet::chart_frame::Grip) -> Retained<NSCursor> {
-    use grind_sheet::chart_frame::Grip;
+fn frame_cursor(grip: grind_core::Grip) -> Retained<NSCursor> {
+    use grind_core::Grip;
     let position = match grip {
         Grip::North | Grip::Body => NSCursorFrameResizePosition::Top,
         Grip::NorthEast => NSCursorFrameResizePosition::TopRight,
@@ -1457,7 +1457,7 @@ define_class!(
             let pane = self.ivars();
             let sheet = pane.sheet.get();
             let frames = crate::sheet::chart::frames(&pane.app, sheet);
-            let at = |r: grind_sheet::chart_frame::Frame| {
+            let at = |r: grind_core::Frame| {
                 ns_rect(Rect::new(r.x + HEADER_W, r.y + HEADER_H, r.w, r.h))
             };
             let hand = NSCursor::openHandCursor();
@@ -1466,8 +1466,8 @@ define_class!(
             }
             if let Some(Some(frame)) = pane.chart_now().map(|index| frames.get(index).copied().flatten())
             {
-                let reach = grind_sheet::chart_frame::HANDLE + 2.0 * grind_sheet::chart_frame::HANDLE_SLOP;
-                for (grip, square) in grind_sheet::chart_frame::handles(&frame, reach) {
+                let reach = grind_core::Frame::HANDLE + 2.0 * grind_core::Frame::HANDLE_SLOP;
+                for (grip, square) in grind_core::Frame::handles(&frame, reach) {
                     self.addCursorRect_cursor(at(square), &frame_cursor(grip));
                 }
             }
@@ -1707,7 +1707,7 @@ impl GridView {
     }
 
     /// A chart's frame, in the sheet's points, written back — one `App::reshape_chart`.
-    fn write_chart(&self, index: usize, frame: grind_sheet::chart_frame::Frame) {
+    fn write_chart(&self, index: usize, frame: grind_core::Frame) {
         let pane = self.ivars();
         let [x, y, w, h] = crate::sheet::chart::lengths(frame);
         if let Err(error) = pane

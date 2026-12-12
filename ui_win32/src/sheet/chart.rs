@@ -12,8 +12,9 @@
 //! The hit-testing and drag arithmetic are portable and tested here; `win.rs` holds the state and
 //! `paint_held` draws the handles.
 
+use grind_core::{Frame, Grip};
 use grind_sheet::Chart;
-use grind_sheet::chart_frame::{self, Frame, Grip};
+use grind_sheet::chart_frame;
 
 use super::geom::{GridGeom, scale};
 
@@ -49,8 +50,8 @@ pub fn frames(charts: &[Chart], geom: &GridGeom) -> Vec<Option<Frame>> {
 /// chart harder to take hold of.
 pub fn handle_px(dpi: u32) -> (f64, f64) {
     (
-        scale(chart_frame::HANDLE, dpi).round(),
-        scale(chart_frame::HANDLE_SLOP, dpi),
+        scale(grind_core::Frame::HANDLE, dpi).round(),
+        scale(grind_core::Frame::HANDLE_SLOP, dpi),
     )
 }
 
@@ -68,7 +69,7 @@ pub fn hit(
         return None;
     }
     let (size, slop) = handle_px(geom.dpi);
-    chart_frame::hit(&frames(charts, geom), selected, x, y, size, slop)
+    grind_core::Frame::hit(&frames(charts, geom), selected, x, y, size, slop)
 }
 
 /// A chart held by the pointer: which, by what, where it was and where the pointer pressed, and
@@ -87,9 +88,9 @@ impl Grab {
     /// The pointer at `(x, y)`, Shift `keep_ratio`: where the chart is now. The smallest size is
     /// the suite's, scaled by the DPI and the zoom, since it is a size *on the sheet*.
     pub fn follow(&mut self, x: f64, y: f64, keep_ratio: bool, geom: &GridGeom) {
-        let min = scale(chart_frame::MIN_SIZE, geom.dpi) * geom.zoom;
+        let min = scale(grind_core::Frame::MIN_SIZE, geom.dpi) * geom.zoom;
         let keep = keep_ratio && self.grip.is_corner();
-        self.now = chart_frame::dragged(
+        self.now = grind_core::Frame::dragged(
             &self.start,
             self.grip,
             x - self.from.0,
@@ -101,9 +102,13 @@ impl Grab {
 
     /// Whether the press never moved far enough to be a move — a click, which only selects.
     pub fn is_click(&self, dpi: u32) -> bool {
-        let slop = scale(chart_frame::CLICK_SLOP, dpi);
-        chart_frame::is_click(self.now.x - self.start.x, self.now.y - self.start.y, slop)
-            && chart_frame::is_click(self.now.w - self.start.w, self.now.h - self.start.h, slop)
+        let slop = scale(grind_core::Frame::CLICK_SLOP, dpi);
+        grind_core::Frame::is_click(self.now.x - self.start.x, self.now.y - self.start.y, slop)
+            && grind_core::Frame::is_click(
+                self.now.w - self.start.w,
+                self.now.h - self.start.h,
+                slop,
+            )
     }
 }
 
@@ -251,12 +256,7 @@ mod gdi_half {
     /// The selected chart, unmistakable (`doc/chart-handling.md`): a two-pixel accent outline
     /// and eight handles — the page's colour inside an accent border — drawn over the cell
     /// selection and clipped to the cells, for as long as it is selected.
-    pub fn paint_held(
-        dc: HDC,
-        geom: &GridGeom,
-        theme: Theme,
-        frame: grind_sheet::chart_frame::Frame,
-    ) {
+    pub fn paint_held(dc: HDC, geom: &GridGeom, theme: Theme, frame: grind_core::Frame) {
         let body = geom.body();
         // SAFETY: the DC is live; the clip is undone by the matching `RestoreDC` below.
         unsafe {
@@ -270,7 +270,7 @@ mod gdi_half {
         ring(dc, (l, t, r, b), line, theme.accent);
         let (size, _) = super::handle_px(geom.dpi);
         let border = crate::sheet::geom::scale(1.5, geom.dpi).round().max(1.0) as i32;
-        for (_, square) in grind_sheet::chart_frame::handles(&frame, size) {
+        for (_, square) in grind_core::Frame::handles(&frame, size) {
             let (l, t) = (square.x.round() as i32, square.y.round() as i32);
             let (r, b) = (l + size as i32, t + size as i32);
             gdi::fill(dc, l, t, r, b, theme.background);

@@ -3005,7 +3005,7 @@ fn set_resize_cursor(hwnd: HWND) -> bool {
                 }
             })
             .flatten();
-            match grip.map(grind_sheet::chart_frame::Grip::cursor) {
+            match grip.map(grind_core::Grip::cursor) {
                 Some("move") => IDC_SIZEALL,
                 Some("ns-resize") => IDC_SIZENS,
                 Some("ew-resize") => IDC_SIZEWE,

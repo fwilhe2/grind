@@ -10,10 +10,11 @@
 //! `App::reshape_chart`, one Ctrl+Z.
 //!
 //! The DOM hit-tests — a handle is its own element, its reach widened by a `::before` of
-//! [`chart_frame::HANDLE_SLOP`] — so the arithmetic is `chart_frame`'s. Frames are in the chart
+//! [`grind_core::Frame::HANDLE_SLOP`] — so the arithmetic is `chart_frame`'s. Frames are in the chart
 //! layer's pixels, which CSS `zoom` scales, so pointer movement is divided by the zoom.
 
-use grind_sheet::chart_frame::{self, Frame, Grip};
+use grind_core::{Frame, Grip};
+use grind_sheet::chart_frame;
 use grind_sheet::style::{length_mm, mm_length};
 use wasm_bindgen::prelude::*;
 use web_sys::{Element, HtmlElement, KeyboardEvent, MouseEvent};
@@ -122,7 +123,7 @@ impl Ui {
     /// chart rather than inside it, since `.chart` clips what overflows it and half of every
     /// handle is outside.
     pub(super) fn draw_handles(&self, index: usize, frame: &Frame) -> Result<(), JsValue> {
-        for (number, (grip, square)) in chart_frame::handles(frame, chart_frame::HANDLE)
+        for (number, (grip, square)) in grind_core::Frame::handles(frame, grind_core::Frame::HANDLE)
             .into_iter()
             .enumerate()
         {
@@ -202,8 +203,14 @@ impl Ui {
         let dx = (f64::from(event.client_x()) - grab.from.0) / zoom;
         let dy = (f64::from(event.client_y()) - grab.from.1) / zoom;
         let keep = event.shift_key() && grab.grip.is_corner();
-        grab.now =
-            chart_frame::dragged(&grab.start, grab.grip, dx, dy, chart_frame::MIN_SIZE, keep);
+        grab.now = grind_core::Frame::dragged(
+            &grab.start,
+            grab.grip,
+            dx,
+            dy,
+            grind_core::Frame::MIN_SIZE,
+            keep,
+        );
         self.chart_grab.set(Some(grab));
         self.redraw_charts();
         true
@@ -217,8 +224,8 @@ impl Ui {
         };
         let (dx, dy) = (grab.now.x - grab.start.x, grab.now.y - grab.start.y);
         let (dw, dh) = (grab.now.w - grab.start.w, grab.now.h - grab.start.h);
-        let slop = chart_frame::CLICK_SLOP;
-        if chart_frame::is_click(dx, dy, slop) && chart_frame::is_click(dw, dh, slop) {
+        let slop = grind_core::Frame::CLICK_SLOP;
+        if grind_core::Frame::is_click(dx, dy, slop) && grind_core::Frame::is_click(dw, dh, slop) {
             self.redraw_charts();
             return;
         }
