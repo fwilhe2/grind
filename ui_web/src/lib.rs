@@ -152,6 +152,7 @@ pub fn start() -> Result<(), JsValue> {
         problems: RefCell::new(None),
         import_report: RefCell::new(None),
         previewing: Cell::new(false),
+        focused: Cell::new(false),
         pages_asked: Cell::new(false),
         fonts: RefCell::new(None),
         pick: Cell::new(Pick::Document),
@@ -383,6 +384,8 @@ struct Shell {
     import_report: RefCell<Option<String>>,
     /// Whether the print preview is the surface on screen (`doc/pdf-export.md` §4).
     previewing: Cell<bool>,
+    /// Focus mode: the bars hidden, the page full screen, the line being typed at its middle.
+    focused: Cell<bool>,
     /// Whether the page view has been asked for — once a visit.
     pages_asked: Cell<bool>,
     /// The bundled faces as `Uint8Array`s, fetched from `fonts/` the first time anything is put
@@ -519,6 +522,9 @@ impl Shell {
     /// Put one pane on screen and take the others off — `hidden` rather than a class, since an
     /// invisible pane would still take the keyboard.
     fn show(&self, mode: Mode) -> Result<(), JsValue> {
+        if mode != Mode::Text && self.focused.get() {
+            self.toggle_focus();
+        }
         self.mode.set(mode);
         if mode == Mode::Text {
             self.load_pages();
@@ -760,6 +766,7 @@ impl Shell {
             id if id.starts_with("spell.") => self.run_spelling(id),
             id if id.starts_with("grammar.") => self.run_grammar(id),
             "view.source" => self.toggle_source(),
+            "view.focus" => self.toggle_focus(),
             "view.problems" => self.toggle_problems(),
             "sheet.calculations" => self.find_calculations(),
             "sheet.tape" => self.tape.open(self.sheet.app.locale()),
@@ -975,6 +982,24 @@ impl Shell {
     /// Show the document as its projection, or put the document back. A pane rather than a split,
     /// which would be two viewports to keep in step: the line the selection is on is drawn as
     /// current, and clicking a line selects what it projects.
+    /// Focus mode, on or off: the bars go, the page fills the screen and the line being typed
+    /// stays at the middle of it. The browser's own way out of full screen leaves it too.
+    fn toggle_focus(&self) {
+        let on = !self.focused.get();
+        self.focused.set(on);
+        if let Some(body) = self.dom.document.body() {
+            let _ = body.class_list().toggle_with_force("focus", on);
+        }
+        self.text.set_centred(on);
+        if on {
+            if let Some(root) = self.dom.document.document_element() {
+                let _ = root.request_fullscreen();
+            }
+        } else if self.dom.document.fullscreen_element().is_some() {
+            self.dom.document.exit_fullscreen();
+        }
+    }
+
     fn toggle_source(&self) {
         let open = self.source.borrow().is_some();
         *self.source.borrow_mut() = if open {
@@ -2920,6 +2945,20 @@ fn wire_window(shell: &Rc<Shell>, window: &web_sys::Window) -> Result<(), JsValu
             request_repaint(&flip.pending);
         })?;
     }
+
+    // Full screen ends by the browser's own key as well as by the palette: focus mode ends with
+    // it. Entering it moves the middle of the page, so the caret is centred again.
+    let screen = shell.clone();
+    listen(&shell.dom.document, "fullscreenchange", move |_: Event| {
+        if !screen.focused.get() {
+            return;
+        }
+        if screen.dom.document.fullscreen_element().is_none() {
+            screen.toggle_focus();
+        } else {
+            screen.text.set_centred(true);
+        }
+    })?;
 
     // The browser's answer to "save before closing?". A page may ask for the prompt but not
     // word it, so there is nothing to phrase here.

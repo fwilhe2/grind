@@ -87,6 +87,9 @@ pub struct Ui {
     touched: RefCell<Option<(std::ops::Range<usize>, f64)>>,
     /// Whether the pointer is down and dragging out a selection.
     dragging: Cell<bool>,
+    /// Focus mode: the caret's line is kept at the middle of the pane, and where the caret was
+    /// when it last was — a repaint on scrolling leaves a caret that has not moved alone.
+    centred: Cell<Option<Option<Caret>>>,
     /// Whether the last press was a finger, so the keyboard goes to [`Dom::typing`].
     touch: Cell<bool>,
     /// Whether the bookmark anchors are drawn — `doc/view-modes.md` §3.6. Presentation
@@ -122,6 +125,7 @@ impl Ui {
             editor: RefCell::default(),
             touched: RefCell::default(),
             dragging: Cell::new(false),
+            centred: Cell::new(None),
             touch: Cell::new(false),
             names: Cell::new(false),
             images: RefCell::new(HashMap::new()),
@@ -1540,11 +1544,6 @@ impl Ui {
         self.app.get_viewport(index..index + 1).get(index).cloned()
     }
 
-    /// Scroll the least it takes to keep the caret on screen. Arithmetic rather than
-    /// `scrollIntoView`, whose jumps are too big for a caret a line out of view and which a
-    /// headless run would make throw. The caret's place is its client rectangle less the pane's
-    /// plus the pane's scroll — not `offsetTop`, which counts from the nearest positioned
-    /// ancestor, a `.block`.
     /// Undo, or with `back` false redo, and light up what came back; `false` if there was
     /// nothing to step to.
     pub fn step_back(&self, back: bool) -> bool {
@@ -1557,6 +1556,18 @@ impl Ui {
         stepped
     }
 
+    /// Keep the caret's line at the middle of the pane, or only on screen — focus mode's half
+    /// here.
+    pub fn set_centred(&self, centred: bool) {
+        self.centred.set(centred.then_some(None));
+        self.follow_caret();
+    }
+
+    /// Scroll the least it takes to keep the caret on screen, or in focus mode to put it at the
+    /// middle. Arithmetic rather than `scrollIntoView`, whose jumps are too big for a caret a line
+    /// out of view and which a headless run would make throw. The caret's place is its client
+    /// rectangle less the pane's plus the pane's scroll — not `offsetTop`, which counts from the
+    /// nearest positioned ancestor, a `.block`.
     fn follow_caret(&self) {
         let Some(caret) = self
             .dom
@@ -1572,7 +1583,14 @@ impl Ui {
             + scroll;
         let height = f64::from(caret.offset_height()).max(1.0);
         let view = f64::from(self.dom.pane.client_height());
-        let wanted = match scroll {
+        let here = self.caret();
+        let wanted = match self.centred.get() {
+            Some(last) if last != Some(here) => {
+                self.centred.set(Some(Some(here)));
+                let content = f64::from(self.dom.pane.scroll_height());
+                grind_text::layout::centre(view, content, top, height)
+            }
+            Some(_) => return,
             _ if top < scroll => top,
             _ if top + height > scroll + view => top + height - view,
             _ => return,

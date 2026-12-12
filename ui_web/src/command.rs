@@ -835,6 +835,7 @@ pub const TEXT: &[Command] = &[
     cmd("view.names", "Show where bookmarks are", "View", "", false),
     cmd("view.source", "Show the source", "View", "", false),
     cmd("view.problems", "Check the document", "View", "", false),
+    cmd("view.focus", "Focus mode", "View", "", false),
 ];
 
 /// The welcome pane's verbs — what Ctrl+K offers when **no document is open**: the three cards the

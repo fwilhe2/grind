@@ -1423,6 +1423,13 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
     dom.window.localStorage.getItem("grind.grammar").includes("builtin off"), true);
   await command("Grammar: check");
 
+  // Focus mode: the bars go, and come back as they were.
+  await command("Focus mode");
+  check("focus mode hides the bars", document.body.classList.contains("focus"), true);
+  check("and keeps the page", byId("page").hidden, false);
+  await command("Focus mode");
+  check("a second time brings them back", document.body.classList.contains("focus"), false);
+
   // A spreadsheet is checked the same way, in the text its cells hold.
   await openFile("misspelt.fods", FODS.replace("from a file", "recieve it"));
   await settle();

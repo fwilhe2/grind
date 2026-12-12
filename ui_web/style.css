@@ -1996,3 +1996,8 @@ input[type="text"] {
   display: block;
   margin: 0.35rem 0;
 }
+
+/* Focus mode: the page alone, every bar gone (`Shell::toggle_focus`). */
+body.focus > .bar {
+  display: none;
+}
