@@ -24,6 +24,7 @@ pub mod about;
 pub mod code;
 pub mod command;
 mod disk;
+mod draft;
 pub mod grammar;
 pub mod ink;
 mod keys;
@@ -144,6 +145,7 @@ pub fn start() -> Result<(), JsValue> {
         text: text::Ui::new(&document, text_app, pending.clone(), changes)?,
         dom: Chrome::find(&document)?,
         saving: save::Saving::find(&document)?,
+        drafts: draft::Drafts::new(),
         palette: palette::Palette::find(&document)?,
         lately: RefCell::new(grind_core::search::Lately::read(
             &local(LATELY).unwrap_or_default(),
@@ -176,6 +178,7 @@ pub fn start() -> Result<(), JsValue> {
 
     wire_toolbar(&shell)?;
     save::wire(&shell)?;
+    draft::wire(&shell)?;
     wire_file_input(&shell)?;
     wire_palette(&shell)?;
     wire_code(&shell)?;
@@ -239,7 +242,7 @@ fn tell_parent(fields: &[(&str, JsValue)]) {
     let Ok(Some(parent)) = window.parent() else {
         return;
     };
-    if js_sys::Object::is(&parent, &window) {
+    if !embedded() {
         return;
     }
     let Ok(origin) = window.location().origin() else {
@@ -250,6 +253,15 @@ fn tell_parent(fields: &[(&str, JsValue)]) {
         let _ = js_sys::Reflect::set(&message, &JsValue::from_str(key), value);
     }
     let _ = parent.post_message(&message, &origin);
+}
+
+/// Whether this page is a frame of another.
+fn embedded() -> bool {
+    web_sys::window().is_some_and(|window| {
+        window
+            .parent()
+            .is_ok_and(|parent| parent.is_some_and(|parent| !js_sys::Object::is(&parent, &window)))
+    })
 }
 
 /// The `doc` parameter of a query string, still percent-encoded — which is the form `fetch`
@@ -379,6 +391,7 @@ struct Shell {
     text: Rc<text::Ui>,
     dom: Chrome,
     saving: save::Saving,
+    drafts: draft::Drafts,
     palette: palette::Palette,
     /// What the palette ran lately, kept in `localStorage` ([`LATELY`]).
     lately: RefCell<grind_core::search::Lately>,
@@ -571,6 +584,7 @@ impl Shell {
         if welcome {
             self.fill_recent()?;
             self.fill_library()?;
+            with_rc_shell(|shell| spawn_local(shell.offer_drafts()));
         }
         self.dom.formula_bar.set_hidden(!sheet);
         self.dom.tabs.set_hidden(!sheet);
@@ -1791,11 +1805,7 @@ impl Shell {
         bytes: &[u8],
         backend: save::Backend,
     ) -> Result<Mode, String> {
-        if self.unsaved(self.mode.get())
-            && !confirm(&format!(
-                "Open {name}? Unsaved changes to the document you have will be lost."
-            ))
-        {
+        if !self.may_replace(&format!("Open {name}")) {
             return Err(format!("{name} was not opened"));
         }
         // An import arrives as the flat ODF document it became, under the name it will
@@ -1864,6 +1874,7 @@ impl Shell {
 
     /// Everything a document that has just been read into its pane changes in the chrome.
     fn arrived(&self, mode: Mode, name: String, backend: save::Backend, message: String) {
+        self.drop_draft();
         *self.backend.borrow_mut() = backend;
         self.saved.set(None);
         self.versions.borrow_mut().clear();
@@ -1932,16 +1943,12 @@ impl Shell {
         }
     }
 
-    /// Whether a new document may replace `mode`'s pane. **Asked first**, since this is the one
-    /// verb that throws a document away. It asks of the pane being *replaced*: with a text document
-    /// open, a new spreadsheet replaces the spreadsheet, which may be empty while what is on
-    /// screen is not.
-    fn may_replace(&self, mode: Mode) -> bool {
-        let Some(kind) = mode.kind() else { return true };
-        !self.unsaved(mode)
+    /// Whether another document may take the place of this one. **Asked first**: it is the one
+    /// thing that throws a document away.
+    fn may_replace(&self, what: &str) -> bool {
+        !self.unsaved(self.mode.get())
             || confirm(&format!(
-                "Start a new {}? Unsaved changes to the one you have will be lost.",
-                kind.label()
+                "{what}? Unsaved changes to the document you have will be lost."
             ))
     }
 
@@ -1954,7 +1961,7 @@ impl Shell {
             DocumentKind::Spreadsheet => Mode::Sheet,
             _ => Mode::Text,
         };
-        if !self.may_replace(mode) {
+        if !self.may_replace("Start a new document") {
             return;
         }
         match starter.document(None) {
@@ -1996,7 +2003,7 @@ impl Shell {
     /// `App::new_document` would be a capability every other shell owed the CLI (rule 4) for a
     /// case none has, since native shells open a window per document.
     fn new_document(&self, mode: Mode) {
-        if !self.may_replace(mode) {
+        if !self.may_replace("Start a new document") {
             return;
         }
         let Some((name, bytes)) = blank(mode) else {
@@ -2051,11 +2058,7 @@ impl Shell {
             Ok(bytes) => bytes,
             Err(error) => return self.set_message(error.to_string()),
         };
-        if self.unsaved(Mode::Sheet)
-            && !confirm(
-                "Open the tape as a new spreadsheet? Unsaved changes to the one you have will be lost.",
-            )
-        {
+        if !self.may_replace("Open the tape as a new spreadsheet") {
             return;
         }
         self.tape.close();
@@ -2074,6 +2077,7 @@ impl Shell {
             return self.set_message(error);
         }
         download.clone_into(&mut self.name.borrow_mut());
+        self.drop_draft();
         *self.backend.borrow_mut() = save::Backend::Local;
         self.saved.set(None);
         self.versions.borrow_mut().clear();
@@ -2481,15 +2485,13 @@ fn confirm(question: &str) -> bool {
 /// The `localStorage` key the palette's [`grind_core::search::Lately`] is kept under.
 const LATELY: &str = "grind.palette";
 
-/// What `localStorage` keeps under `key`, if the browser keeps anything for this page.
+/// `localStorage`, if the browser keeps anything for this page.
+fn storage() -> Option<web_sys::Storage> {
+    web_sys::window()?.local_storage().ok().flatten()
+}
+
 fn local(key: &str) -> Option<String> {
-    web_sys::window()?
-        .local_storage()
-        .ok()
-        .flatten()?
-        .get_item(key)
-        .ok()
-        .flatten()
+    storage()?.get_item(key).ok().flatten()
 }
 
 /// The palette's rows for `grind_open::STARTERS`: on the welcome pane all of them, elsewhere

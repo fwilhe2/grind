@@ -263,6 +263,27 @@ const check = (label, actual, expected) => {
   palette("Escape");
   check("and leaves it here, kept nowhere", state(), "Not saved yet");
 
+  // A draft of a server's document is still that document, so a stale one is asked about.
+  byId("close").click();
+  await frame();
+  const listed = await (await dom.window.fetch("api/v1/docs")).json();
+  const { id } = listed.docs.find((doc) => doc.name === "budget.fods");
+  const kept = onDisk("budget.fods").replace('office:value="9"', 'office:value="10"');
+  dom.window.localStorage.setItem("grind.draft.gone.1",
+    ["budget.fods", Date.now(), id, '"stale"', Buffer.from(kept).toString("base64")].join("\n"));
+  byId("welcome-sheet").click();
+  await frame();
+  byId("close").click();
+  await until(() => !byId("welcome-drafts").hidden, "a draft is offered");
+  document.querySelector("[data-draft]").click();
+  await frame();
+  check("a draft is still the server's document", [byId("name").textContent, state()], ["budget.fods", "Edited"]);
+  asked = 0;
+  byId("save").click();
+  await until(() => onDisk("budget.fods").includes('office:value="10"'), "the draft is saved");
+  await until(() => state() === "Saved on the server", "and said to be");
+  check("over a newer version only when asked", asked, 1);
+
   // A new document has no place on the server until Save asks for one.
   byId("close").click();
   await frame();

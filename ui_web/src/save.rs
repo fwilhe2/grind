@@ -330,7 +330,7 @@ impl Shell {
     }
 
     /// The open document written in the form `name` asks for.
-    fn document_bytes(&self, name: &str) -> Result<Vec<u8>, String> {
+    pub(crate) fn document_bytes(&self, name: &str) -> Result<Vec<u8>, String> {
         let form = form_of(name);
         match self.mode.get() {
             Mode::Sheet => self.sheet.save_bytes(form),
@@ -586,6 +586,7 @@ impl Shell {
         self.saving
             .more
             .set_hidden(nothing_more || self.mode.get() == Mode::Welcome);
+        self.watch_draft();
     }
 
     /// The palette's rows about saving, as this document and this page can do them.

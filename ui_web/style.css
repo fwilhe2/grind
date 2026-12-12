@@ -1658,8 +1658,6 @@ input[type="text"] {
   flex: 1;
   overflow: auto;
   display: flex;
-  align-items: center;
-  justify-content: center;
   padding: 2rem 1rem;
 }
 
@@ -1688,7 +1686,9 @@ input[type="text"] {
   display: none;
 }
 
+/* Centred by its margins: centred by the pane, what does not fit is cut off at the top. */
 .welcome-inner {
+  margin: auto;
   width: min(34rem, 100%);
   text-align: center;
 }
@@ -1790,6 +1790,31 @@ input[type="text"] {
 .open-from .welcome-recent-list {
   max-height: min(20rem, 45vh);
   overflow: auto;
+}
+
+.welcome-drafts {
+  margin: 0 0 1.5rem;
+}
+
+.draft {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.draft > :first-child {
+  flex: 1;
+}
+
+.draft-when {
+  margin-left: 0.75rem;
+  color: color-mix(in srgb, CanvasText 60%, Canvas);
+  font-size: 13px;
+}
+
+.welcome-recent-list .draft-discard {
+  color: color-mix(in srgb, CanvasText 60%, Canvas);
+  font-size: 13px;
 }
 
 .welcome-hint {

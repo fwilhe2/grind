@@ -275,7 +275,15 @@ first paragraph, or the text alone on a sheet's first filled row. A name the ser
 the dialog, which stays open. The arrow beside the button opens what else applies: *Save as…*,
 *Download a copy*, *Export PDF…*, *Earlier versions…*.
 
-**There is no autosave**: with a history, every save is a version somebody meant.
+**There is no autosave**: with a history, every save is a version somebody meant. What is not saved
+is kept as a **draft** instead (`ui_web/src/draft.rs`): in `localStorage`, 1.5 seconds after an edit and
+when the page is hidden or left, waiting longer the longer the document takes to write. A save, or agreeing to lose the
+changes, removes it. The welcome pane offers the drafts of tabs that are gone under *Not saved*; a
+tab holds a Web Lock while it lives, so what another tab is editing is not offered. A draft of a
+server's document keeps the version it was opened at, so saving it still notices that somebody
+saved first. One of a file on disk is a new document, since the page no longer has the file. When
+the browser's storage is full the recent documents make room, oldest first; a document over
+about 3.5 MB has no draft, which is one reason `beforeunload` still asks. An embedded page keeps none.
 
 ## A server behind it
 

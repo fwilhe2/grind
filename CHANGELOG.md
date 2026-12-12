@@ -27,6 +27,8 @@ lands, and the release workflow publishes the section as it stands.
   copy*, *Export PDF…* and *Earlier versions…*.
 - In Chrome and Edge, the browser version saves to the file you opened, and asks where to put a new
   document. It asks first when another program changed the file meanwhile.
+- In the browser, work you have not saved is kept in the browser as you go. If the tab closes or
+  crashes, the start page offers it again under *Not saved*.
 - In the browser, opening another document asks first when the one you have is not saved.
 - In the browser, a × beside the document's name closes it, asking first when something is not
   saved. It replaces the palette's *Welcome screen*. After a save the page no longer warns about
@@ -41,6 +43,7 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- In the browser, the start page scrolls to its top in a window too short for it.
 - In the browser, dragging over cells no longer selects their text as well, every row number
   beside the selection is highlighted, clicking a column or row header no longer jumps to the far
   end of the sheet, and dragging along the headers selects several columns or rows.

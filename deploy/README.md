@@ -11,7 +11,7 @@ There are two images. What sets them apart is **where the documents are**.
 | | `grind-web-static` | `grind-web-server` |
 |---|---|---|
 | Documents | stay on the device of whoever opens the page | are kept on the server, in one directory |
-| Opening and saving | pick a file, download a copy | a list of the documents; Save writes back |
+| Opening and saving | pick a file; save to it (Chrome, Edge) or download a copy | a list of the documents; Save writes back |
 | Earlier versions | none | every save, in a git repository |
 | Login | none: there is nothing to protect | required: whoever gets in can read and delete everything |
 | To back up | nothing | the directory of documents |

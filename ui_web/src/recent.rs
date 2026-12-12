@@ -10,6 +10,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
 use crate::command::Entry;
+use crate::storage;
 
 /// The names, newest first, one a line.
 const INDEX: &str = "grind.recent";
@@ -18,10 +19,6 @@ const BYTES: &str = "grind.recent.";
 /// How many are kept. With [`LARGEST`], four stay inside the 5 MB a browser gives a page.
 pub const KEPT: usize = 4;
 const LARGEST: usize = 768 * 1024;
-
-fn storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok().flatten()
-}
 
 /// The names kept, newest first.
 pub fn names() -> Vec<String> {
@@ -61,6 +58,21 @@ pub fn note(name: &str, bytes: &[u8]) {
         index.push('\n');
     }
     let _ = storage.set_item(INDEX, &index);
+}
+
+/// Drop the oldest copy, to make room; whether there was one.
+pub fn drop_oldest() -> bool {
+    let mut names = names();
+    let Some((storage, _)) = storage().zip(names.pop()) else {
+        return false;
+    };
+    let _ = storage.remove_item(&format!("{BYTES}{}", names.len()));
+    let index: String = names
+        .iter()
+        .flat_map(|name| [name.as_str(), "\n"])
+        .collect();
+    let _ = storage.set_item(INDEX, &index);
+    true
 }
 
 /// Drop every copy.

@@ -721,7 +721,7 @@ y copies to the system clipboard as well, in terminals that allow it, so you can
 
 # **7. Using grind in the browser**
 
-![A spreadsheet in the browser](user-guide.images/img-96ff1d1b52cb3654.png)*Figure 8: A spreadsheet in the browser*
+![A spreadsheet in the browser](user-guide.images/img-97d430c47076b6bd.png)*Figure 8: A spreadsheet in the browser*
 
 The browser version is a web page with no menus (Figure 8). It has one bar with **Open…**, **Save** or **Download**, undo and redo, and **Commands**, which opens the command palette. A second bar holds the formatting tools for the kind of document that is open. A spreadsheet adds the formula bar and the sheet tabs.
 
@@ -740,7 +740,9 @@ Click **Open…**, or drop a file anywhere on the page. What happens next depend
 
 An imported workbook, Word document or CSV file is a new document, and the file it came from is never written over. The words beside the document's name say what has become of it, such as **Not saved yet**, **Edited** or **Saved to your computer**. Click the name of a document that is no file yet to change it. The small arrow beside the button has the other ways to save. The **×** closes the document, and asks first when there are changes you have not saved. When grind serves the page from a folder of your documents, **Save** writes to that folder instead (section 7.4).
 
-**Note:** The browser processes documents locally. It does not upload a document when you open or download it, unless grind serves the page from a folder of your documents (section 7.4). Spelling settings and your personal dictionary are stored in the browser; clearing the page’s data removes them.
+**If the tab closes before you saved**, nothing is lost: the browser keeps your unsaved work, and the start page offers it under **Not saved**. Click it to go on, or **Discard** it. This does not replace saving. The browser forgets it when you clear the page's data or close a private window, and does not keep documents larger than about 3.5 MB.
+
+**Note:** The browser processes documents locally. It does not upload a document when you open or download it, unless grind serves the page from a folder of your documents (section 7.4). Spelling settings, your personal dictionary, recent documents and unsaved work are stored in the browser; clearing the page’s data removes them.
 
 ## **7.3 Shortcuts and recent documents**
 

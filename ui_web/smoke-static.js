@@ -249,6 +249,44 @@ const check = (label, actual, expected) => {
   check("of the fonts served beside it",
     sent.some((s) => s.url.startsWith(new URL("fonts/", base).href) && s.status === 200), true);
 
+  // --- a tab that closed before its document was saved ----------------------
+  // It leaves a draft behind; here another tab's, since this one is still open.
+  byId("close").click();
+  await frame();
+  byId("welcome-sheet").click();
+  await frame();
+  await enter("=6*7");
+  const storage = dom.window.localStorage;
+  const drafts = () => Object.keys(storage).filter((name) => name.startsWith("grind.draft."));
+  await until(() => drafts().length === 1, "an edit is kept as a draft");
+  const draft = storage.getItem(drafts()[0]);
+  byId("close").click();
+  await frame();
+  check("closing without saving lets go of it", drafts(), []);
+  check("and nothing is offered", byId("welcome-drafts").hidden, true);
+
+  storage.setItem("grind.draft.gone.1", draft);
+  storage.setItem("grind.draft.gone.2", draft.replace("untitled.fods", "other.fods"));
+  byId("welcome-sheet").click();
+  await frame();
+  byId("close").click();
+  await until(() => !byId("welcome-drafts").hidden, "what a closed tab left is offered");
+  const offers = () => [...document.querySelectorAll(".draft > :first-child")].map((b) => b.textContent);
+  check("what a closed tab left is offered", offers().sort(), ["other.fodsjust now", "untitled.fodsjust now"]);
+  document.querySelector('[data-discard="grind.draft.gone.2"]').click();
+  await until(() => offers().length === 1, "a draft can be discarded");
+  document.querySelector('[data-draft="grind.draft.gone.1"]').click();
+  await frame();
+  key(byId("surface"), "ArrowUp");
+  await frame();
+  check("a click goes on with it", [byId("surface").hidden, shown(), byId("doc-state").textContent],
+    [false, "42", "Not saved yet"]);
+  check("which is then this tab's draft", drafts().length === 1 && drafts()[0] !== "grind.draft.gone.1", true);
+  byId("save").click();
+  await frame();
+  check("until it is saved", drafts(), []);
+  downloads.pop();
+
   // --- a browser that can write files back ----------------------------------
   // Chrome and Edge hand the page a file it may write; these stand in for their dialogs.
   byId("close").click();
