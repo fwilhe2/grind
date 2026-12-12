@@ -296,6 +296,7 @@ ui_web/build.sh release                              # writes ui_web/dist
 python3 -m http.server --directory ui_web/dist 8000  # a module needs http, not file://
 ui_web/build.sh release && ui_web/smoke.sh release   # the browser boundary, in jsdom
 scripts/run.sh web /tmp/grind-demo/sample.fodt       # served next to the page, opened with ?doc=
+scripts/run.sh serve                                 # with `grind serve` behind it and a demo library
 cargo test -p grind-web                              # the palette, the keymaps, the layout, the pieces
 ```
 

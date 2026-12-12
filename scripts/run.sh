@@ -6,6 +6,7 @@
 # Build a shell and run it on the sample document — the "see it working" loop.
 #
 #   scripts/run.sh sheet-gtk|text-gtk|tui|web|win32 [document]
+#   scripts/run.sh serve [directory]
 #
 # `sheet-gtk` is the spreadsheet's window and `text-gtk` the word processor's — two
 # binaries because a `.desktop` file's MimeType= is per application (doc/suite.md).
@@ -26,6 +27,11 @@
 #
 # The web shell has no filesystem, so its copy is served next to the page and opened
 # with `?doc=` — the browser's own way of being told which document to load.
+#
+# `serve` is the same page with `grind serve` behind it (doc/server.md). With no directory it
+# builds a library of demo documents in $GRIND_DEMO/library, a git work tree whose budget
+# already has earlier versions. That is rebuilt every run too; to keep what was saved in it,
+# pass it: `scripts/run.sh serve /tmp/grind-demo/library`.
 
 set -euo pipefail
 
@@ -36,6 +42,65 @@ port="${PORT:-8000}"
 # Where cargo puts what it builds — `CARGO_TARGET_DIR` when it is set (as it is in
 # `scripts/claude-vm.sh`'s VM), `target/` beside the workspace otherwise.
 target_dir="${CARGO_TARGET_DIR:-$root/target}"
+
+# The demo library: both samples, finished examples in a subdirectory, and one document with a past.
+build_library() {
+    local library="$1" grind="$target_dir/debug/grind" work
+    # Only ever what an earlier run made: $GRIND_DEMO may be a directory of somebody's own.
+    if [ -e "$library" ] && [ ! -e "$library/.git/grind-demo" ]; then
+        echo "$(basename "$0"): $library is not a demo library; not replacing it." >&2
+        exit 1
+    fi
+    rm -rf "$library"
+    mkdir -p "$library/examples"
+    git init -q "$library"
+    touch "$library/.git/grind-demo"
+    # `grind serve` commits under this repository's settings: no name of the developer's, and
+    # no prompt for a signing key in the middle of a save.
+    git -C "$library" config user.name "grind demo"
+    git -C "$library" config user.email "demo@localhost"
+    git -C "$library" config commit.gpgsign false
+
+    work="$(mktemp -d)"
+    GRIND="$grind" "$root/examples/sample-sheet.sh" "$work" >/dev/null
+    GRIND="$grind" "$root/examples/sample-text.sh" "$work" >/dev/null
+    cp "$work/sample.fods" "$work/sample.fodt" "$library/"
+    rm -rf "$work"
+    cp "$root/examples/letters/brief-din5008.fodt" "$root/examples/typesetting/satz.fodt" \
+        "$root/examples/loc/loc.fods" "$root/examples/tapes/trip.fods" "$library/examples/"
+    "$grind" build "$root/examples/timesheet/timesheet.rhai" \
+        -o "$library/examples/timesheet.fods" >/dev/null
+
+    local budget="$library/budget.fods"
+    "$grind" sheet new "$budget" >/dev/null
+    "$grind" sheet set "$budget" A1 Rent >/dev/null
+    "$grind" sheet set "$budget" B1 900 >/dev/null
+    "$grind" sheet set "$budget" A2 Food >/dev/null
+    "$grind" sheet set "$budget" B2 350 >/dev/null
+    commit_library "$library" "Add the demo documents"
+    "$grind" sheet set "$budget" B1 950 >/dev/null
+    commit_library "$library" "The rent went up"
+    "$grind" sheet set "$budget" A3 Total >/dev/null
+    "$grind" sheet set "$budget" B3 '=SUM([.B1:.B2])' >/dev/null
+    commit_library "$library" "Add a total"
+}
+
+commit_library() {
+    git -C "$1" add -A
+    git -C "$1" commit -q -m "$2"
+}
+
+if [ "$shell" = serve ]; then
+    library="${2:-}"
+    cargo build -p grind-cli
+    if [ -z "$library" ]; then
+        library="$demo/library"
+        build_library "$library"
+    fi
+    "$root/ui_web/build.sh" debug
+    # The binary itself, so Ctrl+C stops the server and not a cargo in front of it.
+    exec "$target_dir/debug/grind" serve "$library" --port "$port" --page "$root/ui_web/dist"
+fi
 
 document="${2:-}"
 if [ -z "$document" ]; then
@@ -104,6 +169,7 @@ case "$shell" in
         ;;
     *)
         echo "usage: $(basename "$0") sheet-gtk|text-gtk|tui|web|win32 [document]" >&2
+        echo "       $(basename "$0") serve [directory]" >&2
         exit 2
         ;;
 esac
