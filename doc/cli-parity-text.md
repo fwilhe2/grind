@@ -252,6 +252,7 @@ had no width and therefore no lines.
 - `suggest` — `grind text spell --suggest`, a third column with what each word might have been
 - `correct` — `grind text correct <at> <word> <with>`, one undo step, the word's formatting kept
 - `counts` — `grind text words` — blocks, headings, words, characters
+- `counts_between` — `grind text inspect <file> <range>`, whose `words` and `characters` lines are a span's
 - `font_generics` — `grind text export-pdf`, `pages` and `preview`, which fall back to a face of the declared kind when a family is not installed; nothing prints the map on its own
 - `layout_block_set` — `grind text export-pdf`, `pages` and `preview`, for a paragraph set as its style says: a first-line indent, tabs at the stops it names (`style:tab-stops`, `style:tab-stop-distance`), an alignment; `grind text view --width` lays out without them, as a terminal does
 - `level_indent` — `grind text export-pdf`, `pages` and `preview`, which set a numbered heading's label and text where its outline level places them (`doc/odt-format.md` §5c fact 20); nothing prints the indents on their own
