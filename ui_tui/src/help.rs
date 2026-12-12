@@ -25,6 +25,7 @@ Normal mode, both document types (vi-style):
   n / N              the next / previous match of the last :find
   u / Ctrl+r         undo / redo
   :                  command line          :help  this page
+  ↑ / ↓ on it        the commands run lately, newest first
 
 Visual mode — one notation for emphasis, whichever document it is:
   *  bold       /  italic       _  underline     ~  strikethrough     -  no formatting

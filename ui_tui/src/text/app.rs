@@ -290,6 +290,8 @@ pub struct App {
     /// register is the convention every reader of this shell already has.
     register: String,
     status: String,
+    /// The `:` line's memory (↑, ↓).
+    recall: crate::app::Recall,
     /// Whether the bookmark anchors are being drawn — `doc/view-modes.md` §3.6, and
     /// presentation state like everything else here, since it is a reading of the document
     /// rather than a change to it.
@@ -379,6 +381,7 @@ impl App {
             anchor: None,
             register: String::new(),
             status: String::new(),
+            recall: crate::app::Recall::default(),
             names: false,
             find: Find::default(),
             touched: None,
@@ -487,6 +490,12 @@ impl App {
     fn grammar_in(mut self, setting: grind_grammar::setting::Setting) -> Self {
         self.grammar = setting;
         self.check_grammar();
+        self
+    }
+
+    /// Recall the `:` commands the last session ran, and remember these for the next.
+    pub fn recalling(mut self) -> Self {
+        self.recall = crate::app::Recall::remembered();
         self
     }
 
@@ -1104,12 +1113,19 @@ impl App {
                 self.mode = Mode::Normal;
                 return;
             }
+            KeyCode::Up | KeyCode::Down => {
+                if let Some(line) = self.recall.step(code == KeyCode::Up) {
+                    *buf = line;
+                }
+                return;
+            }
             KeyCode::Enter => {}
             _ => return,
         }
         let Mode::Command { buf } = std::mem::replace(&mut self.mode, Mode::Normal) else {
             unreachable!("checked above");
         };
+        self.recall.ran(buf.trim());
         self.run_command(buf.trim());
     }
 

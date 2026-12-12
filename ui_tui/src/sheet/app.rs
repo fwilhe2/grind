@@ -129,6 +129,8 @@ pub struct App {
     /// What `:yank-format` took: the sheet and rectangle `:put-format` lays the look of.
     format_source: Option<(usize, Pos, Pos)>,
     status: String,
+    /// The `:` line's memory (↑, ↓).
+    recall: crate::app::Recall,
     /// Which of `doc/view-modes.md`'s overlays this pane is drawing — presentation state
     /// like everything else here, because a view mode is a reading of the document and
     /// never a change to it.
@@ -231,6 +233,7 @@ impl App {
             register: String::new(),
             format_source: None,
             status: String::new(),
+            recall: crate::app::Recall::default(),
             overlays: grind_sheet::view::Overlays::NONE,
             formulas: false,
             find: Find::default(),
@@ -269,6 +272,12 @@ impl App {
             settled: false,
             misspelt_at: None,
         }
+    }
+
+    /// Recall the `:` commands the last session ran, and remember these for the next.
+    pub fn recalling(mut self) -> Self {
+        self.recall = crate::app::Recall::remembered();
+        self
     }
 
     /// Start checking spelling as the person last said spreadsheets should be checked — the
@@ -1659,12 +1668,19 @@ impl App {
                 self.mode = Mode::Normal;
                 return;
             }
+            KeyCode::Up | KeyCode::Down => {
+                if let Some(line) = self.recall.step(code == KeyCode::Up) {
+                    *buf = line;
+                }
+                return;
+            }
             KeyCode::Enter => {}
             _ => return,
         }
         let Mode::Command { buf } = std::mem::replace(&mut self.mode, Mode::Normal) else {
             unreachable!("checked above");
         };
+        self.recall.ran(buf.trim());
         self.run_command(buf.trim());
     }
 

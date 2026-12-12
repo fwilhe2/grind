@@ -285,6 +285,7 @@ fn loaded(
         let pane = text::app::App::new(core, redraw, path)
             .spelling()
             .grammar()
+            .recalling()
             .noticed(imported);
         let pane = pane.paged();
         Ok(Pane::Text(Box::new(pane)))
@@ -297,6 +298,7 @@ fn loaded(
             sheet::app::App::new(core, redraw, path)
                 .imported(imported)
                 .spelling()
+                .recalling()
                 .fitted(),
         )))
     }

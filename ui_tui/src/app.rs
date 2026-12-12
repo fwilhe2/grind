@@ -99,6 +99,61 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
+/// The `:` line's memory: ↑ and ↓ step through the commands run lately, newest first, as a
+/// palette offers them first. Kept on disk only once [`Recall::remembered`] says so, so a test's
+/// commands stay in the test.
+#[derive(Debug, Default)]
+pub struct Recall {
+    lately: grind_core::search::Lately,
+    /// Where ↑ has got to, or `None` on the line being typed.
+    at: Option<usize>,
+    kept: bool,
+}
+
+/// Whose memory it is, for `Lately::recall`.
+const RECALLED: &str = "terminal";
+
+impl Recall {
+    /// The memory the last session left.
+    pub fn remembered() -> Self {
+        Recall {
+            lately: grind_core::search::Lately::recall(RECALLED),
+            at: None,
+            kept: true,
+        }
+    }
+
+    /// `command` was run from the `:` line.
+    pub fn ran(&mut self, command: &str) {
+        self.at = None;
+        if command.is_empty() {
+            return;
+        }
+        self.lately.ran(command);
+        if self.kept {
+            // A lost history costs some typing, not work, so a failed write is not worth a word.
+            let _ = self.lately.remember(RECALLED);
+        }
+    }
+
+    /// The command one step further back (↑) or forward (↓), or the empty line past the newest.
+    pub fn step(&mut self, back: bool) -> Option<String> {
+        let ids = self.lately.ids();
+        let at = match (self.at, back) {
+            _ if ids.is_empty() => return None,
+            (None, true) => 0,
+            (Some(at), true) => (at + 1).min(ids.len() - 1),
+            (None | Some(0), false) => {
+                self.at = None;
+                return Some(String::new());
+            }
+            (Some(at), false) => at - 1,
+        };
+        self.at = Some(at);
+        ids.get(at).cloned()
+    }
+}
+
 /// A paste as one line, for a line being edited: its line breaks and tabs as spaces, a trailing
 /// break dropped.
 pub fn one_line(text: &str) -> String {
@@ -114,6 +169,29 @@ pub fn unix_lines(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::Recall;
+
+    #[test]
+    fn the_command_line_recalls_what_ran_newest_first() {
+        let mut recall = Recall::default();
+        assert_eq!(recall.step(true), None, "nothing ran yet");
+        recall.ran("w");
+        recall.ran("sort A");
+        assert_eq!(recall.step(true).as_deref(), Some("sort A"));
+        assert_eq!(recall.step(true).as_deref(), Some("w"));
+        assert_eq!(
+            recall.step(true).as_deref(),
+            Some("w"),
+            "stops at the oldest"
+        );
+        assert_eq!(recall.step(false).as_deref(), Some("sort A"));
+        assert_eq!(
+            recall.step(false).as_deref(),
+            Some(""),
+            "back to an empty line"
+        );
+    }
+
     use super::*;
 
     #[test]
