@@ -87,6 +87,7 @@ pub fn at(app: &App, from: Caret, to: Caret) -> Result<Inspection> {
     if to < from {
         return Err(Error::Xml("that range runs backwards".to_owned()));
     }
+    let counted = app.counts_between(from, to);
     let state = app.state.read().unwrap();
     let block = |index| {
         state
@@ -118,23 +119,10 @@ pub fn at(app: &App, from: Caret, to: Caret) -> Result<Inspection> {
 
     let mut facts = vec![Fact::Kind(first.kind.clone())];
     if subject == Subject::Text {
-        let (mut words, mut characters, mut in_word) = (0, 0, false);
-        for index in from.block..=to.block {
-            let text = block(index)?.text();
-            let start = if index == from.block { from.offset } else { 0 };
-            let end = if index == to.block {
-                to.offset
-            } else {
-                usize::MAX
-            };
-            for c in text.chars().skip(start).take(end.saturating_sub(start)) {
-                characters += 1;
-                words += usize::from(!in_word && !c.is_whitespace());
-                in_word = !c.is_whitespace();
-            }
-            in_word = false;
-        }
-        facts.push(Fact::Counted { words, characters });
+        facts.push(Fact::Counted {
+            words: counted.words,
+            characters: counted.characters,
+        });
     }
     if to.block > from.block {
         facts.push(Fact::Blocks(to.block - from.block + 1));

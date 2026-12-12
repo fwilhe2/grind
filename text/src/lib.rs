@@ -396,18 +396,33 @@ pub struct Counts {
 impl Counts {
     /// One block's.
     fn of(block: &Block) -> Counts {
+        Counts::part(block, 0..usize::MAX)
+    }
+
+    /// The characters `chars` of one block, by character offset.
+    fn part(block: &Block, chars: Range<usize>) -> Counts {
         let mut counts = Counts {
             blocks: 1,
             headings: usize::from(block.outline_level().is_some()),
             ..Counts::default()
         };
         let mut in_word = false;
-        for c in block.runs.iter().flat_map(|run| run.text().chars()) {
+        let all = block.runs.iter().flat_map(|run| run.text().chars());
+        for c in all.skip(chars.start).take(chars.len()) {
             counts.characters += 1;
             counts.words += usize::from(!in_word && !c.is_whitespace());
             in_word = !c.is_whitespace();
         }
         counts
+    }
+
+    fn add(self, other: Counts) -> Counts {
+        Counts {
+            words: self.words + other.words,
+            characters: self.characters + other.characters,
+            blocks: self.blocks + other.blocks,
+            headings: self.headings + other.headings,
+        }
     }
 
     /// How many minutes the document takes to read, rounded up, at 230 words a minute.
@@ -999,14 +1014,34 @@ impl App {
             }
             _ => blocks.iter().map(Counts::of).collect(),
         };
-        let counts = each.iter().fold(Counts::default(), |all, one| Counts {
-            words: all.words + one.words,
-            characters: all.characters + one.characters,
-            blocks: all.blocks + one.blocks,
-            headings: all.headings + one.headings,
-        });
+        let counts = each.iter().copied().fold(Counts::default(), Counts::add);
         *kept = Some((state.doc.changes.revision(), each));
         counts
+    }
+
+    /// What the span from `from` to `to` holds, in either order: every block it touches counts
+    /// as one, and a span within one block is still one block. Equal carets count nothing.
+    pub fn counts_between(&self, from: Caret, to: Caret) -> Counts {
+        let (from, to) = if to < from { (to, from) } else { (from, to) };
+        if from == to {
+            return Counts::default();
+        }
+        let state = self.state.read().unwrap();
+        let last = to.block.min(state.doc.blocks.len().saturating_sub(1));
+        let blocks = state.doc.blocks.get(from.block..=last).unwrap_or_default();
+        blocks
+            .iter()
+            .enumerate()
+            .map(|(i, block)| {
+                let start = if i == 0 { from.offset } else { 0 };
+                let end = if from.block + i == to.block {
+                    to.offset
+                } else {
+                    usize::MAX
+                };
+                Counts::part(block, start..end.max(start))
+            })
+            .fold(Counts::default(), Counts::add)
     }
 
     /// What changed from `before` to this document, block by block ([`diff`]). A read of both.

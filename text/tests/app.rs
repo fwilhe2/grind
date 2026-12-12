@@ -844,6 +844,21 @@ fn counts_kept_across_changes_are_counted_again_where_they_changed() {
 }
 
 #[test]
+fn a_selection_counts_what_it_covers_in_either_order() {
+    let app = app(&["one two three", "four", "five six"]);
+    let at = |block, offset| Caret { block, offset };
+    let inside = app.counts_between(at(0, 4), at(0, 13));
+    assert_eq!((inside.words, inside.characters, inside.blocks), (2, 9, 1));
+    let half_word = app.counts_between(at(0, 5), at(0, 6));
+    assert_eq!(half_word.words, 1, "part of a word is a word");
+    let across = app.counts_between(at(2, 4), at(0, 8));
+    assert_eq!((across.words, across.blocks), (3, 3), "three, four, five");
+    assert_eq!(app.counts_between(at(1, 2), at(1, 2)), Counts::default());
+    let past = app.counts_between(at(2, 5), at(9, 0));
+    assert_eq!(past.words, 1, "a span past the end stops at it");
+}
+
+#[test]
 fn counts_are_what_a_status_bar_shows() {
     let app = app(&["one two three", "four"]);
     app.set_kind(0, BlockKind::Heading { level: 1 }).expect("h");
