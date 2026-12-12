@@ -1,0 +1,246 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// The page must work with no server behind it, only files (doc/server.md §1). smoke.js drives
+// the same module in detail; this runs **what is shipped**, fetched over HTTP from whatever
+// serves it, and fails when the page asks for anything but its own files.
+//
+//   node ui_web/smoke-static.js ui_web/dist               # served from here, as plain files
+//   node ui_web/smoke-static.js http://127.0.0.1:8080/    # a running grind-web-static
+
+const fs = require("fs");
+const http = require("http");
+const os = require("os");
+const path = require("path");
+const { pathToFileURL } = require("url");
+const { JSDOM, VirtualConsole } = require("jsdom");
+
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm" };
+
+// The least a web server can be: files, GET, and 404 for the rest.
+const serve = (root) =>
+  new Promise((resolve) => {
+    const server = http.createServer((request, response) => {
+      const name = new URL(request.url, "http://localhost").pathname.replace(/\/$/, "/index.html");
+      const file = path.join(root, path.normalize(name));
+      if (request.method !== "GET" || !fs.existsSync(file)) return response.writeHead(404).end();
+      response.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "text/plain" });
+      fs.createReadStream(file).pipe(response);
+    });
+    server.listen(0, "127.0.0.1", () => resolve(`http://127.0.0.1:${server.address().port}/`));
+  });
+
+let failures = 0;
+const check = (label, actual, expected) => {
+  const ok = JSON.stringify(actual) === JSON.stringify(expected);
+  if (!ok) failures += 1;
+  console.log(
+    `${ok ? "ok  " : "FAIL"} ${label}` +
+      (ok
+        ? ""
+        : `\n       expected ${JSON.stringify(expected)}\n       got      ${JSON.stringify(actual)}`)
+  );
+};
+
+(async () => {
+  const where = process.argv[2];
+  if (!where) throw new Error("usage: smoke-static.js <directory or URL>");
+  const base = /^https?:/.test(where) ? new URL("./", where).href : await serve(where);
+  const get = async (name) => {
+    const reply = await fetch(new URL(name, base));
+    if (!reply.ok) throw new Error(`${name}: ${reply.status}`);
+    return { type: reply.headers.get("content-type"), bytes: Buffer.from(await reply.arrayBuffer()) };
+  };
+
+  // The shipped modules, imported from a copy because node imports no http: URL.
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), "grind-static-"));
+  process.on("exit", () => fs.rmSync(copy, { recursive: true, force: true }));
+  const load = async (name) => {
+    const glue = await get(`${name}.js`);
+    check(`${name}.js is served as a script`, /javascript/.test(glue.type), true);
+    const wasm = await get(`${name}_bg.wasm`);
+    // Any other type and a browser refuses to compile it as it streams in.
+    check(`${name}_bg.wasm is served as WebAssembly`, wasm.type, "application/wasm");
+    const file = path.join(copy, `${name}.mjs`);
+    fs.writeFileSync(file, glue.bytes);
+    const module = await import(pathToFileURL(file));
+    await module.default({ module_or_path: wasm.bytes });
+    return module;
+  };
+
+  const html = (await get("")).bytes.toString("utf8");
+  for (const [, name] of html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)) {
+    check(`${name} is served`, (await get(name)).bytes.length > 0, true);
+  }
+
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.sendTo(console, { omitJSDOMErrors: true });
+  virtualConsole.on("jsdomError", (error) => {
+    if (!/not implemented/i.test(error.message)) console.error(error);
+  });
+  const dom = new JSDOM(html.replace(/<script type="module">[\s\S]*?<\/script>/, ""), {
+    pretendToBeVisual: true,
+    url: base,
+    virtualConsole,
+  });
+  global.window = dom.window;
+  for (const key of Object.getOwnPropertyNames(dom.window)) {
+    if (key in global) continue;
+    try {
+      global[key] = dom.window[key];
+    } catch {}
+  }
+  global.document = dom.window.document;
+
+  const downloads = [];
+  globalThis.URL.createObjectURL = (blob) => {
+    downloads.push(blob);
+    return "blob:smoke";
+  };
+  globalThis.URL.revokeObjectURL = () => {};
+  dom.window.HTMLAnchorElement.prototype.click = function () {
+    downloads.at(-1).name = this.download;
+  };
+  let picked = 0;
+  dom.window.HTMLInputElement.prototype.click = function () {
+    picked += 1;
+  };
+  dom.window.HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  dom.window.HTMLDialogElement.prototype.close = function (value) {
+    if (value !== undefined) this.returnValue = value;
+    this.open = false;
+    this.dispatchEvent(new dom.window.Event("close"));
+  };
+  let agree = true;
+  let asked = 0;
+  dom.window.confirm = () => {
+    asked += 1;
+    return agree;
+  };
+
+  // Every request the page makes, and what came of it.
+  const sent = [];
+  const nodeFetch = globalThis.fetch;
+  dom.window.fetch = async (url, init = {}) => {
+    const full = new URL(String(url), base);
+    const reply = await nodeFetch(full, init);
+    sent.push({ method: init.method ?? "GET", url: full.href, status: reply.status });
+    return reply;
+  };
+  let print;
+  dom.window.grindPrint = () => (print ??= load("grind_web_print"));
+  await load("grind_web");
+
+  const byId = (id) => document.getElementById(id);
+  const frame = () => new Promise((resolve) => dom.window.requestAnimationFrame(resolve));
+  const until = async (what, label) => {
+    for (let n = 0; n < 400; n++) {
+      if (what()) return;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    check(`${label} (timed out)`, false, true);
+  };
+  const key = (target, name, modifiers = {}) =>
+    target.dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...modifiers })
+    );
+  const shown = () => document.querySelector("td.active").textContent;
+  const rows = (query) => {
+    key(document, "k", { ctrlKey: true });
+    byId("palette-input").value = query;
+    byId("palette-input").dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    return [...document.querySelectorAll("#palette-list li")].map((row) => row.textContent);
+  };
+  const command = async (query) => {
+    rows(query);
+    key(byId("palette-input"), "Enter");
+    await frame();
+  };
+  const enter = async (text) => {
+    key(byId("surface"), text[0]);
+    byId("formula").value = text;
+    byId("formula").dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    key(byId("surface"), "Enter");
+    await frame();
+  };
+
+  // --- no server -----------------------------------------------------------
+  await until(() => sent.length > 0, "the page probes for a server");
+  await frame();
+  check("the page asks once for a server", sent[0].url, new URL("api/v1/hello", base).href);
+  check("and there is none", sent[0].status, 404);
+  check("the welcome pane is up", byId("welcome").hidden, false);
+  check("with nothing about a server", byId("welcome-server").hidden, true);
+  check("and no complaint about it", byId("message").textContent, "");
+
+  // --- a spreadsheet, made, calculated, saved and opened again --------------
+  byId("welcome-sheet").click();
+  await frame();
+  check("a new spreadsheet opens", byId("surface").hidden, false);
+  check("the palette has no server verbs", rows("on the server").length, 0);
+  key(document, "Escape");
+  await enter("21");
+  await enter("=A1*2");
+  key(byId("surface"), "ArrowUp");
+  await frame();
+  check("a formula calculates", shown(), "42");
+  byId("save").click();
+  await frame();
+  check("Save is a download", downloads.map((d) => d.name), ["untitled.fods"]);
+  const saved = Buffer.from(await downloads[0].arrayBuffer());
+  check("of the document", saved.includes("[.A1]*2"), true);
+
+  byId("close").click();
+  await frame();
+  check("a saved document closes without a question", [asked, byId("welcome").hidden], [0, false]);
+
+  byId("open").click();
+  check("Open… is the file picker at once", [picked, byId("open-from").open], [1, false]);
+  const input = byId("file-input");
+  const file = new dom.window.File([saved], "again.fods");
+  // jsdom's File has no arrayBuffer.
+  file.arrayBuffer = async () => saved.buffer.slice(saved.byteOffset, saved.byteOffset + saved.length);
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  input.dispatchEvent(new dom.window.Event("change"));
+  await until(() => byId("name").textContent === "again.fods", "the saved file opens again");
+  key(byId("surface"), "ArrowDown");
+  await frame();
+  check("with its formula's value", shown(), "42");
+
+  await enter("7");
+  agree = false;
+  byId("close").click();
+  await frame();
+  check("closing with unsaved changes asks, and No keeps it", [asked, byId("surface").hidden], [1, false]);
+  agree = true;
+  byId("close").click();
+  await frame();
+  check("and Yes closes it", byId("welcome").hidden, false);
+
+  // --- a text document, on paper -------------------------------------------
+  byId("welcome-text").click();
+  await frame();
+  check("a new text document opens", byId("page").hidden, false);
+  await command("Export PDF");
+  await until(() => byId("pdf-options").open, "Export PDF asks what goes into it");
+  byId("pdf-options").close("export");
+  await until(() => downloads.length === 2, "the PDF is made");
+  check("a PDF is made in the page", downloads[1]?.name, "untitled.pdf");
+  check("of the fonts served beside it",
+    sent.some((s) => s.url.startsWith(new URL("fonts/", base).href) && s.status === 200), true);
+
+  // --- what it asked for ----------------------------------------------------
+  check("every request is a GET", [...new Set(sent.map((s) => s.method))], ["GET"]);
+  check("to the page's own address", sent.every((s) => s.url.startsWith(base)), true);
+  check("and all but the probe are there",
+    sent.slice(1).filter((s) => s.status !== 200).map((s) => s.url), []);
+
+  console.log(failures === 0 ? "\nstatic page: all checks passed" : `\n${failures} static check(s) failed`);
+  process.exit(failures === 0 ? 0 : 1);
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

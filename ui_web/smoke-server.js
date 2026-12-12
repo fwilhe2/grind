@@ -57,8 +57,23 @@ dom.window.fetch = async (url, init = {}) => {
 // The answers a person would give the page's questions, set before each one is asked.
 let answer = null;
 let agree = true;
+let asked = 0;
 dom.window.prompt = () => answer;
-dom.window.confirm = () => agree;
+dom.window.confirm = () => {
+  asked += 1;
+  return agree;
+};
+// jsdom has no modal dialogs and no file picker.
+dom.window.HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+dom.window.HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+};
+let picked = 0;
+dom.window.HTMLInputElement.prototype.click = function () {
+  picked += 1;
+};
 
 require(path.join(here, ".smoke/grind_web.js"));
 
@@ -152,6 +167,42 @@ const check = (label, actual, expected) => {
   check("of one line", execFileSync("git", ["-C", store, "show", "--numstat", "--format=", "HEAD"],
     { encoding: "utf8" }).trim(), "1\t1\tbudget.fods");
   check("and nothing was downloaded", downloads.length, 0);
+
+  // Open… offers both places, and what another program put in the directory meanwhile.
+  const offered = () => [...document.querySelectorAll("#open-from-list button")];
+  fs.writeFileSync(path.join(store, "plan.fods"), onDisk("budget.fods"));
+  byId("open").click();
+  check("Open… asks where from", [byId("open-from").open, picked], [true, 0]);
+  await until(() => offered().length === 2, "the dialog lists the server's documents as they are now");
+  byId("open-from-filter").value = "PLAN";
+  byId("open-from-filter").dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+  check("its field narrows them", offered().map((b) => b.textContent), ["plan.fods"]);
+  byId("open-from-filter").dispatchEvent(
+    new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  await until(() => byId("name").textContent === "plan.fods", "Return opens the first of them");
+  check("and the dialog is gone", byId("open-from").open, false);
+  byId("open").click();
+  document.querySelector('#open-from [data-command="doc.open-here"]').click();
+  check("the other choice is this computer's files", [byId("open-from").open, picked], [false, 1]);
+
+  // Closing: straight back to the library after a save, a question before losing anything.
+  asked = 0;
+  byId("close").click();
+  await frame();
+  check("close goes back to the library", [byId("welcome").hidden, asked], [false, 0]);
+  await until(() => library().length === 2, "which is listed afresh");
+  fs.unlinkSync(path.join(store, "plan.fods"));
+  document.querySelector("#welcome-server-list button").click();
+  await until(() => byId("name").textContent === "budget.fods", "a document opens after another closed");
+  press("ArrowRight");
+  await enter("6");
+  agree = false;
+  byId("close").click();
+  await frame();
+  check("with unsaved changes it asks, and No keeps the document", [asked, byId("surface").hidden], [1, false]);
+  agree = true;
+  press("z", { ctrlKey: true });
+  await frame();
 
   // Somebody else saves first: another program writing the file is that somebody.
   fs.writeFileSync(path.join(store, "budget.fods"), onDisk("budget.fods").replace('office:value="7"', 'office:value="8"'));

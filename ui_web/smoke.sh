@@ -3,8 +3,8 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Run the browser-boundary smoke test (ui_web/smoke.js), then the same page against a real
-# `grind serve` (ui_web/smoke-server.js).
+# Run the browser-boundary smoke test (ui_web/smoke.js), then the built page with nothing but its
+# files behind it (ui_web/smoke-static.js) and with a real `grind serve` (ui_web/smoke-server.js).
 #
 # Builds the module for node rather than the web — the same `.wasm`, different glue
 # — and drives it against index.html in jsdom. No browser involved, so this runs
@@ -42,6 +42,14 @@ node "$root/ui_web/smoke.js"
 # The page in a frame with `?doc=`, as an embedding page opens it: once arriving, once not.
 node "$root/ui_web/smoke-embed.js" opens
 node "$root/ui_web/smoke-embed.js" fails
+
+# What is shipped, over HTTP from a server that has nothing but the files: the page must never
+# need the one below. container.yml runs the same check against the grind-web-static image.
+if [ ! -f "$root/ui_web/dist/index.html" ]; then
+    echo "missing ui_web/dist — run: ui_web/build.sh $profile" >&2
+    exit 1
+fi
+node "$root/ui_web/smoke-static.js" "$root/ui_web/dist"
 
 # The same page with `grind serve` behind it (doc/server.md), over a git repository so its
 # history is exercised too.

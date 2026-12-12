@@ -60,9 +60,7 @@ pub const SHEET: &[Command] = &[
     // The welcome pane's two cards, reachable while a document is open too.
     cmd("doc.new-sheet", "New spreadsheet", "Document", "", false),
     cmd("doc.new-text", "New text document", "Document", "", false),
-    // Back to the pane the page opened on; a welcome screen you can never return to is a splash
-    // screen.
-    cmd("doc.welcome", "Welcome screen", "Document", "", false),
+    cmd("doc.close", "Close document", "Document", "", false),
     cmd("doc.save", "Save a copy", "Document", "Ctrl+S", true),
     cmd("doc.guide", "User guide", "Document", "", false),
     cmd("doc.keys", "Keyboard shortcuts", "Document", "F1", false),
@@ -596,7 +594,7 @@ pub const TEXT: &[Command] = &[
     cmd("doc.open", "Open document…", "Document", "Ctrl+O", true),
     cmd("doc.new-sheet", "New spreadsheet", "Document", "", false),
     cmd("doc.new-text", "New text document", "Document", "", false),
-    cmd("doc.welcome", "Welcome screen", "Document", "", false),
+    cmd("doc.close", "Close document", "Document", "", false),
     cmd("doc.save", "Save a copy", "Document", "Ctrl+S", true),
     cmd("doc.guide", "User guide", "Document", "", false),
     cmd("doc.keys", "Keyboard shortcuts", "Document", "F1", false),

@@ -208,6 +208,12 @@ impl Ui {
         self.request_repaint();
     }
 
+    /// How many times the document has changed: only its equality with an earlier reading means
+    /// anything.
+    pub fn edits(&self) -> u64 {
+        self.changes.load(Ordering::SeqCst)
+    }
+
     pub fn request_repaint(&self) {
         request_repaint(&self.pending);
     }

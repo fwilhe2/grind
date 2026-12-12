@@ -3705,6 +3705,12 @@ impl Ui {
         self.request_repaint();
     }
 
+    /// How many times the document has changed: only its equality with an earlier reading means
+    /// anything.
+    pub fn edits(&self) -> u64 {
+        self.changes.load(Ordering::SeqCst)
+    }
+
     /// Ask for a repaint the core will not send: a scroll, a selection, a resize —
     /// anything that changes the picture without changing the document. Coalesces
     /// exactly as the observer does, and for the same reason.

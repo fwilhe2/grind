@@ -733,7 +733,7 @@ Press Ctrl+K, or click Commands, type a few letters of what you want, and press 
 
 ## **7.2 Opening and saving**
 
-Click **Open…**, or drop a file anywhere on the page. **Save** downloads a copy to your downloads folder. It cannot write over the file you opened, because a web page has no access to your files. When grind serves the page from a folder of your documents, Save writes back to the document's file instead (section 7.4).
+Click **Open…**, or drop a file anywhere on the page. **Save** downloads a copy to your downloads folder. It cannot write over the file you opened, because a web page has no access to your files. The **×** beside the document's name closes it, and asks first when there are changes you have not saved. When grind serves the page from a folder of your documents, **Save** writes back to the document's file instead (section 7.4).
 
 **Note:** The browser processes documents locally and downloads a copy when you save. It does not upload a document when you open or save it, unless grind serves the page from a folder of your documents (section 7.4). Spelling settings and your personal dictionary are stored in the browser; clearing the page’s data removes them.
 
@@ -767,7 +767,7 @@ The documents stay ordinary files. The windows, the terminal and the command lin
 | Download a copy | Save to your downloads folder, as without a server |
 | Earlier versions… | List the document's versions, when the folder is a git repository |
 
-A new document starts in the browser, as always; **Save to the server as…** puts it in the folder. **Welcome screen** in the palette goes back to the list.
+A new document starts in the browser, as always; **Save to the server as…** puts it in the folder. The **×** beside the document's name closes it and goes back to the list. **Open…** offers both places: a file from this computer, or a document from the folder.
 
 **History.** When the folder is a git repository (`git init ~/Documents`), every save is a commit. **Earlier versions…** lists them, newest first. **Version:** opens one as a copy in the page, and **Restore:** makes it the current version again, as a save of its own. Your other git tools see the same history.
 

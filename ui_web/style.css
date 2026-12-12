@@ -1764,6 +1764,11 @@ input[type="text"] {
   background: var(--hover);
 }
 
+.open-from .welcome-recent-list {
+  max-height: min(20rem, 45vh);
+  overflow: auto;
+}
+
 .welcome-hint {
   margin: 2rem 0 0;
   color: color-mix(in srgb, CanvasText 45%, Canvas);

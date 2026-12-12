@@ -15,6 +15,12 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- In the browser, a × beside the document's name closes it, asking first when something is not
+  saved. It replaces the palette's *Welcome screen*. After a save the page no longer warns about
+  unsaved changes.
+- With `grind serve`, **Open…** in the browser offers the server's documents as well as a file
+  from this computer.
+
 ### Fixes
 
 - In the browser, dragging over cells no longer selects their text as well, every row number

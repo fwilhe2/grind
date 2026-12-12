@@ -150,6 +150,7 @@ pub fn start() -> Result<(), JsValue> {
         pending,
         mode: Cell::new(Mode::Welcome),
         dirty_told: Cell::new(false),
+        saved: Cell::new(None),
         name: RefCell::new(String::new()),
         source: RefCell::new(None),
         problems: RefCell::new(None),
@@ -281,6 +282,7 @@ struct Chrome {
     pub(crate) spelling_picker: HtmlButtonElement,
     name: HtmlElement,
     save: HtmlButtonElement,
+    close: HtmlButtonElement,
     /// The separator between the file verbs and the history ones, which goes with them.
     verb_rule: HtmlElement,
     undo: HtmlButtonElement,
@@ -308,6 +310,10 @@ struct Chrome {
     /// cards, which says where documents go.
     welcome_server: HtmlElement,
     welcome_server_list: HtmlElement,
+    /// Open…'s dialog when there is a server (`Shell::ask_where_from`), its name field and list.
+    open_from: web_sys::HtmlDialogElement,
+    open_from_filter: web_sys::HtmlInputElement,
+    open_from_list: HtmlElement,
     welcome_hint: HtmlElement,
     /// The status bar's own line. Written straight to only on the welcome pane, which has no
     /// `Ui` to hold a message and repaint it; both document panes write theirs in their render.
@@ -331,6 +337,9 @@ impl Chrome {
             welcome_recent_list: element(document, "welcome-recent-list")?,
             welcome_server: element(document, "welcome-server")?,
             welcome_server_list: element(document, "welcome-server-list")?,
+            open_from: element(document, "open-from")?,
+            open_from_filter: element(document, "open-from-filter")?,
+            open_from_list: element(document, "open-from-list")?,
             welcome_hint: element(document, "welcome-hint")?,
             preview_pane: element(document, "preview")?,
             preview_title: element(document, "preview-title")?,
@@ -347,6 +356,7 @@ impl Chrome {
             spelling_picker: element(document, "spelling-picker")?,
             name: element(document, "name")?,
             save: element(document, "save")?,
+            close: element(document, "close")?,
             verb_rule: element(document, "verb-rule")?,
             undo: element(document, "undo")?,
             redo: element(document, "redo")?,
@@ -376,6 +386,8 @@ struct Shell {
     /// Whether there was something to undo when an embedding page was last told
     /// (`grind:dirty`, [`tell_parent`]).
     dirty_told: Cell<bool>,
+    /// The pane last saved from, and its count of edits then ([`Shell::unsaved`]).
+    saved: Cell<Option<(Mode, u64)>>,
     /// The name the document arrived under, so a download has something to be called. Not a
     /// path — there are none here.
     name: RefCell<String>,
@@ -571,6 +583,7 @@ impl Shell {
         // Saving and the two history buttons need a document; with none they go the same way the
         // sheet-only verbs do over a text document, rather than staying and doing nothing.
         self.dom.save.set_hidden(welcome);
+        self.dom.close.set_hidden(welcome);
         self.dom.verb_rule.set_hidden(welcome);
         self.dom.undo.set_hidden(welcome);
         self.dom.redo.set_hidden(welcome);
@@ -677,14 +690,14 @@ impl Shell {
     /// here, the rest to the pane showing. A command id is the one vocabulary all three speak.
     fn run(self: &Rc<Self>, id: &str) {
         match id {
-            "doc.open" => self.open_picker(),
+            // With a server there are two places to open from; without one, only the picker.
+            "doc.open" if self.offers.borrow().is_some() => self.ask_where_from(),
+            "doc.open" | "doc.open-here" => self.open_picker(),
             // The welcome pane's cards and their palette rows, reachable from every pane: "start a
             // new one of the other kind".
             "doc.new-sheet" => self.new_document(Mode::Sheet),
             "doc.new-text" => self.new_document(Mode::Text),
-            "doc.welcome" => {
-                let _ = self.show(Mode::Welcome);
-            }
+            "doc.close" => self.close_document(),
             "doc.save" => match self.remote() {
                 Some(_) => spawn_local(self.clone().save_remote(false)),
                 None => self.save(),
@@ -1249,12 +1262,28 @@ impl Shell {
         });
     }
 
+    /// Whether `mode`'s document has changes that were not saved.
+    fn unsaved(&self, mode: Mode) -> bool {
+        let changed = match mode {
+            Mode::Sheet => self.sheet.app.can_undo(),
+            Mode::Text => self.text.app.can_undo(),
+            Mode::Welcome => false,
+        };
+        changed && self.saved.get() != self.edits(mode)
+    }
+
+    fn edits(&self, mode: Mode) -> Option<(Mode, u64)> {
+        match mode {
+            Mode::Sheet => Some((mode, self.sheet.edits())),
+            Mode::Text => Some((mode, self.text.edits())),
+            Mode::Welcome => None,
+        }
+    }
+
     fn can_undo(&self) -> bool {
         match self.mode.get() {
             Mode::Sheet => self.sheet.app.can_undo(),
             Mode::Text => self.text.app.can_undo(),
-            // No document, so nothing to take back — which is also what keeps the page from
-            // asking "are you sure?" on the way out of a welcome pane (`beforeunload`).
             Mode::Welcome => false,
         }
     }
@@ -1836,6 +1865,7 @@ impl Shell {
         };
         match self.download(&name, &bytes) {
             Ok(()) => {
+                self.saved.set(self.edits(self.mode.get()));
                 recent::note(&name, &bytes);
                 self.set_message(format!("Saved {name} to your downloads"));
             }
@@ -1911,12 +1941,8 @@ impl Shell {
     /// open, a new spreadsheet replaces the spreadsheet, which may be empty while what is on
     /// screen is not.
     fn may_replace(&self, mode: Mode) -> bool {
-        let (replacing, kind) = match mode {
-            Mode::Sheet => (self.sheet.app.can_undo(), DocumentKind::Spreadsheet),
-            Mode::Text => (self.text.app.can_undo(), DocumentKind::Text),
-            Mode::Welcome => return true,
-        };
-        !replacing
+        let Some(kind) = mode.kind() else { return true };
+        !self.unsaved(mode)
             || confirm(&format!(
                 "Start a new {}? Unsaved changes to the one you have will be lost.",
                 kind.label()
@@ -1974,27 +2000,48 @@ impl Shell {
     /// `App::new_document` would be a capability every other shell owed the CLI (rule 4) for a
     /// case none has, since native shells open a window per document.
     fn new_document(&self, mode: Mode) {
-        let Some(kind) = mode.kind() else { return };
         if !self.may_replace(mode) {
             return;
         }
-        let (name, bytes) = match kind {
-            DocumentKind::Spreadsheet => (
-                UNTITLED_SHEET,
-                grind_sheet::write_bytes(&grind_sheet::Document::default(), Form::Flat)
-                    .map_err(|error| error.to_string()),
-            ),
-            _ => (
-                UNTITLED_TEXT,
-                grind_text::write_bytes(&grind_text::Document::default(), Form::Flat)
-                    .map_err(|error| error.to_string()),
-            ),
+        let Some((name, bytes)) = blank(mode) else {
+            return;
         };
         match bytes {
             // Untitled, so a download names itself after the kind — `document_name`'s two
             // constants.
             Ok(bytes) => self.adopt(mode, name, &bytes, ""),
             Err(error) => self.set_message(error),
+        }
+    }
+
+    /// Close the document and go back to the welcome pane. The pane is left with an empty one, so
+    /// nothing of the closed document is still there to ask about or to come back to.
+    fn close_document(self: &Rc<Self>) {
+        let mode = self.mode.get();
+        let Some((name, Ok(bytes))) = blank(mode) else {
+            return;
+        };
+        let closing = self.document_name();
+        if self.unsaved(mode)
+            && !confirm(&format!(
+                "Close {closing}? The changes you have not saved will be lost."
+            ))
+        {
+            return;
+        }
+        self.show_import_notice(None);
+        *self.import_report.borrow_mut() = None;
+        self.adopt(mode, name, &bytes, "");
+        if let Err(error) = self.show(Mode::Welcome) {
+            web_sys::console::error_1(&error);
+        }
+        self.set_message(format!("Closed {closing}"));
+        if self.offers.borrow().is_some() {
+            // Somebody else may have added to it since it was last listed.
+            spawn_local({
+                let shell = self.clone();
+                async move { shell.refresh_library().await }
+            });
         }
     }
 
@@ -2008,7 +2055,7 @@ impl Shell {
             Ok(bytes) => bytes,
             Err(error) => return self.set_message(error.to_string()),
         };
-        if self.sheet.app.can_undo()
+        if self.unsaved(Mode::Sheet)
             && !confirm(
                 "Open the tape as a new spreadsheet? Unsaved changes to the one you have will be lost.",
             )
@@ -2044,6 +2091,23 @@ impl Shell {
     }
 }
 
+/// An empty document for `mode`'s pane, and the name it goes under; none for the welcome pane.
+fn blank(mode: Mode) -> Option<(&'static str, Result<Vec<u8>, String>)> {
+    match mode {
+        Mode::Sheet => Some((
+            UNTITLED_SHEET,
+            grind_sheet::write_bytes(&grind_sheet::Document::default(), Form::Flat)
+                .map_err(|error| error.to_string()),
+        )),
+        Mode::Text => Some((
+            UNTITLED_TEXT,
+            grind_text::write_bytes(&grind_text::Document::default(), Form::Flat)
+                .map_err(|error| error.to_string()),
+        )),
+        Mode::Welcome => None,
+    }
+}
+
 /// What `grind serve` adds (`server.rs`). Nothing here runs unless its probe answered.
 impl Shell {
     async fn probe(self: Rc<Self>) {
@@ -2066,11 +2130,58 @@ impl Shell {
             Ok(docs) => *self.library.borrow_mut() = docs,
             Err(error) => self.set_message(format!("The server's documents: {error}")),
         }
-        if self.mode.get() == Mode::Welcome
-            && let Err(error) = self.fill_library()
-        {
+        let shown = match self.mode.get() {
+            Mode::Welcome => self.fill_library(),
+            _ => Ok(()),
+        };
+        if let Err(error) = shown.and_then(|()| self.fill_open_from()) {
             web_sys::console::error_1(&error);
         }
+    }
+
+    /// Open…, with a server: a file of this computer, or a document of the server's.
+    fn ask_where_from(self: &Rc<Self>) {
+        self.dom.open_from_filter.set_value("");
+        let shown = self
+            .fill_open_from()
+            .and_then(|()| self.dom.open_from.show_modal());
+        if let Err(error) = shown {
+            web_sys::console::error_1(&error);
+        }
+        let shell = self.clone();
+        spawn_local(async move { shell.refresh_library().await });
+    }
+
+    /// The server's documents whose name holds what the dialog's field says.
+    fn fill_open_from(&self) -> Result<(), JsValue> {
+        let needle = self.dom.open_from_filter.value().trim().to_lowercase();
+        let library = self.library.borrow();
+        let list = &self.dom.open_from_list;
+        list.set_inner_html("");
+        for (n, doc) in library.iter().enumerate() {
+            if doc.name.to_lowercase().contains(&needle) {
+                list.append_child(&*self.library_button(n, doc)?)?;
+            }
+        }
+        if list.child_element_count() == 0 {
+            list.set_text_content(Some(if library.is_empty() {
+                "No documents yet."
+            } else {
+                "No document has that in its name."
+            }));
+        }
+        Ok(())
+    }
+
+    /// A document of the library as a button that opens it.
+    fn library_button(&self, n: usize, doc: &server::Doc) -> Result<HtmlButtonElement, JsValue> {
+        let button: HtmlButtonElement = self.dom.document.create_element("button")?.dyn_into()?;
+        button.set_type("button");
+        button.set_text_content(Some(&doc.name));
+        button
+            .dataset()
+            .set("command", &format!("server.open:{n}"))?;
+        Ok(button)
     }
 
     /// One button a document on the server, each running `server.open:<n>`.
@@ -2089,14 +2200,9 @@ impl Shell {
             self.dom.welcome_server_list.append_child(&empty)?;
         }
         for (n, doc) in library.iter().enumerate() {
-            let button: HtmlButtonElement =
-                self.dom.document.create_element("button")?.dyn_into()?;
-            button.set_type("button");
-            button.set_text_content(Some(&doc.name));
-            button
-                .dataset()
-                .set("command", &format!("server.open:{n}"))?;
-            self.dom.welcome_server_list.append_child(&button)?;
+            self.dom
+                .welcome_server_list
+                .append_child(&*self.library_button(n, doc)?)?;
         }
         Ok(())
     }
@@ -2173,7 +2279,7 @@ impl Shell {
     }
 
     async fn open_remote(self: Rc<Self>, doc: server::Doc) {
-        if self.can_undo()
+        if self.unsaved(self.mode.get())
             && !confirm(&format!(
                 "Open {}? Unsaved changes to the document you have will be lost.",
                 doc.name
@@ -2204,10 +2310,12 @@ impl Shell {
             Ok(bytes) => bytes,
             Err(error) => return self.set_message(error),
         };
+        let edits = self.edits(self.mode.get());
         let over = if overwrite { "*" } else { etag.as_str() };
         match server::put(&id, over, &bytes).await {
             Ok(etag) => {
                 *self.backend.borrow_mut() = server::Backend::Remote { id, etag };
+                self.saved.set(edits);
                 self.set_message(format!("Saved {name} on the server"));
                 self.refresh_library().await;
             }
@@ -2240,8 +2348,10 @@ impl Shell {
             Ok(bytes) => bytes,
             Err(error) => return self.set_message(error),
         };
+        let edits = self.edits(self.mode.get());
         match server::create(&name, &bytes).await {
             Ok(doc) => {
+                self.saved.set(edits);
                 (*self.name.borrow_mut()).clone_from(&doc.name);
                 *self.backend.borrow_mut() = server::Backend::Remote {
                     id: doc.id,
@@ -2295,6 +2405,7 @@ impl Shell {
         match server::delete(&id, &etag).await {
             Ok(()) => {
                 *self.backend.borrow_mut() = server::Backend::Local;
+                self.saved.set(None);
                 self.versions.borrow_mut().clear();
                 self.set_message(format!("Deleted {name} from the server"));
                 self.refresh_library().await;
@@ -2600,6 +2711,7 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
         ("welcome-text", "doc.new-text", false),
         ("welcome-open", "doc.open", true),
         ("save", "doc.save", false),
+        ("close", "doc.close", false),
         ("undo", "doc.undo", false),
         ("redo", "doc.redo", false),
         ("message-undo", "doc.undo", false),
@@ -2672,6 +2784,41 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
             offering.open_palette_with("below");
         }
     })?;
+    // Where to open from: a click on either kind of button runs its command, and Return in the
+    // field opens the first document left.
+    let from = shell.clone();
+    listen(&shell.dom.open_from, "click", move |event: Event| {
+        let button = event
+            .target()
+            .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+            .and_then(|t| t.closest("button").ok().flatten());
+        if let Some(button) = button {
+            from.dom.open_from.close();
+            if let Some(command) = button.get_attribute("data-command") {
+                from.run(&command);
+            }
+        }
+    })?;
+    let finding = shell.clone();
+    listen(&shell.dom.open_from_filter, "input", move |_: Event| {
+        if let Err(error) = finding.fill_open_from() {
+            web_sys::console::error_1(&error);
+        }
+    })?;
+    let first = shell.clone();
+    listen(
+        &shell.dom.open_from_filter,
+        "keydown",
+        move |event: KeyboardEvent| {
+            if event.key() == "Enter" {
+                event.prevent_default();
+                let button = first.dom.open_from_list.first_element_child();
+                if let Some(button) = button.and_then(|b| b.dyn_into::<HtmlElement>().ok()) {
+                    button.click();
+                }
+            }
+        },
+    )?;
     // The import notice's ×: closing it is the strip's own business, not a verb the palette has.
     let close: HtmlButtonElement = element(&shell.dom.document, "import-notice-close")?;
     let closing = shell.clone();
@@ -3133,7 +3280,7 @@ fn wire_window(shell: &Rc<Shell>, window: &web_sys::Window) -> Result<(), JsValu
     // word it, so there is nothing to phrase here.
     let unload = shell.clone();
     listen(window, "beforeunload", move |event: Event| {
-        if !unload.can_undo() {
+        if !unload.unsaved(unload.mode.get()) {
             return;
         }
         event.prevent_default();

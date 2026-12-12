@@ -1519,8 +1519,8 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("picking it corrects the cell", shown(), "receive it");
   check("and nothing in it is underlined any more", document.querySelectorAll("td.cell .wrong").length, 0);
 
-  await command("Welcome screen");
-  check("the welcome pane is reachable again", byId("welcome").hidden, false);
+  await press_button("close");
+  check("closing a document brings the welcome pane back", byId("welcome").hidden, false);
   check("with the document pane away", byId("page").hidden, true);
   // The documents opened here are kept in the browser, newest first, each a button.
   const recent = () => [...document.querySelectorAll("#welcome-recent-list button")].map((b) => b.textContent);
@@ -1531,7 +1531,7 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("and a recent one opens from its copy", byId("surface").hidden, false);
   check("under its own name", byId("name").textContent, "misspelt.fods");
   await command("Forget the recent documents");
-  await command("Welcome screen");
+  await command("Close document");
   check("forgetting empties the list", byId("welcome-recent").hidden, true);
   document.querySelector("#welcome-starters-list button").click();
   await settle();
