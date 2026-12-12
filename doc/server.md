@@ -352,10 +352,9 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
   browser sends an `Origin`, one of those names (a forged form is a 403).
 - **The page** probes on start (`ui_web/src/server.rs`). A different `commit` is a different
   build: the page says so and talks to nothing. With a server it lists the library on the welcome
-  pane, Save writes back, and the palette adds *Save to the server as…*, *Rename on the
-  server…*, *Delete from the server…*, *Download a copy* and *Earlier versions…* — a version
-  opens as a document of the tab (saving downloads it) and *Restore:* puts it back. A server's
-  document is not copied into the browser's recent list.
+  pane and is where Save puts a document (`doc/web-shell.md`, "Saving"); the palette adds *Delete
+  from the server…* and *Earlier versions…* — a version opens as a document of the tab and
+  *Restore:* puts it back. A server's document is not copied into the browser's recent list.
 - **Open… and close.** With a server, Open… asks whether the document is on this computer or the
   server and lists the latter's; × closes the open document and goes back to the library.
 - **Deployment**: `deploy/Dockerfile`'s `server` target is the page, `grind` and git from one tree

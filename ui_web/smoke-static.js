@@ -187,11 +187,24 @@ const check = (label, actual, expected) => {
   key(byId("surface"), "ArrowUp");
   await frame();
   check("a formula calculates", shown(), "42");
+  check("with nowhere to save, the button says Download",
+    [byId("save").textContent, byId("doc-state").textContent], ["Download", "Not saved yet"]);
+  check("and so does the palette", [rows("Save").includes("SaveDocumentCtrl+S"), rows("Download a copy")[0]],
+    [false, "Download a copyDocumentCtrl+S"]);
+  key(document, "Escape");
   byId("save").click();
   await frame();
-  check("Save is a download", downloads.map((d) => d.name), ["untitled.fods"]);
+  check("it downloads the document", downloads.map((d) => d.name), ["untitled.fods"]);
   const saved = Buffer.from(await downloads[0].arrayBuffer());
   check("of the document", saved.includes("[.A1]*2"), true);
+
+  check("which says so", byId("doc-state").textContent, "Downloaded");
+  byId("name").click();
+  check("the name is where it is renamed", [byId("name-as").open, byId("name-as-name").value], [true, "untitled.fods"]);
+  byId("name-as-name").value = "plan";
+  byId("name-as-agree").click();
+  await until(() => !byId("name-as").open, "the name is taken");
+  check("keeping the kind of file it is", byId("name").textContent, "plan.fods");
 
   byId("close").click();
   await frame();
@@ -224,7 +237,11 @@ const check = (label, actual, expected) => {
   byId("welcome-text").click();
   await frame();
   check("a new text document opens", byId("page").hidden, false);
-  await command("Export PDF");
+  byId("save-more").click();
+  check("the menu beside Download has what can be done here",
+    [...document.querySelectorAll("#save-menu button:not([hidden])")].map((b) => b.textContent.trim()),
+    ["Export PDF…"]);
+  document.querySelector('#save-menu [data-command="doc.export-pdf"]').click();
   await until(() => byId("pdf-options").open, "Export PDF asks what goes into it");
   byId("pdf-options").close("export");
   await until(() => downloads.length === 2, "the PDF is made");

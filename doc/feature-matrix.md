@@ -111,7 +111,7 @@ CLI matters most exactly where a GUI's whole output is colour.
 ʷᶜ The browser keeps a *copy* of the four last opened or saved, each up to 768 KiB, in `localStorage` — a page has no path to reopen — listed on the welcome pane and in the palette, with *Forget the recent documents* (smoke-checked).
 ʷʳ Every document opened or saved is handed to `SHAddToRecentDocs`, so it is in the taskbar jump list and every file dialog's Recent — the platform's own list, with none of ours (build-checked only).
 ˢᵛ The library is a directory of files, so every client that opens a file opens a document in it, and `git log` is its history; only the browser needs the server to reach them.
-ʷˢ Only when `grind serve` served the page: the welcome pane lists its documents, Save writes back (412 → *replace theirs?*), and the palette adds *Save to the server as…*, rename, delete, *Download a copy* and, in a git work tree, *Earlier versions…* with restore (`smoke-server.js`).
+ʷˢ Only when `grind serve` served the page: the welcome pane lists its documents, Save writes back (412 → *replace theirs?*) and asks a new document's name, a click on the name renames, and the palette adds delete and, in a git work tree, *Earlier versions…* with restore (`smoke-server.js`).
 ʷᵃ *About this build* in the palette says `grind_core::build_info::describe` on the message line — no dialog to put it in.
 ᵘᵍ `grind user-guide <file>` writes it out; the CLI needs no read-only mode, since a command that does not edit leaves its file alone.
 ᵍᵗ F1 starts `grind-text-gtk --user-guide`, which shows it: the guide is a text document.

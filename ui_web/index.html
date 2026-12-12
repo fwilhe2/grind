@@ -40,7 +40,13 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <header class="bar app">
       <span class="brand" aria-hidden="true">grind</span>
       <button id="open" type="button" class="text">Open…</button>
+      <!-- Save, or Download where a document has nowhere to be saved (src/save.rs). -->
       <button id="save" type="button" class="text" hidden>Save</button>
+      <button id="save-more" type="button" class="icon save-more" title="More ways to save"
+        aria-haspopup="menu" aria-expanded="false" aria-controls="save-menu" hidden>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" /></svg>
+        <span class="sr">More ways to save</span>
+      </button>
       <!-- The separator between the file verbs and the history ones. It carries an id
            because it has to go with them: on the welcome pane there is nothing on
            either side of it, and a rule with one neighbour is a loose mark. -->
@@ -68,7 +74,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         <span class="sr">Scratch calculator</span>
       </button>
       <span class="gap"></span>
-      <span id="name" class="name"></span>
+      <button id="name" type="button" class="name" title="Rename"></button>
+      <span id="doc-state" class="doc-state" role="status"></span>
       <button id="close" type="button" class="icon" title="Close document" hidden>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
         <span class="sr">Close document</span>
@@ -331,6 +338,27 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         </label>
         <div id="open-from-list" class="welcome-recent-list"></div>
         <div class="alt-actions"><button type="button">Cancel</button></div>
+      </form>
+    </dialog>
+    <!-- The menu beside Save; a row that does not apply is hidden as it opens. -->
+    <div id="save-menu" class="chart-menu" role="menu" aria-label="More ways to save" hidden>
+      <button type="button" role="menuitem" data-command="doc.save-as"><span>Save as…</span></button>
+      <button type="button" role="menuitem" data-command="doc.download"><span>Download a copy</span></button>
+      <button type="button" role="menuitem" data-command="doc.export-pdf"><span>Export PDF…</span></button>
+      <button type="button" role="menuitem" data-command="server.history"><span>Earlier versions…</span></button>
+    </div>
+    <!-- A name for the document: where Save puts it on the server, or a new one (src/save.rs). -->
+    <dialog id="name-as" class="alt" aria-labelledby="name-as-heading">
+      <form id="name-as-form" method="dialog">
+        <h2 id="name-as-heading">Save</h2>
+        <label class="alt-label">Name
+          <input id="name-as-name" type="text" autocomplete="off" spellcheck="false" />
+        </label>
+        <p id="name-as-problem" class="alt-problem" role="alert"></p>
+        <div class="alt-actions">
+          <button id="name-as-cancel" type="button">Cancel</button>
+          <button id="name-as-agree" class="alt-save" type="submit">Save</button>
+        </div>
       </form>
     </dialog>
     <!-- The showing pane's keys (ui_web/src/keys.rs), made each time it opens. -->

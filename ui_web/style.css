@@ -121,12 +121,24 @@ body {
   background: var(--line);
 }
 
+/* The document's name, which is also how it is changed. */
 .name {
-  opacity: 0.7;
+  opacity: 0.85;
   max-width: 22ch;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* What has become of it: one quiet word beside the name. */
+.doc-state {
+  color: color-mix(in srgb, CanvasText 60%, Canvas);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.doc-state:empty {
+  display: none;
 }
 
 button {
@@ -714,6 +726,7 @@ input[type="text"] {
   background: Canvas;
   color: CanvasText;
   font: inherit;
+  font-weight: 400;
   resize: vertical;
 }
 
@@ -721,6 +734,12 @@ input[type="text"] {
 .alt textarea:focus-visible {
   outline: 2px solid AccentColor;
   outline-offset: -1px;
+}
+
+.alt-problem {
+  min-height: 1.45em;
+  margin: 0;
+  color: #b45309;
 }
 
 .alt-note {

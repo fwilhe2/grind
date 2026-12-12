@@ -1,0 +1,606 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! Saving (`doc/web-shell.md`, "Saving"): **Save puts the document where it lives, Download hands
+//! over a copy**, and the button says the one it does. Beside the document's name stands what has
+//! become of it, and the name itself is where it is changed.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen_futures::spawn_local;
+use web_sys::{
+    Document, Element, Event, HtmlButtonElement, HtmlDialogElement, HtmlElement, HtmlInputElement,
+    KeyboardEvent, MouseEvent, Node,
+};
+
+use crate::command::Entry;
+use crate::{
+    Mode, Shell, UNTITLED_SHEET, UNTITLED_TEXT, confirm, element, form_of, keep_focus, listen,
+    recent, server,
+};
+
+/// What the name dialog is asking for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Naming {
+    /// Where on the server the document goes.
+    Store,
+    Rename,
+}
+
+/// The chrome that is about saving alone.
+pub(crate) struct Saving {
+    /// What has become of the document, beside its name.
+    state: HtmlElement,
+    more: HtmlButtonElement,
+    menu: HtmlElement,
+    dialog: HtmlDialogElement,
+    heading: HtmlElement,
+    input: HtmlInputElement,
+    problem: HtmlElement,
+    agree: HtmlButtonElement,
+    naming: Cell<Naming>,
+}
+
+impl Saving {
+    pub(crate) fn find(document: &Document) -> Result<Self, JsValue> {
+        Ok(Saving {
+            state: element(document, "doc-state")?,
+            more: element(document, "save-more")?,
+            menu: element(document, "save-menu")?,
+            dialog: element(document, "name-as")?,
+            heading: element(document, "name-as-heading")?,
+            input: element(document, "name-as-name")?,
+            problem: element(document, "name-as-problem")?,
+            agree: element(document, "name-as-agree")?,
+            naming: Cell::new(Naming::Store),
+        })
+    }
+}
+
+/// What a document of `mode` may be called on the server, the flat form first.
+fn stored_as(mode: Mode) -> &'static [&'static str] {
+    match mode {
+        Mode::Sheet => &["fods", "ods"],
+        Mode::Text => &["fodt", "odt"],
+        Mode::Welcome => &[],
+    }
+}
+
+/// `typed` with an extension out of `allowed`: the one it has, else `current`'s, else the first.
+fn with_extension(typed: &str, current: &str, allowed: &[&str]) -> String {
+    let extension = |name: &str| {
+        let (stem, ext) = name.rsplit_once('.')?;
+        let known = allowed.iter().find(|a| a.eq_ignore_ascii_case(ext))?;
+        (!stem.is_empty()).then_some(*known)
+    };
+    if extension(typed).is_some() {
+        return typed.to_owned();
+    }
+    match extension(current).or(allowed.first().copied()) {
+        Some(ext) => format!("{typed}.{ext}"),
+        None => typed.to_owned(),
+    }
+}
+
+/// A file name out of a title: what no file system refuses, at most sixty characters, cut at a
+/// word.
+fn name_from(title: &str) -> Option<String> {
+    const LONGEST: usize = 60;
+    let plain: String = title
+        .chars()
+        .map(|c| {
+            if c.is_control() || "/\\:*?\"<>|".contains(c) {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    let mut name = String::new();
+    for word in plain.split_whitespace() {
+        let longer = name.chars().count() + usize::from(!name.is_empty()) + word.chars().count();
+        if longer > LONGEST {
+            break;
+        }
+        if !name.is_empty() {
+            name.push(' ');
+        }
+        name.push_str(word);
+    }
+    let name = name.trim_matches(['.', ' ']);
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+impl Shell {
+    /// Whether the document has somewhere to be saved; without it Save is a download and says so.
+    pub(crate) fn can_save(&self) -> bool {
+        self.offers.borrow().is_some()
+    }
+
+    /// Save: back to where the document lives, or the question of where that shall be.
+    pub(crate) fn save(self: &Rc<Self>) {
+        if self.mode.get() == Mode::Welcome {
+            return self.set_message("There is no document to save yet".to_owned());
+        }
+        if self.remote().is_some() {
+            spawn_local(self.clone().save_remote(false));
+        } else if self.offers.borrow().is_some() {
+            self.ask_name(Naming::Store);
+        } else {
+            self.download_copy();
+        }
+    }
+
+    /// Save as…: a place of its own for what is on screen, which is then where Save goes.
+    pub(crate) fn save_as(self: &Rc<Self>) {
+        if self.can_save() {
+            self.ask_name(Naming::Store);
+        } else {
+            self.download_copy();
+        }
+    }
+
+    /// Hand over a copy. The form follows the name, and R6's splicing writer is underneath, so an
+    /// edited document comes back as the file it was with those paragraphs replaced.
+    pub(crate) fn download_copy(&self) {
+        let name = self.document_name();
+        let bytes = match self.document_bytes(&name) {
+            Ok(bytes) => bytes,
+            Err(error) => return self.set_message(error),
+        };
+        match self.download(&name, &bytes) {
+            Ok(()) => {
+                // A copy of a document that lives somewhere is not that document saved.
+                if self.remote().is_none() {
+                    self.saved.set(self.edits(self.mode.get()));
+                    recent::note(&name, &bytes);
+                }
+                self.set_message(format!("Downloaded {name}"));
+                self.refresh_saving();
+            }
+            Err(_) => self.set_message(format!("The browser refused to download {name}")),
+        }
+    }
+
+    /// The open document written in the form `name` asks for.
+    fn document_bytes(&self, name: &str) -> Result<Vec<u8>, String> {
+        let form = form_of(name);
+        match self.mode.get() {
+            Mode::Sheet => self.sheet.save_bytes(form),
+            Mode::Text => self.text.save_bytes(name, form),
+            // The palette has no row for it here and the button is off the bar: only Ctrl+S.
+            Mode::Welcome => Err("There is no document to save yet".to_owned()),
+        }
+    }
+
+    /// Write the open document back over the version it was opened at — or, when `overwrite`,
+    /// over whatever is there now.
+    async fn save_remote(self: Rc<Self>, overwrite: bool) {
+        let Some((id, etag)) = self.remote() else {
+            return;
+        };
+        let name = self.document_name();
+        let bytes = match self.document_bytes(&name) {
+            Ok(bytes) => bytes,
+            Err(error) => return self.set_message(error),
+        };
+        let edits = self.edits(self.mode.get());
+        let over = if overwrite { "*" } else { etag.as_str() };
+        match server::put(&id, over, &bytes).await {
+            Ok(etag) => {
+                *self.backend.borrow_mut() = server::Backend::Remote { id, etag };
+                self.saved.set(edits);
+                self.set_message(format!("Saved {name} on the server"));
+                self.refresh_saving();
+                self.refresh_library().await;
+            }
+            Err(server::Refused::Stale) => {
+                let replace = confirm(&format!(
+                    "Somebody saved {name} on the server since you opened it. Replace their \
+                     version with yours?"
+                ));
+                if replace {
+                    Box::pin(self.save_remote(true)).await;
+                } else {
+                    self.set_message(format!(
+                        "{name} is not saved. Save it under another name with Save as…, or \
+                         download a copy."
+                    ));
+                }
+            }
+            Err(server::Refused::Said(why)) => self.set_message(format!("Not saved: {why}")),
+        }
+    }
+
+    /// Put the open document on the server as a new one, which is then where Save goes.
+    async fn store_as(&self, name: &str) -> Result<(), String> {
+        let bytes = self.document_bytes(name)?;
+        let edits = self.edits(self.mode.get());
+        let doc = server::create(name, &bytes).await?;
+        self.saved.set(edits);
+        self.versions.borrow_mut().clear();
+        self.set_message(format!("Saved {} on the server", doc.name));
+        self.lives_at(doc);
+        self.refresh_library().await;
+        Ok(())
+    }
+
+    async fn rename_to(&self, name: &str) -> Result<(), String> {
+        let current = self.document_name();
+        if name == file_part(&current) {
+            return Ok(());
+        }
+        let Some((id, etag)) = self.remote() else {
+            name.clone_into(&mut self.name.borrow_mut());
+            self.refresh_saving();
+            return Ok(());
+        };
+        match server::rename(&id, &etag, name).await {
+            Ok(doc) => {
+                self.set_message(format!("Renamed to {}", doc.name));
+                self.lives_at(doc);
+                self.refresh_library().await;
+                Ok(())
+            }
+            Err(server::Refused::Stale) => Err(format!(
+                "Somebody saved {current} since you opened it. Open it again to rename it."
+            )),
+            Err(server::Refused::Said(why)) => Err(why),
+        }
+    }
+
+    fn lives_at(&self, doc: server::Doc) {
+        *self.name.borrow_mut() = doc.name;
+        *self.backend.borrow_mut() = server::Backend::Remote {
+            id: doc.id,
+            etag: doc.etag,
+        };
+        self.refresh_saving();
+    }
+
+    // --- the name dialog ---
+
+    pub(crate) fn rename(&self) {
+        self.ask_name(Naming::Rename);
+    }
+
+    fn ask_name(&self, naming: Naming) {
+        let (heading, agree) = match naming {
+            Naming::Store => ("Save on the server", "Save"),
+            Naming::Rename => ("Rename the document", "Rename"),
+        };
+        let dom = &self.saving;
+        dom.naming.set(naming);
+        dom.heading.set_text_content(Some(heading));
+        dom.agree.set_text_content(Some(agree));
+        dom.agree.set_disabled(false);
+        dom.problem.set_text_content(None);
+        let mut name = self.suggested_name();
+        if naming == Naming::Store {
+            let stem = name
+                .rsplit_once('.')
+                .map_or(name.as_str(), |(stem, _)| stem);
+            name = with_extension(stem, &name, stored_as(self.mode.get()));
+        }
+        dom.input.set_value(&name);
+        if let Err(error) = dom.dialog.show_modal() {
+            web_sys::console::error_1(&error);
+        }
+        // The stem alone, so typing replaces the name and leaves what kind of file it is.
+        let stem = name
+            .rsplit_once('.')
+            .map_or(name.as_str(), |(stem, _)| stem);
+        let _ = dom.input.focus();
+        let _ = dom
+            .input
+            .set_selection_range(0, u32::try_from(stem.encode_utf16().count()).unwrap_or(0));
+    }
+
+    /// The name dialog was agreed to. It stays, with the reason, until the name is taken.
+    async fn name_given(self: Rc<Self>) {
+        let dom = &self.saving;
+        let typed = dom.input.value().trim().to_owned();
+        if typed.is_empty() {
+            return dom.problem.set_text_content(Some("It needs a name."));
+        }
+        dom.agree.set_disabled(true);
+        let mode = self.mode.get();
+        let current = self.document_name();
+        let done = match dom.naming.get() {
+            Naming::Store => {
+                self.store_as(&with_extension(&typed, &current, stored_as(mode)))
+                    .await
+            }
+            Naming::Rename => {
+                // Its own extension, whatever that is: renaming does not convert.
+                let own = current.rsplit_once('.').map(|(_, ext)| ext);
+                self.rename_to(&with_extension(&typed, &current, own.as_slice()))
+                    .await
+            }
+        };
+        dom.agree.set_disabled(false);
+        match done {
+            Ok(()) => {
+                dom.dialog.close();
+                let _ = self.show(self.mode.get());
+            }
+            Err(why) => dom.problem.set_text_content(Some(&why)),
+        }
+    }
+
+    /// The document's own file name, or for one never named what it calls itself.
+    fn suggested_name(&self) -> String {
+        let name = self.document_name();
+        if !self.name.borrow().is_empty() {
+            return file_part(&name).to_owned();
+        }
+        let (title, extension) = match self.mode.get() {
+            Mode::Sheet => (
+                self.sheet.app.meta().title.or_else(|| self.sheet_title()),
+                UNTITLED_SHEET,
+            ),
+            _ => (
+                self.text.app.meta().title.or_else(|| self.text_title()),
+                UNTITLED_TEXT,
+            ),
+        };
+        match title.as_deref().and_then(name_from) {
+            Some(stem) => with_extension(&stem, extension, stored_as(self.mode.get())),
+            None => name,
+        }
+    }
+
+    /// The first row with anything in it, when that is one text: a title, not column headings.
+    fn sheet_title(&self) -> Option<String> {
+        let cells = self.sheet.app.get_viewport(0, 0..20, 0..20).ok()?;
+        (0..20).find_map(|row| {
+            let filled: Vec<u32> = (0..20)
+                .filter(|col| cells.text(row, *col).is_some_and(|text| !text.is_empty()))
+                .collect();
+            match filled.as_slice() {
+                [] => None,
+                [only]
+                    if matches!(cells.get(row, *only), Some(grind_sheet::CellValue::Text(_))) =>
+                {
+                    Some(cells.text(row, *only).map(str::to_owned))
+                }
+                _ => Some(None),
+            }
+        })?
+    }
+
+    fn text_title(&self) -> Option<String> {
+        let blocks = self.text.app.get_viewport(0..20);
+        let found = blocks.iter().find(|block| !block.text.trim().is_empty());
+        found.map(|block| block.text.clone())
+    }
+
+    // --- what the chrome says ---
+
+    /// What has become of the document, in the words beside its name.
+    fn state(&self) -> &'static str {
+        let mode = self.mode.get();
+        if mode == Mode::Welcome || (mode == Mode::Text && self.text.app.is_read_only()) {
+            return "";
+        }
+        match (&*self.backend.borrow(), self.unsaved(mode)) {
+            (server::Backend::Local, true) => "Not saved yet",
+            (server::Backend::Local, false) if self.saved.get().is_some() => "Downloaded",
+            (server::Backend::Local, false) => "",
+            (_, true) => "Edited",
+            (server::Backend::Remote { .. }, false) => "Saved on the server",
+        }
+    }
+
+    /// The name, its state and the button's word, which change without the document changing.
+    pub(crate) fn refresh_saving(&self) {
+        self.dom.name.set_text_content(Some(&self.document_name()));
+        let state = self.state();
+        // Written only when it differs: it is read out when it changes.
+        if self.saving.state.text_content().as_deref() != Some(state) {
+            self.saving.state.set_text_content(Some(state));
+        }
+        let (word, hint) = if self.can_save() {
+            ("Save", "Save (Ctrl+S)")
+        } else {
+            ("Download", "Download a copy (Ctrl+S)")
+        };
+        self.dom.save.set_text_content(Some(word));
+        let _ = self.dom.save.set_attribute("title", hint);
+        // With nothing but a download and no PDF there is no menu to open.
+        let nothing_more = !self.can_save() && self.mode.get() != Mode::Text;
+        self.saving
+            .more
+            .set_hidden(nothing_more || self.mode.get() == Mode::Welcome);
+    }
+
+    /// The palette's rows about saving, as this document and this page can do them.
+    pub(crate) fn fit_saving_rows(&self, entries: &mut Vec<Entry>) {
+        if self.can_save() {
+            return;
+        }
+        entries.retain(|entry| !matches!(entry.id.as_str(), "doc.save" | "doc.save-as"));
+        for entry in entries {
+            if entry.id == "doc.download" {
+                "Ctrl+S".clone_into(&mut entry.keys);
+            }
+        }
+    }
+
+    // --- the menu beside Save ---
+
+    fn open_save_menu(&self) -> Result<(), JsValue> {
+        let menu = &self.saving.menu;
+        let history = self
+            .offers
+            .borrow()
+            .as_ref()
+            .is_some_and(|offers| offers.history);
+        for (id, shown) in [
+            ("doc.save-as", self.can_save()),
+            ("doc.download", self.can_save()),
+            ("doc.export-pdf", self.mode.get() == Mode::Text),
+            ("server.history", history && self.remote().is_some()),
+        ] {
+            let row = menu.query_selector(&format!("[data-command=\"{id}\"]"))?;
+            if let Some(row) = row {
+                row.unchecked_into::<HtmlElement>().set_hidden(!shown);
+            }
+        }
+        let place = self.saving.more.get_bounding_client_rect();
+        let style = menu.style();
+        style.set_property("left", &format!("{}px", self.dom.save.offset_left()))?;
+        style.set_property("top", &format!("{}px", place.bottom() + 4.0))?;
+        menu.set_hidden(false);
+        self.saving.more.set_attribute("aria-expanded", "true")?;
+        self.step_save_menu(1);
+        Ok(())
+    }
+
+    fn close_save_menu(&self) {
+        self.saving.menu.set_hidden(true);
+        let _ = self.saving.more.set_attribute("aria-expanded", "false");
+    }
+
+    /// Move the focus `by` rows, round the ends.
+    fn step_save_menu(&self, by: i32) {
+        let found = self.saving.menu.children();
+        let rows: Vec<HtmlElement> = (0..found.length())
+            .filter_map(|n| found.item(n)?.dyn_into().ok())
+            .filter(|row: &HtmlElement| !row.hidden())
+            .collect();
+        let focused = self.dom.document.active_element();
+        let at = rows
+            .iter()
+            .position(|row| focused.as_ref() == Some(row.as_ref()));
+        let count = i32::try_from(rows.len()).unwrap_or(0);
+        if count == 0 {
+            return;
+        }
+        let next = match at.and_then(|at| i32::try_from(at).ok()) {
+            Some(at) => (at + by).rem_euclid(count),
+            None => 0,
+        };
+        if let Some(row) = usize::try_from(next).ok().and_then(|next| rows.get(next)) {
+            let _ = row.focus();
+        }
+    }
+}
+
+fn file_part(name: &str) -> &str {
+    name.rsplit('/').next().unwrap_or(name)
+}
+
+pub(crate) fn wire(shell: &Rc<Shell>) -> Result<(), JsValue> {
+    let dom = &shell.saving;
+
+    let form: HtmlElement = element(&shell.dom.document, "name-as-form")?;
+    let given = shell.clone();
+    listen(&form, "submit", move |event: Event| {
+        event.prevent_default();
+        spawn_local(given.clone().name_given());
+    })?;
+    let cancel: HtmlButtonElement = element(&shell.dom.document, "name-as-cancel")?;
+    let cancelled = shell.clone();
+    listen(&cancel, "click", move |_: Event| {
+        cancelled.saving.dialog.close();
+        let _ = cancelled.show(cancelled.mode.get());
+    })?;
+
+    let opening = shell.clone();
+    listen(&dom.more, "click", move |_: Event| {
+        if !opening.saving.menu.hidden() {
+            return opening.close_save_menu();
+        }
+        if let Err(error) = opening.open_save_menu() {
+            web_sys::console::error_1(&error);
+        }
+    })?;
+    keep_focus(&dom.more)?;
+
+    let rows = shell.clone();
+    listen(&dom.menu, "click", move |event: MouseEvent| {
+        let command = event
+            .target()
+            .and_then(|t| t.dyn_into::<Element>().ok())
+            .and_then(|t| t.closest("button[data-command]").ok().flatten())
+            .and_then(|button| button.get_attribute("data-command"));
+        if let Some(command) = command {
+            rows.close_save_menu();
+            let _ = rows.show(rows.mode.get());
+            rows.run(&command);
+        }
+    })?;
+    let keys = shell.clone();
+    listen(&dom.menu, "keydown", move |event: KeyboardEvent| {
+        match event.key().as_str() {
+            "ArrowDown" => keys.step_save_menu(1),
+            "ArrowUp" => keys.step_save_menu(-1),
+            "Escape" | "Tab" => {
+                keys.close_save_menu();
+                let _ = keys.show(keys.mode.get());
+            }
+            _ => return,
+        }
+        event.prevent_default();
+    })?;
+    // A press anywhere else closes it; on its own button, the button does.
+    let outside = shell.clone();
+    listen(
+        &shell.dom.document,
+        "mousedown",
+        move |event: MouseEvent| {
+            let Some(node) = event.target().and_then(|t| t.dyn_into::<Node>().ok()) else {
+                return;
+            };
+            let saving = &outside.saving;
+            if !saving.menu.contains(Some(&node)) && !saving.more.contains(Some(&node)) {
+                outside.close_save_menu();
+            }
+        },
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_typed_name_keeps_the_kind_of_file_it_is() {
+        let sheet = stored_as(Mode::Sheet);
+        assert_eq!(with_extension("plan", "budget.ods", sheet), "plan.ods");
+        assert_eq!(
+            with_extension("plan.fods", "budget.ods", sheet),
+            "plan.fods"
+        );
+        assert_eq!(with_extension("plan.ODS", "budget.fods", sheet), "plan.ODS");
+        assert_eq!(
+            with_extension("Q1.2026", "untitled.fods", sheet),
+            "Q1.2026.fods"
+        );
+        // What the server does not keep becomes the flat form it does.
+        assert_eq!(
+            with_extension("notes", "notes.md", stored_as(Mode::Text)),
+            "notes.fodt"
+        );
+        assert_eq!(with_extension("notes", "notes", &[]), "notes");
+    }
+
+    #[test]
+    fn a_title_becomes_a_name_every_file_system_takes() {
+        assert_eq!(
+            name_from("Budget 2026/27: final?").as_deref(),
+            Some("Budget 2026 27 final")
+        );
+        assert_eq!(
+            name_from("  Ferien\tin\nBöblingen. ").as_deref(),
+            Some("Ferien in Böblingen")
+        );
+        assert_eq!(name_from(" ./ "), None);
+        let long = name_from(&"word ".repeat(30)).unwrap();
+        assert!(long.len() <= 60 && long.ends_with("word"), "{long}");
+    }
+}

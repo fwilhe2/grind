@@ -60,8 +60,8 @@ because a page has no icon theme to ask.
 
 | | The grid | The document |
 |---|---|---|
-| Start | the welcome pane, with no document open: **New spreadsheet**, **New text document**, **Open a document…**, and the same three in Ctrl+K. Either card is reachable from an open document too (`doc.new-sheet` / `doc.new-text`), and `doc.welcome` goes back | the same pane, the same three |
-| Open, save | File API in, download out — no path anywhere (rule 5); also drag-and-drop, and `?doc=<url>` | the same |
+| Start | the welcome pane, with no document open: **New spreadsheet**, **New text document**, **Open a document…**, and the same three in Ctrl+K. Either card is reachable from an open document too (`doc.new-sheet` / `doc.new-text`), and `doc.close` goes back | the same pane, the same three |
+| Open, save | File API in, download out or the server ("Saving", below) — no path anywhere (rule 5); also drag-and-drop, and `?doc=<url>` | the same |
 | Draw | one element per visible cell, from `App::get_viewport` | **the printed pages**, a canvas each, once the print module has loaded — the first time a text document is on screen, with the fonts (`doc/page-model.md`): `ui_web_print`'s `Pages` keeps the document typeset and answers where text is in CSS pixels, and `text/paged.rs` places the canvases, draws a page only when it changed and is in view, and lays the selection, underlines, bookmark names and caret over them; clicks, Up/Down, Page Up/Down, Home and End are answered there. Until then, and where the module cannot load (jsdom), one `<div>` per **laid-out line**, from `App::layout_block` |
 | Select | click, Shift+click, **drag**, Shift+arrow, Ctrl+A | caret, Shift+arrow, Shift+click, **drag**, Ctrl+A |
 | Edit | the formula bar, in A1 syntax; Enter/Tab commit; autocomplete and a signature hint in a band under it | type, Enter, Backspace, Delete; typing over a selection replaces it |
@@ -250,6 +250,25 @@ long number widened its column rather than being cut at it. The table is given t
 `<col>`s add up to now, text cut at a column ends in `…`, and a number that no longer fits is
 `###` — `hash_overflowing`, measured once the rows are in the page, over
 `grind_sheet::numfmt::overflow` (`doc/feature-matrix.md` §5).
+
+## Saving
+
+**Save puts the document where it lives; Download hands over a copy.** A button that downloads is
+never called Save (`ui_web/src/save.rs`).
+
+| The document | With `grind serve` | Without |
+|---|---|---|
+| lives on the server | Save writes it back | — |
+| is new, or came from this computer | Save asks for a name and stores it, after which it lives there | Download |
+
+The word beside the name says what has become of it: *Saved on the server*, *Edited*, *Not saved
+yet*, *Downloaded*, or nothing for one opened and untouched. The name is a button that renames. The
+name asked for starts as the document's own file name; one never named is suggested after its title, its
+first paragraph, or the text alone on a sheet's first filled row. A name the server refuses is said in
+the dialog, which stays open. The arrow beside the button opens what else applies: *Save as…*,
+*Download a copy*, *Export PDF…*, *Earlier versions…*.
+
+**There is no autosave**: with a history, every save is a version somebody meant.
 
 ## A server behind it
 

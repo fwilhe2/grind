@@ -723,7 +723,7 @@ y copies to the system clipboard as well, in terminals that allow it, so you can
 
 ![A spreadsheet in the browser](user-guide.images/img-96ff1d1b52cb3654.png)*Figure 8: A spreadsheet in the browser*
 
-The browser version is a web page with no menus (Figure 8). It has one bar with **Open…**, **Save**, undo and redo, and **Commands**, which opens the command palette. A second bar holds the formatting tools for the kind of document that is open. A spreadsheet adds the formula bar and the sheet tabs.
+The browser version is a web page with no menus (Figure 8). It has one bar with **Open…**, **Save** or **Download**, undo and redo, and **Commands**, which opens the command palette. A second bar holds the formatting tools for the kind of document that is open. A spreadsheet adds the formula bar and the sheet tabs.
 
 It works on a phone too: the bars scroll sideways, a finger scrolls the spreadsheet and two fingers zoom it, a second tap on a cell edits it, and a text page fits the screen and takes the phone's keyboard.
 
@@ -733,9 +733,9 @@ Press Ctrl+K, or click Commands, type a few letters of what you want, and press 
 
 ## **7.2 Opening and saving**
 
-Click **Open…**, or drop a file anywhere on the page. **Save** downloads a copy to your downloads folder. It cannot write over the file you opened, because a web page has no access to your files. The **×** beside the document's name closes it, and asks first when there are changes you have not saved. When grind serves the page from a folder of your documents, **Save** writes back to the document's file instead (section 7.4).
+Click **Open…**, or drop a file anywhere on the page. A web page cannot write to your files, so instead of Save the button says **Download**: it, and **Ctrl+S**, put a copy of the document in your downloads folder. The words beside the document's name say what has become of it, such as **Not saved yet** or **Downloaded**. Click the name to change it. The **×** closes the document, and asks first when there are changes you have not saved. When grind serves the page from a folder of your documents, the button says **Save** and writes to that folder (section 7.4).
 
-**Note:** The browser processes documents locally and downloads a copy when you save. It does not upload a document when you open or save it, unless grind serves the page from a folder of your documents (section 7.4). Spelling settings and your personal dictionary are stored in the browser; clearing the page’s data removes them.
+**Note:** The browser processes documents locally. It does not upload a document when you open or download it, unless grind serves the page from a folder of your documents (section 7.4). Spelling settings and your personal dictionary are stored in the browser; clearing the page’s data removes them.
 
 ## **7.3 Shortcuts and recent documents**
 
@@ -751,23 +751,15 @@ The browser version can also be served by grind itself, from a folder of your do
 grind serve ~/Documents
 ```
 
-Open `http://127.0.0.1:8080/` in your browser. The page lists every spreadsheet and text document in the folder and below it (`.ods`, `.fods`, `.odt`, `.fodt`) on its welcome pane under **On this server**. Click one to open it. **Save** and **Ctrl+S** write it back to its file. `--port` picks another port, and `--port 0` picks a free one and prints it.
+Open `http://127.0.0.1:8080/` in your browser. The page lists every spreadsheet and text document in the folder and below it (`.ods`, `.fods`, `.odt`, `.fodt`) on its welcome pane under **On this server**. Click one to open it. **Save** and **Ctrl+S** write it back to its file, and the words beside its name say **Edited** or **Saved on the server**. `--port` picks another port, and `--port 0` picks a free one and prints it.
 
 The documents stay ordinary files. The windows, the terminal and the command line open the same files, and a change made in any of them is what the page sees next.
 
-**When somebody saved first.** If the file changed since you opened it, from another tab, another program or another person, Save does not overwrite it silently. It asks whether to replace that version with yours. Answer no, and nothing is saved: download a copy or save under another name instead.
+**When somebody saved first.** If the file changed since you opened it, from another tab, another program or another person, Save does not overwrite it silently. It asks whether to replace that version with yours. Answer no, and nothing is saved: use **Save as…** to keep yours under another name.
 
-**Commands.** With a server, the command palette (**Ctrl+K**) adds:
+**A new document.** Save asks what to call it, suggesting the title the document has, and puts it in the folder. A document you opened from your computer goes into the folder the same way, under the name it has. From then on Save just saves.
 
-| Command | What it does |
-| --- | --- |
-| Save to the server as… | Put the open document in the folder under a new name; Save then writes there |
-| Rename on the server… | Give the document another name, in the same folder |
-| Delete from the server… | Move it into the folder's `.grind/trash/`, which keeps it |
-| Download a copy | Save to your downloads folder, as without a server |
-| Earlier versions… | List the document's versions, when the folder has a history |
-
-A new document starts in the browser, as always; **Save to the server as…** puts it in the folder. The **×** beside the document's name closes it and goes back to the list. **Open…** offers both places: a file from this computer, or a document from the folder.
+**Copies, names and deleting.** The small arrow beside Save has **Save as…**, which stores the document again under another name, **Download a copy** and **Earlier versions…**. Click the document's name to rename it in the folder. **Delete from the server…** in the command palette (**Ctrl+K**) moves it into the folder's `.grind/trash/`, which keeps it. The **×** beside the name closes the document and goes back to the list. **Open…** offers both places: a file from this computer, or a document from the folder.
 
 **History.** With `grind serve --history ~/Documents`, every save is kept: the folder becomes a git repository, unless it is in one already, and each save is a commit. A file another program changed is kept as it was found before a save replaces it. **Earlier versions…** lists the versions, newest first. **Version:** opens one as a copy in the page, and **Restore:** makes it the current version again, as a save of its own. Your other git tools see the same history. This needs git installed.
 

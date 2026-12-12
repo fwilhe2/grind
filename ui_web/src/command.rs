@@ -61,7 +61,10 @@ pub const SHEET: &[Command] = &[
     cmd("doc.new-sheet", "New spreadsheet", "Document", "", false),
     cmd("doc.new-text", "New text document", "Document", "", false),
     cmd("doc.close", "Close document", "Document", "", false),
-    cmd("doc.save", "Save a copy", "Document", "Ctrl+S", true),
+    cmd("doc.save", "Save", "Document", "Ctrl+S", true),
+    cmd("doc.save-as", "Save as…", "Document", "", false),
+    cmd("doc.download", "Download a copy", "Document", "", true),
+    cmd("doc.rename", "Rename…", "Document", "", false),
     cmd("doc.guide", "User guide", "Document", "", false),
     cmd("doc.keys", "Keyboard shortcuts", "Document", "F1", false),
     cmd("doc.import-report", "Import report", "Document", "", false),
@@ -595,7 +598,10 @@ pub const TEXT: &[Command] = &[
     cmd("doc.new-sheet", "New spreadsheet", "Document", "", false),
     cmd("doc.new-text", "New text document", "Document", "", false),
     cmd("doc.close", "Close document", "Document", "", false),
-    cmd("doc.save", "Save a copy", "Document", "Ctrl+S", true),
+    cmd("doc.save", "Save", "Document", "Ctrl+S", true),
+    cmd("doc.save-as", "Save as…", "Document", "", false),
+    cmd("doc.download", "Download a copy", "Document", "", true),
+    cmd("doc.rename", "Rename…", "Document", "", false),
     cmd("doc.guide", "User guide", "Document", "", false),
     cmd("doc.keys", "Keyboard shortcuts", "Document", "F1", false),
     cmd("doc.import-report", "Import report", "Document", "", false),
@@ -844,34 +850,15 @@ pub const WELCOME: &[Command] = &[
     cmd("doc.open", "Open document…", "Start", "Ctrl+O", true),
 ];
 
-/// What `grind serve` adds over an open document (`server.rs`). With no server these are not in the
-/// palette at all.
-pub const SERVER: &[Command] = &[cmd(
-    "server.save-as",
-    "Save to the server as…",
+/// What `grind serve` adds over a document that lives on it (`server.rs`). With no server these
+/// are not in the palette at all.
+pub const SERVER_LINKED: &[Command] = &[cmd(
+    "server.delete",
+    "Delete from the server…",
     "Server",
     "",
     false,
 )];
-
-/// And over a document that came from it.
-pub const SERVER_LINKED: &[Command] = &[
-    cmd("server.download", "Download a copy", "Server", "", false),
-    cmd(
-        "server.rename",
-        "Rename on the server…",
-        "Server",
-        "",
-        false,
-    ),
-    cmd(
-        "server.delete",
-        "Delete from the server…",
-        "Server",
-        "",
-        false,
-    ),
-];
 
 /// And when the server keeps its history.
 pub const SERVER_HISTORY: &[Command] = &[cmd(

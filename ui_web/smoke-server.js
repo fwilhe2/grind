@@ -55,10 +55,8 @@ dom.window.fetch = async (url, init = {}) => {
 };
 
 // The answers a person would give the page's questions, set before each one is asked.
-let answer = null;
 let agree = true;
 let asked = 0;
-dom.window.prompt = () => answer;
 dom.window.confirm = () => {
   asked += 1;
   return agree;
@@ -116,6 +114,12 @@ const command = async (query) => {
 };
 const library = () =>
   [...document.querySelectorAll("#welcome-server-list button")].map((b) => b.textContent);
+const state = () => byId("doc-state").textContent;
+// Answer the name dialog, which is what a save as and a rename ask with.
+const nameIt = (name) => {
+  byId("name-as-name").value = name;
+  byId("name-as-agree").click();
+};
 const message = () => byId("message").textContent;
 const onDisk = (name) => fs.readFileSync(path.join(store, name), "utf8");
 const commits = () =>
@@ -159,8 +163,10 @@ const check = (label, actual, expected) => {
   // B1, a number on one line of the file.
   press("ArrowRight");
   await enter("7");
+  check("an edit is told beside the name", [byId("save").textContent, state()], ["Save", "Edited"]);
   byId("save").click();
   await until(() => message().includes("on the server"), "Save writes back");
+  check("and so is saving it", state(), "Saved on the server");
   check("Save writes it back", message(), "Saved budget.fods on the server");
   check("into the file", onDisk("budget.fods").includes('office:value="7"'), true);
   check("as a commit", commits()[0], "Save budget.fods");
@@ -225,23 +231,55 @@ const check = (label, actual, expected) => {
     paletteRows().filter((row) => row.startsWith("Version: ")).length >= 2, true);
   palette("Escape");
 
-  answer = "copy.fods";
-  await command("Save to the server as");
+  byId("save-more").click();
+  const offeredToSave = [...document.querySelectorAll("#save-menu button:not([hidden])")];
+  check("the menu beside Save", offeredToSave.map((b) => b.textContent.trim()),
+    ["Save as…", "Download a copy", "Earlier versions…"]);
+  offeredToSave[1].click();
+  await frame();
+  check("a copy is a download, and still called by its name", downloads.length, 1);
+  byId("save-more").click();
+  offeredToSave[0].click();
+  check("Save as… asks for a name", [byId("name-as").open, byId("name-as-name").value], [true, "budget.fods"]);
+  byId("name-as-agree").click();
+  await until(() => byId("name-as-problem").textContent !== "", "a taken name");
+  check("a taken name is said where it was typed", [byId("name-as").open, byId("name-as-problem").textContent],
+    [true, "budget.fods already exists"]);
+  nameIt("copy");
   await until(() => message().includes("copy.fods"), "save as a new document");
-  check("a copy goes up under a new name", byId("name").textContent, "copy.fods");
+  check("a copy goes up under a new name", [byId("name").textContent, state()], ["copy.fods", "Saved on the server"]);
   check("as a file of its own", fs.existsSync(path.join(store, "copy.fods")), true);
 
-  answer = "renamed.fods";
-  await command("Rename on the server");
+  byId("name").click();
+  nameIt("renamed");
   await until(() => message().includes("Renamed"), "rename");
-  check("it is renamed in place", [fs.existsSync(path.join(store, "copy.fods")), fs.existsSync(path.join(store, "renamed.fods"))], [false, true]);
+  check("a click on the name renames it in place", [fs.existsSync(path.join(store, "copy.fods")), fs.existsSync(path.join(store, "renamed.fods"))], [false, true]);
 
   await command("Delete from the server");
   await until(() => message().includes("Deleted"), "delete");
   check("and deleted", fs.existsSync(path.join(store, "renamed.fods")), false);
   check("which takes it out of the palette's server verbs",
-    (palette("k", { ctrlKey: true }), paletteType("Rename on the server"), paletteRows().length), 0);
+    (palette("k", { ctrlKey: true }), paletteType("Delete from the server"), paletteRows().length), 0);
   palette("Escape");
+  check("and leaves it here, kept nowhere", state(), "Not saved yet");
+
+  // A new document has no place on the server until Save asks for one.
+  byId("close").click();
+  await frame();
+  byId("welcome-sheet").click();
+  await frame();
+  await enter("Holiday: plans");
+  check("a new document is not saved yet", state(), "Not saved yet");
+  press("s", { ctrlKey: true });
+  check("Save asks what to call it, and suggests its title",
+    [byId("name-as").open, byId("name-as-name").value], [true, "Holiday plans.fods"]);
+  byId("name-as-agree").click();
+  await until(() => state() === "Saved on the server", "the new document is stored");
+  check("and stores it", onDisk("Holiday plans.fods").includes("Holiday: plans"), true);
+  await enter("5");
+  press("s", { ctrlKey: true });
+  await until(() => message() === "Saved Holiday plans.fods on the server", "the second save");
+  check("after which Save just saves", byId("name-as").open, false);
 
   check("every request went to the server under api/v1/, or beside the page",
     sent.every((line) => line.startsWith("GET") || line.includes("api/v1/")), true);

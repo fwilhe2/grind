@@ -20,6 +20,11 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- In the browser, **Save** puts the document where it lives and **Download** hands you a copy, and
+  the button says which it does. With `grind serve`, saving a new document asks for a name,
+  suggesting its title, and keeps it on the server. Words beside the document's name say whether
+  it is saved, a click on the name renames it, and a menu beside Save has *Save as…*, *Download a
+  copy*, *Export PDF…* and *Earlier versions…*.
 - In the browser, a × beside the document's name closes it, asking first when something is not
   saved. It replaces the palette's *Welcome screen*. After a save the page no longer warns about
   unsaved changes.

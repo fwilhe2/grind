@@ -29,6 +29,7 @@ mod keys;
 pub mod palette;
 pub mod problems;
 mod recent;
+mod save;
 mod server;
 pub mod sheet;
 pub mod spelling;
@@ -141,6 +142,7 @@ pub fn start() -> Result<(), JsValue> {
         sheet: sheet::Ui::new(&document, sheet_app, pending.clone(), changes.clone())?,
         text: text::Ui::new(&document, text_app, pending.clone(), changes)?,
         dom: Chrome::find(&document)?,
+        saving: save::Saving::find(&document)?,
         palette: palette::Palette::find(&document)?,
         lately: RefCell::new(grind_core::search::Lately::read(
             &local(LATELY).unwrap_or_default(),
@@ -172,6 +174,7 @@ pub fn start() -> Result<(), JsValue> {
     // The page's own two "declared in Rust, used in CSS" numbers — see each function.
 
     wire_toolbar(&shell)?;
+    save::wire(&shell)?;
     wire_file_input(&shell)?;
     wire_palette(&shell)?;
     wire_code(&shell)?;
@@ -280,7 +283,7 @@ struct Chrome {
     numbers: HtmlButtonElement,
     /// Beside it, the spelling language as a flag (`spelling::chip`), for either document.
     pub(crate) spelling_picker: HtmlButtonElement,
-    name: HtmlElement,
+    name: HtmlButtonElement,
     save: HtmlButtonElement,
     close: HtmlButtonElement,
     /// The separator between the file verbs and the history ones, which goes with them.
@@ -374,6 +377,7 @@ struct Shell {
     sheet: Rc<sheet::Ui>,
     text: Rc<text::Ui>,
     dom: Chrome,
+    saving: save::Saving,
     palette: palette::Palette,
     /// What the palette ran lately, kept in `localStorage` ([`LATELY`]).
     lately: RefCell<grind_core::search::Lately>,
@@ -495,7 +499,7 @@ impl Shell {
 
     fn refresh_chrome(&self) -> Result<(), JsValue> {
         let name = self.document_name();
-        self.dom.name.set_text_content(Some(&name));
+        self.refresh_saving();
         let dirty = self.can_undo();
         self.dom.undo.set_disabled(!dirty);
         if self.dirty_told.replace(dirty) != dirty {
@@ -615,6 +619,7 @@ impl Shell {
         };
         let verbs_from = entries.len();
         entries.extend(command::filter_lately(table, query, &self.lately.borrow()));
+        self.fit_saving_rows(&mut entries);
         // A number-format row says what the active cell would show under it, in the slot a
         // shortcut would take: nothing to press, and a sample is what picking it is for.
         if self.mode.get() == Mode::Sheet {
@@ -698,13 +703,10 @@ impl Shell {
             "doc.new-sheet" => self.new_document(Mode::Sheet),
             "doc.new-text" => self.new_document(Mode::Text),
             "doc.close" => self.close_document(),
-            "doc.save" => match self.remote() {
-                Some(_) => spawn_local(self.clone().save_remote(false)),
-                None => self.save(),
-            },
-            "server.download" => self.save(),
-            "server.save-as" => spawn_local(self.clone().save_as_remote()),
-            "server.rename" => spawn_local(self.clone().rename_remote()),
+            "doc.save" => self.save(),
+            "doc.save-as" => self.save_as(),
+            "doc.download" => self.download_copy(),
+            "doc.rename" => self.rename(),
             "server.delete" => spawn_local(self.clone().delete_remote()),
             "server.history" => spawn_local(self.clone().history()),
             id if id.starts_with("server.") => self.run_server(id),
@@ -1264,12 +1266,22 @@ impl Shell {
 
     /// Whether `mode`'s document has changes that were not saved.
     fn unsaved(&self, mode: Mode) -> bool {
-        let changed = match mode {
+        // Undoing past a save differs from what was saved, with nothing left to undo.
+        if let Some((saved, edits)) = self.saved.get()
+            && saved == mode
+        {
+            return self.edits(mode) != Some((mode, edits));
+        }
+        match mode {
             Mode::Sheet => self.sheet.app.can_undo(),
             Mode::Text => self.text.app.can_undo(),
             Mode::Welcome => false,
-        };
-        changed && self.saved.get() != self.edits(mode)
+        }
+    }
+
+    /// What is on screen is kept nowhere, however little was edited.
+    fn nowhere_saved(&self) {
+        self.saved.set(Some((self.mode.get(), u64::MAX)));
     }
 
     fn edits(&self, mode: Mode) -> Option<(Mode, u64)> {
@@ -1838,6 +1850,7 @@ impl Shell {
     /// Everything a document that has just been read into its pane changes in the chrome.
     fn arrived(&self, mode: Mode, name: String, backend: server::Backend, message: String) {
         *self.backend.borrow_mut() = backend;
+        self.saved.set(None);
         self.versions.borrow_mut().clear();
         *self.name.borrow_mut() = name;
         // A document arriving closes the code view: what is on screen is a projection of the
@@ -1852,38 +1865,6 @@ impl Shell {
         // The language is the person's remembered choice, or the document's own — and its
         // dictionary is fetched the first time it is wanted.
         spelling::spawn(mode.kind(), false);
-    }
-
-    /// Save by handing the document to a download — the only writing a page may do. The form
-    /// follows the name it arrived under, and R6's splicing writer is underneath, so an edited
-    /// document comes back as the file it was with those paragraphs replaced.
-    fn save(&self) {
-        let name = self.document_name();
-        let bytes = match self.document_bytes(&name) {
-            Ok(bytes) => bytes,
-            Err(error) => return self.set_message(error),
-        };
-        match self.download(&name, &bytes) {
-            Ok(()) => {
-                self.saved.set(self.edits(self.mode.get()));
-                recent::note(&name, &bytes);
-                self.set_message(format!("Saved {name} to your downloads"));
-            }
-            Err(_) => self.set_message(format!("The browser refused to download {name}")),
-        }
-    }
-
-    /// The open document written in the form `name` asks for.
-    fn document_bytes(&self, name: &str) -> Result<Vec<u8>, String> {
-        let form = form_of(name);
-        match self.mode.get() {
-            Mode::Sheet => self.sheet.save_bytes(form),
-            Mode::Text => self.text.save_bytes(name, form),
-            // Nothing open. The Save button is off the bar on this pane and the palette has no
-            // row for it, so this is only reachable by Ctrl+S — which gets a sentence rather
-            // than a download of an empty document nobody asked to make.
-            Mode::Welcome => Err("There is no document to save yet".to_owned()),
-        }
     }
 
     fn download(&self, name: &str, bytes: &[u8]) -> Result<(), JsValue> {
@@ -2079,6 +2060,7 @@ impl Shell {
         }
         download.clone_into(&mut self.name.borrow_mut());
         *self.backend.borrow_mut() = server::Backend::Local;
+        self.saved.set(None);
         self.versions.borrow_mut().clear();
         // Both readings close with the document they were of.
         *self.source.borrow_mut() = None;
@@ -2114,6 +2096,7 @@ impl Shell {
         match server::probe().await {
             Ok(Some(offers)) => {
                 *self.offers.borrow_mut() = Some(offers);
+                self.refresh_saving();
                 self.dom.welcome_hint.set_text_content(Some(
                     "Or drop a file anywhere on this page. A document from this server is saved \
                      back to it; anything else stays in this tab until you save it to the server.",
@@ -2214,13 +2197,10 @@ impl Shell {
             return Vec::new();
         };
         let mut entries = Vec::new();
-        if !welcome {
-            entries.extend(command::filter(command::SERVER, query));
-            if self.remote().is_some() {
-                entries.extend(command::filter(command::SERVER_LINKED, query));
-                if offers.history {
-                    entries.extend(command::filter(command::SERVER_HISTORY, query));
-                }
+        if !welcome && self.remote().is_some() {
+            entries.extend(command::filter(command::SERVER_LINKED, query));
+            if offers.history {
+                entries.extend(command::filter(command::SERVER_HISTORY, query));
             }
         }
         let needle = query.trim().to_lowercase();
@@ -2299,98 +2279,6 @@ impl Shell {
         }
     }
 
-    /// Write the open document back over the version it was opened at — or, when `overwrite`,
-    /// over whatever is there now.
-    async fn save_remote(self: Rc<Self>, overwrite: bool) {
-        let Some((id, etag)) = self.remote() else {
-            return;
-        };
-        let name = self.document_name();
-        let bytes = match self.document_bytes(&name) {
-            Ok(bytes) => bytes,
-            Err(error) => return self.set_message(error),
-        };
-        let edits = self.edits(self.mode.get());
-        let over = if overwrite { "*" } else { etag.as_str() };
-        match server::put(&id, over, &bytes).await {
-            Ok(etag) => {
-                *self.backend.borrow_mut() = server::Backend::Remote { id, etag };
-                self.saved.set(edits);
-                self.set_message(format!("Saved {name} on the server"));
-                self.refresh_library().await;
-            }
-            Err(server::Refused::Stale) => {
-                let replace = confirm(&format!(
-                    "Somebody saved {name} on the server since you opened it. Replace their \
-                     version with yours?"
-                ));
-                if replace {
-                    Box::pin(self.save_remote(true)).await;
-                } else {
-                    self.set_message(format!(
-                        "{name} is not saved. Download a copy, or save it to the server under \
-                     another name."
-                    ));
-                }
-            }
-            Err(server::Refused::Said(why)) => self.set_message(format!("Not saved: {why}")),
-        }
-    }
-
-    /// Put the open document on the server as a new one, which is then where Save goes.
-    async fn save_as_remote(self: Rc<Self>) {
-        let current = self.document_name();
-        let suggested = current.rsplit('/').next().unwrap_or(&current).to_owned();
-        let Some(name) = ask("Save to the server as", &suggested) else {
-            return;
-        };
-        let bytes = match self.document_bytes(&name) {
-            Ok(bytes) => bytes,
-            Err(error) => return self.set_message(error),
-        };
-        let edits = self.edits(self.mode.get());
-        match server::create(&name, &bytes).await {
-            Ok(doc) => {
-                self.saved.set(edits);
-                (*self.name.borrow_mut()).clone_from(&doc.name);
-                *self.backend.borrow_mut() = server::Backend::Remote {
-                    id: doc.id,
-                    etag: doc.etag,
-                };
-                self.versions.borrow_mut().clear();
-                self.set_message(format!("Saved {} on the server", doc.name));
-                self.refresh_library().await;
-            }
-            Err(why) => self.set_message(format!("Not saved: {why}")),
-        }
-    }
-
-    async fn rename_remote(self: Rc<Self>) {
-        let Some((id, etag)) = self.remote() else {
-            return;
-        };
-        let current = self.document_name();
-        let file = current.rsplit('/').next().unwrap_or(&current).to_owned();
-        let Some(name) = ask("Rename on the server to", &file) else {
-            return;
-        };
-        match server::rename(&id, &etag, &name).await {
-            Ok(doc) => {
-                (*self.name.borrow_mut()).clone_from(&doc.name);
-                *self.backend.borrow_mut() = server::Backend::Remote {
-                    id: doc.id,
-                    etag: doc.etag,
-                };
-                self.set_message(format!("Renamed to {}", doc.name));
-                self.refresh_library().await;
-            }
-            Err(server::Refused::Stale) => self.set_message(format!(
-                "Somebody saved {current} since you opened it; open it again to rename it"
-            )),
-            Err(server::Refused::Said(why)) => self.set_message(format!("Not renamed: {why}")),
-        }
-    }
-
     /// Delete the document from the server. What is on screen stays, as a document of this tab.
     async fn delete_remote(self: Rc<Self>) {
         let Some((id, etag)) = self.remote() else {
@@ -2405,7 +2293,7 @@ impl Shell {
         match server::delete(&id, &etag).await {
             Ok(()) => {
                 *self.backend.borrow_mut() = server::Backend::Local;
-                self.saved.set(None);
+                self.nowhere_saved();
                 self.versions.borrow_mut().clear();
                 self.set_message(format!("Deleted {name} from the server"));
                 self.refresh_library().await;
@@ -2487,15 +2375,6 @@ impl Shell {
             Err(why) => self.set_message(format!("{}: {why}", restored.name)),
         }
     }
-}
-
-/// A line of text from the person, `None` when they cancel or leave it empty.
-fn ask(question: &str, default: &str) -> Option<String> {
-    let answer = web_sys::window()?
-        .prompt_with_message_and_default(question, default)
-        .ok()??;
-    let answer = answer.trim().to_owned();
-    (!answer.is_empty()).then_some(answer)
 }
 
 /// Run a command from a pane — the same path a palette row and a toolbar button take.
@@ -2711,6 +2590,7 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
         ("welcome-text", "doc.new-text", false),
         ("welcome-open", "doc.open", true),
         ("save", "doc.save", false),
+        ("name", "doc.rename", false),
         ("close", "doc.close", false),
         ("undo", "doc.undo", false),
         ("redo", "doc.redo", false),
