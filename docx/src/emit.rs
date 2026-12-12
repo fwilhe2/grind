@@ -828,13 +828,15 @@ impl Writer<'_, '_> {
             while j < inlines.len() && href.is_some() && href_of(&inlines[j]) == href {
                 j += 1;
             }
+            let mut span = false;
             if let Some(href) = &href {
                 let _ = write!(
                     out,
-                    "<text:a xlink:type=\"simple\" xlink:href=\"{}\"",
+                    "<text:a xlink:type=\"simple\" xlink:href=\"{}\">",
                     esc(href)
                 );
-                // A link naming a style that states nothing is drawn as its text is.
+                // A link whose text names a style that states nothing is drawn as its text is:
+                // the style goes on a span, which a document carries through an edit.
                 if inlines[i..j]
                     .iter()
                     .any(|inline| run_of(inline).is_some_and(|run| run.contents))
@@ -851,12 +853,15 @@ impl Writer<'_, '_> {
                             .find(|name| !taken.contains(&name.to_ascii_lowercase()))
                             .unwrap_or_default()
                     });
-                    let _ = write!(out, " text:style-name=\"{name}\"");
+                    let _ = write!(out, "<text:span text:style-name=\"{name}\">");
+                    span = true;
                 }
-                out.push('>');
             }
             for inline in &inlines[i..j] {
                 self.inline(out, inline, &mut space);
+            }
+            if span {
+                out.push_str("</text:span>");
             }
             if href.is_some() {
                 out.push_str("</text:a>");

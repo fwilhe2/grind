@@ -1308,7 +1308,7 @@ fn endnotes_and_spacing_share_one_settings_element() {
     assert!(fodt.contains(r#"config:name="ContinuousEndnotes" config:type="boolean">true<"#));
 }
 
-/// A table of contents' links name a character style that states nothing, declared once, under
+/// A table of contents' links' text names a character style that states nothing, declared once, under
 /// a name no style of the document's has taken (`doc/docx-format.md` §2.10).
 #[test]
 fn a_table_of_contents_links_name_a_style_of_their_own() {
@@ -1329,8 +1329,8 @@ fn a_table_of_contents_links_name_a_style_of_their_own() {
     );
     let (fodt, report) = grind_docx::convert(&docx(&body, &[styles])).expect("a document");
     let fodt = String::from_utf8(fodt).unwrap();
-    assert!(fodt.contains(r##"<text:a xlink:type="simple" xlink:href="#a" text:style-name="Index_20_Link_2">One</text:a>"##), "{fodt}");
-    assert!(fodt.contains(r##"xlink:href="#b" text:style-name="Index_20_Link_2">Two"##));
+    assert!(fodt.contains(r##"<text:a xlink:type="simple" xlink:href="#a"><text:span text:style-name="Index_20_Link_2">One</text:span></text:a>"##), "{fodt}");
+    assert!(fodt.contains(r##"xlink:href="#b"><text:span text:style-name="Index_20_Link_2">Two"##));
     assert_eq!(
         fodt.matches(r#"style:name="Index_20_Link_2""#).count(),
         1,

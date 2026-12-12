@@ -196,8 +196,10 @@ Word's own PDF of `[MS-DOCX]` (§3.5's): the entries of its `TOC \o "1-9" \h \z`
 underlined text, and Word prints them black and not underlined; the same style on a link in the
 body prints blue and underlined. LibreOffice 26.8.3.1 prints the entries plain too, and its ODF
 of the file writes them as links naming its `Index Link` style, which states nothing. This filter
-drops the style named `Hyperlink` from runs inside a `TOC` field's result and writes each link
-naming an `Index Link` of its own, so it is drawn as its text (`doc/odt-format.md` §5c fact 12).
+drops the style named `Hyperlink` from runs inside a `TOC` field's result and writes each link's
+text in a span naming an `Index Link` of its own, so it is drawn as its text (`doc/odt-format.md`
+§5c fact 12); on the span rather than the `text:a`, because the document model carries a span's
+style through an edit and a link's would make the file refuse to save.
 
 ## 3. Paragraphs and styles
 
