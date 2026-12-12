@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! The pane with no document in it — what `grind-tui` shows when given nothing to open and no kind
-//! to start. Three choices, each a key: `s` a new spreadsheet, `t` a new text document, `o` a path
-//! to open; then the recent documents, `1` to `9`. The arrows and Enter work too, and the open
+//! to start. Its choices are each a key: `s` a new spreadsheet, `t` a new text document, `m` and `n`
+//! one from a starter, `o` a path to open, `c` the scratch calculator; then the recent documents,
+//! `1` to `9`. The arrows and Enter work too, and the open
 //! prompt is the only text it takes. It owns no document, so it hands back an
 //! [`crate::app::Switch`].
 
@@ -23,9 +24,19 @@ use crate::app::{RedrawFlag, Switch};
 use crate::chrome;
 
 /// What the cards are, in the order they are drawn.
-const CARDS: [(&str, char, &str); 4] = [
+const CARDS: [(&str, char, &str); 6] = [
     ("New Spreadsheet", 's', "an empty workbook"),
     ("New Text Document", 't', "an empty page"),
+    (
+        grind_open::STARTERS[0].title,
+        'm',
+        grind_open::STARTERS[0].detail,
+    ),
+    (
+        grind_open::STARTERS[1].title,
+        'n',
+        grind_open::STARTERS[1].detail,
+    ),
     (
         "Open a Document…",
         'o',
@@ -89,10 +100,15 @@ impl Welcome {
             return self.on_path_key(key);
         }
         match key.code {
-            KeyCode::Char('s') => self.choose(0),
-            KeyCode::Char('t') => self.choose(1),
-            KeyCode::Char('o') => self.choose(2),
-            KeyCode::Char('c') if !key.modifiers.contains(KeyModifiers::CONTROL) => self.choose(3),
+            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => self.quit = true,
+            KeyCode::Char(letter) if CARDS.iter().any(|(_, key, _)| *key == letter) => {
+                self.choose(
+                    CARDS
+                        .iter()
+                        .position(|(_, key, _)| *key == letter)
+                        .unwrap_or(0),
+                );
+            }
             KeyCode::Char(digit @ '1'..='9') => {
                 let n = digit as usize - '1' as usize;
                 if n < self.recent.len() {
@@ -100,7 +116,6 @@ impl Welcome {
                 }
             }
             KeyCode::Char('q') | KeyCode::Esc => self.quit = true,
-            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => self.quit = true,
             KeyCode::Down | KeyCode::Char('j') | KeyCode::Tab => {
                 self.selected = (self.selected + 1) % self.targets();
             }
@@ -122,8 +137,9 @@ impl Welcome {
         match target {
             0 => self.switch = Some(Switch::New(DocumentKind::Spreadsheet)),
             1 => self.switch = Some(Switch::New(DocumentKind::Text)),
-            2 => self.typing = Some(String::new()),
-            3 => self.switch = Some(Switch::Tape),
+            2 | 3 => self.switch = Some(Switch::Starter(target - 2)),
+            4 => self.typing = Some(String::new()),
+            5 => self.switch = Some(Switch::Tape),
             _ => {
                 let path = self.recent[target - CARDS.len()].clone();
                 self.open(path);
@@ -238,9 +254,9 @@ impl Welcome {
         let hint = match self.typing {
             Some(_) => " Enter opens · Esc goes back",
             None if !self.recent.is_empty() => {
-                " s sheet · t text · o open · 1–9 recent · Enter chooses · q quits"
+                " s sheet · t text · m n starters · o open · 1–9 recent · Enter chooses · q quits"
             }
-            None => " s sheet · t text · o open · Enter chooses · q quits",
+            None => " s sheet · t text · m n starters · o open · Enter chooses · q quits",
         };
         frame.render_widget(
             Paragraph::new(Span::styled(hint, chrome::status_style()))
@@ -286,6 +302,16 @@ mod tests {
         );
         press(&mut w, KeyCode::Char('t'));
         assert_eq!(w.take_switch(), Some(Switch::New(DocumentKind::Text)));
+    }
+
+    #[test]
+    fn m_and_n_start_from_a_starter() {
+        let mut w = welcome();
+        press(&mut w, KeyCode::Char('m'));
+        assert_eq!(w.take_switch(), Some(Switch::Starter(0)));
+        press(&mut w, KeyCode::Char('n'));
+        assert_eq!(w.take_switch(), Some(Switch::Starter(1)));
+        assert!(grind_open::STARTERS.len() == 2, "a card for each");
     }
 
     #[test]
@@ -339,9 +365,9 @@ mod tests {
     }
 
     #[test]
-    fn it_draws_all_three_choices() {
+    fn it_draws_every_choice() {
         let mut w = welcome();
-        let mut terminal = Terminal::new(TestBackend::new(80, 12)).unwrap();
+        let mut terminal = Terminal::new(TestBackend::new(80, 14)).unwrap();
         terminal.draw(|frame| w.draw(frame)).unwrap();
         let text: String = terminal
             .backend()
@@ -350,7 +376,13 @@ mod tests {
             .iter()
             .map(ratatui::buffer::Cell::symbol)
             .collect();
-        for card in ["New Spreadsheet", "New Text Document", "Open a Document"] {
+        for card in [
+            "New Spreadsheet",
+            "New Text Document",
+            "Monthly costs",
+            "Notes",
+            "Open a Document",
+        ] {
             assert!(text.contains(card), "{card} is on screen");
         }
     }

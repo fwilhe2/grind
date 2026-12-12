@@ -27,6 +27,8 @@ pub enum Switch {
     Tape,
     /// The user guide, read-only, what `:guide` opens.
     Guide,
+    /// A new document from `grind_open::STARTERS[n]`.
+    Starter(usize),
 }
 
 /// Set by the core whenever the document changes; the event loop redraws when it is (rule 3).

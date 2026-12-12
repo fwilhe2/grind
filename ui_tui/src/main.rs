@@ -173,6 +173,13 @@ fn session_from(first: Pane) -> io::Result<()> {
                         }
                         continue;
                     }
+                    app::Switch::Starter(at) => {
+                        match starter_pane(at) {
+                            Ok(pane) => next = Some(pane),
+                            Err(error) => result = Err(error),
+                        }
+                        continue;
+                    }
                 };
                 match prepare(kind, path) {
                     Ok(pane) => next = Some(pane),
@@ -246,6 +253,29 @@ fn prepare(kind: DocumentKind, path: Option<PathBuf>) -> io::Result<Pane> {
     // An import has no path: `:w` must be told where the ODF document goes, and cannot write
     // over the file it came from.
     let path = path.filter(|_| imported.is_none());
+    loaded(kind, path, file, imported, redraw)
+}
+
+/// A new document from `grind_open::STARTERS[at]`, with no path for `:w` to write over.
+fn starter_pane(at: usize) -> io::Result<Pane> {
+    let starter = grind_open::STARTERS
+        .get(at)
+        .ok_or_else(|| io::Error::other("no such starter"))?;
+    let bytes = starter.document().map_err(io::Error::other)?;
+    let redraw = Arc::new(RedrawFlag::default());
+    redraw.raise();
+    let file = Some((starter.name.to_owned(), bytes));
+    loaded(starter.kind, None, file, None, redraw)
+}
+
+/// A pane over `file` — its name and bytes — or over an empty document.
+fn loaded(
+    kind: DocumentKind,
+    path: Option<PathBuf>,
+    file: Option<(String, Vec<u8>)>,
+    imported: Option<grind_open::Imported>,
+    redraw: Arc<RedrawFlag>,
+) -> io::Result<Pane> {
     let fail = |name: &str, e: &dyn std::fmt::Display| io::Error::other(format!("{name}: {e}"));
     if kind == DocumentKind::Text {
         let core = Arc::new(grind_text::App::new());
