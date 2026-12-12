@@ -977,6 +977,16 @@ struct Tile {
 
 /// Everything the *word processor's* pane owns: the document, its pages as set and drawn, and
 /// where in them the caret and the view are.
+/// What focus mode took away, to put back: the window's style and place, and the Details pane.
+/// `centred` is the caret and the body's height the view was last centred for, so a refresh that
+/// moves neither leaves a view scrolled by the wheel alone.
+struct Focus {
+    style: isize,
+    placement: windows::Win32::UI::WindowsAndMessaging::WINDOWPLACEMENT,
+    details: bool,
+    centred: Option<(Caret, f64)>,
+}
+
 struct Text {
     app: grind_text::App,
     /// The blocks the last undo or redo wrote, and when, lit while they fade ([`FLASH_TIMER`]).
@@ -1035,6 +1045,8 @@ struct Text {
     inspected: std::cell::RefCell<Option<(TextKey, grind_text::inspect::Inspection)>>,
     /// Whether the Details pane is open, as on the grid.
     details: bool,
+    /// Focus mode, while it is on: what to put back on leaving it.
+    focus: Option<Focus>,
     /// Spelling (`doc/spelling.md`): the session's choice in Tools ▸ Spelling Language…, what it
     /// came to for this document, and the dictionary Ignore All adds to. `checked` is `None`
     /// when nothing is checked, which is also when nothing is underlined.
@@ -1151,8 +1163,14 @@ impl Text {
                 Some(_) => scale(text::geom::BANNER_H, dpi),
                 None => 0.0,
             },
-            strip_h: scale(text::geom::STRIP_H, dpi),
-            status_h: scale(text::geom::STATUS_H, dpi),
+            strip_h: match self.focus {
+                Some(_) => 0.0,
+                None => scale(text::geom::STRIP_H, dpi),
+            },
+            status_h: match self.focus {
+                Some(_) => 0.0,
+                None => scale(text::geom::STATUS_H, dpi),
+            },
             pane_w: if self.details {
                 scale(draw::PANE_W, dpi).min(width * 0.4).round()
             } else {
@@ -1226,7 +1244,15 @@ impl Text {
         };
         let (width, down) = shown.strip().size();
         let body = self.page.body();
-        self.page.scroll = grind_print::strip::follow(self.page.scroll, body.h, down, y, height);
+        let here = (self.editor.caret, body.h);
+        self.page.scroll = match self.focus.as_mut() {
+            Some(focus) if focus.centred != Some(here) => {
+                focus.centred = Some(here);
+                grind_text::layout::centre(body.h, down, y, height)
+            }
+            Some(_) => self.page.scroll,
+            None => grind_print::strip::follow(self.page.scroll, body.h, down, y, height),
+        };
         let room = grind_print::strip::GAP;
         self.scroll_x =
             grind_print::strip::follow(self.scroll_x, body.w, width, x - room, 2.0 * room);
@@ -1476,6 +1502,7 @@ fn text_pane(app: grind_text::App, path: Option<PathBuf>, theme: Theme) -> Text 
         pressed: None,
         inspected: std::cell::RefCell::new(None),
         details: false,
+        focus: None,
         // Remembered for every text document, as the grid's is for every spreadsheet.
         spelling: grind_spell::preference::load(DocumentKind::Text),
         checked: None,
@@ -4688,6 +4715,7 @@ fn do_command(hwnd: HWND, command: Command) {
         | Command::Heading2
         | Command::Heading3
         | Command::Outline
+        | Command::FocusMode
         | Command::BlockKindDialog
         | Command::InsertPicture
         | Command::AltText
@@ -7794,27 +7822,25 @@ fn adopt(hwnd: HWND, pane: Pane) {
 
 /// Keep this window's size, Details pane and zoom for the document it shows.
 fn remember_window(hwnd: HWND) {
-    let Some((path, details, zoom)) = with_pane(hwnd, |pane| match pane {
-        Pane::Sheet(sheet) => Some((sheet.path.clone()?, sheet.details, sheet.geom.zoom)),
-        Pane::Text(text) => Some((text.path.clone()?, text.details, text.zoom)),
+    let Some((path, details, zoom, focused)) = with_pane(hwnd, |pane| match pane {
+        Pane::Sheet(sheet) => Some((sheet.path.clone()?, sheet.details, sheet.geom.zoom, None)),
+        Pane::Text(text) => Some((
+            text.path.clone()?,
+            text.focus
+                .as_ref()
+                .map_or(text.details, |focus| focus.details),
+            text.zoom,
+            text.focus.as_ref().map(|focus| focus.placement),
+        )),
         Pane::Welcome(_) => None,
     })
     .flatten() else {
         return;
     };
-    let mut placement = windows::Win32::UI::WindowsAndMessaging::WINDOWPLACEMENT {
-        length: std::mem::size_of::<windows::Win32::UI::WindowsAndMessaging::WINDOWPLACEMENT>()
-            as u32,
-        ..Default::default()
-    };
-    // SAFETY: `placement` is a live local with its `length` set, as the call requires.
-    if unsafe {
-        windows::Win32::UI::WindowsAndMessaging::GetWindowPlacement(hwnd, &raw mut placement)
-    }
-    .is_err()
-    {
+    // In focus mode, the place the window had before it filled the screen.
+    let Some(placement) = focused.or_else(|| placement(hwnd)) else {
         return;
-    }
+    };
     let normal = placement.rcNormalPosition;
     let _ = grind_core::remember_window(
         &path,
@@ -7827,6 +7853,98 @@ fn remember_window(hwnd: HWND) {
             zoom,
         },
     );
+}
+
+/// Where the window is and how it shows: normal, maximised or minimised, and its normal rectangle.
+fn placement(hwnd: HWND) -> Option<windows::Win32::UI::WindowsAndMessaging::WINDOWPLACEMENT> {
+    let mut placement = windows::Win32::UI::WindowsAndMessaging::WINDOWPLACEMENT {
+        length: std::mem::size_of::<windows::Win32::UI::WindowsAndMessaging::WINDOWPLACEMENT>()
+            as u32,
+        ..Default::default()
+    };
+    // SAFETY: `placement` is a live local with its `length` set, as the call requires.
+    unsafe {
+        windows::Win32::UI::WindowsAndMessaging::GetWindowPlacement(hwnd, &raw mut placement)
+    }
+    .ok()?;
+    Some(placement)
+}
+
+/// Focus mode, on or off: the window drops its frame and its menu band and covers the monitor,
+/// the command bar, the status bar and the Details pane go, and the line being typed stays at the
+/// middle. Off, the window goes back where it was.
+fn text_focus(hwnd: HWND) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GWL_STYLE, GetWindowLongPtrW, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SetWindowLongPtrW,
+        SetWindowPlacement,
+    };
+    let Some(leaving) = with_text(hwnd, |text| text.focus.take()) else {
+        return;
+    };
+    if let Some(focus) = leaving {
+        with_text(hwnd, |text| text.details = focus.details);
+        // SAFETY: this window's own style and placement, as they were before focus mode.
+        unsafe {
+            SetWindowLongPtrW(hwnd, GWL_STYLE, focus.style);
+            let _ = SetWindowPlacement(hwnd, &raw const focus.placement);
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED,
+            );
+        }
+    } else {
+        let Some(placement) = placement(hwnd) else {
+            return;
+        };
+        // SAFETY: a read of this window's style.
+        let style = unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) };
+        with_text(hwnd, |text| {
+            text.focus = Some(Focus {
+                style,
+                placement,
+                details: text.details,
+                centred: None,
+            });
+            text.details = false;
+        });
+        let screen = monitor_area(hwnd);
+        // SAFETY: this window's style, less its frame, and a place covering its monitor.
+        unsafe {
+            SetWindowLongPtrW(hwnd, GWL_STYLE, style & !(WS_OVERLAPPEDWINDOW.0 as isize));
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                screen.left,
+                screen.top,
+                screen.right - screen.left,
+                screen.bottom - screen.top,
+                SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED,
+            );
+        }
+    }
+    refresh(hwnd);
+}
+
+/// The whole of the monitor `hwnd` is on, taskbar included, in screen pixels.
+fn monitor_area(hwnd: HWND) -> windows::Win32::Foundation::RECT {
+    use windows::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+    };
+    // SAFETY: `info` is a live local sized as the call requires.
+    unsafe {
+        let monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let mut info = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        let _ = GetMonitorInfoW(monitor, &raw mut info);
+        info.rcMonitor
+    }
 }
 
 /// Show the document as a window last showed it, if one did.
@@ -8035,6 +8153,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::Heading2
         | Command::Heading3
         | Command::Outline
+        | Command::FocusMode
         | Command::BlockKindDialog
         | Command::InsertPicture
         | Command::AltText
@@ -8988,6 +9107,7 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::FindPrevious => text_find_step(hwnd, grind_text::find::Towards::Previous),
         Command::Replace => text_replace(hwnd),
         Command::Outline => text_outline(hwnd),
+        Command::FocusMode => text_focus(hwnd),
         Command::BlockKindDialog => text_block_kind_dialog(hwnd),
         Command::InsertPicture => text_insert_picture(hwnd),
         Command::AltText => text_alt_text(hwnd),

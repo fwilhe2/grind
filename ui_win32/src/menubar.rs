@@ -209,13 +209,14 @@ mod native {
         VK_ESCAPE, VK_F10, VK_LEFT, VK_MENU, VK_RETURN, VK_RIGHT, VK_UP,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, DefWindowProcW, DestroyMenu, DispatchMessageW, EndMenu,
-        GetForegroundWindow, GetMessageW, GetWindowRect, HHOOK, HMENU, HTMENU, MF_POPUP, MSG,
-        MSGF_MENU, NCCALCSIZE_PARAMS, PostMessageW, PostQuitMessage, SetWindowsHookExW,
-        TPM_LEFTALIGN, TPM_LEFTBUTTON, TPM_RETURNCMD, TPM_TOPALIGN, TPM_VERTICAL, TPMPARAMS,
-        TrackPopupMenuEx, TranslateMessage, UnhookWindowsHookEx, WH_MSGFILTER, WM_CHAR, WM_KEYDOWN,
-        WM_KEYUP, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEMOVE, WM_NCCALCSIZE, WM_NCLBUTTONDOWN,
-        WM_NCRBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSCHAR, WM_SYSKEYDOWN, WM_SYSKEYUP,
+        CallNextHookEx, DefWindowProcW, DestroyMenu, DispatchMessageW, EndMenu, GWL_STYLE,
+        GetForegroundWindow, GetMessageW, GetWindowLongPtrW, GetWindowRect, HHOOK, HMENU, HTMENU,
+        MF_POPUP, MSG, MSGF_MENU, NCCALCSIZE_PARAMS, PostMessageW, PostQuitMessage,
+        SetWindowsHookExW, TPM_LEFTALIGN, TPM_LEFTBUTTON, TPM_RETURNCMD, TPM_TOPALIGN,
+        TPM_VERTICAL, TPMPARAMS, TrackPopupMenuEx, TranslateMessage, UnhookWindowsHookEx,
+        WH_MSGFILTER, WM_CHAR, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEMOVE,
+        WM_NCCALCSIZE, WM_NCLBUTTONDOWN, WM_NCRBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSCHAR,
+        WM_SYSKEYDOWN, WM_SYSKEYUP, WS_CAPTION,
     };
 
     use crate::gdi::{self, BackBuffer, Font, Measure, Selected};
@@ -314,9 +315,20 @@ mod native {
         unsafe { GetDpiForWindow(hwnd) }.max(96)
     }
 
+    /// Whether the window has the band: not without a caption, which is focus mode's whole screen.
+    fn banded(hwnd: HWND) -> bool {
+        // SAFETY: a read of this window's style.
+        let style = unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) };
+        style & WS_CAPTION.0 as isize != 0
+    }
+
     /// `WM_NCCALCSIZE`: whatever the default makes of the frame, with the band taken off the top
     /// of the client area.
     pub fn nc_calc_size(hwnd: HWND, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+        if !banded(hwnd) {
+            // SAFETY: the default handler, with the message's own arguments.
+            return unsafe { DefWindowProcW(hwnd, WM_NCCALCSIZE, wparam, lparam) };
+        }
         // SAFETY: the default handler first, with the message's own arguments; then the rectangle
         // it wrote, which for `wparam` true is the first of `NCCALCSIZE_PARAMS`' three and
         // otherwise the `RECT` itself.
@@ -337,6 +349,9 @@ mod native {
     type Geometry = ((i32, i32, i32, i32), Vec<Rect>, Font);
 
     fn geometry(hwnd: HWND) -> Option<Geometry> {
+        if !banded(hwnd) {
+            return None;
+        }
         let dpi = dpi(hwnd);
         let font = Font::new(
             gdi::ui_face(),

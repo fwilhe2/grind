@@ -59,6 +59,8 @@ pub enum Key {
     /// Recalculate — Excel's key, and needed, since a document whose cached values grind cannot
     /// reproduce is left stale on purpose.
     F9,
+    /// Focus mode in the text pane — the full-screen key.
+    F11,
     /// A letter or digit as the keyboard reports it: **already upper case**, since a `WM_KEYDOWN`
     /// carries the key. Typed text comes from `WM_CHAR`.
     Char(char),
@@ -110,6 +112,7 @@ const VK_F5: u32 = 0x74;
 const VK_F7: u32 = 0x76;
 const VK_F8: u32 = 0x77;
 const VK_F9: u32 = 0x78;
+const VK_F11: u32 = 0x7a;
 
 /// A virtual-key code as a [`Key`]. `0x30`–`0x39` and `0x41`–`0x5a` have no `VK_` names: they
 /// *are* the ASCII codes for `0`–`9` and `A`–`Z`, which is why [`Key::Char`] arrives upper case.
@@ -136,6 +139,7 @@ pub fn key_for(vk: u32) -> Key {
         VK_F7 => Key::F7,
         VK_F8 => Key::F8,
         VK_F9 => Key::F9,
+        VK_F11 => Key::F11,
         0x30..=0x39 | 0x41..=0x5a => Key::Char(char::from(vk as u8)),
         // The zoom keys: the main row's `=`/`+` and `-`, and the numeric pad's.
         0xBB | 0x6B => Key::Char('='),
@@ -229,6 +233,7 @@ mod tests {
             (VK_F7, vk::VK_F7, "VK_F7"),
             (VK_F8, vk::VK_F8, "VK_F8"),
             (VK_F9, vk::VK_F9, "VK_F9"),
+            (VK_F11, vk::VK_F11, "VK_F11"),
         ] {
             assert_eq!(ours, u32::from(theirs.0), "{name}");
         }

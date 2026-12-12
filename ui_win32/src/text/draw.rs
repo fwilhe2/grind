@@ -261,6 +261,10 @@ mod windows_impl {
             );
         }
         let _chrome = Selected::font(dc, &chrome);
+        // Focus mode: no status bar and no command bar.
+        if page.status_h <= 0.0 {
+            return;
+        }
         let rect = page.status();
         let (left, top, right, bottom) = rect.edges();
         // No hairline over it: the page's own surface already ends above, and the change from

@@ -365,6 +365,9 @@ pub enum Command {
     ParagraphUp,
     ParagraphDown,
     ParagraphDelete,
+    /// F11: focus mode — the text pane alone on the whole screen, the line being typed at its
+    /// middle.
+    FocusMode,
     /// The document as its projection — a modal list of `App::project`'s lines, opened on the line
     /// the selection or caret projects to. Both document types.
     ShowSource,
@@ -574,6 +577,7 @@ impl Command {
         Command::ParagraphUp,
         Command::ParagraphDown,
         Command::ParagraphDelete,
+        Command::FocusMode,
         Command::ShowSource,
         Command::CheckDocument,
         Command::NextMisspelling,
@@ -959,6 +963,10 @@ pub const MENUS: &[Menu] = &[
                 label: "Freeze Rows and &Columns",
             },
             Item::Separator,
+            Item::Verb {
+                command: Command::FocusMode,
+                label: "F&ocus Mode\tF11",
+            },
             Item::Verb {
                 command: Command::ShowSource,
                 label: "Show &Source\tCtrl+Shift+U",
@@ -1603,6 +1611,7 @@ pub fn accelerator(key: Key, mods: Mods) -> Option<Command> {
         (Key::Char('E'), true, true) => Some(Command::ExplainFormula),
         (Key::Char('L'), true, true) => Some(Command::ToggleFilter),
         (Key::F1, false, false) => Some(Command::UserGuide),
+        (Key::F11, false, false) => Some(Command::FocusMode),
         (Key::F8, false, false) => Some(Command::CheckDocument),
         (Key::F8, false, true) => Some(Command::ToggleFindings),
         (Key::F7, false, false) => Some(Command::NextMisspelling),
@@ -1795,6 +1804,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::Heading2
         | Command::Heading3
         | Command::Outline
+        | Command::FocusMode
         | Command::BlockKindDialog
         | Command::InsertPicture
         | Command::AltText
