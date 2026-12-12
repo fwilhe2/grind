@@ -65,6 +65,12 @@ impl Lately {
         self.0.iter().flat_map(|id| [id.as_str(), "\n"]).collect()
     }
 
+    /// The ids, newest first.
+    #[must_use]
+    pub fn ids(&self) -> &[String] {
+        &self.0
+    }
+
     /// `id` was run: it moves to the front.
     pub fn ran(&mut self, id: &str) {
         self.0.retain(|kept| kept != id);
