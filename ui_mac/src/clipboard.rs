@@ -7,12 +7,15 @@
 //!
 //! What travels is `grind_sheet::clip`'s: each cell's input text, tab-separated, a row a line, put
 //! on the pasteboard as plain text and as `NSPasteboardTypeTabularText`, so a text editor and a
-//! spreadsheet each take their flavour; Numbers and Excel read the rectangle back as one. A paste
-//! reads plain text and goes in through `App::enter_range` — one ⌘Z, formulas turned back into
-//! ODF's syntax.
+//! spreadsheet each take their flavour; Numbers and Excel read the rectangle back as one. An HTML
+//! table of what the cells show goes beside them, for a word processor. A paste reads plain text,
+//! or an HTML table when the text has no tabs (`clip::pasted`), and goes in through
+//! `App::enter_range` — one ⌘Z, formulas turned back into ODF's syntax.
 
 use grind_sheet::{App, RecalcMode, clip};
-use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString, NSPasteboardTypeTabularText};
+use objc2_app_kit::{
+    NSPasteboard, NSPasteboardTypeHTML, NSPasteboardTypeString, NSPasteboardTypeTabularText,
+};
 use objc2_foundation::NSString;
 
 use crate::banner::Action;
@@ -34,7 +37,8 @@ impl Pane {
             App::input_text,
             "\n",
         );
-        write(&text, true);
+        let html = clip::rect_html(&self.app, self.sheet.get(), start, end);
+        write(&text, true, Some(&html));
     }
 
     /// Edit ▸ Copy Value: the selection as it is *shown* — a formula's formatted result rather
@@ -50,7 +54,8 @@ impl Pane {
             App::value_text,
             "\n",
         );
-        write(&text, true);
+        let html = clip::rect_html(&self.app, self.sheet.get(), start, end);
+        write(&text, true, Some(&html));
     }
 
     /// The status bar's arithmetic, clicked: its total on the pasteboard — or, where it names
@@ -66,7 +71,7 @@ impl Pane {
         let (start, end) = self.selection.get().rect();
         if let Some(number) = grind_sheet::inspect::copied(&self.app, self.sheet.get(), start, end)
         {
-            write(&number, true);
+            write(&number, true, None);
         }
     }
 
@@ -84,22 +89,20 @@ impl Pane {
         }
     }
 
-    /// Edit ▸ Paste: the pasteboard's text as a rectangle from the active cell. Nothing happens
-    /// when it holds no text — pasting a picture writes no garbage into a cell.
+    /// Edit ▸ Paste: the pasteboard's text or table as a rectangle from the active cell. Nothing
+    /// happens when it holds neither — pasting a picture writes no garbage into a cell.
     pub fn paste(&self) {
-        let Some(text) = read() else {
-            return;
-        };
-        self.paste_rows(&clip::parse_rows(&text));
+        if let Some(rows) = pasted_rows() {
+            self.paste_rows(&rows);
+        }
     }
 
     /// Edit ▸ Paste Special: the pasteboard transposed at the active cell, or its numbers
     /// combined with the cells under the selection, a whole row or column cut to the part in use.
     pub fn paste_special(&self, operation: Option<clip::Operation>) {
-        let Some(text) = read() else {
+        let Some(rows) = pasted_rows() else {
             return;
         };
-        let rows = clip::parse_rows(&text);
         let Some(operation) = operation else {
             return self.paste_rows(&clip::transpose(&rows));
         };
@@ -145,18 +148,34 @@ impl Pane {
 }
 
 /// `text` on the general pasteboard as plain text — and as tab-separated text too when it is a
-/// rectangle of cells, so a spreadsheet reads it back as one.
-pub fn write(text: &str, tabular: bool) {
+/// rectangle of cells, so a spreadsheet reads it back as one — with `html` beside it.
+pub fn write(text: &str, tabular: bool, html: Option<&str>) {
     let text = NSString::from_str(text);
     let board = NSPasteboard::generalPasteboard();
     board.clearContents();
-    // SAFETY: both types are constants AppKit exports.
+    // SAFETY: the types are constants AppKit exports.
     unsafe {
         board.setString_forType(&text, NSPasteboardTypeString);
         if tabular {
             board.setString_forType(&text, NSPasteboardTypeTabularText);
         }
+        if let Some(html) = html {
+            board.setString_forType(&NSString::from_str(html), NSPasteboardTypeHTML);
+        }
     }
+}
+
+/// The general pasteboard's HTML, when it holds some.
+pub fn read_html() -> Option<String> {
+    // SAFETY: the type is a constant AppKit exports.
+    let html = unsafe { NSPasteboard::generalPasteboard().stringForType(NSPasteboardTypeHTML) };
+    html.map(|html| html.to_string())
+}
+
+/// The pasteboard's rows, from its text or its HTML table as `clip::pasted` chooses.
+fn pasted_rows() -> Option<Vec<Vec<String>>> {
+    let (text, html) = (read(), read_html());
+    (text.is_some() || html.is_some()).then(|| clip::pasted(text.as_deref(), html.as_deref()))
 }
 
 /// The general pasteboard's plain text, when it holds some.
@@ -168,5 +187,5 @@ pub fn read() -> Option<String> {
 
 /// Whether Paste has anything to paste — what greys it when it has not.
 pub fn can_paste() -> bool {
-    read().is_some_and(|text| !text.is_empty())
+    read().is_some_and(|text| !text.is_empty()) || read_html().is_some()
 }

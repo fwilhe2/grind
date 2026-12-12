@@ -577,10 +577,13 @@ impl TextPane {
         });
     }
 
-    /// Edit ▸ Copy: the selection as plain text, a block break a newline.
+    /// Edit ▸ Copy: the selection as plain text, a block break a newline, and across a table's
+    /// cells an HTML table beside it.
     fn copy(&self) {
-        if let Some(text) = self.state.borrow().selected_text(&self.app) {
-            clipboard::write(&text, false);
+        let state = self.state.borrow();
+        if let Some(text) = state.selected_text(&self.app) {
+            let html = state.selected_html(&self.app);
+            clipboard::write(&text, false, html.as_deref());
         }
     }
 
@@ -911,11 +914,15 @@ define_class!(
             pane.act_on(|page, app, _| page.drop_selection(app).map(|_| ()));
         }
 
-        /// Edit ▸ Paste: the pasteboard's plain text, a newline a new block.
+        /// Edit ▸ Paste: the pasteboard's HTML table as a table, otherwise its plain text, a
+        /// newline a new block.
         #[unsafe(method(paste:))]
         fn paste(&self, _sender: Option<&AnyObject>) {
-            if let Some(text) = clipboard::read() {
-                self.ivars().act_on(|page, app, _| page.paste(app, &text));
+            let (text, html) = (clipboard::read(), clipboard::read_html());
+            if text.is_some() || html.is_some() {
+                self.ivars().act_on(|page, app, _| {
+                    page.paste_rich(app, text.as_deref().unwrap_or_default(), html.as_deref())
+                });
             }
         }
 
