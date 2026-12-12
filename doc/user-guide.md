@@ -266,7 +266,7 @@ To repeat a formula down a column, select the cell with the formula and the cell
 
 **Continuing a series.** In every spreadsheet window, drag the small square at the corner of the selection, the **fill handle**, and grind continues what the selection starts. `1`, `2` goes on as `3`, `4`, `5`; one date steps by a day; dates a month apart go on by months, and month ends stay on month ends. Anything else, such as text or a formula, is repeated, a formula's references moving along. New cells take the format of the cells they continue, and the whole drag is one undo step. **Double-click** the fill handle to fill down as far as the column beside it goes. On the command line, `grind sheet extend book.ods A1:A2 A12` does the same.
 
-**Ctrl+C**, **Ctrl+X** and **Ctrl+V** copy, cut and paste. A copied range is placed on the clipboard as tab-separated text, so it pastes into any other spreadsheet or a text editor. **Delete** clears the selected cells.
+Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste. A copied range is placed on the clipboard as tab-separated text, so it pastes into any other spreadsheet or a text editor, and as a table of what the cells show, so it pastes into a word processor as a table. A table copied from a web page or a word processor pastes as cells. Delete clears the selected cells.
 
 **Paste Special.** In the Linux spreadsheet window, the cell menu's **Paste Special** submenu pastes in other ways:
 
@@ -502,7 +502,7 @@ Quotes, dashes and dots are set as you type, too. A straight quote becomes the q
 
 ## **4.3 Tables and pictures**
 
-**Ctrl+Shift+T** inserts a table. Click a cell to type in it; a cell can hold several paragraphs.
+Ctrl+Shift+T inserts a table. Click a cell to type in it; a cell can hold several paragraphs. A table copied from a spreadsheet, a web page or another word processor pastes as a table, and cells selected across a table copy as one, so they paste into a spreadsheet as cells.
 
 **Ctrl+Shift+I** inserts a picture from a file. Give each picture **alternative text** with **Ctrl+Alt+A**. Screen readers speak it, and it stands in for the picture where the picture cannot be shown. To swap a picture for another, right-click it and choose Replace Picture… (Replace Image… on the Mac): the new one keeps the old one's width and alternative text.
 

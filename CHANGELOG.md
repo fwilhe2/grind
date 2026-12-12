@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- Tables travel between programs: a table copied from a web page, a word processor or another
+  spreadsheet pastes as cells, cells pasted into a text document become a table, and cells
+  copied from either carry a table that a word processor or a mail program pastes as one.
 - A document dropped on a window opens, imported if it is a workbook, a Word document, a CSV or
   Markdown, and a picture dropped on a text document goes in below the caret.
 - Focus mode in the word processor hides everything but the page, fills the screen and keeps

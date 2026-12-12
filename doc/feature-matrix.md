@@ -70,6 +70,7 @@ ones.
 | The user guide, compiled in and opened read-only | ● ᵘᵍ | ● ᵍᵗ | ● | ● ᵗᵍ | ● | ● | ● ⁸ |
 | Recent files | — | ● | ● | ● ᵗʳ | ● ʷᶜ | ● ʷʳ | ● |
 | A file dropped on the window opens; a picture dropped into text goes in (`grind_open::dropped`) | — | ● | ● | — | ● | ● | ● |
+| A table pasted from another program: an HTML table lands as cells or as a text table, and copied cells carry one (`grind_core::table_from_html`, `clip::pasted`, `Editor::paste_rich`) | ● | ● | ● | — | ● | ● | ● ⁹ |
 | A library on `grind serve` — open, save back, history (`doc/server.md`) | ● ˢᵛ | — ˢᵛ | — ˢᵛ | — ˢᵛ | ● ʷˢ | — ˢᵛ | — ˢᵛ |
 | Opening the *other* document kind | ● ᵉ | ● ᶠ | ● ᵉ | ● | ● | ● | ● |
 | Assertable headless output | stdout | `--render-to` PNG | `--render-to` PNG | `TestBackend` | `smoke.js` (jsdom) | `--render-to` BMP | `--render-to` PNG, `--drive` |
@@ -117,7 +118,8 @@ dialog, every row a jump. ⁴ The grid's name box (⌘L) takes any address; on a
 asks for one in an alert, and its sidebar's outline and bookmarks are jumps too. ⁵ Every menu item shows
 its key, and Help ▸ Search finds any item — the platform's own key list. ⁶ The standard About
 panel, told `grind_core::build_info`'s stamp: the version, the commit and the build, and when. ⁷ A universal,
-ad-hoc-signed `Grind.app` in a DMG instead. ⁸ Help ▸ Grind Help (⌘?), in a window of its own that is never autosaved.
+ad-hoc-signed `Grind.app` in a DMG instead. ⁸ Help ▸ Grind Help (⌘?), in a window of its own that is never autosaved. ⁹ The pasteboard's
+HTML type both ways; built from Linux and not yet seen running.
 
 ## 3. Spreadsheet — navigation and selection
 
