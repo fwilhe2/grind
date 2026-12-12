@@ -1303,6 +1303,13 @@ oracle turned out to be unable to answer the font questions (fact 4).
    `1000`. `01, 02, 03, ...` pads to two the same way: `09`, `10`, and from 99, `99`, `100`.
    LibreOffice writes the two-digit string for Word's `decimalZero` and the other three for
    Word's custom formats (`doc/docx-format.md` §4.8).
+82. **A font face's family is a list** — `SPEC`, `MEASURED` (2026-12-12, 26.8.3.1).
+   `svg:font-family` is SVG's `font-family`, a comma-separated list of family names, quoted or
+   not, and generic names. A paragraph set in a face declared `'Nowhere Face', monospace` prints
+   in the machine's monospace face; `'Nowhere Face', 'Liberation Sans', serif` in Liberation
+   Sans; `'Liberation Mono', 'Liberation Sans'` in Liberation Mono: the first family there is,
+   a generic name meaning its kind of face. LibreOffice 7.3 writes such a list for text pasted
+   from a web page (`'Droid Sans Mono', monospace, monospace`).
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

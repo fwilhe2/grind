@@ -310,6 +310,18 @@ impl Fonts {
         italic: bool,
         generic: Option<&str>,
     ) -> Resolved {
+        // A list (`'Droid Sans Mono', monospace`) is the first of its families found here, and
+        // otherwise the fallback for its first (`doc/odt-format.md` §5c fact 82).
+        if let Some(list) = family.filter(|f| f.contains(',')) {
+            let mut entries = families(list);
+            let first = entries.next();
+            return first
+                .into_iter()
+                .chain(entries)
+                .map(|entry| self.resolve_hinted(Some(entry), bold, italic, None))
+                .find(|r| r.how != Match::Fallback)
+                .unwrap_or_else(|| self.resolve_hinted(first, bold, italic, generic));
+        }
         let asked = family.map(str::trim).filter(|f| !f.is_empty());
         let found = |name: &str, how: Match| {
             self.nearest(name, bold, italic)
@@ -347,6 +359,14 @@ impl Fonts {
     }
 }
 
+/// The families an `svg:font-family` names, in order, unquoted: SVG's `font-family` is a
+/// comma-separated list.
+fn families(list: &str) -> impl Iterator<Item = &str> {
+    list.split(',')
+        .map(|entry| entry.trim().trim_matches(['\'', '"']).trim())
+        .filter(|entry| !entry.is_empty())
+}
+
 /// The families worth looking for on the machine to set `named` in: each name itself and, when
 /// there is one, its metric-compatible twin — so a document in Calibri finds an installed
 /// Carlito even where Calibri is not installed.
@@ -357,7 +377,7 @@ pub fn wanted<'a>(named: impl IntoIterator<Item = &'a str>) -> Vec<String> {
             out.push(name.to_owned());
         }
     };
-    for name in named {
+    for name in named.into_iter().flat_map(families) {
         push(name);
         let lower = name.to_ascii_lowercase();
         if let Some((_, twin)) = COMPATIBLE.iter().find(|(asked, _)| *asked == lower) {
@@ -492,6 +512,45 @@ mod tests {
         }
     }
 
+    /// A list is the first of its families there is a face for: a family by name, its
+    /// metric-compatible twin or a generic name all count; nothing found is its first's fallback.
+    #[test]
+    fn a_family_list_is_its_first_family_found() {
+        let fonts = Fonts::bundled();
+        for (list, face, how) in [
+            (
+                "'Droid Sans Mono', monospace, monospace",
+                "Liberation Mono",
+                Match::Generic,
+            ),
+            (
+                "'Nowhere Face', 'Liberation Sans', serif",
+                "Liberation Sans",
+                Match::Exact,
+            ),
+            (
+                "Liberation Mono, Liberation Sans",
+                "Liberation Mono",
+                Match::Exact,
+            ),
+            ("\"Nowhere\", Arial", "Liberation Sans", Match::Compatible),
+            (
+                "'Nowhere Face', 'Elsewhere'",
+                "Liberation Serif",
+                Match::Fallback,
+            ),
+        ] {
+            let r = fonts.resolve(Some(list), false, false);
+            assert_eq!((named(&fonts, &r).0.as_str(), r.how), (face, how), "{list}");
+        }
+        let r = fonts.resolve_hinted(Some("Nowhere, Elsewhere"), false, false, Some("modern"));
+        assert_eq!(
+            named(&fonts, &r).0,
+            "Liberation Mono",
+            "the hint still applies"
+        );
+    }
+
     #[test]
     fn a_family_is_matched_whatever_its_case() {
         let fonts = Fonts::bundled();
@@ -611,6 +670,17 @@ mod tests {
         assert_eq!(
             wanted(["Calibri", "Georgia", "arial", "Calibri"]),
             vec!["Calibri", "Carlito", "Georgia", "arial", "Liberation Sans"]
+        );
+        assert_eq!(
+            wanted(["'Droid Sans Mono', monospace", "Calibri, \"Noto Sans\""]),
+            vec![
+                "Droid Sans Mono",
+                "monospace",
+                "Calibri",
+                "Carlito",
+                "Noto Sans"
+            ],
+            "each family of a list"
         );
     }
 

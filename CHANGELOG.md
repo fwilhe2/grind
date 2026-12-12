@@ -37,6 +37,8 @@ lands, and the release workflow publishes the section as it stands.
   with zeros.
 - A Word list numbered `01, 02, 03` or `001, 002, 003` (Word's custom formats up to five digits)
   keeps its zeros when imported.
+- Text whose font is a list of alternatives, as text pasted from a web page often is
+  (`'Droid Sans Mono', monospace`), prints in the first of them there is, not in a serif face.
 
 ## 0.6.2 — 2026-12-11
 
