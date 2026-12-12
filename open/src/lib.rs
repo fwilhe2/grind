@@ -10,7 +10,7 @@
 //! A workbook and a Word document are known by their bytes; CSV and Markdown, being plain text
 //! with no signature, by their name, asked only after the bytes have said they are not ODF.
 
-use grind_core::DocumentKind;
+use grind_core::{DocumentKind, Form};
 use std::path::Path;
 
 /// How a Markdown file's pictures are found, so a shell needs no `grind-text` to pass one.
@@ -206,9 +206,78 @@ pub const USER_GUIDE: &[u8] = include_bytes!("../../doc/user-guide.fodt");
 /// The name the guide is opened under, and what a window calls it.
 pub const USER_GUIDE_NAME: &str = "User Guide.fodt";
 
+/// A document to start from rather than a blank one: one of `grind init`'s hand-written starters,
+/// which a welcome screen offers as a card.
+pub struct Starter {
+    pub title: &'static str,
+    /// One line on what is in it.
+    pub detail: &'static str,
+    pub kind: DocumentKind,
+    /// What a new document from it is called until it is saved.
+    pub name: &'static str,
+    source: &'static str,
+}
+
+/// Every starter, in the order a welcome screen shows them.
+pub const STARTERS: [Starter; 2] = [
+    Starter {
+        title: "Monthly costs",
+        detail: "Costs by the month and the year, with a total",
+        kind: DocumentKind::Spreadsheet,
+        name: "Costs.fods",
+        source: include_str!("../../cli/templates/sheet/book.grind"),
+    },
+    Starter {
+        title: "Notes",
+        detail: "Headings, a nested list and a table",
+        kind: DocumentKind::Text,
+        name: "Notes.fodt",
+        source: include_str!("../../cli/templates/text/notes.grind"),
+    },
+];
+
+impl Starter {
+    /// The starter as a new flat document, its formulas calculated: the bytes a shell opens under
+    /// [`Starter::name`].
+    pub fn document(&self) -> Result<Vec<u8>, String> {
+        let bytes = self.source.as_bytes();
+        let failed = |error: &dyn std::fmt::Display| format!("{}: {error}", self.title);
+        if self.kind == DocumentKind::Spreadsheet {
+            let app = grind_sheet::App::new();
+            app.open_bytes(self.name, bytes)
+                .and_then(|()| app.recalc())
+                .and_then(|_| app.save_bytes(Form::Flat))
+                .map_err(|error| failed(&error))
+        } else {
+            let app = grind_text::App::new();
+            app.open_bytes(self.name, bytes)
+                .and_then(|()| app.save_bytes(Form::Flat))
+                .map_err(|error| failed(&error))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_starter_opens_as_a_flat_document_of_its_kind_with_its_answers() {
+        for starter in &STARTERS {
+            let bytes = starter.document().unwrap();
+            assert_eq!(
+                kind(starter.name, &bytes),
+                Some(starter.kind),
+                "{}",
+                starter.title
+            );
+            assert!(bytes.starts_with(b"<?xml"), "{} is flat", starter.title);
+        }
+        let costs = text(STARTERS[0].name, &STARTERS[0].document().unwrap())
+            .unwrap()
+            .unwrap();
+        assert!(costs.contains("Total\t$1680.49\t$20165.88"), "{costs}");
+    }
 
     #[test]
     fn a_dropped_picture_goes_into_text_and_a_document_opens() {
