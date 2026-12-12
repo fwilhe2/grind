@@ -65,7 +65,7 @@ mod theme;
 #[cfg_attr(not(windows), allow(dead_code, unused_imports))]
 mod welcome;
 
-#[cfg(windows)]
+#[cfg_attr(not(windows), allow(dead_code))]
 mod clipboard;
 #[cfg(windows)]
 mod dialog;

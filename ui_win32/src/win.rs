@@ -4883,7 +4883,7 @@ fn flash_tick(hwnd: HWND) {
 }
 
 /// Put the selection on the clipboard as `CF_UNICODETEXT`, tab- and CRLF-separated
-/// (`grind_sheet::clip::rect_text`), and with `cut` clear it — one `App::clear_range`, one undo
+/// (`grind_sheet::clip::rect_text`), with an HTML table of it beside, and with `cut` clear it — one `App::clear_range`, one undo
 /// step. Each cell's `App::input_text` travels, not what it displays (decision 6): pasted back it
 /// reproduces the cells, and into Calc or Excel `1234.5` is a number where `1,234.50 €` is a
 /// locale guess.
@@ -4894,7 +4894,8 @@ fn copy(hwnd: HWND, cut: bool) {
         let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(state.selection, used);
         let text = clip::rect_text(&state.app, state.sheet, start, end, App::input_text, "\r\n");
-        clipboard::set_text(hwnd, &text);
+        let html = clip::rect_html(&state.app, state.sheet, start, end);
+        clipboard::set(hwnd, &text, Some(&html));
         if cut && let Err(error) = state.app.clear_range(state.sheet, start, end) {
             state.say(Some(error.to_string()));
         }
@@ -4903,22 +4904,27 @@ fn copy(hwnd: HWND, cut: bool) {
 }
 
 /// Read the clipboard and fill from the selection's top-left — `App::enter_range` under
-/// `grind_sheet::clip::parse_rows`, one undo step. No text on the clipboard (an image, a file
-/// list) does nothing.
+/// `grind_sheet::clip::pasted`, one undo step. No text or table on the clipboard (an image, a
+/// file list) does nothing.
 fn paste(hwnd: HWND) {
-    let Some(text) = clipboard::get_text(hwnd) else {
-        return;
-    };
-    paste_rows(hwnd, &clip::parse_rows(&text));
+    if let Some(rows) = pasted_rows(hwnd) {
+        paste_rows(hwnd, &rows);
+    }
+}
+
+/// The clipboard's rows, from its text or its HTML table as `grind_sheet::clip::pasted` chooses.
+fn pasted_rows(hwnd: HWND) -> Option<Vec<Vec<String>>> {
+    let text = clipboard::get_text(hwnd);
+    let html = clipboard::get_html(hwnd);
+    (text.is_some() || html.is_some()).then(|| clip::pasted(text.as_deref(), html.as_deref()))
 }
 
 /// Edit ▸ Paste Special: the clipboard transposed at the active cell, or its numbers combined
 /// with the cells under the selection, a whole row or column cut to the part in use.
 fn paste_special(hwnd: HWND, operation: Option<clip::Operation>) {
-    let Some(text) = clipboard::get_text(hwnd) else {
+    let Some(rows) = pasted_rows(hwnd) else {
         return;
     };
-    let rows = clip::parse_rows(&text);
     let Some(operation) = operation else {
         return paste_rows(hwnd, &clip::transpose(&rows));
     };
@@ -5057,7 +5063,7 @@ fn copy_total(hwnd: HWND) {
     .flatten();
     match number {
         Some(number) => {
-            clipboard::set_text(hwnd, &number);
+            clipboard::set(hwnd, &number, None);
             with_sheet(hwnd, |state| state.say(Some(format!("Copied {number}"))));
         }
         None => {
@@ -5395,7 +5401,8 @@ fn copy_value(hwnd: HWND) {
         let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(state.selection, used);
         let text = clip::rect_text(&state.app, state.sheet, start, end, App::value_text, "\r\n");
-        clipboard::set_text(hwnd, &text);
+        let html = clip::rect_html(&state.app, state.sheet, start, end);
+        clipboard::set(hwnd, &text, Some(&html));
     });
 }
 
@@ -10295,13 +10302,14 @@ fn text_history(hwnd: HWND, undo: bool) {
 }
 
 /// Copy the selection as `CF_UNICODETEXT`, and with `cut` erase it. The document's **plain text**
-/// travels, one `\r\n` per block — what every program here reads. Formatting does not, there being
-/// no `CF_RTF` or `HTML Format` writer: a named gap.
+/// travels, one `\r\n` per block — what every program here reads — and across a table's cells an
+/// HTML table beside it. Character formatting does not: a named gap.
 fn text_copy(hwnd: HWND, cut: bool) {
     let copied = with_text(hwnd, |text| {
         if !text.has_selection() {
             return None;
         }
+        let html = text.editor.selected_html(&text.app);
         let (from, to) = text.range();
         let mut out = String::new();
         for block in from.block..=to.block.min(text.app.block_count().saturating_sub(1)) {
@@ -10321,11 +10329,11 @@ fn text_copy(hwnd: HWND, cut: bool) {
             }
             out.extend(&line[start.min(end)..end]);
         }
-        Some(out)
+        Some((out, html))
     })
     .flatten();
-    let Some(text) = copied else { return };
-    clipboard::set_text(hwnd, &text);
+    let Some((text, html)) = copied else { return };
+    clipboard::set(hwnd, &text, html.as_deref());
     if cut {
         with_text(hwnd, |pane| {
             text_drop_selection(pane);
@@ -10334,13 +10342,18 @@ fn text_copy(hwnd: HWND, cut: bool) {
     }
 }
 
-/// Paste text at the caret. A newline in what arrives becomes a block break, which is what makes
-/// pasting a paragraph of prose produce paragraphs rather than one line with `\n` in it.
+/// Paste at the caret: an HTML table as a table, otherwise text, where a newline becomes a block
+/// break — which is what makes pasting a paragraph of prose produce paragraphs rather than one
+/// line with `\n` in it.
 fn text_paste(hwnd: HWND) {
-    let Some(what) = clipboard::get_text(hwnd) else {
+    let text = clipboard::get_text(hwnd);
+    let html = clipboard::get_html(hwnd);
+    if text.is_none() && html.is_none() {
         return;
-    };
-    text_edit(hwnd, |editor, app| editor.paste(app, &what));
+    }
+    text_edit(hwnd, |editor, app| {
+        editor.paste_rich(app, text.as_deref().unwrap_or_default(), html.as_deref())
+    });
 }
 
 /// Everything one frame of the text pane needs, drawn onto a device context — an `HDC` and the

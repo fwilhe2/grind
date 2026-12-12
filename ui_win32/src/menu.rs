@@ -42,7 +42,7 @@ pub enum Command {
     Undo,
     Redo,
     /// Copy the selection to the clipboard as `CF_UNICODETEXT`, then clear it —
-    /// `App::clear_range` under a `crate::clipboard::set_text`.
+    /// `App::clear_range` under a `crate::clipboard::set`.
     Cut,
     /// Copy the selection to the clipboard, formulas and all, as tab-separated
     /// `App::input_text` — `doc/windows-shell.md` decision 6.
