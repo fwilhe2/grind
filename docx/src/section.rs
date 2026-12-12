@@ -45,6 +45,8 @@ pub struct Section {
     pub line_numbers: bool,
     /// `w:pgNumType/@w:start`: the number its first page takes (§17.6.12).
     pub page_start: Option<u32>,
+    /// `w:pgNumType/@w:fmt`: how its page numbers are written, `ST_NumberFormat` (§17.18.59).
+    pub page_format: Option<String>,
 }
 
 impl Section {
@@ -117,6 +119,7 @@ pub fn read(r: &mut Reader) -> grind_ooxml::Result<Section> {
             s.line_numbers = true;
         } else if name.w("pgNumType") {
             s.page_start = attrs.w("start").and_then(|n| n.trim().parse().ok());
+            s.page_format = attrs.w("fmt").map(str::to_owned);
         } else {
             return Ok(Handled::No);
         }

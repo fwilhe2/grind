@@ -783,6 +783,25 @@ fn a_section_numbers_its_pages_from_its_start() {
     );
 }
 
+/// ECMA-376 §17.6.12: `w:pgNumType w:fmt` writes a section's page numbers so — upper-case
+/// Roman for the front matter, then Arabic — each on its own master page, as the oracle does.
+#[test]
+fn a_section_writes_its_page_numbers_in_its_format() {
+    let body = format!(
+        r#"{}<w:p><w:pPr><w:sectPr><w:pgNumType w:fmt="upperRoman" w:start="1"/></w:sectPr></w:pPr></w:p>{}<w:sectPr><w:pgNumType w:start="1"/></w:sectPr>"#,
+        p("Abstract"),
+        p("Chapter")
+    );
+    let (doc, _) = import(&docx(&body, &[]));
+    let mut formats: Vec<Option<&str>> = doc
+        .masters
+        .values()
+        .map(|master| master.number_format.as_deref())
+        .collect();
+    formats.sort_unstable();
+    assert_eq!(formats, [None, Some("I")]);
+}
+
 #[test]
 fn a_footnote_is_set_where_it_is_cited() {
     let notes = (

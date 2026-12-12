@@ -49,6 +49,8 @@ lands, and the release workflow publishes the section as it stands.
   LibreOffice starts it.
 - A heading number or list label prints in the character style its numbering names — a
   chapter number in large grey figures, say — and its line grows to fit it.
+- A Word document's sections number their pages as Word does — Roman numerals in the front
+  matter, say — rather than always in Arabic.
 
 ## 0.6.2 — 2026-12-11
 

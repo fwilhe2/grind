@@ -413,6 +413,11 @@ documents with `w:top="0" w:header="0"` and a default header of one or three lin
 three-line one at 42.8 pt. `w:pgNumType w:start` numbers the section's first page so
 (§17.6.12, `SPEC`): `style:page-number` on its first block, which names its master page for it;
 the oracle writes the same for FedRAMP's SSP template (`w:start="0"` → `style:page-number="0"`).
+`w:pgNumType w:fmt` (`ST_NumberFormat`, §17.18.59) is how they are written: the oracle gives
+the section's page layout `style:num-format` — `I` for `upperRoman` — and a footer's `PAGE`
+field prints `II` on its second page (`MEASURED` 2026-12-12, 26.8.3.1, a university's thesis
+guidelines with Roman front matter and Arabic chapters, sections of the same page size on two
+page layouts).
 
 The schema allows a left or first-page variant only after the default one (rng:12140); a
 document with only a first-page header gets a default `style:header style:display="false"`.
