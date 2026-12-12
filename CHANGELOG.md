@@ -9,9 +9,7 @@ What changed for the people who use grind, release by release. `## Unreleased` i
 the next release's notes: every change someone using grind would notice adds a line there as it
 lands, and the release workflow publishes the section as it stands.
 
-## Unreleased
-
-### Breaking changes
+## 0.6.3 — 2026-12-12
 
 ### Changes
 
@@ -36,7 +34,6 @@ lands, and the release workflow publishes the section as it stands.
   holds, beside the document's own count and reading time.
 - A duration typed, pasted or imported from CSV (`2 days`, `90 min`, `1 week`, `2 days 4 hours`,
   `half day`) is a number of days and shows as `7 days`, so a column of them adds up.
-
 - A picture in a text document can be taken hold of on the Linux word processor: a click
   selects it with handles, dragging it moves it to another place in the text and dragging a
   handle resizes it, a corner keeping its shape unless Shift is held. `grind text move-image`
