@@ -504,7 +504,7 @@ Quotes, dashes and dots are set as you type, too. A straight quote becomes the q
 
 Ctrl+Shift+T inserts a table. Click a cell to type in it; a cell can hold several paragraphs. A table copied from a spreadsheet, a web page or another word processor pastes as a table, and cells selected across a table copy as one, so they paste into a spreadsheet as cells.
 
-**Ctrl+Shift+I** inserts a picture from a file. Give each picture **alternative text** with **Ctrl+Alt+A**. Screen readers speak it, and it stands in for the picture where the picture cannot be shown. To swap a picture for another, right-click it and choose Replace Picture… (Replace Image… on the Mac): the new one keeps the old one's width and alternative text.
+**Ctrl+Shift+I** inserts a picture from a file. Give each picture **alternative text** with **Ctrl+Alt+A**. Screen readers speak it, and it stands in for the picture where the picture cannot be shown. To swap a picture for another, right-click it and choose Replace Picture… (Replace Image… on the Mac): the new one keeps the old one's width and alternative text. Click a picture in the Linux word processor to select it: drag it to move it to another place in the text, or drag one of its handles to resize it. A corner keeps its shape; hold Shift to stretch it. Delete removes it.
 
 ## **4.4 Going to a place**
 
@@ -923,7 +923,7 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind text split`, `grind text join` | Split a block in two, or join it with the next |
 | `grind text erase` | Erase characters, keeping the blocks |
 | `grind text break`, `grind text page-setup` | Start a new page; choose the paper and the margins |
-| `grind text image`, `grind text alt` | Insert or replace a picture, and give it alternative text |
+| `grind text image`, `grind text alt`, `grind text resize-image`, `grind text move-image` | Insert or replace a picture, and give it alternative text, resize it or move it |
 | `grind text caret` | Move a caret by lines and print where it lands |
 | `grind text words` | Count words and characters |
 | `grind words` | Your personal dictionary |

@@ -108,6 +108,10 @@ operations that feel like they belong to a UI.
   alternative text kept
 - `set_image_alt` — `grind text alt <at> <title> [--description <text>]`. A picture's
   alternative text (`svg:title`, `svg:desc`), which is also what Markdown's `![alt]` carries
+- `resize_image` — `grind text resize-image <at> --width <length> --height <length>`. Dragging
+  a selected picture's handle; both lengths are written as given
+- `move_image` — `grind text move-image <from> <to>`. Dragging a selected picture to another
+  place in the text, one undo step; a paragraph that held only the picture goes with it
 - `import_markdown` — `grind text import-md <source> [<at>]`, or `-` for stdin: CommonMark read
   by `pulldown-cmark` (`text/src/commonmark.rs`) and inserted as blocks, in one undo step.
   Headings, nested lists, bold/italic/strike, `code`, links, fenced code, pipe tables and

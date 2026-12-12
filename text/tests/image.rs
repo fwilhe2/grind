@@ -562,3 +562,98 @@ fn replacing_wants_a_picture_at_the_caret() {
             .is_err()
     );
 }
+
+/// Where every picture is, by block and offset, and each block's text.
+fn pictures(app: &grind_text::App) -> (Vec<(usize, usize)>, Vec<String>) {
+    let view = app.get_viewport(0..app.block_count());
+    let found = view
+        .iter()
+        .flat_map(|block| {
+            block
+                .runs
+                .iter()
+                .filter(|run| run.image.is_some())
+                .map(|run| (block.index, run.start))
+        })
+        .collect();
+    (found, view.iter().map(|block| block.text.clone()).collect())
+}
+
+/// A picture alone in its paragraph, dragged into the middle of another: the paragraph it
+/// leaves goes too, and one undo puts both back.
+#[test]
+fn moving_a_picture_takes_its_empty_paragraph_along_and_undoes_in_one() {
+    use grind_text::{App, Caret};
+    let caret = |block, offset| Caret { block, offset };
+    let app = App::new();
+    app.insert_text(caret(0, 0), "first").unwrap();
+    app.split_block(caret(0, 5)).unwrap();
+    app.split_block(caret(1, 0)).unwrap();
+    app.insert_text(caret(2, 0), "third").unwrap();
+    app.insert_image(
+        caret(1, 0),
+        "image/png".to_owned(),
+        b"png".to_vec(),
+        None,
+        None,
+    )
+    .unwrap();
+    let before = pictures(&app);
+    assert_eq!(before.0, [(1, 0)]);
+
+    let now = app.move_image(caret(1, 0), caret(2, 2)).unwrap();
+    assert_eq!(now, caret(1, 2));
+    let (found, texts) = pictures(&app);
+    assert_eq!(found, [(1, 2)]);
+    assert_eq!(texts, ["first", "th\u{fffc}ird"]);
+
+    assert!(app.undo());
+    assert_eq!(pictures(&app), before);
+}
+
+/// Within one paragraph, later in it: the picture's own character no longer counts.
+#[test]
+fn moving_a_picture_along_its_own_line() {
+    use grind_text::{App, Caret};
+    let caret = |offset| Caret { block: 0, offset };
+    let app = App::new();
+    app.insert_text(caret(0), "abcd").unwrap();
+    app.insert_image(
+        caret(1),
+        "image/png".to_owned(),
+        b"png".to_vec(),
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(app.move_image(caret(1), caret(4)).unwrap(), caret(3));
+    assert_eq!(pictures(&app).1, ["abc\u{fffc}d"]);
+    assert!(
+        app.move_image(caret(0), caret(2)).is_err(),
+        "no picture at p1+0"
+    );
+}
+
+/// A new size is two lengths, written as given; anything else is refused and changes nothing.
+#[test]
+fn resizing_a_picture() {
+    use grind_text::{App, Caret};
+    let at = Caret {
+        block: 0,
+        offset: 0,
+    };
+    let app = App::new();
+    app.insert_image(at, "image/png".to_owned(), b"png".to_vec(), None, None)
+        .unwrap();
+    app.resize_image(at, "4cm".to_owned(), "3cm".to_owned())
+        .unwrap();
+    let image = |app: &App| {
+        let view = app.get_viewport(0..1);
+        let image = view.get(0).unwrap().runs[0].image.clone().unwrap();
+        (image.width, image.height)
+    };
+    assert_eq!(image(&app), (Some("4cm".into()), Some("3cm".into())));
+    assert!(app.resize_image(at, "wide".into(), "3cm".into()).is_err());
+    assert!(app.resize_image(at, "0cm".into(), "3cm".into()).is_err());
+    assert_eq!(image(&app), (Some("4cm".into()), Some("3cm".into())));
+}

@@ -862,6 +862,7 @@ mod tests {
             data: std::sync::Arc::new(svg.to_vec()),
             crop: [0.0; 4],
             mark: crate::ops::Mark::Decoration,
+            at: None,
         });
         let fonts = Fonts::bundled();
         let raster = render(&page, &fonts, 1.0);
@@ -910,6 +911,7 @@ mod tests {
             data: std::sync::Arc::new(svg.to_vec()),
             crop,
             mark: crate::ops::Mark::Decoration,
+            at: None,
         };
         let mut page = blank();
         page.ops.push(picture(10.0, 40.0, [0.0, 0.25, 0.0, 0.25]));

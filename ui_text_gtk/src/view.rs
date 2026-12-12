@@ -514,6 +514,7 @@ mod imp {
     use gtk::{gdk, graphene, gsk};
 
     use crate::theme::Palette;
+    use grind_core::{Frame, Grip};
     use grind_print::strip::{self, Strip};
     use grind_text::caret::{Editor, Intent, Key, Motion, Unit, intent_for};
 
@@ -563,6 +564,8 @@ mod imp {
         pub on_zoomed: RefCell<Vec<ZoomedHook>>,
         /// The zoom a pinch started from, while one is under way.
         pub pinched: Cell<Option<f64>>,
+        /// The picture being dragged, while the button is down.
+        pub grab: Cell<Option<Grab>>,
         /// When the zoom last changed: until [`ZOOM_SETTLE`] after it, pages are their old
         /// rasters stretched rather than drawn again at every step of a pinch.
         pub zoomed: Cell<Option<std::time::Instant>>,
@@ -627,6 +630,7 @@ mod imp {
                 on_moved: RefCell::new(Vec::new()),
                 on_zoomed: RefCell::new(Vec::new()),
                 pinched: Cell::new(None),
+                grab: Cell::new(None),
                 zoomed: Cell::new(None),
                 owed: Cell::new(false),
                 reading_ahead: Cell::new(false),
@@ -805,6 +809,9 @@ mod imp {
                         gesture.set_state(gtk::EventSequenceState::Claimed);
                         return;
                     }
+                    if count == 1 && !shift && doc.imp().take_hold(x, y) {
+                        return;
+                    }
                     match count {
                         1 => doc.imp().click(x, y, shift),
                         // A double-click is the word, a triple-click the paragraph — what every
@@ -818,6 +825,12 @@ mod imp {
                 #[weak(rename_to = doc)]
                 widget,
                 move |gesture, offset_x, offset_y| {
+                    let shift = gesture
+                        .current_event_state()
+                        .contains(gtk::gdk::ModifierType::SHIFT_MASK);
+                    if doc.imp().drag_hold(offset_x, offset_y, shift) {
+                        return;
+                    }
                     // A word or a paragraph just selected by a multi-click stays selected: the
                     // pointer's jitter between the presses is not a drag.
                     if doc.imp().presses.get().is_some_and(|(.., count)| count > 1) {
@@ -826,6 +839,13 @@ mod imp {
                     if let Some((start_x, start_y)) = gesture.start_point() {
                         doc.imp().drag_to(start_x + offset_x, start_y + offset_y);
                     }
+                }
+            ));
+            drag.connect_drag_end(glib::clone!(
+                #[weak(rename_to = doc)]
+                widget,
+                move |_, _, _| {
+                    doc.imp().let_go();
                 }
             ));
             widget.add_controller(drag);
@@ -1316,9 +1336,40 @@ mod imp {
                     snapshot.append_color(&palette.found, &rect(x, y, w, h));
                 }
             }
-            if let Some((from, to)) = selection {
+            let held = self.held_picture(shown);
+            if let Some((from, to)) = selection
+                && held.is_none()
+            {
                 for (x, y, w, h) in bands(from, to) {
                     snapshot.append_color(&palette.selection, &rect(x, y, w, h));
+                }
+            }
+            if let Some((_, frame)) = held {
+                let frame = self.grab.get().map_or(frame, |grab| grab.now);
+                outline(snapshot, &frame, palette.accent);
+                for (_, square) in Frame::handles(&frame, Frame::HANDLE) {
+                    snapshot.append_color(
+                        &palette.accent,
+                        &rect(square.x, square.y, square.w, square.h),
+                    );
+                    snapshot.append_color(
+                        &gdk::RGBA::WHITE,
+                        &rect(
+                            square.x + 1.5,
+                            square.y + 1.5,
+                            square.w - 3.0,
+                            square.h - 3.0,
+                        ),
+                    );
+                }
+                // Where a picture dragged by its body would land.
+                if let Some(grab) = self.grab.get()
+                    && grab.grip == Grip::Body
+                    && grab.moved
+                    && let Some(to) = self.drop_caret(shown, &grab)
+                    && let Some((x, y, h)) = spot_of(shown, to)
+                {
+                    snapshot.append_color(&palette.accent, &rect(x - 1.0, y, 2.0 * CARET, h));
                 }
             }
             if let Some((touched, when)) = self.flash.borrow().clone()
@@ -1438,6 +1489,136 @@ mod imp {
             if selection.is_none() && self.obj().is_focus() && self.lit.get() {
                 snapshot.append_color(&palette.accent, &rect(x, y, CARET, h));
             }
+        }
+
+        // --- pictures ---
+
+        /// The picture the selection is, when it is exactly one, and its frame in the strip.
+        pub(super) fn held_picture(&self, shown: &Shown) -> Option<(Caret, Frame)> {
+            let (from, to) = self.selection()?;
+            if from.block != to.block || to.offset != from.offset + 1 {
+                return None;
+            }
+            Some((from, picture_frame(shown, from)?))
+        }
+
+        /// What a press at a point in the widget takes hold of: a handle of the selected
+        /// picture, else the body of the picture under it.
+        fn grip_at(&self, x: f64, y: f64) -> Option<(Caret, Grip, Frame)> {
+            let shown = self.shown()?;
+            let (left, top) = self.scrolled();
+            let (x, y) = (x + left, y + top);
+            if let Some((at, frame)) = self.held_picture(&shown)
+                && let Some(grip) =
+                    Frame::grip_at(&frame, true, x, y, Frame::HANDLE, Frame::HANDLE_SLOP)
+            {
+                return Some((at, grip, frame));
+            }
+            let page = shown.strip.page_at(y)?;
+            let (px, py) = shown.strip.on_page(page, x, y)?;
+            let (at, _) = place::picture_at(&shown.set, page, px, py)?;
+            Some((at, Grip::Body, picture_frame(&shown, at)?))
+        }
+
+        /// A press on a picture selects it, and the drag that follows moves or resizes it.
+        /// `false` when there is no picture there, and the press is the text's.
+        pub fn take_hold(&self, x: f64, y: f64) -> bool {
+            let Some((at, grip, start)) = self.grip_at(x, y) else {
+                return false;
+            };
+            self.end_composition();
+            self.edit(|editor, _| {
+                editor.place(at, false);
+                editor.place(
+                    Caret {
+                        offset: at.offset + 1,
+                        ..at
+                    },
+                    true,
+                );
+                Ok(())
+            });
+            self.grab.set(Some(Grab {
+                at,
+                grip,
+                start,
+                now: start,
+                moved: false,
+            }));
+            true
+        }
+
+        /// The pointer `(dx, dy)` from where it pressed: the frame follows. A corner keeps the
+        /// picture's proportions unless Shift is held.
+        pub fn drag_hold(&self, dx: f64, dy: f64, shift: bool) -> bool {
+            let Some(mut grab) = self.grab.get() else {
+                return false;
+            };
+            grab.moved |= !Frame::is_click(dx, dy, Frame::CLICK_SLOP);
+            if grab.moved {
+                let keep = grab.grip.is_corner() != shift;
+                grab.now = Frame::dragged(&grab.start, grab.grip, dx, dy, Frame::MIN_SIZE, keep);
+            }
+            self.grab.set(Some(grab));
+            self.obj().queue_draw();
+            true
+        }
+
+        /// The button came up: the drag is written, as one undo step, and the picture stays
+        /// selected where it now is.
+        pub fn let_go(&self) -> bool {
+            let Some(grab) = self.grab.take() else {
+                return false;
+            };
+            self.obj().queue_draw();
+            let Some(shown) = self.shown() else {
+                return true;
+            };
+            if !grab.moved {
+                return true;
+            }
+            let at = grab.at;
+            if grab.grip == Grip::Body {
+                let Some(to) = self.drop_caret(&shown, &grab) else {
+                    return true;
+                };
+                self.edit(|editor, app| {
+                    let now = app.move_image(at, to).map_err(|e| e.to_string())?;
+                    editor.place(now, false);
+                    editor.place(
+                        Caret {
+                            offset: now.offset + 1,
+                            ..now
+                        },
+                        true,
+                    );
+                    Ok(())
+                });
+            } else {
+                // Pixels in the strip to centimetres on paper.
+                let cm =
+                    |pixels: f64| format!("{:.3}cm", pixels / shown.strip.scale() / 72.0 * 2.54);
+                let (width, height) = (cm(grab.now.w), cm(grab.now.h));
+                self.edit(|_, app| {
+                    app.resize_image(at, width, height)
+                        .map_err(|e| e.to_string())
+                });
+            }
+            true
+        }
+
+        /// The caret a picture dragged by its body would go to: under the middle of its left
+        /// edge, where the pointer put it. `None` where it already is.
+        fn drop_caret(&self, shown: &Shown, grab: &Grab) -> Option<Caret> {
+            let (x, y) = (grab.now.x, grab.now.y + grab.now.h / 2.0);
+            let page = shown.strip.page_at(y)?;
+            let (x, y) = shown.strip.on_page(page, x, y)?;
+            let to = place::hit(&shown.set, page, x, y)?;
+            let after = Caret {
+                offset: grab.at.offset + 1,
+                ..grab.at
+            };
+            (to != grab.at && to != after).then_some(to)
         }
 
         // --- input ---
@@ -1929,6 +2110,9 @@ mod imp {
                 let (x, y) = (x + left - sheet.x, y + top - sheet.y);
                 ((0.0..sheet.width).contains(&x) && (0.0..sheet.height).contains(&y)).then_some(())
             });
+            if let Some((_, grip, _)) = self.grip_at(x, y) {
+                return grip.cursor();
+            }
             match on_paper {
                 None => "default",
                 Some(()) if self.link_under(x, y).is_some() => "pointer",
@@ -2111,6 +2295,19 @@ mod imp {
     }
 
     /// One page's pixels, and the page and scale they were drawn from.
+    /// A picture taken hold of (`doc/chart-handling.md`'s rules, on a page): its place in the
+    /// text, which part of it the pointer has, and its frame in the strip where the press found
+    /// it and where the drag has put it. Nothing is written until the button comes up.
+    #[derive(Clone, Copy, Debug)]
+    pub struct Grab {
+        at: Caret,
+        grip: Grip,
+        start: Frame,
+        now: Frame,
+        /// Whether the pointer has gone further than a click.
+        moved: bool,
+    }
+
     pub struct Tile {
         page: Arc<grind_print::ops::Page>,
         scale: u32,
@@ -2121,6 +2318,32 @@ mod imp {
         /// Whether this is a raster of `page`, at whatever zoom.
         fn holds(&self, page: &Arc<grind_print::ops::Page>) -> bool {
             Arc::ptr_eq(&self.page, page) || *self.page == **page
+        }
+    }
+
+    /// Where the picture at `at` is drawn in the strip, in pixels.
+    pub(super) fn picture_frame(shown: &Shown, at: Caret) -> Option<Frame> {
+        let (page, drawn) = place::picture_box(&shown.set, at)?;
+        let (x, y) = shown.strip.in_strip(page, drawn.x, drawn.y)?;
+        let scale = shown.strip.scale();
+        Some(Frame::new(
+            x,
+            y,
+            f64::from(drawn.width) * scale,
+            f64::from(drawn.height) * scale,
+        ))
+    }
+
+    /// A selected object's outline: two pixels in the accent, just outside it.
+    fn outline(snapshot: &gtk::Snapshot, frame: &Frame, ink: gdk::RGBA) {
+        let (x, y, w, h) = (frame.x - 2.0, frame.y - 2.0, frame.w + 4.0, frame.h + 4.0);
+        for (x, y, w, h) in [
+            (x, y, w, 2.0),
+            (x, y + h - 2.0, w, 2.0),
+            (x, y, 2.0, h),
+            (x + w - 2.0, y, 2.0, h),
+        ] {
+            snapshot.append_color(&ink, &rect(x, y, w, h));
         }
     }
 
@@ -2254,6 +2477,10 @@ mod tests {
         (
             "dragging the mouse selects text",
             dragging_the_mouse_selects_text,
+        ),
+        (
+            "a picture is selected, resized by a handle and moved by its body",
+            a_picture_is_selected_resized_and_moved,
         ),
         (
             "a click then two keystrokes types both",
@@ -2613,6 +2840,78 @@ mod tests {
         assert_eq!(text(&app), "goodbye world");
         assert_eq!(doc.selection(), None, "typing collapses the selection");
         assert_eq!(doc.caret().offset, 7);
+    }
+
+    /// A picture taken hold of the way `GestureDrag` drives it: the press selects it, a corner
+    /// resizes it keeping its shape, the body moves it into the text, each one undo step.
+    fn a_picture_is_selected_resized_and_moved() {
+        let (doc, app) = shell(&["hello world", ""]);
+        let at = Caret {
+            block: 1,
+            offset: 0,
+        };
+        app.insert_image(
+            at,
+            "image/png".to_owned(),
+            b"png".to_vec(),
+            Some("4cm".to_owned()),
+            Some("2cm".to_owned()),
+        )
+        .unwrap();
+        doc.invalidate();
+        let imp = doc.imp();
+        let shown = imp.shown().unwrap();
+        let (_, frame) = (at, super::imp::picture_frame(&shown, at).unwrap());
+        let (left, top) = imp.scrolled();
+        let (x, y) = (frame.x - left, frame.y - top);
+
+        let written = app.save_bytes(grind_text::Form::Flat).unwrap();
+        assert!(
+            imp.take_hold(x + 10.0, y + 10.0),
+            "a press on it takes hold"
+        );
+        assert_eq!(doc.selection(), Some((at, Caret { offset: 1, ..at })));
+        assert!(imp.let_go(), "a click selects and writes nothing");
+        assert_eq!(app.save_bytes(grind_text::Form::Flat).unwrap(), written);
+
+        // Its bottom-right handle, dragged right by half its width: half as tall again too.
+        assert!(imp.take_hold(x + frame.w, y + frame.h));
+        imp.drag_hold(frame.w / 2.0, 0.0, false);
+        imp.let_go();
+        let image = |app: &App| {
+            let view = app.get_viewport(0..app.block_count());
+            view.iter()
+                .flat_map(|block| block.runs.iter().map(move |run| (block.index, run)))
+                .find_map(|(block, run)| {
+                    let image = run.image.as_ref()?;
+                    Some((block, run.start, image.width.clone(), image.height.clone()))
+                })
+                .unwrap()
+        };
+        assert_eq!(
+            image(&app),
+            (1, 0, Some("6.000cm".to_owned()), Some("3.000cm".to_owned()))
+        );
+        assert_eq!(doc.selection(), Some((at, Caret { offset: 1, ..at })));
+
+        // Its body, dragged up into the first line after "hello".
+        let to = point_of(&doc, 5);
+        let shown = imp.shown().unwrap();
+        let frame = super::imp::picture_frame(&shown, at).unwrap();
+        let (left, top) = imp.scrolled();
+        let (x, y) = (frame.x - left, frame.y - top);
+        let (cx, cy) = (x + frame.w / 2.0, y + frame.h / 2.0);
+        assert!(imp.take_hold(cx, cy));
+        imp.drag_hold(to.0 - x, to.1 - cy, false);
+        imp.let_go();
+        assert_eq!((image(&app).0, image(&app).1), (0, 5), "{}", text(&app));
+        assert_eq!(
+            text(&app),
+            "hello\u{fffc} world",
+            "the empty paragraph went with it"
+        );
+        assert!(app.undo());
+        assert_eq!(image(&app).0, 1, "one undo puts it back");
     }
 
     /// A mouse selects by dragging: the press plants the anchor, and the drag's own updates

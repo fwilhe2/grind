@@ -141,6 +141,99 @@ impl App {
         })
     }
 
+    /// Give the picture at `at` a new size, `width` and `height` ODF lengths (`"5cm"`), as one
+    /// undo step. An error when the character at `at` is not a picture.
+    pub fn resize_image(&self, at: Caret, width: String, height: String) -> Result<()> {
+        for length in [&width, &height] {
+            if grind_core::style::length_mm(length).is_none_or(|mm| mm <= 0.0) {
+                return Err(Error::Xml(format!("{length} is not a length, e.g. 5cm")));
+            }
+        }
+        self.mutate(|state| {
+            let mut block = block_at(state, at.block)?;
+            let index = image_run(&block, at)?;
+            if let Run::Image {
+                width: old_width,
+                height: old_height,
+                ..
+            } = &mut block.runs[index]
+            {
+                *old_width = Some(width);
+                *old_height = Some(height);
+            }
+            Self::commit(
+                state,
+                Action::SetBlock {
+                    index: at.block,
+                    block: Box::new(block),
+                },
+            )
+        })
+    }
+
+    /// Move the picture at `from` to the caret `to`, as one undo step, and return where it is
+    /// now. A paragraph the picture leaves empty goes with it, unless it is a table's cell.
+    pub fn move_image(&self, from: Caret, to: Caret) -> Result<Caret> {
+        self.mutate(|state| {
+            let mut source = block_at(state, from.block)?;
+            let index = image_run(&source, from)?;
+            let picture = source.runs.remove(index);
+            if from.block == to.block {
+                let offset = if to.offset > from.offset {
+                    to.offset - 1
+                } else {
+                    to.offset
+                }
+                .min(source.len());
+                let (mut runs, tail) = model::split_runs(&source.runs, offset);
+                runs.push(picture);
+                runs.extend(tail);
+                model::coalesce(&mut runs);
+                source.runs = runs;
+                Self::commit(
+                    state,
+                    Action::SetBlock {
+                        index: from.block,
+                        block: Box::new(source),
+                    },
+                )?;
+                return Ok(Caret {
+                    block: from.block,
+                    offset,
+                });
+            }
+            let mut target = block_at(state, to.block)?;
+            let offset = to.offset.min(target.len());
+            let (mut runs, tail) = model::split_runs(&target.runs, offset);
+            runs.push(picture);
+            runs.extend(tail);
+            model::coalesce(&mut runs);
+            target.runs = runs;
+            model::coalesce(&mut source.runs);
+            let emptied = source.runs.is_empty()
+                && source.cell.is_none()
+                && source.kind == BlockKind::Paragraph;
+            let mut block = to.block;
+            let mut batch = vec![Action::SetBlock {
+                index: to.block,
+                block: Box::new(target),
+            }];
+            if emptied {
+                batch.push(Action::RemoveBlock { index: from.block });
+                if from.block < to.block {
+                    block -= 1;
+                }
+            } else {
+                batch.push(Action::SetBlock {
+                    index: from.block,
+                    block: Box::new(source),
+                });
+            }
+            Self::commit(state, Action::Batch(batch))?;
+            Ok(Caret { block, offset })
+        })
+    }
+
     /// Insert a table before `index` — `rows` by `columns`, each cell holding one empty paragraph
     /// — as one undo step; `index == block_count()` appends. A cell always has a block once it has
     /// been through a file (`doc/odt-format.md` §5b), and a cell without one cannot hold a caret.
@@ -432,4 +525,24 @@ impl App {
             Ok(count)
         })
     }
+}
+
+/// Which of `block`'s runs is the picture starting at `at`'s offset.
+fn image_run(block: &Block, at: Caret) -> Result<usize> {
+    let mut start = 0;
+    block
+        .runs
+        .iter()
+        .position(|run| {
+            let here = start;
+            start += run.len();
+            here == at.offset && matches!(run, Run::Image { .. })
+        })
+        .ok_or_else(|| {
+            Error::Xml(format!(
+                "{}+{} is not in front of a picture",
+                loc::format(at.block),
+                at.offset
+            ))
+        })
 }

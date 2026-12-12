@@ -33,6 +33,11 @@ lands, and the release workflow publishes the section as it stands.
 - A duration typed, pasted or imported from CSV (`2 days`, `90 min`, `1 week`, `2 days 4 hours`,
   `half day`) is a number of days and shows as `7 days`, so a column of them adds up.
 
+- A picture in a text document can be taken hold of on the Linux word processor: a click
+  selects it with handles, dragging it moves it to another place in the text and dragging a
+  handle resizes it, a corner keeping its shape unless Shift is held. `grind text move-image`
+  and `grind text resize-image` do the same on the command line.
+
 ### Fixes
 
 - Documents with many pictures scroll and zoom without stalling: pictures are drawn several

@@ -189,6 +189,46 @@ pub fn step(doc: &Document, at: Caret, delta: isize, goal_x: f32) -> Caret {
     }
 }
 
+/// The picture of the text drawn under `(x, y)` on `page`, topmost first: its caret and its box.
+#[must_use]
+pub fn picture_at(doc: &Document, page: usize, x: f32, y: f32) -> Option<(Caret, Rect)> {
+    pictures(doc.pages.get(page)?).rev().find(|(_, rect)| {
+        (rect.x..rect.x + rect.width).contains(&x) && (rect.y..rect.y + rect.height).contains(&y)
+    })
+}
+
+/// Where the picture at `at` is drawn: its page and its box. `None` for a caret in front of
+/// anything else, or a picture on no page.
+#[must_use]
+pub fn picture_box(doc: &Document, at: Caret) -> Option<(usize, Rect)> {
+    doc.pages.iter().enumerate().find_map(|(number, page)| {
+        pictures(page).find_map(|(caret, rect)| (caret == at).then_some((number, rect)))
+    })
+}
+
+/// The pictures of the text on `page`, in the order they are drawn.
+fn pictures(page: &Page) -> impl DoubleEndedIterator<Item = (Caret, Rect)> + '_ {
+    page.ops.iter().filter_map(|op| match op {
+        crate::ops::Op::Image {
+            x,
+            y,
+            width,
+            height,
+            at: Some(at),
+            ..
+        } => Some((
+            *at,
+            Rect {
+                x: *x,
+                y: *y,
+                width: *width,
+                height: *height,
+            },
+        )),
+        _ => None,
+    })
+}
+
 /// The two ends of the caret's own line — Home and End.
 #[must_use]
 pub fn line_bounds(doc: &Document, at: Caret) -> Option<(Caret, Caret)> {

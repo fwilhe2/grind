@@ -339,6 +339,7 @@ impl<'a> Marginal<'a> {
                         data: picture.data.clone(),
                         crop: cut(picture.crop.as_ref(), &picture.data),
                         mark: Mark::Decoration,
+                        at: None,
                     });
                     x += width;
                 }
@@ -369,6 +370,7 @@ impl<'a> Marginal<'a> {
                     data: picture.data.clone(),
                     crop: cut(picture.crop.as_ref(), &picture.data),
                     mark: Mark::Decoration,
+                    at: None,
                 });
             }
             // Its lines, each from the corner of the box its style names (§5c fact 49).

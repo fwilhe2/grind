@@ -158,6 +158,9 @@ pub enum Op {
         /// is left stretched to the box; a negative one is empty room on that side.
         crop: [f32; 4],
         mark: Mark,
+        /// Where it is in the text, for a picture of the document's own text: what a click on
+        /// it selects. `None` for a bullet, a page's background, a header's picture.
+        at: Option<grind_text::Caret>,
     },
 }
 
@@ -183,6 +186,9 @@ impl Page {
         for op in &mut page.ops {
             if let Op::Text { mark, .. } | Op::Image { mark, .. } = op {
                 *mark = mark.shifted(by);
+            }
+            if let Op::Image { at: Some(at), .. } = op {
+                at.block = at.block.saturating_add_signed(by);
             }
         }
         for line in &mut page.lines {

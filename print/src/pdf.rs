@@ -327,6 +327,7 @@ fn draw(surface: &mut Surface<'_>, op: &Op, fonts: &Fonts, faces: &mut HashMap<F
                     data: data.clone(),
                     crop: [0.0; 4],
                     mark: Mark::Decoration,
+                    at: None,
                 };
                 draw(surface, &whole, fonts, faces);
                 surface.pop();
@@ -350,6 +351,7 @@ fn draw(surface: &mut Surface<'_>, op: &Op, fonts: &Fonts, faces: &mut HashMap<F
                         data: std::sync::Arc::new(bitmap.data),
                         crop: [0.0; 4],
                         mark: Mark::Decoration,
+                        at: None,
                     },
                     crate::metafile::Layer::Svg(svg) => Op::Image {
                         x: *x,
@@ -360,6 +362,7 @@ fn draw(surface: &mut Surface<'_>, op: &Op, fonts: &Fonts, faces: &mut HashMap<F
                         data: std::sync::Arc::new(svg),
                         crop: [0.0; 4],
                         mark: Mark::Decoration,
+                        at: None,
                     },
                 });
                 for piece in pieces {

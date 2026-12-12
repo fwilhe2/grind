@@ -353,6 +353,10 @@ run image "$pic" p2 --from "$out/dot.png"
 run alt "$pic" p2+0 'A dot' --description 'Eight pixels square, in one colour'
 # Replaced in place: as wide as before, its alternative text kept.
 run image "$pic" p2+0 --from "$out/dot.png" --replace
+# What dragging a selected picture's handle and its body does: a new size, a new place.
+run resize-image "$pic" p2+0 --width 2cm --height 2cm
+cp "$pic" "$out/moved.fodt"
+run move-image "$out/moved.fodt" p2+0 p1+2
 text export-md "$pic" --out "$out/picture.md"
 cat "$out/picture.md"
 run new "$out/picture-back.fodt" --force

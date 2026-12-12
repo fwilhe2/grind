@@ -1065,7 +1065,7 @@ impl<'a> Maps<'a> {
         );
         // Pictures the text runs through, with the top of the paragraph each floats from and, in
         // a table cell, the cell's box across: drawn over everything once the page's text is.
-        type Float<'v> = (usize, &'v grind_text::ImageView, f64, Option<(f64, f64)>);
+        type Float<'v> = (Caret, &'v grind_text::ImageView, f64, Option<(f64, f64)>);
         let mut floats: Vec<Float<'_>> = Vec::new();
         let mut span: Option<(Caret, Caret)> = None;
         let mut cover = |from: Caret, to: Caret| {
@@ -1154,9 +1154,11 @@ impl<'a> Maps<'a> {
                 floats.extend(
                     view.runs
                         .iter()
-                        .filter_map(|run| run.image.as_ref())
-                        .filter(|image| image.floating.is_some())
-                        .map(|image| (view.index, image, origin.1 - above, cell)),
+                        .filter_map(|run| Some((run.start, run.image.as_ref()?)))
+                        .filter(|(_, image)| image.floating.is_some())
+                        .map(|(start, image)| {
+                            (caret(view.index, start), image, origin.1 - above, cell)
+                        }),
                 );
             }
             if let (Some(drawn), false) = (drawn, piece.repeat) {
@@ -1218,9 +1220,9 @@ impl<'a> Maps<'a> {
                 y += band.height;
             }
         }
-        for (block, image, paragraph, cell) in floats {
+        for (at, image, paragraph, cell) in floats {
             let across = cell.unwrap_or(text_area);
-            if let Some(op) = floating_op(image, block, &boxes, across, paragraph) {
+            if let Some(op) = floating_op(image, at, &boxes, across, paragraph) {
                 ops.push(op);
             }
         }
@@ -1322,7 +1324,7 @@ fn fingerprint(view: &BlockView, base: usize, hasher: &mut impl std::hash::Hashe
 /// size the document gives it, else its own pixels at 96 to the inch.
 fn floating_op(
     image: &grind_text::ImageView,
-    block: usize,
+    at: Caret,
     boxes: &Boxes,
     text_area: (f64, f64),
     paragraph: f64,
@@ -1353,7 +1355,8 @@ fn floating_op(
         mime: image.mime.clone(),
         data: Arc::new(image.data.clone()),
         crop: cut(image.crop.as_ref(), &image.data),
-        mark: Mark::Content(block),
+        mark: Mark::Content(at.block),
+        at: Some(at),
     })
 }
 
@@ -1415,6 +1418,7 @@ fn background_op(
         data: background.data.clone(),
         crop: [0.0; 4],
         mark: Mark::Decoration,
+        at: None,
     })
 }
 
@@ -2421,6 +2425,7 @@ fn lines(
                     (true, _) => Mark::Decoration,
                     (false, _) => Mark::Label(view.index),
                 },
+                at: None,
             });
         } else if at == 0
             && let (
@@ -2534,6 +2539,7 @@ fn lines(
                 data: Arc::new(image.data.clone()),
                 crop: cut(image.crop.as_ref(), &image.data),
                 mark: Mark::Content(view.index),
+                at: Some(caret(view.index, offset)),
             });
         }
         for cut in paint::pieces(&view.runs, line.start, line.end) {
@@ -2711,6 +2717,8 @@ struct Figure {
     mime: String,
     data: Arc<Vec<u8>>,
     crop: [f32; 4],
+    /// Where the picture's character is in its block.
+    offset: usize,
     caption: Option<String>,
     /// How the caption is set: as its first run of text is formatted, so an italic caption is.
     caption_style: TextStyle,
@@ -2762,6 +2770,11 @@ fn figure(
         mime: image.mime.clone(),
         data: Arc::new(image.data.clone()),
         crop: cut(image.crop.as_ref(), &image.data),
+        offset: view
+            .runs
+            .iter()
+            .find(|run| run.image.is_some())
+            .map_or(0, |run| run.start),
         caption,
         caption_style,
         caption_color,
@@ -2840,6 +2853,7 @@ impl Figure {
             data: self.data.clone(),
             crop: self.crop,
             mark: Mark::Content(block),
+            at: Some(caret(block, self.offset)),
         });
         let Some(caption) = &self.caption else {
             return;

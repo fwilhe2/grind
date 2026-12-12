@@ -1272,6 +1272,7 @@ mod tests {
                 data: std::sync::Arc::new(data),
                 crop: [0.0; 4],
                 mark: crate::ops::Mark::Decoration,
+                at: None,
             }],
             lines: Vec::new(),
             start: None,

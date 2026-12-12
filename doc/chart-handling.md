@@ -75,6 +75,16 @@ minimum, a nudge) but not where it is chrome (a handle).
 | Terminal | `ui_tui/src/sheet/chartpane.rs` | No pointer and no chart on the grid, so the gesture is a **list**: `:charts` shows every chart as a row, the selected one reversed and drawn in characters below. `d`/`x`/Delete deletes it, `HJKL` nudge it a cell, `+`/`-` scale it 1.2×, `m` moves it to the cursor, `b`/`l`/`p`/`a` make it a bar, line, pie or area chart, Enter opens `:chart ` for it, Esc lets go. It stays selected when the pane closes, so `:chart <words>`, `:chart here` and `:chart!` mean it |
 | CLI | `grind sheet chart-list`, `chart-reshape`, `chart-remove` | By index, which is what every shell's selection is underneath |
 
+## Pictures on a page
+
+A picture in a text document is held the same way, with the same handles and the same drag
+(`grind_core::Frame`), in the GNOME word processor (`ui_text_gtk/src/view.rs`, `take_hold`,
+`drag_hold`, `let_go`). Two things differ, because a picture is a character of the text rather
+than a frame on a grid: its body drags it to another **place in the text** (`App::move_image`,
+the caret under the middle of its left edge), and a corner keeps its **proportions unless
+Shift** is held, since a stretched photograph is the exception. Selecting it selects its one
+character, so Delete, Cut and Copy need nothing of their own.
+
 ## Named gaps
 
 - **No multiple selection.** One chart at a time, in every client; aligning two charts is two

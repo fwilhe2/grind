@@ -1034,7 +1034,7 @@
     <text:p>Quotes, dashes and dots are set as you type, too. A straight quote becomes the quotation marks of the paragraph’s language: “…” in English, „…“ in German, «…» in French. Two hyphens become an en dash (–) and three dots an ellipsis (…). Code is left as typed. If you wanted the characters as typed, press <text:span text:style-name="T1">Ctrl+Z</text:span><text:s/>once.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc41"/><text:span text:style-name="T10">4.3 Tables and pictures</text:span></text:h>
     <text:p>Ctrl+Shift+T inserts a table. Click a cell to type in it; a cell can hold several paragraphs. A table copied from a spreadsheet, a web page or another word processor pastes as a table, and cells selected across a table copy as one, so they paste into a spreadsheet as cells.</text:p>
-    <text:p><text:span text:style-name="T1">Ctrl+Shift+I</text:span><text:s/>inserts a picture from a file. Give each picture <text:span text:style-name="T1">alternative text</text:span><text:s/>with <text:span text:style-name="T1">Ctrl+Alt+A</text:span>. Screen readers speak it, and it stands in for the picture where the picture cannot be shown. To swap a picture for another, right-click it and choose Replace Picture… (Replace Image… on the Mac): the new one keeps the old one&apos;s width and alternative text.</text:p>
+    <text:p><text:span text:style-name="T1">Ctrl+Shift+I</text:span><text:s/>inserts a picture from a file. Give each picture <text:span text:style-name="T1">alternative text</text:span><text:s/>with <text:span text:style-name="T1">Ctrl+Alt+A</text:span>. Screen readers speak it, and it stands in for the picture where the picture cannot be shown. To swap a picture for another, right-click it and choose Replace Picture… (Replace Image… on the Mac): the new one keeps the old one&apos;s width and alternative text. Click a picture in the Linux word processor to select it: drag it to move it to another place in the text, or drag one of its handles to resize it. A corner keeps its shape; hold Shift to stretch it. Delete removes it.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc42"/><text:span text:style-name="T10">4.4 Going to a place</text:span></text:h>
     <text:p><text:span text:style-name="T1">Ctrl+G</text:span><text:s/>goes to an address. <text:span text:style-name="T1">Ctrl+F</text:span><text:s/>searches. A place in a document can be named three ways:</text:p>
     <table:table table:name="Table8">
@@ -1936,10 +1936,10 @@
      </table:table-row>
      <table:table-row>
       <table:table-cell>
-       <text:p><text:span text:style-name="T2">grind text image</text:span>, <text:span text:style-name="T2">grind text alt</text:span></text:p>
+       <text:p><text:span text:style-name="T2">grind text image</text:span>, <text:span text:style-name="T2">grind text alt</text:span>, <text:span text:style-name="T2">grind text resize-image</text:span>, <text:span text:style-name="T2">grind text move-image</text:span></text:p>
       </table:table-cell>
       <table:table-cell>
-       <text:p>Insert or replace a picture, and give it alternative text</text:p>
+       <text:p>Insert or replace a picture, and give it alternative text, resize it or move it</text:p>
       </table:table-cell>
      </table:table-row>
      <table:table-row>

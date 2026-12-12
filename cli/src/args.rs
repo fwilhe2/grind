@@ -815,6 +815,34 @@ pub(crate) enum TextCommand {
         description: Option<String>,
     },
 
+    /// Give a picture a new size
+    ///
+    /// The address is the picture's own position, e.g. p4+0. Both lengths are given, e.g.
+    /// `--width 8cm --height 6cm`; nothing else about the picture changes.
+    ResizeImage {
+        file: PathBuf,
+        /// The picture's position, e.g. p4+0
+        at: String,
+        /// Its new width, e.g. 8cm
+        #[arg(long)]
+        width: String,
+        /// Its new height, e.g. 6cm
+        #[arg(long)]
+        height: String,
+    },
+
+    /// Move a picture to another place in the text
+    ///
+    /// The picture at FROM goes to the caret TO, both addresses such as p4+0 and p9+12. A
+    /// paragraph that held only the picture goes with it.
+    MoveImage {
+        file: PathBuf,
+        /// The picture's position, e.g. p4+0
+        from: String,
+        /// Where it goes, e.g. p9+12
+        to: String,
+    },
+
     /// Export the document as a PDF, ready to print
     ///
     /// A PDF/A-2b file, the archival form every viewer opens. Laid out on the page the document

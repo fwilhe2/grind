@@ -408,6 +408,27 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             finish_text(&app, cli, file, true)
         }
 
+        TextCommand::ResizeImage {
+            file,
+            at: address,
+            width,
+            height,
+        } => {
+            let app = open_text(file)?;
+            let caret = caret_at(&app, address)?;
+            app.resize_image(caret, width.clone(), height.clone())
+                .map_err(|e| e.to_string())?;
+            finish_text(&app, cli, file, true)
+        }
+
+        TextCommand::MoveImage { file, from, to } => {
+            let app = open_text(file)?;
+            let from = caret_at(&app, from)?;
+            let to = caret_at(&app, to)?;
+            app.move_image(from, to).map_err(|e| e.to_string())?;
+            finish_text(&app, cli, file, true)
+        }
+
         TextCommand::ImportMd {
             file,
             source,
