@@ -180,6 +180,18 @@ pub fn dropped(name: &str, bytes: &[u8], onto: Option<DocumentKind>) -> Dropped 
     }
 }
 
+/// What a window says when it refuses a dropped file ([`Dropped::Refuse`]).
+#[must_use]
+pub fn refusal(name: &str, onto: Option<DocumentKind>) -> String {
+    let name = file_name(name);
+    match onto {
+        Some(DocumentKind::Text) => {
+            format!("{name} is neither a document grind opens nor a picture to put in this one.")
+        }
+        _ => format!("{name} is not a document grind opens."),
+    }
+}
+
 /// [`import`] for a file on disk: named after its path, a Markdown file's pictures found beside
 /// it.
 #[must_use]
@@ -212,6 +224,11 @@ mod tests {
             assert_eq!(dropped("data.csv", b"a,b\n1,2\n", onto), Dropped::Open);
             assert_eq!(dropped("notes.txt", b"plain", onto), Dropped::Refuse);
         }
+        assert_eq!(
+            refusal("/home/someone/notes.txt", None),
+            "notes.txt is not a document grind opens."
+        );
+        assert!(refusal("notes.txt", text).contains("picture"));
     }
 
     fn flat_text() -> Vec<u8> {
