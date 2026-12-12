@@ -4563,7 +4563,10 @@ fn do_command(hwnd: HWND, command: Command) {
     match command {
         Command::NewSheet => new_document(hwnd, DocumentKind::Spreadsheet),
         Command::NewText => new_document(hwnd, DocumentKind::Text),
-        Command::NewFromCosts | Command::NewFromNotes => {
+        Command::NewFromBudget
+        | Command::NewFromExpenses
+        | Command::NewFromLetter
+        | Command::NewFromMeeting => {
             start_from(hwnd, command.starter().unwrap_or_default());
         }
         Command::Welcome => welcome_screen(hwnd),
@@ -8064,7 +8067,10 @@ fn welcome_command(hwnd: HWND, command: Command) {
     match command {
         Command::NewSheet => new_document(hwnd, DocumentKind::Spreadsheet),
         Command::NewText => new_document(hwnd, DocumentKind::Text),
-        Command::NewFromCosts | Command::NewFromNotes => {
+        Command::NewFromBudget
+        | Command::NewFromExpenses
+        | Command::NewFromLetter
+        | Command::NewFromMeeting => {
             start_from(hwnd, command.starter().unwrap_or_default());
         }
         Command::Open => open_document(hwnd),
@@ -9168,7 +9174,10 @@ fn text_command(hwnd: HWND, command: Command) {
     match command {
         Command::NewSheet => new_document(hwnd, DocumentKind::Spreadsheet),
         Command::NewText => new_document(hwnd, DocumentKind::Text),
-        Command::NewFromCosts | Command::NewFromNotes => {
+        Command::NewFromBudget
+        | Command::NewFromExpenses
+        | Command::NewFromLetter
+        | Command::NewFromMeeting => {
             start_from(hwnd, command.starter().unwrap_or_default());
         }
         Command::Welcome => welcome_screen(hwnd),

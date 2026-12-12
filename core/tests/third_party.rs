@@ -94,6 +94,7 @@ const NOT_SHIPPED: &[&str] = &[
 /// its Help menu.
 const OURS_OTHERWISE: &[&str] = &[
     "cli/templates/",
+    "open/starters/",
     "doc/user-guide.fodt",
     "examples/",
     ".vscode/",

@@ -1,0 +1,56 @@
+grind spreadsheet
+
+// What a trip or a shared flat cost, who paid it, and who owes whom. Add a line for each
+// payment; a person's balance is what they paid less their equal share.
+
+sheet Expenses frozen-rows=3 {
+    col 1 width="5cm"
+    col 2 width="2.6cm"
+    col 3 width="2.6cm"
+    col 4 width="0.6cm"
+    col 5 width="2.6cm"
+    col 6 width="2.6cm"
+    col 7 width="2.6cm"
+    col 8 width="2.6cm"
+
+    cell A1 "Shared expenses"
+    at A3 {
+        row What               "Paid by"  Amount
+        row Groceries          Alex       64.2
+        row "Train tickets"    Sam        118
+        row Dinner             Kim        92.5
+        row Museum             Alex       36
+        row Petrol             Sam        55.4
+    }
+    at E3 {
+        row Person  Paid    Share   Balance
+        row Alex    #null   #null   #null
+        row Sam     #null   #null   #null
+        row Kim     #null   #null   #null
+        row Total   #null   #null   #null
+    }
+    cell F4 "=SUMIF([.$B$4:.$B$100];[.E4];[.$C$4:.$C$100])"
+    cell F5 "=SUMIF([.$B$4:.$B$100];[.E5];[.$C$4:.$C$100])"
+    cell F6 "=SUMIF([.$B$4:.$B$100];[.E6];[.$C$4:.$C$100])"
+    cell G4 "=[.$F$7]/COUNTA([.$E$4:.$E$6])"
+    cell G5 "=[.$F$7]/COUNTA([.$E$4:.$E$6])"
+    cell G6 "=[.$F$7]/COUNTA([.$E$4:.$E$6])"
+    cell H4 "=[.F4]-[.G4]"
+    cell H5 "=[.F5]-[.G5]"
+    cell H6 "=[.F6]-[.G6]"
+    cell F7 "=SUM([.C4:.C100])"
+    cell G7 "=SUM([.G4:.G6])"
+    cell H7 "=SUM([.H4:.H6])"
+    cell E9 "A positive balance is owed to that person, a negative one is what they owe."
+
+    style A1 bold=#true size="14pt"
+    style A3:B3 bold=#true background="#dde8f3"
+    style E3 bold=#true background="#dde8f3"
+    style C3 bold=#true background="#dde8f3" align=end
+    style F3:H3 bold=#true background="#dde8f3" align=end
+    style E7:H7 bold=#true
+    style E9 italic=#true
+    format C4:C100 number decimals=2 grouping=#true
+    format F4:H7 number decimals=2 grouping=#true
+    rule H4:H6 when="[.H4]<0" color="#c00000"
+}

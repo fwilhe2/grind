@@ -1,0 +1,20 @@
+grind text
+
+// A letter: who it is from, who it is to, what it is about, and one point made plainly.
+
+p "Your Name\nStreet and number\nPostcode and town\nyour.address@example.org"
+p ""
+p "Their Name\nCompany\nStreet and number\nPostcode and town"
+p ""
+p "Town, date"
+p ""
+p "**What this letter is about**"
+p ""
+p "Dear Ms or Mr Name,"
+p "Start with why you are writing, in one or two sentences, so the reader knows from the first lines what you want from them."
+p "Then give what they need to act on it: the facts, the dates, a reference number. Keep to one matter; a second one is easier to answer in a letter of its own."
+p "Close with what happens next, and by when."
+p "Kind regards,"
+p ""
+p ""
+p "Your Name"

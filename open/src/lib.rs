@@ -206,11 +206,10 @@ pub const USER_GUIDE: &[u8] = include_bytes!("../../doc/user-guide.fodt");
 /// The name the guide is opened under, and what a window calls it.
 pub const USER_GUIDE_NAME: &str = "User Guide.fodt";
 
-/// A document to start from rather than a blank one: one of `grind init`'s hand-written starters,
-/// which a welcome screen offers as a card.
+/// A document to start from rather than a blank one, which a welcome screen offers as a card.
 pub struct Starter {
     pub title: &'static str,
-    /// One line on what is in it.
+    /// One short line on what is in it: a card two to a row has room for about 26 characters.
     pub detail: &'static str,
     pub kind: DocumentKind,
     /// What a new document from it is called until it is saved.
@@ -218,21 +217,35 @@ pub struct Starter {
     source: &'static str,
 }
 
-/// Every starter, in the order a welcome screen shows them.
-pub const STARTERS: [Starter; 2] = [
+/// Every starter, in the order a welcome screen shows them: the spreadsheets, then the text.
+pub const STARTERS: [Starter; 4] = [
     Starter {
-        title: "Monthly costs",
-        detail: "Costs by the month and the year, with a total",
+        title: "Monthly Budget",
+        detail: "Planned against spent",
         kind: DocumentKind::Spreadsheet,
-        name: "Costs.fods",
-        source: include_str!("../../cli/templates/sheet/book.grind"),
+        name: "Budget.fods",
+        source: include_str!("../starters/budget.grind"),
     },
     Starter {
-        title: "Notes",
-        detail: "Headings, a nested list and a table",
+        title: "Shared Expenses",
+        detail: "Who paid and who owes",
+        kind: DocumentKind::Spreadsheet,
+        name: "Shared expenses.fods",
+        source: include_str!("../starters/shared-expenses.grind"),
+    },
+    Starter {
+        title: "Letter",
+        detail: "Addresses and a sign-off",
         kind: DocumentKind::Text,
-        name: "Notes.fodt",
-        source: include_str!("../../cli/templates/text/notes.grind"),
+        name: "Letter.fodt",
+        source: include_str!("../starters/letter.grind"),
+    },
+    Starter {
+        title: "Meeting Notes",
+        detail: "Agenda, decisions, actions",
+        kind: DocumentKind::Text,
+        name: "Meeting notes.fodt",
+        source: include_str!("../starters/meeting-notes.grind"),
     },
 ];
 
@@ -273,10 +286,23 @@ mod tests {
             );
             assert!(bytes.starts_with(b"<?xml"), "{} is flat", starter.title);
         }
-        let costs = text(STARTERS[0].name, &STARTERS[0].document().unwrap())
-            .unwrap()
-            .unwrap();
-        assert!(costs.contains("Total\t$1680.49\t$20165.88"), "{costs}");
+        let answer = |at: usize, line: &str| {
+            let read = text(STARTERS[at].name, &STARTERS[at].document().unwrap())
+                .unwrap()
+                .unwrap();
+            assert!(read.contains(line), "{line} in\n{read}");
+        };
+        answer(0, "Left over\t535.00\t548.00\t13.00");
+        answer(1, "Sam\t173.40\t122.03\t51.37");
+        answer(1, "Total\t366.10\t366.10\t0.00");
+    }
+
+    /// A starter's card is two to a row on every welcome screen.
+    #[test]
+    fn every_starters_detail_fits_its_card() {
+        for starter in &STARTERS {
+            assert!(starter.detail.chars().count() <= 26, "{}", starter.detail);
+        }
     }
 
     #[test]

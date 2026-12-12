@@ -1954,7 +1954,7 @@ impl Shell {
                 .dataset()
                 .set("command", &format!("doc.starter:{n}"))?;
             for (class, text) in [
-                ("welcome-card-title", starter.title),
+                ("welcome-card-title", sentence_case(starter.title).as_str()),
                 ("welcome-card-detail", starter.detail),
             ] {
                 let span = self.dom.document.create_element("span")?;
@@ -2495,6 +2495,15 @@ fn local(key: &str) -> Option<String> {
 
 /// The palette's rows for `grind_open::STARTERS`: on the welcome pane all of them, elsewhere
 /// those the query finds.
+/// A title as this page spells its own: only the first word capitalised, `Monthly Budget` as
+/// `Monthly budget`.
+fn sentence_case(title: &str) -> String {
+    match title.split_once(' ') {
+        Some((first, rest)) => format!("{first} {}", rest.to_lowercase()),
+        None => title.to_owned(),
+    }
+}
+
 fn starter_entries(query: &str, welcome: bool) -> Vec<Entry> {
     let query = query.trim().to_lowercase();
     if query.is_empty() && !welcome {
@@ -2503,7 +2512,7 @@ fn starter_entries(query: &str, welcome: bool) -> Vec<Entry> {
     grind_open::STARTERS
         .iter()
         .enumerate()
-        .map(|(n, starter)| (n, format!("New from {}", starter.title)))
+        .map(|(n, starter)| (n, format!("New from {}", starter.title.to_lowercase())))
         .filter(|(_, title)| title.to_lowercase().contains(&query))
         .map(|(n, title)| Entry::target(format!("doc.starter:{n}"), title, "Start"))
         .collect()
@@ -3166,6 +3175,20 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_starters_title_is_spelt_as_this_page_spells_its_own() {
+        assert_eq!(sentence_case("Monthly Budget"), "Monthly budget");
+        assert_eq!(sentence_case("Letter"), "Letter");
+        let rows: Vec<String> = starter_entries("", true)
+            .into_iter()
+            .map(|entry| entry.title)
+            .collect();
+        assert!(
+            rows.contains(&"New from meeting notes".to_owned()),
+            "{rows:?}"
+        );
+    }
 
     #[test]
     fn the_page_can_be_told_which_document_to_open() {

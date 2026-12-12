@@ -1,0 +1,49 @@
+grind text
+
+// Notes from a meeting, written so somebody who was not there knows what was decided and who
+// does what next.
+
+h 1 "Meeting: subject"
+table "Details" {
+    row {
+        cell { p "**Date**" }
+        cell { p "" }
+    }
+    row {
+        cell { p "**Present**" }
+        cell { p "" }
+    }
+    row {
+        cell { p "**Notes by**" }
+        cell { p "" }
+    }
+}
+
+h 2 "Agenda"
+list {
+    li "First topic"
+    li "Second topic"
+    li "Anything else"
+}
+
+h 2 "Notes"
+p "What was said that matters later, topic by topic."
+
+h 2 "Decisions"
+list {
+    li "What was decided, in a sentence that stands on its own."
+}
+
+h 2 "Next steps"
+table "Next steps" {
+    row {
+        cell { p "**What**" }
+        cell { p "**Who**" }
+        cell { p "**By when**" }
+    }
+    row {
+        cell { p "" }
+        cell { p "" }
+        cell { p "" }
+    }
+}

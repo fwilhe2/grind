@@ -32,8 +32,10 @@ pub enum Command {
     NewSheet,
     NewText,
     /// A new document from one of `grind_open::STARTERS`, in [`Command::STARTERS`]' order.
-    NewFromCosts,
-    NewFromNotes,
+    NewFromBudget,
+    NewFromExpenses,
+    NewFromLetter,
+    NewFromMeeting,
     /// Back to the welcome screen ([`crate::welcome`]). Reachable rather than only initial — a
     /// welcome screen you can never return to is a splash screen — and asking the close question
     /// first, like every verb that replaces what the window shows.
@@ -434,8 +436,10 @@ impl Command {
     pub const ALL: &'static [Command] = &[
         Command::NewSheet,
         Command::NewText,
-        Command::NewFromCosts,
-        Command::NewFromNotes,
+        Command::NewFromBudget,
+        Command::NewFromExpenses,
+        Command::NewFromLetter,
+        Command::NewFromMeeting,
         Command::Welcome,
         Command::Open,
         Command::Save,
@@ -619,7 +623,12 @@ impl Command {
     }
 
     /// The starter verbs, in `grind_open::STARTERS`' order.
-    pub const STARTERS: [Command; 2] = [Command::NewFromCosts, Command::NewFromNotes];
+    pub const STARTERS: [Command; 4] = [
+        Command::NewFromBudget,
+        Command::NewFromExpenses,
+        Command::NewFromLetter,
+        Command::NewFromMeeting,
+    ];
 
     /// Which of `grind_open::STARTERS` this verb starts from, by index — `None` for every other.
     pub fn starter(self) -> Option<usize> {
@@ -736,12 +745,20 @@ pub const MENUS: &[Menu] = &[
                 label: "New &from Starter",
                 items: &[
                     Item::Verb {
-                        command: Command::NewFromCosts,
-                        label: "Monthly &Costs",
+                        command: Command::NewFromBudget,
+                        label: "Monthly &Budget",
                     },
                     Item::Verb {
-                        command: Command::NewFromNotes,
-                        label: "&Notes",
+                        command: Command::NewFromExpenses,
+                        label: "&Shared Expenses",
+                    },
+                    Item::Verb {
+                        command: Command::NewFromLetter,
+                        label: "&Letter",
+                    },
+                    Item::Verb {
+                        command: Command::NewFromMeeting,
+                        label: "&Meeting Notes",
                     },
                 ],
             },
@@ -1676,8 +1693,10 @@ fn on_welcome(command: Command) -> bool {
         command,
         Command::NewSheet
             | Command::NewText
-            | Command::NewFromCosts
-            | Command::NewFromNotes
+            | Command::NewFromBudget
+            | Command::NewFromExpenses
+            | Command::NewFromLetter
+            | Command::NewFromMeeting
             | Command::Open
             | Command::Exit
             | Command::UserGuide
@@ -1868,8 +1887,10 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         // change what they do.
         Command::NewSheet
         | Command::NewText
-        | Command::NewFromCosts
-        | Command::NewFromNotes
+        | Command::NewFromBudget
+        | Command::NewFromExpenses
+        | Command::NewFromLetter
+        | Command::NewFromMeeting
         | Command::Welcome
         | Command::Open
         | Command::Save
@@ -2723,7 +2744,7 @@ mod tests {
                 "{label}"
             );
         }
-        assert_eq!(Command::NewFromNotes.starter(), Some(1));
+        assert_eq!(Command::NewFromMeeting.starter(), Some(3));
         assert_eq!(Command::NewSheet.starter(), None);
     }
 
