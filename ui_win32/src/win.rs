@@ -4563,6 +4563,9 @@ fn do_command(hwnd: HWND, command: Command) {
     match command {
         Command::NewSheet => new_document(hwnd, DocumentKind::Spreadsheet),
         Command::NewText => new_document(hwnd, DocumentKind::Text),
+        Command::NewFromCosts | Command::NewFromNotes => {
+            start_from(hwnd, command.starter().unwrap_or_default());
+        }
         Command::Welcome => welcome_screen(hwnd),
         Command::Open => open_document(hwnd),
         Command::Save => {
@@ -8006,6 +8009,42 @@ fn new_document(hwnd: HWND, kind: DocumentKind) {
     }
 }
 
+/// A new document from one of `grind_open::STARTERS`, unsaved and named after it.
+fn start_from(hwnd: HWND, at: usize) {
+    let Some(starter) = grind_open::STARTERS.get(at) else {
+        return;
+    };
+    if !offer_to_save(hwnd) {
+        return;
+    }
+    let theme = with_pane(hwnd, |pane| pane.theme()).unwrap_or_else(theme::current);
+    match opened_starter(starter, theme) {
+        Ok(pane) => adopt(hwnd, pane),
+        Err(error) => dialog::error(hwnd, &error),
+    }
+}
+
+/// A starter's pane: its document read, no path for Save to write over, called by its name.
+fn opened_starter(starter: &grind_open::Starter, theme: Theme) -> Result<Pane, String> {
+    let bytes = starter.document()?;
+    let name = Some(PathBuf::from(starter.name));
+    if starter.kind == DocumentKind::Spreadsheet {
+        let app = grind_sheet::App::new();
+        app.open_bytes(starter.name, &bytes)
+            .map_err(|error| error.to_string())?;
+        let mut sheet = opened_sheet_on(app, None, theme);
+        sheet.imported = name;
+        Ok(Pane::Sheet(Box::new(sheet)))
+    } else {
+        let app = grind_text::App::new();
+        app.open_bytes(starter.name, &bytes)
+            .map_err(|error| error.to_string())?;
+        let mut text = text_pane(app, None, theme);
+        text.imported = name;
+        Ok(Pane::Text(Box::new(text)))
+    }
+}
+
 /// Back to the welcome screen, closing what the window showed: ask about unsaved work, then adopt
 /// a new pane — the operation above with `None` for the kind.
 fn welcome_screen(hwnd: HWND) {
@@ -8025,6 +8064,9 @@ fn welcome_command(hwnd: HWND, command: Command) {
     match command {
         Command::NewSheet => new_document(hwnd, DocumentKind::Spreadsheet),
         Command::NewText => new_document(hwnd, DocumentKind::Text),
+        Command::NewFromCosts | Command::NewFromNotes => {
+            start_from(hwnd, command.starter().unwrap_or_default());
+        }
         Command::Open => open_document(hwnd),
         Command::Exit => {
             // SAFETY: nothing is borrowed, and posting only queues the message.
@@ -9126,6 +9168,9 @@ fn text_command(hwnd: HWND, command: Command) {
     match command {
         Command::NewSheet => new_document(hwnd, DocumentKind::Spreadsheet),
         Command::NewText => new_document(hwnd, DocumentKind::Text),
+        Command::NewFromCosts | Command::NewFromNotes => {
+            start_from(hwnd, command.starter().unwrap_or_default());
+        }
         Command::Welcome => welcome_screen(hwnd),
         Command::Open => open_document(hwnd),
         Command::Save => {

@@ -31,6 +31,9 @@ pub enum Command {
     /// [`Command::NewText`], the welcome screen's two choices from the File menu.
     NewSheet,
     NewText,
+    /// A new document from one of `grind_open::STARTERS`, in [`Command::STARTERS`]' order.
+    NewFromCosts,
+    NewFromNotes,
     /// Back to the welcome screen ([`crate::welcome`]). Reachable rather than only initial — a
     /// welcome screen you can never return to is a splash screen — and asking the close question
     /// first, like every verb that replaces what the window shows.
@@ -431,6 +434,8 @@ impl Command {
     pub const ALL: &'static [Command] = &[
         Command::NewSheet,
         Command::NewText,
+        Command::NewFromCosts,
+        Command::NewFromNotes,
         Command::Welcome,
         Command::Open,
         Command::Save,
@@ -613,6 +618,14 @@ impl Command {
         FIRST_ID + at as u16
     }
 
+    /// The starter verbs, in `grind_open::STARTERS`' order.
+    pub const STARTERS: [Command; 2] = [Command::NewFromCosts, Command::NewFromNotes];
+
+    /// Which of `grind_open::STARTERS` this verb starts from, by index — `None` for every other.
+    pub fn starter(self) -> Option<usize> {
+        Self::STARTERS.iter().position(|c| *c == self)
+    }
+
     /// The three currency verbs, in `numfmt::CURRENCIES`' order.
     pub const CURRENCIES: [Command; 3] = [
         Command::CurrencyEuro,
@@ -718,6 +731,19 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::NewText,
                 label: "New &Text Document\tCtrl+Shift+N",
+            },
+            Item::Sub {
+                label: "New &from Starter",
+                items: &[
+                    Item::Verb {
+                        command: Command::NewFromCosts,
+                        label: "Monthly &Costs",
+                    },
+                    Item::Verb {
+                        command: Command::NewFromNotes,
+                        label: "&Notes",
+                    },
+                ],
             },
             Item::Verb {
                 command: Command::Open,
@@ -1650,6 +1676,8 @@ fn on_welcome(command: Command) -> bool {
         command,
         Command::NewSheet
             | Command::NewText
+            | Command::NewFromCosts
+            | Command::NewFromNotes
             | Command::Open
             | Command::Exit
             | Command::UserGuide
@@ -1840,6 +1868,8 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         // change what they do.
         Command::NewSheet
         | Command::NewText
+        | Command::NewFromCosts
+        | Command::NewFromNotes
         | Command::Welcome
         | Command::Open
         | Command::Save
@@ -2680,6 +2710,21 @@ mod tests {
         );
         assert_ne!(items.first(), Some(&Item::Separator));
         assert_ne!(items.last(), Some(&Item::Separator));
+    }
+
+    /// The starter items are `grind_open::STARTERS`, one each, under their own titles.
+    #[test]
+    fn the_starter_items_are_the_starters() {
+        assert_eq!(Command::STARTERS.len(), grind_open::STARTERS.len());
+        for (command, starter) in Command::STARTERS.iter().zip(&grind_open::STARTERS) {
+            let label = label_for(*command).expect("in a menu");
+            assert!(
+                label.replace('&', "").eq_ignore_ascii_case(starter.title),
+                "{label}"
+            );
+        }
+        assert_eq!(Command::NewFromNotes.starter(), Some(1));
+        assert_eq!(Command::NewSheet.starter(), None);
     }
 
     /// Nothing that reads or writes a document is offered when there is none — a Save on a window

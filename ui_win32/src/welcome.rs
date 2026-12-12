@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! The welcome screen — what a window with **no document** shows: the choice of a new spreadsheet,
-//! a new text document or opening one, rather than guessing which of two applications was wanted.
+//! a new text document, one from a starter or opening one, rather than guessing which of two
+//! applications was wanted.
 //!
 //! **A third pane, not a dialog**: a modal over an empty grid is a window that has already
 //! decided, and cancelling it leaves the guess behind. A pane is `win.rs`'s shape — one window,
@@ -21,18 +22,28 @@ use crate::sheet::geom::{Rect, scale};
 pub enum Choice {
     NewSheet,
     NewText,
+    /// One of `grind_open::STARTERS`, by index.
+    Starter(usize),
     Open,
 }
 
 impl Choice {
-    /// In the order they are offered: make something, then make something else, then open. The
-    /// keyboard starts on the first, so this order is also the default answer.
-    pub const ALL: &'static [Choice] = &[Choice::NewSheet, Choice::NewText, Choice::Open];
+    /// In the order they are offered: make something, then make something else, then start from
+    /// something, then open. The keyboard starts on the first, so this order is also the default
+    /// answer.
+    pub const ALL: &'static [Choice] = &[
+        Choice::NewSheet,
+        Choice::NewText,
+        Choice::Starter(0),
+        Choice::Starter(1),
+        Choice::Open,
+    ];
 
     pub fn command(self) -> Command {
         match self {
             Choice::NewSheet => Command::NewSheet,
             Choice::NewText => Command::NewText,
+            Choice::Starter(at) => Command::STARTERS[at],
             Choice::Open => Command::Open,
         }
     }
@@ -43,6 +54,7 @@ impl Choice {
         match self {
             Choice::NewSheet => "New Spreadsheet",
             Choice::NewText => "New Text Document",
+            Choice::Starter(at) => grind_open::STARTERS[at].title,
             Choice::Open => "Open a Document…",
         }
     }
@@ -54,6 +66,7 @@ impl Choice {
         match self {
             Choice::NewSheet => "An empty sheet of cells — .fods",
             Choice::NewText => "An empty page to write on — .fodt",
+            Choice::Starter(at) => grind_open::STARTERS[at].detail,
             Choice::Open => "A spreadsheet, a text document or a .grind projection",
         }
     }
@@ -64,6 +77,7 @@ impl Choice {
         match self {
             Choice::NewSheet => "Ctrl+N",
             Choice::NewText => "Ctrl+Shift+N",
+            Choice::Starter(_) => "",
             Choice::Open => "Ctrl+O",
         }
     }
@@ -187,7 +201,7 @@ impl Page {
     }
 }
 
-/// The card the keyboard moves to from `current`, wrapping at both ends: three cards, all on
+/// The card the keyboard moves to from `current`, wrapping at both ends: five cards, all on
 /// screen, so Down from the last meaning the first is shorter than an edge.
 pub fn step(current: usize, delta: i32) -> usize {
     let count = Choice::ALL.len() as i32;
@@ -215,7 +229,13 @@ mod tests {
         let commands: Vec<Command> = Choice::ALL.iter().map(|c| c.command()).collect();
         assert_eq!(
             commands,
-            vec![Command::NewSheet, Command::NewText, Command::Open]
+            vec![
+                Command::NewSheet,
+                Command::NewText,
+                Command::NewFromCosts,
+                Command::NewFromNotes,
+                Command::Open
+            ]
         );
         for choice in Choice::ALL {
             assert!(!choice.title().is_empty(), "{choice:?} has no title");
@@ -231,7 +251,7 @@ mod tests {
     fn a_cards_keys_are_the_menus_own() {
         for choice in Choice::ALL {
             let label = crate::menu::label_for(choice.command()).expect("a menu item");
-            let (_, keys) = label.split_once('\t').expect("an accelerator");
+            let keys = label.split_once('\t').map_or("", |(_, keys)| keys);
             assert_eq!(keys, choice.keys(), "{choice:?}");
         }
     }
@@ -313,9 +333,10 @@ mod tests {
 
     #[test]
     fn the_keyboard_wraps_at_both_ends() {
+        let last = Choice::ALL.len() - 1;
         assert_eq!(step(0, 1), 1);
-        assert_eq!(step(2, 1), 0);
-        assert_eq!(step(0, -1), 2);
+        assert_eq!(step(last, 1), 0);
+        assert_eq!(step(0, -1), last);
         assert_eq!(step(1, -1), 0);
     }
 }
