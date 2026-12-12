@@ -319,7 +319,10 @@ The same file, converted by the oracle to text: `1 Should be 1`, `1.1 Should be 
 filter writes the list that numbers the headings — the one most of them are numbered by, every
 one of them at the list level of its outline level — as ODF's `text:outline-style`, and the
 oracle's text of *our* ODF reads the same. A heading at a numbered level that Word left
-unnumbered is written `text:is-list-header="true"`.
+unnumbered is written `text:is-list-header="true"`, with its own indents stated: a list header
+takes its level's indents otherwise (`doc/odt-format.md` §5c fact 20), where Word's heading
+has none. The oracle sets a university's unnumbered `Abstract`-style heading 1 at the margin,
+beside numbered headings 1 at a 36 pt level (`MEASURED` 2026-12-12, 26.8.3.1).
 
 ### 4.6 Body level stops the headings' numbering — `MEASURED`
 

@@ -708,6 +708,22 @@ impl Writer<'_, '_> {
         if let Some(number) = para.page_number {
             direct.para.set("style:page-number", number.to_string());
         }
+        // A heading the outline numbering would number and Word did not stays unnumbered; one
+        // inside a list is the list's to number. Such a list header takes its outline level's
+        // indents where it states none of its own (`doc/odt-format.md` §5c fact 20), and Word
+        // gave it none.
+        let header = self
+            .outline(para)
+            .is_some_and(|level| self.unnumbered_at_numbered_level(para, level))
+            && self.list_item(para).is_none();
+        if header {
+            for key in ["fo:margin-left", "fo:text-indent"] {
+                if direct.para.get(key).is_none() {
+                    let word = under.para.get(key).unwrap_or("0pt").to_owned();
+                    direct.para.set(key, word);
+                }
+            }
+        }
         direct.tabs = self.tab_stops(style_id.as_deref(), style_id.as_deref(), &direct);
         let style = if direct.is_empty() && para.master_page.is_none() {
             named
@@ -728,10 +744,7 @@ impl Writer<'_, '_> {
         }
         if let Some(level) = level {
             let _ = write!(out, " text:outline-level=\"{level}\"");
-            // A heading the outline numbering would number and Word did not stays unnumbered;
-            // one inside a list is the list's to number.
-            if self.unnumbered_at_numbered_level(para, level - 1) && self.list_item(para).is_none()
-            {
+            if header {
                 out.push_str(" text:is-list-header=\"true\"");
             }
         }

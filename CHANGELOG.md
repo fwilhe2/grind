@@ -51,6 +51,8 @@ lands, and the release workflow publishes the section as it stands.
   chapter number in large grey figures, say — and its line grows to fit it.
 - A Word document's sections number their pages as Word does — Roman numerals in the front
   matter, say — rather than always in Arabic.
+- An unnumbered heading in a Word document with numbered headings starts at the margin, not
+  indented as far as the numbered ones.
 
 ## 0.6.2 — 2026-12-11
 

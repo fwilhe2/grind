@@ -1023,6 +1023,46 @@ fn a_decimal_zero_list_prints_its_zero() {
     assert_eq!(labels, ["09.", "10."], "{:#?}", page.text);
 }
 
+/// A heading Word does not number, at an outline level its numbered headings use, starts at
+/// the margin as in Word, not at the numbered level's indent.
+#[test]
+fn an_unnumbered_heading_keeps_to_the_margin() {
+    let numbering = r#"<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>"#;
+    let styles = styles(
+        r#"<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>"#,
+    );
+    let heading = |numbered: bool, text: &str| {
+        let number = if numbered {
+            r#"<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>"#
+        } else {
+            ""
+        };
+        format!(
+            r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/>{number}</w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"#
+        )
+    };
+    let page = print(
+        &[
+            heading(false, "Abstract"),
+            heading(true, "Introduction"),
+            heading(true, "Method"),
+        ]
+        .concat(),
+        &Parts {
+            styles: &styles,
+            numbering,
+            ..Parts::default()
+        },
+    );
+    let margin = 72.0;
+    assert!(
+        (page.find("Abstract").x - margin).abs() < 0.1,
+        "{:#?}",
+        page.text
+    );
+    assert!((page.find("1.").x - (margin + 18.0)).abs() < 0.1);
+}
+
 /// A condition's vertical alignment is its rows', whatever part it picks out: the first
 /// column's `bottom` sets every cell of a row with a taller cell at its foot.
 #[test]
