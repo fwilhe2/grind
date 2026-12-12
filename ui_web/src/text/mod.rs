@@ -1536,8 +1536,14 @@ impl Ui {
     /// Text in, at the caret — replacing the selection if there is one. A newline splits a
     /// block, which is what pasting two paragraphs has to mean in a model that has no
     /// character for one.
-    pub fn paste_text(&self, text: &str) {
-        self.edit(|editor, app| editor.paste(app, text));
+    /// The clipboard at the caret: its HTML table as a table, otherwise its text.
+    pub fn paste_text(&self, text: &str, html: Option<&str>) {
+        self.edit(|editor, app| editor.paste_rich(app, text, html));
+    }
+
+    /// The selection as an HTML table, when it spans a table's cells.
+    pub fn clipboard_html(&self) -> Option<String> {
+        self.editor.borrow().selected_html(&self.app)
     }
 
     fn block_at(&self, index: usize) -> Option<BlockView> {

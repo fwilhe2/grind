@@ -1137,10 +1137,20 @@ impl Shell {
         }
     }
 
-    fn paste_text(&self, text: &str) {
+    /// The table beside [`Self::clipboard_text`], as HTML, when the selection is one.
+    fn clipboard_html(&self) -> Option<String> {
         match self.mode.get() {
-            Mode::Sheet => self.sheet.paste_text(text),
-            Mode::Text => self.text.paste_text(text),
+            Mode::Sheet => Some(self.sheet.clipboard_html()),
+            Mode::Text => self.text.clipboard_html(),
+            Mode::Welcome => None,
+        }
+    }
+
+    /// The clipboard's text and its HTML, whose table pastes as cells or as a table.
+    fn paste_text(&self, text: &str, html: Option<&str>) {
+        match self.mode.get() {
+            Mode::Sheet => self.sheet.paste_text(text, html),
+            Mode::Text => self.text.paste_text(text, html),
             Mode::Welcome => {}
         }
     }
@@ -1202,7 +1212,7 @@ impl Shell {
                         Some(how) if shell.mode.get() == Mode::Sheet => {
                             shell.sheet.paste_special(&text, how);
                         }
-                        _ => shell.paste_text(&text),
+                        _ => shell.paste_text(&text, None),
                     }
                 }
                 Err(_) => shell.set_message("Press Ctrl+V to paste".to_owned()),
@@ -2820,6 +2830,9 @@ fn wire_clipboard(shell: &Rc<Shell>, document: &Document) -> Result<(), JsValue>
         };
         event.prevent_default();
         let _ = data.set_data("text/plain", &text);
+        if let Some(html) = copy.clipboard_html() {
+            let _ = data.set_data("text/html", &html);
+        }
     })?;
 
     let cut = shell.clone();
@@ -2832,6 +2845,9 @@ fn wire_clipboard(shell: &Rc<Shell>, document: &Document) -> Result<(), JsValue>
         };
         event.prevent_default();
         let _ = data.set_data("text/plain", &text);
+        if let Some(html) = cut.clipboard_html() {
+            let _ = data.set_data("text/html", &html);
+        }
         cut.delete_selection();
     })?;
 
@@ -2843,14 +2859,13 @@ fn wire_clipboard(shell: &Rc<Shell>, document: &Document) -> Result<(), JsValue>
         let Some(data) = event.clipboard_data() else {
             return;
         };
-        let Ok(text) = data.get_data("text/plain") else {
-            return;
-        };
-        if text.is_empty() {
+        let text = data.get_data("text/plain").unwrap_or_default();
+        let html = data.get_data("text/html").ok().filter(|html| !html.is_empty());
+        if text.is_empty() && html.is_none() {
             return;
         }
         event.prevent_default();
-        paste.paste_text(&text);
+        paste.paste_text(&text, html.as_deref());
     })
 }
 

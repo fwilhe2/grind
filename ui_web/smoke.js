@@ -179,14 +179,18 @@ const press_button = async (id) => {
 // A clipboard event, with the data object the shell reads. jsdom has no
 // ClipboardEvent, so this is an ordinary Event carrying the one property the
 // handler asks for — which is all wasm-bindgen's cast looks at.
-const clipboardEvent = (kind, text) => {
+const clipboardEvent = (kind, text, html) => {
+  const types = { "text/plain": text ?? "", "text/html": html ?? "" };
   const data = {
-    store: text ?? "",
-    getData() {
-      return this.store;
+    types,
+    get store() {
+      return types["text/plain"];
     },
-    setData(_type, value) {
-      this.store = value;
+    getData(type) {
+      return types[type] ?? "";
+    },
+    setData(type, value) {
+      types[type] = value;
     },
   };
   const event = new dom.window.Event(kind, { bubbles: true, cancelable: true });
@@ -730,6 +734,7 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   // The browser's own events, which is the path Ctrl+C actually takes.
   const copied = clipboardEvent("copy");
   check("copying writes the cell's own input text", copied.store, "7");
+  check("and an HTML table of it beside", copied.types["text/html"].includes("<td>7</td>"), true);
   press("ArrowDown");
   await frame();
   clipboardEvent("paste", "11\t12\n13\t14");
@@ -741,6 +746,11 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   press("ArrowDown");
   await frame();
   check("and down", shown(), "14");
+  press("ArrowDown");
+  await frame();
+  clipboardEvent("paste", "", "<table><tr><td>From <b>a page</b></td></tr></table>");
+  await frame();
+  check("an HTML table pastes as cells", shown(), "From a page");
 
   // F4 cycles the `$` markers of the reference at the caret (`assist::cycle_absolute`).
   type("=A1+B2");
@@ -1123,6 +1133,7 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("Shift+arrow selects", document.querySelectorAll("#flow .sel").length > 0, true);
   const selected = clipboardEvent("copy");
   check("and the selection is what gets copied", selected.store, "Plain");
+  check("as text alone, inside one paragraph", selected.types["text/html"], "");
 
   pressInDoc("u", { ctrlKey: true });
   await frame();
@@ -1358,6 +1369,9 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   typeInDoc("hi");
   await frame();
   check("and typing into it reaches the core", blocks(), ["hi"]);
+  clipboardEvent("paste", "Region\tUnits", "<table><tr><th>Region</th><th>Units</th></tr></table>");
+  await frame();
+  check("an HTML table pastes into text as a table", blocks(), ["hi", "Region", "Units"]);
 
   // --- spelling (doc/spelling.md) --------------------------------------------------------
   //

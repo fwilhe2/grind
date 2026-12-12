@@ -1897,6 +1897,12 @@ impl Ui {
         Some(text)
     }
 
+    /// The selection as an HTML table of what it shows, beside [`Self::clipboard_text`].
+    pub fn clipboard_html(&self) -> String {
+        let (start, end) = self.rect();
+        grind_sheet::clip::rect_html(&self.app, self.sheet.get(), start, end)
+    }
+
     /// The selection as it is *shown* — a formula's formatted result rather than its source
     /// (`App::value_text`), for pasting into something that is not a spreadsheet.
     pub fn value_text(&self) -> String {
@@ -2007,10 +2013,10 @@ impl Ui {
 
     /// Tab-separated text, entered as a rectangle from the active cell — one undo step,
     /// because `App::enter_range` is one action.
-    pub fn paste_text(&self, text: &str) {
-        // Display syntax back to ODF's (`grind_sheet::clip`) — without it a formula copied here
-        // pasted back as `#NAME?`.
-        self.paste_rows(&grind_sheet::clip::parse_rows(text));
+    /// The clipboard's text, or its HTML table, as `grind_sheet::clip::pasted` chooses — display
+    /// syntax back to ODF's, without which a formula copied here pasted back as `#NAME?`.
+    pub fn paste_text(&self, text: &str, html: Option<&str>) {
+        self.paste_rows(&grind_sheet::clip::pasted(Some(text), html));
     }
 
     fn paste_rows(&self, rows: &[Vec<String>]) {
