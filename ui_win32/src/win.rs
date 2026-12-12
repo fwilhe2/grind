@@ -62,8 +62,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetCursor, SetTimer, SetWindowPos, SetWindowTextW,
     ShowWindow, SystemParametersInfoW, TPM_LEFTBUTTON, TPM_RETURNCMD, TPM_RIGHTBUTTON,
     TrackPopupMenuEx, TranslateMessage, WHEEL_DELTA, WM_APP, WM_CHAR, WM_CLOSE, WM_COMMAND,
-    WM_CONTEXTMENU, WM_CREATE, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND,
-    WM_HSCROLL, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT,
+    WM_CONTEXTMENU, WM_CREATE, WM_CTLCOLOREDIT, WM_DESTROY, WM_DPICHANGED, WM_DROPFILES,
+    WM_ERASEBKGND, WM_HSCROLL, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT,
     WM_IME_STARTCOMPOSITION, WM_INITMENUPOPUP, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDBLCLK,
     WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MENUSELECT, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCCREATE,
     WM_NCDESTROY, WM_PAINT, WM_SETCURSOR, WM_SETFOCUS, WM_SETFONT, WM_SETTINGCHANGE, WM_SIZE,
@@ -1864,7 +1864,13 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
             });
             build_menu(hwnd);
             make_children(hwnd);
+            // SAFETY: this window, which now takes files dropped from Explorer.
+            unsafe { windows::Win32::UI::Shell::DragAcceptFiles(hwnd, true) };
             refresh(hwnd);
+            LRESULT(0)
+        }
+        WM_DROPFILES => {
+            dropped_files(hwnd, windows::Win32::UI::Shell::HDROP(wparam.0 as *mut _));
             LRESULT(0)
         }
         // The menu bar is this shell's own, drawn in the band above the client area that
@@ -8211,6 +8217,11 @@ fn open_document(hwnd: HWND) {
     let Some(path) = dialog::open_path(hwnd) else {
         return;
     };
+    open_at(hwnd, path);
+}
+
+/// Open the document at `path` in this window, which has already offered to save what it showed.
+fn open_at(hwnd: HWND, path: PathBuf) {
     // The kind is read from the bytes, before parsing (`grind_core::kind`) — so a `.fodt` chosen
     // here replaces the grid with a text pane in the same window.
     let kind = match crate::sniff(&path) {
@@ -8232,6 +8243,53 @@ fn open_document(hwnd: HWND) {
             hwnd,
             &format!("Could not open {}:\n\n{error}", path.display()),
         ),
+    }
+}
+
+/// `WM_DROPFILES`: the first file dropped opens as File ▸ Open would open it, or as a picture goes
+/// into the text document; anything else is refused in words (`grind_open::dropped`).
+fn dropped_files(hwnd: HWND, drop: windows::Win32::UI::Shell::HDROP) {
+    use windows::Win32::UI::Shell::{DragFinish, DragQueryFileW};
+    // SAFETY: `drop` is the handle this message carried: asked for the first name's length, the
+    // name read into a buffer one longer for its NUL, and then released, as the message requires.
+    let (buffer, length) = unsafe {
+        let mut buffer = vec![0u16; DragQueryFileW(drop, 0, None) as usize + 1];
+        let length = DragQueryFileW(drop, 0, Some(&mut buffer));
+        DragFinish(drop);
+        (buffer, length)
+    };
+    let Some(name) = buffer
+        .get(..length as usize)
+        .filter(|name| !name.is_empty())
+    else {
+        return;
+    };
+    drop_path(hwnd, PathBuf::from(String::from_utf16_lossy(name)));
+}
+
+fn drop_path(hwnd: HWND, path: PathBuf) {
+    let bytes = match std::fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            dialog::error(hwnd, &format!("Could not read {}: {error}", path.display()));
+            return;
+        }
+    };
+    let onto = with_pane(hwnd, |pane| match pane {
+        Pane::Sheet(_) => Some(DocumentKind::Spreadsheet),
+        Pane::Text(_) => Some(DocumentKind::Text),
+        Pane::Welcome(_) => None,
+    })
+    .flatten();
+    let name = path.display().to_string();
+    match grind_open::dropped(&name, &bytes, onto) {
+        grind_open::Dropped::Open => {
+            if offer_to_save(hwnd) {
+                open_at(hwnd, path);
+            }
+        }
+        grind_open::Dropped::Insert => insert_picture_from(hwnd, &path),
+        grind_open::Dropped::Refuse => dialog::error(hwnd, &grind_open::refusal(&name, onto)),
     }
 }
 
@@ -9656,14 +9714,19 @@ fn text_insert_picture(hwnd: HWND) {
     let Some(path) = dialog::open_image_path(hwnd) else {
         return;
     };
-    let data = match std::fs::read(&path) {
+    insert_picture_from(hwnd, &path);
+}
+
+/// Put the picture at `path` in below the caret's paragraph and the caret past it.
+fn insert_picture_from(hwnd: HWND, path: &Path) {
+    let data = match std::fs::read(path) {
         Ok(data) => data,
         Err(error) => {
             dialog::error(hwnd, &format!("Could not read {}: {error}", path.display()));
             return;
         }
     };
-    let mime = image::mime_of(&path);
+    let mime = image::mime_of(path);
     let outcome = with_text(hwnd, |text| {
         grind_text::picture::insert_below(&text.app, text.editor.caret.block, &mime, data)
             .map_err(|error| error.to_string())
