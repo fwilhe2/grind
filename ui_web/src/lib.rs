@@ -2860,7 +2860,10 @@ fn wire_clipboard(shell: &Rc<Shell>, document: &Document) -> Result<(), JsValue>
             return;
         };
         let text = data.get_data("text/plain").unwrap_or_default();
-        let html = data.get_data("text/html").ok().filter(|html| !html.is_empty());
+        let html = data
+            .get_data("text/html")
+            .ok()
+            .filter(|html| !html.is_empty());
         if text.is_empty() && html.is_none() {
             return;
         }
