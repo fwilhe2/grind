@@ -84,8 +84,17 @@ impl Store {
         if !ignore.exists() {
             std::fs::write(&ignore, "*\n").map_err(|e| format!("{}: {e}", ignore.display()))?;
         }
-        let git = Git::find(&root);
+        let git = Git::find(&root).ok();
         Ok(Store { root, git })
+    }
+
+    /// Have a history even where `root` is in no git repository, by making it one.
+    pub fn keep_history(&mut self) -> Result<(), String> {
+        if self.git.is_none() {
+            let git = Git::find_or_init(&self.root).map_err(|e| format!("no history: {e}"))?;
+            self.git = Some(git);
+        }
+        Ok(())
     }
 
     pub fn has_history(&self) -> bool {
@@ -114,6 +123,7 @@ impl Store {
         let name = self.name_of(id)?;
         self.check_version(&name, Some(if_match))?;
         check_bytes(&name, bytes)?;
+        self.keep_current(&name);
         grind_core::atomic::write(self.root.join(&name), bytes)?;
         self.commit(&[&name], &format!("Save {name}"));
         self.entry(id, &name)
@@ -162,6 +172,7 @@ impl Store {
         if to.exists() {
             return Err(Refusal::Exists(new));
         }
+        self.keep_current(&old);
         std::fs::rename(self.root.join(&old), &to)?;
         let mut index = self.scan_from(self.load_index())?;
         index.docs.insert(id.to_owned(), new.clone());
@@ -177,6 +188,7 @@ impl Store {
         self.check_version(&name, if_match)?;
         let trash = self.root.join(META).join("trash");
         std::fs::create_dir_all(&trash)?;
+        self.keep_current(&name);
         let file = name.rsplit('/').next().unwrap_or(&name);
         std::fs::rename(self.root.join(&name), trash.join(format!("{id}-{file}")))?;
         let mut index = self.load_index();
@@ -210,6 +222,7 @@ impl Store {
         let name = self.name_of(id)?;
         self.check_version(&name, Some(if_match))?;
         check_bytes(&name, &bytes)?;
+        self.keep_current(&name);
         grind_core::atomic::write(self.root.join(&name), &bytes)?;
         self.commit(&[&name], &format!("Restore {name} to {}", &rev[..7]));
         self.entry(id, &name)
@@ -306,6 +319,12 @@ impl Store {
         } else {
             Err(Refusal::Stale(now))
         }
+    }
+
+    /// Commit what is about to be written over or moved, when another program wrote it and
+    /// nobody committed it: the version a save replaces is always in the history.
+    fn keep_current(&self, name: &str) {
+        self.commit(&[name], &format!("{name} as it was found"));
     }
 
     fn commit(&self, paths: &[&str], message: &str) {

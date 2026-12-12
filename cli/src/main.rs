@@ -404,9 +404,10 @@ fn main() -> ExitCode {
         port,
         page,
         hosts,
+        history,
     } = &cli.command
     {
-        return serve(dir, *port, page.clone(), hosts);
+        return serve(dir, *port, page.clone(), hosts, *history);
     }
     match run(&cli) {
         Ok(report) => {
@@ -458,7 +459,13 @@ fn lsp() -> ExitCode {
 }
 
 /// `grind serve`. The page is `--page`, or the one installed beside the binary.
-fn serve(dir: &Path, port: u16, page: Option<PathBuf>, hosts: &[String]) -> ExitCode {
+fn serve(
+    dir: &Path,
+    port: u16,
+    page: Option<PathBuf>,
+    hosts: &[String],
+    history: bool,
+) -> ExitCode {
     let page = page.or_else(|| {
         let exe = std::env::current_exe().ok()?;
         let installed = exe.parent()?.parent()?.join("share/grind/web");
@@ -471,6 +478,7 @@ fn serve(dir: &Path, port: u16, page: Option<PathBuf>, hosts: &[String]) -> Exit
         page: page.clone(),
         hosts: hosts.to_vec(),
         anonymous: anonymous(),
+        history,
     };
     let ready = |port| {
         eprintln!("grind serve: {shown} at http://127.0.0.1:{port}/");

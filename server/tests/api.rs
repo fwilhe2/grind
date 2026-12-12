@@ -441,6 +441,72 @@ fn in_a_git_work_tree_every_save_is_a_commit() {
     );
 }
 
+#[test]
+fn a_kept_history_starts_with_the_documents_as_they_were_found() {
+    if Command::new("git").arg("--version").output().is_err() {
+        eprintln!("no git: skipped");
+        return;
+    }
+    let dir = Dir::new("keep-history");
+    let sheet = data("sheet/tests/data/kb/minimal-with-styles.fods");
+    std::fs::write(dir.0.join("budget.fods"), &sheet).unwrap();
+    // Another document altogether, or git follows the one into the other.
+    let letter = data("examples/letters/brief-din5008.fodt");
+    std::fs::write(dir.0.join("old.fodt"), &letter).unwrap();
+    std::fs::write(dir.0.join("gone.fodt"), &letter).unwrap();
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+    server.keep_history().unwrap();
+    git(&dir.0, &["config", "commit.gpgsign", "false"]);
+    assert_eq!(
+        json(&server.handle(&get("/api/v1/hello")))["offers"],
+        serde_json::json!(["store", "history"])
+    );
+    let path = |name: &str| format!("/api/v1/docs/{}", id_of(&server, name));
+    let subjects = |path: &str| -> Vec<String> {
+        json(&server.handle(&get(&format!("{path}/history"))))["versions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v["subject"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    let budget = path("budget.fods");
+    assert_eq!(subjects(&budget), Vec::<String>::new(), "nothing saved yet");
+    let put = send("PUT", &budget)
+        .with_header("If-Match", &grind_server::etag(&sheet))
+        .with_body(edit(&sheet, 1, "7"));
+    assert_eq!(server.handle(&put).status, 200);
+    assert_eq!(
+        subjects(&budget),
+        ["Save budget.fods", "budget.fods as it was found"]
+    );
+
+    let old = path("old.fodt");
+    let renamed = server.handle(&send("PATCH", &old).with_body(r#"{"name":"new.fodt"}"#));
+    assert_eq!(renamed.status, 200);
+    assert_eq!(
+        subjects(&old),
+        ["Rename old.fodt to new.fodt", "old.fodt as it was found"]
+    );
+    assert_eq!(
+        server.handle(&send("DELETE", &path("gone.fodt"))).status,
+        204
+    );
+    assert_eq!(
+        git(&dir.0, &["log", "-1", "--format=%s"]).trim(),
+        "Delete gone.fodt"
+    );
+
+    // A repository that is there already is used, not made again.
+    server.keep_history().unwrap();
+    Server::new(&dir.0, None, &[])
+        .unwrap()
+        .keep_history()
+        .unwrap();
+    assert_eq!(git(&dir.0, &["rev-list", "--count", "HEAD"]).trim(), "6");
+}
+
 #[cfg(unix)]
 #[test]
 fn a_save_keeps_the_files_permissions() {

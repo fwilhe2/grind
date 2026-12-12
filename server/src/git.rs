@@ -30,15 +30,16 @@ pub struct Version {
 }
 
 impl Git {
-    /// `dir`'s work tree, or `None` when it has none or git is not installed.
-    pub fn find(dir: &Path) -> Option<Git> {
+    /// `dir`'s work tree, or why there is none: it is in no repository, git is not installed, or
+    /// git does not trust the directory's owner.
+    pub fn find(dir: &Path) -> Result<Git, String> {
         let mut git = Git {
             dir: dir.to_owned(),
             identity: Vec::new(),
         };
-        let out = git.run(&["rev-parse", "--is-inside-work-tree"]).ok()?;
+        let out = git.run(&["rev-parse", "--is-inside-work-tree"])?;
         if String::from_utf8_lossy(&out).trim() != "true" {
-            return None;
+            return Err(format!("{} is not in a git work tree", dir.display()));
         }
         // A repository without an identity still gets its history, under this name.
         for (key, fallback) in [
@@ -50,7 +51,19 @@ impl Git {
                 git.identity.push(format!("{key}={fallback}"));
             }
         }
-        Some(git)
+        Ok(git)
+    }
+
+    /// `dir`'s work tree, which is made in `dir` itself when it is in none.
+    pub fn find_or_init(dir: &Path) -> Result<Git, String> {
+        Git::find(dir).or_else(|_| {
+            let git = Git {
+                dir: dir.to_owned(),
+                identity: Vec::new(),
+            };
+            git.run(&["init", "-q", "-b", "main"])?;
+            Git::find(dir)
+        })
     }
 
     fn run(&self, args: &[&str]) -> Result<Vec<u8>, String> {
@@ -93,6 +106,10 @@ impl Git {
 
     /// Every commit that touched `path`, newest first, following renames.
     pub fn log(&self, path: &str) -> Result<Vec<Version>, String> {
+        // `git log` fails in a repository without a commit, where there is simply nothing to list.
+        if self.run(&["rev-parse", "-q", "--verify", "HEAD"]).is_err() {
+            return Ok(Vec::new());
+        }
         let out = self.run(&[
             "log",
             "--follow",

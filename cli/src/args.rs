@@ -414,6 +414,9 @@ pub(crate) enum Top {
         /// Another name requests may be addressed to: your reverse proxy's
         #[arg(long = "host", value_name = "NAME")]
         hosts: Vec<String>,
+        /// Keep every version: make DIR a git repository if it is not in one already. Needs git
+        #[arg(long)]
+        history: bool,
     },
 
     /// A scratch calculator whose lines can become a spreadsheet

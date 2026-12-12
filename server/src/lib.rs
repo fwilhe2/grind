@@ -38,6 +38,8 @@ pub struct Options {
     /// Every document saved has its names, times and printer taken out
     /// (`grind_core::odf::scrub`).
     pub anonymous: bool,
+    /// Make `dir` a git repository when it is in none, so that every save is kept.
+    pub history: bool,
 }
 
 pub struct Server {
@@ -57,6 +59,14 @@ impl Server {
             hosts: allowed,
             anonymous: false,
         })
+    }
+
+    /// Keep every save as a git commit, in a repository made for it when `dir` is in none.
+    pub fn keep_history(&self) -> Result<(), String> {
+        self.store
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .keep_history()
     }
 
     /// What a save writes: the bytes sent, scrubbed when the server saves anonymously.
@@ -314,6 +324,9 @@ fn content_type(path: &Path) -> &'static str {
 pub fn serve(options: Options, ready: impl FnOnce(u16)) -> Result<(), String> {
     let mut server = Server::new(&options.dir, options.page, &options.hosts)?;
     server.anonymous = options.anonymous;
+    if options.history {
+        server.keep_history()?;
+    }
     let server = Arc::new(server);
     let listener = tiny_http::Server::http(("127.0.0.1", options.port))
         .map_err(|e| format!("127.0.0.1:{}: {e}", options.port))?;
