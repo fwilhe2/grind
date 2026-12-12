@@ -158,7 +158,7 @@ $ grind identity anonymous
 
 grind's programs can do the same things on Linux, Windows and a Mac, but each is laid out the way programs on its own system are. The figures in this guide show the Linux windows.
 
-**On Linux** the header bar at the top has a few buttons and the main menu, and the format bar under it formats the selection. In the spreadsheet, **Find a Command** (**Ctrl+K**) has everything else. The **Details** button at the right of the header bar, or Alt+Enter, opens a pane at the right that says what is selected; **Details** is also in Find a Command in the spreadsheet and in the main menu of the word processor. The pane starts closed. In a narrow window the format bar moves to the bottom, where a thumb reaches it, and scrolls sideways when it does not fit; the pane, and the word processor's outline, lie over the document.
+On Linux the header bar at the top has a few buttons and the main menu, and the format bar under it formats the selection. In the spreadsheet, Find a Command (Ctrl+K) has everything else, the commands you ran last first. The Details button at the right of the header bar, or Alt+Enter, opens a pane at the right that says what is selected; Details is also in Find a Command in the spreadsheet and in the main menu of the word processor. The pane starts closed. In a narrow window the format bar moves to the bottom, where a thumb reaches it, and scrolls sideways when it does not fit; the pane, and the word processor's outline, lie over the document.
 
 **On Windows** the menu bar has every command: File, Edit, View, Insert, Format, Sheet, Data, Tools and Help, with Sheet and Data for spreadsheets only. Under it is a **command bar**, as in File Explorer: save, undo, cut, copy, paste, bold, italic and underline, then the number format, or in a text document the font and the size. After those come buttons for what is selected:
 
@@ -715,7 +715,7 @@ Type `:` and a command, then **Enter**.
 | Space | Tick or untick a checkbox |
 | `:welcome` | Back to the welcome pane |
 
-`y` copies to the system clipboard as well, in terminals that allow it, so you can paste into other programs. `:help` lists every command.
+y copies to the system clipboard as well, in terminals that allow it, so you can paste into other programs. :help lists every command, and ↑ and ↓ on the command line bring back the ones you ran lately.
 
 # **7. Using grind in the browser**
 
@@ -727,7 +727,7 @@ It works on a phone too: the bars scroll sideways, a finger scrolls the spreadsh
 
 ## **7.1 The command palette**
 
-Press **Ctrl+K**, or click **Commands**, type a few letters of what you want, and press **Enter**. The palette holds every command that has no button. It is also the way to go somewhere: type an address such as `B12` or `p12`, the name of a sheet, a named range, a heading or a bookmark.
+Press Ctrl+K, or click Commands, type a few letters of what you want, and press Enter. The palette holds every command that has no button, and before you type anything it lists the commands you ran last first. It is also the way to go somewhere: type an address such as B12 or p12, the name of a sheet, a named range, a heading or a bookmark.
 
 ## **7.2 Opening and saving**
 

@@ -15,6 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- The command palette lists the commands you ran last first, and the terminal's command line
+  brings them back with ↑ and ↓.
 - The welcome screen offers documents to start from — monthly costs with their totals, and notes
   with a list and a table — and the Linux windows' menu has them as New from ….
 - Tables travel between programs: a table copied from a web page, a word processor or another
