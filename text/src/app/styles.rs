@@ -18,6 +18,7 @@ impl App {
     /// master page's layout and nothing else (`doc/page-model.md`). One undo step.
     pub fn set_page(&self, page: grind_core::page::PageGeometry) -> Result<()> {
         self.mutate(|state| {
+            sayable(state, Some("a page setup"))?;
             Self::commit(state, crate::action::Action::SetPage { page: Some(page) })
         })
     }

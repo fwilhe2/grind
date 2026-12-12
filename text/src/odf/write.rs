@@ -1813,7 +1813,11 @@ fn run(out: &mut String, run: &Run, pool: &Pool) {
                 );
             }
             if let Some(style) = style {
-                let _ = write!(out, "<text:span text:style-name=\"{}\">", esc(style));
+                let _ = write!(
+                    out,
+                    "<text:span text:style-name=\"{}\">",
+                    esc(&crate::style::xml_name(style))
+                );
             }
             let direct = pool.name(props);
             if let Some(name) = direct {

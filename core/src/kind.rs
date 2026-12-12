@@ -151,6 +151,7 @@ fn flat_kind(bytes: &[u8]) -> Option<DocumentKind> {
     let mut reader = NsReader::from_reader(bytes);
     reader.config_mut().trim_text(true);
     let mut buf = Vec::new();
+    let mut rooted = false;
 
     for _ in 0..MAX_EVENTS {
         // Malformed XML is not this function's problem to report; the reader that runs next
@@ -161,11 +162,22 @@ fn flat_kind(bytes: &[u8]) -> Option<DocumentKind> {
         let start = match event {
             Event::Start(ref e) | Event::Empty(ref e) => e,
             Event::Eof => return None,
+            // Prose before any element (whitespace is trimmed away) is no XML document:
+            // Markdown that quotes ODF, say.
+            Event::Text(_) if !rooted => return None,
             _ => {
                 buf.clear();
                 continue;
             }
         };
+        // And a root outside ODF's office namespace is no ODF document.
+        if !rooted {
+            let (rr, _) = reader.resolver().resolve_element(start.name());
+            if !matches!(rr, ResolveResult::Bound(n) if Ns::from_uri(n.as_ref()) == Ns::Office) {
+                return None;
+            }
+            rooted = true;
+        }
 
         // `office:mimetype` on the root settles it outright (§1.2).
         for attr in start.attributes().flatten() {
@@ -283,6 +295,17 @@ mod tests {
         assert_eq!(kind(b""), None);
         // A zip that is not an ODF package.
         assert_eq!(kind(b"PK\x03\x04nonsense"), None);
+    }
+
+    #[test]
+    fn prose_quoting_odf_is_not_odf() {
+        let quoted = format!(
+            "# Notes\n\nA sheet's body is `<office:spreadsheet>`:\n\n{}",
+            flat(SPREADSHEET, "spreadsheet")
+        );
+        assert_eq!(kind(quoted.as_bytes()), None);
+        let foreign = format!(r#"<html xmlns:office="{OFFICE_NS}"><office:spreadsheet/></html>"#);
+        assert_eq!(kind(foreign.as_bytes()), None);
     }
 
     #[test]

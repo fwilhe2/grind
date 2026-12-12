@@ -2,10 +2,11 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! What opening a file means, the same in every shell: an ODF document is read as it is, and an
-//! Excel workbook, a Word document, a CSV or a Markdown file is **imported** — converted to flat
-//! ODF under an ODF name (`budget.xlsx` → `budget.fods`) and opened as a new, unsaved document
-//! with no path, so nothing can write ODF over the file it came from.
+//! What opening a file means, the same in every shell: an ODF document is read as it is, a
+//! Markdown file too, as a Markdown document that saves as Markdown (`doc/markdown.md`), and an
+//! Excel workbook, a Word document or a CSV is **imported** — converted to flat ODF under an ODF
+//! name (`budget.xlsx` → `budget.fods`) and opened as a new, unsaved document with no path, so
+//! nothing can write ODF over the file it came from.
 //!
 //! A workbook and a Word document are known by their bytes; CSV and Markdown, being plain text
 //! with no signature, by their name, asked only after the bytes have said they are not ODF.
@@ -53,7 +54,7 @@ pub fn is_delimited(name: &str, bytes: &[u8]) -> bool {
         && grind_sheet::csv::is_delimited_name(name)
 }
 
-/// Whether `name` is a Markdown file to import: bytes that are not ODF, under a Markdown name
+/// Whether `name` is a Markdown file: bytes that are not ODF, under a Markdown name
 /// (`grind_text::commonmark::is_markdown_name`).
 #[must_use]
 pub fn is_markdown(name: &str, bytes: &[u8]) -> bool {
@@ -73,11 +74,11 @@ pub fn kind(name: &str, bytes: &[u8]) -> Option<DocumentKind> {
     })
 }
 
-/// Import a file, or `None` when it is not one to import — ODF, or anything unknown, for the
-/// caller to read as it is. `name` is what the result is named after, and is also how CSV and
-/// Markdown are recognised; `resolve` finds a Markdown file's pictures ([`beside`] a file on disk,
-/// or [`nowhere`]).
-pub fn import(name: &str, bytes: &[u8], resolve: &Resolve<'_>) -> Option<Result<Imported, String>> {
+/// Import a file, or `None` when it is not one to import — ODF, Markdown, or anything unknown,
+/// for the caller to read as it is (a Markdown file's pictures through `App::open_markdown`).
+/// `name` is what the result is named after, and is also how a CSV is recognised.
+#[must_use]
+pub fn import(name: &str, bytes: &[u8]) -> Option<Result<Imported, String>> {
     if grind_xlsx::sniff(bytes) {
         return Some(
             grind_xlsx::open(bytes)
@@ -107,18 +108,9 @@ pub fn import(name: &str, bytes: &[u8], resolve: &Resolve<'_>) -> Option<Result<
     if grind_core::kind(bytes).is_some() {
         return None;
     }
-    if let Some(opened) = grind_sheet::csv::open(name, bytes) {
-        return Some(opened.map(|o| Imported {
-            kind: DocumentKind::Spreadsheet,
-            name: o.name,
-            odf: o.odf,
-            warning: None,
-            report: o.summary,
-        }));
-    }
-    grind_text::commonmark::open(name, bytes, resolve).map(|opened| {
+    grind_sheet::csv::open(name, bytes).map(|opened| {
         opened.map(|o| Imported {
-            kind: DocumentKind::Text,
+            kind: DocumentKind::Spreadsheet,
             name: o.name,
             odf: o.odf,
             warning: None,
@@ -132,20 +124,20 @@ fn file_name(name: &str) -> &str {
     name.rsplit(['/', '\\']).next().unwrap_or(name)
 }
 
-/// The text of a file this build opens, ODF or imported, in reading order: a text document's
-/// blocks one per line ([`grind_text::Document::text`]), a spreadsheet's sheets row by row
-/// ([`grind_sheet::Document::text`]). `None` for bytes it does not open. Reads nothing but
+/// The text of a file this build opens, ODF, Markdown or imported, in reading order: a text
+/// document's blocks one per line ([`grind_text::Document::text`]), a spreadsheet's sheets row
+/// by row ([`grind_sheet::Document::text`]). `None` for bytes it does not open. Reads nothing but
 /// `bytes`: a Markdown file's pictures are not looked for.
 #[must_use]
 pub fn text(name: &str, bytes: &[u8]) -> Option<Result<String, String>> {
-    let (kind, imported) = match import(name, bytes, &nowhere) {
+    let (kind, imported) = match import(name, bytes) {
         Some(Ok(imported)) => (imported.kind, Some(imported.odf)),
         Some(Err(e)) => return Some(Err(e)),
-        None => (grind_core::kind(bytes)?, None),
+        None => (kind(name, bytes)?, None),
     };
     let odf = imported.as_deref().unwrap_or(bytes);
     let text = match kind {
-        DocumentKind::Text => grind_text::read_bytes(name, odf)
+        DocumentKind::Text => grind_text::open_bytes(name, odf)
             .map(|doc| doc.text())
             .map_err(|e| e.to_string()),
         DocumentKind::Spreadsheet => grind_sheet::read_bytes(name, odf)
@@ -192,11 +184,10 @@ pub fn refusal(name: &str, onto: Option<DocumentKind>) -> String {
     }
 }
 
-/// [`import`] for a file on disk: named after its path, a Markdown file's pictures found beside
-/// it.
+/// [`import`] for a file on disk, named after its path.
 #[must_use]
 pub fn import_file(path: &Path, bytes: &[u8]) -> Option<Result<Imported, String>> {
-    import(&path.display().to_string(), bytes, &beside(path))
+    import(&path.display().to_string(), bytes)
 }
 
 /// The user guide, as `doc/user-guide.fodt` was when this binary was built: what every shell's
@@ -348,7 +339,7 @@ mod tests {
         .unwrap();
         assert!(is_workbook(&bytes));
         assert_eq!(kind("budget.xlsx", &bytes), Some(DocumentKind::Spreadsheet));
-        let imported = import("budget.xlsx", &bytes, &nowhere).unwrap().unwrap();
+        let imported = import("budget.xlsx", &bytes).unwrap().unwrap();
         assert_eq!(imported.kind, DocumentKind::Spreadsheet);
         assert_eq!(imported.name, "budget.fods");
         assert_eq!(
@@ -373,9 +364,7 @@ mod tests {
         assert!(is_word(&bytes));
         assert!(!is_workbook(&bytes), "a document is not a workbook");
         assert_eq!(kind("letter.docx", &bytes), Some(DocumentKind::Text));
-        let imported = import("/somewhere/letter.docx", &bytes, &nowhere)
-            .unwrap()
-            .unwrap();
+        let imported = import("/somewhere/letter.docx", &bytes).unwrap().unwrap();
         assert_eq!(imported.kind, DocumentKind::Text);
         assert_eq!(imported.name, "/somewhere/letter.fodt");
         assert!(
@@ -396,13 +385,9 @@ mod tests {
             !is_delimited("lying.csv", &flat_text()),
             "ODF bytes are ODF whatever the name"
         );
-        let imported = import(
-            "/somewhere/prices.csv",
-            b"item,price\nbread,2.5\n",
-            &nowhere,
-        )
-        .unwrap()
-        .unwrap();
+        let imported = import("/somewhere/prices.csv", b"item,price\nbread,2.5\n")
+            .unwrap()
+            .unwrap();
         assert_eq!(imported.kind, DocumentKind::Spreadsheet);
         assert_eq!(imported.name, "/somewhere/prices.fods");
         assert!(imported.report.starts_with("Imported from CSV"));
@@ -416,19 +401,16 @@ mod tests {
     }
 
     #[test]
-    fn markdown_imports_as_a_text_document() {
+    fn markdown_opens_as_itself() {
         assert!(is_markdown("notes.md", b"# Hi"));
         assert!(!is_markdown("notes.txt", b"# Hi"));
         assert_eq!(kind("notes.md", b"# Hi"), Some(DocumentKind::Text));
-        let imported = import("/somewhere/notes.md", b"# Hi\n\ntext\n", &nowhere)
-            .unwrap()
-            .unwrap();
-        assert_eq!(imported.kind, DocumentKind::Text);
-        assert_eq!(imported.name, "/somewhere/notes.fodt");
-        assert!(imported.report.starts_with("Imported from Markdown"));
+        assert_eq!(import("/somewhere/notes.md", b"# Hi\n\ntext\n"), None);
         let core = grind_text::App::new();
-        core.open_bytes(&imported.name, &imported.odf).unwrap();
+        core.open_bytes("/somewhere/notes.md", b"# Hi\n\ntext\n")
+            .unwrap();
         assert_eq!(core.block_count(), 2);
+        assert!(core.is_markdown());
     }
 
     #[test]
@@ -486,9 +468,9 @@ mod tests {
 
     #[test]
     fn odf_and_unknown_bytes_are_not_imported() {
-        assert_eq!(import("note.fodt", &flat_text(), &nowhere), None);
-        assert_eq!(import("lying.csv", &flat_text(), &nowhere), None);
-        assert_eq!(import("notes.txt", b"plain", &nowhere), None);
+        assert_eq!(import("note.fodt", &flat_text()), None);
+        assert_eq!(import("lying.csv", &flat_text()), None);
+        assert_eq!(import("notes.txt", b"plain"), None);
         assert_eq!(kind("note.fodt", &flat_text()), Some(DocumentKind::Text));
         assert_eq!(kind("notes.txt", b"plain"), None);
     }

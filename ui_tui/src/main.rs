@@ -280,7 +280,10 @@ fn loaded(
     if kind == DocumentKind::Text {
         let core = Arc::new(grind_text::App::new());
         if let Some((name, bytes)) = &file {
-            core.open_bytes(name, bytes).map_err(|e| fail(name, &e))?;
+            // A Markdown file opens as itself, its pictures found beside it.
+            let beside = grind_open::beside(std::path::Path::new(name));
+            core.open_markdown(name, bytes, &beside)
+                .map_err(|e| fail(name, &e))?;
         }
         let pane = text::app::App::new(core, redraw, path)
             .spelling()

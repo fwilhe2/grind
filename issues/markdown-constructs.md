@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Problem
 
-The Markdown reader flattens what a README commonly uses (`text/src/commonmark.rs`, "named
+The Markdown reader flattens what a README commonly uses (`text/src/commonmark/mod.rs`, "named
 losses"): a block quote becomes plain paragraphs, a thematic break (`---`) is dropped, a task
 list item (`- [ ] …`) is a bullet with `[ ]` as text, and a soft break becomes a space. None of
 them can be typed either (`markdown::block_prefix` knows `#` and `- `).
@@ -29,7 +29,7 @@ Each construct gets a place in the block model, an ODF spelling that LibreOffice
       style, a checkbox in a list item) and cite it in `doc/odt-format.md`; unmeasured is
       `UNVERIFIED`.
 - [ ] Model and ODF writer for each; loop C keeps them.
-- [ ] `commonmark.rs` in and out; its "named losses" comment shrinks.
+- [ ] `commonmark/mod.rs` in and out; its "named losses" comment shrinks.
 - [ ] Typed prefixes in `markdown::block_prefix`, with Enter on an empty quote or task item
       leaving it (`App::enter`).
 - [ ] CLI verbs, `doc/cli-parity-text.md`, a line in `examples/sample-text.sh`.

@@ -133,9 +133,17 @@ pub fn write_file(doc: &Document, path: &Path) -> Result<()> {
 /// Read a document, refusing one that is not a text document: the tolerant reader would hand a
 /// spreadsheet back as an empty text document, so [`kind`](fn@kind) is checked first and the error
 /// names the app that opens it.
+///
+/// A Markdown file — bytes that are not ODF, under a Markdown name — opens as a Markdown document
+/// ([`commonmark::read`]), its pictures found through `resolve`.
 pub fn open_bytes(name: &str, bytes: &[u8]) -> Result<Document> {
+    open_with(name, bytes, &commonmark::nowhere)
+}
+
+fn open_with(name: &str, bytes: &[u8], resolve: &commonmark::Resolve<'_>) -> Result<Document> {
     match kind(bytes) {
         Some(DocumentKind::Text) => read_bytes(name, bytes),
+        None if commonmark::is_markdown_name(name) => commonmark::read(bytes, resolve),
         other => Err(grind_core::Error::UnsupportedKind(other)),
     }
 }
@@ -746,7 +754,28 @@ impl App {
     }
 
     fn open(&self, name: &str, bytes: &[u8], read_only: bool) -> Result<()> {
-        let doc = open_bytes(name, bytes)?;
+        self.open_resolving(name, bytes, read_only, &commonmark::nowhere)
+    }
+
+    /// [`App::open_bytes`] for a Markdown file whose pictures `resolve` finds
+    /// ([`commonmark::beside`] the file); any other document as `open_bytes` reads it.
+    pub fn open_markdown(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        resolve: &commonmark::Resolve<'_>,
+    ) -> Result<()> {
+        self.open_resolving(name, bytes, false, resolve)
+    }
+
+    fn open_resolving(
+        &self,
+        name: &str,
+        bytes: &[u8],
+        read_only: bool,
+        resolve: &commonmark::Resolve<'_>,
+    ) -> Result<()> {
+        let doc = open_with(name, bytes, resolve)?;
         self.write(false, |state| {
             state.doc = doc;
             state.undo.clear();
@@ -757,7 +786,28 @@ impl App {
     }
 
     pub fn open_file(&self, path: &Path) -> Result<()> {
-        self.open_bytes(&path.display().to_string(), &std::fs::read(path)?)
+        self.open_markdown(
+            &path.display().to_string(),
+            &std::fs::read(path)?,
+            &commonmark::beside(path),
+        )
+    }
+
+    /// Whether this is a Markdown document: one read from a Markdown file, which saves as
+    /// Markdown and refuses formatting Markdown cannot say ([`Error::Unsayable`]).
+    pub fn is_markdown(&self) -> bool {
+        self.state.read().unwrap().doc.markdown.is_some()
+    }
+
+    /// The document as Markdown, and the pictures it names that are not files already: a
+    /// Markdown document as its own bytes wherever it is untouched, any other exported whole.
+    pub fn save_markdown(&self, pictures: &commonmark::Pictures) -> Result<commonmark::Exported> {
+        let state = self.state.read().unwrap();
+        let doc = state.committed();
+        Ok(match &doc.markdown {
+            Some(source) => source.write(&doc.blocks, pictures),
+            None => commonmark::export(&doc.blocks, pictures),
+        })
     }
 
     /// Serialise the current document. The browser has no filesystem (rule 5), and saving is an
@@ -771,7 +821,17 @@ impl App {
         grind_core::odf::scrub(&bytes, &moment)
     }
 
+    /// Save to `path`, in the form its name asks for: Markdown for a Markdown name
+    /// ([`App::save_markdown`], new pictures in a folder beside it), ODF otherwise.
     pub fn save_file(&self, path: &Path) -> Result<()> {
+        let name = path.display().to_string();
+        if commonmark::is_markdown_name(&name) {
+            let exported = self.save_markdown(&commonmark::Pictures::beside(&name))?;
+            exported
+                .save(path)
+                .map_err(|e| Error::Io(std::io::Error::other(e)))?;
+            return Ok(());
+        }
         grind_core::atomic::write(path, &self.save_bytes(Form::from_path(path))?)?;
         Ok(())
     }
@@ -1176,6 +1236,7 @@ impl App {
             let mut block = block_at(state, at.block)?;
             let mut caret = at.offset.min(block.len());
             let language = block_language(state, &block);
+            let commonmark = state.doc.markdown.is_some();
             // The last keystroke as typed, when typography replaced it: its own undo step, so one
             // undo gives `--` back for `–`.
             let mut literal = None;
@@ -1209,7 +1270,7 @@ impl App {
                     continue;
                 }
                 // And now: did that character *finish* something?
-                resume = apply_notation(&mut block, &mut caret);
+                resume = apply_notation(&mut block, &mut caret, commonmark);
             }
             if let Some(literal) = literal {
                 Self::commit(
@@ -1353,6 +1414,7 @@ impl App {
     /// new page's first block joins them again, and the break goes with the join.
     pub fn break_page(&self, at: Caret) -> Result<()> {
         self.mutate(|state| {
+            sayable(state, Some("a page break"))?;
             let (block, mut second) = Self::split_parts(state, at)?;
             second.page_break = true;
             Self::commit(
@@ -1377,6 +1439,7 @@ impl App {
     /// fuller automatic style carries is refused: it is the style's to change.
     pub fn set_page_break(&self, index: usize, on: bool) -> Result<()> {
         self.mutate(|state| {
+            sayable(state, on.then_some("a page break"))?;
             let mut block = block_at(state, index)?;
             if on {
                 if block.page_break {
@@ -1521,6 +1584,7 @@ impl App {
     /// `#intro` keeps naming the same place.
     pub fn set_bookmark(&self, name: &str, index: Option<usize>) -> Result<bool> {
         self.mutate(|state| {
+            sayable(state, index.map(|_| "a bookmark"))?;
             let mut batch = Vec::new();
             // Remove an existing anchor of this name first, so setting one twice moves it.
             for i in 0..state.doc.blocks.len() {
@@ -1664,7 +1728,13 @@ pub struct Typed {
 /// Read the notation off a block just typed into and apply whatever it completed, in memory, so
 /// `**bold**` is one `SetBlock` and one undo step. Returns the formatting the next character
 /// needs, `None` when nothing completed.
-fn apply_notation(block: &mut Block, caret: &mut usize) -> Option<CharStyle> {
+///
+/// In a Markdown document (`commonmark`) the notation is CommonMark's, where `__x__` is bold, and
+/// Markdown carried as source takes none of it.
+fn apply_notation(block: &mut Block, caret: &mut usize, commonmark: bool) -> Option<CharStyle> {
+    if markdown::is_source(block.style.as_deref()) {
+        return None;
+    }
     let text = block.text();
 
     // A fence toggles the block between preformatted and plain, and removes its three markers.
@@ -1710,7 +1780,11 @@ fn apply_notation(block: &mut Block, caret: &mut usize) -> Option<CharStyle> {
     block.runs = without(block, found.end, found.close);
     block.runs = without(block, found.open, found.start);
     let end = found.open + (found.end - found.start);
-    if let Some(runs) = restyled(block, found.open, end, &found.emphasis.style()) {
+    let emphasis = match found.emphasis {
+        markdown::Emphasis::Underline if commonmark => markdown::Emphasis::Bold,
+        emphasis => emphasis,
+    };
+    if let Some(runs) = restyled(block, found.open, end, &emphasis.style()) {
         block.runs = runs;
     }
     *caret = end;
@@ -1724,7 +1798,7 @@ fn typographic(
     caret: usize,
     language: Option<&str>,
 ) -> Option<(usize, &'static str)> {
-    if markdown::is_preformatted(block.style.as_deref())
+    if markdown::is_literal(block.style.as_deref())
         || props_at(block, caret).font_family.as_deref() == Some(markdown::MONOSPACE)
     {
         return None;
@@ -2169,6 +2243,17 @@ fn run_views(block: &Block, doc: &model::Document) -> Vec<RunView> {
         start += len;
     }
     out
+}
+
+/// Refuse what a Markdown document cannot write ([`Error::Unsayable`]), before anything changes.
+fn sayable(state: &State, what: Option<&str>) -> Result<()> {
+    match what {
+        Some(what) if state.doc.markdown.is_some() => Err(Error::Unsayable {
+            format: "Markdown",
+            what: what.to_owned(),
+        }),
+        _ => Ok(()),
+    }
 }
 
 /// A clone of one block, or an error naming the address a user typed.

@@ -532,6 +532,13 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
             document_kind(file)?;
             let bytes = std::fs::read(file)
                 .map_err(|e| Failure::unreadable(format!("cannot read {}: {e}", file.display())))?;
+            if grind_open::is_markdown(&file.display().to_string(), &bytes) {
+                return Err(format!(
+                    "{}: a Markdown file has no document properties",
+                    file.display()
+                )
+                .into());
+            }
             let author = match author.as_deref() {
                 _ if *no_author => Some(String::new()),
                 None => None,
@@ -885,11 +892,17 @@ fn rule_list(rules: &[Rule]) -> Report {
     })
 }
 
-/// What kind of document a file holds, read from its bytes.
+/// What kind of document a file holds, read from its bytes — or, for plain text that is not
+/// ODF, from a Markdown name, which is a text document.
 fn document_kind(file: &Path) -> Result<DocumentKind, Failure> {
     let bytes = std::fs::read(file)
         .map_err(|e| Failure::unreadable(format!("cannot read {}: {e}", file.display())))?;
-    grind_sheet::kind(&bytes).ok_or_else(|| Failure::unreadable(unsupported(file, None)))
+    grind_sheet::kind(&bytes)
+        .or_else(|| {
+            grind_open::is_markdown(&file.display().to_string(), &bytes)
+                .then_some(DocumentKind::Text)
+        })
+        .ok_or_else(|| Failure::unreadable(unsupported(file, None)))
 }
 
 /// The diagnostic for a document this build has no application for — and, when there is one,

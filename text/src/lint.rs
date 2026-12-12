@@ -109,7 +109,8 @@ pub fn lint_with(doc: &Document, options: &Options, lexicon: Option<&dyn Lexicon
     if options.wants(&UNKNOWN_BOOKMARK) {
         unknown_bookmarks(doc, &mut report);
     }
-    if options.wants(&UNDECLARED_STYLE) {
+    // A Markdown file declares no styles: its code and carried source are named by grind.
+    if options.wants(&UNDECLARED_STYLE) && doc.markdown.is_none() {
         undeclared_styles(doc, &mut report);
     }
     if options.wants(&OFF_PALETTE) {

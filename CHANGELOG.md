@@ -15,6 +15,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A Markdown file opens as itself and Save writes it back as Markdown to the same file, changing
+  only the lines of what you edited, in the file's own list markers, emphasis and line width.
+  Raw HTML, front matter, footnotes and link definitions are kept as they were, shown as their
+  text; formatting Markdown cannot say, such as underline or colour, is not offered.
 - The command palette lists the commands you ran last first, and the terminal's command line
   brings them back with ↑ and ↓.
 - The welcome screen offers documents to start from — a monthly budget, shared expenses that
@@ -24,8 +28,8 @@ lands, and the release workflow publishes the section as it stands.
 - Tables travel between programs: a table copied from a web page, a word processor or another
   spreadsheet pastes as cells, cells pasted into a text document become a table, and cells
   copied from either carry a table that a word processor or a mail program pastes as one.
-- A document dropped on a window opens, imported if it is a workbook, a Word document, a CSV or
-  Markdown, and a picture dropped on a text document goes in below the caret.
+- A document dropped on a window opens, imported if it is a workbook, a Word document or a
+  CSV, and a picture dropped on a text document goes in below the caret.
 - Focus mode in the word processor hides everything but the page, fills the screen and keeps
   the line being typed in the middle: F11, or View ▸ Focus Mode, the palette or `:focus`.
 - While text is selected, the word processor's status line says how many words the selection

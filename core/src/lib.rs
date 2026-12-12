@@ -64,6 +64,12 @@ pub enum Error {
     WouldLose(Vec<String>),
     /// An edit to a document opened only to be read, refused with nothing changed.
     ReadOnly,
+    /// An edit the file's format has no way to write, refused rather than dropped on save:
+    /// which format, and what it cannot say.
+    Unsayable {
+        format: &'static str,
+        what: String,
+    },
     Io(std::io::Error),
 }
 
@@ -86,6 +92,10 @@ impl fmt::Display for Error {
                 what.join(", ")
             ),
             Error::ReadOnly => write!(f, "this document is read-only"),
+            Error::Unsayable { format, what } => write!(
+                f,
+                "{format} has no way to say {what}: save a copy as OpenDocument to use it"
+            ),
             Error::Io(e) => write!(f, "io: {e}"),
         }
     }

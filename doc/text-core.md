@@ -207,7 +207,7 @@ the argument that reopened it.
 | **Fields** (`text:page-number`, `text:date`, `text:title`, `text:file-name`) | A small named set, when something can display one. `text:page-number` is the one that needs a page model specifically, and it stays out with the rest of pagination |
 | **`text:table-of-content`** | Read and preserved from the start (R6), and **authored**: made from the outline and made again when asked, its page numbers from wherever pages are cut (`doc/table-of-contents.md`) |
 | **`office:annotation` — comments** | Genuinely used, and arguably in. Decided with evidence rather than now: it needs an author, a date and a threading model, and guessing which of those matter is how a feature arrives half-built |
-| **Markdown import** | A one-way filter at the edge, exactly like `.xlsx` (`doc/xlsx-import.md`), allowed by the same argument — it produces an ODF document and no foreign vocabulary reaches the core |
+| **Markdown** | Read and written in place (`doc/markdown.md`): its blocks are the model's, what the model cannot hold is carried as its source in one named style, and the file's own bytes live in a side table only the Markdown reader sets, so no foreign vocabulary reaches the block model |
 | **`style:parent-style-name`** | Followed properly, which the spreadsheet reader does not do either (`doc/not-doing.md` §3). It matters **more** here: text documents are built on a named-style hierarchy, so not following it loses most of a document's formatting rather than one number format. Read and kept — an automatic style's parent becomes the run's style *name* — but never resolved |
 | **Style *definitions* — reading `office:styles` and writing it back** | **Half built.** The `text` family is: an *automatic* one is resolved into direct formatting on the run and written back as a generated `style:style`, which is what makes a formatting UI possible and what loop C now compares character by character in the "out" direction. What is still gated is a **named** style's properties (its name is carried and its meaning is not) and the whole `paragraph` family. Both stay gated together, because they are the same question — what a style *is* in this model — and answering one without the other gets a half-formatted document |
 | **Paragraph-level `style:text-properties`** | The consequence of the row above, and the one that shows: LibreOffice hoists a character style covering a whole paragraph onto that paragraph, so this build reads the run formatting as gone. Measured, not assumed — `a_character_style_over_a_whole_paragraph_is_hoisted_into_it` — and it is why loop C's "back" direction compares structure and text but not formatting |
@@ -308,5 +308,6 @@ notation end where its marker does: after a closing marker the caret sits at the
 just formatted, and the next character typed there would join it.
 
 One divergence from markdown, named: `__x__` is *underline*, where markdown reads it as a
-second spelling of bold. ODF has underline and bold is already `**x**`. `_x_` alone means
+second spelling of bold. ODF has underline and bold is already `**x**`. In a Markdown document, which
+has no underline, it is strong as Markdown reads it (`doc/markdown.md` §5). `_x_` alone means
 nothing — `snake_case` is not emphasis.

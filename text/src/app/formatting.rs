@@ -44,6 +44,7 @@ impl App {
     /// character styles are untouched ([`crate::style`]).
     pub fn set_char_style(&self, from: Caret, to: Caret, style: &CharStyle) -> Result<usize> {
         self.mutate(|state| {
+            sayable(state, commonmark::unsayable(style))?;
             if to < from {
                 return Err(Error::Xml("that range runs backwards".to_owned()));
             }
@@ -239,6 +240,10 @@ impl App {
     /// Set — or with `None`, clear — the named paragraph style of a run of blocks.
     pub fn set_style(&self, blocks: Range<usize>, style: Option<String>) -> Result<usize> {
         self.mutate(|state| {
+            let literal = style
+                .as_deref()
+                .is_none_or(|s| markdown::is_literal(Some(s)));
+            sayable(state, (!literal).then_some("a named style"))?;
             if blocks.end > state.doc.blocks.len() {
                 return Err(Error::Xml("that range runs past the end".to_owned()));
             }

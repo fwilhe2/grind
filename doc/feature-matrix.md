@@ -73,12 +73,14 @@ ones.
 | Recent files | — | ● | ● | ● ᵗʳ | ● ʷᶜ | ● ʷʳ | ● |
 | A file dropped on the window opens; a picture dropped into text goes in (`grind_open::dropped`) | — | ● | ● | — | ● | ● | ● |
 | A table pasted from another program: an HTML table lands as cells or as a text table, and copied cells carry one (`grind_core::table_from_html`, `clip::pasted`, `Editor::paste_rich`) | ● | ● | ● | — | ● | ● | ● ⁹ |
+| A `.md` opens as itself and Save writes Markdown back, only what was edited re-spelled (`doc/markdown.md`) | ● ᵐᵏ | — ᶠ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ |
 | A library on `grind serve` — open, save back, history (`doc/server.md`) | ● ˢᵛ | — ˢᵛ | — ˢᵛ | — ˢᵛ | ● ʷˢ | — ˢᵛ | — ˢᵛ |
 | Opening the *other* document kind | ● ᵉ | ● ᶠ | ● ᵉ | ● | ● | ● | ● |
 | Assertable headless output | stdout | `--render-to` PNG | `--render-to` PNG | `TestBackend` | `smoke.js` (jsdom) | `--render-to` BMP | `--render-to` PNG, `--drive` |
 | `.deb` + `.rpm` | ● | ● | ● | ● | — | — | — ⁷ |
 | Accessibility floor | — ᵍ | announce | announce | terminal | ARIA labels | system caret | text area, announce |
 
+ᵐᵏ Formatting Markdown cannot say — underline, colour, highlight, size, font, page setup, bookmarks — is refused by the core (`Error::Unsayable`), so the CLI and the terminal report it; the Linux word processor hides those buttons, the browser hides its underline, colour and highlight tools, Windows greys the menu items and the Mac disables them (type-checked, not yet run). Saving under a `.md` name writes Markdown, any other name ODF; the windows' Save As dialogs list both.
 ᵗⁿ `:new [sheet|text]` and `:open <file>` (`!` to discard unsaved work) replace the pane in the same terminal; the event loop swaps it (`app::Switch`) — checked in a pty.
 ᵃ `grind-tui --sheet` / `--text` starts an empty document; there is no in-session "new".
 ᵗᶠ Marked in a colour of its own until the next key: a terminal has no fade.

@@ -53,6 +53,21 @@ impl Change {
 }
 
 impl Change {
+    /// Whether a Markdown document can write what this control asks for: bold, italic, struck,
+    /// code and clearing all of it. A shell leaves the other controls out of a Markdown
+    /// document's bar ([`App::is_markdown`]), and the core refuses them anyway.
+    #[must_use]
+    pub fn in_markdown(&self) -> bool {
+        matches!(
+            self,
+            Change::Bold(_)
+                | Change::Italic(_)
+                | Change::Strike(_)
+                | Change::Code(_)
+                | Change::Clear
+        )
+    }
+
     /// What pressing a toggle asks for over `style` (the selection's agreed formatting, or
     /// [`here`]'s): the emphasis on, unless every character already has it.
     #[must_use]

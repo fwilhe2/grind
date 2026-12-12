@@ -326,9 +326,9 @@ say "lint: this document"
 text lint "$doc" || true
 
 # --- markdown: CommonMark in and out, the way the spreadsheet does CSV --------------------------
-# Read by pulldown-cmark, written by `text/src/commonmark.rs`. What CommonMark cannot say
+# Read by pulldown-cmark, written by `text/src/commonmark/`. What CommonMark cannot say
 # (underline, colour, a picture's size) is not written; what the model cannot hold (a rule, raw
-# HTML) is not read.
+# HTML) is carried as its source.
 
 say "export-md / import-md: CommonMark both ways"
 text export-md "$doc" > "$out/sample.md"
@@ -336,6 +336,13 @@ sed -n '1,12p' "$out/sample.md"
 text new "$out/from-md.fodt" --force
 text import-md "$out/from-md.fodt" "$out/sample.md"
 text outline "$out/from-md.fodt"
+
+# A .md is a document of its own: every verb edits it in place, and only the edited lines change.
+say "a Markdown file edited in place"
+cp "$out/sample.md" "$out/edited.md"
+text set "$out/edited.md" p2 'Edited in place.'
+diff "$out/sample.md" "$out/edited.md" || true
+text format "$out/edited.md" p2 --underline || true
 
 # A picture is a file of its own beside the markdown — `picture.md`'s in `picture.images/`, named
 # for its bytes so an unchanged document exports to unchanged files — and its alternative text is

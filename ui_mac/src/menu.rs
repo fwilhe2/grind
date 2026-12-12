@@ -567,6 +567,19 @@ impl Command {
             .and_then(|at| Command::all().get(at).copied())
     }
 
+    /// Whether a Markdown document can write what this does: no underline, colour, highlight,
+    /// bookmark or page setup, which the core would refuse anyway.
+    pub fn in_markdown(self) -> bool {
+        !matches!(
+            self,
+            Command::Mark(Emphasis::Underline)
+                | Command::TextColor(_)
+                | Command::Background(_)
+                | Command::InsertBookmark
+                | Command::PageSetup
+        )
+    }
+
     /// Whether the command means anything in a document of `kind` — what greys it otherwise.
     /// The two News mean something everywhere, and every other verb belongs to one pane or,
     /// for Bold, Italic, Underline, Strikethrough, the colours and Clear, to both.

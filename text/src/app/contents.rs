@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 use crate::model::{Block, BlockId, BlockKind, Contents, Document, Generated, Run};
 use crate::paragraph::{ParagraphProps, ParagraphStyle, TabStop};
-use crate::{Action, App, Error, Result, Unchanged};
+use crate::{Action, App, Error, Result, Unchanged, sayable};
 
 /// The automatic paragraph styles a table of contents made here wears: `Cgrind0` its title,
 /// `Cgrind1` on its entries for each level.
@@ -34,6 +34,7 @@ impl App {
             )));
         }
         self.mutate(|state| {
+            sayable(state, Some("a table of contents"))?;
             let doc = &mut state.doc;
             if at > doc.blocks.len() {
                 return Err(Error::Xml("that block is not in the document".to_owned()));

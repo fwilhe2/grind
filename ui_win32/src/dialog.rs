@@ -99,7 +99,7 @@ fn open_filters() -> Vec<(Vec<u16>, Vec<u16>)> {
     // A CSV opened here is a document of its own, like a workbook; *Import CSV* on the Data
     // menu is the one that puts the fields into the sheet already open.
     filters.push((gdi::wide("CSV and TSV"), gdi::wide("*.csv;*.tsv;*.tab")));
-    // And markdown, opened the same way as a text document (`grind_text::commonmark::open`).
+    // And Markdown, a text document of its own that saves as Markdown.
     filters.push((gdi::wide("Markdown"), gdi::wide("*.md;*.markdown")));
     filters
 }
@@ -109,7 +109,7 @@ fn open_filters() -> Vec<(Vec<u16>, Vec<u16>)> {
 /// this list cannot name one the writer disagrees with.
 fn save_filters(kind: DocumentKind) -> Vec<(Vec<u16>, Vec<u16>)> {
     let label = kind_label(kind);
-    vec![
+    let mut filters = vec![
         (
             gdi::wide(&format!("{label} (flat XML)")),
             gdi::wide(&format!("*.{}", Form::Flat.extension(kind))),
@@ -122,7 +122,12 @@ fn save_filters(kind: DocumentKind) -> Vec<(Vec<u16>, Vec<u16>)> {
             gdi::wide("Grind projection"),
             gdi::wide(&format!("*.{}", Form::Projection.extension(kind))),
         ),
-    ]
+    ];
+    // A text document saves as Markdown too, keeping what Markdown can say.
+    if kind == DocumentKind::Text {
+        filters.push((gdi::wide("Markdown"), gdi::wide("*.md")));
+    }
+    filters
 }
 
 fn specs(filters: &[(Vec<u16>, Vec<u16>)]) -> Vec<COMDLG_FILTERSPEC> {

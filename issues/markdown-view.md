@@ -39,6 +39,6 @@ Decisions:
 
 ## Caveats
 
-- Depends on `issues/markdown-as-itself.md`: until a `.md` opens as a Markdown document there is
-  nothing to tell the view which kind it has.
+- `App::is_markdown` says which kind a document is (`doc/markdown.md`); the windows already ask
+  it to hide the formatting Markdown cannot say.
 - PDF export of a Markdown document still sets pages; only the editing view drops them.

@@ -1497,8 +1497,7 @@ impl Ui {
                     .file_name()
                     .unwrap_or_default()
                     .to_string_lossy();
-                let imported =
-                    grind_open::import(&name, &bytes, &grind_open::nowhere).transpose()?;
+                let imported = grind_open::import(&name, &bytes).transpose()?;
                 let document = match &imported {
                     Some(imported) => grind_sheet::read_bytes(&imported.name, &imported.odf),
                     None => grind_sheet::read_bytes(&worker_path.display().to_string(), &bytes),

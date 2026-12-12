@@ -164,7 +164,8 @@ pub const TYPES: &[Type] = &[
         extension: "md",
         mime: "text/markdown",
         rank: Rank::Alternate,
-        role: Role::Viewer,
+        // Opened as itself and saved back as Markdown (`doc/markdown.md`).
+        role: Role::Editor,
         declared: Declared::Imported(PLAIN),
     },
 ];
@@ -320,8 +321,8 @@ mod tests {
     use grind_core::Form;
     use std::path::Path;
 
-    /// Every extension declared is one this binary opens: an ODF form `Form::from_path` reads, or
-    /// an import `import.rs` recognises by name.
+    /// Every extension declared is one this binary opens: an ODF form `Form::from_path` reads,
+    /// Markdown, which saves as itself, or an import `import.rs` recognises by name.
     #[test]
     fn every_extension_is_one_this_build_opens() {
         for ty in TYPES {
@@ -335,6 +336,9 @@ mod tests {
             };
             match expected {
                 Some(form) => assert_eq!(Form::from_path(path), form, "{name}"),
+                None if grind_text::commonmark::is_markdown_name(&name) => {
+                    assert_eq!(ty.role, Role::Editor, "{name}: saved as itself");
+                }
                 None => assert_eq!(ty.role, Role::Viewer, "{name}: an import, never written"),
             }
         }

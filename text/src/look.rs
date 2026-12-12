@@ -29,7 +29,8 @@ pub enum Role {
     Heading(u8),
     Title,
     Subtitle,
-    /// A fenced code block: [`crate::markdown::PREFORMATTED`], at the body's own size.
+    /// A fenced code block ([`crate::markdown::PREFORMATTED`]) or Markdown carried as its source
+    /// ([`crate::markdown::SOURCE`]), at the body's own size.
     Code,
 }
 
@@ -56,7 +57,7 @@ impl Role {
         match (style, kind) {
             (Some("Title"), _) => Role::Title,
             (Some("Subtitle"), _) => Role::Subtitle,
-            (style, _) if crate::markdown::is_preformatted(style) => Role::Code,
+            (style, _) if crate::markdown::is_literal(style) => Role::Code,
             (_, BlockKind::Heading { level }) => {
                 Role::Heading((*level).clamp(1, HEADING_SCALE.len() as u32) as u8)
             }

@@ -15,7 +15,7 @@ gets the writer's bullet style (`text/src/odf/write.rs`, `BULLETS`). So:
 
 - Typing `1. ` at the start of a paragraph does nothing. `- `, `* ` and `+ ` start a bulleted
   item (`markdown::block_prefix`); `doc/delight.md` item 13 is built except for this.
-- `grind text import-md` turns an ordered list into a bulleted one (`text/src/commonmark.rs`,
+- `grind text import-md` turns an ordered list into a bulleted one (`text/src/commonmark/mod.rs`,
   "named losses"), and the Markdown export writes every item as `- `, a numbered one included.
 - No window, the terminal or the CLI can turn a bulleted list into a numbered one or back.
 
@@ -41,7 +41,7 @@ A list item can be numbered, and everything that makes or writes lists can say s
 - [ ] Decide where "numbered" lives in the model; write the decision into `doc/text-core.md`.
 - [ ] Writer: the numbered list style; loop C (write → `soffice` → read back) keeps the numbers.
 - [ ] `markdown::block_prefix`: `1. ` and `1) `; a test beside the `- ` one.
-- [ ] `commonmark.rs`: ordered lists in and out, the start number included; update its "named
+- [ ] `commonmark/mod.rs`: ordered lists in and out, the start number included; update its "named
       losses" doc comment.
 - [ ] CLI verbs, `doc/cli-parity-text.md`, a line in `examples/sample-text.sh`.
 - [ ] The switch in GNOME, Windows, Mac, the browser and the terminal; `doc/feature-matrix.md`.

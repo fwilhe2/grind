@@ -241,6 +241,22 @@ impl Bar {
     }
 
     /// Show the caret's block kind — [`block_style`]'s index.
+    /// Show only what the document can write: a Markdown document has no underline, font, size,
+    /// colour or highlight ([`Change::in_markdown`]).
+    pub fn set_markdown(&self, markdown: bool) {
+        for (button, change) in &self.toggles {
+            button.set_visible(!markdown || change(true).in_markdown());
+        }
+        for widget in [
+            self.family.upcast_ref::<gtk::Widget>(),
+            self.size.upcast_ref(),
+            self.color.button.upcast_ref(),
+            self.highlight.button.upcast_ref(),
+        ] {
+            widget.set_visible(!markdown);
+        }
+    }
+
     pub fn show_block(&self, index: u32) {
         self.updating.set(true);
         self.block.set_selected(index);

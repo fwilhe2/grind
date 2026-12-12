@@ -956,6 +956,7 @@ impl Ui {
             ""
         });
         self.format.widget.set_sensitive(!self.app.is_read_only());
+        self.format.set_markdown(self.app.is_markdown());
         self.outline.update(&self.app, self.doc.caret().block);
         self.undo.set_sensitive(self.app.can_undo());
         self.redo.set_sensitive(self.app.can_redo());
@@ -1136,7 +1137,8 @@ impl Ui {
                 // success asking to be noticed is noise. A save that *fails* still says so.
                 self.refresh();
                 remember_recent(path);
-                if self.markdown_twin.take() {
+                // A Markdown document's save is its Markdown already.
+                if self.markdown_twin.take() && !self.app.is_markdown() {
                     self.write_markdown_twin(path);
                 }
                 if self.closing.get() {
@@ -2486,6 +2488,7 @@ fn text_save_filters() -> gio::ListStore {
         ("OpenDocument Text (flat XML)", "*.fodt"),
         ("OpenDocument Text (package)", "*.odt"),
         ("Grind projection", "*.grind"),
+        ("Markdown", "*.md"),
     ] {
         let filter = gtk::FileFilter::new();
         filter.set_name(Some(name));
@@ -2558,8 +2561,13 @@ fn open_path(app: &App, path: &Path) -> Result<Option<Imported>, String> {
             report: imported.report,
         }))
     } else {
-        app.open_bytes(&path.display().to_string(), &bytes)
-            .map_err(|error| error.to_string())?;
+        // A Markdown file opens as itself, its pictures found beside it.
+        app.open_markdown(
+            &path.display().to_string(),
+            &bytes,
+            &grind_open::beside(path),
+        )
+        .map_err(|error| error.to_string())?;
         Ok(None)
     }
 }

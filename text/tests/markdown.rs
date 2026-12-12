@@ -1,0 +1,371 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! A Markdown file is a document of its own (`doc/markdown.md`): it opens as itself, saves as
+//! Markdown, and a save changes only the bytes of what was edited.
+
+use std::path::{Path, PathBuf};
+
+use grind_text::commonmark::{Pictures, nowhere};
+use grind_text::{App, Caret, CharStyle, Error};
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf()
+}
+
+/// Every Markdown file in the repository, found by walking it rather than listed, so a new one is
+/// held too.
+fn markdown_files() -> Vec<PathBuf> {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if path.is_dir() {
+                if !name.starts_with('.') && !matches!(name.as_str(), "target" | "node_modules") {
+                    walk(&path, out);
+                }
+            } else if grind_text::commonmark::is_markdown_name(&name) {
+                out.push(path);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(&root(), &mut out);
+    out.sort();
+    out
+}
+
+fn open(markdown: &str) -> App {
+    let app = App::new();
+    app.open_markdown("notes.md", markdown.as_bytes(), &nowhere)
+        .unwrap();
+    assert!(app.is_markdown());
+    app
+}
+
+fn saved(app: &App) -> String {
+    app.save_markdown(&Pictures::Inline).unwrap().markdown
+}
+
+#[test]
+fn every_markdown_file_in_the_repository_saves_byte_for_byte() {
+    let files = markdown_files();
+    assert!(files.len() > 20, "found only {}", files.len());
+    for path in files {
+        let bytes = std::fs::read(&path).unwrap();
+        let app = App::new();
+        app.open_file(&path).unwrap();
+        let written = app.save_markdown(&Pictures::Inline).unwrap();
+        assert!(
+            written.markdown.as_bytes() == bytes.as_slice(),
+            "{} changed on a save with no edit",
+            path.display()
+        );
+        assert!(written.pictures.is_empty(), "{}", path.display());
+    }
+}
+
+/// Lines of `before` and `after` that differ, as the range of `before`'s lines replaced.
+fn changed_lines(before: &str, after: &str) -> std::ops::Range<usize> {
+    let a: Vec<&str> = before.lines().collect();
+    let b: Vec<&str> = after.lines().collect();
+    let head = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let tail = a
+        .iter()
+        .rev()
+        .zip(b.iter().rev())
+        .take_while(|(x, y)| x == y)
+        .count()
+        .min(a.len().min(b.len()) - head);
+    head..a.len() - tail
+}
+
+#[test]
+fn editing_one_block_changes_only_its_lines_in_every_file() {
+    for path in markdown_files() {
+        let before = std::fs::read_to_string(&path).unwrap();
+        let app = App::new();
+        app.open_file(&path).unwrap();
+        let view = app.get_viewport(0..app.block_count());
+        // The middle paragraph with words in it, typed at the end of.
+        let paragraphs: Vec<usize> = (0..view.len())
+            .filter(|&i| {
+                let b = view.get(i).unwrap();
+                b.kind == grind_text::BlockKind::Paragraph
+                    && b.style.is_none()
+                    && b.cell.is_none()
+                    && b.text.contains(' ')
+            })
+            .collect();
+        let Some(&index) = paragraphs.get(paragraphs.len() / 2) else {
+            continue;
+        };
+        let end = view.get(index).unwrap().text.chars().count();
+        app.insert_text(
+            Caret {
+                block: index,
+                offset: end,
+            },
+            " edited",
+        )
+        .unwrap();
+        let after = saved(&app);
+        assert!(after.contains("edited"), "{}", path.display());
+        let lines = changed_lines(&before, &after);
+        let replaced = before.lines().collect::<Vec<_>>()[lines.clone()].join("\n");
+        let text = view.get(index).unwrap().text.clone();
+        // Only the paragraph's lines change, the one at its end among them; a rewrapped paragraph
+        // may change its others.
+        let made = after.lines().collect::<Vec<_>>()
+            [lines.start..after.lines().count() - (before.lines().count() - lines.end)]
+            .join("\n");
+        assert!(
+            made.contains("edited") && lines.len() <= text.len() / 20 + 3,
+            "{}: lines {lines:?} changed for an edit to one paragraph:\n{replaced}",
+            path.display()
+        );
+        // And what was written reads back as the edit.
+        let again = open(&after);
+        let view = again.get_viewport(0..again.block_count());
+        let want = format!("{text} edited");
+        assert!(
+            view.iter().any(|b| b.text == want),
+            "{}: {want:?} does not read back",
+            path.display()
+        );
+    }
+}
+
+const SAMPLE: &str = "\
+---
+title: Notes
+---
+
+# Notes
+
+Some *words* and __strong__ ones, a [link][site] and <https://example.org>.
+<b>Raw</b> HTML stays.
+
+* one
+* two
+  * nested
+
+3. three
+4. four
+
+- [ ] a task
+- [x] done
+
+> quoted
+> words
+
+<p align=\"center\">
+  <img src=\"logo.png\" width=\"80\">
+</p>
+
+---
+
+```rust
+fn main() {}
+```
+
+| left | right |
+|:-----|------:|
+| 1    | 2     |
+
+A note[^1].
+
+[^1]: The note.
+
+[site]: https://example.org/site
+";
+
+#[test]
+fn a_file_of_everything_saves_as_itself() {
+    assert_eq!(saved(&open(SAMPLE)), SAMPLE);
+}
+
+/// Edit the block whose text starts with `start`, then save.
+fn edit(source: &str, start: &str, typed: &str) -> String {
+    let app = open(source);
+    let view = app.get_viewport(0..app.block_count());
+    let index = (0..view.len())
+        .find(|&i| view.get(i).unwrap().text.starts_with(start))
+        .unwrap_or_else(|| panic!("no block starts {start}"));
+    let end = view.get(index).unwrap().text.chars().count();
+    app.insert_text(
+        Caret {
+            block: index,
+            offset: end,
+        },
+        typed,
+    )
+    .unwrap();
+    saved(&app)
+}
+
+fn only_change(before: &str, after: &str, from: &str, to: &str) {
+    assert_eq!(after, before.replacen(from, to, 1), "\n{after}");
+}
+
+#[test]
+fn an_edit_keeps_the_files_own_spelling() {
+    // Emphasis, a reference link and an autolink, and the raw HTML beside them.
+    let after = edit(SAMPLE, "Some words", " More.");
+    only_change(
+        SAMPLE,
+        &after,
+        "<https://example.org>.\n<b>Raw</b> HTML stays.",
+        // Wrapped at the file's own width, its longest wrapped line.
+        "<https://example.org>. <b>Raw</b>\nHTML stays. More.",
+    );
+    // A bullet as the file spells it.
+    only_change(SAMPLE, &edit(SAMPLE, "two", "!"), "* two\n", "* two!\n");
+    // A number as the file wrote it.
+    only_change(SAMPLE, &edit(SAMPLE, "four", "!"), "4. four", "4. four!");
+    // A task's box.
+    only_change(
+        SAMPLE,
+        &edit(SAMPLE, "[ ] a task", "!"),
+        "a task",
+        "a task!",
+    );
+    // A quote stays a quote.
+    only_change(
+        SAMPLE,
+        &edit(SAMPLE, "quoted", "!"),
+        "> quoted\n> words",
+        "> quoted words!",
+    );
+    // A fence keeps its language; a table its alignment.
+    only_change(
+        SAMPLE,
+        &edit(SAMPLE, "fn main", " // x"),
+        "fn main() {}",
+        "fn main() {} // x",
+    );
+    only_change(
+        SAMPLE,
+        &edit(SAMPLE, "1", "0"),
+        "| left | right |\n|:-----|------:|\n| 1    | 2     |",
+        "| left | right |\n|:-----|------:|\n| 10 | 2 |",
+    );
+    // Raw HTML is its text.
+    only_change(
+        SAMPLE,
+        &edit(SAMPLE, "  <img", " "),
+        "width=\"80\">\n",
+        "width=\"80\"> \n",
+    );
+}
+
+#[test]
+fn a_new_paragraph_takes_its_place_with_blank_lines_and_the_files_wrapping() {
+    let source = "# T\n\nFirst paragraph is wrapped at a narrow width\nso that it takes two lines.\n\nLast.\n";
+    let app = open(source);
+    app.split_block(Caret {
+        block: 2,
+        offset: 0,
+    })
+    .unwrap();
+    app.insert_text(
+        Caret {
+            block: 2,
+            offset: 0,
+        },
+        "A new paragraph long enough to need wrapping when it is written out.",
+    )
+    .unwrap();
+    assert_eq!(
+        saved(&app),
+        "# T\n\nFirst paragraph is wrapped at a narrow width\nso that it takes two lines.\n\n\
+         A new paragraph long enough to need wrapping\nwhen it is written out.\n\nLast.\n"
+    );
+}
+
+#[test]
+fn a_new_list_item_continues_the_list_as_spelled() {
+    let source = "Steps:\n\n1. one\n2. two\n\nEnd.\n";
+    let app = open(source);
+    let at = app.enter(Caret {
+        block: 2,
+        offset: 3,
+    });
+    app.insert_text(at.unwrap(), "three").unwrap();
+    assert_eq!(saved(&app), "Steps:\n\n1. one\n2. two\n3. three\n\nEnd.\n");
+}
+
+#[test]
+fn formatting_markdown_cannot_say_is_refused_not_dropped() {
+    let app = open("Some words.\n");
+    let all = (
+        Caret {
+            block: 0,
+            offset: 0,
+        },
+        Caret {
+            block: 0,
+            offset: 4,
+        },
+    );
+    let mut underline = CharStyle::default();
+    underline.set_underlined(true);
+    assert!(matches!(
+        app.set_char_style(all.0, all.1, &underline),
+        Err(Error::Unsayable { what, .. }) if what == "underline"
+    ));
+    let mut bold = CharStyle::default();
+    bold.set_bold(true);
+    app.set_char_style(all.0, all.1, &bold).unwrap();
+    assert_eq!(saved(&app), "**Some** words.\n");
+    assert!(app.break_page(all.0).is_err());
+    assert!(app.set_style(0..1, Some("Title".to_owned())).is_err());
+    // An ODF document takes all of it.
+    let odf = App::new();
+    odf.open_bytes("a.fodt", &odf.save_bytes(grind_text::Form::Flat).unwrap())
+        .unwrap();
+    assert!(!odf.is_markdown());
+}
+
+#[test]
+fn typed_underscores_are_strong_in_a_markdown_document() {
+    let app = open("x\n");
+    let typed = app
+        .type_markdown(
+            Caret {
+                block: 0,
+                offset: 1,
+            },
+            " __bold__",
+            None,
+        )
+        .unwrap();
+    let _ = typed;
+    assert_eq!(saved(&app), "x **bold**\n");
+}
+
+#[test]
+fn a_markdown_file_saved_by_name_is_markdown_and_as_odf_is_odf() {
+    let dir = std::env::temp_dir().join(format!("grind-markdown-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let md = dir.join("notes.md");
+    std::fs::write(&md, SAMPLE).unwrap();
+    let app = App::new();
+    app.open_file(&md).unwrap();
+    app.save_file(&md).unwrap();
+    assert_eq!(std::fs::read_to_string(&md).unwrap(), SAMPLE);
+    let odf = dir.join("notes.fodt");
+    app.save_file(&odf).unwrap();
+    let back = App::new();
+    back.open_file(&odf).unwrap();
+    assert!(!back.is_markdown());
+    assert_eq!(back.block_count(), app.block_count());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

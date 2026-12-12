@@ -55,6 +55,24 @@ pub fn is_preformatted(style: Option<&str>) -> bool {
     style.is_some_and(|s| s == PREFORMATTED || crate::style::readable_name(s) == PREFORMATTED)
 }
 
+/// The style name, paragraph or character, of Markdown that grind carries without reading — raw
+/// HTML, front matter, a reference definition — shown as its source and written back verbatim
+/// (`doc/markdown.md`).
+pub const SOURCE: &str = "Markdown Source";
+
+/// Whether a style is [`SOURCE`], as grind spells it or as an ODF file encodes it.
+#[must_use]
+pub fn is_source(style: Option<&str>) -> bool {
+    style.is_some_and(|s| s == SOURCE || crate::style::readable_name(s) == SOURCE)
+}
+
+/// Whether a paragraph's text is meant as typed — code or [`SOURCE`] — so spelling, typography
+/// and the typing notation leave it alone, and it is set in monospace.
+#[must_use]
+pub fn is_literal(style: Option<&str>) -> bool {
+    is_preformatted(style) || is_source(style)
+}
+
 impl Emphasis {
     /// The formatting to write, as the character style the core takes.
     #[must_use]

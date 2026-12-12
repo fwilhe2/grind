@@ -190,7 +190,16 @@ impl Ui {
         self.paged.borrow().is_some()
     }
 
-    pub fn save_bytes(&self, form: Form) -> Result<Vec<u8>, String> {
+    /// The document as `name` asks for it: Markdown for a Markdown name, a new picture inside it
+    /// as a `data:` URI since a download is one file; ODF in `form` otherwise.
+    pub fn save_bytes(&self, name: &str, form: Form) -> Result<Vec<u8>, String> {
+        if grind_text::commonmark::is_markdown_name(name) {
+            return self
+                .app
+                .save_markdown(&grind_text::commonmark::Pictures::Inline)
+                .map(|exported| exported.markdown.into_bytes())
+                .map_err(|e| e.to_string());
+        }
         self.app.save_bytes(form).map_err(|e| e.to_string())
     }
 
@@ -1502,6 +1511,13 @@ impl Ui {
         set_pressed(document, "t-strike", format::has(&style, Emphasis::Strike));
         set_swatch(document, "t-color-bar", style.color.as_deref());
         set_swatch(document, "t-highlight-bar", style.background.as_deref());
+        // A Markdown document has no underline, colour or highlight to give.
+        let markdown = self.app.is_markdown();
+        for id in ["t-underline", "t-color", "t-highlight"] {
+            if let Some(control) = document.get_element_by_id(id) {
+                let _ = control.toggle_attribute_with_force("hidden", markdown);
+            }
+        }
 
         let block = self.block_at(self.caret().block);
         set_select(document, "t-block", &named_block(block.as_ref()));

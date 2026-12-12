@@ -142,8 +142,13 @@ impl Delegate {
 
     /// Whether `command` means anything over the front document, or with none open.
     fn applies(&self, command: Command) -> bool {
-        match self.front_document().and_then(|document| document.kind()) {
-            Some(kind) => command.applies(kind),
+        let document = self.front_document();
+        match document.as_ref().and_then(|document| document.kind()) {
+            Some(kind) => {
+                command.applies(kind)
+                    && (command.in_markdown()
+                        || !document.is_some_and(|document| document.is_markdown()))
+            }
             None => matches!(
                 command,
                 Command::NewSheet

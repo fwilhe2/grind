@@ -18,7 +18,7 @@ grind is an office suite with two kinds of document: **spreadsheets** and **text
 
 The programs share document formats and core editing features. A document saved in one program can be opened in another.
 
-| **Program** | **What it is** | **Runs on** |
+| Program | What it is | Runs on |
 | --- | --- | --- |
 | grind-sheet-gtk | The spreadsheet window | Linux (GNOME) |
 | grind-text-gtk | The word processor window | Linux (GNOME) |
@@ -54,7 +54,7 @@ A paragraph that starts with **Tip** shows a quicker way to do something, and on
 
 Every release is on the project's GitHub page, under **Releases**, for 64-bit Intel and Arm computers.
 
-| **System** | **How to install** |
+| System | How to install |
 | --- | --- |
 | Debian, Ubuntu | The `.deb` packages; `grind` installs everything |
 | Fedora, RHEL, openSUSE | The `.rpm` packages, the same way |
@@ -62,7 +62,7 @@ Every release is on the project's GitHub page, under **Releases**, for 64-bit In
 | macOS | `Grind-X.Y.Z.dmg`, or `brew install --cask fwilhe2/grind/grind-app` |
 | macOS and Linux, the command line only | `brew install fwilhe2/grind/grind`, and `brew upgrade` keeps it current |
 
-The first time the Mac program starts, macOS asks you to allow it: open **System Settings ▸ Privacy \& Security** and choose **Open Anyway**. On Linux, an Ansible role installs and upgrades the desktop programs and the `grind` command on many computers at once.
+The first time the Mac program starts, macOS asks you to allow it: open **System Settings ▸ Privacy & Security** and choose **Open Anyway**. On Linux, an Ansible role installs and upgrades the desktop programs and the `grind` command on many computers at once.
 
 Instead of the .deb or .rpm packages, the spreadsheet and the word processor also come as two Flatpaks with every release, for any Linux desktop with Flatpak, and the way to install them on Fedora Silverblue and the other atomic desktops. They install for you alone, with no administrator, and run in Flatpak's sandbox. This command installs both and checks once a day for a new release:
 
@@ -111,9 +111,9 @@ Press **Ctrl+O** to open a document. grind opens:
 - the plain-text `.grind` form (section 9.4),
 - Excel workbooks (`.xlsx`) and Word documents (`.docx`),
 - CSV and TSV files, as spreadsheets,
-- Markdown files (`.md`), as text documents.
+- Markdown files (`.md`), as text documents that save back as Markdown (section 4.7).
 
-grind decides what a file is by reading it, not by its name. An Excel workbook, a Word document, a CSV or a Markdown file is converted into a **new, unsaved document**. The original file is never changed. When everything came across, nothing is said; when something could not be carried over, a message names it and stays until you close it, and Import Report in the menu lists everything the conversion carried and left behind. grind reads these formats but does not write Excel or Word files.
+grind decides what a file is by reading it, not by its name. An Excel workbook, a Word document or a CSV file is converted into a **new, unsaved document**. The original file is never changed. When everything came across, nothing is said; when something could not be carried over, a message names it and stays until you close it, and Import Report in the menu lists everything the conversion carried and left behind. grind reads these formats but does not write Excel or Word files.
 
 **Recent documents.** The windows' open dialog lists the documents you used last under **Recent**; on Windows they are also added to the system's recent documents. The terminal's welcome pane lists the last nine, and the keys `1` to `9` open them. The browser keeps a copy of the last four documents you opened or saved, because a web page cannot reopen a file from your disk; they are on its welcome pane and in the command palette, and **Forget the recent documents** removes them.
 
@@ -162,7 +162,7 @@ On Linux the header bar at the top has a few buttons and the main menu, and the 
 
 **On Windows** the menu bar has every command: File, Edit, View, Insert, Format, Sheet, Data, Tools and Help, with Sheet and Data for spreadsheets only. Under it is a **command bar**, as in File Explorer: save, undo, cut, copy, paste, bold, italic and underline, then the number format, or in a text document the font and the size. After those come buttons for what is selected:
 
-| **Selected** | **Buttons** |
+| Selected | Buttons |
 | --- | --- |
 | A range of cells | Sort A–Z, Sort Z–A, Filter, Chart, Merge |
 | Whole columns or rows | Insert, Delete, Hide, Width… or Height… |
@@ -186,7 +186,7 @@ The grid is made of numbered rows and lettered columns. The place where a row an
 
 ## **3.2 Moving around and selecting**
 
-| **Keys** | **What they do** |
+| Keys | What they do |
 | --- | --- |
 | Arrow keys | Move one cell |
 | Ctrl+arrow | Jump to the edge of the data |
@@ -242,7 +242,7 @@ Arguments are separated by a semicolon. When you press **Enter**, the cell shows
 
 **Array formulas.** A document from LibreOffice or Excel can hold array formulas, whose one formula fills several cells (shown in braces there, and entered with Ctrl+Shift+Enter). grind calculates them, and they stay array formulas when it saves. The cells of an array formula change together: to change one, clear all of them first. grind does not create new array formulas.
 
-**Constants in braces.** A formula can hold a small table of its own: {1;2;3} is three values in a row, and \| starts the next row, so {1;"low"\|10;"high"} is two rows of two. =SUM(COUNTIF(A1:A9;{"red";"blue"})) counts the cells that hold either colour, because COUNTIF is worked out once for each value in the braces, and =VLOOKUP(B1;{1;"low"\|10;"high"};2) looks B1 up in the table written into the formula. Only numbers, text, TRUE and FALSE can stand in the braces. Excel writes the same table as {1,"low";10,"high"}, and its workbooks import as such.
+**Constants in braces.** A formula can hold a small table of its own: {1;2;3} is three values in a row, and | starts the next row, so {1;"low"|10;"high"} is two rows of two. =SUM(COUNTIF(A1:A9;{"red";"blue"})) counts the cells that hold either colour, because COUNTIF is worked out once for each value in the braces, and =VLOOKUP(B1;{1;"low"|10;"high"};2) looks B1 up in the table written into the formula. Only numbers, text, TRUE and FALSE can stand in the braces. Excel writes the same table as {1,"low";10,"high"}, and its workbooks import as such.
 
 **Functions that return a table.** MMULT, TRANSPOSE, MINVERSE, MUNIT and FREQUENCY work out a whole table of values. Inside another function the whole table is used: =INDEX(FREQUENCY(B2:B30;{50;100});2) counts the values above 50 and up to 100, and =SUM(MMULT(A1:B2;C1:C2)) adds up a matrix product. In an array formula from LibreOffice or Excel, each cell shows its part of the table; in an ordinary cell you see its first value.
 
@@ -270,7 +270,7 @@ Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste. A copied range is placed on the c
 
 **Paste Special.** In the Linux spreadsheet window, the cell menu's **Paste Special** submenu pastes in other ways:
 
-| **Entry** | **What it does** |
+| Entry | What it does |
 | --- | --- |
 | Paste Transposed | Rows on the clipboard land as columns |
 | Paste Adding, Paste Subtracting | Adds the copied numbers to the cells under them, or subtracts them |
@@ -288,7 +288,7 @@ On Windows the command bar holds the formatting, and on a Mac the inspector does
 
 The number format decides how a number is shown. Choose from the list:
 
-| **Format** | **Shows 1234.5 as** |
+| Format | Shows 1234.5 as |
 | --- | --- |
 | General | 1234.5 |
 | Number | 1,234.50 |
@@ -330,7 +330,7 @@ Use cell roles to distinguish entered values, formulas, labels and errors in a s
 
 Turn on **Show What Each Cell Is** in the View menu. Every cell gets a small mark (Figure 3):
 
-| **Mark** | **Meaning** |
+| Mark | Meaning |
 | --- | --- |
 | Filled diamond, blue | An input with a name, used by formulas |
 | Hollow diamond | An input, such as a number in a table |
@@ -400,7 +400,7 @@ $ grind sheet checkbox orders.fods E3 --link F3
 
 **Sorting rows.** Put the cursor in the column to sort by and choose **Sort Ascending** or **Sort Descending** from the context menu or **Find a Command** (the palette in the browser, the Data menu on Windows, the Edit menu on a Mac, `:sort` and `:sort desc` in the terminal). With one cell selected, the whole table around it is sorted; with a range selected, only that range. A first row of headings above rows of numbers stays where it is. Numbers come before text, and empty cells always come last. Text is sorted the way the document's language sorts it, so in a Swedish document *å*, *ä* and *ö* come after *z*. Each row moves as a whole, with its formatting and its formulas, and one **Ctrl+Z** puts everything back. To sort by more than one column, or with capital letters after small ones, use `grind sheet sort` (section 8).
 
-**Formatting as a table.** **Format as Table…** in the context menu does several things in one step (Figure 4): it adds the filter buttons, shades every other row, can add a **totals** row under the table with a sum, average, count, minimum or maximum for each column, and gives the range a name such as `Table1`, which formulas can use. Everything it adds is ordinary formatting, so you can change any part of it afterwards. One **Ctrl+Z** undoes all of it.
+**Formatting as a table. Format as Table…** in the context menu does several things in one step (Figure 4): it adds the filter buttons, shades every other row, can add a **totals** row under the table with a sum, average, count, minimum or maximum for each column, and gives the range a name such as `Table1`, which formulas can use. Everything it adds is ordinary formatting, so you can change any part of it afterwards. One **Ctrl+Z** undoes all of it.
 
 ![A table with a merged title, filter buttons, banded rows, a totals row, a conditional-format rule and checkboxes](user-guide.images/img-fd2f8f7ddf78c4f2.png)*Figure 4: A table with a merged title, filter buttons, banded rows, a totals row, a conditional format and checkboxes*
 
@@ -436,7 +436,7 @@ $ grind calc 'vat = 19%' 'net = 1200 EUR' 'net*(1+vat)' --save quote.ods
 
 In his talk *You Suck at Excel* (2015), Joel Spolsky collects the habits that make spreadsheets reliable, and the features that support them. Most of them are built into grind, often so that the habit takes no effort at all.
 
-| **The advice** | **How to follow it in grind** |
+| The advice | How to follow it in grind |
 | --- | --- |
 | See every formula at once, not only the results | **Show Formulas** in the View menu, or `grind sheet view --formulas` |
 | Colour inputs and formulas differently | **Show What Each Cell Is** marks every cell as an input, a calculation or a label (section 3.12). It is worked out from the document, so it is never out of date and nothing has to be coloured by hand. |
@@ -460,7 +460,7 @@ A text document is a sequence of **blocks**. A block is a paragraph, a heading o
 
 Choose a block's kind from the box at the left of the toolbar, or with the keyboard:
 
-| **Keys** | **Block kind** |
+| Keys | Block kind |
 | --- | --- |
 | Ctrl+0 | Paragraph |
 | Ctrl+1, Ctrl+2, Ctrl+3 | Heading 1, 2, 3 |
@@ -474,7 +474,7 @@ Headings make up the document's outline. The outline pane beside the page lists 
 
 Select text and use the toolbar or the keys:
 
-| **Keys** | **Format** |
+| Keys | Format |
 | --- | --- |
 | Ctrl+B | Bold |
 | Ctrl+I | Italic |
@@ -486,7 +486,7 @@ On Windows the command bar holds bold, italic, underline, the font and the size,
 
 **Formatting as you type.** You can type formatting the way many people do in plain text. When you type `**bold**`, the asterisks disappear and the word is bold. The same works for:
 
-| **You type** | **You get** |
+| You type | You get |
 | --- | --- |
 | `**word**` | **bold** |
 | `*word*` | *italic* |
@@ -510,7 +510,7 @@ Ctrl+Shift+T inserts a table. Click a cell to type in it; a cell can hold severa
 
 **Ctrl+G** goes to an address. **Ctrl+F** searches. A place in a document can be named three ways:
 
-| **Address** | **Means** |
+| Address | Means |
 | --- | --- |
 | `p12` | The twelfth block |
 | `#intro` | The block with the bookmark *intro* |
@@ -526,7 +526,7 @@ You write on the pages as they will print: the window shows each page with its m
 
 ![Print preview of a letter on A4](user-guide.images/img-95ee2aa24c691b3f.png)*Figure 5: Print preview of a letter on A4*
 
-| **Keys** | **Command** |
+| Keys | Command |
 | --- | --- |
 | Ctrl+Shift+P | Print preview |
 | Ctrl+Shift+E | Export as PDF |
@@ -544,7 +544,9 @@ A document can use different pages for different parts. A letter template, for e
 
 ## **4.7 Markdown**
 
-Markdown is a plain-text notation for headings, lists and emphasis. A `.md` file opens as a new, unsaved document. **Import Markdown** inserts a Markdown file into the document you have, and **Export Markdown** (**Ctrl+Alt+S**) saves the document, or the selection, as a Markdown file. Pictures are written as files in a folder next to it.
+Markdown is a plain-text notation for headings, lists and emphasis. A `.md` file opens as itself, and **Ctrl+S** saves it back as Markdown, to the same file. Only the paragraphs you changed are written anew: the rest keeps its exact lines, so comparing the two versions shows just your edits. What grind does not show as formatting, such as raw HTML, front matter or link definitions, appears in a monospace face as the text it is and is saved exactly as it was. Markdown has no underline, colour, font size, page setup or bookmarks, so a Markdown document does not offer them, and the command line refuses them; to use them, save a copy as an ODF document with **Save As**.
+
+In an ODF document, **Import Markdown** inserts a Markdown file into the document you have, and **Export Markdown** (**Ctrl+Alt+S**) saves the document, or the selection, as a Markdown file. Pictures are written as files in a folder next to it.
 
 ## **4.8 Word documents**
 
@@ -650,7 +652,7 @@ Your choices are remembered for every document.
 
 `grind-tui` runs in a terminal and uses a vi-style keyboard with separate **modes** for navigation, typing, selection and commands.
 
-| **Mode** | **For** | **Enter it with** |
+| Mode | For | Enter it with |
 | --- | --- | --- |
 | Normal | Moving around | **Esc** |
 | Insert | Typing | `i` |
@@ -661,7 +663,7 @@ The title bar at the top shows the document and its sheets or headings. The stat
 
 ## **6.1 Normal and Visual mode**
 
-| **Key** | **What it does** |
+| Key | What it does |
 | --- | --- |
 | `h` `j` `k` `l` or the arrows | Move |
 | `i` | Start typing |
@@ -678,7 +680,7 @@ The title bar at the top shows the document and its sheets or headings. The stat
 
 Type `:` and a command, then **Enter**.
 
-| **Command** | **What it does** |
+| Command | What it does |
 | --- | --- |
 | `:w` | Save |
 | `:q` | Quit; `:q!` quits without saving |
@@ -699,7 +701,7 @@ Type `:` and a command, then **Enter**.
 
 ## **6.3 More commands**
 
-| **Command or key** | **What it does** |
+| Command or key | What it does |
 | --- | --- |
 | `}`, `{` | Next and previous grammar finding (text) |
 | `:grammar off` | Grammar off; `:grammar on`, `:grammar style on`, and `:grammar ignore` for the rule at the cursor (text) |
@@ -757,7 +759,7 @@ The documents stay ordinary files. The windows, the terminal and the command lin
 
 **Commands.** With a server, the command palette (**Ctrl+K**) adds:
 
-| **Command** | **What it does** |
+| Command | What it does |
 | --- | --- |
 | Save to the server as… | Put the open document in the folder under a new name; Save then writes there |
 | Rename on the server… | Give the document another name, in the same folder |
@@ -899,7 +901,7 @@ Each line is where a finding starts, its rule, its kind, the text it covers, wha
 
 Every command has `--help`. Beyond those above, these are worth knowing:
 
-| **Command** | **What it does** |
+| Command | What it does |
 | --- | --- |
 | `grind sheet clear` | Empty a cell or a range |
 | `grind sheet insert-rows`, `delete-rows`, `insert-cols`, `delete-cols` | Insert or delete rows and columns, every formula following |
@@ -981,9 +983,9 @@ Edit a `.grind` file in a text editor, then open it in grind. Spreadsheet cells 
 
 **A file does not open.** Check what the file is with `grind info` followed by the file name. Password-protected files cannot be opened. A flat file is plain text, so a damaged one can be read in a text editor.
 
-**A cell shows an error such as** **`#DIV/0!`** **or** **`#NAME?`****.** Select the cell and read its formula, or let grind explain it (section 3.6). **Check the Document** (**F8**) lists every cell with an error.
+**A cell shows an error such as `#DIV/0!` or `#NAME?`.** Select the cell and read its formula, or let grind explain it (section 3.6). **Check the Document** (**F8**) lists every cell with an error.
 
-**A cell shows** **`###`****.** The column is too narrow for the number. Widen it, or double-click the line at the right of the column letter.
+**A cell shows `###`.** The column is too narrow for the number. Widen it, or double-click the line at the right of the column letter.
 
 **Numbers look wrong.** Check the document's locale (section 3.10). `1.234` is one thousand two hundred thirty-four in German and one and a bit in English.
 
@@ -999,7 +1001,7 @@ Edit a `.grind` file in a text editor, then open it in grind. Spreadsheet cells 
 
 These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** shows the full list. In the spreadsheet window, anything without a shortcut is in the command palette (**Ctrl+K**); in the word processor, it is in the main menu.
 
-| **Keys** | **Spreadsheet** | **Text document** |
+| Keys | Spreadsheet | Text document |
 | --- | --- | --- |
 | Ctrl+N | New document | New document |
 | Ctrl+O | Open | Open |

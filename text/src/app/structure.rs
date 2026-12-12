@@ -150,6 +150,7 @@ impl App {
             }
         }
         self.mutate(|state| {
+            sayable(state, Some("a picture's size"))?;
             let mut block = block_at(state, at.block)?;
             let index = image_run(&block, at)?;
             if let Run::Image {

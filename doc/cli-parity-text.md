@@ -113,11 +113,13 @@ operations that feel like they belong to a UI.
 - `move_image` — `grind text move-image <from> <to>`. Dragging a selected picture to another
   place in the text, one undo step; a paragraph that held only the picture goes with it
 - `import_markdown` — `grind text import-md <source> [<at>]`, or `-` for stdin: CommonMark read
-  by `pulldown-cmark` (`text/src/commonmark.rs`) and inserted as blocks, in one undo step.
+  by `pulldown-cmark` (`text/src/commonmark/`) and inserted as blocks, in one undo step.
   Headings, nested lists, bold/italic/strike, `code`, links, fenced code, pipe tables and
   pictures map onto the model — a picture from a `data:` URI or a relative path beside the
-  markdown file, and its alt text when it cannot be found; rules and raw HTML are dropped and an
-  ordered list becomes a bulleted one — named losses, never approximations
+  markdown file, and its source when it cannot be found; raw HTML, rules, front matter and
+  reference definitions are carried as their source in the `Markdown Source` style
+  (`doc/markdown.md` §2); an ordered list becomes a bulleted one in an ODF document, a named
+  loss
 - `export_markdown` — `grind text export-md [range] [--out <path>] [--images-dir <dir> |
   --inline-images]`: the writer for the same format, which is ours since the model is the
   source. Pictures are files beside the markdown (`README.images/img-<hash>.png`, named for
@@ -183,6 +185,12 @@ had no width and therefore no lines.
 - `update_contents` — `grind text contents <file>`, and before `export-pdf`, `preview`,
   `pages`, `locate` and `hit` typeset, in memory
 - `has_contents` — `grind text contents <file>` asks it, refusing a document with none
+- `open_markdown` — every subcommand that takes a `.md` file: a Markdown document opened as
+  itself, its pictures found beside it (`doc/markdown.md`)
+- `is_markdown` — not exposed: it is what a window asks to hide the formatting Markdown cannot
+  say. The CLI refuses that formatting with the same error the core gives (`Error::Unsayable`)
+- `save_markdown` — every command that changes a `.md` file, through `save_file`: the edited
+  blocks written, the rest as the file's own bytes
 - `open_read_only` — `grind user-guide <file>` writes the document every shell's Help opens
   this way. The CLI needs no read-only mode: every command that does not edit leaves the file
   as it was

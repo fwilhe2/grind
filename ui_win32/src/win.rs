@@ -1440,7 +1440,10 @@ fn read<E: std::fmt::Display>(
 fn opened_text(path: Option<PathBuf>, theme: Theme) -> Result<Text, String> {
     let app = grind_text::App::new();
     let imported = match &path {
-        Some(path) => read(path, |name, bytes| app.open_bytes(name, bytes))?,
+        // A Markdown file opens as itself, its pictures found beside it.
+        Some(path) => read(path, |name, bytes| {
+            app.open_markdown(name, bytes, &grind_open::beside(path))
+        })?,
         None => None,
     };
     let path = path.filter(|_| imported.is_none());
@@ -6519,17 +6522,32 @@ fn name_history(hwnd: HWND, popup: HMENU) {
 }
 
 fn check_format(hwnd: HWND, popup: HMENU) {
+    use windows::Win32::UI::WindowsAndMessaging::{EnableMenuItem, MF_ENABLED};
     let reported = import_report(hwnd).is_some();
     // SAFETY: `popup` is the menu Windows is about to show, alive for this message; an id it does
     // not hold is ignored.
     unsafe {
-        use windows::Win32::UI::WindowsAndMessaging::{EnableMenuItem, MF_ENABLED};
         let flag = if reported { MF_ENABLED } else { MF_GRAYED };
         let _ = EnableMenuItem(
             popup,
             u32::from(Command::ImportReport.id()),
             MF_BYCOMMAND | flag,
         );
+    }
+    // A Markdown document has no underline, font, size, colour or highlight to give.
+    let markdown = with_text(hwnd, |text| text.app.is_markdown()).unwrap_or(false);
+    for command in [
+        Command::Underline,
+        Command::PickFamily,
+        Command::PickSize,
+        Command::PickColor,
+        Command::PickHighlight,
+    ] {
+        let flag = if markdown { MF_GRAYED } else { MF_ENABLED };
+        // SAFETY: as above; an id the menu does not hold is ignored.
+        unsafe {
+            let _ = EnableMenuItem(popup, u32::from(command.id()), MF_BYCOMMAND | flag);
+        }
     }
     // `None` off the grid, where no currency item is ever shown.
     let Some((chosen, grouped)) = with_sheet(hwnd, |state| {

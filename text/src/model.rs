@@ -653,6 +653,9 @@ pub struct Document {
     /// The projection this document was read from, if it was one (`doc/dsl.md` §3.1), and where
     /// each block sits in it. A document has at most one of this and `source`.
     pub projection_source: Option<Box<grind_core::projection::Source>>,
+    /// The Markdown file this document was read from, when it is a Markdown document: saving
+    /// writes Markdown, each untouched block as the file's own bytes (`doc/markdown.md`).
+    pub markdown: Option<Box<crate::commonmark::Source>>,
     /// What has changed since it was read. See `odf::source::Edits`.
     pub edits: crate::odf::source::Edits,
     /// Which blocks changed lately, for a reader that set them before (`changes`).
@@ -710,6 +713,7 @@ impl Document {
             next_id: 0,
             source: None,
             projection_source: None,
+            markdown: None,
             edits: crate::odf::source::Edits::default(),
             changes: crate::changes::Changes::default(),
         }

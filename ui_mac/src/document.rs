@@ -98,7 +98,7 @@ mod mac {
     impl Content {
         fn open(name: &str, bytes: &[u8]) -> Result<Content, String> {
             let fail = |error: &dyn std::fmt::Display| format!("{name}: {error}");
-            match grind_core::kind(bytes) {
+            match grind_open::kind(name, bytes) {
                 Some(DocumentKind::Spreadsheet) => {
                     let app = grind_sheet::App::new();
                     app.open_bytes(name, bytes).map_err(|e| fail(&e))?;
@@ -106,7 +106,9 @@ mod mac {
                 }
                 Some(DocumentKind::Text) => {
                     let app = grind_text::App::new();
-                    app.open_bytes(name, bytes).map_err(|e| fail(&e))?;
+                    // A Markdown file opens as itself, its pictures found beside it.
+                    app.open_markdown(name, bytes, &grind_open::beside(Path::new(name)))
+                        .map_err(|e| fail(&e))?;
                     // Spelling, in the document's own language (`doc/spelling.md`).
                     grind_spell::ensure(&app);
                     Ok(Content::Text(Arc::new(app)))
@@ -115,7 +117,25 @@ mod mac {
             }
         }
 
-        fn save(&self, form: Form) -> Result<Vec<u8>, String> {
+        /// The document as the file at `path` asks for it: Markdown for a Markdown name, with any
+        /// new picture written beside it; ODF in `form` otherwise.
+        fn save(&self, form: Form, path: Option<&Path>) -> Result<Vec<u8>, String> {
+            let markdown =
+                path.filter(|p| grind_text::commonmark::is_markdown_name(&p.display().to_string()));
+            if let (Content::Text(app), Some(path)) = (self, markdown) {
+                let name = path.display().to_string();
+                let pictures = grind_text::commonmark::Pictures::beside(&name);
+                let exported = app.save_markdown(&pictures).map_err(|e| e.to_string())?;
+                let base = path.parent().unwrap_or(Path::new(""));
+                for picture in &exported.pictures {
+                    let target = base.join(&picture.path);
+                    if let Some(dir) = target.parent() {
+                        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+                    }
+                    grind_core::atomic::write(&target, &picture.data).map_err(|e| e.to_string())?;
+                }
+                return Ok(exported.markdown.into_bytes());
+            }
             match self {
                 Content::Sheet(app) => {
                     app.set_anonymous(grind_core::Person::remembered().anonymous);
@@ -230,12 +250,10 @@ mod mac {
             ) -> Option<Retained<NSData>> {
                 // The form the file name asks for, and the flat form when there is none — an
                 // untitled document, or an import — which is `doc/flat-first.md`'s default.
-                let form = self
-                    .fileURL()
-                    .and_then(|url| url.to_file_path())
-                    .map_or(Form::Flat, |path| Form::from_path(&path));
+                let path = self.fileURL().and_then(|url| url.to_file_path());
+                let form = path.as_deref().map_or(Form::Flat, Form::from_path);
                 let saved = match self.ivars().content.borrow().as_ref() {
-                    Some(content) => content.save(form),
+                    Some(content) => content.save(form, path.as_deref()),
                     None => Err("nothing is open".to_owned()),
                 };
                 match saved {
@@ -532,6 +550,14 @@ mod mac {
                 Some(DocumentKind::Text) => "fodt".to_owned(),
                 _ => "fods".to_owned(),
             })
+        }
+
+        /// Whether this is a Markdown document, which saves as Markdown.
+        pub fn is_markdown(&self) -> bool {
+            matches!(
+                self.ivars().content.borrow().as_ref(),
+                Some(Content::Text(app)) if app.is_markdown()
+            )
         }
 
         /// Which kind of document this is.

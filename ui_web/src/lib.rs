@@ -42,7 +42,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use grind_core::{DocumentKind, Form, Observer, kind};
+use grind_core::{DocumentKind, Form, Observer};
 use grind_sheet::clip::Operation;
 use grind_sheet::csv;
 use wasm_bindgen::prelude::*;
@@ -1745,7 +1745,7 @@ impl Shell {
     ) -> Result<Mode, String> {
         // An import arrives as the flat ODF document it became, under the name it will
         // download as.
-        let (name, bytes, imported) = match grind_open::import(&name, bytes, &grind_open::nowhere) {
+        let (name, bytes, imported) = match grind_open::import(&name, bytes) {
             Some(Ok(imported)) => (
                 imported.name,
                 imported.odf,
@@ -1758,7 +1758,7 @@ impl Shell {
             None => (name, bytes.to_vec(), None),
         };
         let bytes = bytes.as_slice();
-        let opened = match kind(bytes) {
+        let opened = match grind_open::kind(&name, bytes) {
             Some(DocumentKind::Spreadsheet) => self.sheet.open(&name, bytes).map(|()| Mode::Sheet),
             Some(DocumentKind::Text) => self.text.open(&name, bytes).map(|()| Mode::Text),
             // A presentation is a document type this suite reserves and does not have
@@ -1848,7 +1848,7 @@ impl Shell {
         let form = form_of(name);
         match self.mode.get() {
             Mode::Sheet => self.sheet.save_bytes(form),
-            Mode::Text => self.text.save_bytes(form),
+            Mode::Text => self.text.save_bytes(name, form),
             // Nothing open. The Save button is off the bar on this pane and the palette has no
             // row for it, so this is only reachable by Ctrl+S — which gets a sentence rather
             // than a download of an empty document nobody asked to make.
