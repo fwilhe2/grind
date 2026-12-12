@@ -583,6 +583,8 @@ Check the Document (F8) lists what may be wrong, and choosing a row takes you th
 
 The status bar shows the number of words and how long the document takes to read, and while text is selected, how many words the selection holds. Word Count in the main menu adds the paragraphs, headings and characters. Show the Source (Ctrl+Shift+U) shows the whole document as plain text, one line per paragraph, and choosing a line takes you to that paragraph.
 
+Focus Mode hides everything but the page: the bars and the side panes go, the window fills the screen, and the line you are typing stays in the middle of it. Press F11 or choose Focus Mode in the main menu (View ▸ Focus Mode on Windows); on a Mac choose View ▸ Focus Mode (⌥⌘F), in a browser choose Focus mode in the command palette, and in the terminal type :focus. The same key or command brings everything back, and in a browser Esc does too.
+
 # **5. Spelling and grammar**
 
 Spelling is checked as you type in text documents and spreadsheet cells. Words that are not in the selected dictionaries have a red wavy underline. The word you are typing is checked after you finish it.

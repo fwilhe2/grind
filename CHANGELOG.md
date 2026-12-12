@@ -15,6 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- Focus mode in the word processor hides everything but the page, fills the screen and keeps
+  the line being typed in the middle: F11, or View ▸ Focus Mode, the palette or `:focus`.
 - While text is selected, the word processor's status line says how many words the selection
   holds, beside the document's own count and reading time.
 - A duration typed, pasted or imported from CSV (`2 days`, `90 min`, `1 week`, `2 days 4 hours`,

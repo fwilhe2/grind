@@ -494,6 +494,7 @@ There is no dialog.
 | Find | ● | ● | ● ᶠ | ● ˣ | ● ʷ | ● |
 | Replace | ● | ● ʸ | ● | ● ˣ | ● ʷ | ● |
 | Word count | ● | ● | ● | ● | ● | ● |
+| Focus mode: the page alone, the line being typed at the middle | — | ● | ● | ● | ● | ● |
 | Misspelt words listed, with addresses (`doc/spelling.md`) | ● | ● | ● | ● ʷˢ | ● | ● |
 | Misspelt words underlined, suggestions, Add to Dictionary | ◐ ˢᵖ | ● | ● ˢᵖ | ● ʷˢ | ● ˢᵖ | ● ˢᵖ |
 | Grammar findings listed, with addresses (`doc/grammar.md`) | ● ᵍᵐ | ● | ● | ● | ● | ● |
