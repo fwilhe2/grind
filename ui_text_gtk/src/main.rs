@@ -689,6 +689,18 @@ impl Ui {
             move |_| ui.hand_over()
         ));
 
+        let starter = gio::SimpleAction::new("new-from-starter", Some(glib::VariantTy::UINT32));
+        starter.connect_activate(glib::clone!(
+            #[strong(rename_to = ui)]
+            self,
+            move |_, at| {
+                if let Some(at) = at.and_then(u32::from_variant) {
+                    ui.new_from_starter(at as usize);
+                }
+            }
+        ));
+        self.window.add_action(&starter);
+
         for (name, accels, handler) in actions() {
             let action = gio::SimpleAction::new(name, None);
             action.connect_activate(glib::clone!(
@@ -1468,10 +1480,14 @@ impl Ui {
         }
     }
 
-    /// *New from Starter*: the text document among `grind_open::STARTERS`, unsaved, in place of
-    /// this one.
-    fn new_from_starter(self: &Rc<Self>) {
-        let Some(starter) = starter() else { return };
+    /// *New from Starter*: `grind_open::STARTERS[at]`, unsaved, in place of this document.
+    fn new_from_starter(self: &Rc<Self>, at: usize) {
+        let Some(starter) = grind_open::STARTERS
+            .get(at)
+            .filter(|starter| starter.kind == KIND)
+        else {
+            return;
+        };
         match starter.document() {
             Ok(bytes) => {
                 self.loading.set(true);
@@ -2027,7 +2043,6 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
             &["<Control>n"][..],
             (|ui: &Rc<Ui>| ui.new_document()) as Handler,
         ),
-        ("new-from-starter", &[][..], |ui| ui.new_from_starter()),
         ("open", &["<Control>o"][..], |ui| ui.open()),
         ("save", &["<Control>s"][..], |ui| ui.save()),
         ("save-as", &["<Control><Shift>s"][..], |ui| ui.save_as()),
@@ -2248,23 +2263,27 @@ fn zoom_menu() -> gio::Menu {
     menu
 }
 
-/// The text document among `grind_open::STARTERS`.
-fn starter() -> Option<&'static grind_open::Starter> {
-    grind_open::STARTERS
-        .iter()
-        .find(|starter| starter.kind == KIND)
+/// One item for each text document among `grind_open::STARTERS`, naming it by its index.
+fn starters() -> gio::Menu {
+    let menu = gio::Menu::new();
+    for (at, starter) in grind_open::STARTERS.iter().enumerate() {
+        if starter.kind == KIND {
+            let item = gio::MenuItem::new(Some(starter.title), None);
+            item.set_action_and_target_value(
+                Some("win.new-from-starter"),
+                Some(&u32::try_from(at).unwrap_or(u32::MAX).to_variant()),
+            );
+            menu.append_item(&item);
+        }
+    }
+    menu
 }
 
 fn primary_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     let files = gio::Menu::new();
     files.append(Some("New"), Some("win.new"));
-    if let Some(starter) = starter() {
-        files.append(
-            Some(&format!("New from {}", starter.title)),
-            Some("win.new-from-starter"),
-        );
-    }
+    files.append_submenu(Some("New from Starter"), &starters());
     files.append(Some("Open…"), Some("win.open"));
     files.append(Some("Save"), Some("win.save"));
     files.append(Some("Save As…"), Some("win.save-as"));
@@ -2781,10 +2800,12 @@ mod tests {
             ("the zoom menu", zoom_menu()),
         ] {
             for action in menu_actions(model.upcast_ref()) {
-                // The three stateful readings are added beside the table, not in it.
+                // The stateful readings and the targeted starter action are added beside the
+                // table, not in it.
                 if matches!(
                     action.as_str(),
-                    "win.show-names"
+                    "win.new-from-starter"
+                        | "win.show-names"
                         | "win.show-source"
                         | "win.spell-language"
                         | "win.check-grammar"

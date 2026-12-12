@@ -623,6 +623,18 @@ impl Ui {
             }
         ));
 
+        let starter = gio::SimpleAction::new(TARGETED[1], Some(glib::VariantTy::UINT32));
+        starter.connect_activate(glib::clone!(
+            #[strong(rename_to = ui)]
+            self,
+            move |_, at| {
+                if let Some(at) = at.and_then(u32::from_variant) {
+                    ui.new_from_starter(at as usize);
+                }
+            }
+        ));
+        self.window.add_action(&starter);
+
         for verb in actions() {
             let action = gio::SimpleAction::new(verb.name, None);
             let run = verb.run;
@@ -1756,10 +1768,14 @@ impl Ui {
         self.replace_with("untitled.fods", fresh_document());
     }
 
-    /// *New from Starter*: the spreadsheet among `grind_open::STARTERS`, unsaved, in place of
-    /// this document.
-    fn new_from_starter(self: &Rc<Self>) {
-        let Some(starter) = starter() else { return };
+    /// *New from Starter*: `grind_open::STARTERS[at]`, unsaved, in place of this document.
+    fn new_from_starter(self: &Rc<Self>, at: usize) {
+        let Some(starter) = grind_open::STARTERS
+            .get(at)
+            .filter(|starter| starter.kind == KIND)
+        else {
+            return;
+        };
         match starter.document() {
             Ok(bytes) => self.replace_with(starter.name, bytes),
             Err(error) => self.toast(&error),
@@ -2780,10 +2796,11 @@ const READINGS: [(&str, &str, &str); 8] = [
     ("fit-on-open", "Fit on Open", ""),
 ];
 
-/// The one action a menu reaches **with a target** — the Spelling Language submenu's radio
-/// items, one per `grind_spell::Setting` — and so the one the palette, which activates an action
-/// with none, cannot offer. Check Spelling is its palette half.
-const TARGETED: [&str; 1] = ["spell-language"];
+/// The actions a menu reaches **with a target** — the Spelling Language submenu's radio items,
+/// one per `grind_spell::Setting`, and New from Starter's, one per starter — and so the ones the
+/// palette, which activates an action with none, cannot offer. Check Spelling is the first's
+/// palette half.
+const TARGETED: [&str; 2] = ["spell-language", "new-from-starter"];
 
 /// Bind a reading's accelerator as [`READINGS`] spells it, so the palette, the shortcuts window
 /// and the keyboard agree about what Ctrl+Shift+N does.
@@ -3094,13 +3111,6 @@ fn actions() -> Vec<Verb> {
         verb("new", &["<Control>n"], "New Document", "Document", |ui| {
             ui.new_document();
         }),
-        verb(
-            "new-from-starter",
-            &[],
-            "New from Starter",
-            "Document",
-            Ui::new_from_starter,
-        ),
         verb("open", &["<Control>o"], "Open…", "Document", |ui| {
             ui.open();
         }),
@@ -3526,12 +3536,7 @@ fn primary_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     let files = gio::Menu::new();
     files.append(Some("New"), Some("win.new"));
-    if let Some(starter) = starter() {
-        files.append(
-            Some(&format!("New from {}", starter.title)),
-            Some("win.new-from-starter"),
-        );
-    }
+    files.append_submenu(Some("New from Starter"), &starters());
     files.append(Some("Open…"), Some("win.open"));
     files.append(Some("Save"), Some("win.save"));
     files.append(Some("Save As…"), Some("win.save-as"));
@@ -3683,11 +3688,20 @@ fn remember_recent(path: &Path) {
 /// An empty document as bytes — what *New* opens and a window started without a file shows. It
 /// states the environment's locale, so a spreadsheet begun on a German desktop spells `1234,5`
 /// (`doc/ods-format.md` §5.2).
-/// The spreadsheet among `grind_open::STARTERS`.
-fn starter() -> Option<&'static grind_open::Starter> {
-    grind_open::STARTERS
-        .iter()
-        .find(|starter| starter.kind == KIND)
+/// One item for each spreadsheet among `grind_open::STARTERS`, naming it by its index.
+fn starters() -> gio::Menu {
+    let menu = gio::Menu::new();
+    for (at, starter) in grind_open::STARTERS.iter().enumerate() {
+        if starter.kind == KIND {
+            let item = gio::MenuItem::new(Some(starter.title), None);
+            item.set_action_and_target_value(
+                Some("win.new-from-starter"),
+                Some(&u32::try_from(at).unwrap_or(u32::MAX).to_variant()),
+            );
+            menu.append_item(&item);
+        }
+    }
+    menu
 }
 
 fn fresh_document() -> Vec<u8> {
