@@ -129,16 +129,25 @@ pub fn replaced(cells: usize, refused: Option<(&str, usize)>) -> String {
 }
 
 /// A page's counts, for its window's subtitle — what every word processor keeps in sight — and,
-/// once there is something to read, how long it takes to.
-pub fn counted_words(counts: &grind_text::Counts) -> String {
+/// once there is something to read, how long it takes to; then how much is selected, in words,
+/// or in characters when the selection holds no word.
+pub fn counted_words(counts: &grind_text::Counts, selected: &grind_text::Counts) -> String {
     let counted = format!(
         "{}, {}",
         counted(counts.words, "word", "words"),
         counted(counts.characters, "character", "characters")
     );
-    match counts.reading_minutes() {
+    let counted = match counts.reading_minutes() {
         0 => counted,
         minutes => format!("{counted} · {minutes} min read"),
+    };
+    match (selected.words, selected.characters) {
+        (_, 0) => counted,
+        (0, n) => format!(
+            "{counted} · {} selected",
+            self::counted(n, "character", "characters")
+        ),
+        (n, _) => format!("{counted} · {} selected", self::counted(n, "word", "words")),
     }
 }
 
@@ -214,11 +223,23 @@ mod tests {
             characters: 5,
             ..Default::default()
         };
-        assert_eq!(counted_words(&note), "1 word, 5 characters · 1 min read");
+        let none = grind_text::Counts::default();
         assert_eq!(
-            counted_words(&grind_text::Counts::default()),
-            "0 words, 0 characters"
+            counted_words(&note, &none),
+            "1 word, 5 characters · 1 min read"
         );
+        assert_eq!(counted_words(&none, &none), "0 words, 0 characters");
+        let three = grind_text::Counts {
+            words: 3,
+            characters: 14,
+            ..Default::default()
+        };
+        assert!(counted_words(&note, &three).ends_with(" · 3 words selected"));
+        let space = grind_text::Counts {
+            characters: 1,
+            ..Default::default()
+        };
+        assert!(counted_words(&note, &space).ends_with(" · 1 character selected"));
     }
 
     /// A Mac spells its keys with its own symbols.

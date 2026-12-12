@@ -349,21 +349,26 @@ mod mac {
                         pane.set_find_bar(find_bar::attach(&window, &pane, mtm));
                         // Which language spelling is checked in, where the grid has it.
                         accessory::attach_page(&window, &pane, mtm);
-                        // The window's subtitle counts the words, as it changes.
+                        // The window's subtitle counts the words and the selection's, as
+                        // either changes.
                         let counted = {
-                            let app = pane.app.clone();
+                            let page = Rc::downgrade(&pane);
                             let window = ObjcWeak::new(&*window);
                             move || {
-                                let counts = app.counts();
-                                if let Some(window) = window.load() {
-                                    window.setSubtitle(&NSString::from_str(
-                                        &crate::notice::counted_words(&counts),
-                                    ));
-                                }
+                                let (Some(page), Some(window)) = (page.upgrade(), window.load())
+                                else {
+                                    return;
+                                };
+                                let selected = page.state.borrow().selection().map_or_default(
+                                    |(from, to)| page.app.counts_between(from, to),
+                                );
+                                window.setSubtitle(&NSString::from_str(
+                                    &crate::notice::counted_words(&page.app.counts(), &selected),
+                                ));
                             }
                         };
                         counted();
-                        pane.listen_document(counted);
+                        pane.listen(counted);
                         page_view::watch(&pane);
                         *self.ivars().page.borrow_mut() = Some(pane);
                     }
