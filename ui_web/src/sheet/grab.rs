@@ -173,7 +173,7 @@ impl Ui {
         if self.editing.get() {
             self.commit(None)?;
         }
-        self.dragging.set(false);
+        self.dragging.set(None);
         // No text selection, no focus moving into the SVG.
         event.prevent_default();
         self.select_chart(Some(index));

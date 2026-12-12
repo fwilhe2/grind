@@ -464,6 +464,9 @@ input[type="text"] {
   overflow: auto;
   outline: none;
   position: relative;
+  /* A drag here selects cells; the browser would select their text as well. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* The formula assist band — one line, under the formula bar, in the same manner as the
@@ -1032,7 +1035,6 @@ input[type="text"] {
   text-align: center;
   font-size: 0.85em;
   opacity: 0.8;
-  user-select: none;
 }
 
 .head.col,

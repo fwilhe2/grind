@@ -17,6 +17,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- In the browser, dragging over cells no longer selects their text as well, every row number
+  beside the selection is highlighted, clicking a column or row header no longer jumps to the far
+  end of the sheet, and dragging along the headers selects several columns or rows.
+
 ## 0.6.3 — 2026-12-12
 
 ### Changes

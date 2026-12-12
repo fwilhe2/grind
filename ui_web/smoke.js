@@ -1118,6 +1118,36 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
     .dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true }));
   await frame();
   check("clicking a column header selects the whole column", byId("address").value, "A1:A1048576");
+  check("and stays at the top of it", document.querySelector("th.head.row").textContent, "1");
+
+  // Dragging selects: a range of cells, every row number beside it lit, and along a header band
+  // whole columns or rows.
+  const lit = (band) =>
+    [...document.querySelectorAll(`th.head.${band}.current`)].map((h) => h.textContent);
+  const dragged = async (from, to) => {
+    mouse(document.querySelector(from), "mousedown");
+    mouse(document.querySelector(to), "mousemove");
+    mouse(dom.window, "mouseup");
+    await frame();
+    return byId("address").value;
+  };
+  // jsdom lays nothing out, so the grid is told it has room for more than one cell.
+  const room = (width, height) => {
+    Object.defineProperty(byId("surface"), "clientWidth", { value: width, configurable: true });
+    Object.defineProperty(byId("surface"), "clientHeight", { value: height, configurable: true });
+  };
+  room(800, 400);
+  await goTo("A1");
+  const at = (row, col) => `td.cell[data-row="${row}"][data-col="${col}"]`;
+  check("dragging over cells selects the range", await dragged(at(1, 1), at(3, 2)), "B2:C4");
+  check("with each of its rows lit", lit("row"), ["2", "3", "4"]);
+  check("and each of its columns", lit("col"), ["B", "C"]);
+  check("dragging along the letters selects columns",
+        await dragged('th.head.col[data-col="1"]', 'th.head.col[data-col="2"]'), "B1:C1048576");
+  check("dragging down the numbers selects rows",
+        await dragged('th.head.row[data-row="1"]', at(2, 1)), "A2:XFD3");
+  delete byId("surface").clientWidth;
+  delete byId("surface").clientHeight;
   await goTo("A2");
   check("an Apple row still shows", shown(), "Apple");
   check("with no display:none of its own", rowStyle().includes("display:none"), false);

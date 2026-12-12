@@ -63,6 +63,15 @@ fn declare_cell_size(document: &Document) -> Result<(), JsValue> {
     style.set_property("--cell-h", &format!("{}px", layout::CELL.cell_h))
 }
 
+/// What a press in the grid began selecting. A drag along a header band that dips into the cells
+/// still selects whole columns, or whole rows.
+#[derive(Clone, Copy, Debug)]
+enum Drag {
+    Cells,
+    Cols,
+    Rows,
+}
+
 /// A column being sized: which, where the pointer was and how wide the column was, the `<col>`
 /// element that draws it (its index in the colgroup), and the width the pointer has made it.
 #[derive(Clone, Copy, Debug)]
@@ -172,8 +181,8 @@ pub struct Ui {
     pointing: RefCell<Option<(std::ops::Range<usize>, Pos)>>,
     scroll: Cell<Pos>,
     editing: Cell<bool>,
-    /// Whether the pointer is down and dragging a rectangle out.
-    dragging: Cell<bool>,
+    /// What the held pointer is dragging out, if anything.
+    dragging: Cell<Option<Drag>>,
     /// Where a drag of the fill handle has got to, while one is under way.
     filling: Cell<Option<Pos>>,
     /// The sheet whose tab the pointer went down on, until it comes up on another.
@@ -250,7 +259,7 @@ impl Ui {
             pointing: RefCell::new(None),
             scroll: Cell::new(Pos::new(0, 0)),
             editing: Cell::new(false),
-            dragging: Cell::new(false),
+            dragging: Cell::new(None),
             filling: Cell::new(None),
             tab_held: Cell::new(None),
             touch: Cell::new(false),
@@ -496,7 +505,7 @@ impl Ui {
                 line.set_attribute("style", &format!("height:{:.1}px", heights.size(row)))?;
             }
             let header = self.dom.document.create_element("th")?;
-            header.set_class_name(if row == selection.active.row {
+            header.set_class_name(if selection.contains(row, selection.active.col) {
                 "head row current"
             } else {
                 "head row"
@@ -3526,7 +3535,7 @@ impl Ui {
         if let Some(head) = target.closest("th.head.col")?
             && let Some(col) = attribute(&head, "data-col")
         {
-            self.dragging.set(false);
+            self.dragging.set(None);
             if self.editing.get() {
                 self.commit(None)?;
             }
@@ -3551,40 +3560,33 @@ impl Ui {
                 }));
                 return Ok(());
             }
-            let anchor = if event.shift_key() {
-                self.selection.get().anchor
-            } else {
-                Pos::new(0, col)
-            };
-            self.set_selection(Selection {
-                anchor,
-                active: Pos::new(MAX_ROWS - 1, col),
-            });
+            let mut whole = Selection::whole_col(col);
+            if event.shift_key() {
+                whole.anchor.col = self.selection.get().anchor.col;
+            }
+            self.dragging.set(Some(Drag::Cols));
+            self.set_selection(whole);
             return self.dom.surface.focus();
         }
         if let Some(head) = target.closest("th.head.row")?
             && let Some(row) = attribute(&head, "data-row")
         {
-            self.dragging.set(false);
             if self.editing.get() {
                 self.commit(None)?;
             }
-            let anchor = if event.shift_key() {
-                self.selection.get().anchor
-            } else {
-                Pos::new(row, 0)
-            };
-            self.set_selection(Selection {
-                anchor,
-                active: Pos::new(row, MAX_COLS - 1),
-            });
+            let mut whole = Selection::whole_row(row);
+            if event.shift_key() {
+                whole.anchor.row = self.selection.get().anchor.row;
+            }
+            self.dragging.set(Some(Drag::Rows));
+            self.set_selection(whole);
             return self.dom.surface.focus();
         }
         // A filter button beats the cell under it, for the same reason the fill handle would:
         // it sits over the corner of a cell that is also a click target for selecting it.
         if let Some(button) = target.closest("button.filter-btn")? {
             let field = attribute(&button, "data-field").unwrap_or(0);
-            self.dragging.set(false);
+            self.dragging.set(None);
             return self.open_filter_menu(field, &button);
         }
         // Clicking the grid while the popover is open is how every spreadsheet dismisses one
@@ -3594,7 +3596,7 @@ impl Ui {
         }
         if target.class_list().contains("fill-handle") {
             event.prevent_default();
-            self.dragging.set(false);
+            self.dragging.set(None);
             if event.detail() >= 2 {
                 self.filling.set(None);
                 self.fill_down_beside();
@@ -3985,7 +3987,7 @@ fn wire_grid(ui: &Rc<Ui>) -> Result<(), JsValue> {
     // rebuilt every frame, and a listener each would be a listener each frame.
     let click = ui.clone();
     listen(&ui.dom.surface, "mousedown", move |event: MouseEvent| {
-        click.dragging.set(true);
+        click.dragging.set(Some(Drag::Cells));
         if let Err(error) = click.on_click(&event) {
             web_sys::console::error_1(&error);
         }
@@ -4017,10 +4019,16 @@ fn wire_grid(ui: &Rc<Ui>) -> Result<(), JsValue> {
             }
             return;
         }
-        if !drag.dragging.get() || drag.editing.get() {
+        if drag.editing.get() {
             return;
         }
-        let Some(pos) = cell_at(&event) else { return };
+        let pos = match drag.dragging.get() {
+            Some(Drag::Cells) => cell_at(&event),
+            Some(Drag::Cols) => track_at(&event, "data-col").map(|col| Pos::new(0, col)),
+            Some(Drag::Rows) => track_at(&event, "data-row").map(|row| Pos::new(row, 0)),
+            None => None,
+        };
+        let Some(pos) = pos else { return };
         let anchor = drag.selection.get().anchor;
         if drag.selection.get().active != pos {
             drag.set_selection(Selection {
@@ -4049,7 +4057,7 @@ fn wire_grid(ui: &Rc<Ui>) -> Result<(), JsValue> {
         })?;
         let release = ui.clone();
         listen(&window, "mouseup", move |_: MouseEvent| {
-            release.dragging.set(false);
+            release.dragging.set(None);
             if let Some(to) = release.filling.take() {
                 release.fill_to(to);
             }
@@ -4273,6 +4281,12 @@ fn cell_at(event: &MouseEvent) -> Option<Pos> {
         attribute(&cell, "data-row")?,
         attribute(&cell, "data-col")?,
     ))
+}
+
+/// The column (`data-col`) or row (`data-row`) a pointer event is over, by its header or a cell.
+fn track_at(event: &MouseEvent, name: &str) -> Option<u32> {
+    let target = event.target()?.dyn_into::<Element>().ok()?;
+    closest_number(&target, &format!("[{name}]"), name)
 }
 
 fn wire_editor(ui: &Rc<Ui>) -> Result<(), JsValue> {
