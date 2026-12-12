@@ -46,7 +46,7 @@ being built; *Status* says what landed.
 
 | # | Item | What it means | Status |
 |---|---|---|---|
-| 17 | **Drop a file on a window** | A dropped `.ods`, `.odt`, `.csv`, `.xlsx`, `.docx` or `.md` opens or imports; a picture dropped into text is inserted. | |
+| 17 | **Drop a file on a window** | A dropped `.ods`, `.odt`, `.csv`, `.xlsx`, `.docx` or `.md` opens or imports; a picture dropped into text is inserted. | Built: `grind_open::dropped` decides and `grind_open::refusal` says why not; both GNOME windows, Windows, the Mac (a document opens in a window of its own) and the browser. A terminal has no drop to receive. |
 | 18 | **Paste tables between programs** | An HTML table on the clipboard pastes as cells or as a text table, and cells pasted into a text document become a table. | |
 | 19 | **Templates on the welcome screen** | `grind init`'s starters as cards: one click to a new document from one. | |
 | 20 | **The palette learns** | Commands used lately come first, each shown with its key. | |

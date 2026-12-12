@@ -15,6 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A document dropped on a window opens, imported if it is a workbook, a Word document, a CSV or
+  Markdown, and a picture dropped on a text document goes in below the caret.
 - Focus mode in the word processor hides everything but the page, fills the screen and keeps
   the line being typed in the middle: F11, or View ▸ Focus Mode, the palette or `:focus`.
 - While text is selected, the word processor's status line says how many words the selection

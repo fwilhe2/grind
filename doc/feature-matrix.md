@@ -69,6 +69,7 @@ ones.
 | About / build stamp | ● | ● | ● | ● ʰ | ● ʷᵃ | ● | ● ⁶ |
 | The user guide, compiled in and opened read-only | ● ᵘᵍ | ● ᵍᵗ | ● | ● ᵗᵍ | ● | ● | ● ⁸ |
 | Recent files | — | ● | ● | ● ᵗʳ | ● ʷᶜ | ● ʷʳ | ● |
+| A file dropped on the window opens; a picture dropped into text goes in (`grind_open::dropped`) | — | ● | ● | — | ● | ● | ● |
 | A library on `grind serve` — open, save back, history (`doc/server.md`) | ● ˢᵛ | — ˢᵛ | — ˢᵛ | — ˢᵛ | ● ʷˢ | — ˢᵛ | — ˢᵛ |
 | Opening the *other* document kind | ● ᵉ | ● ᶠ | ● ᵉ | ● | ● | ● | ● |
 | Assertable headless output | stdout | `--render-to` PNG | `--render-to` PNG | `TestBackend` | `smoke.js` (jsdom) | `--render-to` BMP | `--render-to` PNG, `--drive` |

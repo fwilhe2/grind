@@ -117,6 +117,8 @@ grind decides what a file is by reading it, not by its name. An Excel workbook, 
 
 **Recent documents.** The windows' open dialog lists the documents you used last under **Recent**; on Windows they are also added to the system's recent documents. The terminal's welcome pane lists the last nine, and the keys `1` to `9` open them. The browser keeps a copy of the last four documents you opened or saved, because a web page cannot reopen a file from your disk; they are on its welcome pane and in the command palette, and **Forget the recent documents** removes them.
 
+**Dropping a file.** Drop a document on a window to open it, as Open would: on a Mac it opens in a window of its own. Drop a picture on a text document to put it in below the paragraph you are in. A file grind does not open is refused with a message saying why. The terminal has no window to drop on.
+
 ## **2.6 Saving documents**
 
 Press **Ctrl+S** to save. A document without a name asks for one. In the word processor, **Ctrl+Shift+S** saves under a new name.
