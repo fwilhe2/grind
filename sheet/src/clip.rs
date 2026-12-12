@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! The codec between a rectangle of cells and the tab-separated text a clipboard carries — the
-//! shape every spreadsheet reads, so a copy round-trips through Excel and LibreOffice Calc. What a
+//! shape every spreadsheet reads, so a copy round-trips through Excel and LibreOffice Calc — and
+//! the HTML table beside it, which a word processor or a web page reads and writes. What a
 //! clipboard is (`CF_UNICODETEXT`, a `gdk::Clipboard`, `navigator.clipboard`, a vi register, an
 //! `NSPasteboard`) stays a shell's.
 
@@ -59,6 +60,50 @@ pub fn parse_rows(text: &str) -> Vec<Vec<String>> {
                 .collect()
         })
         .collect()
+}
+
+/// A rectangle as an HTML table of what its cells display, for the clipboard beside
+/// [`rect_text`]: a word processor pastes it as a table.
+#[must_use]
+pub fn rect_html(app: &App, sheet: usize, start: Pos, end: Pos) -> String {
+    let rows: Vec<Vec<String>> = (start.row..=end.row)
+        .map(|row| {
+            (start.col..=end.col)
+                .map(|col| {
+                    app.value_text(sheet, Pos::new(row, col))
+                        .unwrap_or_default()
+                })
+                .collect()
+        })
+        .collect();
+    grind_core::table_to_html(&rows)
+}
+
+/// The rows a paste brings, from the clipboard's plain text and its HTML. Tab-separated text is a
+/// spreadsheet's and carries its formulas, so it wins; otherwise an HTML table, whose cells are
+/// text as it showed, and failing that the plain text as [`parse_rows`] reads it.
+#[must_use]
+pub fn pasted(plain: Option<&str>, html: Option<&str>) -> Vec<Vec<String>> {
+    let plain = plain.unwrap_or_default();
+    if !plain.contains('\t')
+        && let Some(rows) = html.and_then(grind_core::table_from_html)
+    {
+        return rows
+            .into_iter()
+            .map(|row| {
+                row.into_iter()
+                    .map(|cell| {
+                        if cell.starts_with('=') {
+                            format!("'{cell}")
+                        } else {
+                            cell
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+    }
+    parse_rows(plain)
 }
 
 /// What Paste Special does with each pasted number and the cell under it.
@@ -134,6 +179,30 @@ mod tests {
         app.enter(0, Pos::new(1, 1), "2", RecalcMode::Document)
             .unwrap();
         app
+    }
+
+    #[test]
+    fn a_copy_carries_an_html_table_of_what_shows() {
+        let html = rect_html(&sample(), 0, Pos::new(0, 0), Pos::new(1, 1));
+        let rows = grind_core::table_from_html(&html).unwrap();
+        assert_eq!(rows[0], ["1", "2"], "the formula's value, not the formula");
+        assert_eq!(rows[1], ["hi there", "2"], "a tab is whitespace in HTML");
+    }
+
+    #[test]
+    fn a_paste_takes_tabs_first_then_an_html_table() {
+        let html = "<table><tr><td>=not a formula</td><td>two\nlines</td></tr></table>";
+        assert_eq!(
+            pasted(Some("a\tb"), Some(html)),
+            [["a", "b"]],
+            "a spreadsheet's tabs carry its formulas"
+        );
+        assert_eq!(
+            pasted(Some("=not a formula two lines"), Some(html)),
+            [["'=not a formula", "two lines"]]
+        );
+        assert_eq!(pasted(Some("plain"), Some("<p>no table</p>")), [["plain"]]);
+        assert_eq!(pasted(None, None), Vec::<Vec<String>>::new());
     }
 
     #[test]

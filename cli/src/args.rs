@@ -1545,7 +1545,8 @@ pub(crate) enum Command {
         file: PathBuf,
         /// Where the first cell goes, e.g. B2; with --op, a range the rows repeat across
         anchor: String,
-        /// Tab-separated rows, one per line; "-" reads them from stdin
+        /// Tab-separated rows, one per line, or an HTML table, whose cells are taken as the text
+        /// they showed; "-" reads them from stdin
         #[arg(allow_hyphen_values = true)]
         rows: String,
         /// Turn the rows into columns before they land, as Paste Special's Transpose does

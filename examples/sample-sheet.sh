@@ -97,6 +97,10 @@ sheet get "$book" Q2 --formula
 printf 'Effort\n2 days\n90 min\n1 week\n' | run paste "$book" R1 -
 run set "$book" R5 '=SUM([.R2:.R4])'
 sheet view "$book" R2:R4
+# An HTML table, as a web page or a word processor puts one on the clipboard, pastes as cells.
+printf '<table><tr><th>Supplier</th></tr><tr><td>North<br>Mill</td></tr></table>' |
+    run paste "$book" S1 -
+sheet view "$book" S1:S2
 
 say "formulas: OpenFormula syntax, stored verbatim"
 run set "$book" A8 'Total'

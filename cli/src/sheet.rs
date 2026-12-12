@@ -247,10 +247,13 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
         } => {
             let app = load(file, cli)?;
             let text = read_stdin_if_dash(rows)?;
-            let mut rows: Vec<Vec<String>> = text
-                .lines()
-                .map(|line| line.split('\t').map(|cell| typed(cell, *display)).collect())
-                .collect::<Result<_, _>>()?;
+            let mut rows: Vec<Vec<String>> = match grind_core::table_from_html(&text) {
+                Some(_) if !text.contains('\t') => grind_sheet::clip::pasted(None, Some(&text)),
+                _ => text
+                    .lines()
+                    .map(|line| line.split('\t').map(|cell| typed(cell, *display)).collect())
+                    .collect::<Result<_, _>>()?,
+            };
             if *transpose {
                 rows = grind_sheet::clip::transpose(&rows);
             }
