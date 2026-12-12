@@ -1409,7 +1409,7 @@ pub(crate) enum Command {
         recalc: bool,
     },
 
-    /// Print a cell or a range
+    /// Print one cell
     ///
     /// Prints what the cell displays — its number format applied, so a date prints as a
     /// date. `--raw` prints the stored value instead.
