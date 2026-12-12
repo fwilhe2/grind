@@ -530,6 +530,7 @@ impl Ui {
     }
 
     fn wire(self: &Rc<Self>, application: &adw::Application) {
+        self.accept_drops();
         self.grid.connect_selection_changed(glib::clone!(
             #[weak(rename_to = ui)]
             self,
@@ -1396,6 +1397,43 @@ impl Ui {
 
     fn load(self: &Rc<Self>, path: &Path) {
         self.load_then(path, |_| {});
+    }
+
+    /// A file dropped on the window opens as File ▸ Open would open it, and one grind does not
+    /// open is refused in words (`grind_open::dropped`).
+    fn accept_drops(self: &Rc<Self>) {
+        let target = gtk::DropTarget::new(
+            gtk::gdk::FileList::static_type(),
+            gtk::gdk::DragAction::COPY,
+        );
+        let ui = Rc::downgrade(self);
+        target.connect_drop(move |_, value, _, _| {
+            let (Some(ui), Ok(files)) = (ui.upgrade(), value.get::<gtk::gdk::FileList>()) else {
+                return false;
+            };
+            let Some(path) = files.files().first().and_then(gio::prelude::FileExt::path) else {
+                return false;
+            };
+            // After the drop has finished: an open rebuilds what the pointer is over.
+            glib::idle_add_local_once(move || ui.drop_file(&path));
+            true
+        });
+        self.window.add_controller(target);
+    }
+
+    fn drop_file(self: &Rc<Self>, path: &Path) {
+        let bytes = match std::fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                return self.toast(&format!("Could not read {}: {error}", path.display()));
+            }
+        };
+        let name = path.display().to_string();
+        let onto = Some(DocumentKind::Spreadsheet);
+        match grind_open::dropped(&name, &bytes, onto) {
+            grind_open::Dropped::Open | grind_open::Dropped::Insert => self.load(path),
+            grind_open::Dropped::Refuse => self.toast(&grind_open::refusal(&name, onto)),
+        }
     }
 
     /// Open `path`, then call `done`. Everything slow — reading, importing, parsing — runs on a
