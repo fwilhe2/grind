@@ -256,6 +256,9 @@ had no width and therefore no lines.
 - `layout_block_set` — `grind text export-pdf`, `pages` and `preview`, for a paragraph set as its style says: a first-line indent, tabs at the stops it names (`style:tab-stops`, `style:tab-stop-distance`), an alignment; `grind text view --width` lays out without them, as a terminal does
 - `level_indent` — `grind text export-pdf`, `pages` and `preview`, which set a numbered heading's label and text where its outline level places them (`doc/odt-format.md` §5c fact 20); nothing prints the indents on their own
 - `level_picture` — the same three verbs, which draw a picture bullet where its level puts the label (`doc/odt-format.md` §5c fact 41); nothing prints the picture on its own
+- `label_look` — the same three verbs, which set a heading's number or a list item's label in the character style its level names (`doc/odt-format.md` §5c fact 85); nothing prints the style on its own
+- `outline_affixes` — the same three verbs, which show a chapter field's plain number without its level's prefix and suffix (`doc/odt-format.md` §5c fact 83); nothing prints the affixes on their own
+- `tab_over_margin` — the same three verbs, which keep a tab stop past the right margin where the document's settings say so (`doc/odt-format.md` §5c fact 32); nothing prints the setting on its own
 - `paragraph_spaces_add` — the same three verbs, which keep the larger of two paragraphs' spaces where the document's settings say so (fact 46); nothing prints the setting on its own
 - `table_look` — `grind text export-pdf`, `pages` and `preview`, which draw a table at its own column widths with its cells' fills, borders and padding and repeat its heading rows; `grind text table --show` prints its shape, not its look
 - `notes` — `grind text notes <file>` lists each one: where it is cited, its class, its mark and its text; `grind text export-pdf` and `preview` set every footnote at the foot of the page its citation is on
