@@ -3085,11 +3085,33 @@ impl App {
                     .to_owned()
             }
         };
-        // The caret's own address at the far end, and how much is selected when something is —
-        // the two numbers a writer glances at, in the place they stay put.
+        // The caret's own address at the far end, and how many words the document has or the
+        // selection covers — the numbers a writer glances at, in the place they stay put.
         let at = match self.selection() {
-            Some((from, to)) => format!("{} selected \u{00b7} {where_}", span_len(from, to)),
-            None => where_,
+            Some((from, to)) => match self.core.counts_between(from, to) {
+                grind_text::Counts {
+                    words: 0,
+                    characters: 1,
+                    ..
+                } => {
+                    format!("1 character selected \u{00b7} {where_}")
+                }
+                grind_text::Counts {
+                    words: 0,
+                    characters,
+                    ..
+                } => {
+                    format!("{characters} characters selected \u{00b7} {where_}")
+                }
+                grind_text::Counts { words: 1, .. } => format!("1 word selected \u{00b7} {where_}"),
+                grind_text::Counts { words, .. } => {
+                    format!("{words} words selected \u{00b7} {where_}")
+                }
+            },
+            None => match self.core.counts().words {
+                1 => format!("1 word \u{00b7} {where_}"),
+                words => format!("{words} words \u{00b7} {where_}"),
+            },
         };
         let at = match self.page_here() {
             Some((page, count)) => format!("page {page} of {count} \u{00b7} {at}"),
@@ -4442,6 +4464,18 @@ mod tests {
 
     /// Visual mode is the terminal's Shift+arrow: an anchor, a caret, and every verb that
     /// needs a range.
+    #[test]
+    fn the_status_line_counts_the_words_or_the_selection() {
+        let mut app = app(&["hello wide world"]);
+        let lines = render(&mut app, 120, 6);
+        assert!(lines[5].contains("3 words \u{00b7} p1+0"), "{lines:?}");
+        press(&mut app, KeyCode::Char('v'));
+        for _ in 0..7 {
+            press(&mut app, KeyCode::Char('l'));
+        }
+        assert!(render(&mut app, 120, 6)[5].contains("2 words selected"));
+    }
+
     #[test]
     fn visual_mode_selects_and_the_marker_keys_format_what_is_selected() {
         let mut app = app(&["hello world"]);
