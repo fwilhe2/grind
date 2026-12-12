@@ -2,10 +2,11 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Reaching ui_web/deploy/kubernetes.yaml's Service from outside the cluster, with the
+# Reaching the Service of deploy/static/kubernetes.yaml or deploy/server/kubernetes.yaml from
+# outside the cluster — both call it `grind-web` — with the
 # **Ingress API** — the older of the two ways, kept for a cluster that already runs an
 # Ingress controller and has no Gateway. On a cluster built today, use
-# ui_web/deploy/httproute.yaml instead.
+# deploy/httproute.yaml instead.
 #
 # The reason that is the recommendation, since it is easy to read it as fashion:
 # `kubernetes/ingress-nginx` — the controller more than 40% of clusters ran, and the
@@ -32,7 +33,7 @@
 # **Edit the three marked lines** — the ingress class and the host name, twice:
 #
 #   kubectl get ingressclass                      # what this cluster actually has
-#   kubectl apply -f ui_web/deploy/ingress.yaml
+#   kubectl apply -f deploy/ingress.yaml
 #   kubectl -n grind get ingress grind-web
 #
 # Two things this application does *not* need, both of them the usual reason an ingress
@@ -47,8 +48,8 @@
 #   * **No body-size configuration**, as long as the controller sets no limit of its
 #     own below grind's: a save sends the whole document, and grind takes up to 64 MB.
 #
-# The host name below must also be the `--host` in kubernetes.yaml, or grind refuses
-# the requests.
+# In front of grind-web-server the host name below must also be the `--host` in its
+# kubernetes.yaml, or grind refuses the requests.
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -66,7 +67,7 @@ metadata:
     cert-manager.io/cluster-issuer: letsencrypt-prod
 
     # Nothing here configures compression, and that is deliberate rather than an
-    # omission: grind already sends the compressed twin `ui_web/build.sh` writes, and a
+    # omission: both images already send the compressed twin `ui_web/build.sh` writes, and a
     # proxy does not re-compress a response that arrives with a Content-Encoding. Where a controller does have gzip or brotli
     # settings they are its own ConfigMap rather than a per-Ingress annotation, so a
     # line here would be ignored rather than obeyed.

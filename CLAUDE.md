@@ -137,7 +137,8 @@ cargo run -p grind-text-gtk -- report.fodt                #   and is not a defau
 cargo run -p grind-sheet-gtk -- book.fods --render-to /tmp/grid.png   # one frame, then exit
 cargo run -p grind-tui -- book.fods                       # one binary, both document types
 ui_web/build.sh && ui_web/smoke.sh                        # wasm32 + a matched wasm-bindgen-cli; jsdom,
-                                                          #   then the page against `grind serve`
+                                                          #   then the page with no server and
+                                                          #   with `grind serve`
 ```
 
 `--render-to` is how a custom-drawn widget gets an assertable output; a drawing refactor is
@@ -214,7 +215,9 @@ documents always and over a LibreOffice checkout with `GRIND_LO_CORPUS`:
 A binary is built once per platform, and everything that has something to say about it is a
 later step in the same job. Debug checks (`ci.yml`, `gtk.yml`, `win32.yml`, `macos.yml`) and
 release artifacts (`artifacts.yml`) are the two tiers. `container.yml` builds the images (the
-CLI, and the page with `grind serve`); `documents.yml`, `screenshots.yml` and `mac-drive.yml`
+CLI, and `deploy/`'s two: `grind-web-static`, the page alone, and `grind-web-server`, the page with
+`grind serve` and git) and drives both browser images as `deploy/`'s Compose files run them;
+`documents.yml`, `screenshots.yml` and `mac-drive.yml`
 compile nothing and use published binaries; `mac-session.yml` is dispatch-only;
 `setup-action.yml` runs the root `action.yml` (the GitHub Action that installs the released CLI,
 `doc/github-action.md`) on every runner kind; `dependabot-third-party.yml` commits the

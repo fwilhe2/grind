@@ -901,7 +901,7 @@ jobs:
 
   # The browser bundle, which is the one artifact whose size a *user* feels directly: it is
   # downloaded before the application starts. So it is the only one measured compressed as
-  # well, because `ui_web/Dockerfile` serves `dist/` over HTTP and the transfer size is
+  # well, because `deploy/Dockerfile` serves `dist/` over HTTP and the transfer size is
   # roughly a quarter of the file size.
   #
   # The browser is also the one platform that is not an operating system, so this is the one

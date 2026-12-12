@@ -91,7 +91,7 @@ jobs:
       # multi-stage build, and here it is close to a nominal one: both Containerfiles `COPY`
       # the whole repository immediately before the compile, so any source change already
       # invalidates the build layer and the intermediates could never be reused between
-      # commits anyway. Giving them a dependency layer — as `ui_web/Dockerfile` already does
+      # commits anyway. Giving them a dependency layer — as `deploy/Dockerfile` already does
       # for `wasm-bindgen-cli` — is what would make caching these builds worth its space, and
       # is the open item here.
       - name: Build Image
@@ -176,6 +176,8 @@ jobs:
       - name: Measure published image size
         run: .github/scripts/image-size.sh remote "$IMAGE:$TAG"
 
+  # Both images of grind for the browser, in one job: they share the build of the page, which is
+  # most of the work.
   web-image:
     strategy:
       fail-fast: false
@@ -187,7 +189,8 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     env:
-      IMAGE: ghcr.io/fwilhe2/grind-web
+      STATIC: ghcr.io/fwilhe2/grind-web-static
+      SERVER: ghcr.io/fwilhe2/grind-web-server
       TAG: ${{ inputs.version || 'dev' }}
 
     steps:
@@ -209,46 +212,70 @@ jobs:
 
       # The context is the repository root: the page and grind are built from one
       # tree, which is what keeps them the same build.
-      - name: Build Image
+      - name: Build grind-web-static
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: ./ui_web/Dockerfile
+          file: ./deploy/Dockerfile
+          target: static
           platforms: linux/${{ matrix.arch }}
-          tags: ${{ env.IMAGE }}:${{ env.TAG }}-${{ matrix.arch }}
+          tags: ${{ env.STATIC }}:${{ env.TAG }}-${{ matrix.arch }}
           labels: org.opencontainers.image.version=${{ env.TAG }}
           load: true
-          cache-from: type=gha,scope=grind-web-${{ matrix.arch }}
-          cache-to: type=gha,mode=min,scope=grind-web-${{ matrix.arch }}
+          cache-from: type=gha,scope=grind-web-static-${{ matrix.arch }}
+          cache-to: type=gha,mode=min,scope=grind-web-static-${{ matrix.arch }}
+
+      - name: Build grind-web-server
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./deploy/Dockerfile
+          target: server
+          platforms: linux/${{ matrix.arch }}
+          tags: ${{ env.SERVER }}:${{ env.TAG }}-${{ matrix.arch }}
+          labels: org.opencontainers.image.version=${{ env.TAG }}
+          load: true
+          cache-from: type=gha,scope=grind-web-server-${{ matrix.arch }}
+          cache-to: type=gha,mode=min,scope=grind-web-server-${{ matrix.arch }}
 
       - name: What grind says it is
         run: |
           version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
-          .github/scripts/check-version.sh "$version" docker run --rm "$IMAGE:$TAG-${{ matrix.arch }}"
+          .github/scripts/check-version.sh "$version" docker run --rm "$SERVER:$TAG-${{ matrix.arch }}"
 
-      # grind serve listens on 127.0.0.1 only, so the container shares the runner's network
-      # rather than publishing a port. It answers the page's probe and serves the page.
-      - name: Smoke test the served page
+      # The samples themselves, with the images just built. The page has to work with nothing
+      # behind it, so ui_web/smoke-static.js drives it as the static image serves it.
+      - name: grind-web-static works with no server behind it
         run: |
-          mkdir -p "$RUNNER_TEMP/documents" && chmod 777 "$RUNNER_TEMP/documents"
-          docker run -d --rm --name grind-web-smoke --network host \
-            -v "$RUNNER_TEMP/documents:/documents" "$IMAGE:$TAG-${{ matrix.arch }}"
-          timeout 10 sh -c 'until curl -sf http://127.0.0.1:8080/api/v1/hello; do sleep 0.5; done'
-          curl -sf http://127.0.0.1:8080/index.html >/dev/null
-          docker stop grind-web-smoke
+          npm install --silent --no-save --no-fund --no-audit --prefix ui_web jsdom@24
+          export GRIND_IMAGE="$STATIC:$TAG-${{ matrix.arch }}"
+          docker compose -f deploy/static/compose.yaml up -d
+          timeout 10 sh -c 'until curl -sf http://127.0.0.1:8080/health; do sleep 0.5; done'
+          node ui_web/smoke-static.js http://127.0.0.1:8080/
+          docker compose -f deploy/static/compose.yaml down
+
+      - name: grind-web-server asks for a login, and keeps documents and their versions
+        run: deploy/server/smoke.sh "$SERVER:$TAG-${{ matrix.arch }}"
 
       # As in the CLI job: on a pull request this is the only size measurement
       # there can be, since a fork never pushes.
-      - name: Measure image size
-        run: .github/scripts/image-size.sh local "$IMAGE:$TAG-${{ matrix.arch }}"
+      - name: Measure image sizes
+        run: .github/scripts/image-size.sh local "$STATIC:$TAG-${{ matrix.arch }}" "$SERVER:$TAG-${{ matrix.arch }}"
 
-      - name: Push architecture image
+      - name: Push architecture images
         if: ${{ github.event_name != 'pull_request' && !inputs.dry_run }}
-        run: .github/scripts/retry.sh docker push "$IMAGE:$TAG-${{ matrix.arch }}"
+        run: |
+          for image in "$STATIC" "$SERVER"; do
+            .github/scripts/retry.sh docker push "$image:$TAG-${{ matrix.arch }}"
+          done
 
   web-manifest:
     if: ${{ github.event_name != 'pull_request' && !inputs.dry_run }}
     needs: web-image
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [grind-web-static, grind-web-server]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -256,7 +283,7 @@ jobs:
       id-token: write
       attestations: write
     env:
-      IMAGE: ghcr.io/fwilhe2/grind-web
+      IMAGE: ghcr.io/fwilhe2/${{ matrix.image }}
       TAG: ${{ inputs.version || 'dev' }}
     steps:
       - name: Checkout repo
@@ -284,7 +311,7 @@ jobs:
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       # A release's image, signed as built by this workflow from the tag:
-      # `gh attestation verify oci://ghcr.io/fwilhe2/grind:<version> -R fwilhe2/grind`.
+      # `gh attestation verify oci://ghcr.io/fwilhe2/grind-web-static:<version> -R fwilhe2/grind`.
       - name: Attest the release's image
         if: ${{ inputs.version }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

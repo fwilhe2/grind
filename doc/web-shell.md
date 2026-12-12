@@ -311,58 +311,67 @@ checks.
 
 ## Deployment
 
-The image is the page **and `grind serve` behind it** (`doc/server.md`), so a deployed page has
-a library, Save writes back and nothing is a download unless asked for. `ui_web/Dockerfile`
-builds in two stages:
+Two images, told apart by where the documents are; `deploy/README.md` is the page for whoever
+chooses. `deploy/Dockerfile` builds both from one tree, so the page and the server are always the
+same build:
 
-- **Build**: `rust:1-bookworm`, the `wasm32-unknown-unknown` target, the `wasm-bindgen-cli`
-  version `Cargo.lock` pins (installed in a layer of its own, so a source change does not
-  recompile the tool), then `ui_web/build.sh release` and `cargo build --release -p grind-cli`
-  from the same tree — the page and the server are always the same build.
-- **Runtime**: `gcr.io/distroless/cc-debian12:nonroot`: `grind` at `/usr/bin/grind`, the page at
-  `/usr/share/grind/web` (where `grind serve` looks without `--page`), and nothing else — no
-  shell, no package manager, no root. And **no `git`**, so a container's page offers no history;
-  `grind serve` run directly over a git repository is how to have it.
+- `page`, the build stage both share: `rust:1-bookworm`, the `wasm-bindgen-cli` version
+  `Cargo.lock` pins (installed in a layer of its own, so a source change does not recompile the
+  tool), then `ui_web/build.sh release`.
+- **`static` → `grind-web-static`**: `ui_web/dist` behind static-web-server, on its distroless image
+  and port 8080. `grind serve` cannot be that server: it listens on 127.0.0.1 only (R12,
+  `doc/local-only.md`), where a published port does not arrive, and with no documents there is
+  nothing for it to do. `deploy/static/static-web-server.toml` sends the gzip twins and
+  `Cache-Control: no-cache`, because the file names carry no hash and a page and a module of two
+  builds must not meet.
+- **`server` → `grind-web-server`**: `distroless/cc-debian12:nonroot` with `grind` at
+  `/usr/bin/grind`, the page at `/usr/share/grind/web` (where `grind serve` looks without
+  `--page`), and git: the one binary, the two libraries it needs and their licences, and an
+  `/etc/gitconfig` that trusts a mounted directory whoever owns it. It runs
+  `grind serve /documents --history`.
 
-**`grind serve` listens on 127.0.0.1 only** (R12, `doc/local-only.md`), and that decides every
-sample: a published port (`-p 8080:8080`) forwards to the container's own address, where nothing
-listens.
+**`grind serve` listens on 127.0.0.1 only**, and that decides every sample of the second image: a
+published port forwards to the container's own address, where nothing listens. So a **Caddy** beside
+it shares its network, listens on 8081, asks for a **login** and hands every request to grind. The
+login is there because whoever reaches the proxy could otherwise read, overwrite and delete every
+document: grind's own checks (the Host, the page's header, the Origin) stop another site's page, not
+a program. grind is told the public host name with `--host`, because it refuses requests addressed
+to any name it was not given.
 
-- `ui_web/deploy/compose.yaml` and `ui_web/deploy/podman.sh run` share the **host's network**,
-  so the page is at `http://127.0.0.1:8080/` on that machine and on no other. The documents are a
-  host directory, written as the host's user.
-- `ui_web/deploy/kubernetes.yaml` puts a **Caddy sidecar** in the pod. It shares the pod's
-  loopback, listens on the pod's address (8081), asks for a **login** and hands every request to
-  grind. The login is there because whoever reaches the Service could otherwise read, overwrite
-  and delete every document: grind's own checks (the Host, the page's header, the Origin) stop
-  another site's page, not a program. The user and bcrypt hash are a Secret made with `kubectl`,
-  never in the file, so the pod does not start without one. grind is told the public host name
-  with `--host`, because it refuses requests addressed to any name it was not given. The probes
-  cannot reach loopback and must not need the login, so Caddy has a second port (8082) outside
-  the Service, with its own `/healthz` and grind's `api/v1/hello` and nothing else; grind's
-  probes sit on grind's container, so a grind that stops answering is the one restarted, and send
-  `Host: localhost`. The documents are a PersistentVolumeClaim, so the Deployment is one replica,
-  replaced with `Recreate` rather than rolled.
+- `deploy/server/compose.yaml` publishes the proxy on the host's 127.0.0.1, since the login would
+  cross a network readable; `compose.https.yaml` on top of it publishes 80 and 443 under a name Caddy
+  gets a certificate for. The documents are a host directory, written as the host's user; the
+  password's hash is in an untracked `.env`, and without one Compose refuses to start.
+- `deploy/server/kubernetes.yaml` has the proxy as a **sidecar**. The user and hash are a Secret made
+  with `kubectl`, never in the file, so the pod does not start without one. The probes cannot reach
+  loopback and must not need the login, so Caddy has a second port (8082) outside the Service, with
+  its own `/healthz` and grind's `api/v1/hello` and nothing else; grind's probes sit on grind's
+  container, so a grind that stops answering is the one restarted, and send `Host: localhost`. The
+  documents are a PersistentVolumeClaim, so the Deployment is one replica, replaced with `Recreate`
+  rather than rolled.
+- `deploy/static/` has the same two files with none of that: no volume, no login, two replicas.
 - **Compression** is grind's: `ui_web/build.sh release` writes a gzip twin beside each module,
   script, stylesheet, font and dictionary, and `grind serve` sends it to a browser that takes
-  gzip, so every sample serves the module at about a quarter of its size.
+  gzip, so both images serve the module at about a quarter of its size.
 - grind exits on SIGTERM by its own handler, so as a container's PID 1 it needs no `--init`.
-- `httproute.yaml` (Gateway API) and `ingress.yaml` (Ingress API) reach that Service from
-  outside the cluster, one of the two per cluster. `ingress-nginx` is retired (end of life
+- `httproute.yaml` (Gateway API) and `ingress.yaml` (Ingress API) reach the Service of
+  either deployment, which both call `grind-web`, from outside the cluster, one of the two per
+  cluster. `ingress-nginx` is retired (end of life
   31 March 2026, no security fixes), which is why the Gateway API file is the default and the
   Ingress one is written in no controller's dialect. Their host name is the `--host`.
-- `ui_web/deploy/podman.sh kube` plays `kubernetes.yaml` under `podman kube play` with the
+- `deploy/podman.sh` runs either image under rootless Podman, the server on the host's network and so
+  without proxy or login; `kube` plays `server/kubernetes.yaml` under `podman kube play` with the
   documents as a local directory — the pod, the proxy and the probes, without a cluster.
 
-`cli/tests/deploy.rs` holds the samples to each other and to the workflow: the image
+`cli/tests/deploy.rs` holds the samples to each other and to the workflow: the images
 `container.yml` publishes, grind on loopback with the proxy the only ports, the login, the probes'
-port and Host, one replica over one claim, and both containers unprivileged and read-only under
-the `restricted` Pod Security Standard.
+port and Host, one replica over one claim, nothing kept by the static one, and every container
+unprivileged and read-only under the `restricted` Pod Security Standard.
 
-`.github/workflows/container.yml`'s `web-image` job builds this image on every push to `main`, one
-leg per architecture on a runner of its own architecture rather than under qemu, `load: true` so
-it can be smoke-tested — `grind serve` on the runner's network, asked for `api/v1/hello` and
-`index.html` — before it is pushed as `latest-amd64` / `latest-arm64`; `web-manifest` joins the
-two into `latest`. `.github/scripts/image-size.sh` measures it, from the daemon on a pull request
-and off the registry after a push. Most of it is now `grind` itself, which carries every
-dictionary and font.
+`.github/workflows/container.yml`'s `web-image` job builds both images on every push to `main`, one
+leg per architecture on a runner of its own architecture rather than under qemu, and runs each
+through its own Compose file before it is pushed: `ui_web/smoke-static.js` drives the page as
+`grind-web-static` serves it, and `deploy/server/smoke.sh` checks the login and that a saved document
+and its versions survive a restart. `web-manifest` joins the two architectures under one tag, and
+`.github/scripts/image-size.sh` measures them, from the daemon on a pull request and off the registry
+after a push.

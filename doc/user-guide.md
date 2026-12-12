@@ -765,42 +765,67 @@ The documents stay ordinary files. The windows, the terminal and the command lin
 | Rename on the server… | Give the document another name, in the same folder |
 | Delete from the server… | Move it into the folder's `.grind/trash/`, which keeps it |
 | Download a copy | Save to your downloads folder, as without a server |
-| Earlier versions… | List the document's versions, when the folder is a git repository |
+| Earlier versions… | List the document's versions, when the folder has a history |
 
 A new document starts in the browser, as always; **Save to the server as…** puts it in the folder. The **×** beside the document's name closes it and goes back to the list. **Open…** offers both places: a file from this computer, or a document from the folder.
 
-**History.** When the folder is a git repository (`git init ~/Documents`), every save is a commit. **Earlier versions…** lists them, newest first. **Version:** opens one as a copy in the page, and **Restore:** makes it the current version again, as a save of its own. Your other git tools see the same history.
+**History.** With `grind serve --history ~/Documents`, every save is kept: the folder becomes a git repository, unless it is in one already, and each save is a commit. A file another program changed is kept as it was found before a save replaces it. **Earlier versions…** lists the versions, newest first. **Version:** opens one as a copy in the page, and **Restore:** makes it the current version again, as a save of its own. Your other git tools see the same history. This needs git installed.
 
-**Only on this computer.** `grind serve` answers on `127.0.0.1` and nowhere else, so no other computer can reach it, and it refuses requests made by other web pages. To use it from another device, put a reverse proxy you run yourself in front of it, and tell grind the name it is reached under with `--host`.
+**Only on this computer.** `grind serve` answers on `127.0.0.1` and nowhere else, so no other computer can reach it, and it refuses requests made by other web pages. To use it from another device, put a reverse proxy you run yourself in front of it, and tell grind the name it is reached under with `--host`. Section 7.5 has one ready to run.
 
 Without `grind serve`, the page works exactly as before: everything in sections 7.1 to 7.3 needs no server.
 
 ## **7.5 Running it in a container**
 
-The image `ghcr.io/fwilhe2/grind-web` holds the browser version and `grind serve`, and nothing else. Because grind only listens on `127.0.0.1`, the container shares your computer's network instead of publishing a port, and the page is at `http://127.0.0.1:8080/`. The container has no git, so it offers no history; run `grind serve` directly for that.
+There are two images. Choose by where you want your documents to be:
 
-**Podman.** The script `ui_web/deploy/podman.sh`, in grind's source, runs it with rootless Podman and writes the files as your own user:
+|  | `grind-web-static` | `grind-web-server` |
+| --- | --- | --- |
+| Documents | Stay on the device of whoever opens the page | Are kept on the server, in one folder |
+| Opening and saving | Pick a file, download a copy | A list of the documents; Save writes back |
+| Earlier versions | None | Every save |
+| Login | None, as there is nothing to protect | Required |
+| To back up | Nothing | The folder of documents |
+
+Both are published under `ghcr.io/fwilhe2/`. The files named below are in the `deploy` folder of grind's source, and `deploy/README.md` there says more.
+
+**The page alone.** `grind-web-static` is sections 7.1 to 7.3 at an address of your own. The server never sees a document:
 
 ```
-ui_web/deploy/podman.sh run ~/Documents     # serve a folder; Ctrl+C stops it
-ui_web/deploy/podman.sh build               # build the image from the source instead
-ui_web/deploy/podman.sh kube ~/Documents    # the Kubernetes sample, at http://localhost:8081/
-ui_web/deploy/podman.sh kube-down
+docker run --rm -p 8080:8080 ghcr.io/fwilhe2/grind-web-static
 ```
 
-Without a folder it serves `documents` in the current directory, and makes it if needed. `kube` asks for a login too, and prints the password it made for it.
+Then open `http://localhost:8080/`. `docker compose -f deploy/static/compose.yaml up -d` keeps it running.
 
-**Docker Compose.** `ui_web/deploy/compose.yaml` does the same with Docker:
+**The page with your documents.** `grind-web-server` is section 7.4 with a login in front. Make the folder, choose a password and start it:
 
 ```
-mkdir -p ui_web/deploy/documents
-docker compose -f ui_web/deploy/compose.yaml up -d
-docker compose -f ui_web/deploy/compose.yaml down
+mkdir -p deploy/server/documents
+hash="$(docker run --rm caddy:2 caddy hash-password --plaintext 'the password')"
+echo "GRIND_PASSWORD_HASH='$hash'" > deploy/server/.env
+docker compose -f deploy/server/compose.yaml up -d
 ```
 
-`GRIND_DOCUMENTS` names another folder, and `GRIND_UID` and `GRIND_GID` the user the files belong to (1000 by default). Under rootless Podman, `podman compose` needs its service started with `PODMAN_USERNS=keep-id`; `podman.sh` needs nothing.
+Then open `http://localhost:8080/` and log in as `grind`. The login is one for everybody: whoever has it can read, change and delete every document. In `deploy/server/.env` you can also set `GRIND_DOCUMENTS`, another folder, and `GRIND_UID` and `GRIND_GID`, the user the files belong to (1000 by default).
 
-**Kubernetes.** `ui_web/deploy/kubernetes.yaml` runs one pod with the documents on a persistent volume and a small proxy beside grind, which is what the cluster reaches. `httproute.yaml` or `ingress.yaml` makes it reachable from outside; put your host name there and in the `--host` of `kubernetes.yaml`. It asks for a login: create the Secret named at the top of `kubernetes.yaml`, with a password of your choosing, and the pod starts once it exists. Back up the volume: it is the only copy of the documents.
+**From your other devices.** At first only the computer it runs on can open the page, because a password sent without HTTPS can be read on the way. If you have a domain name that points to the computer, set `GRIND_HOST` to it in `deploy/server/.env` and add the second file, which gets a certificate and opens ports 80 and 443:
+
+```
+docker compose -f deploy/server/compose.yaml -f deploy/server/compose.https.yaml up -d
+```
+
+**Versions and backups.** The folder becomes a git repository, and every save is a commit in it, so **Earlier versions…** works as in section 7.4. The versions are in the same folder as the documents, so they do not replace a backup: copy the whole folder somewhere else regularly.
+
+**Podman.** One script runs either image with rootless Podman, only on this computer and without a login, and writes the files as your own user:
+
+```
+deploy/podman.sh static                 # the page alone
+deploy/podman.sh server ~/Documents     # with a folder of documents; Ctrl+C stops it
+```
+
+**Kubernetes.** `deploy/static/kubernetes.yaml` and `deploy/server/kubernetes.yaml` run one or the other, and `httproute.yaml` or `ingress.yaml` makes it reachable from outside the cluster. For the second one, create the login as the top of the file says, put your host name in its `--host`, and back up the volume.
+
+**If you used the image grind-web:** it is no longer published. `grind-web-server` takes its place and opens the same folder or volume; it now needs a login.
 
 # **8. The command line**
 

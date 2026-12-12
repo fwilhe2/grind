@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# How grind-web-static serves the page (https://static-web-server.net).
+
+[general]
+host = "0.0.0.0"
+port = 8080
+root = "/public"
+log-level = "info"
+
+# GET /health answers 200, for a load balancer or the kubelet.
+health = true
+
+# `ui_web/build.sh release` has put a gzip twin beside every file worth one, so nothing is
+# compressed per request.
+compression = false
+compression-static = true
+
+# The names carry no hash, so a browser asks every time whether its copy is current: a page and
+# a module from two builds do not load together.
+cache-control-headers = false
+
+[advanced]
+[[advanced.headers]]
+source = "**"
+headers = { Cache-Control = "no-cache", X-Content-Type-Options = "nosniff" }

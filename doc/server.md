@@ -14,8 +14,12 @@ rules in `CLAUDE.md` outrank every word here.
 ## 1. The one rule: the server is found, never required
 
 `ui_web/dist` is a static page today and it stays one. Served from GitHub Pages, from
-`ui_web/Dockerfile`'s static image or from `python -m http.server`, it must do exactly what it does
+the `grind-web-static` image or from `python -m http.server`, it must do exactly what it does
 now — open bytes, edit, download — with no request to anything it did not fetch already.
+
+`ui_web/smoke-static.js` holds this: it drives the shipped bundle over plain HTTP, in
+`ui_web/smoke.sh` and in CI against the `grind-web-static` image, and fails on any request but the
+probe and the page's own files.
 
 So the page **probes** and never assumes:
 
@@ -53,10 +57,10 @@ second thing to package.
   generator stays something a person runs.
 - **AGPL §13**: a server is exactly where it applies. The About dialog already carries the build
   stamp; the server adds a source link to `hello` and the page shows it.
-- **Deployment**: the `grind-web` image is the page and `grind serve` (`ui_web/Dockerfile`,
-  distroless, so without `git` and without history); `doc/web-shell.md` § Deployment has the
-  Compose, Podman and Kubernetes samples. Loopback-only means host networking for a container,
-  and a proxy in the pod for Kubernetes.
+- **Deployment**: `deploy/` has two images, `grind-web-static` (the page) and `grind-web-server`
+  (the page, `grind serve --history`, git); `doc/web-shell.md` § Deployment describes both.
+  Loopback-only means a proxy beside grind in every sample of the second, and that proxy asks
+  for a login.
 
 ## 3. What it can do
 
@@ -312,7 +316,7 @@ store has been lived with.
 
 ## 11. As built
 
-`server/` (`grind-server`), reached as `grind serve DIR [--port N] [--page DIST] [--host NAME]`.
+`server/` (`grind-server`), reached as `grind serve DIR [--port N] [--page DIST] [--host NAME] [--history]`.
 `Server::handle` is a function from a request value to a response value, so `server/tests/api.rs`
 runs the whole API with no socket; `listen.rs` adds one real request over loopback.
 
@@ -338,6 +342,10 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
 - **Every save is a commit** of that path only (`git commit -- path`), under the repository's
   identity or `grind serve`'s when it has none; `.grind/` ignores itself from inside. Twenty
   one-cell saves are twenty one-line commits (`in_a_git_work_tree_every_save_is_a_commit`).
+- **`--history` makes the repository** when `DIR` is in none, and is an error without git: a
+  server asked to keep versions does not start without them. A document another program wrote and
+  nobody committed is committed as it was found before a save, a rename or a deletion touches it,
+  so the first save over it loses nothing.
 - **Loopback is not a wall.** Every page the person's browser opens can reach `127.0.0.1`, so the
   server answers only requests addressed to `localhost`, `127.0.0.1` or a `--host` name (DNS
   rebinding is a 421), and a write needs the page's `X-Grind-Request` header and, when the
@@ -348,11 +356,12 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
   server…*, *Delete from the server…*, *Download a copy* and *Earlier versions…* — a version
   opens as a document of the tab (saving downloads it) and *Restore:* puts it back. A server's
   document is not copied into the browser's recent list.
-- **Deployment**: `ui_web/Dockerfile` builds the page and `grind` from one tree onto distroless,
-  with the page where `grind serve` looks without `--page` (`/usr/share/grind/web`);
-  `container.yml` builds, smoke-tests and publishes it as `ghcr.io/fwilhe2/grind-web`, which
-  until then was the static page alone. Checked with Podman: a save through the container lands
-  in the host directory, owned by the host user, and survives the container's restart.
+- **Open… and close.** With a server, Open… asks whether the document is on this computer or the
+  server and lists the latter's; × closes the open document and goes back to the library.
+- **Deployment**: `deploy/Dockerfile`'s `server` target is the page, `grind` and git from one tree
+  on distroless, with the page where `grind serve` looks without `--page`
+  (`/usr/share/grind/web`). `deploy/server/smoke.sh` starts its Compose file and holds the login,
+  the document in the host's directory, and it and its versions after a restart.
 
 Not done in this pass: share links (`…/d/{id}`), the library's search and lint (Tier 3), the
 `.deb` carrying the page (a packaged `grind serve` without `--page` answers the API only), and

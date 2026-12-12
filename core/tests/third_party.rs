@@ -71,6 +71,8 @@ const NOT_SHIPPED: &[&str] = &[
     "scripts/craft-corpus/",
     // The container recipe: it builds an image of `grind`, and nothing of it is in one.
     "Containerfile.distroless-cli",
+    // How the browser images are built and run: nothing of it is in one.
+    "deploy/",
     // The Ansible collection that installs the released packages; it is in none of them.
     "packaging/ansible/",
     // The GitHub Action that downloads the released CLI into somebody else's workflow.

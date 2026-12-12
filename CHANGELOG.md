@@ -13,6 +13,11 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Breaking changes
 
+- The container image `grind-web` is replaced by two: `grind-web-static`, the page alone with
+  documents staying on your device, and `grind-web-server`, which keeps them on the server.
+  To keep the documents you have, move to `grind-web-server`; it now asks for a login.
+  `deploy/README.md` has the steps, and the samples moved there from `ui_web/deploy`.
+
 ### Changes
 
 - In the browser, a × beside the document's name closes it, asking first when something is not
@@ -20,6 +25,11 @@ lands, and the release workflow publishes the section as it stands.
   unsaved changes.
 - With `grind serve`, **Open…** in the browser offers the server's documents as well as a file
   from this computer.
+- `grind serve --history` keeps every save as a version, making the folder a git repository if it is
+  not in one. A file another program changed is kept as it was before the first save over it. The
+  `grind-web-server` image does this, so *Earlier versions…* works in a container too.
+- The Docker Compose sample for `grind-web-server` has a login and, with a second file, HTTPS for
+  your other devices.
 
 ### Fixes
 

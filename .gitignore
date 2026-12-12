@@ -28,3 +28,7 @@ scripts/__pycache__/
 
 # ansible-lint's cache, wherever it is run.
 .ansible/
+
+# What deploy/server/compose.yaml keeps beside itself: the login, and the documents.
+/deploy/server/.env
+/deploy/server/documents

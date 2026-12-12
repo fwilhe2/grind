@@ -339,7 +339,7 @@ jobs:
           ls -l release
           gh release upload "v$VERSION" release/*
 
-  # ghcr.io/fwilhe2/grind and ghcr.io/fwilhe2/grind-web, tagged with the version and `latest`.
+  # ghcr.io/fwilhe2/grind, grind-web-static and grind-web-server, tagged with the version and `latest`.
   images:
     needs: version
     permissions:

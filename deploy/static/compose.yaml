@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# grind-web-static with Docker Compose: the page and nothing behind it. Documents stay on the
+# device of whoever opens them, so there is no volume, no login and nothing to back up.
+#
+#   docker compose -f deploy/static/compose.yaml up -d      # http://localhost:8080/
+#   docker compose -f deploy/static/compose.yaml down
+#
+# GRIND_PORT is another port, GRIND_IMAGE another image (deploy/README.md builds one).
+
+name: grind-web-static
+
+services:
+  web:
+    image: ${GRIND_IMAGE:-ghcr.io/fwilhe2/grind-web-static:latest}
+    ports:
+      - "${GRIND_PORT:-8080}:8080"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 64M
+    restart: unless-stopped

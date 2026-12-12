@@ -1,0 +1,80 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# grind-web-server with Docker Compose: the page with your documents behind it, every save kept
+# as a version, and a login in front.
+#
+#   mkdir -p deploy/server/documents        # first, or Docker makes it, owned by root
+#   hash="$(docker run --rm caddy:2 caddy hash-password --plaintext 'the password')"
+#   echo "GRIND_PASSWORD_HASH='$hash'" > deploy/server/.env
+#   docker compose -f deploy/server/compose.yaml up -d      # http://localhost:8080/, user grind
+#   docker compose -f deploy/server/compose.yaml down
+#
+# The single quotes in .env stay: the hash has dollar signs in it. Also read from there:
+#
+#   GRIND_DOCUMENTS   the directory of documents (./documents beside this file)
+#   GRIND_UID, _GID   who the files belong to: `id -u` and `id -g` (1000)
+#   GRIND_USER        the login's user (grind)
+#   GRIND_PORT        the port on this computer (8080)
+#   GRIND_HOST        the name the page is reached under, when it is not localhost
+#   GRIND_IMAGE       another image (deploy/README.md builds one)
+#
+# **Only this computer reaches it**: the port is published on 127.0.0.1, because a login over
+# plain HTTP is readable on the way. For other devices, give it a name and HTTPS: compose.https.yaml
+# beside this file does both, or set GRIND_HOST and point a reverse proxy you already have at
+# the port.
+#
+# The documents are a directory on the host, not a volume Docker keeps: every other grind — the
+# command line, the desktop windows — opens the same files. It becomes a git repository, which
+# is where the versions are. Back it up; the page keeps no copy.
+
+name: grind-web-server
+
+services:
+  # grind answers on 127.0.0.1 only (doc/local-only.md), so Caddy is what listens, and grind
+  # shares its network to be reached.
+  proxy:
+    image: docker.io/library/caddy:2.11.9@sha256:0c2243efcf437ab7f7a978f1027fcf0d4f9be8a75df27b1b3fbc5dbe0ffa8cf0
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    user: "65532:65532"
+    ports:
+      - "127.0.0.1:${GRIND_PORT:-8080}:8081"
+    environment:
+      GRIND_SITE: "http://"
+      GRIND_USER: "${GRIND_USER:-grind}"
+      GRIND_PASSWORD_HASH: "${GRIND_PASSWORD_HASH:?set it in deploy/server/.env, see compose.yaml}"
+    volumes:
+      - "./Caddyfile:/etc/caddy/Caddyfile:ro,z"
+    # Caddy's own state, of which plain HTTP has none worth keeping.
+    tmpfs:
+      - "/data:uid=65532,gid=65532"
+      - "/config:uid=65532,gid=65532"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    restart: unless-stopped
+
+  grind:
+    image: ${GRIND_IMAGE:-ghcr.io/fwilhe2/grind-web-server:latest}
+    network_mode: "service:proxy"
+    command: ["serve", "/documents", "--port", "8080", "--history", "--host", "${GRIND_HOST:-localhost}"]
+    user: "${GRIND_UID:-1000}:${GRIND_GID:-1000}"
+    volumes:
+      # `:z` relabels for SELinux (Fedora, RHEL) and is ignored elsewhere.
+      - "${GRIND_DOCUMENTS:-./documents}:/documents:z"
+    # Nothing but the documents is written.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          # A save of up to 64 MB is held, and read as a document to be checked, in memory.
+          memory: 1G
+    restart: unless-stopped

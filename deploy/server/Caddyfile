@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# The login in front of grind for compose.yaml; kubernetes.yaml carries its own. Whoever gets past
+# it can read, overwrite and delete every document: grind itself checks only that a request comes
+# from its own page, which any program can pretend to be.
+{
+	admin off
+	# Unprivileged ports, published as 80 and 443 by compose.https.yaml.
+	http_port 8081
+	https_port 8443
+}
+
+{$GRIND_SITE} {
+	basic_auth {
+		{$GRIND_USER} {$GRIND_PASSWORD_HASH}
+	}
+	reverse_proxy 127.0.0.1:8080
+}

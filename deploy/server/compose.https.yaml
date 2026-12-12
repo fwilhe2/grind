@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# On top of compose.yaml: reachable from other devices, under a name of your own and with HTTPS.
+# Caddy gets the certificate by itself, so GRIND_HOST in deploy/server/.env must be a name whose
+# DNS points here, and ports 80 and 443 must reach this computer from the internet.
+#
+#   docker compose -f deploy/server/compose.yaml -f deploy/server/compose.https.yaml up -d
+
+services:
+  proxy:
+    # The owner of the volume below, and still without a single capability.
+    user: "0:0"
+    ports: !override
+      - "80:8081"
+      - "443:8443"
+    environment:
+      GRIND_SITE: "${GRIND_HOST:?the name the page is reached under, as grind.example.com}"
+    # The certificate, kept: asking for a new one at every start runs into the issuer's limits.
+    tmpfs: !override
+      - "/config:uid=65532,gid=65532"
+    volumes:
+      - "certificates:/data"
+
+volumes:
+  certificates:

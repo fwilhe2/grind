@@ -2,19 +2,22 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# The browser shell and `grind serve` behind it, deployed to Kubernetes. Applies as it stands:
+# grind-web-server on Kubernetes: the page with your documents behind it, every save kept as a
+# version, and a login in front. deploy/static/kubernetes.yaml is the page alone, with nothing
+# kept on the server; both go by the Service `grind-web`, so a cluster has one or the other.
+# Applies as it stands:
 #
-#   kubectl apply -f ui_web/deploy/kubernetes.yaml
+#   kubectl apply -f deploy/server/kubernetes.yaml
 #   kubectl -n grind create secret generic grind-web-login --from-literal=user=grind \
 #     --from-literal=password-hash="$(podman run --rm docker.io/library/caddy:2.11.9 \
 #       caddy hash-password --plaintext 'the password')"
-#   kubectl -n grind rollout status deploy/grind-web
+#   kubectl -n grind rollout status deploy/grind-web-server
 #   kubectl -n grind port-forward svc/grind-web 8080:80   # http://localhost:8080
 #
-# and to reach it from outside the cluster, ui_web/deploy/httproute.yaml or ingress.yaml, which
+# and to reach it from outside the cluster, deploy/httproute.yaml or ingress.yaml, which
 # are separate files because they cannot be written without knowing the cluster's host name.
 #
-#   kubectl delete -f ui_web/deploy/kubernetes.yaml        # the documents' claim goes with it
+#   kubectl delete -f deploy/server/kubernetes.yaml        # the documents' claim goes with it
 #
 # **`grind serve` listens on 127.0.0.1 only** (doc/local-only.md), so nothing outside the pod
 # can reach it directly. A second container, Caddy, shares the pod's network, listens on the
@@ -30,7 +33,12 @@
 #
 # **This one has state**: the documents, on the PersistentVolumeClaim at the end. One replica,
 # replaced rather than rolled, because two servers over one directory would each take the other's
-# saves for somebody else's. Back up the volume; the page keeps no copy.
+# saves for somebody else's. The versions are a git repository on the same volume, so they are no
+# backup of it: back up the volume, the page keeps no copy.
+#
+# **Coming from the image `grind-web`**, which this replaces: the claim `grind-documents` is the
+# same one, so the documents stay. Apply this file, then remove the old Deployment, which would
+# otherwise hold the volume: `kubectl -n grind delete deployment grind-web`.
 #
 # Namespace, ConfigMap, PersistentVolumeClaim, Deployment, Service, in that order.
 ---
@@ -39,7 +47,7 @@ kind: Namespace
 metadata:
   name: grind
   labels:
-    app.kubernetes.io/name: grind-web
+    app.kubernetes.io/name: grind-web-server
     # Both images run unprivileged and the pod below satisfies the `restricted` Pod Security
     # Standard as written, so enforce it rather than leaving it to the cluster default. If this
     # fails to admit, the pod spec regressed.
@@ -55,7 +63,7 @@ metadata:
   name: grind-web-proxy
   namespace: grind
   labels:
-    app.kubernetes.io/name: grind-web
+    app.kubernetes.io/name: grind-web-server
     app.kubernetes.io/part-of: grind
 data:
   Caddyfile: |
@@ -87,7 +95,7 @@ metadata:
   name: grind-documents
   namespace: grind
   labels:
-    app.kubernetes.io/name: grind-web
+    app.kubernetes.io/name: grind-web-server
     app.kubernetes.io/part-of: grind
 spec:
   accessModes: ["ReadWriteOnce"]
@@ -98,10 +106,10 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: grind-web
+  name: grind-web-server
   namespace: grind
   labels:
-    app.kubernetes.io/name: grind-web
+    app.kubernetes.io/name: grind-web-server
     app.kubernetes.io/component: browser-shell
     app.kubernetes.io/part-of: grind
 spec:
@@ -112,11 +120,11 @@ spec:
 
   selector:
     matchLabels:
-      app.kubernetes.io/name: grind-web
+      app.kubernetes.io/name: grind-web-server
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: grind-web
+        app.kubernetes.io/name: grind-web-server
         app.kubernetes.io/component: browser-shell
         app.kubernetes.io/part-of: grind
     spec:
@@ -133,22 +141,21 @@ spec:
           type: RuntimeDefault
 
       containers:
-        - name: grind-web
-          # Published by .github/workflows/container.yml on every push to main, as a
-          # multi-arch manifest, so this one line is amd64 and arm64 both.
+        - name: grind
+          # The newest release, for amd64 and arm64 both; `dev` is the newest build of main.
           #
           # `latest` is a moving tag: `imagePullPolicy: Always` is what makes a
           # restarted pod pick up a new build, and is also why a rollout is not
           # reproducible. For anything you want to be able to roll back to, pin the
           # digest instead and drop the pull policy:
           #
-          #   docker buildx imagetools inspect ghcr.io/fwilhe2/grind-web:latest
-          #   image: ghcr.io/fwilhe2/grind-web@sha256:<digest>
-          image: ghcr.io/fwilhe2/grind-web:latest
+          #   docker buildx imagetools inspect ghcr.io/fwilhe2/grind-web-server:latest
+          #   image: ghcr.io/fwilhe2/grind-web-server@sha256:<digest>
+          image: ghcr.io/fwilhe2/grind-web-server:latest
           imagePullPolicy: Always
           # EDIT: the host name httproute.yaml or ingress.yaml serves. `localhost` (what
           # `kubectl port-forward` sends) is always allowed.
-          args: ["serve", "/documents", "--port", "8080", "--host", "grind.example.com"]
+          args: ["serve", "/documents", "--port", "8080", "--history", "--host", "grind.example.com"]
 
           # No port: grind listens on the pod's loopback, which the proxy below shares.
 
@@ -274,12 +281,12 @@ metadata:
   name: grind-web
   namespace: grind
   labels:
-    app.kubernetes.io/name: grind-web
+    app.kubernetes.io/name: grind-web-server
     app.kubernetes.io/part-of: grind
 spec:
   type: ClusterIP
   selector:
-    app.kubernetes.io/name: grind-web
+    app.kubernetes.io/name: grind-web-server
   ports:
     - name: http
       port: 80

@@ -6,33 +6,38 @@
 //! `packaging.rs` checks that every binary is packaged: read the workflow and the samples, and
 //! fail the build when they disagree.
 //!
-//! `ui_web/deploy/` holds one sample per thing people actually run — `compose.yaml` and
-//! `kubernetes.yaml` — plus the two ways to reach that Service from outside a cluster,
-//! `httproute.yaml` (Gateway API) and `ingress.yaml` (Ingress API), of which a given cluster
-//! wants one. All of them are copy-and-run instructions rather than prose, which is exactly what
-//! makes them rot silently: the image tag lives in `.github/workflows/container.yml`, the ports
-//! and the probed path are grind's and the proxy's, and nothing about a stale sample fails until
-//! somebody pastes it into a terminal. A sample nobody runs is `doc/plan.md` rule 4's
-//! UI-only feature in another costume.
+//! `deploy/` holds the two images of grind for the browser, `grind-web-static` (the page, nothing
+//! kept) and `grind-web-server` (the page with the documents behind it), each with a
+//! `compose.yaml` and a `kubernetes.yaml`, plus the two ways to reach either from outside a
+//! cluster, `httproute.yaml` (Gateway API) and `ingress.yaml` (Ingress API), of which a given
+//! cluster wants one. All of them are copy-and-run instructions rather than prose, which is
+//! exactly what makes them rot silently: nothing about a stale sample fails until somebody pastes
+//! it into a terminal.
 //!
 //! What is checked here is only the agreement *between files* — the things one edit can break
 //! in another file, plus one fact about the world that a comment would not hold anybody to:
 //! `ingress-nginx` is retired, so neither routing sample may *apply* its annotations, however
 //! much both of them discuss it.
 //!
-//! That the samples run at all is not a unit test's question: it needs a daemon and a cluster,
-//! and it was answered by running them — Compose end to end, the pod spec under
-//! `podman kube play`, and every manifest through `kubeconform -strict`, the Gateway API ones
-//! against the CRD catalog's schemas.
+//! That the samples run at all is not a unit test's question, since it needs a daemon:
+//! `container.yml` starts both Compose files with the images it just built, drives the static
+//! one with `ui_web/smoke-static.js` and the server one with `deploy/server/smoke.sh`.
 //!
 //! Everything is `include_str!`, read at compile time, so this cannot pass by looking in the
 //! wrong place at runtime.
 
 const WORKFLOW: &str = include_str!("../../.github/workflows/container.yml");
-const COMPOSE: &str = include_str!("../../ui_web/deploy/compose.yaml");
-const KUBERNETES: &str = include_str!("../../ui_web/deploy/kubernetes.yaml");
-const HTTPROUTE: &str = include_str!("../../ui_web/deploy/httproute.yaml");
-const INGRESS: &str = include_str!("../../ui_web/deploy/ingress.yaml");
+const DOCKERFILE: &str = include_str!("../../deploy/Dockerfile");
+const STATIC_COMPOSE: &str = include_str!("../../deploy/static/compose.yaml");
+const STATIC_KUBERNETES: &str = include_str!("../../deploy/static/kubernetes.yaml");
+const STATIC_CONFIG: &str = include_str!("../../deploy/static/static-web-server.toml");
+const COMPOSE: &str = include_str!("../../deploy/server/compose.yaml");
+const COMPOSE_HTTPS: &str = include_str!("../../deploy/server/compose.https.yaml");
+const CADDYFILE: &str = include_str!("../../deploy/server/Caddyfile");
+const KUBERNETES: &str = include_str!("../../deploy/server/kubernetes.yaml");
+const HTTPROUTE: &str = include_str!("../../deploy/httproute.yaml");
+const INGRESS: &str = include_str!("../../deploy/ingress.yaml");
+const README: &str = include_str!("../../deploy/README.md");
 
 /// A sample with the comments taken out — what the cluster is actually told, as opposed to what
 /// the file explains. Both routing samples *discuss* `ingress-nginx` and its annotations at
@@ -46,71 +51,120 @@ fn live_lines(sample: &str) -> String {
         .join("\n")
 }
 
-/// The image `container.yml`'s `web-image` job builds and pushes, read out of the workflow
-/// rather than spelled a second time here.
-fn published_image() -> &'static str {
-    let line = WORKFLOW
-        .lines()
-        .map(str::trim)
-        .find(|l| l.starts_with("IMAGE:") && l.contains("grind-web"))
-        .expect("container.yml declares an IMAGE for the web shell");
-    line.trim_start_matches("IMAGE:").trim()
-}
-
 #[test]
-fn both_samples_deploy_the_image_the_workflow_publishes() {
-    let image = published_image();
-    assert_eq!(
-        image, "ghcr.io/fwilhe2/grind-web",
-        "the published web image moved; the samples in ui_web/deploy/ name the old one"
-    );
-
-    for (name, sample) in [("compose.yaml", COMPOSE), ("kubernetes.yaml", KUBERNETES)] {
+fn every_sample_deploys_an_image_the_workflow_publishes() {
+    for (target, image, samples) in [
+        (
+            "static",
+            "ghcr.io/fwilhe2/grind-web-static",
+            [STATIC_COMPOSE, STATIC_KUBERNETES],
+        ),
+        (
+            "server",
+            "ghcr.io/fwilhe2/grind-web-server",
+            [COMPOSE, KUBERNETES],
+        ),
+    ] {
         assert!(
-            sample.contains(&format!("{image}:latest")),
-            "ui_web/deploy/{name} does not deploy {image}:latest, which is what \
-             container.yml publishes"
+            WORKFLOW.contains(&format!("{}: {image}\n", target.to_uppercase())),
+            "container.yml no longer builds {image}"
+        );
+        assert!(
+            WORKFLOW.contains(&format!("target: {target}\n"))
+                && DOCKERFILE.contains(&format!(" AS {target}\n")),
+            "deploy/Dockerfile and container.yml disagree about the target `{target}`"
+        );
+        for sample in samples {
+            assert!(
+                live_lines(sample).contains(&format!("{image}:latest")),
+                "a sample in deploy/{target}/ does not deploy {image}:latest"
+            );
+        }
+        assert!(
+            README.contains(image),
+            "deploy/README.md does not name {image}"
         );
     }
+    assert!(
+        WORKFLOW.contains("image: [grind-web-static, grind-web-server]"),
+        "container.yml does not join both images' architectures"
+    );
 }
 
 #[test]
-fn the_source_build_is_the_dockerfile_the_workflow_builds() {
-    // The compose file's `source` profile and the workflow's `web-image` job must build the
-    // same thing the same way: this Dockerfile, with the repository root as the context,
-    // because the page and grind are built from one tree.
+fn the_static_page_is_served_with_nothing_behind_it() {
+    // It keeps no documents, so anything that looks as if it did is a sample gone wrong: no
+    // volume, no login, no grind, and as many copies as wanted.
+    let (compose, kubernetes) = (live_lines(STATIC_COMPOSE), live_lines(STATIC_KUBERNETES));
+    for sample in [&compose, &kubernetes] {
+        for absent in ["/documents", "olume", "PASSWORD", "serve", "caddy"] {
+            assert!(!sample.contains(absent), "deploy/static/ mentions {absent}");
+        }
+    }
+    assert!(compose.contains(":8080\"") && kubernetes.contains("containerPort: 8080"));
+    assert!(live_lines(STATIC_CONFIG).contains("port = 8080"));
+    assert!(kubernetes.contains("replicas: 2") && kubernetes.contains("PodDisruptionBudget"));
+    // The probes' path, which the server answers only when told to.
+    assert_eq!(kubernetes.matches("path: /health\n").count(), 2);
+    assert!(live_lines(STATIC_CONFIG).contains("health = true"));
+    // The image is the files alone: no stage of grind's own binary is in it.
+    let stage = &DOCKERFILE[DOCKERFILE.find(" AS static\n").expect("the static stage")..];
+    let stage = &stage[..stage.find("\nFROM ").expect("the stage after it")];
+    assert!(!stage.contains("/grind"), "the static image carries grind");
+}
+
+#[test]
+fn the_static_page_is_tested_as_it_ships() {
     assert!(
-        WORKFLOW.contains("file: ./ui_web/Dockerfile"),
-        "container.yml no longer builds ui_web/Dockerfile"
+        WORKFLOW.contains("node ui_web/smoke-static.js http://127.0.0.1:8080/")
+            && WORKFLOW.contains("deploy/static/compose.yaml up"),
+        "container.yml no longer drives the page as grind-web-static serves it"
     );
     assert!(
-        COMPOSE.contains("dockerfile: ui_web/Dockerfile"),
-        "compose.yaml's source profile builds a different Dockerfile than the workflow does"
+        include_str!("../../ui_web/smoke.sh").contains("smoke-static.js"),
+        "ui_web/smoke.sh no longer runs the page without a server"
     );
+}
+
+#[test]
+fn every_save_is_kept_as_a_version() {
+    for (name, sample) in [
+        ("Dockerfile", DOCKERFILE),
+        ("compose.yaml", COMPOSE),
+        ("kubernetes.yaml", KUBERNETES),
+    ] {
+        assert!(
+            live_lines(sample).contains("\"--history\""),
+            "{name} runs grind-web-server without --history"
+        );
+    }
     assert!(
-        COMPOSE.contains("context: ../.."),
-        "compose.yaml's build context must be the repository root, not ui_web/"
+        DOCKERFILE.contains("cp /usr/bin/git "),
+        "grind-web-server carries no git, which --history needs"
     );
 }
 
 #[test]
 fn grind_is_reached_on_loopback_and_only_there() {
     // `grind serve` listens on 127.0.0.1 alone (doc/local-only.md). A published port forwards to
-    // an address it is not on, so Compose shares the host's network, and Kubernetes puts a proxy
-    // in the pod: the Service's port is the proxy's, and grind's own container declares none.
+    // an address it is not on, so a proxy shares its network: the ports are the proxy's, and
+    // grind's own container declares none.
     let compose = live_lines(COMPOSE);
+    let (proxy, grind) = compose.split_once("\n  grind:\n").expect("grind's service");
+    assert!(grind.contains("network_mode: \"service:proxy\"") && !grind.contains("ports:"));
     assert!(
-        compose.contains("network_mode: host"),
-        "compose.yaml must use the host's network"
+        proxy.contains("\"127.0.0.1:${GRIND_PORT:-8080}:8081\""),
+        "compose.yaml offers a login over plain HTTP to other computers"
     );
-    assert!(
-        !compose.contains("ports:"),
-        "compose.yaml publishes a port grind does not listen on"
-    );
+    assert!(grind.contains(r#"["serve", "/documents", "--port", "8080", "--history", "--host", "#));
+    let caddy = live_lines(CADDYFILE);
+    assert!(caddy.contains("reverse_proxy 127.0.0.1:8080") && caddy.contains("http_port 8081"));
+    assert!(caddy.contains("https_port 8443") && COMPOSE_HTTPS.contains("\"443:8443\""));
 
     let kubernetes = live_lines(KUBERNETES);
     assert!(
-        kubernetes.contains(r#"args: ["serve", "/documents", "--port", "8080", "--host", "#),
+        kubernetes
+            .contains(r#"args: ["serve", "/documents", "--port", "8080", "--history", "--host", "#),
         "kubernetes.yaml's grind no longer serves /documents on the port the proxy forwards to"
     );
     assert!(
@@ -134,6 +188,15 @@ fn grind_is_reached_on_loopback_and_only_there() {
 
 #[test]
 fn the_proxy_asks_for_a_login() {
+    let caddy = live_lines(CADDYFILE);
+    assert!(
+        caddy.contains("basic_auth {") && caddy.contains("{$GRIND_USER} {$GRIND_PASSWORD_HASH}"),
+        "compose.yaml's proxy no longer asks for a login"
+    );
+    assert!(
+        COMPOSE.contains("${GRIND_PASSWORD_HASH:?"),
+        "compose.yaml starts without a password"
+    );
     // Whoever reaches the Service could otherwise read, overwrite and delete every document:
     // grind's own checks stop another site's page, not a program.
     let kubernetes = live_lines(KUBERNETES);
@@ -201,11 +264,19 @@ fn grinds_probes_are_on_grinds_container() {
 
 #[test]
 fn the_proxy_is_pinned() {
-    // The request path, so a reschedule must not pick up another Caddy.
+    // The request path, so a reschedule must not pick up another Caddy — and one to update.
+    let pin = |sample: &'static str| {
+        sample
+            .lines()
+            .map(str::trim)
+            .find(|l| l.starts_with("image: docker.io/library/caddy:"))
+            .expect("a proxy")
+    };
     assert!(
-        KUBERNETES.contains("image: docker.io/library/caddy:2.11.9@sha256:"),
+        pin(KUBERNETES).contains("@sha256:"),
         "kubernetes.yaml's proxy is not pinned to a digest"
     );
+    assert_eq!(pin(KUBERNETES), pin(COMPOSE));
 }
 
 #[test]
@@ -245,12 +316,12 @@ fn the_pod_is_unprivileged_and_read_only() {
         "type: RuntimeDefault",
     ] {
         assert!(
-            KUBERNETES.contains(required),
-            "kubernetes.yaml no longer says `{required}`, which the restricted \
+            KUBERNETES.contains(required) && STATIC_KUBERNETES.contains(required),
+            "a kubernetes.yaml no longer says `{required}`, which the restricted \
              Pod Security Standard requires of it"
         );
     }
-    // Both containers, each of them.
+    // Both containers of the server's pod, and the static page's one.
     for required in [
         "readOnlyRootFilesystem: true",
         "allowPrivilegeEscalation: false",
@@ -261,38 +332,52 @@ fn the_pod_is_unprivileged_and_read_only() {
             2,
             "kubernetes.yaml says `{required}` of fewer than both containers"
         );
+        assert_eq!(
+            STATIC_KUBERNETES.matches(required).count(),
+            1,
+            "deploy/static/kubernetes.yaml no longer says `{required}`"
+        );
     }
 
     for required in ["read_only: true", "- ALL", "no-new-privileges:true"] {
-        assert!(
-            COMPOSE.contains(required),
-            "compose.yaml no longer says `{required}`"
-        );
+        for (sample, containers) in [(COMPOSE, 2), (STATIC_COMPOSE, 1)] {
+            assert_eq!(
+                live_lines(sample).matches(required).count(),
+                containers,
+                "a compose.yaml no longer says `{required}` of every container"
+            );
+        }
     }
 }
 
 #[test]
 fn both_routing_samples_point_at_the_service_that_exists() {
-    // Three files, one Service. The Ingress asks for it by the port's *name*, the HTTPRoute by
+    // Two deployments, two routes, one Service name, so that either route reaches either. The Ingress asks for it by the port's *name*, the HTTPRoute by
     // its number — that is the two APIs' own spelling, not a choice made here — so the Service
     // has to keep both.
-    assert!(
-        KUBERNETES.contains("kind: Service") && KUBERNETES.contains("targetPort: http"),
-        "kubernetes.yaml's Service lost the named port the Ingress refers to"
-    );
-    assert!(
-        KUBERNETES.contains("port: 80"),
-        "kubernetes.yaml's Service lost port 80, which httproute.yaml's backendRef names"
-    );
+    for sample in [KUBERNETES, STATIC_KUBERNETES] {
+        assert!(
+            sample.contains("kind: Service\nmetadata:\n  name: grind-web\n  namespace: grind\n"),
+            "a kubernetes.yaml's Service is not the grind-web the routes name"
+        );
+        assert!(
+            sample.contains("targetPort: http"),
+            "a kubernetes.yaml's Service lost the named port the Ingress refers to"
+        );
+        assert!(
+            sample.contains("port: 80\n"),
+            "a kubernetes.yaml's Service lost port 80, which httproute.yaml's backendRef names"
+        );
+    }
 
     for (name, sample) in [("httproute.yaml", HTTPROUTE), ("ingress.yaml", INGRESS)] {
         assert!(
             sample.contains("name: grind-web"),
-            "ui_web/deploy/{name} does not route to the grind-web Service"
+            "deploy/{name} does not route to the grind-web Service"
         );
         assert!(
             sample.contains("namespace: grind"),
-            "ui_web/deploy/{name} disagrees with kubernetes.yaml about the namespace"
+            "deploy/{name} disagrees with kubernetes.yaml about the namespace"
         );
     }
 
@@ -314,7 +399,7 @@ fn both_routing_samples_point_at_the_service_that_exists() {
     for (name, sample) in [("httproute.yaml", HTTPROUTE), ("ingress.yaml", INGRESS)] {
         assert!(
             live_lines(sample).contains("grind.example.com"),
-            "ui_web/deploy/{name} serves a host kubernetes.yaml's --host does not name"
+            "deploy/{name} serves a host kubernetes.yaml's --host does not name"
         );
     }
 }
@@ -361,11 +446,11 @@ fn neither_routing_sample_points_at_the_retired_controller() {
         let live = live_lines(sample);
         assert!(
             !live.contains("nginx.ingress.kubernetes.io/"),
-            "ui_web/deploy/{name} applies an ingress-nginx annotation; that controller is retired"
+            "deploy/{name} applies an ingress-nginx annotation; that controller is retired"
         );
         assert!(
             !live.contains("ingressClassName: nginx"),
-            "ui_web/deploy/{name} defaults to the retired ingress-nginx controller"
+            "deploy/{name} defaults to the retired ingress-nginx controller"
         );
     }
 }
