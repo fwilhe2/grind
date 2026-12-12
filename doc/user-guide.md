@@ -84,7 +84,7 @@ $ grind-tui report.fodt
 
 The terminal program, `grind-tui`, identifies a spreadsheet or text document from its contents. To start a new text document, run `grind-tui --text`.
 
-The Windows and Mac programs and the browser open to a welcome screen. Choose a new spreadsheet, a new text document or an existing document.
+The Windows and Mac programs, the terminal and the browser open to a welcome screen. Choose a new spreadsheet, a new text document, one to start from — monthly costs with their totals, or notes with a list and a table — or an existing document. In the Linux windows the menu's New from Monthly costs or New from Notes does the same.
 
 ## **2.3 The spreadsheet window**
 

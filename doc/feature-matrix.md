@@ -58,6 +58,7 @@ ones.
 | Flat-first default (`doc/flat-first.md`) | ● | ● | ● | ● | ● | ● | ● ¹ |
 | New, empty document | ● | ● | ● | ● ᵗⁿ | ● | ● | ● |
 | A **welcome screen** with no document open | — | ○ | ○ | ● ᵗʷ | ● | ● | ● |
+| Start from one of `grind init`'s starters (`grind_open::STARTERS`): a welcome card, or the menu's *New from …* | ● ˢᵗ | ● | ● | ● | ● | ● | ● ⁹ |
 | New document of the *other* kind, in place | — ⁱ | ○ | ○ | ● ᵗⁿ | ● | ● | ● ² |
 | Undo / redo — spreadsheet | ◐ ᵇ | ● | — | ● | ● | ● | ● |
 | Undo / redo — text | ○ ᶜ | — | ● | ● | ● | ● | ● |
@@ -85,6 +86,7 @@ question only a window with one document open at a time has. The two GTK shells 
 type each (`doc/suite.md`), so the row means nothing there; `grind-tui` has no "new" at all — see
 ᵃ — which makes it the one client where the welcome screens' verbs have no equivalent.
 ᵇ Only with `--session`, which carries `grind_sheet::Action` between invocations.
+ˢᵗ `grind init --template sheet` or `--template text` writes the starter itself, as the `.grind` it is.
 ᶜ **Named**: `grind_text::Action` is not serialisable, so there is no text session
 (`doc/cli-parity-text.md`, "History"). Every shell can undo a text edit in process.
 ᵈ The palette shows each verb's key beside it, and *Keyboard shortcuts* (F1) lists the showing pane's moves and every row's key in a dialog.
@@ -118,8 +120,8 @@ dialog, every row a jump. ⁴ The grid's name box (⌘L) takes any address; on a
 asks for one in an alert, and its sidebar's outline and bookmarks are jumps too. ⁵ Every menu item shows
 its key, and Help ▸ Search finds any item — the platform's own key list. ⁶ The standard About
 panel, told `grind_core::build_info`'s stamp: the version, the commit and the build, and when. ⁷ A universal,
-ad-hoc-signed `Grind.app` in a DMG instead. ⁸ Help ▸ Grind Help (⌘?), in a window of its own that is never autosaved. ⁹ The pasteboard's
-HTML type both ways; built from Linux and not yet seen running.
+ad-hoc-signed `Grind.app` in a DMG instead. ⁸ Help ▸ Grind Help (⌘?), in a window of its own that is never autosaved. ⁹ Built from Linux
+and not yet seen running.
 
 ## 3. Spreadsheet — navigation and selection
 
