@@ -1332,6 +1332,15 @@ oracle turned out to be unable to answer the font questions (fact 4).
    spacing included as with `fo:min-height` (fact 47), whether the header holds one line or
    eight; of eight one-line paragraphs the five that start inside the 18 mm box print and the
    three below it do not. The LibreOffice Thesis Template states its headers so.
+85. **A label's character style** — `MEASURED` (2026-12-12, 26.8.3.1, 12 pt Liberation Serif
+   headings, an outline level 1 `1.` with `text:style-name` naming a text style of
+   `fo:font-size="48pt"` and `fo:color="#b2b2b2"`, label-alignment at 2 cm, a list tab at 2 cm).
+   The label prints in that style, 48 pt grey, its text at the size and colour of the
+   paragraph. The line is as tall as the label's: the heading took 55.2 pt rather than 13.8,
+   label and text on one baseline. The label is 36 pt wide, past the 2 cm tab, so the text
+   goes to the next default stop past the margin, 4.5 cm from the page margin. The same
+   holds for `text:list-level-style-number`. The LibreOffice Thesis Template numbers its
+   chapters so, at 96 pt.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

@@ -186,6 +186,18 @@ impl App {
         style.pictures.get(&level.max(1)).cloned()
     }
 
+    /// How the block at `index`'s label is set: the character style its list level names, if it
+    /// names one the document declares (`doc/odt-format.md` §5c fact 85).
+    pub fn label_look(&self, index: usize) -> Option<CharStyle> {
+        let state = self.state.read().unwrap();
+        let doc = &state.doc;
+        let (style, level) = list_level(doc, doc.blocks.get(index)?)?;
+        let name = style.labels.get(&level.max(1))?;
+        doc.char_styles
+            .contains_key(name)
+            .then(|| paragraph::shown(&doc.char_styles, Some(name), &CharStyle::default()))
+    }
+
     /// What kind of face each declared font family is ([`Document::font_generics`]).
     pub fn font_generics(&self) -> std::collections::HashMap<String, String> {
         self.state.read().unwrap().doc.font_generics.clone()

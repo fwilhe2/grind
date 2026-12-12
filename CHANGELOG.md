@@ -47,6 +47,8 @@ lands, and the release workflow publishes the section as it stands.
   header, the chapter in force at the top of the page rather than the one the file last saved.
 - A header or footer of a fixed height keeps that height, so the text below it starts where
   LibreOffice starts it.
+- A heading number or list label prints in the character style its numbering names — a
+  chapter number in large grey figures, say — and its line grows to fit it.
 
 ## 0.6.2 — 2026-12-11
 

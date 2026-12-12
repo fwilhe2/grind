@@ -2024,7 +2024,29 @@ fn level_labels(
                     &view.kind,
                     view.style.as_deref(),
                 );
-                let style = face.style(&TextStyle::default());
+                // Set in the character style its level names, which makes the line taller where
+                // it is taller than the text (§5c fact 85).
+                let look = app.label_look(view.index);
+                let style =
+                    face.style(&look.as_ref().map_or_default(grind_text::CharStyle::metrics));
+                if look.is_some()
+                    && let Some(room) = spacing.get_mut(&view.index)
+                {
+                    use grind_core::layout::Metrics;
+                    let text = face.style(&TextStyle::default());
+                    let parts = |style: &TextStyle| {
+                        let ascent = f64::from(Metrics::ascent(face, style));
+                        (
+                            ascent,
+                            f64::from(Metrics::line_height(face, style)) - ascent,
+                        )
+                    };
+                    let ((ascent, descent), (text_ascent, text_descent)) =
+                        (parts(&style), parts(&text));
+                    room.space.above += (ascent - text_ascent).max(0.0);
+                    room.space.below += (descent - text_descent).max(0.0);
+                }
+                let color = look.and_then(|look| look.color.as_deref().and_then(Rgb::parse));
                 let setter = face.setter();
                 let wide = |text: &str| -> f64 {
                     setter
@@ -2091,6 +2113,8 @@ fn level_labels(
                     Label {
                         x: start - applied,
                         bullet,
+                        style,
+                        color,
                     },
                 );
                 text - applied
@@ -2111,6 +2135,9 @@ fn level_labels(
 struct Label {
     x: f64,
     bullet: Option<Bullet>,
+    /// The face the label is set in, and its colour where its character style names one.
+    style: TextStyle,
+    color: Option<Rgb>,
 }
 
 /// A picture bullet at the size its level states, in points.
@@ -2372,6 +2399,7 @@ fn lines(
             && let Some(Label {
                 x: dx,
                 bullet: Some(bullet),
+                ..
             }) = label
         {
             let style = face.style(&TextStyle::default());
@@ -2392,19 +2420,25 @@ fn lines(
                 },
             });
         } else if at == 0
-            && let (Some(number), Some(&Label { x: dx, .. })) =
-                (view.number().or(view.mark()), label)
+            && let (
+                Some(number),
+                Some(Label {
+                    x: dx,
+                    style,
+                    color,
+                    ..
+                }),
+            ) = (view.number().or(view.mark()), label)
         {
-            let style = face.style(&TextStyle::default());
-            let (id, size) = setter.face_of(&style);
+            let (id, size) = setter.face_of(style);
             ops.push(Op::Text {
                 x: (left + dx) as f32,
                 y: baseline,
                 face: id,
                 size,
-                glyphs: setter.shape(number, &style).glyphs,
+                glyphs: setter.shape(number, style).glyphs,
                 text: number.to_owned(),
-                color: ink,
+                color: color.unwrap_or(ink),
                 // A heading's number is part of the heading as a reader hears it; a list
                 // item's label is the item's label.
                 mark: match (piece.repeat, &view.kind) {
@@ -5066,6 +5100,50 @@ mod tests {
         // 12 pt lines: four start inside the 1.8 cm box, the second four below it.
         let shown = many.iter().filter(|t| t.2.starts_with('H')).count();
         assert_eq!(shown, 4, "{many:?}");
+    }
+
+    /// `doc/odt-format.md` §5c fact 85: a heading's number is set in the character style its
+    /// outline level names, 48 pt grey, and its line is as tall as the number's.
+    #[test]
+    fn a_labels_character_style_sets_its_size_and_colour() {
+        let set = |label: &str| {
+            let bytes = format!(
+                r##"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+                <office:styles><style:style style:name="Big" style:family="text"><style:text-properties fo:color="#b2b2b2" fo:font-size="48pt"/></style:style>
+                <style:style style:name="H" style:family="paragraph"><style:paragraph-properties fo:margin-top="0cm" fo:margin-bottom="0cm"/><style:text-properties fo:font-size="12pt"/></style:style>
+                <text:outline-style style:name="O"><text:outline-level-style text:level="1" {label} style:num-format="1" style:num-suffix="."><style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="2cm" fo:text-indent="0cm" fo:margin-left="2cm"/></style:list-level-properties></text:outline-level-style></text:outline-style></office:styles>
+                <office:body><office:text><text:h text:style-name="H" text:outline-level="1">Title</text:h><text:p text:style-name="H">After</text:p></office:text></office:body></office:document>"##
+            );
+            let app = App::new();
+            app.open_bytes("l.fodt", bytes.as_bytes()).unwrap();
+            typeset(&app, &setter(), &Options::default()).pages[0]
+                .ops
+                .iter()
+                .filter_map(|op| match op {
+                    Op::Text {
+                        y,
+                        size,
+                        color,
+                        text,
+                        ..
+                    } => Some((text.clone(), *y, *size, *color)),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let find = |texts: &[(String, f32, f32, Rgb)], w: &str| {
+            texts.iter().find(|t| t.0 == w).unwrap().clone()
+        };
+        let (plain, big) = (set(""), set(r#"text:style-name="Big""#));
+        let number = find(&big, "1.");
+        assert_eq!((number.2, number.3), (48.0, Rgb::parse("#b2b2b2").unwrap()));
+        assert_eq!(find(&big, "Title").2, 12.0);
+        assert_eq!(number.1, find(&big, "Title").1, "one baseline");
+        let gap = |texts: &[_]| find(texts, "After").1 - find(texts, "Title").1;
+        // The heading line grows by the 48 pt line's ascent and descent past the 12 pt one's.
+        let grown = find(&big, "After").1 - find(&plain, "After").1;
+        assert!((grown - 41.4).abs() < 0.2, "{grown}");
+        assert!(gap(&big) < grown, "the extra mostly above the baseline");
     }
 
     /// `doc/odt-format.md` §5c fact 68: a header's lines at 150% each get the extra below them

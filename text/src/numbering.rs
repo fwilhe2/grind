@@ -30,6 +30,8 @@ pub struct ListStyle {
     pub indents: BTreeMap<u32, LevelIndent>,
     /// Each `text:list-level-style-image` level's picture, which a printer draws for its label.
     pub pictures: BTreeMap<u32, LevelPicture>,
+    /// Each level's `text:style-name`: the character style its label is set in.
+    pub labels: BTreeMap<u32, String>,
 }
 
 /// One level's `style:list-level-label-alignment` (rng:13281), verbatim: the paragraph's left

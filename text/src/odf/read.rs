@@ -145,6 +145,8 @@ pub struct Builder {
     /// The list style's picture bullets read so far, and the one being read.
     list_pictures: std::collections::BTreeMap<u32, crate::numbering::LevelPicture>,
     level_picture: Option<crate::numbering::LevelPicture>,
+    /// The list style's label character styles read so far.
+    list_labels: std::collections::BTreeMap<u32, String>,
     /// Each table's look as read, by name — its column styles, heading rows and each cell's
     /// style — resolved once every style is known.
     table_pending: HashMap<String, PendingLook>,
@@ -299,6 +301,7 @@ impl Builder {
             table_pending: HashMap::new(),
             list_indents: std::collections::BTreeMap::new(),
             list_pictures: std::collections::BTreeMap::new(),
+            list_labels: std::collections::BTreeMap::new(),
             level_picture: None,
         }
     }
@@ -1971,6 +1974,7 @@ impl Context<Builder> for Styles {
             b.list_levels.clear();
             b.list_indents.clear();
             b.list_pictures.clear();
+            b.list_labels.clear();
             return Some(Box::new(ListStyleDef {
                 name: declared,
                 automatic: self.automatic,
@@ -1993,6 +1997,7 @@ impl Context<Builder> for Styles {
             b.list_levels.clear();
             b.list_indents.clear();
             b.list_pictures.clear();
+            b.list_labels.clear();
             return Some(Box::new(ListStyleDef {
                 name: String::new(),
                 automatic: false,
@@ -2114,6 +2119,9 @@ impl Context<Builder> for ListStyleDef {
             _ => return None,
         };
         b.list_levels.insert(level, style);
+        if let Some(label) = attrs.get(Ns::Text, "style-name").filter(|n| !n.is_empty()) {
+            b.list_labels.insert(level, label.to_owned());
+        }
         Some(Box::new(LevelProps {
             level,
             outer: true,
@@ -2126,6 +2134,7 @@ impl Context<Builder> for ListStyleDef {
             levels: std::mem::take(&mut b.list_levels),
             indents: std::mem::take(&mut b.list_indents),
             pictures: std::mem::take(&mut b.list_pictures),
+            labels: std::mem::take(&mut b.list_labels),
         };
         if self.outline {
             b.doc.outline_style = Some(style);
