@@ -287,6 +287,40 @@ impl Editor {
         Some(pieces.join("\n"))
     }
 
+    /// The selection as an HTML table, for the clipboard beside [`Editor::selected_text`], when it
+    /// spans cells of one table: those cells' rows and columns, each cell whole. A spreadsheet
+    /// pastes it as cells.
+    #[must_use]
+    pub fn selected_html(&self, app: &App) -> Option<String> {
+        let (from, to) = self.selection()?;
+        let viewport = app.get_viewport(from.block..to.block + 1);
+        let cells: Vec<_> = viewport
+            .iter()
+            .map(|view| view.cell.as_ref().map(|cell| (cell, view.text.as_str())))
+            .collect::<Option<_>>()?;
+        let (first, _) = cells.first()?;
+        if cells.iter().any(|(cell, _)| cell.table != first.table)
+            || cells
+                .iter()
+                .all(|(cell, _)| (cell.row, cell.column) == (first.row, first.column))
+        {
+            return None;
+        }
+        let rows = cells.iter().map(|(cell, _)| cell.row);
+        let columns = cells.iter().map(|(cell, _)| cell.column);
+        let (top, left) = (rows.clone().min()?, columns.clone().min()?);
+        let (height, width) = (rows.max()? - top + 1, columns.max()? - left + 1);
+        let mut grid = vec![vec![String::new(); width as usize]; height as usize];
+        for (cell, text) in cells {
+            let slot = &mut grid[(cell.row - top) as usize][(cell.column - left) as usize];
+            if !slot.is_empty() {
+                slot.push('\n');
+            }
+            slot.push_str(text);
+        }
+        Some(grind_core::table_to_html(&grid))
+    }
+
     /// Erase what is selected, leaving the caret where it began. `Ok(true)` when there was a
     /// selection — every edit starts with this, since typing over a selection replaces it.
     pub fn drop_selection(&mut self, app: &App) -> Result<bool, String> {
@@ -448,6 +482,32 @@ impl Editor {
                 self.insert_plain(app, line)?;
             }
         }
+        Ok(())
+    }
+
+    /// A clipboard at the caret: an HTML table — which a spreadsheet, a word processor or a web
+    /// page puts beside its text — becomes a table, beside the caret's block
+    /// ([`App::paste_table`]), with the caret in its first cell. Anything else, and anything
+    /// inside a table, is [`Editor::paste`]d as `text`.
+    pub fn paste_rich(&mut self, app: &App, text: &str, html: Option<&str>) -> Result<(), String> {
+        let cells = html
+            .and_then(grind_core::table_from_html)
+            .filter(|_| app.table(self.caret.block).is_none());
+        let Some(cells) = cells else {
+            return self.paste(app, text);
+        };
+        self.composing = None;
+        self.drop_selection(app)?;
+        let first = app
+            .paste_table(self.caret, &cells)
+            .map_err(|error| error.to_string())?;
+        self.place(
+            Caret {
+                block: first,
+                offset: 0,
+            },
+            false,
+        );
         Ok(())
     }
 
@@ -760,6 +820,57 @@ mod tests {
         page.paste(&app, "A\r\nB").unwrap();
         assert_eq!(texts(&app), ["first A", "Bond"]);
         assert_eq!(page.caret, at(1, 1));
+    }
+
+    #[test]
+    fn a_pasted_html_table_becomes_a_table_except_inside_one() {
+        let app = app(&["intro"]);
+        let mut page = Editor::default();
+        page.place(at(0, 5), false);
+        let html = "<table><tr><td>a</td><td>b</td></tr></table>";
+        page.paste_rich(&app, "a\tb", Some(html)).unwrap();
+        assert_eq!(texts(&app), ["intro", "a", "b"]);
+        assert_eq!(page.caret, at(1, 0), "in the first cell");
+        page.paste_rich(&app, "x\ty", Some(html)).unwrap();
+        assert_eq!(
+            texts(&app),
+            ["intro", "x\tya", "b"],
+            "a cell holds no table"
+        );
+        page.paste_rich(&app, "plain", None).unwrap();
+        assert_eq!(texts(&app), ["intro", "x\typlaina", "b"]);
+    }
+
+    #[test]
+    fn a_selection_across_cells_copies_as_an_html_table() {
+        let app = app(&["intro"]);
+        app.insert_table_with(
+            1,
+            &[vec!["a".into(), "b".into()], vec!["c".into(), "d".into()]],
+            None,
+        )
+        .unwrap();
+        let mut page = Editor::default();
+        page.place(at(1, 0), false);
+        page.place(at(3, 1), true);
+        let html = page.selected_html(&app).expect("three cells");
+        assert_eq!(
+            grind_core::table_from_html(&html),
+            Some(vec![
+                vec!["a".into(), "b".into()],
+                vec!["c".into(), String::new()]
+            ])
+        );
+        page.place(at(1, 0), false);
+        page.place(at(1, 1), true);
+        assert_eq!(page.selected_html(&app), None, "within one cell is text");
+        page.place(at(0, 0), false);
+        page.place(at(2, 1), true);
+        assert_eq!(
+            page.selected_html(&app),
+            None,
+            "nor is a paragraph and a cell"
+        );
     }
 
     /// Marked text is set in the document but is no edit; committing it types it, once, and an
