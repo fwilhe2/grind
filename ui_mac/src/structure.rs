@@ -7,6 +7,8 @@
 //! what `sheet/verbs.rs` reads off the selection, with a question asked through `prompt.rs`
 //! where the verb needs an answer first.
 
+use std::path::Path;
+
 use grind_sheet::{Pos, RecalcMode};
 use grind_text::Caret;
 use objc2::MainThreadMarker;
@@ -907,7 +909,13 @@ impl TextPane {
         let Some(path) = panel.URL().and_then(|url| url.to_file_path()) else {
             return;
         };
-        let data = match std::fs::read(&path) {
+        self.insert_picture_from(&path, mtm);
+    }
+
+    /// The picture at `path` put in as Insert ▸ Picture… puts one — also a picture dropped on the
+    /// page.
+    pub fn insert_picture_from(&self, path: &Path, mtm: MainThreadMarker) {
+        let data = match std::fs::read(path) {
             Ok(data) => data,
             Err(error) => {
                 return prompt::tell(

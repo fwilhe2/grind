@@ -28,15 +28,15 @@ use grind_core::color::{self, Rgb};
 use grind_sheet::nav::Selection;
 use grind_sheet::{ChartKind, ChartLegend};
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::{AnyObject, Sel};
+use objc2::runtime::{AnyObject, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSAccessibilityAnnouncementKey, NSAccessibilityAnnouncementRequestedNotification,
     NSAccessibilityPostNotificationWithUserInfo, NSAutoresizingMaskOptions, NSBeep, NSColor,
     NSColorPanel, NSColorSpace, NSControlStateValueOff, NSControlStateValueOn, NSCursor,
-    NSCursorFrameResizeDirections, NSCursorFrameResizePosition, NSEvent, NSEventModifierFlags,
-    NSFontManager, NSGraphicsContext, NSMenu, NSMenuItem, NSPopUpButton, NSScrollView,
-    NSScrollViewDidEndLiveMagnifyNotification, NSTextField, NSView,
+    NSCursorFrameResizeDirections, NSCursorFrameResizePosition, NSDragOperation, NSDraggingInfo,
+    NSEvent, NSEventModifierFlags, NSFontManager, NSGraphicsContext, NSMenu, NSMenuItem,
+    NSPopUpButton, NSScrollView, NSScrollViewDidEndLiveMagnifyNotification, NSTextField, NSView,
     NSViewBoundsDidChangeNotification, NSViewFrameDidChangeNotification,
 };
 use objc2_core_graphics::CGContext;
@@ -1148,6 +1148,23 @@ define_class!(
             true
         }
 
+        #[unsafe(method(draggingEntered:))]
+        fn dragging_entered(
+            &self,
+            info: &ProtocolObject<dyn NSDraggingInfo>,
+        ) -> NSDragOperation {
+            crate::dropping::operation(info)
+        }
+
+        /// A file dropped on the grid (`dropping.rs`): a document opens in its own window.
+        #[unsafe(method(performDragOperation:))]
+        fn perform_drag_operation(
+            &self,
+            info: &ProtocolObject<dyn NSDraggingInfo>,
+        ) -> bool {
+            crate::dropping::perform(info, grind_core::DocumentKind::Spreadsheet, |_| {}, self.mtm())
+        }
+
         #[unsafe(method(isOpaque))]
         fn is_opaque(&self) -> bool {
             true
@@ -2178,6 +2195,7 @@ pub fn sheet_view(pane: &Rc<Pane>, size: NSSize, mtm: MainThreadMarker) -> Retai
             msg_send![super(this), initWithFrame: frame(0.0, 0.0, HEADER_W + w, HEADER_H + h)]
         }
     };
+    crate::dropping::accept(&grid);
     let columns: Retained<ColumnHeader> = {
         let this = ColumnHeader::alloc(mtm).set_ivars(pane.clone());
         // SAFETY: as above.

@@ -29,13 +29,14 @@ use grind_core::color;
 use grind_print::view::Shown;
 use grind_text::{App, Caret};
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
+use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSAccessibilityPostNotification, NSAccessibilitySelectedTextChangedNotification,
     NSAccessibilityTextAreaRole, NSAccessibilityValueChangedNotification,
-    NSAutoresizingMaskOptions, NSBeep, NSColor, NSColorPanel, NSEvent, NSFontManager,
-    NSGraphicsContext, NSMenu, NSMenuItem, NSScrollView, NSTextInputClient, NSView, NSWindow,
+    NSAutoresizingMaskOptions, NSBeep, NSColor, NSColorPanel, NSDragOperation, NSDraggingInfo,
+    NSEvent, NSFontManager, NSGraphicsContext, NSMenu, NSMenuItem, NSScrollView, NSTextInputClient,
+    NSView, NSWindow,
 };
 use objc2_core_graphics::CGContext;
 use objc2_foundation::{
@@ -663,6 +664,23 @@ define_class!(
             true
         }
 
+        #[unsafe(method(draggingEntered:))]
+        fn dragging_entered(&self, info: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
+            crate::dropping::operation(info)
+        }
+
+        /// A file dropped on the page (`dropping.rs`): a picture goes in below the caret.
+        #[unsafe(method(performDragOperation:))]
+        fn perform_drag_operation(&self, info: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
+            let pane = self.ivars().clone();
+            crate::dropping::perform(
+                info,
+                grind_core::DocumentKind::Text,
+                |path| pane.insert_picture_from(path, self.mtm()),
+                self.mtm(),
+            )
+        }
+
         #[unsafe(method(isOpaque))]
         fn is_opaque(&self) -> bool {
             true
@@ -1118,6 +1136,7 @@ pub fn page_view(
         // SAFETY: `initWithFrame:` is `NSView`'s designated initialiser.
         unsafe { msg_send![super(this), initWithFrame: frame(0.0, 0.0, size.width, size.height)] }
     };
+    crate::dropping::accept(&page);
     scroll.setDocumentView(Some(&page));
     *pane.view.borrow_mut() = Some(Weak::from_retained(&page));
     pane.fit();
