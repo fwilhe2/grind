@@ -338,13 +338,29 @@ impl Doc {
         self.imp().indent(by)
     }
 
-    /// Put the selection on the system clipboard; `false` when nothing is selected. Plain text: a
-    /// run's `CharStyle` has no spelling in `text/plain`.
+    /// Put the selection on the system clipboard; `false` when nothing is selected. Plain text,
+    /// and beside it an HTML table when the selection spans a table's cells.
     pub fn copy(&self) -> bool {
         let Some(text) = self.imp().selected_text() else {
             return false;
         };
-        self.clipboard().set_text(&text);
+        let html = self
+            .imp()
+            .app()
+            .and_then(|app| self.imp().editor.borrow().selected_html(&app));
+        match html {
+            Some(html) => {
+                let provider = gtk::gdk::ContentProvider::new_union(&[
+                    gtk::gdk::ContentProvider::for_value(&text.to_value()),
+                    gtk::gdk::ContentProvider::for_bytes(
+                        "text/html",
+                        &glib::Bytes::from(html.as_bytes()),
+                    ),
+                ]);
+                let _ = self.clipboard().set_content(Some(&provider));
+            }
+            None => self.clipboard().set_text(&text),
+        }
         true
     }
 
@@ -357,22 +373,43 @@ impl Doc {
         true
     }
 
-    /// Read the clipboard and put its text in at the caret, replacing the selection —
-    /// asynchronously, since the bytes may come from another process.
+    /// Read the clipboard and put it in at the caret, replacing the selection — an HTML table as
+    /// a table, anything else as its text — asynchronously, since the bytes may come from
+    /// another process.
     pub fn paste(&self) {
-        self.clipboard().read_text_async(
-            gtk::gio::Cancellable::NONE,
-            glib::clone!(
-                #[weak(rename_to = doc)]
-                self,
-                move |result| {
-                    if let Ok(Some(text)) = result {
-                        doc.imp().paste_text(&text);
-                    }
-                }
-            ),
-        );
+        let clipboard = self.clipboard();
+        let doc = self.downgrade();
+        glib::spawn_future_local(async move {
+            let text = clipboard.read_text_future().await.ok().flatten();
+            let html = read_html(&clipboard).await;
+            let Some(doc) = doc.upgrade() else { return };
+            if text.is_some() || html.is_some() {
+                doc.imp()
+                    .paste_rich(text.as_deref().unwrap_or_default(), html.as_deref());
+            }
+        });
     }
+}
+
+/// The clipboard's `text/html`, when it offers one.
+async fn read_html(clipboard: &gtk::gdk::Clipboard) -> Option<String> {
+    if !clipboard.formats().contain_mime_type("text/html") {
+        return None;
+    }
+    let (stream, _) = clipboard
+        .read_future(&["text/html"], glib::Priority::DEFAULT)
+        .await
+        .ok()?;
+    let out = gtk::gio::MemoryOutputStream::new_resizable();
+    out.splice_future(
+        &stream,
+        gtk::gio::OutputStreamSpliceFlags::CLOSE_SOURCE
+            | gtk::gio::OutputStreamSpliceFlags::CLOSE_TARGET,
+        glib::Priority::DEFAULT,
+    )
+    .await
+    .ok()?;
+    Some(String::from_utf8_lossy(&out.steal_as_bytes()).into_owned())
 }
 
 /// How many suggestions the right-click menu offers for a misspelt word. Hunspell ranks them,
@@ -1668,6 +1705,12 @@ mod imp {
         pub fn paste_text(&self, text: &str) {
             self.end_composition();
             self.edit(|editor, app| editor.paste(app, text));
+        }
+
+        /// [`Self::paste_text`] with the clipboard's HTML beside it, whose table becomes a table.
+        pub fn paste_rich(&self, text: &str, html: Option<&str>) {
+            self.end_composition();
+            self.edit(|editor, app| editor.paste_rich(app, text, html));
         }
 
         // --- editing ---
