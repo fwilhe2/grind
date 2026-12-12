@@ -185,6 +185,11 @@ text view "$doc" --marks | grep '!r0c'
 say "table --show: which table a block is in, and how big it is"
 text table "$doc" "$first" --show
 
+say "table --cells: a table that arrives filled, as one pasted from a spreadsheet or a web page"
+printf '<table><tr><th>Quarter</th><th>Units</th></tr><tr><td>Q1</td><td>40</td></tr></table>' |
+    text table "$doc" --cells - --name Pasted >/dev/null
+text view "$doc" --marks | grep 'Pasted!'
+
 say "notes: every footnote and endnote and where it is cited — none here, so nothing"
 text notes "$doc"
 

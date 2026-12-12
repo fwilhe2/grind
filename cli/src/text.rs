@@ -629,6 +629,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             rows,
             columns,
             name,
+            cells,
         } => {
             let app = open_text(file)?;
             if *show {
@@ -649,8 +650,20 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 Some(address) => at(&app, address)? + usize::from(*after),
                 None => app.block_count(),
             };
-            app.insert_table(index, *rows, *columns, name.clone())
-                .map_err(|e| e.to_string())?;
+            match cells {
+                Some(cells) => {
+                    let cells = read_stdin_if_dash(cells)?;
+                    let cells = grind_core::table_from_html(&cells).unwrap_or_else(|| {
+                        cells
+                            .lines()
+                            .map(|row| row.split('\t').map(str::to_owned).collect())
+                            .collect()
+                    });
+                    app.insert_table_with(index, &cells, name.clone())
+                }
+                None => app.insert_table(index, *rows, *columns, name.clone()),
+            }
+            .map_err(|e| e.to_string())?;
             finish_text(&app, cli, file, true)
         }
 

@@ -152,8 +152,21 @@ impl App {
         columns: u32,
         name: Option<String>,
     ) -> Result<()> {
+        let empty = vec![vec![String::new(); columns as usize]; rows as usize];
+        self.insert_table_with(index, &empty, name)
+    }
+
+    /// [`App::insert_table`] holding `cells`, row by row — a table pasted from another program. It
+    /// is as wide as its widest row; a newline in a cell's text is a line break in its paragraph.
+    pub fn insert_table_with(
+        &self,
+        index: usize,
+        cells: &[Vec<String>],
+        name: Option<String>,
+    ) -> Result<()> {
+        let columns = cells.iter().map(Vec::len).max().unwrap_or(0);
         self.mutate(|state| {
-            if rows == 0 || columns == 0 {
+            if columns == 0 {
                 return Err(Error::Xml(
                     "a table needs at least one row and one column".to_owned(),
                 ));
@@ -165,13 +178,23 @@ impl App {
                 )));
             }
             let name = name.unwrap_or_else(|| unused_table_name(&state.doc));
-            let mut batch = Vec::with_capacity((rows * columns) as usize);
+            let mut batch = Vec::with_capacity(cells.len() * columns);
             let mut at = index;
-            for row in 0..rows {
+            for (row, texts) in (0u32..).zip(cells) {
                 for column in 0..columns {
                     let id = state.doc.next_id();
                     let mut block = Block::new(id, BlockKind::Paragraph);
-                    block.cell = Some(model::Cell::new(name.clone(), row, column));
+                    block.cell = Some(model::Cell::new(name.clone(), row, column as u32));
+                    if let Some(text) = texts.get(column).filter(|text| !text.is_empty()) {
+                        for (i, line) in text.split('\n').enumerate() {
+                            if i > 0 {
+                                block.runs.push(Run::Break);
+                            }
+                            if !line.is_empty() {
+                                block.runs.push(Run::plain(line));
+                            }
+                        }
+                    }
                     batch.push(Action::InsertBlock {
                         index: at,
                         block: Box::new(block),
@@ -181,6 +204,24 @@ impl App {
             }
             Self::commit(state, Action::Batch(batch))
         })
+    }
+
+    /// A table pasted at `at`: before its block when the caret starts it, after it otherwise.
+    /// Returns the first cell's block. Refused inside a table, which holds no tables.
+    pub fn paste_table(&self, at: Caret, cells: &[Vec<String>]) -> Result<usize> {
+        let index = {
+            let state = self.state.read().unwrap();
+            let block =
+                state.doc.blocks.get(at.block).ok_or_else(|| {
+                    Error::Xml(format!("{} is past the end", loc::format(at.block)))
+                })?;
+            if block.cell.is_some() {
+                return Err(Error::Xml("a table cannot hold a table".to_owned()));
+            }
+            at.block + usize::from(at.offset > 0)
+        };
+        self.insert_table_with(index, cells, None)?;
+        Ok(index)
     }
 
     /// Insert Markdown's blocks before block `index` ([`commonmark`]), its pictures found through

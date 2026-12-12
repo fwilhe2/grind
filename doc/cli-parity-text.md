@@ -123,6 +123,10 @@ operations that feel like they belong to a UI.
   holding one empty paragraph, in **one** undo step. A cell holds *blocks* — the body's own
   production (rng:16126) — so every other verb here reaches inside one unchanged: `p12` is the
   twelfth block whether it is in a table or not
+- `insert_table_with` — `grind text table <at> --cells <rows>`: a table filled from
+  tab-separated rows or an HTML table, as one pasted from another program arrives
+- `paste_table` — `grind text table <at> --cells <rows>`, with `--after` for a caret past a
+  block's start: where a pasted table lands
 - `table` — `grind text table <at> --show`. Which table a block is in, how big it is, and which
   blocks it is made of; the extent is derived from the cells rather than stored, so this is the
   one answer four shells share instead of computing four times

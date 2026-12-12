@@ -229,6 +229,49 @@ fn a_table_is_the_run_of_blocks_that_name_it() {
     assert_eq!(app.table(6).expect("the second").name, "Table2");
 }
 
+/// A table pasted from another program arrives filled, as wide as its widest row, in one undo step.
+#[test]
+fn a_table_arrives_filled_from_its_cells() {
+    let app = App::new();
+    let cells = vec![
+        vec!["Region".to_owned(), "Revenue".to_owned()],
+        vec!["North\nand east".to_owned()],
+    ];
+    app.insert_table_with(1, &cells, None)
+        .expect("inserts a filled table");
+
+    let table = app.table(1).expect("p2 is in a table");
+    assert_eq!((table.rows, table.columns), (2, 2));
+    assert_eq!(app.input_text(1).unwrap(), "Region");
+    assert_eq!(app.input_text(2).unwrap(), "Revenue");
+    assert_eq!(app.input_text(3).unwrap(), "North\nand east");
+    assert_eq!(app.input_text(4).unwrap(), "", "the short row is padded");
+
+    assert!(app.undo(), "undoes");
+    assert_eq!(app.block_count(), 1, "the whole table was one step");
+    assert!(app.insert_table_with(0, &[], None).is_err());
+}
+
+/// A pasted table goes before the caret's block when the caret starts it, after it otherwise, and
+/// never into a cell.
+#[test]
+fn a_pasted_table_goes_beside_the_caret_block() {
+    let app = App::new();
+    app.insert(0, BlockKind::Paragraph, "words")
+        .expect("inserts");
+    let cells = vec![vec!["a".to_owned()]];
+    let caret = |block, offset| Caret { block, offset };
+
+    assert_eq!(app.paste_table(caret(0, 0), &cells).unwrap(), 0);
+    assert_eq!(app.input_text(1).unwrap(), "words");
+    assert_eq!(app.paste_table(caret(1, 2), &cells).unwrap(), 2);
+    assert!(app.table(2).is_some());
+    assert!(
+        app.paste_table(caret(0, 0), &cells).is_err(),
+        "not inside a cell"
+    );
+}
+
 /// The claim the whole design rests on: **every other verb already worked inside a cell.**
 /// Nothing in this test is table-aware — it types, formats, splits and bookmarks at addresses
 /// that happen to be cells.

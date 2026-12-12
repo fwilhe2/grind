@@ -722,6 +722,10 @@ pub(crate) enum TextCommand {
     /// inside a table unchanged: `p12` is the twelfth block whether it is in a table or not. A new
     /// table has an empty paragraph in every cell, inserted in one undo step.
     ///
+    /// With --cells the table arrives filled, the way a table pasted from another program does:
+    /// tab-separated rows, one per line, or HTML holding a table, as a spreadsheet or a web page
+    /// puts it on the clipboard.
+    ///
     /// Column widths, borders and merged cells cannot be set; ones a document already has are
     /// kept.
     Table {
@@ -729,7 +733,7 @@ pub(crate) enum TextCommand {
         /// Where it goes, e.g. p3 — omit to append to the end of the document
         at: Option<String>,
         /// Print the table at the address instead of inserting one
-        #[arg(long, conflicts_with_all = ["rows", "columns", "name", "after"])]
+        #[arg(long, conflicts_with_all = ["rows", "columns", "name", "after", "cells"])]
         show: bool,
         /// Insert after the address rather than before it
         #[arg(long)]
@@ -743,6 +747,10 @@ pub(crate) enum TextCommand {
         /// The table's name, which is its identity; generated when omitted
         #[arg(long)]
         name: Option<String>,
+        /// What the cells hold, in place of --rows and --columns: tab-separated rows, one per
+        /// line, or an HTML table; "-" reads them from stdin
+        #[arg(long, allow_hyphen_values = true, conflicts_with_all = ["rows", "columns"])]
+        cells: Option<String>,
     },
 
     /// Import Markdown (CommonMark) into the document
