@@ -340,6 +340,9 @@ pub struct Setting {
     /// The objects set at their own size rather than measured — a picture set as a character —
     /// each by the character offset of the fragment it is.
     pub objects: Vec<(usize, Object)>,
+    /// What stands in front of the first line, outside its text — a list label in a face of its
+    /// own: the first line grows to hold it as it would an object.
+    pub label: Object,
 }
 
 /// Something set as a character of its line: as wide as it is, reaching `above` the baseline
@@ -452,8 +455,12 @@ impl std::hash::Hash for Setting {
             single_word,
             hyphenate,
             objects,
+            label,
         } = self;
         first.to_bits().hash(state);
+        [label.width, label.above, label.below]
+            .map(f32::to_bits)
+            .hash(state);
         for (at, object) in objects {
             at.hash(state);
             [object.width, object.above, object.below]
@@ -734,11 +741,14 @@ pub fn wrap_set(
     };
     let push = |start: usize, end: usize, top: &mut f32, lines: &mut Vec<Line>| {
         let (ascent, descent) = extents(start, end);
-        // Taller where an object on it reaches past its text.
+        // Taller where an object on it, or the label before the first, reaches past its text.
+        let label = lines.is_empty().then_some(&setting.label);
         let (up, down) = objects
             .iter()
             .filter(|(at, _)| (start..end).contains(at))
-            .fold((0.0_f32, 0.0_f32), |(up, down), (_, object)| {
+            .map(|(_, object)| object)
+            .chain(label)
+            .fold((0.0_f32, 0.0_f32), |(up, down), object| {
                 (
                     up.max(object.above - ascent),
                     down.max(object.below - descent),

@@ -632,6 +632,8 @@ struct Maps<'a> {
     aligns: HashMap<usize, crate::faces::Aligned>,
     hyphenations: HashMap<usize, grind_core::layout::Hyphenate>,
     objects: HashMap<usize, Vec<(usize, grind_core::layout::Object)>>,
+    /// How far each block's label reaches above and below its baseline ([`level_labels`]).
+    reaches: HashMap<usize, grind_core::layout::Object>,
     /// Each block's footnotes, laid out, by the character each is cited at, and their heights
     /// in points.
     footnotes: HashMap<usize, Vec<(usize, Marginal<'a>)>>,
@@ -777,6 +779,10 @@ impl<'a> Maps<'a> {
             })
             .collect();
         let labels = level_labels(app, viewport, (&faces, &blocks), &mut spacing, &mut indents);
+        let reaches = labels
+            .iter()
+            .filter_map(|(&index, label)| Some((index, label.reach?)))
+            .collect();
         let frames = paragraph_frames(app, viewport, &mut spacing);
         let insets: HashMap<usize, f64> = frames
             .iter()
@@ -813,6 +819,7 @@ impl<'a> Maps<'a> {
             aligns,
             hyphenations,
             objects,
+            reaches,
             footnotes,
             note_heights,
             note_look,
@@ -837,6 +844,7 @@ impl<'a> Maps<'a> {
                 aligns: &self.aligns,
                 hyphenations: &self.hyphenations,
                 objects: &self.objects,
+                labels: &self.reaches,
                 notes: &self.note_heights,
                 // The rule, less the space below the page's last note, which is not given
                 // (fact 67): the space below a note, the smallest of any, once a page.
@@ -2029,23 +2037,15 @@ fn level_labels(
                 let look = app.label_look(view.index);
                 let style =
                     face.style(&look.as_ref().map_or_default(grind_text::CharStyle::metrics));
-                if look.is_some()
-                    && let Some(room) = spacing.get_mut(&view.index)
-                {
+                let reach = look.is_some().then(|| {
                     use grind_core::layout::Metrics;
-                    let text = face.style(&TextStyle::default());
-                    let parts = |style: &TextStyle| {
-                        let ascent = f64::from(Metrics::ascent(face, style));
-                        (
-                            ascent,
-                            f64::from(Metrics::line_height(face, style)) - ascent,
-                        )
-                    };
-                    let ((ascent, descent), (text_ascent, text_descent)) =
-                        (parts(&style), parts(&text));
-                    room.space.above += (ascent - text_ascent).max(0.0);
-                    room.space.below += (descent - text_descent).max(0.0);
-                }
+                    let ascent = Metrics::ascent(face, &style);
+                    grind_core::layout::Object {
+                        width: 0.0,
+                        above: ascent,
+                        below: Metrics::line_height(face, &style) - ascent,
+                    }
+                });
                 let color = look.and_then(|look| look.color.as_deref().and_then(Rgb::parse));
                 let setter = face.setter();
                 let wide = |text: &str| -> f64 {
@@ -2115,6 +2115,7 @@ fn level_labels(
                         bullet,
                         style,
                         color,
+                        reach,
                     },
                 );
                 text - applied
@@ -2138,6 +2139,8 @@ struct Label {
     /// The face the label is set in, and its colour where its character style names one.
     style: TextStyle,
     color: Option<Rgb>,
+    /// How far it reaches above and below the baseline, where its face is not the text's.
+    reach: Option<grind_core::layout::Object>,
 }
 
 /// A picture bullet at the size its level states, in points.
@@ -5144,6 +5147,38 @@ mod tests {
         let grown = find(&big, "After").1 - find(&plain, "After").1;
         assert!((grown - 41.4).abs() < 0.2, "{grown}");
         assert!(gap(&big) < grown, "the extra mostly above the baseline");
+    }
+
+    /// The label's height is its line's, not the space above the paragraph: at the top of a page,
+    /// where that space is not given, a 48 pt number still starts below the body's top.
+    #[test]
+    fn a_tall_label_at_the_top_of_a_page_stays_on_the_page() {
+        let at_top = |before: usize| {
+            let bytes = format!(
+                r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+                <office:styles><style:style style:name="Big" style:family="text"><style:text-properties fo:font-size="48pt"/></style:style>
+                <style:style style:name="H" style:family="paragraph"><style:paragraph-properties fo:margin-top="1cm" fo:margin-bottom="0cm"/></style:style>
+                <text:outline-style style:name="O"><text:outline-level-style text:level="1" text:style-name="Big" style:num-format="1"><style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="2cm" fo:text-indent="0cm" fo:margin-left="2cm"/></style:list-level-properties></text:outline-level-style></text:outline-style></office:styles>
+                <office:automatic-styles><style:page-layout style:name="pm"><style:page-layout-properties fo:page-width="10cm" fo:page-height="6cm" fo:margin-top="1cm" fo:margin-bottom="1cm" fo:margin-left="1cm" fo:margin-right="1cm"/></style:page-layout></office:automatic-styles>
+                <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm"/></office:master-styles>
+                <office:body><office:text>{}<text:h text:style-name="H" text:outline-level="1">Title</text:h></office:text></office:body></office:document>"#,
+                "<text:p>line</text:p>".repeat(before)
+            );
+            let app = App::new();
+            app.open_bytes("t.fodt", bytes.as_bytes()).unwrap();
+            let pages = typeset(&app, &setter(), &Options::default()).pages;
+            let page = pages
+                .iter()
+                .find(|page| texts(page).iter().any(|t| t.2 == "Title"))
+                .unwrap();
+            let texts = texts(page);
+            (texts[0].2 == "1").then_some(texts[0].1)
+        };
+        let baseline = (2..12)
+            .find_map(at_top)
+            .expect("some count of lines before puts the heading at the top of a page");
+        let top = (72.0 / 2.54) as f32;
+        assert!(baseline - 0.89 * 48.0 >= top - 0.01, "{baseline}");
     }
 
     /// `doc/odt-format.md` §5c fact 68: a header's lines at 150% each get the extra below them

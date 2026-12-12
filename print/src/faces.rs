@@ -392,6 +392,8 @@ pub struct Column<'a> {
     pub hyphenations: &'a HashMap<usize, grind_core::layout::Hyphenate>,
     /// Each block's pictures set as characters, by character offset.
     pub objects: &'a HashMap<usize, Vec<(usize, grind_core::layout::Object)>>,
+    /// How far above and below its baseline each block's label reaches, where it has one.
+    pub labels: &'a HashMap<usize, grind_core::layout::Object>,
     /// The footnotes each block cites — the character each is cited at and its height, in
     /// points — and the height of the rule over a page's.
     pub notes: &'a HashMap<usize, Vec<(usize, f64)>>,
@@ -448,6 +450,7 @@ impl grind_text::Faces for Column<'_> {
             single_word: self.aligns.get(&index).is_some_and(|a| a.2),
             hyphenate: self.hyphenations.get(&index).cloned(),
             objects: self.objects.get(&index).cloned().unwrap_or_default(),
+            label: self.labels.get(&index).copied().unwrap_or_default(),
         }
     }
 
@@ -595,6 +598,7 @@ mod tests {
         let aligns = HashMap::new();
         let hyphenations = HashMap::new();
         let objects = HashMap::new();
+        let labels = HashMap::new();
         let notes = HashMap::new();
         let looks = HashMap::new();
         let insets = HashMap::new();
@@ -605,6 +609,7 @@ mod tests {
             aligns: &aligns,
             hyphenations: &hyphenations,
             objects: &objects,
+            labels: &labels,
             notes: &notes,
             rule: 0.0,
             looks: &looks,
