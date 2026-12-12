@@ -490,31 +490,22 @@ impl Ui {
     }
 
     /// The status line, in words: what the caret is in and how long the document is — `Heading 1 ·
-    /// 90 words · 1 min read`, `… · 12 characters selected`. The caret's address is the palette's
+    /// 90 words · 1 min read`, `… · 12 words selected`. The caret's address is the palette's
     /// tooltip.
     fn render_chrome(&self) {
         let caret = self.caret();
         let counts = self.app.counts();
-        let selected = match self.selection() {
-            Some((from, to)) if from.block == to.block => match to.offset - from.offset {
-                1 => " · 1 character selected".to_owned(),
-                n => format!(" · {n} characters selected"),
-            },
-            Some((from, to)) => format!(" · {} paragraphs selected", to.block - from.block + 1),
-            None => String::new(),
-        };
+        let selected = self
+            .selection()
+            .map_or_default(|(from, to)| self.app.counts_between(from, to));
         let here = self
             .block_at(caret.block)
             .map_or_default(|block| describe(&block.kind, block.style.as_deref()));
-        let words = match (counts.words, counts.reading_minutes()) {
-            (_, 0) => "0 words".to_owned(),
-            (1, minutes) => format!("1 word · {minutes} min read"),
-            (n, minutes) => format!("{n} words · {minutes} min read"),
-        };
+        let words = length(counts, selected);
         let line = if here.is_empty() {
-            format!("{words}{selected}")
+            words
         } else {
-            format!("{here} · {words}{selected}")
+            format!("{here} · {words}")
         };
         let line = match self.page_here() {
             Some((page, count)) => format!("Page {page} of {count} · {line}"),
@@ -1988,6 +1979,23 @@ fn wire(ui: &Rc<Ui>) -> Result<(), JsValue> {
     })
 }
 
+/// How long the document is and how much of it is selected: `90 words · 1 min read · 12 words
+/// selected`; a selection without a word is counted in characters.
+fn length(counts: grind_text::Counts, selected: grind_text::Counts) -> String {
+    let words = match (counts.words, counts.reading_minutes()) {
+        (_, 0) => "0 words".to_owned(),
+        (1, minutes) => format!("1 word · {minutes} min read"),
+        (n, minutes) => format!("{n} words · {minutes} min read"),
+    };
+    match (selected.words, selected.characters) {
+        (_, 0) => words,
+        (0, 1) => format!("{words} · 1 character selected"),
+        (0, n) => format!("{words} · {n} characters selected"),
+        (1, _) => format!("{words} · 1 word selected"),
+        (n, _) => format!("{words} · {n} words selected"),
+    }
+}
+
 /// What the status line calls a block — the tool row's own labels (`index.html`'s `#t-block`),
 /// so the two never name one thing twice. A named style that is not one of the two this pane
 /// draws is shown after it, with ODF's `_20_` escaping undone.
@@ -2010,6 +2018,25 @@ fn describe(kind: &BlockKind, style: Option<&str>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_status_line_counts_the_selection_too() {
+        let counts = |words, characters| grind_text::Counts {
+            words,
+            characters,
+            ..grind_text::Counts::default()
+        };
+        let none = grind_text::Counts::default();
+        assert_eq!(length(counts(90, 500), none), "90 words · 1 min read");
+        assert_eq!(
+            length(counts(90, 500), counts(12, 70)),
+            "90 words · 1 min read · 12 words selected"
+        );
+        assert_eq!(
+            length(counts(2, 7), counts(0, 3)),
+            "2 words · 1 min read · 3 characters selected"
+        );
+    }
 
     #[test]
     fn the_status_line_names_a_block_the_way_the_tool_row_does() {
