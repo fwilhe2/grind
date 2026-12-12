@@ -1687,6 +1687,12 @@ input[type="text"] {
   text-align: left;
 }
 
+/* The starters, two to a row where there is room for two. */
+.welcome-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+}
+
 .welcome-card {
   display: flex;
   flex-direction: column;
