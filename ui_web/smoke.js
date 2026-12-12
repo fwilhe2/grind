@@ -731,6 +731,10 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await command("Number: general");
   await frame();
   check("General puts it back", shown(), "7");
+  palette("k", { ctrlKey: true });
+  check("the palette offers what it ran last first", paletteRows()[0].startsWith("Number: general"), true);
+  check("then the one before", paletteRows()[1].startsWith("Number: per cent"), true);
+  palette("Escape");
 
   // --- the clipboard --------------------------------------------------------
   //

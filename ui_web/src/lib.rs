@@ -142,6 +142,9 @@ pub fn start() -> Result<(), JsValue> {
         text: text::Ui::new(&document, text_app, pending.clone(), changes)?,
         dom: Chrome::find(&document)?,
         palette: palette::Palette::find(&document)?,
+        lately: RefCell::new(grind_core::search::Lately::read(
+            &local(LATELY).unwrap_or_default(),
+        )),
         swatches: Rc::new(swatch::Swatches::find(&document)?),
         tape: tape::TapeDialog::find(&document)?,
         pending,
@@ -362,6 +365,8 @@ struct Shell {
     text: Rc<text::Ui>,
     dom: Chrome,
     palette: palette::Palette,
+    /// What the palette ran lately, kept in `localStorage` ([`LATELY`]).
+    lately: RefCell<grind_core::search::Lately>,
     swatches: Rc<swatch::Swatches>,
     /// The scratch calculator (`doc/calc.md`), one for the visit.
     tape: Rc<tape::TapeDialog>,
@@ -596,7 +601,7 @@ impl Shell {
             Mode::Welcome => (command::WELCOME, Vec::new()),
         };
         let verbs_from = entries.len();
-        entries.extend(command::filter(table, query));
+        entries.extend(command::filter_lately(table, query, &self.lately.borrow()));
         // A number-format row says what the active cell would show under it, in the slot a
         // shortcut would take: nothing to press, and a sample is what picking it is for.
         if self.mode.get() == Mode::Sheet {
@@ -648,6 +653,24 @@ impl Shell {
     fn close_palette(&self) {
         self.palette.close();
         let _ = self.show(self.mode.get());
+    }
+
+    /// Run a row the palette offered, remembering it when it is one of the verbs, so it leads
+    /// the list next time.
+    fn run_chosen(self: &Rc<Self>, id: &str) {
+        self.close_palette();
+        let verb = [command::SHEET, command::TEXT, command::WELCOME]
+            .iter()
+            .any(|table| table.iter().any(|command| command.id == id));
+        if verb {
+            let mut lately = self.lately.borrow_mut();
+            lately.ran(id);
+            if let Some(storage) = web_sys::window().and_then(|w| w.local_storage().ok().flatten())
+            {
+                let _ = storage.set_item(LATELY, &lately.write());
+            }
+        }
+        self.run(id);
     }
 
     /// Run whatever the palette, a toolbar button or a shortcut asked for: the chrome's own verbs
@@ -2456,6 +2479,20 @@ fn confirm(question: &str) -> bool {
     }
 }
 
+/// The `localStorage` key the palette's [`grind_core::search::Lately`] is kept under.
+const LATELY: &str = "grind.palette";
+
+/// What `localStorage` keeps under `key`, if the browser keeps anything for this page.
+fn local(key: &str) -> Option<String> {
+    web_sys::window()?
+        .local_storage()
+        .ok()
+        .flatten()?
+        .get_item(key)
+        .ok()
+        .flatten()
+}
+
 /// The palette's rows for `grind_open::STARTERS`: on the welcome pane all of them, elsewhere
 /// those the query finds.
 fn starter_entries(query: &str, welcome: bool) -> Vec<Entry> {
@@ -2794,8 +2831,7 @@ fn wire_palette(shell: &Rc<Shell>) -> Result<(), JsValue> {
                 "Enter" => {
                     event.prevent_default();
                     if let Some(id) = moved.palette.chosen() {
-                        moved.close_palette();
-                        moved.run(&id);
+                        moved.run_chosen(&id);
                     }
                     return;
                 }
@@ -2823,8 +2859,7 @@ fn wire_palette(shell: &Rc<Shell>) -> Result<(), JsValue> {
         event.prevent_default();
         let _ = hit.palette.pick(index);
         if let Some(id) = hit.palette.chosen() {
-            hit.close_palette();
-            hit.run(&id);
+            hit.run_chosen(&id);
         }
     })?;
 

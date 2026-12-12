@@ -935,6 +935,28 @@ pub fn filter(commands: &[Command], needle: &str) -> Vec<Entry> {
     scored.into_iter().map(|(_, _, entry)| entry).collect()
 }
 
+/// [`filter`], with the commands run `lately` leading an empty query, newest first, whether or
+/// not they are common ones.
+#[must_use]
+pub fn filter_lately(commands: &[Command], needle: &str, lately: &Lately) -> Vec<Entry> {
+    let found = filter(commands, needle);
+    if !needle.trim().is_empty() {
+        return found;
+    }
+    let mut first: Vec<Entry> = lately
+        .ids()
+        .iter()
+        .filter_map(|id| commands.iter().find(|command| command.id == id))
+        .map(|command| entry(command, Vec::new()))
+        .collect();
+    let rest: Vec<Entry> = found
+        .into_iter()
+        .filter(|entry| !first.iter().any(|lead| lead.id == entry.id))
+        .collect();
+    first.extend(rest);
+    first
+}
+
 fn entry(command: &Command, hits: Vec<usize>) -> Entry {
     Entry {
         id: command.id.to_owned(),
@@ -945,6 +967,7 @@ fn entry(command: &Command, hits: Vec<usize>) -> Entry {
     }
 }
 
+use grind_core::search::Lately;
 /// How well `needle` matches `haystack`, and where — the core's, shared with the GTK window's
 /// palette.
 pub use grind_core::search::score;
@@ -952,6 +975,20 @@ pub use grind_core::search::score;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_ran_lately_leads_an_empty_query_common_or_not() {
+        let mut lately = Lately::default();
+        lately.ran("sheet.recalc");
+        lately.ran("text.only-elsewhere");
+        let rare = SHEET.iter().find(|command| !command.common).unwrap();
+        lately.ran(rare.id);
+        let shown = filter_lately(SHEET, "", &lately);
+        assert_eq!(shown[0].id, rare.id);
+        assert_eq!(shown[1].id, "sheet.recalc");
+        assert_eq!(shown.iter().filter(|e| e.id == "sheet.recalc").count(), 1);
+        assert_eq!(filter_lately(SHEET, "bold", &lately), filter(SHEET, "bold"));
+    }
 
     #[test]
     fn an_empty_query_shows_the_common_commands_in_order() {
