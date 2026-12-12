@@ -581,7 +581,7 @@ The windows show and print it like the rest of the document, and an exported PDF
 
 Check the Document (F8) lists what may be wrong, and choosing a row takes you there: a heading that skips a level, such as a Heading 3 right after a Heading 1, a link to a bookmark that does not exist, a style name the document never defines, a misspelt word and a grammar finding. `grind text lint` finds the same from the command line.
 
-The status bar shows the number of words and how long the document takes to read. Word Count in the main menu adds the paragraphs, headings and characters. Show the Source (Ctrl+Shift+U) shows the whole document as plain text, one line per paragraph, and choosing a line takes you to that paragraph.
+The status bar shows the number of words and how long the document takes to read, and while text is selected, how many words the selection holds. Word Count in the main menu adds the paragraphs, headings and characters. Show the Source (Ctrl+Shift+U) shows the whole document as plain text, one line per paragraph, and choosing a line takes you to that paragraph.
 
 # **5. Spelling and grammar**
 

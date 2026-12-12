@@ -15,6 +15,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- While text is selected, the word processor's status line says how many words the selection
+  holds, beside the document's own count and reading time.
 - A duration typed, pasted or imported from CSV (`2 days`, `90 min`, `1 week`, `2 days 4 hours`,
   `half day`) is a number of days and shows as `7 days`, so a column of them adds up.
 
