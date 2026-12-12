@@ -157,6 +157,30 @@ pub fn text(name: &str, bytes: &[u8]) -> Option<Result<String, String>> {
     Some(text.map_err(|e| format!("{name}: {e}")))
 }
 
+/// What a file dropped on a window does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dropped {
+    /// It opens, as File ▸ Open would open it: a document read as it is or imported.
+    Open,
+    /// It is a picture, put into the text document at the caret.
+    Insert,
+    /// Neither a document nor, over a text document, a picture: the window refuses it.
+    Refuse,
+}
+
+/// What dropping the file `name` holding `bytes` on a window showing `onto` does — `None` for a
+/// window with no document, the welcome screen.
+#[must_use]
+pub fn dropped(name: &str, bytes: &[u8], onto: Option<DocumentKind>) -> Dropped {
+    if onto == Some(DocumentKind::Text) && grind_text::picture::mime(bytes).is_some() {
+        Dropped::Insert
+    } else if kind(name, bytes).is_some() {
+        Dropped::Open
+    } else {
+        Dropped::Refuse
+    }
+}
+
 /// [`import`] for a file on disk: named after its path, a Markdown file's pictures found beside
 /// it.
 #[must_use]
@@ -174,6 +198,22 @@ pub const USER_GUIDE_NAME: &str = "User Guide.fodt";
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dropped_picture_goes_into_text_and_a_document_opens() {
+        let png = b"\x89PNG\r\n\x1a\n....";
+        let text = Some(DocumentKind::Text);
+        let sheet = Some(DocumentKind::Spreadsheet);
+        assert_eq!(dropped("chart.png", png, text), Dropped::Insert);
+        assert_eq!(dropped("chart.png", png, sheet), Dropped::Refuse);
+        assert_eq!(dropped("chart.png", png, None), Dropped::Refuse);
+        for onto in [text, sheet, None] {
+            assert_eq!(dropped("letter.fodt", &flat_text(), onto), Dropped::Open);
+            assert_eq!(dropped("notes.md", b"# Notes\n", onto), Dropped::Open);
+            assert_eq!(dropped("data.csv", b"a,b\n1,2\n", onto), Dropped::Open);
+            assert_eq!(dropped("notes.txt", b"plain", onto), Dropped::Refuse);
+        }
+    }
 
     fn flat_text() -> Vec<u8> {
         grind_text::write_bytes(&grind_text::Document::default(), grind_core::Form::Flat).unwrap()
