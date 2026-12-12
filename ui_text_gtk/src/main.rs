@@ -270,6 +270,10 @@ fn main() -> ExitCode {
 struct Ui {
     app: Arc<App>,
     window: adw::ApplicationWindow,
+    /// The bars above and below the page, which focus mode hides.
+    bars: adw::ToolbarView,
+    /// In focus mode, whether the outline and the Details pane showed before it, to show again.
+    focused: Cell<Option<(bool, bool)>>,
     doc: Doc,
     title: adw::WindowTitle,
     toasts: adw::ToastOverlay,
@@ -515,6 +519,8 @@ impl Ui {
         let ui = Rc::new(Self {
             app: app.clone(),
             window,
+            bars: content,
+            focused: Cell::new(None),
             doc,
             stack,
             outline,
@@ -819,10 +825,36 @@ impl Ui {
                 width: self.window.default_width(),
                 height: self.window.default_height(),
                 maximized: self.window.is_maximized(),
-                details: self.details.shows_sidebar(),
+                details: self
+                    .focused
+                    .get()
+                    .map_or_else(|| self.details.shows_sidebar(), |(_, details)| details),
                 zoom: self.doc.zoom(),
             },
         );
+    }
+
+    /// Focus mode, on or off: the bars and the panes go, the window fills the screen and the
+    /// line being typed stays at the middle of it. Off, everything comes back as it was.
+    fn focus(&self) {
+        let on = self.focused.get().is_none();
+        self.bars.set_reveal_top_bars(!on);
+        self.bars.set_reveal_bottom_bars(!on);
+        self.doc.set_centred(on);
+        if on {
+            self.focused.set(Some((
+                self.split.shows_sidebar(),
+                self.details.shows_sidebar(),
+            )));
+            self.split.set_show_sidebar(false);
+            self.details.set_show_sidebar(false);
+            self.window.fullscreen();
+            self.toast("Focus mode. F11 leaves it.");
+        } else if let Some((outline, details)) = self.focused.take() {
+            self.split.set_show_sidebar(outline);
+            self.details.set_show_sidebar(details);
+            self.window.unfullscreen();
+        }
     }
 
     /// Show `path` as a window last showed it, if one did.
@@ -1980,6 +2012,7 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
             ui.details.set_show_sidebar(!ui.details.shows_sidebar());
         }),
         ("words", &[][..], |ui| ui.word_count()),
+        ("focus", &["F11"][..], |ui| ui.focus()),
         // F8, the same key as `grind-sheet-gtk`'s.
         ("lint", &["F8"][..], |ui| ui.lint()),
         ("personal-dictionary", &[][..], |ui| {
@@ -2088,6 +2121,7 @@ fn shortcut_rows() -> Vec<ShortcutGroup> {
                 ("Check the document", "F8"),
                 ("Show bookmarks", "<Control><Shift>n"),
                 ("Show the source", "<Control><Shift>u"),
+                ("Focus mode", "F11"),
                 ("Zoom in", "<Control>plus <Control>equal"),
                 ("Zoom out", "<Control>minus"),
                 ("Insert a picture", "<Control><Shift>i"),
@@ -2195,6 +2229,7 @@ fn primary_menu() -> gio::Menu {
     structure.append(Some("Details"), Some("win.details"));
     structure.append(Some("Go to Address…"), Some("win.goto"));
     structure.append(Some("Word Count"), Some("win.words"));
+    structure.append(Some("Focus Mode"), Some("win.focus"));
     structure.append(Some("Check Document"), Some("win.lint"));
     let spelling = spelling_menu();
     let words = gio::Menu::new();

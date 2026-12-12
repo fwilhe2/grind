@@ -168,6 +168,13 @@ impl Doc {
     }
 
     /// How large the pages are drawn: 1.0 is their printed size.
+    /// Keep the caret's line at the middle of the view, or only in it — focus mode's half here.
+    pub fn set_centred(&self, centred: bool) {
+        let imp = self.imp();
+        imp.centred.set(centred);
+        imp.scroll_into_view();
+    }
+
     pub fn zoom(&self) -> f64 {
         self.imp().zoom.get()
     }
@@ -537,6 +544,8 @@ mod imp {
         pub found: RefCell<Vec<(Caret, Caret)>>,
         /// The blocks the last undo or redo wrote, and when ([`super::Doc::flash`]).
         pub flash: RefCell<Option<(Range<usize>, std::time::Instant)>>,
+        /// Focus mode: the caret's line is kept at the middle of the view.
+        pub centred: Cell<bool>,
     }
 
     // Spelled out rather than derived: neither `Caret` nor `ScrollablePolicy` has a
@@ -576,6 +585,7 @@ mod imp {
                 needle: RefCell::new(None),
                 found: RefCell::new(Vec::new()),
                 flash: RefCell::new(None),
+                centred: Cell::new(false),
             }
         }
     }
@@ -933,6 +943,10 @@ mod imp {
             }
             if self.pending_top.take() {
                 self.scroll_to_top();
+            }
+            // Going full screen moves the middle of the view.
+            if self.centred.get() {
+                self.reveal(self.caret());
             }
         }
 
@@ -1854,7 +1868,11 @@ mod imp {
             let (across, down) = shown.strip.size();
             if let Some(adjustment) = self.vadjustment.borrow().as_ref() {
                 let view = f64::from(widget.height());
-                adjustment.set_value(strip::follow(adjustment.value(), view, down, y, height));
+                adjustment.set_value(if self.centred.get() {
+                    strip::centre(view, down, y, height)
+                } else {
+                    strip::follow(adjustment.value(), view, down, y, height)
+                });
             }
             // A little room either side, so the caret is not on the window's very edge.
             if let Some(adjustment) = self.hadjustment.borrow().as_ref() {
