@@ -384,6 +384,9 @@ text locate "$doc" p2+8
 text hit "$doc" --page 1 300 120
 say "preview: the first page as the PDF prints it, at screen resolution"
 text preview "$doc" "$out/sample-page1.png"
+say "a new document from a starter: a letter, its addresses and sign-off to fill in"
+run new "$out/letter.fodt" --from letter --force
+text view "$out/letter.fodt" p1:p3
 say "a soft hyphen (U+00AD) is where a word may break: a hyphen shows only where it does"
 run new "$out/hyphen.fodt" --force
 run set "$out/hyphen.fodt" p1 "$(printf 'The Donau\302\255dampf\302\255schiffahrts\302\255gesellschaft runs a steamer.')"

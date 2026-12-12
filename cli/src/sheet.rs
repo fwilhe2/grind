@@ -56,6 +56,7 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             file,
             force,
             locale,
+            from,
         } => {
             if file.exists() && !force {
                 return Err(format!("{} exists; pass --force", file.display()).into());
@@ -66,7 +67,10 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             let locale = locale
                 .clone()
                 .or_else(grind_sheet::locale::from_environment);
-            if locale.is_some() {
+            if let Some(starter) = from {
+                app.open_bytes(starter.name, &starter.document(locale)?)
+                    .say()?;
+            } else if locale.is_some() {
                 let doc = grind_sheet::Document {
                     locale,
                     ..Default::default()

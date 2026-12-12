@@ -132,11 +132,16 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             ))))
         }
 
-        TextCommand::New { file, force } => {
+        TextCommand::New { file, force, from } => {
             if file.exists() && !force {
                 return Err(format!("{} exists; pass --force", file.display()).into());
             }
-            finish_text(&TextApp::new(), cli, file, true)
+            let app = TextApp::new();
+            if let Some(starter) = from {
+                app.open_bytes(starter.name, &starter.document(None)?)
+                    .say()?;
+            }
+            finish_text(&app, cli, file, true)
         }
 
         TextCommand::View {

@@ -58,7 +58,7 @@ ones.
 | Flat-first default (`doc/flat-first.md`) | ● | ● | ● | ● | ● | ● | ● ¹ |
 | New, empty document | ● | ● | ● | ● ᵗⁿ | ● | ● | ● |
 | A **welcome screen** with no document open | — | ○ | ○ | ● ᵗʷ | ● | ● | ● |
-| Start from one of `grind init`'s starters (`grind_open::STARTERS`): a welcome card, or the menu's *New from …* | ● ˢᵗ | ● | ● | ● | ● | ● | ● ⁹ |
+| Start from a starter (`grind_open::STARTERS`): a welcome card, or the menu's *New from Starter* | ● ˢᵗ | ● | ● | ● | ● | ● | ● ⁹ |
 | The palette leads with the commands run lately (`grind_core::search::Lately`) | — | ● | — | ● ʳᵉ | ● | — | — |
 | New document of the *other* kind, in place | — ⁱ | ○ | ○ | ● ᵗⁿ | ● | ● | ● ² |
 | Undo / redo — spreadsheet | ◐ ᵇ | ● | — | ● | ● | ● | ● |
@@ -87,7 +87,7 @@ question only a window with one document open at a time has. The two GTK shells 
 type each (`doc/suite.md`), so the row means nothing there; `grind-tui` has no "new" at all — see
 ᵃ — which makes it the one client where the welcome screens' verbs have no equivalent.
 ᵇ Only with `--session`, which carries `grind_sheet::Action` between invocations.
-ˢᵗ `grind init --template sheet` or `--template text` writes the starter itself, as the `.grind` it is.
+ˢᵗ `grind sheet new --from budget` or `shared-expenses`, `grind text new --from letter` or `meeting-notes`.
 ʳᵉ ↑ and ↓ on the `:` line bring back the commands run lately, newest first.
 ᶜ **Named**: `grind_text::Action` is not serialisable, so there is no text session
 (`doc/cli-parity-text.md`, "History"). Every shell can undo a text edit in process.

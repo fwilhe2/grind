@@ -109,6 +109,30 @@ fn a_new_document_has_one_empty_sheet() {
     assert_eq!(field(&json, "cols"), "0");
 }
 
+/// `--from` begins with a starter, worked out and spelt in the new document's locale; one of the
+/// other kind is refused with the ones there are.
+#[test]
+fn a_new_document_can_start_from_a_starter() {
+    let dir = Sandbox::new("new-from");
+    let book = s(&dir.path("budget.ods"));
+    ok(&["new", &book, "--from", "budget", "--locale", "de-DE"]);
+    let view = ok(&["view", &book]);
+    assert!(view.contains("Left over\t535,00\t548,00\t13,00"), "{view}");
+
+    let letter = s(&dir.path("letter.fodt"));
+    succeeds(grind(&["text", "new", &letter, "--from", "letter"]), &[]);
+    let text = succeeds(grind(&["text", "view", &letter]), &[]);
+    assert!(text.starts_with("Your Name"), "{text}");
+
+    let refused = sheet(&["new", &s(&dir.path("x.ods")), "--from", "letter"]);
+    assert!(!refused.status.success());
+    let said = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        said.contains("expected budget or shared-expenses"),
+        "{said}"
+    );
+}
+
 #[test]
 fn inspect_says_what_a_selection_is_and_what_can_be_done_with_it() {
     let dir = Sandbox::new("inspect");

@@ -632,6 +632,9 @@ pub(crate) enum TextCommand {
         /// Overwrite the file if it already exists
         #[arg(long)]
         force: bool,
+        /// Start from a ready-made document rather than an empty page: letter or meeting-notes
+        #[arg(long, value_name = "STARTER", value_parser = text_starter)]
+        from: Option<&'static grind_open::Starter>,
     },
 
     /// Print the document as plain text, one block per line
@@ -1365,6 +1368,10 @@ pub(crate) enum Command {
         /// Defaults to $GRIND_LOCALE, then `grind locale`, then the system's (LANG)
         #[arg(long, value_parser = locale)]
         locale: Option<grind_sheet::locale::Locale>,
+        /// Start from a ready-made document rather than an empty sheet: budget or
+        /// shared-expenses, its formulas calculated
+        #[arg(long, value_name = "STARTER", value_parser = sheet_starter)]
+        from: Option<&'static grind_open::Starter>,
     },
 
     /// Print or set the document's own locale — how it spells its numbers
@@ -2703,4 +2710,29 @@ impl SearchArgs {
 pub(crate) enum IdentityMode {
     Anonymous,
     Named,
+}
+
+fn sheet_starter(id: &str) -> Result<&'static grind_open::Starter, String> {
+    starter(id, grind_core::DocumentKind::Spreadsheet)
+}
+
+fn text_starter(id: &str) -> Result<&'static grind_open::Starter, String> {
+    starter(id, grind_core::DocumentKind::Text)
+}
+
+/// The starter of `kind` called `id`, or the ones there are.
+fn starter(
+    id: &str,
+    kind: grind_core::DocumentKind,
+) -> Result<&'static grind_open::Starter, String> {
+    let mut of_kind = grind_open::STARTERS
+        .iter()
+        .filter(|starter| starter.kind == kind);
+    of_kind
+        .clone()
+        .find(|starter| starter.id == id)
+        .ok_or_else(|| {
+            let ids: Vec<&str> = of_kind.by_ref().map(|starter| starter.id).collect();
+            format!("expected {}", ids.join(" or "))
+        })
 }

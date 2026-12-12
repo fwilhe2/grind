@@ -390,6 +390,10 @@ run set "$book" M27 '=COM.MICROSOFT.AGGREGATE(9;5;[.C2:.C7])'
 # on the eight-column budget above, so the filter it leaves on "$book" for the GTK shell to
 # draw is also not disturbed.
 
+say "a new spreadsheet from a starter: shared expenses, worked out — who owes whom"
+run new "$out/expenses.fods" --from shared-expenses --force
+sheet get "$out/expenses.fods" H5
+
 say "format-table: autofilter, banding, a totals row and a name — over a table with some size"
 cp "$book" "$out/table.fods"
 run add "$out/table.fods" Inventory

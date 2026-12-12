@@ -847,7 +847,7 @@ $ grind sheet functions
 ## **8.3 A text document from the command line**
 
 ```
-$ grind text new letter.fodt
+$ grind text new letter.fodt --from letter
 $ grind text import-md letter.fodt notes.md
 $ grind text view letter.fodt
 $ grind text export-md letter.fodt
@@ -856,6 +856,8 @@ $ grind text preview letter.fodt page1.png --page 1
 ```
 
 A block is addressed as in the window: `p12`, `#intro` or `§2.1`.
+
+`new --from` starts a document from one of the welcome screen's starters: `letter` or `meeting-notes` here, `budget` or `shared-expenses` for `grind sheet new`.
 
 ## **8.4 Any document**
 

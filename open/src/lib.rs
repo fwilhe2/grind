@@ -208,6 +208,8 @@ pub const USER_GUIDE_NAME: &str = "User Guide.fodt";
 
 /// A document to start from rather than a blank one, which a welcome screen offers as a card.
 pub struct Starter {
+    /// What the command line calls it: `grind sheet new --from budget`.
+    pub id: &'static str,
     pub title: &'static str,
     /// One short line on what is in it: a card two to a row has room for about 26 characters.
     pub detail: &'static str,
@@ -220,6 +222,7 @@ pub struct Starter {
 /// Every starter, in the order a welcome screen shows them: the spreadsheets, then the text.
 pub const STARTERS: [Starter; 4] = [
     Starter {
+        id: "budget",
         title: "Monthly Budget",
         detail: "Planned against spent",
         kind: DocumentKind::Spreadsheet,
@@ -227,6 +230,7 @@ pub const STARTERS: [Starter; 4] = [
         source: include_str!("../starters/budget.grind"),
     },
     Starter {
+        id: "shared-expenses",
         title: "Shared Expenses",
         detail: "Who paid and who owes",
         kind: DocumentKind::Spreadsheet,
@@ -234,6 +238,7 @@ pub const STARTERS: [Starter; 4] = [
         source: include_str!("../starters/shared-expenses.grind"),
     },
     Starter {
+        id: "letter",
         title: "Letter",
         detail: "Addresses and a sign-off",
         kind: DocumentKind::Text,
@@ -241,6 +246,7 @@ pub const STARTERS: [Starter; 4] = [
         source: include_str!("../starters/letter.grind"),
     },
     Starter {
+        id: "meeting-notes",
         title: "Meeting Notes",
         detail: "Agenda, decisions, actions",
         kind: DocumentKind::Text,

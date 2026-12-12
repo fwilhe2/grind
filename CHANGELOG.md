@@ -18,8 +18,9 @@ lands, and the release workflow publishes the section as it stands.
 - The command palette lists the commands you ran last first, and the terminal's command line
   brings them back with ↑ and ↓.
 - The welcome screen offers documents to start from — a monthly budget, shared expenses that
-  work out who owes whom, a letter and meeting notes — and the Linux windows' menu has them
-  under New from Starter.
+  work out who owes whom, a letter and meeting notes — the Linux windows' menu has them under
+  New from Starter, and `grind sheet new --from budget` or `grind text new --from letter`
+  starts one on the command line.
 - Tables travel between programs: a table copied from a web page, a word processor or another
   spreadsheet pastes as cells, cells pasted into a text document become a table, and cells
   copied from either carry a table that a word processor or a mail program pastes as one.

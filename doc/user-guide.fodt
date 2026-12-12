@@ -1717,13 +1717,14 @@
     <text:p text:style-name="Preformatted_20_Text">$ grind locale de-DE</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind sheet functions</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc70"/><text:span text:style-name="T10">8.3 A text document from the command line</text:span></text:h>
-    <text:p text:style-name="Preformatted_20_Text">$ grind text new letter.fodt</text:p>
+    <text:p text:style-name="Preformatted_20_Text">$ grind text new letter.fodt --from letter</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind text import-md letter.fodt notes.md</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind text view letter.fodt</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind text export-md letter.fodt</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind text export-pdf letter.fodt letter.pdf --paper a4</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind text preview letter.fodt page1.png --page 1</text:p>
     <text:p>A block is addressed as in the window: <text:span text:style-name="T2">p12</text:span>, <text:span text:style-name="T2">#intro</text:span><text:s/>or <text:span text:style-name="T2">§2.1</text:span>.</text:p>
+    <text:p><text:span text:style-name="T2">new --from</text:span><text:s/>starts a document from one of the welcome screen&apos;s starters: <text:span text:style-name="T2">letter</text:span><text:s/>or <text:span text:style-name="T2">meeting-notes</text:span><text:s/>here, <text:span text:style-name="T2">budget</text:span><text:s/>or <text:span text:style-name="T2">shared-expenses</text:span><text:s/>for <text:span text:style-name="T2">grind sheet new</text:span>.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc71"/><text:span text:style-name="T10">8.4 Any document</text:span></text:h>
     <text:p text:style-name="Preformatted_20_Text">$ grind info report.fodt</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind lint report.fodt</text:p>
