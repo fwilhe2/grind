@@ -44,9 +44,14 @@ pub fn remember_window(document: &Path, seen: Remembered) -> io::Result<()> {
     crate::atomic::write(&path, updated(&old, &key(document), seen))
 }
 
-/// The file it is kept in: the XDG state directory, Application Support on a Mac, the local
-/// application data on Windows.
+/// The file it is kept in.
 fn store(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    state(var, "windows")
+}
+
+/// A file of remembered state named `name`: in the XDG state directory, Application Support on a
+/// Mac, the local application data on Windows.
+pub(crate) fn state(var: impl Fn(&str) -> Option<OsString>, name: &str) -> Option<PathBuf> {
     let set = |name: &str| var(name).filter(|v| !v.is_empty()).map(PathBuf::from);
     let dir = if cfg!(target_os = "macos") {
         set("HOME").map(|home| home.join("Library/Application Support"))
@@ -55,7 +60,7 @@ fn store(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     } else {
         set("XDG_STATE_HOME").or_else(|| set("HOME").map(|home| home.join(".local/state")))
     }?;
-    Some(dir.join("grind/windows"))
+    Some(dir.join("grind").join(name))
 }
 
 fn key(document: &Path) -> String {
