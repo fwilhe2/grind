@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! The pane with no document in it — what `grind-tui` shows when given nothing to open and no kind
-//! to start. Its choices are each a key: `s` a new spreadsheet, `t` a new text document, `m` and `n`
-//! one from a starter, `o` a path to open, `c` the scratch calculator; then the recent documents,
-//! `1` to `9`. The arrows and Enter work too, and the open
-//! prompt is the only text it takes. It owns no document, so it hands back an
+//! to start. Its choices are each a key: `s` a new spreadsheet, `t` a new text document, `o` a path
+//! to open, `c` the scratch calculator, a letter of each starter's title for one from it; then the
+//! recent documents, `1` to `9`. The arrows and Enter work too, and the open prompt is the only
+//! text it takes. It owns no document, so it hands back an
 //! [`crate::app::Switch`].
 
 use std::path::PathBuf;
@@ -23,32 +23,62 @@ use ratatui::widgets::Paragraph;
 use crate::app::{RedrawFlag, Switch};
 use crate::chrome;
 
-/// What the cards are, in the order they are drawn.
-const CARDS: [(&str, char, &str); 6] = [
-    ("New Spreadsheet", 's', "an empty workbook"),
-    ("New Text Document", 't', "an empty page"),
-    (
-        grind_open::STARTERS[0].title,
-        'm',
-        grind_open::STARTERS[0].detail,
-    ),
-    (
-        grind_open::STARTERS[1].title,
-        'n',
-        grind_open::STARTERS[1].detail,
-    ),
-    (
-        "Open a Document…",
-        'o',
-        "a path: .ods .fods .odt .fodt .grind .xlsx .csv .md",
-    ),
-    ("Scratch Calculator", 'c', "lines that become a spreadsheet"),
-];
+/// What a card does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Card {
+    New(DocumentKind),
+    Open,
+    Tape,
+    /// `grind_open::STARTERS[n]`.
+    Starter(usize),
+}
+
+/// The cards, in the order they are drawn: the starters last, under a heading of their own.
+fn cards() -> Vec<(Card, &'static str, char, &'static str)> {
+    let mut cards = vec![
+        (
+            Card::New(DocumentKind::Spreadsheet),
+            "New Spreadsheet",
+            's',
+            "an empty workbook",
+        ),
+        (
+            Card::New(DocumentKind::Text),
+            "New Text Document",
+            't',
+            "an empty page",
+        ),
+        (
+            Card::Open,
+            "Open a Document…",
+            'o',
+            "a path: .ods .fods .odt .fodt .grind .xlsx .csv .md",
+        ),
+        (
+            Card::Tape,
+            "Scratch Calculator",
+            'c',
+            "lines that become a spreadsheet",
+        ),
+    ];
+    for (at, starter) in grind_open::STARTERS.iter().enumerate() {
+        let taken = |c: char| "qjk".contains(c) || cards.iter().any(|card| card.2 == c);
+        let key = starter
+            .title
+            .chars()
+            .map(|c| c.to_ascii_lowercase())
+            .find(|c| c.is_ascii_lowercase() && !taken(*c))
+            .unwrap_or(' ');
+        cards.push((Card::Starter(at), starter.title, key, starter.detail));
+    }
+    cards
+}
 
 /// How many recent documents are listed, each on a digit key.
 const RECENT_MAX: usize = 9;
 
 pub struct Welcome {
+    cards: Vec<(Card, &'static str, char, &'static str)>,
     redraw: Arc<RedrawFlag>,
     /// A card, or past the cards a recent document.
     selected: usize,
@@ -69,6 +99,7 @@ impl Welcome {
 
     fn with_recent(redraw: Arc<RedrawFlag>, recent: Vec<PathBuf>) -> Self {
         Self {
+            cards: cards(),
             redraw,
             selected: 0,
             recent,
@@ -101,18 +132,18 @@ impl Welcome {
         }
         match key.code {
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => self.quit = true,
-            KeyCode::Char(letter) if CARDS.iter().any(|(_, key, _)| *key == letter) => {
+            KeyCode::Char(letter) if self.cards.iter().any(|card| card.2 == letter) => {
                 self.choose(
-                    CARDS
+                    self.cards
                         .iter()
-                        .position(|(_, key, _)| *key == letter)
+                        .position(|card| card.2 == letter)
                         .unwrap_or(0),
                 );
             }
             KeyCode::Char(digit @ '1'..='9') => {
                 let n = digit as usize - '1' as usize;
                 if n < self.recent.len() {
-                    self.choose(CARDS.len() + n);
+                    self.choose(self.cards.len() + n);
                 }
             }
             KeyCode::Char('q') | KeyCode::Esc => self.quit = true,
@@ -128,21 +159,21 @@ impl Welcome {
     }
 
     fn targets(&self) -> usize {
-        CARDS.len() + self.recent.len()
+        self.cards.len() + self.recent.len()
     }
 
     fn choose(&mut self, target: usize) {
         self.selected = target;
         self.message.clear();
-        match target {
-            0 => self.switch = Some(Switch::New(DocumentKind::Spreadsheet)),
-            1 => self.switch = Some(Switch::New(DocumentKind::Text)),
-            2 | 3 => self.switch = Some(Switch::Starter(target - 2)),
-            4 => self.typing = Some(String::new()),
-            5 => self.switch = Some(Switch::Tape),
-            _ => {
-                let path = self.recent[target - CARDS.len()].clone();
-                self.open(path);
+        match self.cards.get(target).map(|card| card.0) {
+            Some(Card::New(kind)) => self.switch = Some(Switch::New(kind)),
+            Some(Card::Starter(at)) => self.switch = Some(Switch::Starter(at)),
+            Some(Card::Open) => self.typing = Some(String::new()),
+            Some(Card::Tape) => self.switch = Some(Switch::Tape),
+            None => {
+                if let Some(path) = self.recent.get(target - self.cards.len()).cloned() {
+                    self.open(path);
+                }
             }
         }
     }
@@ -196,7 +227,14 @@ impl Welcome {
             ),
             Line::raw(""),
         ];
-        for (i, (name, key, hint)) in CARDS.iter().enumerate() {
+        for (i, (card, name, key, hint)) in self.cards.iter().enumerate() {
+            if *card == Card::Starter(0) {
+                lines.push(Line::raw(""));
+                lines.push(Line::styled(
+                    "Start from",
+                    Style::default().add_modifier(Modifier::BOLD),
+                ));
+            }
             let on = i == self.selected;
             let marker = if on { "▸" } else { " " };
             let style = if on {
@@ -221,7 +259,7 @@ impl Welcome {
             ));
         }
         for (i, path) in self.recent.iter().enumerate() {
-            let on = CARDS.len() + i == self.selected;
+            let on = self.cards.len() + i == self.selected;
             let marker = if on { "▸" } else { " " };
             let style = if on {
                 Style::default().add_modifier(Modifier::REVERSED)
@@ -254,9 +292,9 @@ impl Welcome {
         let hint = match self.typing {
             Some(_) => " Enter opens · Esc goes back",
             None if !self.recent.is_empty() => {
-                " s sheet · t text · m n starters · o open · 1–9 recent · Enter chooses · q quits"
+                " s sheet · t text · o open · 1–9 recent · Enter chooses · q quits"
             }
-            None => " s sheet · t text · m n starters · o open · Enter chooses · q quits",
+            None => " s sheet · t text · o open · Enter chooses · q quits",
         };
         frame.render_widget(
             Paragraph::new(Span::styled(hint, chrome::status_style()))
@@ -304,14 +342,20 @@ mod tests {
         assert_eq!(w.take_switch(), Some(Switch::New(DocumentKind::Text)));
     }
 
+    /// Every starter has a card on a letter of its own title, and no two cards share a key.
     #[test]
-    fn m_and_n_start_from_a_starter() {
+    fn each_starter_starts_on_a_letter_of_its_title() {
         let mut w = welcome();
-        press(&mut w, KeyCode::Char('m'));
-        assert_eq!(w.take_switch(), Some(Switch::Starter(0)));
-        press(&mut w, KeyCode::Char('n'));
-        assert_eq!(w.take_switch(), Some(Switch::Starter(1)));
-        assert!(grind_open::STARTERS.len() == 2, "a card for each");
+        let keys: Vec<char> = w.cards.iter().map(|card| card.2).collect();
+        for (n, key) in keys.iter().enumerate() {
+            assert!(!keys[..n].contains(key), "{key} is on two cards");
+        }
+        for (at, starter) in grind_open::STARTERS.iter().enumerate() {
+            let (_, _, key, _) = w.cards[w.cards.len() - grind_open::STARTERS.len() + at];
+            assert!(starter.title.to_lowercase().contains(key), "{key}");
+            press(&mut w, KeyCode::Char(key));
+            assert_eq!(w.take_switch(), Some(Switch::Starter(at)));
+        }
     }
 
     #[test]
@@ -367,7 +411,7 @@ mod tests {
     #[test]
     fn it_draws_every_choice() {
         let mut w = welcome();
-        let mut terminal = Terminal::new(TestBackend::new(80, 14)).unwrap();
+        let mut terminal = Terminal::new(TestBackend::new(80, 24)).unwrap();
         terminal.draw(|frame| w.draw(frame)).unwrap();
         let text: String = terminal
             .backend()
@@ -376,13 +420,7 @@ mod tests {
             .iter()
             .map(ratatui::buffer::Cell::symbol)
             .collect();
-        for card in [
-            "New Spreadsheet",
-            "New Text Document",
-            "Monthly costs",
-            "Notes",
-            "Open a Document",
-        ] {
+        for (_, card, _, _) in &w.cards {
             assert!(text.contains(card), "{card} is on screen");
         }
     }
