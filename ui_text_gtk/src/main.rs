@@ -1468,6 +1468,24 @@ impl Ui {
         }
     }
 
+    /// *New from Starter*: the text document among `grind_open::STARTERS`, unsaved, in place of
+    /// this one.
+    fn new_from_starter(self: &Rc<Self>) {
+        let Some(starter) = starter() else { return };
+        match starter.document() {
+            Ok(bytes) => {
+                self.loading.set(true);
+                if self.app.open_bytes(starter.name, &bytes).is_ok() {
+                    *self.path.borrow_mut() = None;
+                    self.banner.set_revealed(false);
+                    self.doc.reset();
+                    self.check_spelling();
+                }
+            }
+            Err(error) => self.toast(&error),
+        }
+    }
+
     // --- the document, as a whole ---
 
     /// `grind text lint` with a list in front of it. A jump goes through `view::caret_of`, as the
@@ -2009,6 +2027,7 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
             &["<Control>n"][..],
             (|ui: &Rc<Ui>| ui.new_document()) as Handler,
         ),
+        ("new-from-starter", &[][..], |ui| ui.new_from_starter()),
         ("open", &["<Control>o"][..], |ui| ui.open()),
         ("save", &["<Control>s"][..], |ui| ui.save()),
         ("save-as", &["<Control><Shift>s"][..], |ui| ui.save_as()),
@@ -2229,10 +2248,23 @@ fn zoom_menu() -> gio::Menu {
     menu
 }
 
+/// The text document among `grind_open::STARTERS`.
+fn starter() -> Option<&'static grind_open::Starter> {
+    grind_open::STARTERS
+        .iter()
+        .find(|starter| starter.kind == KIND)
+}
+
 fn primary_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     let files = gio::Menu::new();
     files.append(Some("New"), Some("win.new"));
+    if let Some(starter) = starter() {
+        files.append(
+            Some(&format!("New from {}", starter.title)),
+            Some("win.new-from-starter"),
+        );
+    }
     files.append(Some("Open…"), Some("win.open"));
     files.append(Some("Save"), Some("win.save"));
     files.append(Some("Save As…"), Some("win.save-as"));

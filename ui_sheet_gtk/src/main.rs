@@ -1751,15 +1751,30 @@ impl Ui {
     }
 
     fn new_document(self: &Rc<Self>) {
+        // There is no `App::reset`, and there does not need to be: an empty document written and
+        // read back is one, through the same path a file takes.
+        self.replace_with("untitled.fods", fresh_document());
+    }
+
+    /// *New from Starter*: the spreadsheet among `grind_open::STARTERS`, unsaved, in place of
+    /// this document.
+    fn new_from_starter(self: &Rc<Self>) {
+        let Some(starter) = starter() else { return };
+        match starter.document() {
+            Ok(bytes) => self.replace_with(starter.name, bytes),
+            Err(error) => self.toast(&error),
+        }
+    }
+
+    /// `bytes` in place of this document, with no path for Save to write over — once unsaved work
+    /// has been dealt with.
+    fn replace_with(self: &Rc<Self>, name: &'static str, bytes: Vec<u8>) {
         self.confirm_discard(glib::clone!(
             #[strong(rename_to = ui)]
             self,
             move || {
-                // There is no `App::reset`, and there does not need to be: an empty document
-                // written and read back is one, through the same path a file takes.
-                let bytes = fresh_document();
                 ui.loading.set(true);
-                if ui.app.open_bytes("untitled.fods", &bytes).is_ok() {
+                if ui.app.open_bytes(name, &bytes).is_ok() {
                     *ui.path.borrow_mut() = None;
                     *ui.import_report.borrow_mut() = None;
                     ui.freeze_offered.borrow_mut().clear();
@@ -3079,6 +3094,13 @@ fn actions() -> Vec<Verb> {
         verb("new", &["<Control>n"], "New Document", "Document", |ui| {
             ui.new_document();
         }),
+        verb(
+            "new-from-starter",
+            &[],
+            "New from Starter",
+            "Document",
+            Ui::new_from_starter,
+        ),
         verb("open", &["<Control>o"], "Open…", "Document", |ui| {
             ui.open();
         }),
@@ -3504,6 +3526,12 @@ fn primary_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     let files = gio::Menu::new();
     files.append(Some("New"), Some("win.new"));
+    if let Some(starter) = starter() {
+        files.append(
+            Some(&format!("New from {}", starter.title)),
+            Some("win.new-from-starter"),
+        );
+    }
     files.append(Some("Open…"), Some("win.open"));
     files.append(Some("Save"), Some("win.save"));
     files.append(Some("Save As…"), Some("win.save-as"));
@@ -3655,6 +3683,13 @@ fn remember_recent(path: &Path) {
 /// An empty document as bytes — what *New* opens and a window started without a file shows. It
 /// states the environment's locale, so a spreadsheet begun on a German desktop spells `1234,5`
 /// (`doc/ods-format.md` §5.2).
+/// The spreadsheet among `grind_open::STARTERS`.
+fn starter() -> Option<&'static grind_open::Starter> {
+    grind_open::STARTERS
+        .iter()
+        .find(|starter| starter.kind == KIND)
+}
+
 fn fresh_document() -> Vec<u8> {
     let doc = grind_sheet::Document {
         locale: grind_sheet::locale::from_environment(),
