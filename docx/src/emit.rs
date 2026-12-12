@@ -122,6 +122,7 @@ pub fn write(input: Input, report: &mut Report) -> String {
         images: 0,
         in_note: false,
         contents_link: None,
+        label_styles: BTreeMap::new(),
     };
     let mut body = String::new();
     // One master page per distinct page — the size, the margins and the marginals — in section
@@ -258,6 +259,7 @@ pub fn write(input: Input, report: &mut Report) -> String {
             "  <style:style style:name=\"{name}\" style:display-name=\"Index Link\" style:family=\"text\"/>"
         );
     }
+    w.label_styles(&mut out);
     w.outline_style(&mut out);
     out.push_str(" </office:styles>\n");
     out.push_str(" <office:automatic-styles>\n");
@@ -430,6 +432,9 @@ struct Writer<'i, 'r> {
     outline_levels: BTreeSet<i64>,
     /// The character style a table of contents' links name, once one is written.
     contents_link: Option<String>,
+    /// The named character style each numbered level's label is set in, by list and level,
+    /// where the level states run properties (`doc/docx-format.md` §4.9).
+    label_styles: BTreeMap<(i64, usize), String>,
     /// What the style of the table being written gives the paragraphs in the cell being
     /// written: its own paragraph and run properties, with its conditions' for the cell over them.
     table_layer: ParaProps,
@@ -1647,11 +1652,48 @@ impl Writer<'_, '_> {
         }
     }
 
+    /// A named character style for each numbered level of the lists written that states run
+    /// properties, which its labels are set in.
+    fn label_styles(&mut self, out: &mut String) {
+        let lists = self
+            .outline_list
+            .into_iter()
+            .chain(self.list_styles.keys().copied());
+        for num in lists {
+            let Some(list) = self.input.numbering.lists.get(&num) else {
+                continue;
+            };
+            for (i, level) in list.levels.iter().enumerate() {
+                if level.format == "bullet"
+                    || level.props.is_empty()
+                    || self.label_styles.contains_key(&(num, i))
+                {
+                    continue;
+                }
+                let k = self.label_styles.len() + 1;
+                let name = format!("ListLabel_20_{k}");
+                let _ = writeln!(
+                    out,
+                    "  <style:style style:name=\"{name}\" style:display-name=\"ListLabel {k}\" style:family=\"text\"><style:text-properties{}/></style:style>",
+                    level.props.attributes()
+                );
+                self.label_styles.insert((num, i), name);
+            }
+        }
+    }
+
+    /// ` text:style-name="…"` for the label of `num`'s level `i`, where it has a style.
+    fn label_style(&self, num: i64, i: usize) -> String {
+        self.label_styles
+            .get(&(num, i))
+            .map_or_default(|name| format!(" text:style-name=\"{name}\""))
+    }
+
     /// `text:outline-style` from the list that numbers the headings — nothing when none does.
     fn outline_style(&self, out: &mut String) {
-        let Some(list) = self
+        let Some((num, list)) = self
             .outline_list
-            .and_then(|n| self.input.numbering.lists.get(&n))
+            .and_then(|n| Some((n, self.input.numbering.lists.get(&n)?)))
         else {
             return;
         };
@@ -1666,6 +1708,7 @@ impl Writer<'_, '_> {
             };
             let mut attributes = format!(" style:num-format=\"{format}\"");
             if !format.is_empty() {
+                attributes.push_str(&self.label_style(num, i));
                 if !prefix.is_empty() {
                     let _ = write!(attributes, " style:num-prefix=\"{}\"", esc(&prefix));
                 }
@@ -1713,8 +1756,9 @@ impl Writer<'_, '_> {
             } else {
                 let (prefix, suffix, shown) = numbering::label_parts(&level.text);
                 let mut attributes = format!(
-                    " style:num-format=\"{}\"",
-                    numbering::num_format(&level.format)
+                    " style:num-format=\"{}\"{}",
+                    numbering::num_format(&level.format),
+                    self.label_style(num, i)
                 );
                 if !prefix.is_empty() {
                     let _ = write!(attributes, " style:num-prefix=\"{}\"", esc(&prefix));

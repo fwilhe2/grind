@@ -55,6 +55,8 @@ lands, and the release workflow publishes the section as it stands.
   indented as far as the numbered ones.
 - A Word paragraph with automatic spacing before or after (common in text pasted from the web)
   gets the space Word gives it, rather than the number stated beside it.
+- A Word list or heading number keeps its own font, size and colour — a large grey chapter
+  number, say — rather than taking the text's.
 
 ## 0.6.2 — 2026-12-11
 

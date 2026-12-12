@@ -380,6 +380,17 @@ fact 81). Every `Requires="w14"` in LibreOffice's Word test files is this one el
 the numbering part; only that part's reader takes the choice, so a `w14` choice anywhere else
 is still read as its fallback.
 
+### 4.9 A level's run properties set its label — `SPEC`, `MEASURED`
+
+A `w:lvl`'s `w:rPr` (§17.9.24) formats the level's number or bullet, not the paragraph's text.
+LibreOffice 26.8.3.1, 2026-12-12, a hand-made list whose level 1 states bold, `B2B2B2` and
+`w:sz="96"` over 12 pt text: the oracle writes a named text style `ListLabel 1` with those
+properties, names it in `text:list-level-style-number`'s `text:style-name`, and prints a
+48 pt bold grey `1.` on the item's baseline with the item's text at 12 pt black
+(`doc/odt-format.md` §5c fact 85). A thesis template saved as Word numbers its chapters so.
+This filter does the same for numbered levels; a bullet's `w:rPr` names the font its
+character is mapped from (§4.3) and gives it no style.
+
 ## 5. Sections and the page
 
 ### 5.1 The page when none is stated — `MEASURED`

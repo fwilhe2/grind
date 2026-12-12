@@ -1054,6 +1054,32 @@ fn a_decimal_zero_list_prints_its_zero() {
     assert_eq!(labels, ["09.", "10."], "{:#?}", page.text);
 }
 
+/// A level's `w:rPr` sets its labels, not its items' text: a 48 pt grey bold number in front
+/// of 12 pt text, on one baseline (`doc/docx-format.md` §4.9).
+#[test]
+fn a_levels_run_properties_set_its_label() {
+    let numbering = r#"<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr><w:rPr><w:b/><w:color w:val="B2B2B2"/><w:sz w:val="96"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>"#;
+    let styles = styles("");
+    let page = print(
+        r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Item</w:t></w:r></w:p>"#,
+        &Parts {
+            styles: &styles,
+            numbering,
+            ..Parts::default()
+        },
+    );
+    let (label, item) = (page.find("1."), page.find("Item"));
+    assert_eq!(
+        (label.size, label.bold, label.color),
+        (48.0, true, Rgb::parse("#b2b2b2").unwrap())
+    );
+    assert_eq!(
+        (item.size, item.bold, item.color),
+        (12.0, false, Rgb::BLACK)
+    );
+    assert_eq!(label.y, item.y);
+}
+
 /// A heading Word does not number, at an outline level its numbered headings use, starts at
 /// the margin as in Word, not at the numbered level's indent.
 #[test]
