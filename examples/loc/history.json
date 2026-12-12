@@ -719,6 +719,39 @@
         "xlsx": 12815
       },
       "docs": 20253
+    },
+    {
+      "commit": "eda01fb",
+      "date": "2026-12-12",
+      "time": "2026-12-12T18:17:53Z",
+      "tag": "v0.6.3",
+      "files": 578,
+      "tests": 42373,
+      "crates": {
+        "build": 4737,
+        "cli": 15615,
+        "core": 12840,
+        "docx": 10035,
+        "grammar": 1525,
+        "lsp": 1425,
+        "ooxml": 1521,
+        "open": 448,
+        "print": 15834,
+        "server": 1463,
+        "sheet": 71272,
+        "spell": 1339,
+        "suite": 6,
+        "text": 33272,
+        "ui_mac": 25384,
+        "ui_sheet_gtk": 17805,
+        "ui_text_gtk": 8864,
+        "ui_tui": 16229,
+        "ui_web": 15393,
+        "ui_web_print": 478,
+        "ui_win32": 29742,
+        "xlsx": 12815
+      },
+      "docs": 20547
     }
   ]
 }
