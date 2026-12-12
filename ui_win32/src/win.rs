@@ -1218,12 +1218,6 @@ impl Text {
             .unwrap_or((self.editor.caret, self.editor.caret))
     }
 
-    /// How many characters a block holds. Asked of the viewport rather than remembered, because
-    /// a block's length changes under every edit.
-    fn block_len(&self, index: usize) -> usize {
-        grind_text::caret::block_len(&self.app, index)
-    }
-
     /// Scroll the least it takes to put the caret's own line on screen, and no more.
     fn reveal(&mut self) {
         let shown = self.shown();
@@ -10280,7 +10274,11 @@ fn draw_text_frame(dc: HDC, state: &Text, system_caret: bool) {
         .get(state.editor.caret.block)
         .map_or_default(|block| text::status::describe(&block.kind, block.style.as_deref()));
     // The language is the picker's to say, at the bar's end (`Page::status_picker`).
-    let mut status = text::status::status_line(&here, selected_chars(state), state.app.counts());
+    let mut status = text::status::status_line(
+        &here,
+        state.app.counts_between(state.range().0, state.range().1),
+        state.app.counts(),
+    );
     if let Some(spot) = grind_print::place::locate(shown.set(), state.editor.caret) {
         status = format!(
             "Page {} of {} \u{00b7} {}% \u{00b7} {status}",
@@ -10376,21 +10374,4 @@ fn text_tiles<'a>(
         }
     }
     state.tiles.borrow()
-}
-
-/// How many characters the selection covers, for the status bar — counted, since a selection
-/// across blocks covers the breaks too, each a character a `Caret` can sit either side of.
-fn selected_chars(state: &Text) -> usize {
-    let (from, to) = state.range();
-    if from == to {
-        return 0;
-    }
-    if from.block == to.block {
-        return to.offset.saturating_sub(from.offset);
-    }
-    let mut total = state.block_len(from.block).saturating_sub(from.offset) + to.offset;
-    for block in from.block + 1..to.block {
-        total += state.block_len(block) + 1;
-    }
-    total + 1
 }
