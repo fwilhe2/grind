@@ -61,7 +61,7 @@
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc28">3.14 Checking a spreadsheet</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc28">18</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc29">3.15 CSV files</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc29">18</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc30">3.16 Merging, hiding and turning cells</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc30">18</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc31">3.17 Inserting and deleting rows and columns</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc31">18</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc31">3.17 Inserting and deleting rows and columns</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc31">19</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc32">3.18 Names</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc32">19</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc33">3.19 Checkboxes</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc33">19</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc34">3.20 Filters and tables</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc34">19</text:a></text:p>
@@ -496,6 +496,9 @@
      </text:list-item>
      <text:list-item>
       <text:p>A date written year first, <text:span text:style-name="T2">2026-01-31</text:span>, makes a date; a clock time, <text:span text:style-name="T2">12:30</text:span>, makes a time.</text:p>
+     </text:list-item>
+     <text:list-item>
+      <text:p>A duration, <text:span text:style-name="T2">2 days</text:span>, <text:span text:style-name="T2">90 min</text:span>, <text:span text:style-name="T2">1 week</text:span><text:s/>or <text:span text:style-name="T2">2 days 4 hours</text:span>, makes a number of days and shows as <text:span text:style-name="T2">7 days</text:span>, so a column of durations adds up. Months and years stay text.</text:p>
      </text:list-item>
      <text:list-item>
       <text:p><text:span text:style-name="T2">TRUE</text:span><text:s/>and <text:span text:style-name="T2">FALSE</text:span><text:s/>make logical values.</text:p>

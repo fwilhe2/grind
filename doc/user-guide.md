@@ -207,6 +207,7 @@ grind decides what you typed by these rules:
 - A leading `=` makes a formula.
 - A number makes a number, read with the document's locale (section 3.10). `50%` makes a percentage, which calculates as 0.5 and shows as typed.
 - A date written year first, `2026-01-31`, makes a date; a clock time, `12:30`, makes a time.
+- A duration, `2 days`, `90 min`, `1 week` or `2 days 4 hours`, makes a number of days and shows as `7 days`, so a column of durations adds up. Months and years stay text.
 - `TRUE` and `FALSE` make logical values.
 - Anything else is text.
 

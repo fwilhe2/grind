@@ -106,8 +106,13 @@ the strings `=x` and `123` are unenterable. Empty clears. Otherwise the literal 
 GUI cannot drift. An ISO 8601 date (`2026-01-31`, with a time after `T` or a space) or a clock
 time (`12:30`) is a number, and a cell with no format of its own gets a date or time format in
 the same undo step, so it shows as typed: no locale reads those characters another way. A
-number with `%` after it is its hundredth, in a per-cent format with the decimals typed. A CSV
-field keeps its own switch (`--dates`). Locale-aware literal dates (`31/01/2026`): out of scope,
+number with `%` after it is its hundredth, in a per-cent format with the decimals typed. A
+duration is a number of days, in a `0.## "days"` format: a number in the document's spelling and
+a unit, with or without a space — `w`, `week(s)`, `d`, `day(s)`, `h`, `hour(s)`, `min`,
+`minute(s)`, any case — several terms in a row (`2 days 4 hours`), or `half day`. Units with no
+fixed length in days (`1 month`, `1 year`, `3 business days`) and other languages' words stay
+text; `1:30` stays a clock time. A CSV field is read the same way unless the import is `--text`,
+its number in the file's spelling. A CSV field keeps its own switch for dates (`--dates`). Locale-aware literal dates (`31/01/2026`): out of scope,
 on purpose — the same characters are two different days in two countries.
 
 `RecalcMode::Document`: inside the same lock, after the edit, run the existing

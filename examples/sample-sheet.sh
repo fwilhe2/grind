@@ -93,6 +93,10 @@ run set "$book" Q1 100
 run set "$book" Q2 '=[.Q1]*2'
 run paste "$book" Q1:Q2 1.05 --op multiply --recalc
 sheet get "$book" Q2 --formula
+# A pasted duration is a number of days, shown with its unit, so a column of them adds up.
+printf 'Effort\n2 days\n90 min\n1 week\n' | run paste "$book" R1 -
+run set "$book" R5 '=SUM([.R2:.R4])'
+sheet view "$book" R2:R4
 
 say "formulas: OpenFormula syntax, stored verbatim"
 run set "$book" A8 'Total'

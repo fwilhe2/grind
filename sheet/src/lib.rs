@@ -15,6 +15,7 @@ use std::sync::{Arc, RwLock};
 
 mod app;
 mod calc;
+mod duration;
 mod kinds;
 mod notebook;
 
@@ -762,17 +763,24 @@ impl App {
             let at =
                 |row: usize, col: usize| Pos::new(anchor.row + row as u32, anchor.col + col as u32);
 
-            // Pass one: the formats date fields need, applied now, since `typed` reads the
-            // document rather than the batch. `--text` outranks it.
+            // Pass one: the formats date and duration fields need, applied now, since `typed`
+            // reads the document rather than the batch. `--text` outranks it.
             let mut inverses = Vec::new();
-            if options.dates && !options.text {
+            if !options.text {
                 let null_date = state.doc.null_date;
                 let formats: Vec<Action> = fields
                     .iter()
                     .enumerate()
                     .flat_map(|(row, line)| {
                         line.iter().enumerate().filter_map(move |(col, field)| {
-                            csv::dated(field, null_date).map(|format| Action::SetFormat {
+                            let format = options
+                                .dates
+                                .then(|| csv::dated(field, null_date))
+                                .flatten()
+                                .or_else(|| {
+                                    csv::lasting(field, options).map(|_| duration::format())
+                                })?;
+                            Some(Action::SetFormat {
                                 sheet,
                                 pos: at(row, col),
                                 format: Some(Box::new(format)),
@@ -2351,6 +2359,9 @@ fn typed_in(
     if !strict && let Some((n, _)) = per_cent(input, reading) {
         return cell(Entered::Number, CellValue::Number(n));
     }
+    if !strict && let Some(days) = duration::read(input, reading) {
+        return cell(Entered::Number, CellValue::Number(days));
+    }
     if let Some((n, note)) = reading::read(input, reading, strict) {
         let (kind, action, _) = cell(Entered::Number, CellValue::Number(n));
         return (kind, action, note);
@@ -2383,8 +2394,8 @@ fn per_cent(input: &str, locale: Option<&locale::Locale>) -> Option<(f64, u8)> {
     Some((n / 100.0, u8::try_from(decimals.min(10)).unwrap_or(0)))
 }
 
-/// The edits typing `input` at `pos` makes: the typing rule's, and a date or time format for a
-/// typed date or time in a cell with no format of its own, so it shows as typed.
+/// The edits typing `input` at `pos` makes: the typing rule's, and a format for a typed date, time,
+/// percentage or duration in a cell with no format of its own, so it shows as typed.
 fn typed_edits(
     doc: &Document,
     sheet: usize,
@@ -2398,7 +2409,8 @@ fn typed_edits(
         true => None,
         false if iso_typed(input, doc.null_date).is_some() => csv::dated(input, doc.null_date),
         false => per_cent(input, doc.locale.as_ref())
-            .map(|(_, decimals)| numfmt::preset(numfmt::Kind::Percentage, decimals, false, "")),
+            .map(|(_, decimals)| numfmt::preset(numfmt::Kind::Percentage, decimals, false, ""))
+            .or_else(|| duration::read(input, doc.locale.as_ref()).map(|_| duration::format())),
     };
     if unformatted && let Some(format) = format {
         edits.insert(

@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A duration typed, pasted or imported from CSV (`2 days`, `90 min`, `1 week`, `2 days 4 hours`,
+  `half day`) is a number of days and shows as `7 days`, so a column of them adds up.
+
 ### Fixes
 
 - A table of contents whose entries hang their numbers prints the dot leaders up to every page

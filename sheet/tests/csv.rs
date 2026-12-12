@@ -37,6 +37,34 @@ fn export(app: &App, range: &str, options: &Export) -> String {
 }
 
 #[test]
+fn a_duration_field_is_a_number_of_days() {
+    let app = empty();
+    let german = Import {
+        locale: grind_sheet::locale::Locale::parse("de-DE"),
+        ..Import::default()
+    };
+    import(
+        &app,
+        "Dauer\n\"1,5 days\"\n2 days 4 hours\n14 Tage\n",
+        &german,
+    );
+    assert_eq!(value(&app, "A2"), CellValue::Number(1.5));
+    assert_eq!(app.value_text(0, Pos::new(1, 0)).unwrap(), "1.5 days");
+    let CellValue::Number(days) = value(&app, "A3") else {
+        panic!("a number");
+    };
+    assert!((days - (2.0 + 4.0 / 24.0)).abs() < 1e-12);
+    assert_eq!(value(&app, "A4"), CellValue::Text("14 Tage".into()));
+
+    let text = Import {
+        text: true,
+        ..Import::default()
+    };
+    import(&app, "2 days\n", &text);
+    assert_eq!(value(&app, "A1"), CellValue::Text("2 days".into()));
+}
+
+#[test]
 fn a_field_lands_as_the_type_the_typing_rule_gives_it() {
     let app = empty();
     import(

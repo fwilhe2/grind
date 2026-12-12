@@ -474,12 +474,23 @@ pub fn input(field: &str, options: &Import) -> String {
     if let Some(number) = number(field, decimal, group) {
         return number;
     }
+    if let Some(days) = lasting(field, options) {
+        return days.to_string();
+    }
     // Anything Rust reads as a number and this does not is text, deliberately.
     if field.parse::<f64>().is_ok() {
         as_text()
     } else {
         field.to_owned()
     }
+}
+
+/// A field as a duration in days (`2 days`, `90 min`), unless every field is text.
+pub(crate) fn lasting(field: &str, options: &Import) -> Option<f64> {
+    if options.text {
+        return None;
+    }
+    crate::duration::read(field, options.locale.as_ref())
 }
 
 /// A field as a number in the canonical spelling the typing rule reads, or `None`. Separators are

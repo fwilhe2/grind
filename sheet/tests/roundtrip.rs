@@ -747,6 +747,9 @@ fn formats() -> (String, Document) {
         display_factor: Some(1000),
     });
 
+    let mut days = number(2, 0, false);
+    days.push(Part::Text(" days".into()));
+
     let sheet = doc.sheet_mut(0).unwrap();
     let cells: Vec<(CellValue, Option<NumberKind>, Format)> = vec![
         (CellValue::Number(1234.5), None, german),
@@ -765,6 +768,9 @@ fn formats() -> (String, Document) {
         (CellValue::Number(0.5), Some(NumberKind::Time), clock),
         // A table in thousands: 26232074.6 shows as 26,232.
         (CellValue::Number(26_232_074.6), None, thousands),
+        // A typed duration's format: up to two decimals and a unit, `7 days` and `2.17 days`.
+        (CellValue::Number(7.0), None, days.clone()),
+        (CellValue::Number(2.0 + 4.0 / 24.0), None, days),
     ];
     for (row, (value, kind, format)) in cells.into_iter().enumerate() {
         let pos = Pos::new(row as u32, 0);

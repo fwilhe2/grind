@@ -1834,4 +1834,17 @@ mod tests {
             found[0].1
         );
     }
+
+    /// Typed, `2 days` is a number; `3 kg` beside it is still text and still flagged.
+    #[test]
+    fn a_typed_duration_is_no_number_with_a_unit() {
+        let app = crate::App::new();
+        for (row, text) in ["4", "2 days", "6", "3 kg", "5"].iter().enumerate() {
+            app.enter(0, Pos::new(row as u32, 0), text, crate::RecalcMode::No)
+                .unwrap();
+        }
+        let found = found(&app.state.read().unwrap().doc, &NUMBER_WITH_UNIT);
+        let cells: Vec<&str> = found.iter().map(|(at, _)| at.as_str()).collect();
+        assert_eq!(cells, ["Sheet1.A4"]);
+    }
 }

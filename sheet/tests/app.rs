@@ -1427,6 +1427,55 @@ fn a_typed_percentage_is_its_fraction() {
     );
 }
 
+#[test]
+fn a_typed_duration_is_a_number_of_days() {
+    let app = App::new();
+    let outcome = app.enter(0, p(0, 0), "1 week", RecalcMode::No).unwrap();
+    assert_eq!(outcome.kind, Entered::Number);
+    assert_eq!(value_at(&app, 0, p(0, 0)).unwrap(), CellValue::Number(7.0));
+    assert_eq!(app.value_text(0, p(0, 0)).unwrap(), "7 days");
+    assert_eq!(
+        app.input_text(0, p(0, 0)).unwrap(),
+        "7",
+        "entered back, the number keeps the cell's format"
+    );
+    app.enter(0, p(1, 0), "'1 week", RecalcMode::No).unwrap();
+    assert_eq!(
+        value_at(&app, 0, p(1, 0)).unwrap(),
+        CellValue::Text("1 week".into())
+    );
+    for (row, text) in ["1:30", "1 month", "3 business days"].iter().enumerate() {
+        let pos = p(2 + row as u32, 0);
+        app.enter(0, pos, text, RecalcMode::No).unwrap();
+        assert_eq!(
+            matches!(value_at(&app, 0, pos).unwrap(), CellValue::Text(_)),
+            *text != "1:30",
+            "{text}: a clock time stays a time, a month stays text"
+        );
+    }
+}
+
+#[test]
+fn a_pasted_column_of_durations_sums_to_days() {
+    let app = App::new();
+    let rows: Vec<Vec<String>> = ["Duration", "2 days", "90 min", "half day", "1w", "4h"]
+        .iter()
+        .map(|cell| vec![(*cell).to_owned()])
+        .collect();
+    app.enter_range(0, p(0, 0), &rows, RecalcMode::No).unwrap();
+    app.enter(0, p(6, 0), "=SUM([.A2:.A6])", RecalcMode::No)
+        .unwrap();
+    let CellValue::Number(total) = value_at(&app, 0, p(6, 0)).unwrap() else {
+        panic!("a sum");
+    };
+    assert!((total - (2.0 + 0.0625 + 0.5 + 7.0 + 1.0 / 6.0)).abs() < 1e-12);
+    assert_eq!(app.value_text(0, p(2, 0)).unwrap(), "0.06 days");
+    assert_eq!(
+        app.lint(&grind_core::lint::Options::default()).diagnostics,
+        []
+    );
+}
+
 /// Only ISO 8601 reads as a date: gene symbols that Excel turns into days (`SEPT2`, `MARCH1`)
 /// and day-month spellings stay the text that was typed.
 #[test]
