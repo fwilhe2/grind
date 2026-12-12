@@ -27,15 +27,13 @@ pub enum Choice {
 }
 
 impl Choice {
-    /// Make something, make something else, start from something, open — the keyboard starts
-    /// on the first.
-    pub const ALL: [Choice; 5] = [
-        Choice::NewSheet,
-        Choice::NewText,
-        Choice::Starter(0),
-        Choice::Starter(1),
-        Choice::Open,
-    ];
+    /// Make something, make something else, open — the keyboard starts on the first — then
+    /// every starter, under a heading of their own.
+    pub fn all() -> Vec<Choice> {
+        let mut all = vec![Choice::NewSheet, Choice::NewText, Choice::Open];
+        all.extend((0..grind_open::STARTERS.len()).map(Choice::Starter));
+        all
+    }
 
     /// What choosing it does: the menu item's own action.
     pub fn action(self) -> Action {
@@ -81,17 +79,32 @@ impl Choice {
 pub const TITLE: &str = "Grind";
 pub const SUBTITLE: &str = "Your work, made simple.";
 
-/// The window's size, in points.
-pub const WIDTH: f64 = 520.0;
-pub const HEIGHT: f64 = 640.0;
-
 const MARGIN: f64 = 40.0;
 const HEADING_H: f64 = 64.0;
 const CARD_H: f64 = 60.0;
 const CARD_GAP: f64 = 8.0;
 const CARD_PAD: f64 = 14.0;
+/// The cards that make or open something, above the starters.
+const MAIN_CARDS: usize = 3;
+const SECTION_GAP: f64 = 16.0;
+const STARTER_H: f64 = 52.0;
+const STARTER_ROWS: usize = grind_open::STARTERS.len().div_ceil(2);
 const RECENT_GAP: f64 = 24.0;
 const RECENT_H: f64 = 22.0;
+
+/// The window's size, in points: tall enough for every card and [`RECENT_MAX`] recent documents.
+pub const WIDTH: f64 = 520.0;
+pub const HEIGHT: f64 = MARGIN
+    + HEADING_H
+    + CARD_GAP
+    + MAIN_CARDS as f64 * (CARD_H + CARD_GAP)
+    + SECTION_GAP
+    + RECENT_H
+    + STARTER_ROWS as f64 * (STARTER_H + CARD_GAP)
+    + RECENT_GAP
+    + (RECENT_MAX + 1) as f64 * RECENT_H
+    + MARGIN / 2.0;
+
 /// How many recent documents are shown — the system keeps more; Open Recent has them all.
 pub const RECENT_MAX: usize = 5;
 const OUTLINE: f64 = 2.0;
@@ -114,7 +127,7 @@ pub struct Welcome {
 impl Welcome {
     /// Everything a key can land on, in order: the cards, then each recent document.
     pub fn targets(&self) -> Vec<Target> {
-        (0..Choice::ALL.len())
+        (0..Choice::all().len())
             .map(Target::Choice)
             .chain((0..self.recent.len().min(RECENT_MAX)).map(Target::Recent))
             .collect()
@@ -137,32 +150,44 @@ impl Welcome {
         Rect::new(MARGIN, MARGIN, WIDTH - 2.0 * MARGIN, HEADING_H)
     }
 
-    /// Where each card is.
+    /// Where each card is, in [`Choice::all`]'s order: the main ones one under another, the
+    /// starters two to a row under [`Welcome::starters_heading`].
     pub fn cards(&self) -> Vec<Rect> {
         let top = MARGIN + HEADING_H + CARD_GAP;
-        (0..Choice::ALL.len())
-            .map(|at| {
-                Rect::new(
-                    MARGIN,
-                    top + at as f64 * (CARD_H + CARD_GAP),
-                    WIDTH - 2.0 * MARGIN,
-                    CARD_H,
-                )
+        let wide = WIDTH - 2.0 * MARGIN;
+        let half = (wide - CARD_GAP) / 2.0;
+        let grid = self.starters_heading().bottom();
+        Choice::all()
+            .into_iter()
+            .enumerate()
+            .map(|(at, choice)| match choice {
+                Choice::Starter(n) => Rect::new(
+                    MARGIN + (n % 2) as f64 * (half + CARD_GAP),
+                    grid + (n / 2) as f64 * (STARTER_H + CARD_GAP),
+                    half,
+                    STARTER_H,
+                ),
+                _ => Rect::new(MARGIN, top + at as f64 * (CARD_H + CARD_GAP), wide, CARD_H),
             })
             .collect()
     }
 
+    /// Where the Start from heading is, over the starters.
+    pub fn starters_heading(&self) -> Rect {
+        let top = MARGIN + HEADING_H + CARD_GAP + MAIN_CARDS as f64 * (CARD_H + CARD_GAP);
+        Rect::new(
+            MARGIN,
+            top - CARD_GAP + SECTION_GAP,
+            WIDTH - 2.0 * MARGIN,
+            RECENT_H,
+        )
+    }
+
     /// Where the Recent heading is, when there are recent documents.
     pub fn recent_heading(&self) -> Option<Rect> {
-        let last = *self.cards().last()?;
-        (!self.recent.is_empty()).then(|| {
-            Rect::new(
-                MARGIN,
-                last.bottom() + RECENT_GAP,
-                WIDTH - 2.0 * MARGIN,
-                RECENT_H,
-            )
-        })
+        let bottom = self.cards().iter().map(Rect::bottom).fold(0.0, f64::max);
+        (!self.recent.is_empty())
+            .then(|| Rect::new(MARGIN, bottom + RECENT_GAP, WIDTH - 2.0 * MARGIN, RECENT_H))
     }
 
     /// Where each recent document's row is.
@@ -280,7 +305,16 @@ pub fn frame(welcome: &Welcome, palette: &Palette) -> Vec<Op> {
         heading,
     ));
     let focused = welcome.focused();
-    for (at, (rect, choice)) in welcome.cards().iter().zip(Choice::ALL).enumerate() {
+    let starters = welcome.starters_heading();
+    ops.push(text(
+        starters.x,
+        starters.y,
+        "Start from",
+        bold(12),
+        palette.muted,
+        starters,
+    ));
+    for (at, (rect, choice)) in welcome.cards().iter().zip(Choice::all()).enumerate() {
         if focused == Target::Choice(at) {
             ops.push(Op::Fill {
                 rect: Rect::new(
@@ -297,31 +331,39 @@ pub fn frame(welcome: &Welcome, palette: &Palette) -> Vec<Op> {
             color: palette.card,
         });
         let inner = Rect::new(rect.x + CARD_PAD, rect.y, rect.w - 2.0 * CARD_PAD, rect.h);
+        let starter = matches!(choice, Choice::Starter(_));
+        let (title, detail, detail_top) = if starter {
+            (bold(13), size(11), 28.0)
+        } else {
+            (bold(14), size(12), 32.0)
+        };
         ops.push(text(
             inner.x,
             rect.y + 10.0,
             choice.title(),
-            bold(14),
+            title,
             palette.ink,
             inner,
         ));
         ops.push(text(
             inner.x,
-            rect.y + 32.0,
+            rect.y + detail_top,
             choice.detail(),
-            size(12),
+            detail,
             palette.muted,
             inner,
         ));
         // The key, at the card's far end — the reminder the menu also carries.
-        ops.push(text(
-            inner.right() - 48.0,
-            rect.y + 10.0,
-            choice.keys(),
-            size(12),
-            palette.muted,
-            inner,
-        ));
+        if !starter {
+            ops.push(text(
+                inner.right() - 48.0,
+                rect.y + 10.0,
+                choice.keys(),
+                size(12),
+                palette.muted,
+                inner,
+            ));
+        }
     }
     if let Some(heading) = welcome.recent_heading() {
         ops.push(text(
@@ -359,7 +401,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        for choice in Choice::ALL {
+        for choice in Choice::all() {
             assert!(actions.contains(&choice.action()), "{choice:?}");
         }
     }
@@ -370,7 +412,7 @@ mod tests {
             recent: vec!["budget.fods".into(), "notes.fodt".into()],
             focus: 0,
         };
-        assert_eq!(welcome.targets().len(), Choice::ALL.len() + 2);
+        assert_eq!(welcome.targets().len(), Choice::all().len() + 2);
         welcome.step(-1);
         assert_eq!(welcome.focused(), Target::Recent(1), "wraps backwards");
         welcome.step(1);
@@ -396,6 +438,28 @@ mod tests {
             Some(Target::Recent(0))
         );
         assert_eq!(welcome.hit(1.0, 1.0), None);
+    }
+
+    /// No two cards overlap, the starters sit under their heading, and every card is inside the
+    /// window's margins.
+    #[test]
+    fn the_cards_neither_overlap_nor_leave_the_window() {
+        let welcome = Welcome::default();
+        let cards = welcome.cards();
+        assert_eq!(cards.len(), Choice::all().len());
+        for (at, a) in cards.iter().enumerate() {
+            assert!(a.x >= MARGIN && a.right() <= WIDTH - MARGIN + 0.01, "{a:?}");
+            for b in &cards[at + 1..] {
+                let apart =
+                    a.right() <= b.x || b.right() <= a.x || a.bottom() <= b.y || b.bottom() <= a.y;
+                assert!(apart, "{a:?} overlaps {b:?}");
+            }
+        }
+        for (rect, choice) in cards.iter().zip(Choice::all()) {
+            if matches!(choice, Choice::Starter(_)) {
+                assert!(rect.y >= welcome.starters_heading().bottom(), "{choice:?}");
+            }
+        }
     }
 
     /// Everything fits in the window, recent documents included.

@@ -364,16 +364,14 @@ pub const EMPHASES: [Emphasis; 5] = [
 impl Command {
     /// Every command, in the order the menus give them — tags are positions in this.
     pub fn all() -> Vec<Command> {
-        let mut all = vec![
-            Command::NewSheet,
-            Command::NewText,
-            Command::Starter(0),
-            Command::Starter(1),
+        let mut all = vec![Command::NewSheet, Command::NewText];
+        all.extend((0..grind_open::STARTERS.len()).map(Command::Starter));
+        all.extend([
             Command::GoTo,
             Command::AddSheet,
             Command::RenameSheet,
             Command::DeleteSheet,
-        ];
+        ]);
         all.extend(EMPHASES.map(Command::Mark));
         all.extend([Align::Left, Align::Center, Align::Right].map(Command::Align));
         all.extend([Command::Indent(-1), Command::Indent(1)]);
@@ -826,11 +824,20 @@ static SERVICES: Menu = Menu {
 static STARTERS: Menu = Menu {
     title: "New from Starter",
     role: Role::Plain,
-    items: &[
-        command("Monthly Costs", None, Command::Starter(0)),
-        command("Notes", None, Command::Starter(1)),
-    ],
+    items: &STARTER_ITEMS,
 };
+
+static STARTER_ITEMS: [Item; grind_open::STARTERS.len()] = starter_items();
+
+const fn starter_items() -> [Item; grind_open::STARTERS.len()] {
+    let mut items = [Item::Separator; grind_open::STARTERS.len()];
+    let mut at = 0;
+    while at < items.len() {
+        items[at] = command(grind_open::STARTERS[at].title, None, Command::Starter(at));
+        at += 1;
+    }
+    items
+}
 
 static OPEN_RECENT: Menu = Menu {
     title: "Open Recent",

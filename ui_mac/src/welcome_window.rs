@@ -149,7 +149,7 @@ impl WelcomeView {
     fn pick(&self, target: Target) {
         let held = self.ivars();
         let picked = match target {
-            Target::Choice(at) => Choice::ALL.get(at).copied().map(Picked::Choice),
+            Target::Choice(at) => Choice::all().get(at).copied().map(Picked::Choice),
             Target::Recent(at) => held.paths.get(at).cloned().map(Picked::Recent),
         };
         let Some(picked) = picked else { return };
