@@ -626,6 +626,12 @@ impl Writer<'_, '_> {
             .map(|(num, _)| num)
     }
 
+    /// The space autospacing leaves: 14 pt, or 5 pt where the document asks for Word's spacing
+    /// rather than HTML's (`doc/docx-format.md` §3.7).
+    fn auto_spacing(&self) -> &'static str {
+        if self.input.spaces_add { "5pt" } else { "14pt" }
+    }
+
     /// Whether the outline numbering would number a heading at `outline` that Word did not.
     fn unnumbered_at_numbered_level(&self, para: &Para, outline: i64) -> bool {
         let Some(list) = self
@@ -1440,7 +1446,7 @@ impl Writer<'_, '_> {
                 .set("style:tab-stop-distance", props::twips(tab));
         }
         let _ = writeln!(out, "  <style:default-style style:family=\"paragraph\">");
-        write_props(out, &defaults, "   ");
+        write_props(out, &defaults, "   ", self.auto_spacing());
         out.push_str("  </style:default-style>\n");
     }
 
@@ -1516,7 +1522,7 @@ impl Writer<'_, '_> {
                 out.push_str("/>\n");
             } else {
                 out.push_str(">\n");
-                write_props(out, &props, "   ");
+                write_props(out, &props, "   ", self.auto_spacing());
                 out.push_str("  </style:style>\n");
             }
         }
@@ -1596,7 +1602,7 @@ impl Writer<'_, '_> {
                 let _ = write!(out, " style:master-page-name=\"{}\"", esc(master));
             }
             out.push_str(">\n");
-            write_props(out, props, "   ");
+            write_props(out, props, "   ", self.auto_spacing());
             out.push_str("  </style:style>\n");
         }
         for ((parent, props), name) in by_name(&self.text_styles) {
@@ -1837,13 +1843,19 @@ fn by_name<K>(pool: &BTreeMap<K, String>) -> Vec<(&K, &String)> {
 }
 
 /// A paragraph style's properties: `style:paragraph-properties` with its tab stops, then
-/// `style:text-properties`.
-fn write_props(out: &mut String, props: &ParaProps, indent: &str) {
+/// `style:text-properties`; autospacing is `auto`'s length.
+fn write_props(out: &mut String, props: &ParaProps, indent: &str, auto: &str) {
     if !props.para.is_empty() || props.tabs.is_some() {
+        let mut para = props.para.clone();
+        for value in para.0.values_mut() {
+            if value == props::AUTO_SPACING {
+                auto.clone_into(value);
+            }
+        }
         let _ = write!(
             out,
             "{indent}<style:paragraph-properties{}",
-            props.para.attributes()
+            para.attributes()
         );
         match &props.tabs {
             Some(tabs) if tabs.is_empty() => {

@@ -53,6 +53,8 @@ lands, and the release workflow publishes the section as it stands.
   matter, say — rather than always in Arabic.
 - An unnumbered heading in a Word document with numbered headings starts at the margin, not
   indented as far as the numbered ones.
+- A Word paragraph with automatic spacing before or after (common in text pasted from the web)
+  gets the space Word gives it, rather than the number stated beside it.
 
 ## 0.6.2 — 2026-12-11
 

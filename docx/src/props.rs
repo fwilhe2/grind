@@ -613,13 +613,26 @@ pub fn indent(p: &mut Props, attrs: &Attrs) {
     }
 }
 
+/// The space a paragraph's `w:beforeAutospacing` or `w:afterAutospacing` leaves, until the
+/// writer knows the document's settings and puts its length there (`doc/docx-format.md` §3.7).
+pub const AUTO_SPACING: &str = "auto";
+
 /// `w:spacing` on a paragraph: space before and after in twips, and the line (§17.3.1.33).
 fn spacing(p: &mut Props, attrs: &Attrs) {
-    if let Some(before) = attrs.int("before") {
-        p.set("fo:margin-top", twips(before));
-    }
-    if let Some(after) = attrs.int("after") {
-        p.set("fo:margin-bottom", twips(after));
+    for (key, length, auto) in [
+        ("fo:margin-top", "before", "beforeAutospacing"),
+        ("fo:margin-bottom", "after", "afterAutospacing"),
+    ] {
+        // ponytail: the oracle drops it at the document's first paragraph and a cell's first
+        // and last (§3.7); the writer would need each paragraph's place to do the same.
+        if attrs
+            .w(auto)
+            .is_some_and(|value| !matches!(value, "0" | "false" | "off"))
+        {
+            p.set(key, AUTO_SPACING);
+        } else if let Some(length) = attrs.int(length) {
+            p.set(key, twips(length));
+        }
     }
     if let Some(line) = attrs.int("line").filter(|l| *l != 0) {
         // A negative line is read as its size: ODF has no negative line height, and Word

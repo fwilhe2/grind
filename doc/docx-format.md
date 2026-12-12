@@ -267,6 +267,16 @@ after, without it they stand 12 pt apart, with it 18 pt, and its ODF of each say
 unless the setting is on, and `grind_text` keeps the larger under it (`doc/odt-format.md` §5c
 fact 46).
 
+### 3.7 Autospacing — `SPEC`, `MEASURED`
+
+`w:spacing`'s `w:beforeAutospacing` and `w:afterAutospacing` (§17.3.1.33) leave the space
+above or below to the application, whatever `w:before` and `w:after` say. Measured 2026-12-12
+on LibreOffice 26.8.3.1, hand-made documents: either one on gives 14 pt (0.1945 in in its ODF)
+with `w:after` of 100, of 0 and absent alike; with `w:doNotUseHTMLParagraphAutoSpacing` on it
+gives 5 pt, again with `w:after` 0. `w:afterAutospacing="0"` is off, and `w:after` counts. The
+oracle also takes the space above from the document's first paragraph and from a table cell's
+first, and the space below from a cell's last; this filter keeps the autospacing there.
+
 ---
 
 ### 3.6 A tab stop past the right margin — `MEASURED`

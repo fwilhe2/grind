@@ -296,6 +296,37 @@ fn a_compatibility_setting_switched_off_keeps_the_larger() {
     assert!(close(gap, LINE + 12.0, 0.2), "{gap}");
 }
 
+/// `w:afterAutospacing` leaves 14 pt below whatever `w:after` says, and 5 pt under
+/// `w:doNotUseHTMLParagraphAutoSpacing` (`doc/docx-format.md` §3.7).
+#[test]
+fn autospacing_leaves_fourteen_points_or_five() {
+    let body = r#"<w:p><w:pPr><w:spacing w:after="100" w:afterAutospacing="1"/></w:pPr><w:r><w:t>One</w:t></w:r></w:p><w:p><w:r><w:t>Two</w:t></w:r></w:p><w:p><w:pPr><w:spacing w:after="100" w:afterAutospacing="0"/></w:pPr><w:r><w:t>Three</w:t></w:r></w:p><w:p><w:r><w:t>Four</w:t></w:r></w:p>"#;
+    let styles = styles("");
+    for (settings, auto) in [
+        ("", 14.0),
+        (
+            "<w:compat><w:doNotUseHTMLParagraphAutoSpacing/></w:compat>",
+            5.0,
+        ),
+    ] {
+        let page = print(
+            body,
+            &Parts {
+                styles: &styles,
+                settings,
+                ..Parts::default()
+            },
+        );
+        let gap = |a: &str, b: &str| page.find(b).y - page.find(a).y;
+        assert!(
+            close(gap("One", "Two"), LINE + auto, 0.2),
+            "{}",
+            gap("One", "Two")
+        );
+        assert!(close(gap("Three", "Four"), LINE + 5.0, 0.2), "switched off");
+    }
+}
+
 // ---- tab stops through the style chain (§3.4) ----
 
 /// The entry styles of a table of contents: a base with a right-aligned, dot-led stop at 6 in,
