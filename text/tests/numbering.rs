@@ -4,7 +4,7 @@
 
 //! List labels — a list item's number or its style's bullet — derived from its list style and
 //! its place in the list, and never stored (`grind_text::numbering`). Every expectation below is
-//! what LibreOffice 26.8 drew for the same document (`doc/odt-format.md` §5c, fact 15).
+//! what LibreOffice 26.8 drew for the same document (`doc/odt-format.md` §5c, facts 15 and 81).
 
 use grind_text::App;
 
@@ -23,6 +23,9 @@ const LISTS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <text:list-style style:name="L3">
  <text:list-level-style-number text:level="1" style:num-suffix="." style:num-format="I" text:start-value="4"/>
 </text:list-style>
+<text:list-style style:name="L4">
+ <text:list-level-style-number text:level="1" style:num-suffix="." style:num-format="001, 002, 003, ..." text:start-value="9"/>
+</text:list-style>
 </office:automatic-styles>
 <office:body><office:text>
 <text:list text:style-name="L1">
@@ -40,6 +43,7 @@ const LISTS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <text:list text:style-name="L1"><text:list-item text:start-value="7"><text:p>seven</text:p></text:list-item><text:list-item><text:p>eight</text:p></text:list-item></text:list>
 <text:list text:style-name="L2"><text:list-item><text:p>dash</text:p><text:list><text:list-item><text:p>capA</text:p></text:list-item></text:list></text:list-item></text:list>
 <text:list text:style-name="L3"><text:list-item><text:p>four</text:p></text:list-item><text:list-item><text:p>five</text:p></text:list-item></text:list>
+<text:list text:style-name="L4"><text:list-item><text:p>nine</text:p></text:list-item><text:list-item><text:p>ten</text:p></text:list-item></text:list>
 <text:list><text:list-item><text:p>nostyle</text:p></text:list-item></text:list>
 <text:list text:style-name="L1"><text:list-item><text:list><text:list-item><text:p>skipped</text:p></text:list-item></text:list></text:list-item></text:list>
 </office:text></office:body></office:document>"#;
@@ -76,6 +80,9 @@ fn every_label_is_the_one_libreoffice_draws() {
         ("capA", Some("A.")),
         ("four", Some("IV.")),
         ("five", Some("V.")),
+        // Zero-padded (fact 81).
+        ("nine", Some("009.")),
+        ("ten", Some("010.")),
         // LibreOffice draws nothing for a list naming no style; grind draws its own bullet, which
         // every list it writes would otherwise lose.
         ("nostyle", Some("\u{2022}")),

@@ -1296,6 +1296,12 @@ oracle turned out to be unable to answer the font questions (fact 4).
    `style:num-format="i"` prints `i`, `ii` on two pages; the same field with its own
    `style:num-format="A"` prints `A`, `B`. An empty or absent format is arabic. A table of
    contents writes each entry's page in its page's format.
+81. **A zero-padded list number** — `MEASURED` (2026-12-12, 26.8.3.1). `style:num-format` is
+   any string (rng:2164). A list level whose format is `001, 002, 003, ...` and which starts at 9
+   numbers its items `009`, `010`; `0001, 0002, 0003, ...` gives `0009`, `00001, 00002, 00003,
+   ...` gives `00009`. Past the width nothing is cut: from 999 the first format gives `999`,
+   `1000`. LibreOffice writes these three strings when it imports Word's custom formats
+   (`doc/docx-format.md` §4.8); `01, 02, 03, ...` it imports as `1`.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

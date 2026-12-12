@@ -110,9 +110,13 @@ pub struct ListMark {
 }
 
 /// `n` in a `style:num-format`: arabic, lower or upper letters (`z` then `aa`), lower or upper
-/// roman. Anything else is arabic; an empty format shows no number.
+/// roman, or zero-padded to three, four or five digits (`001, 002, 003, ...`, `doc/odt-format.md`
+/// §5c fact 81). Anything else is arabic; an empty format shows no number.
 #[must_use]
 pub fn number(n: u32, format: &str) -> String {
+    if let Some(width) = (3..=5).find(|&w| format == padded_format(w)) {
+        return format!("{n:0width$}");
+    }
     match format {
         "" => String::new(),
         "a" => letters(n, b'a'),
@@ -121,6 +125,12 @@ pub fn number(n: u32, format: &str) -> String {
         "I" => roman(n),
         _ => n.to_string(),
     }
+}
+
+/// The format string that pads to `width` digits: `001, 002, 003, ...` for three.
+fn padded_format(width: usize) -> String {
+    let items: Vec<String> = (1..=3).map(|i| format!("{i:0width$}")).collect();
+    format!("{}, ...", items.join(", "))
 }
 
 /// `a`…`z`, then `aa`…`zz`, as LibreOffice and Writer count letters.
@@ -358,6 +368,19 @@ mod tests {
         assert_eq!(number(28, "A"), "BB");
         assert_eq!(number(4, "I"), "IV");
         assert_eq!(number(1994, "i"), "mcmxciv");
+        assert_eq!(number(9, "001, 002, 003, ..."), "009");
+        assert_eq!(
+            number(1000, "001, 002, 003, ..."),
+            "1000",
+            "past the width, nothing is cut"
+        );
+        assert_eq!(number(9, "0001, 0002, 0003, ..."), "0009");
+        assert_eq!(number(9, "00001, 00002, 00003, ..."), "00009");
+        assert_eq!(
+            number(9, "01, 02, 03, ..."),
+            "9",
+            "not a format LibreOffice pads"
+        );
         assert_eq!(number(3, ""), "");
         assert_eq!(number(3, "1st"), "3", "an unknown format is arabic");
     }
