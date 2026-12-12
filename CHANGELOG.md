@@ -33,6 +33,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- The Linux word processor asks before New, Open or a starter replaces unsaved changes, as the
+  spreadsheet does, and both ask before a dropped document replaces them.
 - A table of contents whose entries hang their numbers prints the dot leaders up to every page
   number, however short the entry's title.
 - A link that names a character style stating no look of its own prints as plain text rather

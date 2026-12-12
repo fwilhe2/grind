@@ -1443,7 +1443,14 @@ impl Ui {
         let name = path.display().to_string();
         let onto = Some(DocumentKind::Spreadsheet);
         match grind_open::dropped(&name, &bytes, onto) {
-            grind_open::Dropped::Open | grind_open::Dropped::Insert => self.load(path),
+            grind_open::Dropped::Open | grind_open::Dropped::Insert => {
+                let path = path.to_owned();
+                self.confirm_discard(glib::clone!(
+                    #[strong(rename_to = ui)]
+                    self,
+                    move || ui.load(&path)
+                ));
+            }
             grind_open::Dropped::Refuse => self.toast(&grind_open::refusal(&name, onto)),
         }
     }

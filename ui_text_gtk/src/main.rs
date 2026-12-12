@@ -1199,23 +1199,29 @@ impl Ui {
     }
 
     fn open(self: &Rc<Self>) {
-        let dialog = gtk::FileDialog::builder()
-            .title("Open")
-            .filters(&text_filters())
-            .build();
-        dialog.open(
-            Some(&self.window),
-            gio::Cancellable::NONE,
-            glib::clone!(
-                #[strong(rename_to = ui)]
-                self,
-                move |result| {
-                    if let Some(path) = result.ok().and_then(|file| file.path()) {
-                        ui.load(&path);
-                    }
-                }
-            ),
-        );
+        self.confirm_discard(glib::clone!(
+            #[strong(rename_to = ui)]
+            self,
+            move || {
+                let dialog = gtk::FileDialog::builder()
+                    .title("Open")
+                    .filters(&text_filters())
+                    .build();
+                dialog.open(
+                    Some(&ui.window),
+                    gio::Cancellable::NONE,
+                    glib::clone!(
+                        #[strong]
+                        ui,
+                        move |result| {
+                            if let Some(path) = result.ok().and_then(|file| file.path()) {
+                                ui.load(&path);
+                            }
+                        }
+                    ),
+                );
+            }
+        ));
     }
 
     /// A file dropped on the window: a document opens as File ▸ Open would open it, a picture
@@ -1249,7 +1255,14 @@ impl Ui {
         };
         let name = path.display().to_string();
         match grind_open::dropped(&name, &bytes, Some(DocumentKind::Text)) {
-            grind_open::Dropped::Open => self.load(path),
+            grind_open::Dropped::Open => {
+                let path = path.to_owned();
+                self.confirm_discard(glib::clone!(
+                    #[strong(rename_to = ui)]
+                    self,
+                    move || ui.load(&path)
+                ));
+            }
             grind_open::Dropped::Insert => self.embed_image(path),
             grind_open::Dropped::Refuse => {
                 self.toast(&grind_open::refusal(&name, Some(DocumentKind::Text)));
@@ -1470,14 +1483,7 @@ impl Ui {
         else {
             return;
         };
-        self.loading.set(true);
-        if self.app.open_bytes("untitled.fodt", &bytes).is_ok() {
-            *self.path.borrow_mut() = None;
-            self.banner.set_revealed(false);
-            let _ = self.app.insert(0, BlockKind::Paragraph, "");
-            self.doc.reset();
-            self.check_spelling();
-        }
+        self.replace_with("untitled.fodt", bytes);
     }
 
     /// *New from Starter*: `grind_open::STARTERS[at]`, unsaved, in place of this document.
@@ -1489,17 +1495,50 @@ impl Ui {
             return;
         };
         match starter.document() {
-            Ok(bytes) => {
-                self.loading.set(true);
-                if self.app.open_bytes(starter.name, &bytes).is_ok() {
-                    *self.path.borrow_mut() = None;
-                    self.banner.set_revealed(false);
-                    self.doc.reset();
-                    self.check_spelling();
-                }
-            }
+            Ok(bytes) => self.replace_with(starter.name, bytes),
             Err(error) => self.toast(&error),
         }
+    }
+
+    /// `bytes` in place of this document, with no path for Save to write over — once unsaved work
+    /// has been dealt with.
+    fn replace_with(self: &Rc<Self>, name: &'static str, bytes: Vec<u8>) {
+        self.confirm_discard(glib::clone!(
+            #[strong(rename_to = ui)]
+            self,
+            move || {
+                ui.loading.set(true);
+                if ui.app.open_bytes(name, &bytes).is_ok() {
+                    *ui.path.borrow_mut() = None;
+                    ui.banner.set_revealed(false);
+                    if ui.app.block_count() == 0 {
+                        let _ = ui.app.insert(0, BlockKind::Paragraph, "");
+                    }
+                    ui.doc.reset();
+                    ui.check_spelling();
+                }
+            }
+        ));
+    }
+
+    fn confirm_discard(self: &Rc<Self>, then: impl Fn() + 'static) {
+        if !self.dirty.get() {
+            then();
+            return;
+        }
+        let dialog = adw::AlertDialog::new(
+            Some("Discard unsaved changes?"),
+            Some("This document has changes that have not been saved."),
+        );
+        dialog.add_response("cancel", "Cancel");
+        dialog.add_response("discard", "Discard");
+        dialog.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
+        dialog.set_close_response("cancel");
+        dialog.choose(&self.window, gio::Cancellable::NONE, move |response| {
+            if response == "discard" {
+                then();
+            }
+        });
     }
 
     // --- the document, as a whole ---
