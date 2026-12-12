@@ -35,6 +35,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- Documents with many pictures scroll and zoom without stalling: pictures are drawn several
+  times faster, and the Linux word processor stretches the pages while a zoom is under way and
+  draws the pages beside the view before they are scrolled to.
 - The Linux word processor asks before New, Open or a starter replaces unsaved changes, as the
   spreadsheet does, and both ask before a dropped document replaces them.
 - A table of contents whose entries hang their numbers prints the dot leaders up to every page

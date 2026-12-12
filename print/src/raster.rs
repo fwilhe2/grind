@@ -69,6 +69,9 @@ pub struct Rasteriser {
     pictures: HashMap<(u64, u32, u32), Option<Pixmap>>,
     /// Bytes of coverage held, which past [`Rasteriser::CEILING`] are dropped.
     held: usize,
+    /// Bytes of pictures held, which past [`Rasteriser::PICTURES`] are dropped: on their own,
+    /// since a few large pictures would otherwise push every glyph out with them.
+    pictured: usize,
 }
 
 /// A glyph of a face, at a size in pixels per em (as bits), at a quarter-pixel phase across and
@@ -85,6 +88,7 @@ struct Coverage {
 
 impl Rasteriser {
     const CEILING: usize = 32 << 20;
+    const PICTURES: usize = 128 << 20;
 
     /// [`render`], keeping what it learns for the next page.
     #[must_use]
@@ -149,9 +153,7 @@ impl Rasteriser {
                     }
                     "image/png" => {
                         if let Ok(image) = Pixmap::decode_png(data) {
-                            let image = shrunk(image, whole);
-                            let at = fit(image.width() as f32, image.height() as f32);
-                            out.draw_pixmap(0, 0, image.as_ref(), &smooth(), at, None);
+                            resample(&mut out, &shrunk(image, whole), (w, h), (dx, dy));
                         }
                     }
                     mime if crate::metafile::is_metafile(mime) => {
@@ -207,9 +209,7 @@ impl Rasteriser {
                     }
                     "image/jpeg" | "image/jpg" | "image/gif" => match decoded(mime, data) {
                         Some(image) => {
-                            let image = shrunk(image, whole);
-                            let at = fit(image.width() as f32, image.height() as f32);
-                            out.draw_pixmap(0, 0, image.as_ref(), &smooth(), at, None);
+                            resample(&mut out, &shrunk(image, whole), (w, h), (dx, dy));
                         }
                         None => out.fill(placeholder()),
                     },
@@ -219,17 +219,20 @@ impl Rasteriser {
                 }
                 out
             });
-            self.keep(made.as_ref().map_or(0, |made| made.data().len()));
+            if self.pictured > Self::PICTURES {
+                self.pictures.clear();
+                self.pictured = 0;
+            }
+            self.pictured += made.as_ref().map_or(0, |made| made.data().len()) + 32;
             self.pictures.insert(key, made);
         }
         self.pictures.get(&key)?.as_ref()
     }
 
-    /// Count `bytes` more held, dropping everything kept first when that is past the ceiling.
+    /// Count `bytes` more coverage held, dropping all of it first when that is past the ceiling.
     fn keep(&mut self, bytes: usize) {
         if self.held > Self::CEILING {
             self.masks.clear();
-            self.pictures.clear();
             self.held = 0;
         }
         self.held += bytes + 32;
@@ -372,14 +375,43 @@ impl Rasteriser {
                     (*height * scaled.sy).round().max(1.0) as u32,
                 );
                 if let Some(drawn) = self.picture(data, mime, size, *crop, fonts) {
-                    pixmap.draw_pixmap(
-                        left,
-                        top,
-                        drawn.as_ref(),
-                        &PixmapPaint::default(),
-                        Transform::identity(),
-                        None,
-                    );
+                    place(pixmap, drawn, (left, top));
+                }
+            }
+        }
+    }
+}
+
+/// `picture` over `pixmap` with its corner at `(left, top)`: `draw_pixmap` at whole pixels with
+/// no transform, both premultiplied, without its pipeline.
+fn place(pixmap: &mut Pixmap, picture: &Pixmap, (left, top): (i32, i32)) {
+    let (width, height) = (pixmap.width() as i32, pixmap.height() as i32);
+    let (pw, ph) = (picture.width() as i32, picture.height() as i32);
+    let (x0, x1) = (left.max(0), (left + pw).min(width));
+    if x0 >= x1 {
+        return;
+    }
+    let stride = picture.width() as usize * 4;
+    let from = picture.data();
+    let into = pixmap.data_mut();
+    for y in top.max(0)..(top + ph).min(height) {
+        let source = &from[(y - top) as usize * stride + (x0 - left) as usize * 4..]
+            [..(x1 - x0) as usize * 4];
+        let row = &mut into[(y * width + x0) as usize * 4..][..(x1 - x0) as usize * 4];
+        for (to, over) in row
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(source.as_chunks::<4>().0)
+        {
+            match over[3] {
+                255 => to.copy_from_slice(over),
+                0 => {}
+                alpha => {
+                    let keep = 255 - u32::from(alpha);
+                    for (to, &over) in to.iter_mut().zip(over) {
+                        *to = (u32::from(over) + (u32::from(*to) * keep + 127) / 255) as u8;
+                    }
                 }
             }
         }
@@ -392,6 +424,108 @@ fn smooth() -> PixmapPaint {
     PixmapPaint {
         quality: tiny_skia::FilterQuality::Bicubic,
         ..PixmapPaint::default()
+    }
+}
+
+/// Draw `image` stretched to `w` by `h` pixels with its corner at `(dx, dy)` onto `out`, which is
+/// transparent: what `draw_pixmap` with [`smooth`] does for a picture that is only scaled and
+/// moved, a tenth of the work. Each axis is filtered on its own with the Mitchell–Netravali
+/// cubic (B = C = 1/3), widened when the picture is drawn smaller than its pixels.
+fn resample(out: &mut Pixmap, image: &Pixmap, (w, h): (f32, f32), (dx, dy): (f32, f32)) {
+    let (iw, ih) = (image.width() as usize, image.height() as usize);
+    let (ow, oh) = (out.width() as usize, out.height() as usize);
+    let (from, into) = (image.data(), out.data_mut());
+    let across = taps(iw, ow, w, dx);
+    let down = taps(ih, oh, h, dy);
+    // Across first: every row of the picture, into the output's columns.
+    let mut rows = vec![0f32; ih * ow * 4];
+    for (source, row) in from.chunks_exact(iw * 4).zip(rows.chunks_exact_mut(ow * 4)) {
+        for ((first, weights), sum) in across.iter().zip(row.as_chunks_mut::<4>().0) {
+            let source = &source[first * 4..][..weights.len() * 4];
+            for (weight, pixel) in weights.iter().zip(source.as_chunks::<4>().0) {
+                for (total, &channel) in sum.iter_mut().zip(pixel) {
+                    *total += f32::from(channel) * weight;
+                }
+            }
+        }
+    }
+    // Then down, a whole row at a time.
+    let reached: Vec<bool> = across
+        .iter()
+        .map(|(_, weights)| !weights.is_empty())
+        .collect();
+    let mut sum = vec![0f32; ow * 4];
+    for ((first, weights), out) in down.iter().zip(into.chunks_exact_mut(ow * 4)) {
+        if weights.is_empty() {
+            continue;
+        }
+        sum.fill(0.0);
+        for (k, weight) in weights.iter().enumerate() {
+            let row = &rows[(first + k) * ow * 4..][..ow * 4];
+            for (total, value) in sum.iter_mut().zip(row) {
+                *total += value * weight;
+            }
+        }
+        for ((pixel, sum), &reached) in out
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(sum.as_chunks::<4>().0)
+            .zip(&reached)
+        {
+            if !reached {
+                continue;
+            }
+            // A cubic overshoots at a hard edge; premultiplied, no channel may pass the alpha.
+            let alpha = sum[3].clamp(0.0, 255.0);
+            for c in 0..3 {
+                pixel[c] = (sum[c].clamp(0.0, alpha) + 0.5) as u8;
+            }
+            pixel[3] = (alpha + 0.5) as u8;
+        }
+    }
+}
+
+/// For each of `out` pixels along one axis, the first of the `size` source pixels it reads and
+/// their weights, the picture stretched to `length` pixels from `offset`. A pixel the picture
+/// does not reach reads none.
+fn taps(size: usize, out: usize, length: f32, offset: f32) -> Vec<(usize, Vec<f32>)> {
+    let ratio = size as f32 / length.max(f32::EPSILON);
+    // Drawn smaller, the filter spans as many source pixels as one output pixel covers.
+    let widen = ratio.max(1.0);
+    let reach = 2.0 * widen;
+    (0..out)
+        .map(|at| {
+            let centre = at as f32 + 0.5 - offset;
+            if !(0.0..length).contains(&centre) {
+                return (0, Vec::new());
+            }
+            let u = centre * ratio - 0.5;
+            let first = (u - reach).ceil().max(0.0) as usize;
+            let last = ((u + reach).floor() as usize).min(size - 1);
+            let mut weights: Vec<f32> = (first..=last)
+                .map(|i| mitchell((i as f32 - u) / widen))
+                .collect();
+            let total: f32 = weights.iter().sum();
+            if total.abs() > f32::EPSILON {
+                for weight in &mut weights {
+                    *weight /= total;
+                }
+            }
+            (first, weights)
+        })
+        .collect()
+}
+
+/// The Mitchell–Netravali cubic with B = C = 1/3, zero from 2 out.
+fn mitchell(x: f32) -> f32 {
+    let x = x.abs();
+    if x < 1.0 {
+        (7.0 * x * x * x - 12.0 * x * x + 16.0 / 3.0) / 6.0
+    } else if x < 2.0 {
+        (-7.0 / 3.0 * x * x * x + 12.0 * x * x - 20.0 * x + 32.0 / 3.0) / 6.0
+    } else {
+        0.0
     }
 }
 

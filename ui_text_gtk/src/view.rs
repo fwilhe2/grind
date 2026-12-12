@@ -192,6 +192,9 @@ impl Doc {
             let page = shown.strip.page_at(ay + top)?;
             Some((page, shown.strip.on_page(page, ax + left, ay + top)?))
         });
+        if zoom != imp.zoom.get() {
+            imp.zoomed.set(Some(std::time::Instant::now()));
+        }
         imp.zoom.set(zoom);
         imp.size_scrollbars(width, height);
         if let (Some((page, (x, y))), Some(shown)) = (held, imp.shown())
@@ -503,6 +506,7 @@ mod imp {
     use super::*;
 
     use std::collections::HashMap;
+    use std::time::Duration;
 
     use grind_print::place;
     use grind_text::{BlockKind, loc};
@@ -519,6 +523,12 @@ mod imp {
 
     /// How thick the caret is, in pixels.
     const CARET: f64 = 1.5;
+
+    /// How long the zoom must stay still before the pages are drawn sharp at it.
+    const ZOOM_SETTLE: Duration = Duration::from_millis(150);
+
+    /// How long one paint may spend drawing pages before the rest wait for the next.
+    const FRAME_BUDGET: Duration = Duration::from_millis(12);
 
     pub struct Doc {
         pub app: RefCell<Option<Arc<App>>>,
@@ -553,6 +563,13 @@ mod imp {
         pub on_zoomed: RefCell<Vec<ZoomedHook>>,
         /// The zoom a pinch started from, while one is under way.
         pub pinched: Cell<Option<f64>>,
+        /// When the zoom last changed: until [`ZOOM_SETTLE`] after it, pages are their old
+        /// rasters stretched rather than drawn again at every step of a pinch.
+        pub zoomed: Cell<Option<std::time::Instant>>,
+        /// Whether a paint is already owed ([`Doc::owe`]), and whether the pages beside the view
+        /// are being drawn ahead ([`Doc::read_ahead`]).
+        pub owed: Cell<bool>,
+        pub reading_ahead: Cell<bool>,
         /// A page asked for before the view had a size to scroll it into.
         pub pending_page: Cell<Option<usize>>,
         /// A jump to the top of the view asked for before the view had a size.
@@ -610,6 +627,9 @@ mod imp {
                 on_moved: RefCell::new(Vec::new()),
                 on_zoomed: RefCell::new(Vec::new()),
                 pinched: Cell::new(None),
+                zoomed: Cell::new(None),
+                owed: Cell::new(false),
+                reading_ahead: Cell::new(false),
                 pending_page: Cell::new(None),
                 pending_top: Cell::new(false),
                 lit: Cell::new(true),
@@ -1078,7 +1098,10 @@ mod imp {
             Some(shown)
         }
 
-        /// Each page in `pages` on its shadow, from its kept raster or a new one.
+        /// Each page in `pages` on its shadow, from its kept raster or a new one. While the
+        /// zoom is moving, or once this frame has spent [`FRAME_BUDGET`] drawing, a page with a
+        /// raster at another zoom is that raster stretched, and one with none is blank paper;
+        /// either is drawn properly a moment later ([`Doc::owe`]).
         fn draw_pages(
             &self,
             snapshot: &gtk::Snapshot,
@@ -1087,24 +1110,18 @@ mod imp {
             pages: Range<usize>,
         ) {
             let palette = self.palette();
-            let screen = f64::from(self.obj().scale_factor().max(1));
-            // The screen's own pixels, so a HiDPI screen gets its extra ones as sharpness.
-            let scale = crate::print::pixels_per_point(self.zoom.get(), screen);
-            let setter = self.session.typesetter(app);
-            let mut rasteriser = self.rasteriser.borrow_mut();
-            if !rasteriser
-                .as_ref()
-                .is_some_and(|(kept, _)| Rc::ptr_eq(kept, &setter))
-            {
-                *rasteriser = Some((setter.clone(), grind_print::raster::Rasteriser::default()));
-            }
-            let Some((_, rasteriser)) = rasteriser.as_mut() else {
-                return;
-            };
-            let mut tiles = self.tiles.borrow_mut();
+            let scale = self.raster_scale();
+            let started = std::time::Instant::now();
+            let settling = self
+                .zoomed
+                .get()
+                .is_some_and(|when| when.elapsed() < ZOOM_SETTLE);
+            let mut owed = false;
             // The pages in view and one either side, which a scroll reaches first.
             let keep = pages.start.saturating_sub(1)..pages.end + 1;
-            tiles.retain(|number, _| keep.contains(number));
+            self.tiles
+                .borrow_mut()
+                .retain(|number, _| keep.contains(number));
             for number in pages {
                 let (Some(page), Some(sheet)) =
                     (shown.set.pages.get(number), shown.strip.sheet(number))
@@ -1120,32 +1137,131 @@ mod imp {
                     0.0,
                     4.0,
                 );
-                let kept = tiles.get(&number).is_some_and(|tile| {
-                    tile.scale == scale.to_bits()
-                        && (std::sync::Arc::ptr_eq(&tile.page, page) || tile.page == *page)
-                });
-                if !kept {
-                    let raster = rasteriser.render(page, setter.fonts(), scale);
-                    let texture = gdk::MemoryTexture::new(
-                        raster.width as i32,
-                        raster.height as i32,
-                        gdk::MemoryFormat::R8g8b8a8Premultiplied,
-                        &glib::Bytes::from_owned(raster.rgba),
-                        raster.width as usize * 4,
-                    );
-                    tiles.insert(
-                        number,
-                        Tile {
-                            page: std::sync::Arc::clone(page),
-                            scale: scale.to_bits(),
-                            texture: texture.upcast(),
-                        },
-                    );
+                let held = self
+                    .tiles
+                    .borrow()
+                    .get(&number)
+                    .and_then(|tile| tile.holds(page).then_some(tile.scale == scale.to_bits()));
+                let spent = started.elapsed() >= FRAME_BUDGET;
+                if held != Some(true) {
+                    if (settling && held.is_some()) || spent {
+                        owed = true;
+                    } else {
+                        self.render(app, number, page, scale);
+                    }
                 }
-                if let Some(tile) = tiles.get(&number) {
-                    snapshot.append_texture(&tile.texture, &area);
+                match self.tiles.borrow().get(&number) {
+                    Some(tile) if tile.holds(page) => snapshot.append_texture(&tile.texture, &area),
+                    _ => snapshot.append_color(&gdk::RGBA::WHITE, &area),
                 }
             }
+            if owed {
+                self.owe(if settling {
+                    ZOOM_SETTLE
+                } else {
+                    Duration::ZERO
+                });
+            } else {
+                self.read_ahead(keep);
+            }
+        }
+
+        /// Pixels per point a page is drawn at: the zoom, in the screen's own pixels, so a HiDPI
+        /// screen gets its extra ones as sharpness.
+        fn raster_scale(&self) -> f32 {
+            let screen = f64::from(self.obj().scale_factor().max(1));
+            crate::print::pixels_per_point(self.zoom.get(), screen)
+        }
+
+        /// Draw `page`, number `number`, at `scale` and keep it.
+        fn render(&self, app: &App, number: usize, page: &Arc<grind_print::ops::Page>, scale: f32) {
+            let setter = self.session.typesetter(app);
+            let mut rasteriser = self.rasteriser.borrow_mut();
+            if !rasteriser
+                .as_ref()
+                .is_some_and(|(kept, _)| Rc::ptr_eq(kept, &setter))
+            {
+                *rasteriser = Some((setter.clone(), grind_print::raster::Rasteriser::default()));
+            }
+            let Some((_, rasteriser)) = rasteriser.as_mut() else {
+                return;
+            };
+            let raster = rasteriser.render(page, setter.fonts(), scale);
+            let texture = gdk::MemoryTexture::new(
+                raster.width as i32,
+                raster.height as i32,
+                gdk::MemoryFormat::R8g8b8a8Premultiplied,
+                &glib::Bytes::from_owned(raster.rgba),
+                raster.width as usize * 4,
+            );
+            self.tiles.borrow_mut().insert(
+                number,
+                Tile {
+                    page: Arc::clone(page),
+                    scale: scale.to_bits(),
+                    texture: texture.upcast(),
+                },
+            );
+        }
+
+        /// Paint again after `wait`, once, however often a frame asks before then.
+        fn owe(&self, wait: Duration) {
+            if self.owed.get() {
+                return;
+            }
+            self.owed.set(true);
+            let widget = self.obj();
+            glib::timeout_add_local_once(
+                wait,
+                glib::clone!(
+                    #[weak(rename_to = doc)]
+                    widget,
+                    move || {
+                        doc.imp().owed.set(false);
+                        doc.queue_draw();
+                    }
+                ),
+            );
+        }
+
+        /// When nothing else wants the main loop, draw the pages either side of the view that
+        /// have no raster at this zoom, one a turn, so that a scroll finds them ready.
+        fn read_ahead(&self, keep: Range<usize>) {
+            if self.reading_ahead.get() {
+                return;
+            }
+            self.reading_ahead.set(true);
+            let widget = self.obj();
+            glib::idle_add_local_full(
+                glib::Priority::LOW,
+                glib::clone!(
+                    #[weak(rename_to = doc)]
+                    widget,
+                    #[upgrade_or]
+                    glib::ControlFlow::Break,
+                    move || {
+                        let imp = doc.imp();
+                        let (Some(app), Some(shown)) = (imp.app(), imp.shown()) else {
+                            imp.reading_ahead.set(false);
+                            return glib::ControlFlow::Break;
+                        };
+                        let scale = imp.raster_scale();
+                        let missing = keep.clone().find(|number| {
+                            shown.set.pages.get(*number).is_some_and(|page| {
+                                !imp.tiles.borrow().get(number).is_some_and(|tile| {
+                                    tile.holds(page) && tile.scale == scale.to_bits()
+                                })
+                            })
+                        });
+                        let Some(number) = missing else {
+                            imp.reading_ahead.set(false);
+                            return glib::ControlFlow::Break;
+                        };
+                        imp.render(&app, number, &shown.set.pages[number], scale);
+                        glib::ControlFlow::Continue
+                    }
+                ),
+            );
         }
 
         /// What is drawn over the pages and is not on them: the selection, spelling and grammar
@@ -1996,9 +2112,16 @@ mod imp {
 
     /// One page's pixels, and the page and scale they were drawn from.
     pub struct Tile {
-        page: std::sync::Arc<grind_print::ops::Page>,
+        page: Arc<grind_print::ops::Page>,
         scale: u32,
         texture: gdk::Texture,
+    }
+
+    impl Tile {
+        /// Whether this is a raster of `page`, at whatever zoom.
+        fn holds(&self, page: &Arc<grind_print::ops::Page>) -> bool {
+            Arc::ptr_eq(&self.page, page) || *self.page == **page
+        }
     }
 
     /// Where a caret is drawn in the strip: its x, its top and its height, in pixels.
