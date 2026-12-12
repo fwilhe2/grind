@@ -91,6 +91,8 @@ pub struct TextPane {
     listeners: RefCell<Vec<Box<dyn Fn()>>>,
     /// View ▸ Names: each bookmark named in the margin. Drawn, never written.
     pub names: Cell<bool>,
+    /// Focus mode: the caret's line is kept at the middle of what shows.
+    centred: Cell<bool>,
     /// Told when the document changed, and not when the caret moved — the sidebar.
     document_listeners: RefCell<Vec<Box<dyn Fn()>>>,
     /// The window's find bar (`find_bar.rs`).
@@ -150,6 +152,7 @@ impl TextPane {
             stale: Cell::new(false),
             listeners: RefCell::new(Vec::new()),
             names: Cell::new(false),
+            centred: Cell::new(false),
             document_listeners: RefCell::new(Vec::new()),
             find_bar: RefCell::new(None),
             blink: Cell::new(Blink::default()),
@@ -429,7 +432,9 @@ impl TextPane {
         let Some(view) = self.view() else {
             return;
         };
-        if let Some(caret) = self.caret_rect(&self.state.borrow()) {
+        if self.centred.get() {
+            self.center();
+        } else if let Some(caret) = self.caret_rect(&self.state.borrow()) {
             // A little room either side, so the caret is never flush with the edge.
             let room = Rect::new(caret.x - 8.0, caret.y - 8.0, caret.w + 16.0, caret.h + 16.0);
             view.scrollRectToVisible(ns_rect(room));
@@ -536,9 +541,17 @@ impl TextPane {
             return;
         };
         let h = view.visibleRect().size.height;
-        let last = (view.frame().size.height - h).max(0.0);
-        let y = caret.y + caret.h / 2.0 - h / 2.0;
-        view.scrollPoint(NSPoint::new(0.0, y.clamp(0.0, last)));
+        let y = grind_text::layout::centre(h, view.frame().size.height, caret.y, caret.h);
+        view.scrollPoint(NSPoint::new(0.0, y));
+    }
+
+    /// Keep the caret's line at the middle of what shows, or only in sight — focus mode's half
+    /// here.
+    pub fn set_centred(&self, centred: bool) {
+        self.centred.set(centred);
+        if centred {
+            self.center();
+        }
     }
 
     /// The caret a point on the page lands on — nearest, never nothing.

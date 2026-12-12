@@ -265,6 +265,12 @@ impl Delegate {
                 }
                 return;
             }
+            Command::FocusMode => {
+                if let Some(document) = self.front_document() {
+                    document.toggle_focus();
+                }
+                return;
+            }
             // The overlays, on either pane.
             Command::CellRoles | Command::Findings | Command::Names => {
                 if let Some(document) = self.front_document() {

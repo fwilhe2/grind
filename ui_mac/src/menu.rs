@@ -107,6 +107,8 @@ pub enum Command {
     ShowSource,
     /// The inspector beside the document, open or closed — ⌥⌘I, as in Apple's own document apps.
     ShowInspector,
+    /// The page alone on the whole screen, the line being typed at its middle — ⌥⌘F.
+    FocusMode,
     /// Every formula recalculated now — Excel for Mac's Calculate Now, on its key, ⌘=.
     Recalculate,
     /// Fill Down (`true`, ⌘D) or Fill Right (⌘R): the top row or the left column of the
@@ -412,6 +414,7 @@ impl Command {
             Command::Names,
             Command::ShowSource,
             Command::ShowInspector,
+            Command::FocusMode,
             Command::Welcome,
             Command::UserGuide,
             Command::Recalculate,
@@ -605,6 +608,7 @@ impl Command {
             | Command::MoveParagraph(_)
             | Command::DeleteParagraph
             | Command::ParagraphStyle
+            | Command::FocusMode
             | Command::Grammar(_) => text,
             // A paragraph's words and a text cell's are checked alike (`doc/spelling.md`).
             // Grammar is for documents, never a spreadsheet's labels (`doc/grammar.md` §1).
@@ -1396,6 +1400,7 @@ pub static MENUS: &[Menu] = &[
             command("Mark Cells with Findings", None, Command::Findings),
             command("Names", None, Command::Names),
             command("Show Source", key("u", OPT_CMD), Command::ShowSource),
+            command("Focus Mode", key("f", OPT_CMD), Command::FocusMode),
             Item::Separator,
             command("Freeze Rows and Columns", None, Command::Freeze),
             command("Fit on Open", None, Command::FitOnOpen),
@@ -1702,6 +1707,7 @@ mod tests {
             (Action::Standard("orderFrontColorPanel:"), "⇧⌘C"),
             (Action::Command(Command::ShowSource), "⌥⌘U"),
             (Action::Command(Command::ShowInspector), "⌥⌘I"),
+            (Action::Command(Command::FocusMode), "⌥⌘F"),
             (Action::Tagged("performFindPanelAction:", find::SHOW), "⌘F"),
             (Action::Tagged("performFindPanelAction:", find::NEXT), "⌘G"),
             (

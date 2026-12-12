@@ -58,7 +58,7 @@ pub use mac::{Controller, Document};
 
 #[cfg(target_os = "macos")]
 mod mac {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::path::Path;
     use std::rc::Rc;
     use std::sync::Arc;
@@ -71,8 +71,8 @@ mod mac {
     };
     use objc2_app_kit::{
         NSBackingStoreType, NSDocument, NSDocumentChangeType, NSDocumentController, NSOpenPanel,
-        NSSaveOperationType, NSSavePanel, NSSplitViewItem, NSTextField, NSView, NSWindow,
-        NSWindowController, NSWindowStyleMask,
+        NSSaveOperationType, NSSavePanel, NSSplitViewController, NSSplitViewItem, NSTextField,
+        NSView, NSWindow, NSWindowController, NSWindowStyleMask,
     };
     use objc2_foundation::{
         NSArray, NSCocoaErrorDomain, NSData, NSDictionary, NSError, NSInteger,
@@ -149,6 +149,18 @@ mod mac {
         imported: RefCell<Option<(String, String)>>,
         /// The full report of the import this document came from; `None` for one that was not.
         import_report: RefCell<Option<String>>,
+        /// Focus mode, while it is on: what it hid, to show again.
+        focused: Cell<Option<Focused>>,
+    }
+
+    /// What focus mode found: whether the sidebar, the inspector and the source pane were
+    /// collapsed, and whether it was focus mode that made the window full screen.
+    #[derive(Clone, Copy)]
+    struct Focused {
+        sidebar: bool,
+        inspector: bool,
+        source: bool,
+        full_screen: bool,
     }
 
     /// Write `message` into an `NSError **` a method was handed, if it was handed one.
@@ -667,6 +679,72 @@ mod mac {
             }
         }
 
+        /// View ▸ Focus Mode: the toolbar and every pane go, the window fills the screen and the
+        /// line being typed stays at the middle of it. Again, everything comes back as it was.
+        pub fn toggle_focus(&self) {
+            let Some(page) = self.page() else {
+                return;
+            };
+            let Some(window) = self.windowForSheet() else {
+                return;
+            };
+            let sidebar = window
+                .contentViewController()
+                .and_then(|controller| controller.downcast::<NSSplitViewController>().ok())
+                .and_then(|split| split.splitViewItems().firstObject());
+            let inspector = self
+                .ivars()
+                .inspector
+                .borrow()
+                .as_ref()
+                .map(|(item, _)| item.clone());
+            let source = self
+                .ivars()
+                .source
+                .borrow()
+                .as_ref()
+                .map(|(item, _)| item.clone());
+            let full_screen = window.styleMask().contains(NSWindowStyleMask::FullScreen);
+            if let Some(was) = self.ivars().focused.take() {
+                for (item, collapsed) in [
+                    (&sidebar, was.sidebar),
+                    (&inspector, was.inspector),
+                    (&source, was.source),
+                ] {
+                    if let Some(item) = item {
+                        item.setCollapsed(collapsed);
+                    }
+                }
+                if let Some(toolbar) = window.toolbar() {
+                    toolbar.setVisible(true);
+                }
+                if was.full_screen && full_screen {
+                    window.toggleFullScreen(None);
+                }
+                page.set_centred(false);
+                return;
+            }
+            let collapsed = |item: &Option<Retained<NSSplitViewItem>>| {
+                item.as_ref().is_none_or(|item| item.isCollapsed())
+            };
+            self.ivars().focused.set(Some(Focused {
+                sidebar: collapsed(&sidebar),
+                inspector: collapsed(&inspector),
+                source: collapsed(&source),
+                full_screen: !full_screen,
+            }));
+            for item in [&sidebar, &inspector, &source].into_iter().flatten() {
+                item.setCollapsed(true);
+            }
+            if let Some(toolbar) = window.toolbar() {
+                toolbar.setVisible(false);
+            }
+            if !full_screen {
+                window.toggleFullScreen(None);
+            }
+            page.set_centred(true);
+        }
+
         fn close_inspector(&self) {
             if let Some((item, _)) = self.ivars().inspector.borrow().as_ref() {
                 item.setCollapsed(true);
@@ -704,6 +782,9 @@ mod mac {
                     .borrow()
                     .as_ref()
                     .is_some_and(|(item, _)| !item.isCollapsed());
+            }
+            if command == crate::menu::Command::FocusMode {
+                return self.ivars().focused.get().is_some();
             }
             if command == crate::menu::Command::ShowInspector {
                 return self
