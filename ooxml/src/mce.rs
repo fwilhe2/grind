@@ -40,12 +40,11 @@ pub fn classify(local: &str) -> Alternative {
     }
 }
 
-/// Do we satisfy a `Requires="…"`? Only the empty requirement: no extension namespace is
-/// understood, so the `mc:Fallback` is what gets read — correctly, since a `Choice` requiring
-/// `x14` holds `x14` content. A function so that understanding one has one place to go.
-#[must_use]
-pub fn satisfies(requires: &str) -> bool {
-    requires.split_whitespace().next().is_none()
+/// Do we satisfy a `Requires="…"`? When every prefix it names is one `understands` accepts;
+/// a reader understands none unless told ([`crate::xml::Reader::understand`]), so a `Choice`
+/// requiring `x14` is skipped for its `mc:Fallback`, which holds what we read.
+pub fn satisfies(requires: &str, understands: impl Fn(&str) -> bool) -> bool {
+    requires.split_whitespace().all(understands)
 }
 
 /// The namespace prefixes a `mc:MustUnderstand="x14 x15"` names, in order. The report carries
@@ -69,12 +68,17 @@ mod tests {
     /// The rule, stated as a test so that changing it is deliberate.
     #[test]
     fn we_require_nothing_so_we_understand_nothing() {
-        assert!(!satisfies("x14"));
-        assert!(!satisfies("x14 x15"));
+        let nothing = |_: &str| false;
+        assert!(!satisfies("x14", nothing));
+        assert!(!satisfies("x14 x15", nothing));
         // Whitespace-only is an empty requirement, not a requirement for a namespace named
         // with a space.
-        assert!(satisfies(""));
-        assert!(satisfies("   "));
+        assert!(satisfies("", nothing));
+        assert!(satisfies("   ", nothing));
+        // Every prefix named must be understood, not one of them.
+        let x14 = |prefix: &str| prefix == "x14";
+        assert!(satisfies("x14", x14));
+        assert!(!satisfies("x14 x15", x14));
     }
 
     #[test]

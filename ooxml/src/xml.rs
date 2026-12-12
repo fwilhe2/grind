@@ -124,6 +124,8 @@ pub struct Reader<'a> {
     pub seen: Seen,
     /// Namespace prefixes the file said we must understand (`mc:MustUnderstand`).
     pub must_understand: BTreeSet<String>,
+    /// The namespace URIs whose `mc:Choice` this reader takes over the `mc:Fallback`.
+    understood: &'static [&'static str],
 }
 
 impl<'a> Reader<'a> {
@@ -140,7 +142,15 @@ impl<'a> Reader<'a> {
             empty: false,
             seen: Seen::default(),
             must_understand: BTreeSet::new(),
+            understood: &[],
         }
+    }
+
+    /// Take an `mc:Choice` that requires only these namespace URIs, rather than its fallback.
+    #[must_use]
+    pub fn understand(mut self, uris: &'static [&'static str]) -> Self {
+        self.understood = uris;
+        self
     }
 
     /// The document element, or `None` for a part with no elements at all.
@@ -226,8 +236,8 @@ impl<'a> Reader<'a> {
     }
 
     /// `mc:AlternateContent`: the first `mc:Choice` whose requirements we meet, else the
-    /// `mc:Fallback` — in practice the fallback ([`mce::satisfies`]). The branch's children go to
-    /// the same visitor, so the caller never sees the alternation.
+    /// `mc:Fallback` ([`mce::satisfies`], [`Reader::understand`]). The branch's children go to the
+    /// same visitor, so the caller never sees the alternation.
     fn alternate(&mut self, visit: Visitor<'a, '_>) -> Result<()> {
         let base = self.depth;
         let mut taken = false;
@@ -238,7 +248,10 @@ impl<'a> Reader<'a> {
                         && name.ns == Ns::Mce
                         && match mce::classify(&name.local) {
                             Alternative::Choice => {
-                                mce::satisfies(attrs.plain("Requires").unwrap_or(""))
+                                mce::satisfies(attrs.plain("Requires").unwrap_or(""), |prefix| {
+                                    let uri = uri_of(&self.inner, prefix);
+                                    self.understood.contains(&uri.as_str())
+                                })
                             }
                             Alternative::Fallback => true,
                             _ => false,
@@ -266,6 +279,7 @@ impl<'a> Reader<'a> {
             empty,
             seen,
             must_understand,
+            understood: _,
         } = self;
         buf.clear();
         let event = inner
@@ -496,6 +510,31 @@ mod tests {
             ["before", "fromfallback", "after"],
             "the fallback's children belong to the alternation's parent, and the choice is gone"
         );
+    }
+
+    /// A reader told it understands a namespace takes the choice requiring it, by the URI the
+    /// prefix is bound to, and still skips a choice requiring anything else as well.
+    #[test]
+    fn an_understood_choice_is_read_and_its_fallback_is_not() {
+        let xml = format!(
+            r#"<root xmlns="{MAIN}" xmlns:mc="{MCE}" xmlns:e="http://example.invalid/e">
+                 <mc:AlternateContent>
+                   <mc:Choice Requires="e x15"><both/></mc:Choice>
+                   <mc:Choice Requires="e"><fromchoice/></mc:Choice>
+                   <mc:Fallback><fromfallback/></mc:Fallback>
+                 </mc:AlternateContent>
+               </root>"#
+        );
+        let mut reader = Reader::new(xml.as_bytes()).understand(&["http://example.invalid/e"]);
+        reader.root().unwrap().expect("a root");
+        let mut names = Vec::new();
+        reader
+            .children(|_, name, _| {
+                names.push(name.local.clone());
+                Ok(Handled::No)
+            })
+            .unwrap();
+        assert_eq!(names, ["fromchoice"]);
     }
 
     #[test]
