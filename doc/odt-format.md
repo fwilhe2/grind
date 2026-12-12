@@ -1300,8 +1300,9 @@ oracle turned out to be unable to answer the font questions (fact 4).
    any string (rng:2164). A list level whose format is `001, 002, 003, ...` and which starts at 9
    numbers its items `009`, `010`; `0001, 0002, 0003, ...` gives `0009`, `00001, 00002, 00003,
    ...` gives `00009`. Past the width nothing is cut: from 999 the first format gives `999`,
-   `1000`. LibreOffice writes these three strings when it imports Word's custom formats
-   (`doc/docx-format.md` §4.8); `01, 02, 03, ...` it imports as `1`.
+   `1000`. `01, 02, 03, ...` pads to two the same way: `09`, `10`, and from 99, `99`, `100`.
+   LibreOffice writes the two-digit string for Word's `decimalZero` and the other three for
+   Word's custom formats (`doc/docx-format.md` §4.8).
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

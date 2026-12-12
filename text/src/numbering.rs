@@ -110,11 +110,11 @@ pub struct ListMark {
 }
 
 /// `n` in a `style:num-format`: arabic, lower or upper letters (`z` then `aa`), lower or upper
-/// roman, or zero-padded to three, four or five digits (`001, 002, 003, ...`, `doc/odt-format.md`
+/// roman, or zero-padded to two to five digits (`001, 002, 003, ...`, `doc/odt-format.md`
 /// §5c fact 81). Anything else is arabic; an empty format shows no number.
 #[must_use]
 pub fn number(n: u32, format: &str) -> String {
-    if let Some(width) = (3..=5).find(|&w| format == padded_format(w)) {
+    if let Some(width) = (2..=5).find(|&w| format == padded_format(w)) {
         return format!("{n:0width$}");
     }
     match format {
@@ -376,11 +376,9 @@ mod tests {
         );
         assert_eq!(number(9, "0001, 0002, 0003, ..."), "0009");
         assert_eq!(number(9, "00001, 00002, 00003, ..."), "00009");
-        assert_eq!(
-            number(9, "01, 02, 03, ..."),
-            "9",
-            "not a format LibreOffice pads"
-        );
+        assert_eq!(number(9, "01, 02, 03, ..."), "09");
+        assert_eq!(number(100, "01, 02, 03, ..."), "100");
+        assert_eq!(number(9, "1, 2, 3, ..."), "9", "nothing to pad");
         assert_eq!(number(3, ""), "");
         assert_eq!(number(3, "1st"), "3", "an unknown format is arabic");
     }

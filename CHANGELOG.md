@@ -33,8 +33,8 @@ lands, and the release workflow publishes the section as it stands.
   table style decide.
 - A Word table of contents shows its entries as plain text with dot leaders, not as blue
   underlined links.
-- A list numbered `001, 002, 003` (or with four or five digits) shows its numbers padded with
-  zeros.
+- A list numbered `01, 02, 03` or `001, 002, 003` (up to five digits) shows its numbers padded
+  with zeros.
 
 ## 0.6.2 — 2026-12-11
 
