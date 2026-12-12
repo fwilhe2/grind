@@ -916,9 +916,9 @@ impl Context<Builder> for Root {
     }
 }
 
-/// `office:settings` (`settings.xml`, or the flat form's): only `AddParaTableSpacing` and
-/// `ContinuousEndnotes` in `ooo:configuration-settings` are read (`doc/odt-format.md` §5c facts
-/// 46 and 69).
+/// `office:settings` (`settings.xml`, or the flat form's): only `AddParaTableSpacing`,
+/// `ContinuousEndnotes` and `TabOverMargin` in `ooo:configuration-settings` are read
+/// (`doc/odt-format.md` §5c facts 46, 69 and 32).
 struct Settings {
     /// Which of those this `config:config-item` is, and its text so far.
     item: Option<(&'static str, String)>,
@@ -936,6 +936,7 @@ impl Context<Builder> for Settings {
                 let name = match attrs.get(Ns::Config, "name")? {
                     "AddParaTableSpacing" => "AddParaTableSpacing",
                     "ContinuousEndnotes" => "ContinuousEndnotes",
+                    "TabOverMargin" => "TabOverMargin",
                     _ => return None,
                 };
                 Some(Box::new(Settings {
@@ -957,6 +958,7 @@ impl Context<Builder> for Settings {
             Some(("AddParaTableSpacing", item)) => {
                 b.doc.paragraph_spaces_add = item.trim() != "false";
             }
+            Some(("TabOverMargin", item)) => b.doc.tab_over_margin = item.trim() == "true",
             Some((_, item)) => b.doc.note_look.continuous = item.trim() == "true",
             None => {}
         }

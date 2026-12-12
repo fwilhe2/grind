@@ -39,6 +39,9 @@ lands, and the release workflow publishes the section as it stands.
   keeps its zeros when imported.
 - Text whose font is a list of alternatives, as text pasted from a web page often is
   (`'Droid Sans Mono', monospace`), prints in the first of them there is, not in a serif face.
+- Text after a tab whose stop lies past the right margin stays inside the margin, as
+  LibreOffice prints it: right-aligned at the margin and wrapped, or on the next line, rather
+  than running off the page.
 
 ## 0.6.2 — 2026-12-11
 

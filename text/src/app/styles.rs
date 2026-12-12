@@ -51,6 +51,11 @@ impl App {
         self.state.read().unwrap().doc.paragraph_spaces_add
     }
 
+    /// Whether tab stops past the right margin are kept ([`model::Document::tab_over_margin`]).
+    pub fn tab_over_margin(&self) -> bool {
+        self.state.read().unwrap().doc.tab_over_margin
+    }
+
     /// The name of the master the document's ordinary pages are set on, if it has any.
     pub fn rest_master(&self) -> Option<String> {
         self.state.read().unwrap().doc.rest_master.clone()

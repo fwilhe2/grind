@@ -258,6 +258,7 @@ impl ParagraphProps {
                 .and_then(points)
                 .filter(|p| *p > 0.0)
                 .unwrap_or(1.25 / 2.54 * 72.0),
+            reach: 0.0,
         }
     }
 }

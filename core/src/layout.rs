@@ -392,6 +392,9 @@ pub struct TabStop {
 pub struct Tabs {
     pub stops: Vec<TabStop>,
     pub interval: f32,
+    /// How far past the end of the line a stop is still where it says (`doc/odt-format.md` §5c
+    /// fact 32): none, unless the document lets tabs run into the margin.
+    pub reach: f32,
 }
 
 impl Tabs {
@@ -431,10 +434,6 @@ impl Tabs {
     }
 }
 
-/// How far past the end of a line a right tab stop is still kept, in points (`doc/odt-format.md`
-/// §5c fact 32).
-const RIGHT_STOP_REACH: f32 = 16.8;
-
 /// How much wider than its room a line may come out and still fit: LibreOffice measures in whole
 /// twips, so text exactly as wide as a cell rounded up to them fits where the exact sum is a
 /// hair short (`doc/odt-format.md` §5c fact 72) — a twentieth of a point, in the unit points
@@ -466,6 +465,7 @@ impl std::hash::Hash for Setting {
         single_word.hash(state);
         hyphenate.hash(state);
         tabs.interval.to_bits().hash(state);
+        tabs.reach.to_bits().hash(state);
         for stop in &tabs.stops {
             stop.position.to_bits().hash(state);
             stop.align.hash(state);
@@ -770,11 +770,10 @@ pub fn wrap_set(
     // The cumulative x of each character from `start` to `end`, on a line that begins `origin`
     // in from the paragraph's left edge, with every tab on it at its stop.
     //
-    // A tab whose stop is past the end of the line costs nothing there: the text after it
-    // breaks onto the next line rather than taking the text before the tab with it.
-    //
-    // A right stop past the end is kept up to `RIGHT_STOP_REACH` past it, and the text set against
-    // it hangs there: the answer is how far, which fitting the line leaves out.
+    // A stop is kept up to `tabs.reach` past the end of the line, and the text set against it
+    // hangs there: the answer is how far, which fitting the line leaves out. Further out, a
+    // right stop stands at the end of the line, and a tab to any other fills the rest of it, so
+    // the text after it goes to the next (`doc/odt-format.md` §5c fact 32).
     let place = |start: usize, end: usize, origin: f32, out: &mut Vec<f32>| -> f32 {
         let room = if width > 0.0 {
             width - origin
@@ -790,14 +789,13 @@ pub fn wrap_set(
                 '\t' => match tabs.next(origin + x) {
                     None => advance[i],
                     Some(stop)
-                        if stop.position - origin > room + 1e-3
+                        if stop.position - origin > room + tabs.reach + 1e-3
                             && stop.align != TabAlign::Right =>
                     {
-                        0.0
+                        (room - x).max(0.0)
                     }
                     Some(stop) => {
-                        let position = (stop.position - origin).min(room + RIGHT_STOP_REACH);
-                        hang = (position - room).max(0.0);
+                        let position = (stop.position - origin).min(room + tabs.reach);
                         // What lines up against the stop: the text after the tab, to the next
                         // tab or the line's end, trailing spaces aside — or to the decimal sign.
                         let mut run = 0.0_f32;
@@ -818,7 +816,9 @@ pub fn wrap_set(
                             TabAlign::Center => visible / 2.0,
                             TabAlign::Right | TabAlign::Decimal(_) => visible,
                         };
-                        (position - lead - x).max(0.0)
+                        let step = (position - lead - x).max(0.0);
+                        hang = (x + step + visible - room).clamp(0.0, tabs.reach);
+                        step
                     }
                 },
                 _ => advance[i],
@@ -1712,6 +1712,7 @@ mod tests {
         let tabs = Tabs {
             stops: vec![],
             interval: 4.0,
+            reach: 0.0,
         };
         let short = tabbed("A\tB", 0.0, 0.0, &tabs);
         assert_eq!(short.x_at(2), 4.0, "B at the first stop");
@@ -1726,26 +1727,69 @@ mod tests {
         let tabs = Tabs {
             stops: vec![stop(10.0, TabAlign::Left)],
             interval: 4.0,
+            reach: 0.0,
         };
         let layout = tabbed("a\tb\tc", 0.0, 0.0, &tabs);
         assert_eq!(layout.x_at(2), 10.0, "its own stop, not the interval's 4");
         assert_eq!(layout.x_at(4), 12.0, "then the interval past the last stop");
     }
 
-    /// `doc/odt-format.md` §5c fact 32: a right stop past the line's end is kept, up to 16.8 past
-    /// it, and what stands against it hangs there without breaking the line.
+    /// `doc/odt-format.md` §5c fact 32: past the end of the line, a right stop stands at the end,
+    /// and what is set against it fills the line up to there before the rest wraps.
     #[test]
-    fn a_right_stop_past_the_end_of_the_line_is_kept_a_little_way_out() {
+    fn a_right_stop_past_the_end_of_the_line_stands_at_its_end() {
         let at = |position| Tabs {
             stops: vec![stop(position, TabAlign::Right)],
             interval: 0.0,
+            reach: 0.0,
         };
-        let near = tabbed("Guidance\t2", 40.0, 0.0, &at(41.0));
+        let short = tabbed("Guidance\t2", 40.0, 0.0, &at(100.0));
+        assert_eq!(short.lines().len(), 1);
+        assert!(
+            (short.x_at(9) - 39.0).abs() < 1e-3,
+            "ending at 40: {}",
+            short.x_at(9)
+        );
+        // On a line of 10, `x`, its tab and three `ab`s fit only with the tab one wide: the
+        // words end flush at 10, and the last two wrap.
+        let long = tabbed("x\tab ab ab ab ab", 10.0, 0.0, &at(100.0));
+        let lines: Vec<_> = long.lines().iter().map(|l| (l.start, l.end)).collect();
+        assert_eq!(lines, [(0, 11), (11, 16)], "{lines:?}");
+        assert_eq!(long.x_at(2), 2.0);
+    }
+
+    /// A document that lets tabs run into the margin keeps a stop up to its reach past the end,
+    /// a right stop's text hanging out to it on the same line, and no further.
+    #[test]
+    fn a_stop_within_reach_of_the_line_is_kept_there() {
+        let at = |position, align| Tabs {
+            stops: vec![stop(position, align)],
+            interval: 0.0,
+            reach: 20.0,
+        };
+        let near = tabbed("Guidance\t2", 40.0, 0.0, &at(50.0, TabAlign::Right));
         assert_eq!(near.lines().len(), 1);
-        assert_eq!(near.x_at(9), 40.0, "ending at the stop");
-        let far = tabbed("Guidance\t2", 40.0, 0.0, &at(100.0));
-        assert_eq!(far.lines().len(), 1);
-        assert!((far.x_at(9) - 55.8).abs() < 1e-3, "{}", far.x_at(9));
+        assert_eq!(near.x_at(9), 49.0, "ending at the stop, in the margin");
+        let far = tabbed("Guidance\t2", 40.0, 0.0, &at(100.0, TabAlign::Right));
+        assert_eq!(far.x_at(9), 59.0, "held at the reach");
+        let left = tabbed("AAA\tshort", 40.0, 0.0, &at(45.0, TabAlign::Left));
+        assert_eq!(left.lines().len(), 1);
+        assert_eq!(left.x_at(4), 45.0, "a left stop's text starts at it");
+    }
+
+    /// Past the end of the line, a left stop's tab fills the line, and the text after it starts
+    /// the next one.
+    #[test]
+    fn a_left_stop_past_the_end_of_the_line_sends_its_text_to_the_next() {
+        let tabs = Tabs {
+            stops: vec![stop(60.0, TabAlign::Left)],
+            interval: 0.0,
+            reach: 0.0,
+        };
+        let layout = tabbed("AAA\tshort", 40.0, 0.0, &tabs);
+        let lines: Vec<_> = layout.lines().iter().map(|l| (l.start, l.end)).collect();
+        assert_eq!(lines, [(0, 4), (4, 9)]);
+        assert_eq!(layout.x_at(4), 0.0);
     }
 
     #[test]
@@ -1753,6 +1797,7 @@ mod tests {
         let at = |align| Tabs {
             stops: vec![stop(20.0, align)],
             interval: 0.0,
+            reach: 0.0,
         };
         let right = tabbed("x\tPage 3", 0.0, 0.0, &at(TabAlign::Right));
         assert_eq!(right.x_at(2), 14.0, "six characters ending at 20");
@@ -1770,6 +1815,7 @@ mod tests {
         let tabs = Tabs {
             stops: vec![],
             interval: 4.0,
+            reach: 0.0,
         };
         let layout = tabbed("a\tb c\td", 6.0, 2.0, &tabs);
         let lines: Vec<_> = layout.lines().iter().map(|l| (l.start, l.end)).collect();
@@ -1791,6 +1837,7 @@ mod tests {
         let with = |stops: Vec<TabStop>| Tabs {
             stops,
             interval: 0.0,
+            reach: 0.0,
         };
         let entry = tabbed("15N\tText\t33", 0.0, -10.0, &with(vec![right]));
         assert_eq!(entry.x_at(4), 0.0, "the text at the edge");

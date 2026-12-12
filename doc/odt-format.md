@@ -837,14 +837,18 @@ oracle turned out to be unable to answer the font questions (fact 4).
    `true`: all 1.5 cm). Paragraphs of different named styles keep their space, even with equal
    properties or one the other's parent. The first of a run keeps its space above, the last its
    space below.
-32. **A right tab stop past the paragraph's right edge** — `MEASURED` (2026-10-30, 26.8, a 17 cm
-   text area, `Guidance<tab>2` under a dotted right stop). A stop a hair past the edge — Word's
-   `6.6937in` for a 17 cm area, 17.002 cm — is kept: the `2` ended at the stop, in the margin,
-   on the same line. A stop further out is held **16.8 pt past the edge**: 18 cm and 25 cm both
-   ended the `2` at 555.4 pt, 16.8 pt past a 538.6 pt edge, at 12 pt and at 24 pt alike, and with
-   a 3 cm `fo:margin-right` 16.8 pt past that paragraph's own edge. Why 16.8 pt is not known. A
-   **left** stop past the edge is another matter, not built: its leader ran on to the stop, past
-   the paper's edge at 25 cm, and the text after it went to the next line.
+32. **A tab stop past the paragraph's right edge** — `MEASURED` (2026-12-12, 26.8.3.1, A4 with
+   2 cm margins, 12 pt, and a 100 mm area at 10 pt; settings from LibreOffice's own written copy
+   of each file, since a hand-written `office:settings` was not read back). Without the setting
+   `TabOverMargin`, or with it `false`: a **right** stop past the edge stands at the edge —
+   `Guidance<tab>2` under stops at 175, 180, 190 and 250 mm in a 170 mm area all ended the `2` at
+   538.7 pt, the edge, leader or none; with more text after the tab than the line holds, the line
+   fills up to the edge, right-aligned, and the rest wraps. A **left** stop past the edge sends
+   the text after the tab to the next line. With `TabOverMargin` `true`, which LibreOffice writes
+   for a Word document: a stop is kept where it is out to the paper's edge (stops 6.89 and
+   7.09 in ended the `2` at 552.9 and 567.3 pt, 9.84 in at 596.5 pt, the paper's 595.3), a left
+   stop's text starting there on the same line. An earlier reading of a fixed 16.8 pt reach
+   (2026-10-30, 26.8.1.1) does not reproduce under either setting.
 33. **A cell's text down its row** — `MEASURED` (2026-10-30, 26.8, a 3 cm row of three cells
    with 0.2 cm padding). `style:vertical-align="top"` sets the text from the top padding, `middle`
    halfway down the room the text leaves, and `bottom` with its last line on the bottom padding

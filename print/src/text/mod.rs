@@ -676,12 +676,26 @@ impl<'a> Maps<'a> {
                 (first != 0.0).then_some((view.index, first as f32))
             })
             .collect();
-        // Every paragraph's tab stops — its own and the default interval — in points.
+        // Every paragraph's tab stops — its own and the default interval — in points, and with
+        // `TabOverMargin` how far past its right edge they reach: to the paper's (fact 32).
+        // ponytail: the document's page margin, not each master's; per-page geometry upgrades it.
+        let margin = app
+            .tab_over_margin()
+            .then(|| pt(app.page().unwrap_or_default().right) as f32);
         let tabs: HashMap<usize, grind_core::layout::Tabs> = viewport
             .iter()
             .filter(|view| view.text.contains('\t'))
             .filter_map(|view| {
-                let tabs = app.paragraph_shared(view.index)?.props.tabs();
+                let props = &app.paragraph_shared(view.index)?.props;
+                let mut tabs = props.tabs();
+                if let Some(margin) = margin {
+                    let own = props
+                        .margin_right
+                        .as_deref()
+                        .and_then(length_mm)
+                        .map_or(0.0, pt);
+                    tabs.reach = margin + own as f32;
+                }
                 (!tabs.is_empty()).then_some((view.index, tabs))
             })
             .collect();
@@ -5078,6 +5092,50 @@ mod tests {
         assert!(
             (both - larger - 0.5 * cm).abs() < 0.01,
             "{both} and {larger}"
+        );
+    }
+
+    /// `doc/odt-format.md` §5c fact 32: a stop 1 cm past the right margin stands at the margin
+    /// unless `TabOverMargin` keeps it, and a left one past it sends its text to the next line.
+    #[test]
+    fn a_stop_past_the_margin_is_kept_only_with_tab_over_margin() {
+        let set = |setting: &str, kind: &str, text: &str| {
+            let bytes = format!(
+                r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+                <office:settings><config:config-item-set config:name="ooo:configuration-settings"><config:config-item config:name="TabOverMargin" config:type="boolean">{setting}</config:config-item></config:config-item-set></office:settings>
+                <office:automatic-styles>
+                  <style:page-layout style:name="pm"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"/></style:page-layout>
+                  <style:style style:name="P" style:family="paragraph"><style:paragraph-properties><style:tab-stops><style:tab-stop style:position="18cm" style:type="{kind}"/></style:tab-stops></style:paragraph-properties></style:style>
+                </office:automatic-styles>
+                <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm"/></office:master-styles>
+                <office:body><office:text><text:p text:style-name="P">{text}</text:p></office:text></office:body></office:document>"#
+            );
+            let app = App::new();
+            app.open_bytes("t.fodt", bytes.as_bytes()).unwrap();
+            texts(&typeset(&app, &setter(), &Options::default()).pages[0])
+        };
+        let cm = (72.0 / 2.54) as f32;
+        let at = |texts: &[(f32, f32, String)], word: &str| {
+            texts
+                .iter()
+                .find(|(_, _, text)| text.contains(word))
+                .map(|(x, y, _)| (*x, *y))
+                .unwrap()
+        };
+        let (kept, edge) = (
+            set("true", "right", "Guidance<text:tab/>2"),
+            set("false", "right", "Guidance<text:tab/>2"),
+        );
+        let (kept, edge) = (at(&kept, "2").0, at(&edge, "2").0);
+        assert!((kept - edge - cm).abs() < 0.05, "{kept} and {edge}");
+
+        let kept = set("true", "left", "AAA<text:tab/>short");
+        assert!((at(&kept, "short").0 - 20.0 * cm).abs() < 0.05, "{kept:?}");
+        let wrapped = set("false", "left", "AAA<text:tab/>short");
+        let (aaa, short) = (at(&wrapped, "AAA"), at(&wrapped, "short"));
+        assert!(
+            (short.0 - aaa.0).abs() < 0.05 && short.1 > aaa.1,
+            "{wrapped:?}"
         );
     }
 
