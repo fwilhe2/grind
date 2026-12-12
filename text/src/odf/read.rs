@@ -1258,7 +1258,7 @@ impl MarginalInline {
 
 impl Context<Builder> for MarginalInline {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
-        use crate::marginal::Part;
+        use crate::marginal::{ChapterDisplay, Part};
         if name.is(Ns::Text, "span") {
             let (name, props) =
                 b.span_look(attrs.get(Ns::Text, "style-name"), self.look.props.clone());
@@ -1286,13 +1286,13 @@ impl Context<Builder> for MarginalInline {
                 return MarginalFrame::open(attrs, b).map(|f| Box::new(f) as Ctx);
             }
             (Ns::Text, "chapter")
-                if attrs.get(Ns::Text, "display") == Some("name")
-                    && let Some(level) = attrs
-                        .get(Ns::Text, "outline-level")
-                        .and_then(|l| l.trim().parse::<u32>().ok())
-                        .filter(|l| (1..=10).contains(l)) =>
+                if let Some(level) = attrs
+                    .get(Ns::Text, "outline-level")
+                    .map_or(Some(1), |l| l.trim().parse::<u32>().ok())
+                    .filter(|l| (1..=10).contains(l)) =>
             {
-                paragraph.push(Part::Chapter(level), &self.look);
+                let display = ChapterDisplay::parse(attrs.get(Ns::Text, "display"));
+                paragraph.push(Part::Chapter(level, display), &self.look);
                 return None;
             }
             // A fold mark, a rule: its ends are `svg:` lengths from the box its style names, the

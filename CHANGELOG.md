@@ -43,6 +43,8 @@ lands, and the release workflow publishes the section as it stands.
   LibreOffice prints it: right-aligned at the margin and wrapped, or on the next line, rather
   than running off the page.
 - A Word document's tab stops past the right margin stay where Word puts them, in the margin.
+- A running head showing the chapter shows its number too (`2.2 Processing Unit`) and, in a
+  header, the chapter in force at the top of the page rather than the one the file last saved.
 
 ## 0.6.2 — 2026-12-11
 

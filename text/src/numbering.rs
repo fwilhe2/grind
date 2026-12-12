@@ -326,6 +326,25 @@ fn compose(style: &ListStyle, chain: &[Option<u32>], level: usize) -> String {
     }
 }
 
+/// A template's text before its first `%N%` and after its last.
+pub(crate) fn template_affixes(template: &str) -> (String, String) {
+    let placeholder = |at: usize| {
+        let rest = template.get(at + 1..)?;
+        let digits = rest.find(|c: char| !c.is_ascii_digit())?;
+        (digits > 0 && rest[digits..].starts_with('%')).then_some(at + 1 + digits + 1)
+    };
+    let marks: Vec<(usize, usize)> = template
+        .match_indices('%')
+        .filter_map(|(at, _)| Some((at, placeholder(at)?)))
+        .collect();
+    match (marks.first(), marks.last()) {
+        (Some(&(first, _)), Some(&(_, end))) => {
+            (template[..first].to_owned(), template[end..].to_owned())
+        }
+        _ => (template.to_owned(), String::new()),
+    }
+}
+
 /// `loext:num-list-format`'s template with every `%N%` replaced by `level(N)`; anything else, a
 /// stray `%` included, kept.
 fn fill(template: &str, level: impl Fn(usize) -> String) -> String {
@@ -380,6 +399,12 @@ mod tests {
         assert_eq!(number(100, "01, 02, 03, ..."), "100");
         assert_eq!(number(9, "1, 2, 3, ..."), "9", "nothing to pad");
         assert_eq!(number(3, ""), "");
+        assert_eq!(
+            template_affixes("Chapter %1%.%2%:"),
+            ("Chapter ".into(), ":".into())
+        );
+        assert_eq!(template_affixes("%1%."), (String::new(), ".".into()));
+        assert_eq!(template_affixes("100%"), ("100%".into(), String::new()));
         assert_eq!(number(3, "1st"), "3", "an unknown format is arabic");
     }
 

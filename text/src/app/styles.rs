@@ -51,6 +51,25 @@ impl App {
         self.state.read().unwrap().doc.paragraph_spaces_add
     }
 
+    /// The text before and after the numbers of an outline level's label: its `style:num-prefix`
+    /// and `style:num-suffix`, or its template's text around the first and last `%N%`.
+    pub fn outline_affixes(&self, level: u32) -> (String, String) {
+        let state = self.state.read().unwrap();
+        let Some(crate::numbering::Level::Number {
+            prefix,
+            suffix,
+            template,
+            ..
+        }) = (state.doc.outline_style.as_ref()).and_then(|style| style.levels.get(&level))
+        else {
+            return (String::new(), String::new());
+        };
+        match template {
+            Some(template) => crate::numbering::template_affixes(template),
+            None => (prefix.clone(), suffix.clone()),
+        }
+    }
+
     /// Whether tab stops past the right margin are kept ([`model::Document::tab_over_margin`]).
     pub fn tab_over_margin(&self) -> bool {
         self.state.read().unwrap().doc.tab_over_margin

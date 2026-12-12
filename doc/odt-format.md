@@ -1314,6 +1314,18 @@ oracle turned out to be unable to answer the font questions (fact 4).
    Sans; `'Liberation Mono', 'Liberation Sans'` in Liberation Mono: the first family there is,
    a generic name meaning its kind of face. LibreOffice 7.3 writes such a list for text pasted
    from a web page (`'Droid Sans Mono', monospace, monospace`).
+83. **A chapter field in a header, and how it shows a number** — `MEASURED` (2026-12-12,
+   26.8.3.1, a 10 cm page with level-1 and level-2 headings, an outline numbering `1.` at level
+   1 and `(1.2)` at level 2 — `style:num-prefix="("`, `style:num-suffix=")"`,
+   `text:display-levels="2"` —, the same fields in header and footer). A **header** shows the
+   heading in force at the top of the page: the last of the level or above before the page, or
+   the page's first block when that is one — a page opening with a level-1 heading and then a
+   level-2 one showed the level-1 heading in a level-2 field. A **footer** shows fact 43's last
+   heading on the page. `text:display`: `name` is the text alone; `number` the outline label,
+   prefix and suffix included, `(1.2)`; `number-and-name` the label, a space and the text,
+   `(1.2) Alpha two`; `plain-number` the label without prefix and suffix, `1.2`;
+   `plain-number-and-name` `1.2 Beta`. No `text:display` is `number-and-name`, no
+   `text:outline-level` level 1.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

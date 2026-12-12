@@ -451,7 +451,7 @@ pub(super) struct Folio<'a> {
     pub(super) number: usize,
     pub(super) count: usize,
     pub(super) format: &'a str,
-    pub(super) chapters: &'a [String],
+    pub(super) chapters: &'a [grind_text::marginal::Chapter],
 }
 
 impl Folio<'_> {

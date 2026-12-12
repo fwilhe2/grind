@@ -23,9 +23,78 @@ pub enum Part {
     PageNumber(Option<String>),
     /// `text:page-count`: how many pages the document prints on.
     PageCount,
-    /// `text:chapter` showing a name (rng:8596): the last heading of this outline level or
-    /// above begun by the page (`doc/odt-format.md` §5c fact 43).
-    Chapter(u32),
+    /// `text:chapter` (rng:8596): the heading of this outline level or above the page shows,
+    /// as `display` says (`doc/odt-format.md` §5c facts 43 and 83).
+    Chapter(u32, ChapterDisplay),
+}
+
+/// What of its heading a chapter field shows (`text:display`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChapterDisplay {
+    Name,
+    Number,
+    NumberAndName,
+    PlainNumber,
+    PlainNumberAndName,
+}
+
+impl ChapterDisplay {
+    /// `text:display`'s value; anything else, or none, is `number-and-name`.
+    #[must_use]
+    pub fn parse(value: Option<&str>) -> Self {
+        match value {
+            Some("name") => Self::Name,
+            Some("number") => Self::Number,
+            Some("plain-number") => Self::PlainNumber,
+            Some("plain-number-and-name") => Self::PlainNumberAndName,
+            _ => Self::NumberAndName,
+        }
+    }
+
+    /// The field's text for `chapter`; a number with no name or a name with no number alone.
+    #[must_use]
+    pub fn show(self, chapter: &Chapter) -> String {
+        let (number, with_name) = match self {
+            Self::Name => return chapter.name.clone(),
+            Self::Number => return chapter.number.clone(),
+            Self::PlainNumber => return chapter.plain.clone(),
+            Self::NumberAndName => (&chapter.number, true),
+            Self::PlainNumberAndName => (&chapter.plain, true),
+        };
+        match (number.is_empty(), with_name) {
+            (true, _) => chapter.name.clone(),
+            (false, _) if chapter.name.is_empty() => number.clone(),
+            _ => format!("{number} {}", chapter.name),
+        }
+    }
+}
+
+/// A heading as chapter fields show it: its text, its outline label, and that label without the
+/// level's prefix and suffix.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Chapter {
+    pub name: String,
+    pub number: String,
+    pub plain: String,
+}
+
+impl Chapter {
+    /// A heading's chapter from its text, its label and its level's prefix and suffix
+    /// ([`crate::App::outline_affixes`]); a line break in the text shows as a space.
+    #[must_use]
+    pub fn new(text: &str, label: Option<&str>, (prefix, suffix): (&str, &str)) -> Self {
+        let number = label.unwrap_or_default().to_owned();
+        let plain = number
+            .strip_prefix(prefix)
+            .and_then(|rest| rest.strip_suffix(suffix))
+            .unwrap_or(&number)
+            .to_owned();
+        Self {
+            name: text.replace('\n', " "),
+            number,
+            plain,
+        }
+    }
 }
 
 /// How a piece looks, as a body run does: its named character styles, space-separated, under its
@@ -126,7 +195,7 @@ impl Paragraph {
         &'a self,
         page: usize,
         pages: usize,
-        chapters: &'a [String],
+        chapters: &'a [Chapter],
         format: &'a str,
     ) -> impl Iterator<Item = (String, Option<&'a Look>)> {
         let looks = self.looks.iter().map(Some).chain(std::iter::repeat(None));
@@ -138,10 +207,9 @@ impl Paragraph {
                     own.as_deref().unwrap_or(format),
                 ),
                 Part::PageCount => pages.to_string(),
-                Part::Chapter(level) => chapters
+                Part::Chapter(level, display) => chapters
                     .get((*level as usize).saturating_sub(1))
-                    .cloned()
-                    .unwrap_or_default(),
+                    .map_or_default(|chapter| display.show(chapter)),
             };
             (text, look)
         })

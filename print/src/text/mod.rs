@@ -16,6 +16,7 @@ use grind_core::layout::{Fragment, wrap};
 use grind_core::page::{PageGeometry, pt};
 use grind_core::style::{TextStyle, length_mm};
 use grind_text::flow::{self, CellBox};
+use grind_text::marginal::Chapter;
 use grind_text::page::{Paginated, Piece, Rules, paginate_slots};
 use grind_text::{App, BlockKind, BlockView, Caret, paint, picture_of};
 
@@ -101,7 +102,7 @@ pub fn typeset_after(
         &picture,
     );
     let numbering = numbering(&pages);
-    let chapters = chapters(Vec::new(), &pages, &viewport);
+    let chapters = chapters(app, Vec::new(), &pages, &viewport);
 
     let kept: HashMap<u64, &Arc<Page>> = previous
         .map_or_default(|previous| previous.keys.iter().copied().zip(&previous.pages).collect());
@@ -112,7 +113,7 @@ pub fn typeset_after(
         .iter()
         .enumerate()
         .map(|(number, page)| {
-            let heads = (numbering[number], chapters[number].as_slice());
+            let heads = (numbering[number], &chapters[number]);
             relative.push(maps.key(column, paper.seed, page, heads));
             let key = page_key(page, relative[number]);
             keys.push(key);
@@ -190,7 +191,7 @@ pub(crate) struct Cut {
     starts: Arc<grind_text::page::Starts>,
     pages: Arc<[grind_text::page::Page]>,
     numbering: Arc<[(usize, usize)]>,
-    chapters: Arc<[Vec<String>]>,
+    chapters: Arc<[Heads]>,
     /// Each block's [`Maps::shape`] as it was cut.
     shapes: Arc<[Option<Shape>]>,
     /// Each page's [`Maps::key`], before [`page_key`] says where the page is.
@@ -282,7 +283,7 @@ fn touch_up(
     let mut relative = cut.relative.to_vec();
     for number in touched {
         let page = &cut.pages[number];
-        let heads = (cut.numbering[number], cut.chapters[number].as_slice());
+        let heads = (cut.numbering[number], &cut.chapters[number]);
         relative[number] = maps.key(column, cut.seed, page, heads);
         let key = page_key(page, relative[number]);
         if key != set.keys[number] {
@@ -441,14 +442,14 @@ fn recut(
         if numbering(&cut_pages) != *cut.numbering {
             return None;
         }
-        let before = from.checked_sub(1).map(|n| cut.chapters[n].clone());
-        let heads = chapters(before.unwrap_or_default(), fresh, &read);
+        let before = from.checked_sub(1).map(|n| cut.chapters[n].end.clone());
+        let heads = chapters(app, before.unwrap_or_default(), fresh, &read);
         let mut set = previous.clone();
         let mut relative = cut.relative.to_vec();
         let mut outline = Vec::new();
         for (at, page) in fresh.iter().enumerate() {
             let number = from + at;
-            let heads = (cut.numbering[number], heads[at].as_slice());
+            let heads = (cut.numbering[number], &heads[at]);
             relative[number] = maps.key(column, cut.seed, page, heads);
             let key = page_key(page, relative[number]);
             outline.extend(maps.headings(
@@ -967,7 +968,7 @@ impl<'a> Maps<'a> {
         column: &Column<'_>,
         seed: u64,
         page: &grind_text::page::Page,
-        heads: ((usize, usize), &[String]),
+        heads: ((usize, usize), &Heads),
     ) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut hasher = key_hasher();
@@ -1030,7 +1031,7 @@ impl<'a> Maps<'a> {
         column: &Column<'_>,
         sheet: &Sheet<'_>,
         page: &grind_text::page::Page,
-        ((shown, count), chapter): ((usize, usize), &[String]),
+        ((shown, count), chapter): ((usize, usize), &Heads),
     ) -> Page {
         let (app, setter, viewport) = (self.app, self.setter, self.viewport);
         let (geometry, top, header, footer) =
@@ -1039,7 +1040,11 @@ impl<'a> Maps<'a> {
             number: shown,
             count,
             format: &sheet.format,
-            chapters: chapter,
+            chapters: &chapter.end,
+        };
+        let header_folio = marginal::Folio {
+            chapters: &chapter.top,
+            ..folio
         };
         let (left, margin_top) = (pt(geometry.left), pt(geometry.top));
         let mut ops = Vec::new();
@@ -1212,7 +1217,7 @@ impl<'a> Maps<'a> {
             }
         }
         if let Some(header) = header {
-            header.draw(&mut ops, (left, margin_top), folio, &boxes);
+            header.draw(&mut ops, (left, margin_top), header_folio, &boxes);
         }
         if let Some(footer) = footer {
             footer.draw(&mut ops, (left, bottom - footer.height), folio, &boxes);
@@ -1595,34 +1600,51 @@ fn page_kinds(app: &App, viewport: &grind_text::Viewport) -> (Vec<Kind>, grind_t
     (kinds, starts)
 }
 
-/// The heading each outline level shows on each page — the last of that level or above begun
-/// on it or before it (`doc/odt-format.md` §5c fact 43) — its line breaks as spaces — going on
-/// from `current`, what the page before showed.
+/// What a page's running heads show at each outline level from 1: in a header the heading in
+/// force at the top of the page, in a footer the last begun on it or before
+/// (`doc/odt-format.md` §5c facts 43 and 83).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) struct Heads {
+    top: Vec<Chapter>,
+    end: Vec<Chapter>,
+}
+
+/// Each page's [`Heads`], going on from `current`, what the page before showed at its end.
 fn chapters(
-    mut current: Vec<String>,
+    app: &App,
+    mut current: Vec<Chapter>,
     pages: &[grind_text::page::Page],
     viewport: &grind_text::Viewport,
-) -> Vec<Vec<String>> {
-    current.resize(10, String::new());
+) -> Vec<Heads> {
+    current.resize(10, Chapter::default());
     pages
         .iter()
         .map(|page| {
-            for piece in page
-                .pieces
-                .iter()
-                .filter(|p| p.lines.start == 0 && !p.repeat)
-            {
+            let mut top = None;
+            for (at, piece) in page.pieces.iter().enumerate() {
+                if at == 1 {
+                    top = Some(current.clone());
+                }
+                if piece.lines.start != 0 || piece.repeat {
+                    continue;
+                }
                 if let Some(view) = viewport.get(piece.index)
                     && let BlockKind::Heading { level } = view.kind
                     && view.cell.is_none()
                 {
-                    let name = view.text.replace('\n', " ");
-                    for shown in current.iter_mut().skip((level as usize).max(1) - 1) {
-                        shown.clone_from(&name);
+                    let level = level.max(1);
+                    let (prefix, suffix) = app.outline_affixes(level);
+                    let label = view.label.as_deref().filter(|label| !label.is_empty());
+                    let chapter = Chapter::new(&view.text, label, (&prefix, &suffix));
+                    for shown in current.iter_mut().skip(level as usize - 1) {
+                        shown.clone_from(&chapter);
                     }
                 }
             }
-            current.clone()
+            Heads {
+                top: top.unwrap_or_else(|| current.clone()),
+                end: current.clone(),
+            }
         })
         .collect()
 }
@@ -5667,6 +5689,92 @@ let _ = write!(joined, r#"<table:table-row><table:table-cell table:style-name="B
         };
         assert_eq!(footer(0), "Alpha Beta | 1");
         assert_eq!(footer(1), "Delta | 2");
+    }
+
+    /// `doc/odt-format.md` §5c fact 83: a header's chapter field shows the heading in force at
+    /// the top of its page, a footer's the last begun on it, in each of `text:display`'s forms;
+    /// every expectation is what LibreOffice printed for this document.
+    #[test]
+    fn a_headers_chapter_is_the_one_at_the_top_of_its_page() {
+        let field = |display: &str, level: u32| {
+            format!(
+                r#"<text:chapter text:display="{display}" text:outline-level="{level}">cached</text:chapter>"#
+            )
+        };
+        let header = format!(
+            "H1[{}] H2[{}] N[{}] PN[{}] PNN[{}] D[{}]",
+            field("name", 1),
+            field("number-and-name", 2),
+            field("number", 2),
+            field("plain-number", 2),
+            field("plain-number-and-name", 2),
+            r#"<text:chapter text:outline-level="2">cached</text:chapter>"#,
+        );
+        let footer = format!(
+            "F1[{}] F2[{}]",
+            field("name", 1),
+            field("number-and-name", 2)
+        );
+        let bytes = format!(
+            r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+            <office:styles>
+              <style:style style:name="Heading_20_1" style:family="paragraph" style:default-outline-level="1"/>
+              <style:style style:name="Heading_20_2" style:family="paragraph" style:default-outline-level="2"/>
+              <text:outline-style style:name="Outline">
+                <text:outline-level-style text:level="1" style:num-format="1" style:num-suffix="."/>
+                <text:outline-level-style text:level="2" style:num-format="1" text:display-levels="2" style:num-prefix="(" style:num-suffix=")"/>
+              </text:outline-style>
+            </office:styles>
+            <office:automatic-styles>
+              <style:page-layout style:name="pm"><style:page-layout-properties fo:page-width="30cm" fo:page-height="10cm" fo:margin-top="1cm" fo:margin-bottom="1cm" fo:margin-left="2cm" fo:margin-right="2cm"/></style:page-layout>
+              <style:style style:name="Br" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style>
+            </office:automatic-styles>
+            <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm">
+              <style:header><text:p>{header}</text:p></style:header><style:footer><text:p>{footer}</text:p></style:footer>
+            </style:master-page></office:master-styles>
+            <office:body><office:text>
+              <text:h text:style-name="Heading_20_1" text:outline-level="1">Alpha</text:h>
+              <text:h text:style-name="Heading_20_2" text:outline-level="2">Alpha one</text:h><text:p>filler</text:p>
+              <text:h text:style-name="Heading_20_2" text:outline-level="2">Alpha two</text:h><text:p>filler</text:p>
+              <text:p text:style-name="Br">second page</text:p>
+              <text:h text:style-name="Heading_20_1" text:outline-level="1">Beta</text:h>
+              <text:h text:style-name="Heading_20_2" text:outline-level="2">Beta one</text:h>
+              <text:p text:style-name="Br">third page</text:p>
+            </office:text></office:body></office:document>"#
+        );
+        let app = App::new();
+        app.open_bytes("chapter.fodt", bytes.as_bytes()).unwrap();
+        let doc = typeset(&app, &setter(), &Options::default());
+        let line = |page: usize, top: bool| {
+            let texts = texts(&doc.pages[page]);
+            let y = texts
+                .iter()
+                .map(|t| t.1)
+                .fold(if top { f32::MAX } else { 0.0 }, |a, b| {
+                    if top { a.min(b) } else { a.max(b) }
+                });
+            let mut on: Vec<_> = texts.iter().filter(|t| (t.1 - y).abs() < 0.01).collect();
+            on.sort_by(|a, b| a.0.total_cmp(&b.0));
+            on.iter()
+                .map(|t| t.2.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let squeeze = |s: String| s.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert_eq!(
+            squeeze(line(0, true)),
+            "H1[Alpha] H2[1. Alpha] N[1.] PN[1] PNN[1 Alpha] D[1. Alpha]"
+        );
+        assert_eq!(squeeze(line(0, false)), "F1[Alpha] F2[(1.2) Alpha two]");
+        assert_eq!(
+            squeeze(line(1, true)),
+            "H1[Alpha] H2[(1.2) Alpha two] N[(1.2)] PN[1.2] PNN[1.2 Alpha two] D[(1.2) Alpha two]"
+        );
+        assert_eq!(squeeze(line(1, false)), "F1[Beta] F2[(2.1) Beta one]");
+        assert_eq!(
+            squeeze(line(2, true)),
+            "H1[Beta] H2[(2.1) Beta one] N[(2.1)] PN[2.1] PNN[2.1 Beta one] D[(2.1) Beta one]"
+        );
     }
 
     /// `doc/odt-format.md` §5c fact 42: a named style that names the list style itself places
