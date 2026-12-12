@@ -608,6 +608,7 @@ impl Shell {
         }
         let welcome = self.mode.get() == Mode::Welcome;
         entries.extend(self.server_entries(query, welcome));
+        entries.extend(starter_entries(query, welcome));
         entries.extend(recent::entries(query, &recent::names(), welcome));
         // The personal dictionary's words, once the query reaches for them (`spelling::forget`).
         entries.extend(
@@ -675,6 +676,11 @@ impl Shell {
                 recent::forget();
                 let _ = self.fill_recent();
                 self.set_message("Forgot the recent documents".to_owned());
+            }
+            id if id.starts_with("doc.starter:") => {
+                if let Ok(at) = id["doc.starter:".len()..].parse() {
+                    self.start_from(at);
+                }
             }
             id if id.starts_with("doc.recent:") => {
                 match id["doc.recent:".len()..]
@@ -1877,6 +1883,67 @@ impl Shell {
         }
     }
 
+    /// Whether a new document may replace `mode`'s pane. **Asked first**, since this is the one
+    /// verb that throws a document away. It asks of the pane being *replaced*: with a text document
+    /// open, a new spreadsheet replaces the spreadsheet, which may be empty while what is on
+    /// screen is not.
+    fn may_replace(&self, mode: Mode) -> bool {
+        let (replacing, kind) = match mode {
+            Mode::Sheet => (self.sheet.app.can_undo(), DocumentKind::Spreadsheet),
+            Mode::Text => (self.text.app.can_undo(), DocumentKind::Text),
+            Mode::Welcome => return true,
+        };
+        !replacing
+            || confirm(&format!(
+                "Start a new {}? Unsaved changes to the one you have will be lost.",
+                kind.label()
+            ))
+    }
+
+    /// A new document from one of `grind_open::STARTERS`, named after it until it is saved.
+    fn start_from(&self, at: usize) {
+        let Some(starter) = grind_open::STARTERS.get(at) else {
+            return;
+        };
+        let mode = match starter.kind {
+            DocumentKind::Spreadsheet => Mode::Sheet,
+            _ => Mode::Text,
+        };
+        if !self.may_replace(mode) {
+            return;
+        }
+        match starter.document() {
+            Ok(bytes) => self.adopt(mode, starter.name, &bytes, starter.name),
+            Err(error) => self.set_message(error),
+        }
+    }
+
+    /// One card for each of `grind_open::STARTERS` on the welcome pane, each running
+    /// `doc.starter:<n>`.
+    fn fill_starters(&self) -> Result<(), JsValue> {
+        let list: HtmlElement = element(&self.dom.document, "welcome-starters-list")?;
+        for (n, starter) in grind_open::STARTERS.iter().enumerate() {
+            let button: HtmlButtonElement =
+                self.dom.document.create_element("button")?.dyn_into()?;
+            button.set_type("button");
+            button.set_class_name("welcome-card");
+            button
+                .dataset()
+                .set("command", &format!("doc.starter:{n}"))?;
+            for (class, text) in [
+                ("welcome-card-title", starter.title),
+                ("welcome-card-detail", starter.detail),
+            ] {
+                let span = self.dom.document.create_element("span")?;
+                span.set_class_name(class);
+                span.set_text_content(Some(text));
+                button.append_child(&span)?;
+            }
+            list.append_child(&button)?;
+        }
+        Ok(())
+    }
+
     /// Start a new, empty document of one kind — the welcome cards and their palette rows.
     /// **Written and read back**: a pane owns one `App` for the page's life (its observer
     /// registered once, every closure holding an `Rc`), so a new document has to go into that app,
@@ -1885,20 +1952,7 @@ impl Shell {
     /// case none has, since native shells open a window per document.
     fn new_document(&self, mode: Mode) {
         let Some(kind) = mode.kind() else { return };
-        // **Asked first**, since this is the one verb that throws a document away. It asks of the
-        // pane being *replaced*: with a text document open, a new spreadsheet replaces the
-        // spreadsheet, which may be empty while what is on screen is not.
-        let replacing = match mode {
-            Mode::Sheet => self.sheet.app.can_undo(),
-            Mode::Text => self.text.app.can_undo(),
-            Mode::Welcome => false,
-        };
-        if replacing
-            && !confirm(&format!(
-                "Start a new {}? Unsaved changes to the one you have will be lost.",
-                kind.label()
-            ))
-        {
+        if !self.may_replace(mode) {
             return;
         }
         let (name, bytes) = match kind {
@@ -2402,6 +2456,22 @@ fn confirm(question: &str) -> bool {
     }
 }
 
+/// The palette's rows for `grind_open::STARTERS`: on the welcome pane all of them, elsewhere
+/// those the query finds.
+fn starter_entries(query: &str, welcome: bool) -> Vec<Entry> {
+    let query = query.trim().to_lowercase();
+    if query.is_empty() && !welcome {
+        return Vec::new();
+    }
+    grind_open::STARTERS
+        .iter()
+        .enumerate()
+        .map(|(n, starter)| (n, format!("New from {}", starter.title)))
+        .filter(|(_, title)| title.to_lowercase().contains(&query))
+        .map(|(n, title)| Entry::target(format!("doc.starter:{n}"), title, "Start"))
+        .collect()
+}
+
 /// `navigator.clipboard`, if this browser has one.
 ///
 /// Looked up by property rather than through `Navigator::clipboard`, which assumes it is
@@ -2592,6 +2662,21 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
             let _ = shell.show(shell.mode.get());
         })?;
     }
+
+    shell.fill_starters()?;
+    let starters: HtmlElement = element(&shell.dom.document, "welcome-starters-list")?;
+    let on_starters = shell.clone();
+    listen(&starters, "click", move |event: Event| {
+        let command = event
+            .target()
+            .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+            .and_then(|t| t.closest("button").ok().flatten())
+            .and_then(|t| t.dyn_into::<HtmlElement>().ok())
+            .and_then(|button| button.dataset().get("command"));
+        if let Some(command) = command {
+            on_starters.run(&command);
+        }
+    })?;
 
     // The recent documents are made on every visit to the welcome pane, so their list listens
     // for them.

@@ -337,13 +337,16 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("the formula bar is not there yet", byId("formula-bar").hidden, true);
   check("nor is Save, with nothing to save", byId("save").hidden, true);
   check("it offers three ways to get a document",
-        document.querySelectorAll("#welcome .welcome-card").length, 3);
+        document.querySelectorAll(".welcome-inner > .welcome-cards > .welcome-card").length, 3);
+  check("and the starters to begin from",
+        [...document.querySelectorAll("#welcome-starters-list .welcome-card-title")].map((t) => t.textContent),
+        ["Monthly costs", "Notes"]);
   // No server answered the probe (`ui_web/src/server.rs`), so the page says nothing about one.
   check("and nothing about a server that is not there", byId("welcome-server").hidden, true);
 
   // The palette over it offers those three and nothing that needs a document.
   palette("k", { ctrlKey: true });
-  check("the palette offers the three start verbs", paletteRows().length, 3);
+  check("the palette offers the three start verbs and the starters", paletteRows().length, 5);
   check("and nothing that would need a document",
         paletteRows().some((row) => row.startsWith("Bold") || row.startsWith("Recalculate")), false);
   palette("Escape");
@@ -1496,6 +1499,12 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await command("Forget the recent documents");
   await command("Welcome screen");
   check("forgetting empties the list", byId("welcome-recent").hidden, true);
+  document.querySelector("#welcome-starters-list button").click();
+  await settle();
+  check("a starter opens as a new document", byId("surface").hidden, false);
+  check("named after it", byId("name").textContent, "Costs.fods");
+  await goTo("B5");
+  check("with its formulas calculated", shown().replace(",", "").includes("1680.49"), true);
 
   // The print module (doc/pdf-export.md): the page loads it on first use and hands it the
   // document as flat ODF bytes and the fonts it fetched, so that is exactly what is done here —

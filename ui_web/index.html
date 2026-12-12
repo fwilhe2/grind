@@ -432,6 +432,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
             </span>
           </button>
         </div>
+        <!-- One card per `grind_open::STARTERS`, filled when the page starts. -->
+        <section id="welcome-starters" class="welcome-recent" aria-label="Documents to start from">
+          <h2 class="welcome-recent-title">Start from</h2>
+          <div id="welcome-starters-list" class="welcome-cards"></div>
+        </section>
         <!-- Filled only when `grind serve` answered the page's probe (src/server.rs). -->
         <section id="welcome-server" class="welcome-recent" aria-label="Documents on this server" hidden>
           <h2 class="welcome-recent-title">On this server</h2>
