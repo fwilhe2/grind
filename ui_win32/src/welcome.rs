@@ -28,16 +28,14 @@ pub enum Choice {
 }
 
 impl Choice {
-    /// In the order they are offered: make something, then make something else, then start from
-    /// something, then open. The keyboard starts on the first, so this order is also the default
-    /// answer.
-    pub const ALL: &'static [Choice] = &[
-        Choice::NewSheet,
-        Choice::NewText,
-        Choice::Starter(0),
-        Choice::Starter(1),
-        Choice::Open,
-    ];
+    /// In the order they are offered: make something, make something else, open, then every
+    /// starter under a heading of their own. The keyboard starts on the first, so this order is
+    /// also the default answer.
+    pub fn all() -> Vec<Choice> {
+        let mut all = vec![Choice::NewSheet, Choice::NewText, Choice::Open];
+        all.extend((0..grind_open::STARTERS.len()).map(Choice::Starter));
+        all
+    }
 
     pub fn command(self) -> Command {
         match self {
@@ -108,8 +106,20 @@ pub const BLOCK_GAP: f64 = 32.0;
 /// The heading block's own height — two lines, [`TITLE`] over [`SUBTITLE`].
 pub const HEADING_H: f64 = 56.0;
 
-/// The hint line's height.
+/// The hint line's height, and the Start from heading's.
 pub const HINT_H: f64 = 20.0;
+
+/// The gap between the last main card and the Start from heading.
+pub const SECTION_GAP: f64 = 16.0;
+
+/// What the starters are listed under.
+pub const STARTERS: &str = "Start from";
+
+/// The cards that make or open something, above the starters.
+const MAIN_CARDS: usize = 3;
+
+/// The starters' rows, two cards to a row.
+const STARTER_ROWS: usize = grind_open::STARTERS.len().div_ceil(2);
 
 /// [`TITLE`]'s size at 100%. The one place in this shell that sets type larger than prose, and
 /// the reason is that this is the only screen with nothing else on it to be larger than.
@@ -142,11 +152,12 @@ impl Page {
         let card_h = scale(CARD_H, self.dpi);
         let gap = scale(CARD_GAP, self.dpi);
         let block = scale(BLOCK_GAP, self.dpi);
-        let cards = Choice::ALL.len() as f64;
+        let rows = (MAIN_CARDS + STARTER_ROWS) as f64;
         let height = scale(HEADING_H, self.dpi)
             + block
-            + cards * card_h
-            + (cards - 1.0) * gap
+            + rows * card_h
+            + (rows - 1.0) * gap
+            + scale(SECTION_GAP + HINT_H, self.dpi)
             + block
             + scale(HINT_H, self.dpi);
         let width = scale(CARD_W, self.dpi).min(self.width - scale(CARD_PAD * 2.0, self.dpi));
@@ -167,44 +178,76 @@ impl Page {
         }
     }
 
-    /// One rectangle per [`Choice`], in [`Choice::ALL`]'s order.
+    /// One rectangle per [`Choice`], in [`Choice::all`]'s order: the main ones one under
+    /// another, the starters two to a row under [`Page::starters_heading`].
     pub fn cards(&self) -> Vec<Rect> {
         let column = self.column();
         let card_h = scale(CARD_H, self.dpi);
         let gap = scale(CARD_GAP, self.dpi);
         let top = column.y + scale(HEADING_H, self.dpi) + scale(BLOCK_GAP, self.dpi);
-        (0..Choice::ALL.len())
-            .map(|at| Rect {
-                x: column.x,
-                y: top + at as f64 * (card_h + gap),
-                w: column.w,
-                h: card_h,
+        let heading = self.starters_heading();
+        let grid = heading.y + heading.h;
+        let half = ((column.w - gap) / 2.0).max(0.0);
+        Choice::all()
+            .into_iter()
+            .enumerate()
+            .map(|(at, choice)| match choice {
+                Choice::Starter(n) => Rect {
+                    x: column.x + (n % 2) as f64 * (half + gap),
+                    y: grid + (n / 2) as f64 * (card_h + gap),
+                    w: half,
+                    h: card_h,
+                },
+                _ => Rect {
+                    x: column.x,
+                    y: top + at as f64 * (card_h + gap),
+                    w: column.w,
+                    h: card_h,
+                },
             })
             .collect()
     }
 
-    /// [`HINT`]'s box, under the last card.
-    pub fn hint(&self) -> Rect {
-        let cards = self.cards();
-        let last = cards.last().copied().unwrap_or(self.column());
+    /// [`STARTERS`]' box, under the main cards.
+    pub fn starters_heading(&self) -> Rect {
+        let column = self.column();
+        let card_h = scale(CARD_H, self.dpi);
+        let gap = scale(CARD_GAP, self.dpi);
+        let top = column.y + scale(HEADING_H, self.dpi) + scale(BLOCK_GAP, self.dpi);
         Rect {
-            x: last.x,
-            y: last.y + last.h + scale(BLOCK_GAP, self.dpi),
-            w: last.w,
+            x: column.x,
+            y: top + MAIN_CARDS as f64 * (card_h + gap) - gap + scale(SECTION_GAP, self.dpi),
+            w: column.w,
             h: scale(HINT_H, self.dpi),
         }
     }
 
-    /// Which card a point is in, if any — the index into [`Choice::ALL`].
+    /// [`HINT`]'s box, under the last card.
+    pub fn hint(&self) -> Rect {
+        let column = self.column();
+        let bottom = self
+            .cards()
+            .iter()
+            .map(|card| card.y + card.h)
+            .fold(column.y, f64::max);
+        Rect {
+            x: column.x,
+            y: bottom + scale(BLOCK_GAP, self.dpi),
+            w: column.w,
+            h: scale(HINT_H, self.dpi),
+        }
+    }
+
+    /// Which card a point is in, if any — the index into [`Choice::all`].
     pub fn hit(&self, x: f64, y: f64) -> Option<usize> {
         self.cards().iter().position(|card| card.contains(x, y))
     }
 }
 
-/// The card the keyboard moves to from `current`, wrapping at both ends: five cards, all on
+/// The card the keyboard moves to from `current`, wrapping at both ends: every card is on
 /// screen, so Down from the last meaning the first is shorter than an edge.
 pub fn step(current: usize, delta: i32) -> usize {
-    let count = Choice::ALL.len() as i32;
+    let count = Choice::all().len() as i32;
     let at = current as i32 + delta;
     (((at % count) + count) % count) as usize
 }
@@ -226,18 +269,11 @@ mod tests {
     /// menu at all — is `menu.rs`'s own test.
     #[test]
     fn every_choice_names_a_command() {
-        let commands: Vec<Command> = Choice::ALL.iter().map(|c| c.command()).collect();
-        assert_eq!(
-            commands,
-            vec![
-                Command::NewSheet,
-                Command::NewText,
-                Command::NewFromCosts,
-                Command::NewFromNotes,
-                Command::Open
-            ]
-        );
-        for choice in Choice::ALL {
+        let commands: Vec<Command> = Choice::all().iter().map(|c| c.command()).collect();
+        let mut expected = vec![Command::NewSheet, Command::NewText, Command::Open];
+        expected.extend(Command::STARTERS);
+        assert_eq!(commands, expected);
+        for choice in Choice::all() {
             assert!(!choice.title().is_empty(), "{choice:?} has no title");
             assert!(!choice.detail().is_empty(), "{choice:?} has no detail");
             assert!(crate::menu::label_for(choice.command()).is_some());
@@ -249,7 +285,7 @@ mod tests {
     /// disagreeing with itself in two places on one screen.
     #[test]
     fn a_cards_keys_are_the_menus_own() {
-        for choice in Choice::ALL {
+        for choice in Choice::all() {
             let label = crate::menu::label_for(choice.command()).expect("a menu item");
             let keys = label.split_once('\t').map_or("", |(_, keys)| keys);
             assert_eq!(keys, choice.keys(), "{choice:?}");
@@ -257,11 +293,24 @@ mod tests {
     }
 
     #[test]
-    fn the_cards_are_stacked_in_order_and_do_not_overlap() {
-        let cards = page().cards();
-        assert_eq!(cards.len(), Choice::ALL.len());
-        for [prev, next] in cards.array_windows() {
-            assert!(next.y >= prev.y + prev.h, "{prev:?} overlaps {next:?}");
+    fn the_cards_do_not_overlap_and_the_starters_sit_under_their_heading() {
+        let page = page();
+        let cards = page.cards();
+        assert_eq!(cards.len(), Choice::all().len());
+        for (at, a) in cards.iter().enumerate() {
+            for b in &cards[at + 1..] {
+                let apart =
+                    a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+                assert!(apart, "{a:?} overlaps {b:?}");
+            }
+        }
+        let heading = page.starters_heading();
+        for (card, choice) in cards.iter().zip(Choice::all()) {
+            if matches!(choice, Choice::Starter(_)) {
+                assert!(card.y >= heading.y + heading.h, "{choice:?}");
+            } else {
+                assert!(card.y + card.h <= heading.y, "{choice:?}");
+            }
         }
     }
 
@@ -270,7 +319,7 @@ mod tests {
     #[test]
     fn everything_is_inside_the_window() {
         let page = page();
-        let mut boxes = vec![page.heading(), page.hint()];
+        let mut boxes = vec![page.heading(), page.starters_heading(), page.hint()];
         boxes.extend(page.cards());
         for rect in boxes {
             assert!(rect.x >= 0.0, "{rect:?}");
@@ -333,7 +382,7 @@ mod tests {
 
     #[test]
     fn the_keyboard_wraps_at_both_ends() {
-        let last = Choice::ALL.len() - 1;
+        let last = Choice::all().len() - 1;
         assert_eq!(step(0, 1), 1);
         assert_eq!(step(last, 1), 0);
         assert_eq!(step(0, -1), last);
@@ -349,7 +398,7 @@ mod windows_impl {
     use windows::Win32::Foundation::RECT;
     use windows::Win32::Graphics::Gdi::{HDC, SetBkMode, TRANSPARENT};
 
-    use super::{CARD_PAD, Choice, HINT, Page, SUBTITLE, TITLE, TITLE_PX, scale};
+    use super::{CARD_PAD, Choice, HINT, Page, STARTERS, SUBTITLE, TITLE, TITLE_PX, scale};
     use crate::gdi::{self, Font, Selected};
     use crate::sheet::draw::{Align, draw_text};
     use crate::theme::{self, Interaction, Theme, control_fill};
@@ -429,10 +478,30 @@ mod windows_impl {
             );
         }
 
+        {
+            let font = Font::new(frame.face, caption_px, true);
+            let _font = Selected::font(dc, &font);
+            let (l, t, r, b) = page.starters_heading().edges();
+            draw_text(
+                dc,
+                STARTERS,
+                l,
+                t,
+                r,
+                b,
+                Align::Left,
+                theme.text_secondary,
+                0.0,
+            );
+        }
+
         let radius = scale(theme::space::RADIUS_SURFACE, dpi).round() as i32;
         let pad = scale(CARD_PAD, dpi);
-        for (at, card) in page.cards().iter().enumerate() {
-            let choice = Choice::ALL[at];
+        for (card, (at, choice)) in page
+            .cards()
+            .iter()
+            .zip(Choice::all().into_iter().enumerate())
+        {
             let state = match (frame.pressed == Some(at), frame.hover == Some(at)) {
                 (true, _) => Interaction::Pressed,
                 (false, true) => Interaction::Hover,

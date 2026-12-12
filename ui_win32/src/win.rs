@@ -8699,7 +8699,7 @@ fn welcome_button_up(hwnd: HWND) {
         let _ = InvalidateRect(Some(hwnd), None, false);
     }
     if let Some(at) = pressed {
-        do_command(hwnd, welcome::Choice::ALL[at].command());
+        do_command(hwnd, welcome::Choice::all()[at].command());
     }
 }
 
@@ -8721,7 +8721,7 @@ fn welcome_key(hwnd: HWND, vk: u32) -> bool {
         Key::Return => {
             let focus = with_welcome(hwnd, |state| state.focus);
             if let Some(at) = focus {
-                do_command(hwnd, welcome::Choice::ALL[at].command());
+                do_command(hwnd, welcome::Choice::all()[at].command());
             }
             return true;
         }
