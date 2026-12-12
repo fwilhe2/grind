@@ -802,6 +802,19 @@ fn a_section_writes_its_page_numbers_in_its_format() {
     assert_eq!(formats, [None, Some("I")]);
 }
 
+/// Decimal stated and decimal by default are one page: a continuous section between them
+/// starts no new one.
+#[test]
+fn a_stated_decimal_is_the_default_page_numbering() {
+    let body = format!(
+        r#"{}<w:p><w:pPr><w:sectPr><w:pgNumType w:fmt="decimal"/></w:sectPr></w:pPr></w:p>{}<w:sectPr><w:type w:val="continuous"/></w:sectPr>"#,
+        p("One"),
+        p("Two")
+    );
+    let (doc, _) = import(&docx(&body, &[]));
+    assert_eq!(doc.masters.len(), 1, "{:?}", doc.masters.keys());
+}
+
 #[test]
 fn a_footnote_is_set_where_it_is_cited() {
     let notes = (

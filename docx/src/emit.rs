@@ -133,7 +133,7 @@ pub fn write(input: Input, report: &mut Report) -> String {
         let found = masters.iter().position(|&m| {
             input.sections[m].same_page(section)
                 && input.sections[m].landscape == section.landscape
-                && input.sections[m].page_format == section.page_format
+                && input.sections[m].page_numbers() == section.page_numbers()
                 && input.pages.get(m).map_or_default(Page::parts) == page.parts()
         });
         let index = if let Some(index) = found {
@@ -1564,8 +1564,8 @@ impl Writer<'_, '_> {
         );
         p.set("fo:margin-left", props::twips(left));
         p.set("fo:margin-right", props::twips(right));
-        if let Some(format) = &s.page_format {
-            p.set("style:num-format", crate::numbering::num_format(format));
+        if s.page_format.is_some() {
+            p.set("style:num-format", s.page_numbers());
         }
         let _ = writeln!(
             out,

@@ -57,6 +57,12 @@ impl Section {
         !matches!(self.start.as_deref(), Some("continuous" | "nextColumn"))
     }
 
+    /// ODF's `style:num-format` for its page numbers: `1` where it states none.
+    #[must_use]
+    pub fn page_numbers(&self) -> &str {
+        crate::numbering::num_format(self.page_format.as_deref().unwrap_or("decimal"))
+    }
+
     /// Whether two sections are set on the same page — the question a later section is
     /// asked, since the model has one page for the whole document.
     #[must_use]
