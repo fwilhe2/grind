@@ -130,6 +130,10 @@ body {
   white-space: nowrap;
 }
 
+.name:disabled {
+  opacity: 0.85;
+}
+
 /* What has become of it: one quiet word beside the name. */
 .doc-state {
   color: color-mix(in srgb, CanvasText 60%, Canvas);

@@ -39,16 +39,6 @@ pub struct Version {
     pub subject: String,
 }
 
-/// Where the open document came from, and so where Save puts it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum Backend {
-    /// Picked, dropped, made here or fetched: saving downloads it.
-    #[default]
-    Local,
-    /// A document in the server's library, at the version it was opened or last saved at.
-    Remote { id: String, etag: String },
-}
-
 /// Why a write did not happen.
 pub enum Refused {
     /// Somebody saved first.

@@ -733,7 +733,12 @@ Press Ctrl+K, or click Commands, type a few letters of what you want, and press 
 
 ## **7.2 Opening and saving**
 
-Click **Open…**, or drop a file anywhere on the page. A web page cannot write to your files, so instead of Save the button says **Download**: it, and **Ctrl+S**, put a copy of the document in your downloads folder. The words beside the document's name say what has become of it, such as **Not saved yet** or **Downloaded**. Click the name to change it. The **×** closes the document, and asks first when there are changes you have not saved. When grind serves the page from a folder of your documents, the button says **Save** and writes to that folder (section 7.4).
+Click **Open…**, or drop a file anywhere on the page. What happens next depends on the browser, and the button says which it is:
+
+- In Chrome and Edge, **Save** and **Ctrl+S** write to the file you opened. The browser asks once whether the page may change it. Save on a new document asks where to put it.
+- In Firefox and Safari a web page cannot write to your files, so the button says **Download** and puts a copy in your downloads folder. It says so in Chrome and Edge too when the page's address starts with `http://` and is not on your own computer.
+
+An imported workbook, Word document or CSV file is a new document, and the file it came from is never written over. The words beside the document's name say what has become of it, such as **Not saved yet**, **Edited** or **Saved to your computer**. Click the name of a document that is no file yet to change it. The small arrow beside the button has the other ways to save. The **×** closes the document, and asks first when there are changes you have not saved. When grind serves the page from a folder of your documents, **Save** writes to that folder instead (section 7.4).
 
 **Note:** The browser processes documents locally. It does not upload a document when you open or download it, unless grind serves the page from a folder of your documents (section 7.4). Spelling settings and your personal dictionary are stored in the browser; clearing the page’s data removes them.
 
@@ -745,7 +750,7 @@ The page keeps a copy of the last four documents you opened or saved, up to abou
 
 ## **7.4 Keeping your documents in one place**
 
-The browser version can also be served by grind itself, from a folder of your documents. Then the page opens those documents and saves them back where they are, instead of downloading copies:
+The browser version can also be served by grind itself, from a folder of your documents. Then the page opens those documents and saves them back where they are, in every browser:
 
 ```
 grind serve ~/Documents
@@ -774,7 +779,7 @@ There are two images. Choose by where you want your documents to be:
 |  | `grind-web-static` | `grind-web-server` |
 | --- | --- | --- |
 | Documents | Stay on the device of whoever opens the page | Are kept on the server, in one folder |
-| Opening and saving | Pick a file, download a copy | A list of the documents; Save writes back |
+| Opening and saving | Pick a file; save to it, or download a copy | A list of the documents; Save writes back |
 | Earlier versions | None | Every save |
 | Login | None, as there is nothing to protect | Required |
 | To back up | Nothing | The folder of documents |

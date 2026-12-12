@@ -10,7 +10,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use wasm_bindgen::{JsCast, JsValue};
-use wasm_bindgen_futures::spawn_local;
+use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
     Document, Element, Event, HtmlButtonElement, HtmlDialogElement, HtmlElement, HtmlInputElement,
     KeyboardEvent, MouseEvent, Node,
@@ -18,9 +18,79 @@ use web_sys::{
 
 use crate::command::Entry;
 use crate::{
-    Mode, Shell, UNTITLED_SHEET, UNTITLED_TEXT, confirm, element, form_of, keep_focus, listen,
-    recent, server,
+    DOCUMENT_TYPES, Mode, Shell, UNTITLED_SHEET, UNTITLED_TEXT, confirm, disk, element, form_of,
+    keep_focus, listen, recent, server,
 };
+
+/// Where the open document lives, and so where Save puts it.
+#[derive(Clone, Default)]
+pub(crate) enum Backend {
+    /// In this tab: picked where the page may not write, made here or fetched.
+    #[default]
+    Local,
+    /// A document in the server's library, at the version it was opened or last saved at.
+    Remote { id: String, etag: String },
+    /// A file of this computer.
+    Disk(disk::OnDisk),
+}
+
+impl Backend {
+    /// Where a document that has just been read lives: an import is a new document, and a file
+    /// that is not called what `mode` saves is not written over either.
+    pub(crate) fn for_document(self, mode: Mode, name: &str, imported: bool) -> Self {
+        let keeps_its_form = kinds(mode)
+            .iter()
+            .any(|kind| kind.extensions.iter().any(|ext| ends_with(name, ext)));
+        match self {
+            Backend::Disk(_) if imported || !keeps_its_form => Backend::Local,
+            lives => lives,
+        }
+    }
+}
+
+/// What a document of `mode` may be saved as on this computer, as the Save dialog lists them.
+fn kinds(mode: Mode) -> Vec<disk::Type> {
+    let kind = |description, mime, extensions: &[&'static str]| disk::Type {
+        description,
+        mime,
+        extensions: extensions.to_vec(),
+    };
+    let projection = kind("Grind projection", "application/vnd.grind", &[".grind"]);
+    match mode {
+        Mode::Sheet => vec![
+            kind(
+                "Flat ODF spreadsheet",
+                "application/vnd.oasis.opendocument.spreadsheet-flat-xml",
+                &[".fods", ".xml"],
+            ),
+            kind(
+                "ODF spreadsheet",
+                "application/vnd.oasis.opendocument.spreadsheet",
+                &[".ods"],
+            ),
+            projection,
+        ],
+        Mode::Text => vec![
+            kind(
+                "Flat ODF text document",
+                "application/vnd.oasis.opendocument.text-flat-xml",
+                &[".fodt", ".xml"],
+            ),
+            kind(
+                "ODF text document",
+                "application/vnd.oasis.opendocument.text",
+                &[".odt"],
+            ),
+            kind("Markdown", "text/markdown", &[".md", ".markdown"]),
+            projection,
+        ],
+        Mode::Welcome => Vec::new(),
+    }
+}
+
+fn ends_with(name: &str, extension: &str) -> bool {
+    name.to_ascii_lowercase().ends_with(extension)
+}
 
 /// What the name dialog is asking for.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -117,7 +187,7 @@ fn name_from(title: &str) -> Option<String> {
 impl Shell {
     /// Whether the document has somewhere to be saved; without it Save is a download and says so.
     pub(crate) fn can_save(&self) -> bool {
-        self.offers.borrow().is_some()
+        self.offers.borrow().is_some() || disk::available()
     }
 
     /// Save: back to where the document lives, or the question of where that shall be.
@@ -125,21 +195,115 @@ impl Shell {
         if self.mode.get() == Mode::Welcome {
             return self.set_message("There is no document to save yet".to_owned());
         }
-        if self.remote().is_some() {
-            spawn_local(self.clone().save_remote(false));
-        } else if self.offers.borrow().is_some() {
-            self.ask_name(Naming::Store);
-        } else {
-            self.download_copy();
+        let backend = self.backend.borrow().clone();
+        match backend {
+            Backend::Remote { .. } => spawn_local(self.clone().save_remote(false)),
+            Backend::Disk(file) => spawn_local(self.clone().save_on_disk(file)),
+            Backend::Local => self.save_as(),
         }
     }
 
     /// Save as…: a place of its own for what is on screen, which is then where Save goes.
     pub(crate) fn save_as(self: &Rc<Self>) {
-        if self.can_save() {
+        if self.offers.borrow().is_some() {
             self.ask_name(Naming::Store);
+        } else if disk::available() {
+            spawn_local(self.clone().save_as_on_disk());
         } else {
             self.download_copy();
+        }
+    }
+
+    /// Open…, where the browser lets the page write the file back.
+    pub(crate) async fn open_from_disk(self: Rc<Self>) {
+        let documents = disk::Type {
+            description: "Documents",
+            mime: "application/vnd.oasis.opendocument.text",
+            extensions: DOCUMENT_TYPES.split(',').collect(),
+        };
+        let (on_disk, file) = match disk::open(documents).await {
+            Ok(picked) => picked,
+            Err(disk::Failed::Cancelled) => return,
+            // The dialog every browser has.
+            Err(_) => return self.open_picker(),
+        };
+        let name = on_disk.name();
+        let Ok(buffer) = JsFuture::from(file.array_buffer()).await else {
+            return self.set_message(format!("Could not read {name}"));
+        };
+        let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
+        let _ = self.open_from(name, &bytes, Backend::Disk(on_disk));
+    }
+
+    async fn save_as_on_disk(self: Rc<Self>) {
+        let mode = self.mode.get();
+        let mut kinds = kinds(mode);
+        let allowed: Vec<&str> = kinds
+            .iter()
+            .flat_map(|kind| {
+                kind.extensions
+                    .iter()
+                    .map(|ext| ext.trim_start_matches('.'))
+            })
+            .collect();
+        let name = self.suggested_name();
+        let name = with_extension(&name, &name, &allowed);
+        // The first is the one the dialog starts with.
+        kinds.sort_by_key(|kind| !kind.extensions.iter().any(|ext| ends_with(&name, ext)));
+        match disk::save_as(&name, &kinds).await {
+            Ok(file) => {
+                let name = file.name();
+                if self.write_to(&file, &name, true).await {
+                    *self.name.borrow_mut() = name;
+                    *self.backend.borrow_mut() = Backend::Disk(file);
+                    self.refresh_saving();
+                }
+            }
+            Err(disk::Failed::Cancelled) => {}
+            Err(_) => self.download_copy(),
+        }
+    }
+
+    async fn save_on_disk(self: Rc<Self>, file: disk::OnDisk) {
+        let name = self.document_name();
+        self.write_to(&file, &name, false).await;
+    }
+
+    /// Write the open document to `file` and say so; whether it was.
+    async fn write_to(&self, file: &disk::OnDisk, name: &str, over: bool) -> bool {
+        let bytes = match self.document_bytes(name) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                self.set_message(error);
+                return false;
+            }
+        };
+        let edits = self.edits(self.mode.get());
+        let mut written = file.write(&bytes, over).await;
+        if matches!(written, Err(disk::Failed::Changed))
+            && confirm(&format!(
+                "Another program changed {name} since you opened it. Replace that version with \
+                 yours?"
+            ))
+        {
+            written = file.write(&bytes, true).await;
+        }
+        match written {
+            Ok(()) => {
+                self.saved.set(edits);
+                recent::note(name, &bytes);
+                self.set_message(format!("Saved {name}"));
+                self.refresh_saving();
+                true
+            }
+            Err(disk::Failed::Said(why)) => {
+                self.set_message(format!("Not saved: {why}"));
+                false
+            }
+            Err(disk::Failed::Cancelled | disk::Failed::Changed) => {
+                self.set_message(format!("{name} is not saved"));
+                false
+            }
         }
     }
 
@@ -154,7 +318,7 @@ impl Shell {
         match self.download(&name, &bytes) {
             Ok(()) => {
                 // A copy of a document that lives somewhere is not that document saved.
-                if self.remote().is_none() {
+                if matches!(*self.backend.borrow(), Backend::Local) {
                     self.saved.set(self.edits(self.mode.get()));
                     recent::note(&name, &bytes);
                 }
@@ -191,7 +355,7 @@ impl Shell {
         let over = if overwrite { "*" } else { etag.as_str() };
         match server::put(&id, over, &bytes).await {
             Ok(etag) => {
-                *self.backend.borrow_mut() = server::Backend::Remote { id, etag };
+                *self.backend.borrow_mut() = Backend::Remote { id, etag };
                 self.saved.set(edits);
                 self.set_message(format!("Saved {name} on the server"));
                 self.refresh_saving();
@@ -254,7 +418,7 @@ impl Shell {
 
     fn lives_at(&self, doc: server::Doc) {
         *self.name.borrow_mut() = doc.name;
-        *self.backend.borrow_mut() = server::Backend::Remote {
+        *self.backend.borrow_mut() = Backend::Remote {
             id: doc.id,
             etag: doc.etag,
         };
@@ -264,7 +428,10 @@ impl Shell {
     // --- the name dialog ---
 
     pub(crate) fn rename(&self) {
-        self.ask_name(Naming::Rename);
+        // A page may write a file it was given, not move it.
+        if !matches!(*self.backend.borrow(), Backend::Disk(_)) {
+            self.ask_name(Naming::Rename);
+        }
     }
 
     fn ask_name(&self, naming: Naming) {
@@ -387,17 +554,21 @@ impl Shell {
             return "";
         }
         match (&*self.backend.borrow(), self.unsaved(mode)) {
-            (server::Backend::Local, true) => "Not saved yet",
-            (server::Backend::Local, false) if self.saved.get().is_some() => "Downloaded",
-            (server::Backend::Local, false) => "",
+            (Backend::Local, true) => "Not saved yet",
+            (Backend::Local, false) if self.saved.get().is_some() => "Downloaded",
+            (Backend::Local, false) => "",
             (_, true) => "Edited",
-            (server::Backend::Remote { .. }, false) => "Saved on the server",
+            (Backend::Remote { .. }, false) => "Saved on the server",
+            (Backend::Disk(_), false) => "Saved to your computer",
         }
     }
 
     /// The name, its state and the button's word, which change without the document changing.
     pub(crate) fn refresh_saving(&self) {
         self.dom.name.set_text_content(Some(&self.document_name()));
+        let on_disk = matches!(*self.backend.borrow(), Backend::Disk(_));
+        self.dom.name.set_disabled(on_disk);
+        self.dom.name.set_title(if on_disk { "" } else { "Rename" });
         let state = self.state();
         // Written only when it differs: it is read out when it changes.
         if self.saving.state.text_content().as_deref() != Some(state) {
@@ -419,6 +590,9 @@ impl Shell {
 
     /// The palette's rows about saving, as this document and this page can do them.
     pub(crate) fn fit_saving_rows(&self, entries: &mut Vec<Entry>) {
+        if matches!(*self.backend.borrow(), Backend::Disk(_)) {
+            entries.retain(|entry| entry.id != "doc.rename");
+        }
         if self.can_save() {
             return;
         }

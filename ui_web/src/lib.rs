@@ -23,6 +23,7 @@
 pub mod about;
 pub mod code;
 pub mod command;
+mod disk;
 pub mod grammar;
 pub mod ink;
 mod keys;
@@ -166,7 +167,7 @@ pub fn start() -> Result<(), JsValue> {
         sheet_speller: RefCell::new(None),
         text_speller: RefCell::new(None),
         offers: RefCell::new(None),
-        backend: RefCell::new(server::Backend::Local),
+        backend: RefCell::new(save::Backend::Local),
         library: RefCell::new(Vec::new()),
         versions: RefCell::new(Vec::new()),
     });
@@ -425,7 +426,7 @@ struct Shell {
     /// What `grind serve` offers, once its probe answered; `None` is the page on its own.
     offers: RefCell<Option<server::Offers>>,
     /// Where the open document came from, so Save knows where it goes.
-    backend: RefCell<server::Backend>,
+    backend: RefCell<save::Backend>,
     /// The server's documents, as last listed.
     library: RefCell<Vec<server::Doc>>,
     /// The open document's earlier versions, once asked for.
@@ -697,6 +698,7 @@ impl Shell {
         match id {
             // With a server there are two places to open from; without one, only the picker.
             "doc.open" if self.offers.borrow().is_some() => self.ask_where_from(),
+            "doc.open" if disk::available() => spawn_local(self.clone().open_from_disk()),
             "doc.open" | "doc.open-here" => self.open_picker(),
             // The welcome pane's cards and their palette rows, reachable from every pane: "start a
             // new one of the other kind".
@@ -1384,7 +1386,7 @@ impl Shell {
 
     /// A file dropped on the page: a document opens, a picture goes into the text document at the
     /// caret (`grind_open::dropped`), and anything else is refused in words.
-    async fn load_dropped(self: Rc<Self>, file: File) {
+    async fn load_dropped(self: Rc<Self>, file: File, handle: Option<js_sys::Promise>) {
         let name = file.name();
         let Ok(buffer) = JsFuture::from(file.array_buffer()).await else {
             return self.set_message(format!("Could not read {name}"));
@@ -1397,7 +1399,12 @@ impl Shell {
         };
         match grind_open::dropped(&name, &bytes, onto) {
             grind_open::Dropped::Open => {
-                let _ = self.open(name, &bytes);
+                let on_disk = match handle {
+                    Some(handle) => disk::taken(handle).await,
+                    None => None,
+                };
+                let backend = on_disk.map_or(save::Backend::Local, save::Backend::Disk);
+                let _ = self.open_from(name, &bytes, backend);
             }
             grind_open::Dropped::Insert => self.text.insert_picture(bytes),
             grind_open::Dropped::Refuse => self.set_message(grind_open::refusal(&name, onto)),
@@ -1773,7 +1780,7 @@ impl Shell {
     /// (`grind_core::kind`): both readers are tolerant, and a spreadsheet handed to the text
     /// reader would be an empty document rather than an error.
     fn open(&self, name: String, bytes: &[u8]) -> Result<Mode, String> {
-        self.open_from(name, bytes, server::Backend::Local)
+        self.open_from(name, bytes, save::Backend::Local)
     }
 
     /// [`Shell::open`], saying where Save will put it. Answers the pane it opened in, or why it
@@ -1782,10 +1789,17 @@ impl Shell {
         &self,
         name: String,
         bytes: &[u8],
-        backend: server::Backend,
+        backend: save::Backend,
     ) -> Result<Mode, String> {
+        if self.unsaved(self.mode.get())
+            && !confirm(&format!(
+                "Open {name}? Unsaved changes to the document you have will be lost."
+            ))
+        {
+            return Err(format!("{name} was not opened"));
+        }
         // An import arrives as the flat ODF document it became, under the name it will
-        // download as.
+        // be saved as.
         let (name, bytes, imported) = match grind_open::import(&name, bytes) {
             Some(Ok(imported)) => (
                 imported.name,
@@ -1814,9 +1828,10 @@ impl Shell {
         match opened {
             Ok(mode) => {
                 // A server's document is kept by the server, not copied into this browser.
-                if backend == server::Backend::Local {
+                if !matches!(backend, save::Backend::Remote { .. }) {
                     recent::note(&name, bytes);
                 }
+                let backend = backend.for_document(mode, &name, imported.is_some());
                 let message = format!("Opened {name}");
                 self.arrived(mode, name, backend, message);
                 if let Some((warning, report)) = imported {
@@ -1840,7 +1855,7 @@ impl Shell {
             Ok(()) => self.arrived(
                 Mode::Text,
                 name.to_owned(),
-                server::Backend::Local,
+                save::Backend::Local,
                 "The user guide is read-only".to_owned(),
             ),
             Err(error) => self.set_message(error),
@@ -1848,7 +1863,7 @@ impl Shell {
     }
 
     /// Everything a document that has just been read into its pane changes in the chrome.
-    fn arrived(&self, mode: Mode, name: String, backend: server::Backend, message: String) {
+    fn arrived(&self, mode: Mode, name: String, backend: save::Backend, message: String) {
         *self.backend.borrow_mut() = backend;
         self.saved.set(None);
         self.versions.borrow_mut().clear();
@@ -2059,7 +2074,7 @@ impl Shell {
             return self.set_message(error);
         }
         download.clone_into(&mut self.name.borrow_mut());
-        *self.backend.borrow_mut() = server::Backend::Local;
+        *self.backend.borrow_mut() = save::Backend::Local;
         self.saved.set(None);
         self.versions.borrow_mut().clear();
         // Both readings close with the document they were of.
@@ -2227,8 +2242,8 @@ impl Shell {
     /// The open document's place on the server, if it has one.
     fn remote(&self) -> Option<(String, String)> {
         match &*self.backend.borrow() {
-            server::Backend::Remote { id, etag } => Some((id.clone(), etag.clone())),
-            server::Backend::Local => None,
+            save::Backend::Remote { id, etag } => Some((id.clone(), etag.clone())),
+            save::Backend::Local | save::Backend::Disk(_) => None,
         }
     }
 
@@ -2259,20 +2274,12 @@ impl Shell {
     }
 
     async fn open_remote(self: Rc<Self>, doc: server::Doc) {
-        if self.unsaved(self.mode.get())
-            && !confirm(&format!(
-                "Open {}? Unsaved changes to the document you have will be lost.",
-                doc.name
-            ))
-        {
-            return;
-        }
         match server::get(&doc.id).await {
             Ok((bytes, etag)) => {
                 let _ = self.open_from(
                     doc.name.clone(),
                     &bytes,
-                    server::Backend::Remote { id: doc.id, etag },
+                    save::Backend::Remote { id: doc.id, etag },
                 );
             }
             Err(error) => self.set_message(format!("{}: {error}", doc.name)),
@@ -2292,7 +2299,7 @@ impl Shell {
         }
         match server::delete(&id, &etag).await {
             Ok(()) => {
-                *self.backend.borrow_mut() = server::Backend::Local;
+                *self.backend.borrow_mut() = save::Backend::Local;
                 self.nowhere_saved();
                 self.versions.borrow_mut().clear();
                 self.set_message(format!("Deleted {name} from the server"));
@@ -2331,7 +2338,7 @@ impl Shell {
         let name = server::version_name(&self.document_name(), &version.rev);
         match server::at(&id, &version.rev).await {
             Ok(bytes) => {
-                let _ = self.open_from(name, &bytes, server::Backend::Local);
+                let _ = self.open_from(name, &bytes, save::Backend::Local);
             }
             Err(why) => self.set_message(format!("{name}: {why}")),
         }
@@ -2360,12 +2367,14 @@ impl Shell {
             }
         };
         self.refresh_library().await;
+        // Agreed to above.
+        self.saved.set(self.edits(self.mode.get()));
         match server::get(&restored.id).await {
             Ok((bytes, etag)) => {
                 let _ = self.open_from(
                     restored.name.clone(),
                     &bytes,
-                    server::Backend::Remote {
+                    save::Backend::Remote {
                         id: restored.id,
                         etag,
                     },
@@ -3050,14 +3059,19 @@ fn wire_dropping(shell: &Rc<Shell>, document: &Document) -> Result<(), JsValue> 
     listen(document, "drop", move |event: DragEvent| {
         event.prevent_default();
         dropped.dom.drop.set_hidden(true);
-        let Some(file) = event
-            .data_transfer()
-            .and_then(|data| data.files())
-            .and_then(|files| files.get(0))
-        else {
+        let Some(data) = event.data_transfer() else {
             return;
         };
-        spawn_local(dropped.clone().load_dropped(file));
+        let Some(file) = data.files().and_then(|files| files.get(0)) else {
+            return;
+        };
+        // With a server, that is where Save puts a document.
+        let handle = if dropped.offers.borrow().is_some() {
+            None
+        } else {
+            disk::dropped(&data)
+        };
+        spawn_local(dropped.clone().load_dropped(file, handle));
     })
 }
 

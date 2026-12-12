@@ -25,6 +25,9 @@ lands, and the release workflow publishes the section as it stands.
   suggesting its title, and keeps it on the server. Words beside the document's name say whether
   it is saved, a click on the name renames it, and a menu beside Save has *Save as…*, *Download a
   copy*, *Export PDF…* and *Earlier versions…*.
+- In Chrome and Edge, the browser version saves to the file you opened, and asks where to put a new
+  document. It asks first when another program changed the file meanwhile.
+- In the browser, opening another document asks first when the one you have is not saved.
 - In the browser, a × beside the document's name closes it, asking first when something is not
   saved. It replaces the palette's *Welcome screen*. After a save the page no longer warns about
   unsaved changes.

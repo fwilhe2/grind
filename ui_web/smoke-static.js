@@ -249,6 +249,85 @@ const check = (label, actual, expected) => {
   check("of the fonts served beside it",
     sent.some((s) => s.url.startsWith(new URL("fonts/", base).href) && s.status === 200), true);
 
+  // --- a browser that can write files back ----------------------------------
+  // Chrome and Edge hand the page a file it may write; these stand in for their dialogs.
+  byId("close").click();
+  await frame();
+  const onDisk = (name, text) => ({
+    name,
+    kind: "file",
+    text,
+    modified: 1,
+    async getFile() {
+      const bytes = Buffer.from(this.text);
+      return {
+        name,
+        lastModified: this.modified,
+        arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length),
+      };
+    },
+    async createWritable() {
+      let next;
+      return {
+        write: async (bytes) => void (next = Buffer.from(bytes).toString()),
+        close: async () => {
+          this.text = next;
+          this.modified += 1;
+        },
+        abort: async () => {},
+      };
+    },
+  });
+  const cancelled = async () => {
+    throw new dom.window.DOMException("The user aborted a request.", "AbortError");
+  };
+  const book = onDisk("book.fods", saved.toString());
+  dom.window.showOpenFilePicker = async () => [book];
+  dom.window.showSaveFilePicker = cancelled;
+  const told = () => [byId("name").textContent, byId("doc-state").textContent];
+  picked = 0;
+  byId("open").click();
+  await until(() => byId("name").textContent === "book.fods", "a file opens from the browser's own dialog");
+  check("there Save is Save", [byId("save").textContent, picked], ["Save", 0]);
+  await enter("11");
+  check("an edit is told beside the name", told(), ["book.fods", "Edited"]);
+  byId("save").click();
+  await until(() => byId("doc-state").textContent === "Saved to your computer", "the file is written back");
+  check("into the same file", book.text.includes('office:value="11"'), true);
+  check("and nothing was downloaded", downloads.length, 2);
+
+  book.modified = 99;
+  await enter("12");
+  agree = false;
+  asked = 0;
+  byId("save").click();
+  await until(() => byId("message").textContent === "book.fods is not saved", "a file another program changed");
+  check("a file another program changed is asked about, and No leaves it",
+    [asked, book.text.includes('office:value="12"')], [1, false]);
+  agree = true;
+  byId("save").click();
+  await until(() => book.text.includes('office:value="12"'), "and Yes replaces it");
+
+  await frame();
+  byId("close").click();
+  await frame();
+  byId("welcome-text").click();
+  await frame();
+  byId("save").click();
+  await frame();
+  check("a new document asks where, and Cancel changes nothing", told(), ["untitled.fodt", ""]);
+  const letter = onDisk("letter.md", "");
+  let offered;
+  dom.window.showSaveFilePicker = async (options) => {
+    offered = options;
+    return letter;
+  };
+  byId("save").click();
+  await until(() => told()[1] === "Saved to your computer", "the new document is written");
+  check("under the name it was given there", [told()[0], offered.suggestedName], ["letter.md", "untitled.fodt"]);
+  delete dom.window.showOpenFilePicker;
+  delete dom.window.showSaveFilePicker;
+
   // --- what it asked for ----------------------------------------------------
   check("every request is a GET", [...new Set(sent.map((s) => s.method))], ["GET"]);
   check("to the page's own address", sent.every((s) => s.url.startsWith(base)), true);

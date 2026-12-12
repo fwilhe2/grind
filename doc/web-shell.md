@@ -61,7 +61,7 @@ because a page has no icon theme to ask.
 | | The grid | The document |
 |---|---|---|
 | Start | the welcome pane, with no document open: **New spreadsheet**, **New text document**, **Open a document…**, and the same three in Ctrl+K. Either card is reachable from an open document too (`doc.new-sheet` / `doc.new-text`), and `doc.close` goes back | the same pane, the same three |
-| Open, save | File API in, download out or the server ("Saving", below) — no path anywhere (rule 5); also drag-and-drop, and `?doc=<url>` | the same |
+| Open, save | File API in; out to the server, the file or a download ("Saving", below) — no path anywhere (rule 5); also drag-and-drop, and `?doc=<url>` | the same |
 | Draw | one element per visible cell, from `App::get_viewport` | **the printed pages**, a canvas each, once the print module has loaded — the first time a text document is on screen, with the fonts (`doc/page-model.md`): `ui_web_print`'s `Pages` keeps the document typeset and answers where text is in CSS pixels, and `text/paged.rs` places the canvases, draws a page only when it changed and is in view, and lays the selection, underlines, bookmark names and caret over them; clicks, Up/Down, Page Up/Down, Home and End are answered there. Until then, and where the module cannot load (jsdom), one `<div>` per **laid-out line**, from `App::layout_block` |
 | Select | click, Shift+click, **drag**, Shift+arrow, Ctrl+A | caret, Shift+arrow, Shift+click, **drag**, Ctrl+A |
 | Edit | the formula bar, in A1 syntax; Enter/Tab commit; autocomplete and a signature hint in a band under it | type, Enter, Backspace, Delete; typing over a selection replaces it |
@@ -194,9 +194,9 @@ and never a limit, so a colour a *file* already had is drawn as it is and only a
 is restricted to the table.
 
 **The welcome pane's recent documents are copies, not paths.** A page is handed a `File` by a
-picker and never a path, so there is nothing to re-open the usual way — the File System Access
-API's handles would change that, and they are neither universal nor free (a stored handle needs
-permission again on the next visit). So `ui_web/src/recent.rs` keeps the bytes: the four documents
+picker and never a path, so there is nothing to re-open the usual way — a File System Access
+handle could be stored, but not every browser has one and a stored one needs permission again on
+the next visit. So `ui_web/src/recent.rs` keeps the bytes: the four documents
 last opened or saved, each up to 768 KiB, base64 in `localStorage`, listed on the welcome pane and
 in the palette (*Open …*, and *Forget the recent documents*). Opening one opens the copy as it was
 then, not the file on disk. `?doc=<url>` remains the link form, and therefore the bookmark.
@@ -256,13 +256,20 @@ long number widened its column rather than being cut at it. The table is given t
 **Save puts the document where it lives; Download hands over a copy.** A button that downloads is
 never called Save (`ui_web/src/save.rs`).
 
-| The document | With `grind serve` | Without |
-|---|---|---|
-| lives on the server | Save writes it back | — |
-| is new, or came from this computer | Save asks for a name and stores it, after which it lives there | Download |
+| The document | With `grind serve` | Without, Chrome and Edge | Without, Firefox and Safari |
+|---|---|---|---|
+| lives on the server | Save writes it back | — | — |
+| came from this computer | Save asks for a name and stores it, after which it lives there | Save writes that file | Download |
+| is new, or was imported | the same | Save asks where, after which it lives there | Download |
 
-The word beside the name says what has become of it: *Saved on the server*, *Edited*, *Not saved
-yet*, *Downloaded*, or nothing for one opened and untouched. The name is a button that renames. The
+Writing a file back is the File System Access API (`ui_web/src/disk.rs`), which is there in a secure
+context: HTTPS or this computer. It is asked for each time rather than remembered, so a page that
+loses it says Download again. A file is written whole or not at all, never over a workbook, Word
+document or CSV that was imported, and after a question when its modification time is not the one the page last saw.
+With a server the API is not used: one page has one place documents go.
+
+The word beside the name says what has become of it: *Saved on the server*, *Saved to your computer*, *Edited*, *Not saved
+yet*, *Downloaded*, or nothing for one opened and untouched. The name is a button that renames, except a file on disk, which a page may write and not move. The
 name asked for starts as the document's own file name; one never named is suggested after its title, its
 first paragraph, or the text alone on a sheet's first filled row. A name the server refuses is said in
 the dialog, which stays open. The arrow beside the button opens what else applies: *Save as…*,
