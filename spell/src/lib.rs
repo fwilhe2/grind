@@ -14,7 +14,7 @@
 //! words — is asked first and gives suggestions; naming one ([`Setting::In`]) checks in it alone.
 //! The person's own word list ([`personal`]) is theirs, never written into a document.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock, RwLock};
 
@@ -211,6 +211,10 @@ pub struct Speller {
     /// The personal list and whatever was added this session — "Add to Dictionary" and
     /// "Ignore" both land here; only the first also writes [`personal`]'s file.
     words: RwLock<BTreeSet<String>>,
+    /// The dictionaries' answer for each word asked, kept: a window asks again about every word
+    /// in view at each paint, and a name no dictionary knows costs one check per language. Kept
+    /// with how many dictionaries had arrived, and dropped when another does.
+    answers: RwLock<(usize, HashMap<String, bool>)>,
 }
 
 impl Speller {
@@ -221,6 +225,7 @@ impl Speller {
             language,
             every: false,
             words: RwLock::new(words),
+            answers: RwLock::default(),
         }
     }
 
@@ -259,9 +264,6 @@ impl Speller {
 
 impl Lexicon for Speller {
     fn knows(&self, word: &str) -> bool {
-        if self.language.dictionary().check(word) {
-            return true;
-        }
         {
             let words = self.words.read().unwrap();
             // A listed word is accepted as listed and capitalised, the way Hunspell treats its
@@ -270,13 +272,29 @@ impl Lexicon for Speller {
                 return true;
             }
         }
-        // Only a word the first dictionary does not know gets this far, so the others cost
-        // nothing for a word spelled right in the document's own language.
-        self.every
-            && Language::ALL
-                .iter()
-                .filter(|other| **other != self.language && other.available())
-                .any(|other| other.dictionary().check(word))
+        let arrived = Language::ALL.iter().filter(|l| l.available()).count();
+        {
+            let answers = self.answers.read().unwrap();
+            if answers.0 == arrived
+                && let Some(&known) = answers.1.get(word)
+            {
+                return known;
+            }
+        }
+        // The others are asked only about a word the first dictionary does not know, so they
+        // cost nothing for a word spelled right in the document's own language.
+        let known = self.language.dictionary().check(word)
+            || self.every
+                && Language::ALL
+                    .iter()
+                    .filter(|other| **other != self.language && other.available())
+                    .any(|other| other.dictionary().check(word));
+        let mut answers = self.answers.write().unwrap();
+        if answers.0 != arrived || answers.1.len() >= ANSWERS_KEPT {
+            *answers = (arrived, HashMap::new());
+        }
+        answers.1.insert(word.to_owned(), known);
+        known
     }
 
     fn suggest(&self, word: &str) -> Vec<String> {
@@ -289,6 +307,9 @@ impl Lexicon for Speller {
         self.language.tag()
     }
 }
+
+/// How many words' answers a speller keeps before it starts again.
+const ANSWERS_KEPT: usize = 100_000;
 
 fn lower_first(word: &str) -> String {
     let mut chars = word.chars();

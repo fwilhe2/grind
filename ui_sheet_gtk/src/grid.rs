@@ -890,6 +890,7 @@ mod imp {
     use gtk::gsk;
     use gtk::pango;
     use gtk::subclass::prelude::*;
+    use std::collections::HashMap;
 
     use grind_sheet::RecalcMode;
     use grind_sheet::formula::display;
@@ -1905,6 +1906,10 @@ mod imp {
         /// The widget's own font at zoom 1 — a measurement is never zoomed, the same rule
         /// [`font`]'s own doc comment states for drawing.
         base: pango::FontDescription,
+        /// What this pass has measured, by font and text: fitting a sheet asks about the same
+        /// words in the same few fonts thousands of times, and Pango is the slow half of it.
+        widths: RefCell<Vec<(FontKey, Widths)>>,
+        heights: RefCell<Vec<(FontKey, f32)>>,
     }
 
     /// One style's font as a whole `pango::FontDescription`, size included — a spreadsheet's
@@ -1956,6 +1961,8 @@ mod imp {
                 },
                 context,
                 base,
+                widths: RefCell::default(),
+                heights: RefCell::default(),
             }
         }
 
@@ -1969,8 +1976,74 @@ mod imp {
         /// `pango::LayoutLine::index_to_x` gives every cumulative advance from one shaping pass —
         /// `advance("a") + advance("b")` is not `advance("ab")` once kerning applies.
         fn advances(&self, text: &str, style: &grind_core::style::TextStyle, out: &mut Vec<f32>) {
+            let mut widths = self.widths.borrow_mut();
+            let at = if let Some(at) = widths.iter().position(|(font, _)| font.is(style)) {
+                at
+            } else {
+                widths.push((FontKey::of(style), HashMap::new()));
+                widths.len() - 1
+            };
+            let known = &mut widths[at].1;
+            if let Some(known) = known.get(text) {
+                out.extend_from_slice(known);
+                return;
+            }
+            let from = out.len();
+            self.measure(text, &font_desc_for(&self.base, style), out);
+            if known.len() > 100_000 {
+                known.clear();
+            }
+            known.insert(text.to_owned(), out[from..].to_vec());
+        }
+
+        fn line_height(&self, style: &grind_core::style::TextStyle) -> f32 {
+            if let Some((_, height)) = self
+                .heights
+                .borrow()
+                .iter()
+                .find(|(font, _)| font.is(style))
+            {
+                return *height;
+            }
             let font = font_desc_for(&self.base, style);
-            self.layout.set_font_description(Some(&font));
+            let metrics = self.context.metrics(Some(&font), None);
+            let scale = f64::from(pango::SCALE);
+            let height = (f64::from(metrics.ascent() + metrics.descent()) / scale).max(1.0) as f32;
+            self.heights.borrow_mut().push((FontKey::of(style), height));
+            height
+        }
+    }
+
+    /// Each text measured in one font, and its advances.
+    type Widths = HashMap<String, Vec<f32>>;
+
+    /// What [`font_desc_for`] reads of a style: two styles alike in these measure alike.
+    struct FontKey {
+        size: Option<String>,
+        weight: Option<String>,
+        slant: Option<String>,
+    }
+
+    impl FontKey {
+        fn of(style: &grind_core::style::TextStyle) -> Self {
+            FontKey {
+                size: style.font_size.clone(),
+                weight: style.font_weight.clone(),
+                slant: style.font_style.clone(),
+            }
+        }
+
+        fn is(&self, style: &grind_core::style::TextStyle) -> bool {
+            self.size == style.font_size
+                && self.weight == style.font_weight
+                && self.slant == style.font_style
+        }
+    }
+
+    impl SheetMetrics {
+        /// [`grind_core::layout::Metrics::advances`] asked of Pango.
+        fn measure(&self, text: &str, font: &pango::FontDescription, out: &mut Vec<f32>) {
+            self.layout.set_font_description(Some(font));
             let scale = f64::from(pango::SCALE);
             let mut base = 0.0;
             for (index, segment) in text.split('\n').enumerate() {
@@ -1990,13 +2063,6 @@ mod imp {
                 }
                 base = last;
             }
-        }
-
-        fn line_height(&self, style: &grind_core::style::TextStyle) -> f32 {
-            let font = font_desc_for(&self.base, style);
-            let metrics = self.context.metrics(Some(&font), None);
-            let scale = f64::from(pango::SCALE);
-            (f64::from(metrics.ascent() + metrics.descent()) / scale).max(1.0) as f32
         }
     }
 
@@ -2153,7 +2219,8 @@ mod imp {
             {
                 return Vec::new();
             }
-            let Ok(viewport) = app.get_viewport(sheet, 0..used_rows, 0..used_cols) else {
+            let Ok(viewport) = app.get_viewport_to_measure(sheet, 0..used_rows, 0..used_cols)
+            else {
                 return Vec::new();
             };
 

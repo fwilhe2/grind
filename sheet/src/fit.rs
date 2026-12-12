@@ -114,7 +114,7 @@ pub fn need(
     for first in (0..rows).step_by(chunk as usize) {
         let last = rows.min(first.saturating_add(chunk));
         let viewport = app
-            .get_viewport(sheet, first..last, col.saturating_sub(1)..col + 2)
+            .get_viewport_to_measure(sheet, first..last, col.saturating_sub(1)..col + 2)
             .ok()?;
         let taken = |row: u32, at: Option<u32>| {
             at.is_none_or(|c| {
@@ -273,7 +273,9 @@ fn loose_or_cut(
         .filter_map(|(row, height)| {
             let room_for =
                 grind_core::style::length_mm(&height)? / room.mm_per_unit_down - room.row_pad;
-            let viewport = app.get_viewport(sheet, row..row + 1, 0..cols).ok()?;
+            let viewport = app
+                .get_viewport_to_measure(sheet, row..row + 1, 0..cols)
+                .ok()?;
             (0..cols)
                 .any(|col| {
                     let cell_style = viewport.style(row, col);
@@ -325,7 +327,7 @@ fn bands(
     let mut found = Vec::new();
     for first in (0..rows).step_by(chunk as usize) {
         let last = rows.min(first.saturating_add(chunk));
-        let Ok(viewport) = app.get_viewport(sheet, first..last, across.clone()) else {
+        let Ok(viewport) = app.get_viewport_to_measure(sheet, first..last, across.clone()) else {
             break;
         };
         for row in first..last {

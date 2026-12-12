@@ -40,6 +40,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A large workbook opens without the window freezing when Fit on Open is on: fitting a sheet
+  of thousands of rows took tens of seconds, spent checking the spelling of every cell it
+  measured, and now takes about a second; scrolling such a sheet no longer checks the same
+  words again at every step.
 - Documents with many pictures scroll and zoom without stalling: pictures are drawn several
   times faster, and the Linux word processor stretches the pages while a zoom is under way and
   draws the pages beside the view before they are scrolled to.

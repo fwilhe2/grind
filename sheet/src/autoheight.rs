@@ -34,7 +34,7 @@ pub fn grown_rows(
     if rows == 0 || cols == 0 || u64::from(rows) * u64::from(cols) > MAX_CELLS {
         return Vec::new();
     }
-    let Ok(viewport) = app.get_viewport(sheet, 0..rows, 0..cols) else {
+    let Ok(viewport) = app.get_viewport_to_measure(sheet, 0..rows, 0..cols) else {
         return Vec::new();
     };
     let mut grown = Vec::new();

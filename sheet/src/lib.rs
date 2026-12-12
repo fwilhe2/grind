@@ -1653,6 +1653,28 @@ impl App {
         cols: Range<u32>,
         overlays: view::Overlays,
     ) -> Result<Viewport> {
+        self.read_viewport(sheet, rows, cols, overlays, true)
+    }
+
+    /// [`App::get_viewport`] with no misspellings marked: for a caller that measures many cells
+    /// rather than drawing them, which would otherwise check the spelling of every word in them.
+    pub fn get_viewport_to_measure(
+        &self,
+        sheet: usize,
+        rows: Range<u32>,
+        cols: Range<u32>,
+    ) -> Result<Viewport> {
+        self.read_viewport(sheet, rows, cols, view::Overlays::NONE, false)
+    }
+
+    fn read_viewport(
+        &self,
+        sheet: usize,
+        rows: Range<u32>,
+        cols: Range<u32>,
+        overlays: view::Overlays,
+        spelling: bool,
+    ) -> Result<Viewport> {
         // An inverted range is a caller bug, not a panic: normalise it to empty.
         let rows = rows.start..rows.end.max(rows.start);
         let cols = cols.start..cols.end.max(cols.start);
@@ -1761,7 +1783,9 @@ impl App {
             .map(|(pos, c)| (pos, checkbox_state(&state.doc, sheet, c)))
             .collect();
         // Cloned out, so the lexicon's lock is not held across the checking.
-        let lexicon = self.lexicon.read().unwrap().clone();
+        let lexicon = spelling
+            .then(|| self.lexicon.read().unwrap().clone())
+            .flatten();
         let misspelt = match lexicon {
             None => Vec::new(),
             Some(lexicon) => {

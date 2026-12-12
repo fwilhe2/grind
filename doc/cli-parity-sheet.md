@@ -249,6 +249,8 @@ stops ratcheting.
   cell's input text — the formula bar's — so `SUM` finds `=SUM(B2:B9)`
 - `get_viewport` — `grind sheet view` (its display text is what `view` prints; `--raw` prints the
   stored values instead), and `grind sheet get`, which is one cell's viewport
+- `get_viewport_to_measure` — `grind sheet view`: the same rectangle with no misspellings
+  marked, which `view` never prints; a window fitting a sheet reads every cell this way
 - `get_viewports` — `grind sheet view`, one rectangle at a time: several are what a window with
   frozen rows or columns reads together
 - `get_viewport_with` — `grind sheet view --roles` / `--names` / `--formulas` / `--findings`,
