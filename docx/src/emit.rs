@@ -220,21 +220,22 @@ pub fn write(input: Input, report: &mut Report) -> String {
 
     let mut out = String::new();
     out.push_str(PROLOG);
-    // Word keeps the larger of a paragraph's space below and the next one's above
-    // (`doc/docx-format.md` §3.5), and sets endnotes straight after the text (§2.9).
-    let mut settings = String::new();
+    // Word keeps a tab stop past the right margin (`doc/docx-format.md` §3.6), keeps the larger
+    // of a paragraph's space below and the next one's above (§3.5), and sets endnotes straight
+    // after the text (§2.9).
+    let mut settings = String::from(
+        "<config:config-item config:name=\"TabOverMargin\" config:type=\"boolean\">true</config:config-item>",
+    );
     if !input.spaces_add {
         settings.push_str("<config:config-item config:name=\"AddParaTableSpacing\" config:type=\"boolean\">false</config:config-item>");
     }
     if w.endnotes > 0 {
         settings.push_str("<config:config-item config:name=\"ContinuousEndnotes\" config:type=\"boolean\">true</config:config-item>");
     }
-    if !settings.is_empty() {
-        let _ = writeln!(
-            out,
-            " <office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">{settings}</config:config-item-set></office:settings>"
-        );
-    }
+    let _ = writeln!(
+        out,
+        " <office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">{settings}</config:config-item-set></office:settings>"
+    );
     if !input.fonts.is_empty() {
         out.push_str(" <office:font-face-decls>\n");
         for (name, generic) in &input.fonts {

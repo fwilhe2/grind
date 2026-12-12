@@ -269,6 +269,14 @@ fact 46).
 
 ---
 
+### 3.6 A tab stop past the right margin — `MEASURED`
+
+LibreOffice 26.8.3.1, 2026-12-12: a hand-made Word document on A4 with 2 cm margins whose
+paragraph has a dotted right stop at `w:pos="10206"` (180 mm, 10 mm past the 170 mm text area)
+and `Guidance<tab>2` prints the `2` ending at 567.1 pt, at the stop, in the margin; its ODF of
+the file states `TabOverMargin` `true`, and without that setting the same ODF ends the `2` at the
+margin (`doc/odt-format.md` §5c fact 32). Every Word document imports with the setting on.
+
 ## 4. Numbering
 
 ### 4.1 The indirection — `SPEC`

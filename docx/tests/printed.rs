@@ -936,6 +936,25 @@ fn a_wingdings_section_sign_prints_as_its_square() {
     assert!(close(page.find("Item").x, LEFT + 36.0, 0.5));
 }
 
+// ---- tab stops past the margin (§3.6) ----
+
+/// A right stop half an inch past the margin is where the page number ends, in the margin.
+#[test]
+fn a_right_stop_past_the_margin_is_kept() {
+    let styles = styles("");
+    let page = print(
+        r#"<w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="10080"/></w:tabs></w:pPr><w:r><w:t>Entry</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>7</w:t></w:r></w:p>"#,
+        &Parts {
+            styles: &styles,
+            ..Parts::default()
+        },
+    );
+    let seven = page.find("7");
+    assert_eq!(page.find("Entry").y, seven.y, "one line");
+    assert!(seven.x > LEFT + 468.0, "past the 468 pt line: {}", seven.x);
+    assert!(seven.x < LEFT + 504.0, "and before the stop: {}", seven.x);
+}
+
 // ---- custom number formats (§4.8) ----
 
 /// Word's `001, 002, 003, ...`, written as a `w14` choice over a decimal fallback, prints its

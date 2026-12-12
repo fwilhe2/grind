@@ -42,6 +42,7 @@ lands, and the release workflow publishes the section as it stands.
 - Text after a tab whose stop lies past the right margin stays inside the margin, as
   LibreOffice prints it: right-aligned at the margin and wrapped, or on the next line, rather
   than running off the page.
+- A Word document's tab stops past the right margin stay where Word puts them, in the margin.
 
 ## 0.6.2 — 2026-12-11
 

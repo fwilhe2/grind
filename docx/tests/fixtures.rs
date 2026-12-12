@@ -1267,6 +1267,7 @@ fn an_unanchored_reply_a_format_change_and_line_numbers_are_counted() {
 fn the_import_says_whether_paragraph_spaces_add() {
     let (doc, _) = import(&docx(&p("x"), &[]));
     assert!(!doc.paragraph_spaces_add);
+    assert!(doc.tab_over_margin, "Word keeps a stop past the margin");
     let settings = |inner: &str| {
         (
             "word/settings.xml",
