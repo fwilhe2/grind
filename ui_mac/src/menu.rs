@@ -35,6 +35,8 @@ pub enum Command {
     NewSheet,
     /// A new, empty text document.
     NewText,
+    /// A new document from `grind_open::STARTERS[n]`.
+    Starter(usize),
     /// The keyboard into the name box, to type a place — `g20`, `Data.B2:C9`, a defined name — and
     /// go there; ⌘L. On a page, a prompt for an address — `p12`, `#intro`, `§2.1` — since a page
     /// has no box.
@@ -365,6 +367,8 @@ impl Command {
         let mut all = vec![
             Command::NewSheet,
             Command::NewText,
+            Command::Starter(0),
+            Command::Starter(1),
             Command::GoTo,
             Command::AddSheet,
             Command::RenameSheet,
@@ -574,6 +578,7 @@ impl Command {
         match self {
             Command::NewSheet
             | Command::NewText
+            | Command::Starter(_)
             | Command::Welcome
             | Command::UserGuide
             | Command::About => true,
@@ -815,6 +820,16 @@ static SERVICES: Menu = Menu {
     title: "Services",
     role: Role::Services,
     items: &[],
+};
+
+/// One item per `grind_open::STARTERS`, under its title.
+static STARTERS: Menu = Menu {
+    title: "New from Starter",
+    role: Role::Plain,
+    items: &[
+        command("Monthly Costs", None, Command::Starter(0)),
+        command("Notes", None, Command::Starter(1)),
+    ],
 };
 
 static OPEN_RECENT: Menu = Menu {
@@ -1189,6 +1204,10 @@ pub static MENUS: &[Menu] = &[
         items: &[
             command("New Spreadsheet", key("n", CMD), Command::NewSheet),
             command("New Text Document", key("n", OPT_CMD), Command::NewText),
+            Item::Submenu {
+                title: "New from Starter",
+                menu: &STARTERS,
+            },
             standard("Open…", key("o", CMD), "openDocument:"),
             Item::Submenu {
                 title: "Open Recent",
@@ -1577,6 +1596,19 @@ mod tests {
             .collect()
     }
 
+    /// File ▸ New from Starter is `grind_open::STARTERS`, one item each, under its title.
+    #[test]
+    fn the_starter_items_are_the_starters() {
+        assert_eq!(STARTERS.items.len(), grind_open::STARTERS.len());
+        for (at, (item, starter)) in STARTERS.items.iter().zip(&grind_open::STARTERS).enumerate() {
+            let Item::Entry { title, action, .. } = item else {
+                panic!("{item:?}");
+            };
+            assert!(title.eq_ignore_ascii_case(starter.title), "{title}");
+            assert_eq!(*action, Action::Command(Command::Starter(at)));
+        }
+    }
+
     #[test]
     fn every_standard_item_names_a_standard_selector() {
         for (title, _, action) in entries() {
@@ -1838,6 +1870,7 @@ mod tests {
                         command,
                         Command::NewSheet
                             | Command::NewText
+                            | Command::Starter(_)
                             | Command::Welcome
                             | Command::UserGuide
                             | Command::About

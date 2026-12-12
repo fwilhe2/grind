@@ -146,7 +146,11 @@ impl Delegate {
             Some(kind) => command.applies(kind),
             None => matches!(
                 command,
-                Command::NewSheet | Command::NewText | Command::UserGuide | Command::About
+                Command::NewSheet
+                    | Command::NewText
+                    | Command::Starter(_)
+                    | Command::UserGuide
+                    | Command::About
             ),
         }
     }
@@ -207,6 +211,14 @@ impl Delegate {
             }
             Command::Welcome => {
                 self.show_welcome();
+                return;
+            }
+            Command::Starter(at) => {
+                if let Some(starter) = grind_open::STARTERS.get(at)
+                    && let Err(error) = self.ivars().controller.start_from(starter)
+                {
+                    alert(self.mtm(), "The document could not be made.", &error);
+                }
                 return;
             }
             Command::UserGuide => {

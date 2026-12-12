@@ -1074,6 +1074,41 @@ mod mac {
             Ok(document)
         }
 
+        /// A new document from `starter`, shown: untitled, unedited, and going by the starter's
+        /// name until it is saved.
+        pub fn start_from(
+            &self,
+            starter: &grind_open::Starter,
+        ) -> Result<Retained<NSDocument>, String> {
+            let bytes = starter.document()?;
+            let type_name = super::type_name(starter.kind).ok_or("not a kind this build makes")?;
+            let document = self
+                .makeUntitledDocumentOfType_error(&NSString::from_str(type_name))
+                .map_err(|error| error.localizedDescription().to_string())?;
+            let ours = document
+                .clone()
+                .downcast::<Document>()
+                .map_err(|_| "not a grind document")?;
+            let content = if starter.kind == DocumentKind::Spreadsheet {
+                let app = grind_sheet::App::new();
+                app.open_bytes(starter.name, &bytes)
+                    .map_err(|error| error.to_string())?;
+                Content::Sheet(Arc::new(app))
+            } else {
+                let app = grind_text::App::new();
+                app.open_bytes(starter.name, &bytes)
+                    .map_err(|error| error.to_string())?;
+                Content::Text(Arc::new(app))
+            };
+            *ours.ivars().content.borrow_mut() = Some(content);
+            *ours.ivars().imported.borrow_mut() =
+                Some((starter.name.to_owned(), "From a starter".to_owned()));
+            self.addDocument(&document);
+            document.makeWindowControllers();
+            document.showWindows();
+            Ok(document)
+        }
+
         /// The user guide as a new text document, shown: untitled, unedited, going by the guide's
         /// name, and read-only, so it is never autosaved.
         pub fn user_guide(&self) -> Result<Retained<NSDocument>, String> {

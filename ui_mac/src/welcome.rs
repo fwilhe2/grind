@@ -21,18 +21,28 @@ use crate::sheet::geom::Rect;
 pub enum Choice {
     NewSheet,
     NewText,
+    /// One of `grind_open::STARTERS`, by index.
+    Starter(usize),
     Open,
 }
 
 impl Choice {
-    /// Make something, make something else, open — the keyboard starts on the first.
-    pub const ALL: [Choice; 3] = [Choice::NewSheet, Choice::NewText, Choice::Open];
+    /// Make something, make something else, start from something, open — the keyboard starts
+    /// on the first.
+    pub const ALL: [Choice; 5] = [
+        Choice::NewSheet,
+        Choice::NewText,
+        Choice::Starter(0),
+        Choice::Starter(1),
+        Choice::Open,
+    ];
 
     /// What choosing it does: the menu item's own action.
     pub fn action(self) -> Action {
         match self {
             Choice::NewSheet => Action::Command(Command::NewSheet),
             Choice::NewText => Action::Command(Command::NewText),
+            Choice::Starter(at) => Action::Command(Command::Starter(at)),
             Choice::Open => Action::Standard("openDocument:"),
         }
     }
@@ -41,6 +51,7 @@ impl Choice {
         match self {
             Choice::NewSheet => "New Spreadsheet",
             Choice::NewText => "New Text Document",
+            Choice::Starter(at) => grind_open::STARTERS[at].title,
             Choice::Open => "Open a Document\u{2026}",
         }
     }
@@ -51,6 +62,7 @@ impl Choice {
         match self {
             Choice::NewSheet => "An empty sheet of cells \u{2014} .fods",
             Choice::NewText => "An empty page to write on \u{2014} .fodt",
+            Choice::Starter(at) => grind_open::STARTERS[at].detail,
             Choice::Open => "A spreadsheet, a text document or a .grind projection",
         }
     }
@@ -60,6 +72,7 @@ impl Choice {
         match self {
             Choice::NewSheet => "\u{2318}N",
             Choice::NewText => "\u{2325}\u{2318}N",
+            Choice::Starter(_) => "",
             Choice::Open => "\u{2318}O",
         }
     }
@@ -70,7 +83,7 @@ pub const SUBTITLE: &str = "Your work, made simple.";
 
 /// The window's size, in points.
 pub const WIDTH: f64 = 520.0;
-pub const HEIGHT: f64 = 500.0;
+pub const HEIGHT: f64 = 640.0;
 
 const MARGIN: f64 = 40.0;
 const HEADING_H: f64 = 64.0;
@@ -99,7 +112,7 @@ pub struct Welcome {
 }
 
 impl Welcome {
-    /// Everything a key can land on, in order: the three cards, then each recent document.
+    /// Everything a key can land on, in order: the cards, then each recent document.
     pub fn targets(&self) -> Vec<Target> {
         (0..Choice::ALL.len())
             .map(Target::Choice)
@@ -357,7 +370,7 @@ mod tests {
             recent: vec!["budget.fods".into(), "notes.fodt".into()],
             focus: 0,
         };
-        assert_eq!(welcome.targets().len(), 5);
+        assert_eq!(welcome.targets().len(), Choice::ALL.len() + 2);
         welcome.step(-1);
         assert_eq!(welcome.focused(), Target::Recent(1), "wraps backwards");
         welcome.step(1);
