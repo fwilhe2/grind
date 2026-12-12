@@ -344,6 +344,21 @@ Inheritance without body level is unchanged: `tdf141966_chapterNumberTortureTest
 
 ---
 
+### 4.8 Zero-padded numbers — `SPEC`, `MEASURED`
+
+`decimalZero` (`ST_NumberFormat`, §17.18.59) is a decimal number with a leading zero below ten.
+Word writes a custom format the transitional schema has no value for as an `mc:AlternateContent`
+whose `mc:Choice Requires="w14"` holds `w:numFmt w:val="custom" w:format="001, 002, 003, ..."`
+and whose `mc:Fallback` holds `w:numFmt w:val="decimal"` (`[MS-DOCX]` §2.4; LibreOffice's
+`arabic-zero3-numbering.docx`, `-zero4-`, `-zero5-`). Measured 2026-12-12 on LibreOffice
+26.8.3.1: `decimalZero` imports as `style:num-format="01, 02, 03, ..."` and prints `01.`; the
+custom `001, 002, 003, ...`, `0001, 0002, 0003, ...` and `00001, 00002, 00003, ...` import as
+those strings and print `009`, `0009`, `00009` for the ninth item; a custom
+`01, 02, 03, ...` imports as `1`. ODF prints all four strings padded (`doc/odt-format.md` §5c
+fact 81). Every `Requires="w14"` in LibreOffice's Word test files is this one element, in
+the numbering part; only that part's reader takes the choice, so a `w14` choice anywhere else
+is still read as its fallback.
+
 ## 5. Sections and the page
 
 ### 5.1 The page when none is stated — `MEASURED`

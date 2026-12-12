@@ -16,6 +16,9 @@ use std::collections::HashMap;
 use crate::props::{self, Fonts, Props};
 use crate::xml::{Handled, Reader, Word as _, WordAttrs as _};
 
+/// The namespace of Word 2010's extensions (`w14`).
+const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
+
 /// One level of a list.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Level {
@@ -64,7 +67,8 @@ pub fn read(bytes: &[u8], fonts: &Fonts) -> Numbering {
     let mut abstracts: HashMap<i64, Vec<Level>> = HashMap::new();
     // numId → (abstractNumId, overrides by level)
     let mut nums: Vec<(i64, i64, Overrides)> = Vec::new();
-    let mut reader = Reader::new(bytes);
+    // Word writes a custom number format as an `mc:Choice` requiring `w14`, and nothing else.
+    let mut reader = Reader::new(bytes).understand(&[W14]);
     if !matches!(reader.root(), Ok(Some(_))) {
         return Numbering::default();
     }
@@ -158,10 +162,11 @@ fn read_level(r: &mut Reader, fonts: &Fonts) -> grind_ooxml::Result<Level> {
         match name.local.as_str() {
             _ if name.ns != grind_ooxml::names::Ns::Word => return Ok(Handled::No),
             "start" => level.start = attrs.int("val").unwrap_or(1),
-            "numFmt" => attrs
-                .val()
-                .unwrap_or("decimal")
-                .clone_into(&mut level.format),
+            // A custom format names itself in `w:format` (`doc/docx-format.md` §4.8).
+            "numFmt" => match (attrs.val(), attrs.w("format")) {
+                (Some("custom"), Some(format)) => format.clone_into(&mut level.format),
+                (val, _) => val.unwrap_or("decimal").clone_into(&mut level.format),
+            },
             "lvlText" => attrs.val().unwrap_or_default().clone_into(&mut level.text),
             "pPr" => {
                 r.children(|_, name, attrs| {
@@ -217,15 +222,18 @@ pub fn bullet(text: &str, font: Option<&str>) -> char {
 }
 
 /// `w:numFmt` as ODF's `style:num-format` (rng:2163). Every format with no ODF spelling is
-/// decimal, which is what it counts in even when it does not look like it.
+/// decimal, which is what it counts in even when it does not look like it; a custom zero-padded
+/// one is its own spelling (`doc/docx-format.md` §4.8).
 #[must_use]
-pub fn num_format(format: &str) -> &'static str {
+pub fn num_format(format: &str) -> &str {
     match format {
         "lowerLetter" => "a",
         "upperLetter" => "A",
         "lowerRoman" => "i",
         "upperRoman" => "I",
         "none" => "",
+        "decimalZero" => "01, 02, 03, ...",
+        "001, 002, 003, ..." | "0001, 0002, 0003, ..." | "00001, 00002, 00003, ..." => format,
         _ => "1",
     }
 }
@@ -264,6 +272,37 @@ mod tests {
     use super::*;
 
     const W: &str = grind_ooxml::names::WORD_T;
+
+    /// Word's custom format is the `mc:Choice` requiring `w14`; its fallback is plain decimal.
+    /// A format with no ODF spelling still counts in decimal (`doc/docx-format.md` §4.8).
+    #[test]
+    fn a_custom_format_is_read_from_its_w14_choice() {
+        let level = |format: &str| {
+            format!(
+                r#"<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><mc:AlternateContent>
+                     <mc:Choice Requires="w14"><w:numFmt w:val="custom" w:format="{format}"/></mc:Choice>
+                     <mc:Fallback><w:numFmt w:val="decimal"/></mc:Fallback>
+                   </mc:AlternateContent><w:lvlText w:val="%1."/></w:lvl></w:abstractNum>
+                   <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>"#
+            )
+        };
+        for (custom, odf) in [
+            ("001, 002, 003, ...", "001, 002, 003, ..."),
+            ("0001, 0002, 0003, ...", "0001, 0002, 0003, ..."),
+            ("00001, 00002, 00003, ...", "00001, 00002, 00003, ..."),
+            ("01, 02, 03, ...", "1"),
+        ] {
+            let xml = format!(
+                r#"<w:numbering xmlns:w="{W}" xmlns:w14="{W14}" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">{}</w:numbering>"#,
+                level(custom)
+            );
+            let n = read(xml.as_bytes(), &Fonts::default());
+            let format = &n.lists[&1].levels[0].format;
+            assert_eq!(format, custom);
+            assert_eq!(num_format(format), odf);
+        }
+        assert_eq!(num_format("decimalZero"), "01, 02, 03, ...");
+    }
 
     #[test]
     fn a_num_resolves_through_its_abstract_and_its_overrides() {

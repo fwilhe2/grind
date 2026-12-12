@@ -936,6 +936,74 @@ fn a_wingdings_section_sign_prints_as_its_square() {
     assert!(close(page.find("Item").x, LEFT + 36.0, 0.5));
 }
 
+// ---- custom number formats (§4.8) ----
+
+/// Word's `001, 002, 003, ...`, written as a `w14` choice over a decimal fallback, prints its
+/// numbers padded to three digits, and goes on past them unpadded.
+#[test]
+fn a_custom_zero_padded_list_prints_its_zeros() {
+    let numbering = r#"<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="9"/><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><mc:Choice Requires="w14"><w:numFmt w:val="custom" w:format="001, 002, 003, ..."/></mc:Choice><mc:Fallback><w:numFmt w:val="decimal"/></mc:Fallback></mc:AlternateContent><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="720"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="0"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="999"/></w:lvlOverride></w:num>"#;
+    let item = |list: u32, text: &str| {
+        format!(
+            r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="{list}"/></w:numPr></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"#
+        )
+    };
+    let styles = styles("");
+    let page = print(
+        &[
+            item(1, "Nine"),
+            item(1, "Ten"),
+            item(2, "Last"),
+            item(2, "Past"),
+        ]
+        .concat(),
+        &Parts {
+            styles: &styles,
+            numbering,
+            ..Parts::default()
+        },
+    );
+    let labels: Vec<&str> = page
+        .text
+        .iter()
+        .map(|t| t.text.trim())
+        .filter(|t| t.ends_with('.'))
+        .collect();
+    assert_eq!(
+        labels,
+        ["009.", "010.", "999.", "1000."],
+        "{:#?}",
+        page.text
+    );
+}
+
+/// `decimalZero` pads to two digits, and the tenth item needs none.
+#[test]
+fn a_decimal_zero_list_prints_its_zero() {
+    let numbering = r#"<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="9"/><w:numFmt w:val="decimalZero"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="720"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>"#;
+    let item = |text: &str| {
+        format!(
+            r#"<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"#
+        )
+    };
+    let styles = styles("");
+    let page = print(
+        &[item("Nine"), item("Ten")].concat(),
+        &Parts {
+            styles: &styles,
+            numbering,
+            ..Parts::default()
+        },
+    );
+    let labels: Vec<&str> = page
+        .text
+        .iter()
+        .map(|t| t.text.trim())
+        .filter(|t| t.ends_with('.'))
+        .collect();
+    assert_eq!(labels, ["09.", "10."], "{:#?}", page.text);
+}
+
 /// A condition's vertical alignment is its rows', whatever part it picks out: the first
 /// column's `bottom` sets every cell of a row with a taller cell at its foot.
 #[test]

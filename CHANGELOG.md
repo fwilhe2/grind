@@ -35,6 +35,8 @@ lands, and the release workflow publishes the section as it stands.
   underlined links.
 - A list numbered `01, 02, 03` or `001, 002, 003` (up to five digits) shows its numbers padded
   with zeros.
+- A Word list numbered `01, 02, 03` or `001, 002, 003` (Word's custom formats up to five digits)
+  keeps its zeros when imported.
 
 ## 0.6.2 — 2026-12-11
 
