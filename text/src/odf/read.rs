@@ -172,7 +172,7 @@ struct PendingLook {
 }
 
 /// The room a page layout gives a header or footer, in millimetres: `(min-height, spacing)`.
-type Room = (f64, f64);
+type Room = (f64, f64, Option<f64>);
 
 /// A master page's header and footer paragraphs, as read.
 #[derive(Clone, Default)]
@@ -424,13 +424,14 @@ impl Builder {
                 .copied()
                 .unwrap_or_default();
             let marginal = |paragraphs: Option<Vec<crate::marginal::Paragraph>>,
-                            room: Option<(f64, f64)>| {
+                            room: Option<Room>| {
                 paragraphs.map(|paragraphs| {
-                    let (min_height, spacing) = room.unwrap_or_default();
+                    let (min_height, spacing, height) = room.unwrap_or_default();
                     crate::marginal::Marginal {
                         paragraphs,
                         min_height,
                         spacing,
+                        height,
                     }
                 })
             };
@@ -1774,7 +1775,12 @@ impl Context<Builder> for MarginalRoom {
             } else {
                 "margin-top"
             });
-            let room = (length("min-height"), spacing);
+            // `svg:height` is the exact room, spacing included (`doc/odt-format.md` §5c fact 84).
+            let height = attrs
+                .get(Ns::Svg, "height")
+                .and_then(grind_core::style::length_mm)
+                .filter(|mm| *mm > 0.0);
+            let room = (length("min-height"), spacing, height);
             let entry = b.layout_marginals.entry(self.layout.clone()).or_default();
             if self.header {
                 entry.0 = Some(room);

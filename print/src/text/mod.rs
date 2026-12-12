@@ -1474,7 +1474,11 @@ impl<'a> Sheet<'a> {
         let width = pt(geometry.text_width());
         let trimmed = |m: grind_text::marginal::Marginal| {
             let least = pt(m.min_height) - pt(m.spacing);
-            Marginal::lay_out(app, setter, &m, width).trimmed(least)
+            let laid = Marginal::lay_out(app, setter, &m, width);
+            match m.height {
+                Some(height) => laid.fixed(pt(height)),
+                None => laid.trimmed(least),
+            }
         };
         let header = header.map(trimmed);
         let footer = footer.map(trimmed);
@@ -5027,6 +5031,41 @@ mod tests {
         let cm = (72.0 / 2.54) as f32;
         assert!((y("body") - y("HEAD") - 2.0 * cm).abs() < 0.01, "{texts:?}");
         assert!(((29.7 - 2.0 - 1.5) * cm - (y("FOOT") - (y("HEAD") - 2.0 * cm))).abs() < 0.01);
+    }
+
+    /// `doc/odt-format.md` §5c fact 84: a header's `svg:height` is its room, spacing included,
+    /// however little or much it holds; a paragraph starting below the box is not drawn.
+    #[test]
+    fn a_headers_fixed_height_is_its_room() {
+        let set = |header: &str| {
+            let bytes = format!(
+                r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+                <office:automatic-styles><style:page-layout style:name="pm"><style:page-layout-properties fo:page-width="15cm" fo:page-height="15cm" fo:margin-top="1.5cm" fo:margin-bottom="1cm" fo:margin-left="2cm" fo:margin-right="2cm"/><style:header-style><style:header-footer-properties svg:height="2.3cm" fo:margin-bottom="0.5cm" style:dynamic-spacing="false"/></style:header-style></style:page-layout></office:automatic-styles>
+                <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm"><style:header>{header}</style:header></style:master-page></office:master-styles>
+                <office:body><office:text><text:p>Body</text:p></office:text></office:body></office:document>"#
+            );
+            let app = App::new();
+            app.open_bytes("h.fodt", bytes.as_bytes()).unwrap();
+            texts(&typeset(&app, &setter(), &Options::default()).pages[0])
+        };
+        let cm = (72.0 / 2.54) as f32;
+        let y =
+            |texts: &[(f32, f32, String)], w: &str| texts.iter().find(|t| t.2 == w).map(|t| t.1);
+        let one = set("<text:p>H1</text:p>");
+        let many = set(
+            &"<text:p>H1</text:p><text:p>H2</text:p><text:p>H3</text:p><text:p>H4</text:p>"
+                .repeat(2),
+        );
+        let (top, body) = (y(&one, "H1").unwrap(), y(&one, "Body").unwrap());
+        assert!((body - top - 2.3 * cm).abs() < 0.01, "{one:?}");
+        assert_eq!(
+            y(&many, "Body"),
+            Some(body),
+            "the same room for eight lines"
+        );
+        // 12 pt lines: four start inside the 1.8 cm box, the second four below it.
+        let shown = many.iter().filter(|t| t.2.starts_with('H')).count();
+        assert_eq!(shown, 4, "{many:?}");
     }
 
     /// `doc/odt-format.md` §5c fact 68: a header's lines at 150% each get the extra below them

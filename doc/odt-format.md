@@ -1326,6 +1326,12 @@ oracle turned out to be unable to answer the font questions (fact 4).
    `(1.2) Alpha two`; `plain-number` the label without prefix and suffix, `1.2`;
    `plain-number-and-name` `1.2 Beta`. No `text:display` is `number-and-name`, no
    `text:outline-level` level 1.
+84. **A header's fixed height** — `MEASURED` (2026-12-12, 26.8.3.1, a 15 cm page with a 15 mm
+   top margin, 10 pt lines). `style:header-footer-properties` with `svg:height="23mm"`,
+   `fo:margin-bottom="5mm"` and no `fo:min-height` starts the body 23 mm under the top margin,
+   spacing included as with `fo:min-height` (fact 47), whether the header holds one line or
+   eight; of eight one-line paragraphs the five that start inside the 18 mm box print and the
+   three below it do not. The LibreOffice Thesis Template states its headers so.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

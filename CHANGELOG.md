@@ -45,6 +45,8 @@ lands, and the release workflow publishes the section as it stands.
 - A Word document's tab stops past the right margin stay where Word puts them, in the margin.
 - A running head showing the chapter shows its number too (`2.2 Processing Unit`) and, in a
   header, the chapter in force at the top of the page rather than the one the file last saved.
+- A header or footer of a fixed height keeps that height, so the text below it starts where
+  LibreOffice starts it.
 
 ## 0.6.2 — 2026-12-11
 

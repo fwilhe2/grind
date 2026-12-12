@@ -112,6 +112,13 @@ impl<'a> Marginal<'a> {
         out
     }
 
+    /// A header or footer `height` tall, spacing included, whatever its paragraphs need: those
+    /// that start below it are not drawn (`doc/odt-format.md` §5c fact 84).
+    pub(super) fn fixed(mut self, height: f64) -> Self {
+        self.height = (height - self.spacing).max(0.0);
+        self
+    }
+
     /// A header or footer without what LibreOffice does not give below its last paragraph: its
     /// last line's proportional extra and its margin below (`doc/odt-format.md` §5c fact 68).
     /// Its height may come to less than `fo:min-height` leaves; that one still holds.
@@ -199,6 +206,10 @@ impl<'a> Marginal<'a> {
     ) {
         let mut y = top;
         for band in self.bands() {
+            // Only a fixed height leaves a paragraph starting below the box.
+            if y >= top + self.height {
+                break;
+            }
             let height = self.band_height(band.clone(), folio);
             // Each styled cell's fill and borders, under its text, the row's height down.
             let mut drawn: Vec<f64> = Vec::new();

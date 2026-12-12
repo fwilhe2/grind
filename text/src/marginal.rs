@@ -235,13 +235,15 @@ impl Paragraph {
 }
 
 /// A header or footer: its paragraphs and the room its page layout gives it, in millimetres —
-/// `fo:min-height`, and the space to the body (`fo:margin-bottom` for a header, `fo:margin-top`
-/// for a footer).
+/// `fo:min-height` or a fixed `svg:height`, and the space to the body (`fo:margin-bottom` for a
+/// header, `fo:margin-top` for a footer).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Marginal {
     pub paragraphs: Vec<Paragraph>,
     pub min_height: f64,
     pub spacing: f64,
+    /// `svg:height`: the room whatever the paragraphs need, spacing included.
+    pub height: Option<f64>,
 }
 
 /// A footnote or endnote (`text:note`, rng:8465): where it is cited, the citation's text and its

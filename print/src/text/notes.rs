@@ -128,6 +128,7 @@ pub(super) fn note_band<'a>(
     let marginal = grind_text::marginal::Marginal {
         paragraphs,
         min_height: 0.0,
+        height: None,
         spacing: 0.0,
     };
     let mut band = Marginal::lay_out(app, setter, &marginal, width);
