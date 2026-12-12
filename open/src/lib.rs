@@ -8,8 +8,7 @@
 //! with no path, so nothing can write ODF over the file it came from.
 //!
 //! A workbook and a Word document are known by their bytes; CSV and Markdown, being plain text
-//! with no signature, by their name, asked only after the bytes have said they are not ODF. The
-//! filters are the `xlsx` and `docx` features: without one, its files are not recognised.
+//! with no signature, by their name, asked only after the bytes have said they are not ODF.
 
 use grind_core::DocumentKind;
 use std::path::Path;
