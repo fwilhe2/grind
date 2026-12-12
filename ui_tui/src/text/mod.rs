@@ -25,6 +25,8 @@ Word processor:
   :font <family>  :size <length>    over the selection (14pt); none to put the document's own back
   :h <level>     :li [depth]        :style [name]
   :find <text>   :s/old/new/        :words
+  :focus         — the title bar and the addresses go, and the line being typed stays at the
+                   middle; :focus again brings them back
   ]  [           — the next or previous misspelt word, underlined in red, with suggestions
   :fix N         :fix <word>       — replace the misspelt word here with suggestion N, or that
   :spell [auto|<lang>|off]         — which language: en de fr es it pt pl; :spell ignore and

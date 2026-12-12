@@ -267,6 +267,10 @@ pub struct App {
     /// The first document line on screen, as a block and a line within it. Scrolling by line
     /// rather than by block, because one paragraph can be taller than the window.
     top: (usize, usize),
+    /// `:focus`, while it is on: the title bar and the gutter go and the caret's line is kept at
+    /// the middle, with where the caret was and how tall the window, when it last was — a
+    /// scroll that moved neither is left alone.
+    focus: Option<Option<(Caret, usize)>>,
     /// The column the caret is trying to keep while moving by lines — see
     /// `grind_text::App::caret_line`. Cleared by any horizontal move, which is what makes
     /// walking down through a short line and out the other side come back to where it started.
@@ -363,6 +367,7 @@ impl App {
                 offset: 0,
             },
             top: (0, 0),
+            focus: None,
             goal_x: None,
             measures: Measures {
                 width: 60.0,
@@ -1180,6 +1185,13 @@ impl App {
                 };
             }
             "words" => self.cmd_words(),
+            "focus" => {
+                self.focus = match self.focus {
+                    Some(_) => None,
+                    None => Some(None),
+                };
+                self.status.clear();
+            }
             "spell" => self.cmd_spell(""),
             _ if let Some(rest) = cmd.strip_prefix("spell ") => self.cmd_spell(rest.trim()),
             "dict" => crate::dict::open(&mut self.dict, None),
@@ -2614,6 +2626,13 @@ impl App {
             .layout_block(self.caret.block, self.measure(self.caret.block), &Cells)
             .map_or(0, |l| l.line_at(self.caret.offset));
         let here = (self.caret.block, line);
+        if let Some(last) = self.focus {
+            if last != Some((self.caret, height)) {
+                self.focus = Some(Some((self.caret, height)));
+                self.top = self.lines_above(here, height / 2);
+            }
+            return;
+        }
         if here < self.top {
             self.top = here;
             return;
@@ -2639,6 +2658,24 @@ impl App {
             }
             self.top = next;
         }
+    }
+
+    /// The line `n` lines above `here`, counted in the document's laid-out lines, or the first.
+    fn lines_above(&self, mut here: (usize, usize), n: usize) -> (usize, usize) {
+        for _ in 0..n {
+            here = match here {
+                (block, line) if line > 0 => (block, line - 1),
+                (0, _) => break,
+                (block, _) => {
+                    let lines = self
+                        .core
+                        .layout_block(block - 1, self.measure(block - 1), &Cells)
+                        .map_or(1, |layout| layout.lines().len());
+                    (block - 1, lines.saturating_sub(1))
+                }
+            };
+        }
+        here
     }
 
     /// One laid-out line, cut into drawable pieces at every boundary of the **formatting**, the
@@ -2866,7 +2903,7 @@ impl App {
             return;
         }
         let [title_area, body, status_area] = Rects::vertical([
-            Constraint::Length(1),
+            Constraint::Length(u16::from(self.focus.is_none())),
             Constraint::Min(1),
             Constraint::Length(1),
         ])
@@ -2958,7 +2995,7 @@ impl App {
                     // wrapped paragraph reads as one paragraph.
                     let first = *line == 0;
                     let mut spans = vec![Span::styled(
-                        if first {
+                        if first && self.focus.is_none() {
                             format!(
                                 "{:<4}{:<3} ",
                                 grind_text::loc::format(*block),
@@ -4464,6 +4501,30 @@ mod tests {
 
     /// Visual mode is the terminal's Shift+arrow: an anchor, a caret, and every verb that
     /// needs a range.
+    #[test]
+    fn focus_mode_drops_the_title_and_the_addresses_and_centres_the_caret() {
+        let paragraphs: Vec<String> = (1..=40).map(|n| format!("line {n}")).collect();
+        let mut app = app(&paragraphs.iter().map(String::as_str).collect::<Vec<_>>());
+        render(&mut app, 60, 12);
+        press(&mut app, KeyCode::Char(':'));
+        type_str(&mut app, "focus");
+        press(&mut app, KeyCode::Enter);
+        for _ in 0..20 {
+            press(&mut app, KeyCode::Char('j'));
+        }
+        let lines = render(&mut app, 60, 12);
+        assert!(!lines[0].contains("TEXT"), "{lines:?}");
+        assert!(!lines.iter().any(|line| line.contains("p21")), "{lines:?}");
+        let at = lines.iter().position(|line| line.trim() == "line 21");
+        assert_eq!(at, Some(5), "the middle of eleven rows: {lines:?}");
+
+        press(&mut app, KeyCode::Char(':'));
+        type_str(&mut app, "focus");
+        press(&mut app, KeyCode::Enter);
+        let lines = render(&mut app, 60, 12);
+        assert!(lines[0].contains("TEXT"), "{lines:?}");
+    }
+
     #[test]
     fn the_status_line_counts_the_words_or_the_selection() {
         let mut app = app(&["hello wide world"]);
