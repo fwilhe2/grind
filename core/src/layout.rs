@@ -1069,9 +1069,25 @@ impl Layout {
     }
 }
 
+/// Where a scroll must be for a stretch `from..from + length` to sit at the middle of a view
+/// `view` long over content `content` long — focus mode's line being typed. Held back at either
+/// end of the content, so the first and last lines stay where they can be.
+#[must_use]
+pub fn centre(view: f64, content: f64, from: f64, length: f64) -> f64 {
+    (from + length / 2.0 - view / 2.0).clamp(0.0, (content - view).max(0.0))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_centred_stretch_sits_at_the_middle_until_an_end_holds_it() {
+        assert_eq!(centre(400.0, 2000.0, 990.0, 20.0), 800.0, "the middle");
+        assert_eq!(centre(400.0, 2000.0, 50.0, 20.0), 0.0, "the start");
+        assert_eq!(centre(400.0, 2000.0, 1950.0, 20.0), 1600.0, "the end");
+        assert_eq!(centre(400.0, 300.0, 250.0, 20.0), 0.0, "nothing to scroll");
+    }
 
     /// An object is as wide as it says and makes only its own line taller, lowering that line's
     /// baseline by what it reaches above the text; a paragraph of objects alone is only as tall

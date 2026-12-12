@@ -1869,7 +1869,7 @@ mod imp {
             if let Some(adjustment) = self.vadjustment.borrow().as_ref() {
                 let view = f64::from(widget.height());
                 adjustment.set_value(if self.centred.get() {
-                    strip::centre(view, down, y, height)
+                    grind_text::layout::centre(view, down, y, height)
                 } else {
                     strip::follow(adjustment.value(), view, down, y, height)
                 });
