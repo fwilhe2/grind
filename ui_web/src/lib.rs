@@ -1302,6 +1302,28 @@ impl Shell {
         let _ = self.open(name, &js_sys::Uint8Array::new(&buffer).to_vec());
     }
 
+    /// A file dropped on the page: a document opens, a picture goes into the text document at the
+    /// caret (`grind_open::dropped`), and anything else is refused in words.
+    async fn load_dropped(self: Rc<Self>, file: File) {
+        let name = file.name();
+        let Ok(buffer) = JsFuture::from(file.array_buffer()).await else {
+            return self.set_message(format!("Could not read {name}"));
+        };
+        let bytes = js_sys::Uint8Array::new(&buffer).to_vec();
+        let onto = match self.mode.get() {
+            Mode::Sheet => Some(DocumentKind::Spreadsheet),
+            Mode::Text => Some(DocumentKind::Text),
+            Mode::Welcome => None,
+        };
+        match grind_open::dropped(&name, &bytes, onto) {
+            grind_open::Dropped::Open => {
+                let _ = self.open(name, &bytes);
+            }
+            grind_open::Dropped::Insert => self.text.insert_picture(bytes),
+            grind_open::Dropped::Refuse => self.set_message(grind_open::refusal(&name, onto)),
+        }
+    }
+
     /// The same read for a data file, decoded by the core (`csv::decode`): "this file is not
     /// UTF-8" is a rule about CSV, said in the same words by every client.
     async fn load_csv(self: Rc<Self>, file: File) {
@@ -2861,7 +2883,7 @@ fn wire_dropping(shell: &Rc<Shell>, document: &Document) -> Result<(), JsValue> 
         else {
             return;
         };
-        spawn_local(dropped.clone().load(file));
+        spawn_local(dropped.clone().load_dropped(file));
     })
 }
 

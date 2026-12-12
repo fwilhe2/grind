@@ -1430,6 +1430,27 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await command("Focus mode");
   check("a second time brings them back", document.body.classList.contains("focus"), false);
 
+  // A dropped file: a picture goes into the text document, a stranger is refused in words, and
+  // a document opens (grind_open::dropped).
+  const drop = async (name, content) => {
+    const event = new dom.window.Event("drop", { bubbles: true, cancelable: true });
+    const file = new File([content], name);
+    Object.defineProperty(event, "dataTransfer", { value: { files: [file] } });
+    document.dispatchEvent(event);
+    for (let i = 0; i < 4; i += 1) await frame();
+  };
+  const pictures = () => document.querySelectorAll("#flow img.picture").length;
+  const picturesBefore = pictures();
+  await drop("dot.png", Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "base64"));
+  check("a dropped picture goes into the text", pictures(), picturesBefore + 1);
+  await drop("notes.txt", "plain words");
+  check("a dropped stranger is refused in words",
+    byId("message").textContent, "notes.txt is neither a document grind opens nor a picture to put in this one.");
+  await drop("dropped.fodt", FODT);
+  check("a dropped document opens", blocks(), ["Title", "One paragraph."]);
+
   // A spreadsheet is checked the same way, in the text its cells hold.
   await openFile("misspelt.fods", FODS.replace("from a file", "recieve it"));
   await settle();
