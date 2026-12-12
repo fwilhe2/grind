@@ -25,7 +25,11 @@ use libadwaita as adw;
 use libadwaita::gtk;
 use libadwaita::prelude::*;
 
+use grind_core::search::Lately;
 use gtk::glib;
+
+/// Whose palette this is, for [`Lately::recall`].
+const PROGRAM: &str = "sheet";
 
 /// One row of the palette: a `win.` action, spelled for a reader — borrowed from the window's
 /// table, so a row cannot say what the table does not.
@@ -47,18 +51,20 @@ pub struct Match {
     pub hits: Vec<usize>,
 }
 
-/// The rows matching `needle`, best first; for an empty query, every row in declared order,
-/// grouped by subject. The group is part of the haystack, so *view* finds the readings.
-pub fn rank(rows: &[Row], needle: &str) -> Vec<Match> {
+/// The rows matching `needle`, best first; for an empty query, the ones run `lately` first and
+/// then every row in declared order, grouped by subject. The group is part of the haystack, so
+/// *view* finds the readings.
+pub fn rank(rows: &[Row], needle: &str, lately: &Lately) -> Vec<Match> {
     let needle = needle.trim();
     if needle.is_empty() {
-        return rows
+        let all = rows
             .iter()
             .map(|row| Match {
                 row: *row,
                 hits: Vec::new(),
             })
             .collect();
+        return lately.first(all, |found| found.row.name);
     }
     let mut scored: Vec<(i32, usize, Match)> = rows
         .iter()
@@ -156,10 +162,14 @@ pub fn present(window: &adw::ApplicationWindow, rows: &'static [Row]) {
 
     // Running one is the same three steps however it was chosen — clicked, or Enter on the
     // first row — so it exists once and both paths call it.
+    let lately = Rc::new(std::cell::RefCell::new(Lately::recall(PROGRAM)));
     let run: Rc<dyn Fn(&str)> = {
-        let (window, dialog) = (window.clone(), dialog.clone());
+        let (window, dialog, lately) = (window.clone(), dialog.clone(), lately.clone());
         Rc::new(move |name: &str| {
             dialog.close();
+            lately.borrow_mut().ran(name);
+            // Losing the list costs an ordering, not work, so a failed write is not worth a word.
+            let _ = lately.borrow().remember(PROGRAM);
             // Activated on the window rather than called: the window already owns every one
             // of these, and going through the action is what keeps this file incapable of
             // doing anything the menu and the keyboard cannot.
@@ -174,12 +184,12 @@ pub fn present(window: &adw::ApplicationWindow, rows: &'static [Row]) {
 
     let refresh: Rc<dyn Fn()> = {
         let (list, empty, search) = (list.clone(), empty.clone(), search.clone());
-        let shown = shown.clone();
+        let (shown, lately) = (shown.clone(), lately.clone());
         Rc::new(move || {
             while let Some(child) = list.first_child() {
                 list.remove(&child);
             }
-            let found = rank(rows, &search.text());
+            let found = rank(rows, &search.text(), &lately.borrow());
             for entry in &found {
                 let title = gtk::Label::builder()
                     .use_markup(true)
@@ -339,24 +349,38 @@ mod tests {
     /// the whole vocabulary, so an empty query is a list to read rather than a guess.
     #[test]
     fn an_empty_query_shows_every_verb_in_order() {
-        let shown = rank(&ROWS, "");
+        let shown = rank(&ROWS, "", &Lately::default());
         assert_eq!(shown.len(), ROWS.len());
         assert_eq!(shown[0].row.name, "recalc");
         assert!(shown.iter().all(|found| found.hits.is_empty()));
     }
 
+    /// What ran lately leads an empty query, and a typed one ranks as it always did.
+    #[test]
+    fn what_ran_lately_comes_first_until_something_is_typed() {
+        let mut lately = Lately::default();
+        lately.ran("lint");
+        assert_eq!(rank(&ROWS, "", &lately)[0].row.name, "lint");
+        assert_eq!(rank(&ROWS, "", &lately).len(), ROWS.len());
+        assert_eq!(rank(&ROWS, "rec", &lately)[0].row.name, "recalc");
+    }
+
     #[test]
     fn three_letters_find_the_verb() {
-        assert_eq!(rank(&ROWS, "rec")[0].row.name, "recalc");
-        assert_eq!(rank(&ROWS, "check")[0].row.name, "lint");
-        assert!(rank(&ROWS, "zzz").is_empty(), "{:?}", rank(&ROWS, "zzz"));
+        assert_eq!(rank(&ROWS, "rec", &Lately::default())[0].row.name, "recalc");
+        assert_eq!(rank(&ROWS, "check", &Lately::default())[0].row.name, "lint");
+        assert!(
+            rank(&ROWS, "zzz", &Lately::default()).is_empty(),
+            "{:?}",
+            rank(&ROWS, "zzz", &Lately::default())
+        );
     }
 
     /// The group is searchable, which is what makes the readings findable: not one of their
     /// titles contains the word *view*.
     #[test]
     fn a_group_name_finds_its_members() {
-        let found = rank(&ROWS, "view");
+        let found = rank(&ROWS, "view", &Lately::default());
         assert_eq!(found[0].row.name, "show-roles");
         // And a hit that landed in the group is dropped before the title is sliced by it.
         assert!(
