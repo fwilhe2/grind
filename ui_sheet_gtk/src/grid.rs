@@ -836,6 +836,51 @@ pub fn spelling_menu_model(words: &[(String, Vec<String>)]) -> gio::Menu {
 
 pub(crate) use imp::SheetMetrics;
 
+/// `text` and `html` on the clipboard at once: a spreadsheet takes the tab-separated text, a word
+/// processor the table.
+fn put(clipboard: &gtk::gdk::Clipboard, text: &str, html: &str) {
+    let provider = gtk::gdk::ContentProvider::new_union(&[
+        gtk::gdk::ContentProvider::for_value(&text.to_value()),
+        gtk::gdk::ContentProvider::for_bytes("text/html", &glib::Bytes::from(html.as_bytes())),
+    ]);
+    let _ = clipboard.set_content(Some(&provider));
+}
+
+/// The rows the clipboard holds, as [`grind_sheet::clip::pasted`] chooses between its text and
+/// its HTML; `None` when it holds neither.
+async fn pasted_rows(clipboard: &gtk::gdk::Clipboard) -> Option<Vec<Vec<String>>> {
+    let plain = clipboard.read_text_future().await.ok().flatten();
+    let html = if plain.as_deref().is_some_and(|text| text.contains('\t')) {
+        None
+    } else {
+        read_html(clipboard).await
+    };
+    if plain.is_none() && html.is_none() {
+        return None;
+    }
+    Some(grind_sheet::clip::pasted(plain.as_deref(), html.as_deref()))
+}
+
+/// The clipboard's `text/html`, when it offers one.
+async fn read_html(clipboard: &gtk::gdk::Clipboard) -> Option<String> {
+    if !clipboard.formats().contain_mime_type("text/html") {
+        return None;
+    }
+    let (stream, _) = clipboard
+        .read_future(&["text/html"], glib::Priority::DEFAULT)
+        .await
+        .ok()?;
+    let out = gio::MemoryOutputStream::new_resizable();
+    out.splice_future(
+        &stream,
+        gio::OutputStreamSpliceFlags::CLOSE_SOURCE | gio::OutputStreamSpliceFlags::CLOSE_TARGET,
+        glib::Priority::DEFAULT,
+    )
+    .await
+    .ok()?;
+    Some(String::from_utf8_lossy(&out.steal_as_bytes()).into_owned())
+}
+
 mod imp {
     use super::*;
 
@@ -2787,7 +2832,8 @@ mod imp {
             }
         }
 
-        /// Put the selection on the clipboard as tab-separated rows, and with `cut`, empty it.
+        /// Put the selection on the clipboard as tab-separated rows and an HTML table, and with
+        /// `cut`, empty it.
         /// What travels is each cell's `App::input_text` — the raw number, or a formula in display
         /// form — not what it displays: pasted back it reproduces the cells, and pasted elsewhere
         /// `1234.5` is a number where `1,234.50 €` is a locale guess. The codec, and its ponytail,
@@ -2799,9 +2845,11 @@ mod imp {
                 return;
             };
             let sheet = self.sheet.get();
-            self.obj()
-                .clipboard()
-                .set_text(&self.rect_text(&app, start, end, App::input_text));
+            super::put(
+                &self.obj().clipboard(),
+                &self.rect_text(&app, start, end, App::input_text),
+                &grind_sheet::clip::rect_html(&app, sheet, start, end),
+            );
             if cut {
                 let _ = app.clear_range(sheet, start, end);
                 self.obj().queue_draw();
@@ -2817,9 +2865,11 @@ mod imp {
             let Some((start, end)) = self.clamped_selection() else {
                 return;
             };
-            self.obj()
-                .clipboard()
-                .set_text(&self.rect_text(&app, start, end, App::value_text));
+            super::put(
+                &self.obj().clipboard(),
+                &self.rect_text(&app, start, end, App::value_text),
+                &grind_sheet::clip::rect_html(&app, self.sheet.get(), start, end),
+            );
         }
 
         /// Every cell in a rectangle, tab- and newline-separated, by whatever `get` reads for
@@ -2930,91 +2980,76 @@ mod imp {
         /// it, then combined with the cells under it, a whole row or column cut to the part in
         /// use.
         pub fn paste_operation(&self, operation: grind_sheet::clip::Operation) {
-            self.obj().clipboard().read_text_async(
-                gtk::gio::Cancellable::NONE,
-                glib::clone!(
-                    #[weak(rename_to = grid)]
-                    self.obj(),
-                    move |result| {
-                        let Ok(Some(text)) = result else { return };
-                        let rows = grind_sheet::clip::parse_rows(&text);
-                        let imp = grid.imp();
-                        let app = imp.app.borrow().clone();
-                        let Some(app) = app else { return };
-                        let sheet = imp.sheet.get();
-                        let used = app.used_extent(sheet).unwrap_or((0, 0));
-                        let (start, end) = nav::target(imp.selection.get(), used);
-                        match app.paste_operation(
-                            sheet,
-                            start,
-                            end,
-                            &rows,
-                            operation,
-                            RecalcMode::Document,
-                        ) {
-                            Ok(outcome) => {
-                                if let Some(recalc) = outcome.recalc.filter(|r| r.spoiled > 0) {
-                                    imp.notice(Notice::RecalcSkipped(recalc.spoiled));
-                                }
-                            }
-                            Err(e) => imp.notice(Notice::Refused(e.to_string())),
+            let clipboard = self.obj().clipboard();
+            let grid = self.obj().downgrade();
+            glib::spawn_future_local(async move {
+                let Some(rows) = super::pasted_rows(&clipboard).await else {
+                    return;
+                };
+                let Some(grid) = grid.upgrade() else { return };
+                let imp = grid.imp();
+                let app = imp.app.borrow().clone();
+                let Some(app) = app else { return };
+                let sheet = imp.sheet.get();
+                let used = app.used_extent(sheet).unwrap_or((0, 0));
+                let (start, end) = nav::target(imp.selection.get(), used);
+                match app.paste_operation(sheet, start, end, &rows, operation, RecalcMode::Document)
+                {
+                    Ok(outcome) => {
+                        if let Some(recalc) = outcome.recalc.filter(|r| r.spoiled > 0) {
+                            imp.notice(Notice::RecalcSkipped(recalc.spoiled));
                         }
-                        grid.queue_draw();
                     }
-                ),
-            );
+                    Err(e) => imp.notice(Notice::Refused(e.to_string())),
+                }
+                grid.queue_draw();
+            });
         }
 
         pub fn paste(&self, transpose: bool) {
             let (start, _) = self.selection.get().rect();
-            self.obj().clipboard().read_text_async(
-                gtk::gio::Cancellable::NONE,
-                glib::clone!(
-                    #[weak(rename_to = grid)]
-                    self.obj(),
-                    move |result| {
-                        let Ok(Some(text)) = result else { return };
-                        // Display form back to canonical, cell by cell — the same step
-                        // `commit` takes for a single cell (`grind_sheet::clip`).
-                        let mut rows = grind_sheet::clip::parse_rows(&text);
-                        if transpose {
-                            rows = grind_sheet::clip::transpose(&rows);
+            let clipboard = self.obj().clipboard();
+            let grid = self.obj().downgrade();
+            glib::spawn_future_local(async move {
+                let Some(mut rows) = super::pasted_rows(&clipboard).await else {
+                    return;
+                };
+                let Some(grid) = grid.upgrade() else { return };
+                if transpose {
+                    rows = grind_sheet::clip::transpose(&rows);
+                }
+                let imp = grid.imp();
+                let app = imp.app.borrow().clone();
+                let Some(app) = app else { return };
+                match app.enter_range(imp.sheet.get(), start, &rows, RecalcMode::Document) {
+                    Ok(outcome) => {
+                        if let Some(recalc) = outcome.recalc.filter(|r| r.spoiled > 0) {
+                            imp.notice(Notice::RecalcSkipped(recalc.spoiled));
                         }
-                        let imp = grid.imp();
-                        let app = imp.app.borrow().clone();
-                        let Some(app) = app else { return };
-                        match app.enter_range(imp.sheet.get(), start, &rows, RecalcMode::Document) {
-                            Ok(outcome) => {
-                                if let Some(recalc) = outcome.recalc.filter(|r| r.spoiled > 0) {
-                                    imp.notice(Notice::RecalcSkipped(recalc.spoiled));
-                                }
-                                if let Some(note) = outcome.note(app.locale().as_ref()) {
-                                    imp.notice(Notice::Read(note));
-                                }
-                                // Select what landed, which is what makes a paste visible
-                                // and a second paste elsewhere obvious.
-                                let last = Pos::new(
-                                    start.row + rows.len().saturating_sub(1) as u32,
-                                    start.col
-                                        + rows
-                                            .iter()
-                                            .map(Vec::len)
-                                            .max()
-                                            .unwrap_or(1)
-                                            .saturating_sub(1)
-                                            as u32,
-                                );
-                                imp.set_selection(Selection {
-                                    anchor: start,
-                                    active: last,
-                                });
-                            }
-                            Err(error) => imp.notice(Notice::BadFormula(error.to_string(), 0)),
+                        if let Some(note) = outcome.note(app.locale().as_ref()) {
+                            imp.notice(Notice::Read(note));
                         }
-                        grid.queue_draw();
+                        // Select what landed, which is what makes a paste visible
+                        // and a second paste elsewhere obvious.
+                        let last = Pos::new(
+                            start.row + rows.len().saturating_sub(1) as u32,
+                            start.col
+                                + rows
+                                    .iter()
+                                    .map(Vec::len)
+                                    .max()
+                                    .unwrap_or(1)
+                                    .saturating_sub(1) as u32,
+                        );
+                        imp.set_selection(Selection {
+                            anchor: start,
+                            active: last,
+                        });
                     }
-                ),
-            );
+                    Err(error) => imp.notice(Notice::BadFormula(error.to_string(), 0)),
+                }
+                grid.queue_draw();
+            });
         }
 
         /// The selection, cut down to the cells that exist. A whole-column selection is
