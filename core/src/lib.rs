@@ -16,6 +16,7 @@ pub mod atomic;
 pub mod build_info;
 pub mod color;
 pub mod grammar;
+mod html;
 pub mod kind;
 pub mod layout;
 pub mod lint;
@@ -32,6 +33,7 @@ pub mod third_party;
 pub mod utf16;
 mod window;
 
+pub use html::{table_from_html, table_to_html};
 pub use kind::{DocumentKind, kind};
 pub use observer::Observer;
 pub use odf::Form;
