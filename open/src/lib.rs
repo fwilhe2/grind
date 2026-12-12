@@ -251,13 +251,14 @@ pub const STARTERS: [Starter; 4] = [
 
 impl Starter {
     /// The starter as a new flat document, its formulas calculated: the bytes a shell opens under
-    /// [`Starter::name`].
-    pub fn document(&self) -> Result<Vec<u8>, String> {
+    /// [`Starter::name`]. A spreadsheet spells its numbers in `locale`, as a new one would.
+    pub fn document(&self, locale: Option<grind_core::locale::Locale>) -> Result<Vec<u8>, String> {
         let bytes = self.source.as_bytes();
         let failed = |error: &dyn std::fmt::Display| format!("{}: {error}", self.title);
         if self.kind == DocumentKind::Spreadsheet {
             let app = grind_sheet::App::new();
             app.open_bytes(self.name, bytes)
+                .and_then(|()| app.set_locale(locale))
                 .and_then(|()| app.recalc())
                 .and_then(|_| app.save_bytes(Form::Flat))
                 .map_err(|error| failed(&error))
@@ -277,7 +278,7 @@ mod tests {
     #[test]
     fn every_starter_opens_as_a_flat_document_of_its_kind_with_its_answers() {
         for starter in &STARTERS {
-            let bytes = starter.document().unwrap();
+            let bytes = starter.document(None).unwrap();
             assert_eq!(
                 kind(starter.name, &bytes),
                 Some(starter.kind),
@@ -286,15 +287,17 @@ mod tests {
             );
             assert!(bytes.starts_with(b"<?xml"), "{} is flat", starter.title);
         }
-        let answer = |at: usize, line: &str| {
-            let read = text(STARTERS[at].name, &STARTERS[at].document().unwrap())
+        let answer = |at: usize, locale: Option<&str>, line: &str| {
+            let locale = locale.and_then(grind_core::locale::Locale::parse);
+            let read = text(STARTERS[at].name, &STARTERS[at].document(locale).unwrap())
                 .unwrap()
                 .unwrap();
             assert!(read.contains(line), "{line} in\n{read}");
         };
-        answer(0, "Left over\t535.00\t548.00\t13.00");
-        answer(1, "Sam\t173.40\t122.03\t51.37");
-        answer(1, "Total\t366.10\t366.10\t0.00");
+        answer(0, None, "Left over\t535.00\t548.00\t13.00");
+        answer(0, Some("de-DE"), "Total costs\t2.615,00\t2.672,00\t-57,00");
+        answer(1, None, "Sam\t173.40\t122.03\t51.37");
+        answer(1, None, "Total\t366.10\t366.10\t0.00");
     }
 
     /// A starter's card is two to a row on every welcome screen.

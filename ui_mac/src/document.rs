@@ -1080,7 +1080,7 @@ mod mac {
             &self,
             starter: &grind_open::Starter,
         ) -> Result<Retained<NSDocument>, String> {
-            let bytes = starter.document()?;
+            let bytes = starter.document(crate::formatting::locale())?;
             let type_name = super::type_name(starter.kind).ok_or("not a kind this build makes")?;
             let document = self
                 .makeUntitledDocumentOfType_error(&NSString::from_str(type_name))

@@ -8029,7 +8029,7 @@ fn start_from(hwnd: HWND, at: usize) {
 
 /// A starter's pane: its document read, no path for Save to write over, called by its name.
 fn opened_starter(starter: &grind_open::Starter, theme: Theme) -> Result<Pane, String> {
-    let bytes = starter.document()?;
+    let bytes = starter.document(locale())?;
     let name = Some(PathBuf::from(starter.name));
     if starter.kind == DocumentKind::Spreadsheet {
         let app = grind_sheet::App::new();

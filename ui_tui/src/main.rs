@@ -261,7 +261,7 @@ fn starter_pane(at: usize) -> io::Result<Pane> {
     let starter = grind_open::STARTERS
         .get(at)
         .ok_or_else(|| io::Error::other("no such starter"))?;
-    let bytes = starter.document().map_err(io::Error::other)?;
+    let bytes = starter.document(None).map_err(io::Error::other)?;
     let redraw = Arc::new(RedrawFlag::default());
     redraw.raise();
     let file = Some((starter.name.to_owned(), bytes));

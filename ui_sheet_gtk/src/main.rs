@@ -1783,7 +1783,7 @@ impl Ui {
         else {
             return;
         };
-        match starter.document() {
+        match starter.document(grind_sheet::locale::from_environment()) {
             Ok(bytes) => self.replace_with(starter.name, bytes),
             Err(error) => self.toast(&error),
         }

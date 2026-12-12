@@ -1935,7 +1935,7 @@ impl Shell {
         if !self.may_replace(mode) {
             return;
         }
-        match starter.document() {
+        match starter.document(None) {
             Ok(bytes) => self.adopt(mode, starter.name, &bytes, starter.name),
             Err(error) => self.set_message(error),
         }

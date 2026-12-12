@@ -1494,7 +1494,7 @@ impl Ui {
         else {
             return;
         };
-        match starter.document() {
+        match starter.document(None) {
             Ok(bytes) => self.replace_with(starter.name, bytes),
             Err(error) => self.toast(&error),
         }
