@@ -2287,9 +2287,9 @@ impl Context<Builder> for TextStyleDef {
             text_transform: attrs.get(Ns::Fo, "text-transform").map(str::to_owned),
             origin: crate::style::Origin::default(),
         };
-        // Anything else on the element (superscript, a language, letter spacing) is unread, and
+        // Anything else on the element (a language, a shadow) is unread, and
         // makes the style one a restyle must build from.
-        const READ: [(Ns, &str); 9] = [
+        const READ: [(Ns, &str); 14] = [
             (Ns::Fo, "font-family"),
             (Ns::Style, "font-name"),
             (Ns::Fo, "font-size"),
@@ -2299,6 +2299,11 @@ impl Context<Builder> for TextStyleDef {
             (Ns::Style, "text-line-through-style"),
             (Ns::Fo, "color"),
             (Ns::Fo, "background-color"),
+            (Ns::Fo, "letter-spacing"),
+            (Ns::Style, "letter-kerning"),
+            (Ns::Style, "text-position"),
+            (Ns::Fo, "font-variant"),
+            (Ns::Fo, "text-transform"),
         ];
         if attrs
             .names()

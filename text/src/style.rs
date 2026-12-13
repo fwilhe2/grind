@@ -43,17 +43,17 @@ pub struct CharStyle {
     pub color: Option<String>,
     /// `fo:background-color` — `#rrggbb` or `transparent`. Text highlighting.
     pub background: Option<String>,
-    /// `fo:letter-spacing` and `style:letter-kerning`, read for measuring and never written from
-    /// here: a run carrying them keeps its [`Origin`], which a save builds on.
+    /// `fo:letter-spacing` and `style:letter-kerning`. These and the three below are carried: no
+    /// command sets them, so a restyle leaves them as they were (`carrying`).
     pub letter_spacing: Option<String>,
     pub letter_kerning: Option<String>,
-    /// `style:text-position` and `fo:font-variant`, read and carried the same way.
+    /// `style:text-position` — `super 58%` — and `fo:font-variant`.
     pub text_position: Option<String>,
     pub font_variant: Option<String>,
-    /// `fo:text-transform`, read and carried the same way.
+    /// `fo:text-transform` — `uppercase`, `lowercase`, `capitalize`.
     pub text_transform: Option<String>,
-    /// The automatic style this formatting was read from, when it says what the fields do not —
-    /// superscript, a language, letter spacing. Not formatting, and equal to every other
+    /// The automatic style this formatting was read from, when it says what the fields do not — a
+    /// language, a shadow. Not formatting, and equal to every other
     /// [`Origin`]; a save builds a restyled run's new style from it, so what the model never read
     /// survives (`grind_core::odf::envelope::patch_style`).
     pub origin: Origin,
@@ -61,7 +61,7 @@ pub struct CharStyle {
 
 /// Where a run's formatting came from, for a save ([`CharStyle::origin`]). Equal to every other,
 /// so comparisons are about what formatting says; [`CharStyle::same`] sees it, for joining runs
-/// and pooling styles, where a superscript run and a plain one must stay apart.
+/// and pooling styles, where a run in another language and a plain one must stay apart.
 #[derive(Clone, Debug, Default)]
 pub struct Origin(Option<std::sync::Arc<str>>);
 
@@ -99,10 +99,26 @@ impl CharStyle {
     }
 
     /// Whether writing this formatting takes a style: anything set, or an [`Origin`] whose style
-    /// says more (a superscript alone).
+    /// says more (a language alone).
     #[must_use]
     pub(crate) fn needs_style(&self) -> bool {
         !self.is_plain() || self.origin.name().is_some()
+    }
+
+    /// This formatting put on a run that looks like `old`: what no command sets comes from `old`
+    /// where this says nothing, and so does where it was read from.
+    #[must_use]
+    pub(crate) fn carrying(&self, old: &CharStyle) -> CharStyle {
+        let own = |new: &Option<String>, old: &Option<String>| new.clone().or_else(|| old.clone());
+        CharStyle {
+            letter_spacing: own(&self.letter_spacing, &old.letter_spacing),
+            letter_kerning: own(&self.letter_kerning, &old.letter_kerning),
+            text_position: own(&self.text_position, &old.text_position),
+            font_variant: own(&self.font_variant, &old.font_variant),
+            text_transform: own(&self.text_transform, &old.text_transform),
+            origin: old.origin.clone(),
+            ..self.clone()
+        }
     }
 
     /// Equal *and* read from the same style — [`Origin`] is the one difference `==` ignores.
@@ -261,7 +277,7 @@ impl CharStyle {
     }
 
     /// Every property as the attribute carrying it — the one list the reader and writer both use.
-    fn pairs(&self) -> [(&'static str, Option<&str>); 8] {
+    fn pairs(&self) -> [(&'static str, Option<&str>); 13] {
         [
             ("fo:font-family", self.font_family.as_deref()),
             ("fo:font-size", self.font_size.as_deref()),
@@ -274,6 +290,11 @@ impl CharStyle {
             ),
             ("fo:color", self.color.as_deref()),
             ("fo:background-color", self.background.as_deref()),
+            ("fo:letter-spacing", self.letter_spacing.as_deref()),
+            ("style:letter-kerning", self.letter_kerning.as_deref()),
+            ("style:text-position", self.text_position.as_deref()),
+            ("fo:font-variant", self.font_variant.as_deref()),
+            ("fo:text-transform", self.text_transform.as_deref()),
         ]
     }
 }

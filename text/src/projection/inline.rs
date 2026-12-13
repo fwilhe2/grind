@@ -231,8 +231,12 @@ fn spelling(style: Option<&str>, props: &CharStyle, href: Option<&str>) -> Spell
     }
 }
 
-/// The `{…}` attribute list: every property, ODF values verbatim, the four switches as `#true`
-/// when they hold the notation's value.
+/// `style:text-position` for `super=#true` and `sub=#true`: what LibreOffice's own buttons set.
+const SUPER: &str = "super 58%";
+const SUB: &str = "sub 58%";
+
+/// The `{…}` attribute list: every property, ODF values verbatim, a switch as `#true` when it
+/// holds the notation's value.
 fn attributes(out: &mut String, style: Option<&str>, props: &CharStyle, href: Option<&str>) {
     out.push('{');
     let mut first = true;
@@ -277,7 +281,21 @@ fn attributes(out: &mut String, style: Option<&str>, props: &CharStyle, href: Op
         props.line_through.as_deref(),
         "solid",
     );
+    match props.text_position.as_deref() {
+        Some(SUB) => put("sub", "#true", true),
+        position => switch(&mut put, "super", "position", position, SUPER),
+    }
+    switch(
+        &mut put,
+        "kerning",
+        "kerning",
+        props.letter_kerning.as_deref(),
+        "true",
+    );
     for (name, value) in [
+        ("variant", props.font_variant.as_deref()),
+        ("case", props.text_transform.as_deref()),
+        ("spacing", props.letter_spacing.as_deref()),
         ("family", props.font_family.as_deref()),
         ("size", props.font_size.as_deref()),
         ("color", props.color.as_deref()),
@@ -443,6 +461,12 @@ fn parse_attributes(list: &str) -> (Option<String>, CharStyle, Option<String>) {
             "italic" | "slant" => set(&mut props.font_style, "italic"),
             "underline" => set(&mut props.underline, "solid"),
             "strike" => set(&mut props.line_through, "solid"),
+            "super" | "position" => set(&mut props.text_position, SUPER),
+            "sub" => set(&mut props.text_position, SUB),
+            "kerning" => set(&mut props.letter_kerning, "true"),
+            "variant" => props.font_variant = Some(value),
+            "case" => props.text_transform = Some(value),
+            "spacing" => props.letter_spacing = Some(value),
             "family" => props.font_family = Some(value),
             "size" => props.font_size = Some(value),
             "color" => props.color = Some(value),
@@ -623,6 +647,49 @@ mod tests {
             "[x]{family=\"Liberation Serif\" size=14pt color=#ff4136}"
         );
         round_trip(vec![styled("x", props)]);
+    }
+
+    /// Every property of [`CharStyle`] has a spelling. The literal names each field, so one added
+    /// to the model does not compile here until it is given a value, and fails until it is spelled.
+    #[test]
+    fn every_property_is_spelled() {
+        let some = |value: &str| Some(value.to_owned());
+        let all = CharStyle {
+            font_family: some("Liberation Serif"),
+            font_size: some("14pt"),
+            font_weight: some("600"),
+            font_style: some("oblique"),
+            underline: some("dotted"),
+            line_through: some("solid"),
+            color: some("#ff4136"),
+            background: some("#ffff00"),
+            letter_spacing: some("0.05cm"),
+            letter_kerning: some("false"),
+            text_position: some("33% 70%"),
+            font_variant: some("small-caps"),
+            text_transform: some("uppercase"),
+            origin: crate::style::Origin::default(),
+        };
+        round_trip(vec![styled("x", all)]);
+    }
+
+    #[test]
+    fn superscript_and_subscript_are_switches() {
+        for (position, spelled) in [
+            ("super 58%", "[2]{super=#true}"),
+            ("sub 58%", "[2]{sub=#true}"),
+            ("super 70%", "[2]{position=\"super 70%\"}"),
+        ] {
+            let run = styled(
+                "2",
+                CharStyle {
+                    text_position: Some(position.to_owned()),
+                    ..CharStyle::default()
+                },
+            );
+            assert_eq!(write(std::slice::from_ref(&run)).unwrap().text, spelled);
+            round_trip(vec![run]);
+        }
     }
 
     /// A value outside the notation's vocabulary is written as its property.

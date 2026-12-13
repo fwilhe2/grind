@@ -790,7 +790,8 @@ fn cases() -> Vec<(String, Document)> {
                 BlockKind::Paragraph,
                 vec![
                     // Every property at once, on one run, so a lost attribute is a named
-                    // failure rather than a document that merely looks different.
+                    // failure rather than a document that merely looks different. Small capitals
+                    // stand apart: LibreOffice keeps one of them and `fo:text-transform`.
                     styled(
                         "everything",
                         CharStyle {
@@ -802,12 +803,11 @@ fn cases() -> Vec<(String, Document)> {
                             line_through: Some("solid".to_owned()),
                             color: Some("#001f3f".to_owned()),
                             background: Some("#ffdc00".to_owned()),
-                            // Read for measuring and carried by their style, never written.
-                            letter_spacing: None,
-                            letter_kerning: None,
-                            text_position: None,
+                            letter_spacing: Some("0.1in".to_owned()),
+                            letter_kerning: Some("false".to_owned()),
+                            text_position: Some("super 58%".to_owned()),
                             font_variant: None,
-                            text_transform: None,
+                            text_transform: Some("uppercase".to_owned()),
                             origin: grind_text::style::Origin::default(),
                         },
                     ),
@@ -815,6 +815,14 @@ fn cases() -> Vec<(String, Document)> {
                     // two runs with a plain one between them.
                     text(" and "),
                     styled("bold again", bold()),
+                    text(" and "),
+                    styled(
+                        "Small",
+                        CharStyle {
+                            font_variant: Some("small-caps".to_owned()),
+                            ..CharStyle::default()
+                        },
+                    ),
                 ],
             ),
             (

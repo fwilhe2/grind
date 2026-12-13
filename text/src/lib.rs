@@ -2156,18 +2156,15 @@ fn restyled(block: &Block, start: usize, end: usize, style: &CharStyle) -> Optio
     }
     let (head, rest) = model::split_runs(&block.runs, start);
     let (mut middle, tail) = model::split_runs(&rest, end - start);
-    if middle
-        .iter()
-        .all(|run| run.props().is_none_or(|props| props == style))
-    {
+    if middle.iter().all(|run| {
+        run.props()
+            .is_none_or(|props| *props == style.carrying(props))
+    }) {
         return None;
     }
     for run in &mut middle {
         if let Run::Text { props, .. } = run {
-            // What the model does not read stays where it was read from.
-            let origin = std::mem::take(&mut props.origin);
-            *props = style.clone();
-            props.origin = origin;
+            *props = style.carrying(props);
         }
     }
     let mut runs = head;

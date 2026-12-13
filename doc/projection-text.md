@@ -79,14 +79,15 @@ type, and a fourth reading of `**` is exactly what `doc/text-core.md` argues aga
 | `text:bookmark` | `{#name}` — an anchor, zero characters wide | `p "{#intro}the introduction"` |
 | `draw:frame` | gap: **images**, and the section below is why | |
 
-The attribute form spells every property `CharStyle` carries. The four switch-shaped ones are
-`#true` when they hold the value the markers would have produced and a string otherwise, so an
+The attribute form spells every property `CharStyle` carries. The switch-shaped ones are `#true` when they hold the value the markers would have produced and a string otherwise, so an
 unusual weight is still expressible rather than unreachable:
 
 ```
 [x]{bold=#true italic=#true underline=#true strike=#true}
 [x]{weight=600 slant=oblique underline=dotted}
 [x]{family="Liberation Serif" size=14pt color=#ff4136 background=#ffff00}
+[x]{super=#true}  [x]{sub=#true}  [x]{position="super 70%"}
+[x]{variant=small-caps case=uppercase spacing=0.05cm kerning=#true}
 [x]{style=Emphasis href=https://example.org}
 ```
 

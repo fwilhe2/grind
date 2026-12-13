@@ -115,7 +115,7 @@ fn re_projecting_changes_nothing() {
 fn the_corpus_projects() {
     const DEFAULT_CHECKOUT: &str = "/home/florian/code/github.com/LibreOffice/core";
     /// Documents that must survive the projection. **Raise it, never lower it.**
-    const FLOOR: usize = 1755;
+    const FLOOR: usize = 1789;
 
     let checkout = PathBuf::from(
         std::env::var("GRIND_LO_CORPUS").unwrap_or_else(|_| DEFAULT_CHECKOUT.to_owned()),

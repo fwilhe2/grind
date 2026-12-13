@@ -80,6 +80,10 @@ lands, and the release workflow publishes the section as it stands.
   says nothing about shows a number rather than nothing.
 - The numbers a list shows are the numbers its saved file shows, after items were added, moved or
   taken out too.
+- A `.grind` text document keeps superscript, subscript, small capitals, letter spacing, kerning
+  and a change of case, which it dropped. By hand: `m[2]{super=#true}`.
+- Superscript text made bold, or no longer bold, stays superscript on the screen as it does in the
+  saved file.
 - A new bulleted list stands where it will stand when the file is opened again.
 - Editing a list item that is indented further than its list, in a Markdown file, keeps its number.
 - Saving a document as Markdown leaves out its generated table of contents, as the Markdown export
