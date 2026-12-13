@@ -570,7 +570,7 @@ Links and bookmarks carry over into an exported PDF: a link to a bookmark goes t
 
 ## **4.11 Footnotes**
 
-Footnotes and endnotes in a document from another program are shown and printed where they belong, a footnote at the foot of its page. grind does not edit them: a paragraph that holds a footnote cannot be saved after you change it, so the footnote is never lost. `grind text notes` lists every note, where it is cited and what it says.
+Footnotes and endnotes in a document from another program are shown and printed where they belong, a footnote at the foot of its page. grind does not edit the notes themselves. You can change the text around one: its number moves with the text, and deleting the number deletes the note. The notes after it keep their old numbers. `grind text notes` lists every note, where it is cited and what it says.
 
 ## **4.12 A table of contents**
 

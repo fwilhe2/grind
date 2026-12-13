@@ -34,9 +34,6 @@ list.
 `grind text export-md` and converting to `.grind` drop it and leave a bare `1` in the sentence
 (`doc/projection-text.md`, the third named gap).
 
-**The documentation is out of date.** `doc/user-guide.fodt` §4.11 and `doc/not-doing.md` say that a
-changed paragraph holding a note is refused at save. It is not.
-
 ## Proposal
 
 A note becomes a run that owns its class, its mark and its paragraphs. `Document::notes` and its

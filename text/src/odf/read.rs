@@ -3136,15 +3136,15 @@ fn inline_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
             silent: true,
         })),
         // A field's text is its cached value (rng:8549 on), so "Figure 1." shows its 1; the element
-        // is kept, and an edit that would flatten it is refused at save.
+        // is kept, so an edit beside it writes it back.
         (Ns::Text, local) if FIELDS.contains(&local) => Some(Box::new(FieldText {
             start: attrs.span(),
             text: String::new(),
             silent: false,
         })),
         // A footnote or endnote: its citation shows where it stands and its paragraphs are read
-        // beside the blocks (`crate::marginal::Note`); the element is kept, so an edit that would
-        // lose it is refused at save.
+        // beside the blocks (`crate::marginal::Note`); the element is kept, so an edit beside
+        // it writes it back.
         (Ns::Text, "note") => {
             let block = b.doc.blocks.last()?;
             let note = crate::marginal::Note {
