@@ -21,9 +21,9 @@ fn sigterm_stops_it_cleanly() {
         .spawn()
         .unwrap();
     let mut first = String::new();
-    BufReader::new(child.stderr.take().unwrap())
-        .read_line(&mut first)
-        .unwrap();
+    // Held to the end: closed, the server's next line has nowhere to go and ends it with a panic.
+    let mut said = BufReader::new(child.stderr.take().unwrap());
+    said.read_line(&mut first).unwrap();
     assert!(first.contains("http://127.0.0.1:"), "{first}");
 
     let killed = Command::new("kill")
@@ -42,5 +42,6 @@ fn sigterm_stops_it_cleanly() {
     };
     // Killed by the signal's default action would be no exit code at all.
     assert_eq!(status.code(), Some(0), "{status}");
+    drop(said);
     let _ = std::fs::remove_dir_all(&dir);
 }
