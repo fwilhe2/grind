@@ -162,6 +162,20 @@ impl Selection {
             active: Pos::new(row, 0),
         }
     }
+
+    /// Whether it is whole columns, from the first row to the last.
+    #[must_use]
+    pub fn is_cols(&self) -> bool {
+        let (start, end) = self.rect();
+        (start.row, end.row) == (0, MAX_ROWS - 1)
+    }
+
+    /// Whether it is whole rows, from the first column to the last.
+    #[must_use]
+    pub fn is_rows(&self) -> bool {
+        let (start, end) = self.rect();
+        (start.col, end.col) == (0, MAX_COLS - 1)
+    }
 }
 
 /// What the sheet's occupied region is, as far as navigation cares.

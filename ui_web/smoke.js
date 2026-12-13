@@ -591,6 +591,17 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   dom.window.prompt = linkPrompt;
   check("Link… puts the address in", blocks().some((b) => b.startsWith("#top")), true);
 
+  // A right click on the page opens our menu, and the paragraph's verbs are in it.
+  const asked = new dom.window.MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 });
+  byId("page").dispatchEvent(asked);
+  check("a right click on the page is ours", asked.defaultPrevented, true);
+  check("and offers the paragraph's verbs",
+    byId("context-menu").querySelector('[data-command="block.down"]') !== null, true);
+  byId("context-menu").dispatchEvent(
+    new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+  );
+  check("Escape closes the page's menu", byId("context-menu").hidden, true);
+
   byId("save").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
   await frame();
   check("saving names the download after the document", downloads.at(-1).name, "notes.fodt");
@@ -1063,9 +1074,9 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   // A right click selects it and opens its own menu; Delete chart there deletes it.
   mouse(first(), "contextmenu", 120, 120);
   await frame();
-  check("a right click opens the chart's menu", byId("chart-menu").hidden, false);
+  check("a right click opens the chart's menu", byId("context-menu").hidden, false);
   check("selecting the chart", first().classList.contains("selected"), true);
-  const kindRow = (kind) => byId("chart-menu").querySelector(`[data-command="chart.kind-${kind}"]`);
+  const kindRow = (kind) => byId("context-menu").querySelector(`[data-command="chart.kind-${kind}"]`);
   check("the menu ticks the kind it is", kindRow("bar").getAttribute("aria-checked"), "true");
   check("and no other", kindRow("line").getAttribute("aria-checked"), "false");
   mouse(kindRow("line").querySelector("span"), "click");
@@ -1076,10 +1087,51 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   mouse(first(), "contextmenu", 120, 120);
   await frame();
-  mouse(byId("chart-menu").querySelector('[data-command="chart.delete"] span'), "click");
+  mouse(byId("context-menu").querySelector('[data-command="chart.delete"] span'), "click");
   await frame();
-  check("Delete chart closes the menu", byId("chart-menu").hidden, true);
+  check("Delete chart closes the menu", byId("context-menu").hidden, true);
   check("and deletes that chart", charts().length, 1);
+
+  // A right click on the cells, a tab or the sum opens a menu of our own, never the browser's.
+  const contextMenu = byId("context-menu");
+  const menuRow = (id) => contextMenu.querySelector(`[data-command="${id}"]`);
+  const rightClick = async (target, extra = {}) => {
+    mouse(target, "mousedown", 10, 10, { button: 2, ...extra });
+    const ours = !mouse(target, "contextmenu", 10, 10, { button: 2, ...extra });
+    await frame();
+    return ours;
+  };
+  const activeCell = () => document.querySelector("td.active");
+  await goTo("A1:B2");
+  check("a right click on the grid is ours", await rightClick(activeCell()), true);
+  check("and opens a menu", contextMenu.hidden, false);
+  check("keeping the selection it is in", byId("address").value.includes("A1:B2"), true);
+  check("with the clipboard, the shortcut beside it", menuRow("edit.copy").textContent, "CopyCtrl+C");
+  contextMenu.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+  check("the arrows walk it", document.activeElement.dataset.command, "palette.open");
+  contextMenu.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  check("Escape closes it", contextMenu.hidden, true);
+  check("and gives the grid the keyboard back", document.activeElement.id, "surface");
+
+  await rightClick(document.querySelector("th.head.row"));
+  check("a row's number offers its rows", menuRow("sheet.hide-rows") !== null && menuRow("sheet.hide-cols") === null, true);
+  await rightClick(document.querySelector("th.head.col"));
+  check("a column's letter its columns", menuRow("sheet.hide-cols") !== null && menuRow("sheet.hide-rows") === null, true);
+  await rightClick(document.querySelector("button.tab"));
+  check("a tab its sheet", menuRow("sheet.rename") !== null, true);
+  await rightClick(byId("summary"));
+  check("the sum writes totals", menuRow("edit.insert-sum") !== null, true);
+  mouse(byId("surface"), "mousedown", 5, 5);
+  check("a press elsewhere closes it", contextMenu.hidden, true);
+  check("with Shift the browser's own opens", await rightClick(activeCell(), { shiftKey: true }), false);
+  mouse(dom.window, "mouseup", 5, 5);
+
+  await goTo("A1");
+  press("F10", { shiftKey: true });
+  mouse(byId("surface"), "contextmenu", 0, 0);
+  check("Shift+F10 opens it on its first row", document.activeElement.closest("#context-menu") !== null, true);
+  mouse(byId("surface"), "mousedown", 5, 5);
+  mouse(dom.window, "mouseup", 5, 5);
 
   await openFile("filter.fods", FILTER);
   check("a fresh table has no filter button", document.querySelectorAll("button.filter-btn").length, 0);

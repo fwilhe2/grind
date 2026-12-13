@@ -341,7 +341,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
       </form>
     </dialog>
     <!-- The menu beside Save; a row that does not apply is hidden as it opens. -->
-    <div id="save-menu" class="chart-menu" role="menu" aria-label="More ways to save" hidden>
+    <div id="save-menu" class="menu" role="menu" aria-label="More ways to save" hidden>
       <button type="button" role="menuitem" data-command="doc.save-as"><span>Save as…</span></button>
       <button type="button" role="menuitem" data-command="doc.download"><span>Download a copy</span></button>
       <button type="button" role="menuitem" data-command="doc.export-pdf"><span>Export PDF…</span></button>
@@ -563,31 +563,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
       </div>
     </div>
 
-    <!-- A chart's own menu, opened by a right click on it (ui_web/src/sheet/grab.rs). Each row
-         is a command id and says the key that does the same to a selected chart. -->
-    <div id="chart-menu" class="chart-menu" role="menu" hidden>
-      <button type="button" role="menuitem" data-command="chart.restyle">
-        <span>Change chart…</span><kbd>Enter</kbd>
-      </button>
-      <hr />
-      <button type="button" role="menuitemradio" aria-checked="false" data-command="chart.kind-bar">
-        <span>Bar chart</span>
-      </button>
-      <button type="button" role="menuitemradio" aria-checked="false" data-command="chart.kind-line">
-        <span>Line chart</span>
-      </button>
-      <button type="button" role="menuitemradio" aria-checked="false" data-command="chart.kind-pie">
-        <span>Pie chart</span>
-      </button>
-      <hr />
-      <button type="button" role="menuitem" data-command="chart.move">
-        <span>Move to the active cell</span>
-      </button>
-      <hr />
-      <button type="button" role="menuitem" data-command="chart.delete">
-        <span>Delete chart</span><kbd>Delete</kbd>
-      </button>
-    </div>
+    <!-- The right-click menu, filled for what was clicked (ui_web/src/menu.rs). -->
+    <div id="context-menu" class="menu" role="menu" tabindex="-1" hidden></div>
 
     <!-- Shown while a file is being dragged over the page. -->
     <div id="drop" class="drop" hidden><span>Drop to open</span></div>

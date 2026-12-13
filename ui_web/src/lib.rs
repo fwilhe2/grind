@@ -28,6 +28,7 @@ mod draft;
 pub mod grammar;
 pub mod ink;
 mod keys;
+mod menu;
 pub mod palette;
 pub mod problems;
 mod recent;
@@ -147,6 +148,7 @@ pub fn start() -> Result<(), JsValue> {
         saving: save::Saving::find(&document)?,
         drafts: draft::Drafts::new(),
         palette: palette::Palette::find(&document)?,
+        menu: menu::ContextMenu::find(&document)?,
         lately: RefCell::new(grind_core::search::Lately::read(
             &local(LATELY).unwrap_or_default(),
         )),
@@ -178,6 +180,7 @@ pub fn start() -> Result<(), JsValue> {
 
     wire_toolbar(&shell)?;
     save::wire(&shell)?;
+    menu::wire(&shell)?;
     draft::wire(&shell)?;
     wire_file_input(&shell)?;
     wire_palette(&shell)?;
@@ -393,6 +396,7 @@ struct Shell {
     saving: save::Saving,
     drafts: draft::Drafts,
     palette: palette::Palette,
+    menu: menu::ContextMenu,
     /// What the palette ran lately, kept in `localStorage` ([`LATELY`]).
     lately: RefCell<grind_core::search::Lately>,
     swatches: Rc<swatch::Swatches>,
@@ -667,6 +671,7 @@ impl Shell {
     }
 
     fn open_palette(&self) {
+        self.menu.close();
         self.swatches.close();
         self.sheet.close_filter_menu();
         if let Err(error) = self.palette.open(self.entries("")) {
@@ -2660,19 +2665,12 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
         keep_focus(&button)?;
     }
 
-    // The summary: a click copies the total, the context menu offers to write totals in.
+    // The summary: a click copies the total.
     let summary: HtmlElement = element(&shell.dom.document, "summary")?;
     let copying = shell.clone();
     listen(&summary, "click", move |_: Event| {
         if copying.mode.get() == Mode::Sheet {
             copying.run("edit.copy-total");
-        }
-    })?;
-    let offering = shell.clone();
-    listen(&summary, "contextmenu", move |event: Event| {
-        if offering.mode.get() == Mode::Sheet {
-            event.prevent_default();
-            offering.open_palette_with("below");
         }
     })?;
     // Where to open from: a click on either kind of button runs its command, and Return in the

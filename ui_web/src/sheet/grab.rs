@@ -14,10 +14,12 @@
 //! layer's pixels, which CSS `zoom` scales, so pointer movement is divided by the zoom.
 
 use grind_core::{Frame, Grip};
-use grind_sheet::chart_frame;
 use grind_sheet::style::{length_mm, mm_length};
+use grind_sheet::{ChartKind, chart_frame};
 use wasm_bindgen::prelude::*;
-use web_sys::{Element, HtmlElement, KeyboardEvent, MouseEvent};
+use web_sys::{Element, KeyboardEvent, MouseEvent};
+
+use crate::menu::{Row, Section};
 
 use super::layout::{self, PX_PER_MM, Tracks};
 use super::{Ui, attribute};
@@ -148,7 +150,7 @@ impl Ui {
     }
 
     /// What a press on `target` has of a chart: a handle, a body, or nothing.
-    fn chart_under(target: &Element) -> Option<(usize, Grip)> {
+    pub(super) fn chart_under(target: &Element) -> Option<(usize, Grip)> {
         if let Ok(Some(handle)) = target.closest(".chart-handle") {
             let grip = *Grip::HANDLES.get(attribute(&handle, "data-grip")? as usize)?;
             return Some((attribute(&handle, "data-chart")? as usize, grip));
@@ -165,7 +167,6 @@ impl Ui {
         event: &MouseEvent,
         target: &Element,
     ) -> Result<bool, JsValue> {
-        self.close_chart_menu();
         let Some((index, grip)) = Self::chart_under(target) else {
             self.select_chart(None);
             return Ok(false);
@@ -304,47 +305,33 @@ impl Ui {
         true
     }
 
-    /// A right click: on a chart it selects it and opens the chart's own menu at the pointer,
-    /// and the browser's menu does not open. `true` when it was a chart's.
-    pub(super) fn chart_context_menu(&self, event: &MouseEvent) -> Result<bool, JsValue> {
-        let Some(target) = event.target().and_then(|t| t.dyn_into::<Element>().ok()) else {
-            return Ok(false);
-        };
-        let Some((index, _)) = Self::chart_under(&target) else {
-            self.close_chart_menu();
-            return Ok(false);
-        };
-        event.prevent_default();
-        self.chart_grab.set(None);
-        self.select_chart(Some(index));
-        let menu: &HtmlElement = &self.dom.chart_menu;
-        // The kind rows say which one the chart already is.
+    /// The menu of chart `index`, which a right click on it has just selected; its kinds say
+    /// which one it already is.
+    pub(super) fn chart_menu(&self, index: usize) -> Vec<Section> {
         let kind = self
             .app
             .charts(self.sheet.get())
             .ok()
             .and_then(|charts| charts.get(index).map(|chart| chart.kind));
-        for kind_ in grind_sheet::ChartKind::ALL {
-            let id = format!("chart.kind-{}", kind_.name().to_lowercase());
-            if let Some(row) = menu.query_selector(&format!("[data-command=\"{id}\"]"))? {
-                row.set_attribute(
-                    "aria-checked",
-                    if kind == Some(kind_) { "true" } else { "false" },
-                )?;
+        let kinds = ChartKind::ALL.into_iter().map(|each| {
+            let name = each.name();
+            Row {
+                checked: Some(kind == Some(each)),
+                ..Row::new(
+                    format!("chart.kind-{}", name.to_lowercase()),
+                    format!("{name} chart"),
+                )
             }
-        }
-        menu.style()
-            .set_property("left", &format!("{}px", event.client_x()))?;
-        menu.style()
-            .set_property("top", &format!("{}px", event.client_y()))?;
-        menu.set_hidden(false);
-        if let Some(first) = menu.query_selector("button")? {
-            first.unchecked_into::<HtmlElement>().focus()?;
-        }
-        Ok(true)
-    }
-
-    pub(super) fn close_chart_menu(&self) {
-        self.dom.chart_menu.set_hidden(true);
+        });
+        let keyed = |id: &str, title: &str, keys| Row {
+            keys,
+            ..Row::new(id, title)
+        };
+        vec![
+            vec![keyed("chart.restyle", "Change chart…", "Enter")],
+            kinds.collect(),
+            vec![Row::new("chart.move", "Move to the active cell")],
+            vec![keyed("chart.delete", "Delete chart", "Delete")],
+        ]
     }
 }

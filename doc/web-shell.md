@@ -28,6 +28,12 @@ menu conventions to honour, and no reason to pretend otherwise. So:
   pane has, as data; the palette filters it, the pane matches on the id. A command is reachable
   from the palette, from a key, and — where a pointer would want it — from a button, and all
   three run the same id, which is what keeps them from drifting apart.
+- **A right click opens our menu** (`ui_web/src/menu.rs`), filled for what was pressed: the pane
+  names the command ids it has there, titled and keyed from the same table, and every menu ends on
+  *All commands…*, the palette. Only where a pane has something to say: fields, dialogs and the
+  bars keep the browser's menu, and so does a right click with Shift, which Firefox never lets a
+  page take and the others are made to match. The Menu key and Shift+F10 open it at the active
+  cell or the caret.
 - **The palette is also the go-to box.** A pane contributes its own rows for whatever the query
   looks like: an address (`B12`), a range, a defined name or another sheet in the spreadsheet;
   a heading, a bookmark or a `p12`/`#intro`/`§2.1.3` address in the document. That is why there

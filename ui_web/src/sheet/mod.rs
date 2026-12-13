@@ -38,7 +38,8 @@ use web_sys::{
     MouseEvent, PointerEvent, WheelEvent,
 };
 
-use crate::command::Entry;
+use crate::command::{self, Entry};
+use crate::menu::{self, Row, Section};
 use crate::{element, js, listen, request_frame, set_pressed, set_select, set_swatch};
 use keymap::{Action, Chord, Dir, Motion};
 use layout::{PX_PER_MM, Tracks};
@@ -105,8 +106,6 @@ struct Dom {
     tabs: HtmlElement,
     /// The layer charts float in, over the cells they sit above.
     charts: HtmlElement,
-    /// A chart's own menu, opened by a right click on it (`grab.rs`).
-    chart_menu: HtmlElement,
     message: HtmlElement,
     /// *Undo* beside a message that says a destructive edit (`App::undo_offer`).
     message_undo: HtmlElement,
@@ -138,7 +137,6 @@ impl Dom {
             assist: element(document, "assist")?,
             tabs: element(document, "tabs")?,
             charts: element(document, "charts")?,
-            chart_menu: element(document, "chart-menu")?,
             message: element(document, "message")?,
             message_undo: element(document, "message-undo")?,
             message_freeze: element(document, "message-freeze")?,
@@ -308,7 +306,6 @@ impl Ui {
         self.close_filter_menu();
         self.chart_selected.set(None);
         self.chart_grab.set(None);
-        self.close_chart_menu();
         if fit_on_open() {
             self.show_fit();
         }
@@ -1674,6 +1671,13 @@ impl Ui {
             return Vec::new();
         };
         crate::spelling::offers(&wrong.word, &self.app.suggest(&wrong.word), query)
+    }
+
+    /// The same for the right-click menu.
+    fn spelling_rows(&self) -> Vec<Row> {
+        self.misspelt_here().map_or_default(|wrong| {
+            crate::spelling::rows(&wrong.word, self.app.suggest(&wrong.word))
+        })
     }
 
     /// Replace the active cell's misspelt word with the `n`th suggestion — one undo step, the
@@ -3657,6 +3661,93 @@ impl Ui {
         Ok(())
     }
 
+    /// The menu for what a right click landed on — or, `by_key`, for what is selected — which it
+    /// selects first unless it is already. `None` where the menu is the browser's: a field.
+    pub(crate) fn context(
+        &self,
+        target: &Element,
+        by_key: bool,
+    ) -> Result<Option<Vec<Section>>, JsValue> {
+        let tab = closest_number(target, "button.tab", "data-sheet");
+        if tab.is_none() && !self.dom.surface.contains(Some(target)) {
+            return Ok(None);
+        }
+        // As with any press outside it, an open edit is stored; one that will not parse stays
+        // open, and there is nothing to choose until it does.
+        if self.editing.get() {
+            self.commit(None)?;
+            if self.editing.get() {
+                return Ok(Some(Vec::new()));
+            }
+        }
+        if let Some(sheet) = tab {
+            if sheet as usize != self.sheet.get() {
+                self.switch_to(sheet as usize)?;
+            }
+            return Ok(Some(menu::sections(command::SHEET, menu::TABS)));
+        }
+        let chart = if by_key {
+            self.selected_chart_now()
+        } else {
+            Self::chart_under(target).map(|(index, _)| index)
+        };
+        self.select_chart(chart);
+        if let Some(index) = chart {
+            return Ok(Some(self.chart_menu(index)));
+        }
+
+        let cell = closest_number(target, "td.cell", "data-row")
+            .zip(closest_number(target, "td.cell", "data-col"));
+        let col = closest_number(target, "th.head.col", "data-col");
+        let row = closest_number(target, "th.head.row", "data-row");
+        let selection = self.selection.get();
+        if !by_key {
+            let wanted = match (cell, col, row) {
+                (Some((row, col)), ..) if !selection.contains(row, col) => {
+                    Some(Selection::at(Pos::new(row, col)))
+                }
+                (_, Some(col), _) if !(selection.is_cols() && selection.contains(0, col)) => {
+                    Some(Selection::whole_col(col))
+                }
+                (_, _, Some(row)) if !(selection.is_rows() && selection.contains(row, 0)) => {
+                    Some(Selection::whole_row(row))
+                }
+                _ => None,
+            };
+            if let Some(wanted) = wanted {
+                self.set_selection(wanted);
+            }
+        }
+        let selection = self.selection.get();
+        let ids = match (selection.is_rows(), selection.is_cols()) {
+            (true, false) => menu::ROWS,
+            (false, true) => menu::COLS,
+            _ => menu::CELLS,
+        };
+        let mut found = menu::sections(command::SHEET, ids);
+        let merged = self.app.merge_at(self.sheet.get(), selection.active);
+        let merged = merged.ok().flatten().is_some();
+        for section in &mut found {
+            section.retain(|row| match row.id.as_str() {
+                "edit.merge" => !selection.is_single(),
+                "edit.unmerge" => merged,
+                _ => true,
+            });
+        }
+        // The spelling rows act on the active cell, so they are for a click on that one.
+        let active = selection.active;
+        if by_key || cell == Some((active.row, active.col)) {
+            found.insert(0, self.spelling_rows());
+        }
+        Ok(Some(found))
+    }
+
+    /// Where the menu opens when a key asked: under the active cell.
+    pub(crate) fn context_spot(&self) -> Option<(f64, f64)> {
+        let cell = self.dom.body.query_selector("td.active").ok()??;
+        Some(menu::below(&cell))
+    }
+
     fn switch_to(&self, sheet: usize) -> Result<(), JsValue> {
         if sheet >= self.app.sheet_count() {
             return Ok(());
@@ -3669,7 +3760,6 @@ impl Ui {
         self.freeze_offered.borrow_mut().clear();
         self.freeze_offering.set(false);
         self.chart_selected.set(None);
-        self.close_chart_menu();
         self.set_selection(Selection::default());
         Ok(())
     }
@@ -3993,6 +4083,9 @@ fn wire_grid(ui: &Rc<Ui>) -> Result<(), JsValue> {
     // rebuilt every frame, and a listener each would be a listener each frame.
     let click = ui.clone();
     listen(&ui.dom.surface, "mousedown", move |event: MouseEvent| {
+        if menu::opens(&event) {
+            return;
+        }
         click.dragging.set(Some(Drag::Cells));
         if let Err(error) = click.on_click(&event) {
             web_sys::console::error_1(&error);
@@ -4050,17 +4143,6 @@ fn wire_grid(ui: &Rc<Ui>) -> Result<(), JsValue> {
         listen(&window, "mousemove", move |event: MouseEvent| {
             held.chart_drag(&event);
         })?;
-        // A press anywhere but the chart's menu closes it; on the grid, `chart_press` already has.
-        let outside = ui.clone();
-        listen(&window, "mousedown", move |event: MouseEvent| {
-            let inside = event
-                .target()
-                .and_then(|t| t.dyn_into::<web_sys::Node>().ok())
-                .is_some_and(|node| outside.dom.chart_menu.contains(Some(&node)));
-            if !inside {
-                outside.close_chart_menu();
-            }
-        })?;
         let release = ui.clone();
         listen(&window, "mouseup", move |_: MouseEvent| {
             release.dragging.set(None);
@@ -4074,47 +4156,12 @@ fn wire_grid(ui: &Rc<Ui>) -> Result<(), JsValue> {
         })?;
     }
 
-    // A right click on a chart opens the chart's own menu; anywhere else the browser's.
-    let context = ui.clone();
-    listen(&ui.dom.surface, "contextmenu", move |event: MouseEvent| {
-        if let Err(error) = context.chart_context_menu(&event) {
-            web_sys::console::error_1(&error);
-        }
-    })?;
     // Double-clicking a chart changes it — the same as Return on a selected one.
     let change = ui.clone();
     listen(&ui.dom.charts, "dblclick", move |event: MouseEvent| {
         event.prevent_default();
         change.run("chart.restyle");
     })?;
-    // A row of the chart's menu is a command id, like every other button on the page.
-    let rows = ui.clone();
-    listen(&ui.dom.chart_menu, "click", move |event: MouseEvent| {
-        let Some(id) = event
-            .target()
-            .and_then(|t| t.dyn_into::<Element>().ok())
-            .and_then(|t| t.closest("button[data-command]").ok().flatten())
-            .and_then(|button| button.get_attribute("data-command"))
-        else {
-            return;
-        };
-        rows.close_chart_menu();
-        rows.run(&id);
-        let _ = rows.dom.surface.focus();
-    })?;
-    let leave = ui.clone();
-    listen(
-        &ui.dom.chart_menu,
-        "keydown",
-        move |event: KeyboardEvent| {
-            if event.key() == "Escape" {
-                event.prevent_default();
-                leave.close_chart_menu();
-                let _ = leave.dom.surface.focus();
-            }
-        },
-    )?;
-
     let tabs = ui.clone();
     listen(&ui.dom.tabs, "click", move |event: MouseEvent| {
         if let Err(error) = tabs.on_click(&event) {

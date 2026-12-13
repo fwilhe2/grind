@@ -29,6 +29,9 @@ lands, and the release workflow publishes the section as it stands.
   document. It asks first when another program changed the file meanwhile.
 - In the browser, work you have not saved is kept in the browser as you go. If the tab closes or
   crashes, the start page offers it again under *Not saved*.
+- In the browser, a right click opens a menu for what you clicked: cells, row and column headers, sheet
+  tabs, charts, the sum in the status bar, and in a text document the paragraph, a link, a picture or
+  a misspelt word with its corrections. Shift with the right click opens the browser's own menu.
 - In the browser, opening another document asks first when the one you have is not saved.
 - In the browser, a × beside the document's name closes it, asking first when something is not
   saved. It replaces the palette's *Welcome screen*. After a save the page no longer warns about

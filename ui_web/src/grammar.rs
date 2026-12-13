@@ -8,6 +8,7 @@
 use grind_grammar::setting::Setting;
 
 use crate::command::Entry;
+use crate::menu::Row;
 
 /// The `localStorage` key the setting is kept under, in the setting file's own text.
 const KEY: &str = "grind.grammar";
@@ -69,6 +70,28 @@ pub fn offers(finding: &grind_text::grammar::Finding, covered: &str, query: &str
         format!("Ignore this rule ({})", finding.rule),
         "Grammar",
     ));
+    out
+}
+
+/// The right-click menu's rows for a finding: what is wrong, then what [`offers`] has.
+pub(crate) fn rows(finding: &grind_text::grammar::Finding) -> Vec<Row> {
+    let mut out = vec![Row::new("", finding.message.as_str())];
+    out.extend(
+        finding
+            .replacements
+            .iter()
+            .take(5)
+            .enumerate()
+            .map(|(n, with)| {
+                let title = match with.as_str() {
+                    "" => "Remove",
+                    " " => "One space",
+                    with => with,
+                };
+                Row::new(format!("grammar.fix:{n}"), title)
+            }),
+    );
+    out.push(Row::new("grammar.ignore", "Ignore this rule"));
     out
 }
 

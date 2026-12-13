@@ -17,6 +17,7 @@ use web_sys::{
 };
 
 use crate::command::Entry;
+use crate::menu;
 use crate::{
     DOCUMENT_TYPES, Mode, Shell, UNTITLED_SHEET, UNTITLED_TEXT, confirm, disk, element, form_of,
     keep_focus, listen, recent, server,
@@ -631,37 +632,13 @@ impl Shell {
         style.set_property("top", &format!("{}px", place.bottom() + 4.0))?;
         menu.set_hidden(false);
         self.saving.more.set_attribute("aria-expanded", "true")?;
-        self.step_save_menu(1);
+        menu::step(menu, menu::Step::First);
         Ok(())
     }
 
     fn close_save_menu(&self) {
         self.saving.menu.set_hidden(true);
         let _ = self.saving.more.set_attribute("aria-expanded", "false");
-    }
-
-    /// Move the focus `by` rows, round the ends.
-    fn step_save_menu(&self, by: i32) {
-        let found = self.saving.menu.children();
-        let rows: Vec<HtmlElement> = (0..found.length())
-            .filter_map(|n| found.item(n)?.dyn_into().ok())
-            .filter(|row: &HtmlElement| !row.hidden())
-            .collect();
-        let focused = self.dom.document.active_element();
-        let at = rows
-            .iter()
-            .position(|row| focused.as_ref() == Some(row.as_ref()));
-        let count = i32::try_from(rows.len()).unwrap_or(0);
-        if count == 0 {
-            return;
-        }
-        let next = match at.and_then(|at| i32::try_from(at).ok()) {
-            Some(at) => (at + by).rem_euclid(count),
-            None => 0,
-        };
-        if let Some(row) = usize::try_from(next).ok().and_then(|next| rows.get(next)) {
-            let _ = row.focus();
-        }
     }
 }
 
@@ -711,14 +688,14 @@ pub(crate) fn wire(shell: &Rc<Shell>) -> Result<(), JsValue> {
     })?;
     let keys = shell.clone();
     listen(&dom.menu, "keydown", move |event: KeyboardEvent| {
-        match event.key().as_str() {
-            "ArrowDown" => keys.step_save_menu(1),
-            "ArrowUp" => keys.step_save_menu(-1),
-            "Escape" | "Tab" => {
-                keys.close_save_menu();
-                let _ = keys.show(keys.mode.get());
-            }
-            _ => return,
+        let key = event.key();
+        if let Some(to) = menu::Step::of(&key) {
+            menu::step(&keys.saving.menu, to);
+        } else if matches!(key.as_str(), "Escape" | "Tab") {
+            keys.close_save_menu();
+            let _ = keys.show(keys.mode.get());
+        } else {
+            return;
         }
         event.prevent_default();
     })?;

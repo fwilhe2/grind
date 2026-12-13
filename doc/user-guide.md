@@ -614,7 +614,7 @@ Right-click a misspelt word. The menu lists suggestions; choose one to replace t
 
 ![The command palette in the browser, listing the spelling commands](user-guide.images/img-5fb8e7ea9fbd8eac.png)*Figure 6: The browser's command palette, listing the spelling commands*
 
-In the browser, put the cursor in the word and press **Ctrl+K (Figure 6)**: the palette lists the suggestions, **Ignore** and **Add to your dictionary**, and **Go to the next misspelling**. The browser fetches a language's dictionary the first time it needs it, so the first check in a language takes a moment.
+In the browser you can also put the cursor in the word and press **Ctrl+K (Figure 6)**: the palette lists the suggestions, **Ignore** and **Add to your dictionary**, and **Go to the next misspelling**. The browser fetches a language's dictionary the first time it needs it, so the first check in a language takes a moment.
 
 **Note:** In a spreadsheet only typed text is checked: never a number, a date or the result of a formula.
 
@@ -723,7 +723,7 @@ y copies to the system clipboard as well, in terminals that allow it, so you can
 
 ![A spreadsheet in the browser](user-guide.images/img-97d430c47076b6bd.png)*Figure 8: A spreadsheet in the browser*
 
-The browser version is a web page with no menus (Figure 8). It has one bar with **Open…**, **Save** or **Download**, undo and redo, and **Commands**, which opens the command palette. A second bar holds the formatting tools for the kind of document that is open. A spreadsheet adds the formula bar and the sheet tabs.
+The browser version is a web page with no menus (Figure 8). It has one bar with **Open…**, **Save** or **Download**, undo and redo, and **Commands**, which opens the command palette. A second bar holds the formatting tools for the kind of document that is open. A spreadsheet adds the formula bar and the sheet tabs. A right click opens a menu for what you clicked: cells, a row number, a column letter, a sheet tab, a chart, the sum in the status bar, a word or a picture. Hold Shift to get the browser's own menu.
 
 It works on a phone too: the bars scroll sideways, a finger scrolls the spreadsheet and two fingers zoom it, a second tap on a cell edits it, and a text page fits the screen and takes the phone's keyboard.
 

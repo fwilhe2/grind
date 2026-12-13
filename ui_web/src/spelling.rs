@@ -21,6 +21,7 @@ use grind_spell::{Language, Setting, Unchecked};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
+use crate::menu::Row;
 use crate::{Mode, Shell, request_repaint};
 
 /// Where the page's dictionaries are, beside it.
@@ -145,6 +146,26 @@ pub fn offers(word: &str, suggestions: &[String], query: &str) -> Vec<crate::com
         format!("Add \u{201c}{word}\u{201d} to your dictionary"),
         "Spelling",
     ));
+    out
+}
+
+/// The right-click menu's rows for a misspelt word: what [`offers`] has, the word itself being
+/// what was clicked.
+pub(crate) fn rows(word: &str, suggestions: Vec<String>) -> Vec<Row> {
+    let mut out: Vec<Row> = suggestions
+        .into_iter()
+        .take(5)
+        .enumerate()
+        .map(|(n, with)| Row::new(format!("spell.fix:{n}"), with))
+        .collect();
+    if out.is_empty() {
+        out.push(Row::new(
+            "",
+            format!("No suggestions for \u{201c}{word}\u{201d}"),
+        ));
+    }
+    out.push(Row::new("spell.ignore", "Ignore"));
+    out.push(Row::new("spell.add", "Add to your dictionary"));
     out
 }
 

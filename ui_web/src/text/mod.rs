@@ -31,7 +31,8 @@ use web_sys::{
     HtmlTextAreaElement, InputEvent, KeyboardEvent, MouseEvent, PointerEvent,
 };
 
-use crate::command::Entry;
+use crate::command::{self, Entry};
+use crate::menu::{self, Section};
 use crate::{element, listen, request_repaint, set_pressed, set_select, set_swatch};
 use grind_text::caret::{Editor, Intent, Motion};
 use keymap::{Action, Chord};
@@ -1773,6 +1774,76 @@ impl Ui {
         Ok(())
     }
 
+    /// The menu for what a right click landed on — or, `by_key`, for where the caret is — the
+    /// caret going there first unless it is in the selection. `None` outside the page.
+    pub(crate) fn context(
+        &self,
+        event: &MouseEvent,
+        target: &Element,
+        by_key: bool,
+    ) -> Result<Option<Vec<Section>>, JsValue> {
+        if !self.dom.pane.contains(Some(target)) {
+            return Ok(None);
+        }
+        let pressed = if by_key { None } else { self.caret_at(event)? };
+        let picture_at = |at: Caret| {
+            let block = self.block_at(at.block)?;
+            let (offset, _) = grind_text::picture::at(&block, at.offset)?;
+            Some(Caret {
+                block: at.block,
+                offset,
+            })
+        };
+        let picture = picture_at(pressed.unwrap_or_else(|| self.caret()));
+        if let Some(at) = pressed
+            && !self
+                .selection()
+                .is_some_and(|(from, to)| (from..=to).contains(&at))
+        {
+            self.move_to(picture.unwrap_or(at));
+        }
+        if self.app.is_read_only() {
+            return Ok(Some(menu::sections(command::TEXT, menu::READ_ONLY)));
+        }
+
+        let at = pressed.unwrap_or_else(|| self.caret());
+        let covers = |block: usize, from: usize, to: usize| {
+            block == at.block && (from..=to).contains(&at.offset)
+        };
+        let mut found = Vec::new();
+        // Both act on what the caret is in, so they are for a click on that.
+        if let Some(flag) = self.grammar_here()
+            && covers(flag.block, flag.finding.range.start, flag.finding.range.end)
+        {
+            found.push(crate::grammar::rows(&flag.finding));
+        }
+        if let Some(wrong) = self.misspelt_here()
+            && covers(wrong.block, wrong.offset, wrong.offset + wrong.len)
+        {
+            let suggestions = self.app.suggest(&wrong.word);
+            found.push(crate::spelling::rows(&wrong.word, suggestions));
+        }
+        if picture.is_some() {
+            found.extend(menu::sections(command::TEXT, menu::PICTURE));
+        }
+        let mut page = menu::sections(command::TEXT, menu::PAGE);
+        let (from, to) = self.span();
+        if self.app.link_span(from, to).ok().flatten().is_some()
+            && let Some(links) = page
+                .iter_mut()
+                .find(|section| section.iter().any(|row| row.id == "char.link"))
+        {
+            links.extend(menu::row(command::TEXT, menu::UNLINK));
+        }
+        found.extend(page);
+        Ok(Some(found))
+    }
+
+    /// Where the menu opens when a key asked: under the caret.
+    pub(crate) fn context_spot(&self) -> Option<(f64, f64)> {
+        Some(menu::below(&self.dom.document.get_element_by_id("caret")?))
+    }
+
     /// The caret a pointer position names, or `None` when it landed on nothing — the gap
     /// between two blocks, or the chrome.
     fn caret_at(&self, event: &MouseEvent) -> Result<Option<Caret>, JsValue> {
@@ -1959,6 +2030,9 @@ fn wire(ui: &Rc<Ui>) -> Result<(), JsValue> {
         // The browser's own text selection would otherwise start alongside this one, and the
         // two would disagree about where it is.
         event.prevent_default();
+        if menu::opens(&event) {
+            return;
+        }
         // A picture's alt chip: the caret goes beside that picture and the dialog opens on it.
         if let Some(at) = event
             .target()
