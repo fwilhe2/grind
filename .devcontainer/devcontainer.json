@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// What GitHub Codespaces, and any editor that knows dev containers, runs this repository in:
+// enough for `cargo test` and for `scripts/run.sh serve` (doc/hosting.md). The GTK, Windows and
+// Mac shells need more.
+{
+    "name": "grind",
+    "build": { "dockerfile": "Dockerfile" },
+    "remoteUser": "vscode",
+    "onCreateCommand": "scripts/wasm-bindgen.sh",
+    "forwardPorts": [8000],
+    "portsAttributes": {
+        "8000": { "label": "grind", "onAutoForward": "openBrowser" }
+    },
+    "customizations": {
+        "vscode": { "extensions": ["rust-lang.rust-analyzer"] }
+    }
+}

@@ -32,6 +32,10 @@
 # builds a library of demo documents in $GRIND_DEMO/library, a git work tree whose budget
 # already has earlier versions. That is rebuilt every run too; to keep what was saved in it,
 # pass it: `scripts/run.sh serve /tmp/grind-demo/library`.
+#
+# In a GitHub codespace (doc/hosting.md) `serve` also tells grind the name GitHub forwards the
+# port under, and prints that address. The library is then `grind-documents` beside the checkout,
+# made once and kept, a rebuild of the container included.
 
 set -euo pipefail
 
@@ -93,13 +97,24 @@ commit_library() {
 if [ "$shell" = serve ]; then
     library="${2:-}"
     cargo build -p grind-cli
-    if [ -z "$library" ]; then
+    flags=(--port "$port")
+    page=debug
+    if [ -n "${CODESPACE_NAME:-}" ]; then
+        "$root/scripts/wasm-bindgen.sh"
+        name="$CODESPACE_NAME-$port.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}"
+        flags+=(--host "$name")
+        # 3 MB over the forwarded port rather than 37, for a minute more of building.
+        page=release
+        library="${library:-$(dirname "$root")/grind-documents}"
+        [ -e "$library" ] || build_library "$library"
+    elif [ -z "$library" ]; then
         library="$demo/library"
         build_library "$library"
     fi
-    "$root/ui_web/build.sh" debug
+    "$root/ui_web/build.sh" "$page"
+    [ -z "${name:-}" ] || echo "  open https://$name/"
     # The binary itself, so Ctrl+C stops the server and not a cargo in front of it.
-    exec "$target_dir/debug/grind" serve "$library" --port "$port" --page "$root/ui_web/dist"
+    exec "$target_dir/debug/grind" serve "$library" "${flags[@]}" --page "$root/ui_web/dist"
 fi
 
 document="${2:-}"

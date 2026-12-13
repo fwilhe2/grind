@@ -79,9 +79,21 @@ A Linux machine with your repository on it, in the browser. A forwarded port is
 [visible only to you](https://docs.github.com/en/codespaces/developing-in-a-codespace/forwarding-ports-in-your-codespace)
 unless you say otherwise, so GitHub's login is the login.
 
+On the repository's page, **Code ▸ Codespaces ▸ Create codespace on main**. The machine comes with
+Rust and what the page is built with (`.devcontainer/`). In its terminal:
+
 ```sh
-grind serve documents --history --port 8080 --host "$CODESPACE_NAME-8080.app.github.dev"
+scripts/run.sh serve
 ```
+
+That builds the commit that is checked out, page and server, and opens the page when it answers;
+the address is printed too. The first build takes about ten minutes on two cores, a start without
+changes some seconds. A library of demonstration documents is made the first time, in
+`grind-documents` beside the checkout, and kept from then on with a version for every save.
+`scripts/run.sh serve DIRECTORY` takes documents of your own. A codespace from before
+`.devcontainer/` existed needs **Codespaces: Rebuild Container** from its command palette.
+
+Leave the port private: there is no other login.
 
 The [free quota](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces) is
 120 hours and 15 GB a month, and a two-core machine uses it twice as fast: 60 hours. It
