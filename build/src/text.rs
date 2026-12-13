@@ -192,19 +192,31 @@ pub fn register(engine: &mut Engine) {
         ["document: Text", "depth: int", "text: string", "Text"],
         ["/// A list item, nested 1 to 9 deep."],
         |doc: &mut Doc, depth: i64, text: &str| -> Res<Doc> {
-            let depth = u32::try_from(depth)
-                .ok()
-                .filter(|depth| (1..=9).contains(depth))
-                .ok_or_else(|| bad(format!("{depth}: a list item nests 1 to 9 deep")))?;
-            Ok(doc.push(BlockKind::ListItem { depth }, text))
+            Ok(doc.push(BlockKind::bullet(list_depth(depth)?), text))
         },
+    );
+    hint(
+        engine,
+        "numbered",
+        ["document: Text", "depth: int", "text: string", "Text"],
+        ["/// A numbered list item, nested 1 to 9 deep. Its number is where it stands."],
+        |doc: &mut Doc, depth: i64, text: &str| -> Res<Doc> {
+            Ok(doc.push(BlockKind::number(list_depth(depth)?), text))
+        },
+    );
+    hint(
+        engine,
+        "numbered",
+        ["document: Text", "text: string", "Text"],
+        ["/// A numbered list item at depth 1."],
+        |doc: &mut Doc, text: &str| doc.push(BlockKind::number(1), text),
     );
     hint(
         engine,
         "item",
         ["document: Text", "text: string", "Text"],
         ["/// A list item at depth 1."],
-        |doc: &mut Doc, text: &str| doc.push(BlockKind::ListItem { depth: 1 }, text),
+        |doc: &mut Doc, text: &str| doc.push(BlockKind::bullet(1), text),
     );
     // An anchor on the block last said — what `#intro` addresses, and it survives edits elsewhere
     // where `p12` does not.
@@ -244,6 +256,13 @@ pub fn register(engine: &mut Engine) {
 )]
 fn bad(message: impl Into<String>) -> Box<EvalAltResult> {
     message.into().into()
+}
+
+fn list_depth(depth: i64) -> Res<u32> {
+    u32::try_from(depth)
+        .ok()
+        .filter(|depth| (1..=9).contains(depth))
+        .ok_or_else(|| bad(format!("{depth}: a list item nests 1 to 9 deep")))
 }
 
 impl Doc {

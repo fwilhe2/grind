@@ -63,6 +63,15 @@ run insert "$doc" --list 2 --text 'invalidated by an insert above'
 run insert "$doc" --list --text 'by bookmark'
 run insert "$doc" --list --text 'by outline path'
 
+say "a numbered list, and one switched from bullets to numbers"
+run insert "$doc" --list --numbered --text 'write it'
+run insert "$doc" --list 2 --text 'a bullet inside a numbered item'
+run insert "$doc" --list --numbered --text 'read it again'
+run insert "$doc" --text 'Switched:'
+run insert "$doc" --list --text 'first a bullet'
+run insert "$doc" --list --text 'and then a number'
+run list "$doc" p16 --numbered
+
 say "a second top-level section, so there is something to move"
 run insert "$doc" --heading 1 --text 'Appendix'
 run insert "$doc" --text 'Nothing to see here yet.'

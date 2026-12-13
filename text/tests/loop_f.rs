@@ -234,7 +234,7 @@ fn the_authoring_spellings_mean_what_the_document_says_they_do() {
         .blocks
         .iter()
         .map(|b| match b.kind {
-            grind_text::BlockKind::ListItem { depth } => depth,
+            grind_text::BlockKind::ListItem { depth, .. } => depth,
             ref other => panic!("{other:?}"),
         })
         .collect();

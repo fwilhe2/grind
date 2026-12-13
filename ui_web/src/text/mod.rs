@@ -617,7 +617,8 @@ impl Ui {
             "block.h4" => self.set_kind(BlockKind::Heading { level: 4 }, None),
             "block.h5" => self.set_kind(BlockKind::Heading { level: 5 }, None),
             "block.h6" => self.set_kind(BlockKind::Heading { level: 6 }, None),
-            "block.list" => self.set_kind(BlockKind::ListItem { depth: 1 }, None),
+            "block.list" => self.set_list(false),
+            "block.numbers" => self.set_list(true),
             "block.up" => self.move_blocks(true),
             "block.down" => self.move_blocks(false),
             "section.up" => {
@@ -1486,6 +1487,17 @@ impl Ui {
         }
     }
 
+    /// Make a list of every block the selection touches, or switch the one they are in.
+    fn set_list(&self, numbered: bool) {
+        let (first, last) = match self.selection() {
+            Some((from, to)) => (from.block, to.block),
+            None => (self.caret().block, self.caret().block),
+        };
+        if let Err(error) = self.app.set_list(first..last + 1, numbered) {
+            self.set_message(error.to_string());
+        }
+    }
+
     /// One list level in or out. Only a list item has a depth to change, which is why Tab
     /// types a tab everywhere else.
     fn renest(&self, by: i32) {
@@ -1493,11 +1505,14 @@ impl Ui {
         let Some(block) = self.block_at(index) else {
             return;
         };
-        let BlockKind::ListItem { depth } = block.kind else {
+        let BlockKind::ListItem { depth, numbered } = block.kind else {
             return self.set_message("Only a list item is nested".to_owned());
         };
         let depth = (depth as i32 + by).clamp(1, 9) as u32;
-        if let Err(error) = self.app.set_kind(index, BlockKind::ListItem { depth }) {
+        if let Err(error) = self
+            .app
+            .set_kind(index, BlockKind::ListItem { depth, numbered })
+        {
             self.set_message(error.to_string());
         }
     }
@@ -1889,6 +1904,7 @@ fn named_block(block: Option<&BlockView>) -> String {
     }
     match &block.kind {
         BlockKind::Heading { level } => format!("block.h{}", level.clamp(&1, &6)),
+        BlockKind::ListItem { numbered: true, .. } => "block.numbers".to_owned(),
         BlockKind::ListItem { .. } => "block.list".to_owned(),
         BlockKind::Paragraph => "block.body".to_owned(),
     }
@@ -2124,8 +2140,7 @@ fn describe(kind: &BlockKind, style: Option<&str>) -> String {
         (BlockKind::Paragraph, Some(named @ ("Title" | "Subtitle"))) => return named.to_owned(),
         (BlockKind::Paragraph, _) => "Body text".to_owned(),
         (BlockKind::Heading { level }, _) => format!("Heading {level}"),
-        (BlockKind::ListItem { depth: 1 }, _) => "List item".to_owned(),
-        (BlockKind::ListItem { depth }, _) => format!("List item, level {depth}"),
+        (BlockKind::ListItem { depth, numbered }, _) => BlockKind::item_name(*depth, *numbered),
     };
     match style {
         Some(style) => format!("{name} — {}", grind_text::style::readable_name(style)),
@@ -2201,10 +2216,7 @@ mod tests {
             class_of(&block(BlockKind::Heading { level: 9 }, None)),
             "block h h6"
         );
-        assert_eq!(
-            class_of(&block(BlockKind::ListItem { depth: 1 }, None)),
-            "block li"
-        );
+        assert_eq!(class_of(&block(BlockKind::bullet(1), None)), "block li");
         // The two named styles that are not headings carry their name as well.
         assert_eq!(
             class_of(&block(BlockKind::Paragraph, Some("Title"))),
@@ -2231,7 +2243,7 @@ mod tests {
             "block.subtitle"
         );
         assert_eq!(
-            named_block(Some(&block(BlockKind::ListItem { depth: 2 }, None))),
+            named_block(Some(&block(BlockKind::bullet(2), None))),
             "block.list"
         );
         // Deeper than the picker offers, clamped to the deepest it does.

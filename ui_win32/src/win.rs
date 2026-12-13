@@ -4798,6 +4798,8 @@ fn do_command(hwnd: HWND, command: Command) {
         | Command::Heading1
         | Command::Heading2
         | Command::Heading3
+        | Command::BulletedList
+        | Command::NumberedList
         | Command::Outline
         | Command::FocusMode
         | Command::BlockKindDialog
@@ -8309,6 +8311,8 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::Heading1
         | Command::Heading2
         | Command::Heading3
+        | Command::BulletedList
+        | Command::NumberedList
         | Command::Outline
         | Command::FocusMode
         | Command::BlockKindDialog
@@ -9316,6 +9320,8 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::Heading1 => text_set_kind(hwnd, grind_text::BlockKind::Heading { level: 1 }, None),
         Command::Heading2 => text_set_kind(hwnd, grind_text::BlockKind::Heading { level: 2 }, None),
         Command::Heading3 => text_set_kind(hwnd, grind_text::BlockKind::Heading { level: 3 }, None),
+        Command::BulletedList => text_set_list(hwnd, false),
+        Command::NumberedList => text_set_list(hwnd, true),
         Command::GoTo => text_go_to(hwnd),
         Command::Find => text_find(hwnd),
         Command::FindNext => text_find_step(hwnd, grind_text::find::Towards::Next),
@@ -9833,6 +9839,19 @@ fn text_set_kind(hwnd: HWND, kind: grind_text::BlockKind, style: Option<&str>) {
     refresh(hwnd);
 }
 
+/// Make a list of the blocks the selection touches, or switch the one they are in.
+fn text_set_list(hwnd: HWND, numbered: bool) {
+    with_text(hwnd, |text| {
+        let (first, last) = match text.editor.selection() {
+            Some((from, to)) => (from.block, to.block),
+            None => (text.editor.caret.block, text.editor.caret.block),
+        };
+        let done = text.app.set_list(first..last + 1, numbered);
+        text.say(done.err().map(|error| error.to_string()));
+    });
+    refresh(hwnd);
+}
+
 /// Tab or Shift+Tab: nest a list item, un-nest one, or start one at a block's front
 /// (`grind_text::indent_kind`); a literal tab mid-sentence. Shift+Tab with nothing to un-nest
 /// types nothing.
@@ -9848,13 +9867,19 @@ const MAX_LIST_DEPTH: u32 = 4;
 fn text_block_kind_dialog(hwnd: HWND) {
     let mut kinds = vec![grind_text::BlockKind::Paragraph];
     kinds.extend((1..=6).map(|level| grind_text::BlockKind::Heading { level }));
-    kinds.extend((1..=MAX_LIST_DEPTH).map(|depth| grind_text::BlockKind::ListItem { depth }));
+    for numbered in [false, true] {
+        kinds.extend(
+            (1..=MAX_LIST_DEPTH).map(|depth| grind_text::BlockKind::ListItem { depth, numbered }),
+        );
+    }
     let items: Vec<String> = kinds
         .iter()
         .map(|kind| match kind {
             grind_text::BlockKind::Paragraph => "Paragraph".to_owned(),
             grind_text::BlockKind::Heading { level } => format!("Heading {level}"),
-            grind_text::BlockKind::ListItem { depth } => format!("List item, depth {depth}"),
+            grind_text::BlockKind::ListItem { depth, numbered } => {
+                grind_text::BlockKind::item_name(*depth, *numbered)
+            }
         })
         .collect();
     let Some(choice) = dialog::choose(hwnd, "Block Kind", &items, 0) else {

@@ -8,10 +8,12 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Problem
 
-The Markdown reader flattens what a README commonly uses (`text/src/commonmark/mod.rs`, "named
-losses"): a block quote becomes plain paragraphs, a thematic break (`---`) is dropped, a task
-list item (`- [ ] …`) is a bullet with `[ ]` as text, and a soft break becomes a space. None of
-them can be typed either (`markdown::block_prefix` knows `#` and `- `).
+A Markdown file keeps its quotes, rules and task lists when grind saves it, but grind does not
+understand them (`doc/markdown.md` §2, §3): a block quote reads as plain paragraphs, with the `>`
+only in the kept source; a thematic break (`---`) is a paragraph in the style `Markdown Source`;
+a task marker (`- [ ] …`) is a bullet with `[ ]` as a run of source. So none of them looks like
+what it is, `grind text import-md` into an ODF document loses the quote and carries the other two
+as source text, and none can be typed (`markdown::block_prefix` knows `#`, `- ` and `1. `).
 
 ## Proposal
 
@@ -29,7 +31,8 @@ Each construct gets a place in the block model, an ODF spelling that LibreOffice
       style, a checkbox in a list item) and cite it in `doc/odt-format.md`; unmeasured is
       `UNVERIFIED`.
 - [ ] Model and ODF writer for each; loop C keeps them.
-- [ ] `commonmark/mod.rs` in and out; its "named losses" comment shrinks.
+- [ ] `commonmark/` in and out, the kept source (`doc/markdown.md` §3) still byte for byte; the
+      opaque-constructs table there shrinks.
 - [ ] Typed prefixes in `markdown::block_prefix`, with Enter on an empty quote or task item
       leaving it (`App::enter`).
 - [ ] CLI verbs, `doc/cli-parity-text.md`, a line in `examples/sample-text.sh`.
@@ -38,5 +41,4 @@ Each construct gets a place in the block model, an ODF spelling that LibreOffice
 
 ## Caveats
 
-- Numbered lists are `issues/numbered-lists.md`.
 - Each construct is independent; they can land one at a time.

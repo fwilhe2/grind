@@ -1617,6 +1617,14 @@ impl Ui {
         self.set_kind(BlockKind::Heading { level }, None);
     }
 
+    /// Make a list of the touched blocks, or switch the one they are in (`App::set_list`).
+    fn list(self: &Rc<Self>, numbered: bool) {
+        let (first, last) = self.touched().into_inner();
+        if let Err(error) = self.app.set_list(first..last + 1, numbered) {
+            self.toast(&error.to_string());
+        }
+    }
+
     /// The two menu items beside Tab and Shift+Tab. Same call the keys make, and it says so
     /// when there is nothing to indent — a menu item that silently does nothing is one the
     /// user reports as broken.
@@ -2193,8 +2201,9 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
         ("subtitle", &[][..], |ui| {
             ui.set_kind(BlockKind::Paragraph, Some("Subtitle"));
         }),
-        ("list-item", &["<Control>l"][..], |ui| {
-            ui.set_kind(BlockKind::ListItem { depth: 1 }, None);
+        ("bulleted-list", &["<Control>l"][..], |ui| ui.list(false)),
+        ("numbered-list", &["<Control><Shift>l"][..], |ui| {
+            ui.list(true);
         }),
         // Whole paragraphs, from the page's context menu: the touched blocks swapped past their
         // neighbour or deleted (`grind_text::blocks`), a bookmark anchored on the caret's block,
@@ -2283,7 +2292,8 @@ fn shortcut_rows() -> Vec<ShortcutGroup> {
                 ),
                 ("Paragraph", "<Control>0"),
                 ("Heading 1, 2, 3", "<Control>1 <Control>2 <Control>3"),
-                ("List item", "<Control>l"),
+                ("Bulleted list", "<Control>l"),
+                ("Numbered list", "<Control><Shift>l"),
             ],
         ),
     ]
@@ -2609,8 +2619,7 @@ fn describe_kind(kind: &BlockKind, style: Option<&str>) -> String {
         (BlockKind::Paragraph, Some(named @ ("Title" | "Subtitle"))) => return named.to_owned(),
         (BlockKind::Paragraph, _) => "Paragraph".to_owned(),
         (BlockKind::Heading { level }, _) => format!("Heading {level}"),
-        (BlockKind::ListItem { depth: 1 }, _) => "List item".to_owned(),
-        (BlockKind::ListItem { depth }, _) => format!("List item, level {depth}"),
+        (BlockKind::ListItem { depth, numbered }, _) => BlockKind::item_name(*depth, *numbered),
     };
     match style {
         Some(style) => format!("{name} — {}", grind_text::style::readable_name(style)),
@@ -2778,7 +2787,7 @@ mod tests {
             "the two names this window draws are kinds to a reader"
         );
         assert_eq!(
-            describe_kind(&BlockKind::ListItem { depth: 2 }, Some("Quote")),
+            describe_kind(&BlockKind::bullet(2), Some("Quote")),
             "List item, level 2 — Quote"
         );
         assert_eq!(
@@ -2801,8 +2810,8 @@ mod tests {
             assert_eq!(BLOCK_STYLES[row].0, format!("Heading {level}"));
         }
         assert_eq!(
-            BLOCK_STYLES[block_style(&BlockKind::ListItem { depth: 3 }, None) as usize].0,
-            "List Item"
+            BLOCK_STYLES[block_style(&BlockKind::bullet(3), None) as usize].0,
+            "Bulleted List"
         );
         let declared: Vec<String> = actions()
             .iter()

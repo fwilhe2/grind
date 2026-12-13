@@ -37,7 +37,7 @@ impl Spacing {
     #[must_use]
     pub fn indent_of(&self, kind: &BlockKind) -> f64 {
         match kind {
-            BlockKind::ListItem { depth } => f64::from(*depth) * self.indent,
+            BlockKind::ListItem { depth, .. } => f64::from(*depth) * self.indent,
             _ => 0.0,
         }
     }
@@ -816,7 +816,7 @@ mod tests {
 
     #[test]
     fn a_list_item_indents_once_per_level_and_is_measured_narrower() {
-        let item = |depth| BlockKind::ListItem { depth };
+        let item = BlockKind::bullet;
         assert_eq!(SPACING.indent_of(&item(1)), 28.0);
         assert_eq!(SPACING.indent_of(&item(3)), 84.0);
         assert_eq!(SPACING.indent_of(&BlockKind::Paragraph), 0.0);
@@ -841,7 +841,7 @@ mod tests {
              until there is quite certainly more than one line of it.",
         )
         .unwrap();
-        app.insert(2, BlockKind::ListItem { depth: 1 }, "One indented item")
+        app.insert(2, BlockKind::bullet(1), "One indented item")
             .unwrap();
         app
     }
@@ -1199,7 +1199,7 @@ mod tests {
     #[test]
     fn a_list_item_in_a_cell_is_indented_inside_it() {
         let item = in_cell(
-            &BlockKind::ListItem { depth: 1 },
+            &BlockKind::bullet(1),
             100.0,
             100.0,
             &SPACING,

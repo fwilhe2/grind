@@ -36,7 +36,7 @@ const CODE_ICON: &str = "utilities-terminal-symbolic";
 /// The block kinds the bar's first control offers, each with the `win.` action that applies it
 /// — the same actions the keys (Ctrl+0…3, Ctrl+L) reach, so the picker adds no second way of
 /// making a heading, only a visible one.
-pub const BLOCK_STYLES: [(&str, &str); 10] = [
+pub const BLOCK_STYLES: [(&str, &str); 11] = [
     ("Paragraph", "win.paragraph"),
     ("Title", "win.title"),
     ("Subtitle", "win.subtitle"),
@@ -46,7 +46,8 @@ pub const BLOCK_STYLES: [(&str, &str); 10] = [
     ("Heading 4", "win.heading-4"),
     ("Heading 5", "win.heading-5"),
     ("Heading 6", "win.heading-6"),
-    ("List Item", "win.list-item"),
+    ("Bulleted List", "win.bulleted-list"),
+    ("Numbered List", "win.numbered-list"),
 ];
 
 /// Which of [`BLOCK_STYLES`] a block is: its kind, and for a paragraph the two named styles this
@@ -61,7 +62,7 @@ pub fn block_style(kind: &grind_text::BlockKind, style: Option<&str>) -> u32 {
             _ => 0,
         },
         BlockKind::Heading { level } => 2 + (*level).clamp(1, 6),
-        BlockKind::ListItem { .. } => 9,
+        BlockKind::ListItem { numbered, .. } => 9 + u32::from(*numbered),
     }
 }
 

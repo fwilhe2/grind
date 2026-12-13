@@ -5,6 +5,8 @@
 //! Editing by block: inserting, deleting, moving and retyping blocks, and the tables, pictures
 //! and Markdown that arrive as blocks.
 
+use std::collections::BTreeMap;
+
 use crate::*;
 
 impl App {
@@ -362,15 +364,10 @@ impl App {
     ) -> Result<commonmark::Exported> {
         let state = self.state.read().unwrap();
         let doc = state.committed();
-        let blocks: Vec<Block> = doc
-            .blocks
-            .get(range)
-            .ok_or_else(|| Error::Xml("that range runs past the end".to_owned()))?
-            .iter()
-            .filter(|block| block.generated.is_none())
-            .cloned()
-            .collect();
-        Ok(commonmark::export(&blocks, pictures))
+        if range.start > range.end || range.end > doc.blocks.len() {
+            return Err(Error::Xml("that range runs past the end".to_owned()));
+        }
+        Ok(commonmark::export(&doc, range, pictures))
     }
 
     /// The table the block at `index` is in — where it starts and ends, its size, its name — or
@@ -443,6 +440,45 @@ impl App {
                     block: Box::new(block),
                 },
             )
+        })
+    }
+
+    /// Make a list of the blocks in `range`, numbered or bulleted. One already in a list switches
+    /// that list: every item beside it at its depth, not the lists nested in them. A `Title` or
+    /// `Subtitle` goes, as in any other change of kind. One undo step.
+    pub fn set_list(&self, range: Range<usize>, numbered: bool) -> Result<()> {
+        self.mutate(|state| {
+            let mut changed = BTreeMap::new();
+            for index in range {
+                let block = block_at(state, index)?;
+                match block.kind {
+                    BlockKind::ListItem { depth, .. } => {
+                        for at in list_around(&state.doc.blocks, index) {
+                            changed.insert(at, depth);
+                        }
+                    }
+                    _ => {
+                        changed.insert(index, 1);
+                    }
+                }
+            }
+            let mut batch = Vec::new();
+            for (index, depth) in changed {
+                let kind = BlockKind::ListItem { depth, numbered };
+                let mut block = block_at(state, index)?;
+                if block.kind != kind {
+                    block.kind = kind;
+                    block.style = named_style_for(block.style.as_deref(), None);
+                    batch.push(Action::SetBlock {
+                        index,
+                        block: Box::new(block),
+                    });
+                }
+            }
+            if batch.is_empty() {
+                return Ok(());
+            }
+            Self::commit(state, Action::Batch(batch))
         })
     }
 
@@ -546,4 +582,26 @@ fn image_run(block: &Block, at: Caret) -> Result<usize> {
                 at.offset
             ))
         })
+}
+
+/// The items of the list the one at `index` is in, at its depth: the run around it until an item
+/// less deep, one of the other kind beside it, another table cell, or anything that is no item.
+fn list_around(blocks: &[Block], index: usize) -> Vec<usize> {
+    let here = &blocks[index];
+    let BlockKind::ListItem { depth, .. } = here.kind else {
+        return Vec::new();
+    };
+    let within = |other: &Block| match other.kind {
+        BlockKind::ListItem { depth: of, .. } => {
+            Cell::same(other.cell.as_ref(), here.cell.as_ref())
+                && (of > depth || other.kind == here.kind)
+        }
+        _ => false,
+    };
+    let before = blocks[..index].iter().rev().take_while(|b| within(b));
+    let first = index - before.count();
+    (first..blocks.len())
+        .take_while(|&at| within(&blocks[at]))
+        .filter(|&at| blocks[at].kind == here.kind)
+        .collect()
 }

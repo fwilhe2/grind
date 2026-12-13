@@ -466,9 +466,11 @@ Choose a block's kind from the box at the left of the toolbar, or with the keybo
 | --- | --- |
 | Ctrl+0 | Paragraph |
 | Ctrl+1, Ctrl+2, Ctrl+3 | Heading 1, 2, 3 |
-| Ctrl+L | List item |
+| Ctrl+L, Ctrl+Shift+L | Bulleted list, numbered list |
 
 The box also offers Title, Subtitle and Headings 4 to 6. Press **Tab** at the start of a list item to indent it one level, and **Shift+Tab** to bring it back.
+
+**Bulleted List** and **Numbered List** switch the whole list the cursor is in and leave the lists nested in it as they are. Numbers follow as you add, move and delete items, and you never type them yourself. On Windows the two are under **Format ▸ Paragraph Style**, on a Mac in the **Format** menu, in the browser in the command palette; in the terminal they are `:li` and `:ol`, and on the command line `grind text list`.
 
 Headings make up the document's outline. The outline pane beside the page lists them and marks the section the cursor is in; choosing a heading takes you there. **F9** or **Ctrl+Shift+O** shows or hides the pane. Drag a heading onto another to move its section, with everything under it, to that place; one Ctrl+Z puts it back. On Windows, use Move Up and Move Down in the Outline dialog; in the browser, Move section up and Move section down in the command palette; in the terminal, J and K in :outline.
 
@@ -496,7 +498,7 @@ On Windows the command bar holds bold, italic, underline, the font and the size,
 | `~~word~~` | strikethrough |
 | `` `word` `` | code |
 | `#`  at the start of a line | a heading |
-| `-`  at the start of a line | a list item |
+| `-`  or `1.` at the start of a line | a list item, with a bullet or a number |
 
 One **Ctrl+Z** takes back the whole formatted word. Press Enter on an empty list item to end the list; in a nested list, each Enter steps out one level.
 
@@ -1078,7 +1080,7 @@ These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** 
 | Ctrl+F | Find | Find |
 | Ctrl+G |  | Go to an address |
 | Ctrl+K | Command palette | Insert a link |
-| Ctrl+L |  | List item |
+| Ctrl+L, Ctrl+Shift+L |  | Bulleted list, numbered list |
 | Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste | Copy, cut, paste |
 | Ctrl+D, Ctrl+R | Fill down, fill right |  |
 | Ctrl+B, Ctrl+I, Ctrl+U | Bold, italic, underline | Bold, italic, underline |

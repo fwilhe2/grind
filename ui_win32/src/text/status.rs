@@ -43,8 +43,7 @@ pub fn describe(kind: &grind_text::BlockKind, style: Option<&str>) -> String {
         (BlockKind::Paragraph, Some(named @ ("Title" | "Subtitle"))) => return named.to_owned(),
         (BlockKind::Paragraph, _) => "Paragraph".to_owned(),
         (BlockKind::Heading { level }, _) => format!("Heading {level}"),
-        (BlockKind::ListItem { depth: 1 }, _) => "List item".to_owned(),
-        (BlockKind::ListItem { depth }, _) => format!("List item, level {depth}"),
+        (BlockKind::ListItem { depth, numbered }, _) => BlockKind::item_name(*depth, *numbered),
     };
     match style {
         Some(style) => format!(

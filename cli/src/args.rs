@@ -707,8 +707,8 @@ pub(crate) enum TextCommand {
     ///
     /// With --markdown, the notation is read as it is typed: `**bold**` becomes bold and its
     /// markers go, as do `*italic*`, `__underline__`, `~~struck~~` and `` `code` ``; `# ` at the
-    /// front of a block makes it a heading, and ``` fences a code paragraph. One undo step for the
-    /// whole text.
+    /// front of a block makes it a heading, `- ` a list item and `1. ` a numbered one, and ```
+    /// fences a code paragraph. One undo step for the whole text.
     Type {
         file: PathBuf,
         /// Where it goes, e.g. p3+12 — an address with no offset means the front of its block
@@ -1089,6 +1089,9 @@ pub(crate) enum TextCommand {
         /// Make it a list item at this nesting depth
         #[arg(long, value_name = "DEPTH", num_args = 0..=1, default_missing_value = "1")]
         list: Option<u32>,
+        /// Number the list item rather than giving it a bullet
+        #[arg(long, requires = "list")]
+        numbered: bool,
     },
 
     /// Delete a block or a range of them
@@ -1131,6 +1134,22 @@ pub(crate) enum TextCommand {
         /// Nesting depth for a list item
         #[arg(long, value_name = "DEPTH", num_args = 0..=1, default_missing_value = "1")]
         list: Option<u32>,
+        /// Number the list item rather than giving it a bullet
+        #[arg(long, requires = "list")]
+        numbered: bool,
+    },
+
+    /// Make a range of blocks a list, bulleted or numbered
+    ///
+    /// A block already in a list switches that whole list between bullets and numbers: every item
+    /// beside it, but not the lists nested in them.
+    List {
+        file: PathBuf,
+        /// Blocks, e.g. p3 or p3:p7
+        range: String,
+        /// Numbers rather than bullets
+        #[arg(long)]
+        numbered: bool,
     },
 
     /// Print every footnote and endnote: where it is cited, its class, its mark and its text

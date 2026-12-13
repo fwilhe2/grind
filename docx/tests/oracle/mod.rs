@@ -77,7 +77,11 @@ pub fn blocks(doc: &grind_text::Document) -> Vec<Seen> {
             kind: match b.kind {
                 grind_text::BlockKind::Paragraph => "p".into(),
                 grind_text::BlockKind::Heading { level } => format!("h{level}"),
-                grind_text::BlockKind::ListItem { depth } => format!("li{depth}"),
+                grind_text::BlockKind::ListItem {
+                    depth,
+                    numbered: false,
+                } => format!("li{depth}"),
+                grind_text::BlockKind::ListItem { depth, .. } => format!("ol{depth}"),
             },
             cell: b.cell.as_ref().map(|c| (c.row, c.column)),
             text: normalise(&b.text()),

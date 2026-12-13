@@ -60,7 +60,7 @@ free under R6; the first is a feature with a gate.
 |---|---|---|---|
 | `text:p` | rng:17950 | `text:style-name` | The unit of everything. Also the R6 splice unit |
 | `text:h` | rng:17095 | `text:style-name`, `text:outline-level` | A paragraph plus a level. **Read at any level, authored at 1–6** |
-| `text:list` | rng:17494 | `text:style-name` | Nests through its items, never through itself |
+| `text:list` | rng:17494 | `text:style-name` | Nests through its items, never through itself. Bulleted or numbered is **on the item**, `BlockKind::ListItem { depth, numbered }`, so a list is a run of blocks and needs no object of its own; `ListMark` beside it remembers the style an item read from a file belongs to, which wins for as long as it agrees with `numbered` |
 | `text:list-item` | rng:17538 | `text:start-value` | Holds blocks, so nesting is structural |
 
 ### Tables
@@ -228,7 +228,7 @@ Additions to `doc/not-doing.md` §1, and each one is a boundary rather than a ba
 | **Mail merge, forms and controls** | Each is a second product with its own data model |
 | **Master documents** | A document made of other documents is a build system |
 | **`.docx` writing** | The `doc/xlsx-import.md` asymmetry, for the same reason: one way in, never out |
-| **`text:numbered-paragraph`** | A second numbering mechanism beside `text:list`, for the same result. One is enough. (`text:list`'s own numbering is *shown* — `text:list-style` read for display and never authored, `grind_text::numbering` — which is the paragraph styles' rule, `doc/pdf-export.md`, applied to lists; and so are a heading's numbers, from `text:outline-style`, on paper, `doc/odt-format.md` §5c facts 20 and 21) |
+| **`text:numbered-paragraph`** | A second numbering mechanism beside `text:list`, for the same result. One is enough. (`text:list`'s own numbering is *shown* — `text:list-style` read for display, `grind_text::numbering`, and authored in two fixed styles only, one of bullets and one of numbers — which is the paragraph styles' rule, `doc/pdf-export.md`, applied to lists; and so are a heading's numbers, from `text:outline-style`, on paper, `doc/odt-format.md` §5c facts 20 and 21) |
 
 ---
 

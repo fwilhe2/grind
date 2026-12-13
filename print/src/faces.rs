@@ -621,10 +621,7 @@ mod tests {
             across: &across,
         };
         assert_eq!(column.of(0, &BlockKind::Paragraph, None).0, 480.0);
-        assert_eq!(
-            column.of(1, &BlockKind::ListItem { depth: 2 }, None).0,
-            444.0
-        );
+        assert_eq!(column.of(1, &BlockKind::bullet(2), None).0, 444.0);
         assert_eq!(column.of(3, &BlockKind::Paragraph, None).0, 120.0);
     }
 }

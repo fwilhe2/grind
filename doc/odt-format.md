@@ -1341,6 +1341,25 @@ oracle turned out to be unable to answer the font questions (fact 4).
    goes to the next default stop past the margin, 4.5 cm from the page margin. The same
    holds for `text:list-level-style-number`. The LibreOffice Thesis Template numbers its
    chapters so, at 96 pt.
+86. **A numbered list made from scratch** — `MEASURED` (2026-12-13, 26.8.3.1, a new document
+   driven with `.uno:DefaultNumbering`). One automatic `text:list-style` of ten
+   `text:list-level-style-number`, every level `style:num-format="1" style:num-suffix="."` and
+   no `text:display-levels` — a nested item is `1.`, never `1.1.` — with
+   `text:style-name="Numbering_20_Symbols"`, the template of fact 21 and label-alignment places:
+   `fo:margin-left` and the tab at a quarter inch times the level plus one, `fo:text-indent` a
+   quarter inch back. The `text:list` carries the style's name (and an `xml:id`), a nested one
+   no attributes, and an item neither number nor start value.
+87. **Where numbering starts over** — `MEASURED` (2026-12-13, 26.8.3.1 and the pinned image,
+   generated lists read with `pdftotext`). Every nested `text:list` starts over, one straight
+   after another in the same item included, whether the two share a style or not; an outer
+   item's count is not disturbed by what is nested in it, nor by bullets nested beside numbers.
+   A nested list naming another style wears that one. Outer lists side by side each start over.
+   `text:continue-numbering="true"` continues only the **last** outer list, and only when that
+   has the same style: with a list of bullets or of another numbered style between them it
+   counts from the start, paragraphs between or not. `text:start-value="0"` shows `0.`
+88. **A level its list style leaves out** — `MEASURED` (2026-12-13, both again). It is numbered
+   `1.` at fact 86's place — every level of an empty `text:list-style`, and the levels below the
+   one a style of a single bullet declares. A list naming a style nobody declared shows no mark.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

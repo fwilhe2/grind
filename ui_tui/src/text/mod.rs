@@ -18,12 +18,14 @@ Word processor:
 
   Markdown as you type:
     **bold**   *italic*   __underline__   ~~struck~~   `code`
-    \"# \" a heading (to \"###### \")     \"- \" a list item
+    \"# \" a heading (to \"###### \")     \"- \" or \"1. \" a list item
     ``` on its own — a code block; ``` again ends it
 
   :color <name>  :highlight <name>  :plain
   :font <family>  :size <length>    over the selection (14pt); none to put the document's own back
-  :h <level>     :li [depth]        :style [name]
+  :h <level>     :li [depth]        :ol [depth]       :style [name]
+                                   — :li bullets, :ol numbers; with no depth, the whole list
+                                      the caret is in switches
   :find <text>   :s/old/new/        :words
   :focus         — the title bar and the addresses go, and the line being typed stays at the
                    middle; :focus again brings them back

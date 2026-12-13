@@ -1087,7 +1087,7 @@ mod tests {
 
     #[test]
     fn a_list_item_keeps_its_indent_on_the_page() {
-        let item = (BlockKind::ListItem { depth: 1 }, "item".to_owned());
+        let item = (BlockKind::bullet(1), "item".to_owned());
         let app = doc(&[item]);
         let pages = cut(&app, 5.0, &TIGHT);
         assert_eq!(pages[0].pieces[0].left, 2.0);

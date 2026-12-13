@@ -88,13 +88,17 @@ fn wrapped(app: &TextApp, index: usize, width: u32) -> Result<Vec<String>, Strin
         .collect())
 }
 
-/// The block kind two flags describe. Neither means a paragraph.
-fn kind_of(heading: Option<u32>, list: Option<u32>) -> Result<grind_text::BlockKind, String> {
+/// The block kind the flags describe. None means a paragraph.
+fn kind_of(
+    heading: Option<u32>,
+    list: Option<u32>,
+    numbered: bool,
+) -> Result<grind_text::BlockKind, String> {
     match (heading, list) {
         (Some(0), _) => Err("headings start at level 1".to_owned()),
         (Some(level), _) => Ok(grind_text::BlockKind::Heading { level }),
         (_, Some(0)) => Err("list items start at depth 1".to_owned()),
-        (_, Some(depth)) => Ok(grind_text::BlockKind::ListItem { depth }),
+        (_, Some(depth)) => Ok(grind_text::BlockKind::ListItem { depth, numbered }),
         (None, None) => Ok(grind_text::BlockKind::Paragraph),
     }
 }
@@ -382,6 +386,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             after,
             heading,
             list,
+            numbered,
         } => {
             let app = open_text(file)?;
             let index = match address {
@@ -390,7 +395,8 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 // most of the time.
                 None => app.block_count(),
             };
-            app.insert(index, kind_of(*heading, *list)?, &read_stdin_if_dash(text)?)
+            let kind = kind_of(*heading, *list, *numbered)?;
+            app.insert(index, kind, &read_stdin_if_dash(text)?)
                 .map_err(|e| e.to_string())?;
             finish_text(&app, cli, file, true)
         }
@@ -754,11 +760,23 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             at: address,
             heading,
             list,
+            numbered,
         } => {
             let app = open_text(file)?;
             let index = at(&app, address)?;
-            app.set_kind(index, kind_of(*heading, *list)?)
+            app.set_kind(index, kind_of(*heading, *list, *numbered)?)
                 .map_err(|e| e.to_string())?;
+            finish_text(&app, cli, file, true)
+        }
+
+        TextCommand::List {
+            file,
+            range,
+            numbered,
+        } => {
+            let app = open_text(file)?;
+            let blocks = span(&app, range)?;
+            app.set_list(blocks, *numbered).map_err(|e| e.to_string())?;
             finish_text(&app, cli, file, true)
         }
 
@@ -1136,7 +1154,11 @@ fn describe_kind(kind: &grind_text::BlockKind) -> String {
     match kind {
         grind_text::BlockKind::Paragraph => "p".to_owned(),
         grind_text::BlockKind::Heading { level } => format!("h{level}"),
-        grind_text::BlockKind::ListItem { depth } => format!("li{depth}"),
+        grind_text::BlockKind::ListItem {
+            depth,
+            numbered: false,
+        } => format!("li{depth}"),
+        grind_text::BlockKind::ListItem { depth, .. } => format!("ol{depth}"),
     }
 }
 
@@ -1207,6 +1229,10 @@ fn block_kind(kind: &grind_text::model::BlockKind) -> String {
     match kind {
         BlockKind::Paragraph => "paragraph".to_owned(),
         BlockKind::Heading { level } => format!("heading {level}"),
-        BlockKind::ListItem { depth } => format!("list item, depth {depth}"),
+        BlockKind::ListItem {
+            depth,
+            numbered: false,
+        } => format!("list item, depth {depth}"),
+        BlockKind::ListItem { depth, .. } => format!("numbered item, depth {depth}"),
     }
 }

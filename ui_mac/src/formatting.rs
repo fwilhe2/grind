@@ -29,7 +29,7 @@ pub(crate) fn locale() -> Option<grind_sheet::locale::Locale> {
         grind_sheet::locale::Locale::parse(id.split('@').next().unwrap_or_default())
     })
 }
-use crate::menu::Command;
+use crate::menu::{Block, Command};
 use crate::metrics::BASE_PT;
 use crate::page_view::TextPane;
 use crate::sheet::format::{self as cells, Active, Write};
@@ -261,6 +261,11 @@ impl TextPane {
         if page::block(command, &BlockKind::Paragraph, None).is_some() {
             self.act_on(|state, app, _| {
                 let (from, to) = state.selection().unwrap_or((state.caret, state.caret));
+                if let Command::Block(Block::List { numbered }) = command {
+                    return app
+                        .set_list(from.block..to.block + 1, numbered)
+                        .map_err(|error| error.to_string());
+                }
                 let viewport = app.get_viewport(from.block..to.block + 1);
                 for view in viewport.iter() {
                     let Some((kind, style)) =

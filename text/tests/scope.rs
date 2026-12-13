@@ -136,7 +136,7 @@ fn the_scope_line_is_the_reader_and_not_a_second_list() {
     assert_eq!(doc.bookmarks.len(), 1, "text:bookmark");
     assert_matches!(
         doc.blocks[2].kind,
-        grind_text::BlockKind::ListItem { depth: 1 },
+        grind_text::BlockKind::ListItem { depth: 1, .. },
         "text:list and text:list-item"
     );
 }

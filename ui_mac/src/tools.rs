@@ -180,7 +180,14 @@ const PARAGRAPH: Tool = Tool::PopUp {
         ("Heading 4", Command::Block(Block::Heading(4))),
         ("Heading 5", Command::Block(Block::Heading(5))),
         ("Heading 6", Command::Block(Block::Heading(6))),
-        ("List Item", Command::Block(Block::ListItem)),
+        (
+            "Bulleted List",
+            Command::Block(Block::List { numbered: false }),
+        ),
+        (
+            "Numbered List",
+            Command::Block(Block::List { numbered: true }),
+        ),
     ],
 };
 

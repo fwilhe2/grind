@@ -56,7 +56,7 @@ fn kind_name(kind: &BlockKind) -> String {
     match kind {
         BlockKind::Paragraph => "Body text".to_owned(),
         BlockKind::Heading { level } => format!("Heading {level}"),
-        BlockKind::ListItem { .. } => "List item".to_owned(),
+        BlockKind::ListItem { numbered, .. } => BlockKind::item_name(1, *numbered),
     }
 }
 

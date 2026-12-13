@@ -53,10 +53,13 @@ pub fn block(
             },
             kept,
         ),
-        Block::ListItem => match current {
-            BlockKind::ListItem { depth } => (BlockKind::ListItem { depth: *depth }, kept),
-            _ => (BlockKind::ListItem { depth: 1 }, kept),
-        },
+        Block::List { numbered } => {
+            let depth = match current {
+                BlockKind::ListItem { depth, .. } => *depth,
+                _ => 1,
+            };
+            (BlockKind::ListItem { depth, numbered }, kept)
+        }
     })
 }
 
@@ -166,11 +169,17 @@ mod tests {
         );
         assert!(checked(h2, &plain, &heading, None));
         assert!(!checked(h2, &plain, &BlockKind::Paragraph, None));
-        let deep = BlockKind::ListItem { depth: 3 };
+        let deep = BlockKind::bullet(3);
         assert_eq!(
-            block(Command::Block(Block::ListItem), &deep, None),
+            block(Command::Block(Block::List { numbered: false }), &deep, None),
             Some((deep.clone(), None))
         );
+        let numbers = Command::Block(Block::List { numbered: true });
+        assert_eq!(
+            block(numbers, &deep, None),
+            Some((BlockKind::number(3), None))
+        );
+        assert!(!checked(numbers, &plain, &deep, None));
         assert_eq!(block(Command::Wrap, &deep, None), None);
         assert_eq!(change(Command::Wrap, &plain), None);
     }

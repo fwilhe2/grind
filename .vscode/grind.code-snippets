@@ -399,6 +399,22 @@
     "prefix": "name",
     "scope": "rhai"
   },
+  "numbered(document: Text, depth: int, text: string) -> Text": {
+    "body": [
+      "numbered(${1:depth}, ${2:text})"
+    ],
+    "description": "A numbered list item, nested 1 to 9 deep. Its number is where it stands.",
+    "prefix": "numbered",
+    "scope": "rhai"
+  },
+  "numbered(document: Text, text: string) -> Text": {
+    "body": [
+      "numbered(${1:text})"
+    ],
+    "description": "A numbered list item at depth 1.",
+    "prefix": "numbered",
+    "scope": "rhai"
+  },
   "page_break(document: Text) -> Text": {
     "body": [
       "page_break()"

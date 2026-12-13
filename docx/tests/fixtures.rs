@@ -548,12 +548,12 @@ fn numbered_items_are_list_items_at_their_depth() {
     assert_eq!(
         kinds(&doc),
         [
-            BlockKind::ListItem { depth: 1 },
-            BlockKind::ListItem { depth: 2 },
-            BlockKind::ListItem { depth: 1 },
+            BlockKind::number(1),
+            BlockKind::number(2),
+            BlockKind::number(1),
             BlockKind::Paragraph,
-            BlockKind::ListItem { depth: 1 },
-            BlockKind::ListItem { depth: 1 },
+            BlockKind::number(1),
+            BlockKind::bullet(1),
         ]
     );
     assert_eq!(report.list_items, 5);
@@ -581,7 +581,7 @@ fn numbering_from_a_style_makes_a_list_item_too() {
     let body =
         r#"<w:p><w:pPr><w:pStyle w:val="ListBullet"/></w:pPr><w:r><w:t>styled</w:t></w:r></w:p>"#;
     let (doc, _) = import(&docx(body, &[s, numbering()]));
-    assert_eq!(kinds(&doc), [BlockKind::ListItem { depth: 1 }]);
+    assert_eq!(kinds(&doc), [BlockKind::bullet(1)]);
 }
 
 // ---- tables ----
@@ -1133,10 +1133,15 @@ fn a_heading_another_list_numbers_is_numbered_by_that_list() {
             BlockKind::Heading { level: 1 }
         ]
     );
-    assert_eq!(
-        grind_text::numbering::labels(&doc, 2),
-        [Some("a)".to_owned()), Some("b)".to_owned())]
-    );
+    let app = grind_text::App::new();
+    let bytes = grind_text::write_bytes(&doc, grind_text::Form::Flat).expect("writes");
+    app.open_bytes("a.fodt", &bytes).expect("opens");
+    let labels: Vec<_> = app
+        .get_viewport(0..2)
+        .iter()
+        .map(|b| b.label.clone())
+        .collect();
+    assert_eq!(labels, [Some("a)".to_owned()), Some("b)".to_owned())]);
 }
 
 /// A later section on a page of its own — a landscape table in a portrait report — is a master

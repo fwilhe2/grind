@@ -187,6 +187,8 @@ pub struct BlockView {
     /// [`BlockView::number`]. Empty for a list header or an item's second paragraph; `None` where
     /// the list states no style and a shell draws its own bullet ([`BlockView::mark`]).
     pub label: Option<String>,
+    /// The list style the label comes from and the level in it ([`App::level_indent`]).
+    pub(crate) list: Option<(String, u32)>,
 }
 
 impl BlockView {
@@ -194,7 +196,7 @@ impl BlockView {
     /// list states no style, or nothing.
     #[must_use]
     pub fn mark(&self) -> Option<&str> {
-        let BlockKind::ListItem { depth } = self.kind else {
+        let BlockKind::ListItem { depth, .. } = self.kind else {
             return None;
         };
         match self.label.as_deref() {
@@ -806,7 +808,7 @@ impl App {
         let doc = state.committed();
         Ok(match &doc.markdown {
             Some(source) => source.write(&doc.blocks, pictures),
-            None => commonmark::export(&doc.blocks, pictures),
+            None => commonmark::export(&doc, 0..doc.blocks.len(), pictures),
         })
     }
 
@@ -879,22 +881,26 @@ impl App {
         let state = self.state.read().unwrap();
         let end = blocks.end.min(state.doc.blocks.len());
         let start = blocks.start.min(end);
-        let labels = numbering::labels(&state.doc, end);
+        let mut places = numbering::places(&state.doc, end);
         let items = state.doc.blocks[start..end]
             .iter()
             .enumerate()
-            .map(|(offset, block)| BlockView {
-                label: labels.get(start + offset).cloned().flatten(),
-                index: start + offset,
-                id: block.id,
-                kind: block.kind.clone(),
-                style: block.style.clone(),
-                text: block.text(),
-                runs: run_views(block, &state.doc),
-                styled: block.is_styled(),
-                marks: marks(block),
-                cell: block.cell.clone(),
-                generated: block.generated.is_some(),
+            .map(|(offset, block)| {
+                let place = std::mem::take(&mut places[start + offset]);
+                BlockView {
+                    label: place.label,
+                    list: place.style,
+                    index: start + offset,
+                    id: block.id,
+                    kind: block.kind.clone(),
+                    style: block.style.clone(),
+                    text: block.text(),
+                    runs: run_views(block, &state.doc),
+                    styled: block.is_styled(),
+                    marks: marks(block),
+                    cell: block.cell.clone(),
+                    generated: block.generated.is_some(),
+                }
             })
             .collect();
         Viewport {
@@ -1749,7 +1755,7 @@ fn apply_notation(block: &mut Block, caret: &mut usize, commonmark: bool) -> Opt
         return None;
     }
 
-    // `# ` and `- ` — the block's own kind, and the prefix gone.
+    // `# `, `- ` and `1. ` — the block's own kind, and the prefix gone.
     if let Some((width, kind)) = markdown::block_prefix(&text, *caret) {
         block.runs = without(block, 0, width);
         *caret -= width;
@@ -2375,6 +2381,7 @@ mod tests {
             cell: None,
             generated: false,
             label: None,
+            list: None,
         }
     }
 
@@ -2483,9 +2490,9 @@ mod tests {
         assert_eq!(
             kinds,
             vec![
-                BlockKind::ListItem { depth: 1 },
-                BlockKind::ListItem { depth: 1 },
-                BlockKind::ListItem { depth: 2 },
+                BlockKind::bullet(1),
+                BlockKind::bullet(1),
+                BlockKind::bullet(2),
             ]
         );
         assert_eq!(doc.blocks[2].text(), "two a");

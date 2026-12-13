@@ -992,8 +992,7 @@ mod tests {
             &"Office affine fjord — ÄÖÜ ☿. ".repeat(30),
         )
         .unwrap();
-        app.insert(2, BlockKind::ListItem { depth: 1 }, "an item")
-            .unwrap();
+        app.insert(2, BlockKind::bullet(1), "an item").unwrap();
         let setter = Typesetter::new(Fonts::bundled());
         let doc = typeset(&app, &setter, &Options::default());
         let ours = render(&doc.pages[0], setter.fonts(), 1.0);

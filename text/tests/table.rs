@@ -83,7 +83,7 @@ fn a_cell_holds_blocks_and_a_block_knows_which_cell_it_is_in() {
     // A cell holds whatever the body holds, which is the schema's own claim (rng:16126) and
     // the reason `BlockKind` gained nothing.
     assert_eq!(doc.blocks[2].kind, BlockKind::Heading { level: 3 });
-    assert_eq!(doc.blocks[5].kind, BlockKind::ListItem { depth: 1 });
+    assert_eq!(doc.blocks[5].kind, BlockKind::bullet(1));
 }
 
 /// **The normalisation that keeps reading idempotent**, and it is measured rather than chosen:

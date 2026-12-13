@@ -417,6 +417,7 @@ exactly that much. Every method returns the document.
 | `t.page_break()` | `Text` | the next paragraph, heading or item starts a page. Said as a paragraph style **the document declares** (`grind-break-<style>`, derived from the block's own, plus `fo:break-before`), so it works under any template and none; before a table it is refused |
 | `t.item(depth, text)` | `Text` | a list item nested `1`–`9` deep |
 | `t.item(text)` | `Text` | the same, at depth 1 |
+| `t.numbered(depth, text)`, `t.numbered(text)` | `Text` | the same with a number instead of a bullet. The number is where the item stands in its list, never said |
 | `t.bookmark(name)` | `Text` | anchor a bookmark at the start of the block last said. `#name` then addresses it, and survives editing where `p12` does not |
 | `text_from(template)` | `Text` | an empty text document that **starts from a template** — §3.5. Its page, master pages (letterhead, footer) and named paragraph styles are kept; its own body is dropped |
 | `t.blocks()`, `t.blocks` | an integer | how many blocks have been said |

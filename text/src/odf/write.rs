@@ -22,6 +22,7 @@ use grind_core::odf::package::{VERSION, write_package};
 use grind_core::odf::xml::esc;
 
 use crate::model::{Block, BlockKind, Document, Run};
+use crate::numbering;
 use crate::style::CharStyle;
 
 pub use grind_core::Form;
@@ -457,12 +458,7 @@ fn splice(doc: &Document, form: Form) -> Option<Vec<u8>> {
     // A formatting the file has no style for is declared at the end of its own automatic styles —
     // the one splice site outside the body — so a click on Bold stays a splice.
     let mut patches: Vec<(std::ops::Range<usize>, String)> = Vec::new();
-    let mut declarations = pool.declarations();
-    if opens_lists(doc, Some(source))
-        && !envelope::automatic_style_names(&source.bytes).contains(BULLETS)
-    {
-        declarations.push_str(&bullets_declaration());
-    }
+    let declarations = pool.declarations();
     if !declarations.is_empty() {
         let at = envelope::automatic_styles_end(&source.bytes)?;
         patches.push((at..at, declarations));
@@ -475,19 +471,14 @@ fn splice(doc: &Document, form: Form) -> Option<Vec<u8>> {
             continue;
         }
         let at = source.blocks.get(&block.id)?;
-        // A block that moved into or out of a list, to another depth or into another cell needs
-        // surrounding elements the splice does not touch.
+        // A block that moved into or out of a list, to another depth, from bullets to numbers or
+        // into another cell needs surrounding elements the splice does not touch.
         let depth = match block.kind {
-            BlockKind::ListItem { depth } => depth,
+            BlockKind::ListItem { .. } if !numbering::as_read(doc, block) => return None,
+            BlockKind::ListItem { depth, .. } => depth,
             _ => 0,
         };
-        let same_cell =
-            |a: &Option<crate::model::Cell>, b: &Option<crate::model::Cell>| match (a, b) {
-                (None, None) => true,
-                (Some(a), Some(b)) => a.is_same(b),
-                _ => false,
-            };
-        if depth != at.depth || !same_cell(&block.cell, &at.cell) {
+        if depth != at.depth || !crate::model::Cell::same(block.cell.as_ref(), at.cell.as_ref()) {
             return None;
         }
         let mut out = String::new();
@@ -575,6 +566,51 @@ struct Pool {
     breaks: Vec<(Option<String>, String, String)>,
     /// The paragraph styles a table of contents made here wears, declared as the file has none.
     paragraphs: Vec<String>,
+    /// How each list item is written.
+    items: std::collections::HashMap<crate::model::BlockId, Item>,
+}
+
+/// How a list item is written, from its place in the document (`crate::numbering::places`).
+#[derive(Default)]
+struct Item {
+    /// The list style its list wears.
+    style: Option<String>,
+    /// Whether that is still the list the file had it in.
+    as_read: bool,
+    /// Which numbering it counts in (`crate::numbering::Place`).
+    chain: usize,
+    header: bool,
+    /// A later paragraph of the item before it.
+    later: bool,
+    start: Option<u32>,
+    /// The number it is shown with, where that is not the one its style starts a list at.
+    number: Option<u32>,
+}
+
+/// [`Pool::items`] of a document.
+fn items_of(doc: &Document) -> std::collections::HashMap<crate::model::BlockId, Item> {
+    doc.blocks
+        .iter()
+        .zip(numbering::places(doc, usize::MAX))
+        .filter(|(block, _)| matches!(block.kind, BlockKind::ListItem { .. }))
+        .map(|(block, place)| {
+            let mark = doc.list_marks.get(&block.id);
+            let header = mark.is_some_and(|mark| mark.header);
+            let first = place.style.as_ref().map_or(1, |(style, level)| {
+                numbering::named(doc, style).map_or(1, |style| style.start(*level))
+            });
+            let item = Item {
+                style: place.style.map(|(style, _)| style),
+                as_read: numbering::as_read(doc, block),
+                chain: place.chain,
+                header,
+                later: !header && place.label.as_deref() == Some("") && mark.is_some(),
+                start: mark.and_then(|mark| mark.start),
+                number: place.number.filter(|&number| number != first),
+            };
+            (block.id, item)
+        })
+        .collect()
 }
 
 impl Pool {
@@ -939,8 +975,9 @@ fn content(
         reserved,
     );
     let mut used = Used::of(doc, &pool);
-    let bullets = opens_lists(doc, source) && !reserved.contains(BULLETS);
-    used.styles |= bullets;
+    pool.items = items_of(doc);
+    let lists = list_styles(&pool, reserved);
+    used.styles |= !lists.is_empty();
 
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     let _ = write!(
@@ -968,10 +1005,10 @@ fn content(
         let _ = write!(out, " office:mimetype=\"{MIMETYPE}\"");
     }
     out.push_str(">\n");
-    automatic_styles(&mut out, &pool, bullets);
+    automatic_styles(&mut out, &pool, &lists);
     out.push_str(" <office:body>\n  <office:text>\n");
     let origin = source.map(|source| {
-        let mut origin = Origin::new(source, &doc.edits.blocks, &doc.list_marks);
+        let mut origin = Origin::new(source, &doc.edits.blocks);
         // The elements tables of contents made again replace.
         origin.replaced = doc
             .blocks
@@ -986,26 +1023,54 @@ fn content(
     out
 }
 
-/// The list style a list this writer opens is given; a list from the file keeps its own
-/// (`Origin::list`). Without one LibreOffice draws no mark at all (`doc/odt-format.md` §5c fact
-/// 15).
-const BULLETS: &str = "Lgrind1";
+/// The declarations of the list styles the lists made here wear ([`numbering::ours`]), for those
+/// the file has none of. A list from the file keeps its own (`Origin::list`); without one
+/// LibreOffice draws no mark at all (`doc/odt-format.md` §5c fact 15).
+fn list_styles(pool: &Pool, reserved: &std::collections::HashSet<String>) -> Vec<String> {
+    [false, true]
+        .into_iter()
+        .map(numbering::ours)
+        .filter(|(name, _)| {
+            !reserved.contains(*name)
+                && pool
+                    .items
+                    .values()
+                    .any(|i| i.style.as_deref() == Some(name))
+        })
+        .map(|(name, style)| list_style(name, style))
+        .collect()
+}
 
-/// [`BULLETS`]'s declaration: the marks every window draws (`grind_text::paint::bullet`), a
-/// quarter inch further in per level, in LibreOffice's label-alignment form.
-fn bullets_declaration() -> String {
-    let mut out = format!("<text:list-style style:name=\"{BULLETS}\">");
-    for level in 1..=10u32 {
-        let margin = 0.635 * f64::from(level + 1);
+/// One `text:list-style` of this suite's own, in LibreOffice's label-alignment form.
+fn list_style(name: &str, style: &numbering::ListStyle) -> String {
+    let mut out = format!("<text:list-style style:name=\"{name}\">");
+    for (level, label) in &style.levels {
+        let margin = style
+            .indents
+            .get(level)
+            .and_then(|indent| indent.margin_left.as_deref())
+            .unwrap_or_default();
+        let (tag, says) = match label {
+            numbering::Level::Bullet(bullet) => {
+                ("bullet", format!("text:bullet-char=\"{}\"", esc(bullet)))
+            }
+            numbering::Level::Number { format, suffix, .. } => (
+                "number",
+                format!(
+                    "style:num-suffix=\"{}\" style:num-format=\"{}\"",
+                    esc(suffix),
+                    esc(format)
+                ),
+            ),
+        };
         let _ = write!(
             out,
-            "<text:list-level-style-bullet text:level=\"{level}\" text:bullet-char=\"{}\">\
+            "<text:list-level-style-{tag} text:level=\"{level}\" {says}>\
              <style:list-level-properties text:list-level-position-and-space-mode=\"label-alignment\">\
              <style:list-level-label-alignment text:label-followed-by=\"listtab\" \
-             text:list-tab-stop-position=\"{margin:.3}cm\" fo:text-indent=\"-0.635cm\" \
-             fo:margin-left=\"{margin:.3}cm\"/></style:list-level-properties>\
-             </text:list-level-style-bullet>",
-            crate::paint::bullet(level)
+             text:list-tab-stop-position=\"{margin}\" fo:text-indent=\"-0.635cm\" \
+             fo:margin-left=\"{margin}\"/></style:list-level-properties>\
+             </text:list-level-style-{tag}>"
         );
     }
     out.push_str("</text:list-style>");
@@ -1045,21 +1110,10 @@ fn contents_styles(doc: &Document, reserved: &std::collections::HashSet<String>)
         .collect()
 }
 
-/// Whether `doc` has a list this writer opens, needing [`BULLETS`].
-fn opens_lists(doc: &Document, source: Option<&super::source::Source>) -> bool {
-    doc.blocks.iter().any(|block| {
-        matches!(block.kind, BlockKind::ListItem { .. })
-            && source
-                .and_then(|source| source.lists.get(&block.id))
-                .and_then(|lists| lists.first())
-                .is_none()
-    })
-}
-
 /// The `office:automatic-styles` block — one `style:style` per distinct run formatting — ahead of
 /// `office:body`, so a name is declared before a span uses it.
-fn automatic_styles(out: &mut String, pool: &Pool, bullets: bool) {
-    if !bullets
+fn automatic_styles(out: &mut String, pool: &Pool, lists: &[String]) {
+    if lists.is_empty()
         && pool.paragraphs.is_empty()
         && pool.breaks.iter().all(|(_, _, element)| element.is_empty())
         && pool
@@ -1070,10 +1124,7 @@ fn automatic_styles(out: &mut String, pool: &Pool, bullets: bool) {
         return;
     }
     out.push_str(" <office:automatic-styles>\n");
-    if bullets {
-        let _ = writeln!(out, "  {}", bullets_declaration());
-    }
-    for element in &pool.paragraphs {
+    for element in lists.iter().chain(&pool.paragraphs) {
         let _ = writeln!(out, "  {element}");
     }
     for (_, _, element) in pool
@@ -1317,12 +1368,12 @@ fn section_path(doc: &Document, section: Option<usize>) -> Vec<usize> {
 struct Origin<'a> {
     source: &'a super::source::Source,
     edited: &'a std::collections::BTreeSet<crate::model::BlockId>,
-    /// Which list item each list block was read in (`crate::numbering::ListMark`) — a header, an
-    /// item's later paragraph, an item with its own start value — so the fold writes those back.
-    marks: &'a crate::numbering::Marks,
     /// Original lists already opened, by where they start: a second opening (the same list split
     /// by an edit) must not repeat its `xml:id`.
     opened: std::cell::RefCell<std::collections::HashSet<usize>>,
+    /// The numbering the last outermost list written counts in and the style it names, the only
+    /// one the next can continue (`doc/odt-format.md` §5c fact 87).
+    last: std::cell::RefCell<Option<(usize, Option<String>)>>,
     /// How much deeper or shallower than this writer the file indents its body, measured off the
     /// first kept element.
     shift: isize,
@@ -1334,7 +1385,6 @@ impl<'a> Origin<'a> {
     fn new(
         source: &'a super::source::Source,
         edited: &'a std::collections::BTreeSet<crate::model::BlockId>,
-        marks: &'a crate::numbering::Marks,
     ) -> Self {
         // The whitespace in front of the first element of the body, back to its line's start.
         let first = source
@@ -1358,8 +1408,8 @@ impl<'a> Origin<'a> {
         Origin {
             source,
             edited,
-            marks,
             opened: std::cell::RefCell::default(),
+            last: std::cell::RefCell::default(),
             shift,
             replaced: std::collections::HashSet::new(),
         }
@@ -1383,40 +1433,45 @@ impl<'a> Origin<'a> {
     }
 
     /// How many levels of list `a` and `b` share in the file; `u32::MAX` when either was not in
-    /// it, since a new block continues the list it was made in.
+    /// it, since a new block continues the list it was made in, or when one's lists hold the
+    /// other's, since an item moved deeper has a list the file did not.
     fn shared_lists(&self, a: &Block, b: &Block) -> u32 {
         match (self.source.lists.get(&a.id), self.source.lists.get(&b.id)) {
-            (Some(a), Some(b)) => a.iter().zip(b).take_while(|(x, y)| x.0 == y.0).count() as u32,
+            (Some(a), Some(b)) => {
+                let shared = a.iter().zip(b).take_while(|(x, y)| x.0 == y.0).count();
+                if shared == a.len().min(b.len()) {
+                    u32::MAX
+                } else {
+                    shared as u32
+                }
+            }
             _ => u32::MAX,
         }
     }
 
-    /// Whether `block`'s outermost list is one this writer opens, needing [`BULLETS`].
-    fn new_list(&self, block: &Block) -> bool {
-        self.source
-            .lists
-            .get(&block.id)
-            .and_then(|lists| lists.first())
-            .is_none()
-    }
-
-    /// The attributes for the `text:list` opened at `level` (0 outermost) around `block`.
-    fn list(&self, block: &Block, level: u32) -> String {
-        let Some((start, attributes)) = self
-            .source
-            .lists
-            .get(&block.id)
-            .and_then(|lists| lists.get(level as usize))
-        else {
-            return String::new();
-        };
-        if self.opened.borrow_mut().insert(*start) {
-            return attributes.clone();
+    /// The attributes of the `text:list` the file had at `level` (0 outermost) around `block`, and
+    /// whether it starts numbering anew rather than continuing another list, which it cannot where
+    /// it was opened already or that list no longer comes before it.
+    fn list(&self, block: &Block, level: usize, chain: usize) -> Option<(String, bool)> {
+        let (start, attributes) = self.source.lists.get(&block.id)?.get(level)?;
+        let again = !self.opened.borrow_mut().insert(*start);
+        let follows = self.last.borrow().as_ref().is_some_and(|(last, style)| {
+            *last == chain && style.as_deref() == style_name(attributes)
+        });
+        let cut = !follows && attributes.contains(":continue-numbering=");
+        if !again && !cut {
+            let continues = attributes.contains(":continue-");
+            return Some((attributes.clone(), !continues));
         }
-        grind_core::odf::envelope::attributes_except(
-            format!("<x{attributes}>").as_bytes(),
-            &["xml:id"],
-        )
+        let mut drop = Vec::new();
+        if again {
+            drop.push("xml:id");
+        }
+        if cut {
+            drop.push("text:continue-numbering");
+        }
+        let kept = envelope::attributes_except(format!("<x{attributes}>").as_bytes(), &drop);
+        Some((kept, true))
     }
 
     /// Every kept body element, by the index of the block it now follows: the one it followed in
@@ -1637,100 +1692,128 @@ fn covered(blocks: &[Block], row: u32, column: u32) -> bool {
 /// much deeper than the body it sits — three levels in a table cell — so a list in a cell nests as
 /// one in the body.
 fn blocks(out: &mut String, list: &[Block], extra: u32, pool: &Pool, origin: Option<&Origin>) {
-    // How many `text:list` elements are open: a depth rise opens, a fall closes, and the end
-    // closes the rest.
-    let mut open = 0u32;
+    // The `text:list` elements open: a depth rise opens, a fall closes, and the end closes the
+    // rest.
+    let mut open: Vec<Level> = Vec::new();
     // Where a block outside any list sits: three levels into the body, `extra` more in a cell.
     let base = 3 + extra;
+    let close = |out: &mut String, open: &mut Vec<Level>| {
+        let name = open.pop().map_or("text:list-item", |level| level.item);
+        let at = base + 2 * open.len() as u32;
+        let _ = writeln!(out, "{}</{name}>", pad(at + 1, origin));
+        let _ = writeln!(out, "{}</text:list>", pad(at, origin));
+    };
 
     let mut previous: Option<&Block> = None;
-    // The item element open at each level, and whether the last thing written opened one.
-    let mut items: Vec<&'static str> = Vec::new();
+    // Whether the last thing written opened an item.
     let mut fresh = false;
-    // The item a block opens: a header as a header, a start value kept, as the file had them.
-    let item = |block: &Block| -> (&'static str, String) {
-        match origin.and_then(|origin| origin.marks.get(&block.id)) {
-            Some(mark) if mark.header => ("text:list-header", String::new()),
-            Some(mark) => (
-                "text:list-item",
-                mark.start
-                    .map_or_default(|n| format!(" text:start-value=\"{n}\"")),
-            ),
-            None => ("text:list-item", String::new()),
-        }
-    };
+    let unlisted = Item::default();
     for block in list {
+        let item = pool.items.get(&block.id).unwrap_or(&unlisted);
         let depth = match block.kind {
-            BlockKind::ListItem { depth } => depth,
+            BlockKind::ListItem { depth, .. } => depth as usize,
             _ => 0,
         };
         // Items the file held in different lists stay in different lists, even when nothing
         // separates them.
+        let read = |block: &Block| pool.items.get(&block.id).is_some_and(|item| item.as_read);
         let shared = match (origin, previous) {
-            (Some(origin), Some(previous)) => origin.shared_lists(previous, block),
-            _ => u32::MAX,
+            (Some(origin), Some(previous)) if read(previous) && read(block) => {
+                origin.shared_lists(previous, block) as usize
+            }
+            _ => usize::MAX,
         };
         previous = Some(block);
-        while open > depth.min(shared) {
-            open -= 1;
-            let name = items.pop().unwrap_or("text:list-item");
-            let _ = writeln!(out, "{}</{name}>", pad(base + 2 * open + 1, origin));
-            let _ = writeln!(out, "{}</text:list>", pad(base + 2 * open, origin));
+        // Nor does an item in another numbering continue what is open.
+        let shared = match open.last() {
+            Some(level) if item.as_read && level.chain != item.chain => 0,
+            _ => shared,
+        };
+        while open.len() > depth.min(shared) {
+            close(out, &mut open);
+            fresh = false;
+        }
+        // Bullets after numbers, or numbers after bullets, are another list.
+        if depth > 0 && open.len() == depth && open[depth - 1].style != item.style {
+            close(out, &mut open);
             fresh = false;
         }
 
-        // Close deeper lists, then open shallower ones, one element per level, indented as
-        // LibreOffice indents a list.
-        while open > depth {
-            open -= 1;
-            let name = items.pop().unwrap_or("text:list-item");
-            let _ = writeln!(out, "{}</{name}>", pad(base + 2 * open + 1, origin));
-            let _ = writeln!(out, "{}</text:list>", pad(base + 2 * open, origin));
-            fresh = false;
-        }
-        while open < depth {
-            // A list the file had opens with its own attributes; a new one with the list style
-            // that gives it marks.
-            let attributes = match origin {
-                Some(origin) if !(open == 0 && origin.new_list(block)) => origin.list(block, open),
-                _ if open == 0 => format!(" text:style-name=\"{BULLETS}\""),
-                _ => String::new(),
+        // The item's element: a header as a header, and a start value where the file has one or
+        // where the list it opens would count from another number.
+        let element = |opens: bool| -> (&'static str, String) {
+            if item.header {
+                return ("text:list-header", String::new());
+            }
+            let start = item.start.or_else(|| item.number.filter(|_| opens));
+            (
+                "text:list-item",
+                start.map_or_default(|n| format!(" text:start-value=\"{n}\"")),
+            )
+        };
+        // ponytail: a level opened for an item deeper still starts from 1, so a `2.a)` cut off from
+        // its `2.` reads back `1.a)`. Stating the outer number needs a start value on the item
+        // holding nothing but the nested list, and what Writer makes of one measured first.
+        //
+        // One element per level, indented as LibreOffice indents a list. A list the file had opens
+        // with its own attributes; a new one with its style, unless it is the one around it.
+        while open.len() < depth {
+            let level = open.len();
+            let innermost = level + 1 == depth;
+            let around = open.last().and_then(|level| level.style.clone());
+            let kept = origin
+                .filter(|_| item.as_read)
+                .and_then(|origin| origin.list(block, level, item.chain));
+            let (mut attributes, opens) = kept.unwrap_or((String::new(), true));
+            let mut style = match (style_name(&attributes), &item.style) {
+                (Some(name), Some(wears)) if name == esc(wears) => item.style.clone(),
+                (Some(name), _) => Some(name.to_owned()),
+                (None, _) => around.clone(),
             };
-            let _ = writeln!(
-                out,
-                "{}<text:list{attributes}>",
-                pad(base + 2 * open, origin)
-            );
-            let (name, attributes) = if open + 1 == depth {
-                item(block)
+            if (innermost || attributes.is_empty() && level == 0)
+                && style != item.style
+                && let Some(name) = &item.style
+                && style_name(&attributes).is_none()
+            {
+                let _ = write!(attributes, " text:style-name=\"{}\"", esc(name));
+                style.clone_from(&item.style);
+            }
+            if let Some(origin) = origin.filter(|_| level == 0) {
+                let named = style_name(&attributes).map(str::to_owned);
+                origin.last.replace(Some((item.chain, named)));
+            }
+            let at = base + 2 * level as u32;
+            let _ = writeln!(out, "{}<text:list{attributes}>", pad(at, origin));
+            let (name, attributes) = if innermost {
+                element(opens)
             } else {
                 ("text:list-item", String::new())
             };
-            let _ = writeln!(
-                out,
-                "{}<{name}{attributes}>",
-                pad(base + 2 * open + 1, origin)
-            );
-            items.push(name);
+            let _ = writeln!(out, "{}<{name}{attributes}>", pad(at + 1, origin));
+            open.push(Level {
+                style,
+                chain: item.chain,
+                item: name,
+                opens: opens && (!innermost || item.header),
+            });
             fresh = true;
-            open += 1;
         }
         // A sibling at the same depth closes the previous item and opens another, unless it is
         // that item's later paragraph.
-        let later = origin
-            .and_then(|origin| origin.marks.get(&block.id))
-            .is_some_and(|mark| !mark.first);
-        if depth > 0 && !fresh && !later {
-            let at = pad(base + 2 * (open - 1) + 1, origin);
-            let closed = items.pop().unwrap_or("text:list-item");
-            let (name, attributes) = item(block);
-            let _ = writeln!(out, "{at}</{closed}>");
+        if let Some(level) = open.last_mut()
+            && !fresh
+            && !item.later
+        {
+            let at = pad(base + 2 * (depth as u32 - 1) + 1, origin);
+            let (name, attributes) = element(level.opens);
+            let _ = writeln!(out, "{at}</{}>", level.item);
             let _ = writeln!(out, "{at}<{name}{attributes}>");
-            items.push(name);
+            level.item = name;
+            level.opens &= item.header;
         }
         fresh = false;
 
-        let at = pad(base + 2 * open, origin);
+        let at = pad(base + 2 * open.len() as u32, origin);
         match origin.and_then(|origin| origin.verbatim(block)) {
             Some(bytes) => {
                 let _ = writeln!(out, "{at}{bytes}");
@@ -1745,12 +1828,29 @@ fn blocks(out: &mut String, list: &[Block], extra: u32, pool: &Pool, origin: Opt
         }
     }
 
-    while open > 0 {
-        open -= 1;
-        let name = items.pop().unwrap_or("text:list-item");
-        let _ = writeln!(out, "{}</{name}>", pad(base + 2 * open + 1, origin));
-        let _ = writeln!(out, "{}</text:list>", pad(base + 2 * open, origin));
+    while !open.is_empty() {
+        close(out, &mut open);
     }
+}
+
+/// A `text:list` the fold has open.
+struct Level {
+    /// The list style in effect in it.
+    style: Option<String>,
+    /// Which numbering its items count in.
+    chain: usize,
+    /// The element of the item open in it.
+    item: &'static str,
+    /// Whether it starts numbering anew and has no item of its own yet to state a number.
+    opens: bool,
+}
+
+/// The `text:style-name` among a `text:list`'s attributes, escaped as the file has it.
+fn style_name(attributes: &str) -> Option<&str> {
+    let (_, after) = attributes.split_once(":style-name=")?;
+    let quote = after.chars().next()?;
+    let (name, _) = after[quote.len_utf8()..].split_once(quote)?;
+    Some(name)
 }
 
 /// `depth + 1` spaces, shifted to the file's own body indentation, so an Enter in a LibreOffice

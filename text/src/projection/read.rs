@@ -50,6 +50,7 @@ fn blocks(
             "li" => BlockKind::ListItem {
                 // Its own depth if stated, else the nesting depth, and 1 for a bare `li`.
                 depth: number(node, 0).unwrap_or(depth.max(1)),
+                numbered: node.get("numbered").and_then(KdlValue::as_bool) == Some(true),
             },
             "list" => {
                 blocks(doc, children(node), depth + 1, cell, source)?;

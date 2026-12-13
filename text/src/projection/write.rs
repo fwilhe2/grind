@@ -157,7 +157,7 @@ fn write_block(out: &mut Emitter, doc: &Document, index: usize, block: &Block) {
             out.begin("h");
             out.arg(i128::from(*level));
         }
-        BlockKind::ListItem { depth } => {
+        BlockKind::ListItem { depth, .. } => {
             out.begin("li");
             out.arg(i128::from(*depth));
         }
@@ -182,6 +182,9 @@ fn write_block(out: &mut Emitter, doc: &Document, index: usize, block: &Block) {
         }
     }
 
+    if let BlockKind::ListItem { numbered: true, .. } = block.kind {
+        out.prop("numbered", true);
+    }
     // The block's own `text:style-name`, kept as a name.
     if let Some(style) = &block.style {
         out.prop("style", style.as_str());

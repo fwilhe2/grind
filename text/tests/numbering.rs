@@ -6,7 +6,7 @@
 //! its place in the list, and never stored (`grind_text::numbering`). Every expectation below is
 //! what LibreOffice 26.8 drew for the same document (`doc/odt-format.md` §5c, facts 15 and 81).
 
-use grind_text::App;
+use grind_text::{App, BlockKind, Caret, Form};
 
 const LISTS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
@@ -119,11 +119,10 @@ fn a_new_item_numbers_itself_and_the_items_after_it_move() {
 /// own list keeps its style through the same save.
 #[test]
 fn a_new_list_is_written_with_a_style_that_draws_its_bullets() {
-    use grind_text::{BlockKind, Form};
     let app = App::new();
-    app.insert(1, BlockKind::ListItem { depth: 1 }, "item")
+    app.insert(1, BlockKind::bullet(1), "item")
         .expect("inserts");
-    app.insert(2, BlockKind::ListItem { depth: 2 }, "deeper")
+    app.insert(2, BlockKind::bullet(2), "deeper")
         .expect("inserts");
     let bytes = app.save_bytes(Form::Flat).expect("saves");
     let xml = String::from_utf8_lossy(&bytes);
@@ -146,7 +145,7 @@ fn a_new_list_is_written_with_a_style_that_draws_its_bullets() {
     );
 
     // Saved again with one more item, the style is declared once, not twice.
-    back.insert(3, BlockKind::ListItem { depth: 1 }, "more")
+    back.insert(3, BlockKind::bullet(1), "more")
         .expect("inserts");
     let again = String::from_utf8_lossy(&back.save_bytes(Form::Flat).expect("saves")).into_owned();
     assert_eq!(
@@ -175,4 +174,169 @@ fn a_new_list_is_written_with_a_style_that_draws_its_bullets() {
         .expect("reopens");
     assert_eq!(shown(&reread), shown(&file));
     assert!(saved.contains("<text:list-header>") && saved.contains(r#"text:start-value="7""#));
+}
+
+/// Nested lists and lists side by side, as LibreOffice numbers them (`doc/odt-format.md` §5c
+/// fact 87): a nested list starts over whatever its style, and a list continues only one of its
+/// own style that nothing but paragraphs separates it from.
+#[test]
+fn nested_lists_start_over_and_only_the_same_style_continues() {
+    let body = r#"
+<text:list text:style-name="N"><text:list-item><text:p>a1</text:p>
+ <text:list text:style-name="B"><text:list-item><text:p>dot</text:p></text:list-item></text:list>
+ <text:list text:style-name="N"><text:list-item><text:p>n1</text:p></text:list-item><text:list-item><text:p>n2</text:p></text:list-item></text:list>
+ <text:list text:style-name="N"><text:list-item><text:p>over</text:p></text:list-item></text:list>
+</text:list-item><text:list-item><text:p>a2</text:p></text:list-item></text:list>
+<text:p>between</text:p>
+<text:list text:style-name="N" text:continue-numbering="true"><text:list-item><text:p>a3</text:p></text:list-item></text:list>
+<text:list text:style-name="B"><text:list-item><text:p>bullet</text:p></text:list-item></text:list>
+<text:list text:style-name="N" text:continue-numbering="true"><text:list-item><text:p>anew</text:p></text:list-item></text:list>"#;
+    let head = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:automatic-styles>
+<text:list-style style:name="N"><text:list-level-style-number text:level="1" style:num-suffix="." style:num-format="1"/><text:list-level-style-number text:level="2" style:num-suffix="." style:num-format="1"/></text:list-style>
+<text:list-style style:name="B"><text:list-level-style-bullet text:level="1" text:bullet-char="•"/><text:list-level-style-bullet text:level="2" text:bullet-char="•"/></text:list-style>
+</office:automatic-styles><office:body><office:text>"#;
+    let app = App::new();
+    let file = format!("{head}{body}</office:text></office:body></office:document>");
+    app.open_bytes("n.fodt", file.as_bytes()).expect("opens");
+    let marks: Vec<Option<String>> = shown(&app).into_iter().map(|(_, m)| m).collect();
+    let want = ["1.", "•", "1.", "2.", "1.", "2.", "", "3.", "•", "1."]
+        .map(|m| Some(m.to_owned()).filter(|m| !m.is_empty()));
+    assert_eq!(marks, want);
+}
+
+/// A list numbered here is written with LibreOffice's own new numbered list (§5c fact 86).
+#[test]
+fn a_numbered_list_is_written_with_a_style_that_numbers_it() {
+    let app = App::new();
+    for (index, text) in ["one", "two", "deeper", "three"].iter().enumerate() {
+        let depth = 1 + u32::from(*text == "deeper");
+        app.insert(index, BlockKind::number(depth), text)
+            .expect("inserts");
+    }
+    let bytes = app.save_bytes(Form::Flat).expect("saves");
+    let xml = String::from_utf8_lossy(&bytes);
+    assert!(
+        xml.contains(r#"<text:list text:style-name="Lgrind2">"#),
+        "{xml}"
+    );
+    assert!(
+        !xml.contains("Lgrind1"),
+        "no bullets, so no bullet style: {xml}"
+    );
+    let back = App::new();
+    back.open_bytes("new.fodt", &bytes).expect("reopens");
+    let marks: Vec<String> = shown(&back).into_iter().filter_map(|(_, m)| m).collect();
+    assert_eq!(marks, ["1.", "2.", "1.", "3."]);
+    assert_eq!(
+        back.get_viewport(0..1).get(0).expect("a block").kind,
+        BlockKind::number(1)
+    );
+}
+
+/// Enter goes on numbering, Enter on an empty item ends the list, and a list typed after the
+/// paragraph that follows starts again.
+#[test]
+fn a_typed_list_ends_and_the_next_starts_again() {
+    let app = App::new();
+    let type_at = |caret, text: &str| {
+        text.chars().fold(caret, |at, c| {
+            app.type_markdown(at, &c.to_string(), None)
+                .expect("types")
+                .caret
+        })
+    };
+    let start = Caret {
+        block: 0,
+        offset: 0,
+    };
+    let one = type_at(start, "1. one");
+    let two = type_at(app.enter(one).expect("enters"), "two");
+    let empty = app.enter(two).expect("enters");
+    let after = type_at(app.enter(empty).expect("ends the list"), "after");
+    type_at(app.enter(after).expect("enters"), "1) again");
+    let marks: Vec<Option<String>> = shown(&app).into_iter().map(|(_, m)| m).collect();
+    let number = |n: &str| Some(n.to_owned());
+    assert_eq!(marks, [number("1."), number("2."), None, number("1.")]);
+}
+
+/// Switching a list switches every item beside the caret's, leaves the lists nested in it, and is
+/// one undo step.
+#[test]
+fn a_list_switches_whole() {
+    let app = App::new();
+    app.open_bytes("lists.fodt", LISTS.as_bytes())
+        .expect("opens");
+    let before = shown(&app);
+    app.set_list(5..6, false).expect("switches");
+    let marks: Vec<Option<String>> = shown(&app).into_iter().map(|(_, m)| m).collect();
+    let dot = Some("\u{2022}".to_owned());
+    assert_eq!(
+        (&marks[0], &marks[5], &marks[6], &marks[9]),
+        (&dot, &dot, &None, &dot),
+        "{marks:?}"
+    );
+    assert_eq!(marks[8], None, "a header stays one");
+    assert_eq!(marks[1].as_deref(), Some("1.a)"), "{marks:?}");
+    assert_eq!(marks[11].as_deref(), Some("1."), "the next list is another");
+    assert!(app.undo());
+    assert_eq!(shown(&app), before);
+
+    app.set_list(10..11, true)
+        .expect("a paragraph becomes an item");
+    let view = app.get_viewport(10..11);
+    assert_eq!(view.get(10).expect("a block").kind, BlockKind::number(1));
+}
+
+/// What is shown is what is saved: after any run of list edits, on a file's lists and on new
+/// ones, the document read back wears the same marks.
+#[test]
+fn every_list_edit_reads_back_as_it_was_shown() {
+    // A label showing the level above it (`2.a)`) loses that number when a paragraph comes
+    // between the two (`odf::write`), so none does here.
+    let file = LISTS.replace(r#" text:display-levels="2""#, "");
+    let mut seed = 7u64;
+    let mut next = |below: usize| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        (seed >> 33) as usize % below
+    };
+    for round in 0..1000 {
+        let app = App::new();
+        if round % 2 == 0 {
+            app.open_bytes("lists.fodt", file.as_bytes())
+                .expect("opens");
+        } else {
+            for index in 0..8 {
+                app.insert(index, BlockKind::Paragraph, &format!("p{index}"))
+                    .expect("inserts");
+            }
+        }
+        let mut edits = Vec::new();
+        for _ in 0..=next(6) {
+            let index = next(app.block_count());
+            let depth = 1 + next(3) as u32;
+            let numbered = next(2) == 1;
+            let edit = next(6);
+            match edit {
+                0 => app.set_kind(index, BlockKind::ListItem { depth, numbered }),
+                1 => app.set_list(index..index + 1, numbered),
+                2 => app.insert(index, BlockKind::ListItem { depth, numbered }, "new"),
+                3 => app.insert(index, BlockKind::Paragraph, "new"),
+                4 => app.delete(index..index + 1).map(|_| ()),
+                _ => app.set_kind(index, BlockKind::Paragraph),
+            }
+            .expect("edits");
+            edits.push((edit, index, depth, numbered));
+        }
+        let bytes = app.save_bytes(Form::Flat).expect("saves");
+        let back = App::new();
+        back.open_bytes("back.fodt", &bytes).expect("reopens");
+        assert_eq!(
+            shown(&back),
+            shown(&app),
+            "round {round}: {edits:?}\n{}",
+            String::from_utf8_lossy(&bytes)
+        );
+    }
 }

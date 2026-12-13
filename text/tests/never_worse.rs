@@ -42,7 +42,7 @@ const EDITS: &[Edit] = &[
         a.set_kind(1, BlockKind::Heading { level: 2 }).unwrap();
     }),
     ("list", |a| {
-        a.set_kind(2, BlockKind::ListItem { depth: 1 }).unwrap();
+        a.set_kind(2, BlockKind::bullet(1)).unwrap();
     }),
     ("bold", |a| {
         let bold = CharStyle {

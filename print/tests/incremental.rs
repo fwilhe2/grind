@@ -154,12 +154,8 @@ fn copied_pages_equal_drawn_ones_in_a_long_document() {
         .unwrap();
         at += 1;
         for item in 0..4 {
-            app.insert(
-                at,
-                BlockKind::ListItem { depth: 1 },
-                &format!("Item {item}"),
-            )
-            .unwrap();
+            app.insert(at, BlockKind::bullet(1), &format!("Item {item}"))
+                .unwrap();
             at += 1;
         }
         for _ in 0..5 {

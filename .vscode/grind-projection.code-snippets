@@ -343,7 +343,7 @@
     "body": [
       "li ${1:1} \"$2\""
     ],
-    "description": "A list item, its nesting depth as the first argument. Flat, like every other block."
+    "description": "A list item, its nesting depth as the first argument; numbered=#true after the text numbers it. Flat, like every other block."
   },
   "node: list": {
     "scope": "kdl",

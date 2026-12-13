@@ -538,7 +538,7 @@ $ grind build examples/report.rhai -o report.fodt
 #summary
 ```
 
-`para`, `heading(level, …)`, `item(depth, …)`, `bookmark(name)`, `blocks`. The inline notation
+`para`, `heading(level, …)`, `item(depth, …)`, `numbered(depth, …)`, `bookmark(name)`, `blocks`. The inline notation
 is `grind_text::markdown`'s — `**bold**`, `_italic_`, `` `code` `` mean here exactly what they
 mean while typing in any shell of this suite, because there is one reader for them. A bookmark
 is an address that survives editing above it, which `p12` does not.

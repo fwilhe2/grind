@@ -810,7 +810,8 @@ pub const TEXT: &[Command] = &[
     cmd("block.h6", "Heading 6", "Structure", "", false),
     cmd("block.title", "Title", "Structure", "", false),
     cmd("block.subtitle", "Subtitle", "Structure", "", false),
-    cmd("block.list", "List item", "Structure", "", false),
+    cmd("block.list", "Bulleted list", "Structure", "", false),
+    cmd("block.numbers", "Numbered list", "Structure", "", false),
     cmd(
         "block.indent",
         "Indent this list item",

@@ -440,8 +440,14 @@ fn tags(structure: &[Element], leaves: &Leaves) -> TagTree {
     let mut at = 0;
     while at < structure.len() {
         match &structure[at] {
-            Element::ListItem { .. } => {
-                let end = run(structure, at, |e| matches!(e, Element::ListItem { .. }));
+            Element::ListItem {
+                depth, numbered, ..
+            } => {
+                // Numbers beside bullets are another list.
+                let end = run(structure, at, |e| {
+                    matches!(e, Element::ListItem { depth: d, numbered: n, .. }
+                        if d > depth || n == numbered)
+                });
                 tree.push(list(&structure[at..end], leaves));
                 at = end;
             }
@@ -492,7 +498,14 @@ fn list(items: &[Element], leaves: &Leaves) -> TagGroup {
         _ => 1,
     };
     let base = items.iter().map(depth_of).min().unwrap_or(1);
-    let mut out = TagGroup::new(Tag::L(ListNumbering::Disc));
+    let numbered = items
+        .iter()
+        .any(|e| matches!(e, Element::ListItem { depth, numbered: true, .. } if *depth == base));
+    let mut out = TagGroup::new(Tag::L(if numbered {
+        ListNumbering::Decimal
+    } else {
+        ListNumbering::Disc
+    }));
     let mut at = 0;
     while at < items.len() {
         let block = items[at].block();
@@ -603,8 +616,7 @@ mod tests {
             &"Office affine fjord — Ünïcödé. ".repeat(40),
         )
         .unwrap();
-        app.insert(2, BlockKind::ListItem { depth: 1 }, "an item")
-            .unwrap();
+        app.insert(2, BlockKind::bullet(1), "an item").unwrap();
         app
     }
 

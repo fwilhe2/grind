@@ -115,10 +115,7 @@ mod tests {
             Role::Body,
             "a style this build does not interpret is the body"
         );
-        assert_eq!(
-            Role::of(&BlockKind::ListItem { depth: 2 }, None),
-            Role::Body
-        );
+        assert_eq!(Role::of(&BlockKind::bullet(2), None), Role::Body);
     }
 
     /// Deeper than six is the sixth, and level 0 is the first — never the body.

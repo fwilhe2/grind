@@ -88,14 +88,17 @@ pub struct Builder {
     /// The lists open around the block being read, innermost last: the list style in effect and
     /// the numbering chain it counts in (`crate::numbering::ListMark`).
     list_frames: Vec<(Option<String>, usize)>,
-    /// The numbering chains handed out, the last top-level chain of each style, and each
-    /// `xml:id`'s — what `text:continue-numbering` and `text:continue-list` continue.
+    /// The numbering chains handed out, the last top-level list's style and chain, and each
+    /// `xml:id`'s chain — what `text:continue-numbering`, where the styles agree
+    /// (`doc/odt-format.md` §5c fact 87), and `text:continue-list` continue.
     chains: usize,
-    chain_of_style: HashMap<Option<String>, usize>,
+    last_list: Option<(Option<String>, usize)>,
     chain_of_id: HashMap<String, usize>,
     /// The list item being read: its `text:start-value`, whether it is a `text:list-header`, and
     /// whether its first block is still to come.
     item: Option<(Option<u32>, bool, bool)>,
+    /// Whether a nested `text:list` opened since the last block (`crate::numbering::ListMark`).
+    nested: bool,
     /// The `style:tab-stops` of the paragraph style being read ([`TabStopsDef`]).
     tab_stops: Option<Vec<crate::paragraph::TabStop>>,
     /// Every `style:master-page` read so far — its name and page layout — in document order.
@@ -273,9 +276,10 @@ impl Builder {
             list_levels: std::collections::BTreeMap::default(),
             list_frames: Vec::new(),
             chains: 0,
-            chain_of_style: HashMap::new(),
+            last_list: None,
             chain_of_id: HashMap::new(),
             item: None,
+            nested: false,
             master_pages: Vec::new(),
             master_next: HashMap::new(),
             master_marginals: HashMap::new(),
@@ -363,8 +367,25 @@ impl Builder {
     pub(crate) fn settle_paragraph_styles(&mut self) {
         self.doc.list_styles = std::mem::take(&mut self.list_styles)
             .into_iter()
-            .map(|(name, (_, style))| (name, style))
+            .map(|(name, (_, mut style))| {
+                style.complete();
+                (name, style)
+            })
             .collect();
+        // Whether each list item is numbered, now that the styles saying so are all read.
+        for index in 0..self.doc.blocks.len() {
+            let block = &self.doc.blocks[index];
+            let BlockKind::ListItem { depth, .. } = block.kind else {
+                continue;
+            };
+            let style = self
+                .doc
+                .list_marks
+                .get(&block.id)
+                .and_then(|mark| mark.style.as_deref());
+            let numbered = crate::numbering::numbers(&self.doc, style, depth);
+            self.doc.blocks[index].kind = BlockKind::ListItem { depth, numbered };
+        }
         self.doc.paragraph_styles = std::mem::take(&mut self.paragraph_styles)
             .into_iter()
             .map(|(name, (_, style))| (name, style))
@@ -666,6 +687,8 @@ impl Builder {
                     start,
                     header,
                     first,
+                    depth: self.list_depth,
+                    nested: std::mem::take(&mut self.nested),
                     in_list,
                 },
             );
@@ -728,7 +751,7 @@ impl Builder {
             .filter(|block| block.id == id)
             .map_or_default(|block| {
                 let depth = match block.kind {
-                    BlockKind::ListItem { depth } => depth,
+                    BlockKind::ListItem { depth, .. } => depth,
                     _ => 0,
                 };
                 (depth, block.cell.clone())
@@ -2334,7 +2357,8 @@ fn block_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
         (Ns::Text, "p") => {
             let kind = match b.list_depth {
                 0 => BlockKind::Paragraph,
-                depth => BlockKind::ListItem { depth },
+                // Whether it is numbered is settled once every list style is read.
+                depth => BlockKind::bullet(depth),
             };
             let id = b.open(kind, style);
             // An index's entry has no place a splice could write it back to; the index element is
@@ -2371,6 +2395,8 @@ fn block_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
                         start,
                         header,
                         first: true,
+                        depth: 0,
+                        nested: false,
                         in_list: None,
                     },
                 );
@@ -2387,6 +2413,7 @@ fn block_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
             // The style in effect is the list's own or its enclosing list's; a top-level list
             // starts its own numbering unless it says it continues one.
             let frames = b.list_frames.len();
+            b.nested = frames > 0;
             let style = attrs
                 .get(Ns::Text, "style-name")
                 .map(str::to_owned)
@@ -2399,14 +2426,17 @@ fn block_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
                     attrs.get(Ns::Text, "continue-numbering"),
                 ) {
                     (Some(id), _) => b.chain_of_id.get(id).copied(),
-                    (None, Some("true")) => b.chain_of_style.get(&style).copied(),
+                    (None, Some("true")) => b
+                        .last_list
+                        .as_ref()
+                        .and_then(|(last, chain)| (*last == style).then_some(*chain)),
                     _ => None,
                 };
                 let chain = continued.unwrap_or_else(|| {
                     b.chains += 1;
                     b.chains
                 });
-                b.chain_of_style.insert(style.clone(), chain);
+                b.last_list = Some((style.clone(), chain));
                 chain
             };
             if let Some(id) = attrs.get(Ns::Xml, "id") {

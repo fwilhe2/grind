@@ -302,6 +302,53 @@ fn a_new_list_item_continues_the_list_as_spelled() {
     assert_eq!(saved(&app), "Steps:\n\n1. one\n2. two\n3. three\n\nEnd.\n");
 }
 
+/// Switching a list rewrites its markers, and moves what is nested in it to where a marker of the
+/// new width puts it.
+#[test]
+fn switching_a_list_respells_its_markers_and_keeps_the_nesting() {
+    let source = "- one\n  - inner\n- two\n\nEnd.\n";
+    let app = open(source);
+    app.set_list(0..1, true).unwrap();
+    assert_eq!(saved(&app), "1. one\n   - inner\n2. two\n\nEnd.\n");
+    app.set_list(2..3, false).unwrap();
+    assert_eq!(saved(&app), source);
+}
+
+/// An item indented further than its list keeps its marker and its place when it is edited.
+#[test]
+fn an_indented_item_keeps_its_marker() {
+    let app = open("1. one\n\n   text\n\n  2. two\n");
+    let at = Caret {
+        block: 2,
+        offset: 3,
+    };
+    app.insert_text(at, "!").unwrap();
+    assert_eq!(saved(&app), "1. one\n\n   text\n\n  2. two!\n");
+}
+
+/// An ordered list comes into an ODF document as one, its start number with it, and goes out as
+/// one again: numbered as shown, whatever the document's own labels look like.
+#[test]
+fn an_ordered_list_comes_in_numbered_and_goes_out_numbered() {
+    let app = App::new();
+    let markdown = "3. three\n4. four\n   - dot\n   1. inner\n\nText\n\n1. one\n";
+    app.import_markdown(0, markdown, &nowhere).unwrap();
+    let marks = |app: &App| -> Vec<String> {
+        app.get_viewport(0..6)
+            .iter()
+            .map(|b| b.mark().unwrap_or("").to_owned())
+            .collect()
+    };
+    let want = ["3.", "4.", "\u{25e6}", "1.", "", "1."];
+    assert_eq!(marks(&app), want);
+    let bytes = app.save_bytes(grind_text::Form::Flat).unwrap();
+    let back = App::new();
+    back.open_bytes("a.fodt", &bytes).unwrap();
+    assert_eq!(marks(&back), want);
+    let exported = back.export_markdown(0..6, &Pictures::Inline).unwrap();
+    assert_eq!(exported.markdown, markdown);
+}
+
 #[test]
 fn formatting_markdown_cannot_say_is_refused_not_dropped() {
     let app = open("Some words.\n");

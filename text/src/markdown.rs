@@ -283,7 +283,8 @@ pub(crate) fn block_prefix(text: &str, caret: usize) -> Option<(usize, BlockKind
     }
     let prefix: String = chars[..caret - 1].iter().collect();
     let kind = match prefix.as_str() {
-        "-" | "*" | "+" => BlockKind::ListItem { depth: 1 },
+        "-" | "*" | "+" => BlockKind::bullet(1),
+        "1." | "1)" => BlockKind::number(1),
         // A run of hashes, and nothing else.
         hashes if !hashes.is_empty() && hashes.chars().all(|c| c == '#') && hashes.len() <= 6 => {
             BlockKind::Heading {
@@ -441,10 +442,18 @@ mod tests {
         for bullet in ["- ", "* ", "+ "] {
             assert_eq!(
                 block_prefix(bullet, 2),
-                Some((2, BlockKind::ListItem { depth: 1 })),
+                Some((2, BlockKind::bullet(1))),
                 "{bullet}"
             );
         }
+        for number in ["1. ", "1) "] {
+            assert_eq!(
+                block_prefix(number, 3),
+                Some((3, BlockKind::number(1))),
+                "{number}"
+            );
+        }
+        assert_eq!(block_prefix("2. ", 3), None, "a list starts at its first");
     }
 
     #[test]

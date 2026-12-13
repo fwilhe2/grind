@@ -801,12 +801,12 @@ mod tests {
         page.place(at(0, 1), false);
         page.tab(&app, false).unwrap();
         assert_eq!(texts(&app), ["a\t", "b"], "mid-paragraph, a tab");
-        app.set_kind(1, BlockKind::ListItem { depth: 1 }).unwrap();
+        app.set_kind(1, BlockKind::bullet(1)).unwrap();
         page.place(at(1, 0), false);
         page.tab(&app, false).unwrap();
         assert_eq!(
             app.get_viewport(1..2).get(1).unwrap().kind,
-            BlockKind::ListItem { depth: 2 }
+            BlockKind::bullet(2)
         );
     }
 

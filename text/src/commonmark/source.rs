@@ -8,7 +8,7 @@
 //! Markdown twin of the ODF splice (`crate::odf::source`), and like it a side table: the blocks
 //! carry nothing of the file.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use super::{Exported, Out, Pictures, fold};
@@ -91,7 +91,7 @@ struct Recent(Vec<Line>);
 impl Recent {
     fn see(&mut self, block: &Block, line: &Line) {
         match block.kind {
-            BlockKind::ListItem { depth } => {
+            BlockKind::ListItem { depth, .. } => {
                 let depth = depth.max(1) as usize;
                 self.0.truncate(depth - 1);
                 while self.0.len() < depth - 1 {
@@ -104,22 +104,45 @@ impl Recent {
         }
     }
 
+    /// The marker that goes on the list at `depth`, when its items are `numbered` as asked.
+    fn next(&self, depth: u32, numbered: bool) -> Option<String> {
+        self.0
+            .get(depth.checked_sub(1)? as usize)?
+            .marker
+            .as_deref()
+            .filter(|marker| super::is_number(marker) == numbered)
+            .map(super::next_marker)
+    }
+
+    /// Where the text of the item at `depth` starts.
+    fn text_column(&self, depth: u32) -> Option<usize> {
+        let item = self.0.get(depth.checked_sub(1)? as usize)?;
+        Some(item.column.unwrap_or(0) + item.marker.as_deref()?.chars().count() + 1)
+    }
+
     /// Where a block that was not in the file sits, after one that sat at `previous`: in the
     /// same quote; an item continues its list (`3.` after `2.`) or nests under the item above;
     /// anything else after an item leaves the list.
     fn place(&self, block: &Block, previous: &Line) -> Line {
         match block.kind {
-            BlockKind::ListItem { depth } => {
+            BlockKind::ListItem { depth, numbered } => {
                 let depth = depth.max(1) as usize;
                 let quote = previous.quote;
                 match (
                     self.0.get(depth - 1),
                     depth.checked_sub(2).and_then(|d| self.0.get(d)),
                 ) {
-                    (Some(sibling), _) if sibling.marker.is_some() => Line {
-                        marker: sibling.marker.as_deref().map(super::next_marker),
-                        ..sibling.clone()
-                    },
+                    (Some(sibling), _)
+                        if sibling
+                            .marker
+                            .as_deref()
+                            .is_some_and(|marker| super::is_number(marker) == numbered) =>
+                    {
+                        Line {
+                            marker: sibling.marker.as_deref().map(super::next_marker),
+                            ..sibling.clone()
+                        }
+                    }
                     (_, Some(parent)) if parent.marker.is_some() => Line {
                         quote,
                         within: depth as u32,
@@ -175,10 +198,15 @@ impl Source {
                     .map(move |(k, b)| (b.id, (s, k)))
             })
             .collect();
+        let (placed, moved) = self.place(blocks, &owner);
         let kept: Vec<bool> = self
             .spans
             .iter()
-            .map(|span| {
+            .enumerate()
+            .map(|(s, span)| {
+                if moved.contains(&s) {
+                    return false;
+                }
                 let Some(first) = span.blocks.first() else {
                     return false;
                 };
@@ -222,18 +250,10 @@ impl Source {
 
         // Each chunk's text, and the span it stands for at either end.
         let mut pieces: Vec<(String, Option<usize>, &Block, &Block)> = Vec::new();
-        // Where the block before sat, and the items above, which a new block takes its place
-        // from.
-        let mut previous = Line::default();
-        let mut recent = Recent::default();
         for chunk in &chunks {
             match chunk {
                 Chunk::Kept(s) => {
                     let span = &self.spans[*s];
-                    previous = span.lines.last().cloned().unwrap_or_default();
-                    for (block, line) in span.blocks.iter().zip(&span.lines) {
-                        recent.see(block, line);
-                    }
                     pieces.push((
                         self.text[span.range.clone()].to_owned(),
                         Some(*s),
@@ -246,19 +266,10 @@ impl Source {
                     span,
                 } => {
                     let made = &blocks[range.clone()];
-                    let mut lines = Vec::with_capacity(made.len());
-                    for block in made {
-                        let line = owner
-                            .get(&block.id)
-                            .and_then(|&(s, k)| self.spans[s].lines.get(k).cloned())
-                            .unwrap_or_else(|| recent.place(block, &previous));
-                        recent.see(block, &line);
-                        previous.clone_from(&line);
-                        lines.push(line);
-                    }
+                    let lines = &placed[range.clone()];
                     let default = super::Hints::default();
                     let hints = span.map_or(&default, |s| &self.spans[s].hints);
-                    let text = fold(made, &lines, hints, &self.spelling, &mut sink);
+                    let text = fold(made, lines, hints, &self.spelling, &mut sink);
                     if !text.is_empty() {
                         pieces.push((text, *span, &made[0], &made[made.len() - 1]));
                     }
@@ -293,6 +304,73 @@ impl Source {
             markdown: out,
             pictures: sink.pictures,
         }
+    }
+
+    /// Where each block goes, and the spans that cannot stay as they were: a list item whose marker
+    /// no longer says what it is takes another, and what is nested in it moves to where that
+    /// marker's text starts.
+    fn place(
+        &self,
+        blocks: &[Block],
+        owner: &HashMap<BlockId, (usize, usize)>,
+    ) -> (Vec<Line>, HashSet<usize>) {
+        let mut placed = Vec::with_capacity(blocks.len());
+        let mut moved = HashSet::new();
+        let mut previous = Line::default();
+        let mut recent = Recent::default();
+        // The outermost depth whose marker is not the file's, while inside that item.
+        let mut respelled: Option<u32> = None;
+        for block in blocks {
+            let item = match block.kind {
+                BlockKind::ListItem { depth, numbered } => Some((depth.max(1), numbered)),
+                _ => None,
+            };
+            let at = owner.get(&block.id).copied();
+            let own = at
+                .and_then(|(s, k)| self.spans[s].lines.get(k))
+                .filter(|line| item.is_none_or(|(depth, _)| line.within == depth));
+            let mut line = own
+                .cloned()
+                .unwrap_or_else(|| recent.place(block, &previous));
+            if let Some((depth, numbered)) = item
+                && line
+                    .marker
+                    .as_deref()
+                    .is_none_or(|marker| super::is_number(marker) != numbered)
+            {
+                line.marker = Some(recent.next(depth, numbered).unwrap_or_else(|| {
+                    if numbered {
+                        "1.".to_owned()
+                    } else {
+                        self.spelling.bullet.to_string()
+                    }
+                }));
+            }
+            let around = item.map_or(line.within, |(depth, _)| depth - 1);
+            if respelled.is_some_and(|depth| depth <= around)
+                && let Some(text) = recent.text_column(around)
+            {
+                line.column = Some(line.column.unwrap_or(0).max(text));
+            }
+            let stays = own == Some(&line);
+            if let (Some((s, _)), false) = (at, stays) {
+                moved.insert(s);
+            }
+            match item {
+                Some((depth, _)) if !stays => {
+                    respelled = Some(respelled.map_or(depth, |outer| outer.min(depth)));
+                }
+                Some((depth, _)) if respelled.is_some_and(|outer| depth <= outer) => {
+                    respelled = None;
+                }
+                None if line.within == 0 => respelled = None,
+                _ => {}
+            }
+            recent.see(block, &line);
+            previous.clone_from(&line);
+            placed.push(line);
+        }
+        (placed, moved)
     }
 
     /// What goes between two pieces: the file's own blank lines between two stretches that were

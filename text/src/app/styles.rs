@@ -133,22 +133,21 @@ impl App {
             .cloned()
     }
 
-    /// Where the block at `index`'s label and text go, as its list level states
+    /// Where `view`'s label and text go, as its list level states
     /// ([`numbering::LevelIndent`]): a heading's outline level, a list item's level of its list's
     /// style. `None` otherwise, or where nothing is placed. The level's margin and first-line
     /// indent give way to the paragraph's direct ones, and to a named style's only where it
     /// names the list style itself (`doc/odt-format.md` §5c facts 20, 22 and 42).
-    pub fn level_indent(&self, index: usize) -> Option<numbering::LevelIndent> {
+    pub fn level_indent(&self, view: &BlockView) -> Option<numbering::LevelIndent> {
         let state = self.state.read().unwrap();
         let doc = &state.doc;
-        let block = doc.blocks.get(index)?;
-        let (style, level) = list_level(doc, block)?;
+        let (style, level) = list_level(doc, view)?;
         let mut indent = style.indents.get(&level.max(1)).cloned()?;
         // A style naming the list style itself places its items by its own indents (fact 42).
         let resolved = crate::paragraph::resolve(
             &doc.paragraph_styles,
             &doc.default_paragraph,
-            block.style.as_deref(),
+            view.style.as_deref(),
         );
         if resolved
             .list_style
@@ -162,7 +161,7 @@ impl App {
                 indent.text_indent = Some(first.clone());
             }
         }
-        if let Some(direct) = block
+        if let Some(direct) = view
             .style
             .as_deref()
             .and_then(|name| doc.paragraph_styles.get(name))
@@ -178,21 +177,21 @@ impl App {
         Some(indent)
     }
 
-    /// The picture the block at `index`'s list level draws for its label, if it is a picture
+    /// The picture `view`'s list level draws for its label, if it is a picture
     /// bullet (`doc/odt-format.md` §5c fact 41).
-    pub fn level_picture(&self, index: usize) -> Option<numbering::LevelPicture> {
+    pub fn level_picture(&self, view: &BlockView) -> Option<numbering::LevelPicture> {
         let state = self.state.read().unwrap();
         let doc = &state.doc;
-        let (style, level) = list_level(doc, doc.blocks.get(index)?)?;
+        let (style, level) = list_level(doc, view)?;
         style.pictures.get(&level.max(1)).cloned()
     }
 
-    /// How the block at `index`'s label is set: the character style its list level names, if it
+    /// How `view`'s label is set: the character style its list level names, if it
     /// names one the document declares (`doc/odt-format.md` §5c fact 85).
-    pub fn label_look(&self, index: usize) -> Option<CharStyle> {
+    pub fn label_look(&self, view: &BlockView) -> Option<CharStyle> {
         let state = self.state.read().unwrap();
         let doc = &state.doc;
-        let (style, level) = list_level(doc, doc.blocks.get(index)?)?;
+        let (style, level) = list_level(doc, view)?;
         let name = style.labels.get(&level.max(1))?;
         doc.char_styles
             .contains_key(name)
@@ -300,24 +299,15 @@ impl App {
     }
 }
 
-/// The list style and level a block's label comes from: a heading's outline level, or the level
-/// of the list it is read in.
+/// The list style and level a block's label comes from: the list it is in, or a heading's place in
+/// the outline.
 fn list_level<'a>(
     doc: &'a crate::Document,
-    block: &crate::Block,
+    view: &BlockView,
 ) -> Option<(&'a numbering::ListStyle, u32)> {
-    match block.kind {
-        BlockKind::Heading { .. }
-            if let Some(mark) = doc.list_marks.get(&block.id)
-                && let Some(depth) = mark.in_list =>
-        {
-            Some((doc.list_styles.get(mark.style.as_deref()?)?, depth))
-        }
-        BlockKind::Heading { level } => Some((doc.outline_style.as_ref()?, level)),
-        BlockKind::ListItem { depth } => {
-            let name = doc.list_marks.get(&block.id)?.style.as_deref()?;
-            Some((doc.list_styles.get(name)?, depth))
-        }
-        BlockKind::Paragraph => None,
+    match (&view.list, &view.kind) {
+        (Some((name, level)), _) => Some((numbering::named(doc, name)?, *level)),
+        (None, BlockKind::Heading { level }) => Some((doc.outline_style.as_ref()?, *level)),
+        (None, _) => None,
     }
 }

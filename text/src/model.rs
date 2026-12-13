@@ -36,8 +36,43 @@ pub enum BlockKind {
     /// `text:h`, with its `text:outline-level`, read at any level (the schema sets no ceiling,
     /// rng:6867); authoring stops at 6 (`doc/text-core.md`).
     Heading { level: u32 },
-    /// One `text:list-item`, with its 1-based nesting depth.
-    ListItem { depth: u32 },
+    /// One `text:list-item`, with its 1-based nesting depth and whether it is numbered rather than
+    /// bulleted — what its list's style says when read (`crate::numbering`).
+    ListItem { depth: u32, numbered: bool },
+}
+
+impl BlockKind {
+    /// A bulleted list item.
+    #[must_use]
+    pub fn bullet(depth: u32) -> Self {
+        BlockKind::ListItem {
+            depth,
+            numbered: false,
+        }
+    }
+
+    /// A numbered list item.
+    #[must_use]
+    pub fn number(depth: u32) -> Self {
+        BlockKind::ListItem {
+            depth,
+            numbered: true,
+        }
+    }
+
+    /// What a status line calls a list item: `List item`, `Numbered item, level 2`.
+    #[must_use]
+    pub fn item_name(depth: u32, numbered: bool) -> String {
+        let name = if numbered {
+            "Numbered item"
+        } else {
+            "List item"
+        };
+        match depth {
+            1 => name.to_owned(),
+            _ => format!("{name}, level {depth}"),
+        }
+    }
 }
 
 /// How deep a list may nest before Tab stops adding a level.
@@ -50,17 +85,18 @@ pub const MAX_LIST_DEPTH: u32 = 9;
 #[must_use]
 pub fn indent_kind(kind: &BlockKind, offset: usize, by: i32) -> Option<BlockKind> {
     match kind {
-        BlockKind::ListItem { depth } => {
+        BlockKind::ListItem { depth, numbered } => {
             let depth = (*depth as i32 + by).clamp(0, MAX_LIST_DEPTH as i32);
             Some(match depth {
                 0 => BlockKind::Paragraph,
                 depth => BlockKind::ListItem {
                     depth: depth as u32,
+                    numbered: *numbered,
                 },
             })
         }
         // Only the front of the block starts a list, so Tab after a word is still a tab.
-        _ if by > 0 && offset == 0 => Some(BlockKind::ListItem { depth: 1 }),
+        _ if by > 0 && offset == 0 => Some(BlockKind::bullet(1)),
         _ => None,
     }
 }
@@ -90,7 +126,7 @@ mod indent_tests {
     fn tab_at_the_front_of_a_paragraph_starts_a_list() {
         assert_eq!(
             indent_kind(&BlockKind::Paragraph, 0, 1),
-            Some(BlockKind::ListItem { depth: 1 })
+            Some(BlockKind::bullet(1))
         );
     }
 
@@ -102,7 +138,7 @@ mod indent_tests {
     #[test]
     fn shift_tab_out_of_the_first_level_ends_the_list() {
         assert_eq!(
-            indent_kind(&BlockKind::ListItem { depth: 1 }, 0, -1),
+            indent_kind(&BlockKind::bullet(1), 0, -1),
             Some(BlockKind::Paragraph)
         );
     }
@@ -110,16 +146,8 @@ mod indent_tests {
     #[test]
     fn depth_is_clamped_at_the_ceiling_and_the_floor() {
         assert_eq!(
-            indent_kind(
-                &BlockKind::ListItem {
-                    depth: MAX_LIST_DEPTH
-                },
-                0,
-                1
-            ),
-            Some(BlockKind::ListItem {
-                depth: MAX_LIST_DEPTH
-            })
+            indent_kind(&BlockKind::bullet(MAX_LIST_DEPTH), 0, 1),
+            Some(BlockKind::bullet(MAX_LIST_DEPTH))
         );
         assert_eq!(
             indent_kind(&BlockKind::Paragraph, 0, -1),
@@ -393,6 +421,15 @@ impl Cell {
     #[must_use]
     pub(crate) fn is_same(&self, other: &Cell) -> bool {
         self.table == other.table && self.row == other.row && self.column == other.column
+    }
+
+    /// Whether two blocks in these are in one cell, or both in none.
+    pub(crate) fn same(a: Option<&Cell>, b: Option<&Cell>) -> bool {
+        match (a, b) {
+            (None, None) => true,
+            (Some(a), Some(b)) => a.is_same(b),
+            _ => false,
+        }
     }
 }
 
@@ -868,7 +905,7 @@ mod tests {
         let d = doc(&[
             (BlockKind::Heading { level: 1 }, "One"),
             (BlockKind::Paragraph, "text"),
-            (BlockKind::ListItem { depth: 1 }, "item"),
+            (BlockKind::bullet(1), "item"),
             (BlockKind::Heading { level: 3 }, "Deep"),
         ]);
         assert_eq!(d.outline().collect::<Vec<_>>(), vec![(0, 1), (3, 3)]);

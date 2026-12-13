@@ -1269,7 +1269,11 @@ fn structure(viewport: &grind_text::Viewport) -> Vec<Element> {
                     level,
                     title: view.text.clone(),
                 },
-                BlockKind::ListItem { depth } => Element::ListItem { block, depth },
+                BlockKind::ListItem { depth, numbered } => Element::ListItem {
+                    block,
+                    depth,
+                    numbered,
+                },
                 BlockKind::Paragraph => Element::Paragraph { block },
             }
         })
@@ -1983,7 +1987,7 @@ fn level_labels(
             BlockKind::ListItem { .. } if view.label.is_some() => view.mark(),
             _ => continue,
         };
-        let Some(level) = app.level_indent(view.index) else {
+        let Some(level) = app.level_indent(view) else {
             continue;
         };
         let length = |value: &Option<String>| value.as_deref().and_then(length_mm).map(pt);
@@ -2038,7 +2042,7 @@ fn level_labels(
                 );
                 // Set in the character style its level names, which makes the line taller where
                 // it is taller than the text (§5c fact 85).
-                let look = app.label_look(view.index);
+                let look = app.label_look(view);
                 let style =
                     face.style(&look.as_ref().map_or_default(grind_text::CharStyle::metrics));
                 let reach = look.is_some().then(|| {
@@ -2063,7 +2067,7 @@ fn level_labels(
                 // A picture bullet takes its own width, and makes the line taller where it is
                 // taller than the text's middle leaves room for (§5c fact 41).
                 let length_pt = |value: &Option<String>| length(value).unwrap_or(0.0);
-                let bullet = app.level_picture(view.index).map(|picture| Bullet {
+                let bullet = app.level_picture(view).map(|picture| Bullet {
                     width: length_pt(&picture.width),
                     height: length_pt(&picture.height),
                     picture,
@@ -3129,14 +3133,17 @@ mod tests {
     fn a_list_item_is_indented_and_has_its_bullet_before_it() {
         let app = doc(&[
             (BlockKind::Paragraph, "para"),
-            (BlockKind::ListItem { depth: 1 }, "item"),
+            (BlockKind::bullet(1), "item"),
         ]);
         let page = &typeset(&app, &setter(), &Options::default()).pages[0];
         let texts = texts(page);
         let para = texts.iter().find(|t| t.2 == "para").unwrap();
         let item = texts.iter().find(|t| t.2 == "item").unwrap();
         let bullet = texts.iter().find(|t| t.2 == "\u{2022}").unwrap();
-        assert!((item.0 - para.0 - 18.0).abs() < 1e-3, "one list level in");
+        assert!(
+            (item.0 - para.0 - 36.0).abs() < 0.01,
+            "where the saved style puts it"
+        );
         assert!(bullet.0 < item.0 && bullet.0 >= para.0);
         assert_eq!(bullet.1, item.1, "on the item's baseline");
     }
@@ -3430,7 +3437,7 @@ mod tests {
         let app = doc(&[
             (BlockKind::Heading { level: 2 }, "Two"),
             (BlockKind::Paragraph, "para"),
-            (BlockKind::ListItem { depth: 1 }, "item"),
+            (BlockKind::bullet(1), "item"),
         ]);
         app.insert_table(3, 1, 2, Some("T".into())).unwrap();
         let typeset = typeset(&app, &setter(), &Options::default());
@@ -3444,7 +3451,11 @@ mod tests {
                     title: "Two".into()
                 },
                 Element::Paragraph { block: 1 },
-                Element::ListItem { block: 2, depth: 1 },
+                Element::ListItem {
+                    block: 2,
+                    depth: 1,
+                    numbered: false
+                },
                 Element::Cell {
                     block: 3,
                     table: "T".into(),

@@ -3482,11 +3482,11 @@ mod tests {
         };
 
         assert!(imp.indent(1), "the front of a paragraph starts a list");
-        assert_eq!(kind(), BlockKind::ListItem { depth: 1 });
+        assert_eq!(kind(), BlockKind::bullet(1));
         assert!(imp.indent(1));
-        assert_eq!(kind(), BlockKind::ListItem { depth: 2 });
+        assert_eq!(kind(), BlockKind::bullet(2));
         assert!(imp.indent(-1));
-        assert_eq!(kind(), BlockKind::ListItem { depth: 1 });
+        assert_eq!(kind(), BlockKind::bullet(1));
         assert!(imp.indent(-1), "out of the first level");
         assert_eq!(
             kind(),

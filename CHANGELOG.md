@@ -23,6 +23,14 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- Numbered lists in text documents: type `1. ` at the start of a paragraph, choose **Numbered
+  List** where the headings are chosen, Ctrl+Shift+L on Linux or `:ol` in the terminal. **Bulleted
+  List** and **Numbered List** switch the whole list the caret is in, and leave the lists nested in
+  it alone. On the command line, `grind text list report.fodt p3:p7 --numbered`, and `--numbered`
+  with `--list`; in a script, `numbered("text")`.
+- Importing Markdown keeps numbered lists numbered, the number they start at included, and
+  exporting writes them as numbers rather than bullets.
+- A PDF tells a screen reader which lists are numbered.
 - A container image for CI systems such as GitLab's, `ghcr.io/fwilhe2/grind:debian`: Debian with
   grind, git and jq, built again every week with Debian's security updates. The small image is
   smaller still, and grind copied out of it runs on every Linux distribution, Alpine included. The
@@ -68,6 +76,14 @@ lands, and the release workflow publishes the section as it stands.
 - In the browser, dragging over cells no longer selects their text as well, every row number
   beside the selection is highlighted, clicking a column or row header no longer jumps to the far
   end of the sheet, and dragging along the headers selects several columns or rows.
+- A numbered list nested in another counts from where LibreOffice counts it, and a level its style
+  says nothing about shows a number rather than nothing.
+- The numbers a list shows are the numbers its saved file shows, after items were added, moved or
+  taken out too.
+- A new bulleted list stands where it will stand when the file is opened again.
+- Editing a list item that is indented further than its list, in a Markdown file, keeps its number.
+- Saving a document as Markdown leaves out its generated table of contents, as the Markdown export
+  does.
 
 ## 0.6.3 — 2026-12-12
 

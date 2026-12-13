@@ -395,12 +395,11 @@ fn return_at_the_end_of_a_heading_starts_a_paragraph_and_in_the_middle_does_not(
 
     // A list item is the other way round: Return at the end of one continues the list.
     let list = self::app(&["item"]);
-    list.set_kind(0, BlockKind::ListItem { depth: 2 })
-        .expect("li");
+    list.set_kind(0, BlockKind::bullet(2)).expect("li");
     list.split_block(caret(&list, "p1+4")).expect("splits");
     assert_eq!(
         list.get_viewport(0..2).get(1).expect("there").kind,
-        BlockKind::ListItem { depth: 2 }
+        BlockKind::bullet(2)
     );
 }
 
@@ -888,8 +887,7 @@ fn counts_are_what_a_status_bar_shows() {
 fn a_document_survives_being_saved_and_opened() {
     let app = app(&["Title", "body  text", "item"]);
     app.set_kind(0, BlockKind::Heading { level: 1 }).expect("h");
-    app.set_kind(2, BlockKind::ListItem { depth: 1 })
-        .expect("li");
+    app.set_kind(2, BlockKind::bullet(1)).expect("li");
     app.set_bookmark("here", Some(1)).expect("marks");
 
     for form in [Form::Flat, Form::Package] {
@@ -1264,19 +1262,18 @@ fn enter_on_an_empty_list_item_leaves_the_list() {
         }
     );
     let kind = |app: &App, i: usize| app.get_viewport(i..i + 1).get(i).unwrap().kind.clone();
-    assert_eq!(kind(&app, 1), BlockKind::ListItem { depth: 1 });
+    assert_eq!(kind(&app, 1), BlockKind::bullet(1));
 
     let blocks = app.block_count();
     assert_eq!(app.enter(next).expect("enters"), next, "the caret stays");
     assert_eq!(app.block_count(), blocks, "no block added");
     assert_eq!(kind(&app, 1), BlockKind::Paragraph);
     assert!(app.undo());
-    assert_eq!(kind(&app, 1), BlockKind::ListItem { depth: 1 });
+    assert_eq!(kind(&app, 1), BlockKind::bullet(1));
 
-    app.set_kind(1, BlockKind::ListItem { depth: 2 })
-        .expect("nests");
+    app.set_kind(1, BlockKind::bullet(2)).expect("nests");
     app.enter(next).expect("enters");
-    assert_eq!(kind(&app, 1), BlockKind::ListItem { depth: 1 });
+    assert_eq!(kind(&app, 1), BlockKind::bullet(1));
 }
 
 /// **One action, one undo step.** A shell doing this as "erase, erase, restyle" would need

@@ -198,6 +198,12 @@ fn locale(format: Format, tag: string) -> Format;
 /// from anywhere in the document.
 fn name(sheet: Sheet, name: string, target: string) -> Sheet;
 
+/// A numbered list item at depth 1.
+fn numbered(document: Text, text: string) -> Text;
+
+/// A numbered list item, nested 1 to 9 deep. Its number is where it stands.
+fn numbered(document: Text, depth: int, text: string) -> Text;
+
 /// The next paragraph, heading or item starts a new page.
 ///
 /// Said as a paragraph style the document declares for it — `fo:break-before` —

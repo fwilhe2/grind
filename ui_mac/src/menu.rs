@@ -336,11 +336,14 @@ pub enum Block {
     Body,
     /// Levels 1 to 6, ODF's outline levels that every page gives a face of its own.
     Heading(u8),
-    ListItem,
+    /// A list item, the list it is in switched whole.
+    List {
+        numbered: bool,
+    },
 }
 
 /// Every block kind Format ▸ Paragraph sets, in its order.
-pub const BLOCKS: [Block; 10] = [
+pub const BLOCKS: [Block; 11] = [
     Block::Title,
     Block::Subtitle,
     Block::Body,
@@ -350,7 +353,8 @@ pub const BLOCKS: [Block; 10] = [
     Block::Heading(4),
     Block::Heading(5),
     Block::Heading(6),
-    Block::ListItem,
+    Block::List { numbered: false },
+    Block::List { numbered: true },
 ];
 
 /// The five emphases, in the order the menu and the toolbar give them.
@@ -1199,7 +1203,16 @@ static PARAGRAPH: Menu = Menu {
             Command::Block(Block::Heading(6)),
         ),
         Item::Separator,
-        command("List Item", None, Command::Block(Block::ListItem)),
+        command(
+            "Bulleted List",
+            None,
+            Command::Block(Block::List { numbered: false }),
+        ),
+        command(
+            "Numbered List",
+            None,
+            Command::Block(Block::List { numbered: true }),
+        ),
         Item::Separator,
         command("Move Up", None, Command::MoveParagraph(true)),
         command("Move Down", None, Command::MoveParagraph(false)),

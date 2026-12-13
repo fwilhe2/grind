@@ -1097,7 +1097,7 @@ control rather than a strip box (this shell's own popup type, `dialog::choose`, 
 strings so `dialog.rs` stays ignorant of `Heading`), one row per heading indented by depth and a
 double-click or OK jumping straight to its block. **A level past 3 and a list item both reach
 this window too now**, over the same `dialog::choose` popup: Ctrl+Shift+K or Format ▸
-Paragraph Style ▸ Block Kind… lists Paragraph, Heading 1 through 6 and List item at four depths, and picking one is
+Paragraph Style ▸ Block Kind… lists Paragraph, Heading 1 through 6, and bulleted and numbered items at four depths, and picking one is
 `App::set_kind` at the caret's block exactly as the three quick keys are. `doc/text-shell.md`
 names "no lists UI" as a gap in both GTK windows and the browser; this is the first window in
 the suite where a paragraph can be turned into a list item at all rather than only read back

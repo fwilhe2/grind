@@ -67,6 +67,7 @@ pub enum Element {
     ListItem {
         block: usize,
         depth: u32,
+        numbered: bool,
     },
     Figure {
         block: usize,

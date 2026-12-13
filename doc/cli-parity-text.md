@@ -35,12 +35,14 @@ what a person expects.
   because its sentence was rewritten would make `#intro` useless the first time anyone edited
   the paragraph it names
 - `insert` — `grind text insert [<at>] --text <text>`, with `--after`, `--heading <level>` and
-  `--list [depth]`. No address appends, which is what building a document from a script does
+  `--list [depth]`, with `--numbered` for `1.` rather than a bullet. No address appends, which is what building a document from a script does
   most of the time
 - `delete` — `grind text delete <range>`
-- `set_kind` — `grind text kind <at> --heading <level>` / `--list [depth]`, and neither flag
+- `set_kind` — `grind text kind <at> --heading <level>` / `--list [depth] [--numbered]`, and neither flag
   makes it a paragraph. This is how a document gets its structure: the outline is implied by
   `text:outline-level` and nothing else
+- `set_list` — `grind text list <range> [--numbered]`: the blocks become a list, or the list one
+  of them is in switches whole between bullets and numbers, the lists nested in it left alone
 - `set_style` — `grind text style <range> --style <name>` (and no `--style` to clear one)
 - `set_char_style` — `grind text format <range> [--bold --italic --underline --strike --font
   --size --color --background]`, and no options to make the span plain again. The *direct*

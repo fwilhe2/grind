@@ -9,8 +9,8 @@
 //! Reading is `pulldown-cmark`'s, mapped onto the block model. What the model cannot hold — raw
 //! HTML, front matter, a rule, a footnote, a reference definition, a picture whose file is not
 //! found — is carried as its source ([`SOURCE`]), shown as typed and written back verbatim. A block
-//! quote is its paragraphs and an ordered list a bulleted one, unless the document is saved as
-//! Markdown, which keeps both ([`Source`]). A fenced block is a run of [`PREFORMATTED`]
+//! quote is its paragraphs, unless the document is saved as Markdown, which keeps it ([`Source`]).
+//! A fenced block is a run of [`PREFORMATTED`]
 //! paragraphs, one per line, as typing three backticks makes.
 //!
 //! Writing is a fold over the model, and writes only what CommonMark can say: underline, colour,
@@ -109,7 +109,8 @@ fn read_blocks(markdown: &str, doc: &mut Document, resolve: &Resolve<'_>) -> (Ve
         open: None,
         pending: None,
         marker: None,
-        lists: 0,
+        lists: Vec::new(),
+        number: None,
         quotes: 0,
         bold: 0,
         italic: 0,
@@ -204,7 +205,12 @@ struct Reader<'a> {
     /// the item's marker as the file spelled it.
     pending: Option<BlockKind>,
     marker: Option<String>,
-    lists: u32,
+    /// The lists open, innermost last: an ordered one's first number until its first item takes
+    /// it, and whether it is ordered.
+    lists: Vec<(Option<u32>, bool)>,
+    /// The number the next item states for itself, the first of a list not starting at 1 or
+    /// right after another.
+    number: Option<u32>,
     quotes: u32,
     bold: u32,
     italic: u32,
@@ -378,15 +384,27 @@ impl Reader<'_> {
                 self.flush();
                 self.quotes += 1;
             }
-            Tag::List(_) => {
+            Tag::List(first) => {
                 self.flush();
-                self.lists += 1;
+                let start = first.map(|n| u32::try_from(n).unwrap_or(u32::MAX));
+                self.lists.push((start, first.is_some()));
             }
             Tag::Item => {
                 self.flush();
-                self.pending = Some(BlockKind::ListItem { depth: self.lists });
-                self.item_start = Some(range.start);
-                let marker: String = self.src[range.start..]
+                let depth = self.lists.len() as u32;
+                let (start, numbered) = self
+                    .lists
+                    .last_mut()
+                    .map_or((None, false), |(start, numbered)| (start.take(), *numbered));
+                let kind = BlockKind::ListItem { depth, numbered };
+                let follows = self.out.last().is_some_and(|last| last.kind == kind);
+                self.number = start.filter(|&start| start != 1 || follows);
+                self.pending = Some(kind);
+                // An item standing further in than its list starts at the spaces before it.
+                let item = &self.src[range.start..];
+                let start = range.start + item.len() - item.trim_start_matches(' ').len();
+                self.item_start = Some(start);
+                let marker: String = self.src[start..]
                     .chars()
                     .take_while(|c| !c.is_whitespace())
                     .collect();
@@ -508,7 +526,7 @@ impl Reader<'_> {
             }
             TagEnd::List(_) => {
                 self.flush();
-                self.lists = self.lists.saturating_sub(1);
+                self.lists.pop();
             }
             TagEnd::CodeBlock => {
                 self.code = false;
@@ -554,7 +572,7 @@ impl Reader<'_> {
     fn line(&self, at: usize) -> Line {
         Line {
             quote: self.quotes,
-            within: self.lists,
+            within: self.lists.len() as u32,
             marker: None,
             column: Some(column(self.src, at, self.quotes)),
         }
@@ -577,6 +595,14 @@ impl Reader<'_> {
         self.start = start;
         self.end = start;
         let id = self.doc.next_id();
+        if let (BlockKind::ListItem { .. }, Some(start)) = (&kind, self.number.take()) {
+            let mark = crate::numbering::ListMark {
+                start: Some(start),
+                first: true,
+                ..crate::numbering::ListMark::default()
+            };
+            self.doc.list_marks.insert(id, mark);
+        }
         self.open = Some((Block::new(id, kind), line));
     }
 
@@ -1069,23 +1095,40 @@ fn extension(mime: &str) -> &str {
     }
 }
 
-/// The document as CommonMark in one string, pictures as `data:` URIs — [`export`] with
-/// [`Pictures::Inline`].
+/// The blocks in `range` as CommonMark, pictures where `pictures` says. A numbered item is written
+/// with the number it is shown with, and an item's later paragraph inside it. An index's entries
+/// are left out.
 #[must_use]
-pub fn write(blocks: &[Block]) -> String {
-    export(blocks, &Pictures::Inline).markdown
+pub fn export(doc: &Document, range: Range<usize>, pictures: &Pictures) -> Exported {
+    let places = crate::numbering::places(doc, range.end);
+    let (blocks, lines): (Vec<Block>, Vec<Line>) = doc.blocks[range.clone()]
+        .iter()
+        .zip(&places[range])
+        .filter(|(block, _)| block.generated.is_none())
+        .map(|(block, place)| {
+            let mut block = block.clone();
+            let mut line = Line::default();
+            if let BlockKind::ListItem { depth, .. } = block.kind {
+                if place.label.as_deref() == Some("") && doc.list_marks.contains_key(&block.id) {
+                    block.kind = BlockKind::Paragraph;
+                    line.within = depth;
+                }
+                line.marker = place.number.map(|n| format!("{n}."));
+            }
+            (block, line)
+        })
+        .unzip();
+    exported(&blocks, &lines, pictures)
 }
 
-/// The document as CommonMark, its pictures where `pictures` says.
-#[must_use]
-pub fn export(blocks: &[Block], pictures: &Pictures) -> Exported {
+fn exported(blocks: &[Block], lines: &[Line], pictures: &Pictures) -> Exported {
     let mut sink = Out {
         mode: pictures,
         pictures: Vec::new(),
     };
     let mut markdown = fold(
         blocks,
-        &[],
+        lines,
         &Hints::default(),
         &Spelling::default(),
         &mut sink,
@@ -1122,10 +1165,12 @@ impl Lists {
     }
 
     /// The marker for an item at `depth` and the column it stands at: its own as read, or the
-    /// one after its sibling's, or the file's bullet; at `column` when the file said where.
+    /// one after its sibling's, or the file's bullet or `1.`, each only where it is `numbered` as
+    /// the item is; at `column` when the file said where, if that is still inside the item around
+    /// it.
     fn marker(
         &mut self,
-        depth: usize,
+        (depth, numbered): (usize, bool),
         own: Option<&str>,
         column: Option<usize>,
         bullet: char,
@@ -1137,16 +1182,22 @@ impl Lists {
             self.0.push(("-".to_owned(), column + 2));
         }
         let marker = match (own, self.0.get(depth - 1)) {
-            (Some(own), _) => own.to_owned(),
-            (None, Some((sibling, _))) => next_marker(sibling),
-            (None, None) => bullet.to_string(),
+            (Some(own), _) if is_number(own) == numbered => own.to_owned(),
+            (_, Some((sibling, _))) if is_number(sibling) == numbered => next_marker(sibling),
+            _ if numbered => "1.".to_owned(),
+            _ => bullet.to_string(),
         };
-        let column = column.unwrap_or_else(|| self.indent(depth - 1));
+        let column = column.unwrap_or(0).max(self.indent(depth - 1));
         self.0.truncate(depth - 1);
         self.0
             .push((marker.clone(), column + marker.chars().count() + 1));
         (marker, column)
     }
+}
+
+/// Whether a list marker is an ordered list's.
+fn is_number(marker: &str) -> bool {
+    marker.starts_with(|c: char| c.is_ascii_digit())
 }
 
 /// The marker after `marker` in its list: the next number, or the same bullet.
@@ -1187,10 +1238,7 @@ fn fold(
         if !item && at.within == 0 {
             lists = Lists::default();
         }
-        let indent = " ".repeat(
-            at.column
-                .unwrap_or_else(|| lists.indent(at.within as usize)),
-        );
+        let indent = " ".repeat(at.column.unwrap_or(0).max(lists.indent(at.within as usize)));
         let width = spelling
             .wrap
             .map(|w| w.saturating_sub(2 * at.quote as usize));
@@ -1225,9 +1273,9 @@ fn fold(
         } else {
             i += 1;
             match block.kind {
-                BlockKind::ListItem { depth } => {
+                BlockKind::ListItem { depth, numbered } => {
                     let (marker, column) = lists.marker(
-                        depth as usize,
+                        (depth as usize, numbered),
                         at.marker.as_deref(),
                         at.column,
                         spelling.bullet,
@@ -1874,6 +1922,11 @@ fn escape_start(line: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Blocks outside a document, pictures as `data:` URIs.
+    fn write(blocks: &[Block]) -> String {
+        exported(blocks, &[], &Pictures::Inline).markdown
+    }
     use std::assert_matches;
 
     fn kinds(doc: &Document) -> Vec<String> {
@@ -1906,10 +1959,10 @@ mod tests {
             [
                 "Heading { level: 1 }:Title",
                 "Paragraph:Some words.",
-                "ListItem { depth: 1 }:a",
-                "ListItem { depth: 2 }:b",
-                "ListItem { depth: 1 }:c",
-                "ListItem { depth: 1 }:one",
+                "ListItem { depth: 1, numbered: false }:a",
+                "ListItem { depth: 2, numbered: false }:b",
+                "ListItem { depth: 1, numbered: false }:c",
+                "ListItem { depth: 1, numbered: true }:one",
             ]
         );
     }
@@ -2029,7 +2082,7 @@ mod tests {
     #[test]
     fn a_picture_is_a_file_named_for_its_bytes() {
         let blocks = [picture(Some("A chart"), None), picture(None, None)];
-        let out = export(&blocks, &Pictures::beside("docs/README.md"));
+        let out = exported(&blocks, &[], &Pictures::beside("docs/README.md"));
         let path = format!("README.images/img-{:016x}.png", fnv(PNG));
         assert_eq!(
             out.markdown,
@@ -2044,7 +2097,7 @@ mod tests {
             }]
         );
         // And the name is the same on every export.
-        assert_eq!(export(&blocks, &Pictures::beside("README.md")), out);
+        assert_eq!(exported(&blocks, &[], &Pictures::beside("README.md")), out);
     }
 
     #[test]
@@ -2226,7 +2279,7 @@ mod tests {
     fn code_meets_a_heading_and_a_list_cleanly() {
         let mut heading = Block::new(crate::model::BlockId(1), BlockKind::Heading { level: 2 });
         heading.runs = vec![Run::plain("Code")];
-        let mut item = Block::new(crate::model::BlockId(1), BlockKind::ListItem { depth: 1 });
+        let mut item = Block::new(crate::model::BlockId(1), BlockKind::bullet(1));
         item.runs = vec![Run::plain("item")];
         let mut blocks = vec![heading];
         blocks.extend(code(&["x", "y"]));
@@ -2240,7 +2293,7 @@ mod tests {
                 "Heading { level: 2 }:Code",
                 "Paragraph:x",
                 "Paragraph:y",
-                "ListItem { depth: 1 }:item"
+                "ListItem { depth: 1, numbered: false }:item"
             ]
         );
     }

@@ -217,12 +217,16 @@ fn change(
     }
 }
 
-/// `paragraph`, `heading 2`, `list item 3`, with `in Table1` for a block in a table.
+/// `paragraph`, `heading 2`, `list item 3`, `numbered item 3`, with `in Table1` for a block in a table.
 fn kind(block: &Block) -> String {
     let kind = match block.kind {
         BlockKind::Paragraph => "paragraph".to_owned(),
         BlockKind::Heading { level } => format!("heading {level}"),
-        BlockKind::ListItem { depth } => format!("list item {depth}"),
+        BlockKind::ListItem {
+            depth,
+            numbered: false,
+        } => format!("list item {depth}"),
+        BlockKind::ListItem { depth, .. } => format!("numbered item {depth}"),
     };
     match &block.cell {
         Some(cell) => format!("{kind} in {}", cell.table),

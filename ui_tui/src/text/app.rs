@@ -50,7 +50,7 @@ fn indent_of(kind: &BlockKind) -> u16 {
     match kind {
         // Bounded, because a document may legitimately carry a deeply nested list and a window
         // is only so wide — past this the text would have nowhere left to go.
-        BlockKind::ListItem { depth } => INDENT * (*depth).clamp(1, 8) as u16,
+        BlockKind::ListItem { depth, .. } => INDENT * (*depth).clamp(1, 8) as u16,
         _ => 0,
     }
 }
@@ -901,7 +901,7 @@ impl App {
         let kind = match self.kind_at(self.caret.block) {
             // A new paragraph under a heading, not another heading — the same rule
             // `App::split_block` follows at the end of one.
-            Some(BlockKind::ListItem { depth }) => BlockKind::ListItem { depth },
+            Some(item @ BlockKind::ListItem { .. }) => item,
             _ => BlockKind::Paragraph,
         };
         let at = self.caret.block + 1;
@@ -1254,7 +1254,8 @@ impl App {
             _ if let Some(rest) = cmd.strip_prefix("highlight ") => {
                 self.cmd_color(rest.trim(), true);
             }
-            _ if let Some(rest) = cmd.strip_prefix("li") => self.cmd_list(rest.trim()),
+            _ if let Some(rest) = cmd.strip_prefix("li") => self.cmd_list(rest.trim(), false),
+            _ if let Some(rest) = cmd.strip_prefix("ol") => self.cmd_list(rest.trim(), true),
             _ if let Some(rest) = cmd.strip_prefix("w ") => {
                 self.cmd_write(Some(rest.trim()));
             }
@@ -2348,23 +2349,21 @@ impl App {
         self.set_selection_style(&style, name);
     }
 
-    /// `:li` makes the caret's block a list item, `:li 2` nests it one level deeper.
-    fn cmd_list(&mut self, depth: &str) {
-        let depth = if depth.is_empty() {
-            1
-        } else {
-            match depth.parse::<u32>() {
-                Ok(depth) if depth >= 1 => depth,
-                _ => {
-                    self.status = format!("not a list depth: {depth}");
-                    return;
-                }
+    /// `:li` makes the caret's block a list item, or the numbered list it is in a bulleted one;
+    /// `:li 2` puts this one item at the second level. `:ol` is the same with numbers.
+    fn cmd_list(&mut self, depth: &str, numbered: bool) {
+        let at = self.caret.block;
+        let done = match depth.parse::<u32>() {
+            _ if depth.is_empty() => self.core.set_list(at..at + 1, numbered),
+            Ok(depth) if depth >= 1 => self
+                .core
+                .set_kind(at, BlockKind::ListItem { depth, numbered }),
+            _ => {
+                self.status = format!("not a list depth: {depth}");
+                return;
             }
         };
-        match self
-            .core
-            .set_kind(self.caret.block, BlockKind::ListItem { depth })
-        {
+        match done {
             Ok(()) => self.status.clear(),
             Err(e) => self.status = e.to_string(),
         }
@@ -3351,7 +3350,11 @@ fn describe_block(kind: &BlockKind, style: Option<&str>) -> String {
     match kind {
         BlockKind::Paragraph => "p".to_owned(),
         BlockKind::Heading { level } => format!("h{level}"),
-        BlockKind::ListItem { depth } => format!("li{depth}"),
+        BlockKind::ListItem {
+            depth,
+            numbered: false,
+        } => format!("li{depth}"),
+        BlockKind::ListItem { depth, .. } => format!("ol{depth}"),
     }
 }
 
@@ -3785,10 +3788,10 @@ mod tests {
     fn a_list_item_is_indented_and_wears_a_drawn_bullet() {
         let mut app = app(&["shallow", "deeper"]);
         app.core
-            .set_kind(0, BlockKind::ListItem { depth: 1 })
+            .set_kind(0, BlockKind::bullet(1))
             .expect("a list item");
         app.core
-            .set_kind(1, BlockKind::ListItem { depth: 2 })
+            .set_kind(1, BlockKind::bullet(2))
             .expect("a nested one");
         let lines = render(&mut app, 40, 8);
         assert!(lines[1].contains("\u{2022} shallow"), "{lines:?}");
@@ -4512,7 +4515,7 @@ mod tests {
         let mut item = app(&["item"]);
         press(&mut item, KeyCode::Char('i'));
         type_str(&mut item, "- ");
-        assert_eq!(item.kind_at(0), Some(BlockKind::ListItem { depth: 1 }));
+        assert_eq!(item.kind_at(0), Some(BlockKind::bullet(1)));
     }
 
     /// Visual mode is the terminal's Shift+arrow: an anchor, a caret, and every verb that

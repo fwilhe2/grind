@@ -227,7 +227,7 @@ fn made(
     old: &[Block],
 ) -> Vec<Block> {
     let worn = worn_styles(doc, contents, old);
-    let labels = crate::numbering::labels(doc, doc.blocks.len());
+    let places = crate::numbering::places(doc, doc.blocks.len());
     let mut entries: Vec<(u32, Option<String>, String, String, BlockId)> = Vec::new();
     for (at, block) in doc.blocks.iter().enumerate() {
         let BlockKind::Heading { level } = block.kind else {
@@ -240,7 +240,7 @@ fn made(
         if text.is_empty() {
             continue;
         }
-        let label = labels.get(at).cloned().flatten();
+        let label = places.get(at).and_then(|place| place.label.clone());
         let name = anchors.name(at, block);
         entries.push((level, label, text, name, block.id));
     }

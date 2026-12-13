@@ -522,7 +522,8 @@ There is no dialog.
 | Paragraph, Heading 1–3 | ● | ● | ● | ● | ● | ● |
 | Heading 4–6 | ● | ● | ● | ● | ● | ● ² |
 | Title, Subtitle | ● | ● | ● | ● | ● | ● ² |
-| List item | ● | ● | ● | ● | ● | ● |
+| Bulleted list | ● | ● | ● | ● | ● | ● |
+| Numbered list, and a list switched to the other kind | ● | ● | ● | ● | ● | ● |
 | Change a list item's depth | ● | ● ⁿ | ● ᵐ | ● ⁿ | ● ᵒ | ● |
 | A named paragraph style | ● | ● ᵍᵖ | ● | ● ᶻ | ● ᶻ | ● |
 | **Addressing and navigation** | | | | | | |
@@ -613,7 +614,7 @@ tallest run, as `layout::wrap` makes it everywhere. Seen in a Wine render.
 ʲ Heading 4 only.
 ˡ The browser draws a tick at the anchor's own offset and the name at the end of its line; the terminal writes `‹name›+offset` after the block's first line, since a mark inside the line would be a character the caret counts. Windows draws the name at the offset.
 Only `grind-text-gtk` puts a tick at the exact offset — it already has `x_at` for the caret.
-ᵐ `:li [depth]`. ⁿ Tab and Shift+Tab — in `grind-text-gtk`, Tab at the front of a paragraph
+ᵐ `:li [depth]`, `:ol [depth]`. ⁿ Tab and Shift+Tab — in `grind-text-gtk`, Tab at the front of a paragraph
 starts a list and Shift+Tab out of depth 1 ends it. ᵒ Ctrl+Shift+K's block-kind dialog lists four
 depths; there is no Tab.
 ᵖ **Free, and that is the point of the model.** A cell holds *blocks* and a block carries the

@@ -334,6 +334,10 @@ pub enum Command {
     Heading1,
     Heading2,
     Heading3,
+    /// The paragraphs the selection touches become a bulleted or a numbered list, or the list they
+    /// are in switches (`App::set_list`).
+    BulletedList,
+    NumberedList,
     /// The text pane's outline dialog — every heading, jump to any of them. Left out of the
     /// grid's menus.
     Outline,
@@ -577,6 +581,8 @@ impl Command {
         Command::Heading1,
         Command::Heading2,
         Command::Heading3,
+        Command::BulletedList,
+        Command::NumberedList,
         Command::Outline,
         Command::BlockKindDialog,
         Command::InsertPicture,
@@ -1333,6 +1339,15 @@ pub const MENUS: &[Menu] = &[
                     },
                     Item::Separator,
                     Item::Verb {
+                        command: Command::BulletedList,
+                        label: "&Bulleted List",
+                    },
+                    Item::Verb {
+                        command: Command::NumberedList,
+                        label: "Nu&mbered List",
+                    },
+                    Item::Separator,
+                    Item::Verb {
                         command: Command::BlockKindDialog,
                         label: "Block &Kind…\tCtrl+Shift+K",
                     },
@@ -1896,6 +1911,8 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::Heading1
         | Command::Heading2
         | Command::Heading3
+        | Command::BulletedList
+        | Command::NumberedList
         | Command::Outline
         | Command::FocusMode
         | Command::BlockKindDialog
@@ -2313,6 +2330,8 @@ mod tests {
             Command::Heading1,
             Command::Heading2,
             Command::Heading3,
+            Command::BulletedList,
+            Command::NumberedList,
             Command::Outline,
             Command::BlockKindDialog,
             Command::InsertPicture,

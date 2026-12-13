@@ -167,11 +167,11 @@ fn runs_of_spaces_survive_because_they_are_re_encoded() {
 fn a_nested_list_reconstructs_from_the_depths_the_model_flattened() {
     let doc = build(vec![
         (BlockKind::Paragraph, vec![text("before")]),
-        (BlockKind::ListItem { depth: 1 }, vec![text("one")]),
-        (BlockKind::ListItem { depth: 1 }, vec![text("two")]),
-        (BlockKind::ListItem { depth: 2 }, vec![text("two a")]),
-        (BlockKind::ListItem { depth: 2 }, vec![text("two b")]),
-        (BlockKind::ListItem { depth: 1 }, vec![text("three")]),
+        (BlockKind::bullet(1), vec![text("one")]),
+        (BlockKind::bullet(1), vec![text("two")]),
+        (BlockKind::bullet(2), vec![text("two a")]),
+        (BlockKind::bullet(2), vec![text("two b")]),
+        (BlockKind::bullet(1), vec![text("three")]),
         (BlockKind::Paragraph, vec![text("after")]),
     ]);
     both_forms(&doc);
@@ -181,9 +181,9 @@ fn a_nested_list_reconstructs_from_the_depths_the_model_flattened() {
 #[test]
 fn a_list_that_jumps_two_levels_still_nests_properly() {
     let doc = build(vec![
-        (BlockKind::ListItem { depth: 1 }, vec![text("one")]),
-        (BlockKind::ListItem { depth: 3 }, vec![text("deep")]),
-        (BlockKind::ListItem { depth: 1 }, vec![text("back")]),
+        (BlockKind::bullet(1), vec![text("one")]),
+        (BlockKind::bullet(3), vec![text("deep")]),
+        (BlockKind::bullet(1), vec![text("back")]),
     ]);
     both_forms(&doc);
 }
@@ -193,7 +193,7 @@ fn a_list_that_jumps_two_levels_still_nests_properly() {
 fn a_document_ending_in_a_list_is_still_well_formed() {
     let doc = build(vec![
         (BlockKind::Paragraph, vec![text("intro")]),
-        (BlockKind::ListItem { depth: 2 }, vec![text("last")]),
+        (BlockKind::bullet(2), vec![text("last")]),
     ]);
     both_forms(&doc);
 }
@@ -327,7 +327,7 @@ fn the_package_form_is_sniffable_as_a_text_document() {
 fn writing_twice_produces_the_same_bytes() {
     let doc = build(vec![
         (BlockKind::Heading { level: 2 }, vec![text("H")]),
-        (BlockKind::ListItem { depth: 1 }, vec![text("a  b")]),
+        (BlockKind::bullet(1), vec![text("a  b")]),
     ]);
     let once = odf::write(&doc, Form::Flat).expect("writes");
     let twice = odf::write(&doc, Form::Flat).expect("writes");
@@ -735,12 +735,26 @@ fn cases() -> Vec<(String, Document)> {
             "lists".to_owned(),
             build(vec![
                 (BlockKind::Paragraph, vec![text("before")]),
-                (BlockKind::ListItem { depth: 1 }, vec![text("one")]),
-                (BlockKind::ListItem { depth: 1 }, vec![text("two")]),
-                (BlockKind::ListItem { depth: 2 }, vec![text("two a")]),
-                (BlockKind::ListItem { depth: 2 }, vec![text("two b")]),
-                (BlockKind::ListItem { depth: 1 }, vec![text("three")]),
+                (BlockKind::bullet(1), vec![text("one")]),
+                (BlockKind::bullet(1), vec![text("two")]),
+                (BlockKind::bullet(2), vec![text("two a")]),
+                (BlockKind::bullet(2), vec![text("two b")]),
+                (BlockKind::bullet(1), vec![text("three")]),
                 (BlockKind::Paragraph, vec![text("after")]),
+            ]),
+        ),
+        // Numbers beside bullets are two lists, at the first level and nested.
+        (
+            "lists-numbered".to_owned(),
+            build(vec![
+                (BlockKind::number(1), vec![text("first")]),
+                (BlockKind::bullet(2), vec![text("dot")]),
+                (BlockKind::number(2), vec![text("first a")]),
+                (BlockKind::number(2), vec![text("first b")]),
+                (BlockKind::number(1), vec![text("second")]),
+                (BlockKind::bullet(1), vec![text("bullet")]),
+                (BlockKind::number(1), vec![text("another first")]),
+                (BlockKind::number(3), vec![text("deep")]),
             ]),
         ),
         // A jump of two levels has to open two elements, and a document ending inside a list
@@ -748,13 +762,10 @@ fn cases() -> Vec<(String, Document)> {
         (
             "lists-uneven".to_owned(),
             build(vec![
-                (BlockKind::ListItem { depth: 1 }, vec![text("one")]),
-                (BlockKind::ListItem { depth: 3 }, vec![text("deep")]),
-                (BlockKind::ListItem { depth: 1 }, vec![text("back")]),
-                (
-                    BlockKind::ListItem { depth: 2 },
-                    vec![text("last, and unclosed")],
-                ),
+                (BlockKind::bullet(1), vec![text("one")]),
+                (BlockKind::bullet(3), vec![text("deep")]),
+                (BlockKind::bullet(1), vec![text("back")]),
+                (BlockKind::bullet(2), vec![text("last, and unclosed")]),
             ]),
         ),
     ];
