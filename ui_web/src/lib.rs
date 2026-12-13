@@ -714,6 +714,15 @@ impl Shell {
     /// Run whatever the palette, a toolbar button or a shortcut asked for: the chrome's own verbs
     /// here, the rest to the pane showing. A command id is the one vocabulary all three speak.
     fn run(self: &Rc<Self>, id: &str) {
+        // An open edit is stored before anything acts on the document. One that will not parse
+        // stays open and has said why; only a verb about the whole document goes on past it.
+        if self.mode.get() == Mode::Sheet
+            && !self.sheet.settled()
+            && (!id.starts_with("doc.") || matches!(id, "doc.undo" | "doc.redo"))
+        {
+            let _ = self.sheet.focus();
+            return;
+        }
         match id {
             // With a server there are two places to open from; without one, only the picker.
             "doc.open" if self.offers.borrow().is_some() => self.ask_where_from(),

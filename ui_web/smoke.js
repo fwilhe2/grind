@@ -117,6 +117,24 @@ const press = (key, modifiers = {}) =>
     new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...modifiers })
   );
 
+// A real keyboard: every key goes to whatever holds the focus, and one that types goes into a
+// field at its caret unless the page claimed it.
+const keyboard = async (...keys) => {
+  for (const spelled of keys) {
+    const shiftKey = spelled.startsWith("Shift+");
+    const key = shiftKey ? spelled.slice("Shift+".length) : spelled;
+    const at = document.activeElement;
+    const typed = at.dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key, shiftKey, bubbles: true, cancelable: true })
+    );
+    if (typed && key.length === 1 && "setRangeText" in at) {
+      at.setRangeText(key, at.selectionStart, at.selectionEnd, "end");
+      at.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    }
+    await frame();
+  }
+};
+
 // The document pane has its own keyboard: it holds the caret, and every key it
 // claims is answered by grind-text rather than by the page.
 const typeInDoc = (text) => {
@@ -1480,6 +1498,86 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("and a formula that reads the name", [shown(), byId("formula").value], ["1284", "=1200*(1+vat)"]);
   check("named for the tape", byId("name").textContent, "tape.fods");
 
+  // Enter, Tab and Escape, each sent to whatever holds the keyboard (`keyboard`): they leave a
+  // cell whether or not it is being edited, and never open one.
+  await command("New spreadsheet");
+  const where = () => [byId("address").value, document.activeElement.id];
+  await keyboard("Tab");
+  check("Tab on a cell moves right", where(), ["B1", "surface"]);
+  await keyboard("Shift+Tab");
+  check("Shift+Tab back", where(), ["A1", "surface"]);
+  await keyboard("Enter");
+  check("Enter on a cell moves down", where(), ["A2", "surface"]);
+  await keyboard("Shift+Enter");
+  check("Shift+Enter up", where(), ["A1", "surface"]);
+  await keyboard("Escape");
+  check("Escape on a cell does nothing", where(), ["A1", "surface"]);
+
+  await keyboard("a", "b", "Tab", "1", "Tab", "Tab", "2", "Enter");
+  check("Enter after a run of Tabs starts the next row", where(), ["A2", "surface"]);
+  await keyboard("c", "ArrowLeft", "Escape");
+  check("Escape drops what was typed", [...where(), shown()], ["A2", "surface", ""]);
+  await keyboard("ArrowRight", "Enter");
+  check("an arrow ends the run", where(), ["B3", "surface"]);
+  await goTo("B1");
+  check("each Tab stored its cell", shown(), "1");
+  await goTo("D1");
+  check("the last one too", shown(), "2");
+  await goTo("A1");
+  await keyboard("F2", "c", "Enter");
+  check("Enter stores an edit F2 opened", where(), ["A2", "surface"]);
+
+  // The formula bar clicked into: its keys are the cell's text, not the grid's.
+  await goTo("A1");
+  byId("formula").focus();
+  byId("formula").setSelectionRange(3, 3);
+  await keyboard("d");
+  check("typing in the bar adds to the cell", byId("formula").value, "abcd");
+  await keyboard("Escape");
+  check("Escape there drops it", [...where(), shown()], ["A1", "surface", "abc"]);
+  byId("formula").focus();
+  byId("formula").setSelectionRange(3, 3);
+  await keyboard("d", "Enter");
+  check("Enter there stores it and moves down", where(), ["A2", "surface"]);
+  byId("formula").focus();
+  await keyboard("Tab");
+  check("Tab there moves right", where(), ["B2", "surface"]);
+  byId("formula").focus();
+  await press_button("s-bold");
+  await keyboard("Enter");
+  check("a button pressed from the bar gives the grid its keys back", where(), ["B3", "surface"]);
+  await goTo("A1");
+  check("and the bar's entry is stored", shown(), "abcd");
+
+  // The address box: what it says is selected, so an address typed replaces it.
+  byId("address").focus();
+  await keyboard("C", "3", "Enter");
+  check("an address typed is gone to", where(), ["C3", "surface"]);
+  byId("address").focus();
+  await keyboard("9", "Escape");
+  check("Escape puts the address back", where(), ["C3", "surface"]);
+  await keyboard("x");
+  byId("address").focus();
+  await keyboard("E", "5", "Enter");
+  check("going elsewhere during an edit", [...where(), shown()], ["E5", "surface", ""]);
+  await goTo("C3");
+  check("stores it where it was typed", shown(), "x");
+  await keyboard("=", "S", "U", "M", "(", "1");
+  palette("k", { ctrlKey: true });
+  palette("Escape");
+  await frame();
+  check("Escape closes the palette and goes back to the edit", where(), ["C3", "formula"]);
+  await press_button("undo");
+  check("a formula that will not parse stays open", [document.activeElement.id, byId("formula").value], ["formula", "=SUM(1"]);
+  await keyboard("Escape", "Escape");
+  check("until Escape drops it", [...where(), shown()], ["C3", "surface", "x"]);
+  byId("formula").focus();
+  byId("formula").dispatchEvent(
+    new dom.window.KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true })
+  );
+  check("an input method's Enter is its own", document.activeElement.id, "formula");
+  await keyboard("Escape");
+
   await command("New text document");
   check("and a new text document replaces that", byId("page").hidden, false);
   check("with the grid away", byId("surface").hidden, true);
@@ -1492,6 +1590,16 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   typeInDoc("hi");
   await frame();
   check("and typing into it reaches the core", blocks(), ["hi"]);
+  await keyboard("Enter", "a", "Tab", "b", "Escape", "c");
+  check("Enter starts a paragraph, Tab types one, Escape nothing", blocks(), ["hi", "a\tbc"]);
+  await keyboard("Enter", "-", " ", "x", "Enter", "Tab", "y", "Shift+Tab", "Enter", "Enter", "z");
+  check("in a list Tab nests and Enter on an empty item leaves it", blocks(), ["hi", "a\tbc", "x", "y", "z"]);
+  for (let i = 0; i < 20 && blocks().length > 1; i += 1) {
+    pressInDoc("z", { ctrlKey: true });
+    await frame();
+  }
+  check("and Undo takes it all back", blocks(), ["hi"]);
+  pressInDoc("End");
   clipboardEvent("paste", "Region\tUnits", "<table><tr><th>Region</th><th>Units</th></tr></table>");
   await frame();
   check("an HTML table pastes into text as a table", blocks(), ["hi", "Region", "Units"]);

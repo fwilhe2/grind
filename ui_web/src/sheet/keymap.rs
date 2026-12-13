@@ -10,10 +10,6 @@
 //! arrow moves the text caret as an `<input>`'s should, and editing claims only the keys that end
 //! an edit.
 
-use grind_sheet::Pos;
-
-use super::{MAX_COLS, MAX_ROWS};
-
 use grind_sheet::nav;
 pub use grind_sheet::nav::{Dir, Motion};
 
@@ -36,7 +32,7 @@ pub enum Action {
     /// Start editing: `Some(c)` is a printable key that replaces the cell, `None` is F2, keeping
     /// it.
     Begin(Option<char>),
-    /// Store what is being edited, then move — Enter and Tab.
+    /// Enter and Tab: store what is being edited, if anything is, then move.
     Commit(Option<Dir>),
     Cancel,
     /// A command, by the id [`crate::command::SHEET`] names it with. Every modifier chord
@@ -53,6 +49,7 @@ pub fn action_for(chord: &Chord, editing: bool) -> Option<Action> {
     // These end an edit whatever else is going on, so they are decided first and in
     // both modes: Tab and Return are motions below, and editing must not lose them.
     match chord.key {
+        "Enter" | "Tab" if chord.primary && !editing => return None,
         "Enter" => return Some(Action::Commit(Some(reverse(Dir::Up, Dir::Down)))),
         "Tab" => return Some(Action::Commit(Some(reverse(Dir::Left, Dir::Right)))),
         "Escape" => return Some(Action::Cancel),
@@ -146,25 +143,6 @@ pub fn action_for(chord: &Chord, editing: bool) -> Option<Action> {
                 None
             }
         }
-    }
-}
-
-fn step(from: Pos, dir: Dir, by: u32) -> Pos {
-    let (rows, cols) = (MAX_ROWS - 1, MAX_COLS - 1);
-    match dir {
-        Dir::Left => Pos::new(from.row, from.col.saturating_sub(by)),
-        Dir::Right => Pos::new(from.row, (from.col + by).min(cols)),
-        Dir::Up => Pos::new(from.row.saturating_sub(by), from.col),
-        Dir::Down => Pos::new((from.row + by).min(rows), from.col),
-    }
-}
-
-/// Where the cursor goes after a commit — without the GTK window's tab-column memory.
-#[must_use]
-pub fn after_commit(from: Pos, direction: Option<Dir>) -> Pos {
-    match direction {
-        Some(dir) => step(from, dir, 1),
-        None => from,
     }
 }
 
@@ -332,18 +310,14 @@ mod tests {
         assert_eq!(shifted("Tab"), Some(Action::Commit(Some(Dir::Left))));
     }
 
+    /// On a cell that is not being edited they walk the sheet all the same.
     #[test]
-    fn enter_goes_down_and_tab_goes_right() {
-        assert_eq!(
-            after_commit(Pos::new(3, 3), Some(Dir::Down)),
-            Pos::new(4, 3)
-        );
-        assert_eq!(
-            after_commit(Pos::new(3, 3), Some(Dir::Right)),
-            Pos::new(3, 4)
-        );
-        assert_eq!(after_commit(Pos::new(0, 0), Some(Dir::Up)), Pos::new(0, 0));
-        assert_eq!(after_commit(Pos::new(3, 3), None), Pos::new(3, 3));
+    fn enter_and_tab_walk_with_no_edit_open() {
+        for (key, dir) in [("Enter", Dir::Down), ("Tab", Dir::Right)] {
+            let walk = Some(Action::Commit(Some(dir)));
+            assert_eq!(action_for(&plain(key), false), walk, "{key}");
+            assert_eq!(action_for(&primary(key), false), None, "Ctrl+{key}");
+        }
     }
 
     #[test]

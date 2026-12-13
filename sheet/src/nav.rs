@@ -563,6 +563,30 @@ pub fn apply(
     through_merges(from, moved, motion, &merges(app, sheet))
 }
 
+/// Tab and Enter: one cell `dir`wards as [`apply`] moves, and the column to remember for the next.
+/// **Enter after a run of Tabs returns to the column the run started in**, which is how a table is
+/// filled row by row; `origin` is that column, for the shell to drop when the cell changes any
+/// other way.
+#[must_use]
+pub fn walk(
+    app: &App,
+    sheet: usize,
+    from: Pos,
+    dir: Dir,
+    origin: Option<u32>,
+    tracks: (&Sizes, &Sizes),
+) -> (Selection, Option<u32>) {
+    let (from, origin) = match dir {
+        Dir::Left | Dir::Right => (from, Some(origin.unwrap_or(from.col))),
+        Dir::Up | Dir::Down => (Pos::new(from.row, origin.unwrap_or(from.col)), None),
+    };
+    let motion = (Motion::By(dir), false);
+    (
+        apply(app, sheet, Selection::at(from), motion, 1, tracks),
+        origin,
+    )
+}
+
 /// [`moved`]'s result with merges taken into account: one step out of a merge leaves from its far
 /// edge (Right from `B2:D2` lands on `E2`), and a landing inside a merge goes to its top-left
 /// cell. An extended selection is left alone; growing it to whole merges is a gap
@@ -647,6 +671,26 @@ fn data_edge(from: Pos, dir: Dir, extent: Extent, occupied: &dyn Fn(Pos) -> bool
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn enter_after_a_run_of_tabs_goes_back_to_the_first_column() {
+        let app = App::new();
+        let steps = |count, hidden: &[u32]| Sizes::from_lengths(1.0, count, &[], hidden, |mm| mm);
+        let (rows, cols) = (steps(MAX_ROWS, &[1]), steps(MAX_COLS, &[2]));
+        let walk = |from: Pos, dir, origin| {
+            let (to, origin) = super::walk(&app, 0, from, dir, origin, (&rows, &cols));
+            assert!(to.is_single());
+            (to.active, origin)
+        };
+        let (at, origin) = walk(Pos::new(0, 1), Dir::Right, None);
+        assert_eq!(at, Pos::new(0, 3), "over the hidden column");
+        let (at, origin) = walk(at, Dir::Right, origin);
+        let (at, origin) = walk(at, Dir::Down, origin);
+        assert_eq!(at, Pos::new(2, 1), "back to the start, over the hidden row");
+        assert_eq!(origin, None, "and the run is over");
+        assert_eq!(walk(Pos::new(4, 5), Dir::Down, None).0, Pos::new(5, 5));
+        assert_eq!(walk(Pos::new(0, 0), Dir::Up, None).0, Pos::new(0, 0));
+    }
+
     /// New lines go on the side asked for, as many as are selected, and are selected after.
     #[test]
     fn inserting_goes_to_the_side_asked_for_and_selects_the_new_lines() {

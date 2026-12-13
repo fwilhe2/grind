@@ -23,8 +23,6 @@
 //! `grind_sheet::nav`. The trigger is a fourth copy, or two answering one keystroke differently
 //! for a reason other than input.
 
-use grind_sheet::Pos;
-
 use crate::keymap::{self, Dir, Key, Mods, Motion};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -157,35 +155,6 @@ pub use grind_sheet::formula::assist::{cycle_absolute, ref_eligible};
 
 /// Which call the caret is inside, and which argument of it — what a signature hint shows.
 pub use grind_sheet::formula::assist::call_at;
-
-/// Where the cursor goes after a commit, and what to remember for the next. **Tab-column memory**:
-/// Enter after a run of Tabs returns to the column the run started in, which is how a table is
-/// filled row by row.
-pub fn after_commit(
-    from: Pos,
-    direction: Option<Dir>,
-    tab_origin: Option<u32>,
-) -> (Pos, Option<u32>) {
-    match direction {
-        Some(Dir::Right) => (
-            Pos::new(from.row, from.col.saturating_add(1)),
-            Some(tab_origin.unwrap_or(from.col)),
-        ),
-        Some(Dir::Left) => (
-            Pos::new(from.row, from.col.saturating_sub(1)),
-            Some(tab_origin.unwrap_or(from.col)),
-        ),
-        Some(Dir::Down) => (
-            Pos::new(from.row.saturating_add(1), tab_origin.unwrap_or(from.col)),
-            None,
-        ),
-        Some(Dir::Up) => (
-            Pos::new(from.row.saturating_sub(1), tab_origin.unwrap_or(from.col)),
-            None,
-        ),
-        None => (from, None),
-    }
-}
 
 #[cfg(test)]
 mod tests {
@@ -366,23 +335,5 @@ mod tests {
             on_key(moving, Key::Tab, plain()),
             Outcome::Commit(Some(Dir::Right))
         );
-    }
-
-    /// Tab-column memory: Enter after a run of Tabs returns to where the run began.
-    #[test]
-    fn enter_after_a_run_of_tabs_goes_back_to_the_first_column() {
-        let mut at = Pos::new(0, 0);
-        let mut origin = None;
-        for _ in 0..3 {
-            (at, origin) = after_commit(at, Some(Dir::Right), origin);
-        }
-        assert_eq!(at, Pos::new(0, 3));
-        (at, origin) = after_commit(at, Some(Dir::Down), origin);
-        assert_eq!(at, Pos::new(1, 0), "back to the column the run started in");
-        assert_eq!(origin, None, "and the run is over");
-
-        // A plain Enter with no run behind it just goes down.
-        let (to, _) = after_commit(Pos::new(4, 2), Some(Dir::Down), None);
-        assert_eq!(to, Pos::new(5, 2));
     }
 }

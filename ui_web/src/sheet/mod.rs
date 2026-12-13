@@ -179,6 +179,8 @@ pub struct Ui {
     pointing: RefCell<Option<(std::ops::Range<usize>, Pos)>>,
     scroll: Cell<Pos>,
     editing: Cell<bool>,
+    /// The column a run of Tabs started in, which Enter returns to ([`nav::walk`]).
+    tab_origin: Cell<Option<u32>>,
     /// What the held pointer is dragging out, if anything.
     dragging: Cell<Option<Drag>>,
     /// Where a drag of the fill handle has got to, while one is under way.
@@ -260,6 +262,7 @@ impl Ui {
             dragging: Cell::new(None),
             filling: Cell::new(None),
             tab_held: Cell::new(None),
+            tab_origin: Cell::new(None),
             touch: Cell::new(false),
             fingers: RefCell::new(Vec::new()),
             gesture: Cell::new(None),
@@ -286,8 +289,11 @@ impl Ui {
         Ok(ui)
     }
 
-    /// Take the keyboard. The pane that is showing holds it; the other one holds nothing.
+    /// Take the keyboard, into the bar while an edit is open there.
     pub fn focus(&self) -> Result<(), JsValue> {
+        if self.editing.get() {
+            return self.dom.formula.focus();
+        }
         self.dom.surface.focus()
     }
 
@@ -301,6 +307,7 @@ impl Ui {
         self.freeze_offered.borrow_mut().clear();
         self.freeze_offering.set(false);
         self.selection.set(Selection::default());
+        self.tab_origin.set(None);
         self.editing.set(false);
         self.assist.borrow_mut().clear();
         self.close_filter_menu();
@@ -1060,6 +1067,10 @@ impl Ui {
     // --- input ---
 
     fn on_key(&self, event: &KeyboardEvent) {
+        // An input method's own: its Enter and Tab pick a word, and its Escape drops one.
+        if event.is_composing() {
+            return;
+        }
         // A selected chart has the keys it uses before the grid does (`grab.rs`).
         if self.chart_key(event) {
             return;
@@ -1748,6 +1759,10 @@ impl Ui {
     /// "that sheet, wherever I was" — which is the one spelling `a1` already refuses and the
     /// palette needs.
     fn go_to(&self, where_: &str) {
+        if !self.settled() {
+            let _ = self.focus();
+            return;
+        }
         if let Some(name) = where_.strip_suffix('.') {
             match a1::sheet(&self.app, name) {
                 Ok(index) => {
@@ -2296,7 +2311,7 @@ impl Ui {
 
     /// Store an open edit, and answer whether none is left open — a formula that will not parse
     /// stays, and the cells under it must not move.
-    fn settled(&self) -> bool {
+    pub fn settled(&self) -> bool {
         if self.editing.get()
             && let Err(error) = self.commit(None)
         {
@@ -3260,9 +3275,10 @@ impl Ui {
     /// Every motion is `grind_sheet::nav`'s — the rule the GNOME, Windows and Mac grids share —
     /// and the cursor then steps over what is not drawn: a hidden row or column, or a row a filter
     /// folds away, takes no room, and a cursor parked on one is invisible (`nav::onto_visible`).
-    fn move_to(&self, motion: Motion, extend: bool) {
+    /// The sheet's rows and columns, every one a unit long but the hidden ones: what a motion
+    /// needs to step over those.
+    fn tracks(&self) -> (grind_sheet::tracks::Sizes, grind_sheet::tracks::Sizes) {
         let sheet = self.sheet.get();
-        let page = self.visible().0.saturating_sub(1).max(1);
         let mut hidden_rows = self.app.manually_hidden_rows(sheet).unwrap_or_default();
         hidden_rows.extend(self.app.hidden_rows(sheet).unwrap_or_default());
         let hidden_cols = self.app.hidden_cols(sheet).unwrap_or_default();
@@ -3270,10 +3286,15 @@ impl Ui {
         let steps = |count, hidden: &[u32]| {
             grind_sheet::tracks::Sizes::from_lengths(1.0, count, &none, hidden, |mm| mm)
         };
-        let (rows, cols) = (steps(MAX_ROWS, &hidden_rows), steps(MAX_COLS, &hidden_cols));
+        (steps(MAX_ROWS, &hidden_rows), steps(MAX_COLS, &hidden_cols))
+    }
+
+    fn move_to(&self, motion: Motion, extend: bool) {
+        let page = self.visible().0.saturating_sub(1).max(1);
+        let (rows, cols) = self.tracks();
         self.set_selection(grind_sheet::nav::apply(
             &self.app,
-            sheet,
+            self.sheet.get(),
             self.selection.get(),
             (motion, extend),
             page,
@@ -3332,6 +3353,7 @@ impl Ui {
             _ => selection,
         };
         self.selection.set(selection);
+        self.tab_origin.set(None);
         self.scroll.set(self.past_frozen(layout::follow(
             self.scrolled(),
             selection.active,
@@ -3462,9 +3484,8 @@ impl Ui {
     /// [`App::enter`], and a formula that will not parse keeps the edit open.
     fn commit(&self, direction: Option<Dir>) -> Result<(), JsValue> {
         if !self.editing.get() {
-            // Enter with no edit open is "edit this cell", which is what a
-            // spreadsheet does with it.
-            return self.begin(None);
+            self.walk(direction);
+            return Ok(());
         }
         let sheet = self.sheet.get();
         let active = self.selection.get().active;
@@ -3499,8 +3520,29 @@ impl Ui {
             }
         }
         self.end_edit()?;
-        self.set_selection(Selection::at(keymap::after_commit(active, direction)));
+        self.walk(direction);
         Ok(())
+    }
+
+    /// The cell Enter or Tab goes on to ([`nav::walk`]); with no direction, the one that was
+    /// edited, alone.
+    fn walk(&self, direction: Option<Dir>) {
+        let from = self.selection.get().active;
+        let Some(dir) = direction else {
+            return self.set_selection(Selection::at(from));
+        };
+        let (rows, cols) = self.tracks();
+        let origin = self.tab_origin.get();
+        let (to, origin) = nav::walk(
+            &self.app,
+            self.sheet.get(),
+            from,
+            dir,
+            origin,
+            (&rows, &cols),
+        );
+        self.set_selection(to);
+        self.tab_origin.set(origin);
     }
 
     fn cancel(&self) -> Result<(), JsValue> {
@@ -4243,7 +4285,12 @@ fn wire_grid(ui: &Rc<Ui>) -> Result<(), JsValue> {
         event.prevent_default();
     })?;
 
-    // The address box: type a cell, a range or a name and go there.
+    // The address box: type a cell, a range or a name and go there. Taking the keyboard selects
+    // what it says, so what is typed replaces it.
+    let chosen = ui.clone();
+    listen(&ui.dom.address, "focus", move |_: Event| {
+        chosen.dom.address.select();
+    })?;
     let address = ui.clone();
     listen(&ui.dom.address, "keydown", move |event: KeyboardEvent| {
         match event.key().as_str() {
@@ -4253,7 +4300,9 @@ fn wire_grid(ui: &Rc<Ui>) -> Result<(), JsValue> {
                 address.go_to(where_.trim());
             }
             "Escape" => {
-                let _ = address.dom.surface.focus();
+                event.prevent_default();
+                let _ = address.focus();
+                address.request_repaint();
             }
             _ => {}
         }
@@ -4397,9 +4446,20 @@ fn wire_editor(ui: &Rc<Ui>) -> Result<(), JsValue> {
         keys.on_key(&event);
     })?;
 
-    // Typing in the bar with no edit open starts one, so the first character is not
-    // lost — and every keystroke repaints, which is what mirrors the text into the
-    // cell being edited.
+    // The bar taking the keyboard opens the cell as it is, the caret left where the click put it:
+    // without an edit its keys would be the grid's, and the first one typed replace the cell.
+    let focused = ui.clone();
+    listen(&ui.dom.formula, "focus", move |_: Event| {
+        if !focused.editing.replace(true) {
+            focused.set_message(String::new());
+            focused.request_repaint();
+            if let Err(error) = focused.refresh_assist() {
+                web_sys::console::error_1(&error);
+            }
+        }
+    })?;
+
+    // Every keystroke repaints, which is what mirrors the text into the cell being edited.
     let input = ui.clone();
     listen(&ui.dom.formula, "input", move |_: Event| {
         input.editing.set(true);

@@ -202,7 +202,7 @@ With more than one cell selected, the status bar adds them up: their sum, how ma
 
 ## **3.3 Entering data**
 
-Select a cell and type. **Enter** accepts the entry and moves down. **Tab** accepts it and moves right. **Shift** with either moves the other way. **Esc** cancels. To change what is already in a cell, press **F2** or double-click it.
+Select a cell and type. **Enter** accepts the entry and moves down. **Tab** accepts it and moves right. **Shift** with either moves the other way. **Esc** cancels. Enter and Tab also move on from a cell you are not typing in. On Linux and in the browser, Enter after several Tabs starts the next row in the column you began in. To change what is already in a cell, press **F2** or double-click it.
 
 grind decides what you typed by these rules:
 

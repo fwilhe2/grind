@@ -70,6 +70,12 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- In the browser's spreadsheet, Enter and Tab move to the next cell when you are not typing in one,
+  instead of opening it. Enter after a run of Tabs starts the next row in the column you began in.
+- In the browser, clicking into the formula bar and typing adds to what the cell holds instead of
+  replacing it, and an address typed in the name box replaces the old one. Going elsewhere, or
+  pressing a button, while typing in a cell stores what you typed in the cell it belongs to.
+- On Linux, Enter and Tab step over merged and hidden cells after an entry too.
 - In the browser, the start page scrolls to its top in a window too short for it.
 - Inserting or deleting rows or columns while typing in a cell stores what was typed first. A formula
   that is not finished stays open, and nothing moves under it.

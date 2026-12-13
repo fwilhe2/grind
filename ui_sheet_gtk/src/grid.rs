@@ -2889,12 +2889,22 @@ mod imp {
         /// Where the cursor goes once an edit is stored. Committing moves the *cursor*,
         /// never extends a selection.
         fn move_after_commit(&self, from: Pos, direction: Option<Dir>) {
-            let (to, tab_origin) = state::after_commit(from, direction, self.tab_origin.get());
+            let app = self.app.borrow().clone();
+            let (Some(app), Some(dir)) = (app, direction) else {
+                self.tab_origin.set(None);
+                return self.set_selection(Selection::at(from));
+            };
+            let geom = self.geom();
+            let (to, tab_origin) = grind_sheet::nav::walk(
+                &app,
+                self.sheet.get(),
+                from,
+                dir,
+                self.tab_origin.get(),
+                (&geom.rows, &geom.cols),
+            );
             self.tab_origin.set(tab_origin);
-            self.set_selection(Selection::at(Pos::new(
-                to.row.min(MAX_ROWS - 1),
-                to.col.min(MAX_COLS - 1),
-            )));
+            self.set_selection(to);
         }
 
         /// Throw the edit away. The document is never touched, so there is nothing to undo.
