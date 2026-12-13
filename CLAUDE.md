@@ -27,7 +27,7 @@ phase 10.
 - **Shells**: GTK (one per document type), terminal, browser, Windows, macOS.
   `doc/feature-matrix.md` is which client can do what.
 - **`grind serve`** — a directory of documents behind the browser shell, on 127.0.0.1 only; the
-  page probes for it and is the static page without it (`doc/server.md`).
+  page probes for it and is the static page without it (`doc/server.md`; where it can run and what that costs: `doc/hosting.md`).
 
 `doc/plan.md`'s "The requirements" (R1–R7) is normative: independence and ODF-native semantics
 (R1); everything written validates against the RELAX NG schema (R2, `jing -i`); minimal

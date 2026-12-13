@@ -47,7 +47,8 @@ volume. The top of each file says what it needs.
 A plain `docker run -p` does not reach this image: grind answers on `127.0.0.1` only, so every
 sample puts a proxy with a login beside it.
 
-On your own computer you need no image at all: `grind serve ~/Documents`.
+On your own computer you need no image at all: `grind serve ~/Documents`. Where else it can run, and
+what that costs: `doc/hosting.md`.
 
 ## Both
 
