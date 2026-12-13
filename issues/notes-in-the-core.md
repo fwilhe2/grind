@@ -1,0 +1,106 @@
+<!--
+SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+
+SPDX-License-Identifier: CC-BY-4.0
+-->
+
+# Footnotes and endnotes are part of the text: they follow edits, count themselves, and `grind text` writes them
+
+## Problem
+
+A footnote or endnote is read, shown, set on its page and printed (`doc/odt-format.md` §5c facts 67
+and 69), and `grind text notes` lists them. In the text it is a kept run (`Run::Kept`,
+`text/src/model.rs`): the file's own bytes, one unit that moves with the text. Typing beside it,
+splitting, moving and erasing all save correctly (`typing_beside_a_footnote_keeps_it`,
+`text/tests/diffable.rs`).
+
+Nothing can write one. There is no way to insert a note or change its text, and nothing counts
+them: erase note 1 and the next one still says `2`.
+
+**An open document goes wrong after an edit.** What is drawn at the foot of the page does not come
+from the run but from `Document::notes`, whose `block` and `offset` are set when the file is read
+and never again. Compared with the same document saved and opened again:
+
+- a footnote whose mark was erased stays at the foot of the page;
+- after typing before a mark, its note is looked up at the old offset, so the mark loses its raised
+  style (`citation`, `text/src/lib.rs`) and the note's room is reserved at the wrong character
+  (`print/src/text/mod.rs`);
+- after splitting the paragraph before a mark, the note stays with the first half.
+
+`print/tests/incremental.rs` cannot see this: both of the layouts it compares read the same stale
+list.
+
+**The rest of grind does not see a note's text.** Search, spelling and the word count skip it.
+`grind text export-md` and converting to `.grind` drop it and leave a bare `1` in the sentence
+(`doc/projection-text.md`, the third named gap).
+
+**The documentation is out of date.** `doc/user-guide.fodt` §4.11 and `doc/not-doing.md` say that a
+changed paragraph holding a note is refused at save. It is not.
+
+## Proposal
+
+A note becomes a run that owns its class, its mark and its paragraphs. `Document::notes` and its
+stored positions go; where a note is cited is where its run is.
+
+Decisions:
+
+1. **A note's paragraphs are blocks**, edited by the same actions as the body's, so formatting and
+   undo are not built twice. How an action and an address name a place inside a note is decided
+   here, since the windows build on it (`issues/edit-notes-on-the-page.md`).
+2. **An untouched note keeps its bytes** (R6), with its `text:id`. A new one gets an id no other
+   element has.
+3. **A note holding what the model cannot write back** (a picture, a table, a field) is not
+   edited, and the refusal names what is in the way. It still moves, is deleted and is counted.
+4. **Marks are counted from document order**, per class, and change in the same undo step as the
+   edit that moved them. A custom mark (`text:label` on the citation) stays as it is and takes no
+   number. Opening a document changes no mark, and an edit that changes no note's place rewrites
+   none.
+5. **Insertion is refused** in a table cell, whose footnotes are not drawn (fact 67); inside
+   another note; and in a Markdown document, which keeps its footnotes as source
+   (`doc/markdown.md`).
+6. **The CLI**: `grind text note insert|set|delete`, beside `grind text notes`, which goes on
+   listing them.
+7. **`.grind` has a notation for a note**, so a conversion keeps it. A kept field stays the text it
+   shows.
+8. **Markdown export writes `[^1]`** and the definition after the text.
+
+## To do
+
+- [ ] Facts, measured against LibreOffice and written in `doc/odt-format.md` before code: what it
+      reads of `text:notes-configuration` (format, prefix and suffix, `text:start-value`,
+      `text:start-numbering-at`); what counts endnotes when nothing is configured (fact 67 saw `i`
+      for a stored `1`); whether a custom mark takes a number; what a `text:note-ref` shows after
+      its note's number changes.
+- [ ] Facts: which paragraph and character styles LibreOffice gives a new note, and what it makes
+      of a note whose `Footnote` style the file does not declare. A document from
+      `grind text new` declares none, and grind writes no style definitions (`doc/not-doing.md`).
+- [ ] Model and reader: the note run; `Document::notes` removed, with `print` and `App::notes`
+      reading the runs.
+- [ ] Writer: an edited or new note, the rest of its paragraph spliced as before; the schema check
+      (R2) over a document with new notes.
+- [ ] `print/tests/incremental.rs`: after each step, the pages also equal those of the document
+      saved and opened again; steps that erase a mark, type before one and split before one.
+- [ ] Actions: insert, edit and delete a note, each with its inverse; counting in the same step;
+      the undo names.
+- [ ] CLI verbs; an address for a place in a note (`text/src/loc.rs`); `doc/cli-parity-text.md`; a
+      line in `examples/sample-text.sh`.
+- [ ] Search, replace, spelling, grammar, `lint` and the word count read notes, and say where a
+      finding is.
+- [ ] The projection notation (`doc/projection-text.md`), held by loop F.
+- [ ] Markdown export.
+- [ ] Round trips: loop C both ways with footnotes and endnotes inserted, edited and deleted;
+      `text/tests/never_worse.rs`; an undo back to the file's own bytes.
+- [ ] `CHANGELOG.md`; the user guide §4.11 (via `grind text`); `doc/not-doing.md`,
+      `doc/text-core.md` and `doc/feature-matrix.md`.
+
+## Caveats
+
+- A `text:note-ref` elsewhere shows a note's number as cached text. Once marks are counted, a
+  stale one is grind's doing: it is updated in the same step, or `lint` reports it, as the
+  measurement allows.
+- Numbering that restarts on every page needs the pages, which `grind-text` does not have. If
+  LibreOffice writes such documents, their marks are left as read, and the CLI says so.
+- Whether the word count should include notes is LibreOffice's answer to measure, not to guess.
+- Out of scope: drawing a footnote cited in a table cell, one note continued on the next page
+  (both in fact 67), a dialog for the notes' settings, bibliographies and citations, and turning
+  Markdown's `[^1]` into notes on import.
