@@ -752,6 +752,39 @@
         "xlsx": 12815
       },
       "docs": 20547
+    },
+    {
+      "commit": "5c3ed9a",
+      "date": "2026-12-13",
+      "time": "2026-12-13T15:37:17Z",
+      "tag": "v0.7.0",
+      "files": 582,
+      "tests": 42780,
+      "crates": {
+        "build": 4755,
+        "cli": 15755,
+        "core": 12842,
+        "docx": 10044,
+        "grammar": 1525,
+        "lsp": 1425,
+        "ooxml": 1521,
+        "open": 448,
+        "print": 15850,
+        "server": 1571,
+        "sheet": 71439,
+        "spell": 1339,
+        "suite": 6,
+        "text": 34166,
+        "ui_mac": 25566,
+        "ui_sheet_gtk": 17868,
+        "ui_text_gtk": 8873,
+        "ui_tui": 16292,
+        "ui_web": 17432,
+        "ui_web_print": 478,
+        "ui_win32": 29915,
+        "xlsx": 12815
+      },
+      "docs": 20804
     }
   ]
 }
