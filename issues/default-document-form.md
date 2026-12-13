@@ -17,11 +17,6 @@ people who expect `.ods` and `.odt`, has to change the type in the Save dialog e
 No window has a place for a choice like this either. The choices that hold for every document are
 spread over menus and commands.
 
-**Saving can change a file's form by itself.** The form comes from the name alone
-(`Form::from_path`, called by `save_file` in `sheet/src/lib.rs` and `text/src/lib.rs`). A package
-whose name has no extension, changed in one cell, is written back as flat XML. `doc/flat-first.md`
-says no document is ever converted behind somebody's back.
-
 ## Proposal
 
 A setting, `document-form`, `flat` or `package`, with the variable `GRIND_DOCUMENT_FORM`. Flat stays
@@ -35,7 +30,8 @@ Decisions:
    browser's download. An imported document is a new one.
 3. **The CLI follows it too**: `grind sheet new book` writes the form the setting says. A script
    that has to write the same file everywhere sets the variable, as it does with `GRIND_LOCALE`.
-4. **An existing file keeps its form**, with or without an extension and whatever the setting.
+4. **An existing file keeps its form**, with or without an extension and whatever the setting
+   (`Form::for_saving`).
 5. **One setting for both document types.** A second one waits for someone who needs the two to
    differ (`doc/simplicity.md` rule 3).
 6. **`.grind` is not a value.** Only grind reads it, and a new document should open elsewhere.
@@ -47,11 +43,8 @@ Decisions:
 
 ## To do
 
-- [ ] Core: saving over a file keeps the form it has when its name has no extension that says one;
-      tests for a package and a flat file named without one, in both document types. This does not
-      need the setting and can land first.
 - [ ] Core: `document-form` in the list; the form a name asks for, given what to do in doubt, with
-      the setting read by the caller and not inside `Form::from_path`.
+      the setting read by the caller and not inside `Form::from_path` or `Form::for_saving`.
 - [ ] CLI: `new`, `import`, `build`, `convert` and every other verb that names a new file; a test
       with the variable for each value; a line in `examples/sample-sheet.sh`.
 - [ ] GNOME: the Save dialog, and Preferences (`AdwPreferencesDialog`) in both windows' menus. The

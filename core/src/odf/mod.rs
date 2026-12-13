@@ -39,22 +39,45 @@ impl Form {
     /// write the form that diffs (`doc/flat-first.md`). `.ods` and `.odt` still mean the package.
     #[must_use]
     pub fn from_path(path: &Path) -> Form {
-        match path.extension().and_then(|e| e.to_str()) {
-            // The package extensions, named exhaustively. Everything else — including no
-            // extension at all — falls through to flat, which is the point.
-            Some(ext)
-                if ext.eq_ignore_ascii_case("ods")
-                    || ext.eq_ignore_ascii_case("odt")
-                    || ext.eq_ignore_ascii_case("odp")
-                    || ext.eq_ignore_ascii_case("zip") =>
-            {
-                Form::Package
-            }
-            // The projection is named exhaustively too, and for the same reason: `.grind` is
-            // a decision, not doubt.
-            Some(ext) if ext.eq_ignore_ascii_case(crate::projection::EXTENSION) => Form::Projection,
-            _ => Form::Flat,
+        Form::named_by(path).unwrap_or(Form::Flat)
+    }
+
+    /// The form a path's extension asks for, or `None` when it names none: no extension, or one
+    /// that says nothing about the form (`book.backup`).
+    #[must_use]
+    pub fn named_by(path: &Path) -> Option<Form> {
+        let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+        match ext.as_str() {
+            "ods" | "odt" | "odp" | "zip" => Some(Form::Package),
+            "fods" | "fodt" | "fodp" | "xml" => Some(Form::Flat),
+            crate::projection::EXTENSION => Some(Form::Projection),
+            _ => None,
         }
+    }
+
+    /// The form to save to `path` in: the one its name asks for, else the one the document
+    /// already there has, so saving never converts a file, else flat ([`Form::from_path`]).
+    #[must_use]
+    pub fn for_saving(path: &Path) -> Form {
+        Form::named_by(path)
+            .or_else(|| {
+                // Reading a pipe or a device would wait for it or eat what is in it.
+                path.is_file()
+                    .then(|| Form::of(&std::fs::read(path).ok()?))?
+            })
+            .unwrap_or(Form::Flat)
+    }
+
+    /// The form these bytes are in, or `None` when they are not a document.
+    fn of(bytes: &[u8]) -> Option<Form> {
+        crate::kind::kind(bytes)?;
+        Some(if package::is_package(bytes) {
+            Form::Package
+        } else if crate::projection::is_projection(bytes).is_some() {
+            Form::Projection
+        } else {
+            Form::Flat
+        })
     }
 
     /// The extension a new document of this kind is saved under, so a shell's Save As and the CLI
@@ -113,6 +136,38 @@ mod tests {
                 "{undecided}"
             );
         }
+    }
+
+    /// A name that asks for nothing keeps the form of the document already there, and one that asks
+    /// is obeyed whatever is there. Something that is no document has no form to keep.
+    #[test]
+    fn saving_over_a_file_whose_name_says_nothing_keeps_its_form() {
+        let dir = std::env::temp_dir().join(format!("grind-form-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let flat = concat!(
+            r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" "#,
+            r#"office:mimetype="application/vnd.oasis.opendocument.text"/>"#
+        );
+        let package = forms::convert(flat.as_bytes(), Form::Package).unwrap();
+        let cases: [(&[u8], Form); 5] = [
+            (&package, Form::Package),
+            (flat.as_bytes(), Form::Flat),
+            (b"grind text\n", Form::Projection),
+            (b"PK\x03\x04nonsense", Form::Flat),
+            (b"", Form::Flat),
+        ];
+        for (bytes, form) in cases {
+            for name in ["report", "report.backup"] {
+                let path = dir.join(name);
+                std::fs::write(&path, bytes).unwrap();
+                assert_eq!(Form::for_saving(&path), form, "{name}");
+            }
+        }
+        let named = dir.join("report.fodt");
+        std::fs::write(&named, &package).unwrap();
+        assert_eq!(Form::for_saving(&named), Form::Flat);
+        assert_eq!(Form::for_saving(&dir.join("new")), Form::Flat);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -2092,6 +2092,33 @@ fn convert_moves_between_the_package_and_flat_forms() {
     assert_eq!(ok(&["view", &s(&back), "A1:B1"]), "1.5\ttext\n");
 }
 
+/// No document is converted behind somebody's back: one whose name does not say its form is saved
+/// in the form it has.
+#[test]
+fn an_edit_keeps_the_form_of_a_file_whose_name_does_not_say_it() {
+    let dir = Sandbox::new("form-kept");
+    for (app, package, flat) in [("sheet", "a.ods", "a.fods"), ("text", "a.odt", "a.fodt")] {
+        for (named, magic) in [(package, "PK"), (flat, "<?xml"), ("a.grind", "grind ")] {
+            let made = dir.path(named);
+            ok_top(&[app, "new", &s(&made)]);
+            for bare in ["bare", "bare.backup"] {
+                let bare = dir.path(bare);
+                std::fs::copy(&made, &bare).unwrap();
+                if app == "sheet" {
+                    ok_top(&[app, "set", &s(&bare), "A1", "kept"]);
+                } else {
+                    ok_top(&[app, "type", &s(&bare), "p1", "kept"]);
+                }
+                let saved = std::fs::read(&bare).unwrap();
+                assert!(saved.starts_with(magic.as_bytes()), "{named} as {bare:?}");
+                let shown = ok_top(&[app, "view", &s(&bare)]);
+                assert!(shown.contains("kept"), "{named} as {bare:?}: {shown}");
+            }
+            std::fs::remove_file(&made).unwrap();
+        }
+    }
+}
+
 /// The projection is a *form*, so `convert` reaches it rather than an export verb of its own — out
 /// and back, since the projection is bijective with the model: a formula comes back a formula, a
 /// style a style.

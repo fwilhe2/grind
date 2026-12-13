@@ -216,6 +216,8 @@ stops ratcheting.
 - `open_bytes` — not exposed: the CLI has a filesystem, and this is its twin for shells that
   do not (`doc/plan.md` rule 5). `grind convert` covers the same ground for a user.
 - `save_file` — `grind sheet new`, `grind sheet set`, `grind sheet clear`, `grind sheet recalc`, `grind convert`
+- `source_form` — not exposed: every command saves a file in the form it has; this tells a shell
+  without a filesystem which that is
 - `save_bytes` — not exposed: the `*_bytes` twin of `save_file`, for shells without a
   filesystem. Nothing a user can ask for is missing while `save_file` is here.
 - `set_anonymous` — `--anonymous` on any command that saves, and `grind identity anonymous`

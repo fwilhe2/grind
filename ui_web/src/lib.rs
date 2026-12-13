@@ -2588,10 +2588,12 @@ pub(crate) fn element<T: JsCast>(document: &Document, id: &str) -> Result<T, JsV
         .map_err(|_| JsValue::from_str(&format!("#{id} is not the element this shell expects")))
 }
 
-/// Which ODF form a name asks for — `Form::from_path`, the core's rule, since a download's file
-/// name is the input it takes.
-pub(crate) fn form_of(name: &str) -> Form {
-    Form::from_path(std::path::Path::new(name))
+/// Which ODF form to save under `name`: the one it asks for by the core's rule, else the one the
+/// document was `opened` in, else flat.
+pub(crate) fn form_of(name: &str, opened: Option<Form>) -> Form {
+    Form::named_by(std::path::Path::new(name))
+        .or(opened)
+        .unwrap_or(Form::Flat)
 }
 
 pub(crate) fn js(error: impl std::fmt::Display) -> JsValue {
@@ -3265,16 +3267,20 @@ mod tests {
     /// package.
     #[test]
     fn the_download_form_follows_the_name() {
-        assert_eq!(form_of("book.fods"), Form::Flat);
-        assert_eq!(form_of("BOOK.FODS"), Form::Flat);
-        assert_eq!(form_of("report.fodt"), Form::Flat);
-        assert_eq!(form_of("book.ods"), Form::Package);
-        assert_eq!(form_of("report.odt"), Form::Package);
+        assert_eq!(form_of("book.fods", None), Form::Flat);
+        assert_eq!(form_of("BOOK.FODS", None), Form::Flat);
+        assert_eq!(form_of("report.fodt", None), Form::Flat);
+        assert_eq!(form_of("book.ods", None), Form::Package);
+        assert_eq!(form_of("report.odt", None), Form::Package);
         // A projection goes back as one: a `.grind` downloads as KDL, not as XML under the same
         // name.
-        assert_eq!(form_of("book.grind"), Form::Projection);
+        assert_eq!(form_of("book.grind", None), Form::Projection);
         // A name that asks for nothing gets the form that diffs — `doc/flat-first.md`, decided
-        // once in `Form::from_path` and reached from here rather than restated.
-        assert_eq!(form_of("book"), Form::Flat);
+        // once in `Form::named_by` and reached from here rather than restated.
+        assert_eq!(form_of("book", None), Form::Flat);
+        // Unless it was opened in another, which a save does not change; a name that asks still
+        // gets what it asks for.
+        assert_eq!(form_of("book", Some(Form::Package)), Form::Package);
+        assert_eq!(form_of("book.fods", Some(Form::Package)), Form::Flat);
     }
 }

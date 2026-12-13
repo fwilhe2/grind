@@ -330,9 +330,15 @@ impl Shell {
         }
     }
 
-    /// The open document written in the form `name` asks for.
+    /// The open document written in the form `name` asks for, or the one it was opened in when the
+    /// name asks for none.
     pub(crate) fn document_bytes(&self, name: &str) -> Result<Vec<u8>, String> {
-        let form = form_of(name);
+        let opened = match self.mode.get() {
+            Mode::Sheet => self.sheet.app.source_form(),
+            Mode::Text => self.text.app.source_form(),
+            Mode::Welcome => None,
+        };
+        let form = form_of(name, opened);
         match self.mode.get() {
             Mode::Sheet => self.sheet.save_bytes(form),
             Mode::Text => self.text.save_bytes(name, form),

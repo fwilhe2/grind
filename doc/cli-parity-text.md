@@ -199,6 +199,8 @@ had no width and therefore no lines.
 - `is_read_only` — not exposed: only a document opened with `open_read_only` answers yes, and
   the CLI opens none that way
 - `save_file` — `grind text new`, and every command that changes something
+- `source_form` — not exposed: every command saves a file in the form it has; this tells a shell
+  without a filesystem which that is
 - `save_bytes` — not exposed: the `*_bytes` twin of `save_file`, for shells without a
   filesystem. Nothing a user can ask for is missing while `save_file` is here
 - `set_anonymous` — `--anonymous` on any command that saves, and `grind identity anonymous`

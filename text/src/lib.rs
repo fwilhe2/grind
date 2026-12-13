@@ -124,9 +124,9 @@ pub fn write_bytes(doc: &Document, form: Form) -> Result<Vec<u8>> {
 }
 
 /// Write a document, choosing the form from the extension: `.odt` the package, anything else flat
-/// ([`Form::from_path`], `doc/flat-first.md`).
+/// ([`Form::for_saving`], `doc/flat-first.md`).
 pub fn write_file(doc: &Document, path: &Path) -> Result<()> {
-    grind_core::atomic::write(path, &write_bytes(doc, Form::from_path(path))?)?;
+    grind_core::atomic::write(path, &write_bytes(doc, Form::for_saving(path))?)?;
     Ok(())
 }
 
@@ -823,8 +823,18 @@ impl App {
         grind_core::odf::scrub(&bytes, &moment)
     }
 
+    /// The form the document was read in, or `None` for one that was not read from a file.
+    pub fn source_form(&self) -> Option<Form> {
+        let state = self.state.read().unwrap();
+        match &state.doc.projection_source {
+            Some(_) => Some(Form::Projection),
+            None => state.doc.source.as_deref().map(|source| source.form),
+        }
+    }
+
     /// Save to `path`, in the form its name asks for: Markdown for a Markdown name
-    /// ([`App::save_markdown`], new pictures in a folder beside it), ODF otherwise.
+    /// ([`App::save_markdown`], new pictures in a folder beside it), ODF otherwise
+    /// ([`Form::for_saving`]).
     pub fn save_file(&self, path: &Path) -> Result<()> {
         let name = path.display().to_string();
         if commonmark::is_markdown_name(&name) {
@@ -834,7 +844,7 @@ impl App {
                 .map_err(|e| Error::Io(std::io::Error::other(e)))?;
             return Ok(());
         }
-        grind_core::atomic::write(path, &self.save_bytes(Form::from_path(path))?)?;
+        grind_core::atomic::write(path, &self.save_bytes(Form::for_saving(path))?)?;
         Ok(())
     }
 

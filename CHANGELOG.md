@@ -17,6 +17,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A document in the packaged form (`.ods`, `.odt`) whose name has no extension, or an unusual one,
+  stays packaged when you save it. It was turned into flat XML.
+
 ## 0.7.0 — 2026-12-13
 
 ### Breaking changes

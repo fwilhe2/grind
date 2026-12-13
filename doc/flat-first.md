@@ -32,7 +32,8 @@ choice only ever arises when *writing*.
   not overrule it. A document opened from a `.ods` and saved is still a `.ods`; **no document is
   ever converted behind somebody's back.**
 - `report.fodt`, `book.fods`, `notes.xml` → flat. Also a decision, also honoured.
-- `report`, `book.backup`, no name at all → **flat**. This is the decision: the default is not
+- `report`, `book.backup`, no name at all → the form of the document already saved there, and for a
+  new one **flat**. This is the decision: the default is not
   "whatever is most conventional", it is the form that a reviewer, a `git diff`, a `grep` and a
   code-review tool can read.
 
@@ -81,6 +82,9 @@ One rule, one function, and everything else reaches it:
   then returns `Form::Flat` for everything else. Nothing anywhere may spell a second extension
   list; `grind-web` reaches this through a `Path` built from a download's name rather than
   restating it, which is the shape of that rule made mechanical.
+- **`grind_core::odf::Form::for_saving`** — the same rule for a path that may hold a document
+  already: a name that asks for nothing keeps that document's form. What `save_file` uses. The
+  browser has no path, so it keeps the form the document was opened in (`App::source_form`).
 - **`grind_core::odf::Form::extension`** — the inverse, so a shell naming a new document and the
   CLI creating one cannot disagree.
 - **`grind-sheet-gtk` / `grind-text-gtk`** — `save_name` pre-fills `Untitled.fods` /
