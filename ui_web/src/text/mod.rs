@@ -2188,20 +2188,10 @@ mod tests {
     }
 
     fn block(kind: BlockKind, style: Option<&str>) -> BlockView {
-        BlockView {
-            index: 0,
-            id: grind_text::BlockId(0),
-            kind,
-            style: style.map(str::to_owned),
-            text: String::new(),
-            runs: Vec::new(),
-            styled: false,
-            marks: Vec::new(),
-            // This pane draws no tables yet (`doc/web-shell.md`), so a fixture never is in one.
-            cell: None,
-            generated: false,
-            label: None,
-        }
+        let app = App::new();
+        app.set_kind(0, kind).unwrap();
+        app.set_style(0..1, style.map(str::to_owned)).unwrap();
+        app.get_viewport(0..1).get(0).unwrap().clone()
     }
 
     #[test]
