@@ -89,15 +89,16 @@ shell for CI. Then say how to use them.
 - [ ] One real GitLab CI job run with the published image, and what it showed written down here:
       no CI system other than GitHub's has been tried.
 - [ ] The user guide, §9 *Automating work*: running the image on a folder, copying grind into
-      another image, a GitLab CI job, and pinning a version rather than `latest` or `debian`. Edit `doc/user-guide.fodt` with
-      `grind text`, bring its contents up to date, then export the Markdown.
+      another image, a GitLab CI job, and pinning a version rather than `latest` or `debian`.
+      Edit `doc/user-guide.fodt` with `grind text`, bring its contents up to date, then export the
+      Markdown.
 - [ ] `CHANGELOG.md`: the entrypoint under *Breaking changes*; the image for CI, running on Alpine
       and the smaller image under *Changes*.
 
 ## Caveats
 
-- **File ownership.** The small image runs as root, so with Docker on Linux the files it writes into a
-  mounted folder belong to root. The guide's recipe needs `--user "$(id -u):$(id -g)"` there;
+- **File ownership.** The small image runs as root, so with Docker on Linux the files it writes
+  into a mounted folder belong to root. The guide's recipe needs `--user "$(id -u):$(id -g)"` there;
   with rootless Podman they belong to the person running it. SELinux hosts need `:z` on the
   mount.
 - **Git and a checkout owned by somebody else.** git refuses a repository whose owner is not the
