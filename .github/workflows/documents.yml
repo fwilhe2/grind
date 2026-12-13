@@ -3,25 +3,20 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 name: Documents
 
-# A worked example of building documents in CI with nothing installed but Docker:
-# `ghcr.io/fwilhe2/grind:dev` creates, edits, converts and checks both document
+# A worked example of building documents in CI with nothing installed:
+# `ghcr.io/fwilhe2/grind:dev-debian` creates, edits, converts and checks both document
 # types, and the results leave as workflow artifacts. Copy this file into another
 # repository and it runs there unchanged — the only thing it needs from this one is
 # the published image.
 #
-# Two facts about that image shape everything below, and both bite the first time:
+# Each job runs inside the image (`container:`), so `grind` is simply there, as it is in any CI
+# system that runs a job in an image it is given. `dev-debian` is a multi-arch manifest and
+# follows `main`, which is what this checks; another repository wants `debian`, the newest
+# release, or better a version or the digest — ghcr.io/fwilhe2/grind@sha256:… — exactly as this
+# workflow pins its actions. The image is public, so pulling it needs no login.
 #
-#   1. **It is distroless — there is no shell in it.** So `jobs.<id>.container:`
-#      cannot be used: Actions runs every `run:` step with `sh` *inside* the
-#      container and there is none to run. Each invocation is its own `docker run`
-#      instead, which is what the wrapper in the first step of each job is for.
-#   2. **The binary is `/grind`, at the image root, and the container has no
-#      filesystem worth writing to.** Documents arrive on a mounted directory and
-#      the command names the binary by its absolute path, because `-w` moves the
-#      working directory away from the one the image's own `CMD` assumes.
-#
-# It doubles as a check that the image still does what README's "Containers"
-# section says it does — which is why it runs weekly as well as on demand.
+# It doubles as a check that a job can run in the image — which is why it runs weekly as well as
+# on demand.
 
 on:
   workflow_dispatch:
@@ -36,48 +31,12 @@ on:
 permissions:
   contents: read
 
-env:
-  # The published image is public, so no registry login is needed to pull it.
-  # `dev` is a multi-arch manifest and follows `main`, which is what this checks;
-  # another repository wants `latest`, the newest release, or better a version or
-  # the digest — ghcr.io/fwilhe2/grind@sha256:… — exactly as this workflow pins
-  # its actions.
-  GRIND_IMAGE: ghcr.io/fwilhe2/grind:dev
-
 jobs:
   spreadsheet:
     name: Create, edit and convert a spreadsheet
     runs-on: ubuntu-latest
+    container: ghcr.io/fwilhe2/grind:dev-debian
     steps:
-      # Repeated in each job rather than factored out, so that one job is one
-      # copyable example. Three things in six lines that are all load-bearing:
-      #
-      #   -u  the container writes as root otherwise, and a root-owned document in
-      #       the workspace is one a later step cannot overwrite and the artifact
-      #       upload cannot read.
-      #   -i  so that `grind sheet set book.fods A1 -` can read a value from a pipe.
-      #   -v  the workspace, since the container's own filesystem is read-only in
-      #       every way that matters. A path that escapes `$PWD` is not visible in
-      #       there, so steps using this wrapper stay in the workspace.
-      #
-      # On an SELinux host — a self-hosted Fedora or RHEL runner — the mount needs
-      # `:z` as well ("$PWD:/work:z"); the GitHub-hosted Ubuntu runners do not.
-      - name: Put `grind` on PATH
-        run: |
-          mkdir -p "$RUNNER_TEMP/bin"
-          cat > "$RUNNER_TEMP/bin/grind" <<'WRAPPER'
-          #!/bin/sh
-          exec docker run --rm -i \
-            -u "$(id -u):$(id -g)" \
-            -v "$PWD:/work" -w /work \
-            "$GRIND_IMAGE" /grind "$@"
-          WRAPPER
-          chmod +x "$RUNNER_TEMP/bin/grind"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-
-      - name: Pull the image
-        run: docker pull "$GRIND_IMAGE"
-
       - name: Which build is this
         run: grind --version
 
@@ -177,23 +136,8 @@ jobs:
   text:
     name: Create, edit and convert a text document
     runs-on: ubuntu-latest
+    container: ghcr.io/fwilhe2/grind:dev-debian
     steps:
-      - name: Put `grind` on PATH
-        run: |
-          mkdir -p "$RUNNER_TEMP/bin"
-          cat > "$RUNNER_TEMP/bin/grind" <<'WRAPPER'
-          #!/bin/sh
-          exec docker run --rm -i \
-            -u "$(id -u):$(id -g)" \
-            -v "$PWD:/work" -w /work \
-            "$GRIND_IMAGE" /grind "$@"
-          WRAPPER
-          chmod +x "$RUNNER_TEMP/bin/grind"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-
-      - name: Pull the image
-        run: docker pull "$GRIND_IMAGE"
-
       # One binary, two applications: `grind text` is the word processor, and the
       # suite-level verbs (info, convert, lint) read which of the two a file is out
       # of the file's own bytes rather than out of its name.
@@ -243,23 +187,8 @@ jobs:
   generated:
     name: Generate a document from data
     runs-on: ubuntu-latest
+    container: ghcr.io/fwilhe2/grind:dev-debian
     steps:
-      - name: Put `grind` on PATH
-        run: |
-          mkdir -p "$RUNNER_TEMP/bin"
-          cat > "$RUNNER_TEMP/bin/grind" <<'WRAPPER'
-          #!/bin/sh
-          exec docker run --rm -i \
-            -u "$(id -u):$(id -g)" \
-            -v "$PWD:/work" -w /work \
-            "$GRIND_IMAGE" /grind "$@"
-          WRAPPER
-          chmod +x "$RUNNER_TEMP/bin/grind"
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-
-      - name: Pull the image
-        run: docker pull "$GRIND_IMAGE"
-
       # The other way to make a document: a script that *returns* one. This is the
       # shape a real pipeline usually wants — the numbers come out of a job that ran
       # earlier and the layout is said once, rather than a hundred `sheet set` calls.
