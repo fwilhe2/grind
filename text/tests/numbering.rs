@@ -261,6 +261,30 @@ fn a_typed_list_ends_and_the_next_starts_again() {
     assert_eq!(marks, [number("1."), number("2."), None, number("1.")]);
 }
 
+/// A level the list's style leaves out counts with LibreOffice's `1.` (§5c fact 88).
+#[test]
+fn a_level_the_style_leaves_out_is_a_plain_number() {
+    let app = App::new();
+    let file = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:automatic-styles>
+  <text:list-style style:name="L1"><text:list-level-style-number text:level="1" style:num-format="A" style:num-suffix=")"/></text:list-style>
+ </office:automatic-styles>
+ <office:body><office:text>
+  <text:list text:style-name="L1">
+   <text:list-item><text:p>outer</text:p>
+    <text:list><text:list-item><text:p>inner</text:p></text:list-item><text:list-item><text:p>next</text:p></text:list-item></text:list>
+   </text:list-item>
+  </text:list>
+ </office:text></office:body>
+</office:document>"#;
+    app.open_bytes("levels.fodt", file.as_bytes())
+        .expect("opens");
+    let marks: Vec<Option<String>> = shown(&app).into_iter().map(|(_, mark)| mark).collect();
+    let some = |mark: &str| Some(mark.to_owned());
+    assert_eq!(marks, [some("A)"), some("1."), some("2.")]);
+}
+
 /// Switching a list switches every item beside the caret's, leaves the lists nested in it, and is
 /// one undo step.
 #[test]
