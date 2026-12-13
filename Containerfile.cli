@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2022 Google LLC
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# Notice: This file was modified by Florian Wilhelm on 2026-08-22 to build and package the
+# grind cli, and on 2026-12-13 to build it statically, into an image with nothing else in it.
+#
+# https://github.com/GoogleContainerTools/distroless/blob/cd080764af3103b2f49fb5eb23297c72c945e77a/examples/rust/Dockerfile
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# ghcr.io/fwilhe2/grind: the command line and nothing else, to run on a folder or to copy from.
+#
+#   docker run --rm -v "$PWD":/work ghcr.io/fwilhe2/grind info book.ods
+#   COPY --from=ghcr.io/fwilhe2/grind /grind /usr/local/bin/grind
+#
+# Containerfile.cli-debian is the same binary with a shell around it, for CI systems.
+
+FROM rust:1-bookworm AS build-env
+RUN apt-get update && apt-get install -y --no-install-recommends musl-tools
+WORKDIR /app
+COPY . /app
+# musl, linked statically, so that the binary runs in an empty image and on any distribution,
+# whatever its C library. musl-gcc compiles the allocator, the one dependency in C.
+RUN target="$(uname -m)-unknown-linux-musl" \
+    && rustup target add "$target" \
+    && export "CC_$(echo "$target" | tr - _)=musl-gcc" \
+    && cargo build --release --locked -p grind-cli --target "$target" \
+    && cp "target/$target/release/grind" /grind
+
+FROM scratch
+COPY --from=build-env /grind /grind
+WORKDIR /work
+ENTRYPOINT ["/grind"]

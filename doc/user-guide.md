@@ -1005,6 +1005,46 @@ Edit a `.grind` file in a text editor, then open it in grind. Spreadsheet cells 
 
 `grind lsp` provides language-server support in compatible editors, including diagnostics, formula results and completion for functions and names. `grind definitions` prints the function definitions used for script completion.
 
+## **9.6 In containers and CI jobs**
+
+The command line is published as two container images, for Intel and Arm computers:
+
+| Image | What is in it | Use it to |
+| --- | --- | --- |
+| `ghcr.io/fwilhe2/grind` | grind and nothing else | Run grind on a folder without installing it, or copy it into an image of your own |
+| `ghcr.io/fwilhe2/grind:debian` | Debian with grind, git and jq | Run the jobs of a CI system |
+
+**On a folder.** The image works in `/work`, so mount your folder there and write the command after the image's name, without `grind`:
+
+```
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work \
+    ghcr.io/fwilhe2/grind text export-pdf report.fodt report.pdf
+```
+
+`--user` makes the files it writes yours; without it they belong to root. With Podman, leave `--user` out. On Fedora and other systems with SELinux, write `/work:z`.
+
+**In an image of your own.** Copy the program out of the image. It needs nothing else and runs on any Linux distribution, Alpine included:
+
+```
+FROM debian:stable-slim
+COPY --from=ghcr.io/fwilhe2/grind /grind /usr/local/bin/grind
+```
+
+**In a CI job.** Most CI systems run a job in an image you name, and that image needs a shell, so name the Debian one. This GitLab job keeps a PDF of a document:
+
+```
+pdf:
+  image: ghcr.io/fwilhe2/grind:debian
+  script:
+    - grind text export-pdf report.fodt report.pdf
+  artifacts:
+    paths: [report.pdf]
+```
+
+A job that needs another program can install it with `apt-get`. On GitHub, `uses: fwilhe2/grind@main` installs grind in a job without a container.
+
+**Which version.** Without a version you get the newest release. To stay on one, name it: `ghcr.io/fwilhe2/grind:X.Y.Z`, or `ghcr.io/fwilhe2/grind:X.Y.Z-debian`. The Debian image is built again every week with Debian's latest security updates, under the same names.
+
 # **10. Troubleshooting**
 
 **A file does not open.** Check what the file is with `grind info` followed by the file name. Password-protected files cannot be opened. A flat file is plain text, so a damaged one can be read in a text editor.

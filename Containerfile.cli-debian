@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# ghcr.io/fwilhe2/grind:debian: the command line in an image a CI system can run a job in, which
+# takes a shell. With git, for `grind diff` against an earlier commit, and jq, for
+# `grind --format json`.
+#
+#   docker build -f Containerfile.cli-debian -t grind:debian .
+#
+# Nothing is compiled: the binary comes out of the small image (Containerfile.cli).
+
+ARG GRIND=ghcr.io/fwilhe2/grind:latest
+FROM ${GRIND} AS grind
+
+FROM debian:stable-slim
+# A CI system mounts a checkout that belongs to somebody else, which git refuses until told
+# otherwise.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates git jq \
+    && rm -rf /var/lib/apt/lists/* \
+    && git config --system safe.directory '*'
+COPY --from=grind /grind /usr/local/bin/grind

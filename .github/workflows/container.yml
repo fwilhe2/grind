@@ -98,7 +98,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: ./Containerfile.distroless-cli
+          file: ./Containerfile.cli
           platforms: linux/${{ matrix.arch }}
           tags: ${{ env.IMAGE }}:${{ env.TAG }}-${{ matrix.arch }}
           labels: org.opencontainers.image.version=${{ env.TAG }}
@@ -110,22 +110,47 @@ jobs:
       - name: What grind says it is
         run: |
           version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
-          .github/scripts/check-version.sh "$version" docker run --rm "$IMAGE:$TAG-${{ matrix.arch }}" /grind
+          .github/scripts/check-version.sh "$version" docker run --rm "$IMAGE:$TAG-${{ matrix.arch }}"
 
-      # The README calls this image "about as small as one gets", which is a
-      # claim, so measure it. Here rather than only in the manifest job because
-      # this step runs on a pull request too, where nothing is pushed — a change
-      # that doubles the image is then visible before it is merged.
-      - name: Measure image size
-        run: .github/scripts/image-size.sh local "$IMAGE:$TAG-${{ matrix.arch }}"
+      # The same binary with a shell around it, for CI systems. `--builder default` is the one
+      # that sees the image just loaded; its tags are this image's with `debian` in them.
+      - name: Build the Debian image
+        run: |
+          .github/scripts/retry.sh docker buildx build --builder default \
+            --file Containerfile.cli-debian \
+            --build-arg "GRIND=$IMAGE:$TAG-${{ matrix.arch }}" \
+            --label "org.opencontainers.image.version=$TAG" \
+            --tag "$IMAGE:$TAG-debian-${{ matrix.arch }}" .
 
-      - name: Push architecture image
+      - name: Both work the way the user guide uses them
+        run: |
+          .github/scripts/cli-image-check.sh small "$IMAGE:$TAG-${{ matrix.arch }}"
+          .github/scripts/cli-image-check.sh debian "$IMAGE:$TAG-debian-${{ matrix.arch }}"
+
+      # Here as well as in the manifest job, because this step runs on a pull request too, where
+      # nothing is pushed — a change that doubles an image is then visible before it is merged.
+      - name: Measure image sizes
+        run: |
+          .github/scripts/image-size.sh local \
+            "$IMAGE:$TAG-${{ matrix.arch }}" "$IMAGE:$TAG-debian-${{ matrix.arch }}"
+
+      - name: Push architecture images
         if: ${{ github.event_name != 'pull_request' && !inputs.dry_run }}
-        run: .github/scripts/retry.sh docker push "$IMAGE:$TAG-${{ matrix.arch }}"
+        run: |
+          .github/scripts/retry.sh docker push "$IMAGE:$TAG-${{ matrix.arch }}"
+          .github/scripts/retry.sh docker push "$IMAGE:$TAG-debian-${{ matrix.arch }}"
 
   cli-manifest:
     if: ${{ github.event_name != 'pull_request' && !inputs.dry_run }}
     needs: cli-image
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suffix: ""
+            latest: latest
+          - suffix: -debian
+            latest: debian
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -134,7 +159,7 @@ jobs:
       attestations: write
     env:
       IMAGE: ghcr.io/fwilhe2/grind
-      TAG: ${{ inputs.version || 'dev' }}
+      TAG: ${{ inputs.version || 'dev' }}${{ matrix.suffix }}
     steps:
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -155,7 +180,7 @@ jobs:
         id: manifest
         run: |
           tags=(--tag "$IMAGE:$TAG")
-          if [ -n "${{ inputs.version }}" ]; then tags+=(--tag "$IMAGE:latest"); fi
+          if [ -n "${{ inputs.version }}" ]; then tags+=(--tag "$IMAGE:${{ matrix.latest }}"); fi
           .github/scripts/retry.sh docker buildx imagetools create "${tags[@]}" "$IMAGE:$TAG-amd64" "$IMAGE:$TAG-arm64"
           digest="$(docker buildx imagetools inspect "$IMAGE:$TAG" --format '{{json .Manifest.Digest}}' | tr -d '"')"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"

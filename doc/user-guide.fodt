@@ -111,6 +111,7 @@
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">9.3 Checking documents automatically</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">42</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">9.4 The plain-text form</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">42</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">9.5 Writing scripts in an editor</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">42</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc86">9.6 In containers and CI jobs</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc86">43</text:a></text:p>
       <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">10. Troubleshooting</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">44</text:a></text:p>
       <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">Appendix A: Keyboard shortcuts</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">45</text:a></text:p>
       <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">Appendix B: Glossary</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">47</text:a></text:p>
@@ -2038,6 +2039,60 @@
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc80"/><text:span text:style-name="T10">9.5 Writing scripts in an editor</text:span></text:h>
     <text:p><text:span text:style-name="T2">grind init</text:span><text:s/>prepares a directory for scripts and plain-text documents. It can add a starter script, data and tests, along with editor settings and snippets for VS Code. In a Git repository, it also configures <text:span text:style-name="T2">git diff</text:span><text:s/>to show spreadsheet cell changes. It preserves files you have edited.</text:p>
     <text:p><text:span text:style-name="T2">grind lsp</text:span><text:s/>provides language-server support in compatible editors, including diagnostics, formula results and completion for functions and names. <text:span text:style-name="T2">grind definitions</text:span><text:s/>prints the function definitions used for script completion.</text:p>
+    <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc86"/><text:span text:style-name="T10">9.6 In containers and CI jobs</text:span></text:h>
+    <text:p>The command line is published as two container images, for Intel and Arm computers:</text:p>
+    <table:table table:name="Table16">
+     <table:table-column table:number-columns-repeated="3"/>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T1">Image</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T1">What is in it</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T1">Use it to</text:span></text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">ghcr.io/fwilhe2/grind</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>grind and nothing else</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Run grind on a folder without installing it, or copy it into an image of your own</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">ghcr.io/fwilhe2/grind:debian</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Debian with grind, git and jq</text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Run the jobs of a CI system</text:p>
+      </table:table-cell>
+     </table:table-row>
+    </table:table>
+    <text:p><text:span text:style-name="T1">On a folder.</text:span><text:s/>The image works in <text:span text:style-name="T2">/work</text:span>, so mount your folder there and write the command after the image&apos;s name, without <text:span text:style-name="T2">grind</text:span>:</text:p>
+    <text:p text:style-name="Preformatted_20_Text">docker run --rm --user &quot;$(id -u):$(id -g)&quot; -v &quot;$PWD&quot;:/work \</text:p>
+    <text:p text:style-name="Preformatted_20_Text"><text:s text:c="4"/>ghcr.io/fwilhe2/grind text export-pdf report.fodt report.pdf</text:p>
+    <text:p><text:span text:style-name="T2">--user</text:span><text:s/>makes the files it writes yours; without it they belong to root. With Podman, leave <text:span text:style-name="T2">--user</text:span><text:s/>out. On Fedora and other systems with SELinux, write <text:span text:style-name="T2">/work:z</text:span>.</text:p>
+    <text:p><text:span text:style-name="T1">In an image of your own.</text:span><text:s/>Copy the program out of the image. It needs nothing else and runs on any Linux distribution, Alpine included:</text:p>
+    <text:p text:style-name="Preformatted_20_Text">FROM debian:stable-slim</text:p>
+    <text:p text:style-name="Preformatted_20_Text">COPY --from=ghcr.io/fwilhe2/grind /grind /usr/local/bin/grind</text:p>
+    <text:p><text:span text:style-name="T1">In a CI job.</text:span><text:s/>Most CI systems run a job in an image you name, and that image needs a shell, so name the Debian one. This GitLab job keeps a PDF of a document:</text:p>
+    <text:p text:style-name="Preformatted_20_Text">pdf:</text:p>
+    <text:p text:style-name="Preformatted_20_Text"><text:s text:c="2"/>image: ghcr.io/fwilhe2/grind:debian</text:p>
+    <text:p text:style-name="Preformatted_20_Text"><text:s text:c="2"/>script:</text:p>
+    <text:p text:style-name="Preformatted_20_Text"><text:s text:c="4"/>- grind text export-pdf report.fodt report.pdf</text:p>
+    <text:p text:style-name="Preformatted_20_Text"><text:s text:c="2"/>artifacts:</text:p>
+    <text:p text:style-name="Preformatted_20_Text"><text:s text:c="4"/>paths: [report.pdf]</text:p>
+    <text:p>A job that needs another program can install it with <text:span text:style-name="T2">apt-get</text:span>. On GitHub, <text:span text:style-name="T2">uses: fwilhe2/grind@main</text:span><text:s/>installs grind in a job without a container.</text:p>
+    <text:p><text:span text:style-name="T1">Which version.</text:span><text:s/>Without a version you get the newest release. To stay on one, name it: <text:span text:style-name="T2">ghcr.io/fwilhe2/grind:X.Y.Z</text:span>, or <text:span text:style-name="T2">ghcr.io/fwilhe2/grind:X.Y.Z-debian</text:span>. The Debian image is built again every week with Debian&apos;s latest security updates, under the same names.</text:p>
     <text:h text:style-name="P22" text:outline-level="1"><text:bookmark text:name="__RefHeading___Toc81"/><text:span text:style-name="T9">10. Troubleshooting</text:span></text:h>
     <text:p><text:span text:style-name="T1">A file does not open.</text:span><text:s/>Check what the file is with <text:span text:style-name="T2">grind info</text:span><text:s/>followed by the file name. Password-protected files cannot be opened. A flat file is plain text, so a damaged one can be read in a text editor.</text:p>
     <text:p><text:span text:style-name="T1">A cell shows an error such as </text:span><text:span text:style-name="T4">#DIV/0!</text:span><text:span text:style-name="T1"><text:s/>or </text:span><text:span text:style-name="T4">#NAME?</text:span><text:span text:style-name="T1">.</text:span><text:s/>Select the cell and read its formula, or let grind explain it (section 3.6). <text:span text:style-name="T1">Check the Document</text:span><text:s/>(<text:span text:style-name="T1">F8</text:span>) lists every cell with an error.</text:p>

@@ -17,9 +17,16 @@ lands, and the release workflow publishes the section as it stands.
   documents staying on your device, and `grind-web-server`, which keeps them on the server.
   To keep the documents you have, move to `grind-web-server`; it now asks for a login.
   `deploy/README.md` has the steps, and the samples moved there from `ui_web/deploy`.
+- The container image `ghcr.io/fwilhe2/grind` starts grind by itself: write
+  `docker run … ghcr.io/fwilhe2/grind info book.ods`, without the `/grind` that had to come first.
+  It works in `/work`, where a mounted folder goes.
 
 ### Changes
 
+- A container image for CI systems such as GitLab's, `ghcr.io/fwilhe2/grind:debian`: Debian with
+  grind, git and jq, built again every week with Debian's security updates. The small image is
+  smaller still, and grind copied out of it runs on every Linux distribution, Alpine included. The
+  user guide has examples of both (9.6).
 - In the browser, **Save** puts the document where it lives and **Download** hands you a copy, and
   the button says which it does. With `grind serve`, saving a new document asks for a name,
   suggesting its title, and keeps it on the server. Words beside the document's name say whether

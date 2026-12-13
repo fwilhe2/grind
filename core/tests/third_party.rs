@@ -70,7 +70,7 @@ const NOT_SHIPPED: &[&str] = &[
     // The Craft corpus's recorded probe statuses: test data for a CI job (`doc/craft-corpus.md`).
     "scripts/craft-corpus/",
     // The container recipe: it builds an image of `grind`, and nothing of it is in one.
-    "Containerfile.distroless-cli",
+    "Containerfile.cli",
     // How the browser images are built and run: nothing of it is in one.
     "deploy/",
     // The Ansible collection that installs the released packages; it is in none of them.

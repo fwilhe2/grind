@@ -230,8 +230,9 @@ so its `requires` are spelled out. `cargo deb` takes the architecture from the b
 has no `all`, so there is a `.deb` per architecture (`amd64`, `arm64`), each beside the four it
 depends on, while the `.rpm` is `noarch` and built once. `cli/tests/packaging.rs` holds `artifacts.yml` to all of it.
 
-The container (`Containerfile.distroless-cli`) carries `grind`; the GUI applications are not
-containerised. Flatpak is not built; if it is, Flathub prefers one app ID per manifest, so it
+Two container images carry `grind`: `Containerfile.cli`, the static binary alone, and
+`Containerfile.cli-debian`, the same binary in Debian for CI systems, which need a shell. The GUI
+applications are not containerised. Flatpak is not built; if it is, Flathub prefers one app ID per manifest, so it
 would be two manifests, for the reason the GTK binaries are two.
 
 ### Mime types

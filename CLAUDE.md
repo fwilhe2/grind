@@ -214,9 +214,11 @@ documents always and over a LibreOffice checkout with `GRIND_LO_CORPUS`:
 
 A binary is built once per platform, and everything that has something to say about it is a
 later step in the same job. Debug checks (`ci.yml`, `gtk.yml`, `win32.yml`, `macos.yml`) and
-release artifacts (`artifacts.yml`) are the two tiers. `container.yml` builds the images (the
-CLI, and `deploy/`'s two: `grind-web-static`, the page alone, and `grind-web-server`, the page with
-`grind serve` and git) and drives both browser images as `deploy/`'s Compose files run them;
+release artifacts (`artifacts.yml`) are the two tiers. `container.yml` builds the images (the CLI's
+two, `Containerfile.cli` and the same binary in Debian, `Containerfile.cli-debian`, which
+`cli-debian-image.yml` builds again weekly from the newest release; and `deploy/`'s two:
+`grind-web-static`, the page alone, and `grind-web-server`, the page with `grind serve` and git)
+and drives both browser images as `deploy/`'s Compose files run them;
 `documents.yml`, `screenshots.yml` and `mac-drive.yml`
 compile nothing and use published binaries; `mac-session.yml` is dispatch-only;
 `setup-action.yml` runs the root `action.yml` (the GitHub Action that installs the released CLI,

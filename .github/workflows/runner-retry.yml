@@ -9,7 +9,7 @@ name: Runner retry
 # Any other failure leaves the run alone. A rerun of a release builds from its tag.
 on:
   workflow_run:
-    workflows: [Release, artifacts, macos, ci, Container Image]
+    workflows: [Release, artifacts, macos, ci, Container Image, CLI Debian Image]
     types: [completed]
 
 permissions:
