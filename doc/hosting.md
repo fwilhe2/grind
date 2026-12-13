@@ -79,8 +79,16 @@ A Linux machine with your repository on it, in the browser. A forwarded port is
 [visible only to you](https://docs.github.com/en/codespaces/developing-in-a-codespace/forwarding-ports-in-your-codespace)
 unless you say otherwise, so GitHub's login is the login.
 
-On the repository's page, **Code ▸ Codespaces ▸ Create codespace on main**. The machine comes with
-Rust and what the page is built with (`.devcontainer/`). In its terminal:
+There are two, and **Code ▸ Codespaces ▸ … ▸ New with options** on the repository's page asks which,
+under *Dev container configuration*.
+
+**Try grind** takes the server and the page out of the published image and compiles nothing. The
+server starts in the terminal by itself. It is the newest build of `main`, whatever branch is
+checked out, and runs some ten minutes behind a push; a new codespace gets the newest one.
+After it was stopped, `scripts/run.sh serve` starts it again.
+
+**Develop grind**, which is also what **Create codespace on main** gives, runs the commit that is
+checked out. The machine comes with Rust and what the page is built with. In its terminal:
 
 ```sh
 scripts/run.sh serve
@@ -88,7 +96,9 @@ scripts/run.sh serve
 
 That builds the commit that is checked out, page and server, and opens the page when it answers;
 the address is printed too. The first build takes about ten minutes on two cores, a start without
-changes some seconds. A library of demonstration documents is made the first time, in
+changes some seconds.
+
+In both, a library of demonstration documents is made the first time, in
 `grind-documents` beside the checkout, and kept from then on with a version for every save.
 `scripts/run.sh serve DIRECTORY` takes documents of your own. A codespace from before
 `.devcontainer/` existed needs **Codespaces: Rebuild Container** from its command palette.

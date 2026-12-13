@@ -6,7 +6,7 @@
 // enough for `cargo test` and for `scripts/run.sh serve` (doc/hosting.md). The GTK, Windows and
 // Mac shells need more.
 {
-    "name": "grind",
+    "name": "Develop grind (builds what is checked out)",
     "build": { "dockerfile": "Dockerfile" },
     "remoteUser": "vscode",
     "onCreateCommand": "scripts/wasm-bindgen.sh",

@@ -36,6 +36,8 @@
 # In a GitHub codespace (doc/hosting.md) `serve` also tells grind the name GitHub forwards the
 # port under, and prints that address. The library is then `grind-documents` beside the checkout,
 # made once and kept, a rebuild of the container included.
+#
+# With $GRIND set `serve` builds nothing: it runs that binary with the page installed beside it.
 
 set -euo pipefail
 
@@ -49,7 +51,7 @@ target_dir="${CARGO_TARGET_DIR:-$root/target}"
 
 # The demo library: both samples, finished examples in a subdirectory, and one document with a past.
 build_library() {
-    local library="$1" grind="$target_dir/debug/grind" work
+    local library="$1" work
     # Only ever what an earlier run made: $GRIND_DEMO may be a directory of somebody's own.
     if [ -e "$library" ] && [ ! -e "$library/.git/grind-demo" ]; then
         echo "$(basename "$0"): $library is not a demo library; not replacing it." >&2
@@ -96,25 +98,36 @@ commit_library() {
 
 if [ "$shell" = serve ]; then
     library="${2:-}"
-    cargo build -p grind-cli
     flags=(--port "$port")
     page=debug
+    grind="${GRIND:-}"
+    if [ -z "$grind" ]; then
+        cargo build -p grind-cli
+        grind="$target_dir/debug/grind"
+    fi
     if [ -n "${CODESPACE_NAME:-}" ]; then
-        "$root/scripts/wasm-bindgen.sh"
         name="$CODESPACE_NAME-$port.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}"
         flags+=(--host "$name")
         # 3 MB over the forwarded port rather than 37, for a minute more of building.
         page=release
         library="${library:-$(dirname "$root")/grind-documents}"
-        [ -e "$library" ] || build_library "$library"
+        if [ ! -e "$library" ]; then
+            # Under its name only when whole: whatever is there is kept.
+            build_library "$library.part"
+            mv "$library.part" "$library"
+        fi
     elif [ -z "$library" ]; then
         library="$demo/library"
         build_library "$library"
     fi
-    "$root/ui_web/build.sh" "$page"
+    if [ -z "${GRIND:-}" ]; then
+        [ -z "${name:-}" ] || "$root/scripts/wasm-bindgen.sh"
+        "$root/ui_web/build.sh" "$page"
+        flags+=(--page "$root/ui_web/dist")
+    fi
     [ -z "${name:-}" ] || echo "  open https://$name/"
     # The binary itself, so Ctrl+C stops the server and not a cargo in front of it.
-    exec "$target_dir/debug/grind" serve "$library" "${flags[@]}" --page "$root/ui_web/dist"
+    exec "$grind" serve "$library" "${flags[@]}"
 fi
 
 document="${2:-}"

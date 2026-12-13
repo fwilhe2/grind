@@ -1,0 +1,15 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// grind in the browser from the image built of main, with nothing to compile (doc/hosting.md).
+{
+    "name": "Try grind (newest build of main)",
+    "build": { "dockerfile": "Dockerfile" },
+    "remoteUser": "vscode",
+    "postAttachCommand": "scripts/run.sh serve",
+    "forwardPorts": [8000],
+    "portsAttributes": {
+        "8000": { "label": "grind", "onAutoForward": "openBrowser" }
+    }
+}
