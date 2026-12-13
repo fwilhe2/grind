@@ -1113,6 +1113,33 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("Escape closes it", contextMenu.hidden, true);
   check("and gives the grid the keyboard back", document.activeElement.id, "surface");
 
+  // Rows and columns: Insert in the tool row, the arrow on a header, and Alt+Shift with an arrow.
+  await press_button("s-insert");
+  check("Insert opens its menu", menuRow("edit.insert-rows-below").textContent, "Insert rows belowAlt+Shift+↓");
+  await press_button("s-insert");
+  check("and closes it again", contextMenu.hidden, true);
+  mouse(document.querySelector("th.head.row .head-menu"), "mousedown");
+  await frame();
+  check("the arrow on a row's number opens the row's menu", menuRow("sheet.hide-rows") !== null, true);
+  mouse(dom.window, "mouseup");
+  await goTo("A1");
+  await enter("first");
+  await goTo("A1");
+  press("ArrowDown", { altKey: true, shiftKey: true });
+  await frame();
+  check("Alt+Shift+Down inserts a row below and goes there", byId("address").value, "A2");
+  press("ArrowUp", { altKey: true, shiftKey: true });
+  await frame();
+  await goTo("A1");
+  press("ArrowUp", { altKey: true, shiftKey: true });
+  await goTo("A2");
+  check("Alt+Shift+Up inserts one above", shown(), "first");
+  press("ArrowLeft", { altKey: true, shiftKey: true });
+  await goTo("B2");
+  check("Alt+Shift+Left a column to the left", shown(), "first");
+  for (let i = 0; i < 5; i += 1) press("z", { ctrlKey: true });
+  await frame();
+
   await rightClick(document.querySelector("th.head.row"));
   check("a row's number offers its rows", menuRow("sheet.hide-rows") !== null && menuRow("sheet.hide-cols") === null, true);
   await rightClick(document.querySelector("th.head.col"));

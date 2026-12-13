@@ -17,6 +17,7 @@ pub const HELP: &str = "\
 Spreadsheet:
   i, a  edit the cell     c  edit from empty
   x, d  clear the cell, or everything selected
+  o, O  a new row below / above; Alt+Shift+arrow new rows or columns on that side
   n, N  the next / previous match of the last :find
   ]  [  the next / previous misspelt word, underlined in red, with suggestions
   w b } {  jump to the next edge of the data (Ctrl+arrows too)
@@ -79,8 +80,10 @@ Spreadsheet:
                           — each selected column's total in the row under it
   :sort  :sort desc       — the selection, or the table around the cursor, by the
                             cursor's column; a heading row stays put
-  :insert-rows  :delete-rows — as many rows as selected, above it or taken away
-  :insert-cols  :delete-cols — the same for columns, left of it
+  :insert-rows  :insert-rows-below  :delete-rows
+                          — as many rows as selected, above it, below it or taken away
+  :insert-cols  :insert-cols-right  :delete-cols
+                          — the same for columns, left of it, right of it or taken away
   :name <name>  :name!    — define a name over the selection, or drop the one on it
   :rename <old> <new>     — rename a name, every formula that uses it following
   :inline <name>          — write a name's definition into every use and drop it

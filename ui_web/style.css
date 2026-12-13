@@ -1096,6 +1096,52 @@ input[type="text"] {
   box-shadow: inset -2px -2px 0 GrayText;
 }
 
+/* A header's menu: under the pointer, and on the active cell's own row and column. */
+.head-menu {
+  position: absolute;
+  top: 0;
+  right: 7px;
+  bottom: 0;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  opacity: 0;
+}
+
+.head.row .head-menu {
+  right: 1px;
+}
+
+.head-menu::before,
+.opens::after {
+  content: "";
+  display: inline-block;
+  border: 0.28rem solid transparent;
+  border-top-color: currentColor;
+  border-bottom-width: 0;
+  vertical-align: middle;
+}
+
+.opens::after {
+  margin-left: 0.4rem;
+  opacity: 0.7;
+}
+
+.head:hover > .head-menu,
+.head-menu.here {
+  opacity: 0.75;
+}
+
+.head-menu:hover {
+  background: var(--line);
+  opacity: 1;
+}
+
 .head.current {
   opacity: 1;
   font-weight: bold;

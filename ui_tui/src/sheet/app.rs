@@ -28,6 +28,7 @@ use ratatui::widgets::Paragraph;
 use grind_sheet::find::Search;
 use grind_sheet::format::Toggle;
 use grind_sheet::formula::{display, lex};
+use grind_sheet::nav;
 use grind_sheet::numfmt::{self, Kind};
 use grind_sheet::style::CellStyle;
 use grind_sheet::{App as CoreApp, CellValue, Pos, RecalcMode};
@@ -489,6 +490,7 @@ impl App {
             Action::Plain => self.write_style(None, "plain"),
             Action::Next(forward) => self.step_match(forward),
             Action::Misspelt(forward) => self.step_misspelt(forward),
+            Action::InsertLines(side) => self.cmd_insert(nav_dir(side)),
             Action::Escape => {
                 self.anchor = None;
                 // Escape puts the search away as well as the selection: a grid still marked with
@@ -898,20 +900,13 @@ impl App {
     /// occupied cells, the same Ctrl+arrow every window answers. Extends the selection in Visual
     /// mode, as a motion does.
     fn edge(&mut self, dir: Dir) {
-        use grind_sheet::nav;
-        let nav_dir = match dir {
-            Dir::Left => nav::Dir::Left,
-            Dir::Right => nav::Dir::Right,
-            Dir::Up => nav::Dir::Up,
-            Dir::Down => nav::Dir::Down,
-        };
         let extent = self.core.used_extent(self.sheet).unwrap_or((0, 0));
         let moved = nav::moved(
             nav::Selection {
                 anchor: self.active,
                 active: self.active,
             },
-            nav::Motion::Edge(nav_dir),
+            nav::Motion::Edge(nav_dir(dir)),
             false,
             nav::Extent {
                 rows: extent.0,
@@ -1835,10 +1830,12 @@ impl App {
             "average-below" => self.cmd_total_below(grind_sheet::inspect::Total::Average),
             "sort" | "sort asc" => self.cmd_sort(false),
             "sort desc" => self.cmd_sort(true),
-            "insert-rows" => self.cmd_lines(false, true),
-            "delete-rows" => self.cmd_lines(false, false),
-            "insert-cols" => self.cmd_lines(true, true),
-            "delete-cols" => self.cmd_lines(true, false),
+            "insert-rows" => self.cmd_insert(nav::Dir::Up),
+            "insert-rows-below" => self.cmd_insert(nav::Dir::Down),
+            "insert-cols" => self.cmd_insert(nav::Dir::Left),
+            "insert-cols-right" => self.cmd_insert(nav::Dir::Right),
+            "delete-rows" => self.cmd_delete(false),
+            "delete-cols" => self.cmd_delete(true),
             "merge" => self.cmd_merge(true),
             "unmerge" => self.cmd_merge(false),
             "hide" => self.cmd_hide(true, false),
@@ -2705,36 +2702,53 @@ impl App {
         }
     }
 
-    /// `:merge` / `:unmerge` — the selection into one cell, or every merge in it taken away, one
-    /// undo step either way. What the covered cells held stays, out of sight.
-    /// `:insert-rows` / `:delete-rows` and `:insert-cols` / `:delete-cols`: as many rows or
-    /// columns as the selection spans, before it or taken away (`App::insert_rows`), every
-    /// reference following.
-    fn cmd_lines(&mut self, cols: bool, insert: bool) {
-        let (start, end) = self.rect();
-        let (at, count) = if cols {
-            (start.col, end.col - start.col + 1)
-        } else {
-            (start.row, end.row - start.row + 1)
+    /// As many empty rows or columns as the selection spans, on `side` of it, the cursor moving to
+    /// the first of them (`nav::insert`).
+    fn cmd_insert(&mut self, side: nav::Dir) {
+        let selection = nav::Selection {
+            anchor: self.anchor.unwrap_or(self.active),
+            active: self.active,
         };
-        let done = match (cols, insert) {
-            (false, true) => self.core.insert_rows(self.sheet, at, count),
-            (false, false) => self.core.delete_rows(self.sheet, at, count),
-            (true, true) => self.core.insert_cols(self.sheet, at, count),
-            (true, false) => self.core.delete_cols(self.sheet, at, count),
-        };
-        match done {
-            Ok(()) => {
-                self.leave_visual();
-                self.active = start;
-                let verb = if insert { "inserted" } else { "deleted" };
-                let what = if cols { "column" } else { "row" };
-                self.status = format!("{verb} {count} {what}(s) \u{2014} u takes it back");
+        match nav::insert(&self.core, self.sheet, selection, side) {
+            Ok(inserted) => {
+                let (start, end) = inserted.rect();
+                let cols = matches!(side, nav::Dir::Left | nav::Dir::Right);
+                let count = if cols {
+                    end.col - start.col + 1
+                } else {
+                    end.row - start.row + 1
+                };
+                self.lines_changed("inserted", cols, count, start);
             }
             Err(e) => self.status = e.to_string(),
         }
     }
 
+    /// `:delete-rows` / `:delete-cols`: the rows or columns the selection spans, taken away.
+    fn cmd_delete(&mut self, cols: bool) {
+        let (start, end) = self.rect();
+        let (count, done) = if cols {
+            let count = end.col - start.col + 1;
+            (count, self.core.delete_cols(self.sheet, start.col, count))
+        } else {
+            let count = end.row - start.row + 1;
+            (count, self.core.delete_rows(self.sheet, start.row, count))
+        };
+        match done {
+            Ok(()) => self.lines_changed("deleted", cols, count, start),
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+
+    fn lines_changed(&mut self, verb: &str, cols: bool, count: u32, at: Pos) {
+        self.leave_visual();
+        self.active = at;
+        let what = if cols { "column" } else { "row" };
+        self.status = format!("{verb} {count} {what}(s) \u{2014} u takes it back");
+    }
+
+    /// `:merge` / `:unmerge` — the selection into one cell, or every merge in it taken away, one
+    /// undo step either way. What the covered cells held stays, out of sight.
     fn cmd_merge(&mut self, merge: bool) {
         let (start, end) = self.rect();
         let done = if merge {
@@ -4166,6 +4180,16 @@ fn show_value(core: &CoreApp, value: &CellValue) -> String {
 /// What `:format currency` spells: the suite's default currency, the euro, so a cell formatted
 /// here looks the way the same command formats it everywhere else.
 const CURRENCY: &str = grind_sheet::numfmt::DEFAULT_CURRENCY;
+
+/// This shell's direction as the core's (`grind_sheet::nav`).
+fn nav_dir(dir: Dir) -> nav::Dir {
+    match dir {
+        Dir::Left => nav::Dir::Left,
+        Dir::Right => nav::Dir::Right,
+        Dir::Up => nav::Dir::Up,
+        Dir::Down => nav::Dir::Down,
+    }
+}
 
 /// Turn a property on, or — when it is already that value — off. What a *toggle* means, as
 /// opposed to a value a picker sets.
@@ -5946,6 +5970,14 @@ mod tests {
             app.core.formula(0, Pos::new(3, 0)).unwrap().as_deref(),
             Some("=[.A3]*10")
         );
+        // vi's `o` and `O`, and Alt+Shift with an arrow: the cursor lands on the new line.
+        app.active = Pos::new(0, 0);
+        press(&mut app, KeyCode::Char('o'));
+        assert_eq!(app.active, Pos::new(1, 0));
+        press(&mut app, KeyCode::Char('O'));
+        assert_eq!(app.active, Pos::new(1, 0));
+        press(&mut app, KeyCode::Char('u'));
+        press(&mut app, KeyCode::Char('u'));
         // The same sideways, over the selection's columns.
         app.active = Pos::new(0, 0);
         app.run_command("insert-cols");

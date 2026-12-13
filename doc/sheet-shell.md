@@ -516,6 +516,11 @@ Stated as one sentence, which is the sentence to hold this window to:
   three readings plus Friendly Formulas as check items over their stateful actions. A menu
   rather than a row of toggles because none of it is about the selection; the check marks are
   the actions' own state, so there is nothing to keep in step.
+- **Header context menu** (`grid::header_menu_model`): insert on either side, delete, hide, show
+  and fit, a column's sorting, the clipboard — over the header pressed, or every selected one when
+  it is among them. The ▾ drawn on the hovered and the active header opens the same menu: a row
+  number gives no hint that it can be right-clicked, and the surfaces above leave no button for
+  *Insert*.
 - **Cell context menu** (`grid::cell_menu_model`): Cut · Copy · Copy Value · Paste — Clear
   Contents · Fill Down · Fill Right — Name This Range… · Filter Rows · Format as Table… · Insert
   Chart…. This window had no context menu on its *content* at all, which was a plain HIG gap,
@@ -768,7 +773,7 @@ hand" row is unchanged and is where the per-column question still lives.
 persisted twin of the filter above, and orthogonal to it: `Sheet::hidden_cols`/
 `Sheet::row_manually_hidden` in the core, `App::set_col_hidden`/`set_row_hidden`/
 `hidden_cols`/`manually_hidden_rows`, and `sheet hide`/`--unhide` on the CLI. Right-clicking
-a column or row header (`Grid`'s one context menu, `ui_sheet_gtk/src/grid.rs`) hides it, or the
+a column or row header (`header_menu_model`, `ui_sheet_gtk/src/grid.rs`) hides it, or the
 whole run under a header selection. `Grid::col_sizes`/`geom` fold the hidden set into
 `Sizes` the same zero-width-track trick the filter already used for rows, so a hidden
 column or row draws nothing and displaces nothing. The one thing filtering did not need: a

@@ -77,6 +77,16 @@ pub fn action_for(chord: &Chord, editing: bool) -> Option<Action> {
         "PageDown" if !chord.primary => Some(nav::Key::PageDown),
         _ => None,
     };
+    // The side the arrow points to is where the new rows or columns go.
+    if chord.alt && chord.shift && !chord.primary {
+        return match walking {
+            Some(nav::Key::Up) => Some(Action::Run("edit.insert-rows")),
+            Some(nav::Key::Down) => Some(Action::Run("edit.insert-rows-below")),
+            Some(nav::Key::Left) => Some(Action::Run("edit.insert-cols")),
+            Some(nav::Key::Right) => Some(Action::Run("edit.insert-cols-right")),
+            _ => None,
+        };
+    }
     if (chord.primary || !chord.alt)
         && let Some((motion, extend)) =
             walking.and_then(|key| nav::motion_for(key, chord.primary, chord.shift))
@@ -358,6 +368,24 @@ mod tests {
                 extend: true,
             })
         );
+    }
+
+    #[test]
+    fn alt_shift_and_an_arrow_inserts_on_that_side() {
+        for (key, id) in [
+            ("ArrowUp", "edit.insert-rows"),
+            ("ArrowDown", "edit.insert-rows-below"),
+            ("ArrowLeft", "edit.insert-cols"),
+            ("ArrowRight", "edit.insert-cols-right"),
+        ] {
+            let chord = Chord {
+                alt: true,
+                shift: true,
+                ..plain(key)
+            };
+            assert_eq!(action_for(&chord, false), Some(Action::Run(id)));
+            assert_eq!(action_for(&chord, true), None);
+        }
     }
 
     #[test]

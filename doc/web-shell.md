@@ -34,6 +34,9 @@ menu conventions to honour, and no reason to pretend otherwise. So:
   bars keep the browser's menu, and so does a right click with Shift, which Firefox never lets a
   page take and the others are made to match. The Menu key and Shift+F10 open it at the active
   cell or the caret.
+- **Inserting rows and columns has a button**, *Insert* in the spreadsheet's tool row, and each
+  header a ▾ that opens its context menu. A page has no menu bar to look through, so a verb whose
+  only mouse route is a right click is one a person does not find.
 - **The palette is also the go-to box.** A pane contributes its own rows for whatever the query
   looks like: an address (`B12`), a range, a defined name or another sheet in the spreadsheet;
   a heading, a bookmark or a `p12`/`#intro`/`§2.1.3` address in the document. That is why there

@@ -107,7 +107,11 @@ C1:C4 and D1:E2, or C3:C6, C3 and C3:D3.
    `RemoveCols`, and a filter's fields renumbered to stay on their columns (a deleted column's
    field goes with it).
 4. The CLI (`grind sheet insert-rows`, `delete-rows`, `insert-cols`, `delete-cols`) and every
-   window — built.
+   window — built. What "insert on this side of the selection" means is one function for all of
+   them, `grind_sheet::nav::insert`: as many as are selected, past the whole of a lone merged cell,
+   the selection moving onto the new lines. The key is Alt+Shift+arrow, the arrow being the side;
+   Ctrl++, Excel's and LibreOffice's, is zoom in here. On the Mac it is ⌥⌘+arrow, since ⌥⇧+arrow
+   selects by word in a text field.
 5. Checkboxes, charts and array formulas, by the table in §1 — built. A file's chart whose
    ranges are all that changed, here or by renaming a sheet, keeps its own XML with only its
    addresses spelled again (`doc/chart-format.md`, Ranges moved); any other change writes it

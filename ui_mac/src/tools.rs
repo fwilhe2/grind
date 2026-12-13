@@ -207,10 +207,15 @@ const CLEAR: Tool = Tool::Segments {
     toggles: false,
 };
 
-static CHARTS: Menu = Menu {
+static INSERTS: Menu = Menu {
     title: "Insert",
     role: Role::Plain,
     items: &[
+        command("Insert Rows Above", None, Command::InsertRows),
+        command("Insert Rows Below", None, Command::InsertRowsBelow),
+        command("Insert Columns Left", None, Command::InsertCols),
+        command("Insert Columns Right", None, Command::InsertColsRight),
+        Item::Separator,
         command("Chart", None, Command::InsertChart(None)),
         command(
             "Bar Chart",
@@ -267,11 +272,11 @@ static ZOOMS: Menu = Menu {
     ],
 };
 
-const INSERT_CHART: Tool = Tool::Pull {
-    id: "insert-chart",
+const INSERT: Tool = Tool::Pull {
+    id: "insert",
     label: "Insert",
-    symbol: "chart.bar.xaxis",
-    menu: &CHARTS,
+    symbol: "plus",
+    menu: &INSERTS,
 };
 
 const INSERT_OBJECT: Tool = Tool::Pull {
@@ -325,19 +330,8 @@ const ZOOM: Tool = Tool::Pull {
 /// the customisation palette — the text's weight, its alignment and indent, its colours, the
 /// number it shows, and Clear.
 const SHEET: &[Tool] = &[
-    INSERT_CHART,
-    SORT,
-    FILTER,
-    ZOOM,
-    INSPECTOR,
-    WEIGHT,
-    ALIGN,
-    INDENT,
-    TEXT_COLOR,
-    BACKGROUND,
-    NUMBER,
-    DECIMALS,
-    CLEAR,
+    INSERT, SORT, FILTER, ZOOM, INSPECTOR, WEIGHT, ALIGN, INDENT, TEXT_COLOR, BACKGROUND, NUMBER,
+    DECIMALS, CLEAR,
 ];
 
 /// The page's: Insert, Zoom and the inspector's toggle, then what a paragraph is, the five
@@ -552,7 +546,7 @@ mod tests {
                 assert!(titles.contains(&(*row, *command)), "{row}");
             }
         }
-        for tool in [INSERT_CHART, INSERT_OBJECT, SORT, ZOOM] {
+        for tool in [INSERT, INSERT_OBJECT, SORT, ZOOM] {
             let Tool::Pull { menu, .. } = tool else {
                 unreachable!()
             };

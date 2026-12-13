@@ -1913,14 +1913,10 @@ extern "system" fn wndproc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPA
             }
             LRESULT(0)
         }
-        // Alt+Shift+P, File Explorer's key for its Details pane. Alt makes it a system key, which
-        // would otherwise reach the menu bar as a letter no title has.
-        WM_SYSKEYDOWN
-            if wparam.0 == usize::from(b'P')
-                && mods().shift
-                && (with_sheet(hwnd, |_| ()).is_some() || is_text(hwnd)) =>
-        {
-            do_command(hwnd, Command::DetailsPane);
+        // Alt+Shift+P and Alt+Shift+arrow. Alt makes them system keys, which would otherwise reach
+        // the menu bar as letters no title has.
+        WM_SYSKEYDOWN if let Some(command) = system_accelerator(hwnd, wparam.0 as u32) => {
+            do_command(hwnd, command);
             LRESULT(0)
         }
         // Alt, F10 and Alt+letter, which Windows turns into this whether or not a window has a
@@ -2469,7 +2465,89 @@ fn context_on_chart(hwnd: HWND, lparam: LPARAM) -> bool {
     on
 }
 
-/// The context menus: the grid's clipboard verbs over cells and headers, the text pane's plus
+/// The verb a key held with Alt asks of the document on show, if any.
+fn system_accelerator(hwnd: HWND, vk: u32) -> Option<Command> {
+    let command = menu::accelerator(keymap::key_for(vk), mods())?;
+    let kind = if is_text(hwnd) {
+        grind_core::DocumentKind::Text
+    } else {
+        with_sheet(hwnd, |_| grind_core::DocumentKind::Spreadsheet)?
+    };
+    menu::applies_to(command, kind).then_some(command)
+}
+
+/// The grid's context menu: the verbs of whole rows, of whole columns, or of cells, whichever are
+/// selected once a click outside the selection has moved it to what is under the pointer.
+fn grid_context(hwnd: HWND, lparam: LPARAM) -> &'static [Command] {
+    let (x, y) = point(lparam);
+    if (x, y) != (-1.0, -1.0) {
+        let mut at = POINT {
+            x: x.round() as i32,
+            y: y.round() as i32,
+        };
+        // SAFETY: `hwnd` is this window's and `at` is a live local.
+        unsafe {
+            let _ = ScreenToClient(hwnd, &raw mut at);
+        }
+        commit_edit(hwnd, None);
+        with_sheet(hwnd, |state| {
+            let clicked = match state.geom.hit(f64::from(at.x), f64::from(at.y)) {
+                Hit::Cell { row, col } => Selection::at(Pos::new(row, col)),
+                Hit::ColHeader(col) => Selection::whole_col(col),
+                Hit::RowHeader(row) => Selection::whole_row(row),
+                Hit::Corner | Hit::Chrome => return,
+            };
+            state.selection = state.selection.or_clicked(clicked);
+        });
+        refresh(hwnd);
+    }
+    let selection = with_sheet(hwnd, |state| state.selection).unwrap_or_default();
+    match (selection.is_rows(), selection.is_cols()) {
+        (true, false) => &[
+            Command::Cut,
+            Command::Copy,
+            Command::Paste,
+            Command::ClearCells,
+            Command::InsertRows,
+            Command::InsertRowsBelow,
+            Command::DeleteRows,
+            Command::HideRows,
+            Command::ShowRows,
+            Command::RowHeight,
+            Command::FitRows,
+        ],
+        (false, true) => &[
+            Command::Cut,
+            Command::Copy,
+            Command::Paste,
+            Command::ClearCells,
+            Command::InsertCols,
+            Command::InsertColsRight,
+            Command::DeleteCols,
+            Command::HideColumns,
+            Command::ShowColumns,
+            Command::ColumnWidth,
+            Command::FitColumns,
+        ],
+        _ => &[
+            Command::Cut,
+            Command::Copy,
+            Command::Paste,
+            Command::ClearCells,
+            Command::InsertRows,
+            Command::InsertRowsBelow,
+            Command::InsertCols,
+            Command::InsertColsRight,
+            Command::NumberFormat,
+            Command::ClearFormatting,
+            Command::CurrencyEuro,
+            Command::CurrencyDollar,
+            Command::CurrencyPound,
+        ],
+    }
+}
+
+/// The context menus: the grid's ([`grid_context`]), the text pane's clipboard verbs plus
 /// the strip's five toggles — a fixed list of real [`Command`]s from [`menu::MENUS`], so a
 /// click here reaches the handler a click on the bar would.
 fn context_menu(hwnd: HWND, lparam: LPARAM) {
@@ -2529,17 +2607,7 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
             Command::Link,
         ]
     } else {
-        &[
-            Command::Cut,
-            Command::Copy,
-            Command::Paste,
-            Command::ClearCells,
-            Command::NumberFormat,
-            Command::CurrencyEuro,
-            Command::CurrencyDollar,
-            Command::CurrencyPound,
-            Command::ClearFormatting,
-        ]
+        grid_context(hwnd, lparam)
     };
     // `(-1, -1)` is Windows' own spelling of "the keyboard asked, not the mouse" — Shift+F10 or
     // the Menu key carry no position, so the menu opens over a point of this window's choosing
@@ -2651,9 +2719,8 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
         let Ok(popup) = CreatePopupMenu() else {
             return;
         };
-        for command in commands {
-            // The currencies are a group of their own, as they are in the Format menu.
-            if command.currency() == Some(0) {
+        for (i, command) in commands.iter().enumerate() {
+            if command.starts_group(i.checked_sub(1).map(|i| commands[i])) {
                 let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
             }
             if let Some(label) = menu::label_for(*command) {
@@ -4599,10 +4666,12 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::FillAcross => fill_across(hwnd),
         Command::MergeCells => merge_cells(hwnd, true),
         Command::UnmergeCells => merge_cells(hwnd, false),
-        Command::InsertRows => insert_or_delete_rows(hwnd, true),
-        Command::DeleteRows => insert_or_delete_rows(hwnd, false),
-        Command::InsertCols => insert_or_delete_cols(hwnd, true),
-        Command::DeleteCols => insert_or_delete_cols(hwnd, false),
+        Command::InsertRows => insert_lines(hwnd, grind_sheet::nav::Dir::Up),
+        Command::InsertRowsBelow => insert_lines(hwnd, grind_sheet::nav::Dir::Down),
+        Command::InsertCols => insert_lines(hwnd, grind_sheet::nav::Dir::Left),
+        Command::InsertColsRight => insert_lines(hwnd, grind_sheet::nav::Dir::Right),
+        Command::DeleteRows => delete_lines(hwnd, false),
+        Command::DeleteCols => delete_lines(hwnd, true),
         Command::InsertChart => insert_chart(hwnd, None),
         Command::InsertBarChart
         | Command::InsertLineChart
@@ -5163,31 +5232,32 @@ fn sort(hwnd: HWND, descending: bool) {
     refresh(hwnd);
 }
 
-/// Sheet ▸ Insert Rows Above and Delete Rows — as many rows as the selection spans
-/// (`App::insert_rows`, `App::delete_rows`), every reference following; a refusal is said.
-fn insert_or_delete_rows(hwnd: HWND, insert: bool) {
+/// Insert ▸ Insert Rows Above and its three siblings — as many lines as the selection spans, on
+/// `side` of it, the selection moving onto them (`grind_sheet::nav::insert`); a refusal is said.
+fn insert_lines(hwnd: HWND, side: grind_sheet::nav::Dir) {
     with_sheet(hwnd, |state| {
-        let (start, end) = state.selection.rect();
-        let count = end.row - start.row + 1;
-        let done = if insert {
-            state.app.insert_rows(state.sheet, start.row, count)
-        } else {
-            state.app.delete_rows(state.sheet, start.row, count)
-        };
-        state.say(done.err().map(|error| error.to_string()));
+        match grind_sheet::nav::insert(&state.app, state.sheet, state.selection, side) {
+            Ok(inserted) => {
+                state.selection = inserted;
+                state.reveal();
+                state.say(None);
+            }
+            Err(error) => state.say(Some(error.to_string())),
+        }
     });
     refresh(hwnd);
 }
 
-/// Sheet ▸ Insert Columns Before and Delete Columns — `insert_or_delete_rows` sideways.
-fn insert_or_delete_cols(hwnd: HWND, insert: bool) {
+/// Sheet ▸ Delete Rows and Delete Columns — those the selection spans, every reference following.
+fn delete_lines(hwnd: HWND, cols: bool) {
     with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
-        let count = end.col - start.col + 1;
-        let done = if insert {
-            state.app.insert_cols(state.sheet, start.col, count)
-        } else {
+        let done = if cols {
+            let count = end.col - start.col + 1;
             state.app.delete_cols(state.sheet, start.col, count)
+        } else {
+            let count = end.row - start.row + 1;
+            state.app.delete_rows(state.sheet, start.row, count)
         };
         state.say(done.err().map(|error| error.to_string()));
     });
@@ -6857,9 +6927,8 @@ fn spelling_menu(
                 let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
             }
         }
-        for command in commands {
-            // The currencies are a group of their own, as they are in the Format menu.
-            if command.currency() == Some(0) {
+        for (i, command) in commands.iter().enumerate() {
+            if command.starts_group(i.checked_sub(1).map(|i| commands[i])) {
                 let _ = AppendMenuW(popup, MF_SEPARATOR, 0, PCWSTR::null());
             }
             if let Some(label) = menu::label_for(*command) {
@@ -8125,8 +8194,10 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::MergeCells
         | Command::UnmergeCells
         | Command::InsertRows
+        | Command::InsertRowsBelow
         | Command::DeleteRows
         | Command::InsertCols
+        | Command::InsertColsRight
         | Command::DeleteCols
         | Command::InsertChart
         | Command::InsertBarChart
@@ -9293,8 +9364,10 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::MergeCells
         | Command::UnmergeCells
         | Command::InsertRows
+        | Command::InsertRowsBelow
         | Command::DeleteRows
         | Command::InsertCols
+        | Command::InsertColsRight
         | Command::DeleteCols
         | Command::InsertChart
         | Command::InsertBarChart

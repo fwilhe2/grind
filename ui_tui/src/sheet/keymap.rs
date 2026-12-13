@@ -94,6 +94,9 @@ pub enum Action {
     SelectRow,
     SelectColumn,
     SelectAll,
+    /// `o` / `O` — a new row below or above, vi's own two; Alt+Shift+arrow — new rows or columns
+    /// on that side, as many as are selected.
+    InsertLines(Dir),
     /// `n` / `N` — the next or previous match of the last `:find`, vi's own two keys for it.
     Next(bool),
     /// `]` / `[` — the next or previous misspelt word, with what it might have been on the
@@ -108,7 +111,14 @@ pub enum Action {
 pub fn normal_action(code: KeyCode, mods: KeyModifiers, visual: bool) -> Option<Action> {
     let ctrl = mods.contains(KeyModifiers::CONTROL);
     let by = |dir| Some(Action::Move(Motion::By(dir)));
+    let insert = mods == KeyModifiers::ALT | KeyModifiers::SHIFT;
     match code {
+        KeyCode::Left if insert => Some(Action::InsertLines(Dir::Left)),
+        KeyCode::Right if insert => Some(Action::InsertLines(Dir::Right)),
+        KeyCode::Up if insert => Some(Action::InsertLines(Dir::Up)),
+        KeyCode::Down if insert => Some(Action::InsertLines(Dir::Down)),
+        KeyCode::Char('o') if !ctrl => Some(Action::InsertLines(Dir::Down)),
+        KeyCode::Char('O') => Some(Action::InsertLines(Dir::Up)),
         KeyCode::Char('v') if ctrl => Some(Action::SelectColumn),
         KeyCode::Char('a') if ctrl => Some(Action::SelectAll),
         KeyCode::Char('V') => Some(Action::SelectRow),
@@ -241,6 +251,23 @@ fn shown_back(at: u32, folded: &HashSet<u32>) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn alt_shift_arrow_inserts_on_that_side() {
+        let held = KeyModifiers::ALT | KeyModifiers::SHIFT;
+        for (code, side) in [
+            (KeyCode::Up, Dir::Up),
+            (KeyCode::Down, Dir::Down),
+            (KeyCode::Left, Dir::Left),
+            (KeyCode::Right, Dir::Right),
+        ] {
+            let want = Some(Action::InsertLines(side));
+            assert_eq!(normal_action(code, held, false), want);
+            assert_eq!(normal_action(code, held, true), want);
+        }
+        let below = normal_action(KeyCode::Char('o'), KeyModifiers::NONE, false);
+        assert_eq!(below, Some(Action::InsertLines(Dir::Down)));
+    }
 
     #[test]
     fn hjkl_and_the_arrows_agree() {

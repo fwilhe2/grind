@@ -32,6 +32,15 @@ lands, and the release workflow publishes the section as it stands.
 - In the browser, a right click opens a menu for what you clicked: cells, row and column headers, sheet
   tabs, charts, the sum in the status bar, and in a text document the paragraph, a link, a picture or
   a misspelt word with its corrections. Shift with the right click opens the browser's own menu.
+- Inserting rows and columns has shortcuts: Alt+Shift with an arrow inserts on that side of the
+  selection, Option+Cmd with an arrow on the Mac. Rows can now go below and columns to the right as
+  well, and the new ones are selected.
+- With the mouse, a small arrow on each row number and column letter, on Linux and in the browser,
+  opens a menu to insert, delete and hide. The browser also has an **Insert** button, the Windows
+  and Mac **Insert** menus start with rows and columns, and so does **Insert** in the Mac toolbar.
+- Right-clicking a row number or column letter offers insert, delete, hide and size on Windows and
+  the Mac too, and on Windows a right click outside the selection moves it to what was clicked.
+- In the terminal, `o` and `O` insert a row below and above.
 - In the browser, opening another document asks first when the one you have is not saved.
 - In the browser, a × beside the document's name closes it, asking first when something is not
   saved. It replaces the palette's *Welcome screen*. After a save the page no longer warns about

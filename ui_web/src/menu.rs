@@ -14,7 +14,7 @@ use web_sys::{Document, Element, Event, HtmlButtonElement, HtmlElement, Keyboard
 use web_sys::{MouseEvent, Node};
 
 use crate::command::{self, Command};
-use crate::{Mode, Shell, element, listen};
+use crate::{Mode, Shell, element, keep_focus, listen};
 
 /// The row every menu ends on: the palette has everything a menu leaves out.
 pub(crate) const PALETTE: &str = "palette.open";
@@ -50,7 +50,9 @@ pub(crate) const CELLS: &[&[&str]] = &[
     &["edit.clear", "edit.fill-down", "edit.fill-right"],
     &[
         "edit.insert-rows",
+        "edit.insert-rows-below",
         "edit.insert-cols",
+        "edit.insert-cols-right",
         "edit.delete-rows",
         "edit.delete-cols",
     ],
@@ -71,7 +73,11 @@ pub(crate) const CELLS: &[&[&str]] = &[
 
 /// On a row's number.
 pub(crate) const ROWS: &[&[&str]] = &[
-    &["edit.insert-rows", "edit.delete-rows"],
+    &[
+        "edit.insert-rows",
+        "edit.insert-rows-below",
+        "edit.delete-rows",
+    ],
     CLIPBOARD,
     &["edit.clear"],
     &[
@@ -84,7 +90,11 @@ pub(crate) const ROWS: &[&[&str]] = &[
 
 /// On a column's letter.
 pub(crate) const COLS: &[&[&str]] = &[
-    &["edit.insert-cols", "edit.delete-cols"],
+    &[
+        "edit.insert-cols",
+        "edit.insert-cols-right",
+        "edit.delete-cols",
+    ],
     CLIPBOARD,
     &["edit.clear"],
     &["edit.sort-ascending", "edit.sort-descending"],
@@ -100,6 +110,14 @@ pub(crate) const COLS: &[&[&str]] = &[
 pub(crate) const TABS: &[&[&str]] = &[
     &["sheet.rename", "sheet.hide", "sheet.show", "sheet.delete"],
     &["sheet.add"],
+];
+
+/// Under the tool row's *Insert*.
+const INSERT: &[&[&str]] = &[
+    &["edit.insert-rows", "edit.insert-rows-below"],
+    &["edit.insert-cols", "edit.insert-cols-right"],
+    &["chart.preview", "sheet.add"],
+    &["edit.delete-rows", "edit.delete-cols"],
 ];
 
 /// On the status bar's sum.
@@ -324,23 +342,43 @@ impl Shell {
             Mode::Text => self.text.context(event, &target, by_key)?,
             Mode::Welcome => None,
         };
-        let Some(mut found) = found else {
+        let Some(found) = found else {
             return Ok(());
         };
         event.prevent_default();
-        self.swatches.close();
-        self.sheet.close_filter_menu();
-        found.push(vec![Row {
-            keys: "Ctrl+K",
-            ..Row::new(PALETTE, "All commands…")
-        }]);
         let at = match (by_key, self.mode.get()) {
             (true, Mode::Sheet) => self.sheet.context_spot(),
             (true, Mode::Text) => self.text.context_spot(),
             _ => None,
         };
         let pointer = (f64::from(event.client_x()), f64::from(event.client_y()));
-        self.menu.open(&found, at.unwrap_or(pointer), by_key)
+        self.offer(found, at.unwrap_or(pointer), by_key)
+    }
+
+    fn offer(&self, mut rows: Vec<Section>, at: (f64, f64), by_key: bool) -> Result<(), JsValue> {
+        self.swatches.close();
+        self.sheet.close_filter_menu();
+        rows.push(vec![Row {
+            keys: "Ctrl+K",
+            ..Row::new(PALETTE, "All commands…")
+        }]);
+        self.menu.open(&rows, at, by_key)
+    }
+
+    /// The menu a right click on `arrow`'s header opens, under the arrow.
+    pub(crate) fn menu_under(&self, arrow: &Element) {
+        // The place is read first: selecting the header may replace the arrow.
+        let at = below(arrow);
+        let opened = self
+            .sheet
+            .context(arrow, false)
+            .and_then(|found| match found {
+                Some(found) => self.offer(found, at, false),
+                None => Ok(()),
+            });
+        if let Err(error) = opened {
+            web_sys::console::error_1(&error);
+        }
     }
 }
 
@@ -374,14 +412,33 @@ pub(crate) fn wire(shell: &Rc<Shell>) -> Result<(), JsValue> {
     )?;
     noted.forget();
 
+    let insert: HtmlButtonElement = element(document, "s-insert")?;
+    keep_focus(&insert)?;
+    let inserting = shell.clone();
+    let under = insert.clone();
+    listen(&insert, "click", move |event: MouseEvent| {
+        if !inserting.menu.root.hidden() {
+            return inserting.menu.close();
+        }
+        // A click made by Enter or Space counts none.
+        let by_key = event.detail() == 0;
+        let rows = sections(command::SHEET, INSERT);
+        if let Err(error) = inserting.offer(rows, below(&under), by_key) {
+            web_sys::console::error_1(&error);
+        }
+    })?;
+
     // A press anywhere else closes it, as does the wheel or leaving the window.
     let outside = shell.clone();
     let pressed = Closure::<dyn FnMut(Event)>::new(move |event: Event| {
         outside.menu.by_key.set(false);
+        // *Insert* closes its own menu with its click.
         let inside = event
             .target()
             .and_then(|t| t.dyn_into::<Node>().ok())
-            .is_some_and(|node| outside.menu.root.contains(Some(&node)));
+            .is_some_and(|node| {
+                outside.menu.root.contains(Some(&node)) || insert.contains(Some(&node))
+            });
         if !inside {
             outside.menu.close();
         }
@@ -442,7 +499,10 @@ mod tests {
     #[test]
     fn every_row_is_a_command_of_its_pane() {
         for (table, menus) in [
-            (command::SHEET, &[CELLS, ROWS, COLS, TABS, TOTALS][..]),
+            (
+                command::SHEET,
+                &[CELLS, ROWS, COLS, TABS, TOTALS, INSERT][..],
+            ),
             (command::TEXT, &[PAGE, PICTURE, READ_ONLY, &[&[UNLINK]]][..]),
         ] {
             for id in menus.iter().flat_map(|menu| menu.iter().copied().flatten()) {

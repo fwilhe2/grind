@@ -1812,14 +1812,12 @@ impl GridView {
         let pane = self.ivars();
         let (x, y) = self.sheet_point(event);
         let clicked = select::click(&pane.grid.borrow(), Selection::default(), x, y, false);
-        let (start, end) = pane.selection.get().rect();
-        let cell = clicked.active;
-        let inside =
-            (start.row..=end.row).contains(&cell.row) && (start.col..=end.col).contains(&cell.col);
-        if !inside {
-            pane.select(clicked);
+        let selection = pane.selection.get();
+        let wanted = selection.or_clicked(clicked);
+        if wanted != selection {
+            pane.select(wanted);
         }
-        cell
+        clicked.active
     }
 
     fn act(&self, action: keys::GridAction) {
@@ -1982,6 +1980,15 @@ define_class!(
             self.ivars().drop_edge(located(self, event).x);
         }
 
+        #[unsafe(method_id(menuForEvent:))]
+        fn menu_for_event(&self, event: &NSEvent) -> Option<Retained<NSMenu>> {
+            self.context(event);
+            Some(crate::app::context_menu(
+                &crate::menu::COLUMN_CONTEXT,
+                self.mtm(),
+            ))
+        }
+
         #[unsafe(method(resetCursorRects))]
         fn reset_cursor_rects(&self) {
             let cursor = NSCursor::columnResizeCursor();
@@ -1999,6 +2006,18 @@ impl ColumnHeader {
         let grid = pane.grid.borrow();
         let (x, _) = grid.unfrozen((at.x, 0.0), pane.scrolled());
         let next = select::column_click(&grid, pane.selection.get(), x, extend);
+        drop(grid);
+        pane.select(next);
+    }
+
+    /// Move the selection to the column under a right click unless it is one of those selected.
+    fn context(&self, event: &NSEvent) {
+        let pane = self.ivars();
+        let at = located(self, event);
+        let grid = pane.grid.borrow();
+        let (x, _) = grid.unfrozen((at.x, 0.0), pane.scrolled());
+        let selection = pane.selection.get();
+        let next = selection.or_clicked(select::column_click(&grid, selection, x, false));
         drop(grid);
         pane.select(next);
     }
@@ -2068,6 +2087,15 @@ define_class!(
             self.ivars().drop_edge(located(self, event).y);
         }
 
+        #[unsafe(method_id(menuForEvent:))]
+        fn menu_for_event(&self, event: &NSEvent) -> Option<Retained<NSMenu>> {
+            self.context(event);
+            Some(crate::app::context_menu(
+                &crate::menu::ROW_CONTEXT,
+                self.mtm(),
+            ))
+        }
+
         #[unsafe(method(resetCursorRects))]
         fn reset_cursor_rects(&self) {
             let cursor = NSCursor::rowResizeCursor();
@@ -2085,6 +2113,18 @@ impl RowHeader {
         let grid = pane.grid.borrow();
         let (_, y) = grid.unfrozen((0.0, at.y), pane.scrolled());
         let next = select::row_click(&grid, pane.selection.get(), y, extend);
+        drop(grid);
+        pane.select(next);
+    }
+
+    /// Move the selection to the row under a right click unless it is one of those selected.
+    fn context(&self, event: &NSEvent) {
+        let pane = self.ivars();
+        let at = located(self, event);
+        let grid = pane.grid.borrow();
+        let (_, y) = grid.unfrozen((0.0, at.y), pane.scrolled());
+        let selection = pane.selection.get();
+        let next = selection.or_clicked(select::row_click(&grid, selection, y, false));
         drop(grid);
         pane.select(next);
     }

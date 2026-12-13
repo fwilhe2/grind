@@ -133,6 +133,18 @@ impl Selection {
         (start.row..=end.row).contains(&row) && (start.col..=end.col).contains(&col)
     }
 
+    /// What a context menu opened over `clicked` — a cell, or a header's whole row or column — acts
+    /// on: this selection when the click is inside it, else what was clicked.
+    #[must_use]
+    pub fn or_clicked(self, clicked: Self) -> Self {
+        let (start, end) = clicked.rect();
+        if self.contains(start.row, start.col) && self.contains(end.row, end.col) {
+            self
+        } else {
+            clicked
+        }
+    }
+
     #[must_use]
     pub fn is_single(&self) -> bool {
         self.anchor == self.active
@@ -433,6 +445,55 @@ pub fn sort(
     })
 }
 
+/// Insert empty rows or columns on `side` of the selection, as many as it spans — one when it is a
+/// lone merged cell — and answer the selection moved onto them. Whole columns have no row to
+/// insert beside, nor whole rows a column, and are refused.
+pub fn insert(
+    app: &App,
+    sheet: usize,
+    selection: Selection,
+    side: Dir,
+) -> crate::Result<Selection> {
+    let (start, end) = selection.rect();
+    // Past the whole of a merge, or the new lines would land inside it and stretch it.
+    let last = match app.merge_at(sheet, selection.active)? {
+        Some((_, merged)) if selection.is_single() => merged,
+        _ => end,
+    };
+    let rows = end.row - start.row + 1;
+    let cols = end.col - start.col + 1;
+    let moved =
+        |pos: Pos, at: Pos| Pos::new(pos.row - start.row + at.row, pos.col - start.col + at.col);
+    let at = match side {
+        Dir::Up | Dir::Down if selection.is_cols() => {
+            return Err(crate::Error::BadSheet(
+                "Select cells or rows to say where the rows go".to_owned(),
+            ));
+        }
+        Dir::Left | Dir::Right if selection.is_rows() => {
+            return Err(crate::Error::BadSheet(
+                "Select cells or columns to say where the columns go".to_owned(),
+            ));
+        }
+        Dir::Up | Dir::Left => start,
+        Dir::Down => Pos::new(last.row + 1, start.col),
+        Dir::Right => Pos::new(start.row, last.col + 1),
+    };
+    if at.row + rows > MAX_ROWS || at.col + cols > MAX_COLS {
+        return Err(crate::Error::BadSheet(
+            "The sheet ends here: there is no room after it".to_owned(),
+        ));
+    }
+    match side {
+        Dir::Up | Dir::Down => app.insert_rows(sheet, at.row, rows)?,
+        Dir::Left | Dir::Right => app.insert_cols(sheet, at.col, cols)?,
+    }
+    Ok(Selection {
+        anchor: moved(selection.anchor, at),
+        active: moved(selection.active, at),
+    })
+}
+
 /// Move the active cell off any hidden track it landed on, in the direction it was travelling: a
 /// hidden track has no width, so a cursor on it is invisible. The anchor stays where it is, since
 /// moving it would change what the selection covers.
@@ -586,6 +647,63 @@ fn data_edge(from: Pos, dir: Dir, extent: Extent, occupied: &dyn Fn(Pos) -> bool
 
 #[cfg(test)]
 mod tests {
+    /// New lines go on the side asked for, as many as are selected, and are selected after.
+    #[test]
+    fn inserting_goes_to_the_side_asked_for_and_selects_the_new_lines() {
+        let app = App::new();
+        let recalc = crate::RecalcMode::Document;
+        for row in 0..3 {
+            let text = format!("row {row}");
+            app.enter(0, Pos::new(row, 1), &text, recalc).unwrap();
+        }
+        let text = |row, col| app.input_text(0, Pos::new(row, col)).unwrap();
+        let two = Selection {
+            anchor: Pos::new(0, 1),
+            active: Pos::new(1, 1),
+        };
+        let below = insert(&app, 0, two, Dir::Down).unwrap();
+        assert_eq!(below.rect(), (Pos::new(2, 1), Pos::new(3, 1)));
+        assert_eq!((text(1, 1), text(4, 1)), ("row 1".into(), "row 2".into()));
+        let above = insert(&app, 0, Selection::at(Pos::new(0, 1)), Dir::Up).unwrap();
+        assert_eq!(above, Selection::at(Pos::new(0, 1)));
+        assert_eq!((text(0, 1), text(1, 1)), (String::new(), "row 0".into()));
+        let right = insert(&app, 0, above, Dir::Right).unwrap();
+        assert_eq!(right, Selection::at(Pos::new(0, 2)));
+        insert(&app, 0, above, Dir::Left).unwrap();
+        assert_eq!(text(1, 2), "row 0");
+    }
+
+    #[test]
+    fn a_context_menu_keeps_the_selection_it_is_opened_inside() {
+        let cols = Selection {
+            anchor: Selection::whole_col(1).anchor,
+            active: Selection::whole_col(3).active,
+        };
+        assert_eq!(cols.or_clicked(Selection::whole_col(2)), cols);
+        assert_eq!(cols.or_clicked(Selection::at(Pos::new(5, 2))), cols);
+        let row = Selection::whole_row(2);
+        assert_eq!(cols.or_clicked(row), row);
+        let cell = Selection::at(Pos::new(0, 1));
+        assert_eq!(
+            cell.or_clicked(Selection::whole_col(1)),
+            Selection::whole_col(1)
+        );
+    }
+
+    #[test]
+    fn inserting_keeps_out_of_a_merge_and_refuses_the_impossible() {
+        let app = App::new();
+        app.merge(0, Pos::new(1, 0), Pos::new(3, 0)).unwrap();
+        let merged = Selection::at(Pos::new(1, 0));
+        let below = insert(&app, 0, merged, Dir::Down).unwrap();
+        assert_eq!(below, Selection::at(Pos::new(4, 0)));
+        assert!(insert(&app, 0, Selection::whole_col(2), Dir::Down).is_err());
+        assert!(insert(&app, 0, Selection::whole_row(2), Dir::Right).is_err());
+        assert!(insert(&app, 0, Selection::whole_row(2), Dir::Down).is_ok());
+        let last = Selection::at(Pos::new(MAX_ROWS - 1, 0));
+        assert!(insert(&app, 0, last, Dir::Down).is_err());
+    }
+
     /// A double-click on the handle fills as far as the column beside the selection goes.
     #[test]
     fn a_double_click_fills_down_beside_the_filled_column() {

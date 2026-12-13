@@ -9,6 +9,7 @@
 
 use std::path::Path;
 
+use grind_sheet::nav::Dir;
 use grind_sheet::{Pos, RecalcMode};
 use grind_text::Caret;
 use objc2::MainThreadMarker;
@@ -29,6 +30,15 @@ use crate::text::state::table_size;
 use grind_text::picture;
 
 impl Pane {
+    /// As many rows or columns as are selected, on `side` of them, the selection moving onto the
+    /// new ones (`nav::insert`).
+    fn insert_lines(&self, side: Dir) -> grind_sheet::Result<()> {
+        let inserted =
+            grind_sheet::nav::insert(&self.app, self.sheet.get(), self.selection.get(), side)?;
+        self.select(inserted);
+        Ok(())
+    }
+
     /// One of the grid's structural verbs.
     pub fn structure(&self, command: Command, mtm: MainThreadMarker) {
         let (sheet, selection) = (self.sheet.get(), self.selection.get());
@@ -59,23 +69,19 @@ impl Pane {
                     self.app.unmerge(sheet, start, end).map(|_| ())
                 }
             }
-            Command::InsertRows | Command::DeleteRows => {
-                let (start, end) = selection.rect();
-                let count = end.row - start.row + 1;
-                if command == Command::InsertRows {
-                    self.app.insert_rows(sheet, start.row, count)
-                } else {
-                    self.app.delete_rows(sheet, start.row, count)
-                }
+            Command::InsertRows => self.insert_lines(Dir::Up),
+            Command::InsertRowsBelow => self.insert_lines(Dir::Down),
+            Command::InsertCols => self.insert_lines(Dir::Left),
+            Command::InsertColsRight => self.insert_lines(Dir::Right),
+            Command::DeleteRows => {
+                let rows = verbs::rows(selection);
+                self.app
+                    .delete_rows(sheet, rows.start, rows.end - rows.start)
             }
-            Command::InsertCols | Command::DeleteCols => {
-                let (start, end) = selection.rect();
-                let count = end.col - start.col + 1;
-                if command == Command::InsertCols {
-                    self.app.insert_cols(sheet, start.col, count)
-                } else {
-                    self.app.delete_cols(sheet, start.col, count)
-                }
+            Command::DeleteCols => {
+                let cols = verbs::cols(selection);
+                self.app
+                    .delete_cols(sheet, cols.start, cols.end - cols.start)
             }
             Command::Rows(Track::Hide) => self
                 .app

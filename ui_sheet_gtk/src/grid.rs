@@ -283,23 +283,51 @@ impl Grid {
         }
     }
 
-    /// As many empty rows (or with `cols`, columns) as are selected, before the selection
-    /// (`App::insert_rows`), or the selected ones taken away (`App::delete_rows`); a sheet the
-    /// core refuses says why.
-    pub fn insert_or_delete(&self, cols: bool, insert: bool) {
+    /// Empty rows or columns on `side` of the selection (`nav::insert`), which moves onto them; a
+    /// sheet the core refuses says why.
+    pub fn insert_lines(&self, side: crate::keymap::Dir) {
         let imp = self.imp();
         let Some(app) = imp.app.borrow().clone() else {
             return;
         };
-        let sheet = imp.sheet.get();
-        let (start, end) = imp.selection.get().rect();
-        let done = match (cols, insert) {
-            (false, true) => app.insert_rows(sheet, start.row, end.row - start.row + 1),
-            (false, false) => app.delete_rows(sheet, start.row, end.row - start.row + 1),
-            (true, true) => app.insert_cols(sheet, start.col, end.col - start.col + 1),
-            (true, false) => app.delete_cols(sheet, start.col, end.col - start.col + 1),
+        self.commit(None);
+        match grind_sheet::nav::insert(&app, imp.sheet.get(), imp.selection.get(), side) {
+            Ok(inserted) => self.set_selection(inserted),
+            Err(e) => imp.notice(Notice::Refused(e.to_string())),
+        }
+    }
+
+    /// The selected rows (or with `cols`, columns) taken away.
+    pub fn delete_lines(&self, cols: bool) {
+        self.change_lines(|app, sheet, selection| {
+            let (start, end) = selection.rect();
+            if cols {
+                app.delete_cols(sheet, start.col, end.col - start.col + 1)
+            } else {
+                app.delete_rows(sheet, start.row, end.row - start.row + 1)
+            }
+        });
+    }
+
+    /// The selected rows (or with `cols`, columns) hidden, or the hidden ones among them shown.
+    pub fn hide_lines(&self, cols: bool, hidden: bool) {
+        self.change_lines(|app, sheet, selection| {
+            if cols {
+                let cols = grind_sheet::verbs::cols(selection);
+                app.set_col_hidden(sheet, cols, hidden).map(drop)
+            } else {
+                let rows = grind_sheet::verbs::rows(selection);
+                app.set_row_hidden(sheet, rows, hidden).map(drop)
+            }
+        });
+    }
+
+    fn change_lines(&self, change: impl Fn(&App, usize, Selection) -> grind_sheet::Result<()>) {
+        let imp = self.imp();
+        let Some(app) = imp.app.borrow().clone() else {
+            return;
         };
-        match done {
+        match change(&app, imp.sheet.get(), imp.selection.get()) {
             Ok(()) => self.queue_draw(),
             Err(e) => imp.notice(Notice::Refused(e.to_string())),
         }
@@ -559,31 +587,16 @@ fn selection_for_hit(hit: crate::geom::Hit) -> Selection {
     }
 }
 
-/// What a right-click on a header hides: `is_cols` and the half-open run, or `None` for no header
-/// — the gate on the menu. A header inside `selection` hides the whole selected run; one outside
-/// it hides itself. Free of the widget, like [`selection_for_hit`].
-fn hide_range_for_hit(selection: Selection, hit: crate::geom::Hit) -> Option<(bool, u32, u32)> {
+/// What a right-click on a header acts on: whether it is a column's, and the tracks — all the
+/// selected ones when it is one of them, else its own. `None` for no header.
+fn header_selection(selection: Selection, hit: crate::geom::Hit) -> Option<(bool, Selection)> {
     use crate::geom::Hit;
-    let (start, end) = selection.rect();
-    match hit {
-        Hit::ColHeader(col) | Hit::ColEdge(col) => {
-            let whole = start.row == 0 && end.row == MAX_ROWS - 1;
-            if whole && (start.col..=end.col).contains(&col) {
-                Some((true, start.col, end.col + 1))
-            } else {
-                Some((true, col, col + 1))
-            }
-        }
-        Hit::RowHeader(row) | Hit::RowEdge(row) => {
-            let whole = start.col == 0 && end.col == MAX_COLS - 1;
-            if whole && (start.row..=end.row).contains(&row) {
-                Some((false, start.row, end.row + 1))
-            } else {
-                Some((false, row, row + 1))
-            }
-        }
-        _ => None,
-    }
+    let cols = match hit {
+        Hit::ColHeader(_) | Hit::ColEdge(_) => true,
+        Hit::RowHeader(_) | Hit::RowEdge(_) => false,
+        _ => return None,
+    };
+    Some((cols, selection.or_clicked(selection_for_hit(hit))))
 }
 
 #[cfg(test)]
@@ -699,48 +712,29 @@ mod tests {
         assert_eq!(dragged.rect(), (Pos::new(4, 0), Pos::new(7, MAX_COLS - 1)));
     }
 
-    /// Right-clicking a header outside the current selection hides just that one track.
+    /// Right-clicking a header outside the selection selects its own track; one inside a run of
+    /// selected tracks keeps the run.
     #[test]
-    fn right_clicking_an_unselected_header_hides_only_it() {
-        let selection = Selection::at(Pos::new(0, 0));
+    fn right_clicking_a_header_acts_on_its_run_or_on_itself() {
+        let one = Selection::at(Pos::new(0, 0));
         assert_eq!(
-            hide_range_for_hit(selection, Hit::ColHeader(3)),
-            Some((true, 3, 4))
+            header_selection(one, Hit::ColHeader(3)),
+            Some((true, selection_for_hit(Hit::ColHeader(3))))
         );
         assert_eq!(
-            hide_range_for_hit(selection, Hit::RowHeader(5)),
-            Some((false, 5, 6))
+            header_selection(one, Hit::RowHeader(5)),
+            Some((false, selection_for_hit(Hit::RowHeader(5))))
         );
-    }
-
-    /// Right-clicking a header that is part of a multi-track selection hides the whole
-    /// selected run in one step, not just the header clicked.
-    #[test]
-    fn right_clicking_a_selected_header_hides_the_whole_run() {
-        let selection = Selection {
+        let run = Selection {
             anchor: selection_for_hit(Hit::ColHeader(2)).anchor,
             active: selection_for_hit(Hit::ColHeader(5)).active,
         };
+        assert_eq!(header_selection(run, Hit::ColHeader(4)), Some((true, run)));
         assert_eq!(
-            hide_range_for_hit(selection, Hit::ColHeader(4)),
-            Some((true, 2, 6)),
-            "col 4 is inside the 2..=5 selection"
+            header_selection(run, Hit::ColHeader(9)),
+            Some((true, selection_for_hit(Hit::ColHeader(9))))
         );
-        assert_eq!(
-            hide_range_for_hit(selection, Hit::ColHeader(9)),
-            Some((true, 9, 10)),
-            "col 9 is outside it, so only col 9 is hidden"
-        );
-    }
-
-    /// Right-clicking anything other than a header does not offer to hide anything.
-    #[test]
-    fn right_clicking_a_cell_offers_nothing_to_hide() {
-        let selection = Selection::at(Pos::new(0, 0));
-        assert_eq!(
-            hide_range_for_hit(selection, Hit::Cell { row: 1, col: 1 }),
-            None
-        );
+        assert_eq!(header_selection(one, Hit::Cell { row: 1, col: 1 }), None);
     }
 }
 
@@ -775,8 +769,10 @@ pub fn cell_menu_model() -> gio::Menu {
 
     let rows = gio::Menu::new();
     rows.append(Some("Insert Rows Above"), Some("win.insert-rows"));
+    rows.append(Some("Insert Rows Below"), Some("win.insert-rows-below"));
     rows.append(Some("Delete Rows"), Some("win.delete-rows"));
     rows.append(Some("Insert Columns Left"), Some("win.insert-cols"));
+    rows.append(Some("Insert Columns Right"), Some("win.insert-cols-right"));
     rows.append(Some("Delete Columns"), Some("win.delete-cols"));
     model.append_section(None, &rows);
 
@@ -794,6 +790,57 @@ pub fn cell_menu_model() -> gio::Menu {
     );
     range.append(Some("Insert Chart…"), Some("win.chart-insert"));
     model.append_section(None, &range);
+    model
+}
+
+/// The right-click menu over a column's letter or a row's number, which the ▾ there opens too:
+/// what is done to whole tracks, inserting first.
+pub fn header_menu_model(cols: bool) -> gio::Menu {
+    let sections: &[&[(&str, &str)]] = if cols {
+        &[
+            &[
+                ("Insert Columns Left", "win.insert-cols"),
+                ("Insert Columns Right", "win.insert-cols-right"),
+                ("Delete Columns", "win.delete-cols"),
+            ],
+            &[
+                ("Hide Columns", "win.hide-cols"),
+                ("Show Hidden Columns", "win.show-cols"),
+                ("Fit Column Width", "win.fit-cols"),
+            ],
+            &[
+                ("Sort Ascending", "win.sort-ascending"),
+                ("Sort Descending", "win.sort-descending"),
+            ],
+        ]
+    } else {
+        &[
+            &[
+                ("Insert Rows Above", "win.insert-rows"),
+                ("Insert Rows Below", "win.insert-rows-below"),
+                ("Delete Rows", "win.delete-rows"),
+            ],
+            &[
+                ("Hide Rows", "win.hide-rows"),
+                ("Show Hidden Rows", "win.show-rows"),
+                ("Fit Row Height", "win.fit-rows"),
+            ],
+        ]
+    };
+    let clipboard: &[(&str, &str)] = &[
+        ("Cut", "win.cut"),
+        ("Copy", "win.copy"),
+        ("Paste", "win.paste"),
+        ("Clear Contents", "win.clear"),
+    ];
+    let model = gio::Menu::new();
+    for section in sections.iter().copied().chain([clipboard]) {
+        let rows = gio::Menu::new();
+        for (label, action) in section {
+            rows.append(Some(label), Some(action));
+        }
+        model.append_section(None, &rows);
+    }
     model
 }
 
@@ -1099,13 +1146,10 @@ mod imp {
         /// The autofilter dropdown (§9.4), parented here for the same reason: it belongs
         /// under the header cell's button, which only this widget knows the position of.
         pub filter_menu: OnceCell<std::rc::Rc<crate::filter_ui::FilterMenu>>,
-        /// The right-click "Hide" menu for a column or row header (§5.4) — one button, built
-        /// once and relabelled/repositioned on each open rather than rebuilt, the same
-        /// reuse `filter_menu` gets for a heavier reason.
-        pub hide_menu: OnceCell<gtk::Popover>,
-        pub hide_button: OnceCell<gtk::Button>,
+        /// [`super::header_menu_model`]'s, given its columns' or rows' model as it opens.
+        pub header_menu: OnceCell<gtk::PopoverMenu>,
         /// The right-click menu over a chart — *Edit* and *Delete*, built once and
-        /// repositioned per opening, exactly as `hide_menu` is.
+        /// repositioned per opening, exactly as `header_menu` is.
         pub chart_menu: OnceCell<gtk::Popover>,
         /// The right-click menu over the cells, built from a `gio::Menu` of `win.` actions so it
         /// lists the verbs the palette and the keyboard reach.
@@ -1119,10 +1163,8 @@ mod imp {
         pub spell_target: RefCell<Vec<grind_sheet::Misspelling>>,
         /// Which chart that menu is currently open over.
         pub chart_menu_target: Cell<Option<usize>>,
-        /// What the menu is currently open over: columns or rows, and the half-open range
-        /// its button hides — read back when the button is clicked, since the click handler
-        /// is wired once rather than once per opening.
-        pub hide_target: Cell<Option<(bool, u32, u32)>>,
+        /// The header under the pointer, whose ▾ shows.
+        pub hovered_header: Cell<Option<Hit>>,
     }
 
     /// A column or row being dragged wider.
@@ -1189,6 +1231,7 @@ mod imp {
                 resize: Cell::new(None),
                 chart_drag: Cell::new(None),
                 hovered_chart: Cell::new(None),
+                hovered_header: Cell::new(None),
                 selected_chart: Cell::new(None),
                 chart_shift: Cell::new(false),
                 chart_drag_rect: Cell::new(None),
@@ -1217,14 +1260,12 @@ mod imp {
                 on_zoom: RefCell::new(Vec::new()),
                 completion: OnceCell::new(),
                 filter_menu: OnceCell::new(),
-                hide_menu: OnceCell::new(),
-                hide_button: OnceCell::new(),
+                header_menu: OnceCell::new(),
                 chart_menu: OnceCell::new(),
                 chart_menu_target: Cell::new(None),
                 cell_menu: OnceCell::new(),
                 speller: RefCell::new(None),
                 spell_target: RefCell::new(Vec::new()),
-                hide_target: Cell::new(None),
             }
         }
     }
@@ -1291,7 +1332,7 @@ mod imp {
             if let Some(menu) = self.filter_menu.get() {
                 menu.dispose();
             }
-            if let Some(menu) = self.hide_menu.get() {
+            if let Some(menu) = self.header_menu.get() {
                 menu.unparent();
             }
             if let Some(menu) = self.chart_menu.get() {
@@ -1342,36 +1383,10 @@ mod imp {
             ));
             let _ = self.filter_menu.set(menu);
 
-            // The right-click "Hide" menu (§5.4): one flat button, relabelled and
-            // repositioned per opening rather than rebuilt — `hide_target` is what the
-            // click handler, wired once here, reads to know which run it is hiding.
-            let hide_button = gtk::Button::new();
-            hide_button.add_css_class("flat");
-            hide_button.connect_clicked(glib::clone!(
-                #[weak(rename_to = grid)]
-                widget,
-                move |_| {
-                    let imp = grid.imp();
-                    if let Some((is_cols, from, to)) = imp.hide_target.take() {
-                        if is_cols {
-                            imp.hide_cols(from, to);
-                        } else {
-                            imp.hide_rows(from, to);
-                        }
-                    }
-                    if let Some(menu) = imp.hide_menu.get() {
-                        menu.popdown();
-                    }
-                }
-            ));
-            let hide_menu = gtk::Popover::builder()
-                .child(&hide_button)
-                .has_arrow(true)
-                .position(gtk::PositionType::Bottom)
-                .build();
-            hide_menu.set_parent(&*widget);
-            let _ = self.hide_button.set(hide_button);
-            let _ = self.hide_menu.set(hide_menu);
+            let header_menu = gtk::PopoverMenu::from_model(gio::MenuModel::NONE);
+            header_menu.set_parent(&*widget);
+            header_menu.set_has_arrow(false);
+            let _ = self.header_menu.set(header_menu);
 
             // The right-click menu over a chart. Both items hand the window a `Notice` rather
             // than doing the work here: a dialog and an undo toast are the window's, and the
@@ -1543,6 +1558,15 @@ mod imp {
                 widget,
                 move |gesture, x, y| {
                     grid.grab_focus();
+                    let imp = grid.imp();
+                    let geom = imp.geom();
+                    let hit = geom.hit(x, y);
+                    if let Some(arrow) = Grid::header_arrow(&geom, hit)
+                        && arrow.contains(x, y)
+                    {
+                        imp.open_header_menu(hit, arrow.x, arrow.y + arrow.h);
+                        return;
+                    }
                     let extend = gesture
                         .current_event_state()
                         .contains(gtk::gdk::ModifierType::SHIFT_MASK);
@@ -1587,7 +1611,7 @@ mod imp {
             widget.add_controller(drag);
 
             // Right-click, in the order the things under the pointer overlap: a chart floats
-            // over the cells, a header means "hide" and nothing else (§5.4), and a cell means
+            // over the cells, a header means its whole column or row, and a cell means
             // the selection it is part of.
             let secondary = gtk::GestureClick::new();
             secondary.set_button(gtk::gdk::BUTTON_SECONDARY);
@@ -1604,9 +1628,7 @@ mod imp {
                         return;
                     }
                     let hit = imp.geom().hit(x, y);
-                    let selection = imp.selection.get();
-                    if let Some((is_cols, from, to)) = hide_range_for_hit(selection, hit) {
-                        imp.open_hide_menu(x, y, is_cols, from, to);
+                    if imp.open_header_menu(hit, x, y) {
                         return;
                     }
                     if let Hit::Cell { row, col } = hit {
@@ -1633,6 +1655,11 @@ mod imp {
                     let geom = grid.imp().geom();
                     let (_, corner) = grid.imp().selection.get().rect();
                     let hit = geom.hit(x, y);
+                    let header = Some(hit)
+                        .filter(|hit| matches!(hit, Hit::ColHeader(_) | Hit::RowHeader(_)));
+                    if grid.imp().hovered_header.replace(header) != header {
+                        grid.queue_draw();
+                    }
                     let cursor = match hit {
                         // A chart is over the cells, so it answers first: its corner resizes
                         // it and the rest of it moves it.
@@ -1642,6 +1669,11 @@ mod imp {
                         Hit::HiddenCols(_, _) | Hit::HiddenRows(_, _) => Some("pointer"),
                         _ if geom.fill_handle(corner.row, corner.col).contains(x, y) => {
                             Some("crosshair")
+                        }
+                        _ if Grid::header_arrow(&geom, hit)
+                            .is_some_and(|arrow| arrow.contains(x, y)) =>
+                        {
+                            Some("pointer")
                         }
                         // A 14px control nobody has been told about needs the cursor to say
                         // it is one, exactly like the resize boundaries above.
@@ -1658,7 +1690,8 @@ mod imp {
                 widget,
                 move |_| {
                     grid.imp().pointer.set(None);
-                    if grid.imp().hovered_chart.take().is_some() {
+                    let header = grid.imp().hovered_header.take().is_some();
+                    if grid.imp().hovered_chart.take().is_some() || header {
                         grid.queue_draw();
                     }
                 }
@@ -3713,45 +3746,56 @@ mod imp {
             self.obj().queue_draw();
         }
 
-        /// Hide a run of columns or rows by hand, from their header's right-click menu.
-        fn hide_cols(&self, from: u32, to: u32) {
-            let Some(app) = self.app.borrow().clone() else {
-                return;
+        /// The menu of a column's or row's header at a point, over its track or the selected run it
+        /// is in ([`super::header_selection`]). `false` when `hit` is no header.
+        fn open_header_menu(&self, hit: Hit, x: f64, y: f64) -> bool {
+            let Some(menu) = self.header_menu.get() else {
+                return false;
             };
-            let sheet = self.sheet.get();
-            if let Err(error) = app.set_col_hidden(sheet, from..to, true) {
-                self.notice(Notice::Refused(error.to_string()));
+            if super::header_selection(self.selection.get(), hit).is_none() {
+                return false;
             }
-            self.obj().queue_draw();
-        }
-
-        /// The row twin of [`Self::hide_cols`].
-        fn hide_rows(&self, from: u32, to: u32) {
-            let Some(app) = self.app.borrow().clone() else {
-                return;
-            };
-            let sheet = self.sheet.get();
-            if let Err(error) = app.set_row_hidden(sheet, from..to, true) {
-                self.notice(Notice::Refused(error.to_string()));
+            if self.mode.get().is_editing() {
+                self.commit(None);
             }
-            self.obj().queue_draw();
-        }
-
-        /// Pop the "Hide" menu up at the click point, over the run [`hide_range_for_hit`]
-        /// worked out.
-        fn open_hide_menu(&self, x: f64, y: f64, is_cols: bool, from: u32, to: u32) {
-            let (Some(menu), Some(button)) = (self.hide_menu.get(), self.hide_button.get()) else {
-                return;
+            let Some((cols, wanted)) = super::header_selection(self.selection.get(), hit) else {
+                return false;
             };
-            self.hide_target.set(Some((is_cols, from, to)));
-            button.set_label(match (is_cols, to - from > 1) {
-                (true, true) => "Hide Columns",
-                (true, false) => "Hide Column",
-                (false, true) => "Hide Rows",
-                (false, false) => "Hide Row",
-            });
+            if wanted != self.selection.get() {
+                self.set_selection(wanted);
+            }
+            menu.set_menu_model(Some(&super::header_menu_model(cols)));
             menu.set_pointing_to(Some(&gtk::gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
             menu.popup();
+            true
+        }
+
+        /// Where the ▾ of a header is, if its track is wide enough to carry one beside its name.
+        fn header_arrow(geom: &GridGeom, hit: Hit) -> Option<Rect> {
+            const ARROW: f64 = 14.0;
+            match hit {
+                // Clear of the edge, which is taken to size the column.
+                Hit::ColHeader(col) => {
+                    let cell = geom.cell_rect(0, col);
+                    (cell.w >= 4.0 * ARROW).then_some(Rect {
+                        x: cell.x + cell.w - ARROW - 6.0,
+                        y: 0.0,
+                        w: ARROW,
+                        h: geom.header_h,
+                    })
+                }
+                // A number of five digits fills the band.
+                Hit::RowHeader(row) => {
+                    let cell = geom.cell_rect(row, 0);
+                    (row < 9_999 && cell.h >= ARROW).then_some(Rect {
+                        x: geom.header_w - ARROW - 2.0,
+                        y: cell.y,
+                        w: ARROW,
+                        h: cell.h,
+                    })
+                }
+                _ => None,
+            }
         }
 
         /// The right-click menu over the cells, at the click. **A cell outside the selection
@@ -3766,11 +3810,10 @@ mod imp {
             if self.mode.get().is_editing() {
                 self.commit(None);
             }
-            let (start, end) = self.selection.get().rect();
-            let inside = (start.row..=end.row).contains(&pos.row)
-                && (start.col..=end.col).contains(&pos.col);
-            if !inside {
-                self.set_selection(Selection::at(pos));
+            let selection = self.selection.get();
+            let wanted = selection.or_clicked(Selection::at(pos));
+            if wanted != selection {
+                self.set_selection(wanted);
             }
             menu.set_menu_model(Some(&self.cell_menu_for(pos)));
             menu.set_pointing_to(Some(&gtk::gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
@@ -5308,6 +5351,7 @@ mod imp {
                     (Align::Center, VAlign::Middle),
                     PAD,
                 );
+                self.draw_header_arrow(f, &layout, Hit::ColHeader(col));
             }
             snapshot.pop();
 
@@ -5341,6 +5385,7 @@ mod imp {
                     (Align::Center, VAlign::Middle),
                     PAD,
                 );
+                self.draw_header_arrow(f, &layout, Hit::RowHeader(row));
             }
             snapshot.pop();
 
@@ -5348,6 +5393,22 @@ mod imp {
             let line = with_alpha(palette.lines, 1.0);
             snapshot.append_color(&line, &rect(0.0, geom.header_h - 1.0, width, 1.0));
             snapshot.append_color(&line, &rect(geom.header_w - 1.0, 0.0, 1.0, height));
+        }
+
+        /// The ▾ that opens a header's menu: under the pointer, and always on the active cell's own
+        /// column and row, where it can be seen without looking for it.
+        fn draw_header_arrow(&self, f: &Frame, layout: &pango::Layout, hit: Hit) {
+            let active = f.selection.active;
+            let here = hit == Hit::ColHeader(active.col) || hit == Hit::RowHeader(active.row);
+            let hovered = self.hovered_header.get() == Some(hit);
+            let Some(arrow) = Self::header_arrow(&f.geom, hit).filter(|_| here || hovered) else {
+                return;
+            };
+            layout.set_text(CHEVRON);
+            let (w, h) = layout.pixel_size();
+            let align = (Align::Center, VAlign::Middle);
+            let ink = with_alpha(f.palette.header_text, 0.8);
+            draw_text(f.snapshot, layout, ink, &arrow, arrow, w, h, align, 0.0);
         }
 
         /// A run of columns or rows hidden by hand: a thin accent bar where it collapsed, between

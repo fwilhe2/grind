@@ -69,9 +69,10 @@ pub enum Command {
     /// `App::unmerge` over the selection cut to the used part (`nav::target`).
     MergeCells,
     UnmergeCells,
-    /// As many rows as the selection spans, above it or taken away — `App::insert_rows`
-    /// and `App::delete_rows`.
+    /// As many rows as the selection spans, above it, below it (`grind_sheet::nav::insert`) or
+    /// taken away.
     InsertRows,
+    InsertRowsBelow,
     DeleteRows,
     /// The selection, or the table around the cursor, ordered by the cursor's column, a heading
     /// row kept in place — `grind_sheet::nav::sort`.
@@ -90,8 +91,9 @@ pub enum Command {
     PasteSubtract,
     PasteMultiply,
     PasteDivide,
-    /// The column twins of `InsertRows` and `DeleteRows`.
+    /// The same for columns: left of the selection, right of it, or taken away.
     InsertCols,
+    InsertColsRight,
     DeleteCols,
     /// A chart of the table the selection means, placed beside it (`grind_sheet::verbs::
     /// insert_chart`), and the last chart taken away again. Drawn by `sheet/chart.rs`.
@@ -457,8 +459,10 @@ impl Command {
         Command::MergeCells,
         Command::UnmergeCells,
         Command::InsertRows,
+        Command::InsertRowsBelow,
         Command::DeleteRows,
         Command::InsertCols,
+        Command::InsertColsRight,
         Command::DeleteCols,
         Command::InsertChart,
         Command::PreviewChart,
@@ -676,6 +680,30 @@ impl Command {
     /// Which of `numfmt::CURRENCIES` this verb writes, by index — `None` for every other verb.
     pub fn currency(self) -> Option<usize> {
         Self::CURRENCIES.iter().position(|c| *c == self)
+    }
+
+    /// Whether a separator goes before it where a context menu lists it after `before`: the
+    /// inserts and deletes are a group, hiding and sizing one, the currencies one.
+    pub fn starts_group(self, before: Option<Command>) -> bool {
+        let group = |command: Command| match command {
+            Command::InsertRows
+            | Command::InsertRowsBelow
+            | Command::DeleteRows
+            | Command::InsertCols
+            | Command::InsertColsRight
+            | Command::DeleteCols => 1,
+            Command::HideRows
+            | Command::ShowRows
+            | Command::RowHeight
+            | Command::FitRows
+            | Command::HideColumns
+            | Command::ShowColumns
+            | Command::ColumnWidth
+            | Command::FitColumns => 2,
+            _ if command.currency().is_some() => 3,
+            _ => 0,
+        };
+        before.is_some_and(|before| group(before) != group(self))
     }
 }
 
@@ -1028,6 +1056,23 @@ pub const MENUS: &[Menu] = &[
     Menu {
         title: "&Insert",
         items: &[
+            Item::Verb {
+                command: Command::InsertRows,
+                label: "Insert Rows &Above\tAlt+Shift+Up",
+            },
+            Item::Verb {
+                command: Command::InsertRowsBelow,
+                label: "Insert Rows &Below\tAlt+Shift+Down",
+            },
+            Item::Verb {
+                command: Command::InsertCols,
+                label: "Insert Columns &Left\tAlt+Shift+Left",
+            },
+            Item::Verb {
+                command: Command::InsertColsRight,
+                label: "Insert Columns &Right\tAlt+Shift+Right",
+            },
+            Item::Separator,
             Item::Sub {
                 label: "&Chart",
                 items: &[
@@ -1399,16 +1444,8 @@ pub const MENUS: &[Menu] = &[
             },
             Item::Separator,
             Item::Verb {
-                command: Command::InsertRows,
-                label: "&Insert Rows Above",
-            },
-            Item::Verb {
                 command: Command::DeleteRows,
                 label: "D&elete Rows",
-            },
-            Item::Verb {
-                command: Command::InsertCols,
-                label: "Insert Columns &Before",
             },
             Item::Verb {
                 command: Command::DeleteCols,
@@ -1614,7 +1651,14 @@ pub fn shortcuts() -> Vec<String> {
 /// which is `sheet/state.rs`'s to decide.
 pub fn accelerator(key: Key, mods: Mods) -> Option<Command> {
     if mods.alt {
-        return None;
+        return match (key, mods.ctrl, mods.shift) {
+            (Key::Char('P'), false, true) => Some(Command::DetailsPane),
+            (Key::Up, false, true) => Some(Command::InsertRows),
+            (Key::Down, false, true) => Some(Command::InsertRowsBelow),
+            (Key::Left, false, true) => Some(Command::InsertCols),
+            (Key::Right, false, true) => Some(Command::InsertColsRight),
+            _ => None,
+        };
     }
     match (key, mods.ctrl, mods.shift) {
         (Key::Char('N'), true, false) => Some(Command::NewSheet),
@@ -1728,8 +1772,10 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::MergeCells
         | Command::UnmergeCells
         | Command::InsertRows
+        | Command::InsertRowsBelow
         | Command::DeleteRows
         | Command::InsertCols
+        | Command::InsertColsRight
         | Command::DeleteCols
         | Command::InsertChart
         | Command::PreviewChart
@@ -2155,7 +2201,13 @@ mod tests {
             shift: true,
             ..Default::default()
         };
+        let alt_shift = Mods { alt: true, ..shift };
         for (key, mods, want) in [
+            (Key::Char('P'), alt_shift, Command::DetailsPane),
+            (Key::Up, alt_shift, Command::InsertRows),
+            (Key::Down, alt_shift, Command::InsertRowsBelow),
+            (Key::Left, alt_shift, Command::InsertCols),
+            (Key::Right, alt_shift, Command::InsertColsRight),
             (Key::Char('N'), ctrl, Command::NewSheet),
             (Key::Char('N'), ctrl_shift, Command::NewText),
             (Key::Char('O'), ctrl, Command::Open),
@@ -2302,8 +2354,10 @@ mod tests {
             Command::MergeCells,
             Command::UnmergeCells,
             Command::InsertRows,
+            Command::InsertRowsBelow,
             Command::DeleteRows,
             Command::InsertCols,
+            Command::InsertColsRight,
             Command::DeleteCols,
             Command::InsertChart,
             Command::PreviewChart,

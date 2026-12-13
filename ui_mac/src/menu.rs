@@ -187,12 +187,13 @@ pub enum Command {
     /// The selection into one cell (`true`), or every merge in it taken away — Edit ▸ Merge
     /// Cells and Unmerge Cells, `App::merge`/`App::unmerge`.
     Merge(bool),
-    /// As many rows as the selection spans, above it or taken away — Edit ▸ Insert Rows
-    /// Above and Delete Rows, `App::insert_rows`/`App::delete_rows`.
+    /// As many rows as the selection spans, above it or below it (`nav::insert`), or taken away.
     InsertRows,
+    InsertRowsBelow,
     DeleteRows,
-    /// The column twins — Edit ▸ Insert Columns Left and Delete Columns.
+    /// The same for columns: left of the selection, right of it, or taken away.
     InsertCols,
+    InsertColsRight,
     DeleteCols,
     /// Every formula in the document listed in the sidebar, searched — View ▸ Calculations….
     Calculations,
@@ -478,8 +479,10 @@ impl Command {
             Command::Merge(true),
             Command::Merge(false),
             Command::InsertRows,
+            Command::InsertRowsBelow,
             Command::DeleteRows,
             Command::InsertCols,
+            Command::InsertColsRight,
             Command::DeleteCols,
             Command::Calculations,
             Command::InsertTable,
@@ -677,8 +680,10 @@ impl Command {
             | Command::FillAcross
             | Command::Merge(_)
             | Command::InsertRows
+            | Command::InsertRowsBelow
             | Command::DeleteRows
             | Command::InsertCols
+            | Command::InsertColsRight
             | Command::DeleteCols
             | Command::Calculations
             | Command::ExportCsv
@@ -762,6 +767,12 @@ impl Key {
         out
     }
 }
+
+/// The arrow keys as `NSEvent.h` spells them (`NSUpArrowFunctionKey` and the three after it).
+const UP: &str = "\u{f700}";
+const DOWN: &str = "\u{f701}";
+const LEFT: &str = "\u{f702}";
+const RIGHT: &str = "\u{f703}";
 
 const fn key(key: &'static str, mods: Mods) -> Option<Key> {
     Some(Key { key, mods })
@@ -1309,9 +1320,7 @@ pub static MENUS: &[Menu] = &[
             },
             command("Merge Cells", None, Command::Merge(true)),
             command("Unmerge Cells", None, Command::Merge(false)),
-            command("Insert Rows Above", None, Command::InsertRows),
             command("Delete Rows", None, Command::DeleteRows),
-            command("Insert Columns Left", None, Command::InsertCols),
             command("Delete Columns", None, Command::DeleteCols),
             Item::Separator,
             command("Delete Sheet", None, Command::DeleteSheet),
@@ -1326,6 +1335,23 @@ pub static MENUS: &[Menu] = &[
         title: "Insert",
         role: Role::Plain,
         items: &[
+            command("Insert Rows Above", key(UP, OPT_CMD), Command::InsertRows),
+            command(
+                "Insert Rows Below",
+                key(DOWN, OPT_CMD),
+                Command::InsertRowsBelow,
+            ),
+            command(
+                "Insert Columns Left",
+                key(LEFT, OPT_CMD),
+                Command::InsertCols,
+            ),
+            command(
+                "Insert Columns Right",
+                key(RIGHT, OPT_CMD),
+                Command::InsertColsRight,
+            ),
+            Item::Separator,
             command("Sheet", None, Command::AddSheet),
             command("Function…", None, Command::InsertFunction),
             command("Name…", None, Command::DefineName),
@@ -1490,7 +1516,78 @@ pub static GRID_CONTEXT: Menu = Menu {
         },
         command("Clear Formatting", None, Command::ClearFormatting),
         Item::Separator,
+        command("Insert Rows Above", key(UP, OPT_CMD), Command::InsertRows),
+        command(
+            "Insert Rows Below",
+            key(DOWN, OPT_CMD),
+            Command::InsertRowsBelow,
+        ),
+        command(
+            "Insert Columns Left",
+            key(LEFT, OPT_CMD),
+            Command::InsertCols,
+        ),
+        command(
+            "Insert Columns Right",
+            key(RIGHT, OPT_CMD),
+            Command::InsertColsRight,
+        ),
+        Item::Separator,
         command("Function…", None, Command::InsertFunction),
+    ],
+};
+
+/// The row numbers' context menu, over the rows selected.
+pub static ROW_CONTEXT: Menu = Menu {
+    title: "Rows",
+    role: Role::Plain,
+    items: &[
+        standard("Cut", key("x", CMD), "cut:"),
+        standard("Copy", key("c", CMD), "copy:"),
+        standard("Paste", key("v", CMD), "paste:"),
+        standard("Delete", None, "delete:"),
+        Item::Separator,
+        command("Insert Rows Above", key(UP, OPT_CMD), Command::InsertRows),
+        command(
+            "Insert Rows Below",
+            key(DOWN, OPT_CMD),
+            Command::InsertRowsBelow,
+        ),
+        command("Delete Rows", None, Command::DeleteRows),
+        Item::Separator,
+        command("Height…", None, Command::Rows(Track::Size)),
+        command("Fit Height to Content", None, Command::Rows(Track::Fit)),
+        command("Hide", None, Command::Rows(Track::Hide)),
+        command("Show", None, Command::Rows(Track::Show)),
+    ],
+};
+
+/// The column letters' context menu, over the columns selected.
+pub static COLUMN_CONTEXT: Menu = Menu {
+    title: "Columns",
+    role: Role::Plain,
+    items: &[
+        standard("Cut", key("x", CMD), "cut:"),
+        standard("Copy", key("c", CMD), "copy:"),
+        standard("Paste", key("v", CMD), "paste:"),
+        standard("Delete", None, "delete:"),
+        Item::Separator,
+        command(
+            "Insert Columns Left",
+            key(LEFT, OPT_CMD),
+            Command::InsertCols,
+        ),
+        command(
+            "Insert Columns Right",
+            key(RIGHT, OPT_CMD),
+            Command::InsertColsRight,
+        ),
+        command("Delete Columns", None, Command::DeleteCols),
+        Item::Separator,
+        command("Width…", None, Command::Columns(Track::Size)),
+        command("Fit Width to Content", None, Command::Columns(Track::Fit)),
+        command("Hide", None, Command::Columns(Track::Hide)),
+        command("Show", None, Command::Columns(Track::Show)),
     ],
 };
 
@@ -1912,7 +2009,7 @@ mod tests {
     #[test]
     fn every_context_row_is_a_menu_bar_row() {
         let bar: Vec<(&str, Option<Key>, Action)> = entries();
-        for context in [&GRID_CONTEXT, &PAGE_CONTEXT] {
+        for context in [&GRID_CONTEXT, &ROW_CONTEXT, &COLUMN_CONTEXT, &PAGE_CONTEXT] {
             for item in context.items {
                 match item {
                     Item::Entry { title, key, action } => assert!(

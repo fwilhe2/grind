@@ -3362,23 +3362,52 @@ fn actions() -> Vec<Verb> {
                 ui.grid.sort(true);
             },
         ),
-        verb("insert-rows", &[], "Insert Rows Above", "Selection", |ui| {
-            ui.grid.insert_or_delete(false, true);
-        }),
-        verb("delete-rows", &[], "Delete Rows", "Selection", |ui| {
-            ui.grid.insert_or_delete(false, false);
-        }),
+        // The side the arrow points to is where the new rows or columns go.
+        verb(
+            "insert-rows",
+            &["<Alt><Shift>Up"],
+            "Insert Rows Above",
+            "Selection",
+            |ui| ui.grid.insert_lines(keymap::Dir::Up),
+        ),
+        verb(
+            "insert-rows-below",
+            &["<Alt><Shift>Down"],
+            "Insert Rows Below",
+            "Selection",
+            |ui| ui.grid.insert_lines(keymap::Dir::Down),
+        ),
         verb(
             "insert-cols",
-            &[],
+            &["<Alt><Shift>Left"],
             "Insert Columns Left",
             "Selection",
-            |ui| {
-                ui.grid.insert_or_delete(true, true);
-            },
+            |ui| ui.grid.insert_lines(keymap::Dir::Left),
         ),
+        verb(
+            "insert-cols-right",
+            &["<Alt><Shift>Right"],
+            "Insert Columns Right",
+            "Selection",
+            |ui| ui.grid.insert_lines(keymap::Dir::Right),
+        ),
+        verb("delete-rows", &[], "Delete Rows", "Selection", |ui| {
+            ui.grid.delete_lines(false);
+        }),
         verb("delete-cols", &[], "Delete Columns", "Selection", |ui| {
-            ui.grid.insert_or_delete(true, false);
+            ui.grid.delete_lines(true);
+        }),
+        verb("hide-rows", &[], "Hide Rows", "Selection", |ui| {
+            ui.grid.hide_lines(false, true);
+        }),
+        verb("show-rows", &[], "Show Hidden Rows", "Selection", |ui| {
+            ui.grid.hide_lines(false, false);
+        }),
+        verb("hide-cols", &[], "Hide Columns", "Selection", |ui| {
+            ui.grid.hide_lines(true, true);
+        }),
+        verb("show-cols", &[], "Show Hidden Columns", "Selection", |ui| {
+            ui.grid.hide_lines(true, false);
         }),
         verb("fill-down", &[], "Fill Down", "Selection", |ui| {
             ui.grid.fill(keymap::Dir::Down);
@@ -3910,6 +3939,8 @@ mod chrome_tests {
             ("the View menu", chrome::view_menu_model()),
             ("the sheet tab menu", chrome::tab_menu_model()),
             ("the cell menu", grid::cell_menu_model()),
+            ("a column's menu", grid::header_menu_model(true)),
+            ("a row's menu", grid::header_menu_model(false)),
         ] {
             for action in targets(&model.upcast()) {
                 let name = action.trim_prefix("win.");

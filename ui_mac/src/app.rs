@@ -357,8 +357,10 @@ impl Delegate {
             | Command::FillAcross
             | Command::Merge(_)
             | Command::InsertRows
+            | Command::InsertRowsBelow
             | Command::DeleteRows
             | Command::InsertCols
+            | Command::InsertColsRight
             | Command::DeleteCols
             | Command::Calculations
             | Command::DocumentLocale

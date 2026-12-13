@@ -235,7 +235,7 @@ navigation and mnemonics with no code here. So the four surfaces map across as:
 |---|---|
 | Header bar, fixed at five slots | the title bar, and nothing of ours in it |
 | Format bar — "reads and writes a property of the selection" | the **command bar** (below), the grid's and the text pane's |
-| Context menus | context menus, on the cells, the headers and the text |
+| Context menus | context menus, on the cells, the headers and the text; a right click outside the selection moves it there first (`Selection::or_clicked`) |
 | Ctrl+K palette — the one allowed to grow | **the menu bar** |
 
 One surface has been added since, in W2, and it is not a fourth kind: a **strip along the top of

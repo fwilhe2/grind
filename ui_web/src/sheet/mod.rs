@@ -28,7 +28,7 @@ use grind_sheet::find::{self, Search, Towards};
 use grind_sheet::format::{self, Toggle};
 use grind_sheet::formula::{display, lex};
 use grind_sheet::look::{self, Align, VAlign};
-use grind_sheet::nav::Selection;
+use grind_sheet::nav::{self, Selection};
 use grind_sheet::numfmt::{self, Kind};
 use grind_sheet::style::{CellStyle, EDGES};
 use grind_sheet::{App, CellValue, ChartKind, Filter, Form, Pos, RecalcMode, a1, csv};
@@ -480,6 +480,7 @@ impl Ui {
                 cell.class_list().add_1("frozen-right")?;
             }
             cell.set_text_content(Some(&lex::column_name(col)));
+            self.append_head_menu(&cell, col == selection.active.col, "Column menu")?;
             self.dom.head.append_child(&cell)?;
         }
 
@@ -512,6 +513,7 @@ impl Ui {
                 header.class_list().add_1("frozen-below")?;
             }
             header.set_text_content(Some(&(row + 1).to_string()));
+            self.append_head_menu(&header, row == selection.active.row, "Row menu")?;
             line.append_child(&header)?;
 
             for &col in &shown {
@@ -787,6 +789,19 @@ impl Ui {
         if let Some((index, at)) = handled {
             self.draw_handles(index, &at)?;
         }
+        Ok(())
+    }
+
+    /// The ▾ on a header, which opens what a right click there does: shown under the pointer, and
+    /// always on the active cell's own row and column, where it can be seen without looking.
+    fn append_head_menu(&self, head: &Element, here: bool, says: &str) -> Result<(), JsValue> {
+        let button = self.dom.document.create_element("button")?;
+        button.set_class_name(if here { "head-menu here" } else { "head-menu" });
+        button.set_attribute("type", "button")?;
+        button.set_attribute("tabindex", "-1")?;
+        button.set_attribute("title", &format!("{says} — insert, delete, hide…"))?;
+        button.set_attribute("aria-label", says)?;
+        head.append_child(&button)?;
         Ok(())
     }
 
@@ -1276,10 +1291,12 @@ impl Ui {
             "edit.insert-average" => self.insert_total(grind_sheet::inspect::Total::Average),
             "edit.sort-ascending" => self.sort(false),
             "edit.sort-descending" => self.sort(true),
-            "edit.insert-rows" => self.lines(false, true),
-            "edit.delete-rows" => self.lines(false, false),
-            "edit.insert-cols" => self.lines(true, true),
-            "edit.delete-cols" => self.lines(true, false),
+            "edit.insert-rows" => self.insert_lines(nav::Dir::Up),
+            "edit.insert-rows-below" => self.insert_lines(nav::Dir::Down),
+            "edit.delete-rows" => self.delete_lines(false),
+            "edit.insert-cols" => self.insert_lines(nav::Dir::Left),
+            "edit.insert-cols-right" => self.insert_lines(nav::Dir::Right),
+            "edit.delete-cols" => self.delete_lines(true),
             "edit.merge" => self.merge(true),
             "edit.unmerge" => self.merge(false),
             "edit.select-all" => self.select_all(),
@@ -2277,29 +2294,38 @@ impl Ui {
         }
     }
 
-    /// As many rows (or with `cols`, columns) as the selection spans, before it or taken away
-    /// (`App::insert_rows`), every reference following.
-    fn lines(&self, cols: bool, insert: bool) {
+    /// Empty rows or columns on `side` of the selection (`nav::insert`), which moves onto them.
+    fn insert_lines(&self, side: nav::Dir) {
+        let selection = self.selection.get();
+        match nav::insert(&self.app, self.sheet.get(), selection, side) {
+            Ok(inserted) => {
+                self.set_selection(inserted);
+                let (start, end) = inserted.rect();
+                let (count, what) = match side {
+                    nav::Dir::Up | nav::Dir::Down => (end.row - start.row + 1, "row"),
+                    nav::Dir::Left | nav::Dir::Right => (end.col - start.col + 1, "column"),
+                };
+                let s = if count == 1 { "" } else { "s" };
+                self.set_message(format!("Inserted {count} {what}{s}"));
+            }
+            Err(error) => self.set_message(error.to_string()),
+        }
+    }
+
+    /// The selected rows (or with `cols`, columns) taken away, every reference following.
+    fn delete_lines(&self, cols: bool) {
         let sheet = self.sheet.get();
         let (start, end) = self.selection.get().rect();
-        let (at, count) = if cols {
-            (start.col, end.col - start.col + 1)
+        let done = if cols {
+            let count = end.col - start.col + 1;
+            self.app.delete_cols(sheet, start.col, count)
         } else {
-            (start.row, end.row - start.row + 1)
+            let count = end.row - start.row + 1;
+            self.app.delete_rows(sheet, start.row, count)
         };
-        let done = match (cols, insert) {
-            (false, true) => self.app.insert_rows(sheet, at, count),
-            (false, false) => self.app.delete_rows(sheet, at, count),
-            (true, true) => self.app.insert_cols(sheet, at, count),
-            (true, false) => self.app.delete_cols(sheet, at, count),
-        };
-        let what = if cols { "column" } else { "row" };
-        let said = match done {
-            Ok(()) if insert => format!("Inserted {count} {what}(s)"),
-            Ok(()) => return,
-            Err(error) => error.to_string(),
-        };
-        self.set_message(said);
+        if let Err(error) = done {
+            self.set_message(error.to_string());
+        }
     }
 
     /// Merge the selection into one cell, or take every merge in it away — `grind sheet merge`'s
@@ -3702,19 +3728,14 @@ impl Ui {
         let row = closest_number(target, "th.head.row", "data-row");
         let selection = self.selection.get();
         if !by_key {
-            let wanted = match (cell, col, row) {
-                (Some((row, col)), ..) if !selection.contains(row, col) => {
-                    Some(Selection::at(Pos::new(row, col)))
-                }
-                (_, Some(col), _) if !(selection.is_cols() && selection.contains(0, col)) => {
-                    Some(Selection::whole_col(col))
-                }
-                (_, _, Some(row)) if !(selection.is_rows() && selection.contains(row, 0)) => {
-                    Some(Selection::whole_row(row))
-                }
+            let clicked = match (cell, col, row) {
+                (Some((row, col)), ..) => Some(Selection::at(Pos::new(row, col))),
+                (_, Some(col), _) => Some(Selection::whole_col(col)),
+                (_, _, Some(row)) => Some(Selection::whole_row(row)),
                 _ => None,
             };
-            if let Some(wanted) = wanted {
+            let wanted = clicked.map(|clicked| selection.or_clicked(clicked));
+            if let Some(wanted) = wanted.filter(|wanted| *wanted != selection) {
                 self.set_selection(wanted);
             }
         }
@@ -4085,6 +4106,15 @@ fn wire_grid(ui: &Rc<Ui>) -> Result<(), JsValue> {
     listen(&ui.dom.surface, "mousedown", move |event: MouseEvent| {
         if menu::opens(&event) {
             return;
+        }
+        // On the press: the repaint it asks for replaces the button before a click would come.
+        let arrow = event
+            .target()
+            .and_then(|t| t.dyn_into::<Element>().ok())
+            .and_then(|t| t.closest(".head-menu").ok().flatten());
+        if let Some(arrow) = arrow {
+            event.prevent_default();
+            return crate::with_shell(|shell| shell.menu_under(&arrow));
         }
         click.dragging.set(Some(Drag::Cells));
         if let Err(error) = click.on_click(&event) {

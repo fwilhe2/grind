@@ -361,7 +361,7 @@ Opening a CSV or TSV file makes a new spreadsheet from it. To read a CSV file in
 
 **Merging.** Select a range, right-click it and choose **Merge Cells**: its top-left cell is drawn across the whole range, for a title over a table. What the other cells held is kept out of sight and comes back with **Unmerge Cells**.
 
-**Hiding rows and columns.** Right-click a row number or a column letter and choose **Hide Row** or **Hide Column**; with several selected, **Hide Rows** or **Hide Columns**. A small marker shows where they are; click it to show them again. Calculations still use hidden cells.
+**Hiding rows and columns.** Right-click a row number or a column letter and choose **Hide Rows** or **Hide Columns**. With several selected, all of them are hidden. A small marker shows where they are; click it to show them again. Calculations still use hidden cells.
 
 **Row heights.** A row grows by itself to hold wrapped or turned text. **Fit Row Height** in the command palette gives rows back to their content after you changed them by hand.
 
@@ -369,11 +369,13 @@ Opening a CSV or TSV file makes a new spreadsheet from it. To read a CSV file in
 
 ## **3.17 Inserting and deleting rows and columns**
 
-Select a cell, or several rows, right-click and choose **Insert Rows Above** or **Delete Rows**; for columns, **Insert Columns Left** or **Delete Columns**. As many rows or columns are inserted as are selected.
+With the keyboard, **Alt+Shift+↑** inserts a row above the cell and **Alt+Shift+↓** one below it; **Alt+Shift+←** and **Alt+Shift+→** insert a column to its left and to its right. On a Mac, hold **Option+Cmd** with the arrow instead. As many rows or columns are inserted as are selected, and the new ones are selected afterwards.
+
+With the mouse, point at a row number or a column letter and click the small arrow on it. Its menu has **Insert Rows Above**, **Insert Rows Below** and **Delete Rows**, or **Insert Columns Left**, **Insert Columns Right** and **Delete Columns**. A right click on the number or the letter opens the same menu, and a right click on a cell offers to insert there. In the browser there is an **Insert** button in the second bar as well. Windows and the Mac have no small arrow: right-click, or use the **Insert** menu.
 
 Every formula and name keeps reading the same cells. A total over `B2:B9` grows to `B2:B10` when a row is inserted inside it, and a reference to a deleted cell becomes `#REF!`, so nothing points at the wrong number without saying so. A filter, a merged range and conditional formatting move with their cells. A checkbox moves with its cell, and its link and a chart's ranges follow as a formula does. Rows cannot be inserted or deleted through the middle of an array formula: clear it first.
 
-On Windows these commands are in the Sheet menu, on the Mac in the Edit menu, and in the browser in the command palette. In the terminal they are `:insert-rows`, `:delete-rows`, `:insert-cols` and `:delete-cols`, and on the command line:
+In the terminal, `o` and `O` insert a row below and above. `:insert-rows`, `:insert-rows-below`, `:insert-cols` and `:insert-cols-right` insert as many as are selected, and `:delete-rows` and `:delete-cols` take them away. On the command line:
 
 ```
 $ grind sheet insert-rows book.ods A5 --count 2
@@ -1023,7 +1025,7 @@ Edit a `.grind` file in a text editor, then open it in grind. Spreadsheet cells 
 
 # **Appendix A: Keyboard shortcuts**
 
-These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** shows the full list. In the spreadsheet window, anything without a shortcut is in the command palette (**Ctrl+K**); in the word processor, it is in the main menu.
+These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** shows the full list. In the spreadsheet window, anything without a shortcut is in the command palette (**Ctrl+K**); in the word processor, it is in the main menu. In the spreadsheet, **Alt+Shift** with an arrow key inserts rows or columns on that side (section 3.17).
 
 | Keys | Spreadsheet | Text document |
 | --- | --- | --- |
