@@ -2294,8 +2294,22 @@ impl Ui {
         }
     }
 
+    /// Store an open edit, and answer whether none is left open — a formula that will not parse
+    /// stays, and the cells under it must not move.
+    fn settled(&self) -> bool {
+        if self.editing.get()
+            && let Err(error) = self.commit(None)
+        {
+            web_sys::console::error_1(&error);
+        }
+        !self.editing.get()
+    }
+
     /// Empty rows or columns on `side` of the selection (`nav::insert`), which moves onto them.
     fn insert_lines(&self, side: nav::Dir) {
+        if !self.settled() {
+            return;
+        }
         let selection = self.selection.get();
         match nav::insert(&self.app, self.sheet.get(), selection, side) {
             Ok(inserted) => {
@@ -2314,6 +2328,9 @@ impl Ui {
 
     /// The selected rows (or with `cols`, columns) taken away, every reference following.
     fn delete_lines(&self, cols: bool) {
+        if !self.settled() {
+            return;
+        }
         let sheet = self.sheet.get();
         let (start, end) = self.selection.get().rect();
         let done = if cols {

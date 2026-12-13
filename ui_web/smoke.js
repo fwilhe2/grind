@@ -1137,7 +1137,14 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   press("ArrowLeft", { altKey: true, shiftKey: true });
   await goTo("B2");
   check("Alt+Shift+Left a column to the left", shown(), "first");
-  for (let i = 0; i < 5; i += 1) press("z", { ctrlKey: true });
+  await goTo("A1");
+  type("typed");
+  await press_button("s-insert");
+  menuRow("edit.insert-rows").click();
+  await frame();
+  await goTo("A2");
+  check("inserting during an edit stores it first", shown(), "typed");
+  for (let i = 0; i < 7; i += 1) press("z", { ctrlKey: true });
   await frame();
 
   await rightClick(document.querySelector("th.head.row"));

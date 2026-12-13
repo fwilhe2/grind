@@ -513,6 +513,12 @@ impl Pane {
             self.set_pending(selection, Some(span));
             return false;
         }
+        self.settled()
+    }
+
+    /// Store an open edit, and answer whether none is left open — a formula that will not parse
+    /// stays, and the cells under it must not move.
+    pub(crate) fn settled(&self) -> bool {
         self.commit(None);
         !self.is_editing()
     }

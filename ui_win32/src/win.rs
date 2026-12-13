@@ -5236,6 +5236,10 @@ fn sort(hwnd: HWND, descending: bool) {
 /// `side` of it, the selection moving onto them (`grind_sheet::nav::insert`); a refusal is said.
 fn insert_lines(hwnd: HWND, side: grind_sheet::nav::Dir) {
     with_sheet(hwnd, |state| {
+        // An edit that would not store is still open, and the cells under it must not move.
+        if state.mode.is_editing() {
+            return;
+        }
         match grind_sheet::nav::insert(&state.app, state.sheet, state.selection, side) {
             Ok(inserted) => {
                 state.selection = inserted;
@@ -5251,6 +5255,9 @@ fn insert_lines(hwnd: HWND, side: grind_sheet::nav::Dir) {
 /// Sheet ▸ Delete Rows and Delete Columns — those the selection spans, every reference following.
 fn delete_lines(hwnd: HWND, cols: bool) {
     with_sheet(hwnd, |state| {
+        if state.mode.is_editing() {
+            return;
+        }
         let (start, end) = state.selection.rect();
         let done = if cols {
             let count = end.col - start.col + 1;

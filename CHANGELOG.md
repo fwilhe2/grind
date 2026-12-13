@@ -56,6 +56,8 @@ lands, and the release workflow publishes the section as it stands.
 ### Fixes
 
 - In the browser, the start page scrolls to its top in a window too short for it.
+- Inserting or deleting rows or columns while typing in a cell stores what was typed first. A formula
+  that is not finished stays open, and nothing moves under it.
 - In the browser, dragging over cells no longer selects their text as well, every row number
   beside the selection is highlighted, clicking a column or row header no longer jumps to the far
   end of the sheet, and dragging along the headers selects several columns or rows.

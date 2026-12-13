@@ -41,6 +41,18 @@ impl Pane {
 
     /// One of the grid's structural verbs.
     pub fn structure(&self, command: Command, mtm: MainThreadMarker) {
+        let moves_cells = matches!(
+            command,
+            Command::InsertRows
+                | Command::InsertRowsBelow
+                | Command::DeleteRows
+                | Command::InsertCols
+                | Command::InsertColsRight
+                | Command::DeleteCols
+        );
+        if moves_cells && !self.settled() {
+            return;
+        }
         let (sheet, selection) = (self.sheet.get(), self.selection.get());
         let done = match command {
             // ponytail: a fill over several columns is one `App::fill` each, so as many ⌘Z as

@@ -291,6 +291,9 @@ impl Grid {
             return;
         };
         self.commit(None);
+        if self.is_editing() {
+            return;
+        }
         match grind_sheet::nav::insert(&app, imp.sheet.get(), imp.selection.get(), side) {
             Ok(inserted) => self.set_selection(inserted),
             Err(e) => imp.notice(Notice::Refused(e.to_string())),
@@ -327,6 +330,11 @@ impl Grid {
         let Some(app) = imp.app.borrow().clone() else {
             return;
         };
+        // What will not store stays open, and the cells under it must not move.
+        self.commit(None);
+        if self.is_editing() {
+            return;
+        }
         match change(&app, imp.sheet.get(), imp.selection.get()) {
             Ok(()) => self.queue_draw(),
             Err(e) => imp.notice(Notice::Refused(e.to_string())),
