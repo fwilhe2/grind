@@ -79,9 +79,15 @@ cat > "$work/grind" <<SCRIPT
 #!/usr/bin/env bash
 args=("\${@//"$repo"//grind}")
 args=("\${args[@]//"$work/samples"//samples}")
+# The sample's own settings; a runner's are in a folder the component is not given.
+config=()
+case "\${XDG_CONFIG_HOME:-}" in
+    "$work/samples"/*) config=(--env "XDG_CONFIG_HOME=/samples\${XDG_CONFIG_HOME#"$work/samples"}") ;;
+esac
 exec wasmtime run --allow-precompiled --dir "$repo::/grind" \\
     --dir "$work/samples::/samples" --dir "$work/home::/home" --env HOME=/home \\
-    --env "GRIND_LOCALE=\${GRIND_LOCALE:-}" "$work/grind.cwasm" "\${args[@]}"
+    --env "GRIND_LOCALE=\${GRIND_LOCALE:-}" --env "GRIND_SPELLING_TEXT=\${GRIND_SPELLING_TEXT:-}" \\
+    "\${config[@]}" "$work/grind.cwasm" "\${args[@]}"
 SCRIPT
 chmod +x "$work/grind"
 for sample in sheet text; do

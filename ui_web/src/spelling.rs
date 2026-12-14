@@ -12,7 +12,7 @@
 //! with spelling on, or a language is asked for.
 //!
 //! **The words a person added are kept in the browser**, theirs and never the document's, as is
-//! the setting ([`crate::settings`]).
+//! the setting (`settings.rs`).
 
 use std::rc::Rc;
 

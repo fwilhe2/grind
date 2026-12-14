@@ -238,7 +238,7 @@ fn no_settings_variable_is_used_for_anything_else() {
         };
         seen += 1;
         for variable in &variables {
-            // Handing it on to a grind that is started, `GRIND_LOCALE=${GRIND_LOCALE:-}`, is no
+            // Handing it on under its own name to a grind that is started is no
             // use of it.
             let handed_on = format!("{variable}=\\${{{variable}:-}}");
             let text = text.replace(&handed_on, "");
