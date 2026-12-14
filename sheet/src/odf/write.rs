@@ -300,11 +300,11 @@ fn overwritten(doc: &Document, source: &super::source::Source) -> Vec<std::ops::
             continue;
         };
         for pos in &sheet.origin.values {
-            let Some(e) = t
+            // The file's rows are in order, and a recalculation may have changed every one.
+            let i = t
                 .rows
-                .iter()
-                .find(|e| (e.first..e.first.saturating_add(e.repeat)).contains(&pos.row))
-            else {
+                .partition_point(|e| e.first.saturating_add(e.repeat) <= pos.row);
+            let Some(e) = t.rows.get(i).filter(|e| e.first <= pos.row) else {
                 continue;
             };
             let cells = source
