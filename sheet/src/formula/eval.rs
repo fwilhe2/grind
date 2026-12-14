@@ -6,8 +6,8 @@
 //! conversions).
 //!
 //! Recursion is the dependency order: a formula reading another formula's cell evaluates that one
-//! first, and a memo keeps each cell to one evaluation. Past [`MAX_STACKED`] levels the chain
-//! moves to a list on the heap ([`Engine::settle`]), so no document is too deep for the stack. A
+//! first, and a memo keeps each cell to one evaluation. Past `MAX_STACKED` levels the chain
+//! moves to a list on the heap (`Engine::settle`), so no document is too deep for the stack. A
 //! cell already being visited is a circular reference and yields `#NUM!` (§3.5 leaves cycles to
 //! iterative-calculation settings, which this build does not have). [`crate::graph`] answers reverse-dependency questions through
 //! [`Engine::area`], so it cannot disagree with this.
