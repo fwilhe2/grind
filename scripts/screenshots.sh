@@ -63,8 +63,7 @@ find_bin() {
     command -v "$name" || die "no $name in target/ or on PATH; build it or set its variable"
 }
 
-# A remembered spelling language or locale lives in grind's config directory; an empty one keeps
-# them out of the pictures, and GRIND_LOCALE=none keeps the machine's LANG out too.
+# The settings live in grind's config directory; an empty one keeps them out of the pictures, and GRIND_LOCALE=none keeps the machine's LANG out too.
 if [ "$platform" = windows ]; then
     XDG_CONFIG_HOME=$(cygpath -w "$work/config")
 else

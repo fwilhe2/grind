@@ -950,9 +950,6 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             finish_text(&app, cli, file, changed > 0)
         }
 
-        TextCommand::Spelling { setting } => {
-            spelling_setting(DocumentKind::Text, setting.as_deref())
-        }
         TextCommand::Spell {
             file,
             range,

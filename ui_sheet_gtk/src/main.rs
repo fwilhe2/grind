@@ -505,6 +505,7 @@ impl Ui {
         });
         ui.wire(application);
         ui.check_spelling(false);
+        ui.check_settings();
         ui.refresh();
         // Nothing has moved yet, so the status bar and the formula bar would otherwise stay
         // empty until the first keystroke.
@@ -728,8 +729,8 @@ impl Ui {
             self,
             move |action, _| {
                 let on = !grind_sheet::fit::on_open();
-                if let Err(error) = grind_sheet::fit::remember_on_open(on) {
-                    return ui.toast(&format!("Could not remember it: {error}"));
+                if let Err(why) = grind_sheet::fit::remember_on_open(on) {
+                    return ui.toast(&why);
                 }
                 action.set_state(&on.to_variant());
                 if on {
@@ -979,6 +980,15 @@ impl Ui {
         self.toasts.add_toast(adw::Toast::new(text));
     }
 
+    /// Say what is wrong with the person's settings, if anything is, until it is dismissed.
+    fn check_settings(&self) {
+        if let Some(wrong) = grind_spell::preference::settings().notice() {
+            let said = gtk::Label::builder().label(wrong).wrap(true).build();
+            self.toasts
+                .add_toast(adw::Toast::builder().custom_title(&said).timeout(0).build());
+        }
+    }
+
     // --- spelling (`doc/spelling.md`, "In a spreadsheet") ---
 
     /// Attach a dictionary for what the Spelling setting says — on every open, and when the
@@ -1031,7 +1041,7 @@ impl Ui {
         if let Err(why) =
             grind_spell::preference::save(grind_core::DocumentKind::Spreadsheet, setting)
         {
-            self.toast(&format!("The setting was not remembered: {why}"));
+            self.toast(&why);
         }
         if let Some(action) = self.window.lookup_action("spell-language") {
             action.change_state(&setting.tag().to_variant());

@@ -138,7 +138,7 @@ Both open in every program that reads ODF. Choose the form by the extension you 
 
 ## **2.8 Metadata and anonymous saving**
 
-A document can say what it is and who wrote it: a title, a subject, a description, keywords and an author. grind writes these only when you ask, so saving a document leaves them as they were. Every window shows them under Document Properties, in its menu (:properties in the terminal, the command palette in the browser), where you can change the title, subject, description, keywords and author; the next save writes them, and Undo takes a change back. In the terminal, :meta title Quarterly report sets one. In a terminal, grind meta prints them and sets them one field at a time. Given --author with no name, it writes yours: the name grind identity remembers, or else your account's full name.
+A document can say what it is and who wrote it: a title, a subject, a description, keywords and an author. grind writes these only when you ask, so saving a document leaves them as they were. Every window shows them under Document Properties, in its menu (:properties in the terminal, the command palette in the browser), where you can change the title, subject, description, keywords and author; the next save writes them, and Undo takes a change back. In the terminal, :meta title Quarterly report sets one. In a terminal, grind meta prints them and sets them one field at a time. Given --author with no name, it writes yours: the setting identity.name (section 8.8), or else your account's full name.
 
 ```
 $ grind meta report.odt --title "Annual report" --keyword finance --author
@@ -148,10 +148,10 @@ A PDF exported from the document carries the same title, author, subject, keywor
 
 **Anonymous saving.** To give a document away without your name in it, save it anonymously. grind then writes no name, no time and no printer, and takes out the ones the file already carries: who made, saved and printed it and when, how long it was edited, the template's path, the authors and dates of comments and tracked changes, and the printer it was last printed on. The text and its formatting are untouched, and a PDF exported anonymously has no author and a fixed date.
 
-\--anonymous does this for one command, and grind --anonymous meta letter.odt does it to a file without changing anything else. grind identity anonymous does it for every save and every export, in every window, until grind identity named turns it off. The browser version cannot read this setting; grind serve applies it to what the page saves.
+\--anonymous does this for one command, and grind --anonymous meta letter.odt does it to a file without changing anything else. The setting identity.anonymous does it for every save and every export, in every window, until you turn it off. The browser version cannot read this setting; grind serve applies it to what the page saves.
 
 ```
-$ grind identity anonymous
+$ grind settings set identity.anonymous on
 ```
 
 ## **2.9 The windows on each platform**
@@ -310,7 +310,7 @@ A document can have several sheets, shown as tabs at the bottom of the window. C
 
 ## **3.10 The document's locale**
 
-Every spreadsheet can state a **locale**, which decides how numbers are written and read. In a German document you type `1.234,50`; in an English one, `1,234.50`. Because the locale is stored in the document, everybody who opens it sees the same numbers. Set it in **Document Settings…** in the main menu, which also shows a sample of how a number will look. A new spreadsheet starts in your own locale: the one you set with `grind locale`, or else your system's. A document that already states a locale keeps it. A spreadsheet put together from other files can end up spelling numbers two ways, or holding numbers as text that calculations skip. `grind lint` finds both, and `grind sheet normalize-locale` (or **Normalize Number Locale** in the main menu) puts them right in one undo step, leaving a number such as `1.234`, which could mean a thousand times more or less, for you to decide.
+Every spreadsheet can state a **locale**, which decides how numbers are written and read. In a German document you type `1.234,50`; in an English one, `1,234.50`. Because the locale is stored in the document, everybody who opens it sees the same numbers. Set it in **Document Settings…** in the main menu, which also shows a sample of how a number will look. A new spreadsheet starts in your own locale: the setting `locale` (section 8.8), or else your system's. A document that already states a locale keeps it. A spreadsheet put together from other files can end up spelling numbers two ways, or holding numbers as text that calculations skip. `grind lint` finds both, and `grind sheet normalize-locale` (or **Normalize Number Locale** in the main menu) puts them right in one undo step, leaving a number such as `1.234`, which could mean a thousand times more or less, for you to decide.
 
 ## **3.11 Charts**
 
@@ -870,7 +870,7 @@ $ grind sheet import-csv book.ods data.csv
 $ grind sheet export-csv book.ods --delimiter tab
 $ grind sheet format book.ods B2:B9 currency
 $ grind sheet locale book.ods de-DE
-$ grind locale de-DE
+$ grind settings set locale de-DE
 $ grind sheet functions
 ```
 
@@ -907,11 +907,11 @@ $ grind text import letter.docx letter.fodt
 
 ```
 $ grind text spell report.fodt --suggest
-$ grind text spelling de
-$ grind sheet spelling off
+$ grind settings set spelling.text de-DE
+$ grind settings set spelling.spreadsheet off
 ```
 
-The first command lists the misspelt words in a document, with suggestions. `grind text spelling` and `grind sheet spelling` set the remembered language for each kind of document, the same setting the windows use. Without a value they print the current one.
+The first command lists the misspelt words in a document, with suggestions. The settings `spelling.text` and `spelling.spreadsheet` hold the language for each kind of document, the same ones the windows use (section 8.8).
 
 ## **8.6 Grammar from the command line**
 
@@ -923,7 +923,7 @@ $ grind text correct letter.fodt p3+8 its "it's"
 $ grind text grammar letter.fodt --picky
 ```
 
-Each line is where a finding starts, its rule, its kind, the text it covers, what is wrong and what it could be instead. `grind text correct` makes one change, and refuses if the text there is no longer what you named. `--picky` adds style suggestions. `grind lint` reports the built-in checker's findings too, so a script can stop on them. `grind grammar off` turns grammar off in every window, and `grind grammar --ignore` with a rule's name stops reporting it.
+Each line is where a finding starts, its rule, its kind, the text it covers, what is wrong and what it could be instead. `grind text correct` makes one change, and refuses if the text there is no longer what you named. `--picky` adds style suggestions. `grind lint` reports the built-in checker's findings too, so a script can stop on them. `grind settings set grammar.check off` turns grammar off in every window, and the setting `grammar.ignore` holds the rules that are never reported (section 8.8).
 
 ## **8.7 More commands**
 
@@ -961,6 +961,45 @@ Every command has `--help`. Beyond those above, these are worth knowing:
 | `grind licences` | The third-party components grind is built from, and their licences |
 
 For text documents there is more: `grind text contents` inserts or updates a table of contents (section 4.12), `grind text link` and `grind text name` make links and bookmarks, `grind text inspect` says what a caret or a range is and what can be done with it, `grind text notes` lists the footnotes, and `grind text export-pdf`, `preview` and `pages` print, draw and count the `pages`. `grind user-guide guide.fodt` writes this guide to a file.
+
+## **8.8 Your settings**
+
+Your settings hold for every document and every window, and are never written into a document. They are in one text file, `~/.config/grind/settings.kdl`, or `%APPDATA%\grind\settings.kdl` on Windows. The menus change some of them; `grind settings` lists them all, with the value of each and where it comes from:
+
+```
+$ grind settings
+$ grind settings set locale de-DE
+$ grind settings set grammar.ignore builtin:double-space builtin:a-an
+$ grind settings unset locale
+```
+
+| Setting | Variable | What it decides |
+| --- | --- | --- |
+| `locale` | `GRIND_LOCALE` | How new documents spell numbers, such as `de-DE`, or `none` |
+| `identity.name` | `GRIND_IDENTITY_NAME` | The name written as an author when you ask for one |
+| `identity.anonymous` | `GRIND_IDENTITY_ANONYMOUS` | Anonymous saving, `on` or `off` (section 2.8) |
+| `spelling.spreadsheet` | `GRIND_SPELLING_SPREADSHEET` | The spelling language of spreadsheets: `auto`, `off`, or one such as `de-DE` |
+| `spelling.text` | `GRIND_SPELLING_TEXT` | The same for text documents |
+| `grammar.check` | `GRIND_GRAMMAR_CHECK` | Whether grammar is checked, `on` or `off` |
+| `grammar.style` | `GRIND_GRAMMAR_STYLE` | Style suggestions, `on` or `off` |
+| `grammar.ignore` | `GRIND_GRAMMAR_IGNORE` | Grammar rules never reported, separated by commas in the variable |
+| `view.fit-on-open` | `GRIND_VIEW_FIT_ON_OPEN` | Whether spreadsheets open fitted to their content, `on` or `off` |
+
+You can also edit the file yourself, and grind keeps your comments in it:
+
+```
+// What I chose for grind
+locale de-DE
+identity {
+    name "Ada Example"
+    anonymous off
+}
+spelling {
+    spreadsheet off
+}
+```
+
+A variable counts more than the file, and an option of a command, such as `--locale`, more than both. When a value cannot be read, a command stops and names the place, and a window says so and goes on without it. An anonymous setting that cannot be read counts as on.
 
 # **9. Automating work**
 
@@ -1045,6 +1084,22 @@ pdf:
 
 A job that needs another program can install it with `apt-get`. On GitHub, `uses: fwilhe2/grind@main` installs grind in a job without a container.
 
+**With your settings.** A container has none of your settings. Give each as a variable (section 8.8 lists them):
+
+```
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work \
+    --env GRIND_LOCALE=de-DE --env GRIND_IDENTITY_ANONYMOUS=on \
+    ghcr.io/fwilhe2/grind sheet new book.fods
+```
+
+Or let it read your own file, which is the same on every run:
+
+```
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work \
+    --env XDG_CONFIG_HOME=/config -v "$HOME/.config/grind":/config/grind:ro \
+    ghcr.io/fwilhe2/grind sheet new book.fods
+```
+
 **Which version.** Without a version you get the newest release. To stay on one, name it: `ghcr.io/fwilhe2/grind:X.Y.Z`, or `ghcr.io/fwilhe2/grind:X.Y.Z-debian`. The Debian image is built again every week with Debian's latest security updates, under the same names.
 
 ## **9.7 In a sandbox**
@@ -1070,7 +1125,9 @@ A document outside that folder cannot be read or written, but the others inside 
 
 **Spelling underlines almost every word.** The document is being checked in one language that is not its own. Choose the right one, or **All languages** (section 5.1).
 
-**Grammar marks something that is right.** Right-click it and choose **Ignore Rule**. To have the rule reported again, run `grind grammar` to see the rules you ignored, and `grind grammar --unignore` with the rule's name. Style suggestions can be turned off on their own (section 5.4).
+**Grammar marks something that is right.** Right-click it and choose **Ignore Rule**. To have the rule reported again, run `grind settings` to see the rules you ignored, and `grind settings set grammar.ignore` with the ones to keep ignoring, or `grind settings unset grammar.ignore` for none. Style suggestions can be turned off on their own (section 5.4).
+
+**A window says that a setting was not used, or a command refuses to run because of one.** The message names the file and line, or the variable. Correct it there, or set the value again with `grind settings set`. Until then your documents are saved anonymously if the setting for that is the one that cannot be read (section 8.8).
 
 **A document looks different in another program.** Programs can draw the same ODF slightly differently, and a font that is not installed is replaced. To share exactly how a page looks, export a PDF.
 

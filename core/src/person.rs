@@ -3,98 +3,49 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Who is saving: the name grind writes when asked for an author, and whether it writes no name
-//! and no time at all (`doc/metadata.md`). Remembered in `$XDG_CONFIG_HOME/grind/identity`.
+//! and no time at all (`doc/metadata.md`).
 
 use std::ffi::OsString;
-use std::fmt::Write as _;
-use std::path::PathBuf;
 
-/// The remembered identity. `name` is the one set here; [`Person::author`] falls back to the
-/// account's own.
+use crate::Settings;
+
+/// What the settings `identity.name` and `identity.anonymous` come to.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Person {
+    /// The one set, else the account's.
     pub name: Option<String>,
     /// Saves and exports carry no name, no time and no machine's settings.
     pub anonymous: bool,
 }
 
 impl Person {
-    /// What `$XDG_CONFIG_HOME/grind/identity` says, the defaults when it says nothing. A line
-    /// this build cannot read is ignored.
     #[must_use]
-    pub fn load(var: impl Fn(&str) -> Option<OsString>) -> Person {
-        path(&var)
-            .and_then(|path| std::fs::read_to_string(path).ok())
-            .map_or_else(Person::default, |text| Person::parse(&text))
-    }
-
-    fn parse(text: &str) -> Person {
-        let mut person = Person::default();
-        for line in text.lines() {
-            let (key, value) = line.trim().split_once(' ').unwrap_or((line.trim(), ""));
-            match (key, value.trim()) {
-                ("name", name) if !name.is_empty() => person.name = Some(name.to_owned()),
-                ("anonymous", "on") => person.anonymous = true,
-                ("anonymous", "off") => person.anonymous = false,
-                _ => {}
-            }
+    pub fn of(settings: &Settings) -> Person {
+        Person {
+            name: settings.value("identity.name").map(str::to_owned),
+            anonymous: settings.anonymous(),
         }
-        person
-    }
-
-    /// Remember this identity, replacing the file.
-    ///
-    /// # Errors
-    /// When there is no settings directory, or it cannot be written.
-    pub fn save(&self, var: impl Fn(&str) -> Option<OsString>) -> std::io::Result<()> {
-        let path = path(&var).ok_or_else(|| std::io::Error::other("no settings directory"))?;
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        let mut text = String::new();
-        if let Some(name) = &self.name {
-            let _ = writeln!(text, "name {}", one_line(name));
-        }
-        let _ = writeln!(
-            text,
-            "anonymous {}",
-            if self.anonymous { "on" } else { "off" }
-        );
-        crate::atomic::write(&path, text.as_bytes())
-    }
-
-    /// The name to write as an author: the one remembered, else [`Person::account_name`]. `None` in
-    /// anonymous mode, and when neither is known.
-    #[must_use]
-    pub fn author(&self, var: impl Fn(&str) -> Option<OsString>) -> Option<String> {
-        if self.anonymous {
-            return None;
-        }
-        self.name.clone().or_else(|| Person::account_name(var))
-    }
-
-    /// The account's full name, from `/etc/passwd`: the GECOS field of `$USER`'s line.
-    #[must_use]
-    pub fn account_name(var: impl Fn(&str) -> Option<OsString>) -> Option<String> {
-        let user = var("USER").or_else(|| var("LOGNAME"))?;
-        let passwd = std::fs::read_to_string("/etc/passwd").ok()?;
-        gecos(&passwd, &user.to_string_lossy())
     }
 
     /// The identity this machine's person has remembered: what every window saves and exports
     /// by.
     #[must_use]
     pub fn remembered() -> Person {
-        Person::load(|name| std::env::var_os(name))
+        Person::of(&Settings::here())
+    }
+
+    /// The name to write as an author. `None` in anonymous mode, and when none is known.
+    #[must_use]
+    pub fn author(&self) -> Option<&str> {
+        self.name.as_deref().filter(|_| !self.anonymous)
     }
 }
 
-fn path(var: &impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    Some(crate::locale::config_home(var)?.join("grind/identity"))
-}
-
-fn one_line(name: &str) -> String {
-    name.split_whitespace().collect::<Vec<_>>().join(" ")
+/// The account's full name, from `/etc/passwd`: the GECOS field of `$USER`'s line.
+pub(crate) fn account_name(var: impl Fn(&str) -> Option<OsString>) -> Option<String> {
+    let user = var("USER").or_else(|| var("LOGNAME"))?;
+    let passwd = std::fs::read_to_string("/etc/passwd").ok()?;
+    gecos(&passwd, &user.to_string_lossy())
 }
 
 /// The full name `passwd` gives `user`: the GECOS field up to its first comma.
@@ -209,14 +160,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_settings_file_is_read_line_by_line() {
-        let person = Person::parse("name  Jane  Example \nanonymous on\nshoe size 9\n");
-        assert_eq!(person.name.as_deref(), Some("Jane  Example"));
-        assert!(person.anonymous);
-        assert_eq!(Person::parse(""), Person::default());
-    }
-
-    #[test]
     fn the_full_name_is_the_gecos_field_up_to_its_first_comma() {
         let passwd = "root:x:0:0:root:/root:/bin/bash\n\
                       jane:x:1000:1000:Jane Example,Room 1,,:/home/jane:/bin/bash\n\
@@ -232,12 +175,12 @@ mod tests {
             name: Some("Jane".into()),
             anonymous: true,
         };
-        assert_eq!(person.author(|_| None), None);
+        assert_eq!(person.author(), None);
         let named = Person {
             anonymous: false,
             ..person
         };
-        assert_eq!(named.author(|_| None).as_deref(), Some("Jane"));
+        assert_eq!(named.author(), Some("Jane"));
     }
 
     #[test]

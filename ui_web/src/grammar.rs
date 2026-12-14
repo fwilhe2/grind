@@ -2,35 +2,12 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Grammar in the browser (`doc/grammar.md`): the built-in checker of every other client, and
-//! its setting remembered in `localStorage` as `grind grammar` remembers it in a file.
+//! Grammar in the browser (`doc/grammar.md`): the built-in checker of every other client.
 
 use grind_grammar::setting::Setting;
 
 use crate::command::Entry;
 use crate::menu::Row;
-
-/// The `localStorage` key the setting is kept under, in the setting file's own text.
-const KEY: &str = "grind.grammar";
-
-fn storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok().flatten()
-}
-
-/// The remembered setting — the built-in checker, when nothing was chosen or the browser will
-/// not say.
-pub fn load() -> Setting {
-    storage()
-        .and_then(|s| s.get_item(KEY).ok().flatten())
-        .map_or_else(Setting::default, |text| Setting::parse(&text))
-}
-
-pub fn save(setting: &Setting) -> Result<(), String> {
-    storage()
-        .ok_or("the browser keeps nothing for this page")?
-        .set_item(KEY, &setting.to_text())
-        .map_err(|_| "the browser refused to keep it".to_owned())
-}
 
 /// The palette's rows for the grammar finding at the caret: each replacement as
 /// `grammar.fix:N`, then Ignore the rule — offered for an empty query, the words that name them,
@@ -99,14 +76,15 @@ impl crate::Shell {
     /// A `grammar.*` command: switching the checker or its style rules, going to the next
     /// finding, or acting on the one at the caret. Only the word processor has grammar.
     pub(crate) fn run_grammar(&self, id: &str) {
-        let mut setting = load();
+        let before = Setting::of(&crate::settings::load());
+        let mut setting = before.clone();
         let changed = match id {
             "grammar.on" => {
-                setting.builtin = true;
+                setting.check = true;
                 true
             }
             "grammar.off" => {
-                setting.builtin = false;
+                setting.check = false;
                 true
             }
             "grammar.style-on" | "grammar.style-off" => {
@@ -139,8 +117,8 @@ impl crate::Shell {
             }
         };
         if changed {
-            if let Err(why) = save(&setting) {
-                self.set_message(format!("The setting was not remembered: {why}"));
+            if let Err(why) = crate::settings::remember(&before.changes(&setting)) {
+                self.set_message(why);
             }
             self.text.apply_grammar(&setting);
         }

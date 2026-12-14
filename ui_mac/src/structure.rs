@@ -173,9 +173,9 @@ impl Pane {
             Command::FitOnOpen => {
                 let on = !grind_sheet::fit::on_open();
                 match grind_sheet::fit::remember_on_open(on) {
-                    Ok(_) if on => self.show_fit(),
-                    Ok(_) => self.hide_fit(),
-                    Err(error) => self.say(Some((&error.to_string(), None))),
+                    Ok(()) if on => self.show_fit(),
+                    Ok(()) => self.hide_fit(),
+                    Err(why) => self.say(Some((&why, None))),
                 }
                 return;
             }

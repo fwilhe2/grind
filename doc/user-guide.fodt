@@ -105,17 +105,18 @@
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc72">8.5 Spelling from the command line</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc72">40</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc73">8.6 Grammar from the command line</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc73">40</text:a></text:p>
       <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc74">8.7 More commands</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc74">41</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc75">9. Automating work</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc75">43</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc76">9.1 Scripts that build documents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc76">43</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc77">9.2 A letter to each person on a list</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc77">43</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">9.3 Checking documents automatically</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">43</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">9.4 The plain-text form</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">43</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">9.5 Writing scripts in an editor</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">43</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc86">9.6 In containers and CI jobs</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc86">44</text:a></text:p>
-      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc87">9.7 In a sandbox</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc87">44</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">10. Troubleshooting</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">46</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">Appendix A: Keyboard shortcuts</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">47</text:a></text:p>
-      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">Appendix B: Glossary</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">49</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc88">8.8 Your settings</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc88">42</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc75">9. Automating work</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc75">44</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc76">9.1 Scripts that build documents</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc76">44</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc77">9.2 A letter to each person on a list</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc77">44</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">9.3 Checking documents automatically</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc78">44</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">9.4 The plain-text form</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc79">44</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">9.5 Writing scripts in an editor</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc80">44</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc86">9.6 In containers and CI jobs</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc86">45</text:a></text:p>
+      <text:p text:style-name="Cgrind2"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc87">9.7 In a sandbox</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc87">46</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">10. Troubleshooting</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc81">47</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">Appendix A: Keyboard shortcuts</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc82">48</text:a></text:p>
+      <text:p text:style-name="Cgrind1"><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">Appendix B: Glossary</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#__RefHeading___Toc83">50</text:a></text:p>
      </text:index-body>
     </text:table-of-content>
     <text:h text:style-name="P13" text:outline-level="1"><text:bookmark text:name="__RefHeading___Toc1"/><text:span text:style-name="T9">1. About this guide</text:span></text:h>
@@ -349,12 +350,12 @@
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc13"/><text:span text:style-name="T10">2.7 Undo and redo</text:span></text:h>
     <text:p><text:span text:style-name="T1">Ctrl+Z</text:span><text:s/>undoes the last change and <text:span text:style-name="T1">Ctrl+Shift+Z</text:span><text:s/>redoes it. In the word processor, <text:span text:style-name="T1">Ctrl+Y</text:span><text:s/>also redoes. A change that touches many cells at once, such as a fill or a replace, is undone in one step. After an undo or a redo, the cells or paragraphs it changed light up for a moment, so you can see what came back, and a spreadsheet scrolls to them when they are out of sight. The terminal marks them until the next key. Undo and Redo say what they would take back or bring back: the menu item, or the button&apos;s tooltip, reads Undo Typing in B4 or Redo Insert rows 4–6, and the terminal says what it undid. With --session, grind sheet undo and grind info say it on the command line too. Deleting rows or columns, sorting, fitting and Normalize Number Locale say what they did in a passing message that carries Undo; on Windows and in the terminal the message says which key takes it back.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc84"/><text:span text:style-name="T10">2.8 Metadata and anonymous saving</text:span></text:h>
-    <text:p>A document can say what it is and who wrote it: a title, a subject, a description, keywords and an author. grind writes these only when you ask, so saving a document leaves them as they were. Every window shows them under Document Properties, in its menu (:properties in the terminal, the command palette in the browser), where you can change the title, subject, description, keywords and author; the next save writes them, and Undo takes a change back. In the terminal, :meta title Quarterly report sets one. In a terminal, grind meta prints them and sets them one field at a time. Given --author with no name, it writes yours: the name grind identity remembers, or else your account&apos;s full name.</text:p>
+    <text:p>A document can say what it is and who wrote it: a title, a subject, a description, keywords and an author. grind writes these only when you ask, so saving a document leaves them as they were. Every window shows them under Document Properties, in its menu (:properties in the terminal, the command palette in the browser), where you can change the title, subject, description, keywords and author; the next save writes them, and Undo takes a change back. In the terminal, :meta title Quarterly report sets one. In a terminal, grind meta prints them and sets them one field at a time. Given --author with no name, it writes yours: the setting identity.name (section 8.8), or else your account&apos;s full name.</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind meta report.odt --title &quot;Annual report&quot; --keyword finance --author</text:p>
     <text:p>A PDF exported from the document carries the same title, author, subject, keywords and creation date. Each export asks how much of that it says: every property, anonymous (no author and a fixed date), or none at all (:pdf --anonymous or :pdf --without-properties in the terminal).</text:p>
     <text:p><text:span text:style-name="T1">Anonymous saving.</text:span><text:s/>To give a document away without your name in it, save it anonymously. grind then writes no name, no time and no printer, and takes out the ones the file already carries: who made, saved and printed it and when, how long it was edited, the template&apos;s path, the authors and dates of comments and tracked changes, and the printer it was last printed on. The text and its formatting are untouched, and a PDF exported anonymously has no author and a fixed date.</text:p>
-    <text:p>--anonymous does this for one command, and grind --anonymous meta letter.odt does it to a file without changing anything else. grind identity anonymous does it for every save and every export, in every window, until grind identity named turns it off. The browser version cannot read this setting; grind serve applies it to what the page saves.</text:p>
-    <text:p text:style-name="Preformatted_20_Text">$ grind identity anonymous</text:p>
+    <text:p>--anonymous does this for one command, and grind --anonymous meta letter.odt does it to a file without changing anything else. The setting identity.anonymous does it for every save and every export, in every window, until you turn it off. The browser version cannot read this setting; grind serve applies it to what the page saves.</text:p>
+    <text:p text:style-name="Preformatted_20_Text">$ grind settings set identity.anonymous on</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc85"/><text:span text:style-name="T1">2.9 The windows on each platform</text:span></text:h>
     <text:p>grind&apos;s programs can do the same things on Linux, Windows and a Mac, but each is laid out the way programs on its own system are. The figures in this guide show the Linux windows.</text:p>
     <text:p>On Linux the header bar at the top has a few buttons and the main menu, and the format bar under it formats the selection. In the spreadsheet, Find a Command (Ctrl+K) has everything else, the commands you ran last first. The Details button at the right of the header bar, or Alt+Enter, opens a pane at the right that says what is selected; Details is also in Find a Command in the spreadsheet and in the main menu of the word processor. The pane starts closed. In a narrow window the format bar moves to the bottom, where a thumb reaches it, and scrolls sideways when it does not fit; the pane, and the word processor&apos;s outline, lie over the document.</text:p>
@@ -653,7 +654,7 @@
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc23"/><text:span text:style-name="T10">3.9 Sheets</text:span></text:h>
     <text:p>A document can have several sheets, shown as tabs at the bottom of the window. Click <text:span text:style-name="T1">+</text:span><text:s/>to add a sheet. Right-click a tab to rename or delete it. When you rename a sheet, grind updates every formula, name and chart that refers to it, and one <text:span text:style-name="T1">Ctrl+Z</text:span><text:s/>undoes the whole rename. Drag a tab onto another to move its sheet there; on a Mac, drag the sheet in the sidebar. Formulas still name the same sheets. To hide a sheet, right-click its tab and choose Hide; Show Hidden Sheet… brings one back. A hidden sheet has no tab, formulas still use its cells, and the last sheet shown cannot be hidden. A document opens on its first sheet that is not hidden. Freeze Rows and Columns, in the View menu, keeps the rows above the selected cell and the columns left of it in place while the rest of the sheet scrolls; choose it again to unfreeze. Rows and columns frozen in another program are kept. When you scroll past a first row that looks like column headings, grind offers once to freeze it in place. As you type text in a cell, grind offers a matching entry already in that column; press <text:span text:style-name="T1">Tab</text:span><text:s/>to complete it. When a selected cell shows an error such as #VALUE! because a cell it uses holds text, the status bar names that cell, for example B4 is text: &quot;n/a&quot;; click it to go there (in the terminal, :cause).</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc24"/><text:span text:style-name="T10">3.10 The document&apos;s locale</text:span></text:h>
-    <text:p>Every spreadsheet can state a <text:span text:style-name="T1">locale</text:span>, which decides how numbers are written and read. In a German document you type <text:span text:style-name="T2">1.234,50</text:span>; in an English one, <text:span text:style-name="T2">1,234.50</text:span>. Because the locale is stored in the document, everybody who opens it sees the same numbers. Set it in <text:span text:style-name="T1">Document Settings…</text:span><text:s/>in the main menu, which also shows a sample of how a number will look. A new spreadsheet starts in your own locale: the one you set with <text:span text:style-name="T2">grind locale</text:span>, or else your system&apos;s. A document that already states a locale keeps it. A spreadsheet put together from other files can end up spelling numbers two ways, or holding numbers as text that calculations skip. <text:span text:style-name="T2">grind lint</text:span><text:s/>finds both, and <text:span text:style-name="T2">grind sheet normalize-locale</text:span><text:s/>(or <text:span text:style-name="T1">Normalize Number Locale</text:span><text:s/>in the main menu) puts them right in one undo step, leaving a number such as <text:span text:style-name="T2">1.234</text:span>, which could mean a thousand times more or less, for you to decide.</text:p>
+    <text:p>Every spreadsheet can state a <text:span text:style-name="T1">locale</text:span>, which decides how numbers are written and read. In a German document you type <text:span text:style-name="T2">1.234,50</text:span>; in an English one, <text:span text:style-name="T2">1,234.50</text:span>. Because the locale is stored in the document, everybody who opens it sees the same numbers. Set it in <text:span text:style-name="T1">Document Settings…</text:span><text:s/>in the main menu, which also shows a sample of how a number will look. A new spreadsheet starts in your own locale: the setting <text:span text:style-name="T2">locale</text:span><text:s/>(section 8.8), or else your system&apos;s. A document that already states a locale keeps it. A spreadsheet put together from other files can end up spelling numbers two ways, or holding numbers as text that calculations skip. <text:span text:style-name="T2">grind lint</text:span><text:s/>finds both, and <text:span text:style-name="T2">grind sheet normalize-locale</text:span><text:s/>(or <text:span text:style-name="T1">Normalize Number Locale</text:span><text:s/>in the main menu) puts them right in one undo step, leaving a number such as <text:span text:style-name="T2">1.234</text:span>, which could mean a thousand times more or less, for you to decide.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc25"/><text:span text:style-name="T10">3.11 Charts</text:span></text:h>
     <text:p>To draw a chart, select the table, including its headings, and choose <text:span text:style-name="T1">Insert a Chart</text:span><text:s/>from the command palette or the cell&apos;s context menu. The chart dialog shows a live preview. grind guesses which row or column holds the labels and whether the data runs down or across, and you can change the guess. Bar, line, pie and area charts are available.</text:p>
     <text:p>A chart sits on the sheet. Click it to select it, drag it to move it, and drag one of its eight handles to resize it. <text:span text:style-name="T1">Shift</text:span><text:s/>on a corner handle keeps the proportions. <text:span text:style-name="T1">Delete</text:span><text:s/>removes the selected chart, the arrow keys nudge it, and <text:span text:style-name="T1">Esc</text:span><text:s/>lets go.</text:p>
@@ -1751,7 +1752,7 @@
     <text:p text:style-name="Preformatted_20_Text">$ grind sheet export-csv book.ods --delimiter tab</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind sheet format book.ods B2:B9 currency</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind sheet locale book.ods de-DE</text:p>
-    <text:p text:style-name="Preformatted_20_Text">$ grind locale de-DE</text:p>
+    <text:p text:style-name="Preformatted_20_Text">$ grind settings set locale de-DE</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind sheet functions</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc70"/><text:span text:style-name="T10">8.3 A text document from the command line</text:span></text:h>
     <text:p text:style-name="Preformatted_20_Text">$ grind text new letter.fodt --from letter</text:p>
@@ -1773,16 +1774,16 @@
     <text:p><text:span text:style-name="T2">grind info</text:span><text:s/>tells you what a document is and what is in it. <text:span text:style-name="T2">grind lint</text:span><text:s/>checks it and ends with an error when it finds one, so you can use it in a script. <text:span text:style-name="T2">grind convert</text:span><text:s/>changes between the package, the flat file and the <text:span text:style-name="T2">.grind</text:span><text:s/>form. The two <text:span text:style-name="T2">import</text:span><text:s/>commands convert an Excel workbook or a Word document into ODF. <text:span text:style-name="T2">grind diff</text:span><text:s/>shows what changed between two versions of a document: in a spreadsheet the cells whose formula or value was edited, apart from those that only compute something else as a result; in a text document the paragraphs added, removed, moved or reworded, word by word. To have <text:span text:style-name="T2">git diff</text:span><text:s/>use it, add <text:span text:style-name="T2">*.ods diff=grind</text:span>, and the same for <text:span text:style-name="T2">.fods</text:span>, <text:span text:style-name="T2">.odt</text:span><text:s/>and <text:span text:style-name="T2">.fodt</text:span>, to <text:span text:style-name="T2">.gitattributes</text:span>, and run <text:span text:style-name="T2">git config diff.grind.command &quot;grind diff --git&quot;</text:span>.</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc72"/><text:span text:style-name="T10">8.5 Spelling from the command line</text:span></text:h>
     <text:p text:style-name="Preformatted_20_Text">$ grind text spell report.fodt --suggest</text:p>
-    <text:p text:style-name="Preformatted_20_Text">$ grind text spelling de</text:p>
-    <text:p text:style-name="Preformatted_20_Text">$ grind sheet spelling off</text:p>
-    <text:p>The first command lists the misspelt words in a document, with suggestions. <text:span text:style-name="T2">grind text spelling</text:span><text:s/>and <text:span text:style-name="T2">grind sheet spelling</text:span><text:s/>set the remembered language for each kind of document, the same setting the windows use. Without a value they print the current one.</text:p>
+    <text:p text:style-name="Preformatted_20_Text">$ grind settings set spelling.text de-DE</text:p>
+    <text:p text:style-name="Preformatted_20_Text">$ grind settings set spelling.spreadsheet off</text:p>
+    <text:p>The first command lists the misspelt words in a document, with suggestions. The settings <text:span text:style-name="T2">spelling.text</text:span><text:s/>and <text:span text:style-name="T2">spelling.spreadsheet</text:span><text:s/>hold the language for each kind of document, the same ones the windows use (section 8.8).</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc73"/><text:span text:style-name="T10">8.6 Grammar from the command line</text:span></text:h>
     <text:p text:style-name="Preformatted_20_Text">$ grind text grammar letter.fodt</text:p>
     <text:p text:style-name="Preformatted_20_Text">p2+75 <text:s text:c="2"/>builtin:repeated-word <text:s text:c="2"/>grammar <text:s text:c="2"/>the <text:s text:c="2"/>“the” twice</text:p>
     <text:p text:style-name="Preformatted_20_Text">p3+8 <text:s text:c="3"/>builtin:its-it&apos;s <text:s text:c="7"/>grammar <text:s text:c="2"/>its <text:s text:c="2"/>“it&apos;s”: it is <text:s text:c="2"/>it&apos;s</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind text correct letter.fodt p3+8 its &quot;it&apos;s&quot;</text:p>
     <text:p text:style-name="Preformatted_20_Text">$ grind text grammar letter.fodt --picky</text:p>
-    <text:p>Each line is where a finding starts, its rule, its kind, the text it covers, what is wrong and what it could be instead. <text:span text:style-name="T2">grind text correct</text:span><text:s/>makes one change, and refuses if the text there is no longer what you named. <text:span text:style-name="T2">--picky</text:span><text:s/>adds style suggestions. <text:span text:style-name="T2">grind lint</text:span><text:s/>reports the built-in checker&apos;s findings too, so a script can stop on them. <text:span text:style-name="T2">grind grammar off</text:span><text:s/>turns grammar off in every window, and <text:span text:style-name="T2">grind grammar --ignore</text:span><text:s/>with a rule&apos;s name stops reporting it.</text:p>
+    <text:p>Each line is where a finding starts, its rule, its kind, the text it covers, what is wrong and what it could be instead. <text:span text:style-name="T2">grind text correct</text:span><text:s/>makes one change, and refuses if the text there is no longer what you named. <text:span text:style-name="T2">--picky</text:span><text:s/>adds style suggestions. <text:span text:style-name="T2">grind lint</text:span><text:s/>reports the built-in checker&apos;s findings too, so a script can stop on them. <text:span text:style-name="T2">grind settings set grammar.check off</text:span><text:s/>turns grammar off in every window, and the setting <text:span text:style-name="T2">grammar.ignore</text:span><text:s/>holds the rules that are never reported (section 8.8).</text:p>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc74"/><text:span text:style-name="T10">8.7 More commands</text:span></text:h>
     <text:p>Every command has <text:span text:style-name="T2">--help</text:span>. Beyond those above, these are worth knowing:</text:p>
     <table:table table:name="Table14">
@@ -2021,6 +2022,136 @@
      </table:table-row>
     </table:table>
     <text:p>For text documents there is more: <text:span text:style-name="T2">grind text contents</text:span><text:s/>inserts or updates a table of contents (section 4.12), <text:span text:style-name="T2">grind text link</text:span><text:s/>and <text:span text:style-name="T2">grind text name</text:span><text:s/>make links and bookmarks, <text:span text:style-name="T2">grind text inspect</text:span><text:s/>says what a caret or a range is and what can be done with it, <text:span text:style-name="T2">grind text notes</text:span><text:s/>lists the footnotes, and <text:span text:style-name="T2">grind text export-pdf</text:span>, <text:span text:style-name="T2">preview</text:span><text:s/>and <text:span text:style-name="T2">pages</text:span><text:s/>print, draw and count the <text:span text:style-name="T2">pages</text:span>. <text:span text:style-name="T2">grind user-guide guide.fodt</text:span><text:s/>writes this guide to a file.</text:p>
+    <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc88"/><text:span text:style-name="T10">8.8 Your settings</text:span></text:h>
+    <text:p>Your settings hold for every document and every window, and are never written into a document. They are in one text file, <text:span text:style-name="T2">~/.config/grind/settings.kdl</text:span>, or <text:span text:style-name="T2">%APPDATA%\grind\settings.kdl</text:span><text:s/>on Windows. The menus change some of them; <text:span text:style-name="T2">grind settings</text:span><text:s/>lists them all, with the value of each and where it comes from:</text:p>
+    <text:p text:style-name="Preformatted_20_Text">$ grind settings</text:p>
+    <text:p text:style-name="Preformatted_20_Text">$ grind settings set locale de-DE</text:p>
+    <text:p text:style-name="Preformatted_20_Text">$ grind settings set grammar.ignore builtin:double-space builtin:a-an</text:p>
+    <text:p text:style-name="Preformatted_20_Text">$ grind settings unset locale</text:p>
+    <table:table table:name="Table22">
+     <table:table-column table:number-columns-repeated="3"/>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T1">Setting</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T1">Variable</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T1">What it decides</text:span></text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">locale</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">GRIND_LOCALE</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>How new documents spell numbers, such as <text:span text:style-name="T2">de-DE</text:span>, or <text:span text:style-name="T2">none</text:span></text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">identity.name</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">GRIND_IDENTITY_NAME</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>The name written as an author when you ask for one</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">identity.anonymous</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">GRIND_IDENTITY_ANONYMOUS</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Anonymous saving, <text:span text:style-name="T2">on</text:span><text:s/>or <text:span text:style-name="T2">off</text:span><text:s/>(section 2.8)</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">spelling.spreadsheet</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">GRIND_SPELLING_SPREADSHEET</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>The spelling language of spreadsheets: <text:span text:style-name="T2">auto</text:span>, <text:span text:style-name="T2">off</text:span>, or one such as <text:span text:style-name="T2">de-DE</text:span></text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">spelling.text</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">GRIND_SPELLING_TEXT</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>The same for text documents</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">grammar.check</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">GRIND_GRAMMAR_CHECK</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Whether grammar is checked, <text:span text:style-name="T2">on</text:span><text:s/>or <text:span text:style-name="T2">off</text:span></text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">grammar.style</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">GRIND_GRAMMAR_STYLE</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Style suggestions, <text:span text:style-name="T2">on</text:span><text:s/>or <text:span text:style-name="T2">off</text:span></text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">grammar.ignore</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">GRIND_GRAMMAR_IGNORE</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Grammar rules never reported, separated by commas in the variable</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">view.fit-on-open</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">GRIND_VIEW_FIT_ON_OPEN</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>Whether spreadsheets open fitted to their content, <text:span text:style-name="T2">on</text:span><text:s/>or <text:span text:style-name="T2">off</text:span></text:p>
+      </table:table-cell>
+     </table:table-row>
+    </table:table>
+    <text:p>You can also edit the file yourself, and grind keeps your comments in it:</text:p>
+    <text:p text:style-name="Preformatted_20_Text">// What I chose for grind</text:p>
+    <text:p text:style-name="Preformatted_20_Text">locale de-DE</text:p>
+    <text:p text:style-name="Preformatted_20_Text">identity {</text:p>
+    <text:p text:style-name="Preformatted_20_Text"><text:s text:c="4"/>name &quot;Ada Example&quot;</text:p>
+    <text:p text:style-name="Preformatted_20_Text"><text:s text:c="4"/>anonymous off</text:p>
+    <text:p text:style-name="Preformatted_20_Text">}</text:p>
+    <text:p text:style-name="Preformatted_20_Text">spelling {</text:p>
+    <text:p text:style-name="Preformatted_20_Text"><text:s text:c="4"/>spreadsheet off</text:p>
+    <text:p text:style-name="Preformatted_20_Text">}</text:p>
+    <text:p>A variable counts more than the file, and an option of a command, such as <text:span text:style-name="T2">--locale</text:span>, more than both. When a value cannot be read, a command stops and names the place, and a window says so and goes on without it. An anonymous setting that cannot be read counts as on.</text:p>
     <text:h text:style-name="P21" text:outline-level="1"><text:bookmark text:name="__RefHeading___Toc75"/><text:span text:style-name="T9">9. Automating work</text:span></text:h>
     <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc76"/><text:span text:style-name="T10">9.1 Scripts that build documents</text:span></text:h>
     <text:p>A Rhai script describes a document to generate. It cannot read arbitrary files, access the network or start programs. It can read one JSON data file from its own folder, so the same script and data produce the same document.</text:p>
@@ -2094,8 +2225,16 @@
     <text:p text:style-name="Preformatted_20_Text"><text:s text:c="2"/>artifacts:</text:p>
     <text:p text:style-name="Preformatted_20_Text"><text:s text:c="4"/>paths: [report.pdf]</text:p>
     <text:p>A job that needs another program can install it with <text:span text:style-name="T2">apt-get</text:span>. On GitHub, <text:span text:style-name="T2">uses: fwilhe2/grind@main</text:span><text:s/>installs grind in a job without a container.</text:p>
+    <text:p><text:span text:style-name="T1">With your settings.</text:span><text:s/>A container has none of your settings. Give each as a variable (section 8.8 lists them):</text:p>
+    <text:p text:style-name="Preformatted_20_Text">docker run --rm --user &quot;$(id -u):$(id -g)&quot; -v &quot;$PWD&quot;:/work \</text:p>
+    <text:p text:style-name="Preformatted_20_Text"><text:s text:c="4"/>--env GRIND_LOCALE=de-DE --env GRIND_IDENTITY_ANONYMOUS=on \</text:p>
+    <text:p text:style-name="Preformatted_20_Text"><text:s text:c="4"/>ghcr.io/fwilhe2/grind sheet new book.fods</text:p>
+    <text:p>Or let it read your own file, which is the same on every run:</text:p>
+    <text:p text:style-name="Preformatted_20_Text">docker run --rm --user &quot;$(id -u):$(id -g)&quot; -v &quot;$PWD&quot;:/work \</text:p>
+    <text:p text:style-name="Preformatted_20_Text"><text:s text:c="4"/>--env XDG_CONFIG_HOME=/config -v &quot;$HOME/.config/grind&quot;:/config/grind:ro \</text:p>
+    <text:p text:style-name="Preformatted_20_Text"><text:s text:c="4"/>ghcr.io/fwilhe2/grind sheet new book.fods</text:p>
     <text:p><text:span text:style-name="T1">Which version.</text:span><text:s/>Without a version you get the newest release. To stay on one, name it: <text:span text:style-name="T2">ghcr.io/fwilhe2/grind:X.Y.Z</text:span>, or <text:span text:style-name="T2">ghcr.io/fwilhe2/grind:X.Y.Z-debian</text:span>. The Debian image is built again every week with Debian&apos;s latest security updates, under the same names.</text:p>
-    <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc87"/><text:span text:style-name="T1">9.7 In a sandbox</text:span></text:h>
+    <text:h text:outline-level="2"><text:bookmark text:name="__RefHeading___Toc87"/><text:span text:style-name="T10">9.7 In a sandbox</text:span></text:h>
     <text:p>For a document you do not trust, or a service that works on files other people upload, every release has the <text:span text:style-name="T2">grind</text:span><text:s/>command as <text:span text:style-name="T2">grind-X.Y.Z-wasi.wasm</text:span>. It is not a program by itself: <text:a xlink:type="simple" xlink:href="https://wasmtime.dev">Wasmtime</text:a>, version 48 or newer, runs it and lets it see only the folders you name. Here that is the folder you are in:</text:p>
     <text:p text:style-name="Preformatted_20_Text">wasmtime run --dir . grind-X.Y.Z-wasi.wasm info book.ods</text:p>
     <text:p text:style-name="Preformatted_20_Text">wasmtime run --dir . grind-X.Y.Z-wasi.wasm text export-pdf report.fodt report.pdf</text:p>
@@ -2106,7 +2245,8 @@
     <text:p><text:span text:style-name="T1">A cell shows </text:span><text:span text:style-name="T4">###</text:span><text:span text:style-name="T1">.</text:span><text:s/>The column is too narrow for the number. Widen it, or double-click the line at the right of the column letter.</text:p>
     <text:p><text:span text:style-name="T1">Numbers look wrong.</text:span><text:s/>Check the document&apos;s locale (section 3.10). <text:span text:style-name="T2">1.234</text:span><text:s/>is one thousand two hundred thirty-four in German and one and a bit in English.</text:p>
     <text:p><text:span text:style-name="T1">Spelling underlines almost every word.</text:span><text:s/>The document is being checked in one language that is not its own. Choose the right one, or <text:span text:style-name="T1">All languages</text:span><text:s/>(section 5.1).</text:p>
-    <text:p><text:span text:style-name="T1">Grammar marks something that is right.</text:span><text:s/>Right-click it and choose <text:span text:style-name="T1">Ignore Rule</text:span>. To have the rule reported again, run <text:span text:style-name="T2">grind grammar</text:span><text:s/>to see the rules you ignored, and <text:span text:style-name="T2">grind grammar --unignore</text:span><text:s/>with the rule&apos;s name. Style suggestions can be turned off on their own (section 5.4).</text:p>
+    <text:p><text:span text:style-name="T1">Grammar marks something that is right.</text:span><text:s/>Right-click it and choose <text:span text:style-name="T1">Ignore Rule</text:span>. To have the rule reported again, run <text:span text:style-name="T2">grind settings</text:span><text:s/>to see the rules you ignored, and <text:span text:style-name="T2">grind settings set grammar.ignore</text:span><text:s/>with the ones to keep ignoring, or <text:span text:style-name="T2">grind settings unset grammar.ignore</text:span><text:s/>for none. Style suggestions can be turned off on their own (section 5.4).</text:p>
+    <text:p><text:span text:style-name="T1">A window says that a setting was not used, or a command refuses to run because of one.</text:span><text:s/>The message names the file and line, or the variable. Correct it there, or set the value again with <text:span text:style-name="T2">grind settings set</text:span>. Until then your documents are saved anonymously if the setting for that is the one that cannot be read (section 8.8).</text:p>
     <text:p><text:span text:style-name="T1">A document looks different in another program.</text:span><text:s/>Programs can draw the same ODF slightly differently, and a font that is not installed is replaced. To share exactly how a page looks, export a PDF.</text:p>
     <text:p><text:span text:style-name="T1">A command fails.</text:span><text:s/>Add <text:span text:style-name="T2">--help</text:span><text:s/>to the command to see what it expects. <text:span text:style-name="T2">grind --help</text:span><text:s/>lists all commands.</text:p>
     <text:h text:style-name="P23" text:outline-level="1"><text:bookmark text:name="__RefHeading___Toc82"/><text:span text:style-name="T9">Appendix A: Keyboard shortcuts</text:span></text:h>

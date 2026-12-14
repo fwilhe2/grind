@@ -123,8 +123,8 @@ pub enum Command {
     /// Every column in use fitted to its text and every row given back to its content, as one
     /// undo step — Format ▸ Fit Content to Cells, the GNOME window's verb of the same name.
     FitAll,
-    /// View ▸ Fit on Open: every spreadsheet opened fitted, shown and not written — remembered
-    /// as `grind sheet fit-on-open` remembers it — and the one in front with it.
+    /// View ▸ Fit on Open: every spreadsheet opened fitted, shown and not written — a setting —
+    /// and the one in front with it.
     FitOnOpen,
     /// View ▸ Keep These Sizes: the fit Fit on Open shows, written, one undo step per sheet.
     KeepFit,
@@ -285,8 +285,8 @@ pub enum Track {
 pub enum Grammar {
     /// Select the next grammar finding after the caret, wrapping.
     Next,
-    /// *Check Grammar With Spelling* — AppKit's own name: the built-in checker on or off,
-    /// remembered as `grind grammar` remembers it.
+    /// *Check Grammar With Spelling* — AppKit's own name: the built-in checker on or off, a
+    /// setting.
     Toggle,
     /// The checker's style suggestions on or off, remembered the same way.
     Style,

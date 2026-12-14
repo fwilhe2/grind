@@ -560,6 +560,7 @@ impl Ui {
         ui.wire(application);
         ui.check_spelling();
         ui.check_grammar();
+        ui.check_settings();
         if ui.app.is_read_only() {
             ui.banner.set_title("The user guide is read-only.");
             ui.banner.set_button_label(None);
@@ -768,7 +769,7 @@ impl Ui {
                 if let Err(why) =
                     grind_spell::preference::save(grind_core::DocumentKind::Text, setting)
                 {
-                    ui.toast(&format!("The setting was not remembered: {why}"));
+                    ui.toast(&why);
                 }
                 ui.check_spelling();
                 ui.refresh();
@@ -776,11 +777,10 @@ impl Ui {
         ));
         self.window.add_action(&spelling);
 
-        // Grammar's two switches, remembered in the same file `grind grammar` writes
-        // (`doc/grammar.md` decision 5).
+        // Grammar's two switches, both settings (`doc/grammar.md` decision 5).
         let setting = grind_grammar::setting::Setting::load();
         for (name, on) in [
-            ("check-grammar", setting.builtin),
+            ("check-grammar", setting.check),
             ("grammar-style", setting.style),
         ] {
             let action = gio::SimpleAction::new_stateful(name, None, &on.to_variant());
@@ -794,12 +794,12 @@ impl Ui {
                         .unwrap_or(false);
                     action.set_state(&on.to_variant());
                     let mut setting = grind_grammar::setting::Setting::load();
-                    match action.name().as_str() {
-                        "check-grammar" => setting.builtin = on,
+                    let kept = setting.change(|setting| match action.name().as_str() {
+                        "check-grammar" => setting.check = on,
                         _ => setting.style = on,
-                    }
-                    if let Err(why) = setting.save() {
-                        ui.toast(&format!("The setting was not remembered: {why}"));
+                    });
+                    if let Err(why) = kept {
+                        ui.toast(&why);
                     }
                     ui.check_grammar();
                 }
@@ -1079,6 +1079,15 @@ impl Ui {
 
     fn toast(&self, text: &str) {
         self.toasts.add_toast(adw::Toast::new(text));
+    }
+
+    /// Say what is wrong with the person's settings, if anything is, until it is dismissed.
+    fn check_settings(&self) {
+        if let Some(wrong) = grind_spell::preference::settings().notice() {
+            let said = gtk::Label::builder().label(wrong).wrap(true).build();
+            self.toasts
+                .add_toast(adw::Toast::builder().custom_title(&said).timeout(0).build());
+        }
     }
 
     /// Undo, or with `back` false redo, and light up what came back.

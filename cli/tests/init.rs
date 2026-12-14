@@ -37,7 +37,7 @@ fn grind_in(dir: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_grind"))
         .current_dir(dir)
         .args(args)
-        // A developer's own remembered spelling language (`~/.config/grind/spelling`) must not
+        // A developer's own settings (`~/.config/grind/settings.kdl`) must not
         // decide whether a starter lints clean.
         .env("GRIND_LOCALE", "none")
         .env_remove("XDG_CONFIG_HOME")

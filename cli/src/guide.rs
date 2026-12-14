@@ -51,14 +51,23 @@ A text document:
 Numbers and locale:
 
   A new document, a new number format, an imported CSV and `grind calc` spell numbers in a
-  locale: --locale when given, else $GRIND_LOCALE, else the one `grind locale` remembers, else
-  the system's (LC_ALL, LC_NUMERIC, LANG), else none — 1,234.5 without one being stated. So
-  a script that should write the same file on every machine sets it first:
+  locale: --locale when given, else the setting locale, else the system's (LC_ALL,
+  LC_NUMERIC, LANG), else none — 1,234.5 without one being stated. So a script that should
+  write the same file on every machine sets it first:
 
     export GRIND_LOCALE=en-US      or de-DE, or none to state no locale at all
 
   A document that states its own locale keeps it (`grind sheet locale`). A formula always
   writes a decimal point, whatever the locale: =[.A1]*1.5.
+
+Settings:
+
+  `grind settings` lists what holds for every document, where each value comes from, and
+  `grind settings --help` what each can be. A variable outranks the file, so a script or a
+  container needs no file: GRIND_SPELLING_TEXT=off for spelling.text.
+
+    grind settings set spelling.text de-DE
+    grind settings unset spelling.text
 
 Many changes at once:
 

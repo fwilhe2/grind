@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! What a document says about itself, from the outside (`doc/metadata.md`): `grind meta`,
-//! `grind identity`, and what `--anonymous` takes out of a save and a PDF.
+//! the name the settings give it, and what `--anonymous` takes out of a save and a PDF.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -107,28 +107,27 @@ fn meta_sets_each_field_and_prints_them_all() {
 }
 
 #[test]
-fn a_bare_author_is_the_name_identity_remembers() {
+fn a_bare_author_is_the_name_the_settings_hold() {
     let dir = Sandbox::new("identity");
     let file = dir.path("letter.fodt");
     dir.ok(&["text", "new", &file]);
-    // No remembered name and no account to ask: refused, nothing written.
+    // No name set and no account to ask: refused, nothing written.
     assert!(!dir.grind(&["meta", &file, "--author"]).status.success());
-    assert_eq!(dir.ok(&["identity"]), "name\tnone known\nanonymous\toff\n");
-    dir.ok(&["identity", "--name", "  Jane   Example "]);
+    assert_eq!(dir.ok(&["settings", "get", "identity.name"]), "\n");
+    dir.ok(&["settings", "set", "identity.name", "  Jane   Example "]);
     dir.ok(&["meta", &file, "--author"]);
     assert!(dir.ok(&["meta", &file]).contains("author\tJane Example\n"));
     // Anonymous, a name is refused rather than written and scrubbed again.
-    assert_eq!(
-        dir.ok(&["identity", "anonymous"]),
-        "name\tJane Example\nanonymous\ton\n"
-    );
+    dir.ok(&["settings", "set", "identity.anonymous", "on"]);
     assert!(
         !dir.grind(&["meta", &file, "--author", "Max"])
             .status
             .success()
     );
-    dir.ok(&["identity", "named", "--name", ""]);
-    assert_eq!(dir.ok(&["identity"]), "name\tnone known\nanonymous\toff\n");
+    dir.ok(&["settings", "unset", "identity.anonymous"]);
+    dir.ok(&["settings", "unset", "identity.name"]);
+    assert_eq!(dir.ok(&["settings", "get", "identity.name"]), "\n");
+    assert_eq!(dir.ok(&["settings", "get", "identity.anonymous"]), "off\n");
 }
 
 #[test]

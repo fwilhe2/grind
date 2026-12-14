@@ -2,18 +2,14 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! The remembered grammar setting (`doc/grammar.md` decision 5), in
-//! `$XDG_CONFIG_HOME/grind/grammar`: `builtin on|off`, `style on|off`, and an `ignore <rule>`
-//! line per rule ignored. A line this build cannot read is ignored rather than read as something
-//! else.
+//! The `grammar` section of the settings (`doc/settings.md`, `doc/grammar.md` decision 5).
 
-use std::fmt::Write as _;
-use std::path::PathBuf;
+use grind_core::Settings;
 
 /// Whether the checker runs, with which rules, and what is left alone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Setting {
-    pub builtin: bool,
+    pub check: bool,
     /// The style rules too.
     pub style: bool,
     /// Rule ids the person ignores, as findings carry them (`builtin:…`).
@@ -22,72 +18,53 @@ pub struct Setting {
 
 impl Default for Setting {
     fn default() -> Self {
-        Setting {
-            builtin: true,
-            style: false,
-            ignored: Vec::new(),
-        }
-    }
-}
-
-fn on(word: &str) -> Option<bool> {
-    match word {
-        "on" => Some(true),
-        "off" => Some(false),
-        _ => None,
+        Setting::of(&Settings::of_text("", |_| true))
     }
 }
 
 impl Setting {
-    pub fn parse(text: &str) -> Setting {
-        let mut setting = Setting::default();
-        for line in text.lines().map(str::trim) {
-            let Some((name, value)) = line.split_once(char::is_whitespace) else {
-                continue;
-            };
-            let value = value.trim();
-            match name {
-                "builtin" => setting.builtin = on(value).unwrap_or(setting.builtin),
-                "style" => setting.style = on(value).unwrap_or(setting.style),
-                "ignore" => setting.ignored.push(value.to_owned()),
-                _ => {}
-            }
+    #[must_use]
+    pub fn of(settings: &Settings) -> Setting {
+        Setting {
+            check: settings.on("grammar.check"),
+            style: settings.on("grammar.style"),
+            ignored: settings.answer("grammar.ignore").values.clone(),
         }
-        setting
     }
 
+    /// The remembered setting.
     #[must_use]
-    pub fn to_text(&self) -> String {
-        let flag = |b: bool| if b { "on" } else { "off" };
-        let mut out = format!("builtin {}\n", flag(self.builtin));
-        let _ = writeln!(out, "style {}", flag(self.style));
-        for rule in &self.ignored {
-            let _ = writeln!(out, "ignore {rule}");
+    pub fn load() -> Setting {
+        Setting::of(&Settings::here())
+    }
+
+    /// What is different in `new`, as [`Settings::changed`] takes it.
+    #[must_use]
+    pub fn changes(&self, new: &Setting) -> Vec<(&'static str, Option<Vec<String>>)> {
+        let flag = |on: bool| Some(vec![if on { "on" } else { "off" }.to_owned()]);
+        let mut out = Vec::new();
+        if new.check != self.check {
+            out.push(("grammar.check", flag(new.check)));
+        }
+        if new.style != self.style {
+            out.push(("grammar.style", flag(new.style)));
+        }
+        if new.ignored != self.ignored {
+            out.push(("grammar.ignore", Some(new.ignored.clone())));
         }
         out
     }
 
-    /// Where it lives, or `None` with no home directory to put it in.
-    #[must_use]
-    pub fn path() -> Option<PathBuf> {
-        Some(grind_spell::config_dir()?.join("grammar"))
-    }
-
-    /// The remembered setting — the built-in checker without style rules when nothing was ever
-    /// chosen.
-    pub fn load() -> Setting {
-        Self::path()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .map_or_else(Setting::default, |text| Setting::parse(&text))
-    }
-
-    pub fn save(&self) -> std::io::Result<PathBuf> {
-        let path = Self::path().ok_or_else(|| std::io::Error::other("no home directory"))?;
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        std::fs::write(&path, self.to_text())?;
-        Ok(path)
+    /// Make `change` to this setting, and remember what it changed. The ignored rules are read
+    /// again first, as another window may have added one.
+    ///
+    /// # Errors
+    /// As [`Settings::remember`], to be said as it is. The change is made either way.
+    pub fn change(&mut self, change: impl FnOnce(&mut Setting)) -> Result<(), String> {
+        self.ignored = Setting::load().ignored;
+        let before = self.clone();
+        change(self);
+        Settings::remember(&before.changes(self))
     }
 }
 
@@ -96,21 +73,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_setting_round_trips_and_a_line_it_cannot_read_is_left_alone() {
-        let setting = Setting {
-            builtin: false,
-            style: true,
-            ignored: vec!["builtin:double-space".into()],
+    fn only_what_changed_is_written_and_it_reads_back() {
+        let before = Setting::default();
+        assert!(before.check && !before.style && before.ignored.is_empty());
+        let after = Setting {
+            check: false,
+            ignored: vec!["builtin:double-space".into(), "builtin:a-an".into()],
+            ..before.clone()
         };
-        assert_eq!(Setting::parse(&setting.to_text()), setting);
-        // A file written when a grammar server could be named still reads.
-        let older = "builtin on\nlanguagetool http://localhost:8010\nstyle on\n";
-        assert_eq!(
-            Setting::parse(older),
-            Setting {
-                style: true,
-                ..Setting::default()
-            }
-        );
+        let changes = before.changes(&after);
+        assert_eq!(changes.len(), 2);
+        let text = Settings::changed("locale de-DE\n", &changes, |_| true).expect("values");
+        assert_eq!(Setting::of(&Settings::of_text(&text, |_| true)), after);
+        assert_eq!(after.changes(&after).len(), 0);
     }
 }

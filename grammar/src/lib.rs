@@ -29,7 +29,7 @@ pub struct Builtin {
 /// rules, or none when grammar is off.
 #[must_use]
 pub fn checker(setting: &setting::Setting) -> Option<std::sync::Arc<dyn Checker>> {
-    setting.builtin.then(|| {
+    setting.check.then(|| {
         std::sync::Arc::new(Builtin {
             picky: setting.style,
             ignored: setting.ignored.clone(),

@@ -619,7 +619,7 @@ impl Sheet {
         if let Err(why) =
             grind_spell::preference::save(grind_core::DocumentKind::Spreadsheet, setting)
         {
-            self.say(Some(notice::spelling_not_remembered(&why.to_string())));
+            self.say(Some(why));
         }
         self.check_spelling();
     }
@@ -1066,9 +1066,8 @@ impl Text {
 
     /// Change the grammar setting, remember it, and apply it.
     fn set_grammar(&mut self, change: impl FnOnce(&mut grind_grammar::setting::Setting)) {
-        change(&mut self.grammar);
-        if let Err(why) = self.grammar.save() {
-            self.say(Some(format!("The setting was not remembered: {why}")));
+        if let Err(why) = self.grammar.change(change) {
+            self.say(Some(why));
         }
         self.check_grammar();
     }
@@ -1105,7 +1104,7 @@ impl Text {
         self.spelling = setting;
         self.say(None);
         if let Err(why) = grind_spell::preference::save(DocumentKind::Text, setting) {
-            self.say(Some(notice::spelling_not_remembered(&why.to_string())));
+            self.say(Some(why));
         }
         self.check_spelling();
     }
@@ -1436,6 +1435,14 @@ fn read<E: std::fmt::Display>(
     Ok(imported)
 }
 
+/// What the notice bar says over a document just opened: what its import lost, and what is wrong
+/// with the person's settings.
+fn opening_notice(import: Option<String>) -> Option<String> {
+    let settings = grind_spell::preference::settings().notice();
+    let said: Vec<String> = import.into_iter().chain(settings).collect();
+    (!said.is_empty()).then(|| said.join(" "))
+}
+
 /// The word processor's pane, on a document or on nothing.
 fn opened_text(path: Option<PathBuf>, theme: Theme) -> Result<Text, String> {
     let app = grind_text::App::new();
@@ -1448,14 +1455,16 @@ fn opened_text(path: Option<PathBuf>, theme: Theme) -> Result<Text, String> {
     };
     let path = path.filter(|_| imported.is_none());
     let mut text = text_pane(app, path, theme);
+    let mut lost = None;
     // A loss on the notice bar, where a state the document is in belongs; a clean import says
     // nothing.
     if let Some(imported) = imported {
         text.imported = Some(PathBuf::from(imported.name));
         text.dirty = true;
-        text.say(imported.warning.map(|w| notice::import_warning(&w)));
+        lost = imported.warning.map(|w| notice::import_warning(&w));
         text.import_report = Some(imported.report);
     }
+    text.say(opening_notice(lost));
     Ok(text)
 }
 
@@ -1545,15 +1554,17 @@ fn opened_sheet(path: Option<PathBuf>, theme: Theme) -> Result<Sheet, String> {
     if grind_sheet::fit::on_open() {
         sheet.show_fit();
     }
+    let mut lost = None;
     // An imported workbook: no path for Save to write over, unsaved, and a loss on the notice
     // bar, where a state the document is in belongs; a clean import says nothing.
     if let Some(imported) = imported {
         sheet.path = None;
         sheet.imported = Some(PathBuf::from(imported.name));
         sheet.dirty = true;
-        sheet.say(imported.warning.map(|w| notice::import_warning(&w)));
+        lost = imported.warning.map(|w| notice::import_warning(&w));
         sheet.import_report = Some(imported.report);
     }
+    sheet.say(opening_notice(lost));
     Ok(sheet)
 }
 
@@ -2365,7 +2376,7 @@ fn build_menu(hwnd: HWND) {
                     false,
                     false,
                     text.spelling != grind_spell::Setting::Off,
-                    (text.grammar.builtin, text.grammar.style),
+                    (text.grammar.check, text.grammar.style),
                 ),
                 // No document, so none of the checkmarks means anything — and `items_for`
                 // leaves every menu they live in out of the bar anyway.
@@ -5654,8 +5665,8 @@ fn fit_tracks(hwnd: HWND, fit: Fit) {
 fn toggle_fit_on_open(hwnd: HWND) {
     let on = !grind_sheet::fit::on_open();
     with_sheet(hwnd, |state| {
-        if let Err(error) = grind_sheet::fit::remember_on_open(on) {
-            return state.say(Some(error.to_string()));
+        if let Err(why) = grind_sheet::fit::remember_on_open(on) {
+            return state.say(Some(why));
         }
         if on {
             state.show_fit();
@@ -9351,7 +9362,7 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::PersonalDictionary => personal_dictionary(hwnd),
         Command::ToggleSpelling => text_toggle_spelling(hwnd),
         Command::NextGrammarFinding => text_next_grammar(hwnd),
-        Command::ToggleGrammar => text_set_grammar(hwnd, |g| g.builtin = !g.builtin),
+        Command::ToggleGrammar => text_set_grammar(hwnd, |g| g.check = !g.check),
         Command::GrammarStyle => text_set_grammar(hwnd, |g| g.style = !g.style),
         Command::Print => text_print(hwnd),
         Command::ShowSource => show_source(hwnd),

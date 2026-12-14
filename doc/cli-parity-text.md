@@ -203,8 +203,8 @@ had no width and therefore no lines.
   without a filesystem which that is
 - `save_bytes` — not exposed: the `*_bytes` twin of `save_file`, for shells without a
   filesystem. Nothing a user can ask for is missing while `save_file` is here
-- `set_anonymous` — `--anonymous` on any command that saves, and `grind identity anonymous`
-  for every one
+- `set_anonymous` — `--anonymous` on any command that saves, and the setting
+  `identity.anonymous` for every one
 - `meta` — `grind meta`, which reads the same fields from the file
 - `set_meta` — `grind meta <file> --title … --subject … --description … --keyword … --author …`,
   which writes the same fields into the file
@@ -264,7 +264,7 @@ had no width and therefore no lines.
   would not carry, and a misspelt word. `--rules` lists them, `--off <rule>` silences one, and an *error*-severity
   finding exits non-zero. Nothing is written
 - `set_lexicon` — `grind text spell` and `grind text lint`, which attach `grind_spell`'s dictionary for the document's language (`doc/spelling.md`); `--language` names one
-- `set_checker` — `grind text grammar` and `grind text lint`, which attach the built-in checker with the style level `grind grammar` remembers (`doc/grammar.md`)
+- `set_checker` — `grind text grammar` and `grind text lint`, which attach the built-in checker with the style level the setting `grammar.style` gives (`doc/grammar.md`)
 - `grammar` — `grind text grammar [range]`, one finding a line with its address, rule, kind and the text it covers
 - `spelling_language` — `grind text spell`, which prints the language it checks in, and why, on stderr
 - `language` — `grind text spell` without `--language`: the language the document states is the second thing asked

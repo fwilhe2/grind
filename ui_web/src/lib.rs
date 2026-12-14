@@ -34,6 +34,7 @@ pub mod problems;
 mod recent;
 mod save;
 mod server;
+mod settings;
 pub mod sheet;
 pub mod spelling;
 pub mod swatch;
@@ -1901,7 +1902,7 @@ impl Shell {
         if let Err(error) = self.show(mode) {
             web_sys::console::error_1(&error);
         }
-        self.set_message(message);
+        self.set_message(settings::load().notice().unwrap_or(message));
         // The language is the person's remembered choice, or the document's own — and its
         // dictionary is fetched the first time it is wanted.
         spelling::spawn(mode.kind(), false);

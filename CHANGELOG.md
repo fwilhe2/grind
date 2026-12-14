@@ -13,8 +13,29 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Breaking changes
 
+- Your settings are now in one text file, `~/.config/grind/settings.kdl`, and `grind settings` lists
+  them, says where each value comes from and changes them. The old files are not read, so **choose
+  your settings again: if you save anonymously, run `grind settings set identity.anonymous on`
+  before you save anything else**. In the browser, choose the spelling language, the grammar
+  settings and Fit on Open again too. Your personal dictionary is kept. The old commands are gone:
+  - `grind locale de-DE` is `grind settings set locale de-DE`, and `--clear` is
+    `grind settings unset locale`.
+  - `grind identity --name "Ada Example"` is `grind settings set identity.name "Ada Example"`, and
+    `anonymous` and `named` are `grind settings set identity.anonymous on` and `off`.
+  - `grind text spelling de` is `grind settings set spelling.text de`, and `grind sheet spelling` is
+    the setting `spelling.spreadsheet`.
+  - `grind grammar builtin` and `off` are `grind settings set grammar.check on` and `off`, and
+    `--style` is the setting `grammar.style`. `--ignore` and `--unignore` are
+    `grind settings set grammar.ignore`, with every rule to ignore.
+  - `grind sheet fit-on-open on` is `grind settings set view.fit-on-open on`.
+- A setting that cannot be read, `GRIND_LOCALE` included, now ends a command with an error that
+  names it. It was ignored before. A window says so and goes on without it, and until an unreadable
+  anonymous setting is put right, documents are saved anonymously.
+
 ### Changes
 
+- Every setting has a variable that counts more than the file, such as `GRIND_SPELLING_TEXT=off`, so
+  a script or a container needs no settings file.
 - grind can run in a sandbox that sees only the folders you give it, for documents you do not
   trust: each release now has the `grind` command as a WebAssembly component,
   `grind-X.Y.Z-wasi.wasm`, for Wasmtime. `doc/wasi.md` has the commands.

@@ -1878,11 +1878,10 @@ mod imp {
             };
             let rule = flag.finding.rule;
             let mut setting = grind_grammar::setting::Setting::load();
-            if !setting.ignored.contains(&rule) {
-                setting.ignored.push(rule.clone());
-                if let Err(error) = setting.save() {
-                    self.notice(format!("Could not remember ignoring {rule}: {error}"));
-                }
+            if !setting.ignored.contains(&rule)
+                && let Err(why) = setting.change(|setting| setting.ignored.push(rule))
+            {
+                self.notice(why);
             }
             if let Some(app) = self.app() {
                 app.set_checker(grind_grammar::checker(&setting));

@@ -1636,15 +1636,15 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await command("Spelling: Deutsch");
   await settle();
   check("a language is remembered for this kind of document",
-    dom.window.localStorage.getItem("grind.spelling.text"), "de-DE");
+    dom.window.localStorage.getItem("grind.settings").includes("spelling {\n    text de-DE\n}\n"), true);
   check("and German does not know English words", wrong().length > 0, true);
   await command("Spelling: off");
   await settle();
   check("off underlines nothing", wrong(), []);
-  check("and is remembered", dom.window.localStorage.getItem("grind.spelling.text"), "off");
+  check("and is remembered", dom.window.localStorage.getItem("grind.settings").includes("text off"), true);
   await command("Spelling: all languages");
   await settle();
-  check("all languages forgets the choice", dom.window.localStorage.getItem("grind.spelling.text"), null);
+  check("all languages is a choice as well", dom.window.localStorage.getItem("grind.settings").includes("text auto"), true);
 
   // --- grammar (doc/grammar.md) ---------------------------------------------------------
   //
@@ -1665,7 +1665,7 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("and nothing is flagged", flagged(), []);
   await command("Grammar: off");
   check("the switch is remembered",
-    dom.window.localStorage.getItem("grind.grammar").includes("builtin off"), true);
+    dom.window.localStorage.getItem("grind.settings").includes("check off"), true);
   await command("Grammar: check");
 
   // Focus mode: the bars go, and come back as they were.

@@ -290,7 +290,7 @@ fn loaded(
             .grammar()
             .recalling()
             .noticed(imported);
-        let pane = pane.paged();
+        let pane = pane.paged().warned();
         Ok(Pane::Text(Box::new(pane)))
     } else {
         let core = Arc::new(grind_sheet::App::new());
@@ -302,7 +302,8 @@ fn loaded(
                 .imported(imported)
                 .spelling()
                 .recalling()
-                .fitted(),
+                .fitted()
+                .warned(),
         )))
     }
 }

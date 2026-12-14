@@ -9,6 +9,7 @@
 )]
 
 use super::*;
+use std::fmt::Write as _;
 
 fn long_version() -> &'static str {
     use std::sync::OnceLock;
@@ -102,8 +103,8 @@ Writing a script:
         Each invocation loads the file, applies one command and writes it back. Pass \
         --session to carry undo history across invocations; without it every command starts \
         with empty history.\n\n\
-        Numbers in a new document, format or CSV import follow --locale, else $GRIND_LOCALE, \
-        else `grind locale`, else the system's (LANG). A script that must write the same file \
+        Numbers in a new document, format or CSV import follow --locale, else the setting \
+        locale (`grind settings`), else the system's (LANG). A script that must write the same file \
         on every machine sets GRIND_LOCALE first: en-US, de-DE, or none.",
     after_long_help = "\
 Exit status:
@@ -138,7 +139,7 @@ pub(crate) struct Cli {
     pub(crate) dry_run: bool,
 
     /// Write no name, no time and no printer into what this command saves or exports, and take
-    /// out any the file already carries — as `grind identity anonymous` does for every command
+    /// out any the file already carries — as the setting identity.anonymous does for every command
     #[arg(long, global = true)]
     pub(crate) anonymous: bool,
 }
@@ -197,29 +198,13 @@ pub(crate) enum Top {
         /// Remove every keyword
         #[arg(long, conflicts_with = "keywords")]
         no_keywords: bool,
-        /// Who wrote it. Given no name, yours: the one `grind identity` remembers, else your
+        /// Who wrote it. Given no name, yours: the setting identity.name, else your
         /// account's full name
         #[arg(long, num_args = 0..=1, default_missing_value = "", value_name = "NAME")]
         author: Option<String>,
         /// Remove the author, and who saved it last
         #[arg(long, conflicts_with = "author")]
         no_author: bool,
-    },
-
-    /// Print or set the name grind writes as an author, and whether it writes none
-    ///
-    /// `anonymous` makes every save and export carry no name, no time and no printer, and take
-    /// out any a file already carries: who made, saved and printed it and when, comments' and
-    /// tracked changes' authors and dates, the template's path. `named` turns it off again.
-    /// Remembered in $XDG_CONFIG_HOME/grind/identity — yours, not any document's; every window
-    /// reads it too. With nothing given, prints the remembered identity.
-    Identity {
-        /// anonymous or named
-        mode: Option<IdentityMode>,
-        /// The name to write as an author, instead of your account's full name; an empty name
-        /// forgets it
-        #[arg(long, value_name = "NAME")]
-        name: Option<String>,
     },
 
     /// Check a document for problems, whatever kind it is
@@ -433,8 +418,8 @@ pub(crate) enum Top {
     Calc {
         /// The lines, in order
         lines: Vec<String>,
-        /// How numbers are written, e.g. de-DE for 1.234,5. Defaults to $GRIND_LOCALE, then
-        /// `grind locale`, then the system's (LANG)
+        /// How numbers are written, e.g. de-DE for 1.234,5. Defaults to the
+        /// setting locale, then the system's (LANG)
         #[arg(long, value_parser = crate::sheet::locale)]
         locale: Option<grind_sheet::locale::Locale>,
         /// Start from a tape saved with --save; the lines given are added after it, and its
@@ -516,39 +501,19 @@ pub(crate) enum Top {
         remove: Option<String>,
     },
 
-    /// Print or set the locale your new documents spell numbers in
+    /// Print your settings, or change one
     ///
-    /// `grind locale de-DE` makes every new spreadsheet, number format, CSV import and `grind
-    /// calc` write 1.234,5, in every window too; `none` makes them state no locale, which reads
-    /// 1,234.5. `--clear` forgets it, so the system's (LC_ALL, LC_NUMERIC, LANG) answers again.
-    /// $GRIND_LOCALE outranks it. A document that states its own locale keeps it. With nothing
-    /// given, prints the locale in force and where it comes from.
-    Locale {
-        /// A language and optionally a country, de-DE, fr or pt-BR, or none
-        #[arg(conflicts_with = "clear")]
-        tag: Option<String>,
-        /// Forget the remembered locale
-        #[arg(long)]
-        clear: bool,
-    },
-
-    /// Print or set whether grammar is checked, and with which rules
+    /// Your settings hold for every document and every window, and are never written into a
+    /// document. They are in one text file, $XDG_CONFIG_HOME/grind/settings.kdl, which may be
+    /// edited by hand. Each has a variable too, which outranks the file: GRIND_LOCALE for locale.
     ///
-    /// `builtin` turns the grammar checker built into grind on, and is the default; `off` turns
-    /// it off in every text window. Remembered in $XDG_CONFIG_HOME/grind/grammar; with nothing
-    /// to set, prints it.
-    Grammar {
-        /// builtin or off
-        choice: Option<String>,
-        /// Style suggestions too (on) or not (off)
-        #[arg(long, value_name = "on|off")]
-        style: Option<String>,
-        /// Stop reporting this rule, as `grind text grammar` prints it
-        #[arg(long, value_name = "RULE")]
-        ignore: Option<String>,
-        /// Report this rule again
-        #[arg(long, value_name = "RULE")]
-        unignore: Option<String>,
+    /// With nothing given, prints each setting, its value and where that comes from: the
+    /// variable, the file, the system or the default. A setting that cannot be read is named on
+    /// standard error, with status 4; any other command refuses to run until it is put right.
+    #[command(after_long_help = settings_help())]
+    Settings {
+        #[command(subcommand)]
+        command: Option<SettingsCommand>,
     },
 
     /// Convert between file formats — package, flat file and .grind
@@ -561,6 +526,52 @@ pub(crate) enum Top {
     /// anything grind does not understand is left out of the .grind, as it is from any conversion.
     /// The original bytes are kept only when the format does not change.
     Convert { file: PathBuf, out: PathBuf },
+}
+
+#[derive(Subcommand)]
+pub(crate) enum SettingsCommand {
+    /// Print the value of one setting
+    Get {
+        /// The setting, such as spelling.text
+        key: String,
+    },
+    /// Change one setting
+    Set {
+        key: String,
+        /// Its value; several for grammar.ignore, which they replace
+        #[arg(allow_hyphen_values = true)]
+        values: Vec<String>,
+    },
+    /// Take one setting out of the file, so that the system or the default answers again
+    Unset { key: String },
+}
+
+/// Every setting, under `grind settings --help`.
+fn settings_help() -> String {
+    let mut out = "Settings:\n".to_owned();
+    for setting in &grind_core::SETTINGS {
+        let default = match setting.default {
+            "" => String::new(),
+            default => format!("; {default} when not set"),
+        };
+        let _ = write!(
+            out,
+            "  {}\n      {}\n      {}{default}\n",
+            setting.key,
+            setting.about,
+            setting.takes.says()
+        );
+    }
+    let languages: Vec<&str> = grind_spell::Language::ALL
+        .iter()
+        .map(|language| language.tag())
+        .collect();
+    let _ = write!(
+        out,
+        "\nThe languages with a dictionary are {}.",
+        languages.join(", ")
+    );
+    out
 }
 
 /// The formats `sheet format` offers: `numfmt::preset`'s vocabulary, plus `general` for no format
@@ -1313,18 +1324,6 @@ pub(crate) enum TextCommand {
         picky: bool,
     },
 
-    /// Print or set whether text documents are spell-checked, and in what
-    ///
-    /// `off` turns spelling off in every text window and for `grind lint`, and keeps it off
-    /// until `auto` (the default: the document's own language, else a guess) or a language
-    /// turns it back on. Remembered in $XDG_CONFIG_HOME/grind/spelling — yours, not any
-    /// document's — beside the spreadsheets' own setting (`grind sheet spelling`). With no
-    /// setting, prints the remembered one.
-    Spelling {
-        /// auto, off, or a language: en, de, fr, es, it, pt or pl
-        setting: Option<String>,
-    },
-
     /// Replace one misspelt word — what picking a suggestion does
     ///
     /// The word is named as well as placed, so a correction aimed at text that has since
@@ -1415,7 +1414,7 @@ pub(crate) enum Command {
         #[arg(long)]
         force: bool,
         /// The document's own locale, e.g. de-DE — how it spells its numbers (`sheet locale`).
-        /// Defaults to $GRIND_LOCALE, then `grind locale`, then the system's (LANG)
+        /// Defaults to the setting locale, then the system's (LANG)
         #[arg(long, value_parser = locale)]
         locale: Option<grind_sheet::locale::Locale>,
         /// Start from a ready-made document rather than an empty sheet: budget or
@@ -1630,8 +1629,8 @@ pub(crate) enum Command {
     /// Each field arrives through the same typing rule as `set`, with four exceptions that
     /// keep a file's own data: `007` stays text rather than becoming 7, `NaN` and `inf` stay
     /// text, a leading `=` stays text unless you pass --formulas, and numbers are read in
-    /// --locale's convention, else the document's own, else $GRIND_LOCALE's, `grind locale`'s
-    /// or the system's.
+    /// --locale's convention, else the document's own, else the setting
+    /// locale's, else the system's.
     ///
     /// --dates reads ISO dates and times (2026-03-15, 10:30) as dates and times, and formats
     /// the cells they land in. Only ISO: 15/03/2026 and 03/15/2026 are the same characters
@@ -1884,8 +1883,8 @@ pub(crate) enum Command {
         #[arg(long, default_value = grind_sheet::numfmt::DEFAULT_CURRENCY)]
         symbol: String,
         /// Locale for the decimal and grouping characters, e.g. de-DE. Defaults to the
-        /// document's own (`sheet locale`), then $GRIND_LOCALE, then `grind locale`, then the
-        /// system's (LANG), then none.
+        /// document's own (`sheet locale`), then the setting locale, then the system's
+        /// (LANG), then none.
         #[arg(long, value_parser = locale)]
         locale: Option<grind_sheet::locale::Locale>,
         /// Print the format of one cell instead of setting one
@@ -2006,20 +2005,6 @@ pub(crate) enum Command {
         file: PathBuf,
         /// A column or a run of them (B, B:D, Data.B:D), or a row or a run (3, 3:7, Data.3:7)
         tracks: Option<String>,
-    },
-
-    /// Print or set whether every spreadsheet window fits a sheet as it opens it
-    ///
-    /// `on` makes every window open a spreadsheet fitted the way `sheet fit` fits it, but only on
-    /// screen: the file keeps its own sizes, and nothing is marked changed. A window's View ▸ Fit
-    /// on Open sets the same, and turning it off there shows the file's own sizes again; Keep
-    /// These Sizes writes the fitted ones, as one undo step. Resizing a column or row by hand
-    /// shows that sheet's own sizes again. Remembered in $XDG_CONFIG_HOME/grind/fit-on-open,
-    /// yours and not any document's; `off` is the default. With no setting, prints it.
-    FitOnOpen {
-        /// on or off
-        #[arg(value_parser = ["on", "off"])]
-        setting: Option<String>,
     },
 
     /// Hide — or with --unhide, show — a column or a row, or a run of them
@@ -2353,17 +2338,6 @@ pub(crate) enum Command {
         /// the word occurs in the cell when left out
         #[arg(long, value_name = "N")]
         at: Option<usize>,
-    },
-
-    /// Print or set whether spreadsheets are spell-checked, and in what
-    ///
-    /// `off` turns spelling off in every spreadsheet window and for `grind lint`, and keeps it
-    /// off until `auto` (the default: the document's own language, else a guess) or a language
-    /// turns it back on. Remembered in $XDG_CONFIG_HOME/grind/spelling — yours, not any
-    /// document's. With no setting, prints the remembered one.
-    Spelling {
-        /// auto, off, or a language: en, de, fr, es, it, pt or pl
-        setting: Option<String>,
     },
 
     /// Print every cell holding some text, with its address
@@ -2754,12 +2728,6 @@ impl SearchArgs {
             range,
         })
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
-pub(crate) enum IdentityMode {
-    Anonymous,
-    Named,
 }
 
 fn sheet_starter(id: &str) -> Result<&'static grind_open::Starter, String> {

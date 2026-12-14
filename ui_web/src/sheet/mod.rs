@@ -326,16 +326,12 @@ impl Ui {
         });
     }
 
-    /// *Fit on open*: remembered in the browser as `grind sheet fit-on-open` remembers it in a
-    /// file, and applied to the document open now.
+    /// *Fit on open*: remembered, and applied to the document open now.
     fn toggle_fit_on_open(&self) {
         let on = !fit_on_open();
-        let kept = web_sys::window()
-            .and_then(|w| w.local_storage().ok().flatten())
-            .is_some_and(|s| {
-                s.set_item(FIT_ON_OPEN, if on { "on" } else { "off" })
-                    .is_ok()
-            });
+        let value = if on { "on" } else { "off" };
+        let wanted = [(grind_sheet::fit::ON_OPEN, Some(vec![value.to_owned()]))];
+        let kept = crate::settings::remember(&wanted);
         if on {
             self.show_fit();
         } else {
@@ -344,11 +340,11 @@ impl Ui {
             }
         }
         self.set_message(match (on, kept) {
-            (_, false) => "Fit on open: the browser keeps nothing for this page".to_owned(),
-            (true, true) => {
+            (_, Err(why)) => why,
+            (true, Ok(())) => {
                 "Fit on open: on — shown, not written; Keep these sizes writes them".to_owned()
             }
-            (false, true) => "Fit on open: off — the document's own sizes".to_owned(),
+            (false, Ok(())) => "Fit on open: off — the document's own sizes".to_owned(),
         });
         self.refresh();
     }
@@ -4636,14 +4632,8 @@ fn spill(cells: &[(web_sys::Element, Align, VAlign)]) -> Result<(), JsValue> {
     Ok(())
 }
 
-/// The `localStorage` key Fit on open is remembered under: `on`, or anything else for off.
-const FIT_ON_OPEN: &str = "grind.fit-on-open";
-
 fn fit_on_open() -> bool {
-    web_sys::window()
-        .and_then(|w| w.local_storage().ok().flatten())
-        .and_then(|s| s.get_item(FIT_ON_OPEN).ok().flatten())
-        .is_some_and(|v| v == "on")
+    crate::settings::load().on(grind_sheet::fit::ON_OPEN)
 }
 
 #[cfg(test)]

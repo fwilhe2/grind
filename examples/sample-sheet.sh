@@ -20,7 +20,7 @@
 
 set -euo pipefail
 
-# Numbers are spelled en-US on every machine, whatever its LANG or `grind locale` say.
+# Numbers are spelled en-US on every machine, whatever its LANG or the settings say.
 export GRIND_LOCALE=en-US
 
 GRIND=${GRIND:-grind}
@@ -784,8 +784,8 @@ sheet lint "$out/mistakes.fods" --off misspelt --off unspellable --off stale-val
 # --- spelling: the words in text cells -------------------------------------------------------
 # `doc/spelling.md`, "In a spreadsheet". Only typed text is checked — never a number, a date or a
 # formula's result — and every misspelt word comes with its cell and where in it the word starts,
-# so the correction is a second command fed by the first. `grind sheet spelling off` turns it off
-# for every spreadsheet, which this script leaves alone: it is the person's, not the sample's.
+# so the correction is a second command fed by the first. `grind settings set spelling.spreadsheet off`
+# turns it off for every spreadsheet, which this script leaves alone: it is the person's, not the sample's.
 
 say "spell: the misspelt words in text cells, with what they might have been"
 spelling="$out/spelling.fods"

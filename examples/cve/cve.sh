@@ -19,7 +19,7 @@
 
 set -euo pipefail
 
-# Numbers are spelled en-US on every machine, whatever its LANG or `grind locale` say.
+# Numbers are spelled en-US on every machine, whatever its LANG or the settings say.
 export GRIND_LOCALE=en-US
 
 GRIND=${GRIND:-grind}

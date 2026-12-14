@@ -152,8 +152,8 @@ pub enum Command {
     /// Every column in use fitted and every row given back to its content, one undo step — the
     /// GNOME window's Fit Content to Cells.
     FitSheet,
-    /// Every spreadsheet opened fitted, shown and not written — remembered as `grind sheet
-    /// fit-on-open` remembers it — and the one open now with it.
+    /// Every spreadsheet opened fitted, shown and not written — a setting — and the one open
+    /// now with it.
     FitOnOpen,
     /// The fit Fit on Open shows, written: one undo step per sheet.
     KeepFit,
@@ -395,8 +395,8 @@ pub enum Command {
     PersonalDictionary,
     /// Ctrl+F7: select the next grammar finding and offer its replacements (`doc/grammar.md`).
     NextGrammarFinding,
-    /// The built-in grammar checker off or on, and its style suggestions — remembered in the
-    /// grammar setting `grind grammar` writes. The word processor's alone.
+    /// The built-in grammar checker off or on, and its style suggestions — both
+    /// settings. The word processor's alone.
     ToggleGrammar,
     GrammarStyle,
     /// Shift+F7 — spelling off, or back on to the last language it was on in: LibreOffice's

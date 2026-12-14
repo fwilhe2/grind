@@ -134,7 +134,9 @@ impl Ui {
             message: RefCell::new(String::new()),
             needle: RefCell::new(String::new()),
         });
-        ui.apply_grammar(&crate::grammar::load());
+        ui.apply_grammar(&grind_grammar::setting::Setting::of(
+            &crate::settings::load(),
+        ));
         wire(&ui)?;
         Ok(ui)
     }

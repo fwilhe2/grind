@@ -141,10 +141,10 @@ impl Locale {
     }
 }
 
-/// The locale a new document and a new number format take when nothing more specific says:
-/// `$GRIND_LOCALE`, then `grind/locale` in the config directory, then the system's (`LC_ALL`,
-/// `LC_NUMERIC`, `LANG`), else none. `none` in either of the first two stops there, so a script
-/// can pin "no locale" whatever machine runs it. A CLI flag or a picker's own entry outranks this.
+/// The locale a new document and a new number format take when nothing more specific says: the
+/// setting `locale`, else the system's (`LC_ALL`, `LC_NUMERIC`, `LANG`), else none. `none` in the
+/// setting stops there, so a script can pin "no locale" whatever machine runs it. A CLI flag or a
+/// picker's own entry outranks this.
 #[must_use]
 pub fn from_environment() -> Option<Locale> {
     from_environment_or(|| None)
@@ -154,79 +154,33 @@ pub fn from_environment() -> Option<Locale> {
 /// locale is a system setting rather than a variable.
 #[must_use]
 pub fn from_environment_or(platform: impl FnOnce() -> Option<Locale>) -> Option<Locale> {
-    with_platform(|name| std::env::var_os(name), platform)
+    of_settings(&crate::Settings::here(), platform)
 }
 
-fn with_platform(
-    var: impl Fn(&str) -> Option<std::ffi::OsString>,
+fn of_settings(
+    settings: &crate::Settings,
     platform: impl FnOnce() -> Option<Locale>,
 ) -> Option<Locale> {
-    answer(var).map_or_else(platform, |(locale, _)| locale)
+    match settings.answer("locale").source {
+        crate::Source::Default => platform(),
+        _ => settings.value("locale").and_then(stated),
+    }
 }
 
-/// [`from_environment`], and which place answered: `GRIND_LOCALE`, the settings file's path, the
-/// system variable, or `default` when none did.
+/// A setting's value as a locale: `none` is none.
 #[must_use]
-pub fn explained() -> (Option<Locale>, String) {
-    answer(|name| std::env::var_os(name)).unwrap_or_else(|| (None, "default".to_owned()))
+pub fn stated(value: &str) -> Option<Locale> {
+    (value != "none").then(|| Locale::parse(value)).flatten()
 }
 
-/// The first place that says something, and what: `None` when none does. `C` and `POSIX` say
-/// nothing, so a platform's setting still answers under them.
-fn answer(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<(Option<Locale>, String)> {
-    if let Some(locale) = var("GRIND_LOCALE").and_then(|tag| stated(tag.to_str()?)) {
-        return Some((locale, "GRIND_LOCALE".to_owned()));
-    }
-    if let Some((locale, path)) = from_config_file(&var) {
-        return Some((locale, path.display().to_string()));
-    }
+/// The system's locale for numbers, and the variable that says so. `C` and `POSIX` say nothing.
+pub(crate) fn of_system(
+    var: impl Fn(&str) -> Option<std::ffi::OsString>,
+) -> Option<(Locale, &'static str)> {
     let (name, value) = ["LC_ALL", "LC_NUMERIC", "LANG"]
         .into_iter()
         .find_map(|name| Some((name, var(name).filter(|v| !v.is_empty())?)))?;
-    let locale = from_posix(value.to_str()?)?;
-    Some((Some(locale), name.to_owned()))
-}
-
-/// Remember `locale` as the default in the settings file, `None` as "no locale". Returns the path.
-///
-/// # Errors
-/// When there is no settings directory, or it cannot be written.
-pub fn remember(locale: Option<&Locale>) -> std::io::Result<std::path::PathBuf> {
-    let base = config_home(|name| std::env::var_os(name)).ok_or_else(|| {
-        std::io::Error::new(std::io::ErrorKind::NotFound, "no settings directory")
-    })?;
-    let path = base.join("grind/locale");
-    std::fs::create_dir_all(base.join("grind"))?;
-    let text = locale.map_or_else(|| "none".to_owned(), Locale::tag);
-    std::fs::write(&path, format!("{text}\n"))?;
-    Ok(path)
-}
-
-/// Forget the remembered default, so the system's answers again.
-///
-/// # Errors
-/// When a settings file exists and cannot be removed.
-pub fn forget() -> std::io::Result<()> {
-    let Some(base) = config_home(|name| std::env::var_os(name)) else {
-        return Ok(());
-    };
-    for path in [base.join("grind/locale"), base.join("sheet/locale")] {
-        match std::fs::remove_file(path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
-            _ => {}
-        }
-    }
-    Ok(())
-}
-
-/// A setting's text as an answer: `Some(None)` for `none`, `None` for nothing usable, which leaves
-/// the question to the next place asked.
-fn stated(text: &str) -> Option<Option<Locale>> {
-    match text.trim() {
-        "" => None,
-        none if none.eq_ignore_ascii_case("none") => Some(None),
-        tag => Locale::parse(tag).map(Some),
-    }
+    Some((from_posix(value.to_str()?)?, name))
 }
 
 /// A POSIX locale name as the environment spells one — `de_DE.UTF-8`, `sv_SE@euro`, `fr` — as
@@ -243,47 +197,7 @@ pub(crate) fn from_posix(value: &str) -> Option<Locale> {
 /// The desktop's locale for numbers: `LC_ALL`, then `LC_NUMERIC`, then `LANG`.
 #[must_use]
 pub fn from_desktop() -> Option<Locale> {
-    ["LC_ALL", "LC_NUMERIC", "LANG"]
-        .into_iter()
-        .filter_map(std::env::var_os)
-        .find(|value| !value.is_empty())
-        .and_then(|value| from_posix(value.to_str()?))
-}
-
-/// `$XDG_CONFIG_HOME/grind/locale` (or `~/.config/grind/locale`): a bare BCP 47 tag such as
-/// `de-DE`, or `none`. The old `sheet/locale` path is read when the new one is absent.
-///
-/// ponytail: drop that fallback once there has been a release under the new name.
-fn from_config_file(
-    var: impl Fn(&str) -> Option<std::ffi::OsString>,
-) -> Option<(Option<Locale>, std::path::PathBuf)> {
-    let base = config_home(&var)?;
-    [base.join("grind/locale"), base.join("sheet/locale")]
-        .into_iter()
-        .find_map(|path| {
-            let text = std::fs::read_to_string(&path).ok()?;
-            Some((stated(&text)?, path))
-        })
-}
-
-/// Where a person's settings live — `$XDG_CONFIG_HOME`, `~/.config`, or `%APPDATA%` on Windows —
-/// which every program of the suite shares, `grind/` in it. In a Flatpak `XDG_CONFIG_HOME` is the
-/// sandbox's own, so the host's is used, which the sandbox is given (`packaging/flatpak/`).
-pub fn config_home(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<std::path::PathBuf> {
-    let own = if var("FLATPAK_ID").is_some() {
-        "HOST_XDG_CONFIG_HOME"
-    } else {
-        "XDG_CONFIG_HOME"
-    };
-    var(own)
-        .filter(|v| !v.is_empty())
-        .map(std::path::PathBuf::from)
-        .or_else(|| {
-            var("HOME")
-                .filter(|v| !v.is_empty())
-                .map(|home| std::path::PathBuf::from(home).join(".config"))
-        })
-        .or_else(|| var("APPDATA").map(std::path::PathBuf::from))
+    of_system(|name| std::env::var_os(name)).map(|(locale, _)| locale)
 }
 
 /// What a format with no locale of its own uses — the separators of an unmarked document.
@@ -329,6 +243,13 @@ pub fn separator_name(c: char) -> &'static str {
 mod tests {
     use super::*;
 
+    fn with_platform(
+        var: impl Fn(&str) -> Option<std::ffi::OsString>,
+        platform: impl FnOnce() -> Option<Locale>,
+    ) -> Option<Locale> {
+        of_settings(&crate::Settings::read(var, |_| true), platform)
+    }
+
     /// [`from_environment`] over any set of variables, so a test need not change the process's.
     fn from_variables(var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<Locale> {
         with_platform(var, || None)
@@ -360,25 +281,6 @@ mod tests {
         // A language nobody here has heard of falls back rather than failing.
         assert_eq!(separators(Some(&Locale::new("zz", "ZZ"))), DEFAULT);
         assert_eq!(separators(None), DEFAULT);
-    }
-
-    #[test]
-    fn the_environment_outranks_the_config_file() {
-        let dir = std::env::temp_dir().join(format!("sheet-locale-test-{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("sheet")).unwrap();
-        std::fs::write(dir.join("sheet/locale"), "fr-FR\n").unwrap();
-
-        let config = dir.clone().into_os_string();
-        let without = |name: &str| (name == "XDG_CONFIG_HOME").then(|| config.clone());
-        assert_eq!(from_variables(without), Locale::parse("fr-FR"));
-
-        let with = |name: &str| match name {
-            "GRIND_LOCALE" => Some("de-DE".into()),
-            "XDG_CONFIG_HOME" => Some(config.clone()),
-            _ => None,
-        };
-        assert_eq!(from_variables(with), Locale::parse("de-DE"));
-        std::fs::remove_dir_all(&dir).ok();
     }
 
     fn vars(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<std::ffi::OsString> {
@@ -436,44 +338,6 @@ mod tests {
         assert_eq!(from_variables(vars(&empty)), Locale::parse("de-DE"));
         let junk = [("GRIND_LOCALE", "1,5"), ("LANG", "de_DE.UTF-8")];
         assert_eq!(from_variables(vars(&junk)), Locale::parse("de-DE"));
-
-        let dir = std::env::temp_dir().join(format!("grind-locale-none-{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("grind")).unwrap();
-        std::fs::write(dir.join("grind/locale"), "none\n").unwrap();
-        let config = dir.to_str().unwrap().to_owned();
-        let file = [
-            ("XDG_CONFIG_HOME", config.as_str()),
-            ("LANG", "de_DE.UTF-8"),
-        ];
-        assert_eq!(from_variables(vars(&file)), None);
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    /// A Flatpak's own configuration directory is not where the suite's settings are: the host's
-    /// is, as `HOST_XDG_CONFIG_HOME` says, else the home directory's.
-    #[test]
-    fn a_flatpak_reads_the_hosts_settings() {
-        let var = |pairs: &'static [(&'static str, &'static str)]| {
-            move |name: &str| {
-                pairs
-                    .iter()
-                    .find(|(n, _)| *n == name)
-                    .map(|(_, v)| std::ffi::OsString::from(v))
-            }
-        };
-        let plain = var(&[("XDG_CONFIG_HOME", "/c"), ("HOME", "/h")]);
-        assert_eq!(config_home(plain), Some("/c".into()));
-        let sandboxed = var(&[
-            ("FLATPAK_ID", "io.github.fwilhe2.Text"),
-            (
-                "XDG_CONFIG_HOME",
-                "/h/.var/app/io.github.fwilhe2.Text/config",
-            ),
-            ("HOME", "/h"),
-        ]);
-        assert_eq!(config_home(sandboxed), Some("/h/.config".into()));
-        let told = var(&[("FLATPAK_ID", "x"), ("HOST_XDG_CONFIG_HOME", "/elsewhere")]);
-        assert_eq!(config_home(told), Some("/elsewhere".into()));
     }
 
     /// Every locale a picker offers renders with separators this table decides, parses back

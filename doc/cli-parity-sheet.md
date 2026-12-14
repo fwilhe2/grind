@@ -80,11 +80,11 @@ stops ratcheting.
 - `fit` — `grind sheet fit [tracks]`: `fit::plan` measured in the bundled Liberation faces —
   columns to what they hold (`doc/fit.md`), named rows given back to their content; with no
   tracks, every sheet whole, where a row keeps a height its text suits. One undo step per sheet
-- `show_fit` — a window's fit on opening (`grind sheet fit-on-open`), shown and never written:
+- `show_fit` — a window's fit on opening (the setting `view.fit-on-open`), shown and never written:
   the CLI shows nothing, so the fit a window would show is `grind sheet fit --dry-run`'s
 - `shows_fit` — whether that view is up: a window's View ▸ Fit on Open tick; nothing to ask
   without one
-- `hide_fit` — turning Fit on Open off in a window: `grind sheet fit-on-open off`
+- `hide_fit` — turning Fit on Open off in a window: `grind settings set view.fit-on-open off`
 - `keep_fit` — Keep These Sizes, which writes the fit shown: `grind sheet fit`
 - `set_col_hidden` — `grind sheet hide <columns>` (and `--unhide` to show it again)
 - `set_row_hidden` — `grind sheet hide <rows>` (and `--unhide` to show it again)
@@ -220,8 +220,8 @@ stops ratcheting.
   without a filesystem which that is
 - `save_bytes` — not exposed: the `*_bytes` twin of `save_file`, for shells without a
   filesystem. Nothing a user can ask for is missing while `save_file` is here.
-- `set_anonymous` — `--anonymous` on any command that saves, and `grind identity anonymous`
-  for every one
+- `set_anonymous` — `--anonymous` on any command that saves, and the setting
+  `identity.anonymous` for every one
 - `meta` — `grind meta`, which reads the same fields from the file
 - `set_meta` — `grind meta <file> --title … --subject … --description … --keyword … --author …`,
   which writes the same fields into the file
@@ -324,11 +324,11 @@ stops ratcheting.
   colour (`--hints`, off by default) and anything a `.grind` of the document would not carry.
   `--rules` lists them, `--off <rule>` silences one, and an *error*-severity finding exits
   non-zero so CI can gate on it. Nothing is written — linting a file leaves its bytes exactly as
-  they were, the same promise view modes make. With spelling on (`grind sheet spelling`), a
+  they were, the same promise view modes make. With spelling on (`spelling.spreadsheet`), a
   misspelt word in a text cell too
 - `set_lexicon` — `grind sheet spell`, which attaches `grind_spell`'s dictionary for the
   document's language (`doc/spelling.md`; `--language` names one), and `grind sheet lint`, which
-  attaches the one `grind sheet spelling` remembers — or none, once it says `off`
+  attaches the one the setting `spelling.spreadsheet` names — or none, once it says `off`
 - `spelling_language` — `grind sheet spell`, which prints the language it checks in, and why, on
   stderr
 - `misspellings` — `grind sheet spell [range] [--sheet NAME]`, one `Sheet1.B4<TAB>offset<TAB>word` line per

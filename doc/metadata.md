@@ -15,14 +15,15 @@ who grind says wrote it, and how to save with nothing that leads back to a perso
    has none, so saving an unchanged file still gives the same bytes. grind never stamps an
    author, a date, an editing time or itself as generator on its own. `grind meta` sets
    metadata.
-2. **The author is a name the person chose or the account's.** `$XDG_CONFIG_HOME/grind/identity`
-   remembers a name (`grind identity --name`); without one it is the GECOS full name from
+2. **The author is a name the person chose or the account's.** The setting
+   `identity.name` (`doc/settings.md`) holds a name; without one it is the GECOS full name from
    `/etc/passwd`, up to its first comma. Nothing else is asked: `getent` could query a directory
    server over the network (R12), and Windows and macOS have no `/etc/passwd` entry, so there the
    name is only the remembered one. Setting an author writes it as `meta:initial-creator` and
    `dc:creator`, so the two cannot name different people.
 3. **Anonymous mode scrubs.** Turned on for one command (`--anonymous`) or for every save
-   (`grind identity anonymous`, read by every window at each save and export). A save then takes
+   (the setting `identity.anonymous`, read by every window at each save and export; one that
+   cannot be read counts as on). A save then takes
    out, whatever the file carried:
    - in `office:meta`: `meta:initial-creator`, `dc:creator`, `meta:printed-by`,
      `meta:creation-date`, `dc:date`, `meta:print-date`, `meta:editing-cycles`,
@@ -60,7 +61,7 @@ model, one undo step, and `write_bytes` applies it to the file the writer made, 
 
 ## Not covered
 
-- No window changes the anonymous setting, which follows `grind identity`, or the fields that
+- No window changes the anonymous setting, which is `grind settings`' to change, or the fields that
   are not `Meta::editable`: language, who saved it, the dates and the generator.
 - `officeooo:rsid` and `officeooo:paragraph-rsid`, LibreOffice's per-session edit ids, stay. They
   name no one, but two documents edited in the same session share them.

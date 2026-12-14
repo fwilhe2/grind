@@ -267,11 +267,6 @@ pub fn no_fit_to_keep() -> String {
     "No fitted sizes to keep: View ▸ Fit on Open shows them.".to_owned()
 }
 
-/// The spreadsheet's spelling choice could not be written to the person's settings.
-pub fn spelling_not_remembered(why: &str) -> String {
-    format!("Spelling changed for this window only: {why}.")
-}
-
 /// Why a document is not being checked at all (`grind_spell::Unchecked`).
 pub fn spelling_unchecked(why: &str) -> String {
     format!("Spelling is not checked: {why}.")

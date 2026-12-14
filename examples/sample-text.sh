@@ -21,7 +21,7 @@
 
 set -euo pipefail
 
-# Numbers are spelled en-US on every machine, whatever its LANG or `grind locale` say.
+# Numbers are spelled en-US on every machine, whatever its LANG or the settings say.
 export GRIND_LOCALE=en-US
 
 GRIND=${GRIND:-grind}
@@ -456,6 +456,18 @@ french="$out/orthographe.fodt"
 text new "$french" --force >/dev/null
 text set "$french" p1 'Nous avons écrit à l’école, mais la lettre est arivée trop tard.' >/dev/null
 text spell "$french" --suggest
+say "settings: what holds for every document — kept here beside the sample, never your own"
+# One text file and a variable for each entry that outranks it (`doc/settings.md`).
+settings() { XDG_CONFIG_HOME="$out/config" "$GRIND" settings "$@"; }
+rm -f "$out/config/grind/settings.kdl"
+settings set spelling.text fr >/dev/null
+settings set identity.name 'Ada Example' >/dev/null
+settings set grammar.ignore builtin:double-space builtin:a-an >/dev/null
+settings get spelling.text
+GRIND_SPELLING_TEXT=off settings get spelling.text
+settings unset spelling.text >/dev/null
+cat "$out/config/grind/settings.kdl"
+
 say "words: your own dictionary — kept here beside the sample, never in your real one"
 # `grind words` reads and writes $XDG_CONFIG_HOME/grind/words; pointing that at the output
 # directory keeps this script from touching the list of whoever runs it.

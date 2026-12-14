@@ -796,97 +796,58 @@ pub fn ensure(app: &(impl Spelled + ?Sized)) {
     }
 }
 
-/// `$XDG_CONFIG_HOME/grind` (`~/.config/grind`, or `%APPDATA%\grind` on Windows) — where the
-/// person's own files live — spelling's, and grammar's beside them — or `None` with no home
-/// directory to put them in.
-#[must_use]
-pub fn config_dir() -> Option<PathBuf> {
-    Some(grind_core::locale::config_home(|name| std::env::var_os(name))?.join("grind"))
-}
-
-/// Whether spelling is checked at all, and in what — **remembered**, one [`Setting`] per kind of
-/// document, in `$XDG_CONFIG_HOME/grind/spelling`. What makes spelling easy to turn off and
-/// keep off: a spreadsheet full of part numbers, names and codes is somewhere a person may not
-/// want it, and one choice in any window should hold for the next window too.
-///
-/// The file is a line per kind — `spreadsheet off`, `text de-DE` — with `#` comments, and a kind
-/// it does not name is [`Setting::Automatic`]: checked, in the language [`choose`] picks. Like
-/// the word list, it is the person's and never the document's (`doc/spelling.md`, decision 5).
+/// Whether spelling is checked at all, and in what: the settings `spelling.spreadsheet` and
+/// `spelling.text` (`doc/settings.md`), the person's and never the document's.
 pub mod preference {
     use super::*;
-    use grind_core::DocumentKind;
+    use grind_core::{DocumentKind, Settings};
 
-    /// Where the setting lives, or `None` with no home directory to put it in.
+    /// Whether `tag` names a language this build has a dictionary for, whose words it may still
+    /// have to fetch.
     #[must_use]
-    pub fn path() -> Option<PathBuf> {
-        Some(config_dir()?.join("spelling"))
+    pub fn has_dictionary(tag: &str) -> bool {
+        Language::from_tag(tag).is_some()
     }
 
-    fn key(kind: DocumentKind) -> &'static str {
+    /// This process's settings, with the languages checked: what a window or a command reports
+    /// the problems of.
+    #[must_use]
+    pub fn settings() -> Settings {
+        Settings::read(|name| std::env::var_os(name), has_dictionary)
+    }
+
+    /// The setting for `kind`, `None` for a kind that is not spell-checked.
+    #[must_use]
+    pub fn key(kind: DocumentKind) -> Option<&'static str> {
         match kind {
-            DocumentKind::Spreadsheet => "spreadsheet",
-            DocumentKind::Text => "text",
-            DocumentKind::Presentation => "presentation",
+            DocumentKind::Spreadsheet => Some("spelling.spreadsheet"),
+            DocumentKind::Text => Some("spelling.text"),
+            DocumentKind::Presentation => None,
         }
     }
 
-    /// The setting for `kind` in a file's text: the last line naming it wins, and a line this
-    /// build cannot read is ignored rather than read as something else.
-    pub fn parse(text: &str, kind: DocumentKind) -> Setting {
-        text.lines()
-            .rev()
-            .map(str::trim)
-            .filter(|line| !line.is_empty() && !line.starts_with('#'))
-            .filter_map(|line| line.split_once(char::is_whitespace))
-            .filter(|(name, _)| *name == key(kind))
-            .find_map(|(_, value)| Setting::from_tag(value))
+    /// What `settings` say about `kind`.
+    #[must_use]
+    pub fn of(settings: &Settings, kind: DocumentKind) -> Setting {
+        key(kind)
+            .and_then(|key| settings.value(key))
+            .and_then(Setting::from_tag)
             .unwrap_or_default()
     }
 
     /// The remembered setting for `kind` — [`Setting::Automatic`] when nothing was ever chosen.
+    #[must_use]
     pub fn load(kind: DocumentKind) -> Setting {
-        path()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .map_or_else(Setting::default, |text| parse(&text, kind))
+        of(&settings(), kind)
     }
 
-    /// `text` with `kind`'s line replaced by `setting` — or removed, for [`Setting::Automatic`],
-    /// so the file only ever holds what somebody chose. Every other line, comments included, is
-    /// kept as it was.
-    pub fn with(text: &str, kind: DocumentKind, setting: Setting) -> String {
-        let mut lines: Vec<String> = text
-            .lines()
-            .filter(|line| {
-                line.trim()
-                    .split_once(char::is_whitespace)
-                    .is_none_or(|(name, _)| name != key(kind))
-            })
-            .map(str::to_owned)
-            .collect();
-        if setting != Setting::Automatic {
-            lines.push(format!("{} {}", key(kind), setting.tag()));
-        }
-        let mut out = lines.join("\n");
-        if !out.is_empty() {
-            out.push('\n');
-        }
-        out
-    }
-
-    /// Remember `setting` for `kind`. Nothing is written when it is already what is remembered.
-    pub fn save(kind: DocumentKind, setting: Setting) -> std::io::Result<PathBuf> {
-        let path = path().ok_or_else(|| {
-            std::io::Error::new(std::io::ErrorKind::NotFound, "no home directory")
-        })?;
-        let existing = std::fs::read_to_string(&path).unwrap_or_default();
-        if parse(&existing, kind) == setting {
-            return Ok(path);
-        }
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
-        std::fs::write(&path, with(&existing, kind, setting))?;
-        Ok(path)
+    /// Remember `setting` for `kind`.
+    ///
+    /// # Errors
+    /// As [`Settings::remember`], to be said as it is.
+    pub fn save(kind: DocumentKind, setting: Setting) -> Result<(), String> {
+        let Some(key) = key(kind) else { return Ok(()) };
+        Settings::remember(&[(key, Some(vec![setting.tag().to_owned()]))])
     }
 }
 
@@ -900,7 +861,7 @@ pub mod personal {
     /// Where the list lives, or `None` with no home directory to put it in.
     #[must_use]
     pub fn path() -> Option<PathBuf> {
-        Some(config_dir()?.join("words"))
+        Some(grind_core::config_home(|name| std::env::var_os(name))?.join("grind/words"))
     }
 
     /// The words in a list's text: one per line, blank lines and `#` comments ignored.
@@ -1365,24 +1326,23 @@ mod tests {
     }
 
     #[test]
-    fn the_remembered_setting_is_one_line_per_kind_and_automatic_is_no_line() {
+    fn a_language_with_no_dictionary_is_a_problem_and_every_choice_is_a_value() {
         use grind_core::DocumentKind::{Spreadsheet, Text};
-        let text = "# mine\nspreadsheet off\n";
-        assert_eq!(preference::parse(text, Spreadsheet), Setting::Off);
-        assert_eq!(preference::parse(text, Text), Setting::Automatic);
-        assert_eq!(
-            preference::parse("text klingon\ntext de\n", Text),
-            Setting::In(Language::German)
-        );
-        let both = preference::with(text, Text, Setting::In(Language::French));
-        assert_eq!(both, "# mine\nspreadsheet off\ntext fr-FR\n");
-        assert_eq!(
-            preference::parse(&both, Text),
-            Setting::In(Language::French)
-        );
-        let back = preference::with(&both, Spreadsheet, Setting::Automatic);
-        assert_eq!(back, "# mine\ntext fr-FR\n");
-        assert_eq!(preference::with("", Spreadsheet, Setting::Automatic), "");
+        use grind_core::Settings;
+        use preference::{has_dictionary, of};
+        let text = "spelling {\n    spreadsheet klingon\n    text de\n}\n";
+        let settings = Settings::of_text(text, has_dictionary);
+        assert_eq!(of(&settings, Spreadsheet), Setting::Automatic);
+        assert_eq!(of(&settings, Text), Setting::In(Language::German));
+        assert_eq!(settings.problems.len(), 1);
+        for setting in Setting::ALL {
+            let wanted = [("spelling.text", Some(vec![setting.tag().to_owned()]))];
+            let changed = Settings::changed(text, &wanted, has_dictionary).expect("a value");
+            assert_eq!(
+                of(&Settings::of_text(&changed, has_dictionary), Text),
+                setting
+            );
+        }
     }
 
     #[test]

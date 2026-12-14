@@ -66,10 +66,9 @@ two words is noise. Spelling covers them; grammar does not.
    without the dictionaries. Which one was settled when the core half was built.
 
 5. **Ignoring is the person's, never the document's** (spelling's decision 5 again). *Ignore
-   once* is for the session. *Ignore this rule* is remembered in
-   `$XDG_CONFIG_HOME/grind/grammar`, beside `words` and `spelling`. The same file remembers
-   whether the checker is on and the style level; a `languagetool` line left in it from before
-   §5 is read past. Nothing about grammar is ever written into a document.
+   once* is for the session. *Ignore this rule* is remembered in the setting
+   `grammar.ignore`, beside `grammar.check`, whether the checker is on, and `grammar.style`
+   (`doc/settings.md`). Nothing about grammar is ever written into a document.
 
 6. *Withdrawn with §5* (LanguageTool's spelling category was always switched off).
 
@@ -241,12 +240,12 @@ The code is in git history before the removal commit, for reading rather than re
 
 | Client | What it gets |
 |---|---|
-| `grind` | `grind text grammar [range] [--picky]` lists findings, with the remembered style level and ignored rules; `grind text correct` takes a finding's address and text; `grind grammar [builtin\|off] [--style on\|off] [--ignore RULE] [--unignore RULE]` sets and prints the setting. `grind lint` and `grind text lint` get rules `grammar` and `style` |
+| `grind` | `grind text grammar [range] [--picky]` lists findings, with the remembered style level and ignored rules; `grind text correct` takes a finding's address and text; `grind settings set grammar.check`, `grammar.style` and `grammar.ignore` change the settings. `grind lint` and `grind text lint` get rules `grammar` and `style` |
 | `grind-text-gtk` | The underlines (blue, dotted for style); the finding leads the right-click menu with its message, replacements and *Ignore Rule*; a Grammar submenu beside Spelling with *Check Grammar* and *Style Suggestions*, remembered |
 | `grind-tui` | The underline (blue, grey for style; spelling's red kept), `}`/`{` to the next or previous finding with the message and numbered replacements on the status line, `:fix N`, `:grammar [on\|off\|style on\|off\|ignore]` remembered |
 | `grind-win32` | The squiggle in the accent (dotted for style); a finding leads the context menu with its message, replacements and *Ignore Rule*; Ctrl+F7 to the next finding; Tools ▸ *Check Grammar* and *Grammar Style Suggestions*, remembered |
 | `grind-mac` | Green dots under a finding — AppKit's own mark for grammar, so the Mac keeps it rather than the accent (muted for style); the finding leads the context menu with its message, replacements and *Ignore Grammar Rule*; Edit ▸ Spelling ▸ *Check Grammar With Spelling* (AppKit's name), *Grammar Style Suggestions* and *Next Grammar Finding* (⌥⌘;), remembered. Type-checked; the drawing is tested on Linux |
-| `grind-web` | The built-in checker in the wasm module: the underline, the palette's rows for the finding at the caret (replacements, *Ignore this rule*), *Go to the next grammar finding*, *Grammar: check / off / style suggestions*, remembered in `localStorage` (`grind.grammar`) |
+| `grind-web` | The built-in checker in the wasm module: the underline, the palette's rows for the finding at the caret (replacements, *Ignore this rule*), *Go to the next grammar finding*, *Grammar: check / off / style suggestions*, remembered |
 | `grind lsp` | Nothing at first: projection files are code, not prose |
 
 `doc/feature-matrix.md` gets a *Grammar* row and `doc/cli-parity-text.md` the verbs, so

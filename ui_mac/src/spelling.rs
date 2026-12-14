@@ -217,7 +217,7 @@ impl TextPane {
     pub(crate) fn set_spelling(&self, setting: grind_spell::Setting, mtm: MainThreadMarker) {
         self.spelling.set(setting);
         if let Err(why) = grind_spell::preference::save(grind_core::DocumentKind::Text, setting) {
-            prompt::tell(mtm, "The setting was not remembered.", &why.to_string());
+            prompt::tell(mtm, "Settings", &why);
         }
         self.check_spelling();
         if let Err(why) = setting.apply(&self.app) {
@@ -271,7 +271,7 @@ impl Pane {
         if let Err(why) =
             grind_spell::preference::save(grind_core::DocumentKind::Spreadsheet, setting)
         {
-            prompt::tell(mtm, "The setting was not remembered.", &why.to_string());
+            prompt::tell(mtm, "Settings", &why);
         }
         self.check_spelling();
         if let Err(why) = setting.apply(&self.app) {

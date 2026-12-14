@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 use grind_sheet::clip::Operation;
 
 /// [`load`], with spelling checked the way the person has said spreadsheets should be
-/// (`grind sheet spelling`) — what `lint` opens with, so its `misspelt` rule has something to ask,
+/// — what `lint` opens with, so its `misspelt` rule has something to ask,
 /// and stays silent once spelling is turned off.
 fn load_checked(file: &Path, cli: &Cli) -> Result<App, String> {
     let app = load(file, cli)?;
@@ -1305,22 +1305,6 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             };
             app.correct(sheet, pos, offset, word, with).say()?;
             finish(&app, cli, file, word != with)
-        }
-
-        Command::FitOnOpen { setting } => {
-            if let Some(setting) = setting {
-                grind_sheet::fit::remember_on_open(setting == "on").map_err(|e| e.to_string())?;
-            }
-            let on = if grind_sheet::fit::on_open() {
-                "on"
-            } else {
-                "off"
-            };
-            text_lines(vec![on.to_owned()])
-        }
-
-        Command::Spelling { setting } => {
-            spelling_setting(DocumentKind::Spreadsheet, setting.as_deref())
         }
 
         Command::Find {

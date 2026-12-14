@@ -405,7 +405,7 @@ impl App {
             speller: None,
             spelling_seen: 0,
             grammar: grind_grammar::setting::Setting {
-                builtin: false,
+                check: false,
                 ..Default::default()
             },
             remember_grammar: false,
@@ -490,6 +490,14 @@ impl App {
     fn grammar_in(mut self, setting: grind_grammar::setting::Setting) -> Self {
         self.grammar = setting;
         self.check_grammar();
+        self
+    }
+
+    /// Say on the status line what is wrong with the person's settings, if anything is.
+    pub fn warned(mut self) -> Self {
+        if let Some(wrong) = grind_spell::preference::settings().notice() {
+            self.status = wrong;
+        }
         self
     }
 
@@ -2011,7 +2019,7 @@ impl App {
                         self.cmd_spell("");
                     }
                     if let Err(why) = kept {
-                        self.status = format!("{} \u{2014} not remembered: {why}", self.status);
+                        self.status = format!("{} \u{2014} {why}", self.status);
                     }
                 } else {
                     let have: Vec<&str> = grind_spell::Language::ALL
@@ -2155,7 +2163,7 @@ impl App {
     }
 
     fn grammar_on(&self) -> bool {
-        self.grammar.builtin
+        self.grammar.check
     }
 
     /// `}` / `{` — put the caret on the next or previous grammar finding, wrapping, and say what
@@ -2251,39 +2259,50 @@ impl App {
         let mut words = arg.split_whitespace();
         match (words.next(), words.next()) {
             (None, _) => {
-                self.status = if self.grammar.builtin {
+                self.status = if self.grammar.check {
                     "grammar by the built-in checker".to_owned()
                 } else {
                     "grammar is off \u{2014} :grammar on turns it on".to_owned()
                 };
                 return;
             }
-            (Some("on"), _) => self.grammar.builtin = true,
-            (Some("off"), _) => self.grammar.builtin = false,
-            (Some("style"), Some(on)) => self.grammar.style = on == "on",
+            (Some("on"), _) => self.change_grammar(|grammar| grammar.check = true),
+            (Some("off"), _) => self.change_grammar(|grammar| grammar.check = false),
+            (Some("style"), Some(on)) => self.change_grammar(|grammar| grammar.style = on == "on"),
             (Some("ignore"), _) => {
                 let Some(flag) = self.grammar_here() else {
                     "no grammar finding here \u{2014} } goes to the next"
                         .clone_into(&mut self.status);
                     return;
                 };
-                self.grammar.ignored.push(flag.finding.rule.clone());
-                self.status = format!("{} is ignored", flag.finding.rule);
+                let rule = flag.finding.rule;
+                self.status = format!("{rule} is ignored");
+                self.change_grammar(|grammar| grammar.ignored.push(rule));
+                return;
             }
             (Some(word), _) => {
                 self.status = format!("{word}? \u{2014} :grammar on|off|style on|off|ignore");
                 return;
             }
         }
-        if self.remember_grammar
-            && let Err(e) = self.grammar.save()
-        {
-            self.status = format!("not remembered: {e}");
+        let said = std::mem::take(&mut self.status);
+        self.cmd_grammar("");
+        if !said.is_empty() {
+            self.status = format!("{} \u{2014} {said}", self.status);
+        }
+    }
+
+    /// Change the grammar setting and check by it, remembering it when this pane does. The status
+    /// line says when it was not remembered.
+    fn change_grammar(&mut self, change: impl FnOnce(&mut grind_grammar::setting::Setting)) {
+        if self.remember_grammar {
+            if let Err(why) = self.grammar.change(change) {
+                self.status = why;
+            }
+        } else {
+            change(&mut self.grammar);
         }
         self.check_grammar();
-        if !arg.starts_with("ignore") {
-            self.cmd_grammar("");
-        }
     }
 
     /// `:s/old/new/` — every occurrence, one undo step, because that is what `App::replace` is.

@@ -6,7 +6,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # You choose whether new documents are flat or packages
 
-Needs `issues/settings-in-one-file.md`.
+A new entry in the core's list of settings (`doc/settings.md`).
 
 ## Problem
 

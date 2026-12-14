@@ -28,6 +28,7 @@ pub mod page;
 mod person;
 pub mod projection;
 pub mod search;
+mod settings;
 pub mod spell;
 pub mod style;
 pub mod third_party;
@@ -40,6 +41,10 @@ pub use kind::{DocumentKind, kind};
 pub use observer::Observer;
 pub use odf::Form;
 pub use person::{Moment, Person};
+pub use settings::{
+    Answer, Changes, HasDictionary, LIST as SETTINGS, Problem, Setting, Settings, Source,
+    config_home,
+};
 pub use window::{Remembered, recall_window, remember_window};
 
 /// What can go wrong with an ODF document, whatever kind of document it is. Each document type's

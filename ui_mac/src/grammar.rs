@@ -28,9 +28,9 @@ impl TextPane {
 
     /// Change the remembered setting, and apply it.
     fn set_grammar(&self, change: impl FnOnce(&mut Setting), mtm: MainThreadMarker) {
-        change(&mut self.grammar.borrow_mut());
-        if let Err(why) = self.grammar.borrow().save() {
-            prompt::tell(mtm, "The setting was not remembered.", &why.to_string());
+        let kept = self.grammar.borrow_mut().change(change);
+        if let Err(why) = kept {
+            prompt::tell(mtm, "Settings", &why);
         }
         self.check_grammar();
         self.act_on(|_, _, _| Ok(()));
@@ -66,7 +66,7 @@ impl TextPane {
     /// One of Edit ▸ Spelling's grammar verbs, or a context-menu row's.
     pub fn grammar(&self, verb: Grammar, mtm: MainThreadMarker) {
         match verb {
-            Grammar::Toggle => self.set_grammar(|g| g.builtin = !g.builtin, mtm),
+            Grammar::Toggle => self.set_grammar(|g| g.check = !g.check, mtm),
             Grammar::Style => self.set_grammar(|g| g.style = !g.style, mtm),
             Grammar::Next => self.next_grammar(mtm),
             Grammar::Ignore => {

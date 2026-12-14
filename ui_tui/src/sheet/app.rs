@@ -275,6 +275,14 @@ impl App {
         }
     }
 
+    /// Say on the status line what is wrong with the person's settings, if anything is.
+    pub fn warned(mut self) -> Self {
+        if let Some(wrong) = grind_spell::preference::settings().notice() {
+            self.status = wrong;
+        }
+        self
+    }
+
     /// Recall the `:` commands the last session ran, and remember these for the next.
     pub fn recalling(mut self) -> Self {
         self.recall = crate::app::Recall::remembered();
@@ -289,7 +297,7 @@ impl App {
         self
     }
 
-    /// Start fitted on screen when the person's setting says so (`grind sheet fit-on-open`).
+    /// Start fitted on screen when the person's setting says so (`view.fit-on-open`).
     pub fn fitted(self) -> Self {
         if grind_sheet::fit::on_open() {
             self.show_fit();
@@ -586,7 +594,7 @@ impl App {
                         self.cmd_spell("");
                     }
                     if let Err(why) = kept {
-                        self.status = format!("{} \u{2014} not remembered: {why}", self.status);
+                        self.status = format!("{} \u{2014} {why}", self.status);
                     }
                 } else {
                     let have: Vec<&str> = grind_spell::Language::ALL
@@ -2596,8 +2604,8 @@ impl App {
     /// now follows at once.
     fn toggle_fit_on_open(&mut self) {
         let on = !grind_sheet::fit::on_open();
-        if let Err(e) = grind_sheet::fit::remember_on_open(on) {
-            self.status = e.to_string();
+        if let Err(why) = grind_sheet::fit::remember_on_open(on) {
+            self.status = why;
             return;
         }
         if on {

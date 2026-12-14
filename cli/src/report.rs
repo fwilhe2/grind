@@ -59,16 +59,61 @@ pub enum Report {
     Functions(FunctionsReport),
     /// What a document says about itself (`grind meta`).
     Meta(grind_core::odf::Meta),
-    /// The remembered identity (`grind identity`).
-    Identity(IdentityReport),
+    /// `grind settings`.
+    Settings(SettingsReport),
+    /// `grind settings get`, `set` and `unset`.
+    Setting(SettingReport),
 }
 
 #[derive(Debug, Serialize)]
-pub struct IdentityReport {
-    /// The name remembered, which is written instead of the account's.
-    pub name: Option<String>,
-    pub account_name: Option<String>,
-    pub anonymous: bool,
+pub struct SettingsReport {
+    /// Where the file is, whether or not there is one.
+    pub file: Option<String>,
+    pub settings: Vec<SettingReport>,
+    /// What cannot be read, which fails the command.
+    pub problems: Vec<String>,
+    /// Names that are no setting's.
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SettingReport {
+    pub key: &'static str,
+    /// Nothing for a setting that has no value, several for a list.
+    pub value: Vec<String>,
+    /// `GRIND_…`, the file, a variable of the system's, `account` or `default`.
+    pub source: String,
+    pub variable: String,
+    pub default: &'static str,
+    pub about: &'static str,
+    /// Text prints the value alone.
+    #[serde(skip)]
+    pub bare: bool,
+}
+
+impl From<&grind_core::Answer> for SettingReport {
+    fn from(answer: &grind_core::Answer) -> Self {
+        SettingReport {
+            key: answer.setting.key,
+            value: answer.values.clone(),
+            source: answer.source.to_string(),
+            variable: answer.setting.variable(),
+            default: answer.setting.default,
+            about: answer.setting.about,
+            bare: false,
+        }
+    }
+}
+
+impl SettingReport {
+    fn print_text(&self) {
+        let value = self.value.join(",");
+        if self.bare {
+            println!("{value}");
+        } else {
+            println!("{}\t{value}\t{}", self.key, self.source);
+        }
+    }
 }
 
 /// The functions `grind sheet functions` lists, and what they amount to.
@@ -716,6 +761,7 @@ impl Report {
         matches!(self, Report::Lint(lint) if lint.failed())
             || matches!(self, Report::Tests(tests) if tests.failed > 0)
             || matches!(self, Report::Diff(diff) if diff.failed())
+            || matches!(self, Report::Settings(settings) if !settings.problems.is_empty())
             || self.import_refused()
     }
 
@@ -829,17 +875,15 @@ impl Report {
                     );
                 }
             }
-            Report::Identity(identity) => {
-                match (&identity.name, &identity.account_name) {
-                    (Some(name), _) => println!("name\t{name}"),
-                    (None, Some(name)) => println!("name\t{name} (your account's)"),
-                    (None, None) => println!("name\tnone known"),
+            Report::Settings(report) => {
+                for setting in &report.settings {
+                    setting.print_text();
                 }
-                println!(
-                    "anonymous\t{}",
-                    if identity.anonymous { "on" } else { "off" }
-                );
+                for line in report.problems.iter().chain(&report.warnings) {
+                    eprintln!("grind: {line}");
+                }
             }
+            Report::Setting(setting) => setting.print_text(),
             Report::Diff(diff) => diff.print_text(),
             Report::Functions(report) => {
                 for f in &report.functions {

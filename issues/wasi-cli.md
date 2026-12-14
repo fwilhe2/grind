@@ -45,7 +45,7 @@ x86-64 Linux:
 - **`init` cannot run git**, and its message for that is "git is not on PATH": no program can be
   started at all.
 - **Settings need a folder**: with `--dir home::/home --env HOME=/home` they are kept, and without
-  it `sheet spelling off` says "no home directory".
+  it `settings set locale de-DE` says "no home directory".
 - **Speed**: the first start takes about 7 s while Wasmtime compiles the component, and later ones
   0.4 s from its cache. Importing a workbook of 500,000 cells took 2.5 s, where the native binary
   took 1.5 s, and both wrote the same bytes.

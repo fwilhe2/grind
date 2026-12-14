@@ -521,6 +521,9 @@ impl Delegate {
             (Ok(_), None) => {}
         }
         app.activate();
+        if let Some(wrong) = grind_spell::preference::settings().notice() {
+            alert(mtm, "Settings", &wrong);
+        }
     }
 }
 

@@ -69,7 +69,7 @@ expect 3 '' text import-md ../outside.txt stolen.fodt
 expect 1 '' sheet new ../escaped.ods
 [ ! -e "$work/escaped.ods" ] || bad 'a file outside the folder was written'
 
-expect 1 'no home directory' sheet spelling off
+expect 1 'no home directory' settings set spelling.spreadsheet off
 left="$(find "$work/in" -name '*.tmp' ! -name '.book.ods.grind-0-0.tmp')"
 [ -z "$left" ] || bad "temporaries left behind: $left"
 

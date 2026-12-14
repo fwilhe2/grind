@@ -402,32 +402,22 @@ pub fn show_all(app: &App, plan: impl Fn(usize, (Range<u32>, Range<u32>)) -> Pla
     }
 }
 
-/// Whether a window fits every sheet as it opens it, shown and not written: what
-/// `$XDG_CONFIG_HOME/grind/fit-on-open` says, `on` or `off`, off when it says nothing.
+/// The setting [`on_open`] reads.
+pub const ON_OPEN: &str = "view.fit-on-open";
+
+/// Whether a window fits every sheet as it opens it, shown and not written.
 #[must_use]
 pub fn on_open() -> bool {
-    setting_path()
-        .and_then(|path| std::fs::read_to_string(path).ok())
-        .is_some_and(|text| text.trim() == "on")
+    grind_core::Settings::here().on(ON_OPEN)
 }
 
 /// Remember [`on_open`]'s answer for every window.
 ///
 /// # Errors
-/// When there is no settings directory, or it cannot be written.
-pub fn remember_on_open(on: bool) -> std::io::Result<std::path::PathBuf> {
-    let path = setting_path().ok_or_else(|| {
-        std::io::Error::new(std::io::ErrorKind::NotFound, "no settings directory")
-    })?;
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    std::fs::write(&path, if on { "on\n" } else { "off\n" })?;
-    Ok(path)
-}
-
-fn setting_path() -> Option<std::path::PathBuf> {
-    Some(grind_core::locale::config_home(|name| std::env::var_os(name))?.join("grind/fit-on-open"))
+/// As [`grind_core::Settings::remember`], to be said as it is.
+pub fn remember_on_open(on: bool) -> Result<(), String> {
+    let value = if on { "on" } else { "off" };
+    grind_core::Settings::remember(&[(ON_OPEN, Some(vec![value.to_owned()]))])
 }
 
 #[cfg(test)]

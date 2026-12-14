@@ -18,10 +18,10 @@ mod calc;
 mod diff;
 mod failure;
 mod fit;
-mod grammar;
 mod guide;
 mod init;
 mod report;
+mod settings;
 mod sheet;
 mod text;
 
@@ -45,7 +45,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use text::*;
 
-/// Whether this run saves anonymously: `--anonymous`, or `grind identity anonymous`.
+/// Whether this run saves anonymously: `--anonymous`, or the setting.
 static ANONYMOUS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 
 fn anonymous() -> bool {
@@ -86,7 +86,7 @@ fn open_text(file: &Path) -> Result<TextApp, Failure> {
 }
 
 /// [`open_text`], with spelling checked the way the person has said text documents should be
-/// (`grind text spelling`) — by default in the document's own language — and grammar checked by
+/// — by default in the document's own language — and grammar checked by
 /// the built-in checker: what `lint` opens with, so its `misspelt`, `grammar` and `style` rules
 /// have something to ask. A document in a language there is no dictionary for is linted without
 /// spelling, silently: `grind text spell` is where that is worth saying.
@@ -100,21 +100,6 @@ fn open_text_checked(file: &Path, hints: bool) -> Result<TextApp, String> {
         ..grind_grammar::Builtin::default()
     })));
     Ok(app)
-}
-
-/// `grind <app> spelling [setting]`: print, or set and then print, the remembered spelling setting
-/// for one kind of document — the same file the windows read and write.
-fn spelling_setting(kind: DocumentKind, setting: Option<&str>) -> Result<Report, Failure> {
-    use grind_spell::{Setting, preference};
-    if let Some(tag) = setting {
-        let chosen = Setting::from_tag(tag).ok_or_else(|| {
-            format!("{tag:?} is none of auto, off, or a language: en, de, fr, es, it, pt, pl")
-        })?;
-        preference::save(kind, chosen).map_err(|e| e.to_string())?;
-    }
-    let now = preference::load(kind);
-    let place = preference::path().map_or_else(String::new, |p| p.display().to_string());
-    text_lines(vec![format!("{}\t{place}", now.tag())])
 }
 
 /// `--language`: a tag naming one of the dictionaries this build carries.
@@ -387,12 +372,20 @@ fn status() -> u8 {
         refusal.print(cli.format);
         return refusal.exit_code();
     }
+    // A setting that cannot be read ends every command but the one that says and mends it.
+    let settings = grind_spell::preference::settings();
+    if !settings.problems.is_empty() && !matches!(cli.command, Top::Settings { .. }) {
+        let wrong: Vec<String> = settings.problems.iter().map(ToString::to_string).collect();
+        let refusal = Failure::from(wrong.join("\n"));
+        refusal.print(cli.format);
+        return refusal.exit_code();
+    }
+    let _ = ANONYMOUS.set(cli.anonymous || settings.anonymous());
     // The language server owns stdout for as long as it runs: nothing may be printed around
     // it, so it never reaches the report below.
     if let Top::Lsp = cli.command {
         return lsp();
     }
-    let _ = ANONYMOUS.set(cli.anonymous || grind_core::Person::load(env).anonymous);
     if let Top::Calc {
         lines,
         locale,
@@ -564,11 +557,11 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
                 None => None,
                 Some(_) if anonymous() => {
                     return Err("anonymous mode is on, so no name is written; \
-                                `grind identity named` turns it off"
+                                `grind settings set identity.anonymous off` turns it off"
                         .into());
                 }
-                Some("") => Some(grind_core::Person::load(env).author(env).ok_or(
-                    "no name is known to write: `grind identity --name` sets one, \
+                Some("") => Some(grind_core::Person::remembered().name.ok_or(
+                    "no name is known to write: `grind settings set identity.name` sets one, \
                                 or give it, as in --author 'Ada Lovelace'",
                 )?),
                 Some(name) => Some(name.to_owned()),
@@ -593,28 +586,7 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
                 .map_err(|e| Failure::unreadable(format!("{}: {e}", file.display())))?;
             Ok(Report::Meta(meta))
         }
-        Top::Identity { mode, name } => {
-            let mut person = grind_core::Person::load(env);
-            if mode.is_some() || name.is_some() {
-                if let Some(mode) = mode {
-                    person.anonymous = *mode == IdentityMode::Anonymous;
-                }
-                if let Some(name) = name {
-                    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
-                    person.name = (!name.is_empty()).then_some(name);
-                }
-                if !cli.dry_run {
-                    person
-                        .save(env)
-                        .map_err(|e| format!("cannot remember the identity: {e}"))?;
-                }
-            }
-            Ok(Report::Identity(report::IdentityReport {
-                name: person.name.clone(),
-                account_name: grind_core::Person::account_name(env),
-                anonymous: person.anonymous,
-            }))
-        }
+        Top::Settings { command } => settings::run(command.as_ref(), cli.dry_run),
         Top::Info { file } => match document_kind(file)? {
             DocumentKind::Spreadsheet => {
                 let app = open_as(file, DocumentKind::Spreadsheet, cli)?;
@@ -824,39 +796,6 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
             }
             text_lines(personal::words())
         }
-
-        Top::Locale { tag, clear } => {
-            use grind_sheet::locale;
-            if *clear {
-                locale::forget().map_err(|e| e.to_string())?;
-            } else if let Some(tag) = tag {
-                let chosen = if tag.eq_ignore_ascii_case("none") {
-                    None
-                } else {
-                    Some(sheet::locale(tag)?)
-                };
-                locale::remember(chosen.as_ref()).map_err(|e| e.to_string())?;
-            }
-            let (chosen, origin) = locale::explained();
-            let tag = chosen
-                .as_ref()
-                .map_or_else(|| "none".to_owned(), locale::Locale::tag);
-            text_lines(vec![format!(
-                "{tag}\t{}\t{origin}",
-                locale::sample(chosen.as_ref())
-            )])
-        }
-
-        Top::Grammar {
-            choice,
-            style,
-            ignore,
-            unignore,
-        } => text_lines(grammar::setting(
-            choice.as_deref(),
-            style.as_deref(),
-            (ignore.as_deref(), unignore.as_deref()),
-        )?),
 
         Top::Convert { file, out } => match document_kind(file)? {
             DocumentKind::Spreadsheet => {

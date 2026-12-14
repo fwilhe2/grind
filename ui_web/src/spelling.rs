@@ -11,57 +11,37 @@
 //! the page — for [`grind_spell::Language::provide`]. Nothing is fetched until a document opens
 //! with spelling on, or a language is asked for.
 //!
-//! **The setting is remembered in the browser**: `localStorage`, one entry per kind of document —
-//! the person's, never the document's — as are the words they added.
+//! **The words a person added are kept in the browser**, theirs and never the document's, as is
+//! the setting ([`crate::settings`]).
 
 use std::rc::Rc;
 
 use grind_core::DocumentKind;
-use grind_spell::{Language, Setting, Unchecked};
+use grind_spell::{Language, Setting, Unchecked, preference};
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
 use crate::menu::Row;
-use crate::{Mode, Shell, request_repaint};
+use crate::{Mode, Shell, request_repaint, storage};
 
 /// Where the page's dictionaries are, beside it.
 const DICTIONARIES: &str = "dictionaries/";
 
-/// The `localStorage` key holding the setting for one kind of document.
-fn key(kind: DocumentKind) -> &'static str {
-    match kind {
-        DocumentKind::Spreadsheet => "grind.spelling.spreadsheet",
-        DocumentKind::Text => "grind.spelling.text",
-        DocumentKind::Presentation => "grind.spelling.presentation",
-    }
-}
-
 /// The personal word list's key: one list for every document and every language.
 const WORDS: &str = "grind.spelling.words";
 
-fn storage() -> Option<web_sys::Storage> {
-    web_sys::window()?.local_storage().ok().flatten()
-}
-
-/// The remembered setting for `kind` — automatic when nothing was ever chosen, or when the
-/// browser will not say (a private window, blocked site data).
+/// The remembered setting for `kind`.
 #[must_use]
 pub fn load(kind: DocumentKind) -> Setting {
-    storage()
-        .and_then(|s| s.get_item(key(kind)).ok().flatten())
-        .and_then(|tag| Setting::from_tag(&tag))
-        .unwrap_or_default()
+    preference::of(&crate::settings::load(), kind)
 }
 
-/// Remember `setting` for `kind`. `Err` carries the browser's refusal, which the caller says on
-/// the status line: a choice that was not kept is one the next page will not know about.
+/// Remember `setting` for `kind`. The error is said as it is.
 pub fn save(kind: DocumentKind, setting: Setting) -> Result<(), String> {
-    let storage = storage().ok_or("the browser keeps nothing for this page")?;
-    match setting {
-        Setting::Automatic => storage.remove_item(key(kind)),
-        other => storage.set_item(key(kind), other.tag()),
-    }
-    .map_err(|_| "the browser refused to keep it".to_owned())
+    let Some(key) = preference::key(kind) else {
+        return Ok(());
+    };
+    crate::settings::remember(&[(key, Some(vec![setting.tag().to_owned()]))])
 }
 
 /// The words somebody added to their own dictionary.
@@ -289,7 +269,7 @@ impl Shell {
                 return;
             };
             if let Err(why) = save(kind, setting) {
-                self.set_message(format!("The setting was not remembered: {why}"));
+                self.set_message(why);
             }
             return spawn_local(self.clone().apply_spelling(kind, true));
         }

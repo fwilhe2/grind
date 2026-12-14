@@ -249,7 +249,7 @@ fn an_ignored_rule_finds_nothing() {
     };
     assert_eq!(rules(&ignoring), Vec::<String>::new());
     let off = Setting {
-        builtin: false,
+        check: false,
         ..Setting::default()
     };
     assert!(grind_grammar::checker(&off).is_none());

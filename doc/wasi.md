@@ -58,11 +58,12 @@ Only run a `.cwasm` you made: unlike the `.wasm`, it is machine code that Wasmti
 
   ```sh
   wasmtime run --dir . --dir ~/.config/grind-wasi::/home --env HOME=/home \
-      grind-X.Y.Z-wasi.wasm locale de-DE
+      grind-X.Y.Z-wasi.wasm settings set locale de-DE
   ```
 
 - **Environment variables** are passed one by one: `--env GRIND_LOCALE=en-US`, or `--env
-  GRIND_LOCALE` for the value it has now.
+  GRIND_LOCALE` for the value it has now. Every setting has one (`doc/settings.md`), so a run can
+  be told all it needs without a folder.
 - **The network** is not granted, and nothing in `grind` asks for it (`doc/local-only.md`).
 
 ## What is different
