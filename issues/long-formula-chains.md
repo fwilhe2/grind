@@ -45,18 +45,19 @@ Decisions:
 
 ## To do
 
-- [ ] A failing test in `sheet/`: a chain of 100,000 cells, each reading the next, run on a thread
+- [x] A failing test in `sheet/`: a chain of 100,000 cells, each reading the next, run on a thread
       with a small stack of a stated size. The same through a range (`SUM([.A2:.A3])`), a named
       expression, another sheet and an array formula.
-- [ ] Find every way one cell's evaluation starts another's, and what is known of a cell's
+- [x] Find every way one cell's evaluation starts another's, and what is known of a cell's
       references before it is evaluated.
-- [ ] Evaluate dependencies first. Cycles keep the error they have now.
-- [ ] References known only while evaluating (`INDIRECT`, `OFFSET`) may still recurse: give that
+- [x] Evaluate dependencies first. Cycles keep the error they have now.
+- [x] References known only while evaluating (`INDIRECT`, `OFFSET`) may still recurse: give that
       path a limit that the smallest stack we ship on can hold, and test it.
-- [ ] `MAX_DEPTH` in `eval.rs` also stops a named expression defined by itself (`X` as `X+1`), which
+- [x] `MAX_DEPTH` in `eval.rs` also stops a named expression defined by itself (`X` as `X+1`), which
       `visiting` never sees. Give that its own check, then remove the limit.
-- [ ] Loops B and E, and the time `recalc` takes on the corpus's large workbooks, before and after.
-- [ ] `doc/wasi.md` no longer asks for `-W max-wasm-stack`; `CHANGELOG.md`.
+- [ ] Loop B over the LibreOffice checkout and loop E.
+- [x] The time `recalc` takes on the corpus's large workbooks, before and after.
+- [x] `doc/wasi.md` no longer asks for `-W max-wasm-stack`; `CHANGELOG.md`.
 
 ## Caveats
 
