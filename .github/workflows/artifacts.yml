@@ -1125,10 +1125,71 @@ jobs:
             echo '</details>'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # The command line as a WASI component (`doc/wasi.md`), built, run under the Wasmtime release
+  # its documentation names, and attached to each release by release.yml. It is named by its
+  # binary rather than by `-p grind-cli`, for the reason in the `macos` job.
+  wasi:
+    runs-on: ubuntu-latest
+    env:
+      WASM: target/wasm32-wasip3/release/grind.wasm
+      WASMTIME_VERSION: 51.0.1
+      WASMTIME_SHA256: 8c811009ab8a6eb455848db88de26b4f907fda6369327eb8f836e2c1c05f48f8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Wasmtime
+        run: |
+          name="wasmtime-v$WASMTIME_VERSION-x86_64-linux"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 5 --retry-all-errors -O \
+            "https://github.com/bytecodealliance/wasmtime/releases/download/v$WASMTIME_VERSION/$name.tar.xz"
+          echo "$WASMTIME_SHA256  $name.tar.xz" | sha256sum --check
+          tar xf "$name.tar.xz"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+
+      - name: Build the component, release
+        run: cargo build --release --locked --bin grind --target wasm32-wasip3
+
+      # The eight bytes a component starts with; a core module's differ in the last four.
+      - name: It is a component
+        run: test "$(head -c8 "$WASM" | od -An -tx1 | tr -d ' ')" = 0061736d0d000100
+
+      - name: What the component says it is
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          .github/scripts/check-version.sh "$version" wasmtime run "$WASM"
+
+      - name: Run it
+        run: .github/scripts/wasi-smoke.sh "$WASM"
+
+      - name: Measure
+        run: |
+          python3 .github/scripts/sizes.py record \
+            --artifact grind.wasm --platform wasi --file "$WASM" --gzip \
+            --note 'the CLI as a WASI component' --out sizes-wasi.jsonl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sizes-wasi
+          path: sizes-wasi.jsonl
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: grind-wasi
+          path: ${{ env.WASM }}
+          if-no-files-found: error
+
   # The one table. Every artifact from every runner, sorted largest first, with the delta
   # against the last successful run of this workflow on `main`.
   report:
-    needs: [linux, windows, wasm]
+    needs: [linux, windows, wasm, wasi]
     runs-on: ubuntu-latest
     permissions:
       contents: read

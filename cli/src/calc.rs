@@ -7,12 +7,11 @@
 use std::fmt::Write as _;
 use std::io::{BufRead, IsTerminal, Write};
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
 
 use grind_sheet::Tape;
 use grind_sheet::locale::Locale;
 
-use crate::failure::{REFUSED, UNREADABLE, USAGE};
+use crate::failure::{DONE, REFUSED, UNREADABLE, USAGE};
 use crate::report::Format;
 
 pub(crate) struct Options<'a> {
@@ -26,13 +25,13 @@ pub(crate) struct Options<'a> {
     pub format: Format,
 }
 
-pub(crate) fn run(options: &Options) -> ExitCode {
+pub(crate) fn run(options: &Options) -> u8 {
     let mut tape = match options.open {
         Some(path) => match Tape::open_file(path) {
             Ok(tape) => tape,
             Err(e) => {
                 eprintln!("grind calc: {}: {e}", path.display());
-                return ExitCode::from(UNREADABLE);
+                return UNREADABLE;
             }
         },
         None => Tape::new(options.locale.clone()),
@@ -55,24 +54,24 @@ pub(crate) fn run(options: &Options) -> ExitCode {
     for (i, line) in lines.iter().enumerate() {
         if let Err(e) = tape.push(line) {
             eprintln!("grind calc: line {}: {e}", before + i + 1);
-            return ExitCode::from(USAGE);
+            return USAGE;
         }
     }
     if let Some([line, number, name]) = options.extract {
         let Some(at) = handle(line, tape.len()) else {
             eprintln!("grind calc: --extract: there is no line {line}");
-            return ExitCode::from(USAGE);
+            return USAGE;
         };
         if let Err(e) = tape.extract(at, number, options.nth, name) {
             eprintln!("grind calc: --extract: {e}");
-            return ExitCode::from(REFUSED);
+            return REFUSED;
         }
     }
     if let Some(path) = options.save
         && let Err(message) = save(&tape, path, options.force)
     {
         eprintln!("grind calc: {message}");
-        return ExitCode::from(REFUSED);
+        return REFUSED;
     }
     match options.format {
         Format::Json => println!("{}", json(&tape)),
@@ -84,7 +83,7 @@ pub(crate) fn run(options: &Options) -> ExitCode {
     if let Some(circles) = tape.circles() {
         eprintln!("grind calc: {circles}");
     }
-    ExitCode::SUCCESS
+    DONE
 }
 
 const HELP: &str = "\
@@ -99,7 +98,7 @@ A line is a formula without its leading =. #3 reads line 3; `vat = 0.19` names a
   :open <file> [!]               read a tape saved so back; ! drops an unsaved one
   :q                             quit";
 
-fn interactive(tape: &mut Tape, input: impl BufRead) -> ExitCode {
+fn interactive(tape: &mut Tape, input: impl BufRead) -> u8 {
     eprintln!("grind calc — :help for commands, :q to quit");
     let prompt = || {
         print!("> ");
@@ -110,7 +109,7 @@ fn interactive(tape: &mut Tape, input: impl BufRead) -> ExitCode {
     for line in input.lines().map_while(Result::ok) {
         let line = line.trim();
         match command(tape, line, &mut saved) {
-            Step::Quit => return ExitCode::SUCCESS,
+            Step::Quit => return DONE,
             Step::Show(text) => print!("{text}"),
             Step::Refused(message) => eprintln!("{message}"),
         }
@@ -119,7 +118,7 @@ fn interactive(tape: &mut Tape, input: impl BufRead) -> ExitCode {
     if !saved && !tape.is_empty() {
         eprintln!("the tape was not saved");
     }
-    ExitCode::SUCCESS
+    DONE
 }
 
 enum Step {

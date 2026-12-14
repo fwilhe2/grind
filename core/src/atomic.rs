@@ -57,7 +57,8 @@ fn write_then_rename(
     {
         let mut file: File = OpenOptions::new().write(true).create_new(true).open(temp)?;
         file.write_all(bytes)?;
-        if let Some(meta) = existing {
+        // WASI has no permissions to set: the new file gets the runtime's default ones.
+        if let Some(meta) = existing.filter(|_| !cfg!(target_os = "wasi")) {
             file.set_permissions(meta.permissions())?;
         }
         // Data must be on disk *before* the rename, or a crash can leave the new name on an
@@ -96,10 +97,25 @@ fn temp_name(target: &Path) -> PathBuf {
         .map_or_default(|n| n.to_string_lossy().into_owned());
     let unique = format!(
         ".{name}.grind-{}-{}.tmp",
-        std::process::id(),
+        this_process(),
         COUNTER.fetch_add(1, Ordering::Relaxed)
     );
     target.with_file_name(unique)
+}
+
+/// What tells this process's temporaries from another's.
+#[cfg(not(target_os = "wasi"))]
+fn this_process() -> u32 {
+    std::process::id()
+}
+
+/// WASI has no process ids. The time keeps a temporary that a killed run left behind from
+/// standing in every later run's way; `create_new` refuses the rare clash.
+#[cfg(target_os = "wasi")]
+fn this_process() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos())
 }
 
 #[cfg(test)]

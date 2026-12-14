@@ -14,7 +14,8 @@ name: Release
 #   3. creates the release as a draft, its notes where to download and the section that was cut;
 #   4. builds from the tag: `grind` and `grind-tui` per platform, then everything
 #      artifacts.yml builds — the Linux packages (the GTK shells among them), the Windows
-#      shell, Grind.pkg and Grind.dmg, the VS Code extension — the Windows installer around
+#      shell, Grind.pkg and Grind.dmg, the VS Code extension, the CLI as a WASI component — the
+#      Windows installer around
 #      the Windows binaries, and the container images; each is checked to say it is this
 #      version from this commit, and attached;
 #   5. attests every file attached as built here, and publishes the draft once all of it
@@ -260,8 +261,8 @@ jobs:
             target/${{ matrix.target }}/release/grind-tui.exe
           if-no-files-found: error
 
-  # The Linux packages, the Windows shell, the Mac app and its installer, the VS Code extension:
-  # built, checked and uploaded as this run's artifacts by the workflow that builds them for
+  # The Linux packages, the Windows shell, the Mac app and its installer, the VS Code extension,
+  # the CLI as a WASI component: built, checked and uploaded as this run's artifacts by the workflow that builds them for
   # every push to main.
   artifacts:
     needs: version
@@ -320,7 +321,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '{deb-packages-*,rpm-packages-*,flatpak-*,grind-win32-x64,grind-win32-arm64,grind-msi,grind-mac-dmg-macos-15,grind-vscode}'
+          pattern: '{deb-packages-*,rpm-packages-*,flatpak-*,grind-win32-x64,grind-win32-arm64,grind-msi,grind-mac-dmg-macos-15,grind-vscode,grind-wasi}'
           path: artifacts
       - name: Attach them
         run: |
@@ -336,6 +337,8 @@ jobs:
           mv artifacts/grind-mac-dmg-macos-15/Grind.pkg "release/Grind-$VERSION.pkg"
           mv artifacts/grind-mac-dmg-macos-15/Grind.dmg "release/Grind-$VERSION.dmg"
           mv "artifacts/grind-vscode/grind-${VERSION%%-*}.vsix" "release/grind-vscode-$VERSION.vsix"
+          mv artifacts/grind-wasi/grind.wasm "release/grind-$VERSION-wasi.wasm"
+          (cd release && sha256sum "grind-$VERSION-wasi.wasm" > "grind-$VERSION-wasi.wasm.sha256")
           ls -l release
           gh release upload "v$VERSION" release/*
 

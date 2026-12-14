@@ -122,6 +122,8 @@ Or in one archive, nothing to install (the Linux ones run on any distribution):
 |---|---|---|
 | {cli("x86_64-unknown-linux-musl", "tar.gz")} · {cli("aarch64-unknown-linux-musl", "tar.gz")} | {cli("aarch64-apple-darwin", "tar.gz")} · {cli("x86_64-apple-darwin", "tar.gz")} | {cli("x86_64-pc-windows-msvc", "zip")} · {cli("aarch64-pc-windows-msvc", "zip")} |
 
+**In a sandbox**, for documents you do not trust: {link(f"grind-{version}-wasi.wasm", f"grind-{version}-wasi.wasm")} is the `grind` command as a WebAssembly (WASI) component, which sees only the folders you name. It is not a program by itself; [Wasmtime](https://wasmtime.dev) 48 or newer runs it: `wasmtime run --dir . grind-{version}-wasi.wasm info book.ods`. [How to use it](https://github.com/{repo}/blob/v{version}/doc/wasi.md).
+
 **In the browser**, a folder of documents served at http://127.0.0.1:8080/ (Linux):
 
 ```sh

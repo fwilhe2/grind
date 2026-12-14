@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# wasi-smoke.sh <grind.wasm>
+#
+# Runs the command line as a WASI component (`doc/wasi.md`) under the `wasmtime` on PATH: saving,
+# importing and exporting in a folder it was given, exit statuses, what it refuses, what it cannot
+# reach, and then the two sample scripts, which between them run nearly every verb.
+set -euo pipefail
+
+wasm="$(realpath "${1:?usage: wasi-smoke.sh <grind.wasm>}")"
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "${work:?}"' EXIT
+mkdir "$work/in" "$work/home" "$work/samples"
+
+# Compiled once here rather than looked up in Wasmtime's cache by each of hundreds of runs.
+wasmtime compile -o "$work/grind.cwasm" "$wasm"
+
+failed=0
+bad() { echo "::error::wasi: $*"; failed=1; }
+
+# grind, given the folder $work/in and nothing else.
+grind() { (cd "$work/in" && wasmtime run --allow-precompiled --dir . "$work/grind.cwasm" "$@"); }
+
+# expect <status> <text its output holds> <argument…>
+expect() {
+    local want="$1" text="$2" said status=0
+    shift 2
+    said="$(grind "$@" 2>&1)" || status=$?
+    if [ "$status" != "$want" ] || ! grep -qF -- "$text" <<< "$said"; then
+        bad "grind $*: exit $status, not $want with \"$text\": $said"
+    fi
+}
+
+cp "$repo/xlsx/tests/data/corpus/hostile/many-parts.xlsx" "$work/in/book.xlsx"
+cp "$(find "$repo/docx/tests/data" -name '*.docx' | sort | head -n1)" "$work/in/letter.docx"
+echo 'secret' > "$work/outside.txt"
+# One that a run killed before its rename would leave behind.
+touch "$work/in/.book.ods.grind-0-0.tmp"
+
+expect 0 'release build' --version
+expect 0 'book.ods' sheet new book.ods
+expect 0 'Typing in A1' sheet set book.ods A1 21
+expect 0 'Typing in A2' sheet set book.ods A2 '=[.A1]*2'
+expect 0 '42' sheet get book.ods A2
+expect 0 'imported.fods' sheet import book.xlsx imported.fods
+expect 0 'letter.fodt' text import letter.docx letter.fodt
+expect 0 'letter.pdf' text export-pdf letter.fodt letter.pdf
+[ "$(head -c5 "$work/in/letter.pdf")" = '%PDF-' ] || bad 'letter.pdf is not a PDF'
+
+expect 1 'nope' sheet get book.ods nope.A1
+expect 2 'unrecognized subcommand' bogus
+expect 3 'cannot read' info missing.ods
+sed 's/^fn test_the_totals_add_up(d) {/&throw "no";/' "$repo/examples/budget.rhai" > "$work/in/fails.rhai"
+expect 4 '3 passed, 1 failed' test fails.rhai
+
+expect 1 'needs threads' serve .
+expect 1 'needs threads' lsp
+mkdir -p "$work/in/project/.git"
+expect 0 'git could not be run' init project
+
+expect 3 'cannot read' info ../outside.txt
+expect 3 'cannot read' info "$work/outside.txt"
+expect 3 '' text import-md ../outside.txt stolen.fodt
+[ ! -e "$work/in/stolen.fodt" ] || bad 'a file outside the folder was read'
+expect 1 '' sheet new ../escaped.ods
+[ ! -e "$work/escaped.ods" ] || bad 'a file outside the folder was written'
+
+expect 1 'no home directory' sheet spelling off
+left="$(find "$work/in" -name '*.tmp' ! -name '.book.ods.grind-0-0.tmp')"
+[ -z "$left" ] || bad "temporaries left behind: $left"
+
+# The samples. A folder is granted under a name one level deep, which `grind build` needs
+# (`doc/wasi.md`), so the paths the scripts pass are written in those names.
+cat > "$work/grind" <<SCRIPT
+#!/usr/bin/env bash
+args=("\${@//"$repo"//grind}")
+args=("\${args[@]//"$work/samples"//samples}")
+exec wasmtime run --allow-precompiled --dir "$repo::/grind" \\
+    --dir "$work/samples::/samples" --dir "$work/home::/home" --env HOME=/home \\
+    --env "GRIND_LOCALE=\${GRIND_LOCALE:-}" "$work/grind.cwasm" "\${args[@]}"
+SCRIPT
+chmod +x "$work/grind"
+for sample in sheet text; do
+    if ! GRIND="$work/grind" "$repo/examples/sample-$sample.sh" "$work/samples/$sample" > "$work/$sample.log" 2>&1; then
+        tail -n 20 "$work/$sample.log"
+        bad "examples/sample-$sample.sh failed"
+    fi
+done
+[ -z "${KEEP:-}" ] || cp -r "$work/samples" "$KEEP"
+
+[ "$failed" = 0 ] && echo "wasi: all checks passed"
+exit "$failed"

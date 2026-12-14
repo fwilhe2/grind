@@ -54,6 +54,12 @@ rustflags = [
 [target.wasm32-unknown-unknown]
 rustflags = ["-C", "link-arg=-zstack-size=8388608"]
 
+# The command line as a WASI component (`doc/wasi.md`), for the same reason. This is the stack in
+# the module's own memory; the runtime has another of its own, which `doc/wasi.md` says how to
+# raise.
+[target.wasm32-wasip3]
+rustflags = ["-C", "link-arg=-zstack-size=8388608"]
+
 # The oldest macOS this suite runs on (`doc/macos-shell.md`, decision 11) — the oldest one
 # GitHub still runs, because a floor that is never run is a claim that is never checked. Read
 # by rustc for the Apple targets only, and ignored everywhere else. `[env]` does not override a

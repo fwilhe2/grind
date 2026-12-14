@@ -15,6 +15,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- grind can run in a sandbox that sees only the folders you give it, for documents you do not
+  trust: each release now has the `grind` command as a WebAssembly component,
+  `grind-X.Y.Z-wasi.wasm`, for Wasmtime. `doc/wasi.md` has the commands.
+
 ### Fixes
 
 - A document in the packaged form (`.ods`, `.odt`) whose name has no extension, or an unusual one,

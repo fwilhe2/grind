@@ -78,9 +78,11 @@ ones.
 | Opening the *other* document kind | ● ᵉ | ● ᶠ | ● ᵉ | ● | ● | ● | ● |
 | Assertable headless output | stdout | `--render-to` PNG | `--render-to` PNG | `TestBackend` | `smoke.js` (jsdom) | `--render-to` BMP | `--render-to` PNG, `--drive` |
 | `.deb` + `.rpm` | ● | ● | ● | ● | — | — | — ⁷ |
+| Runs in a sandbox that sees only the folders granted (`doc/wasi.md`) | ● ʷˢⁱ | — | — | — | — | — | — |
 | Accessibility floor | — ᵍ | announce | announce | terminal | ARIA labels | system caret | text area, announce |
 
 ᵐᵏ Formatting Markdown cannot say — underline, colour, highlight, size, font, page setup, bookmarks — is refused by the core (`Error::Unsayable`), so the CLI and the terminal report it; the Linux word processor hides those buttons, the browser hides its underline, colour and highlight tools, Windows greys the menu items and the Mac disables them (type-checked, not yet run). Saving under a `.md` name writes Markdown, any other name ODF; the windows' Save As dialogs list both.
+ʷˢⁱ As a WASI component, under Wasmtime, without `serve` and `lsp`. The Flatpaks of the two GTK windows have a sandbox of their own (`doc/flatpak.md`), and the browser page is always in one.
 ᵗⁿ `:new [sheet|text]` and `:open <file>` (`!` to discard unsaved work) replace the pane in the same terminal; the event loop swaps it (`app::Switch`) — checked in a pty.
 ᵃ `grind-tui --sheet` / `--text` starts an empty document; there is no in-session "new".
 ᵗᶠ Marked in a colour of its own until the next key: a terminal has no fade.

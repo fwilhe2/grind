@@ -448,7 +448,10 @@ fn textconv(dir: &Path) -> Entry {
     };
     let git = |args: &[&str]| Command::new("git").arg("-C").arg(dir).args(args).output();
     match git(&["config", "--local", "--get", "diff.grind.textconv"]) {
-        Err(_) => entry(Action::Skipped, "git is not on PATH"),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            entry(Action::Skipped, "git is not on PATH")
+        }
+        Err(e) => entry(Action::Skipped, &format!("git could not be run: {e}")),
         Ok(out) if out.status.success() => {
             let current = String::from_utf8_lossy(&out.stdout).trim().to_owned();
             if current == TEXTCONV {

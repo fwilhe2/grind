@@ -43,6 +43,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip3
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           # One cache for every job in this workflow that compiles the same dependency tree
@@ -52,6 +54,9 @@ jobs:
           shared-key: linux-debug
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo clippy --locked -p grind-core -p grind-sheet -p grind-text -p grind-build -p grind-cli -p grind-xlsx -p grind-ooxml -p grind-docx -p grind-tui -p grind-web -p grind-win32 -p grind-mac --all-targets -- -D warnings
+      # The WASI component (`doc/wasi.md`): what is behind `cfg(target_os = "wasi")` is compiled
+      # nowhere else before artifacts.yml's release build.
+      - run: cargo clippy --locked -p grind-cli --target wasm32-wasip3 -- -D warnings
 
   docs:
     # The doc comments are this project's design record — `CLAUDE.md` sends a reader to them

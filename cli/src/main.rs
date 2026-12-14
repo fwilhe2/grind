@@ -43,7 +43,6 @@ use report::{
 use sheet::*;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
 use text::*;
 
 /// Whether this run saves anonymously: `--anonymous`, or `grind identity anonymous`.
@@ -359,16 +358,35 @@ fn data_root(script: &Path, data: Option<&Path>) -> Result<grind_build::Director
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-fn main() -> ExitCode {
+/// `exit` rather than an `ExitCode`, which a WASI runtime reduces to success or failure.
+fn main() {
+    std::process::exit(status().into())
+}
+
+/// Run the command line, and say how it went.
+fn status() -> u8 {
     let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
     let cli = match Cli::try_parse_from(&args) {
         Ok(cli) => cli,
         Err(e) if e.use_stderr() && failure::wants_json(&args) => {
             failure::usage(&e).print(Format::Json);
-            return ExitCode::from(failure::USAGE);
+            return failure::USAGE;
         }
         Err(e) => e.exit(),
     };
+    let threaded = match cli.command {
+        Top::Lsp => Some("lsp"),
+        Top::Serve { .. } => Some("serve"),
+        _ => None,
+    };
+    if let Some(verb) = threaded.filter(|_| cfg!(target_os = "wasi")) {
+        let refusal = Failure::from(format!(
+            "grind {verb} needs threads, which WebAssembly has none of; run it with the grind \
+             made for your system"
+        ));
+        refusal.print(cli.format);
+        return refusal.exit_code();
+    }
     // The language server owns stdout for as long as it runs: nothing may be printed around
     // it, so it never reaches the report below.
     if let Top::Lsp = cli.command {
@@ -416,20 +434,20 @@ fn main() -> ExitCode {
             // warning, so CI can gate on a document contradicting itself — is its own status;
             // `diff --exit-code` keeps git's 1.
             match report.failed() {
-                true if matches!(report, Report::Diff(_)) => ExitCode::FAILURE,
-                true => ExitCode::from(failure::CHECK_FAILED),
-                false => ExitCode::SUCCESS,
+                true if matches!(report, Report::Diff(_)) => failure::REFUSED,
+                true => failure::CHECK_FAILED,
+                false => failure::DONE,
             }
         }
         Err(failure) => {
             failure.print(cli.format);
-            ExitCode::from(failure.exit_code())
+            failure.exit_code()
         }
     }
 }
 
 /// `grind lsp`: the server, with what it may not link itself handed in (`grind_lsp::Host`).
-fn lsp() -> ExitCode {
+fn lsp() -> u8 {
     struct Host;
     impl grind_lsp::Host for Host {
         fn definitions(&self) -> String {
@@ -450,22 +468,16 @@ fn lsp() -> ExitCode {
         }
     }
     match grind_lsp::serve(&Host) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => failure::DONE,
         Err(message) => {
             eprintln!("grind lsp: {message}");
-            ExitCode::FAILURE
+            failure::REFUSED
         }
     }
 }
 
 /// `grind serve`. The page is `--page`, or the one installed beside the binary.
-fn serve(
-    dir: &Path,
-    port: u16,
-    page: Option<PathBuf>,
-    hosts: &[String],
-    history: bool,
-) -> ExitCode {
+fn serve(dir: &Path, port: u16, page: Option<PathBuf>, hosts: &[String], history: bool) -> u8 {
     let page = page.or_else(|| {
         let exe = std::env::current_exe().ok()?;
         let installed = exe.parent()?.parent()?.join("share/grind/web");
@@ -491,13 +503,13 @@ fn serve(
     #[cfg(unix)]
     if let Err(message) = stop_on_signal() {
         eprintln!("grind serve: {message}");
-        return ExitCode::FAILURE;
+        return failure::REFUSED;
     }
     match grind_server::serve(options, ready) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => failure::DONE,
         Err(message) => {
             eprintln!("grind serve: {message}");
-            ExitCode::FAILURE
+            failure::REFUSED
         }
     }
 }

@@ -9,7 +9,8 @@ use serde::Serialize;
 
 use crate::report::Format;
 
-/// The exit statuses `grind --help` documents, besides 0.
+/// The exit statuses `grind --help` documents.
+pub(crate) const DONE: u8 = 0;
 pub(crate) const REFUSED: u8 = 1;
 /// clap's own status for a command line it cannot parse.
 pub(crate) const USAGE: u8 = 2;

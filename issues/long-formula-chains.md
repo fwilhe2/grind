@@ -56,7 +56,7 @@ Decisions:
 - [ ] `MAX_DEPTH` in `eval.rs` also stops a named expression defined by itself (`X` as `X+1`), which
       `visiting` never sees. Give that its own check, then remove the limit.
 - [ ] Loops B and E, and the time `recalc` takes on the corpus's large workbooks, before and after.
-- [ ] `CHANGELOG.md`.
+- [ ] `doc/wasi.md` no longer asks for `-W max-wasm-stack`; `CHANGELOG.md`.
 
 ## Caveats
 
