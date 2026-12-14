@@ -68,24 +68,26 @@ Decisions:
 
 ## To do
 
-- [ ] `core/src/atomic.rs`: a temporary name without a process id, which `create_new` still keeps
+- [x] `core/src/atomic.rs`: a temporary name without a process id, which `create_new` still keeps
       from overwriting anything, and no permissions copied where there are none. Native saving does
       not change.
-- [ ] CLI: the statuses `grind --help` documents arrive, by leaving through `std::process::exit`.
-- [ ] CLI: `serve` and `lsp` refuse, before either opens a port or starts a thread.
-- [ ] CLI: `init` says that git could not be run, not that it is missing.
-- [ ] `.cargo/config.toml`: the 8 MB stack for `wasm32-wasip3` that `wasm32-unknown-unknown` has.
-- [ ] CI: build it, and run it under Wasmtime: `--version`, the exit statuses, `new`, `set` twice on
+- [x] CLI: the statuses `grind --help` documents arrive, by leaving through `std::process::exit`.
+- [x] CLI: `serve` and `lsp` refuse, before either opens a port or starts a thread.
+- [x] CLI: `init` says that git could not be run, not that it is missing.
+- [x] `.cargo/config.toml`: the 8 MB stack for `wasm32-wasip3` that `wasm32-unknown-unknown` has.
+- [x] CI: build it, and run it under Wasmtime: `--version`, the exit statuses, `new`, `set` twice on
       one file, both imports, a PDF, the two refusals, and a path outside the folder refused. Then
       the verbs nobody tried, by running `examples/sample-sheet.sh` and `examples/sample-text.sh`
       through it.
-- [ ] CI: `cargo clippy` for the target.
-- [ ] Release: `grind.wasm` beside the archives, named as a WASI component, with a `.sha256`, held to
-      its version by `.github/scripts/check-version.sh` and attested like the rest. Then a dry run.
-- [ ] `doc/wasi.md`: what it is for, installing Wasmtime, the folders and settings to grant, what
+- [x] CI: `cargo clippy` for the target.
+- [x] Release: `grind.wasm` beside the archives, named as a WASI component, with a `.sha256`, held to
+      its version by `.github/scripts/check-version.sh` and attested like the rest.
+- [ ] A dry run of the release (`release.yml`, `dry_run`). No release has run since the component
+      was added.
+- [x] `doc/wasi.md`: what it is for, installing Wasmtime, the folders and settings to grant, what
       does not work and why, building it. A row in `CLAUDE.md`'s table and one in
       `doc/feature-matrix.md`.
-- [ ] `CHANGELOG.md`; the user guide (via `grind text`).
+- [x] `CHANGELOG.md`; the user guide (via `grind text`).
 
 ## Caveats
 
