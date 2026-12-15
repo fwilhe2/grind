@@ -187,7 +187,12 @@ Most "my PDF looks wrong" reports come down to font *matching*, not to PDF bytes
    Liberation Serif, Arial ↔ Liberation Sans, Courier New ↔ Liberation Mono, Calibri ↔
    Carlito, Cambria ↔ Caladea. Each of these pairs is published by the substitute font itself,
    and that published claim is the citation, not anything read in LibreOffice. A substitute
-   with the same metrics breaks lines in the same places.
+   with the same metrics breaks lines in the same places. A family with no twin falls back to
+   the bundled face of its kind: serif, sans-serif or monospace as fontconfig classes it by name
+   (`45-latin.conf`, fontconfig 2.18: Corbel, Verdana, Segoe UI are sans, Georgia and Garamond
+   serif, Consolas monospace), and only a name it does not class by the declaration's
+   `style:font-family-generic`, which files get wrong (Corbel marked `roman`; LibreOffice sets
+   it in a sans through fontconfig, 2026-12-15).
 3. **Per-glyph fallback** for characters the chosen face lacks (CJK, symbols): query `fontdb`
    by coverage. On the web, and in the bundled-only mode, a character with no glyph anywhere is
    *counted*, not drawn as tofu without anyone noticing.

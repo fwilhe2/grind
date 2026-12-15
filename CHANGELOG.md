@@ -47,6 +47,8 @@ lands, and the release workflow publishes the section as it stands.
 - Uninstalling Grind on Windows no longer sometimes ends by asking for a restart.
 - In a Word document, text after a tab no longer runs into the right margin: it wraps at the edge
   like the rest of the line.
+- A document in a font you do not have, such as Corbel or Verdana, is set in a sans-serif
+  substitute when the font is one, even if the document says otherwise.
 
 ## 0.7.0 — 2026-12-13
 

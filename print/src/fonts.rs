@@ -149,6 +149,75 @@ const GENERIC: [(&str, &str); 3] = [
 ];
 const DEFAULT: &str = "Liberation Serif";
 
+/// What kind of face a family nothing here has falls back to, by its name: fontconfig's own
+/// classes (`45-latin.conf`), which outrank a file's `style:font-family-generic` because files
+/// get that wrong (Corbel marked `roman`).
+const KIND: [(&str, &str); 63] = [
+    ("bitstream vera serif", "Liberation Serif"),
+    ("cambria", "Liberation Serif"),
+    ("constantia", "Liberation Serif"),
+    ("dejavu serif", "Liberation Serif"),
+    ("elephant", "Liberation Serif"),
+    ("garamond", "Liberation Serif"),
+    ("georgia", "Liberation Serif"),
+    ("liberation serif", "Liberation Serif"),
+    ("luxi serif", "Liberation Serif"),
+    ("ms serif", "Liberation Serif"),
+    ("nimbus roman no9 l", "Liberation Serif"),
+    ("nimbus roman", "Liberation Serif"),
+    ("palatino linotype", "Liberation Serif"),
+    ("thorndale amt", "Liberation Serif"),
+    ("thorndale", "Liberation Serif"),
+    ("times new roman", "Liberation Serif"),
+    ("times", "Liberation Serif"),
+    ("albany amt", "Liberation Sans"),
+    ("albany", "Liberation Sans"),
+    ("arial unicode ms", "Liberation Sans"),
+    ("arial", "Liberation Sans"),
+    ("bitstream vera sans", "Liberation Sans"),
+    ("britannic", "Liberation Sans"),
+    ("calibri", "Liberation Sans"),
+    ("candara", "Liberation Sans"),
+    ("century gothic", "Liberation Sans"),
+    ("corbel", "Liberation Sans"),
+    ("dejavu sans", "Liberation Sans"),
+    ("helvetica lt std", "Liberation Sans"),
+    ("helvetica", "Liberation Sans"),
+    ("haettenschweiler", "Liberation Sans"),
+    ("liberation sans", "Liberation Sans"),
+    ("ms sans serif", "Liberation Sans"),
+    ("nimbus sans l", "Liberation Sans"),
+    ("nimbus sans", "Liberation Sans"),
+    ("luxi sans", "Liberation Sans"),
+    ("tahoma", "Liberation Sans"),
+    ("trebuchet ms", "Liberation Sans"),
+    ("twentieth century", "Liberation Sans"),
+    ("verdana", "Liberation Sans"),
+    ("andale mono", "Liberation Mono"),
+    ("bitstream vera sans mono", "Liberation Mono"),
+    ("consolas", "Liberation Mono"),
+    ("courier new", "Liberation Mono"),
+    ("courier std", "Liberation Mono"),
+    ("courier", "Liberation Mono"),
+    ("cumberland amt", "Liberation Mono"),
+    ("cumberland", "Liberation Mono"),
+    ("dejavu sans mono", "Liberation Mono"),
+    ("fixedsys", "Liberation Mono"),
+    ("inconsolata", "Liberation Mono"),
+    ("liberation mono", "Liberation Mono"),
+    ("luxi mono", "Liberation Mono"),
+    ("nimbus mono l", "Liberation Mono"),
+    ("nimbus mono", "Liberation Mono"),
+    ("nimbus mono ps", "Liberation Mono"),
+    ("terminal", "Liberation Mono"),
+    ("adwaita sans", "Liberation Sans"),
+    ("cantarell", "Liberation Sans"),
+    ("noto sans ui", "Liberation Sans"),
+    ("segoe ui", "Liberation Sans"),
+    ("segoe ui historic", "Liberation Sans"),
+    ("segoe ui symbol", "Liberation Sans"),
+];
+
 /// Where a character no face of the document's has is looked for, in this order: broad text
 /// faces, then symbols and mathematics, a monochrome emoji face, then other scripts. A colour
 /// emoji face is never one: its glyphs are pictures, not outlines this pipeline can draw.
@@ -343,11 +412,15 @@ impl Fonts {
                 found(generic, Match::Generic)
             })
             .or_else(|| {
-                let kind = match generic {
-                    Some("swiss") => "Liberation Sans",
-                    Some("modern") => "Liberation Mono",
-                    _ => DEFAULT,
-                };
+                let by_name = KIND.iter().find(|(name, _)| Some(*name) == lower);
+                let kind = by_name.map_or(
+                    match generic {
+                        Some("swiss") => "Liberation Sans",
+                        Some("modern") => "Liberation Mono",
+                        _ => DEFAULT,
+                    },
+                    |(_, face)| face,
+                );
                 found(kind, Match::Fallback)
             })
             .unwrap_or(Resolved {
@@ -611,7 +684,7 @@ mod tests {
             ("modern", "Liberation Mono"),
             ("decorative", "Liberation Serif"),
         ] {
-            let r = fonts.resolve_hinted(Some("Adwaita Sans"), false, false, Some(generic));
+            let r = fonts.resolve_hinted(Some("Nowhere Grotesk"), false, false, Some(generic));
             assert_eq!(r.how, Match::Fallback, "{generic}");
             assert_eq!(named(&fonts, &r).0, face, "{generic}");
         }
@@ -621,6 +694,21 @@ mod tests {
             (r.how.clone(), named(&fonts, &r).0),
             (Match::Exact, "Liberation Serif".to_owned())
         );
+    }
+
+    /// fontconfig knows Corbel is a sans-serif, whatever the file says.
+    #[test]
+    fn a_family_fontconfig_knows_falls_back_to_its_own_kind() {
+        let fonts = Fonts::bundled();
+        for (family, face) in [
+            ("Corbel", "Liberation Sans"),
+            ("Georgia", "Liberation Serif"),
+            ("consolas", "Liberation Mono"),
+        ] {
+            let r = fonts.resolve_hinted(Some(family), false, false, Some("decorative"));
+            assert_eq!(r.how, Match::Fallback, "{family}");
+            assert_eq!(named(&fonts, &r).0, face, "{family}");
+        }
     }
 
     #[test]
