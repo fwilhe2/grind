@@ -386,7 +386,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # A retried run's jobs come back here after the first attempt deleted it already.
       - name: Delete release-dry-run
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/release-dry-run"
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/branches/release-dry-run" --silent 2>/dev/null; then
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/release-dry-run"
+          fi
