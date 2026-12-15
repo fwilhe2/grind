@@ -200,7 +200,9 @@ pub(super) fn operand(matrix: Matrix) -> Operand {
 /// arguments in array mode too.
 pub fn evaluate(engine: &mut Engine, expr: &Expr, at: Address) -> Matrix {
     let array_mode = std::mem::replace(&mut engine.array_mode, true);
+    engine.stacked += 1;
     let matrix = evaluated(engine, expr, at);
+    engine.stacked -= 1;
     engine.array_mode = array_mode;
     matrix
 }

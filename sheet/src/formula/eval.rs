@@ -6,10 +6,11 @@
 //! conversions).
 //!
 //! Recursion is the dependency order: a formula reading another formula's cell evaluates that one
-//! first, and a memo keeps each cell to one evaluation. A cell already being visited is a circular
-//! reference and yields `#NUM!` (§3.5 leaves cycles to iterative-calculation settings, which this
-//! build does not have). [`crate::graph`] answers reverse-dependency questions through
-//! [`Engine::area`], so it cannot disagree with this.
+//! first, and a memo keeps each cell to one evaluation. Past `MAX_STACKED` levels the chain
+//! moves to a list on the heap (`Engine::settle`), so no document is too deep for the stack. A
+//! cell already being visited is a circular reference and yields `#NUM!` (§3.5 leaves cycles to
+//! iterative-calculation settings, which grind does not have). [`crate::graph`] answers
+//! reverse-dependency questions through [`Engine::area`], so it cannot disagree with this.
 //!
 //! ponytail: whole-document recalculation, no dirty set. Upgrade when an edit has to repaint a
 //! sheet faster than a recalculation takes.
@@ -135,9 +136,24 @@ impl From<FormulaError> for Operand {
     }
 }
 
-/// How deep a chain of formulas may be before it is a runaway — so a pathological document cannot
-/// take the stack with it.
-const MAX_DEPTH: usize = 4096;
+/// How many levels of expression, over all the formulas being evaluated inside one another, may be
+/// on the stack before another cell waits for its turn on the heap. A level costs up to 8 KB in a
+/// debug build, and a WASI runtime's whole stack may be 512 KB; the formula at the end of the
+/// chain still has its own [`super::parse::MAX_NESTING`] to come.
+const MAX_STACKED: usize = 64;
+
+/// Something whose evaluation may start another's.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+enum Work {
+    /// A formula cell, or the cell holding an array formula.
+    Cell(Address),
+    /// A named expression, which comes to something else for each cell using it and in array mode.
+    Name {
+        name: String,
+        at: Address,
+        array: bool,
+    },
+}
 
 pub struct Engine<'a> {
     doc: &'a Document,
@@ -146,8 +162,15 @@ pub struct Engine<'a> {
     cache: HashMap<Address, Value>,
     /// Each array formula's result, by the cell holding it, once for all its cells.
     matrices: HashMap<Address, super::array::Matrix>,
-    visiting: HashSet<Address>,
+    /// What each named expression came to that had to wait its turn ([`Engine::settle`]).
+    names: HashMap<Work, Operand>,
+    visiting: HashSet<Work>,
     depth: usize,
+    /// Levels of expression on the stack, over every formula there.
+    pub(super) stacked: usize,
+    /// What has to wait, the deepest first: not empty while the evaluation is unwinding, and every
+    /// value is then meaningless.
+    waiting: Vec<Work>,
     /// [`Sheet::cell_extent`] per sheet, asked once: it walks every formula, and a workbook with
     /// 300,000 formulas and twenty thousand `B45:NTQ45`s spent half its recalculation there.
     extents: std::cell::RefCell<HashMap<usize, (u32, u32)>>,
@@ -187,8 +210,11 @@ impl<'a> Engine<'a> {
             doc,
             cache: HashMap::new(),
             matrices: HashMap::new(),
+            names: HashMap::new(),
             visiting: HashSet::new(),
             depth: 0,
+            stacked: 0,
+            waiting: Vec::new(),
             extents: std::cell::RefCell::new(HashMap::new()),
             cached: false,
             recorder: None,
@@ -253,8 +279,85 @@ impl<'a> Engine<'a> {
         self.doc.locale.as_ref()
     }
 
+    /// `evaluate`, which starts with one piece of [`Work`], to its end whatever it reads.
+    ///
+    /// Evaluation that would go too deep unwinds instead, leaving in `waiting` the path to what it
+    /// could not start. That path moves to the heap and is finished from its deepest end, and then
+    /// `evaluate` runs again over a memo that has the answer. Each thing on the path is evaluated
+    /// in the order it would have been, with the same others being visited, so a circle or a
+    /// branch not taken comes out as by recursion alone.
+    ///
+    /// Every read settles what it starts while the stack is no more than half used, so an
+    /// unwinding stops at the nearest such read rather than at the formula on top: a total over
+    /// many deep chains is not started again once for each of them.
+    fn settle<T>(&mut self, mut evaluate: impl FnMut(&mut Self) -> T) -> T {
+        if !self.waiting.is_empty() || self.stacked > MAX_STACKED / 2 {
+            return evaluate(self);
+        }
+        loop {
+            let came_to = evaluate(self);
+            // The path's far end is `evaluate`'s own work, which the loop starts again.
+            let Some(own) = self.waiting.pop() else {
+                return came_to;
+            };
+            let mut path = std::mem::take(&mut self.waiting);
+            path.reverse();
+            while let Some(work) = path.pop() {
+                self.visiting.remove(&work);
+                self.finish(&work);
+                path.extend(std::mem::take(&mut self.waiting).into_iter().rev());
+            }
+            self.visiting.remove(&own);
+        }
+    }
+
+    /// Evaluate what waited, into the memo.
+    fn finish(&mut self, work: &Work) {
+        match work {
+            Work::Cell(at) => {
+                self.value_of_cell(*at);
+            }
+            Work::Name { name, at, array } => {
+                let array_mode = std::mem::replace(&mut self.array_mode, *array);
+                let operand = self.expression(name, *at);
+                self.array_mode = array_mode;
+                if self.waiting.is_empty() {
+                    self.names.insert(work.clone(), operand);
+                }
+            }
+        }
+    }
+
+    /// `evaluate` as `work`, one level deeper; `None` when `work` is already being evaluated, a
+    /// circle, and when it or something it reads has to wait ([`Engine::settle`]).
+    fn enter<T>(&mut self, work: Work, evaluate: impl FnOnce(&mut Self) -> T) -> Option<T> {
+        if !self.waiting.is_empty() || self.visiting.contains(&work) {
+            return None;
+        }
+        if self.stacked >= MAX_STACKED {
+            self.waiting.push(work);
+            return None;
+        }
+        self.visiting.insert(work.clone());
+        self.depth += 1;
+        self.stacked += 1;
+        let came_to = evaluate(self);
+        self.stacked -= 1;
+        self.depth -= 1;
+        if !self.waiting.is_empty() {
+            self.waiting.push(work);
+            return None;
+        }
+        self.visiting.remove(&work);
+        Some(came_to)
+    }
+
     /// The value of a cell: its formula recalculated, or its stored value if it has none.
     pub fn value(&mut self, at: Address) -> Value {
+        self.settle(|engine| engine.value_of_cell(at))
+    }
+
+    fn value_of_cell(&mut self, at: Address) -> Value {
         if let Some(cached) = self.cache.get(&at) {
             return cached.clone();
         }
@@ -262,48 +365,46 @@ impl<'a> Engine<'a> {
             return Value::Error(FormulaError::Ref);
         };
         if let Some((anchor, _)) = sheet.matrix_at(at.pos).filter(|_| !self.cached) {
-            let value = self.element(at, anchor);
-            self.cache.insert(at, value.clone());
-            return value;
+            return match self.element(at, anchor) {
+                Some(value) => {
+                    self.cache.insert(at, value.clone());
+                    value
+                }
+                None => Value::Error(FormulaError::Num),
+            };
         }
         let Some(formula) = sheet.formula(at.pos).filter(|_| !self.cached) else {
             return from_cell(sheet.get(at.pos));
         };
         let formula = formula.to_owned();
-        let value = self.eval(&formula, at);
+        let Some(value) = self.result(&formula, at) else {
+            return Value::Error(FormulaError::Num);
+        };
         self.cache.insert(at, value.clone());
         value
     }
 
     /// The element of the array formula held in `anchor` that cell `at` shows (§3.3 2.2.3: a
     /// result one row or column short of the span is repeated, and a place beyond it is `#N/A`).
-    fn element(&mut self, at: Address, anchor: Pos) -> Value {
+    /// `None` as for [`Engine::enter`].
+    fn element(&mut self, at: Address, anchor: Pos) -> Option<Value> {
         let held = Address::new(at.sheet, anchor);
         if !self.matrices.contains_key(&held) {
             let Some(formula) = self.formula_at(held).map(str::to_owned) else {
-                return self
-                    .doc
-                    .sheet(at.sheet)
-                    .map_or(Value::Empty, |s| from_cell(s.get(at.pos)));
+                return Some(
+                    self.doc
+                        .sheet(at.sheet)
+                        .map_or(Value::Empty, |s| from_cell(s.get(at.pos))),
+                );
             };
-            if self.depth >= MAX_DEPTH || !self.visiting.insert(held) {
-                return Value::Error(FormulaError::Num);
-            }
-            self.depth += 1;
-            let matrix = match parse(&formula) {
-                Ok(expr) => super::array::evaluate(self, &expr, held),
+            let matrix = self.enter(Work::Cell(held), |engine| match parse(&formula) {
+                Ok(expr) => super::array::evaluate(engine, &expr, held),
                 Err(_) => super::array::Matrix::single(Value::Error(FormulaError::Name)),
-            };
-            self.depth -= 1;
-            self.visiting.remove(&held);
+            })?;
             self.matrices.insert(held, matrix);
         }
         let (row, col) = (at.pos.row - anchor.row, at.pos.col - anchor.col);
-        // Stored as a formula's empty result is: 0, as the oracle stores it.
-        match self.matrices[&held].get(row as usize, col as usize) {
-            Value::Empty => Value::Number(0.0),
-            value => value,
-        }
+        Some(stored(self.matrices[&held].get(row as usize, col as usize)))
     }
 
     /// Whether `SUBTOTAL` or `AGGREGATE` counts this cell: not when `skip` leaves out its row —
@@ -334,29 +435,24 @@ impl<'a> Engine<'a> {
     /// Evaluate a formula as if it sat in cell `at` — which matters: implied intersection
     /// (§6.3.3) and every relative reference are relative to that cell.
     pub fn eval(&mut self, formula: &str, at: Address) -> Value {
-        if !self.visiting.insert(at) || self.depth >= MAX_DEPTH {
-            return Value::Error(FormulaError::Num);
-        }
-        self.depth += 1;
-        let array_mode = std::mem::replace(&mut self.array_mode, false);
-        let value = match parse(formula) {
-            Ok(expr) => {
-                let operand = self.operand(&expr, at);
-                self.scalar(operand, at)
-            }
-            // §5.7 asks for "some Error value other than #N/A" for what an evaluator cannot
-            // handle; a formula that is not OpenFormula is the same situation.
-            Err(_) => Value::Error(FormulaError::Name),
-        };
-        self.array_mode = array_mode;
-        self.depth -= 1;
-        self.visiting.remove(&at);
-        // A formula's result is a stored value, and ODF has no empty value type to store (§4.7),
-        // so an empty result is 0 (§6.3.5): `=[.A1]` over nothing is 0, not a second empty cell.
-        if matches!(value, Value::Empty) {
-            return Value::Number(0.0);
-        }
-        value
+        self.settle(|engine| engine.result(formula, at))
+            .unwrap_or(Value::Error(FormulaError::Num))
+    }
+
+    /// [`Engine::eval`], `None` as for [`Engine::enter`].
+    fn result(&mut self, formula: &str, at: Address) -> Option<Value> {
+        let value = self.enter(Work::Cell(at), |engine| {
+            let array_mode = std::mem::replace(&mut engine.array_mode, false);
+            let value = match parse(formula) {
+                Ok(expr) => engine.value_of(&expr, at),
+                // §5.7 asks for "some Error value other than #N/A" for what an evaluator cannot
+                // handle; a formula that is not OpenFormula is the same situation.
+                Err(_) => Value::Error(FormulaError::Name),
+            };
+            engine.array_mode = array_mode;
+            value
+        })?;
+        Some(stored(value))
     }
 
     /// [`Engine::eval`] over a tree the caller already parsed, keeping what every node came to —
@@ -368,30 +464,25 @@ impl<'a> Engine<'a> {
         expr: &Expr,
         at: Address,
     ) -> (Value, HashMap<*const Expr, Operand>) {
-        if !self.visiting.insert(at) {
-            return (Value::Error(FormulaError::Num), HashMap::new());
-        }
-        self.depth += 1;
-        self.recorder = Some(Recorder {
-            depth: self.depth,
-            seen: HashMap::new(),
-        });
-        let operand = self.operand(expr, at);
-        let seen = self.recorder.take().map_or_default(|r| r.seen);
-        let value = self.scalar(operand, at);
-        self.depth -= 1;
-        self.visiting.remove(&at);
-        // What `eval` does to the same value: a cell has no empty value to hold.
-        let value = match value {
-            Value::Empty => Value::Number(0.0),
-            value => value,
-        };
-        (value, seen)
+        self.settle(|engine| {
+            engine.enter(Work::Cell(at), |engine| {
+                engine.recorder = Some(Recorder {
+                    depth: engine.depth,
+                    seen: HashMap::new(),
+                });
+                let operand = engine.operand(expr, at);
+                let seen = engine.recorder.take().map_or_default(|r| r.seen);
+                (stored(engine.scalar(operand, at)), seen)
+            })
+        })
+        .unwrap_or_else(|| (Value::Error(FormulaError::Num), HashMap::new()))
     }
 
     /// Evaluate an expression to an operand — a value, or a reference still in one piece.
     pub fn operand(&mut self, expr: &Expr, at: Address) -> Operand {
+        self.stacked += 1;
         let operand = self.operand_of(expr, at);
+        self.stacked -= 1;
         if let Some(recorder) = self.recorder.as_mut()
             && recorder.depth == self.depth
         {
@@ -585,23 +676,31 @@ impl<'a> Engine<'a> {
     }
 
     /// §5.11: a named expression is evaluated here, its relative references relative to the cell
-    /// that used the name. The depth counter stops `X` defined as `X+1`; `visiting` is keyed by
-    /// cell and never sees that loop.
+    /// that used the name. `X` defined as `X+1` is a circle.
     fn named(&mut self, name: &str, at: Address) -> Operand {
-        let Some(expression) = self.doc.name(name).map(str::to_owned) else {
-            // §5.12: an unrecognised name is exactly what #NAME? reports.
-            return FormulaError::Name.into();
+        let work = Work::Name {
+            name: name.to_lowercase(),
+            at,
+            array: self.array_mode,
         };
-        if self.depth >= MAX_DEPTH {
-            return FormulaError::Num.into();
+        if let Some(operand) = self.names.get(&work) {
+            return operand.clone();
         }
-        let Ok(expr) = parse(&expression) else {
+        self.settle(|engine| engine.expression(name, at))
+    }
+
+    fn expression(&mut self, name: &str, at: Address) -> Operand {
+        // §5.12: an unrecognised name is exactly what #NAME? reports.
+        let Some(Ok(expr)) = self.doc.name(name).map(parse) else {
             return FormulaError::Name.into();
         };
-        self.depth += 1;
-        let operand = self.operand(&expr, at);
-        self.depth -= 1;
-        operand
+        let work = Work::Name {
+            name: name.to_lowercase(),
+            at,
+            array: self.array_mode,
+        };
+        self.enter(work, |engine| engine.operand(&expr, at))
+            .unwrap_or_else(|| FormulaError::Num.into())
     }
 
     fn binary(&mut self, op: Op, lhs: &Expr, rhs: &Expr, at: Address) -> Operand {
@@ -880,6 +979,15 @@ pub(crate) fn numbers_of(
         }
     }
     Ok(())
+}
+
+/// A formula's result as its cell holds it: ODF has no empty value type to store (§4.7), so an
+/// empty result is 0 (§6.3.5) — `=[.A1]` over nothing is 0, not a second empty cell.
+fn stored(result: Value) -> Value {
+    match result {
+        Value::Empty => Value::Number(0.0),
+        result => result,
+    }
 }
 
 /// A stored cell as a value. The reader keeps a formula's cached result here too, which is

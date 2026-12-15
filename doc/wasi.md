@@ -75,13 +75,6 @@ Only run a `.cwasm` you made: unlike the `.wasm`, it is machine code that Wasmti
 - **A file that is saved again gets default permissions.** WASI cannot copy them, so a file only
   you could read may become readable by others on the computer. Keep such files in a folder that is
   closed itself.
-- **A long chain of formulas can end the run.** Recalculating a column of about 500 cells, each
-  reading the one below it, overflows Wasmtime's stack. Give it more:
-
-  ```sh
-  wasmtime run -W max-wasm-stack=8388608 --dir . grind-X.Y.Z-wasi.wasm sheet recalc book.ods
-  ```
-
 - **It is slower**: measured on 2026-12-14, importing a workbook of 500,000 cells took 2.5 s, and
   1.5 s with the native binary. Both wrote the same bytes.
 

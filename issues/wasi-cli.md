@@ -91,10 +91,6 @@ Decisions:
 
 ## Caveats
 
-- **Long chains of formulas crash it sooner than the native binary**
-  (`issues/long-formula-chains.md`): between 450 and 1,000 cells on Wasmtime's default stack. The
-  linker's 8 MB alone do not help; with `-W max-wasm-stack=8388608` as well, 3,900 cells worked.
-  Until that issue is done, `doc/wasi.md` gives the flag.
 - A folder is granted with everything in it, for reading and writing. The sandbox protects the rest
   of the disk, not the other documents in that folder.
 - A file replaced under WASI cannot keep its permissions, so one that was private may become
