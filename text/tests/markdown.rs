@@ -94,7 +94,8 @@ fn editing_one_block_changes_only_its_lines_in_every_file() {
         let app = App::new();
         app.open_file(&path).unwrap();
         let view = app.get_viewport(0..app.block_count());
-        // The middle paragraph with words in it, typed at the end of.
+        // The middle paragraph with words in it, typed at the end of. Not one holding a picture:
+        // read back from bytes alone, it has no folder to find the picture in.
         let paragraphs: Vec<usize> = (0..view.len())
             .filter(|&i| {
                 let b = view.get(i).unwrap();
@@ -102,6 +103,7 @@ fn editing_one_block_changes_only_its_lines_in_every_file() {
                     && b.style.is_none()
                     && b.cell.is_none()
                     && b.text.contains(' ')
+                    && !b.text.contains('\u{fffc}')
             })
             .collect();
         let Some(&index) = paragraphs.get(paragraphs.len() / 2) else {
