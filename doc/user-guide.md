@@ -792,6 +792,14 @@ There are two images. Choose by where you want your documents to be:
 
 Both are published under `ghcr.io/fwilhe2/`. The files named below are in the `deploy` folder of grind's source, and `deploy/README.md` there says more.
 
+**Trying it out.** On Linux, one command serves the folder you are in, as `grind serve --history` does (section 7.4): only this computer can open the page, there is no login, the folder becomes a git repository that keeps every save, and the files stay yours:
+
+```
+podman run --rm --network host --userns=keep-id -v "$PWD":/documents:z ghcr.io/fwilhe2/grind-web-server
+```
+
+Then open `http://127.0.0.1:8080/`, and press **Ctrl+C** to stop it. With Docker, write `--user "$(id -u):$(id -g)"` in place of `--userns=keep-id`. It needs the computer's own network, because grind answers on 127.0.0.1 only. To open the page from other devices, use the setup with a login below.
+
 **The page alone.** `grind-web-static` is sections 7.1 to 7.3 at an address of your own. The server never sees a document:
 
 ```
