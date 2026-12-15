@@ -189,3 +189,27 @@ fn a_wide_and_deep_document_takes_no_longer_for_waiting() {
         assert_eq!(first(&doc), Value::Number(f64::from(rows)));
     });
 }
+
+/// A total over many chains, each deep enough to wait: each chain is settled where the total
+/// reads it, rather than the total starting over once per chain, which here costs three times
+/// as long and grows with the square of the rows.
+#[test]
+fn a_total_over_many_deep_chains_comes_to_its_value() {
+    on_a_small_stack(|| {
+        let (rows, depth) = (4_000, 40);
+        let mut sheet = Sheet::new("Sheet1");
+        sheet.set_formula(Pos::new(0, 0), format!("=SUM([.B2:.B{}])", rows + 1));
+        for row in 1..=rows {
+            for col in 1..depth {
+                let next = grind_sheet::a1::format(None, Pos::new(row, col + 1));
+                sheet.set_formula(Pos::new(row, col), format!("=[.{next}]+1"));
+            }
+            sheet.set(Pos::new(row, depth), CellValue::Number(1.0));
+        }
+        let doc = Document {
+            sheets: vec![sheet],
+            ..Default::default()
+        };
+        assert_eq!(first(&doc), Value::Number(f64::from(rows * depth)));
+    });
+}

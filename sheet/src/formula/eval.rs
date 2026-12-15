@@ -9,8 +9,8 @@
 //! first, and a memo keeps each cell to one evaluation. Past `MAX_STACKED` levels the chain
 //! moves to a list on the heap (`Engine::settle`), so no document is too deep for the stack. A
 //! cell already being visited is a circular reference and yields `#NUM!` (§3.5 leaves cycles to
-//! iterative-calculation settings, which this build does not have). [`crate::graph`] answers reverse-dependency questions through
-//! [`Engine::area`], so it cannot disagree with this.
+//! iterative-calculation settings, which grind does not have). [`crate::graph`] answers
+//! reverse-dependency questions through [`Engine::area`], so it cannot disagree with this.
 //!
 //! ponytail: whole-document recalculation, no dirty set. Upgrade when an edit has to repaint a
 //! sheet faster than a recalculation takes.
@@ -285,18 +285,20 @@ impl<'a> Engine<'a> {
     /// could not start. That path moves to the heap and is finished from its deepest end, and then
     /// `evaluate` runs again over a memo that has the answer. Each thing on the path is evaluated
     /// in the order it would have been, with the same others being visited, so a circle or a
-    /// branch not taken comes out as by recursion alone. Every unwinding finishes the whole path
-    /// it leaves, so nothing is evaluated more than a few times however long the chain.
+    /// branch not taken comes out as by recursion alone.
+    ///
+    /// Every read settles what it starts while the stack is no more than half used, so an
+    /// unwinding stops at the nearest such read rather than at the formula on top: a total over
+    /// many deep chains is not started again once for each of them.
     fn settle<T>(&mut self, mut evaluate: impl FnMut(&mut Self) -> T) -> T {
-        if self.depth > 0 {
+        if !self.waiting.is_empty() || self.stacked > MAX_STACKED / 2 {
             return evaluate(self);
         }
-        let stacked = std::mem::take(&mut self.stacked);
-        let settled = loop {
+        loop {
             let came_to = evaluate(self);
             // The path's far end is `evaluate`'s own work, which the loop starts again.
             let Some(own) = self.waiting.pop() else {
-                break came_to;
+                return came_to;
             };
             let mut path = std::mem::take(&mut self.waiting);
             path.reverse();
@@ -306,9 +308,7 @@ impl<'a> Engine<'a> {
                 path.extend(std::mem::take(&mut self.waiting).into_iter().rev());
             }
             self.visiting.remove(&own);
-        };
-        self.stacked = stacked;
-        settled
+        }
     }
 
     /// Evaluate what waited, into the memo.
