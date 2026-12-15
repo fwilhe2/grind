@@ -44,6 +44,8 @@ pub struct Input<'a> {
     pub default_tab: Option<i64>,
     /// Whether two paragraphs' spaces below and above add; Word's default keeps the larger.
     pub spaces_add: bool,
+    /// `w:doNotUseHTMLParagraphAutoSpacing`: autospacing is Word's 5 pt, not HTML's 14.
+    pub word_spacing: bool,
     /// `overrideTableStyleFontSizeAndJustification`: the default paragraph style's font size
     /// and alignment override a table style's like any other style's.
     pub table_style_overridden: bool,
@@ -114,6 +116,7 @@ pub fn write(input: Input, report: &mut Report) -> String {
         outline_list: None,
         outline_levels: BTreeSet::new(),
         table_layer: ParaProps::default(),
+        same_list: (false, false),
         footnotes: 0,
         endnotes: 0,
         notes_written: 0,
@@ -438,6 +441,9 @@ struct Writer<'i, 'r> {
     /// What the style of the table being written gives the paragraphs in the cell being
     /// written: its own paragraph and run properties, with its conditions' for the cell over them.
     table_layer: ParaProps,
+    /// Whether the paragraph being written follows and is followed by an item of its own list,
+    /// which takes its autospacing away on that side (`doc/docx-format.md` §3.7).
+    same_list: (bool, bool),
     /// The lists already opened once, by numId — a later one continues it.
     lists_seen: HashSet<i64>,
     footnotes: usize,
@@ -468,7 +474,20 @@ impl Writer<'_, '_> {
     fn blocks(&mut self, out: &mut String, blocks: &[Block], depth: usize) {
         // The lists open around the current position, outermost first: each one's numId.
         let mut open: Vec<i64> = Vec::new();
-        for block in blocks {
+        let lists: Vec<Option<i64>> = blocks
+            .iter()
+            .map(|block| match block {
+                Block::Para(para) => self.list_item(para).map(|(num, _)| num),
+                Block::Table(_) => None,
+            })
+            .collect();
+        for (at, block) in blocks.iter().enumerate() {
+            let list = lists[at];
+            let same = |other: Option<&Option<i64>>| list.is_some() && other == Some(&list);
+            self.same_list = (
+                same(at.checked_sub(1).and_then(|before| lists.get(before))),
+                same(lists.get(at + 1)),
+            );
             match block {
                 Block::Para(para) => {
                     let item = self.list_item(para);
@@ -634,7 +653,11 @@ impl Writer<'_, '_> {
     /// The space autospacing leaves: 14 pt, or 5 pt where the document asks for Word's spacing
     /// rather than HTML's (`doc/docx-format.md` §3.7).
     fn auto_spacing(&self) -> &'static str {
-        if self.input.spaces_add { "5pt" } else { "14pt" }
+        if self.input.word_spacing {
+            "5pt"
+        } else {
+            "14pt"
+        }
     }
 
     /// Whether the outline numbering would number a heading at `outline` that Word did not.
@@ -713,6 +736,15 @@ impl Writer<'_, '_> {
             under.layer(&styles::resolved(self.styles(), id));
         }
         complete_spacing(&mut direct.para, &under.para);
+        for (key, same) in [
+            ("fo:margin-top", self.same_list.0),
+            ("fo:margin-bottom", self.same_list.1),
+        ] {
+            let stated = direct.para.get(key).or_else(|| under.para.get(key));
+            if same && stated == Some(props::AUTO_SPACING) {
+                direct.para.set(key, "0pt");
+            }
+        }
         if para.page_break_before {
             direct.para.set("fo:break-before", "page");
         }
@@ -1559,16 +1591,38 @@ impl Writer<'_, '_> {
             "style:print-orientation",
             if s.landscape { "landscape" } else { "portrait" },
         );
-        p.set(
-            "fo:margin-top",
-            props::twips(if has_header { header_at } else { top }),
-        );
-        p.set(
-            "fo:margin-bottom",
-            props::twips(if has_footer { footer_at } else { bottom }),
-        );
-        p.set("fo:margin-left", props::twips(left));
-        p.set("fo:margin-right", props::twips(right));
+        // A page border stands in the margin, `w:space` from the paper or from the text's edge
+        // — the header's or footer's where there is one — and ODF's margin runs to the border,
+        // its padding from there to that edge (`doc/docx-format.md` §5.5).
+        let edges = [
+            if has_header { header_at } else { top },
+            right,
+            if has_footer { footer_at } else { bottom },
+            left,
+        ];
+        let sides = [
+            ("fo:margin-top", "fo:border-top", "fo:padding-top"),
+            ("fo:margin-right", "fo:border-right", "fo:padding-right"),
+            ("fo:margin-bottom", "fo:border-bottom", "fo:padding-bottom"),
+            ("fo:margin-left", "fo:border-left", "fo:padding-left"),
+        ];
+        for ((edge, (margin_at, border_at, padding_at)), border) in
+            edges.into_iter().zip(sides).zip(&s.borders)
+        {
+            let edge = edge as f64 / 20.0;
+            let Some(border) = border else {
+                p.set(margin_at, props::pt(edge));
+                continue;
+            };
+            let (margin, padding) = if s.borders_from_page {
+                (border.space, edge - border.space - border.width)
+            } else {
+                (edge - border.space - border.width, border.space)
+            };
+            p.set(margin_at, props::pt(margin.max(0.0)));
+            p.set(border_at, border.line.clone());
+            p.set(padding_at, props::pt(padding.max(0.0)));
+        }
         if s.page_format.is_some() {
             p.set("style:num-format", s.page_numbers());
         }

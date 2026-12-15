@@ -234,16 +234,21 @@ pub fn border(attrs: &Attrs) -> Option<(String, Option<f64>)> {
         "dashed" | "dashSmallGap" | "dotDash" | "dotDotDash" => "dashed",
         _ => "solid",
     };
-    // Eighths of a point, and Word draws nothing thinner than a quarter.
-    let width = attrs
-        .int("sz")
-        .map_or(0.5, |sz| (sz as f64 / 8.0).max(0.25));
+    let width = border_width(attrs);
     let color = attrs
         .w("color")
         .and_then(color)
         .unwrap_or_else(|| "#000000".into());
     let space = attrs.int("space").map(|s| s as f64);
     Some((format!("{} {style} {color}", pt(width)), space))
+}
+
+/// A border's width in points: `w:sz` is in eighths, and Word draws nothing thinner than a
+/// quarter.
+pub fn border_width(attrs: &Attrs) -> f64 {
+    attrs
+        .int("sz")
+        .map_or(0.5, |sz| (sz as f64 / 8.0).max(0.25))
 }
 
 /// Read a `w:rPr` the reader has just opened.

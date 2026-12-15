@@ -47,7 +47,22 @@ pub struct Section {
     pub page_start: Option<u32>,
     /// `w:pgNumType/@w:fmt`: how its page numbers are written, `ST_NumberFormat` (§17.18.59).
     pub page_format: Option<String>,
+    /// `w:pgBorders` (§17.6.10): top, right, bottom and left.
+    pub borders: [Option<PageBorder>; 4],
+    /// `w:pgBorders/@w:offsetFrom="page"`: each border's space is from the paper's edge rather
+    /// than from the text.
+    pub borders_from_page: bool,
 }
+
+/// One side of `w:pgBorders`: ODF's line for it, its width and its `w:space`, in points.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PageBorder {
+    pub line: String,
+    pub width: f64,
+    pub space: f64,
+}
+
+impl Eq for PageBorder {}
 
 impl Section {
     /// Whether this section starts on a new page — every kind but `continuous` and
@@ -74,6 +89,8 @@ impl Section {
             self.bottom,
             self.left,
             self.right,
+            &self.borders,
+            self.borders_from_page,
         ) == (
             other.width,
             other.height,
@@ -81,6 +98,8 @@ impl Section {
             other.bottom,
             other.left,
             other.right,
+            &other.borders,
+            other.borders_from_page,
         )
     }
 }
@@ -88,7 +107,7 @@ impl Section {
 /// Read a `w:sectPr` the reader has just opened.
 pub fn read(r: &mut Reader) -> grind_ooxml::Result<Section> {
     let mut s = Section::default();
-    r.children(|_, name, attrs| {
+    r.children(|r, name, attrs| {
         if name.w("pgSz") {
             s.width = attrs.int("w");
             s.height = attrs.int("h");
@@ -123,6 +142,23 @@ pub fn read(r: &mut Reader) -> grind_ooxml::Result<Section> {
             s.columns = attrs.int("num").filter(|n| *n > 1);
         } else if name.w("lnNumType") {
             s.line_numbers = true;
+        } else if name.w("pgBorders") {
+            s.borders_from_page = attrs.w("offsetFrom") == Some("page");
+            r.children(|_, name, attrs| {
+                let side = match name.local.as_str() {
+                    "top" => 0,
+                    "right" | "end" => 1,
+                    "bottom" => 2,
+                    "left" | "start" => 3,
+                    _ => return Ok(Handled::No),
+                };
+                s.borders[side] = crate::props::border(attrs).map(|(line, space)| PageBorder {
+                    line,
+                    width: crate::props::border_width(attrs),
+                    space: space.unwrap_or(0.0),
+                });
+                Ok(Handled::Yes)
+            })?;
         } else if name.w("pgNumType") {
             s.page_start = attrs.w("start").and_then(|n| n.trim().parse().ok());
             s.page_format = attrs.w("fmt").map(str::to_owned);

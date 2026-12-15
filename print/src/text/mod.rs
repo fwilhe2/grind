@@ -1063,6 +1063,9 @@ impl<'a> Maps<'a> {
                 .as_ref()
                 .and_then(|background| background_op(background, geometry)),
         );
+        if let Some((frame, outer)) = &sheet.frame {
+            frame_ops(&mut ops, frame, *outer);
+        }
         // Pictures the text runs through, with the top of the paragraph each floats from and, in
         // a table cell, the cell's box across: drawn over everything once the page's text is.
         type Float<'v> = (Caret, &'v grind_text::ImageView, f64, Option<(f64, f64)>);
@@ -1426,6 +1429,35 @@ fn background_op(
     })
 }
 
+/// A page's frame: each side's border just inside the margins, its lines running the box's
+/// whole length (`doc/odt-format.md` §5c fact 89).
+fn frame_ops(ops: &mut Vec<Op>, frame: &grind_text::table_look::CellLook, page: PageGeometry) {
+    use grind_text::table_look::{BOTTOM, LEFT, RIGHT, TOP};
+    let (x0, y0) = (pt(page.left), pt(page.top));
+    let (x1, y1) = (pt(page.width - page.right), pt(page.height - page.bottom));
+    for side in [TOP, RIGHT, BOTTOM, LEFT] {
+        let Some(edge) = frame.edge(side) else {
+            continue;
+        };
+        let color = Rgb::parse(&edge.color).unwrap_or(Rgb::BLACK);
+        for &(offset, width) in &edge.lines {
+            let at = offset + width / 2.0;
+            let (from, to) = match side {
+                TOP => ((x0, y0 + at), (x1, y0 + at)),
+                BOTTOM => ((x0, y1 - at), (x1, y1 - at)),
+                LEFT => ((x0 + at, y0), (x0 + at, y1)),
+                _ => ((x1 - at, y0), (x1 - at, y1)),
+            };
+            ops.push(Op::Line {
+                from: (from.0 as f32, from.1 as f32),
+                to: (to.0 as f32, to.1 as f32),
+                width: width as f32,
+                color,
+            });
+        }
+    }
+}
+
 /// One kind of page the document is set on: a master page, resolved.
 #[derive(Clone, Debug, PartialEq)]
 struct Kind {
@@ -1449,6 +1481,9 @@ struct Kind {
 struct Sheet<'a> {
     geometry: PageGeometry,
     background: Option<grind_text::model::PageBackground>,
+    /// The border drawn round the margins, and the page it is drawn on: the geometry before
+    /// the frame set it in.
+    frame: Option<(grind_text::table_look::CellLook, PageGeometry)>,
     header: Option<Marginal<'a>>,
     footer: Option<Marginal<'a>>,
     /// How its page numbers are written: its master's `style:num-format`, `1` when it has none.
@@ -1487,6 +1522,20 @@ impl<'a> Sheet<'a> {
         {
             std::mem::swap(&mut geometry.left, &mut geometry.right);
         }
+        // A frame's border and padding set everything on the page in from the margins.
+        let frame = master.as_ref().and_then(|m| m.frame.clone());
+        let outer = geometry;
+        if let Some(frame) = &frame {
+            use grind_text::table_look::{BOTTOM, LEFT, RIGHT, TOP};
+            let inset = |side: usize| {
+                frame.edge(side).map_or(0.0, |edge| edge.thickness) * 25.4 / 72.0
+                    + frame.padding[side]
+            };
+            geometry.top += inset(TOP);
+            geometry.right += inset(RIGHT);
+            geometry.bottom += inset(BOTTOM);
+            geometry.left += inset(LEFT);
+        }
         let width = pt(geometry.text_width());
         let trimmed = |m: grind_text::marginal::Marginal| {
             let least = pt(m.min_height) - pt(m.spacing);
@@ -1503,6 +1552,7 @@ impl<'a> Sheet<'a> {
         let height = (pt(geometry.text_height()) - room(&header) - room(&footer)).max(1.0);
         Sheet {
             geometry,
+            frame: frame.map(|frame| (frame, outer)),
             background: master.as_ref().and_then(|m| m.background.clone()),
             header,
             footer,
@@ -6255,6 +6305,60 @@ let _ = write!(joined, r#"<text:list text:style-name="{n}"><text:list-item><text
 
     fn near(got: f32, want: f32, what: &str) {
         assert!((got - want).abs() < 0.3, "{what}: {got} vs {want}");
+    }
+
+    /// §5c fact 89: a page's border is drawn just inside its margins, and its border and
+    /// padding set the header, body and footer in from them.
+    #[test]
+    fn a_page_border_frames_the_header_body_and_footer() {
+        let page = |frame: &str| {
+            let bytes = format!(
+                r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+                <office:automatic-styles><style:page-layout style:name="pm"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin="2cm" {frame}/></style:page-layout></office:automatic-styles>
+                <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm"><style:header><text:p>head</text:p></style:header><style:footer><text:p>foot</text:p></style:footer></style:master-page></office:master-styles>
+                <office:body><office:text><text:p>body</text:p></office:text></office:body></office:document>"#
+            );
+            let app = App::new();
+            app.open_bytes("p.fodt", bytes.as_bytes()).unwrap();
+            typeset(&app, &setter(), &Options::default())
+                .pages
+                .remove(0)
+        };
+        let plain = texts(&page(""));
+        let framed_page = page(
+            r#"fo:border-top="2pt solid #ff0000" fo:border-left="1pt solid #ff0000" fo:border-right="1pt solid #ff0000" fo:border-bottom="1pt solid #ff0000" fo:padding-top="1cm" fo:padding-left="0.5cm" fo:padding-right="0.5cm" fo:padding-bottom="0.5cm""#,
+        );
+        let framed = texts(&framed_page);
+        let at = |texts: &[(f32, f32, String)], want: &str| {
+            texts.iter().find(|t| t.2 == want).expect(want).clone()
+        };
+        for (word, dy) in [
+            ("head", 2.0 + CM),
+            ("body", 2.0 + CM),
+            ("foot", -(1.0 + 0.5 * CM)),
+        ] {
+            let (was, is) = (at(&plain, word), at(&framed, word));
+            near(is.0 - was.0, 1.0 + 0.5 * CM, word);
+            near(is.1 - was.1, dy, word);
+        }
+        let (strokes, _) = strokes_and_fills(&framed_page);
+        assert_eq!(strokes.len(), 4, "{strokes:?}");
+        let (top, bottom) = (2.0 * CM, 29.7 * CM - 2.0 * CM);
+        let (left, right) = (2.0 * CM, 21.0 * CM - 2.0 * CM);
+        let find = |width: f32, horizontal: bool, along: f32| {
+            strokes.iter().any(|&(from, to, w)| {
+                (w - width).abs() < 0.01
+                    && if horizontal {
+                        (from.1 - along).abs() < 0.01 && (from.1 - to.1).abs() < 0.01
+                    } else {
+                        (from.0 - along).abs() < 0.01 && (from.0 - to.0).abs() < 0.01
+                    }
+            })
+        };
+        assert!(find(2.0, true, top + 1.0), "top: {strokes:?}");
+        assert!(find(1.0, true, bottom - 0.5), "bottom: {strokes:?}");
+        assert!(find(1.0, false, left + 0.5), "left: {strokes:?}");
+        assert!(find(1.0, false, right - 0.5), "right: {strokes:?}");
     }
 
     /// §5c fact 30: borders and padding take room inside the margins, and the box is closed.

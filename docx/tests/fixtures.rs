@@ -584,6 +584,50 @@ fn numbering_from_a_style_makes_a_list_item_too() {
     assert_eq!(kinds(&doc), [BlockKind::bullet(1)]);
 }
 
+/// `doc/docx-format.md` §3.7: autospacing is not given between two items of the same list, and
+/// is above the first, below the last, and round a paragraph that is no item.
+#[test]
+fn autospacing_stops_between_items_of_one_list() {
+    let auto = |num: Option<u32>, text: &str| {
+        let numbered = num.map_or_default(|num| {
+            format!(r#"<w:numPr><w:ilvl w:val="0"/><w:numId w:val="{num}"/></w:numPr>"#)
+        });
+        format!(
+            r#"<w:p><w:pPr>{numbered}<w:spacing w:beforeAutospacing="1" w:afterAutospacing="1"/></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"#
+        )
+    };
+    let body = [
+        auto(Some(2), "one"),
+        auto(Some(2), "two"),
+        auto(Some(2), "three"),
+        auto(None, "plain"),
+        auto(Some(1), "other"),
+    ]
+    .concat();
+    let (fodt, _) = grind_docx::convert(&docx(&body, &[numbering()])).expect("a document");
+    let fodt = String::from_utf8(fodt).unwrap();
+    let spacing = |text: &str| {
+        let at = fodt.find(&format!(">{text}</text:p>")).expect(text);
+        let open = fodt[..at].rfind("text:style-name=\"").expect("a style") + 17;
+        let name = &fodt[open..open + fodt[open..].find('"').unwrap()];
+        let declared = fodt
+            .find(&format!(r#"<style:style style:name="{name}""#))
+            .expect(name);
+        let props = &fodt[declared..declared + fodt[declared..].find("/>").unwrap()];
+        let margin = |key: &str| {
+            let from = props.find(&format!("{key}=\"")).expect(key) + key.len() + 2;
+            props[from..from + props[from..].find('"').unwrap()].to_owned()
+        };
+        (margin("fo:margin-top"), margin("fo:margin-bottom"))
+    };
+    let pair = |top: &str, bottom: &str| (top.to_owned(), bottom.to_owned());
+    assert_eq!(spacing("one"), pair("14pt", "0pt"));
+    assert_eq!(spacing("two"), pair("0pt", "0pt"));
+    assert_eq!(spacing("three"), pair("0pt", "14pt"));
+    assert_eq!(spacing("plain"), pair("14pt", "14pt"));
+    assert_eq!(spacing("other"), pair("14pt", "14pt"));
+}
+
 // ---- tables ----
 
 #[test]
@@ -702,6 +746,67 @@ fn the_first_sections_page_and_its_header_and_footer() {
         "Page 3",
         "the page's own number"
     );
+}
+
+/// `doc/docx-format.md` §5.5: a page border keeps the text where its margins put it. From the
+/// page, the margin is the border's space and the padding the rest; from the text, the padding
+/// is the space and the margin the rest — measured to the header where there is one.
+#[test]
+fn a_page_border_sits_in_the_margin() {
+    let header = || {
+        (
+            "word/header1.xml",
+            "header",
+            format!(r#"<w:hdr xmlns:w="{W}"><w:p><w:r><w:t>Head</w:t></w:r></w:p></w:hdr>"#)
+                .into_bytes(),
+        )
+    };
+    let mm = |points: f64| points * 25.4 / 72.0;
+    // Each case: offsetFrom, a header, and top's and left's (margin, padding) in points.
+    for (from, with_header, top, left) in [
+        ("page", false, (24.0, 47.0), (24.0, 47.0)),
+        ("page", true, (24.0, 10.4), (24.0, 47.0)),
+        ("text", false, (67.0, 4.0), (63.0, 8.0)),
+        ("text", true, (30.4, 4.0), (63.0, 8.0)),
+    ] {
+        let reference = if with_header {
+            r#"<w:headerReference w:type="default" r:id="rId1"/>"#
+        } else {
+            ""
+        };
+        let border = |side: &str, space: u32| {
+            format!(r#"<w:{side} w:val="single" w:sz="8" w:space="{space}" w:color="000000"/>"#)
+        };
+        let body = format!(
+            r#"{}<w:sectPr>{reference}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/><w:pgBorders w:offsetFrom="{from}">{}{}{}{}</w:pgBorders></w:sectPr>"#,
+            p("Body"),
+            border("top", if from == "page" { 24 } else { 4 }),
+            border("left", if from == "page" { 24 } else { 8 }),
+            border("bottom", if from == "page" { 24 } else { 12 }),
+            border("right", if from == "page" { 24 } else { 16 }),
+        );
+        let parts = if with_header { vec![header()] } else { vec![] };
+        let (doc, _) = import(&docx(&body, &parts));
+        let page = doc.page.expect("a page");
+        let master = doc.masters.values().next().expect("a master page");
+        let frame = master.frame.as_ref().expect("a frame");
+        let case = format!("{from}, header {with_header}");
+        let near = |got: f64, want: f64, what: &str| {
+            assert!(
+                (got - mm(want)).abs() < 0.01,
+                "{case}, {what}: {got} mm against {want} pt"
+            );
+        };
+        near(page.top, top.0, "top margin");
+        near(frame.padding[0], top.1, "top padding");
+        near(page.left, left.0, "left margin");
+        near(frame.padding[3], left.1, "left padding");
+        assert_eq!(
+            frame.border[0].as_deref(),
+            Some("1pt solid #000000"),
+            "{case}"
+        );
+    }
 }
 
 /// ECMA-376 §17.10.5: a first section with a title page and no first-page header or footer of
@@ -1299,11 +1404,12 @@ fn an_unanchored_reply_a_format_change_and_line_numbers_are_counted() {
 }
 
 /// Word keeps the larger of two paragraphs' spaces unless its compatibility setting says to add
-/// them (`doc/docx-format.md` §3.5): the import says which in its settings.
+/// them, or the document has no settings at all (`doc/docx-format.md` §3.5): the import says
+/// which in its settings.
 #[test]
 fn the_import_says_whether_paragraph_spaces_add() {
     let (doc, _) = import(&docx(&p("x"), &[]));
-    assert!(!doc.paragraph_spaces_add);
+    assert!(doc.paragraph_spaces_add, "no settings");
     assert!(doc.tab_over_margin, "Word keeps a stop past the margin");
     let settings = |inner: &str| {
         (
@@ -1325,6 +1431,8 @@ fn the_import_says_whether_paragraph_spaces_add() {
         )],
     ));
     assert!(!doc.paragraph_spaces_add);
+    let (doc, _) = import(&docx(&p("x"), &[settings("")]));
+    assert!(!doc.paragraph_spaces_add, "settings without the setting");
 }
 
 /// Endnotes and the larger space share the one settings element the schema allows.
@@ -1339,7 +1447,12 @@ fn endnotes_and_spacing_share_one_settings_element() {
         .into_bytes(),
     );
     let cited = r#"<w:p><w:r><w:t>text</w:t></w:r><w:r><w:endnoteReference w:id="1"/></w:r></w:p>"#;
-    let (fodt, _) = grind_docx::convert(&docx(cited, &[notes])).expect("a document");
+    let settings = (
+        "word/settings.xml",
+        "settings",
+        format!(r#"<w:settings xmlns:w="{W}"/>"#).into_bytes(),
+    );
+    let (fodt, _) = grind_docx::convert(&docx(cited, &[notes, settings])).expect("a document");
     let fodt = String::from_utf8(fodt).unwrap();
     assert_eq!(fodt.matches("<office:settings>").count(), 1, "{fodt}");
     assert!(fodt.contains(r#"config:name="AddParaTableSpacing" config:type="boolean">false<"#));

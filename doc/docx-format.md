@@ -265,7 +265,10 @@ stating 12 pt before and 6 pt
 after, without it they stand 12 pt apart, with it 18 pt, and its ODF of each says so with
 `AddParaTableSpacing` `false` and `true`. This filter writes `AddParaTableSpacing` `false`
 unless the setting is on, and `grind_text` keeps the larger under it (`doc/odt-format.md` §5c
-fact 46).
+fact 46). A document with **no settings part** adds them too (2026-12-15, 26.8.3.1, the same
+three autospaced paragraphs with 3.75 pt after, and again with 14 pt before stated: 31.6 pt
+from line to line without `word/settings.xml`, 27.8 pt with one that holds only a
+`w:compatSetting`), and its autospacing stays 14 pt.
 
 ### 3.7 Autospacing — `SPEC`, `MEASURED`
 
@@ -276,6 +279,11 @@ with `w:after` of 100, of 0 and absent alike; with `w:doNotUseHTMLParagraphAutoS
 gives 5 pt, again with `w:after` 0. `w:afterAutospacing="0"` is off, and `w:after` counts. The
 oracle also takes the space above from the document's first paragraph and from a table cell's
 first, and the space below from a cell's last; this filter keeps the autospacing there.
+Between two items of the same list (one `w:numId`) neither side's autospacing is given
+(2026-12-15, 26.8.3.1, hand-made bullets with `w:beforeAutospacing` and `w:after="75"`, and with
+`w:afterAutospacing`): items stood one line and 3.75 pt apart, or one line with nothing; 14 pt
+still stood above the first item, below the last, above an item after a plain paragraph, and
+between two lists of different `w:numId`s on the same abstract numbering.
 
 ---
 
@@ -445,6 +453,20 @@ page layouts).
 
 The schema allows a left or first-page variant only after the default one (rng:12140); a
 document with only a first-page header gets a default `style:header style:display="false"`.
+
+### 5.5 Page borders — `SPEC`, `MEASURED`
+
+`w:pgBorders` (§17.6.10) draws a line on each side it names, `w:space` points from the paper's
+edge under `w:offsetFrom="page"` and from the text otherwise. The oracle's conversion
+(2026-12-15, 26.8.3.1, hand-made A4 documents with 1-inch margins, `w:header="708"`, borders of
+`w:sz="8"`, with and without a header) keeps the text where the margins put it: the frame is the
+ODF page's border (odt-format §5c fact 89), and on each side the text's edge is the margin, or
+the header's or footer's distance where there is one. From the page, `fo:margin` is the space
+and `fo:padding` the rest: 24 pt spaces made 24 pt margins and 47 pt padding, and 10.4 pt
+above a header 35.4 pt down. From the text, `fo:padding` is the space and `fo:margin` the rest:
+spaces of 4, 8, 12 and 16 pt made margins of 67, 63, 59 and 55 pt, and the top 30.4 pt with a
+header. The text stood at 72 pt, the header at 35.4 pt, either way. Not measured: a space wider
+than the margin it is in, which this filter writes as no margin or no padding.
 
 ---
 

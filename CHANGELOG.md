@@ -49,6 +49,11 @@ lands, and the release workflow publishes the section as it stands.
   like the rest of the line.
 - A document in a font you do not have, such as Corbel or Verdana, is set in a sans-serif
   substitute when the font is one, even if the document says otherwise.
+- A page border is drawn round the page in ODF documents, and Word documents bring theirs along
+  when they are imported.
+- Items of a bulleted or numbered list in a Word document no longer stand apart with an empty
+  line between them when the document leaves their spacing to Word.
+- A Word document with no settings of its own spaces its paragraphs as LibreOffice does.
 
 ## 0.7.0 — 2026-12-13
 

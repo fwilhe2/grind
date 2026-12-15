@@ -1364,6 +1364,15 @@ oracle turned out to be unable to answer the font questions (fact 4).
 88. **A level its list style leaves out** — `MEASURED` (2026-12-13, both again). It is numbered
    `1.` at fact 86's place — every level of an empty `text:list-style`, and the levels below the
    one a style of a single bullet declares. A list naming a style nobody declared shows no mark.
+89. **A page's border frames its header, body and footer** — `MEASURED` (2026-12-15, 26.8.3.1,
+   A4 with 2 cm margins, Liberation Serif 12 pt; `fo:border-top` 2 pt, the other sides 1 pt,
+   `fo:padding-top` 1 cm and 0.5 cm on the others; read back with `pdftotext -bbox` and a
+   144 dpi raster). `style:page-layout-properties`' `fo:border-*` is drawn just inside the
+   margins: the top line from 56.7 to 58.7 pt, the left from 56.7 to 57.7, the bottom ending at
+   785.2. The text starts its border and padding further in, 87.0 pt down and 71.9 pt across, and
+   a header and a footer are inside the frame as well: a header's line took that place and the
+   body followed it, and a footer's line ended at 770.0 pt, 1 pt and 0.5 cm above the frame's
+   foot.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

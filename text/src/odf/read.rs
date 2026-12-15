@@ -77,6 +77,8 @@ pub struct Builder {
     page_formats: HashMap<String, String>,
     /// Each page layout's background picture, and the one being read.
     page_backgrounds: HashMap<String, crate::model::PageBackground>,
+    /// Each page layout's border and padding, where it draws or keeps any.
+    page_frames: HashMap<String, crate::table_look::CellLook>,
     page_background: Option<crate::model::PageBackground>,
     /// Every paragraph style read so far, and whether it was automatic; `styles.xml`'s automatic
     /// ones are forgotten before `content.xml` is read, like [`Builder::styles`]'.
@@ -269,6 +271,7 @@ impl Builder {
             page_usage: HashMap::new(),
             page_formats: HashMap::new(),
             page_backgrounds: HashMap::new(),
+            page_frames: HashMap::new(),
             page_background: None,
             paragraph_styles: HashMap::new(),
             tab_stops: None,
@@ -509,6 +512,7 @@ impl Builder {
                         usage: self.page_usage.get(&master.1).copied().unwrap_or_default(),
                         number_format: self.page_formats.get(&master.1).cloned(),
                         background: self.page_backgrounds.get(&master.1).cloned(),
+                        frame: self.page_frames.get(&master.1).cloned(),
                         next: self.master_next.get(&master.0).cloned(),
                     },
                 )
@@ -1585,55 +1589,66 @@ impl Context<Builder> for TableStyleDef {
                     .insert(self.name.clone(), (self.automatic, width));
             }
         } else if self.family == TableFamily::Cell && name.is(Ns::Style, "table-cell-properties") {
-            let all = attrs.get(Ns::Fo, "border").map(str::to_owned);
-            let side = |local: &str| {
-                attrs
-                    .get(Ns::Fo, local)
-                    .map(str::to_owned)
-                    .or_else(|| all.clone())
-            };
-            let pad = mm("padding").unwrap_or(0.0);
-            let padding = |local: &str| mm(local).unwrap_or(pad);
-            // `"0.002cm 0.088cm 0.002cm"`: the inner line, the gap, the outer line.
-            let widths = |local: &str| {
-                let spelled = attrs
-                    .get(Ns::Style, local)
-                    .or_else(|| attrs.get(Ns::Style, "border-line-width"))?;
-                let mut parts = spelled.split_whitespace().map(grind_core::style::length_mm);
-                let three = [parts.next()??, parts.next()??, parts.next()??];
-                parts.next().is_none().then_some(three)
-            };
-            let look = crate::table_look::CellLook {
-                background: attrs
-                    .get(Ns::Fo, "background-color")
-                    .filter(|c| *c != "transparent")
-                    .map(str::to_owned),
-                border: [
-                    side("border-top"),
-                    side("border-right"),
-                    side("border-bottom"),
-                    side("border-left"),
-                ],
-                line_widths: [
-                    widths("border-line-width-top"),
-                    widths("border-line-width-right"),
-                    widths("border-line-width-bottom"),
-                    widths("border-line-width-left"),
-                ],
-                padding: [
-                    padding("padding-top"),
-                    padding("padding-right"),
-                    padding("padding-bottom"),
-                    padding("padding-left"),
-                ],
-                vertical_align: attrs.get(Ns::Style, "vertical-align").map(str::to_owned),
-            };
+            let look = boxed(attrs);
             if b.cell_styles.len() < MAX_STYLES {
                 b.cell_styles
                     .insert(self.name.clone(), (self.automatic, look));
             }
         }
         None
+    }
+}
+
+/// The borders, padding and fill a set of properties draws round a box: a table cell's
+/// (`style:table-cell-properties`) or a page's (`style:page-layout-properties`).
+fn boxed(attrs: &Attrs) -> crate::table_look::CellLook {
+    let mm = |local: &str| {
+        attrs
+            .get(Ns::Fo, local)
+            .and_then(grind_core::style::length_mm)
+    };
+    let all = attrs.get(Ns::Fo, "border").map(str::to_owned);
+    let side = |local: &str| {
+        attrs
+            .get(Ns::Fo, local)
+            .map(str::to_owned)
+            .or_else(|| all.clone())
+    };
+    let pad = mm("padding").unwrap_or(0.0);
+    let padding = |local: &str| mm(local).unwrap_or(pad);
+    // `"0.002cm 0.088cm 0.002cm"`: the inner line, the gap, the outer line.
+    let widths = |local: &str| {
+        let spelled = attrs
+            .get(Ns::Style, local)
+            .or_else(|| attrs.get(Ns::Style, "border-line-width"))?;
+        let mut parts = spelled.split_whitespace().map(grind_core::style::length_mm);
+        let three = [parts.next()??, parts.next()??, parts.next()??];
+        parts.next().is_none().then_some(three)
+    };
+    crate::table_look::CellLook {
+        background: attrs
+            .get(Ns::Fo, "background-color")
+            .filter(|c| *c != "transparent")
+            .map(str::to_owned),
+        border: [
+            side("border-top"),
+            side("border-right"),
+            side("border-bottom"),
+            side("border-left"),
+        ],
+        line_widths: [
+            widths("border-line-width-top"),
+            widths("border-line-width-right"),
+            widths("border-line-width-bottom"),
+            widths("border-line-width-left"),
+        ],
+        padding: [
+            padding("padding-top"),
+            padding("padding-right"),
+            padding("padding-bottom"),
+            padding("padding-left"),
+        ],
+        vertical_align: attrs.get(Ns::Style, "vertical-align").map(str::to_owned),
     }
 }
 
@@ -1843,6 +1858,17 @@ impl Context<Builder> for PageLayout {
             // The first of a name is the one master pages name: `styles.xml`'s, read first, and
             // not a copy `content.xml` may carry unused.
             b.page_layouts.entry(self.name.clone()).or_insert(page);
+            // A page's fill covers the paper, not its frame: only the lines and padding here.
+            let frame = crate::table_look::CellLook {
+                background: None,
+                ..boxed(attrs)
+            };
+            if ((0..4).any(|side| frame.edge(side).is_some())
+                || frame.padding.iter().any(|&pad| pad > 0.0))
+                && b.page_frames.len() < MAX_STYLES
+            {
+                b.page_frames.entry(self.name.clone()).or_insert(frame);
+            }
             if let Some(format) = attrs
                 .get(Ns::Style, "num-format")
                 .filter(|format| !format.is_empty())

@@ -104,12 +104,14 @@ pub fn convert(bytes: &[u8]) -> Result<(Vec<u8>, Report)> {
     let fonts_table = target(RelType::FontTable)
         .and_then(|part| package.part(&part))
         .map_or_default(|bytes| styles::read_font_table(&bytes));
-    let settings = target(RelType::Settings)
-        .and_then(|part| package.part(&part))
-        .map_or_default(|bytes| settings(&bytes));
+    let settings_part = target(RelType::Settings).and_then(|part| package.part(&part));
+    // With no settings at all, two paragraphs' spaces add (`doc/docx-format.md` §3.5).
+    let spaces_add = settings_part.is_none();
+    let settings = settings_part.map_or_default(|bytes| settings(&bytes));
     let default_tab = settings.default_tab;
     let note_formats = settings.note_formats.clone();
-    let spaces_add = settings.spaces_add;
+    let word_spacing = settings.spaces_add;
+    let spaces_add = spaces_add || word_spacing;
     let table_style_overridden = settings.table_style_overridden;
     if rels
         .iter()
@@ -273,6 +275,7 @@ pub fn convert(bytes: &[u8]) -> Result<(Vec<u8>, Report)> {
         anchors,
         default_tab,
         spaces_add,
+        word_spacing,
         table_style_overridden,
         fonts: fonts_table,
         comments,

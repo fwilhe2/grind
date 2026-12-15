@@ -583,6 +583,9 @@ pub struct Master {
     pub number_format: Option<String>,
     /// The picture its page layout prints behind the page.
     pub background: Option<PageBackground>,
+    /// The border its page layout draws round the area inside the margins, and the padding
+    /// that sets the header, body and footer in from it (`doc/odt-format.md` §5c fact 89).
+    pub frame: Option<crate::table_look::CellLook>,
     /// `style:next-style-name`; `None` is the master itself.
     pub next: Option<String>,
 }
