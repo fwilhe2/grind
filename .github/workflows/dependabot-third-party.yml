@@ -12,18 +12,18 @@ name: dependabot-third-party
 # them all from a checkout.
 #
 # Why it is shaped like this:
-# - `pull_request_target`, because a `pull_request` run for Dependabot gets a read-only token.
+# - `pull_request`, not `pull_request_target`: GitHub blocks the latter on public repositories.
+#   A run Dependabot triggers gets a read-only `GITHUB_TOKEN`, but it does get Dependabot secrets.
 # - The push uses the **Dependabot** secret `PUSH_TOKEN`: a fine-grained PAT on this repository
-#   only, `Contents: read and write` and nothing else. A push with `GITHUB_TOKEN` makes ci's runs
-#   wait for a manual approval. Without the secret the commit is still made that way.
+#   only, `Contents: read and write` and nothing else. A push with it starts ci on the new commit,
+#   and the push is the token's own, so this workflow skips it.
 # - `regenerate` compiles the bumped crates (their `build.rs` runs), so it gets no secret, a
 #   read-only token and no stored credentials. `commit` holds the token and never runs PR code:
 #   it checks out the exact SHA `regenerate` built and copies in one file.
 # - The `if` admits only a pull request Dependabot opened, on a `dependabot/` branch of this
-#   repository, in an event Dependabot itself caused. Forks cannot push branches here, and
-#   Dependabot secrets are given only to runs Dependabot triggered. Never widen it.
+#   repository, in an event Dependabot itself caused. Never widen it.
 on:
-  pull_request_target: # zizmor: ignore[dangerous-triggers] -- guarded and split, see above
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions: {}
@@ -73,7 +73,7 @@ jobs:
     if: needs.regenerate.outputs.changed == 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,7 +88,7 @@ jobs:
       - name: Commit the regenerated list
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
-          TOKEN: ${{ secrets.PUSH_TOKEN || secrets.GITHUB_TOKEN }}
+          TOKEN: ${{ secrets.PUSH_TOKEN }}
         run: |
           cp "$RUNNER_TEMP/third-party/data.rs" core/src/third_party/data.rs
           git config user.name "github-actions[bot]"
