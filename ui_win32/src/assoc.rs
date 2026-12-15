@@ -13,9 +13,10 @@
 //!
 //! Everything is per-user (`HKEY_CURRENT_USER\Software\…`): no elevation. The window writes it
 //! whenever it starts from a different place ([`needed`]), since the `.exe` can be copied
-//! anywhere and an association naming its old place is a failing double-click; the installer
-//! runs `--register` and `--unregister`. `--unregister` removes exactly what this file writes,
-//! which is why the list is data.
+//! anywhere and an association naming its old place is a failing double-click. `--unregister`
+//! removes exactly what this file writes, which is why the list is data; the installer writes
+//! and removes the same list itself, rendered into `packaging/windows/associations.wxs` by a test
+//! below, so installing and uninstalling never run this executable.
 //!
 //! The portable half — types, `ProgIDs`, every value and where it goes — is tested on Linux; the
 //! `cfg(windows)` block at the bottom only walks the lists.
@@ -109,20 +110,13 @@ ODF document — never writing one back.";
 /// Where the capabilities live, relative to `HKEY_CURRENT_USER`.
 const CAPABILITIES: &str = r"Software\Grind\Capabilities";
 
-/// What a registry value holds. `None` is `REG_NONE` with no data, which is how an
-/// `OpenWithProgids` entry is spelled: the value's *name* is the whole message.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Data {
-    Text(String),
-    None,
-}
-
-/// One value to write, under `HKEY_CURRENT_USER`. `name` of `None` is the key's default value.
+/// One string value to write, under `HKEY_CURRENT_USER`. `name` of `None` is the key's default
+/// value. An `OpenWithProgids` entry's data is empty: its *name* is the whole message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Value {
     pub key: String,
     pub name: Option<String>,
-    pub data: Data,
+    pub data: String,
 }
 
 /// One thing `--unregister` removes: a whole key of ours, or a single value of ours inside a
@@ -133,16 +127,12 @@ pub enum Removal {
     Value { key: String, name: String },
 }
 
-fn value(key: impl Into<String>, name: Option<&str>, data: Data) -> Value {
+fn value(key: impl Into<String>, name: Option<&str>, data: impl Into<String>) -> Value {
     Value {
         key: key.into(),
         name: name.map(str::to_owned),
-        data,
+        data: data.into(),
     }
-}
-
-fn text(s: impl Into<String>) -> Data {
-    Data::Text(s.into())
 }
 
 /// The command a double-click runs: the executable, and the file quoted, since both paths may
@@ -165,62 +155,50 @@ pub fn register(exe: &str) -> Vec<Value> {
 
     for ty in TYPES {
         let prog = format!(r"Software\Classes\{}", ty.prog_id);
-        values.push(value(&prog, None, text(ty.description)));
-        values.push(value(&prog, Some("FriendlyTypeName"), text(ty.description)));
-        values.push(value(format!(r"{prog}\DefaultIcon"), None, text(&icon)));
+        values.push(value(&prog, None, ty.description));
+        values.push(value(&prog, Some("FriendlyTypeName"), ty.description));
+        values.push(value(format!(r"{prog}\DefaultIcon"), None, &icon));
         values.push(value(
             format!(r"{prog}\Application"),
             Some("ApplicationName"),
-            text(APPLICATION),
+            APPLICATION,
         ));
-        values.push(value(
-            format!(r"{prog}\shell\open\command"),
-            None,
-            text(&open),
-        ));
+        values.push(value(format!(r"{prog}\shell\open\command"), None, &open));
         // The offer itself. Note what is *not* here: `.ext`'s own default value, which is the
         // one that would make Grind the handler.
         values.push(value(
             format!(r"Software\Classes\{}\OpenWithProgids", ty.extension),
             Some(ty.prog_id),
-            Data::None,
+            "",
         ));
         values.push(value(
             format!(r"{application}\SupportedTypes"),
             Some(ty.extension),
-            text(""),
+            "",
         ));
         values.push(value(
             format!(r"{CAPABILITIES}\FileAssociations"),
             Some(ty.extension),
-            text(ty.prog_id),
+            ty.prog_id,
         ));
     }
 
-    values.push(value(
-        &application,
-        Some("FriendlyAppName"),
-        text(APPLICATION),
-    ));
+    values.push(value(&application, Some("FriendlyAppName"), APPLICATION));
     values.push(value(
         format!(r"{application}\shell\open\command"),
         None,
-        text(&open),
+        &open,
     ));
-    values.push(value(
-        CAPABILITIES,
-        Some("ApplicationName"),
-        text(APPLICATION),
-    ));
+    values.push(value(CAPABILITIES, Some("ApplicationName"), APPLICATION));
     values.push(value(
         CAPABILITIES,
         Some("ApplicationDescription"),
-        text(DESCRIPTION),
+        DESCRIPTION,
     ));
     values.push(value(
         r"Software\RegisteredApplications",
         Some(APPLICATION),
-        text(CAPABILITIES),
+        CAPABILITIES,
     ));
     values
 }
@@ -287,14 +265,13 @@ pub use registry::{offer, register_self, unregister_self};
 mod registry {
     use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
     use windows::Win32::System::Registry::{
-        HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE, REG_NONE, REG_SZ, REG_VALUE_TYPE,
-        RegCloseKey, RegDeleteTreeW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW,
-        RegSetKeyValueW,
+        HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE, REG_SZ, REG_VALUE_TYPE, RegCloseKey,
+        RegDeleteTreeW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetKeyValueW,
     };
     use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
     use windows::core::PCWSTR;
 
-    use super::{Data, Removal, Value};
+    use super::{Removal, Value};
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -314,23 +291,20 @@ mod registry {
             let key = wide(&v.key);
             let name = v.name.as_deref().map(wide);
             let name_ptr = name.as_ref().map_or(PCWSTR::null(), |n| PCWSTR(n.as_ptr()));
-            let (kind, bytes): (REG_VALUE_TYPE, Vec<u8>) = match &v.data {
-                Data::Text(s) => (
-                    REG_SZ,
-                    wide(s).iter().flat_map(|unit| unit.to_le_bytes()).collect(),
-                ),
-                Data::None => (REG_NONE, Vec::new()),
-            };
+            let bytes: Vec<u8> = wide(&v.data)
+                .iter()
+                .flat_map(|unit| unit.to_le_bytes())
+                .collect();
             // `RegSetKeyValueW` creates the subkey when it is missing, so one call is one value.
-            // SAFETY: the key and name are NUL-terminated and, like the data, outlive the call; the
-            // data pointer is `None` exactly when its length is zero.
+            // SAFETY: the key, name and data are NUL-terminated and outlive the call, and `bytes`
+            // is as long as it says.
             let set = unsafe {
                 RegSetKeyValueW(
                     HKEY_CURRENT_USER,
                     PCWSTR(key.as_ptr()),
                     name_ptr,
-                    kind.0,
-                    (!bytes.is_empty()).then_some(bytes.as_ptr().cast()),
+                    REG_SZ.0,
+                    Some(bytes.as_ptr().cast()),
                     bytes.len() as u32,
                 )
             };
@@ -465,7 +439,7 @@ mod tests {
 
     const EXE: &str = r"C:\Program Files\Grind\grind-win32.exe";
 
-    fn written(key: &str, name: Option<&str>) -> Option<Data> {
+    fn written(key: &str, name: Option<&str>) -> Option<String> {
         register(EXE)
             .into_iter()
             .find(|v| v.key == key && v.name.as_deref() == name)
@@ -496,7 +470,7 @@ mod tests {
             );
             assert_eq!(
                 written(&format!(r"{own}\OpenWithProgids"), Some(ty.prog_id)),
-                Some(Data::None)
+                Some(String::new())
             );
         }
         assert!(
@@ -516,12 +490,12 @@ mod tests {
                     &format!(r"Software\Classes\{prog}\shell\open\command"),
                     None
                 ),
-                Some(Data::Text(format!("\"{EXE}\" \"%1\""))),
+                Some(format!("\"{EXE}\" \"%1\"")),
                 "{ext}"
             );
             assert_eq!(
                 written(r"Software\Grind\Capabilities\FileAssociations", Some(ext)),
-                Some(Data::Text(prog.to_owned())),
+                Some(prog.to_owned()),
                 "{ext} is listed in Default apps"
             );
         }
@@ -531,14 +505,14 @@ mod tests {
     fn default_apps_can_find_the_capabilities() {
         assert_eq!(
             written(r"Software\RegisteredApplications", Some("Grind")),
-            Some(Data::Text(r"Software\Grind\Capabilities".to_owned()))
+            Some(r"Software\Grind\Capabilities".to_owned())
         );
         assert_eq!(
             written(
                 r"Software\Classes\Applications\grind-win32.exe",
                 Some("FriendlyAppName")
             ),
-            Some(Data::Text("Grind".to_owned()))
+            Some("Grind".to_owned())
         );
     }
 
@@ -603,5 +577,77 @@ mod tests {
         );
         assert_eq!(file_name(EXE), "grind-win32.exe");
         assert_eq!(file_name("grind.exe"), "grind.exe");
+    }
+
+    /// Windows Installer writes [`register`]'s values for the installed window and deletes
+    /// [`unregister`]'s keys on uninstall: rendered into `packaging/windows/associations.wxs`,
+    /// which this rewrites and fails on when it is stale.
+    #[test]
+    fn the_installer_writes_the_same_list() {
+        use std::fmt::Write as _;
+
+        const FOLDER: &str = r"C:\INSTALLFOLDER\";
+        let exe = format!("{FOLDER}grind-win32.exe");
+        // A bracket, a brace or a leading `#` means something in a Windows Installer value.
+        let installed = |s: &str| {
+            assert!(
+                !s.contains(['[', ']', '{', '}']) && !s.starts_with('#'),
+                "{s} would be read as installer syntax"
+            );
+            s.replace(FOLDER, "[INSTALLFOLDER]")
+        };
+        let xml = |s: &str| {
+            s.replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+                .replace('"', "&quot;")
+        };
+
+        let mut wxs = String::from(
+            r#"<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<!-- Written by `cargo test -p grind-win32` from ui_win32/src/assoc.rs: edit that, not this. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <Component Id="Associations" Directory="INSTALLFOLDER" Guid="5bfea479-e2d6-4353-b273-39fffa49c6a1">
+      <RegistryValue Root="HKCU" Key="Software\Grind\Installer" Name="Associations" Type="integer"
+                     Value="1" KeyPath="yes" />
+"#,
+        );
+        for v in register(&exe) {
+            let name = v
+                .name
+                .map_or_default(|n| format!(r#" Name="{}""#, xml(&installed(&n))));
+            let (key, data) = (xml(&installed(&v.key)), xml(&installed(&v.data)));
+            writeln!(
+                wxs,
+                r#"      <RegistryValue Root="HKCU" Key="{key}"{name} Type="string" Value="{data}" />"#
+            )
+            .unwrap();
+        }
+        for removal in unregister(&exe) {
+            if let Removal::Tree(key) = removal {
+                let key = xml(&installed(&key));
+                writeln!(
+                    wxs,
+                    r#"      <RemoveRegistryKey Root="HKCU" Key="{key}" Action="removeOnUninstall" />"#
+                )
+                .unwrap();
+            }
+        }
+        wxs.push_str("    </Component>\n  </Fragment>\n</Wix>\n");
+
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../packaging/windows/associations.wxs"
+        );
+        if std::fs::read_to_string(path).ok().as_deref() != Some(&wxs) {
+            std::fs::write(path, &wxs).expect("write associations.wxs");
+            panic!("{path} was stale and is rewritten: commit it");
+        }
     }
 }

@@ -57,17 +57,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
                      Value="1" KeyPath="yes" />
     </Component>
 
-    <!-- "Open with" for every type the window opens, written by the window itself so there is
-         one list of them; the default program for a type is never changed. Not undone on an
-         upgrade, which registers the same path again. -->
-    <CustomAction Id="Register" FileRef="GrindWin32" ExeCommand="--register --quiet"
-                  Execute="deferred" Impersonate="yes" Return="ignore" />
-    <CustomAction Id="Unregister" FileRef="GrindWin32" ExeCommand="--unregister --quiet"
-                  Execute="deferred" Impersonate="yes" Return="ignore" />
-    <InstallExecuteSequence>
-      <Custom Action="Unregister" Before="RemoveFiles"
-              Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
-      <Custom Action="Register" After="InstallFiles" Condition="NOT REMOVE" />
-    </InstallExecuteSequence>
+    <!-- "Open with" for every type the window opens, the same values the window writes for
+         itself (associations.wxs, generated from them); the default program for a type is never
+         changed. Uninstalling deletes them without running the window, whose file is about to
+         go. -->
+    <ComponentRef Id="Associations" />
   </Package>
 </Wix>

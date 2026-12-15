@@ -842,13 +842,17 @@ second test holds in both directions.
 `.github/scripts/win-msi.ps1` in `release.yml`) is a Windows Installer package for the current
 user, as the associations are: the window, `grind` and `grind-tui` in
 `%LOCALAPPDATA%\Programs\Grind`, that folder on the user's `PATH`, a Start menu entry, and an
-entry in Installed apps. It runs `--register --quiet` after copying the files and
-`--unregister --quiet` before removing them, so the list of types stays `assoc.rs`'s; `--quiet`
-reports to stderr instead of a message box, which would wait forever under `msiexec /qn`. Its
-UpgradeCode never changes, so any later package replaces the installed one (a major upgrade,
-which skips `--unregister`: the path is the same) and an earlier one is refused. The release
-job installs an older build, upgrades it, reinstalls the same version, is refused the downgrade,
-and uninstalls, checking files, `PATH`, shortcut and registry at each step. x64 only; Windows on
+entry in Installed apps. It writes the associations itself, the same values `--register`
+writes: a test in `assoc.rs` renders them into `packaging/windows/associations.wxs` and fails
+when that file is stale, so the list of types stays `assoc.rs`'s. Uninstalling deletes what
+`--unregister` would. The package never runs the window: when it ran `--unregister` before
+removing the files, something now and then still held `grind-win32.exe` open a moment after it
+exited, and the uninstall ended asking for a restart. Every value is a string — Windows
+Installer cannot write `REG_NONE`, and Explorer reads only the name of an `OpenWithProgids`
+entry. Its UpgradeCode never changes, so any later package replaces the installed one (a major
+upgrade) and an earlier one is refused. The release job installs an older build, upgrades it,
+reinstalls the same version, is refused the downgrade, and uninstalls without a restart,
+checking files, `PATH`, shortcut and registry at each step. x64 only; Windows on
 Arm runs it emulated, or takes the arm64 window, which the release attaches as
 `grind-win32-X.Y.Z-aarch64.exe`, built and checked on `windows-11-arm` as the x64 one is on
 `windows-latest`.

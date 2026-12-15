@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<!-- Written by `cargo test -p grind-win32` from ui_win32/src/assoc.rs: edit that, not this. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <Component Id="Associations" Directory="INSTALLFOLDER" Guid="5bfea479-e2d6-4353-b273-39fffa49c6a1">
+      <RegistryValue Root="HKCU" Key="Software\Grind\Installer" Name="Associations" Type="integer"
+                     Value="1" KeyPath="yes" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Spreadsheet" Type="string" Value="OpenDocument Spreadsheet (flat)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Spreadsheet" Name="FriendlyTypeName" Type="string" Value="OpenDocument Spreadsheet (flat)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Spreadsheet\DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Spreadsheet\Application" Name="ApplicationName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Spreadsheet\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.fods\OpenWithProgids" Name="Grind.Spreadsheet" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe\SupportedTypes" Name=".fods" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities\FileAssociations" Name=".fods" Type="string" Value="Grind.Spreadsheet" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.SpreadsheetPackage" Type="string" Value="OpenDocument Spreadsheet" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.SpreadsheetPackage" Name="FriendlyTypeName" Type="string" Value="OpenDocument Spreadsheet" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.SpreadsheetPackage\DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.SpreadsheetPackage\Application" Name="ApplicationName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.SpreadsheetPackage\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.ods\OpenWithProgids" Name="Grind.SpreadsheetPackage" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe\SupportedTypes" Name=".ods" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities\FileAssociations" Name=".ods" Type="string" Value="Grind.SpreadsheetPackage" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Document" Type="string" Value="OpenDocument Text (flat)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Document" Name="FriendlyTypeName" Type="string" Value="OpenDocument Text (flat)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Document\DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Document\Application" Name="ApplicationName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Document\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.fodt\OpenWithProgids" Name="Grind.Document" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe\SupportedTypes" Name=".fodt" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities\FileAssociations" Name=".fodt" Type="string" Value="Grind.Document" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.DocumentPackage" Type="string" Value="OpenDocument Text" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.DocumentPackage" Name="FriendlyTypeName" Type="string" Value="OpenDocument Text" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.DocumentPackage\DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.DocumentPackage\Application" Name="ApplicationName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.DocumentPackage\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.odt\OpenWithProgids" Name="Grind.DocumentPackage" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe\SupportedTypes" Name=".odt" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities\FileAssociations" Name=".odt" Type="string" Value="Grind.DocumentPackage" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Projection" Type="string" Value="Grind Projection" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Projection" Name="FriendlyTypeName" Type="string" Value="Grind Projection" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Projection\DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Projection\Application" Name="ApplicationName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Projection\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.grind\OpenWithProgids" Name="Grind.Projection" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe\SupportedTypes" Name=".grind" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities\FileAssociations" Name=".grind" Type="string" Value="Grind.Projection" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Workbook" Type="string" Value="Excel Workbook (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Workbook" Name="FriendlyTypeName" Type="string" Value="Excel Workbook (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Workbook\DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Workbook\Application" Name="ApplicationName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Workbook\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.xlsx\OpenWithProgids" Name="Grind.Workbook" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe\SupportedTypes" Name=".xlsx" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities\FileAssociations" Name=".xlsx" Type="string" Value="Grind.Workbook" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.MacroWorkbook" Type="string" Value="Excel Macro-Enabled Workbook (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.MacroWorkbook" Name="FriendlyTypeName" Type="string" Value="Excel Macro-Enabled Workbook (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.MacroWorkbook\DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.MacroWorkbook\Application" Name="ApplicationName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.MacroWorkbook\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.xlsm\OpenWithProgids" Name="Grind.MacroWorkbook" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe\SupportedTypes" Name=".xlsm" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities\FileAssociations" Name=".xlsm" Type="string" Value="Grind.MacroWorkbook" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.WordDocument" Type="string" Value="Word Document (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.WordDocument" Name="FriendlyTypeName" Type="string" Value="Word Document (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.WordDocument\DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.WordDocument\Application" Name="ApplicationName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.WordDocument\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.docx\OpenWithProgids" Name="Grind.WordDocument" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe\SupportedTypes" Name=".docx" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities\FileAssociations" Name=".docx" Type="string" Value="Grind.WordDocument" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.MacroWordDocument" Type="string" Value="Word Macro-Enabled Document (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.MacroWordDocument" Name="FriendlyTypeName" Type="string" Value="Word Macro-Enabled Document (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.MacroWordDocument\DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.MacroWordDocument\Application" Name="ApplicationName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.MacroWordDocument\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.docm\OpenWithProgids" Name="Grind.MacroWordDocument" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe\SupportedTypes" Name=".docm" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities\FileAssociations" Name=".docm" Type="string" Value="Grind.MacroWordDocument" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Csv" Type="string" Value="Comma-Separated Values (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Csv" Name="FriendlyTypeName" Type="string" Value="Comma-Separated Values (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Csv\DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Csv\Application" Name="ApplicationName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Csv\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.csv\OpenWithProgids" Name="Grind.Csv" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe\SupportedTypes" Name=".csv" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities\FileAssociations" Name=".csv" Type="string" Value="Grind.Csv" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Tsv" Type="string" Value="Tab-Separated Values (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Tsv" Name="FriendlyTypeName" Type="string" Value="Tab-Separated Values (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Tsv\DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Tsv\Application" Name="ApplicationName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Tsv\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.tsv\OpenWithProgids" Name="Grind.Tsv" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe\SupportedTypes" Name=".tsv" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities\FileAssociations" Name=".tsv" Type="string" Value="Grind.Tsv" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Markdown" Type="string" Value="Markdown (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Markdown" Name="FriendlyTypeName" Type="string" Value="Markdown (opened as a new ODF document)" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Markdown\DefaultIcon" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot;,0" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Markdown\Application" Name="ApplicationName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Grind.Markdown\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\.md\OpenWithProgids" Name="Grind.Markdown" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe\SupportedTypes" Name=".md" Type="string" Value="" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities\FileAssociations" Name=".md" Type="string" Value="Grind.Markdown" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe" Name="FriendlyAppName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]grind-win32.exe&quot; &quot;%1&quot;" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities" Name="ApplicationName" Type="string" Value="Grind" />
+      <RegistryValue Root="HKCU" Key="Software\Grind\Capabilities" Name="ApplicationDescription" Type="string" Value="Your work, made simple. Opens OpenDocument spreadsheets and text documents, and Excel workbooks, Word documents and CSV files by importing them into a new ODF document — never writing one back." />
+      <RegistryValue Root="HKCU" Key="Software\RegisteredApplications" Name="Grind" Type="string" Value="Software\Grind\Capabilities" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Grind.Spreadsheet" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Grind.SpreadsheetPackage" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Grind.Document" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Grind.DocumentPackage" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Grind.Projection" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Grind.Workbook" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Grind.MacroWorkbook" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Grind.WordDocument" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Grind.MacroWordDocument" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Grind.Csv" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Grind.Tsv" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Grind.Markdown" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Classes\Applications\grind-win32.exe" Action="removeOnUninstall" />
+      <RemoveRegistryKey Root="HKCU" Key="Software\Grind" Action="removeOnUninstall" />
+    </Component>
+  </Fragment>
+</Wix>

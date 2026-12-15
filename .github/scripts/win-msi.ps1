@@ -4,14 +4,15 @@
 #
 # win-msi.ps1 -Version <X.Y.Z[-dev]> -Bin <dir> -Out <grind.msi>
 #
-# The Windows installer, packaging/windows/grind.wxs, around the grind-win32.exe, grind.exe and
-# grind-tui.exe in <dir>; ICE-validated, then installed on this runner the way a user would and
+# The Windows installer, packaging/windows/grind.wxs and the associations.wxs beside it, around
+# the grind-win32.exe, grind.exe and grind-tui.exe in <dir>; ICE-validated, then installed on this runner the way a user would and
 # checked at every step:
 #
 #   * an older package installs, and this one upgrades it: one Grind in Installed apps, at this
 #     version, its programs on the user's PATH once and "Open with" pointing at them;
 #   * the same version again replaces itself, and the older one is refused afterwards;
-#   * uninstalling leaves no file, no PATH entry, no shortcut and no registry key behind.
+#   * uninstalling leaves no file, no PATH entry, no shortcut and no registry key behind, and
+#     needs no restart.
 #
 # Needs `wix` (5.x) on PATH. Runs the installer per user, so needs no administrator.
 
@@ -24,11 +25,11 @@ param(
 $ErrorActionPreference = "Stop"
 $upgradeCode = "{01071E58-5739-409E-8EF1-36B799BCF365}"
 $number = ($Version -split '-')[0]
-$wxs = "packaging/windows/grind.wxs"
+$wxs = "packaging/windows/grind.wxs", "packaging/windows/associations.wxs"
 $data = "ui_win32/data"
 
 function Build([string] $number, [string] $out) {
-    wix build -arch x64 -d "Version=$number" -d "Bin=$Bin" -d "Data=$data" $wxs -o $out
+    wix build -arch x64 -d "Version=$number" -d "Bin=$Bin" -d "Data=$data" @wxs -o $out
     if ($LASTEXITCODE -ne 0) { throw "wix build $number failed" }
 }
 
@@ -94,3 +95,8 @@ Must ((OnPath) -eq 0) "the PATH entry is gone"
 Must (-not (Test-Path $shortcut)) "the shortcut is gone"
 Must (-not (Test-Path "HKCU:\Software\Grind")) "HKCU\Software\Grind is gone"
 Must (-not (Test-Path "HKCU:\Software\Classes\Applications\grind-win32.exe")) "Open with no longer offers Grind"
+Must (-not (Test-Path "HKCU:\Software\Classes\Grind.*")) "no Grind ProgID is left"
+$offered = @(Get-ChildItem "HKCU:\Software\Classes" -ErrorAction SilentlyContinue |
+    ForEach-Object { Get-ItemProperty (Join-Path $_.PSPath "OpenWithProgids") -ErrorAction SilentlyContinue } |
+    ForEach-Object { $_.PSObject.Properties.Name -like "Grind.*" })
+Must ($offered.Count -eq 0) "no type offers Grind any more"
