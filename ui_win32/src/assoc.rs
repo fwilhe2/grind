@@ -645,7 +645,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
             env!("CARGO_MANIFEST_DIR"),
             "/../packaging/windows/associations.wxs"
         );
-        if std::fs::read_to_string(path).ok().as_deref() != Some(&wxs) {
+        // A Windows checkout may have turned every line ending into CRLF.
+        let current = std::fs::read_to_string(path).map(|s| s.replace("\r\n", "\n"));
+        if current.ok().as_deref() != Some(&wxs) {
             std::fs::write(path, &wxs).expect("write associations.wxs");
             panic!("{path} was stale and is rewritten: commit it");
         }
