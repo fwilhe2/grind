@@ -847,8 +847,12 @@ oracle turned out to be unable to answer the font questions (fact 4).
    the text after the tab to the next line. With `TabOverMargin` `true`, which LibreOffice writes
    for a Word document: a stop is kept where it is out to the paper's edge (stops 6.89 and
    7.09 in ended the `2` at 552.9 and 567.3 pt, 9.84 in at 596.5 pt, the paper's 595.3), a left
-   stop's text starting there on the same line. An earlier reading of a fixed 16.8 pt reach
-   (2026-10-30, 26.8.1.1) does not reproduce under either setting.
+   stop's text starting there on the same line. Text after a stop *inside* the line wraps at
+   the edge under either setting (2026-12-15, 26.8.3.1, a zipped `.odt` with the setting `true`
+   and `false`, A4 with 2 cm margins, 11 pt, stops every 36 pt: a tab then two lines of words,
+   and twelve tabs then a few words, broke at 534.5 and 535.2 pt in a 538.6 pt area both
+   times). An earlier reading of
+   a fixed 16.8 pt reach (2026-10-30, 26.8.1.1) does not reproduce under either setting.
 33. **A cell's text down its row** — `MEASURED` (2026-10-30, 26.8, a 3 cm row of three cells
    with 0.2 cm padding). `style:vertical-align="top"` sets the text from the top padding, `middle`
    halfway down the room the text leaves, and `bottom` with its last line on the bottom padding

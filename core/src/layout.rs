@@ -827,7 +827,13 @@ pub fn wrap_set(
                             TabAlign::Right | TabAlign::Decimal(_) => visible,
                         };
                         let step = (position - lead - x).max(0.0);
-                        hang = (x + step + visible - room).clamp(0.0, tabs.reach);
+                        // Only a stop past the end lets its text hang; after one inside the
+                        // line, the text wraps at the edge.
+                        hang = if position > room {
+                            (x + step + visible - room).clamp(0.0, tabs.reach)
+                        } else {
+                            0.0
+                        };
                         step
                     }
                 },
@@ -1801,6 +1807,25 @@ mod tests {
         let left = tabbed("AAA\tshort", 40.0, 0.0, &at(45.0, TabAlign::Left));
         assert_eq!(left.lines().len(), 1);
         assert_eq!(left.x_at(4), 45.0, "a left stop's text starts at it");
+    }
+
+    /// Only text against a stop past the end of the line hangs into the reach: after a stop
+    /// inside it, a paragraph wraps at its edge as it would with no reach at all (`doc/odt-format.md`
+    /// §5c fact 32).
+    #[test]
+    fn text_after_a_stop_inside_the_line_wraps_at_its_edge() {
+        let tabs = Tabs {
+            stops: Vec::new(),
+            interval: 4.0,
+            reach: 20.0,
+        };
+        let layout = tabbed("\taaaa bbbb cccc dddd", 20.0, 0.0, &tabs);
+        assert_eq!(layout.lines().len(), 2);
+        assert!(
+            layout.lines()[0].width <= 20.0,
+            "the first line, {}, ends at the edge",
+            layout.lines()[0].width
+        );
     }
 
     /// Past the end of the line, a left stop's tab fills the line, and the text after it starts

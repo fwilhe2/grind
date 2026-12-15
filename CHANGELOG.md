@@ -45,6 +45,8 @@ lands, and the release workflow publishes the section as it stands.
 - A document in the packaged form (`.ods`, `.odt`) whose name has no extension, or an unusual one,
   stays packaged when you save it. It was turned into flat XML.
 - Uninstalling Grind on Windows no longer sometimes ends by asking for a restart.
+- In a Word document, text after a tab no longer runs into the right margin: it wraps at the edge
+  like the rest of the line.
 
 ## 0.7.0 — 2026-12-13
 
