@@ -58,7 +58,7 @@ spreadsheet, a text document or an existing file can be chosen.
                    the window does this itself when it starts, and never changes
                    which program a double-click opens
   --unregister     withdraw that offer, and exit
-  --quiet          with --register or --unregister: show no message, for an installer;
+  --quiet          with --register or --unregister: show no message, for a script;
                    with --version: print to stderr, not a message box
   -h, --help       this text
   -V, --version    version and build stamp
