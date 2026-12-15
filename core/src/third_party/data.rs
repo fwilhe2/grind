@@ -2428,7 +2428,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "serde",
-        version: "1.0.229",
+        version: "1.0.230",
         licence: "MIT OR Apache-2.0",
         copyright: "By Erick Tryzelaar <erick.tryzelaar@gmail.com>, David Tolnay <dtolnay@gmail.com>",
         source: "https://github.com/serde-rs/serde",
@@ -2437,7 +2437,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "serde_core",
-        version: "1.0.229",
+        version: "1.0.230",
         licence: "MIT OR Apache-2.0",
         copyright: "By Erick Tryzelaar <erick.tryzelaar@gmail.com>, David Tolnay <dtolnay@gmail.com>",
         source: "https://github.com/serde-rs/serde",
@@ -2446,7 +2446,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "serde_derive",
-        version: "1.0.229",
+        version: "1.0.230",
         licence: "MIT OR Apache-2.0",
         copyright: "By Erick Tryzelaar <erick.tryzelaar@gmail.com>, David Tolnay <dtolnay@gmail.com>",
         source: "https://github.com/serde-rs/serde",
@@ -2455,7 +2455,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "serde_json",
-        version: "1.0.154",
+        version: "1.0.157",
         licence: "MIT OR Apache-2.0",
         copyright: "",
         source: "https://github.com/serde-rs/json",
