@@ -773,6 +773,39 @@ impl Document {
 
     /// Where a block with this id currently sits.
     #[must_use]
+    /// Every note whose mark is in the text, in document order, with its block's index: where the
+    /// run keeping its element stands now, so an edit moves, splits off or erases it.
+    pub(crate) fn cited_notes(&self) -> Vec<(usize, crate::marginal::Note)> {
+        if self.notes.is_empty() {
+            return Vec::new();
+        }
+        let by_xml: std::collections::HashMap<&str, &crate::marginal::Note> = self
+            .notes
+            .iter()
+            .map(|note| (note.xml.as_str(), note))
+            .collect();
+        let mut cited = Vec::new();
+        for (index, block) in self.blocks.iter().enumerate() {
+            let mut offset = 0;
+            for run in &block.runs {
+                if let Run::Kept { xml, .. } = run
+                    && let Some(note) = by_xml.get(xml.as_str())
+                {
+                    cited.push((
+                        index,
+                        crate::marginal::Note {
+                            block: block.id,
+                            offset,
+                            ..(*note).clone()
+                        },
+                    ));
+                }
+                offset += run.len();
+            }
+        }
+        cited
+    }
+
     pub(crate) fn index_of(&self, id: BlockId) -> Option<usize> {
         self.blocks.iter().position(|b| b.id == id)
     }

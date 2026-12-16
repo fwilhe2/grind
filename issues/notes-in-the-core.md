@@ -30,6 +30,9 @@ and never again. Compared with the same document saved and opened again:
 `print/tests/incremental.rs` cannot see this: both of the layouts it compares read the same stale
 list.
 
+Since 2026-12-16 a note is found by its run (`Document::cited_notes`, `text/tests/notes.rs`), so
+these three are fixed; `Document::notes` still holds each note's class, mark and paragraphs as read.
+
 **The rest of grind does not see a note's text.** Search, spelling and the word count skip it.
 `grind text export-md` and converting to `.grind` drop it and leave a bare `1` in the sentence
 (`doc/projection-text.md`, the third named gap).
