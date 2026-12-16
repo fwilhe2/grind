@@ -57,7 +57,7 @@ Decisions:
 
 ## To do
 
-- [ ] `doc/view-modes.md`: a part for the trace, with the decisions above and how the two
+- [x] `doc/view-modes.md`: a part for the trace, with the decisions above and how the two
       directions and the two strengths are told apart without colour.
 - [ ] Core: the reference index cached on its own, dropped on every mutation, shared with
       `Analysis`.
