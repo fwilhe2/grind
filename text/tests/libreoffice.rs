@@ -91,7 +91,7 @@ fn every_vendored_document_loads() {
 fn an_untouched_flat_save_returns_the_bytes_exactly() {
     let mut checked = 0;
     for path in documents() {
-        if Form::from_path(&path) != Form::Flat {
+        if Form::from_path(&path, Form::Flat) != Form::Flat {
             continue;
         }
         let app = open(&path);
@@ -117,7 +117,7 @@ fn an_untouched_flat_save_returns_the_bytes_exactly() {
 fn an_untouched_package_save_keeps_every_entry_byte_for_byte() {
     let mut checked = 0;
     for path in documents() {
-        if Form::from_path(&path) != Form::Package {
+        if Form::from_path(&path, Form::Flat) != Form::Package {
             continue;
         }
         let before = std::fs::read(&path).expect("reads");
@@ -159,7 +159,7 @@ fn a_structural_edit_keeps_every_byte_outside_the_body() {
         )
     }
     for path in documents() {
-        let form = Form::from_path(&path);
+        let form = Form::from_path(&path, Form::Flat);
         let before = std::fs::read(&path).expect("reads");
         let app = open(&path);
         let count = app.block_count();

@@ -3143,7 +3143,10 @@ impl App {
         };
         self.core
             .set_anonymous(grind_core::Person::remembered().anonymous);
-        match self.core.save_file(&target) {
+        match self
+            .core
+            .save_file(&target, grind_core::Settings::here().document_form())
+        {
             Ok(()) => {
                 crate::recent::note(&target);
                 self.status = format!("wrote {}", target.display());

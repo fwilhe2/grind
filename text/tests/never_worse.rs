@@ -109,7 +109,7 @@ fn every_edit_to_a_writer_document_saves_or_is_refused() {
     for path in documents() {
         let bytes = std::fs::read(&path).expect("reads");
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        let form = Form::from_path(&path);
+        let form = Form::from_path(&path, Form::Flat);
         for (label, edit) in EDITS {
             let app = App::new();
             app.open_bytes(&name, &bytes).expect("opens");
@@ -195,7 +195,7 @@ fn saving_into_the_other_form_carries_everything() {
     for path in documents() {
         let bytes = std::fs::read(&path).expect("reads");
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        let other = match Form::from_path(&path) {
+        let other = match Form::from_path(&path, Form::Flat) {
             Form::Package => Form::Flat,
             _ => Form::Package,
         };

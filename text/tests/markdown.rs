@@ -408,10 +408,10 @@ fn a_markdown_file_saved_by_name_is_markdown_and_as_odf_is_odf() {
     std::fs::write(&md, SAMPLE).unwrap();
     let app = App::new();
     app.open_file(&md).unwrap();
-    app.save_file(&md).unwrap();
+    app.save_file(&md, grind_text::Form::Flat).unwrap();
     assert_eq!(std::fs::read_to_string(&md).unwrap(), SAMPLE);
     let odf = dir.join("notes.fodt");
-    app.save_file(&odf).unwrap();
+    app.save_file(&odf, grind_text::Form::Flat).unwrap();
     let back = App::new();
     back.open_file(&odf).unwrap();
     assert!(!back.is_markdown());

@@ -338,7 +338,10 @@ impl TapePane {
                     self.status = format!("{args} exists; :{verb}! {args} overwrites it");
                     return;
                 }
-                match self.tape.save(&path) {
+                match self
+                    .tape
+                    .save(&path, grind_core::Settings::here().document_form())
+                {
                     Ok(()) => {
                         self.saved = true;
                         self.status = format!("written {args}");
@@ -587,7 +590,7 @@ mod tests {
         let mut saved = Tape::new(None);
         saved.push("a = 20").unwrap();
         saved.push("a + 1").unwrap();
-        saved.save(&path).unwrap();
+        saved.save(&path, grind_sheet::Form::Flat).unwrap();
 
         let mut p = pane();
         typed(&mut p, "2 + 2");

@@ -44,6 +44,7 @@ included.
 | Key | Variable | Takes | Default | What it decides |
 |---|---|---|---|---|
 | `locale` | `GRIND_LOCALE` | a locale such as de-DE, or none | `none` | How new documents, number formats, CSV imports and the tape spell numbers |
+| `document-form` | `GRIND_DOCUMENT_FORM` | flat or package | `flat` | What a new document is saved as when its name does not say: one XML file, or the zip package |
 | `identity.name` | `GRIND_IDENTITY_NAME` | a name | none | The name written as an author when one is asked for |
 | `identity.anonymous` | `GRIND_IDENTITY_ANONYMOUS` | on or off | `off` | Save and export with no name, no time and no printer |
 | `spelling.spreadsheet` | `GRIND_SPELLING_SPREADSHEET` | auto, off, or a language with a dictionary | `auto` | The language spreadsheets are spell-checked in |

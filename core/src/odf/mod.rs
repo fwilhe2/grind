@@ -35,11 +35,12 @@ pub enum Form {
 }
 
 impl Form {
-    /// The form a path's extension asks for, and the flat form when it asks for nothing: in doubt,
-    /// write the form that diffs (`doc/flat-first.md`). `.ods` and `.odt` still mean the package.
+    /// The form a path's extension asks for, and `in_doubt` when it asks for nothing: the setting
+    /// `document-form`, which the caller reads, flat unless someone chose the package
+    /// (`doc/flat-first.md`).
     #[must_use]
-    pub fn from_path(path: &Path) -> Form {
-        Form::named_by(path).unwrap_or(Form::Flat)
+    pub fn from_path(path: &Path, in_doubt: Form) -> Form {
+        Form::named_by(path).unwrap_or(in_doubt)
     }
 
     /// The form a path's extension asks for, or `None` when it names none: no extension, or one
@@ -56,16 +57,16 @@ impl Form {
     }
 
     /// The form to save to `path` in: the one its name asks for, else the one the document
-    /// already there has, so saving never converts a file, else flat ([`Form::from_path`]).
+    /// already there has, so saving never converts a file, else `in_doubt` ([`Form::from_path`]).
     #[must_use]
-    pub fn for_saving(path: &Path) -> Form {
+    pub fn for_saving(path: &Path, in_doubt: Form) -> Form {
         Form::named_by(path)
             .or_else(|| {
                 // Reading a pipe or a device would wait for it or eat what is in it.
                 path.is_file()
                     .then(|| Form::of(&std::fs::read(path).ok()?))?
             })
-            .unwrap_or(Form::Flat)
+            .unwrap_or(in_doubt)
     }
 
     /// The form these bytes are in, or `None` when they are not a document.
@@ -108,17 +109,21 @@ mod tests {
     fn the_package_extensions_are_named_and_everything_else_is_flat() {
         for package in ["a.ods", "a.odt", "a.odp", "a.ODS", "a.zip"] {
             assert_eq!(
-                Form::from_path(Path::new(package)),
+                Form::from_path(Path::new(package), Form::Flat),
                 Form::Package,
                 "{package}"
             );
         }
         for flat in ["a.fods", "a.fodt", "a.FODT", "a.xml"] {
-            assert_eq!(Form::from_path(Path::new(flat)), Form::Flat, "{flat}");
+            assert_eq!(
+                Form::from_path(Path::new(flat), Form::Package),
+                Form::Flat,
+                "{flat}"
+            );
         }
         for projection in ["a.grind", "a.GRIND"] {
             assert_eq!(
-                Form::from_path(Path::new(projection)),
+                Form::from_path(Path::new(projection), Form::Flat),
                 Form::Projection,
                 "{projection}"
             );
@@ -126,15 +131,17 @@ mod tests {
     }
 
     /// `doc/flat-first.md`: naming `.ods` is a decision and gets the package; naming nothing is
-    /// doubt, and doubt gets the form that diffs.
+    /// doubt, and doubt gets what the caller says, the setting `document-form`.
     #[test]
-    fn a_path_that_asks_for_nothing_gets_the_flat_form() {
+    fn a_path_that_asks_for_nothing_gets_the_form_in_doubt() {
         for undecided in ["a", "report", "a.", "a.odss", "a.txt", "a.tar.gz"] {
-            assert_eq!(
-                Form::from_path(Path::new(undecided)),
-                Form::Flat,
-                "{undecided}"
-            );
+            for in_doubt in [Form::Flat, Form::Package] {
+                assert_eq!(
+                    Form::from_path(Path::new(undecided), in_doubt),
+                    in_doubt,
+                    "{undecided}"
+                );
+            }
         }
     }
 
@@ -153,20 +160,24 @@ mod tests {
             (&package, Form::Package),
             (flat.as_bytes(), Form::Flat),
             (b"grind text\n", Form::Projection),
-            (b"PK\x03\x04nonsense", Form::Flat),
-            (b"", Form::Flat),
+            (b"PK\x03\x04nonsense", Form::Package),
+            (b"", Form::Package),
         ];
         for (bytes, form) in cases {
             for name in ["report", "report.backup"] {
                 let path = dir.join(name);
                 std::fs::write(&path, bytes).unwrap();
-                assert_eq!(Form::for_saving(&path), form, "{name}");
+                assert_eq!(Form::for_saving(&path, Form::Package), form, "{name}");
             }
         }
         let named = dir.join("report.fodt");
         std::fs::write(&named, &package).unwrap();
-        assert_eq!(Form::for_saving(&named), Form::Flat);
-        assert_eq!(Form::for_saving(&dir.join("new")), Form::Flat);
+        assert_eq!(Form::for_saving(&named, Form::Package), Form::Flat);
+        assert_eq!(Form::for_saving(&dir.join("new"), Form::Flat), Form::Flat);
+        assert_eq!(
+            Form::for_saving(&dir.join("new"), Form::Package),
+            Form::Package
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -184,7 +195,11 @@ mod tests {
         for kind in [Spreadsheet, Text] {
             for form in [Form::Flat, Form::Package, Form::Projection] {
                 let name = format!("a.{}", form.extension(kind));
-                assert_eq!(Form::from_path(Path::new(&name)), form, "{name}");
+                assert_eq!(
+                    Form::from_path(Path::new(&name), Form::Flat),
+                    form,
+                    "{name}"
+                );
             }
         }
     }

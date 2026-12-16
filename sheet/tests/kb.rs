@@ -240,7 +240,7 @@ fn everything_we_write_is_valid_odf() {
     for (from, name) in required() {
         let doc = regenerating(from, name);
         let path = dir.join(name);
-        grind_sheet::write_file(&doc, &path).unwrap();
+        grind_sheet::write_file(&doc, &path, grind_sheet::Form::Flat).unwrap();
 
         match jing(&path) {
             None => {

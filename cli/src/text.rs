@@ -121,7 +121,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 // and this is that document read back — so writing it in the form the name asks
                 // for is an ordinary save of an untouched document: the flat bytes as they are,
                 // a package moved across by `odf::forms`, or a projection.
-                let form = grind_text::Form::from_path(output);
+                let form = grind_text::Form::from_path(output, crate::in_doubt());
                 let bytes = grind_text::write_bytes(&document, form).map_err(|e| e.to_string())?;
                 grind_core::atomic::write(output, as_saved(bytes)?)
                     .map_err(|e| format!("{}: {e}", output.display()))?;

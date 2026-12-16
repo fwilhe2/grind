@@ -2067,6 +2067,17 @@
      </table:table-row>
      <table:table-row>
       <table:table-cell>
+       <text:p><text:span text:style-name="T2">document-form</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p><text:span text:style-name="T2">GRIND_DOCUMENT_FORM</text:span></text:p>
+      </table:table-cell>
+      <table:table-cell>
+       <text:p>What a new document is saved as when its name has no extension: <text:span text:style-name="T2">flat</text:span>, one XML file (<text:span text:style-name="T2">.fods</text:span>, <text:span text:style-name="T2">.fodt</text:span>), or <text:span text:style-name="T2">package</text:span>, the zip (<text:span text:style-name="T2">.ods</text:span>, <text:span text:style-name="T2">.odt</text:span>)</text:p>
+      </table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell>
        <text:p><text:span text:style-name="T2">identity.name</text:span></text:p>
       </table:table-cell>
       <table:table-cell>

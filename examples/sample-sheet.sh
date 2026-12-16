@@ -31,7 +31,7 @@ out=${1:-sample}
 mkdir -p "$out"
 book="$out/sample.ods"
 session="$out/session.json"
-rm -f "$book" "$session" "$out/sample.fods"
+rm -f "$book" "$session" "$out/sample.fods" "$out/sample-copy"
 
 say() { printf '\n=== %s\n' "$1"; }
 
@@ -563,6 +563,8 @@ say "meta: a title and an author, which travel with every copy"
 say "convert: the same document as flat XML"
 "$GRIND" convert "$book" "$out/sample.fods" >/dev/null   # suite level, like info
 "$GRIND" --anonymous meta "$out/sample.fods"              # and the author out of that copy
+# A name that says nothing gets the form the setting document-form chooses: here the package.
+GRIND_DOCUMENT_FORM=package "$GRIND" convert "$book" "$out/sample-copy" >/dev/null
 
 # --- CSV and TSV: the one non-ODF format, in and out ---------------------------------------
 # The delimiter is read out of the file rather than out of its name, so the German export

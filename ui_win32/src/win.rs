@@ -324,12 +324,17 @@ impl Pane {
                 sheet
                     .app
                     .set_anonymous(grind_core::Person::remembered().anonymous);
-                sheet.app.save_file(path).map_err(|e| e.to_string())
+                sheet
+                    .app
+                    .save_file(path, grind_core::Settings::here().document_form())
+                    .map_err(|e| e.to_string())
             }
             Pane::Text(text) => {
                 text.app
                     .set_anonymous(grind_core::Person::remembered().anonymous);
-                text.app.save_file(path).map_err(|e| e.to_string())
+                text.app
+                    .save_file(path, grind_core::Settings::here().document_form())
+                    .map_err(|e| e.to_string())
             }
             Pane::Welcome(_) => Err("There is no document to save yet.".to_owned()),
         };
