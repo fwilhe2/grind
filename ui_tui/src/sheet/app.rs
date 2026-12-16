@@ -155,6 +155,9 @@ pub struct App {
     explained: crate::pick::Pick,
     /// `:dependencies`, when it is showing — what the active cell reads and what reads it.
     traced: crate::pick::Pick,
+    /// The cell `:dependencies` traced and how deep, kept while its entries are visited so the
+    /// grid marks them, and asked again each frame so an edit refreshes it.
+    trace: Option<(usize, Pos, usize)>,
     /// Whether the formula line reads a formula at rest in plain words (`:friendly`) — on by
     /// default, as in the GNOME and Windows windows. Never while the cell is being typed into.
     friendly: bool,
@@ -247,6 +250,7 @@ impl App {
             rules: crate::pick::Pick::default(),
             explained: crate::pick::Pick::default(),
             traced: crate::pick::Pick::default(),
+            trace: None,
             friendly: true,
             point: None,
             help: crate::help::Help::default(),
@@ -422,8 +426,16 @@ impl App {
         }
         if self.traced.is_open() {
             let height = self.help_height();
-            if let crate::pick::Nav::Chose(address) = self.traced.on_key(key.code, height) {
-                self.cmd_jump(&address);
+            match self.traced.on_key(key.code, height) {
+                crate::pick::Nav::Chose(address) => {
+                    self.cmd_jump(&address);
+                    if self.status.is_empty() {
+                        "< reads  > read by \u{2014} :dependencies! stops marking them"
+                            .clone_into(&mut self.status);
+                    }
+                }
+                crate::pick::Nav::Closed => self.trace = None,
+                crate::pick::Nav::Stayed => {}
             }
             return;
         }
@@ -1799,6 +1811,7 @@ impl App {
             "value" => self.cmd_value(),
             "explain" => self.cmd_explain(),
             "dependencies" => self.cmd_dependencies(""),
+            "dependencies!" => self.trace = None,
             _ if let Some(rest) = cmd.strip_prefix("dependencies ") => {
                 self.cmd_dependencies(rest.trim());
             }
@@ -2488,6 +2501,32 @@ impl App {
             grind_sheet::a1::format(None, self.active)
         );
         self.traced.open(&title, rows, None);
+        self.trace = Some((self.sheet, self.active, depth));
+    }
+
+    /// What the grid marks for the trace that is on, asked of the core again so an edit shows.
+    fn trace_marks(&self) -> TraceMarks {
+        fn walk(
+            entries: &[grind_sheet::graph::Entry],
+            reads: bool,
+            direct: bool,
+            out: &mut TraceMarks,
+        ) {
+            for entry in entries {
+                out.areas.push((entry.area.clone(), reads, direct));
+                walk(&entry.next, reads, false, out);
+            }
+        }
+        let mut marks = TraceMarks::default();
+        let Some((sheet, pos, depth)) = self.trace else {
+            return marks;
+        };
+        let Ok(found) = self.core.dependencies(sheet, pos, depth) else {
+            return marks;
+        };
+        walk(&found.reads, true, true, &mut marks);
+        walk(&found.read_by, false, true, &mut marks);
+        marks
     }
 
     /// One level of a trace, and the levels opened under it, as rows of the pane.
@@ -3799,6 +3838,7 @@ impl App {
         ));
         frame.render_widget(Line::from(header), col_header_area);
 
+        let traced = self.trace_marks();
         let mut lines = Vec::with_capacity(rows.len());
         for (r, height) in rows.iter().copied() {
             for k in 0..height {
@@ -3898,6 +3938,7 @@ impl App {
                         Some(CellValue::Number(_))
                     );
                     let role = viewport.as_ref().and_then(|v| v.role(r, c));
+                    let traced = traced.mark(self.sheet, Pos::new(r, c));
                     // The document's styling, then the shell's marks over it — the active cell and the
                     // selection last. In role mode the document's colours are suppressed
                     // (`doc/view-modes.md` §4.5): colour means role alone.
@@ -3937,9 +3978,13 @@ impl App {
                     // §4.6's second channel: a glyph says the role where eight ANSI colours cannot. It
                     // takes a column of the cell while the mode is on — except a column clipped at the
                     // window's edge, which keeps its text.
-                    let marked = role.is_some() && *width >= 2;
-                    if let (true, Some(role)) = (marked, role) {
-                        spans.push(Span::styled(role.marker().to_owned(), style));
+                    let marked = (role.is_some() || traced.is_some()) && *width >= 2;
+                    match (marked, role, traced) {
+                        (true, Some(role), _) => {
+                            spans.push(Span::styled(role.marker().to_owned(), style));
+                        }
+                        (true, None, Some(mark)) => spans.push(mark.span(style)),
+                        _ => {}
                     }
                     let width = if marked {
                         usize::from(*width) - 1
@@ -4290,6 +4335,45 @@ const NAME_BOX: Style = Style::new()
     .bg(Color::Gray)
     .fg(Color::Black)
     .add_modifier(Modifier::BOLD);
+/// The cells a trace marks in the grid: each area, whether it is under *Reads*, and whether it is
+/// one level from the traced cell.
+#[derive(Default)]
+struct TraceMarks {
+    areas: Vec<(grind_sheet::formula::eval::Area, bool, bool)>,
+}
+
+/// How one cell is marked: a glyph for the direction, bold when direct and dim when not, so
+/// neither difference rests on colour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct TraceMark {
+    reads: bool,
+    direct: bool,
+}
+
+impl TraceMarks {
+    /// A direct mark outranks an indirect one, and *Reads* outranks *Read by* in a cycle.
+    fn mark(&self, sheet: usize, pos: Pos) -> Option<TraceMark> {
+        let at = grind_sheet::formula::eval::Address::new(sheet, pos);
+        self.areas
+            .iter()
+            .filter(|(area, _, _)| area.holds(at))
+            .map(|&(_, reads, direct)| TraceMark { reads, direct })
+            .max_by_key(|mark| (mark.direct, mark.reads))
+    }
+}
+
+impl TraceMark {
+    fn span(self, style: Style) -> Span<'static> {
+        let glyph = if self.reads { "<" } else { ">" };
+        let strength = if self.direct {
+            Modifier::BOLD
+        } else {
+            Modifier::DIM
+        };
+        Span::styled(glyph, style.add_modifier(strength))
+    }
+}
+
 const POINTED: Style = Style::new().bg(Color::LightMagenta).fg(Color::Black);
 const MATCH: Style = Style::new().bg(Color::LightYellow).fg(Color::Black);
 const TOUCHED: Style = Style::new().bg(Color::LightCyan).fg(Color::Black);
@@ -5655,6 +5739,41 @@ mod tests {
         assert!(!app.explained.is_open());
     }
 
+    /// A direct mark wins over an indirect one on the same cell, and says so in its weight.
+    #[test]
+    fn a_trace_mark_is_bold_when_direct_and_dim_when_not() {
+        let area = |row: u32| grind_sheet::formula::eval::Area {
+            sheet: 0,
+            rows: row..row + 1,
+            cols: 0..1,
+        };
+        let marks = TraceMarks {
+            areas: vec![
+                (area(0), false, false),
+                (area(0), true, true),
+                (area(1), false, false),
+            ],
+        };
+        let first = marks.mark(0, Pos::new(0, 0)).unwrap();
+        assert_eq!(
+            first,
+            TraceMark {
+                reads: true,
+                direct: true
+            }
+        );
+        let span = first.span(Style::default());
+        assert_eq!(span.content, "<");
+        assert!(span.style.add_modifier.contains(Modifier::BOLD));
+        let second = marks
+            .mark(0, Pos::new(1, 0))
+            .unwrap()
+            .span(Style::default());
+        assert_eq!(second.content, ">");
+        assert!(second.style.add_modifier.contains(Modifier::DIM));
+        assert_eq!(marks.mark(1, Pos::new(0, 0)), None);
+    }
+
     /// `:dependencies` lists both directions with what each cell shows, and Enter goes to one.
     #[test]
     fn dependencies_lists_both_ways_and_jumps() {
@@ -5689,6 +5808,33 @@ mod tests {
         press(&mut app, KeyCode::Enter);
         assert!(!app.traced.is_open());
         assert_eq!(app.active, Pos::new(1, 1));
+        // The trace stays on B3 while its entries are visited: B2 is read, B4 reads it.
+        let row = |app: &mut App, number: &str| {
+            screen(app, 80, 12)
+                .into_iter()
+                .find(|line| line.trim_start().starts_with(number))
+                .unwrap_or_default()
+        };
+        assert!(row(&mut app, "2 ").contains('<'), "{}", row(&mut app, "2 "));
+        assert!(row(&mut app, "4 ").contains('>'), "{}", row(&mut app, "4 "));
+        assert!(
+            !row(&mut app, "5 ").contains('>'),
+            "{}",
+            row(&mut app, "5 ")
+        );
+        app.core
+            .enter(0, Pos::new(4, 1), "=[.B3]", RecalcMode::Document)
+            .unwrap();
+        assert!(
+            row(&mut app, "5 ").contains('>'),
+            "an edit refreshes the marks"
+        );
+        app.run_command("dependencies!");
+        assert!(
+            !row(&mut app, "2 ").contains('<'),
+            "{}",
+            row(&mut app, "2 ")
+        );
 
         app.active = Pos::new(3, 1);
         app.run_command("dependencies 1");

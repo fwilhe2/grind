@@ -37,7 +37,8 @@ lands, and the release workflow publishes the section as it stands.
 - `grind sheet dependencies`, and `:dependencies` in the terminal, list what a cell reads and what
   reads it, as deep as asked. They name the conditional formats and charts that read it too, mark
   a cycle where it closes, name what refers to nothing, and say when OFFSET or INDIRECT may hide
-  cells.
+  cells. The terminal marks them in the grid too, `<` what the cell reads and `>` what reads
+  it, while you visit them.
 - Every setting has a variable that counts more than the file, such as `GRIND_SPELLING_TEXT=off`, so
   a script or a container needs no settings file.
 - grind can run in a sandbox that sees only the folders you give it, for documents you do not
