@@ -307,6 +307,11 @@ sheet merge "$book"
 say "inspect: what the table is and what can be done with it"
 sheet inspect "$book" A1:H8
 
+# What a cell reads and what reads it, two levels deep: the total of what was spent, and the
+# share of it each category's percentage divides by.
+say "dependencies: where the total comes from and what it feeds"
+sheet dependencies "$book" C8 --depth 2
+
 # A checkbox's state is the cell it is linked to: ticking writes TRUE there, so a formula can
 # count the ticks.
 say "checkbox: one per category, ticked once it is paid"

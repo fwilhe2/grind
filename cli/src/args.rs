@@ -2564,6 +2564,20 @@ pub(crate) enum Command {
         sheet: Option<String>,
     },
 
+    /// List what a cell reads and what reads it
+    ///
+    /// Two trees, each entry with what it shows. A range is one entry, and opens to the formulas
+    /// in it. A cycle is marked where it closes. The answer says when it may be missing cells:
+    /// OFFSET and INDIRECT read cells only calculating them knows.
+    Dependencies {
+        file: PathBuf,
+        /// One cell: B2 or Data.B2
+        cell: String,
+        /// How many levels of each tree to list
+        #[arg(long, default_value_t = 1)]
+        depth: usize,
+    },
+
     /// Remove a chart
     ChartRemove {
         file: PathBuf,

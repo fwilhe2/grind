@@ -1644,6 +1644,15 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             Ok(lines(inspection(&app, &seen).into_iter()))
         }
 
+        Command::Dependencies { file, cell, depth } => {
+            let app = load(file, cli)?;
+            let (sheet, pos, _) = single(&app, cell)?;
+            let found = app.dependencies(sheet, pos, *depth).say()?;
+            Ok(Report::Dependencies(dependencies(
+                &app, sheet, pos, &found,
+            )?))
+        }
+
         Command::ChartRemove { file, index, sheet } => {
             let app = load(file, cli)?;
             let sheet_index = chart_sheet(&app, sheet.as_deref())?;
@@ -2129,6 +2138,75 @@ fn single(app: &App, address: &str) -> Result<(usize, Pos, Pos), String> {
         return Err(format!("{address}: expected one cell, not a range"));
     }
     a1::resolve(app, &reference).say()
+}
+
+fn dependencies(
+    app: &App,
+    sheet: usize,
+    pos: Pos,
+    found: &grind_sheet::graph::Dependencies,
+) -> Result<report::DependenciesReport, String> {
+    use grind_sheet::graph::{Entry, Incomplete};
+    let place = |sheet: usize, pos: Pos| -> Result<String, String> {
+        Ok(a1::format(Some(&app.sheet_name(sheet).say()?), pos))
+    };
+    fn entries(
+        app: &App,
+        place: &dyn Fn(usize, Pos) -> Result<String, String>,
+        level: &[Entry],
+    ) -> Result<Vec<report::DependencyReport>, String> {
+        level
+            .iter()
+            .map(|entry| {
+                let area = &entry.area;
+                let start = Pos::new(area.rows.start, area.cols.start);
+                let end = Pos::new(area.rows.end - 1, area.cols.end - 1);
+                let (address, value) = if start == end {
+                    let view = app
+                        .get_viewport(area.sheet, area.rows.clone(), area.cols.clone())
+                        .say()?;
+                    let value = view.text(start.row, start.col).map(str::to_owned);
+                    (place(area.sheet, start)?, value)
+                } else {
+                    let address =
+                        format!("{}:{}", place(area.sheet, start)?, a1::format(None, end));
+                    (address, None)
+                };
+                Ok(report::DependencyReport {
+                    address,
+                    value,
+                    cycle: entry.closes_cycle,
+                    next: entries(app, place, &entry.next)?,
+                })
+            })
+            .collect()
+    }
+    let incomplete = found
+        .incomplete
+        .iter()
+        .map(|reason| {
+            Ok(match reason {
+                Incomplete::Evaluated(at) => format!(
+                    "{} calls OFFSET or INDIRECT, which read cells only calculating knows",
+                    place(at.sheet, at.pos)?
+                ),
+                Incomplete::EvaluatedElsewhere(count) => {
+                    format!("{count} formula(s) call OFFSET or INDIRECT and may read this cell too")
+                }
+                Incomplete::IndexFull => {
+                    "the document has too many references to list them all".to_owned()
+                }
+                Incomplete::Cut => "the list stops here; ask for fewer levels".to_owned(),
+            })
+        })
+        .collect::<Result<_, String>>()?;
+    Ok(report::DependenciesReport {
+        cell: place(sheet, pos)?,
+        reads: entries(app, &place, &found.reads)?,
+        read_by: entries(app, &place, &found.read_by)?,
+        read_by_a_rule: found.read_by_a_rule,
+        incomplete,
+    })
 }
 
 fn shown(

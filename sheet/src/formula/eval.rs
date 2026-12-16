@@ -58,7 +58,25 @@ impl Area {
         })
     }
 
-    fn single(&self) -> Option<Address> {
+    /// The one cell `at` as an area.
+    #[must_use]
+    pub fn of(at: Address) -> Self {
+        Self {
+            sheet: at.sheet,
+            rows: at.pos.row..at.pos.row + 1,
+            cols: at.pos.col..at.pos.col + 1,
+        }
+    }
+
+    /// Whether `at` is in the area.
+    #[must_use]
+    pub fn holds(&self, at: Address) -> bool {
+        at.sheet == self.sheet && self.rows.contains(&at.pos.row) && self.cols.contains(&at.pos.col)
+    }
+
+    /// The one cell, when the area is one.
+    #[must_use]
+    pub fn single(&self) -> Option<Address> {
         (self.rows.len() == 1 && self.cols.len() == 1)
             .then(|| Address::new(self.sheet, Pos::new(self.rows.start, self.cols.start)))
     }
