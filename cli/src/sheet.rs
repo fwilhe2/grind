@@ -2177,6 +2177,7 @@ fn dependencies(
                     value,
                     cycle: entry.closes_cycle,
                     next: entries(app, place, &entry.next)?,
+                    broken: entry.broken.clone(),
                 })
             })
             .collect()
@@ -2203,6 +2204,7 @@ fn dependencies(
     Ok(report::DependenciesReport {
         cell: place(sheet, pos)?,
         reads: entries(app, &place, &found.reads)?,
+        broken: found.broken.clone(),
         read_by: entries(app, &place, &found.read_by)?,
         read_by_a_rule: found.read_by_a_rule,
         incomplete,

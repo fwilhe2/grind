@@ -191,6 +191,12 @@ fn dependencies_lists_what_a_cell_reads_and_what_reads_it() {
     let itself = ok(&["dependencies", &file, "B1"]);
     assert!(itself.contains("  Sheet1.B1\t"), "{itself}");
     assert!(itself.contains("(cycle)"), "{itself}");
+    ok(&["set", &file, "C1", "=[.A1]+[Nope.A1]"]);
+    let broken = ok(&["dependencies", &file, "C1"]);
+    assert_eq!(
+        broken,
+        "reads\n  Sheet1.A1\t2\n  Nope.A1\t(refers to nothing)\nread by\n"
+    );
 
     let json = ok_top(&[
         "--format",

@@ -20,6 +20,7 @@ use std::collections::BTreeMap;
 use crate::formula::eval::{Address, Area, Engine, Operand, bounding, cuboid_of, intersect};
 use crate::formula::lex::Op;
 use crate::formula::parse::{Expr, parse};
+use crate::formula::value::FormulaError;
 use crate::model::{Document, Pos};
 
 /// How deep a chain of named expressions may nest before the walk gives up — for a name defined in
@@ -49,6 +50,8 @@ pub struct RefIndex {
     read_by_rules: std::collections::BTreeSet<Address>,
     /// Every formula cell calling `OFFSET` or `INDIRECT`, which read cells only evaluation knows.
     evaluated: std::collections::BTreeSet<Address>,
+    /// Every formula cell → what it names that resolves to nothing, as a formula bar shows it.
+    broken: BTreeMap<Address, Vec<String>>,
     truncated: bool,
 }
 
@@ -70,7 +73,11 @@ impl RefIndex {
                     index.evaluated.insert(at);
                 }
                 let mut areas = Vec::new();
-                collect(doc, &engine, &expr, at, 0, &mut areas);
+                let mut broken = Vec::new();
+                collect(doc, &engine, &expr, at, 0, &mut areas, &mut broken);
+                if !broken.is_empty() {
+                    index.broken.insert(at, broken);
+                }
                 if areas.is_empty() {
                     continue;
                 }
@@ -128,6 +135,7 @@ impl RefIndex {
                                 Address::new(sheet, pos),
                                 0,
                                 &mut areas,
+                                &mut Vec::new(),
                             );
                             for cell in areas.iter().flat_map(Area::cells) {
                                 if index.read_by_rules.insert(cell) {
@@ -177,6 +185,12 @@ impl RefIndex {
         self.read_singly.get(&at).copied().unwrap_or(0)
     }
 
+    /// What the formula in `at` names that resolves to nothing.
+    #[must_use]
+    pub fn broken(&self, at: Address) -> &[String] {
+        self.broken.get(&at).map_or(&[], Vec::as_slice)
+    }
+
     /// Every formula cell that reads something, in address order.
     pub(crate) fn formula_cells(&self) -> impl Iterator<Item = Address> + '_ {
         self.reads.keys().copied()
@@ -208,6 +222,7 @@ impl RefIndex {
             walk.incomplete.push(Incomplete::IndexFull);
         }
         Dependencies {
+            broken: self.broken(at).to_vec(),
             reads,
             read_by,
             read_by_a_rule: self.read_by_a_rule(at),
@@ -223,6 +238,9 @@ pub const MAX_ENTRIES: usize = 10_000;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dependencies {
     pub reads: Vec<Entry>,
+    /// What the cell's formula names that resolves to nothing: `#REF!`, a sheet that does not
+    /// exist, a name nobody defined.
+    pub broken: Vec<String>,
     pub read_by: Vec<Entry>,
     /// A conditional-format rule reads the cell; which one is not known.
     pub read_by_a_rule: bool,
@@ -238,6 +256,8 @@ pub struct Entry {
     /// The entry holds a cell already on its path, so it is not followed.
     pub closes_cycle: bool,
     pub next: Vec<Entry>,
+    /// Under *Reads*, once a formula cell is opened: what it names that resolves to nothing.
+    pub broken: Vec<String>,
 }
 
 /// Why a [`Dependencies`] may leave cells out.
@@ -267,7 +287,7 @@ impl Walk<'_> {
             self.incomplete.push(Incomplete::Evaluated(at));
         }
         let areas = self.index.reads(at).to_vec();
-        self.entries(areas, depth, path, Self::open)
+        self.entries(areas, depth, path, true, Self::open)
     }
 
     /// What an entry under *Reads* opens to.
@@ -285,13 +305,13 @@ impl Walk<'_> {
             .filter(|cell| area.cols.contains(&cell.pos.col))
             .map(Area::of)
             .collect();
-        self.entries(inside, depth, path, Self::open)
+        self.entries(inside, depth, path, true, Self::open)
     }
 
     fn read_by(&mut self, at: Address, depth: usize, path: &mut Vec<Address>) -> Vec<Entry> {
         let readers = self.index.read_by.get(&at).map_or(&[][..], Vec::as_slice);
         let areas = readers.iter().copied().map(Area::of).collect();
-        self.entries(areas, depth, path, |walk, area, depth, path| {
+        self.entries(areas, depth, path, false, |walk, area, depth, path| {
             area.single()
                 .map_or_else(Vec::new, |cell| walk.read_by(cell, depth, path))
         })
@@ -302,6 +322,7 @@ impl Walk<'_> {
         areas: Vec<Area>,
         depth: usize,
         path: &mut Vec<Address>,
+        reading: bool,
         open: fn(&mut Self, &Area, usize, &mut Vec<Address>) -> Vec<Entry>,
     ) -> Vec<Entry> {
         let mut out = Vec::new();
@@ -314,9 +335,12 @@ impl Walk<'_> {
             }
             self.entries += 1;
             let closes_cycle = path.iter().any(|cell| area.holds(*cell));
-            let next = if closes_cycle || depth <= 1 {
-                Vec::new()
-            } else {
+            let opened = !closes_cycle && depth > 1;
+            let broken = match area.single() {
+                Some(cell) if opened && reading => self.index.broken(cell).to_vec(),
+                _ => Vec::new(),
+            };
+            let next = if opened {
                 let single = area.single();
                 path.extend(single);
                 let next = open(self, &area, depth - 1, path);
@@ -324,11 +348,14 @@ impl Walk<'_> {
                     path.pop();
                 }
                 next
+            } else {
+                Vec::new()
             };
             out.push(Entry {
                 area,
                 closes_cycle,
                 next,
+                broken,
             });
         }
         out
@@ -366,6 +393,7 @@ fn collect(
     at: Address,
     depth: usize,
     out: &mut Vec<Area>,
+    broken: &mut Vec<String>,
 ) {
     if let Some(areas) = area_of(doc, engine, expr, at, depth) {
         for area in areas {
@@ -378,36 +406,42 @@ fn collect(
     match expr {
         Expr::Call { args, .. } => {
             for arg in args {
-                collect(doc, engine, arg, at, depth, out);
+                collect(doc, engine, arg, at, depth, out, broken);
             }
         }
         Expr::Array(rows) => {
             for element in rows.iter().flatten() {
-                collect(doc, engine, element, at, depth, out);
+                collect(doc, engine, element, at, depth, out, broken);
             }
         }
         Expr::Prefix(_, inner) | Expr::Postfix(_, inner) | Expr::Paren(inner) => {
-            collect(doc, engine, inner, at, depth, out);
+            collect(doc, engine, inner, at, depth, out, broken);
         }
         Expr::Binary(_, lhs, rhs) => {
-            collect(doc, engine, lhs, at, depth, out);
-            collect(doc, engine, rhs, at, depth, out);
+            collect(doc, engine, lhs, at, depth, out, broken);
+            collect(doc, engine, rhs, at, depth, out, broken);
         }
         // A name that is not a plain reference denotes no place; its body reads the cells,
         // evaluated at the using cell (§5.11), so `at` is passed on.
-        Expr::Name(name) if depth < MAX_NAME_DEPTH => {
-            if let Some(expression) = doc.name(name).map(str::to_owned)
-                && let Ok(parsed) = parse(&expression)
-            {
-                collect(doc, engine, &parsed, at, depth + 1, out);
+        Expr::Name(name) if depth < MAX_NAME_DEPTH => match doc.name(name).map(str::to_owned) {
+            Some(expression) => {
+                if let Ok(parsed) = parse(&expression) {
+                    collect(doc, engine, &parsed, at, depth + 1, out, broken);
+                }
             }
+            None => note(broken, name.clone()),
+        },
+        Expr::Ref(reference) => {
+            note(broken, crate::formula::display::reference_text(reference));
         }
-        Expr::Number(_)
-        | Expr::Text(_)
-        | Expr::Error(_)
-        | Expr::Empty
-        | Expr::Ref(_)
-        | Expr::Name(_) => {}
+        Expr::Error(FormulaError::Ref) => note(broken, FormulaError::Ref.to_string()),
+        Expr::Number(_) | Expr::Text(_) | Expr::Error(_) | Expr::Empty | Expr::Name(_) => {}
+    }
+}
+
+fn note(broken: &mut Vec<String>, what: String) {
+    if !broken.contains(&what) {
+        broken.push(what);
     }
 }
 
@@ -796,5 +830,29 @@ mod tests {
                 Incomplete::EvaluatedElsewhere(1)
             ]
         );
+    }
+
+    #[test]
+    fn what_resolves_to_nothing_is_listed_as_it_is_written() {
+        let d = doc(
+            &[(
+                "Sheet1",
+                &[
+                    (0, 0, "1"),
+                    (1, 0, "=[.A1]+[Nope.A1]+#REF!+nobody"),
+                    (2, 0, "=[.A2]"),
+                ],
+            )],
+            &[],
+        );
+        let index = RefIndex::build(&d);
+        let direct = index.dependencies(at(0, "A2"), 1);
+        assert_eq!(direct.broken, ["Nope.A1", "#REF!", "nobody"]);
+        assert_eq!(tree(&direct.reads), ["0!A1"]);
+        let deeper = index.dependencies(at(0, "A3"), 2);
+        assert_eq!(deeper.broken, Vec::<String>::new());
+        assert_eq!(deeper.reads[0].broken, ["Nope.A1", "#REF!", "nobody"]);
+        let shallow = index.dependencies(at(0, "A3"), 1);
+        assert_eq!(shallow.reads[0].broken, Vec::<String>::new());
     }
 }

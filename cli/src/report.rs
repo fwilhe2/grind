@@ -72,6 +72,8 @@ pub enum Report {
 pub struct DependenciesReport {
     pub cell: String,
     pub reads: Vec<DependencyReport>,
+    /// What the cell's formula names that resolves to nothing.
+    pub broken: Vec<String>,
     pub read_by: Vec<DependencyReport>,
     /// A conditional format reads the cell.
     pub read_by_a_rule: bool,
@@ -90,10 +92,18 @@ pub struct DependencyReport {
     pub cycle: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub next: Vec<DependencyReport>,
+    /// What the formula there names that resolves to nothing, once it is opened.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub broken: Vec<String>,
 }
 
 impl DependenciesReport {
     fn print_text(&self) {
+        fn broken(names: &[String], depth: usize) {
+            for name in names {
+                println!("{}{name}\t(refers to nothing)", "  ".repeat(depth));
+            }
+        }
         fn tree(entries: &[DependencyReport], depth: usize) {
             for entry in entries {
                 let mut line = format!("{}{}", "  ".repeat(depth), entry.address);
@@ -105,10 +115,12 @@ impl DependenciesReport {
                 }
                 println!("{line}");
                 tree(&entry.next, depth + 1);
+                broken(&entry.broken, depth + 1);
             }
         }
         println!("reads");
         tree(&self.reads, 1);
+        broken(&self.broken, 1);
         println!("read by");
         tree(&self.read_by, 1);
         if self.read_by_a_rule {

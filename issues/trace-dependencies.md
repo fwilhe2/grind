@@ -61,8 +61,8 @@ Decisions:
       directions and the two strengths are told apart without colour.
 - [ ] Core: the reference index cached on its own, dropped on every mutation, shared with
       `Analysis`.
-- [ ] Core: the index records which rules read a cell, which charts do, and the references and
-      names that resolve to nothing.
+- [ ] Core: the index records which rules read a cell, and which charts do.
+- [x] Core: the index records the references and names that resolve to nothing.
 - [x] Core: the query on `App`, the tree over it with its cycle check, and what makes an answer
       incomplete.
 - [ ] Core tests: ranges, names, other sheets, 3D references, an input with no formula, a cell
