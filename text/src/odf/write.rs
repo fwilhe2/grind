@@ -570,9 +570,13 @@ struct Pool {
     items: std::collections::HashMap<crate::model::BlockId, Item>,
 }
 
-/// How a list item is written, from its place in the document (`crate::numbering::places`).
+/// How a list item, or a heading read inside a list, is written, from its place in the document
+/// (`crate::numbering::places`).
 #[derive(Default)]
 struct Item {
+    /// A heading's depth in the lists around it (`doc/odt-format.md` §5c fact 23); a list item
+    /// has its own.
+    heading_depth: usize,
     /// The list style its list wears.
     style: Option<String>,
     /// Whether that is still the list the file had it in.
@@ -592,23 +596,32 @@ fn items_of(doc: &Document) -> std::collections::HashMap<crate::model::BlockId, 
     doc.blocks
         .iter()
         .zip(numbering::places(doc, usize::MAX))
-        .filter(|(block, _)| matches!(block.kind, BlockKind::ListItem { .. }))
-        .map(|(block, place)| {
+        .filter_map(|(block, place)| {
             let mark = doc.list_marks.get(&block.id);
+            let heading_depth = match block.kind {
+                BlockKind::ListItem { .. } => 0,
+                BlockKind::Heading { .. } => mark?.in_list? as usize,
+                BlockKind::Paragraph => return None,
+            };
             let header = mark.is_some_and(|mark| mark.header);
             let first = place.style.as_ref().map_or(1, |(style, level)| {
                 numbering::named(doc, style).map_or(1, |style| style.start(*level))
             });
             let item = Item {
+                heading_depth,
                 style: place.style.map(|(style, _)| style),
                 as_read: numbering::as_read(doc, block),
                 chain: place.chain,
                 header,
-                later: !header && place.label.as_deref() == Some("") && mark.is_some(),
+                later: !header
+                    && match heading_depth {
+                        0 => place.label.as_deref() == Some("") && mark.is_some(),
+                        _ => mark.is_some_and(|mark| !mark.first),
+                    },
                 start: mark.and_then(|mark| mark.start),
                 number: place.number.filter(|&number| number != first),
             };
-            (block.id, item)
+            Some((block.id, item))
         })
         .collect()
 }
@@ -1712,7 +1725,7 @@ fn blocks(out: &mut String, list: &[Block], extra: u32, pool: &Pool, origin: Opt
         let item = pool.items.get(&block.id).unwrap_or(&unlisted);
         let depth = match block.kind {
             BlockKind::ListItem { depth, .. } => depth as usize,
-            _ => 0,
+            _ => item.heading_depth,
         };
         // Items the file held in different lists stay in different lists, even when nothing
         // separates them.

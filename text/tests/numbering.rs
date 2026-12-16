@@ -364,3 +364,59 @@ fn every_list_edit_reads_back_as_it_was_shown() {
         );
     }
 }
+
+/// A heading read inside a list is numbered by the list (`doc/odt-format.md` §5c fact 23), and
+/// a document written again after a structural edit keeps it there, numbered as before.
+#[test]
+fn a_heading_in_a_list_stays_in_it_when_the_body_is_written_again() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:mimetype="application/vnd.oasis.opendocument.text" office:version="1.4">
+  <office:styles>
+    <text:list-style style:name="Outline">
+      <text:list-level-style-number text:level="1" style:num-format="1" text:display-levels="1"/>
+      <text:list-level-style-number text:level="2" style:num-format="1" text:display-levels="2"/>
+    </text:list-style>
+  </office:styles>
+  <office:body>
+    <office:text>
+      <text:p>A paragraph to split.</text:p>
+      <text:list text:style-name="Outline">
+        <text:list-item>
+          <text:h text:outline-level="3">First</text:h>
+          <text:list><text:list-item><text:h text:outline-level="3">Second</text:h></text:list-item></text:list>
+        </text:list-item>
+        <text:list-item><text:h text:outline-level="3">Third</text:h></text:list-item>
+      </text:list>
+    </office:text>
+  </office:body>
+</office:document>"#;
+    let labels = |app: &App| -> Vec<(String, Option<String>)> {
+        app.get_viewport(0..app.block_count())
+            .iter()
+            .filter(|view| matches!(view.kind, BlockKind::Heading { .. }))
+            .map(|view| (view.text.clone(), view.label.clone()))
+            .collect()
+    };
+    let app = App::new();
+    app.open_bytes("listed.fodt", doc.as_bytes()).unwrap();
+    let read = labels(&app);
+    assert_eq!(
+        read,
+        [
+            ("First".into(), Some("1".into())),
+            ("Second".into(), Some("1.1".into())),
+            ("Third".into(), Some("2".into())),
+        ]
+    );
+    app.split_block(Caret {
+        block: 0,
+        offset: 2,
+    })
+    .unwrap();
+    assert_eq!(labels(&app), read);
+    let again = App::new();
+    again
+        .open_bytes("again.fodt", &app.save_bytes(Form::Flat).unwrap())
+        .unwrap();
+    assert_eq!(labels(&again), read);
+}
