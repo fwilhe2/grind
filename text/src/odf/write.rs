@@ -601,7 +601,7 @@ fn items_of(doc: &Document) -> std::collections::HashMap<crate::model::BlockId, 
             let heading_depth = match block.kind {
                 BlockKind::ListItem { .. } => 0,
                 BlockKind::Heading { .. } => mark?.in_list? as usize,
-                _ => return None,
+                BlockKind::Paragraph => return None,
             };
             let header = mark.is_some_and(|mark| mark.header);
             let first = place.style.as_ref().map_or(1, |(style, level)| {
