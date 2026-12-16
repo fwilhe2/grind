@@ -59,11 +59,14 @@ use web_sys::{
 
 use command::Entry;
 
-/// What a document nobody has named downloads as, per type — the **flat** forms
-/// (`doc/flat-first.md`): an unnamed download is exactly that case, and the likeliest to land in a
-/// repository.
-const UNTITLED_SHEET: &str = "untitled.fods";
-const UNTITLED_TEXT: &str = "untitled.fodt";
+/// What a document nobody has named downloads as: `untitled`, with the extension of the form the
+/// setting `document-form` chooses, flat unless someone chose the package (`doc/flat-first.md`).
+/// Nothing for the welcome pane.
+fn untitled(mode: Mode) -> String {
+    mode.kind().map_or_else(String::new, |kind| {
+        grind_open::save_name("untitled", kind, settings::load().document_form())
+    })
+}
 
 /// What the file picker offers, per [`Pick`], set on the input each time it is raised. Both
 /// document types and all three forms in one list, since the kind is read from the bytes; a CSV or
@@ -1974,11 +1977,7 @@ impl Shell {
         if !name.is_empty() {
             return name.clone();
         }
-        match self.mode.get() {
-            Mode::Sheet => UNTITLED_SHEET.to_owned(),
-            Mode::Text => UNTITLED_TEXT.to_owned(),
-            Mode::Welcome => String::new(),
-        }
+        untitled(self.mode.get())
     }
 
     /// Whether another document may take the place of this one. **Asked first**: it is the one
@@ -2048,9 +2047,8 @@ impl Shell {
             return;
         };
         match bytes {
-            // Untitled, so a download names itself after the kind — `document_name`'s two
-            // constants.
-            Ok(bytes) => self.adopt(mode, name, &bytes, ""),
+            // Untitled, so a download names itself after the kind (`untitled`).
+            Ok(bytes) => self.adopt(mode, &name, &bytes, ""),
             Err(error) => self.set_message(error),
         }
     }
@@ -2072,7 +2070,7 @@ impl Shell {
         }
         self.show_import_notice(None);
         *self.import_report.borrow_mut() = None;
-        self.adopt(mode, name, &bytes, "");
+        self.adopt(mode, &name, &bytes, "");
         if let Err(error) = self.show(Mode::Welcome) {
             web_sys::console::error_1(&error);
         }
@@ -2131,15 +2129,15 @@ impl Shell {
 }
 
 /// An empty document for `mode`'s pane, and the name it goes under; none for the welcome pane.
-fn blank(mode: Mode) -> Option<(&'static str, Result<Vec<u8>, String>)> {
+fn blank(mode: Mode) -> Option<(String, Result<Vec<u8>, String>)> {
     match mode {
         Mode::Sheet => Some((
-            UNTITLED_SHEET,
+            untitled(mode),
             grind_sheet::write_bytes(&grind_sheet::Document::default(), Form::Flat)
                 .map_err(|error| error.to_string()),
         )),
         Mode::Text => Some((
-            UNTITLED_TEXT,
+            untitled(mode),
             grind_text::write_bytes(&grind_text::Document::default(), Form::Flat)
                 .map_err(|error| error.to_string()),
         )),

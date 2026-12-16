@@ -19,8 +19,8 @@ use web_sys::{
 use crate::command::Entry;
 use crate::menu;
 use crate::{
-    DOCUMENT_TYPES, Mode, Shell, UNTITLED_SHEET, UNTITLED_TEXT, confirm, disk, element, form_of,
-    keep_focus, listen, recent, server,
+    DOCUMENT_TYPES, Mode, Shell, confirm, disk, element, form_of, keep_focus, listen, recent,
+    server,
 };
 
 /// Where the open document lives, and so where Save puts it.
@@ -511,18 +511,12 @@ impl Shell {
         if !self.name.borrow().is_empty() {
             return file_part(&name).to_owned();
         }
-        let (title, extension) = match self.mode.get() {
-            Mode::Sheet => (
-                self.sheet.app.meta().title.or_else(|| self.sheet_title()),
-                UNTITLED_SHEET,
-            ),
-            _ => (
-                self.text.app.meta().title.or_else(|| self.text_title()),
-                UNTITLED_TEXT,
-            ),
+        let title = match self.mode.get() {
+            Mode::Sheet => self.sheet.app.meta().title.or_else(|| self.sheet_title()),
+            _ => self.text.app.meta().title.or_else(|| self.text_title()),
         };
         match title.as_deref().and_then(name_from) {
-            Some(stem) => with_extension(&stem, extension, stored_as(self.mode.get())),
+            Some(stem) => with_extension(&stem, &name, stored_as(self.mode.get())),
             None => name,
         }
     }

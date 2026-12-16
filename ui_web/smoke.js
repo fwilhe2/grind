@@ -1439,6 +1439,14 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("and it is empty", document.querySelectorAll("td.cell.filled").length, 0);
   check("with nothing to undo across the boundary", byId("undo").disabled, true);
   check("named after its kind", byId("name").textContent, "untitled.fods");
+  const kept = dom.window.localStorage.getItem("grind.settings");
+  dom.window.localStorage.setItem("grind.settings", "document-form package\n");
+  await command("New spreadsheet");
+  check("and the form the setting chooses", byId("name").textContent, "untitled.ods");
+  if (kept === null) dom.window.localStorage.removeItem("grind.settings");
+  else dom.window.localStorage.setItem("grind.settings", kept);
+  await command("New spreadsheet");
+  check("flat again without it", byId("name").textContent, "untitled.fods");
 
   // The tape (doc/calc.md): a notebook of rows typed in place, Enter for the next, names
   // completed and coloured, undone, and opened as a spreadsheet one row each.
