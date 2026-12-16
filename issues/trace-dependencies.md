@@ -65,7 +65,7 @@ Decisions:
 - [x] Core: the index records the references and names that resolve to nothing.
 - [x] Core: the query on `App`, the tree over it with its cycle check, and what makes an answer
       incomplete.
-- [ ] Core tests: ranges, names, other sheets, 3D references, an input with no formula, a cell
+- [x] Core tests: ranges, names, other sheets, 3D references, an input with no formula, a cell
       reading itself, a longer cycle, broken references, the index limit, rules and charts.
 - [x] Over the R7 documents: *Reads* and *Read by* are each other's transpose, and tracing then
       saving gives back the same bytes (beside the checks in `sheet/tests/view_modes.rs`).

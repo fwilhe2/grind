@@ -895,4 +895,54 @@ mod tests {
         let shallow = index.dependencies(at(0, "A3"), 1);
         assert_eq!(shallow.reads[0].broken, Vec::<String>::new());
     }
+
+    #[test]
+    fn a_trace_goes_through_names_and_across_sheets() {
+        let d = doc(
+            &[
+                (
+                    "Sheet1",
+                    &[
+                        (0, 0, "1"),
+                        (1, 0, "=rate*2"),
+                        (2, 0, "=SUM([.A1:Sheet2.A1])"),
+                    ],
+                ),
+                ("Sheet2", &[(0, 0, "3")]),
+            ],
+            &[("rate", "[$Sheet1.$A$1]")],
+        );
+        let index = RefIndex::build(&d);
+        assert_eq!(tree(&index.dependencies(at(0, "A2"), 1).reads), ["0!A1"]);
+        // A reference spanning two sheets is one area on each.
+        assert_eq!(
+            tree(&index.dependencies(at(0, "A3"), 1).reads),
+            ["0!A1", "1!A1"]
+        );
+        assert_eq!(tree(&index.dependencies(at(1, "A1"), 1).read_by), ["0!A3"]);
+        assert_eq!(
+            tree(&index.dependencies(at(0, "A1"), 1).read_by),
+            ["0!A2", "0!A3"]
+        );
+    }
+
+    #[test]
+    fn past_the_index_limit_a_trace_says_it_is_incomplete() {
+        let rows = u32::try_from(MAX_EDGES).unwrap();
+        let d = doc(
+            &[(
+                "Sheet1",
+                &[
+                    (rows - 1, 0, "1"),
+                    (0, 1, "=SUM([.A1:.A1048576])"),
+                    (0, 2, "=SUM([.A1:.A1048576])"),
+                ],
+            )],
+            &[],
+        );
+        let index = RefIndex::build(&d);
+        assert!(index.truncated());
+        let trace = index.dependencies(at(0, "A1"), 1);
+        assert_eq!(trace.incomplete, [Incomplete::IndexFull]);
+    }
 }
