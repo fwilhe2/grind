@@ -47,6 +47,8 @@ lands, and the release workflow publishes the section as it stands.
 - In a PDF, text after such a character keeps its colour. It turned black.
 - A document in the packaged form (`.ods`, `.odt`) whose name has no extension, or an unusual one,
   stays packaged when you save it. It was turned into flat XML.
+- Headings numbered as items of a list keep their numbers when you save after splitting or
+  joining a paragraph. They were saved outside the list, without them.
 - A long column of formulas, each reading the one below it, no longer crashes grind when it is
   recalculated, and every cell gets its value. It crashed at about 4,000 cells.
 - Saving a spreadsheet after a recalculation that changed a very long column is much faster.
