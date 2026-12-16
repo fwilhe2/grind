@@ -420,3 +420,54 @@ fn a_heading_in_a_list_stays_in_it_when_the_body_is_written_again() {
         .unwrap();
     assert_eq!(labels(&again), read);
 }
+
+/// Headings each in a list of their own, every list after the first continuing the numbering
+/// (`text:continue-numbering`, as LibreOffice writes a numbered heading style), count on after a
+/// structural edit and a save.
+#[test]
+fn headings_in_lists_that_continue_count_on_when_written_again() {
+    let list = |continues: bool, text: &str| {
+        let attribute = if continues {
+            r#" text:continue-numbering="true""#
+        } else {
+            ""
+        };
+        format!(
+            r#"<text:list text:style-name="ABC"{attribute}><text:list-item><text:h text:style-name="Numbered" text:outline-level="1">{text}</text:h></text:list-item></text:list><text:p>Body of {text}.</text:p>"#
+        )
+    };
+    let doc = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:mimetype="application/vnd.oasis.opendocument.text" office:version="1.4">
+  <office:styles>
+    <style:style style:name="Numbered" style:family="paragraph" style:list-style-name="ABC"/>
+    <text:list-style style:name="ABC"><text:list-level-style-number text:level="1" style:num-format="A"/></text:list-style>
+  </office:styles>
+  <office:body><office:text>{}{}{}</office:text></office:body>
+</office:document>"#,
+        list(false, "One"),
+        list(true, "Two"),
+        list(true, "Three")
+    );
+    let labels = |app: &App| -> Vec<Option<String>> {
+        app.get_viewport(0..app.block_count())
+            .iter()
+            .filter(|view| matches!(view.kind, BlockKind::Heading { .. }))
+            .map(|view| view.label.clone())
+            .collect()
+    };
+    let app = App::new();
+    app.open_bytes("continued.fodt", doc.as_bytes()).unwrap();
+    let read = labels(&app);
+    assert_eq!(read, [Some("A".into()), Some("B".into()), Some("C".into())]);
+    app.split_block(Caret {
+        block: 1,
+        offset: 2,
+    })
+    .unwrap();
+    assert_eq!(labels(&app), read);
+    let saved = app.save_bytes(Form::Flat).unwrap();
+    let again = App::new();
+    again.open_bytes("again.fodt", &saved).unwrap();
+    assert_eq!(labels(&again), read, "{}", String::from_utf8_lossy(&saved));
+}

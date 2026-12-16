@@ -127,12 +127,14 @@ pub(crate) fn numbers(doc: &Document, name: Option<&str>, level: u32) -> bool {
 }
 
 /// Whether `block` still wears what the list it was read in gives it: `false` for an item turned
-/// from bullets to numbers or back, and for one no file had.
+/// from bullets to numbers or back, and for one no file had. A heading read inside a list does
+/// while it stays a heading.
 pub(crate) fn as_read(doc: &Document, block: &Block) -> bool {
     match (&block.kind, doc.list_marks.get(&block.id)) {
         (BlockKind::ListItem { depth, numbered }, Some(mark)) => {
             numbers(doc, mark.style.as_deref(), *depth) == *numbered
         }
+        (BlockKind::Heading { .. }, Some(mark)) => mark.in_list.is_some(),
         _ => false,
     }
 }
