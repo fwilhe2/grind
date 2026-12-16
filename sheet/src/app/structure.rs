@@ -16,8 +16,9 @@ impl App {
     ) -> Result<crate::graph::Dependencies> {
         let state = self.state.read().unwrap();
         state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
-        let index = crate::graph::RefIndex::build(&state.doc);
-        Ok(index.dependencies(crate::formula::eval::Address::new(sheet, pos), depth))
+        Ok(self
+            .refs(&state.doc)
+            .dependencies(crate::formula::eval::Address::new(sheet, pos), depth))
     }
 
     /// What in a formula's direct cell references made its error: the first referenced text cell

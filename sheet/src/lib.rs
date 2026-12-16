@@ -553,6 +553,9 @@ struct State {
 pub struct App {
     state: RwLock<State>,
     observer: RwLock<Option<Arc<dyn Observer>>>,
+    /// The reference index ([`graph::RefIndex`]), built on first use and dropped as the analysis
+    /// is, which shares it; locked before it.
+    refs: RwLock<Option<Arc<graph::RefIndex>>>,
     /// `doc/view-modes.md`'s document-wide analysis, computed on first use and dropped in
     /// [`App::mutate`], the one place a document changes. Its own lock, so a read can fill it
     /// without the write lock; the order is always state, then analysis.
@@ -590,6 +593,7 @@ impl App {
             if result.is_ok() {
                 state.version += 1;
                 // Under the write lock, so no reader of the new document is handed the old one's.
+                *self.refs.write().unwrap() = None;
                 *self.analysis.write().unwrap() = None;
                 *self.marks.write().unwrap() = None;
             }
@@ -1855,8 +1859,18 @@ impl App {
         }
         // Two threads may both build one; that duplicates a walk but cannot give a wrong answer,
         // and beats holding a write lock across the build.
-        let fresh = Arc::new(view::Analysis::build(doc));
+        let fresh = Arc::new(view::Analysis::with_refs(doc, self.refs(doc)));
         *self.analysis.write().unwrap() = Some(fresh.clone());
+        fresh
+    }
+
+    /// The reference index, built if missing, as [`App::analysis`] is.
+    fn refs(&self, doc: &Document) -> Arc<graph::RefIndex> {
+        if let Some(refs) = self.refs.read().unwrap().clone() {
+            return refs;
+        }
+        let fresh = Arc::new(graph::RefIndex::build(doc));
+        *self.refs.write().unwrap() = Some(fresh.clone());
         fresh
     }
 
@@ -3030,5 +3044,27 @@ mod tests {
         assert!(app.undo());
         assert_eq!(version(&app), before + 1);
         assert!(analysis(&app).is_none());
+    }
+
+    /// A trace builds the index once per document state, and the analysis reads the same one.
+    #[test]
+    fn the_reference_index_is_built_once_shared_and_dropped_on_an_edit() {
+        let refs = |app: &App| app.refs.read().unwrap().clone();
+        let app = App::new();
+        app.set_cell(0, Pos::new(0, 0), 1.0).unwrap();
+        app.set_formula(0, Pos::new(1, 0), "=[.A1]").unwrap();
+        app.dependencies(0, Pos::new(0, 0), 1).unwrap();
+        let built = refs(&app).expect("built by the trace");
+        app.dependencies(0, Pos::new(1, 0), 2).unwrap();
+        assert!(Arc::ptr_eq(&built, &refs(&app).unwrap()));
+        app.get_viewport_with(0, 0..2, 0..1, view::Overlays::ROLES)
+            .unwrap();
+        let shared = analysis(&app).unwrap();
+        assert!(std::ptr::eq(shared.refs(), &raw const *built));
+
+        app.set_cell(0, Pos::new(0, 0), 2.0).unwrap();
+        assert!(refs(&app).is_none());
+        let after = app.dependencies(0, Pos::new(0, 0), 1).unwrap();
+        assert_eq!(after.read_by.len(), 1);
     }
 }

@@ -59,7 +59,7 @@ Decisions:
 
 - [x] `doc/view-modes.md`: a part for the trace, with the decisions above and how the two
       directions and the two strengths are told apart without colour.
-- [ ] Core: the reference index cached on its own, dropped on every mutation, shared with
+- [x] Core: the reference index cached on its own, dropped on every mutation, shared with
       `Analysis`.
 - [x] Core: the index records which rules read a cell, and which charts do.
 - [x] Core: the index records the references and names that resolve to nothing.
