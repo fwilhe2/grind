@@ -17,6 +17,11 @@ use std::fmt::Write as _;
 pub enum Listing {
     Lint(Report),
     Calculations(Vec<Calculation>),
+    /// A trace: its heading and its lines (`grind_sheet::graph::Dependencies::lines`).
+    Trace {
+        title: String,
+        lines: Vec<grind_sheet::graph::Line>,
+    },
 }
 
 impl Listing {
@@ -25,8 +30,68 @@ impl Listing {
         match self {
             Listing::Lint(report) => html(report),
             Listing::Calculations(found) => calculations_html(found),
+            Listing::Trace { title, lines } => trace_html(title, lines),
         }
     }
+}
+
+/// A trace as rows of the same pane: *Reads*, then *Read by*, each line indented by its level and
+/// a jump to its cell when it has one, then why it may be incomplete.
+#[must_use]
+pub fn trace_html(title: &str, lines: &[grind_sheet::graph::Line]) -> String {
+    use grind_sheet::graph::{Listed, Section};
+    let mut out = format!("<div class=\"problems-summary\">{}</div>", escape(title));
+    for (section, heading) in [
+        (Section::Reads, "Reads"),
+        (Section::ReadBy, "Read by"),
+        (Section::Incomplete, "Possibly incomplete"),
+    ] {
+        let listed: Vec<_> = lines
+            .iter()
+            .filter(|line| line.section == section)
+            .collect();
+        if listed.is_empty() && section == Section::Incomplete {
+            continue;
+        }
+        let _ = write!(out, "<div class=\"trace-heading\">{heading}</div>");
+        if listed.is_empty() {
+            out.push_str(
+                "<div class=\"problem problem-hint\"><span class=\"problem-mark\"></span>\
+                 <span class=\"problem-at\"></span><span class=\"problem-message\">Nothing</span></div>",
+            );
+        }
+        for line in listed {
+            let place = escape(&line.place);
+            let (at, says) = match &line.listed {
+                Listed::Cell(shown) => (place.clone(), escape(shown)),
+                Listed::Range => (place.clone(), "a range".to_owned()),
+                Listed::Cycle => (place.clone(), "closes a cycle".to_owned()),
+                Listed::Broken => (place.clone(), "refers to nothing".to_owned()),
+                Listed::Rule(rule) => (
+                    format!("Conditional format {}", rule.number + 1),
+                    place.clone(),
+                ),
+                Listed::Chart(chart) => (format!("Chart {}", chart.number + 1), place.clone()),
+                Listed::Reason => (String::new(), place.clone()),
+            };
+            let jump = match (&line.listed, line.go) {
+                (Listed::Cell(_) | Listed::Range | Listed::Cycle, Some(_)) => {
+                    format!(" data-address=\"{place}\" role=\"button\" tabindex=\"0\"")
+                }
+                _ => String::new(),
+            };
+            let _ = write!(
+                out,
+                "<div class=\"problem problem-hint\"{jump} \
+                 style=\"padding-inline-start:calc(1rem + {indent} * 1.25rem)\">\
+                 <span class=\"problem-mark\" aria-hidden=\"true\"></span>\
+                 <span class=\"problem-at\">{at}</span>\
+                 <span class=\"problem-message\">{says}</span></div>",
+                indent = line.depth
+            );
+        }
+    }
+    out
 }
 
 /// Every calculation found, as rows of the same pane: the address, the formula as a formula bar

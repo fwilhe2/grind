@@ -385,6 +385,15 @@ pub const SHEET: &[Command] = &[
         "",
         false,
     ),
+    // What the active cell reads and what reads it, in the same pane, and marked on the grid
+    // while its cells are visited; asked again while it shows, it goes.
+    cmd(
+        "sheet.dependencies",
+        "Trace dependencies",
+        "View",
+        "",
+        false,
+    ),
     // --- the workbook ---
     cmd("sheet.add", "Add a sheet", "Sheets", "", true),
     cmd("sheet.rename", "Rename this sheet…", "Sheets", "", false),

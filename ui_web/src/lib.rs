@@ -844,6 +844,7 @@ impl Shell {
             "view.focus" => self.toggle_focus(),
             "view.problems" => self.toggle_problems(),
             "sheet.calculations" => self.find_calculations(),
+            "sheet.dependencies" => self.trace_dependencies(),
             "sheet.tape" => self.tape.open(self.sheet.app.locale()),
             "sheet.tape-open" => self.open_tape_sheet(),
             "sheet.tape-load" => self.raise_picker(Pick::Tape, TAPE_TYPES),
@@ -1141,6 +1142,28 @@ impl Shell {
             return;
         };
         *self.problems.borrow_mut() = Some(problems::Listing::Calculations(found));
+        self.render_problems();
+        let _ = self.show(self.mode.get());
+    }
+
+    /// *Trace dependencies* — the active cell's, listed in the problems pane and marked on the
+    /// grid; asked again while the list shows, both go.
+    fn trace_dependencies(&self) {
+        if self.mode.get() != Mode::Sheet {
+            return;
+        }
+        let showing = matches!(
+            self.problems.borrow().as_ref(),
+            Some(problems::Listing::Trace { .. })
+        );
+        *self.problems.borrow_mut() = if showing {
+            self.sheet.stop_tracing();
+            None
+        } else {
+            self.sheet
+                .trace()
+                .map(|(title, lines)| problems::Listing::Trace { title, lines })
+        };
         self.render_problems();
         let _ = self.show(self.mode.get());
     }

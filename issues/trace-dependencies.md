@@ -74,7 +74,7 @@ Decisions:
 - [x] GNOME: outlines, the command in the menu and the palette; a `--render-to` frame
       (`--trace B3`).
 - [x] GNOME: the list beside the grid.
-- [ ] Browser; `ui_web/smoke.sh`.
+- [x] Browser; `ui_web/smoke.sh`.
 - [ ] Windows.
 - [ ] Mac.
 - [x] Terminal: the list as a pane.
