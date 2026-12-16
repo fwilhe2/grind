@@ -313,6 +313,166 @@ pub enum Incomplete {
     Cut,
 }
 
+/// How a trace marks one area on the grid: under *Reads* or *Read by*, and one level from the
+/// traced cell or further.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mark {
+    pub reads: bool,
+    pub direct: bool,
+}
+
+impl Mark {
+    /// The mark a cell gets among `marks`: a direct one over an indirect one, *Reads* over *Read
+    /// by* where a cycle puts a cell under both.
+    #[must_use]
+    pub fn at(marks: &[(Area, Mark)], at: Address) -> Option<Mark> {
+        marks
+            .iter()
+            .filter(|(area, _)| area.holds(at))
+            .map(|(_, mark)| *mark)
+            .max_by_key(|mark| (mark.direct, mark.reads))
+    }
+}
+
+/// Which part of a trace's list a [`Line`] is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Section {
+    Reads,
+    ReadBy,
+    /// Why the answer may leave cells out.
+    Incomplete,
+}
+
+/// What a [`Line`] lists, which is how a client words it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Listed {
+    /// A cell, and what it shows.
+    Cell(String),
+    Range,
+    /// An entry holding a cell already on its path, not followed.
+    Cycle,
+    /// A reference or name that resolves to nothing, as written.
+    Broken,
+    /// A conditional-format rule, by its sheet and place there.
+    Rule(Reader),
+    Chart(Reader),
+    /// A reason the answer may be incomplete, as a sentence.
+    Reason,
+}
+
+/// One line of a trace's list, in the order every client shows them: *Reads*, then *Read by*
+/// with the rules and charts after the cells, then the reasons.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Line {
+    pub section: Section,
+    /// Levels below the section's own entries.
+    pub depth: usize,
+    /// The place as a user reads it, the reference that resolves to nothing, or the reason.
+    pub place: String,
+    pub listed: Listed,
+    /// The cell choosing the line goes to.
+    pub go: Option<Address>,
+}
+
+impl Dependencies {
+    /// Every area the trace marks on `sheet`, the further levels first so a client drawing them
+    /// in order draws a direct mark over an indirect one.
+    #[must_use]
+    pub fn marks(&self, sheet: usize) -> Vec<(Area, Mark)> {
+        fn walk(
+            entries: &[Entry],
+            sheet: usize,
+            reads: bool,
+            direct: bool,
+            out: &mut Vec<(Area, Mark)>,
+        ) {
+            for entry in entries {
+                walk(&entry.next, sheet, reads, false, out);
+                if entry.area.sheet == sheet {
+                    out.push((entry.area.clone(), Mark { reads, direct }));
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.reads, sheet, true, true, &mut out);
+        walk(&self.read_by, sheet, false, true, &mut out);
+        out
+    }
+
+    /// The trace as the lines of a list, each cell with what it shows.
+    pub fn lines(&self, app: &crate::App) -> crate::Result<Vec<Line>> {
+        fn entries(
+            app: &crate::App,
+            section: Section,
+            level: &[Entry],
+            broken: &[String],
+            depth: usize,
+            out: &mut Vec<Line>,
+        ) -> crate::Result<()> {
+            for entry in level {
+                let area = &entry.area;
+                let listed = match (entry.closes_cycle, area.single()) {
+                    (true, _) => Listed::Cycle,
+                    (false, None) => Listed::Range,
+                    (false, Some(cell)) => Listed::Cell(
+                        app.get_viewport(cell.sheet, area.rows.clone(), area.cols.clone())?
+                            .text(cell.pos.row, cell.pos.col)
+                            .unwrap_or_default()
+                            .to_owned(),
+                    ),
+                };
+                out.push(Line {
+                    section,
+                    depth,
+                    place: crate::a1::area(app, area)?,
+                    listed,
+                    go: Some(Address::new(
+                        area.sheet,
+                        Pos::new(area.rows.start, area.cols.start),
+                    )),
+                });
+                entries(app, section, &entry.next, &entry.broken, depth + 1, out)?;
+            }
+            out.extend(broken.iter().map(|name| Line {
+                section,
+                depth,
+                place: name.clone(),
+                listed: Listed::Broken,
+                go: None,
+            }));
+            Ok(())
+        }
+        let mut out = Vec::new();
+        entries(app, Section::Reads, &self.reads, &self.broken, 0, &mut out)?;
+        entries(app, Section::ReadBy, &self.read_by, &[], 0, &mut out)?;
+        let reader = |listed: Listed, reader: &Reader| -> crate::Result<Line> {
+            Ok(Line {
+                section: Section::ReadBy,
+                depth: 0,
+                place: app.sheet_name(reader.sheet)?,
+                listed,
+                go: None,
+            })
+        };
+        for rule in &self.rules {
+            out.push(reader(Listed::Rule(*rule), rule)?);
+        }
+        for chart in &self.charts {
+            out.push(reader(Listed::Chart(*chart), chart)?);
+        }
+        for reason in &self.incomplete {
+            out.push(Line {
+                section: Section::Incomplete,
+                depth: 0,
+                place: reason.says(app)?,
+                listed: Listed::Reason,
+                go: None,
+            });
+        }
+        Ok(out)
+    }
+}
+
 impl Incomplete {
     /// The reason as a sentence, for any client to show.
     pub fn says(&self, app: &crate::App) -> crate::Result<String> {
@@ -963,5 +1123,57 @@ mod tests {
         assert!(index.truncated());
         let trace = index.dependencies(at(0, "A1"), 1);
         assert_eq!(trace.incomplete, [Incomplete::IndexFull]);
+    }
+
+    #[test]
+    fn a_trace_marks_and_lists_in_one_order_for_every_client() {
+        use crate::{App, RecalcMode};
+        let app = App::new();
+        for (row, col, text) in [
+            (0, 0, "1"),
+            (1, 0, "=[.A1]"),
+            (2, 0, "=[.A2]+[Nope.A1]"),
+            (3, 0, "=[.A3]"),
+        ] {
+            app.enter(0, Pos::new(row, col), text, RecalcMode::Document)
+                .unwrap();
+        }
+        let found = app.dependencies(0, Pos::new(2, 0), 2).unwrap();
+        let marks: Vec<(u32, Mark)> = found
+            .marks(0)
+            .into_iter()
+            .map(|(area, mark)| (area.rows.start, mark))
+            .collect();
+        let mark = |reads, direct| Mark { reads, direct };
+        assert_eq!(
+            marks,
+            [
+                (0, mark(true, false)),
+                (1, mark(true, true)),
+                (3, mark(false, true))
+            ]
+        );
+        assert_eq!(
+            Mark::at(&found.marks(0), at(0, "A2")),
+            Some(mark(true, true))
+        );
+        assert_eq!(found.marks(1), []);
+
+        let lines: Vec<(Section, usize, String, Listed)> = found
+            .lines(&app)
+            .unwrap()
+            .into_iter()
+            .map(|line| (line.section, line.depth, line.place, line.listed))
+            .collect();
+        let cell = |shown: &str| Listed::Cell(shown.to_owned());
+        assert_eq!(
+            lines,
+            [
+                (Section::Reads, 0, "Sheet1.A2".to_owned(), cell("1")),
+                (Section::Reads, 1, "Sheet1.A1".to_owned(), cell("1")),
+                (Section::Reads, 0, "Nope.A1".to_owned(), Listed::Broken),
+                (Section::ReadBy, 0, "Sheet1.A4".to_owned(), cell("#REF!")),
+            ]
+        );
     }
 }

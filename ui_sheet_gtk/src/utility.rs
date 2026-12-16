@@ -122,81 +122,56 @@ pub struct TraceRow {
     pub next: Vec<TraceRow>,
 }
 
-/// The trace's groups: *Reads*, *Read By*, and why the answer may be incomplete, when it may.
+/// The trace's groups: *Reads*, *Read By*, and why the answer may be incomplete, when it may,
+/// each line under the one before it at a lesser depth.
 pub fn trace_words(
     app: &App,
     found: &grind_sheet::graph::Dependencies,
 ) -> Vec<(&'static str, Vec<TraceRow>)> {
-    fn rows(app: &App, entries: &[grind_sheet::graph::Entry], broken: &[String]) -> Vec<TraceRow> {
-        let mut out: Vec<TraceRow> = entries
-            .iter()
-            .map(|entry| {
-                let area = &entry.area;
-                let single = area.single();
-                let shown = single.and_then(|cell| {
-                    let view = app
-                        .get_viewport(cell.sheet, area.rows.clone(), area.cols.clone())
-                        .ok()?;
-                    view.text(cell.pos.row, cell.pos.col).map(str::to_owned)
-                });
-                let subtitle = match (entry.closes_cycle, shown) {
-                    (true, _) => "Closes a cycle".to_owned(),
-                    (false, Some(shown)) if !shown.is_empty() => shown,
-                    (false, _) if single.is_none() => "A range".to_owned(),
-                    (false, _) => "Empty".to_owned(),
-                };
-                TraceRow {
-                    title: a1::area(app, area).unwrap_or_default(),
-                    subtitle,
-                    go: Some((
-                        area.sheet,
-                        grind_sheet::Pos::new(area.rows.start, area.cols.start),
-                    )),
-                    next: rows(app, &entry.next, &entry.broken),
-                }
-            })
-            .collect();
-        out.extend(broken.iter().map(|name| TraceRow {
-            title: name.clone(),
-            subtitle: "Refers to nothing".to_owned(),
-            go: None,
-            next: Vec::new(),
-        }));
-        out
-    }
-    let reader = |what: &str, reader: &grind_sheet::graph::Reader, first: usize| TraceRow {
-        title: format!("{what} {}", reader.number + first),
-        subtitle: app.sheet_name(reader.sheet).unwrap_or_default(),
-        go: None,
-        next: Vec::new(),
-    };
-    let mut read_by = rows(app, &found.read_by, &[]);
-    read_by.extend(
-        found
-            .rules
-            .iter()
-            .map(|r| reader("Conditional Format", r, 1)),
-    );
-    read_by.extend(found.charts.iter().map(|r| reader("Chart", r, 1)));
-    let mut groups = vec![
-        ("Reads", rows(app, &found.reads, &found.broken)),
-        ("Read By", read_by),
-    ];
-    let incomplete: Vec<TraceRow> = found
-        .incomplete
-        .iter()
-        .filter_map(|reason| reason.says(app).ok())
-        .map(|says| TraceRow {
-            title: says,
-            subtitle: String::new(),
-            go: None,
-            next: Vec::new(),
-        })
-        .collect();
-    if !incomplete.is_empty() {
-        groups.push(("Possibly Incomplete", incomplete));
+    use grind_sheet::graph::{Listed, Section};
+    let lines = found.lines(app).unwrap_or_default();
+    let mut groups = Vec::new();
+    for (section, title) in [
+        (Section::Reads, "Reads"),
+        (Section::ReadBy, "Read By"),
+        (Section::Incomplete, "Possibly Incomplete"),
+    ] {
+        let mut rows: Vec<TraceRow> = Vec::new();
+        for line in lines.iter().filter(|line| line.section == section) {
+            let (title, subtitle) = match &line.listed {
+                Listed::Cell(shown) if shown.is_empty() => (line.place.clone(), "Empty".to_owned()),
+                Listed::Cell(shown) => (line.place.clone(), shown.clone()),
+                Listed::Range => (line.place.clone(), "A range".to_owned()),
+                Listed::Cycle => (line.place.clone(), "Closes a cycle".to_owned()),
+                Listed::Broken => (line.place.clone(), "Refers to nothing".to_owned()),
+                Listed::Rule(rule) => (
+                    format!("Conditional Format {}", rule.number + 1),
+                    line.place.clone(),
+                ),
+                Listed::Chart(chart) => (format!("Chart {}", chart.number + 1), line.place.clone()),
+                Listed::Reason => (line.place.clone(), String::new()),
+            };
+            let row = TraceRow {
+                title,
+                subtitle,
+                go: line.go.map(|at| (at.sheet, at.pos)),
+                next: Vec::new(),
+            };
+            under_last(&mut rows, line.depth, row);
+        }
+        if section != Section::Incomplete || !rows.is_empty() {
+            groups.push((title, rows));
+        }
     }
     groups
+}
+
+/// Put `row` `depth` levels down, under the last row of each level.
+fn under_last(rows: &mut Vec<TraceRow>, depth: usize, row: TraceRow) {
+    match rows.last_mut() {
+        Some(last) if depth > 0 => under_last(&mut last.next, depth - 1, row),
+        _ => rows.push(row),
+    }
 }
 
 /// A trace row as a widget: an expander when it has a next level, with a button that goes to

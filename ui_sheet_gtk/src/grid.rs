@@ -630,33 +630,6 @@ mod tests {
         }
     }
 
-    /// A trace outlines what the cell reads solid and what reads it dashed, a direct one after an
-    /// indirect one so it is drawn on top, and nothing on another sheet.
-    #[test]
-    fn a_trace_outlines_both_directions_on_the_sheet_shown() {
-        use grind_sheet::{App, Pos, RecalcMode};
-        let app = App::new();
-        for (row, col, text) in [
-            (0, 0, "1"),
-            (1, 0, "=[.A1]"),
-            (2, 0, "=[.A2]"),
-            (3, 0, "=[.A3]"),
-        ] {
-            app.enter(0, Pos::new(row, col), text, RecalcMode::No)
-                .unwrap();
-        }
-        app.add_sheet("Other").unwrap();
-        app.enter(1, Pos::new(0, 0), "=[Sheet1.A3]", RecalcMode::No)
-            .unwrap();
-        let found = app.dependencies(0, Pos::new(2, 0), 2).unwrap();
-        let rows: Vec<(u32, bool, bool)> = trace_outlines(&found, 0)
-            .into_iter()
-            .map(|(area, dashed, direct)| (area.rows.start, dashed, direct))
-            .collect();
-        assert_eq!(rows, [(0, false, false), (1, false, true), (3, true, true)]);
-        assert_eq!(trace_outlines(&found, 1).len(), 1);
-    }
-
     /// A LibreOffice sheet says `10pt` on the cells it styled and again in the
     /// `style:default-style` covering the rest, which grind does not read. A cell at the default
     /// size must be drawn exactly like a cell with no size, or one document shows in two sizes.
@@ -840,33 +813,6 @@ pub fn cell_menu_model() -> gio::Menu {
     reading.append(Some("Trace Dependencies"), Some("win.trace-dependencies"));
     model.append_section(None, &reading);
     model
-}
-
-/// What a trace outlines on `sheet`: each area, whether it is dashed (under *Read by*) and whether
-/// it is one level from the traced cell, the further levels first so a direct outline is drawn
-/// over an indirect one.
-pub fn trace_outlines(
-    found: &grind_sheet::graph::Dependencies,
-    sheet: usize,
-) -> Vec<(grind_sheet::formula::eval::Area, bool, bool)> {
-    fn walk(
-        entries: &[grind_sheet::graph::Entry],
-        sheet: usize,
-        dashed: bool,
-        direct: bool,
-        out: &mut Vec<(grind_sheet::formula::eval::Area, bool, bool)>,
-    ) {
-        for entry in entries {
-            walk(&entry.next, sheet, dashed, false, out);
-            if entry.area.sheet == sheet {
-                out.push((entry.area.clone(), dashed, direct));
-            }
-        }
-    }
-    let mut out = Vec::new();
-    walk(&found.reads, sheet, false, true, &mut out);
-    walk(&found.read_by, sheet, true, true, &mut out);
-    out
 }
 
 /// The right-click menu over a column's letter or a row's number, which the ▾ there opens too:
@@ -4522,7 +4468,8 @@ mod imp {
             let Ok(found) = app.dependencies(sheet, pos, levels) else {
                 return;
             };
-            for (area, dashed, direct) in super::trace_outlines(&found, self.sheet.get()) {
+            for (area, mark) in found.marks(self.sheet.get()) {
+                let (dashed, direct) = (!mark.reads, mark.direct);
                 let top_left = f.geom.cell_rect(area.rows.start, area.cols.start);
                 let bottom_right = f.geom.cell_rect(area.rows.end - 1, area.cols.end - 1);
                 // Clamped as `draw_active` clamps a selection: a whole column is taller than an

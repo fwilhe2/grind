@@ -27,7 +27,9 @@ use ratatui::widgets::Paragraph;
 
 use grind_sheet::find::Search;
 use grind_sheet::format::Toggle;
+use grind_sheet::formula::eval::{Address, Area};
 use grind_sheet::formula::{display, lex};
+use grind_sheet::graph::{Listed, Mark, Section};
 use grind_sheet::nav;
 use grind_sheet::numfmt::{self, Kind};
 use grind_sheet::style::CellStyle;
@@ -2471,29 +2473,54 @@ impl App {
                 return;
             }
         };
+        let Ok(lines) = found.lines(&self.core) else {
+            return;
+        };
         let row = |label: String, depth: usize| Row {
             address: here.clone(),
             label,
             depth,
         };
-        let mut rows = vec![row("Reads".to_owned(), 0)];
-        self.dependency_rows(&found.reads, &found.broken, 1, &here, &mut rows);
-        rows.push(row("Read by".to_owned(), 0));
-        self.dependency_rows(&found.read_by, &[], 1, &here, &mut rows);
-        for rule in &found.rules {
-            let sheet = self.core.sheet_name(rule.sheet).unwrap_or_default();
-            rows.push(row(
-                format!("conditional format {} on {sheet}", rule.number + 1),
-                1,
-            ));
-        }
-        for chart in &found.charts {
-            let sheet = self.core.sheet_name(chart.sheet).unwrap_or_default();
-            rows.push(row(format!("chart {} on {sheet}", chart.number + 1), 1));
-        }
-        for reason in &found.incomplete {
-            if let Ok(says) = reason.says(&self.core) {
-                rows.push(row(format!("incomplete: {says}"), 0));
+        let mut rows = Vec::new();
+        for section in [Section::Reads, Section::ReadBy, Section::Incomplete] {
+            let mut listed = lines
+                .iter()
+                .filter(|line| line.section == section)
+                .peekable();
+            match section {
+                Section::Reads => rows.push(row("Reads".to_owned(), 0)),
+                Section::ReadBy => rows.push(row("Read by".to_owned(), 0)),
+                Section::Incomplete => {}
+            }
+            if listed.peek().is_none() && section != Section::Incomplete {
+                rows.push(row("nothing".to_owned(), 1));
+            }
+            for line in listed {
+                let place = &line.place;
+                let label = match &line.listed {
+                    Listed::Cell(shown) => format!("{place}  {shown}"),
+                    Listed::Range => place.clone(),
+                    Listed::Cycle => format!("{place}  (cycle)"),
+                    Listed::Broken => format!("{place}  refers to nothing"),
+                    Listed::Rule(rule) => {
+                        format!("conditional format {} on {place}", rule.number + 1)
+                    }
+                    Listed::Chart(chart) => format!("chart {} on {place}", chart.number + 1),
+                    Listed::Reason => format!("incomplete: {place}"),
+                };
+                let address = match (&line.listed, line.go) {
+                    (Listed::Cell(_) | Listed::Range | Listed::Cycle, Some(_)) => place.clone(),
+                    _ => here.clone(),
+                };
+                let depth = match section {
+                    Section::Incomplete => 0,
+                    Section::Reads | Section::ReadBy => line.depth + 1,
+                };
+                rows.push(Row {
+                    address,
+                    label,
+                    depth,
+                });
             }
         }
         let title = format!(
@@ -2505,76 +2532,10 @@ impl App {
     }
 
     /// What the grid marks for the trace that is on, asked of the core again so an edit shows.
-    fn trace_marks(&self) -> TraceMarks {
-        fn walk(
-            entries: &[grind_sheet::graph::Entry],
-            reads: bool,
-            direct: bool,
-            out: &mut TraceMarks,
-        ) {
-            for entry in entries {
-                out.areas.push((entry.area.clone(), reads, direct));
-                walk(&entry.next, reads, false, out);
-            }
-        }
-        let mut marks = TraceMarks::default();
-        let Some((sheet, pos, depth)) = self.trace else {
-            return marks;
-        };
-        let Ok(found) = self.core.dependencies(sheet, pos, depth) else {
-            return marks;
-        };
-        walk(&found.reads, true, true, &mut marks);
-        walk(&found.read_by, false, true, &mut marks);
-        marks
-    }
-
-    /// One level of a trace, and the levels opened under it, as rows of the pane.
-    fn dependency_rows(
-        &self,
-        entries: &[grind_sheet::graph::Entry],
-        broken: &[String],
-        depth: usize,
-        here: &str,
-        rows: &mut Vec<crate::pick::Row>,
-    ) {
-        for entry in entries {
-            let address = grind_sheet::a1::area(&self.core, &entry.area).unwrap_or_default();
-            let mut label = address.clone();
-            if let Some(cell) = entry.area.single()
-                && let Ok(view) = self.core.get_viewport(
-                    cell.sheet,
-                    entry.area.rows.clone(),
-                    entry.area.cols.clone(),
-                )
-                && let Some(text) = view.text(cell.pos.row, cell.pos.col)
-            {
-                label = format!("{label}  {text}");
-            }
-            if entry.closes_cycle {
-                label.push_str("  (cycle)");
-            }
-            rows.push(crate::pick::Row {
-                address,
-                label,
-                depth,
-            });
-            self.dependency_rows(&entry.next, &entry.broken, depth + 1, here, rows);
-        }
-        if entries.is_empty() && broken.is_empty() && depth == 1 {
-            rows.push(crate::pick::Row {
-                address: here.to_owned(),
-                label: "nothing".to_owned(),
-                depth,
-            });
-        }
-        for name in broken {
-            rows.push(crate::pick::Row {
-                address: here.to_owned(),
-                label: format!("{name}  refers to nothing"),
-                depth,
-            });
-        }
+    fn trace_marks(&self) -> Vec<(Area, Mark)> {
+        self.trace
+            .and_then(|(sheet, pos, depth)| self.core.dependencies(sheet, pos, depth).ok())
+            .map_or_else(Vec::new, |found| found.marks(self.sheet))
     }
 
     /// `:friendly` — the formula line's plain-words reading turned off, or back on.
@@ -3938,7 +3899,7 @@ impl App {
                         Some(CellValue::Number(_))
                     );
                     let role = viewport.as_ref().and_then(|v| v.role(r, c));
-                    let traced = traced.mark(self.sheet, Pos::new(r, c));
+                    let traced = Mark::at(&traced, Address::new(self.sheet, Pos::new(r, c)));
                     // The document's styling, then the shell's marks over it — the active cell and the
                     // selection last. In role mode the document's colours are suppressed
                     // (`doc/view-modes.md` §4.5): colour means role alone.
@@ -3983,7 +3944,7 @@ impl App {
                         (true, Some(role), _) => {
                             spans.push(Span::styled(role.marker().to_owned(), style));
                         }
-                        (true, None, Some(mark)) => spans.push(mark.span(style)),
+                        (true, None, Some(mark)) => spans.push(trace_span(mark, style)),
                         _ => {}
                     }
                     let width = if marked {
@@ -4335,43 +4296,16 @@ const NAME_BOX: Style = Style::new()
     .bg(Color::Gray)
     .fg(Color::Black)
     .add_modifier(Modifier::BOLD);
-/// The cells a trace marks in the grid: each area, whether it is under *Reads*, and whether it is
-/// one level from the traced cell.
-#[derive(Default)]
-struct TraceMarks {
-    areas: Vec<(grind_sheet::formula::eval::Area, bool, bool)>,
-}
-
-/// How one cell is marked: a glyph for the direction, bold when direct and dim when not, so
-/// neither difference rests on colour.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct TraceMark {
-    reads: bool,
-    direct: bool,
-}
-
-impl TraceMarks {
-    /// A direct mark outranks an indirect one, and *Reads* outranks *Read by* in a cycle.
-    fn mark(&self, sheet: usize, pos: Pos) -> Option<TraceMark> {
-        let at = grind_sheet::formula::eval::Address::new(sheet, pos);
-        self.areas
-            .iter()
-            .filter(|(area, _, _)| area.holds(at))
-            .map(|&(_, reads, direct)| TraceMark { reads, direct })
-            .max_by_key(|mark| (mark.direct, mark.reads))
-    }
-}
-
-impl TraceMark {
-    fn span(self, style: Style) -> Span<'static> {
-        let glyph = if self.reads { "<" } else { ">" };
-        let strength = if self.direct {
-            Modifier::BOLD
-        } else {
-            Modifier::DIM
-        };
-        Span::styled(glyph, style.add_modifier(strength))
-    }
+/// How the grid marks a traced cell: a glyph for the direction, `<` read and `>` reading, bold
+/// one level away and dim further, so neither difference rests on colour.
+fn trace_span(mark: Mark, style: Style) -> Span<'static> {
+    let glyph = if mark.reads { "<" } else { ">" };
+    let strength = if mark.direct {
+        Modifier::BOLD
+    } else {
+        Modifier::DIM
+    };
+    Span::styled(glyph, style.add_modifier(strength))
 }
 
 const POINTED: Style = Style::new().bg(Color::LightMagenta).fg(Color::Black);
@@ -5739,39 +5673,27 @@ mod tests {
         assert!(!app.explained.is_open());
     }
 
-    /// A direct mark wins over an indirect one on the same cell, and says so in its weight.
+    /// A mark says its direction in its glyph and its distance in its weight.
     #[test]
     fn a_trace_mark_is_bold_when_direct_and_dim_when_not() {
-        let area = |row: u32| grind_sheet::formula::eval::Area {
-            sheet: 0,
-            rows: row..row + 1,
-            cols: 0..1,
-        };
-        let marks = TraceMarks {
-            areas: vec![
-                (area(0), false, false),
-                (area(0), true, true),
-                (area(1), false, false),
-            ],
-        };
-        let first = marks.mark(0, Pos::new(0, 0)).unwrap();
-        assert_eq!(
-            first,
-            TraceMark {
+        let direct = trace_span(
+            Mark {
                 reads: true,
-                direct: true
-            }
+                direct: true,
+            },
+            Style::default(),
         );
-        let span = first.span(Style::default());
-        assert_eq!(span.content, "<");
-        assert!(span.style.add_modifier.contains(Modifier::BOLD));
-        let second = marks
-            .mark(0, Pos::new(1, 0))
-            .unwrap()
-            .span(Style::default());
-        assert_eq!(second.content, ">");
-        assert!(second.style.add_modifier.contains(Modifier::DIM));
-        assert_eq!(marks.mark(1, Pos::new(0, 0)), None);
+        assert_eq!(direct.content, "<");
+        assert!(direct.style.add_modifier.contains(Modifier::BOLD));
+        let further = trace_span(
+            Mark {
+                reads: false,
+                direct: false,
+            },
+            Style::default(),
+        );
+        assert_eq!(further.content, ">");
+        assert!(further.style.add_modifier.contains(Modifier::DIM));
     }
 
     /// `:dependencies` lists both directions with what each cell shows, and Enter goes to one.
