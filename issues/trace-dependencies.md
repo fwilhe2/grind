@@ -75,7 +75,7 @@ Decisions:
       (`--trace B3`).
 - [x] GNOME: the list beside the grid.
 - [x] Browser; `ui_web/smoke.sh`.
-- [ ] Windows.
+- [x] Windows.
 - [ ] Mac.
 - [x] Terminal: the list as a pane.
 - [x] Terminal: the cells marked in the grid.

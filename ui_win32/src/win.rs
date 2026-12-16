@@ -463,6 +463,9 @@ struct Sheet {
     /// Tools ▸ Scratch Calculator's tape, made the first time it opens and kept with the window,
     /// carried into the spreadsheet it opens as.
     tape: Option<grind_sheet::Tape>,
+    /// The cell Trace Dependencies is on and how deep, kept while its cells are visited so the
+    /// grid outlines them, and asked of the core again for each frame.
+    trace: Option<(usize, Pos, usize)>,
     /// Whether the formula bar shows the friendly *reading* of a formula — View ▸ Friendly
     /// Formulas. Presentation state; the stored formula stays ODF's (R1).
     friendly: bool,
@@ -1624,6 +1627,7 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
         pointing: None,
         formulas: false,
         tape: None,
+        trace: None,
         // **On**, as in the GNOME window, so a formula reads the same in both unless somebody says
         // otherwise. The reading is only shown; opening the cell brings back the text that will be
         // stored.
@@ -4724,6 +4728,7 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::DocumentLocale => document_locale(hwnd),
         Command::NormalizeLocale => normalize_locale(hwnd),
         Command::FindCalculation => find_calculation(hwnd),
+        Command::TraceDependencies => trace_dependencies(hwnd),
         Command::ScratchCalculator => scratch_calculator(hwnd),
         Command::Evaluate => evaluate(hwnd),
         Command::GoTo => open_name_box(hwnd),
@@ -5735,6 +5740,39 @@ fn find_calculation(hwnd: HWND) {
     };
     if let Some(calc) = found.get(at) {
         go_to_address(hwnd, &calc.address());
+    }
+}
+
+/// Data ▸ Trace Dependencies… — the active cell's trace outlined on the grid and listed, each line
+/// with a cell a jump to it; on the traced cell again, the trace goes.
+fn trace_dependencies(hwnd: HWND) {
+    let Some(found) = with_sheet(hwnd, |state| {
+        let at = (state.sheet, state.selection.active);
+        if state
+            .trace
+            .is_some_and(|(sheet, pos, _)| (sheet, pos) == at)
+        {
+            state.trace = None;
+            return None;
+        }
+        state.trace = Some((at.0, at.1, 2));
+        let found = state.app.dependencies(at.0, at.1, 2).ok()?;
+        let lines = found.lines(&state.app).ok()?;
+        let name = state.app.sheet_name(at.0).unwrap_or_default();
+        Some((grind_sheet::a1::format(Some(&name), at.1), lines))
+    })
+    .flatten() else {
+        return refresh(hwnd);
+    };
+    refresh(hwnd);
+    let (traced, lines) = found;
+    let rows = crate::problems::trace_rows(&lines);
+    let labels: Vec<String> = rows.iter().map(|(label, _)| label.clone()).collect();
+    let Some(at) = dialog::choose(hwnd, &format!("Dependencies of {traced}"), &labels, 0) else {
+        return;
+    };
+    if let Some((_, Some(address))) = rows.get(at) {
+        go_to_address(hwnd, address);
     }
 }
 
@@ -8253,6 +8291,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::DocumentLocale
         | Command::NormalizeLocale
         | Command::FindCalculation
+        | Command::TraceDependencies
         | Command::ScratchCalculator
         | Command::Evaluate
         | Command::GoTo
@@ -8601,6 +8640,10 @@ fn draw_frame(dc: HDC, state: &Sheet) {
     let chart_data: Vec<Option<grind_sheet::ChartData>> = (0..charts.len())
         .map(|index| state.app.chart_data(state.sheet, index).ok())
         .collect();
+    let trace = state
+        .trace
+        .and_then(|(sheet, pos, depth)| state.app.dependencies(sheet, pos, depth).ok())
+        .map_or_else(Vec::new, |found| found.marks(state.sheet));
     let (bar_buttons, bar_placed) = bar_laid(state);
     let details = if state.details {
         let name = state.app.sheet_name(state.sheet).unwrap_or_default();
@@ -8611,6 +8654,7 @@ fn draw_frame(dc: HDC, state: &Sheet) {
     let tabs = draw::paint(
         dc,
         &Frame {
+            trace: &trace,
             charts: &charts,
             chart_data: &chart_data,
             chart_selected: state.chart_now(),
@@ -9427,6 +9471,7 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::DocumentLocale
         | Command::NormalizeLocale
         | Command::FindCalculation
+        | Command::TraceDependencies
         | Command::ScratchCalculator
         | Command::Evaluate
         | Command::SheetAdd

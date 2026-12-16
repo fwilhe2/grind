@@ -42,7 +42,8 @@ lands, and the release workflow publishes the section as it stands.
   command palette) outlines what the cell reads with a solid line and what reads it with a dashed
   one, thicker one step away, and lists both beside the grid with what each cell shows; choose one
   to go there. In the browser, Ctrl+K ▸ *Trace dependencies* lists them in the side pane and
-  marks them on the grid the same way.
+  marks them on the grid the same way. On Windows, Data ▸ *Trace Dependencies…* outlines them
+  the same way and lists them; choose one to go there.
 - Every setting has a variable that counts more than the file, such as `GRIND_SPELLING_TEXT=off`, so
   a script or a container needs no settings file.
 - grind can run in a sandbox that sees only the folders you give it, for documents you do not

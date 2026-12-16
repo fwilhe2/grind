@@ -133,6 +133,21 @@ pub fn turned_origin(w: f64, h: f64, (cx, cy): (f64, f64), degrees: f64) -> (f64
 #[cfg(windows)]
 pub use windows_impl::{FormatStrip, Frame, draw_text, paint};
 
+/// The runs a dashed edge from `from` to `to` is drawn as, `dash` long with `gap` between; with no
+/// gap, one run.
+pub fn dashes(from: i32, to: i32, dash: i32, gap: i32) -> Vec<(i32, i32)> {
+    if gap <= 0 || dash <= 0 {
+        return vec![(from, to)];
+    }
+    let mut runs = Vec::new();
+    let mut at = from;
+    while at < to {
+        runs.push((at, at.saturating_add(dash).min(to)));
+        at = at.saturating_add(dash + gap);
+    }
+    runs
+}
+
 #[cfg(windows)]
 mod windows_impl {
     use windows::Win32::Foundation::{COLORREF, RECT};
@@ -358,6 +373,8 @@ mod windows_impl {
         /// With View ▸ Show Formulas, the formula text of each formula cell in view, which is drawn
         /// in place of the result.
         pub formula_text: &'a std::collections::HashMap<(u32, u32), String>,
+        /// What Trace Dependencies marks on this sheet (`Dependencies::marks`), empty with no trace.
+        pub trace: &'a [(grind_sheet::formula::eval::Area, grind_sheet::graph::Mark)],
         pub chart_data: &'a [Option<grind_sheet::ChartData>],
         /// The selected chart, which wears the accent and its eight handles, and the chart the
         /// pointer is holding, drawn where the drag has put it (`sheet/chart.rs`).
@@ -907,6 +924,7 @@ mod windows_impl {
             // covers more than one cell. Drawn after every cell so the outline sits on the grid
             // lines the way the selection's own does, and before the headers for the same reason.
             draw_names(dc, frame);
+            draw_trace(dc, frame);
 
             // The outline round the selected rectangle, drawn after the cells so it sits on top of
             // their hairlines, and before the headers so those still cover it where it runs under
@@ -1697,6 +1715,43 @@ mod windows_impl {
         }
     }
 
+    /// Trace Dependencies (`doc/view-modes.md` §4.7): an outline round each area, solid what the
+    /// traced cell reads and dashed what reads it, two pixels one step away and one further.
+    fn draw_trace(dc: HDC, frame: &Frame) {
+        let g = frame.geom;
+        let body = g.body();
+        let clamp = |v: f64, low: f64, high: f64| v.clamp(low, high).round() as i32;
+        let edge = frame.theme.accent;
+        for (area, mark) in frame.trace {
+            let first = g.cell_rect(area.rows.start, area.cols.start);
+            let last = g.cell_rect(area.rows.end - 1, area.cols.end - 1);
+            let left = clamp(first.x, body.x, body.x + body.w);
+            let top = clamp(first.y, body.y, body.y + body.h);
+            let right = clamp(last.x + last.w, body.x, body.x + body.w);
+            let bottom = clamp(last.y + last.h, body.y, body.y + body.h);
+            if right <= left || bottom <= top {
+                continue;
+            }
+            let weight = crate::sheet::geom::scale(if mark.direct { 2.0 } else { 1.0 }, g.dpi)
+                .round()
+                .max(1.0) as i32;
+            let (dash, gap) = if mark.reads {
+                (i32::MAX, 0)
+            } else {
+                let dash = crate::sheet::geom::scale(4.0, g.dpi).round().max(2.0) as i32;
+                (dash, dash * 3 / 4)
+            };
+            for (a, b) in super::dashes(left, right, dash, gap) {
+                gdi::fill(dc, a, top, b, top + weight, edge);
+                gdi::fill(dc, a, bottom - weight, b, bottom, edge);
+            }
+            for (a, b) in super::dashes(top, bottom, dash, gap) {
+                gdi::fill(dc, left, a, left + weight, b, edge);
+                gdi::fill(dc, right - weight, a, right, b, edge);
+            }
+        }
+    }
+
     /// The command bar (`sheet/bar.rs`), painted as every pane's is: B, I and U pressed by the
     /// active cell's style, the picker showing its number format.
     fn draw_format(dc: HDC, frame: &Frame) {
@@ -1938,6 +1993,13 @@ mod tests {
 
     /// Level text starts half its size up and left of the middle; turned up, it starts below the
     /// middle, reading upwards.
+    #[test]
+    fn a_dashed_edge_is_runs_with_gaps_and_a_solid_one_a_single_run() {
+        assert_eq!(dashes(0, 10, 4, 3), [(0, 4), (7, 10)]);
+        assert_eq!(dashes(5, 6, 4, 3), [(5, 6)]);
+        assert_eq!(dashes(0, 10, i32::MAX, 0), [(0, 10)]);
+    }
+
     #[test]
     fn turned_text_is_placed_about_its_middle() {
         let near = |(x, y): (f64, f64), (ex, ey): (f64, f64)| {

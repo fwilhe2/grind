@@ -176,6 +176,10 @@ pub enum Command {
     /// Every formula in the document in a list, filtered by a word, each a jump to its cell
     /// (`App::calculations`, the GNOME window's *Find a Calculation*).
     FindCalculation,
+    /// What the active cell reads and what reads it in a list, each a jump, and outlined on the
+    /// grid while they are visited; on the traced cell again, the trace goes
+    /// (`App::dependencies`, the GNOME window's *Trace Dependencies*).
+    TraceDependencies,
     /// The tape (`doc/calc.md`): a scratch calculator over the window, kept until
     /// it closes, that opens as a spreadsheet.
     ScratchCalculator,
@@ -506,6 +510,7 @@ impl Command {
         Command::DocumentLocale,
         Command::NormalizeLocale,
         Command::FindCalculation,
+        Command::TraceDependencies,
         Command::ScratchCalculator,
         Command::Evaluate,
         Command::GoTo,
@@ -1544,6 +1549,10 @@ pub const MENUS: &[Menu] = &[
                 command: Command::FindCalculation,
                 label: "Find a Calc&ulation…",
             },
+            Item::Verb {
+                command: Command::TraceDependencies,
+                label: "Tra&ce Dependencies…",
+            },
             Item::Separator,
             Item::Verb {
                 command: Command::DocumentLocale,
@@ -1826,6 +1835,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::DocumentLocale
         | Command::NormalizeLocale
         | Command::FindCalculation
+        | Command::TraceDependencies
         | Command::ScratchCalculator
         | Command::Evaluate
         | Command::SheetAdd
@@ -2414,6 +2424,7 @@ mod tests {
             Command::NormalizeLocale,
             Command::NormalizeLocale,
             Command::FindCalculation,
+            Command::TraceDependencies,
             Command::ScratchCalculator,
             Command::Evaluate,
             Command::FunctionList,
