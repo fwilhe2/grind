@@ -38,7 +38,9 @@ lands, and the release workflow publishes the section as it stands.
   reads it, as deep as asked. They name the conditional formats and charts that read it too, mark
   a cycle where it closes, name what refers to nothing, and say when OFFSET or INDIRECT may hide
   cells. The terminal marks them in the grid too, `<` what the cell reads and `>` what reads
-  it, while you visit them.
+  it, while you visit them. In the GNOME spreadsheet, *Trace Dependencies* (right-click, or the
+  command palette) outlines what the cell reads with a solid line and what reads it with a dashed
+  one, thicker one step away.
 - Every setting has a variable that counts more than the file, such as `GRIND_SPELLING_TEXT=off`, so
   a script or a container needs no settings file.
 - grind can run in a sandbox that sees only the folders you give it, for documents you do not

@@ -71,7 +71,9 @@ Decisions:
       saving gives back the same bytes (beside the checks in `sheet/tests/view_modes.rs`).
 - [x] CLI: `grind sheet dependencies`; `doc/cli-parity-sheet.md`; a line in
       `examples/sample-sheet.sh`.
-- [ ] GNOME: outlines, list, the command in the menu and the palette; a `--render-to` frame.
+- [x] GNOME: outlines, the command in the menu and the palette; a `--render-to` frame
+      (`--trace B3`).
+- [ ] GNOME: the list beside the grid.
 - [ ] Browser; `ui_web/smoke.sh`.
 - [ ] Windows.
 - [ ] Mac.

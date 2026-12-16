@@ -81,6 +81,8 @@ fn main() -> ExitCode {
     // `--overlay names|roles|findings|all` turns the overlays on for that frame, so the modes are
     // assertable too.
     let mut overlays = grind_sheet::view::Overlays::NONE;
+    // `--trace <cell>` traces that cell's dependencies on the frame.
+    let mut trace: Option<String> = None;
     let mut tape = false;
     // `--tape-from <file>`: the tape opened with the file's lines typed into it.
     let mut tape_lines: Option<String> = None;
@@ -115,6 +117,7 @@ fn main() -> ExitCode {
                     args.next().unwrap_or_else(|| "grid.png".into()),
                 ));
             }
+            Some("--trace") => trace = args.next().and_then(|cell| cell.into_string().ok()),
             Some("--overlay") => {
                 overlays = match args.next().as_deref().and_then(std::ffi::OsStr::to_str) {
                     Some("names") => grind_sheet::view::Overlays::NAMES,
@@ -207,8 +210,12 @@ fn main() -> ExitCode {
         };
         if let Some(given) = given.clone() {
             let render_to = render_to.clone();
+            let trace = trace.clone();
             ui.load_then(&given, move |ui| {
                 open_tape(ui);
+                if let Some(cell) = &trace {
+                    ui.trace_cell(cell);
+                }
                 if let Some(target) = render_to {
                     render_once(&ui.window, target);
                 }
@@ -973,6 +980,24 @@ impl Ui {
             if let Err(error) = self.app.keep_fit(sheet) {
                 return self.toast(&format!("Could not keep them: {error}"));
             }
+        }
+    }
+
+    /// `--trace`: trace the cell at `address` on the sheet it names, as the frame shows it.
+    fn trace_cell(&self, address: &str) {
+        if let Ok((sheet, pos, _)) = grind_sheet::a1::parse(address)
+            .and_then(|reference| grind_sheet::a1::resolve(&self.app, &reference))
+        {
+            self.grid.set_trace(Some((sheet, pos, 2)));
+        }
+    }
+
+    /// Trace Dependencies on the active cell, two levels deep, or stop when it is the cell traced.
+    fn toggle_trace(&self) {
+        let (sheet, active) = (self.grid.sheet(), self.grid.selection().active);
+        match self.grid.trace() {
+            Some((traced, at, _)) if (traced, at) == (sheet, active) => self.grid.set_trace(None),
+            _ => self.grid.set_trace(Some((sheet, active, 2))),
         }
     }
 
@@ -3446,6 +3471,13 @@ fn actions() -> Vec<Verb> {
             "Format as Table…",
             "Selection",
             Ui::format_table_dialog,
+        ),
+        verb(
+            "trace-dependencies",
+            &[],
+            "Trace Dependencies",
+            "Selection",
+            |ui| ui.toggle_trace(),
         ),
         verb(
             "explain-formula",

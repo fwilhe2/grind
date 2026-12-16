@@ -123,6 +123,16 @@ impl Grid {
         self.imp().overlays.get()
     }
 
+    /// Trace a cell's dependencies on the grid, `levels` deep, or with `None` stop.
+    pub fn set_trace(&self, trace: Option<(usize, grind_sheet::Pos, usize)>) {
+        self.imp().trace.set(trace);
+        self.queue_draw();
+    }
+
+    pub fn trace(&self) -> Option<(usize, grind_sheet::Pos, usize)> {
+        self.imp().trace.get()
+    }
+
     /// Show each formula instead of its result (View ▸ Show Formulas).
     pub fn set_formulas(&self, on: bool) {
         self.imp().formulas.set(on);
@@ -620,6 +630,36 @@ mod tests {
         }
     }
 
+    /// A trace outlines what the cell reads solid and what reads it dashed, a direct one after an
+    /// indirect one so it is drawn on top, and nothing on another sheet.
+    #[test]
+    fn a_trace_outlines_both_directions_on_the_sheet_shown() {
+        use grind_sheet::{App, Pos, RecalcMode};
+        let app = App::new();
+        for (row, col, text) in [
+            (0, 0, "1"),
+            (1, 0, "=[.A1]"),
+            (2, 0, "=[.A2]"),
+            (3, 0, "=[.A3]"),
+        ] {
+            app.enter(0, Pos::new(row, col), text, RecalcMode::No)
+                .unwrap();
+        }
+        app.add_sheet("Other").unwrap();
+        app.enter(1, Pos::new(0, 0), "=[Sheet1.A3]", RecalcMode::No)
+            .unwrap();
+        let found = app.dependencies(0, Pos::new(2, 0), 2).unwrap();
+        let rows: Vec<(u32, bool, bool)> = trace_outlines(&found, 0)
+            .into_iter()
+            .map(|(area, dashed, direct)| (area.rows.start, dashed, direct))
+            .collect();
+        assert_eq!(
+            rows,
+            [(0, false, false), (1, false, true), (3, true, true)]
+        );
+        assert_eq!(trace_outlines(&found, 1).len(), 1);
+    }
+
     /// A LibreOffice sheet says `10pt` on the cells it styled and again in the
     /// `style:default-style` covering the rest, which grind does not read. A cell at the default
     /// size must be drawn exactly like a cell with no size, or one document shows in two sizes.
@@ -798,7 +838,38 @@ pub fn cell_menu_model() -> gio::Menu {
     );
     range.append(Some("Insert Chart…"), Some("win.chart-insert"));
     model.append_section(None, &range);
+
+    let reading = gio::Menu::new();
+    reading.append(Some("Trace Dependencies"), Some("win.trace-dependencies"));
+    model.append_section(None, &reading);
     model
+}
+
+/// What a trace outlines on `sheet`: each area, whether it is dashed (under *Read by*) and whether
+/// it is one level from the traced cell, the further levels first so a direct outline is drawn
+/// over an indirect one.
+pub fn trace_outlines(
+    found: &grind_sheet::graph::Dependencies,
+    sheet: usize,
+) -> Vec<(grind_sheet::formula::eval::Area, bool, bool)> {
+    fn walk(
+        entries: &[grind_sheet::graph::Entry],
+        sheet: usize,
+        dashed: bool,
+        direct: bool,
+        out: &mut Vec<(grind_sheet::formula::eval::Area, bool, bool)>,
+    ) {
+        for entry in entries {
+            walk(&entry.next, sheet, dashed, false, out);
+            if entry.area.sheet == sheet {
+                out.push((entry.area.clone(), dashed, direct));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(&found.reads, sheet, false, true, &mut out);
+    walk(&found.read_by, sheet, true, true, &mut out);
+    out
 }
 
 /// The right-click menu over a column's letter or a row's number, which the ▾ there opens too:
@@ -1079,6 +1150,9 @@ mod imp {
         /// the document, never a change to it, so it belongs with the presentation state
         /// rather than in the core's document.
         pub overlays: Cell<grind_sheet::view::Overlays>,
+        /// The cell Trace Dependencies is on, and how many levels it outlines: presentation, kept
+        /// while the selection moves and asked of the core again each frame.
+        pub trace: Cell<Option<(usize, grind_sheet::Pos, usize)>>,
         /// Whether a formula cell draws its formula instead of its result (`grind sheet view
         /// --formulas`) — a reading, like the overlays.
         pub formulas: Cell<bool>,
@@ -1231,6 +1305,7 @@ mod imp {
                 palette: RefCell::new(None),
                 layout: RefCell::new(None),
                 overlays: Cell::new(grind_sheet::view::Overlays::NONE),
+                trace: Cell::new(None),
                 formulas: Cell::new(false),
                 on_overlays: RefCell::new(Vec::new()),
                 selection: Cell::new(Selection::default()),
@@ -1930,6 +2005,7 @@ mod imp {
             self.draw_filter_buttons(frame);
             self.draw_active(frame);
             self.draw_fill(frame);
+            self.draw_trace(frame);
             self.draw_references(frame);
             snapshot.pop();
         }
@@ -4434,6 +4510,48 @@ mod imp {
             }
         }
 
+        /// Outline what the traced cell reads, solid, and what reads it, dashed: two pixels one
+        /// level away and a hairline further (`doc/view-modes.md` §4.7). A formula being edited
+        /// owns the outlines while it is.
+        fn draw_trace(&self, f: &Frame) {
+            if self.mode.get().is_editing() {
+                return;
+            }
+            let Some((sheet, pos, levels)) = self.trace.get() else {
+                return;
+            };
+            let app = self.app.borrow().clone();
+            let Some(app) = app else { return };
+            let Ok(found) = app.dependencies(sheet, pos, levels) else {
+                return;
+            };
+            for (area, dashed, direct) in super::trace_outlines(&found, self.sheet.get()) {
+                let top_left = f.geom.cell_rect(area.rows.start, area.cols.start);
+                let bottom_right = f.geom.cell_rect(area.rows.end - 1, area.cols.end - 1);
+                // Clamped as `draw_active` clamps a selection: a whole column is taller than an
+                // f32 rectangle stays exact at.
+                let x = top_left.x.max(f.geom.header_w - 1.0);
+                let y = top_left.y.max(f.geom.header_h - 1.0);
+                let right = (bottom_right.x + bottom_right.w).min(f.width + 1.0);
+                let bottom = (bottom_right.y + bottom_right.h).min(f.height + 1.0);
+                if right <= x || bottom <= y {
+                    continue;
+                }
+                let r = Rect {
+                    x,
+                    y,
+                    w: right - x,
+                    h: bottom - y,
+                };
+                let thickness = if direct { 2.0 } else { 1.0 };
+                if dashed {
+                    dashed_outline(f.snapshot, r, f.palette.accent, thickness);
+                } else {
+                    outline(f.snapshot, r, f.palette.accent, thickness);
+                }
+            }
+        }
+
         /// Outline the ranges the formula being edited mentions, in the colours the text
         /// is coloured with — which is the whole point: the same scanner assigns both, so
         /// a reference and its outline cannot disagree about what it covers.
@@ -5889,6 +6007,15 @@ mod imp {
 
     /// An outlined rectangle with softened corners — the active cell and the reference
     /// outlines. The radius is small enough that it still reads as exactly the cells it covers.
+    /// [`outline`]'s rectangle, square-cornered and dashed.
+    fn dashed_outline(snapshot: &gtk::Snapshot, r: Rect, color: gtk::gdk::RGBA, t: f64) {
+        let builder = gsk::PathBuilder::new();
+        builder.add_rect(&rect(r.x - t / 2.0, r.y - t / 2.0, r.w + t, r.h + t));
+        let stroke = gsk::Stroke::new(t as f32);
+        stroke.set_dash(&[4.0, 3.0]);
+        snapshot.append_stroke(&builder.to_path(), &stroke, &color);
+    }
+
     fn outline(snapshot: &gtk::Snapshot, r: Rect, color: gtk::gdk::RGBA, t: f64) {
         let bounds =
             gsk::RoundedRect::from_rect(rect(r.x - 1.0, r.y - 1.0, r.w + 2.0, r.h + 2.0), 3.0);
