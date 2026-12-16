@@ -1631,7 +1631,7 @@ fn table(
                     .filter(|b| b.cell.as_ref().is_some_and(|c| c.is_same(cell)))
                     .cloned()
                     .collect();
-                if content.iter().all(Block::is_empty) && content.len() <= 1 {
+                if content.iter().all(plain_and_empty) && content.len() <= 1 {
                     // An empty cell in the schema's shortest form; read back it is one empty
                     // paragraph, as LibreOffice reads it (`doc/odt-format.md` §5b).
                     let _ = writeln!(out, "{}{open}/>", pad(5, origin));
@@ -1671,6 +1671,18 @@ fn table(
         }
     }
     let _ = writeln!(out, "{}</table:table>", pad(3, origin));
+}
+
+/// What an empty cell reads back as: a paragraph with no style and nothing in it, not even a
+/// bookmark or a kept element that shows nothing.
+fn plain_and_empty(block: &Block) -> bool {
+    block.kind == BlockKind::Paragraph
+        && block.style.is_none()
+        && !block.page_break
+        && block
+            .runs
+            .iter()
+            .all(|run| matches!(run, Run::Text { text, .. } if text.is_empty()))
 }
 
 /// `table:number-columns-spanned` / `table:number-rows-spanned` (rng:16102), only when not one.

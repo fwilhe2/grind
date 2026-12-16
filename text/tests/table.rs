@@ -492,3 +492,53 @@ fn a_block_is_never_joined_across_a_cells_edge() {
     assert!(app.join_block(1).is_err(), "from one cell into the next");
     assert_eq!(app.block_count(), 3);
 }
+
+/// An empty cell is written in the schema's shortest form only when it holds a plain empty
+/// paragraph: a paragraph style (which sets the row's height), or a bookmark, survives a table
+/// written again.
+#[test]
+fn an_empty_cells_paragraph_keeps_its_style_and_bookmarks() {
+    let bytes = fodt(
+        r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="3"/>
+          <table:table-row>
+            <table:table-cell><text:p>Split me.</text:p></table:table-cell>
+            <table:table-cell/>
+            <table:table-cell/>
+          </table:table-row>
+          <table:table-row>
+            <table:table-cell><text:p text:style-name="Small"/></table:table-cell>
+            <table:table-cell><text:p><text:bookmark text:name="here"/></text:p></table:table-cell>
+            <table:table-cell><text:p/></table:table-cell>
+          </table:table-row>
+        </table:table>"#,
+    );
+    let app = App::new();
+    app.open_bytes("cells.fodt", &bytes).unwrap();
+    app.split_block(Caret {
+        block: 0,
+        offset: 2,
+    })
+    .unwrap();
+    let out = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    let doc = odf::read(out.as_bytes()).unwrap();
+    let in_cells: Vec<_> = doc
+        .blocks
+        .iter()
+        .filter(|block| block.cell.as_ref().is_some_and(|cell| cell.row == 1))
+        .map(|block| (block.style.clone(), block.runs.clone()))
+        .collect();
+    assert_eq!(
+        in_cells,
+        [
+            (Some("Small".to_owned()), vec![]),
+            (
+                None,
+                vec![Run::Bookmark {
+                    name: "here".to_owned()
+                }]
+            ),
+            (None, vec![]),
+        ],
+        "{out}"
+    );
+}
