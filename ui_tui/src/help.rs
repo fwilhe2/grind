@@ -45,6 +45,8 @@ Saving and leaving, both:
                                          (:new! and :open! when unsaved work may go)
   :tape                                  the scratch calculator, whose lines become a spreadsheet
   :guide                                 the user guide, read-only
+  :set [key [value]]                     your settings for every document: all of them, one, or
+                                         one changed; Tab completes a key and its value
 ";
 
 /// Which build this is, for `:about` — the same stamp `--version` prints and every other shell
@@ -85,6 +87,86 @@ pub fn meta_command(
     grind_core::odf::MetaChanges::one(meta, field, value.trim()).ok_or_else(|| {
         format!("{field}: not a property; title, subject, description, keywords or author")
     })
+}
+
+/// `:set`: every setting and its value; `:set <key>`, one and where it comes from; `:set <key>
+/// <value>…`, it changed in the settings file. What to say either way.
+pub fn set_command(rest: &str) -> String {
+    use grind_core::Settings;
+    use grind_spell::preference::{has_dictionary, settings};
+    let var = |name: &str| std::env::var_os(name);
+    let mut words = rest.split_whitespace();
+    let Some(key) = words.next() else {
+        let all = settings();
+        let shown: Vec<String> = all
+            .answers
+            .iter()
+            .map(|answer| format!("{} {}", answer.setting.key, answer.values.join(",")))
+            .collect();
+        return shown.join(" · ");
+    };
+    let values: Vec<String> = words.map(str::to_owned).collect();
+    if values.is_empty() {
+        if let Err(why) = Settings::changed("", &[(key, None)], has_dictionary) {
+            return why;
+        }
+        let all = settings();
+        let answer = all.answer(key);
+        return format!(
+            "{key} {} \u{2014} from {}",
+            answer.values.join(" "),
+            answer.source
+        );
+    }
+    match Settings::change(var, &[(key, Some(values))], has_dictionary, false) {
+        Err(why) => why,
+        Ok(_) => match Settings::outranked(var, key) {
+            Some(name) => format!("{key} written, but {name} is set and decides"),
+            None => format!(
+                "{key} {} \u{2014} for every document",
+                settings().answer(key).values.join(" ")
+            ),
+        },
+    }
+}
+
+/// The command line with Tab pressed: `:set`'s key or value completed as far as the choices agree,
+/// or `None` when there is nothing to complete.
+pub fn complete(line: &str) -> Option<String> {
+    let rest = line.strip_prefix("set ")?;
+    let (done, partial, choices): (&str, &str, Vec<&str>) = match rest.split_once(' ') {
+        None => (
+            "set ",
+            rest,
+            grind_core::SETTINGS
+                .iter()
+                .map(|setting| setting.key)
+                .collect(),
+        ),
+        Some((key, value)) => {
+            let setting = grind_core::SETTINGS
+                .iter()
+                .find(|setting| setting.key == key)?;
+            (
+                line.strip_suffix(value)?,
+                value,
+                setting.takes.choices().to_vec(),
+            )
+        }
+    };
+    let fitting: Vec<&str> = choices
+        .into_iter()
+        .filter(|choice| choice.starts_with(partial))
+        .collect();
+    let (first, more) = fitting.split_first()?;
+    let mut common = (*first).to_owned();
+    for other in more {
+        while !other.starts_with(&common) {
+            common.pop();
+        }
+    }
+    let space = if more.is_empty() { " " } else { "" };
+    Some(format!("{done}{common}{space}"))
 }
 
 pub const PROPERTIES_TITLE: &str = " document properties — any key closes ";
@@ -190,6 +272,27 @@ impl Help {
 mod tests {
     use super::*;
     use ratatui::crossterm::event::KeyCode;
+
+    #[test]
+    fn tab_completes_a_settings_key_and_then_its_value() {
+        assert_eq!(complete("set doc").as_deref(), Some("set document-form "));
+        assert_eq!(
+            complete("set document-form p").as_deref(),
+            Some("set document-form package ")
+        );
+        assert_eq!(complete("set grammar.").as_deref(), Some("set grammar."));
+        assert_eq!(
+            complete("set grammar.c").as_deref(),
+            Some("set grammar.check ")
+        );
+        assert_eq!(
+            complete("set grammar.check o").as_deref(),
+            Some("set grammar.check o")
+        );
+        assert_eq!(complete("set nothing x"), None);
+        assert_eq!(complete("set document-form z"), None);
+        assert_eq!(complete("w book"), None);
+    }
 
     /// Every section is composed from the same strings `--help` prints, so a key documented in
     /// one place is documented in both. This checks the *shape* that guarantee relies on: a

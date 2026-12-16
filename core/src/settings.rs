@@ -48,6 +48,19 @@ impl Takes {
         }
     }
 
+    /// The words it takes from a fixed list, for completing or choosing one; empty where it
+    /// takes anything (a name, a rule) or more than a list says (a dictionary's language).
+    #[must_use]
+    pub fn choices(self) -> &'static [&'static str] {
+        match self {
+            Takes::OnOff => &["on", "off"],
+            Takes::Form => &["flat", "package"],
+            Takes::Spelling => &["auto", "off"],
+            Takes::Locale => &["none"],
+            Takes::Name | Takes::Rules => &[],
+        }
+    }
+
     /// `words` as the value they spell, or `None` when they spell none.
     fn read(self, words: &[String], dictionary: HasDictionary) -> Option<Vec<String>> {
         if self == Takes::Rules {
@@ -913,6 +926,20 @@ spelling { text auto }
     impl Drop for Home {
         fn drop(&mut self) {
             std::fs::remove_dir_all(&self.0).ok();
+        }
+    }
+
+    #[test]
+    fn every_choice_offered_is_a_value_the_setting_takes() {
+        for setting in &LIST {
+            for choice in setting.takes.choices() {
+                let words = [(*choice).to_owned()];
+                assert!(
+                    setting.takes.read(&words, german).is_some(),
+                    "{}: {choice}",
+                    setting.key
+                );
+            }
         }
     }
 

@@ -1127,6 +1127,12 @@ impl App {
                 }
                 return;
             }
+            KeyCode::Tab => {
+                if let Some(line) = crate::help::complete(buf) {
+                    *buf = line;
+                }
+                return;
+            }
             KeyCode::Enter => {}
             _ => return,
         }
@@ -1161,6 +1167,10 @@ impl App {
                 Some(_) => self.report.open(),
                 None => crate::help::NOT_IMPORTED.clone_into(&mut self.status),
             },
+            "set" => self.status = crate::help::set_command(""),
+            _ if let Some(rest) = cmd.strip_prefix("set ") => {
+                self.status = crate::help::set_command(rest);
+            }
             "q" => self.cmd_quit(false),
             "welcome" => self.cmd_welcome(false),
             "tape" => self.cmd_tape(false),

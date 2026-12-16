@@ -53,7 +53,7 @@ Decisions:
       `ui_win32/src/dialog.rs`); Preferences.
 - [ ] Mac: the save panel's type; Settings… under ⌘,.
 - [ ] Browser: download names (`UNTITLED_SHEET`, `UNTITLED_TEXT`); Preferences.
-- [ ] Terminal: `:set <key> <value>`, with the values completed.
+- [x] Terminal: `:set <key> <value>`, with the values completed.
 - [ ] `doc/flat-first.md`: the setting, and decisions 1 to 4; `doc/feature-matrix.md`.
 - [ ] `CHANGELOG.md`; the user guide §2.6 and §7.2 (via `grind text`).
 
