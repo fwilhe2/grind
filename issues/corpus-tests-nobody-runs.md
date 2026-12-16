@@ -25,7 +25,7 @@ cause.
    `every_corpus_page_on_screen_is_its_page_in_the_pdf`: 21 documents of 1,149 differ, and 20 of
    them hold such characters. The last, `sw/qa/extras/htmlexport/data/URLs.odt`, shows a picture in
    another mean colour; it is a small one scaled up, so how each side resamples is the suspect.
-   Since 2026-12-16 the screen draws the box too, and `URLs.odt` is the one document left.
+   Since 2026-12-16 the screen draws the box too, and every corpus page agrees.
 
 ## Proposal
 
@@ -45,8 +45,9 @@ Decisions:
       endnote to the vendored half.
 - [x] `raster.rs` draws the PDF's box for glyph 0, and the two share its shape; the same document
       with a missing character in the vendored half.
-- [ ] `URLs.odt`: the picture's mean colour explained, then fixed or the test's tolerance said to
-      cover it.
+- [x] `URLs.odt`: the picture's mean colour explained, then fixed or the test's tolerance said to
+      cover it. The screen puts a picture's corner on the nearest pixel and the PDF renderer
+      does not: the test takes the PDF's mean a pixel either way as well.
 - [ ] `ci.yml`: the three tests where decision 2 puts them.
 - [x] `CHANGELOG.md`: missing characters shown as boxes.
 

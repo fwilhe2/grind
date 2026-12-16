@@ -58,9 +58,31 @@ fn apart(name: &str, app: &App) -> Option<String> {
         }
         let theirs = theirs.data_as_u8_slice();
         let (w, h) = (ours.width as usize, ours.height as usize);
-        // A picture is resampled by each rasteriser its own way: inside its box, only its mean
-        // colour is held to agree — enough to catch one missing or out of place.
+        // A picture is resampled by each rasteriser its own way, and the screen puts its corner
+        // on the nearest whole pixel: inside its box, only its mean colour is held to agree, with
+        // the PDF's taken a pixel either way as well — enough to catch one missing or out of place.
         let mut picture = vec![false; w * h];
+        let mean = |data: &[u8], (x0, y0, x1, y1): (usize, usize, usize, usize), (dx, dy)| {
+            let (mut sum, mut n) = ([0u64; 3], 0u64);
+            for row in y0..y1 {
+                for column in x0..x1 {
+                    let (Some(row), Some(column)) =
+                        (row.checked_add_signed(dy), column.checked_add_signed(dx))
+                    else {
+                        continue;
+                    };
+                    if row >= h || column >= w {
+                        continue;
+                    }
+                    let i = row * w + column;
+                    for (c, sum) in sum.iter_mut().enumerate() {
+                        *sum += u64::from(data[i * 4 + c]);
+                    }
+                    n += 1;
+                }
+            }
+            (sum.map(|sum| sum / n.max(1)), n)
+        };
         for op in &page.ops {
             let grind_print::ops::Op::Image {
                 x,
@@ -77,20 +99,17 @@ fn apart(name: &str, app: &App) -> Option<String> {
                 ((x + width).ceil().max(0.0) as usize).min(w),
                 ((y + height).ceil().max(0.0) as usize).min(h),
             );
-            let (mut a, mut b, mut n) = ([0u64; 3], [0u64; 3], 0u64);
             for row in y0..y1 {
                 for column in x0..x1 {
-                    let i = row * w + column;
-                    picture[i] = true;
-                    for c in 0..3 {
-                        a[c] += u64::from(ours.rgba[i * 4 + c]);
-                        b[c] += u64::from(theirs[i * 4 + c]);
-                    }
-                    n += 1;
+                    picture[row * w + column] = true;
                 }
             }
+            let area = (x0, y0, x1, y1);
+            let (a, n) = mean(&ours.rgba, area, (0, 0));
+            let near = |b: [u64; 3]| (0..3).all(|c| a[c].abs_diff(b[c]) <= 24);
+            let shifted = (-1..=1).flat_map(|dy| (-1..=1).map(move |dx| (dx, dy)));
             // A box of a few pixels is all edge, where antialiasing is all there is.
-            if n >= 64 && (0..3).any(|c| (a[c] / n).abs_diff(b[c] / n) > 24) {
+            if n >= 64 && !shifted.into_iter().any(|by| near(mean(theirs, area, by).0)) {
                 return Some(format!(
                     "{name}: page {}: a picture at {x}, {y} is another colour",
                     number + 1
