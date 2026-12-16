@@ -358,6 +358,8 @@ mod windows_impl {
         /// With View ▸ Show Formulas, the formula text of each formula cell in view, which is drawn
         /// in place of the result.
         pub formula_text: &'a std::collections::HashMap<(u32, u32), String>,
+        /// What Trace Dependencies marks on this sheet (`Dependencies::marks`), empty with no trace.
+        pub trace: &'a [(grind_sheet::formula::eval::Area, grind_sheet::graph::Mark)],
         pub chart_data: &'a [Option<grind_sheet::ChartData>],
         /// The selected chart, which wears the accent and its eight handles, and the chart the
         /// pointer is holding, drawn where the drag has put it (`sheet/chart.rs`).
@@ -907,6 +909,7 @@ mod windows_impl {
             // covers more than one cell. Drawn after every cell so the outline sits on the grid
             // lines the way the selection's own does, and before the headers for the same reason.
             draw_names(dc, frame);
+            draw_trace(dc, frame);
 
             // The outline round the selected rectangle, drawn after the cells so it sits on top of
             // their hairlines, and before the headers so those still cover it where it runs under
@@ -1694,6 +1697,44 @@ mod windows_impl {
             gdi::fill(dc, left, bottom - weight, right, bottom, muted);
             gdi::fill(dc, left, top, left + weight, bottom, muted);
             gdi::fill(dc, right - weight, top, right, bottom, muted);
+        }
+    }
+
+    /// Trace Dependencies (`doc/view-modes.md` §4.7): an outline round each area's shown part
+    /// (`look::trace_outline`).
+    fn draw_trace(dc: HDC, frame: &Frame) {
+        let g = frame.geom;
+        let body = g.body();
+        let clamp = |v: f64, low: f64, high: f64| v.clamp(low, high).round() as i32;
+        let edge = frame.theme.accent;
+        for (area, mark) in frame.trace {
+            let first = g.cell_rect(area.rows.start, area.cols.start);
+            let last = g.cell_rect(area.rows.end - 1, area.cols.end - 1);
+            let left = clamp(first.x, body.x, body.x + body.w);
+            let top = clamp(first.y, body.y, body.y + body.h);
+            let right = clamp(last.x + last.w, body.x, body.x + body.w);
+            let bottom = clamp(last.y + last.h, body.y, body.y + body.h);
+            if right <= left || bottom <= top {
+                continue;
+            }
+            let unit = crate::sheet::geom::scale(1.0, g.dpi).round().max(1.0);
+            let area = (
+                f64::from(left),
+                f64::from(top),
+                f64::from(right - left),
+                f64::from(bottom - top),
+            );
+            for (x, y, w, h) in look::trace_outline(area, *mark, unit) {
+                let (x0, y0) = (x.round() as i32, y.round() as i32);
+                gdi::fill(
+                    dc,
+                    x0,
+                    y0,
+                    (x + w).round() as i32,
+                    (y + h).round() as i32,
+                    edge,
+                );
+            }
         }
     }
 

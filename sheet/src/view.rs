@@ -185,7 +185,7 @@ impl NameAnchor {
 /// costs, a full recalculation, plus a walk of the parsed formulas.
 #[derive(Clone, Debug, Default)]
 pub struct Analysis {
-    refs: RefIndex,
+    refs: std::sync::Arc<RefIndex>,
     names: Names,
     /// The role of every formula cell; a literal's role is answered on demand in
     /// [`Analysis::role`], so this is not the size of the used area.
@@ -195,7 +195,12 @@ pub struct Analysis {
 impl Analysis {
     #[must_use]
     pub fn build(doc: &Document) -> Self {
-        let refs = RefIndex::build(doc);
+        Self::with_refs(doc, std::sync::Arc::new(RefIndex::build(doc)))
+    }
+
+    /// [`Analysis::build`] over an index already built from `doc`.
+    #[must_use]
+    pub fn with_refs(doc: &Document, refs: std::sync::Arc<RefIndex>) -> Self {
         let names = Names::build(doc);
         let mut formulas = std::collections::BTreeMap::new();
         let mut engine = Engine::new(doc);

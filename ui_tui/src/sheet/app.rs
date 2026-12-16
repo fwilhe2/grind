@@ -27,7 +27,9 @@ use ratatui::widgets::Paragraph;
 
 use grind_sheet::find::Search;
 use grind_sheet::format::Toggle;
+use grind_sheet::formula::eval::{Address, Area};
 use grind_sheet::formula::{display, lex};
+use grind_sheet::graph::{Listed, Mark, Section};
 use grind_sheet::nav;
 use grind_sheet::numfmt::{self, Kind};
 use grind_sheet::style::CellStyle;
@@ -153,6 +155,11 @@ pub struct App {
     rules: crate::pick::Pick,
     /// `:explain`, when it is showing — the active cell's formula unfolded, one call a row.
     explained: crate::pick::Pick,
+    /// `:dependencies`, when it is showing — what the active cell reads and what reads it.
+    traced: crate::pick::Pick,
+    /// The cell `:dependencies` traced and how deep, kept while its entries are visited so the
+    /// grid marks them, and asked again each frame so an edit refreshes it.
+    trace: Option<(usize, Pos, usize)>,
     /// Whether the formula line reads a formula at rest in plain words (`:friendly`) — on by
     /// default, as in the GNOME and Windows windows. Never while the cell is being typed into.
     friendly: bool,
@@ -244,6 +251,8 @@ impl App {
             dict: crate::pick::Pick::default(),
             rules: crate::pick::Pick::default(),
             explained: crate::pick::Pick::default(),
+            traced: crate::pick::Pick::default(),
+            trace: None,
             friendly: true,
             point: None,
             help: crate::help::Help::default(),
@@ -414,6 +423,21 @@ impl App {
             let height = self.help_height();
             if let crate::pick::Nav::Chose(address) = self.rules.on_key(key.code, height) {
                 self.cmd_jump(&address);
+            }
+            return;
+        }
+        if self.traced.is_open() {
+            let height = self.help_height();
+            match self.traced.on_key(key.code, height) {
+                crate::pick::Nav::Chose(address) => {
+                    self.cmd_jump(&address);
+                    if self.status.is_empty() {
+                        "< reads  > read by \u{2014} :dependencies! stops marking them"
+                            .clone_into(&mut self.status);
+                    }
+                }
+                crate::pick::Nav::Closed => self.trace = None,
+                crate::pick::Nav::Stayed => {}
             }
             return;
         }
@@ -1147,6 +1171,7 @@ impl App {
             || self.dict.is_open()
             || self.rules.is_open()
             || self.explained.is_open()
+            || self.traced.is_open()
             || self.functions.is_open()
     }
 
@@ -1787,6 +1812,11 @@ impl App {
             "across" => self.cmd_across(),
             "value" => self.cmd_value(),
             "explain" => self.cmd_explain(),
+            "dependencies" => self.cmd_dependencies(""),
+            "dependencies!" => self.trace = None,
+            _ if let Some(rest) = cmd.strip_prefix("dependencies ") => {
+                self.cmd_dependencies(rest.trim());
+            }
             "friendly" => self.cmd_friendly(),
             "functions" => self.cmd_functions(""),
             "calc" => self.cmd_calc(""),
@@ -2413,6 +2443,99 @@ impl App {
             }
             _ => self.status = format!("{address} holds no formula to explain"),
         }
+    }
+
+    /// `:dependencies [levels]` — what the active cell reads and what reads it, three levels deep
+    /// unless told otherwise, each row a jump to its cell.
+    fn cmd_dependencies(&mut self, levels: &str) {
+        use crate::pick::Row;
+        let depth = match levels {
+            "" => 3,
+            _ => match levels.parse::<usize>() {
+                Ok(depth) if depth > 0 => depth,
+                _ => {
+                    self.status = format!("{levels}: how many levels, as a number");
+                    return;
+                }
+            },
+        };
+        let traced = self
+            .core
+            .dependencies(self.sheet, self.active, depth)
+            .and_then(|found| {
+                let here = self.core.sheet_name(self.sheet)?;
+                Ok((found, grind_sheet::a1::format(Some(&here), self.active)))
+            });
+        let (found, here) = match traced {
+            Ok(traced) => traced,
+            Err(e) => {
+                self.status = e.to_string();
+                return;
+            }
+        };
+        let Ok(lines) = found.lines(&self.core) else {
+            return;
+        };
+        let row = |label: String, depth: usize| Row {
+            address: here.clone(),
+            label,
+            depth,
+        };
+        let mut rows = Vec::new();
+        for section in [Section::Reads, Section::ReadBy, Section::Incomplete] {
+            let mut listed = lines
+                .iter()
+                .filter(|line| line.section == section)
+                .peekable();
+            match section {
+                Section::Reads => rows.push(row("Reads".to_owned(), 0)),
+                Section::ReadBy => rows.push(row("Read by".to_owned(), 0)),
+                Section::Incomplete => {}
+            }
+            if listed.peek().is_none() && section != Section::Incomplete {
+                rows.push(row("nothing".to_owned(), 1));
+            }
+            for line in listed {
+                let place = &line.place;
+                let label = match &line.listed {
+                    Listed::Cell(shown) => format!("{place}  {shown}"),
+                    Listed::Range => place.clone(),
+                    Listed::Cycle => format!("{place}  (cycle)"),
+                    Listed::Broken => format!("{place}  refers to nothing"),
+                    Listed::Rule(rule) => {
+                        format!("conditional format {} on {place}", rule.number + 1)
+                    }
+                    Listed::Chart(chart) => format!("chart {} on {place}", chart.number + 1),
+                    Listed::Reason => format!("incomplete: {place}"),
+                };
+                let address = match (&line.listed, line.go) {
+                    (Listed::Cell(_) | Listed::Range | Listed::Cycle, Some(_)) => place.clone(),
+                    _ => here.clone(),
+                };
+                let depth = match section {
+                    Section::Incomplete => 0,
+                    Section::Reads | Section::ReadBy => line.depth + 1,
+                };
+                rows.push(Row {
+                    address,
+                    label,
+                    depth,
+                });
+            }
+        }
+        let title = format!(
+            "{} dependencies",
+            grind_sheet::a1::format(None, self.active)
+        );
+        self.traced.open(&title, rows, None);
+        self.trace = Some((self.sheet, self.active, depth));
+    }
+
+    /// What the grid marks for the trace that is on, asked of the core again so an edit shows.
+    fn trace_marks(&self) -> Vec<(Area, Mark)> {
+        self.trace
+            .and_then(|(sheet, pos, depth)| self.core.dependencies(sheet, pos, depth).ok())
+            .map_or_else(Vec::new, |found| found.marks(self.sheet))
     }
 
     /// `:friendly` — the formula line's plain-words reading turned off, or back on.
@@ -3481,6 +3604,10 @@ impl App {
             self.rules.draw(frame, area, "rules");
             return;
         }
+        if self.traced.is_open() {
+            self.traced.draw(frame, area, "dependencies");
+            return;
+        }
         if self.explained.is_open() {
             self.explained.draw(frame, area, "explained");
             return;
@@ -3672,6 +3799,7 @@ impl App {
         ));
         frame.render_widget(Line::from(header), col_header_area);
 
+        let traced = self.trace_marks();
         let mut lines = Vec::with_capacity(rows.len());
         for (r, height) in rows.iter().copied() {
             for k in 0..height {
@@ -3771,6 +3899,7 @@ impl App {
                         Some(CellValue::Number(_))
                     );
                     let role = viewport.as_ref().and_then(|v| v.role(r, c));
+                    let traced = Mark::at(&traced, Address::new(self.sheet, Pos::new(r, c)));
                     // The document's styling, then the shell's marks over it — the active cell and the
                     // selection last. In role mode the document's colours are suppressed
                     // (`doc/view-modes.md` §4.5): colour means role alone.
@@ -3810,9 +3939,13 @@ impl App {
                     // §4.6's second channel: a glyph says the role where eight ANSI colours cannot. It
                     // takes a column of the cell while the mode is on — except a column clipped at the
                     // window's edge, which keeps its text.
-                    let marked = role.is_some() && *width >= 2;
-                    if let (true, Some(role)) = (marked, role) {
-                        spans.push(Span::styled(role.marker().to_owned(), style));
+                    let marked = (role.is_some() || traced.is_some()) && *width >= 2;
+                    match (marked, role, traced) {
+                        (true, Some(role), _) => {
+                            spans.push(Span::styled(role.marker().to_owned(), style));
+                        }
+                        (true, None, Some(mark)) => spans.push(trace_span(mark, style)),
+                        _ => {}
                     }
                     let width = if marked {
                         usize::from(*width) - 1
@@ -4163,6 +4296,18 @@ const NAME_BOX: Style = Style::new()
     .bg(Color::Gray)
     .fg(Color::Black)
     .add_modifier(Modifier::BOLD);
+/// How the grid marks a traced cell: a glyph for the direction, `<` read and `>` reading, bold
+/// one level away and dim further, so neither difference rests on colour.
+fn trace_span(mark: Mark, style: Style) -> Span<'static> {
+    let glyph = if mark.reads { "<" } else { ">" };
+    let strength = if mark.direct {
+        Modifier::BOLD
+    } else {
+        Modifier::DIM
+    };
+    Span::styled(glyph, style.add_modifier(strength))
+}
+
 const POINTED: Style = Style::new().bg(Color::LightMagenta).fg(Color::Black);
 const MATCH: Style = Style::new().bg(Color::LightYellow).fg(Color::Black);
 const TOUCHED: Style = Style::new().bg(Color::LightCyan).fg(Color::Black);
@@ -5526,6 +5671,116 @@ mod tests {
         assert!(pane.contains("Round") && pane.contains("Sum"), "{pane}");
         press(&mut app, KeyCode::Esc);
         assert!(!app.explained.is_open());
+    }
+
+    /// A mark says its direction in its glyph and its distance in its weight.
+    #[test]
+    fn a_trace_mark_is_bold_when_direct_and_dim_when_not() {
+        let direct = trace_span(
+            Mark {
+                reads: true,
+                direct: true,
+            },
+            Style::default(),
+        );
+        assert_eq!(direct.content, "<");
+        assert!(direct.style.add_modifier.contains(Modifier::BOLD));
+        let further = trace_span(
+            Mark {
+                reads: false,
+                direct: false,
+            },
+            Style::default(),
+        );
+        assert_eq!(further.content, ">");
+        assert!(further.style.add_modifier.contains(Modifier::DIM));
+    }
+
+    /// `:dependencies` lists both directions with what each cell shows, and Enter goes to one.
+    #[test]
+    fn dependencies_lists_both_ways_and_jumps() {
+        let mut app = filled();
+        app.core
+            .enter(0, Pos::new(2, 1), "=[.B2]*2", RecalcMode::Document)
+            .unwrap();
+        app.core
+            .enter(0, Pos::new(3, 1), "=[.B3]+[Nope.A1]", RecalcMode::Document)
+            .unwrap();
+        app.active = Pos::new(2, 1);
+        app.run_command("dependencies");
+        assert!(app.traced.is_open());
+        let labels: Vec<(usize, &str)> = app
+            .traced
+            .rows()
+            .iter()
+            .map(|row| (row.depth, row.label.as_str()))
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                (0, "Reads"),
+                (1, "Sheet1.B2  1200"),
+                (0, "Read by"),
+                (1, "Sheet1.B4  #REF!"),
+            ]
+        );
+        let pane = screen(&mut app, 80, 12).join("\n");
+        assert!(pane.contains("B3 dependencies"), "{pane}");
+        press(&mut app, KeyCode::Char('j'));
+        press(&mut app, KeyCode::Enter);
+        assert!(!app.traced.is_open());
+        assert_eq!(app.active, Pos::new(1, 1));
+        // The trace stays on B3 while its entries are visited: B2 is read, B4 reads it.
+        let row = |app: &mut App, number: &str| {
+            screen(app, 80, 12)
+                .into_iter()
+                .find(|line| line.trim_start().starts_with(number))
+                .unwrap_or_default()
+        };
+        assert!(row(&mut app, "2 ").contains('<'), "{}", row(&mut app, "2 "));
+        assert!(row(&mut app, "4 ").contains('>'), "{}", row(&mut app, "4 "));
+        assert!(
+            !row(&mut app, "5 ").contains('>'),
+            "{}",
+            row(&mut app, "5 ")
+        );
+        app.core
+            .enter(0, Pos::new(4, 1), "=[.B3]", RecalcMode::Document)
+            .unwrap();
+        assert!(
+            row(&mut app, "5 ").contains('>'),
+            "an edit refreshes the marks"
+        );
+        app.run_command("dependencies!");
+        assert!(
+            !row(&mut app, "2 ").contains('<'),
+            "{}",
+            row(&mut app, "2 ")
+        );
+
+        app.active = Pos::new(3, 1);
+        app.run_command("dependencies 1");
+        let labels: Vec<&str> = app
+            .traced
+            .rows()
+            .iter()
+            .map(|row| row.label.as_str())
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                "Reads",
+                "Sheet1.B3  2400",
+                "Nope.A1  refers to nothing",
+                "Read by",
+                "nothing"
+            ]
+        );
+        press(&mut app, KeyCode::Esc);
+
+        app.run_command("dependencies none");
+        assert!(!app.traced.is_open());
+        assert!(app.status.contains("as a number"), "{}", app.status);
     }
 
     /// `:fit rows` takes the selected rows' own heights away, and `:fit all` fits every column in

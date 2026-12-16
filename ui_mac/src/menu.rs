@@ -197,6 +197,9 @@ pub enum Command {
     DeleteCols,
     /// Every formula in the document listed in the sidebar, searched — View ▸ Calculations….
     Calculations,
+    /// What the active cell reads and what reads it, outlined on the grid and listed in the
+    /// sidebar — View ▸ Trace Dependencies.
+    TraceDependencies,
     /// Every formula shown in its cell rather than its value — View ▸ Formulas.
     ShowFormulas,
     /// The selection's shown values on the pasteboard, not their formulas — Edit ▸ Copy Value.
@@ -489,6 +492,7 @@ impl Command {
             Command::InsertColsRight,
             Command::DeleteCols,
             Command::Calculations,
+            Command::TraceDependencies,
             Command::InsertTable,
             Command::InsertBookmark,
             Command::Link,
@@ -690,6 +694,7 @@ impl Command {
             | Command::InsertColsRight
             | Command::DeleteCols
             | Command::Calculations
+            | Command::TraceDependencies
             | Command::ExportCsv
             | Command::ImportCsvWith
             | Command::ImportCsv => sheet,
@@ -1474,6 +1479,7 @@ pub static MENUS: &[Menu] = &[
             Item::Separator,
             command("Formulas", key("`", CTRL_CMD), Command::ShowFormulas),
             command("Calculations…", None, Command::Calculations),
+            command("Trace Dependencies", None, Command::TraceDependencies),
             command("Cell Roles", None, Command::CellRoles),
             command("Mark Cells with Findings", None, Command::Findings),
             command("Names", None, Command::Names),
@@ -1510,7 +1516,8 @@ pub static MENUS: &[Menu] = &[
     },
 ];
 
-/// The grid's context menu: the clipboard, the cell's two toggles, the colours, and Clear. Every
+/// The grid's context menu: the clipboard, the cell's two toggles, the colours, Clear, the rows and
+/// columns, and what the cell is: its function and its dependencies. Every
 /// row is a menu-bar item with the same title and action, which a test holds.
 pub static GRID_CONTEXT: Menu = Menu {
     title: "Cells",
@@ -1547,6 +1554,7 @@ pub static GRID_CONTEXT: Menu = Menu {
         ),
         Item::Separator,
         command("Function…", None, Command::InsertFunction),
+        command("Trace Dependencies", None, Command::TraceDependencies),
     ],
 };
 

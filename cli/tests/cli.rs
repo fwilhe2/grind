@@ -168,6 +168,62 @@ fn inspect_says_what_a_selection_is_and_what_can_be_done_with_it() {
 }
 
 #[test]
+fn dependencies_lists_what_a_cell_reads_and_what_reads_it() {
+    let dir = Sandbox::new("dependencies");
+    let file = s(&dir.path("book.fods"));
+    ok(&["new", &file]);
+    for (cell, value) in [
+        ("A1", "2"),
+        ("A2", "=[.A1]*3"),
+        ("A3", "=SUM([.A1:.A2])"),
+        ("B1", "=[.B1]+1"),
+    ] {
+        ok(&["set", &file, cell, value]);
+    }
+    ok(&["recalc", &file]);
+    let input = ok(&["dependencies", &file, "A1", "--depth", "2"]);
+    assert_eq!(
+        input,
+        "reads\nread by\n  Sheet1.A2\t6\n    Sheet1.A3\t8\n  Sheet1.A3\t8\n"
+    );
+    let total = ok(&["dependencies", &file, "A3"]);
+    assert_eq!(total, "reads\n  Sheet1.A1:A2\nread by\n");
+    let itself = ok(&["dependencies", &file, "B1"]);
+    assert!(itself.contains("  Sheet1.B1\t"), "{itself}");
+    assert!(itself.contains("(cycle)"), "{itself}");
+    ok(&["set", &file, "C1", "=[.A1]+[Nope.A1]"]);
+    let broken = ok(&["dependencies", &file, "C1"]);
+    assert_eq!(
+        broken,
+        "reads\n  Sheet1.A1\t2\n  Nope.A1\t(refers to nothing)\nread by\n"
+    );
+
+    let json = ok_top(&[
+        "--format",
+        "json",
+        "sheet",
+        "dependencies",
+        &file,
+        "A3",
+        "--depth",
+        "3",
+    ]);
+    let json: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(json["reads"][0]["address"], "Sheet1.A1:A2");
+    assert_eq!(json["reads"][0]["next"][0]["address"], "Sheet1.A2");
+    assert_eq!(json["reads"][0]["next"][0]["next"][0]["value"], "2");
+    assert!(!sheet(&["dependencies", &file, "A1:A2"]).status.success());
+
+    ok(&["rule", &file, "A1:A2", "[.A1]>1", "--background", "green"]);
+    ok(&["chart-add", &file, "--from", "A1:A2", "--type", "bar"]);
+    let drawn = ok(&["dependencies", &file, "A2"]);
+    assert!(
+        drawn.ends_with("  conditional format 1 on Sheet1\n  chart 0 on Sheet1\n"),
+        "{drawn}"
+    );
+}
+
+#[test]
 fn new_refuses_to_overwrite_without_force() {
     let dir = Sandbox::new("force");
     let file = dir.path("book.ods");

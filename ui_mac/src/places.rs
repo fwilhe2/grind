@@ -182,9 +182,77 @@ fn calculations(app: &grind_sheet::App, needle: &str) -> Vec<Row> {
     rows
 }
 
-/// A spreadsheet's rows: its sheets but the hidden ones, its defined names, what `grind lint` finds, and — while
-/// View ▸ Calculations… is on — the formulas matching what it asked for.
-pub fn sheet(app: &grind_sheet::App, report: &Report, calcs: Option<&str>) -> Vec<Row> {
+/// What a trace of the cell at `traced` lists (`Dependencies::lines`): a heading for what it
+/// reads and one for what reads it, each line indented by its level, and a cell's line a jump to
+/// it. A conditional format, a chart or a reason goes nowhere.
+fn trace(
+    app: &grind_sheet::App,
+    traced: (usize, grind_sheet::Pos),
+    found: &grind_sheet::graph::Dependencies,
+) -> Vec<Row> {
+    use grind_sheet::graph::{Listed, Section};
+    let Ok(lines) = found.lines(app) else {
+        return Vec::new();
+    };
+    let name = app.sheet_name(traced.0).unwrap_or_default();
+    let cell = grind_sheet::a1::format(Some(&name), traced.1);
+    let mut rows = Vec::new();
+    for (section, heading) in [
+        (Section::Reads, format!("{cell} reads")),
+        (Section::ReadBy, format!("{cell} is read by")),
+        (Section::Incomplete, "Possibly incomplete".to_owned()),
+    ] {
+        let listed: Vec<_> = lines
+            .iter()
+            .filter(|line| line.section == section)
+            .collect();
+        if listed.is_empty() && section == Section::Incomplete {
+            continue;
+        }
+        rows.push(Row::heading(&heading));
+        if listed.is_empty() {
+            rows.push(Row {
+                go: None,
+                ..Row::place("Nothing", Go::Sheet(0))
+            });
+        }
+        for line in listed {
+            let indent = "   ".repeat(line.depth);
+            let place = &line.place;
+            let title = match &line.listed {
+                Listed::Cell(shown) => format!("{indent}{place}  {shown}"),
+                Listed::Cycle => format!("{indent}{place}  closes a cycle"),
+                Listed::Broken => format!("{indent}{place}  refers to nothing"),
+                Listed::Rule(rule) => {
+                    format!("{indent}Conditional format {} on {place}", rule.number + 1)
+                }
+                Listed::Chart(chart) => format!("{indent}Chart {} on {place}", chart.number + 1),
+                Listed::Range | Listed::Reason => format!("{indent}{place}"),
+            };
+            let go = match &line.listed {
+                Listed::Cell(_) | Listed::Range | Listed::Cycle if line.go.is_some() => {
+                    Some(Go::Address(place.clone()))
+                }
+                _ => None,
+            };
+            rows.push(Row {
+                go,
+                ..Row::place(title, Go::Sheet(0))
+            });
+        }
+    }
+    rows
+}
+
+/// A spreadsheet's rows: its sheets but the hidden ones, its defined names, what `grind lint`
+/// finds, the formulas View ▸ Calculations… asked for while it is on, and the trace View ▸ Trace
+/// Dependencies made while it is on.
+pub fn sheet(
+    app: &grind_sheet::App,
+    report: &Report,
+    calcs: Option<&str>,
+    traced: Option<((usize, grind_sheet::Pos), &grind_sheet::graph::Dependencies)>,
+) -> Vec<Row> {
     let mut rows = vec![Row::heading("Sheets")];
     rows.extend(
         (0..app.sheet_count())
@@ -202,6 +270,9 @@ pub fn sheet(app: &grind_sheet::App, report: &Report, calcs: Option<&str>) -> Ve
     rows.extend(problems(report));
     if let Some(needle) = calcs {
         rows.extend(calculations(app, needle));
+    }
+    if let Some((at, found)) = traced {
+        rows.extend(trace(app, at, found));
     }
     rows
 }
@@ -330,7 +401,7 @@ mod tests {
         app.enter(0, Pos::new(0, 0), "=[.Z99]*rate", RecalcMode::Document)
             .unwrap();
         let report = app.lint(&Options::default());
-        let rows = sheet(&app, &report, None);
+        let rows = sheet(&app, &report, None, None);
         let titles: Vec<&str> = rows.iter().map(|row| row.title.as_str()).collect();
         assert_eq!(&titles[..5], ["SHEETS", "Sheet1", "Data", "NAMES", "rate"]);
         assert!(rows[0].is_heading());
@@ -366,7 +437,7 @@ mod tests {
     #[test]
     fn a_clean_document_has_no_problems_heading() {
         let app = grind_sheet::App::new();
-        let rows = sheet(&app, &Report::default(), None);
+        let rows = sheet(&app, &Report::default(), None, None);
         assert!(rows.iter().all(|row| row.title != "PROBLEMS"));
         assert!(
             rows.iter().all(|row| row.title != "NAMES"),
@@ -422,9 +493,9 @@ mod tests {
             .unwrap();
         app.enter(0, Pos::new(0, 2), "=[.A1]*3", RecalcMode::Document)
             .unwrap();
-        let none = sheet(&app, &Report::default(), None);
+        let none = sheet(&app, &Report::default(), None, None);
         assert!(!none.iter().any(|row| row.title.starts_with("CALCULATIONS")));
-        let all = sheet(&app, &Report::default(), Some(""));
+        let all = sheet(&app, &Report::default(), Some(""), None);
         let at = all
             .iter()
             .position(|row| row.title == "CALCULATIONS")
@@ -432,13 +503,40 @@ mod tests {
         assert_eq!(all.len() - at - 1, 2, "both formulas");
         assert_eq!(all[at + 1].go, Some(Go::Address("Sheet1.B1".into())));
         assert!(all[at + 1].title.contains("=SUM(A1)") && all[at + 1].title.ends_with("= 2"));
-        let sums = sheet(&app, &Report::default(), Some("SUM"));
+        let sums = sheet(&app, &Report::default(), Some("SUM"), None);
         assert_eq!(
             sums.iter().filter(|row| row.go.is_some()).count(),
             2,
             "Sheet1, and the SUM"
         );
-        let nothing = sheet(&app, &Report::default(), Some("VLOOKUP"));
+        let nothing = sheet(&app, &Report::default(), Some("VLOOKUP"), None);
         assert_eq!(nothing.last().unwrap().go, None, "says nothing matches");
+    }
+
+    #[test]
+    fn a_trace_lists_what_the_cell_reads_and_what_reads_it_with_its_cells_as_jumps() {
+        let app = grind_sheet::App::new();
+        for (col, input) in ["5", "=[.A1]*2", "=[.B1]+1"].into_iter().enumerate() {
+            app.enter(0, Pos::new(0, col as u32), input, RecalcMode::Document)
+                .unwrap();
+        }
+        let at = (0, Pos::new(0, 1));
+        let found = app.dependencies(0, at.1, 3).unwrap();
+        let rows = sheet(&app, &Report::default(), None, Some((at, &found)));
+        let titles: Vec<_> = rows.iter().map(|row| row.title.as_str()).collect();
+        let reads = titles
+            .iter()
+            .position(|t| *t == "SHEET1.B1 READS")
+            .expect("reads");
+        let read_by = titles
+            .iter()
+            .position(|t| *t == "SHEET1.B1 IS READ BY")
+            .expect("read by");
+        assert_eq!(titles[reads + 1], "Sheet1.A1  5");
+        assert_eq!(titles[read_by + 1], "Sheet1.C1  11");
+        assert_eq!(rows[read_by + 1].go, Some(Go::Address("Sheet1.C1".into())));
+        assert!(!titles.contains(&"POSSIBLY INCOMPLETE"));
+        let untraced = sheet(&app, &Report::default(), None, None);
+        assert!(!untraced.iter().any(|row| row.title.ends_with("READS")));
     }
 }

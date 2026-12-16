@@ -375,6 +375,55 @@ that becomes invisible to somebody. Moving onto a cell announces its role and, w
 its name. A diagnostic role additionally gets §4.3's corner triangle, so *problem* and *what this
 cell is* stay in two channels rather than one.
 
+### 4.7 Tracing one cell
+
+§4.4's index answers "does anything read this?" for every cell at once. **Trace Dependencies**
+asks it of one cell, in both directions, and shows the answer: *Reads*, what the cell's formula
+takes its value from, and *Read by*, what changes if the cell does. It works on any cell, with a
+formula or without, since an input's dependents are half the point
+(`issues/trace-dependencies.md`).
+
+Decisions:
+
+1. **One core query, one level at a time.** `RefIndex::dependencies` answers what a cell reads
+   and what reads it, to a depth; the trees, the cycle check and what makes an answer incomplete
+   are built there, once, and no shell repeats them. The evaluator does not change.
+2. **A range is one entry.** `=SUM(A1:A5000)` reads one thing. Opened, a range lists the formula
+   cells inside it that read something; a cell lists what its own formula reads.
+3. **A cycle is marked at the entry that closes it**, and not followed: an entry holding a cell
+   already on its path.
+4. **What resolves to nothing is listed as it is written**: `#REF!`, a sheet that does not exist,
+   a name nobody defined, under the formula that names it.
+5. **Rules and charts are named under *Read by*, and not followed.** Leaving them out would make
+   "nothing reads this" false. A chart reads its categories, values and labels.
+6. **The answer says when it is incomplete**: a formula calling `OFFSET` or `INDIRECT` reads
+   cells only evaluation knows; the index stops at `MAX_EDGES` and the answer at `MAX_ENTRIES`.
+7. **Derived, never stored** (§1). Nothing about a trace reaches the document, and a trace stays
+   on its cell while its entries are visited, until another cell is traced or it is closed.
+
+**On the grid** the two directions and the two strengths are told apart without colour, as
+§4.6 requires of role mode:
+
+| | Direct | Indirect |
+|---|---|---|
+| *Reads* | solid outline, two pixels | solid hairline |
+| *Read by* | dashed outline, two pixels | dashed hairline |
+
+Colour may add to that, from the theme; it never carries a difference alone. The list beside the
+grid carries the same difference in words, *Reads* and *Read by*, and is what a screen reader
+announces. Arrows were decided against: they cannot reach another sheet or a cell off the
+screen, they tangle, and each graphical shell would draw them for itself.
+
+**Precedence.** Cell roles own a cell's text colour and a formula being edited owns its
+references' outlines; a trace's outlines stay readable with the first on and give way to the
+second while the edit lasts.
+
+**As built**: the query (`App::dependencies`) and `grind sheet dependencies <cell> [--depth N]`,
+which prints both trees with what each cell shows, the rules and charts reading it, and why the
+answer may be incomplete; `--format json` for scripts. Over the R7 documents *Reads* and
+*Read by* are checked to be each other's transpose, and tracing every cell writes nothing
+(`sheet/tests/view_modes.rs`).
+
 ---
 
 ## 5. The CLI — R9, and it is not a formality here

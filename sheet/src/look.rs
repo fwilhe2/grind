@@ -253,6 +253,39 @@ pub fn border_strokes(
     out
 }
 
+/// A trace's outline round an area `(x, y, w, h)`, inside its edge, as rectangles: solid round
+/// what the traced cell reads, dashed round what reads it, two `unit`s thick one level away and one
+/// further. `unit` is a point in the caller's pixels.
+#[must_use]
+pub fn trace_outline(
+    area: (f64, f64, f64, f64),
+    mark: crate::graph::Mark,
+    unit: f64,
+) -> Vec<(f64, f64, f64, f64)> {
+    let (x, y, w, h) = area;
+    if w <= 0.0 || h <= 0.0 {
+        return Vec::new();
+    }
+    let weight = (if mark.direct { 2.0 } else { 1.0 } * unit).max(1.0);
+    let runs = |start: f64, length: f64| {
+        if mark.reads {
+            vec![(start, length)]
+        } else {
+            dashes(start, start + length, 4.0 * unit, 3.0 * unit)
+        }
+    };
+    let mut out = Vec::new();
+    for (along, run) in runs(x, w) {
+        out.push((along, y, run, weight));
+        out.push((along, y + h - weight, run, weight));
+    }
+    for (along, run) in runs(y, h) {
+        out.push((x, along, weight, run));
+        out.push((x + w - weight, along, weight, run));
+    }
+    out
+}
+
 /// The `on` lengths of an `on`/`off` pattern counted from zero that fall within `start..end`,
 /// as `(from, length)`.
 fn dashes(start: f64, end: f64, on: f64, off: f64) -> Vec<(f64, f64)> {
@@ -298,6 +331,50 @@ mod tests {
             .into_iter()
             .map(|stroke| (stroke.rect.0, stroke.rect.2))
             .collect()
+    }
+
+    #[test]
+    fn a_trace_reads_solid_and_is_read_dashed_thicker_one_level_away() {
+        use crate::graph::Mark;
+        let read = trace_outline(
+            (10.0, 20.0, 40.0, 14.0),
+            Mark {
+                reads: true,
+                direct: true,
+            },
+            1.0,
+        );
+        assert_eq!(
+            read,
+            [
+                (10.0, 20.0, 40.0, 2.0),
+                (10.0, 32.0, 40.0, 2.0),
+                (10.0, 20.0, 2.0, 14.0),
+                (48.0, 20.0, 2.0, 14.0),
+            ]
+        );
+        let reader = trace_outline(
+            (0.0, 0.0, 14.0, 7.0),
+            Mark {
+                reads: false,
+                direct: false,
+            },
+            1.0,
+        );
+        assert!(reader.iter().all(|rect| rect.2.min(rect.3) == 1.0));
+        let top: Vec<_> = reader.iter().filter(|r| r.1 == 0.0 && r.3 == 1.0).collect();
+        assert_eq!(top, [&(0.0, 0.0, 4.0, 1.0), &(7.0, 0.0, 4.0, 1.0)]);
+        assert_eq!(
+            trace_outline(
+                (0.0, 0.0, 0.0, 7.0),
+                Mark {
+                    reads: true,
+                    direct: true
+                },
+                1.0
+            ),
+            []
+        );
     }
 
     #[test]

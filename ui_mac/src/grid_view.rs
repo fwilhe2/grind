@@ -140,6 +140,8 @@ pub struct Pane {
     /// View ▸ Calculations…: what the sidebar's Calculations section is narrowed to, while it
     /// is shown.
     pub calculations: RefCell<Option<String>>,
+    /// Data ▸ Trace Dependencies: the traced cell, as its sheet and place, while it is marked.
+    pub trace: Cell<Option<(usize, grind_sheet::Pos)>>,
     /// The sheet and range Format ▸ Copy Style took.
     pub style_source: Cell<Option<(usize, grind_sheet::Pos, grind_sheet::Pos)>>,
     /// The selected chart, as the sheet it is on and its index there (`doc/chart-handling.md`):
@@ -204,6 +206,7 @@ impl Pane {
             filling: Cell::new(None),
             formulas: Cell::new(false),
             calculations: RefCell::new(None),
+            trace: Cell::new(None),
             style_source: Cell::new(None),
             chart_selected: Cell::new(None),
             chart_grab: Cell::new(None),
@@ -749,6 +752,30 @@ impl Pane {
         self.tell_document();
     }
 
+    /// Data ▸ Trace Dependencies on the active cell — marked on the grid and listed in the
+    /// sidebar — or, on the traced cell again, off.
+    pub fn toggle_trace(&self) {
+        let here = (self.sheet.get(), self.selection.get().active);
+        self.trace
+            .set((self.trace.get() != Some(here)).then_some(here));
+        self.tell_document();
+        for view in self.views.borrow().iter().filter_map(Weak::load) {
+            view.setNeedsDisplay(true);
+        }
+    }
+
+    /// The trace's levels, read again on every paint and every sidebar fill.
+    pub fn traced(&self) -> Option<grind_sheet::graph::Dependencies> {
+        let (sheet, at) = self.trace.get()?;
+        self.app.dependencies(sheet, at, TRACE_DEPTH).ok()
+    }
+
+    /// What the trace marks on the sheet showing.
+    pub fn trace_marks(&self) -> Vec<(grind_sheet::formula::eval::Area, grind_sheet::graph::Mark)> {
+        self.traced()
+            .map_or_else(Vec::new, |found| found.marks(self.sheet.get()))
+    }
+
     /// View ▸ Formulas, on or off — a redraw and nothing else.
     pub fn toggle_formulas(&self) {
         self.formulas.set(!self.formulas.get());
@@ -883,6 +910,9 @@ impl Pane {
 /// How many distinct values a filter button's menu lists — the GNOME window's and the browser's
 /// ceiling, past which a list is not a list.
 const FILTER_VALUES: usize = 500;
+
+/// How many levels Data ▸ Trace Dependencies follows each way.
+const TRACE_DEPTH: usize = 3;
 
 /// What a filter button's menu is about: the pane, the field, and the values its rows name, by
 /// tag.
@@ -1179,12 +1209,14 @@ define_class!(
         fn draw_rect(&self, dirty: NSRect) {
             let pane = self.ivars();
             let palette = palette();
+            let trace = pane.trace_marks();
             let look = Look {
                 palette: &palette,
                 metrics: &pane.text,
                 hairline: hairline(self),
                 overlays: pane.overlays.get(),
                 formulas: pane.formulas.get(),
+                trace: &trace,
             };
             // The dirty rectangle in the sheet's own coordinates: the view keeps a margin the
             // header bands float over.
@@ -1944,6 +1976,7 @@ define_class!(
                 hairline: hairline(self),
                 overlays: pane.overlays.get(),
                 formulas: pane.formulas.get(),
+                trace: &[],
             };
             let grid = pane.grid.borrow();
             let mut ops = paint::column_header(&grid, dirty.x, dirty.w, pane.selection.get(), &look);
@@ -2052,6 +2085,7 @@ define_class!(
                 hairline: hairline(self),
                 overlays: pane.overlays.get(),
                 formulas: pane.formulas.get(),
+                trace: &[],
             };
             let grid = pane.grid.borrow();
             let mut ops = paint::row_header(&grid, dirty.y, dirty.h, pane.selection.get(), &look);

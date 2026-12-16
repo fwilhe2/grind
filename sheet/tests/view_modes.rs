@@ -244,3 +244,63 @@ fn the_named_range_document_anchors_its_name() {
         assert_eq!(analysis.name_at(at), Some(anchor.name.as_str()));
     }
 }
+
+#[test]
+fn reads_and_read_by_are_each_others_transpose_and_tracing_writes_nothing() {
+    use grind_sheet::graph::{Entry, RefIndex};
+    let cells = |entries: &[Entry]| -> Vec<Address> {
+        entries.iter().flat_map(|e| e.area.cells()).collect()
+    };
+    let mut pairs = 0;
+    for path in required() {
+        let doc = grind_sheet::read_file(&path).unwrap();
+        let index = RefIndex::build(&doc);
+        assert!(!index.truncated(), "{}", path.display());
+        for (number, sheet) in doc.sheets.iter().enumerate() {
+            for row in 0..sheet.used_rows() {
+                for col in 0..sheet.used_cols() {
+                    let at = Address::new(number, Pos::new(row, col));
+                    let found = index.dependencies(at, 1);
+                    for reader in cells(&found.read_by) {
+                        pairs += 1;
+                        assert!(
+                            index
+                                .dependencies(reader, 1)
+                                .reads
+                                .iter()
+                                .any(|e| e.area.holds(at)),
+                            "{} {reader:?} reads {at:?} one way only",
+                            path.display()
+                        );
+                    }
+                    for read in cells(&found.reads) {
+                        assert!(
+                            cells(&index.dependencies(read, 1).read_by).contains(&at),
+                            "{} {at:?} reads {read:?} one way only",
+                            path.display()
+                        );
+                    }
+                }
+            }
+        }
+
+        let before = std::fs::read(&path).unwrap();
+        let app = App::new();
+        app.open_bytes(&path.display().to_string(), &before)
+            .unwrap();
+        for sheet in 0..app.sheet_count() {
+            let (rows, cols) = app.used_extent(sheet).unwrap();
+            for row in 0..rows {
+                for col in 0..cols {
+                    app.dependencies(sheet, Pos::new(row, col), 3).unwrap();
+                }
+            }
+        }
+        assert!(
+            before == app.save_bytes(Form::Flat).unwrap(),
+            "{} changed after being traced",
+            path.display()
+        );
+    }
+    assert!(pairs > 100, "only {pairs} readers in all of R7");
+}

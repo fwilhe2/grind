@@ -13,6 +13,8 @@
 use grind_core::color::{self, Rgb};
 use grind_core::layout::Metrics;
 use grind_core::style::TextStyle;
+use grind_sheet::formula::eval::Area;
+use grind_sheet::graph::Mark;
 use grind_sheet::nav::Selection;
 use grind_sheet::style::CellStyle;
 use grind_sheet::view::{CellRole, Hue, NameAnchor, Overlays};
@@ -92,6 +94,8 @@ pub struct Look<'a> {
     /// View ▸ Formulas: a cell holding a formula shows it, in display syntax, rather than what it
     /// came to — `grind sheet view --formulas`.
     pub formulas: bool,
+    /// Data ▸ Trace Dependencies: the areas the trace marks on the sheet showing.
+    pub trace: &'a [(Area, Mark)],
 }
 
 /// A `Rect` kept only when there is something of it left inside `view`.
@@ -578,6 +582,7 @@ pub fn cells(
     }
     ops.extend(finding_marks(grid, &view, &viewport, palette));
     ops.extend(name_outlines(grid, &view, viewport.names(), palette));
+    ops.extend(trace_outlines(grid, &view, look.trace, palette.accent));
     // A single cell that is a merge is outlined round the whole of it.
     let outlined = match viewport.merge_at(selection.active.row, selection.active.col) {
         Some(m) if selection.is_single() => Selection {
@@ -787,6 +792,46 @@ fn name_outlines(grid: &Grid, view: &Rect, names: &[NameAnchor], palette: &Palet
         ] {
             if let Some(rect) = within(rect, view) {
                 ops.push(Op::Fill { rect, color: muted });
+            }
+        }
+    }
+    ops
+}
+
+/// A trace's marks, outlined in the accent: solid round what the cell reads, dashed round what
+/// reads it (`look::trace_outline`). An area past the shown part of the sheet stops where it does.
+fn trace_outlines(grid: &Grid, view: &Rect, trace: &[(Area, Mark)], color: Rgb) -> Vec<Op> {
+    let mut ops = Vec::new();
+    for (area, mark) in trace {
+        let last_row = area
+            .rows
+            .end
+            .saturating_sub(1)
+            .min(grid.shown_rows.saturating_sub(1));
+        let last_col = area
+            .cols
+            .end
+            .saturating_sub(1)
+            .min(grid.shown_cols.saturating_sub(1));
+        let (first_row, first_col) = (area.rows.start, area.cols.start);
+        if first_row > last_row || first_col > last_col {
+            continue;
+        }
+        let first = grid.cell(first_row, first_col);
+        let last = grid.cell(last_row, last_col);
+        let outline = look::trace_outline(
+            (
+                first.x,
+                first.y,
+                last.right() - first.x,
+                last.bottom() - first.y,
+            ),
+            *mark,
+            1.0,
+        );
+        for (x, y, w, h) in outline {
+            if let Some(rect) = within(Rect::new(x, y, w, h), view) {
+                ops.push(Op::Fill { rect, color });
             }
         }
     }
@@ -1315,6 +1360,7 @@ mod tests {
         hairline: HAIR,
         overlays: Overlays::NONE,
         formulas: false,
+        trace: &[],
     };
 
     fn drawn(app: &App) -> Vec<Op> {
@@ -1885,6 +1931,45 @@ mod tests {
             ..LOOK
         };
         assert_eq!(count(&names), 4, "four edges round B2");
+    }
+
+    #[test]
+    fn a_trace_outlines_what_it_reads_solid_and_what_reads_it_dashed() {
+        let app = App::new();
+        app.enter(0, Pos::new(0, 0), "5", RecalcMode::Document)
+            .unwrap();
+        app.enter(0, Pos::new(1, 1), "=[.A1]*2", RecalcMode::Document)
+            .unwrap();
+        let grid = Grid::of(&app, 0);
+        let view = Rect::new(0.0, 0.0, 500.0, 200.0);
+        let away = Selection {
+            anchor: Pos::new(5, 5),
+            active: Pos::new(5, 5),
+        };
+        let inside = |cell: Rect, look: &Look| {
+            cells(&app, 0, &grid, view, away, look)
+                .iter()
+                .filter(|op| {
+                    matches!(op, Op::Fill { rect, color } if *color == Palette::LIGHT.accent
+                        && rect.x >= cell.x && rect.right() <= cell.right()
+                        && rect.y >= cell.y && rect.bottom() <= cell.bottom())
+                })
+                .count()
+        };
+        let (a1, b2) = (grid.cell(0, 0), grid.cell(1, 1));
+        assert_eq!(inside(a1, &LOOK), 0);
+        let of_b2 = app.dependencies(0, Pos::new(1, 1), 3).unwrap().marks(0);
+        let traced = Look {
+            trace: &of_b2,
+            ..LOOK
+        };
+        assert_eq!(inside(a1, &traced), 4, "A1 is read: four solid edges");
+        let of_a1 = app.dependencies(0, Pos::new(0, 0), 3).unwrap().marks(0);
+        let traced = Look {
+            trace: &of_a1,
+            ..LOOK
+        };
+        assert!(inside(b2, &traced) > 4, "B2 reads it: dashed edges");
     }
 
     /// A number stored as text among numbers gets a filled triangle in its top-left corner, and

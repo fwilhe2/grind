@@ -20,7 +20,8 @@ use std::collections::BTreeMap;
 use crate::formula::eval::{Address, Area, Engine, Operand, bounding, cuboid_of, intersect};
 use crate::formula::lex::Op;
 use crate::formula::parse::{Expr, parse};
-use crate::model::Document;
+use crate::formula::value::FormulaError;
+use crate::model::{Document, Pos};
 
 /// How deep a chain of named expressions may nest before the walk gives up — for a name defined in
 /// terms of itself.
@@ -46,7 +47,13 @@ pub struct RefIndex {
     read_singly: BTreeMap<Address, usize>,
     /// Every cell a conditional-format rule's condition reads at a cell it covers
     /// (`doc/conditional-format.md` §2), apart from `read_by` since a rule is not a formula cell.
-    read_by_rules: std::collections::BTreeSet<Address>,
+    read_by_rules: BTreeMap<Address, Vec<Reader>>,
+    /// Every cell a chart's series, labels or categories read.
+    read_by_charts: BTreeMap<Address, Vec<Reader>>,
+    /// Every formula cell calling `OFFSET` or `INDIRECT`, which read cells only evaluation knows.
+    evaluated: std::collections::BTreeSet<Address>,
+    /// Every formula cell → what it names that resolves to nothing, as a formula bar shows it.
+    broken: BTreeMap<Address, Vec<String>>,
     truncated: bool,
 }
 
@@ -64,8 +71,15 @@ impl RefIndex {
                     // `#NAME?` for it.
                     continue;
                 };
+                if builds_references(&expr) {
+                    index.evaluated.insert(at);
+                }
                 let mut areas = Vec::new();
-                collect(doc, &engine, &expr, at, 0, &mut areas);
+                let mut broken = Vec::new();
+                collect(doc, &engine, &expr, at, 0, &mut areas, &mut broken);
+                if !broken.is_empty() {
+                    index.broken.insert(at, broken);
+                }
                 if areas.is_empty() {
                     continue;
                 }
@@ -98,7 +112,8 @@ impl RefIndex {
             }
             // What each rule reads, moved to every cell it covers: a relative `[.$E5]` reads a
             // different row on each.
-            for rule in cells.rules() {
+            for (number, rule) in cells.rules().iter().enumerate() {
+                let reader = Reader { sheet, number };
                 let Ok(expr) = parse(&rule.condition) else {
                     continue;
                 };
@@ -123,13 +138,41 @@ impl RefIndex {
                                 Address::new(sheet, pos),
                                 0,
                                 &mut areas,
+                                &mut Vec::new(),
                             );
                             for cell in areas.iter().flat_map(Area::cells) {
-                                if index.read_by_rules.insert(cell) {
+                                let rules = index.read_by_rules.entry(cell).or_default();
+                                if !rules.contains(&reader) {
+                                    rules.push(reader);
                                     edges += 1;
                                 }
                             }
                             edges += 1;
+                        }
+                    }
+                }
+            }
+            for (number, chart) in cells.charts().iter().enumerate() {
+                let reader = Reader { sheet, number };
+                let ranges = chart.series.iter().flat_map(|series| {
+                    std::iter::once(&series.values).chain(series.label.as_ref())
+                });
+                for range in chart.categories.iter().chain(ranges) {
+                    let Ok(expr) = parse(&format!("[{range}]")) else {
+                        continue;
+                    };
+                    let origin = Address::new(sheet, Pos::new(0, 0));
+                    for area in area_of(doc, &engine, &expr, origin, 0).unwrap_or_default() {
+                        for cell in area.cells() {
+                            if edges >= MAX_EDGES {
+                                index.truncated = true;
+                                return index;
+                            }
+                            let charts = index.read_by_charts.entry(cell).or_default();
+                            if !charts.contains(&reader) {
+                                charts.push(reader);
+                                edges += 1;
+                            }
                         }
                     }
                 }
@@ -153,13 +196,13 @@ impl RefIndex {
     /// Whether any formula or conditional-format rule reads this cell.
     #[must_use]
     pub fn is_referenced(&self, at: Address) -> bool {
-        self.read_by.contains_key(&at) || self.read_by_rules.contains(&at)
+        self.read_by.contains_key(&at) || self.read_by_rules.contains_key(&at)
     }
 
     /// Whether a conditional-format rule reads this cell at some cell it covers.
     #[must_use]
     pub fn read_by_a_rule(&self, at: Address) -> bool {
-        self.read_by_rules.contains(&at)
+        self.read_by_rules.contains_key(&at)
     }
 
     /// How many distinct formulas single this cell out — read it through a one-cell reference
@@ -170,6 +213,12 @@ impl RefIndex {
     #[must_use]
     pub fn singled_out_by(&self, at: Address) -> usize {
         self.read_singly.get(&at).copied().unwrap_or(0)
+    }
+
+    /// What the formula in `at` names that resolves to nothing.
+    #[must_use]
+    pub fn broken(&self, at: Address) -> &[String] {
+        self.broken.get(&at).map_or(&[], Vec::as_slice)
     }
 
     /// Every formula cell that reads something, in address order.
@@ -183,6 +232,375 @@ impl RefIndex {
     pub fn truncated(&self) -> bool {
         self.truncated
     }
+
+    /// What `at` reads and what reads it, each `depth` levels deep (at least one).
+    #[must_use]
+    pub fn dependencies(&self, at: Address, depth: usize) -> Dependencies {
+        let mut walk = Walk {
+            index: self,
+            entries: 0,
+            incomplete: Vec::new(),
+        };
+        let depth = depth.max(1);
+        let reads = walk.reads(at, depth, &mut vec![at]);
+        let read_by = walk.read_by(at, depth, &mut vec![at]);
+        if !self.evaluated.is_empty() {
+            walk.incomplete
+                .push(Incomplete::EvaluatedElsewhere(self.evaluated.len()));
+        }
+        if self.truncated {
+            walk.incomplete.push(Incomplete::IndexFull);
+        }
+        Dependencies {
+            broken: self.broken(at).to_vec(),
+            reads,
+            read_by,
+            rules: self.read_by_rules.get(&at).cloned().unwrap_or_default(),
+            charts: self.read_by_charts.get(&at).cloned().unwrap_or_default(),
+            incomplete: walk.incomplete,
+        }
+    }
+}
+
+/// How many entries one answer holds before it stops and says so ([`Incomplete::Cut`]).
+pub const MAX_ENTRIES: usize = 10_000;
+
+/// What one cell reads and what reads it, as two trees.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Dependencies {
+    pub reads: Vec<Entry>,
+    /// What the cell's formula names that resolves to nothing: `#REF!`, a sheet that does not
+    /// exist, a name nobody defined.
+    pub broken: Vec<String>,
+    pub read_by: Vec<Entry>,
+    /// The conditional-format rules that read the cell at some cell they cover.
+    pub rules: Vec<Reader>,
+    /// The charts that draw from the cell.
+    pub charts: Vec<Reader>,
+    /// Why cells may be missing; empty when the answer is complete.
+    pub incomplete: Vec<Incomplete>,
+}
+
+/// One cell or range in a trace, and the next level below it as far as it was asked for. Under
+/// *Reads* a range opens to the formula cells in it that read something, a cell to what it reads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub area: Area,
+    /// The entry holds a cell already on its path, so it is not followed.
+    pub closes_cycle: bool,
+    pub next: Vec<Entry>,
+    /// Under *Reads*, once a formula cell is opened: what it names that resolves to nothing.
+    pub broken: Vec<String>,
+}
+
+/// A rule or a chart that reads a cell: its sheet, and its place in that sheet's list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reader {
+    pub sheet: usize,
+    pub number: usize,
+}
+
+/// Why a [`Dependencies`] may leave cells out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Incomplete {
+    /// This formula, among those traced, calls `OFFSET` or `INDIRECT`.
+    Evaluated(Address),
+    /// So many formulas in the document do, and any of them may read the cell.
+    EvaluatedElsewhere(usize),
+    /// The index stopped at [`MAX_EDGES`].
+    IndexFull,
+    /// The answer stopped at [`MAX_ENTRIES`].
+    Cut,
+}
+
+/// How a trace marks one area on the grid: under *Reads* or *Read by*, and one level from the
+/// traced cell or further.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mark {
+    pub reads: bool,
+    pub direct: bool,
+}
+
+impl Mark {
+    /// The mark a cell gets among `marks`: a direct one over an indirect one, *Reads* over *Read
+    /// by* where a cycle puts a cell under both.
+    #[must_use]
+    pub fn at(marks: &[(Area, Mark)], at: Address) -> Option<Mark> {
+        marks
+            .iter()
+            .filter(|(area, _)| area.holds(at))
+            .map(|(_, mark)| *mark)
+            .max_by_key(|mark| (mark.direct, mark.reads))
+    }
+}
+
+/// Which part of a trace's list a [`Line`] is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Section {
+    Reads,
+    ReadBy,
+    /// Why the answer may leave cells out.
+    Incomplete,
+}
+
+/// What a [`Line`] lists, which is how a client words it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Listed {
+    /// A cell, and what it shows.
+    Cell(String),
+    Range,
+    /// An entry holding a cell already on its path, not followed.
+    Cycle,
+    /// A reference or name that resolves to nothing, as written.
+    Broken,
+    /// A conditional-format rule, by its sheet and place there.
+    Rule(Reader),
+    Chart(Reader),
+    /// A reason the answer may be incomplete, as a sentence.
+    Reason,
+}
+
+/// One line of a trace's list, in the order every client shows them: *Reads*, then *Read by*
+/// with the rules and charts after the cells, then the reasons.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Line {
+    pub section: Section,
+    /// Levels below the section's own entries.
+    pub depth: usize,
+    /// The place as a user reads it, the reference that resolves to nothing, or the reason.
+    pub place: String,
+    pub listed: Listed,
+    /// The cell choosing the line goes to.
+    pub go: Option<Address>,
+}
+
+impl Dependencies {
+    /// Every area the trace marks on `sheet`, the further levels first so a client drawing them
+    /// in order draws a direct mark over an indirect one.
+    #[must_use]
+    pub fn marks(&self, sheet: usize) -> Vec<(Area, Mark)> {
+        fn walk(
+            entries: &[Entry],
+            sheet: usize,
+            reads: bool,
+            direct: bool,
+            out: &mut Vec<(Area, Mark)>,
+        ) {
+            for entry in entries {
+                walk(&entry.next, sheet, reads, false, out);
+                if entry.area.sheet == sheet {
+                    out.push((entry.area.clone(), Mark { reads, direct }));
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.reads, sheet, true, true, &mut out);
+        walk(&self.read_by, sheet, false, true, &mut out);
+        out
+    }
+
+    /// The trace as the lines of a list, each cell with what it shows.
+    pub fn lines(&self, app: &crate::App) -> crate::Result<Vec<Line>> {
+        fn entries(
+            app: &crate::App,
+            section: Section,
+            level: &[Entry],
+            broken: &[String],
+            depth: usize,
+            out: &mut Vec<Line>,
+        ) -> crate::Result<()> {
+            for entry in level {
+                let area = &entry.area;
+                let listed = match (entry.closes_cycle, area.single()) {
+                    (true, _) => Listed::Cycle,
+                    (false, None) => Listed::Range,
+                    (false, Some(cell)) => Listed::Cell(
+                        app.get_viewport(cell.sheet, area.rows.clone(), area.cols.clone())?
+                            .text(cell.pos.row, cell.pos.col)
+                            .unwrap_or_default()
+                            .to_owned(),
+                    ),
+                };
+                out.push(Line {
+                    section,
+                    depth,
+                    place: crate::a1::area(app, area)?,
+                    listed,
+                    go: Some(Address::new(
+                        area.sheet,
+                        Pos::new(area.rows.start, area.cols.start),
+                    )),
+                });
+                entries(app, section, &entry.next, &entry.broken, depth + 1, out)?;
+            }
+            out.extend(broken.iter().map(|name| Line {
+                section,
+                depth,
+                place: name.clone(),
+                listed: Listed::Broken,
+                go: None,
+            }));
+            Ok(())
+        }
+        let mut out = Vec::new();
+        entries(app, Section::Reads, &self.reads, &self.broken, 0, &mut out)?;
+        entries(app, Section::ReadBy, &self.read_by, &[], 0, &mut out)?;
+        let reader = |listed: Listed, reader: &Reader| -> crate::Result<Line> {
+            Ok(Line {
+                section: Section::ReadBy,
+                depth: 0,
+                place: app.sheet_name(reader.sheet)?,
+                listed,
+                go: None,
+            })
+        };
+        for rule in &self.rules {
+            out.push(reader(Listed::Rule(*rule), rule)?);
+        }
+        for chart in &self.charts {
+            out.push(reader(Listed::Chart(*chart), chart)?);
+        }
+        for reason in &self.incomplete {
+            out.push(Line {
+                section: Section::Incomplete,
+                depth: 0,
+                place: reason.says(app)?,
+                listed: Listed::Reason,
+                go: None,
+            });
+        }
+        Ok(out)
+    }
+}
+
+impl Incomplete {
+    /// The reason as a sentence, for any client to show.
+    pub fn says(&self, app: &crate::App) -> crate::Result<String> {
+        Ok(match self {
+            Incomplete::Evaluated(at) => format!(
+                "{} calls OFFSET or INDIRECT, which read cells only calculating knows",
+                crate::a1::format(Some(&app.sheet_name(at.sheet)?), at.pos)
+            ),
+            Incomplete::EvaluatedElsewhere(count) => {
+                format!("{count} formula(s) call OFFSET or INDIRECT and may read this cell too")
+            }
+            Incomplete::IndexFull => {
+                "the document has too many references to list them all".to_owned()
+            }
+            Incomplete::Cut => "the list stops here; ask for fewer levels".to_owned(),
+        })
+    }
+}
+
+struct Walk<'a> {
+    index: &'a RefIndex,
+    entries: usize,
+    incomplete: Vec<Incomplete>,
+}
+
+impl Walk<'_> {
+    fn reads(&mut self, at: Address, depth: usize, path: &mut Vec<Address>) -> Vec<Entry> {
+        if self.index.evaluated.contains(&at)
+            && !self.incomplete.contains(&Incomplete::Evaluated(at))
+        {
+            self.incomplete.push(Incomplete::Evaluated(at));
+        }
+        let areas = self.index.reads(at).to_vec();
+        self.entries(areas, depth, path, true, Self::open)
+    }
+
+    /// What an entry under *Reads* opens to.
+    fn open(&mut self, area: &Area, depth: usize, path: &mut Vec<Address>) -> Vec<Entry> {
+        if let Some(cell) = area.single() {
+            return self.reads(cell, depth, path);
+        }
+        let first = Address::new(area.sheet, Pos::new(area.rows.start, 0));
+        let past = Address::new(area.sheet, Pos::new(area.rows.end, 0));
+        let inside: Vec<Area> = self
+            .index
+            .reads
+            .range(first..past)
+            .map(|(cell, _)| *cell)
+            .filter(|cell| area.cols.contains(&cell.pos.col))
+            .map(Area::of)
+            .collect();
+        self.entries(inside, depth, path, true, Self::open)
+    }
+
+    fn read_by(&mut self, at: Address, depth: usize, path: &mut Vec<Address>) -> Vec<Entry> {
+        let readers = self.index.read_by.get(&at).map_or(&[][..], Vec::as_slice);
+        let areas = readers.iter().copied().map(Area::of).collect();
+        self.entries(areas, depth, path, false, |walk, area, depth, path| {
+            area.single()
+                .map_or_else(Vec::new, |cell| walk.read_by(cell, depth, path))
+        })
+    }
+
+    fn entries(
+        &mut self,
+        areas: Vec<Area>,
+        depth: usize,
+        path: &mut Vec<Address>,
+        reading: bool,
+        open: fn(&mut Self, &Area, usize, &mut Vec<Address>) -> Vec<Entry>,
+    ) -> Vec<Entry> {
+        let mut out = Vec::new();
+        for area in areas {
+            if self.entries >= MAX_ENTRIES {
+                if !self.incomplete.contains(&Incomplete::Cut) {
+                    self.incomplete.push(Incomplete::Cut);
+                }
+                break;
+            }
+            self.entries += 1;
+            let closes_cycle = path.iter().any(|cell| area.holds(*cell));
+            let opened = !closes_cycle && depth > 1;
+            let broken = match area.single() {
+                Some(cell) if opened && reading => self.index.broken(cell).to_vec(),
+                _ => Vec::new(),
+            };
+            let next = if opened {
+                let single = area.single();
+                path.extend(single);
+                let next = open(self, &area, depth - 1, path);
+                if single.is_some() {
+                    path.pop();
+                }
+                next
+            } else {
+                Vec::new()
+            };
+            out.push(Entry {
+                area,
+                closes_cycle,
+                next,
+                broken,
+            });
+        }
+        out
+    }
+}
+
+/// Whether an expression calls a function that builds its reference while evaluating.
+fn builds_references(expr: &Expr) -> bool {
+    match expr {
+        Expr::Call { name, args } => {
+            name.eq_ignore_ascii_case("OFFSET")
+                || name.eq_ignore_ascii_case("INDIRECT")
+                || args.iter().any(builds_references)
+        }
+        Expr::Array(rows) => rows.iter().flatten().any(builds_references),
+        Expr::Prefix(_, inner) | Expr::Postfix(_, inner) | Expr::Paren(inner) => {
+            builds_references(inner)
+        }
+        Expr::Binary(_, lhs, rhs) => builds_references(lhs) || builds_references(rhs),
+        Expr::Number(_)
+        | Expr::Text(_)
+        | Expr::Error(_)
+        | Expr::Empty
+        | Expr::Ref(_)
+        | Expr::Name(_) => false,
+    }
 }
 
 /// Collect the areas an expression reads into `out`, deduplicated. A reference subtree is taken
@@ -194,6 +612,7 @@ fn collect(
     at: Address,
     depth: usize,
     out: &mut Vec<Area>,
+    broken: &mut Vec<String>,
 ) {
     if let Some(areas) = area_of(doc, engine, expr, at, depth) {
         for area in areas {
@@ -206,36 +625,42 @@ fn collect(
     match expr {
         Expr::Call { args, .. } => {
             for arg in args {
-                collect(doc, engine, arg, at, depth, out);
+                collect(doc, engine, arg, at, depth, out, broken);
             }
         }
         Expr::Array(rows) => {
             for element in rows.iter().flatten() {
-                collect(doc, engine, element, at, depth, out);
+                collect(doc, engine, element, at, depth, out, broken);
             }
         }
         Expr::Prefix(_, inner) | Expr::Postfix(_, inner) | Expr::Paren(inner) => {
-            collect(doc, engine, inner, at, depth, out);
+            collect(doc, engine, inner, at, depth, out, broken);
         }
         Expr::Binary(_, lhs, rhs) => {
-            collect(doc, engine, lhs, at, depth, out);
-            collect(doc, engine, rhs, at, depth, out);
+            collect(doc, engine, lhs, at, depth, out, broken);
+            collect(doc, engine, rhs, at, depth, out, broken);
         }
         // A name that is not a plain reference denotes no place; its body reads the cells,
         // evaluated at the using cell (§5.11), so `at` is passed on.
-        Expr::Name(name) if depth < MAX_NAME_DEPTH => {
-            if let Some(expression) = doc.name(name).map(str::to_owned)
-                && let Ok(parsed) = parse(&expression)
-            {
-                collect(doc, engine, &parsed, at, depth + 1, out);
+        Expr::Name(name) if depth < MAX_NAME_DEPTH => match doc.name(name).map(str::to_owned) {
+            Some(expression) => {
+                if let Ok(parsed) = parse(&expression) {
+                    collect(doc, engine, &parsed, at, depth + 1, out, broken);
+                }
             }
+            None => note(broken, name.clone()),
+        },
+        Expr::Ref(reference) => {
+            note(broken, crate::formula::display::reference_text(reference));
         }
-        Expr::Number(_)
-        | Expr::Text(_)
-        | Expr::Error(_)
-        | Expr::Empty
-        | Expr::Ref(_)
-        | Expr::Name(_) => {}
+        Expr::Error(FormulaError::Ref) => note(broken, FormulaError::Ref.to_string()),
+        Expr::Number(_) | Expr::Text(_) | Expr::Error(_) | Expr::Empty | Expr::Name(_) => {}
+    }
+}
+
+fn note(broken: &mut Vec<String>, what: String) {
+    if !broken.contains(&what) {
+        broken.push(what);
     }
 }
 
@@ -515,5 +940,240 @@ mod tests {
         );
         let index = RefIndex::build(&d);
         assert_eq!(index.dependents(at(0, "A1")), [at(0, "A3")]);
+    }
+
+    /// A trace's tree as `Sheet!A1` lines, two spaces per level, `!` after an entry closing a
+    /// cycle.
+    fn tree(entries: &[Entry]) -> Vec<String> {
+        fn walk(entries: &[Entry], depth: usize, out: &mut Vec<String>) {
+            for entry in entries {
+                let start = Pos::new(entry.area.rows.start, entry.area.cols.start);
+                let end = Pos::new(entry.area.rows.end - 1, entry.area.cols.end - 1);
+                let mut line = format!(
+                    "{}{}!{}",
+                    "  ".repeat(depth),
+                    entry.area.sheet,
+                    crate::a1::format(None, start)
+                );
+                if end != start {
+                    line.push(':');
+                    line += &crate::a1::format(None, end);
+                }
+                if entry.closes_cycle {
+                    line.push('!');
+                }
+                out.push(line);
+                walk(&entry.next, depth + 1, out);
+            }
+        }
+        let mut out = Vec::new();
+        walk(entries, 0, &mut out);
+        out
+    }
+
+    #[test]
+    fn an_input_is_read_by_formulas_and_a_range_opens_to_the_formulas_in_it() {
+        let d = doc(
+            &[
+                (
+                    "Sheet1",
+                    &[
+                        (0, 0, "1"),
+                        (1, 0, "=[.A1]*2"),
+                        (2, 0, "5"),
+                        (3, 0, "=SUM([.A1:.A3])"),
+                    ],
+                ),
+                ("Sheet2", &[(0, 0, "=[Sheet1.A4]")]),
+            ],
+            &[],
+        );
+        let index = RefIndex::build(&d);
+        let input = index.dependencies(at(0, "A1"), 3);
+        assert_eq!(input.reads, []);
+        assert_eq!(
+            tree(&input.read_by),
+            ["0!A2", "  0!A4", "    1!A1", "0!A4", "  1!A1"]
+        );
+        assert_eq!(input.incomplete, []);
+
+        let total = index.dependencies(at(1, "A1"), 3);
+        assert_eq!(tree(&total.reads), ["0!A4", "  0!A1:A3", "    0!A2"]);
+        assert_eq!(total.read_by, []);
+
+        let one_level = index.dependencies(at(1, "A1"), 1);
+        assert_eq!(tree(&one_level.reads), ["0!A4"]);
+    }
+
+    #[test]
+    fn a_cycle_is_marked_where_it_closes_and_not_followed() {
+        let d = doc(
+            &[(
+                "Sheet1",
+                &[
+                    (0, 0, "=[.A1]"),
+                    (0, 1, "=[.C1]"),
+                    (0, 2, "=SUM([.A1:.B1])"),
+                ],
+            )],
+            &[],
+        );
+        let index = RefIndex::build(&d);
+        assert_eq!(tree(&index.dependencies(at(0, "A1"), 5).reads), ["0!A1!"]);
+        assert_eq!(
+            tree(&index.dependencies(at(0, "B1"), 5).reads),
+            ["0!C1", "  0!A1:B1!"]
+        );
+        assert_eq!(
+            tree(&index.dependencies(at(0, "B1"), 5).read_by),
+            ["0!C1", "  0!B1!"]
+        );
+    }
+
+    #[test]
+    fn a_formula_building_its_reference_makes_the_answer_incomplete() {
+        let d = doc(
+            &[(
+                "Sheet1",
+                &[(0, 0, "1"), (1, 0, "=OFFSET([.A1];1;0)"), (2, 0, "=[.A2]")],
+            )],
+            &[],
+        );
+        let index = RefIndex::build(&d);
+        let trace = index.dependencies(at(0, "A3"), 3);
+        assert_eq!(tree(&trace.reads), ["0!A2", "  0!A1"]);
+        assert_eq!(
+            trace.incomplete,
+            [
+                Incomplete::Evaluated(at(0, "A2")),
+                Incomplete::EvaluatedElsewhere(1)
+            ]
+        );
+    }
+
+    #[test]
+    fn what_resolves_to_nothing_is_listed_as_it_is_written() {
+        let d = doc(
+            &[(
+                "Sheet1",
+                &[
+                    (0, 0, "1"),
+                    (1, 0, "=[.A1]+[Nope.A1]+#REF!+nobody"),
+                    (2, 0, "=[.A2]"),
+                ],
+            )],
+            &[],
+        );
+        let index = RefIndex::build(&d);
+        let direct = index.dependencies(at(0, "A2"), 1);
+        assert_eq!(direct.broken, ["Nope.A1", "#REF!", "nobody"]);
+        assert_eq!(tree(&direct.reads), ["0!A1"]);
+        let deeper = index.dependencies(at(0, "A3"), 2);
+        assert_eq!(deeper.broken, Vec::<String>::new());
+        assert_eq!(deeper.reads[0].broken, ["Nope.A1", "#REF!", "nobody"]);
+        let shallow = index.dependencies(at(0, "A3"), 1);
+        assert_eq!(shallow.reads[0].broken, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_trace_goes_through_names_and_across_sheets() {
+        let d = doc(
+            &[
+                (
+                    "Sheet1",
+                    &[
+                        (0, 0, "1"),
+                        (1, 0, "=rate*2"),
+                        (2, 0, "=SUM([.A1:Sheet2.A1])"),
+                    ],
+                ),
+                ("Sheet2", &[(0, 0, "3")]),
+            ],
+            &[("rate", "[$Sheet1.$A$1]")],
+        );
+        let index = RefIndex::build(&d);
+        assert_eq!(tree(&index.dependencies(at(0, "A2"), 1).reads), ["0!A1"]);
+        // A reference spanning two sheets is one area on each.
+        assert_eq!(
+            tree(&index.dependencies(at(0, "A3"), 1).reads),
+            ["0!A1", "1!A1"]
+        );
+        assert_eq!(tree(&index.dependencies(at(1, "A1"), 1).read_by), ["0!A3"]);
+        assert_eq!(
+            tree(&index.dependencies(at(0, "A1"), 1).read_by),
+            ["0!A2", "0!A3"]
+        );
+    }
+
+    #[test]
+    fn past_the_index_limit_a_trace_says_it_is_incomplete() {
+        let rows = u32::try_from(MAX_EDGES).unwrap();
+        let d = doc(
+            &[(
+                "Sheet1",
+                &[
+                    (rows - 1, 0, "1"),
+                    (0, 1, "=SUM([.A1:.A1048576])"),
+                    (0, 2, "=SUM([.A1:.A1048576])"),
+                ],
+            )],
+            &[],
+        );
+        let index = RefIndex::build(&d);
+        assert!(index.truncated());
+        let trace = index.dependencies(at(0, "A1"), 1);
+        assert_eq!(trace.incomplete, [Incomplete::IndexFull]);
+    }
+
+    #[test]
+    fn a_trace_marks_and_lists_in_one_order_for_every_client() {
+        use crate::{App, RecalcMode};
+        let app = App::new();
+        for (row, col, text) in [
+            (0, 0, "1"),
+            (1, 0, "=[.A1]"),
+            (2, 0, "=[.A2]+[Nope.A1]"),
+            (3, 0, "=[.A3]"),
+        ] {
+            app.enter(0, Pos::new(row, col), text, RecalcMode::Document)
+                .unwrap();
+        }
+        let found = app.dependencies(0, Pos::new(2, 0), 2).unwrap();
+        let marks: Vec<(u32, Mark)> = found
+            .marks(0)
+            .into_iter()
+            .map(|(area, mark)| (area.rows.start, mark))
+            .collect();
+        let mark = |reads, direct| Mark { reads, direct };
+        assert_eq!(
+            marks,
+            [
+                (0, mark(true, false)),
+                (1, mark(true, true)),
+                (3, mark(false, true))
+            ]
+        );
+        assert_eq!(
+            Mark::at(&found.marks(0), at(0, "A2")),
+            Some(mark(true, true))
+        );
+        assert_eq!(found.marks(1), []);
+
+        let lines: Vec<(Section, usize, String, Listed)> = found
+            .lines(&app)
+            .unwrap()
+            .into_iter()
+            .map(|line| (line.section, line.depth, line.place, line.listed))
+            .collect();
+        let cell = |shown: &str| Listed::Cell(shown.to_owned());
+        assert_eq!(
+            lines,
+            [
+                (Section::Reads, 0, "Sheet1.A2".to_owned(), cell("1")),
+                (Section::Reads, 1, "Sheet1.A1".to_owned(), cell("1")),
+                (Section::Reads, 0, "Nope.A1".to_owned(), Listed::Broken),
+                (Section::ReadBy, 0, "Sheet1.A4".to_owned(), cell("#REF!")),
+            ]
+        );
     }
 }

@@ -155,6 +155,7 @@ impl Pane {
             Command::Filter => self.app.filter(self.sheet.get()).is_ok_and(|f| f.is_some()),
             Command::ShowFormulas => self.formulas.get(),
             Command::Calculations => self.calculations.borrow().is_some(),
+            Command::TraceDependencies => self.trace.get().is_some(),
             Command::CellRoles => self.overlays.get().roles,
             Command::Findings => self.overlays.get().findings,
             Command::Names => self.overlays.get().names,

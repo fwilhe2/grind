@@ -177,6 +177,9 @@ pub struct Ui {
     /// The reference being pointed at while a formula is typed (point mode): where its text is in
     /// the formula bar, as bytes, and the cell it names.
     pointing: RefCell<Option<(std::ops::Range<usize>, Pos)>>,
+    /// The cell *Trace dependencies* is on and how deep, kept while its cells are visited so the
+    /// grid marks them, and asked of the core again at each render.
+    trace: Cell<Option<(usize, Pos, usize)>>,
     scroll: Cell<Pos>,
     editing: Cell<bool>,
     /// The column a run of Tabs started in, which Enter returns to ([`nav::walk`]).
@@ -257,6 +260,7 @@ impl Ui {
             format_source: Cell::new(None),
             selection: Cell::new(Selection::default()),
             pointing: RefCell::new(None),
+            trace: Cell::new(None),
             scroll: Cell::new(Pos::new(0, 0)),
             editing: Cell::new(false),
             dragging: Cell::new(None),
@@ -393,6 +397,11 @@ impl Ui {
         let rows: Vec<u32> = row_spans.iter().flat_map(Clone::clone).collect();
         let cols = col_spans.iter().flat_map(Clone::clone);
         let overlays = self.overlays.get();
+        let traced = self
+            .trace
+            .get()
+            .and_then(|(at_sheet, at, depth)| self.app.dependencies(at_sheet, at, depth).ok())
+            .map_or_else(Vec::new, |found| found.marks(sheet));
         let nonempty = |spans: &[std::ops::Range<u32>]| -> Vec<std::ops::Range<u32>> {
             spans
                 .iter()
@@ -559,6 +568,17 @@ impl Ui {
                 });
                 cell.set_attribute("data-row", &pos.row.to_string())?;
                 cell.set_attribute("data-col", &pos.col.to_string())?;
+                // Trace dependencies: solid what the traced cell reads, dashed what reads it,
+                // heavier one level away (the stylesheet's `data-trace`).
+                if let Some(mark) = grind_sheet::graph::Mark::at(
+                    &traced,
+                    grind_sheet::formula::eval::Address::new(sheet, pos),
+                ) {
+                    cell.set_attribute("data-trace", if mark.reads { "reads" } else { "read-by" })?;
+                    if mark.direct {
+                        cell.set_attribute("data-trace-direct", "")?;
+                    }
+                }
                 // Where the frozen tracks end, a line (the stylesheet's `frozen-*`).
                 if frozen_cols > 0 && col + 1 == frozen_cols {
                     cell.class_list().add_1("frozen-right")?;
@@ -2963,6 +2983,35 @@ impl Ui {
             escape(&words)
         ));
         let _ = dialog.show_modal();
+    }
+
+    /// Trace the active cell's dependencies, two levels deep: the list's heading and lines, the
+    /// grid marking them from the next render.
+    pub fn trace(&self) -> Option<(String, Vec<grind_sheet::graph::Line>)> {
+        let (sheet, at) = (self.sheet.get(), self.selection.get().active);
+        let found = match self.app.dependencies(sheet, at, 2) {
+            Ok(found) => found,
+            Err(error) => {
+                self.set_message(error.to_string());
+                return None;
+            }
+        };
+        let lines = found.lines(&self.app).ok()?;
+        self.trace.set(Some((sheet, at, 2)));
+        self.refresh();
+        let name = self.app.sheet_name(sheet).ok()?;
+        Some((
+            format!(
+                "{} \u{2014} what it reads and what reads it",
+                a1::format(Some(&name), at)
+            ),
+            lines,
+        ))
+    }
+
+    pub fn stop_tracing(&self) {
+        self.trace.set(None);
+        self.refresh();
     }
 
     /// *Evaluate a formula…* — worked out at the active cell and said, never stored

@@ -1644,6 +1644,15 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             Ok(lines(inspection(&app, &seen).into_iter()))
         }
 
+        Command::Dependencies { file, cell, depth } => {
+            let app = load(file, cli)?;
+            let (sheet, pos, _) = single(&app, cell)?;
+            let found = app.dependencies(sheet, pos, *depth).say()?;
+            Ok(Report::Dependencies(dependencies(
+                &app, sheet, pos, &found,
+            )?))
+        }
+
         Command::ChartRemove { file, index, sheet } => {
             let app = load(file, cli)?;
             let sheet_index = chart_sheet(&app, sheet.as_deref())?;
@@ -2129,6 +2138,68 @@ fn single(app: &App, address: &str) -> Result<(usize, Pos, Pos), String> {
         return Err(format!("{address}: expected one cell, not a range"));
     }
     a1::resolve(app, &reference).say()
+}
+
+fn dependencies(
+    app: &App,
+    sheet: usize,
+    pos: Pos,
+    found: &grind_sheet::graph::Dependencies,
+) -> Result<report::DependenciesReport, String> {
+    use grind_sheet::graph::Entry;
+    let place = |sheet: usize, pos: Pos| -> Result<String, String> {
+        Ok(a1::format(Some(&app.sheet_name(sheet).say()?), pos))
+    };
+    fn entries(app: &App, level: &[Entry]) -> Result<Vec<report::DependencyReport>, String> {
+        level
+            .iter()
+            .map(|entry| {
+                let area = &entry.area;
+                let address = a1::area(app, area).say()?;
+                let value = match area.single() {
+                    Some(cell) => app
+                        .get_viewport(cell.sheet, area.rows.clone(), area.cols.clone())
+                        .say()?
+                        .text(cell.pos.row, cell.pos.col)
+                        .map(str::to_owned),
+                    None => None,
+                };
+                Ok(report::DependencyReport {
+                    address,
+                    value,
+                    cycle: entry.closes_cycle,
+                    next: entries(app, &entry.next)?,
+                    broken: entry.broken.clone(),
+                })
+            })
+            .collect()
+    }
+    // Numbered as `rule` lists rules, from 1, and as `chart-list` lists charts, from 0.
+    let readers = |found: &[grind_sheet::graph::Reader], first: usize| -> Result<Vec<_>, String> {
+        found
+            .iter()
+            .map(|reader| {
+                Ok(report::ReaderReport {
+                    sheet: app.sheet_name(reader.sheet).say()?,
+                    number: reader.number + first,
+                })
+            })
+            .collect()
+    };
+    let incomplete = found
+        .incomplete
+        .iter()
+        .map(|reason| reason.says(app).say())
+        .collect::<Result<_, String>>()?;
+    Ok(report::DependenciesReport {
+        cell: place(sheet, pos)?,
+        reads: entries(app, &found.reads)?,
+        broken: found.broken.clone(),
+        read_by: entries(app, &found.read_by)?,
+        rules: readers(&found.rules, 1)?,
+        charts: readers(&found.charts, 0)?,
+        incomplete,
+    })
 }
 
 fn shown(

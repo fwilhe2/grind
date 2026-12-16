@@ -123,6 +123,16 @@ impl Grid {
         self.imp().overlays.get()
     }
 
+    /// Trace a cell's dependencies on the grid, `levels` deep, or with `None` stop.
+    pub fn set_trace(&self, trace: Option<(usize, grind_sheet::Pos, usize)>) {
+        self.imp().trace.set(trace);
+        self.queue_draw();
+    }
+
+    pub fn trace(&self) -> Option<(usize, grind_sheet::Pos, usize)> {
+        self.imp().trace.get()
+    }
+
     /// Show each formula instead of its result (View ▸ Show Formulas).
     pub fn set_formulas(&self, on: bool) {
         self.imp().formulas.set(on);
@@ -798,6 +808,10 @@ pub fn cell_menu_model() -> gio::Menu {
     );
     range.append(Some("Insert Chart…"), Some("win.chart-insert"));
     model.append_section(None, &range);
+
+    let reading = gio::Menu::new();
+    reading.append(Some("Trace Dependencies"), Some("win.trace-dependencies"));
+    model.append_section(None, &reading);
     model
 }
 
@@ -1079,6 +1093,9 @@ mod imp {
         /// the document, never a change to it, so it belongs with the presentation state
         /// rather than in the core's document.
         pub overlays: Cell<grind_sheet::view::Overlays>,
+        /// The cell Trace Dependencies is on, and how many levels it outlines: presentation, kept
+        /// while the selection moves and asked of the core again each frame.
+        pub trace: Cell<Option<(usize, grind_sheet::Pos, usize)>>,
         /// Whether a formula cell draws its formula instead of its result (`grind sheet view
         /// --formulas`) — a reading, like the overlays.
         pub formulas: Cell<bool>,
@@ -1231,6 +1248,7 @@ mod imp {
                 palette: RefCell::new(None),
                 layout: RefCell::new(None),
                 overlays: Cell::new(grind_sheet::view::Overlays::NONE),
+                trace: Cell::new(None),
                 formulas: Cell::new(false),
                 on_overlays: RefCell::new(Vec::new()),
                 selection: Cell::new(Selection::default()),
@@ -1930,6 +1948,7 @@ mod imp {
             self.draw_filter_buttons(frame);
             self.draw_active(frame);
             self.draw_fill(frame);
+            self.draw_trace(frame);
             self.draw_references(frame);
             snapshot.pop();
         }
@@ -4434,6 +4453,49 @@ mod imp {
             }
         }
 
+        /// Outline what the traced cell reads, solid, and what reads it, dashed: two pixels one
+        /// level away and a hairline further (`doc/view-modes.md` §4.7). A formula being edited
+        /// owns the outlines while it is.
+        fn draw_trace(&self, f: &Frame) {
+            if self.mode.get().is_editing() {
+                return;
+            }
+            let Some((sheet, pos, levels)) = self.trace.get() else {
+                return;
+            };
+            let app = self.app.borrow().clone();
+            let Some(app) = app else { return };
+            let Ok(found) = app.dependencies(sheet, pos, levels) else {
+                return;
+            };
+            for (area, mark) in found.marks(self.sheet.get()) {
+                let (dashed, direct) = (!mark.reads, mark.direct);
+                let top_left = f.geom.cell_rect(area.rows.start, area.cols.start);
+                let bottom_right = f.geom.cell_rect(area.rows.end - 1, area.cols.end - 1);
+                // Clamped as `draw_active` clamps a selection: a whole column is taller than an
+                // f32 rectangle stays exact at.
+                let x = top_left.x.max(f.geom.header_w - 1.0);
+                let y = top_left.y.max(f.geom.header_h - 1.0);
+                let right = (bottom_right.x + bottom_right.w).min(f.width + 1.0);
+                let bottom = (bottom_right.y + bottom_right.h).min(f.height + 1.0);
+                if right <= x || bottom <= y {
+                    continue;
+                }
+                let r = Rect {
+                    x,
+                    y,
+                    w: right - x,
+                    h: bottom - y,
+                };
+                let thickness = if direct { 2.0 } else { 1.0 };
+                if dashed {
+                    dashed_outline(f.snapshot, r, f.palette.accent, thickness);
+                } else {
+                    outline(f.snapshot, r, f.palette.accent, thickness);
+                }
+            }
+        }
+
         /// Outline the ranges the formula being edited mentions, in the colours the text
         /// is coloured with — which is the whole point: the same scanner assigns both, so
         /// a reference and its outline cannot disagree about what it covers.
@@ -5889,6 +5951,15 @@ mod imp {
 
     /// An outlined rectangle with softened corners — the active cell and the reference
     /// outlines. The radius is small enough that it still reads as exactly the cells it covers.
+    /// [`outline`]'s rectangle, square-cornered and dashed.
+    fn dashed_outline(snapshot: &gtk::Snapshot, r: Rect, color: gtk::gdk::RGBA, t: f64) {
+        let builder = gsk::PathBuilder::new();
+        builder.add_rect(&rect(r.x - t / 2.0, r.y - t / 2.0, r.w + t, r.h + t));
+        let stroke = gsk::Stroke::new(t as f32);
+        stroke.set_dash(&[4.0, 3.0]);
+        snapshot.append_stroke(&builder.to_path(), &stroke, &color);
+    }
+
     fn outline(snapshot: &gtk::Snapshot, r: Rect, color: gtk::gdk::RGBA, t: f64) {
         let bounds =
             gsk::RoundedRect::from_rect(rect(r.x - 1.0, r.y - 1.0, r.w + 2.0, r.h + 2.0), 3.0);

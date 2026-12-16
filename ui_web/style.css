@@ -1157,6 +1157,19 @@ input[type="text"] {
   outline-offset: -2px;
 }
 
+/* Trace dependencies (doc/view-modes.md §4.7): solid what the traced cell reads, dashed what reads
+   it, two pixels one step away and a hairline further. The active cell keeps its own outline. */
+.cell[data-trace]:not(.active) {
+  outline: 1px solid AccentColor;
+  outline-offset: -2px;
+}
+.cell[data-trace="read-by"]:not(.active) {
+  outline-style: dashed;
+}
+.cell[data-trace][data-trace-direct]:not(.active) {
+  outline-width: 2px;
+}
+
 /* What an undo or a redo just changed, fading out (`grind_core::color::flash`, 900 ms). Each
    paint makes the element anew with a negative delay, so the fade carries on where it was. */
 @keyframes touched {
@@ -1652,6 +1665,11 @@ input[type="text"] {
   overflow: auto;
   padding: 0.5rem 0 1rem;
   font: 13px/1.6 system-ui, sans-serif;
+}
+
+.trace-heading {
+  font-weight: 600;
+  padding: 0.5rem 1rem 0.1rem;
 }
 
 .problems-summary {

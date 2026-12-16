@@ -198,6 +198,15 @@ fn the_reference_index_knows_what_a_rule_reads_on_every_cell_it_covers() {
     assert!(index.read_by_a_rule(Address::new(0, Pos::new(2, 0))));
     assert!(index.is_referenced(Address::new(0, Pos::new(2, 0))));
     assert!(!index.is_referenced(Address::new(0, Pos::new(3, 0))));
+    let trace = index.dependencies(Address::new(0, Pos::new(2, 0)), 1);
+    assert_eq!(
+        trace.rules,
+        [grind_sheet::graph::Reader {
+            sheet: 0,
+            number: 2
+        }]
+    );
+    assert_eq!(trace.charts, []);
 }
 
 #[test]

@@ -421,6 +421,32 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   check("and a row is a jump back to its cell", byId("address").value, "B1");
 
+  // Trace dependencies: B1 reads A1:A2. The list is the problems pane's; the marks are on the grid
+  // once the pane gives it back, which jsdom, with no layout, draws one cell of: the active one.
+  const drawn = () => document.querySelector("td.cell");
+  await command("Trace dependencies");
+  await frame();
+  check("Trace dependencies lists what the cell reads",
+        byId("problems").textContent.includes("Sheet1.A1:A2"), true);
+  byId("problems").querySelector(".problem[data-address]").click();
+  await frame();
+  check("a row goes to its cells", byId("address").value, "A1:A2");
+  check("and they stay marked, heavier one step away",
+        [drawn()?.dataset.trace, drawn()?.hasAttribute("data-trace-direct")], ["reads", true]);
+  await command("Trace dependencies");
+  await frame();
+  check("tracing A1 lists what reads it", byId("problems").textContent.includes("Sheet1.B1"), true);
+  byId("problems").querySelector('.problem[data-address="Sheet1.B1"]').click();
+  await frame();
+  check("and its reader is a jump too", byId("address").value, "B1");
+  check("marked as reading it", drawn()?.dataset.trace, "read-by");
+  await command("Trace dependencies");
+  await command("Trace dependencies");
+  await frame();
+  check("asked again while it shows, the trace goes",
+        document.querySelectorAll("td[data-trace]").length, 0);
+  check("and so does its list", byId("problems").hidden, true);
+
   type("=SUM(");
   press("Enter");
   await frame();

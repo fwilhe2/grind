@@ -57,25 +57,28 @@ Decisions:
 
 ## To do
 
-- [ ] `doc/view-modes.md`: a part for the trace, with the decisions above and how the two
+- [x] `doc/view-modes.md`: a part for the trace, with the decisions above and how the two
       directions and the two strengths are told apart without colour.
-- [ ] Core: the reference index cached on its own, dropped on every mutation, shared with
+- [x] Core: the reference index cached on its own, dropped on every mutation, shared with
       `Analysis`.
-- [ ] Core: the index records which rules read a cell, which charts do, and the references and
-      names that resolve to nothing.
-- [ ] Core: the query on `App`, the tree over it with its cycle check, and what makes an answer
+- [x] Core: the index records which rules read a cell, and which charts do.
+- [x] Core: the index records the references and names that resolve to nothing.
+- [x] Core: the query on `App`, the tree over it with its cycle check, and what makes an answer
       incomplete.
-- [ ] Core tests: ranges, names, other sheets, 3D references, an input with no formula, a cell
+- [x] Core tests: ranges, names, other sheets, 3D references, an input with no formula, a cell
       reading itself, a longer cycle, broken references, the index limit, rules and charts.
-- [ ] Over the R7 documents: *Reads* and *Read by* are each other's transpose, and tracing then
+- [x] Over the R7 documents: *Reads* and *Read by* are each other's transpose, and tracing then
       saving gives back the same bytes (beside the checks in `sheet/tests/view_modes.rs`).
-- [ ] CLI: `grind sheet dependencies`; `doc/cli-parity-sheet.md`; a line in
+- [x] CLI: `grind sheet dependencies`; `doc/cli-parity-sheet.md`; a line in
       `examples/sample-sheet.sh`.
-- [ ] GNOME: outlines, list, the command in the menu and the palette; a `--render-to` frame.
-- [ ] Browser; `ui_web/smoke.sh`.
-- [ ] Windows.
-- [ ] Mac.
-- [ ] Terminal: the list as a pane, the cells marked in the grid.
+- [x] GNOME: outlines, the command in the menu and the palette; a `--render-to` frame
+      (`--trace B3`).
+- [x] GNOME: the list beside the grid.
+- [x] Browser; `ui_web/smoke.sh`.
+- [x] Windows.
+- [x] Mac.
+- [x] Terminal: the list as a pane.
+- [x] Terminal: the cells marked in the grid.
 - [ ] `doc/feature-matrix.md`, `CHANGELOG.md`, the user guide (§3.12, via `grind text`) with a
       picture.
 

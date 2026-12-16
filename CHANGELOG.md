@@ -34,6 +34,17 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- `grind sheet dependencies`, and `:dependencies` in the terminal, list what a cell reads and what
+  reads it, as deep as asked. They name the conditional formats and charts that read it too, mark
+  a cycle where it closes, name what refers to nothing, and say when OFFSET or INDIRECT may hide
+  cells. The terminal marks them in the grid too, `<` what the cell reads and `>` what reads
+  it, while you visit them. In the GNOME spreadsheet, *Trace Dependencies* (right-click, or the
+  command palette) outlines what the cell reads with a solid line and what reads it with a dashed
+  one, thicker one step away, and lists both beside the grid with what each cell shows; choose one
+  to go there. In the browser, Ctrl+K ▸ *Trace dependencies* lists them in the side pane and
+  marks them on the grid the same way. On Windows, Data ▸ *Trace Dependencies…* outlines them
+  the same way and lists them; choose one to go there. On the Mac, View ▸ *Trace Dependencies*
+  (or right-click) outlines them and lists them in the sidebar.
 - Every setting has a variable that counts more than the file, such as `GRIND_SPELLING_TEXT=off`, so
   a script or a container needs no settings file.
 - grind can run in a sandbox that sees only the folders you give it, for documents you do not

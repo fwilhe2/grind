@@ -63,6 +63,85 @@ pub enum Report {
     Settings(SettingsReport),
     /// `grind settings get`, `set` and `unset`.
     Setting(SettingReport),
+    /// `grind sheet dependencies`.
+    Dependencies(DependenciesReport),
+}
+
+/// What one cell reads and what reads it.
+#[derive(Debug, Serialize)]
+pub struct DependenciesReport {
+    pub cell: String,
+    pub reads: Vec<DependencyReport>,
+    /// What the cell's formula names that resolves to nothing.
+    pub broken: Vec<String>,
+    pub read_by: Vec<DependencyReport>,
+    /// The conditional formats that read the cell, as `rule-list` numbers them.
+    pub rules: Vec<ReaderReport>,
+    /// The charts that draw from it, as `chart-list` numbers them.
+    pub charts: Vec<ReaderReport>,
+    /// Why cells may be missing; empty when the answer is complete.
+    pub incomplete: Vec<String>,
+}
+
+/// A conditional format or a chart: its sheet and its number there.
+#[derive(Debug, Serialize)]
+pub struct ReaderReport {
+    pub sheet: String,
+    pub number: usize,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DependencyReport {
+    pub address: String,
+    /// What the cell shows; a range has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+    /// The entry holds a cell already on its path, and is not followed.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cycle: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub next: Vec<DependencyReport>,
+    /// What the formula there names that resolves to nothing, once it is opened.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub broken: Vec<String>,
+}
+
+impl DependenciesReport {
+    fn print_text(&self) {
+        fn broken(names: &[String], depth: usize) {
+            for name in names {
+                println!("{}{name}\t(refers to nothing)", "  ".repeat(depth));
+            }
+        }
+        fn tree(entries: &[DependencyReport], depth: usize) {
+            for entry in entries {
+                let mut line = format!("{}{}", "  ".repeat(depth), entry.address);
+                if let Some(value) = &entry.value {
+                    line = format!("{line}\t{}", value.replace(['\t', '\n'], " "));
+                }
+                if entry.cycle {
+                    line += "\t(cycle)";
+                }
+                println!("{line}");
+                tree(&entry.next, depth + 1);
+                broken(&entry.broken, depth + 1);
+            }
+        }
+        println!("reads");
+        tree(&self.reads, 1);
+        broken(&self.broken, 1);
+        println!("read by");
+        tree(&self.read_by, 1);
+        for rule in &self.rules {
+            println!("  conditional format {} on {}", rule.number, rule.sheet);
+        }
+        for chart in &self.charts {
+            println!("  chart {} on {}", chart.number, chart.sheet);
+        }
+        for reason in &self.incomplete {
+            println!("incomplete\t{reason}");
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -884,6 +963,7 @@ impl Report {
                 }
             }
             Report::Setting(setting) => setting.print_text(),
+            Report::Dependencies(report) => report.print_text(),
             Report::Diff(diff) => diff.print_text(),
             Report::Functions(report) => {
                 for f in &report.functions {

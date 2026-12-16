@@ -163,6 +163,18 @@ pub fn format(sheet: Option<&str>, pos: Pos) -> String {
     }
 }
 
+/// An area as a user reads it, its sheet named: `Data.B2`, `Data.B2:C9`.
+pub fn area(app: &App, area: &crate::formula::eval::Area) -> Result<String> {
+    let start = Pos::new(area.rows.start, area.cols.start);
+    let end = Pos::new(area.rows.end - 1, area.cols.end - 1);
+    let first = format(Some(&app.sheet_name(area.sheet)?), start);
+    Ok(if start == end {
+        first
+    } else {
+        format!("{first}:{}", format(None, end))
+    })
+}
+
 /// A footprint as a user reads it: `B4`, `A1:C3`, `rows 4–6`, `column C`.
 #[must_use]
 pub fn place(footprint: &crate::Footprint) -> String {
