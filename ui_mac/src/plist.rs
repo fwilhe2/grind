@@ -335,7 +335,7 @@ mod tests {
                 _ => None,
             };
             match expected {
-                Some(form) => assert_eq!(Form::from_path(path), form, "{name}"),
+                Some(form) => assert_eq!(Form::from_path(path, Form::Flat), form, "{name}"),
                 None if grind_text::commonmark::is_markdown_name(&name) => {
                     assert_eq!(ty.role, Role::Editor, "{name}: saved as itself");
                 }

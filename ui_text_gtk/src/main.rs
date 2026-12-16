@@ -1138,7 +1138,10 @@ impl Ui {
     fn write(self: &Rc<Self>, path: &Path) {
         self.app
             .set_anonymous(grind_core::Person::remembered().anonymous);
-        match self.app.save_file(path) {
+        match self
+            .app
+            .save_file(path, grind_core::Settings::here().document_form())
+        {
             Ok(()) => {
                 *self.path.borrow_mut() = Some(path.to_owned());
                 self.dirty.set(false);

@@ -37,6 +37,19 @@ choice only ever arises when *writing*.
   "whatever is most conventional", it is the form that a reviewer, a `git diff`, a `grep` and a
   code-review tool can read.
 
+The setting `document-form` (`doc/settings.md`, `GRIND_DOCUMENT_FORM`) moves that last case for
+someone who keeps no documents in git, or shares them with people who expect `.ods` and `.odt`:
+
+1. **It decides only where the name does not.** `book.ods` is a package and `book.fods` is flat,
+   whatever it says.
+2. **Windows propose it**: the Save dialog's name, extension and first file type, and a browser
+   download's name. An imported document is a new one.
+3. **The CLI follows it**: `grind sheet new book` writes the form it says. A script that has to
+   write the same file everywhere sets the variable, as it does with `GRIND_LOCALE`.
+4. **An existing file keeps its form**, with or without an extension, whatever it says.
+
+Flat stays the default, for the reason below: a preference nobody finds is no differentiator.
+
 And in a UI, where "in doubt" is the normal case rather than the edge one:
 
 - **Save dialogs lead with flat.** The name field is pre-filled with a flat extension, and the
@@ -66,12 +79,10 @@ compression, and prose and XML both compress well. That is the trade: bytes on d
 history that can be read. Git compresses its own objects, so the cost in a repository is far
 smaller than the cost on a filesystem, which is exactly the case this is optimising for.
 
-**And one place the package is genuinely worse than merely opaque.** `grind-text`'s R6 splicing
-works on the flat form only, because a zip has no diff to preserve — so saving a `.odt` this
-build did not author regenerates it and drops `styles.xml`, `settings.xml`, `meta.xml` and the
-thumbnail (`text/src/odf/source.rs`, measured in `text/tests/libreoffice.rs`). The same document
-in flat form loses nothing at all. So the default is not only better for review; for text
-documents it is currently better for *fidelity*.
+**Fidelity is not part of the trade.** A package saved keeps every part it did not change —
+`styles.xml`, `settings.xml`, `meta.xml`, pictures — byte for byte, and lets go only of a
+thumbnail that would show the old page (`grind_core::odf::envelope`); `sheet/tests/never_worse.rs`
+and `text/tests/never_worse.rs` hold both forms to it.
 
 ## Where it is implemented
 
@@ -79,7 +90,8 @@ One rule, one function, and everything else reaches it:
 
 - **`grind_core::odf::Form::from_path`** — the rule. Names the package extensions exhaustively
   — and `.grind`, the projection, for the same reason: naming one is a decision and not doubt —
-  then returns `Form::Flat` for everything else. Nothing anywhere may spell a second extension
+  then returns the form in doubt for everything else, which its caller reads from the setting
+  (`Settings::document_form`). Nothing anywhere may spell a second extension
   list; `grind-web` reaches this through a `Path` built from a download's name rather than
   restating it, which is the shape of that rule made mechanical.
 - **`grind_core::odf::Form::for_saving`** — the same rule for a path that may hold a document
@@ -92,8 +104,8 @@ One rule, one function, and everything else reaches it:
   combined filter for opening.
 - **`grind-web`** — a document nobody opened downloads as `untitled.fods` / `untitled.fodt`,
   and the file input accepts both with flat listed first.
-- **`grind-cli`** — `grind sheet new book` and `grind text new report` write flat XML, through
-  `Form::from_path` like everything else. `grind convert` is the explicit escape hatch in both
+- **`grind-cli`** — `grind sheet new book` and `grind text new report` write flat XML unless the
+  setting says otherwise, through `Form::from_path` like everything else. `grind convert` is the explicit escape hatch in both
   directions and is what a user reaches for when they want the other form on purpose.
 
 ## The third form, which diffs better still
@@ -105,7 +117,8 @@ rule. **The default is the best-diffing form that other software opens**, and no
 build reads a projection.
 
 So the rule stands unchanged and gains one clause: `.grind` is named exhaustively like the
-package extensions, because asking for it is a decision; doubt still resolves to flat XML.
+package extensions, because asking for it is a decision; doubt still resolves to flat XML unless
+the setting says the package.
 
 ## What this decision is not
 

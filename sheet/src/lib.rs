@@ -1553,9 +1553,10 @@ impl App {
         }
     }
 
-    /// Save to `path`, in the form [`Form::for_saving`] says.
-    pub fn save_file(&self, path: &Path) -> Result<()> {
-        grind_core::atomic::write(path, &self.save_bytes(Form::for_saving(path))?)?;
+    /// Save to `path`, in the form [`Form::for_saving`] says, `in_doubt` where neither the name
+    /// nor a file already there does.
+    pub fn save_file(&self, path: &Path, in_doubt: Form) -> Result<()> {
+        grind_core::atomic::write(path, &self.save_bytes(Form::for_saving(path, in_doubt))?)?;
         Ok(())
     }
 
@@ -2937,11 +2938,11 @@ pub fn write_bytes(doc: &Document, form: Form) -> Result<Vec<u8>> {
     Ok(doc.meta.apply(&bytes)?)
 }
 
-/// Write a document, choosing the form from the extension: `.ods` the package, anything else flat
+/// Write a document, choosing the form from the extension, `in_doubt` where it says nothing
 /// ([`Form::for_saving`], `doc/flat-first.md`). Reading never looks at the name; writing has to
 /// choose.
-pub fn write_file(doc: &Document, path: &Path) -> Result<()> {
-    grind_core::atomic::write(path, &write_bytes(doc, Form::for_saving(path))?)?;
+pub fn write_file(doc: &Document, path: &Path, in_doubt: Form) -> Result<()> {
+    grind_core::atomic::write(path, &write_bytes(doc, Form::for_saving(path, in_doubt))?)?;
     Ok(())
 }
 

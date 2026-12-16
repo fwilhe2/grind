@@ -43,9 +43,9 @@ Decisions:
 
 ## To do
 
-- [ ] Core: `document-form` in the list; the form a name asks for, given what to do in doubt, with
+- [x] Core: `document-form` in the list; the form a name asks for, given what to do in doubt, with
       the setting read by the caller and not inside `Form::from_path` or `Form::for_saving`.
-- [ ] CLI: `new`, `import`, `build`, `convert` and every other verb that names a new file; a test
+- [x] CLI: `new`, `import`, `build`, `convert` and every other verb that names a new file; a test
       with the variable for each value; a line in `examples/sample-sheet.sh`.
 - [ ] GNOME: the Save dialog, and Preferences (`AdwPreferencesDialog`) in both windows' menus. The
       sheet's *Document Settings* is about one document and stays apart.
@@ -61,9 +61,6 @@ Decisions:
 
 - `doc/flat-first.md` argues that a preference nobody finds is no differentiator. That is why flat
   stays the default and the setting only moves it for those who ask.
-- Its section on what a package loses when saved ("one place the package is genuinely worse") may
-  be older than the code: `text/tests/never_worse.rs` holds both forms now. Check it before the
-  setting makes packages more common, and correct whichever is wrong.
 - Documents grind opens for itself, such as an empty window's or an import's, stay flat in memory
   (`fresh_document`). What is saved is what matters, and the first save must write the form the
   name says.

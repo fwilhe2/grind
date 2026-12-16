@@ -266,7 +266,7 @@ fn saving_into_the_other_form_carries_everything() {
     for path in documents() {
         let bytes = std::fs::read(&path).expect("reads");
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        let other = match Form::from_path(&path) {
+        let other = match Form::from_path(&path, Form::Flat) {
             Form::Package => Form::Flat,
             _ => Form::Package,
         };

@@ -30,6 +30,8 @@ pub enum Takes {
     Spelling,
     /// Any number of rule ids.
     Rules,
+    /// `flat` or `package`.
+    Form,
 }
 
 impl Takes {
@@ -42,6 +44,7 @@ impl Takes {
             Takes::Name => "a name",
             Takes::Spelling => "auto, off, or a language with a dictionary",
             Takes::Rules => "grammar rules, separated by commas",
+            Takes::Form => "flat or package",
         }
     }
 
@@ -71,6 +74,7 @@ impl Takes {
             Takes::Spelling => {
                 (matches!(word, "auto" | "off") || dictionary(word)).then(|| word.to_owned())
             }
+            Takes::Form => matches!(word, "flat" | "package").then(|| word.to_owned()),
             Takes::Rules => None,
         }?;
         Some(vec![value])
@@ -110,13 +114,21 @@ impl Setting {
 
 const ANONYMOUS: &str = "identity.anonymous";
 
+const DOCUMENT_FORM: &str = "document-form";
+
 /// Every setting there is, in the order they are listed.
-pub static LIST: [Setting; 9] = [
+pub static LIST: [Setting; 10] = [
     Setting {
         key: "locale",
         takes: Takes::Locale,
         default: "none",
         about: "How new documents, number formats, CSV imports and the tape spell numbers",
+    },
+    Setting {
+        key: DOCUMENT_FORM,
+        takes: Takes::Form,
+        default: "flat",
+        about: "What a new document is saved as when its name does not say: one XML file, or the zip package",
     },
     Setting {
         key: "identity.name",
@@ -354,6 +366,17 @@ impl Settings {
     #[must_use]
     pub fn on(&self, key: &str) -> bool {
         self.value(key) == Some("on")
+    }
+
+    /// The form a document is saved in when its name does not say ([`Form::from_path`]).
+    ///
+    /// [`Form::from_path`]: crate::odf::Form::from_path
+    #[must_use]
+    pub fn document_form(&self) -> crate::odf::Form {
+        match self.value(DOCUMENT_FORM) {
+            Some("package") => crate::odf::Form::Package,
+            _ => crate::odf::Form::Flat,
+        }
     }
 
     /// What is wrong that could have given `key` another value: with the setting, the section it
@@ -891,6 +914,28 @@ spelling { text auto }
         fn drop(&mut self) {
             std::fs::remove_dir_all(&self.0).ok();
         }
+    }
+
+    #[test]
+    fn a_new_documents_form_is_flat_unless_the_package_is_chosen() {
+        use crate::odf::Form;
+        let home = Home::new("settings-form", Some("document-form package\n"));
+        assert_eq!(home.read(&[]).document_form(), Form::Package);
+        let flat = home.read(&[("GRIND_DOCUMENT_FORM", "flat")]);
+        assert_eq!(flat.document_form(), Form::Flat);
+        assert_eq!(
+            flat.answer("document-form").source.to_string(),
+            "GRIND_DOCUMENT_FORM"
+        );
+        let wrong = home.read(&[("GRIND_DOCUMENT_FORM", "zip")]);
+        assert_eq!(
+            wrong.document_form(),
+            Form::Package,
+            "passed over for the file"
+        );
+        assert_eq!(wrong.problems.len(), 1);
+        let none = Home::new("settings-form-none", None);
+        assert_eq!(none.read(&[]).document_form(), Form::Flat);
     }
 
     #[test]

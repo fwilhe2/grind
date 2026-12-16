@@ -34,6 +34,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- The setting `document-form` (`GRIND_DOCUMENT_FORM`) set to `package` saves a new document whose
+  name has no extension as `.ods` or `.odt`, the zip, instead of one XML file. A name with an
+  extension, or a file already there, still decides.
 - Every setting has a variable that counts more than the file, such as `GRIND_SPELLING_TEXT=off`, so
   a script or a container needs no settings file.
 - grind can run in a sandbox that sees only the folders you give it, for documents you do not

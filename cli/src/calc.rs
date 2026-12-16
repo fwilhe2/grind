@@ -253,7 +253,8 @@ fn save(tape: &Tape, path: &Path, force: bool) -> Result<(), String> {
             path.display()
         ));
     }
-    tape.save(path).map_err(|e| e.to_string())
+    tape.save(path, crate::in_doubt())
+        .map_err(|e| e.to_string())
 }
 
 fn rows(tape: &Tape) -> String {
@@ -301,7 +302,7 @@ mod tests {
         let mut saved = Tape::new(None);
         saved.push("a = 2").unwrap();
         saved.push("a * 21").unwrap();
-        saved.save(&path).unwrap();
+        saved.save(&path, grind_sheet::Form::Flat).unwrap();
 
         let mut tape = Tape::new(None);
         let mut clean = true;

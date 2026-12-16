@@ -187,7 +187,7 @@ fn promoted_tapes_are_valid_odf() {
     let schema = Path::new(env!("CARGO_MANIFEST_DIR")).join("../doc/OpenDocument-v1.4-schema.rng");
     for (label, tape) in tapes() {
         let path = lab.dir.join(format!("{label}.fods"));
-        tape.save(&path).unwrap();
+        tape.save(&path, grind_sheet::Form::Flat).unwrap();
         let out = Command::new("jing")
             .arg("-i")
             .arg(&schema)
@@ -208,7 +208,7 @@ fn promoted_tapes_read_back_the_same_in_every_form() {
     for (label, tape) in tapes() {
         for ext in ["fods", "ods", "grind"] {
             let path = lab.dir.join(format!("{label}.{ext}"));
-            tape.save(&path).unwrap();
+            tape.save(&path, grind_sheet::Form::Flat).unwrap();
             let app = App::new();
             app.open_file(&path).unwrap();
             let (rows, cols) = app.used_extent(0).unwrap();
@@ -254,7 +254,7 @@ fn libreoffice_recalculates_promoted_tapes_to_the_same_values() {
         let app = App::new();
         app.open_document(doc).unwrap();
         let input = lab.dir.join(format!("{label}.fods"));
-        app.save_file(&input).unwrap();
+        app.save_file(&input, grind_sheet::Form::Flat).unwrap();
         let status = Command::new("soffice")
             .arg("--headless")
             .arg(format!(

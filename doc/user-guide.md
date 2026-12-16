@@ -984,6 +984,7 @@ $ grind settings unset locale
 | Setting | Variable | What it decides |
 | --- | --- | --- |
 | `locale` | `GRIND_LOCALE` | How new documents spell numbers, such as `de-DE`, or `none` |
+| `document-form` | `GRIND_DOCUMENT_FORM` | What a new document is saved as when its name has no extension: `flat`, one XML file (`.fods`, `.fodt`), or `package`, the zip (`.ods`, `.odt`) |
 | `identity.name` | `GRIND_IDENTITY_NAME` | The name written as an author when you ask for one |
 | `identity.anonymous` | `GRIND_IDENTITY_ANONYMOUS` | Anonymous saving, `on` or `off` (section 2.8) |
 | `spelling.spreadsheet` | `GRIND_SPELLING_SPREADSHEET` | The spelling language of spreadsheets: `auto`, `off`, or one such as `de-DE` |

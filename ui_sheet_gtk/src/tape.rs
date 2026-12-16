@@ -581,7 +581,10 @@ impl TapeDialog {
                     let Some(path) = result.ok().and_then(|file| file.path()) else {
                         return;
                     };
-                    let saved = this.tape.borrow().save(&path);
+                    let saved = this
+                        .tape
+                        .borrow()
+                        .save(&path, grind_core::Settings::here().document_form());
                     match saved {
                         Ok(()) => this.say(&format!(
                             "Saved {}",

@@ -248,10 +248,13 @@ mod mac {
                 _type_name: &NSString,
                 error: *mut *mut NSError,
             ) -> Option<Retained<NSData>> {
-                // The form the file name asks for, and the flat form when there is none — an
-                // untitled document, or an import — which is `doc/flat-first.md`'s default.
+                // The form the file name asks for, and the setting `document-form` when there
+                // is none: an untitled document, or an import.
                 let path = self.fileURL().and_then(|url| url.to_file_path());
-                let form = path.as_deref().map_or(Form::Flat, Form::from_path);
+                let in_doubt = grind_core::Settings::here().document_form();
+                let form = path
+                    .as_deref()
+                    .map_or(in_doubt, |path| Form::from_path(path, in_doubt));
                 let saved = match self.ivars().content.borrow().as_ref() {
                     Some(content) => content.save(form, path.as_deref()),
                     None => Err("nothing is open".to_owned()),

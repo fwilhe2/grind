@@ -103,6 +103,34 @@ fn a_new_document_follows_the_locale_in_force() {
     assert_eq!(born(&german), "de-DE");
 }
 
+/// A name that says nothing gets the form the setting chooses; one that says, or a file already
+/// there, decides whatever the setting.
+#[test]
+fn a_new_document_is_written_in_the_form_chosen_where_its_name_does_not_say() {
+    let home = Home::new("settings-form");
+    let is_package = |path: &str| std::fs::read(path).expect("written").starts_with(b"PK");
+    let package = [("GRIND_DOCUMENT_FORM", "package")];
+    let (book, other) = (home.path("book"), home.path("other"));
+    home.ok(&["sheet", "new", &book], &[]);
+    assert!(!is_package(&book), "flat by default");
+    home.ok(&["sheet", "new", &other], &package);
+    assert!(is_package(&other));
+    home.ok(&["sheet", "set", &book, "A1", "1"], &package);
+    assert!(!is_package(&book), "a file there keeps its form");
+    home.ok(&["settings", "set", "document-form", "package"], &[]);
+    let (note, named) = (home.path("note"), home.path("named.fodt"));
+    home.ok(&["text", "new", &note], &[]);
+    assert!(is_package(&note));
+    home.ok(&["text", "new", &named], &[]);
+    assert!(!is_package(&named), "the name decides");
+    let copy = home.path("copy");
+    home.ok(
+        &["convert", &named, &copy],
+        &[("GRIND_DOCUMENT_FORM", "flat")],
+    );
+    assert!(!is_package(&copy), "the variable outranks the file");
+}
+
 #[test]
 fn the_checkers_follow_their_settings() {
     let home = Home::new("settings-checkers");

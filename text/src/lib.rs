@@ -123,10 +123,10 @@ pub fn write_bytes(doc: &Document, form: Form) -> Result<Vec<u8>> {
     doc.meta.apply(&bytes)
 }
 
-/// Write a document, choosing the form from the extension: `.odt` the package, anything else flat
+/// Write a document, choosing the form from the extension, `in_doubt` where it says nothing
 /// ([`Form::for_saving`], `doc/flat-first.md`).
-pub fn write_file(doc: &Document, path: &Path) -> Result<()> {
-    grind_core::atomic::write(path, &write_bytes(doc, Form::for_saving(path))?)?;
+pub fn write_file(doc: &Document, path: &Path, in_doubt: Form) -> Result<()> {
+    grind_core::atomic::write(path, &write_bytes(doc, Form::for_saving(path, in_doubt))?)?;
     Ok(())
 }
 
@@ -834,8 +834,8 @@ impl App {
 
     /// Save to `path`, in the form its name asks for: Markdown for a Markdown name
     /// ([`App::save_markdown`], new pictures in a folder beside it), ODF otherwise
-    /// ([`Form::for_saving`]).
-    pub fn save_file(&self, path: &Path) -> Result<()> {
+    /// ([`Form::for_saving`], `in_doubt` where neither the name nor a file already there says).
+    pub fn save_file(&self, path: &Path, in_doubt: Form) -> Result<()> {
         let name = path.display().to_string();
         if commonmark::is_markdown_name(&name) {
             let exported = self.save_markdown(&commonmark::Pictures::beside(&name))?;
@@ -844,7 +844,7 @@ impl App {
                 .map_err(|e| Error::Io(std::io::Error::other(e)))?;
             return Ok(());
         }
-        grind_core::atomic::write(path, &self.save_bytes(Form::for_saving(path))?)?;
+        grind_core::atomic::write(path, &self.save_bytes(Form::for_saving(path, in_doubt))?)?;
         Ok(())
     }
 

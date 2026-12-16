@@ -52,6 +52,16 @@ fn anonymous() -> bool {
     ANONYMOUS.get().copied().unwrap_or_default()
 }
 
+/// The form a new file is written in when its name does not say: the setting `document-form`.
+static DOCUMENT_FORM: std::sync::OnceLock<grind_core::odf::Form> = std::sync::OnceLock::new();
+
+fn in_doubt() -> grind_core::odf::Form {
+    DOCUMENT_FORM
+        .get()
+        .copied()
+        .unwrap_or(grind_core::odf::Form::Flat)
+}
+
 /// What a PDF says about its document: nothing when asked, no person when this run is anonymous.
 fn pdf_properties(without: bool) -> grind_print::Properties {
     if without {
@@ -156,7 +166,7 @@ fn write_series(
                 }
                 fit::widen_unsized(app).say()?;
                 if !cli.dry_run {
-                    app.save_file(&path).say()?;
+                    app.save_file(&path, in_doubt()).say()?;
                 }
             }
             Artifact::Text(app) => match ext {
@@ -175,7 +185,8 @@ fn write_series(
                 _ => {
                     if !cli.dry_run {
                         app.set_anonymous(anonymous());
-                        app.save_file(&path).map_err(|e| e.to_string())?;
+                        app.save_file(&path, in_doubt())
+                            .map_err(|e| e.to_string())?;
                     }
                 }
             },
@@ -297,7 +308,7 @@ fn finish_text(app: &TextApp, cli: &Cli, file: &Path, changed: bool) -> Result<R
     let written = changed && !cli.dry_run;
     if written {
         app.set_anonymous(anonymous());
-        app.save_file(file).map_err(|e| e.to_string())?;
+        app.save_file(file, in_doubt()).map_err(|e| e.to_string())?;
     }
     Ok(Report::TextDocument(text_document(
         app, file, changed, written,
@@ -381,6 +392,7 @@ fn status() -> u8 {
         return refusal.exit_code();
     }
     let _ = ANONYMOUS.set(cli.anonymous || settings.anonymous());
+    let _ = DOCUMENT_FORM.set(settings.document_form());
     // The language server owns stdout for as long as it runs: nothing may be printed around
     // it, so it never reaches the report below.
     if let Top::Lsp = cli.command {
@@ -969,7 +981,7 @@ fn finish(app: &App, cli: &Cli, file: &Path, changed: bool) -> Result<Report, Fa
     let written = changed && !cli.dry_run;
     if written {
         app.set_anonymous(anonymous());
-        app.save_file(file).say()?;
+        app.save_file(file, in_doubt()).say()?;
     }
     save_session(app, cli)?;
 

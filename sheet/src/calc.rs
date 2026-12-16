@@ -744,11 +744,11 @@ impl Tape {
         Tape::from_sheet(&crate::read_bytes("tape", bytes)?)
     }
 
-    /// [`Tape::promote`], written: `.ods` a package, `.grind` the projection, anything else flat.
-    pub fn save(&self, path: &Path) -> Result<()> {
+    /// [`Tape::promote`], written in the form `path` asks for, `in_doubt` where it says nothing.
+    pub fn save(&self, path: &Path, in_doubt: crate::Form) -> Result<()> {
         let app = App::new();
         app.open_document(self.promote()?)?;
-        app.save_file(path)
+        app.save_file(path, in_doubt)
     }
 
     /// Apply an edit to a copy, refused when it leaves a line adding one currency to another.
