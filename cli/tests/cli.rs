@@ -213,6 +213,14 @@ fn dependencies_lists_what_a_cell_reads_and_what_reads_it() {
     assert_eq!(json["reads"][0]["next"][0]["address"], "Sheet1.A2");
     assert_eq!(json["reads"][0]["next"][0]["next"][0]["value"], "2");
     assert!(!sheet(&["dependencies", &file, "A1:A2"]).status.success());
+
+    ok(&["rule", &file, "A1:A2", "[.A1]>1", "--background", "green"]);
+    ok(&["chart-add", &file, "--from", "A1:A2", "--type", "bar"]);
+    let drawn = ok(&["dependencies", &file, "A2"]);
+    assert!(
+        drawn.ends_with("  conditional format 1 on Sheet1\n  chart 0 on Sheet1\n"),
+        "{drawn}"
+    );
 }
 
 #[test]

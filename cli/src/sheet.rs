@@ -2182,6 +2182,18 @@ fn dependencies(
             })
             .collect()
     }
+    // Numbered as `rule` lists rules, from 1, and as `chart-list` lists charts, from 0.
+    let readers = |found: &[grind_sheet::graph::Reader], first: usize| -> Result<Vec<_>, String> {
+        found
+            .iter()
+            .map(|reader| {
+                Ok(report::ReaderReport {
+                    sheet: app.sheet_name(reader.sheet).say()?,
+                    number: reader.number + first,
+                })
+            })
+            .collect()
+    };
     let incomplete = found
         .incomplete
         .iter()
@@ -2206,7 +2218,8 @@ fn dependencies(
         reads: entries(app, &place, &found.reads)?,
         broken: found.broken.clone(),
         read_by: entries(app, &place, &found.read_by)?,
-        read_by_a_rule: found.read_by_a_rule,
+        rules: readers(&found.rules, 1)?,
+        charts: readers(&found.charts, 0)?,
         incomplete,
     })
 }

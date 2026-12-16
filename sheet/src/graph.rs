@@ -47,7 +47,9 @@ pub struct RefIndex {
     read_singly: BTreeMap<Address, usize>,
     /// Every cell a conditional-format rule's condition reads at a cell it covers
     /// (`doc/conditional-format.md` §2), apart from `read_by` since a rule is not a formula cell.
-    read_by_rules: std::collections::BTreeSet<Address>,
+    read_by_rules: BTreeMap<Address, Vec<Reader>>,
+    /// Every cell a chart's series, labels or categories read.
+    read_by_charts: BTreeMap<Address, Vec<Reader>>,
     /// Every formula cell calling `OFFSET` or `INDIRECT`, which read cells only evaluation knows.
     evaluated: std::collections::BTreeSet<Address>,
     /// Every formula cell → what it names that resolves to nothing, as a formula bar shows it.
@@ -110,7 +112,8 @@ impl RefIndex {
             }
             // What each rule reads, moved to every cell it covers: a relative `[.$E5]` reads a
             // different row on each.
-            for rule in cells.rules() {
+            for (number, rule) in cells.rules().iter().enumerate() {
+                let reader = Reader { sheet, number };
                 let Ok(expr) = parse(&rule.condition) else {
                     continue;
                 };
@@ -138,11 +141,38 @@ impl RefIndex {
                                 &mut Vec::new(),
                             );
                             for cell in areas.iter().flat_map(Area::cells) {
-                                if index.read_by_rules.insert(cell) {
+                                let rules = index.read_by_rules.entry(cell).or_default();
+                                if !rules.contains(&reader) {
+                                    rules.push(reader);
                                     edges += 1;
                                 }
                             }
                             edges += 1;
+                        }
+                    }
+                }
+            }
+            for (number, chart) in cells.charts().iter().enumerate() {
+                let reader = Reader { sheet, number };
+                let ranges = chart.series.iter().flat_map(|series| {
+                    std::iter::once(&series.values).chain(series.label.as_ref())
+                });
+                for range in chart.categories.iter().chain(ranges) {
+                    let Ok(expr) = parse(&format!("[{range}]")) else {
+                        continue;
+                    };
+                    let origin = Address::new(sheet, Pos::new(0, 0));
+                    for area in area_of(doc, &engine, &expr, origin, 0).unwrap_or_default() {
+                        for cell in area.cells() {
+                            if edges >= MAX_EDGES {
+                                index.truncated = true;
+                                return index;
+                            }
+                            let charts = index.read_by_charts.entry(cell).or_default();
+                            if !charts.contains(&reader) {
+                                charts.push(reader);
+                                edges += 1;
+                            }
                         }
                     }
                 }
@@ -166,13 +196,13 @@ impl RefIndex {
     /// Whether any formula or conditional-format rule reads this cell.
     #[must_use]
     pub fn is_referenced(&self, at: Address) -> bool {
-        self.read_by.contains_key(&at) || self.read_by_rules.contains(&at)
+        self.read_by.contains_key(&at) || self.read_by_rules.contains_key(&at)
     }
 
     /// Whether a conditional-format rule reads this cell at some cell it covers.
     #[must_use]
     pub fn read_by_a_rule(&self, at: Address) -> bool {
-        self.read_by_rules.contains(&at)
+        self.read_by_rules.contains_key(&at)
     }
 
     /// How many distinct formulas single this cell out — read it through a one-cell reference
@@ -225,7 +255,8 @@ impl RefIndex {
             broken: self.broken(at).to_vec(),
             reads,
             read_by,
-            read_by_a_rule: self.read_by_a_rule(at),
+            rules: self.read_by_rules.get(&at).cloned().unwrap_or_default(),
+            charts: self.read_by_charts.get(&at).cloned().unwrap_or_default(),
             incomplete: walk.incomplete,
         }
     }
@@ -242,8 +273,10 @@ pub struct Dependencies {
     /// exist, a name nobody defined.
     pub broken: Vec<String>,
     pub read_by: Vec<Entry>,
-    /// A conditional-format rule reads the cell; which one is not known.
-    pub read_by_a_rule: bool,
+    /// The conditional-format rules that read the cell at some cell they cover.
+    pub rules: Vec<Reader>,
+    /// The charts that draw from the cell.
+    pub charts: Vec<Reader>,
     /// Why cells may be missing; empty when the answer is complete.
     pub incomplete: Vec<Incomplete>,
 }
@@ -258,6 +291,13 @@ pub struct Entry {
     pub next: Vec<Entry>,
     /// Under *Reads*, once a formula cell is opened: what it names that resolves to nothing.
     pub broken: Vec<String>,
+}
+
+/// A rule or a chart that reads a cell: its sheet, and its place in that sheet's list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reader {
+    pub sheet: usize,
+    pub number: usize,
 }
 
 /// Why a [`Dependencies`] may leave cells out.

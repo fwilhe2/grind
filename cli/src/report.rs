@@ -75,10 +75,19 @@ pub struct DependenciesReport {
     /// What the cell's formula names that resolves to nothing.
     pub broken: Vec<String>,
     pub read_by: Vec<DependencyReport>,
-    /// A conditional format reads the cell.
-    pub read_by_a_rule: bool,
+    /// The conditional formats that read the cell, as `rule-list` numbers them.
+    pub rules: Vec<ReaderReport>,
+    /// The charts that draw from it, as `chart-list` numbers them.
+    pub charts: Vec<ReaderReport>,
     /// Why cells may be missing; empty when the answer is complete.
     pub incomplete: Vec<String>,
+}
+
+/// A conditional format or a chart: its sheet and its number there.
+#[derive(Debug, Serialize)]
+pub struct ReaderReport {
+    pub sheet: String,
+    pub number: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -123,8 +132,11 @@ impl DependenciesReport {
         broken(&self.broken, 1);
         println!("read by");
         tree(&self.read_by, 1);
-        if self.read_by_a_rule {
-            println!("  a conditional format");
+        for rule in &self.rules {
+            println!("  conditional format {} on {}", rule.number, rule.sheet);
+        }
+        for chart in &self.charts {
+            println!("  chart {} on {}", chart.number, chart.sheet);
         }
         for reason in &self.incomplete {
             println!("incomplete\t{reason}");
