@@ -724,9 +724,7 @@ impl Builder {
         let Some(source) = self.doc.source.as_deref_mut() else {
             return;
         };
-        if let Some(block) = self.doc.blocks.last()
-            && look != crate::picture::Look::default()
-        {
+        if let Some(block) = self.doc.blocks.last() {
             source.looks.push((block.id, key, look));
         }
         if let Some(range) = element_extent(&source.bytes, start_tag) {

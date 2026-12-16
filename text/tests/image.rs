@@ -657,3 +657,56 @@ fn resizing_a_picture() {
     assert!(app.resize_image(at, "0cm".into(), "3cm".into()).is_err());
     assert_eq!(image(&app), (Some("4cm".into()), Some("3cm".into())));
 }
+
+/// What a picture looks like — cut, seated in its line — follows it into the paragraph a split
+/// or a join moves it to, as saving and opening again says.
+#[test]
+fn a_pictures_look_moves_with_it() {
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+    let doc = format!(
+        r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+        <office:automatic-styles>
+          <style:style style:name="fr1" style:family="graphic"><style:graphic-properties style:vertical-pos="middle" style:vertical-rel="text" fo:clip="rect(0.1cm, 0cm, 0.2cm, 0cm)"/></style:style>
+        </office:automatic-styles>
+        <office:body><office:text><text:p>Before and <draw:frame draw:style-name="fr1" text:anchor-type="as-char" svg:width="2cm" svg:height="1cm"><draw:image><office:binary-data>{png}</office:binary-data></draw:image></draw:frame> after.</text:p><text:p>Next.</text:p></office:text></office:body></office:document>"#
+    );
+    let looks = |app: &grind_text::App| -> Vec<_> {
+        app.get_viewport(0..app.block_count())
+            .iter()
+            .flat_map(|view| {
+                view.runs.iter().filter_map(move |run| {
+                    let image = run.image.as_ref()?;
+                    Some((view.index, image.crop.clone(), image.seat))
+                })
+            })
+            .collect()
+    };
+    let reopened = |app: &grind_text::App| {
+        let again = grind_text::App::new();
+        again
+            .open_bytes("again.fodt", &app.save_bytes(Form::Flat).unwrap())
+            .unwrap();
+        looks(&again)
+    };
+    let app = grind_text::App::new();
+    app.open_bytes("look.fodt", doc.as_bytes()).unwrap();
+    let read = looks(&app);
+    assert!(read[0].1.is_some(), "cut: {read:?}");
+    assert_eq!(read[0].2, Some(grind_text::picture::Seat::MiddleOfText));
+
+    app.split_block(grind_text::Caret {
+        block: 0,
+        offset: 4,
+    })
+    .unwrap();
+    assert_eq!(looks(&app), [(1, read[0].1.clone(), read[0].2)]);
+    assert_eq!(looks(&app), reopened(&app));
+
+    // Into a paragraph the file did not have.
+    let app = grind_text::App::new();
+    app.open_bytes("look.fodt", doc.as_bytes()).unwrap();
+    app.insert(0, BlockKind::Paragraph, "New first.").unwrap();
+    app.join_block(0).unwrap();
+    assert_eq!(looks(&app), [(0, read[0].1.clone(), read[0].2)]);
+    assert_eq!(looks(&app), reopened(&app));
+}

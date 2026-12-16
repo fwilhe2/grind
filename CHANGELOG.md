@@ -49,6 +49,8 @@ lands, and the release workflow publishes the section as it stands.
   stays packaged when you save it. It was turned into flat XML.
 - A long column of formulas, each reading the one below it, no longer crashes grind when it is
   recalculated, and every cell gets its value. It crashed at about 4,000 cells.
+- A cropped picture, or one centred on its line, keeps its look when you split or join the
+  paragraph it is in. It lost it until the document was opened again.
 - Saving a spreadsheet after a recalculation that changed a very long column is much faster.
 - Uninstalling Grind on Windows no longer sometimes ends by asking for a restart.
 - In a Word document, text after a tab no longer runs into the right margin: it wraps at the edge

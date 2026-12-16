@@ -2059,19 +2059,21 @@ fn lay_out(block: &Block, width: f32, metrics: &dyn Metrics, doc: &model::Docume
     lay_out_set(block, width, metrics, &layout::Setting::default(), doc)
 }
 
-/// Where the file let the text run through a picture of `block` (`doc/odt-format.md` §5c fact
-/// 63) — never in a table cell, where it was not measured.
+/// How the file showed a picture of `block` (`doc/odt-format.md` §5c facts 63, 64 and 66). In
+/// a block an edit made — split off, joined — the look its picture had wherever it was read,
+/// when that is one look.
 fn look<'a>(block: &Block, run: &Run, doc: &'a model::Document) -> Option<&'a picture::Look> {
     let source = doc.source.as_deref()?;
     if source.looks.is_empty() || !matches!(run, Run::Image { .. }) {
         return None;
     }
     let key = odf::source::image_key(run)?;
-    source
-        .looks
-        .iter()
-        .find(|(id, k, _)| *id == block.id && *k == key)
-        .map(|(_, _, look)| look)
+    let mut read = source.looks.iter().filter(|(_, k, _)| *k == key);
+    if let Some((_, _, look)) = read.clone().find(|(id, _, _)| *id == block.id) {
+        return Some(look);
+    }
+    let (_, _, look) = read.next()?;
+    read.all(|(_, _, other)| other == look).then_some(look)
 }
 
 /// How a picture set as a character sits in its line ([`ImageView::seat`]).
