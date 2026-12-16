@@ -67,7 +67,7 @@ Decisions:
       incomplete.
 - [ ] Core tests: ranges, names, other sheets, 3D references, an input with no formula, a cell
       reading itself, a longer cycle, broken references, the index limit, rules and charts.
-- [ ] Over the R7 documents: *Reads* and *Read by* are each other's transpose, and tracing then
+- [x] Over the R7 documents: *Reads* and *Read by* are each other's transpose, and tracing then
       saving gives back the same bytes (beside the checks in `sheet/tests/view_modes.rs`).
 - [x] CLI: `grind sheet dependencies`; `doc/cli-parity-sheet.md`; a line in
       `examples/sample-sheet.sh`.
