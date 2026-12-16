@@ -1166,6 +1166,12 @@ oracle turned out to be unable to answer the font questions (fact 4).
    on the baseline with no `svg:y`, other offsets not measured) and every other pairing, each
    still drawn as the placeholder character; and a paragraph that *starts* with the picture,
    which reads as a picture with a caption.
+   **`paragraph` reads as `baseline`** for such a picture — `MEASURED` (2026-12-16, 26.2.5.2,
+   `text/tests/data/picture.fodt`, a 1 × 1 cm picture between words, 12 pt): `top` of
+   `paragraph`, stated in the frame's style or inherited from the `Graphics` style LibreOffice
+   writes for every picture, put the picture and every line where `top` of `baseline` did, to
+   the hundredth of a point; `middle` of `paragraph` where `middle` of `baseline` did. `bottom`
+   of `paragraph` set the line otherwise and is not built.
 67. **Footnotes and endnotes on paper** — `MEASURED` (2026-11-17, 26.8.2.2, Liberation Sans 12 pt
    body, a `Footnote` style of 10 pt with a 0.598 cm hanging indent, A4 with 2 cm margins). A
    page's footnotes stand at the **foot of its body**, stacked up from it with nothing between

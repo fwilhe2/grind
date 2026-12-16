@@ -149,6 +149,13 @@ pub fn typeset_after(
                     .fold(sheet.top, f64::max);
                 (Arc::make_mut(page), foot, sheet.top + sheet.height)
             });
+        // A page the endnotes were set on is no longer the body's page its key names: the next
+        // setting would copy it and set them on it again.
+        if after.is_some()
+            && let Some(key) = keys.last_mut()
+        {
+            *key ^= 0x636f_6e74_696e_7565;
+        }
         for (at, page) in endnote_pages(app, setter, &endnotes, sheet.geometry, after)
             .into_iter()
             .enumerate()
@@ -4845,6 +4852,46 @@ mod tests {
             "{middle} vs {}",
             aaa[1]
         );
+    }
+
+    /// §5c fact 66: `paragraph` reads as `baseline` for a picture set as a character, stated in
+    /// its style or inherited from the `Graphics` style LibreOffice writes for every picture.
+    #[test]
+    fn a_picture_among_words_reads_paragraph_as_baseline() {
+        let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+        let set = |pos: &str, rel: &str| {
+            let bytes = format!(
+                r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+                <office:styles>
+                  <style:style style:name="Graphics" style:family="graphic"><style:graphic-properties text:anchor-type="paragraph" style:vertical-pos="{pos}" style:vertical-rel="{rel}"/></style:style>
+                </office:styles>
+                <office:automatic-styles>
+                  <style:style style:name="fr1" style:family="graphic" style:parent-style-name="Graphics"><style:graphic-properties style:mirror="none"/></style:style>
+                </office:automatic-styles>
+                <office:body><office:text><text:p>aaa <draw:frame draw:style-name="fr1" text:anchor-type="as-char" svg:width="2cm" svg:height="1cm"><draw:image><office:binary-data>{png}</office:binary-data></draw:image></draw:frame> bbb</text:p><text:p>after</text:p></office:text></office:body></office:document>"#
+            );
+            let app = App::new();
+            app.open_bytes("inline.fodt", bytes.as_bytes()).unwrap();
+            let doc = typeset(&app, &setter(), &Options::default());
+            let page = &doc.pages[0];
+            let pictures: Vec<(f32, f32)> = page
+                .ops
+                .iter()
+                .filter_map(|op| match op {
+                    Op::Image { x, y, .. } => Some((*x, *y)),
+                    _ => None,
+                })
+                .collect();
+            let words: Vec<(f32, f32, String)> = texts(page);
+            assert!(
+                !words.iter().any(|t| t.2.contains('\u{fffc}')),
+                "{pos} of {rel}: no placeholder drawn"
+            );
+            (pictures, words)
+        };
+        assert_eq!(set("top", "paragraph"), set("top", "baseline"));
+        assert_eq!(set("middle", "paragraph"), set("middle", "baseline"));
+        assert_ne!(set("middle", "paragraph"), set("top", "paragraph"));
     }
 
     /// §5c fact 65: in a table cell, a picture the text runs through measures across from the
