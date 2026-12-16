@@ -3176,6 +3176,7 @@ fn inline_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
             let note = crate::marginal::Note {
                 block: block.id,
                 offset: block.runs.iter().map(Run::len).sum(),
+                xml: String::new(),
                 citation: String::new(),
                 endnote: attrs.get(Ns::Text, "note-class") == Some("endnote"),
                 paragraphs: Vec::new(),
@@ -3285,7 +3286,13 @@ impl Context<Builder> for NoteText {
             note.citation = std::mem::take(&mut b.citation);
             note.paragraphs = std::mem::take(&mut b.marginal_done);
             b.keep(self.start.clone(), &note.citation);
-            b.doc.notes.push(note);
+            // A note whose element could not be kept has no mark to stand at.
+            if let Some(Run::Kept { xml, .. }) =
+                b.doc.blocks.last().and_then(|block| block.runs.last())
+            {
+                note.xml.clone_from(xml);
+                b.doc.notes.push(note);
+            }
         }
     }
 }

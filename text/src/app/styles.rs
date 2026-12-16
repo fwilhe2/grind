@@ -106,13 +106,7 @@ impl App {
     /// Every footnote and endnote with the index of the block it is cited in
     /// ([`Document::notes`]), read for printing.
     pub fn notes(&self) -> Vec<(usize, marginal::Note)> {
-        let state = self.state.read().unwrap();
-        state
-            .doc
-            .notes
-            .iter()
-            .filter_map(|note| Some((state.doc.index_of(note.block)?, note.clone())))
-            .collect()
+        self.state.read().unwrap().doc.cited_notes()
     }
 
     /// How the notes look: their citations' styles and the rule over the footnotes

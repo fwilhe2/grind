@@ -251,9 +251,12 @@ pub struct Marginal {
 /// one keeps it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Note {
-    /// The block the citation stands in, and the character offset its text starts at.
+    /// The block the citation stands in, and the character offset its text starts at: where its
+    /// element's run stands now.
     pub block: crate::model::BlockId,
     pub offset: usize,
+    /// The element, as its [`crate::model::Run::Kept`] holds it.
+    pub(crate) xml: String,
     /// `text:note-citation`'s text — the number or mark shown in the paragraph.
     pub citation: String,
     /// `text:note-class="endnote"`: set at the end rather than at the foot of the page.

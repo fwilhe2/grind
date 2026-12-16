@@ -1979,7 +1979,7 @@ fn measured(block: &Block, doc: &model::Document) -> Vec<grind_core::style::Text
         .iter()
         .enumerate()
         .map(|(index, run)| {
-            let mut metrics = match (run, citation(block, at, run, doc)) {
+            let mut metrics = match (run, citation(run, doc)) {
                 (Run::Text { style, props, .. }, _) => {
                     paragraph::shown(named, style.as_deref(), props).metrics()
                 }
@@ -2019,19 +2019,11 @@ fn borrowed_look(block: &Block, index: usize) -> Option<(Option<&str>, &CharStyl
 /// A note's citation where it is cited: its class's configured character style, or raised to
 /// 58% where none is configured or the style is not declared, as LibreOffice sets it
 /// (`doc/odt-format.md` §5c fact 67). `None` for any other run.
-fn citation(
-    block: &Block,
-    at: usize,
-    run: &Run,
-    doc: &model::Document,
-) -> Option<(Option<String>, CharStyle)> {
-    if !matches!(run, Run::Kept { .. }) || doc.notes.is_empty() {
+fn citation(run: &Run, doc: &model::Document) -> Option<(Option<String>, CharStyle)> {
+    let Run::Kept { xml, .. } = run else {
         return None;
-    }
-    let note = doc
-        .notes
-        .iter()
-        .find(|note| note.block == block.id && note.offset == at)?;
+    };
+    let note = doc.notes.iter().find(|note| note.xml == *xml)?;
     let citations = if note.endnote {
         &doc.note_look.endnote
     } else {
@@ -2236,7 +2228,7 @@ fn run_views(block: &Block, doc: &model::Document) -> Vec<RunView> {
             _ => None,
         };
         let props = run.props().cloned().unwrap_or_default();
-        let shown = match (citation(block, start, run, doc), run) {
+        let shown = match (citation(run, doc), run) {
             (Some((style, props)), _) => paragraph::shown(named, style.as_deref(), &props),
             (None, Run::Kept { .. } | Run::Tab) => match borrowed_look(block, index) {
                 Some((style, props)) => paragraph::shown(named, style, props),
