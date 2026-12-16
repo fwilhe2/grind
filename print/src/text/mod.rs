@@ -149,6 +149,13 @@ pub fn typeset_after(
                     .fold(sheet.top, f64::max);
                 (Arc::make_mut(page), foot, sheet.top + sheet.height)
             });
+        // A page the endnotes were set on is no longer the body's page its key names: the next
+        // setting would copy it and set them on it again.
+        if after.is_some()
+            && let Some(key) = keys.last_mut()
+        {
+            *key ^= 0x636f_6e74_696e_7565;
+        }
         for (at, page) in endnote_pages(app, setter, &endnotes, sheet.geometry, after)
             .into_iter()
             .enumerate()

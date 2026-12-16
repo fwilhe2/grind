@@ -62,6 +62,8 @@ lands, and the release workflow publishes the section as it stands.
 - Items of a bulleted or numbered list in a Word document no longer stand apart with an empty
   line between them when the document leaves their spacing to Word.
 - A Word document with no settings of its own spaces its paragraphs as LibreOffice does.
+- In a document whose endnotes follow its last line, editing no longer shows the endnotes twice
+  on that page.
 
 ## 0.7.0 — 2026-12-13
 
