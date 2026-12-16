@@ -565,10 +565,15 @@ impl TapeDialog {
     }
 
     fn save(self: &Rc<Self>) {
+        let form = grind_core::Settings::here().document_form();
         let dialog = gtk::FileDialog::builder()
             .title("Save as Spreadsheet")
-            .filters(&crate::spreadsheet_save_filters())
-            .initial_name("tape.fods")
+            .filters(&crate::spreadsheet_save_filters(form))
+            .initial_name(grind_open::save_name(
+                "tape",
+                grind_core::DocumentKind::Spreadsheet,
+                form,
+            ))
             .build();
         let parent = self.dialog.root().and_downcast::<gtk::Window>();
         dialog.save(

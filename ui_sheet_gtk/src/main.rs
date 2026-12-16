@@ -1424,15 +1424,15 @@ impl Ui {
     }
 
     fn save_as(self: &Rc<Self>) {
+        let form = grind_core::Settings::here().document_form();
         let dialog = gtk::FileDialog::builder()
             .title("Save As")
-            .filters(&spreadsheet_save_filters())
-            .initial_name(
-                self.imported
-                    .borrow()
-                    .clone()
-                    .unwrap_or_else(|| save_name(self.path.borrow().as_deref())),
-            )
+            .filters(&spreadsheet_save_filters(form))
+            .initial_name(save_name(
+                self.path.borrow().as_deref(),
+                self.imported.borrow().as_deref(),
+                form,
+            ))
             .build();
         dialog.save(
             Some(&self.window),
@@ -3760,15 +3760,20 @@ fn csv_save_filters() -> gio::ListStore {
     filters
 }
 
-/// Saving has an answer (`doc/flat-first.md`): three filters, flat first, so the default writes
-/// the form that diffs. The projection is last: it diffs better still, but nothing else reads it.
-fn spreadsheet_save_filters() -> gio::ListStore {
+/// Saving has an answer (`doc/flat-first.md`): three filters, `first` the form the setting
+/// `document-form` chooses. The projection is last: it diffs better still, but nothing else
+/// reads it.
+pub(crate) fn spreadsheet_save_filters(first: Form) -> gio::ListStore {
     let filters = gio::ListStore::new::<gtk::FileFilter>();
-    for (name, pattern) in [
+    let mut forms = [
         ("OpenDocument Spreadsheet (flat XML)", "*.fods"),
         ("OpenDocument Spreadsheet (package)", "*.ods"),
         ("Grind projection", "*.grind"),
-    ] {
+    ];
+    if first == Form::Package {
+        forms.swap(0, 1);
+    }
+    for (name, pattern) in forms {
         let filter = gtk::FileFilter::new();
         filter.set_name(Some(name));
         filter.add_pattern(pattern);
@@ -3830,14 +3835,12 @@ fn document_name(path: Option<&Path>) -> String {
     )
 }
 
-/// What Save As puts in its name field for a document with no path: the flat extension
-/// (`doc/flat-first.md`), so the keystroke most likely left alone writes a file that diffs. A
-/// document with a path keeps its own name and form; nothing converts a document behind somebody's
-/// back.
-fn save_name(path: Option<&Path>) -> String {
+/// What Save As puts in its name field: a document's own name, so nothing converts it behind
+/// somebody's back, and for a new one, untitled or `imported`, the extension of `form`.
+fn save_name(path: Option<&Path>, imported: Option<&str>, form: Form) -> String {
     match path {
         Some(_) => document_name(path),
-        None => format!("Untitled.{}", Form::Flat.extension(KIND)),
+        None => grind_open::save_name(imported.unwrap_or("Untitled"), KIND, form),
     }
 }
 
@@ -4210,16 +4213,23 @@ mod tests {
     /// for a document that has never been saved. A document that already has a path keeps it,
     /// so nothing is ever converted behind somebody's back.
     #[test]
-    fn an_unnamed_document_is_offered_the_flat_extension() {
+    fn an_unnamed_document_is_offered_the_extension_of_the_form_chosen() {
+        use super::{Form, save_name};
         use std::path::Path;
-        assert_eq!(super::save_name(None), "Untitled.fods");
+        assert_eq!(save_name(None, None, Form::Flat), "Untitled.fods");
+        assert_eq!(save_name(None, None, Form::Package), "Untitled.ods");
         assert_eq!(
-            super::save_name(Some(Path::new("/tmp/book.ods"))),
-            "book.ods"
+            save_name(None, Some("costs.fods"), Form::Package),
+            "costs.ods"
+        );
+        let named = Some(Path::new("/tmp/book.fods"));
+        assert_eq!(
+            save_name(named, Some("costs.fods"), Form::Package),
+            "book.fods"
         );
         assert_eq!(
-            super::save_name(Some(Path::new("/tmp/book.fods"))),
-            "book.fods"
+            save_name(Some(Path::new("/tmp/book.ods")), None, Form::Flat),
+            "book.ods"
         );
     }
 }

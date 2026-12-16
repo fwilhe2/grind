@@ -119,6 +119,17 @@ pub fn import(name: &str, bytes: &[u8]) -> Option<Result<Imported, String>> {
     })
 }
 
+/// The name Save As proposes for a document no file holds yet, an import's or `Untitled`: its
+/// ODF extension swapped for the one of `form`, the setting `document-form`.
+#[must_use]
+pub fn save_name(name: &str, kind: DocumentKind, form: Form) -> String {
+    let stem = match Form::named_by(Path::new(name)) {
+        Some(Form::Flat | Form::Package) => name.rsplit_once('.').map_or(name, |(stem, _)| stem),
+        _ => name,
+    };
+    format!("{stem}.{}", form.extension(kind))
+}
+
 /// The last component of `name`, which is what a warning calls the file.
 fn file_name(name: &str) -> &str {
     name.rsplit(['/', '\\']).next().unwrap_or(name)
@@ -271,6 +282,26 @@ impl Starter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_documents_name_takes_the_extension_of_the_form_chosen() {
+        use DocumentKind::{Spreadsheet, Text};
+        assert_eq!(
+            save_name("Untitled", Spreadsheet, Form::Flat),
+            "Untitled.fods"
+        );
+        assert_eq!(save_name("Untitled", Text, Form::Package), "Untitled.odt");
+        assert_eq!(
+            save_name("/in/book.fods", Spreadsheet, Form::Package),
+            "/in/book.ods"
+        );
+        assert_eq!(save_name("letter.fodt", Text, Form::Flat), "letter.fodt");
+        assert_eq!(
+            save_name("v1.2", Text, Form::Package),
+            "v1.2.odt",
+            "not an extension of ours"
+        );
+    }
 
     #[test]
     fn every_starter_opens_as_a_flat_document_of_its_kind_with_its_answers() {

@@ -1173,10 +1173,11 @@ impl Ui {
     }
 
     fn save_as(self: &Rc<Self>) {
+        let form = grind_core::Settings::here().document_form();
         let dialog = gtk::FileDialog::builder()
             .title("Save As")
-            .filters(&text_save_filters())
-            .initial_name(save_name(self.path.borrow().as_deref()))
+            .filters(&text_save_filters(form))
+            .initial_name(save_name(self.path.borrow().as_deref(), form))
             .build();
         dialog.save(
             Some(&self.window),
@@ -2507,17 +2508,21 @@ fn markdown_filters() -> gio::ListStore {
     filters
 }
 
-/// Saving does have an answer (`doc/flat-first.md`): three filters, flat first, so the default
-/// writes the form that diffs. The projection is last: it diffs better still, but nothing else
-/// reads it, whereas both ODF forms open in other software.
-fn text_save_filters() -> gio::ListStore {
+/// Saving does have an answer (`doc/flat-first.md`): `first` the form the setting
+/// `document-form` chooses, then the other ODF form. The projection follows: it diffs better
+/// still, but nothing else reads it, whereas both ODF forms open in other software.
+fn text_save_filters(first: Form) -> gio::ListStore {
     let filters = gio::ListStore::new::<gtk::FileFilter>();
-    for (name, pattern) in [
+    let mut forms = [
         ("OpenDocument Text (flat XML)", "*.fodt"),
         ("OpenDocument Text (package)", "*.odt"),
         ("Grind projection", "*.grind"),
         ("Markdown", "*.md"),
-    ] {
+    ];
+    if first == Form::Package {
+        forms.swap(0, 1);
+    }
+    for (name, pattern) in forms {
         let filter = gtk::FileFilter::new();
         filter.set_name(Some(name));
         filter.add_pattern(pattern);
@@ -2679,14 +2684,12 @@ fn move_bar(bar: &gtk::ScrolledWindow, from: &gtk::Box, to: &gtk::Box) {
     to.set_visible(true);
 }
 
-/// What Save As puts in its name field for a document with no path: the flat extension
-/// (`doc/flat-first.md`), so the keystroke most likely left alone writes a file that diffs. A
-/// document with a path keeps its own name and form; nothing converts a document behind somebody's
-/// back.
-fn save_name(path: Option<&Path>) -> String {
+/// What Save As puts in its name field: a document's own name, so nothing converts it behind
+/// somebody's back, and for a new one the extension of `form`.
+fn save_name(path: Option<&Path>, form: Form) -> String {
     match path {
         Some(_) => document_name(path),
-        None => format!("Untitled.{}", Form::Flat.extension(KIND)),
+        None => grind_open::save_name("Untitled", KIND, form),
     }
 }
 
@@ -2998,12 +3001,14 @@ mod tests {
     /// for a document that has never been saved. A document that already has a path keeps it,
     /// so nothing is ever converted behind somebody's back.
     #[test]
-    fn an_unnamed_document_is_offered_the_flat_extension() {
-        assert_eq!(save_name(None), "Untitled.fodt");
-        assert_eq!(save_name(Some(Path::new("/tmp/report.odt"))), "report.odt");
+    fn an_unnamed_document_is_offered_the_extension_of_the_form_chosen() {
+        assert_eq!(save_name(None, Form::Flat), "Untitled.fodt");
+        assert_eq!(save_name(None, Form::Package), "Untitled.odt");
+        let named = Some(Path::new("/tmp/report.fodt"));
+        assert_eq!(save_name(named, Form::Package), "report.fodt");
         assert_eq!(
-            save_name(Some(Path::new("/tmp/report.fodt"))),
-            "report.fodt"
+            save_name(Some(Path::new("/tmp/report.odt")), Form::Flat),
+            "report.odt"
         );
     }
 }
