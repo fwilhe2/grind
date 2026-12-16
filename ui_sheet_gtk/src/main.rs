@@ -193,8 +193,14 @@ fn main() -> ExitCode {
         if overlays != grind_sheet::view::Overlays::NONE {
             ui.grid.set_overlays(overlays);
         }
-        // A frame to compare is the default size, whatever screen it is drawn on.
+        // A frame to compare is the default size, whatever screen it is drawn on, and drawn at
+        // rest: a pane sliding in would be caught wherever it had got to.
         ui.window.set_maximized(render_to.is_none());
+        if render_to.is_some()
+            && let Some(settings) = gtk::Settings::default()
+        {
+            settings.set_gtk_enable_animations(false);
+        }
         ui.window.present();
         // The tape reads numbers as the document spells them, so it opens once the file is in.
         let open_tape = {
@@ -997,11 +1003,15 @@ impl Ui {
         }
     }
 
-    /// `--trace`: trace the cell at `address` on the sheet it names, as the frame shows it.
+    /// `--trace`: trace the cell at `address` on the sheet it names, with the cursor on it, as
+    /// choosing *Trace Dependencies* there leaves the window.
     fn trace_cell(&self, address: &str) {
         if let Ok((sheet, pos, _)) = grind_sheet::a1::parse(address)
             .and_then(|reference| grind_sheet::a1::resolve(&self.app, &reference))
         {
+            if sheet == self.grid.sheet() {
+                self.grid.set_selection(keymap::Selection::at(pos));
+            }
             self.grid.set_trace(Some((sheet, pos, 2)));
             self.split.set_show_sidebar(true);
             self.show_details();
