@@ -193,8 +193,14 @@ fn main() -> ExitCode {
         if overlays != grind_sheet::view::Overlays::NONE {
             ui.grid.set_overlays(overlays);
         }
-        // A frame to compare is the default size, whatever screen it is drawn on.
+        // A frame to compare is the default size, whatever screen it is drawn on, and drawn at
+        // rest: a pane sliding in would be caught wherever it had got to.
         ui.window.set_maximized(render_to.is_none());
+        if render_to.is_some()
+            && let Some(settings) = gtk::Settings::default()
+        {
+            settings.set_gtk_enable_animations(false);
+        }
         ui.window.present();
         // The tape reads numbers as the document spells them, so it opens once the file is in.
         let open_tape = {

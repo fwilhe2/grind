@@ -248,6 +248,12 @@ fn main() -> ExitCode {
         }
         // A frame to compare is the default size, whatever screen it is drawn on.
         ui.window.set_maximized(render_to.is_none());
+        // Drawn at rest: a pane sliding in would be caught wherever it had got to.
+        if render_to.is_some()
+            && let Some(settings) = gtk::Settings::default()
+        {
+            settings.set_gtk_enable_animations(false);
+        }
         ui.window.present();
         let previewed = preview.then(|| print::preview(&ui));
         if let Some(target) = render_to.clone() {
