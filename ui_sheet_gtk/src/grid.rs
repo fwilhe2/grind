@@ -653,10 +653,7 @@ mod tests {
             .into_iter()
             .map(|(area, dashed, direct)| (area.rows.start, dashed, direct))
             .collect();
-        assert_eq!(
-            rows,
-            [(0, false, false), (1, false, true), (3, true, true)]
-        );
+        assert_eq!(rows, [(0, false, false), (1, false, true), (3, true, true)]);
         assert_eq!(trace_outlines(&found, 1).len(), 1);
     }
 
