@@ -42,6 +42,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A picture set among the words of a paragraph, as LibreOffice saves one by default, is drawn
+  on the screen and in a PDF. It was a small box.
 - A character none of grind's fonts has, such as Chinese, is a box on the screen, as it is in a
   PDF. It was blank, so a page of such text looked empty.
 - In a PDF, text after such a character keeps its colour. It turned black.
