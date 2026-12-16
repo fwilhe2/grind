@@ -284,6 +284,13 @@ impl Rasteriser {
     }
 }
 
+/// A line thinner than a pixel is drawn one pixel wide — tiny-skia's hairline, width zero — as
+/// PDF viewers draw one, rather than as a faint grey: a Writer `double` border's lines are 0.06 pt
+/// each.
+fn hairline(width: f32, scaled: Transform) -> f32 {
+    if width * scaled.sx < 1.0 { 0.0 } else { width }
+}
+
 fn paint(color: Rgb) -> Paint<'static> {
     let mut paint = Paint::default();
     paint.set_color_rgba8(color.0, color.1, color.2, 255);
@@ -313,7 +320,26 @@ impl Rasteriser {
                     let (across, x_phase) = quarters((pen + glyph.x_offset) * scaled.sx);
                     let (down, y_phase) = quarters((*y - glyph.y_offset) * scaled.sy);
                     let face = glyph.face.unwrap_or(*face);
-                    if let Some(coverage) =
+                    if glyph.id == 0 {
+                        let size = glyph.size.unwrap_or(*size);
+                        let shape = glyph.missing_box(pen, *y, size);
+                        let mut path = PathBuilder::new();
+                        if let Some(rect) = tiny_skia::Rect::from_xywh(
+                            shape.left,
+                            shape.top,
+                            shape.width,
+                            shape.height,
+                        ) {
+                            path.push_rect(rect);
+                        }
+                        if let Some(path) = path.finish() {
+                            let stroke = Stroke {
+                                width: hairline(shape.outline, scaled),
+                                ..Stroke::default()
+                            };
+                            pixmap.stroke_path(&path, &paint(*color), &stroke, scaled, None);
+                        }
+                    } else if let Some(coverage) =
                         self.coverage(fonts, (face, glyph.id), ppem, (x_phase, y_phase))
                     {
                         blend(pixmap, coverage, (across, down), *color);
@@ -342,15 +368,8 @@ impl Rasteriser {
                 path.move_to(from.0, from.1);
                 path.line_to(to.0, to.1);
                 if let Some(path) = path.finish() {
-                    // A line thinner than a pixel is drawn one pixel wide — tiny-skia's hairline,
-                    // width zero — as PDF viewers draw one, rather than as a faint grey: a Writer
-                    // `double` border's lines are 0.06 pt each.
                     let stroke = Stroke {
-                        width: if *width * scaled.sx < 1.0 {
-                            0.0
-                        } else {
-                            *width
-                        },
+                        width: hairline(*width, scaled),
                         ..Stroke::default()
                     };
                     pixmap.stroke_path(&path, &paint(*color), &stroke, scaled, None);

@@ -39,6 +39,29 @@ pub struct Glyph {
     pub size: Option<f32>,
 }
 
+/// The box drawn for a character no face has (`.notdef`, glyph 0), on paper and on screen alike,
+/// in points: outlined within the glyph's advance, from the baseline to cap height.
+pub(crate) struct MissingBox {
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
+    pub outline: f32,
+}
+
+impl Glyph {
+    pub(crate) fn missing_box(&self, pen: f32, baseline: f32, size: f32) -> MissingBox {
+        let inset = self.x_advance * 0.1;
+        MissingBox {
+            left: pen + inset + self.x_offset,
+            top: baseline - 0.7 * size,
+            width: (self.x_advance - 2.0 * inset).max(0.0),
+            height: 0.7 * size,
+            outline: size / 20.0,
+        }
+    }
+}
+
 /// A piece of text set in one face at one size.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Shaped {

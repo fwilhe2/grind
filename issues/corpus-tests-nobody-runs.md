@@ -25,6 +25,7 @@ cause.
    `every_corpus_page_on_screen_is_its_page_in_the_pdf`: 21 documents of 1,149 differ, and 20 of
    them hold such characters. The last, `sw/qa/extras/htmlexport/data/URLs.odt`, shows a picture in
    another mean colour; it is a small one scaled up, so how each side resamples is the suspect.
+   Since 2026-12-16 the screen draws the box too, and `URLs.odt` is the one document left.
 
 ## Proposal
 
@@ -42,12 +43,12 @@ Decisions:
 
 - [ ] `incremental`: find why the page is kept, fix it, and add a small document of our own with an
       endnote to the vendored half.
-- [ ] `raster.rs` draws the PDF's box for glyph 0, and the two share its shape; the same document
+- [x] `raster.rs` draws the PDF's box for glyph 0, and the two share its shape; the same document
       with a missing character in the vendored half.
 - [ ] `URLs.odt`: the picture's mean colour explained, then fixed or the test's tolerance said to
       cover it.
 - [ ] `ci.yml`: the three tests where decision 2 puts them.
-- [ ] `CHANGELOG.md`: missing characters shown as boxes.
+- [x] `CHANGELOG.md`: missing characters shown as boxes.
 
 ## Caveats
 

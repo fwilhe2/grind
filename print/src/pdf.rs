@@ -160,8 +160,7 @@ fn paint(color: Rgb) -> krilla::paint::Paint {
     rgb::Color::new(color.0, color.1, color.2).into()
 }
 
-/// Each glyph of `run` as an outlined box in its advance, from the baseline to cap height: what
-/// a face's `.notdef` usually looks like.
+/// Each glyph of `run` as the box of a missing character ([`crate::metrics::MissingBox`]).
 fn missing(
     surface: &mut Surface<'_>,
     run: &[crate::metrics::Glyph],
@@ -172,28 +171,31 @@ fn missing(
 ) {
     let mut pen = x;
     let mut path = PathBuilder::new();
+    let mut outline = 0.0;
     for glyph in run {
-        let inset = glyph.x_advance * 0.1;
-        let width = (glyph.x_advance - 2.0 * inset).max(0.0);
-        if let Some(rect) = krilla::geom::Rect::from_xywh(
-            pen + inset + glyph.x_offset,
-            y - 0.7 * size,
-            width,
-            0.7 * size,
-        ) {
+        let shape = glyph.missing_box(pen, y, size);
+        if let Some(rect) =
+            krilla::geom::Rect::from_xywh(shape.left, shape.top, shape.width, shape.height)
+        {
             path.push_rect(rect);
         }
+        outline = shape.outline;
         pen += glyph.x_advance;
     }
     if let Some(path) = path.finish() {
         surface.set_fill(None);
         surface.set_stroke(Some(Stroke {
             paint: paint(color),
-            width: size / 20.0,
+            width: outline,
             ..Stroke::default()
         }));
         surface.draw_path(&path);
         surface.set_stroke(None);
+        // The run's text after the box is filled again.
+        surface.set_fill(Some(Fill {
+            paint: paint(color),
+            ..Fill::default()
+        }));
     }
 }
 

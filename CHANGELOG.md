@@ -42,6 +42,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A character none of grind's fonts has, such as Chinese, is a box on the screen, as it is in a
+  PDF. It was blank, so a page of such text looked empty.
+- In a PDF, text after such a character keeps its colour. It turned black.
 - A document in the packaged form (`.ods`, `.odt`) whose name has no extension, or an unusual one,
   stays packaged when you save it. It was turned into flat XML.
 - A long column of formulas, each reading the one below it, no longer crashes grind when it is
