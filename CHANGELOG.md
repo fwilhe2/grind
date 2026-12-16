@@ -59,6 +59,8 @@ lands, and the release workflow publishes the section as it stands.
   when they are imported.
 - Items of a bulleted or numbered list in a Word document no longer stand apart with an empty
   line between them when the document leaves their spacing to Word.
+- An empty table cell keeps its paragraph's style and its bookmarks when you edit the table.
+  Saving dropped them, and with the style the row's height.
 - A Word document with no settings of its own spaces its paragraphs as LibreOffice does.
 
 ## 0.7.0 — 2026-12-13
