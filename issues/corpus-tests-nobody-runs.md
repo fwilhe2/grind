@@ -41,8 +41,9 @@ Decisions:
 
 ## To do
 
-- [ ] `incremental`: find why the page is kept, fix it, and add a small document of our own with an
-      endnote to the vendored half.
+- [x] `incremental`: find why the page is kept, fix it, and add a small document of our own with an
+      endnote to the vendored half. The document has `ContinuousEndnotes`: the endnotes were set
+      on the body's last page, which kept the body's key and was copied with them next time.
 - [x] `raster.rs` draws the PDF's box for glyph 0, and the two share its shape; the same document
       with a missing character in the vendored half.
 - [ ] `URLs.odt`: the picture's mean colour explained, then fixed or the test's tolerance said to
