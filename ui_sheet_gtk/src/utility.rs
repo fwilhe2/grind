@@ -112,6 +112,132 @@ fn toggle_name(toggle: Toggle) -> &'static str {
     }
 }
 
+/// One entry of a trace as the pane lists it: its place, what it shows or why it is there, the
+/// cell choosing it goes to, and the next level.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TraceRow {
+    pub title: String,
+    pub subtitle: String,
+    pub go: Option<(usize, grind_sheet::Pos)>,
+    pub next: Vec<TraceRow>,
+}
+
+/// The trace's groups: *Reads*, *Read By*, and why the answer may be incomplete, when it may.
+pub fn trace_words(
+    app: &App,
+    found: &grind_sheet::graph::Dependencies,
+) -> Vec<(&'static str, Vec<TraceRow>)> {
+    fn rows(app: &App, entries: &[grind_sheet::graph::Entry], broken: &[String]) -> Vec<TraceRow> {
+        let mut out: Vec<TraceRow> = entries
+            .iter()
+            .map(|entry| {
+                let area = &entry.area;
+                let single = area.single();
+                let shown = single.and_then(|cell| {
+                    let view = app
+                        .get_viewport(cell.sheet, area.rows.clone(), area.cols.clone())
+                        .ok()?;
+                    view.text(cell.pos.row, cell.pos.col).map(str::to_owned)
+                });
+                let subtitle = match (entry.closes_cycle, shown) {
+                    (true, _) => "Closes a cycle".to_owned(),
+                    (false, Some(shown)) if !shown.is_empty() => shown,
+                    (false, _) if single.is_none() => "A range".to_owned(),
+                    (false, _) => "Empty".to_owned(),
+                };
+                TraceRow {
+                    title: a1::area(app, area).unwrap_or_default(),
+                    subtitle,
+                    go: Some((
+                        area.sheet,
+                        grind_sheet::Pos::new(area.rows.start, area.cols.start),
+                    )),
+                    next: rows(app, &entry.next, &entry.broken),
+                }
+            })
+            .collect();
+        out.extend(broken.iter().map(|name| TraceRow {
+            title: name.clone(),
+            subtitle: "Refers to nothing".to_owned(),
+            go: None,
+            next: Vec::new(),
+        }));
+        out
+    }
+    let reader = |what: &str, reader: &grind_sheet::graph::Reader, first: usize| TraceRow {
+        title: format!("{what} {}", reader.number + first),
+        subtitle: app.sheet_name(reader.sheet).unwrap_or_default(),
+        go: None,
+        next: Vec::new(),
+    };
+    let mut read_by = rows(app, &found.read_by, &[]);
+    read_by.extend(
+        found
+            .rules
+            .iter()
+            .map(|r| reader("Conditional Format", r, 1)),
+    );
+    read_by.extend(found.charts.iter().map(|r| reader("Chart", r, 1)));
+    let mut groups = vec![
+        ("Reads", rows(app, &found.reads, &found.broken)),
+        ("Read By", read_by),
+    ];
+    let incomplete: Vec<TraceRow> = found
+        .incomplete
+        .iter()
+        .filter_map(|reason| reason.says(app).ok())
+        .map(|says| TraceRow {
+            title: says,
+            subtitle: String::new(),
+            go: None,
+            next: Vec::new(),
+        })
+        .collect();
+    if !incomplete.is_empty() {
+        groups.push(("Possibly Incomplete", incomplete));
+    }
+    groups
+}
+
+/// A trace row as a widget: an expander when it has a next level, with a button that goes to
+/// its cell, else a row that goes there when activated.
+fn trace_row(row: &TraceRow, go: &std::rc::Rc<dyn Fn(usize, grind_sheet::Pos)>) -> gtk::Widget {
+    let jump = |button: &gtk::Button| {
+        if let Some((sheet, pos)) = row.go {
+            let go = go.clone();
+            button.connect_clicked(move |_| go(sheet, pos));
+        }
+    };
+    if row.next.is_empty() {
+        let widget = adw::ActionRow::builder()
+            .title(&row.title)
+            .subtitle(&row.subtitle)
+            .activatable(row.go.is_some())
+            .build();
+        if let Some((sheet, pos)) = row.go {
+            let go = go.clone();
+            widget.connect_activated(move |_| go(sheet, pos));
+        }
+        return widget.upcast();
+    }
+    let widget = adw::ExpanderRow::builder()
+        .title(&row.title)
+        .subtitle(&row.subtitle)
+        .build();
+    let button = gtk::Button::builder()
+        .icon_name("go-jump-symbolic")
+        .tooltip_text("Go to This Cell")
+        .valign(gtk::Align::Center)
+        .build();
+    button.add_css_class("flat");
+    jump(&button);
+    widget.add_suffix(&button);
+    for next in &row.next {
+        widget.add_row(&trace_row(next, go));
+    }
+    widget.upcast()
+}
+
 /// The pane's widgets.
 pub struct Utility {
     pub widget: gtk::ScrolledWindow,
@@ -134,8 +260,17 @@ impl Utility {
         }
     }
 
-    /// Say what the selection is: a chart's when one is selected, else the cells'.
-    pub fn show(&self, app: &App, sheet: usize, selection: Selection, chart: Option<usize>) {
+    /// Say what the selection is: a chart's when one is selected, else the cells'. With a trace,
+    /// its groups come first, each row going to its cell through `go`.
+    pub fn show(
+        &self,
+        app: &App,
+        sheet: usize,
+        selection: Selection,
+        chart: Option<usize>,
+        trace: Option<(&grind_sheet::graph::Dependencies, String)>,
+        go: &std::rc::Rc<dyn Fn(usize, grind_sheet::Pos)>,
+    ) {
         let seen = chart
             .and_then(|index| grind_sheet::inspect::chart(app, sheet, index))
             .unwrap_or_else(|| grind_sheet::inspect::cells(app, sheet, selection));
@@ -144,6 +279,27 @@ impl Utility {
             self.page.remove(&group);
         }
         let mut made = Vec::new();
+        if let Some((found, traced)) = trace {
+            for (title, rows) in trace_words(app, found) {
+                let description = match title {
+                    "Reads" => format!("What {traced} takes its value from"),
+                    "Read By" => format!("What changes when {traced} does"),
+                    _ => String::new(),
+                };
+                let group = adw::PreferencesGroup::builder()
+                    .title(title)
+                    .description(description)
+                    .build();
+                if rows.is_empty() {
+                    group.add(&adw::ActionRow::builder().title("Nothing").build());
+                }
+                for row in &rows {
+                    group.add(&trace_row(row, go));
+                }
+                self.page.add(&group);
+                made.push(group);
+            }
+        }
         let heading = adw::PreferencesGroup::builder().title(&said.title).build();
         self.page.add(&heading);
         made.push(heading);
@@ -185,6 +341,51 @@ mod tests {
             selection,
             &grind_sheet::inspect::cells(app, 0, selection),
         )
+    }
+
+    /// A trace lists what the cell reads and what reads it with what each shows, the next level
+    /// under each entry, what refers to nothing, and the rules reading it.
+    #[test]
+    fn a_trace_lists_both_ways_with_values_and_the_next_level() {
+        let app = book();
+        for (row, col, text) in [(3, 0, "=SUM([.A2:.A3])"), (3, 1, "=[.A4]+[Nope.A1]")] {
+            app.enter(0, Pos::new(row, col), text, RecalcMode::Document)
+                .unwrap();
+        }
+        let found = app.dependencies(0, Pos::new(3, 0), 3).unwrap();
+        let groups = trace_words(&app, &found);
+        let (reads, range) = (&groups[0], &groups[0].1[0]);
+        assert_eq!(reads.0, "Reads");
+        assert_eq!(
+            (range.title.as_str(), range.subtitle.as_str()),
+            ("Sheet1.A2:A3", "A range")
+        );
+        assert_eq!(range.go, Some((0, Pos::new(1, 0))));
+        assert_eq!(range.next, []);
+        let (read_by, reader) = (&groups[1], &groups[1].1[0]);
+        assert_eq!(read_by.0, "Read By");
+        assert_eq!(
+            (reader.title.as_str(), reader.subtitle.as_str()),
+            ("Sheet1.B4", "#REF!")
+        );
+        let further: Vec<&str> = reader.next.iter().map(|row| row.title.as_str()).collect();
+        assert_eq!(
+            further,
+            Vec::<&str>::new(),
+            "Read By names no broken references"
+        );
+        assert_eq!(groups.len(), 2);
+
+        let reader = app.dependencies(0, Pos::new(3, 1), 1).unwrap();
+        let reads = &trace_words(&app, &reader)[0].1;
+        let titles: Vec<(&str, &str)> = reads
+            .iter()
+            .map(|row| (row.title.as_str(), row.subtitle.as_str()))
+            .collect();
+        assert_eq!(
+            titles,
+            [("Sheet1.A4", "7"), ("Nope.A1", "Refers to nothing")]
+        );
     }
 
     #[test]

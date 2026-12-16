@@ -73,7 +73,7 @@ Decisions:
       `examples/sample-sheet.sh`.
 - [x] GNOME: outlines, the command in the menu and the palette; a `--render-to` frame
       (`--trace B3`).
-- [ ] GNOME: the list beside the grid.
+- [x] GNOME: the list beside the grid.
 - [ ] Browser; `ui_web/smoke.sh`.
 - [ ] Windows.
 - [ ] Mac.

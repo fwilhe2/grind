@@ -40,7 +40,8 @@ lands, and the release workflow publishes the section as it stands.
   cells. The terminal marks them in the grid too, `<` what the cell reads and `>` what reads
   it, while you visit them. In the GNOME spreadsheet, *Trace Dependencies* (right-click, or the
   command palette) outlines what the cell reads with a solid line and what reads it with a dashed
-  one, thicker one step away.
+  one, thicker one step away, and lists both beside the grid with what each cell shows; choose one
+  to go there.
 - Every setting has a variable that counts more than the file, such as `GRIND_SPELLING_TEXT=off`, so
   a script or a container needs no settings file.
 - grind can run in a sandbox that sees only the folders you give it, for documents you do not

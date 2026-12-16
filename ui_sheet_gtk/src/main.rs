@@ -961,11 +961,25 @@ impl Ui {
     /// The utility pane says what is selected, when it is open.
     fn show_details(&self) {
         if self.split.shows_sidebar() {
+            let traced = self.grid.trace().and_then(|(sheet, pos, _)| {
+                let found = self.app.dependencies(sheet, pos, 3).ok()?;
+                let name = self.app.sheet_name(sheet).ok()?;
+                Some((found, grind_sheet::a1::format(Some(&name), pos)))
+            });
+            let grid = self.grid.downgrade();
+            let go: Rc<dyn Fn(usize, grind_sheet::Pos)> = Rc::new(move |sheet, pos| {
+                if let Some(grid) = grid.upgrade() {
+                    grid.set_sheet(sheet);
+                    grid.set_selection(keymap::Selection::at(pos));
+                }
+            });
             self.utility.show(
                 &self.app,
                 self.grid.sheet(),
                 self.grid.selection(),
                 self.grid.selected_chart(),
+                traced.as_ref().map(|(found, name)| (found, name.clone())),
+                &go,
             );
         }
     }
@@ -989,6 +1003,8 @@ impl Ui {
             .and_then(|reference| grind_sheet::a1::resolve(&self.app, &reference))
         {
             self.grid.set_trace(Some((sheet, pos, 2)));
+            self.split.set_show_sidebar(true);
+            self.show_details();
         }
     }
 
@@ -997,8 +1013,12 @@ impl Ui {
         let (sheet, active) = (self.grid.sheet(), self.grid.selection().active);
         match self.grid.trace() {
             Some((traced, at, _)) if (traced, at) == (sheet, active) => self.grid.set_trace(None),
-            _ => self.grid.set_trace(Some((sheet, active, 2))),
+            _ => {
+                self.grid.set_trace(Some((sheet, active, 2)));
+                self.split.set_show_sidebar(true);
+            }
         }
+        self.show_details();
     }
 
     fn toast(&self, text: &str) {
