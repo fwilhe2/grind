@@ -52,12 +52,12 @@ pub struct Look {
 /// `style:vertical-pos` and `-rel` (`doc/odt-format.md` §5c fact 66).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Seat {
-    /// Its foot on the baseline: neither said, or `top` of `baseline`.
+    /// Its foot on the baseline: neither said, or `top` of `baseline` or `paragraph`.
     #[default]
     Baseline,
     /// Centred on the text's height: `middle` of `text`.
     MiddleOfText,
-    /// Centred on the baseline: `middle` of `baseline`.
+    /// Centred on the baseline: `middle` of `baseline` or `paragraph`.
     MiddleOfBaseline,
     /// Any other, not measured: drawn as the placeholder character.
     Unmeasured,
@@ -68,9 +68,9 @@ impl Seat {
     #[must_use]
     pub fn of(pos: Option<&str>, rel: Option<&str>) -> Self {
         match (pos, rel) {
-            (None, None) | (Some("top"), Some("baseline")) => Seat::Baseline,
+            (None, None) | (Some("top"), Some("baseline" | "paragraph")) => Seat::Baseline,
             (Some("middle"), Some("text")) => Seat::MiddleOfText,
-            (Some("middle"), Some("baseline")) => Seat::MiddleOfBaseline,
+            (Some("middle"), Some("baseline" | "paragraph")) => Seat::MiddleOfBaseline,
             _ => Seat::Unmeasured,
         }
     }
