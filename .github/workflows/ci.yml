@@ -173,7 +173,12 @@ jobs:
       # Loop A for text, and loop C's "back" direction for text — which needs both the corpus
       # and a `soffice`. See the note in the `oracle` job for why that half probes the
       # oracle's capability before using it.
-      - run: cargo test --locked -p grind-text --test corpus_read --test roundtrip -- --nocapture
+      - run: cargo test --locked -p grind-text --test corpus_read --test roundtrip --test loop_f -- --nocapture
+        env:
+          GRIND_LO_CORPUS: /tmp/lo-core
+      # Every Writer document's pages: set again after edits as set from nothing, and on the
+      # screen as in their PDF. Optimised, because unoptimised they take a quarter of an hour.
+      - run: cargo test --locked --release -p grind-print --test incremental --test screen_is_paper -- --nocapture
         env:
           GRIND_LO_CORPUS: /tmp/lo-core
       # Loop A′ — the Excel import filter's read tolerance, plus the identity check that an
