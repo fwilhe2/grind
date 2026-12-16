@@ -153,6 +153,8 @@ pub struct App {
     rules: crate::pick::Pick,
     /// `:explain`, when it is showing — the active cell's formula unfolded, one call a row.
     explained: crate::pick::Pick,
+    /// `:dependencies`, when it is showing — what the active cell reads and what reads it.
+    traced: crate::pick::Pick,
     /// Whether the formula line reads a formula at rest in plain words (`:friendly`) — on by
     /// default, as in the GNOME and Windows windows. Never while the cell is being typed into.
     friendly: bool,
@@ -244,6 +246,7 @@ impl App {
             dict: crate::pick::Pick::default(),
             rules: crate::pick::Pick::default(),
             explained: crate::pick::Pick::default(),
+            traced: crate::pick::Pick::default(),
             friendly: true,
             point: None,
             help: crate::help::Help::default(),
@@ -413,6 +416,13 @@ impl App {
         if self.rules.is_open() {
             let height = self.help_height();
             if let crate::pick::Nav::Chose(address) = self.rules.on_key(key.code, height) {
+                self.cmd_jump(&address);
+            }
+            return;
+        }
+        if self.traced.is_open() {
+            let height = self.help_height();
+            if let crate::pick::Nav::Chose(address) = self.traced.on_key(key.code, height) {
                 self.cmd_jump(&address);
             }
             return;
@@ -1147,6 +1157,7 @@ impl App {
             || self.dict.is_open()
             || self.rules.is_open()
             || self.explained.is_open()
+            || self.traced.is_open()
             || self.functions.is_open()
     }
 
@@ -1787,6 +1798,10 @@ impl App {
             "across" => self.cmd_across(),
             "value" => self.cmd_value(),
             "explain" => self.cmd_explain(),
+            "dependencies" => self.cmd_dependencies(""),
+            _ if let Some(rest) = cmd.strip_prefix("dependencies ") => {
+                self.cmd_dependencies(rest.trim());
+            }
             "friendly" => self.cmd_friendly(),
             "functions" => self.cmd_functions(""),
             "calc" => self.cmd_calc(""),
@@ -2412,6 +2427,114 @@ impl App {
                     .open(&format!("{address} explained"), rows, None);
             }
             _ => self.status = format!("{address} holds no formula to explain"),
+        }
+    }
+
+    /// `:dependencies [levels]` — what the active cell reads and what reads it, three levels deep
+    /// unless told otherwise, each row a jump to its cell.
+    fn cmd_dependencies(&mut self, levels: &str) {
+        use crate::pick::Row;
+        let depth = match levels {
+            "" => 3,
+            _ => match levels.parse::<usize>() {
+                Ok(depth) if depth > 0 => depth,
+                _ => {
+                    self.status = format!("{levels}: how many levels, as a number");
+                    return;
+                }
+            },
+        };
+        let traced = self
+            .core
+            .dependencies(self.sheet, self.active, depth)
+            .and_then(|found| {
+                let here = self.core.sheet_name(self.sheet)?;
+                Ok((found, grind_sheet::a1::format(Some(&here), self.active)))
+            });
+        let (found, here) = match traced {
+            Ok(traced) => traced,
+            Err(e) => {
+                self.status = e.to_string();
+                return;
+            }
+        };
+        let row = |label: String, depth: usize| Row {
+            address: here.clone(),
+            label,
+            depth,
+        };
+        let mut rows = vec![row("Reads".to_owned(), 0)];
+        self.dependency_rows(&found.reads, &found.broken, 1, &here, &mut rows);
+        rows.push(row("Read by".to_owned(), 0));
+        self.dependency_rows(&found.read_by, &[], 1, &here, &mut rows);
+        for rule in &found.rules {
+            let sheet = self.core.sheet_name(rule.sheet).unwrap_or_default();
+            rows.push(row(
+                format!("conditional format {} on {sheet}", rule.number + 1),
+                1,
+            ));
+        }
+        for chart in &found.charts {
+            let sheet = self.core.sheet_name(chart.sheet).unwrap_or_default();
+            rows.push(row(format!("chart {} on {sheet}", chart.number + 1), 1));
+        }
+        for reason in &found.incomplete {
+            if let Ok(says) = reason.says(&self.core) {
+                rows.push(row(format!("incomplete: {says}"), 0));
+            }
+        }
+        let title = format!(
+            "{} dependencies",
+            grind_sheet::a1::format(None, self.active)
+        );
+        self.traced.open(&title, rows, None);
+    }
+
+    /// One level of a trace, and the levels opened under it, as rows of the pane.
+    fn dependency_rows(
+        &self,
+        entries: &[grind_sheet::graph::Entry],
+        broken: &[String],
+        depth: usize,
+        here: &str,
+        rows: &mut Vec<crate::pick::Row>,
+    ) {
+        for entry in entries {
+            let address = grind_sheet::a1::area(&self.core, &entry.area).unwrap_or_default();
+            let mut label = address.clone();
+            if let Some(cell) = entry.area.single()
+                && let Ok(view) = self.core.get_viewport(
+                    cell.sheet,
+                    entry.area.rows.clone(),
+                    entry.area.cols.clone(),
+                )
+                && let Some(text) = view.text(cell.pos.row, cell.pos.col)
+            {
+                label = format!("{label}  {text}");
+            }
+            if entry.closes_cycle {
+                label.push_str("  (cycle)");
+            }
+            rows.push(crate::pick::Row {
+                address,
+                label,
+                depth,
+            });
+            self.dependency_rows(&entry.next, &entry.broken, depth + 1, here, rows);
+        }
+        if entries.is_empty() && broken.is_empty() && depth == 1 {
+            rows.push(crate::pick::Row {
+                address: here.to_owned(),
+                label: "nothing".to_owned(),
+                depth,
+            });
+        }
+        for name in broken {
+            rows.push(crate::pick::Row {
+                address: here.to_owned(),
+                label: format!("{name}  refers to nothing"),
+                depth,
+            });
         }
     }
 
@@ -3479,6 +3602,10 @@ impl App {
         }
         if self.rules.is_open() {
             self.rules.draw(frame, area, "rules");
+            return;
+        }
+        if self.traced.is_open() {
+            self.traced.draw(frame, area, "dependencies");
             return;
         }
         if self.explained.is_open() {
@@ -5526,6 +5653,66 @@ mod tests {
         assert!(pane.contains("Round") && pane.contains("Sum"), "{pane}");
         press(&mut app, KeyCode::Esc);
         assert!(!app.explained.is_open());
+    }
+
+    /// `:dependencies` lists both directions with what each cell shows, and Enter goes to one.
+    #[test]
+    fn dependencies_lists_both_ways_and_jumps() {
+        let mut app = filled();
+        app.core
+            .enter(0, Pos::new(2, 1), "=[.B2]*2", RecalcMode::Document)
+            .unwrap();
+        app.core
+            .enter(0, Pos::new(3, 1), "=[.B3]+[Nope.A1]", RecalcMode::Document)
+            .unwrap();
+        app.active = Pos::new(2, 1);
+        app.run_command("dependencies");
+        assert!(app.traced.is_open());
+        let labels: Vec<(usize, &str)> = app
+            .traced
+            .rows()
+            .iter()
+            .map(|row| (row.depth, row.label.as_str()))
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                (0, "Reads"),
+                (1, "Sheet1.B2  1200"),
+                (0, "Read by"),
+                (1, "Sheet1.B4  #REF!"),
+            ]
+        );
+        let pane = screen(&mut app, 80, 12).join("\n");
+        assert!(pane.contains("B3 dependencies"), "{pane}");
+        press(&mut app, KeyCode::Char('j'));
+        press(&mut app, KeyCode::Enter);
+        assert!(!app.traced.is_open());
+        assert_eq!(app.active, Pos::new(1, 1));
+
+        app.active = Pos::new(3, 1);
+        app.run_command("dependencies 1");
+        let labels: Vec<&str> = app
+            .traced
+            .rows()
+            .iter()
+            .map(|row| row.label.as_str())
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                "Reads",
+                "Sheet1.B3  2400",
+                "Nope.A1  refers to nothing",
+                "Read by",
+                "nothing"
+            ]
+        );
+        press(&mut app, KeyCode::Esc);
+
+        app.run_command("dependencies none");
+        assert!(!app.traced.is_open());
+        assert!(app.status.contains("as a number"), "{}", app.status);
     }
 
     /// `:fit rows` takes the selected rows' own heights away, and `:fit all` fits every column in

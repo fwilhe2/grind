@@ -2146,37 +2146,29 @@ fn dependencies(
     pos: Pos,
     found: &grind_sheet::graph::Dependencies,
 ) -> Result<report::DependenciesReport, String> {
-    use grind_sheet::graph::{Entry, Incomplete};
+    use grind_sheet::graph::Entry;
     let place = |sheet: usize, pos: Pos| -> Result<String, String> {
         Ok(a1::format(Some(&app.sheet_name(sheet).say()?), pos))
     };
-    fn entries(
-        app: &App,
-        place: &dyn Fn(usize, Pos) -> Result<String, String>,
-        level: &[Entry],
-    ) -> Result<Vec<report::DependencyReport>, String> {
+    fn entries(app: &App, level: &[Entry]) -> Result<Vec<report::DependencyReport>, String> {
         level
             .iter()
             .map(|entry| {
                 let area = &entry.area;
-                let start = Pos::new(area.rows.start, area.cols.start);
-                let end = Pos::new(area.rows.end - 1, area.cols.end - 1);
-                let (address, value) = if start == end {
-                    let view = app
-                        .get_viewport(area.sheet, area.rows.clone(), area.cols.clone())
-                        .say()?;
-                    let value = view.text(start.row, start.col).map(str::to_owned);
-                    (place(area.sheet, start)?, value)
-                } else {
-                    let address =
-                        format!("{}:{}", place(area.sheet, start)?, a1::format(None, end));
-                    (address, None)
+                let address = a1::area(app, area).say()?;
+                let value = match area.single() {
+                    Some(cell) => app
+                        .get_viewport(cell.sheet, area.rows.clone(), area.cols.clone())
+                        .say()?
+                        .text(cell.pos.row, cell.pos.col)
+                        .map(str::to_owned),
+                    None => None,
                 };
                 Ok(report::DependencyReport {
                     address,
                     value,
                     cycle: entry.closes_cycle,
-                    next: entries(app, place, &entry.next)?,
+                    next: entries(app, &entry.next)?,
                     broken: entry.broken.clone(),
                 })
             })
@@ -2197,27 +2189,13 @@ fn dependencies(
     let incomplete = found
         .incomplete
         .iter()
-        .map(|reason| {
-            Ok(match reason {
-                Incomplete::Evaluated(at) => format!(
-                    "{} calls OFFSET or INDIRECT, which read cells only calculating knows",
-                    place(at.sheet, at.pos)?
-                ),
-                Incomplete::EvaluatedElsewhere(count) => {
-                    format!("{count} formula(s) call OFFSET or INDIRECT and may read this cell too")
-                }
-                Incomplete::IndexFull => {
-                    "the document has too many references to list them all".to_owned()
-                }
-                Incomplete::Cut => "the list stops here; ask for fewer levels".to_owned(),
-            })
-        })
+        .map(|reason| reason.says(app).say())
         .collect::<Result<_, String>>()?;
     Ok(report::DependenciesReport {
         cell: place(sheet, pos)?,
-        reads: entries(app, &place, &found.reads)?,
+        reads: entries(app, &found.reads)?,
         broken: found.broken.clone(),
-        read_by: entries(app, &place, &found.read_by)?,
+        read_by: entries(app, &found.read_by)?,
         rules: readers(&found.rules, 1)?,
         charts: readers(&found.charts, 0)?,
         incomplete,

@@ -59,6 +59,7 @@ Spreadsheet:
   :locale [tag|none]      — the document's own locale (de-DE): how it spells numbers
   :normalize-locale       — every number spelled that way, text that is a number made one
   :explain                — the active cell's formula unfolded in plain words, in a pane
+  :dependencies [n]       — what the cell reads and what reads it, n levels (3); Enter jumps
   :friendly               — the formula line in plain words at rest, or as stored
   :filter                 — an autofilter over the selection (or the table around one cell); again to drop
   :eval <formula>         — what it would come to, storing nothing

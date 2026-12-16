@@ -34,9 +34,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- `grind sheet dependencies` lists what a cell reads and what reads it, as deep as `--depth` asks,
-  names the conditional formats and charts that read it too, marks a cycle where it closes, names
-  what refers to nothing, and says when OFFSET or INDIRECT may hide cells.
+- `grind sheet dependencies`, and `:dependencies` in the terminal, list what a cell reads and what
+  reads it, as deep as asked. They name the conditional formats and charts that read it too, mark
+  a cycle where it closes, name what refers to nothing, and say when OFFSET or INDIRECT may hide
+  cells.
 - Every setting has a variable that counts more than the file, such as `GRIND_SPELLING_TEXT=off`, so
   a script or a container needs no settings file.
 - grind can run in a sandbox that sees only the folders you give it, for documents you do not
