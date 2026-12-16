@@ -343,6 +343,10 @@ Turn on **Show What Each Cell Is** in the View menu. Every cell gets a small mar
 
 **Show Where Names Live** outlines every named range. **Show Formulas** shows formulas instead of their results. **Show the Source** (**Ctrl+Shift+U**) shows the whole document as plain text, one line per cell, and selecting a line selects its cell. None of these views changes the document.
 
+**Trace Dependencies** shows what a cell is made of and what it feeds. Right-click the cell and choose **Trace Dependencies** (on Windows it is in the Data menu, on the Mac in the View menu). A solid line goes round the cells it reads and a dashed one round the cells that read it, thicker one step away than further off (Figure 4). The pane beside the grid lists both, with what each cell shows; choose a line to go there. The list also names the conditional formats and charts that read the cell, says where a cycle closes and which references point at nothing, and warns when OFFSET or INDIRECT may hide cells. Choose **Trace Dependencies** on the same cell again to stop. In the terminal the command is `:dependencies`; in the browser it is **Trace dependencies** in the command palette.
+
+![A cell's dependencies: what it reads outlined solid, what reads it dashed, and both listed beside the grid](user-guide.images/img-896cf62a994fce78.png)*Figure 4: Trace Dependencies on a total*
+
 ## **3.13 Finding and replacing**
 
 Press **Ctrl+F** to search. grind searches what the cells show, and moves to each match in turn. The replace field changes text and formulas in every matching cell, as one change that **Ctrl+Z** undoes.
@@ -402,9 +406,9 @@ $ grind sheet checkbox orders.fods E3 --link F3
 
 **Sorting rows.** Put the cursor in the column to sort by and choose **Sort Ascending** or **Sort Descending** from the context menu or **Find a Command** (the palette in the browser, the Data menu on Windows, the Edit menu on a Mac, `:sort` and `:sort desc` in the terminal). With one cell selected, the whole table around it is sorted; with a range selected, only that range. A first row of headings above rows of numbers stays where it is. Numbers come before text, and empty cells always come last. Text is sorted the way the document's language sorts it, so in a Swedish document *å*, *ä* and *ö* come after *z*. Each row moves as a whole, with its formatting and its formulas, and one **Ctrl+Z** puts everything back. To sort by more than one column, or with capital letters after small ones, use `grind sheet sort` (section 8).
 
-**Formatting as a table. Format as Table…** in the context menu does several things in one step (Figure 4): it adds the filter buttons, shades every other row, can add a **totals** row under the table with a sum, average, count, minimum or maximum for each column, and gives the range a name such as `Table1`, which formulas can use. Everything it adds is ordinary formatting, so you can change any part of it afterwards. One **Ctrl+Z** undoes all of it.
+**Formatting as a table. Format as Table…** in the context menu does several things in one step (Figure 5): it adds the filter buttons, shades every other row, can add a **totals** row under the table with a sum, average, count, minimum or maximum for each column, and gives the range a name such as `Table1`, which formulas can use. Everything it adds is ordinary formatting, so you can change any part of it afterwards. One **Ctrl+Z** undoes all of it.
 
-![A table with a merged title, filter buttons, banded rows, a totals row, a conditional-format rule and checkboxes](user-guide.images/img-fd2f8f7ddf78c4f2.png)*Figure 4: A table with a merged title, filter buttons, banded rows, a totals row, a conditional format and checkboxes*
+![A table with a merged title, filter buttons, banded rows, a totals row, a conditional-format rule and checkboxes](user-guide.images/img-fd2f8f7ddf78c4f2.png)*Figure 5: A table with a merged title, filter buttons, banded rows, a totals row, a conditional format and checkboxes*
 
 ## **3.21 Conditional formatting**
 
@@ -526,9 +530,9 @@ Ctrl+Shift+T inserts a table. Click a cell to type in it; a cell can hold severa
 
 You write on the pages as they will print: the window shows each page with its margins, header and footer, set exactly as the PDF sets it, so what you see is what comes out of the printer. The status bar says which page the cursor is on. **Ctrl** with the mouse wheel, **Ctrl++** and **Ctrl+-** zoom, and the zoom button on the status bar offers **Fit Width** and **Actual Size**.
 
-**Ctrl+Enter** starts a new page at the cursor; **Backspace** at the start of that page joins it to the one before. **Page Setup…** chooses the paper, the orientation and the margins. Print preview shows the pages before they print (Figure 5).
+**Ctrl+Enter** starts a new page at the cursor; **Backspace** at the start of that page joins it to the one before. **Page Setup…** chooses the paper, the orientation and the margins. Print preview shows the pages before they print (Figure 6).
 
-![Print preview of a letter on A4](user-guide.images/img-95ee2aa24c691b3f.png)*Figure 5: Print preview of a letter on A4*
+![Print preview of a letter on A4](user-guide.images/img-95ee2aa24c691b3f.png)*Figure 6: Print preview of a letter on A4*
 
 | Keys | Command |
 | --- | --- |
@@ -616,9 +620,9 @@ The selected spelling language applies to all documents of that type until you c
 
 Right-click a misspelt word. The menu lists suggestions; choose one to replace the word. **Ignore All** accepts the word until you close the program. **Add to Dictionary** keeps it in your own word list for good.
 
-![The command palette in the browser, listing the spelling commands](user-guide.images/img-5fb8e7ea9fbd8eac.png)*Figure 6: The browser's command palette, listing the spelling commands*
+![The command palette in the browser, listing the spelling commands](user-guide.images/img-5fb8e7ea9fbd8eac.png)*Figure 7: The browser's command palette, listing the spelling commands*
 
-In the browser you can also put the cursor in the word and press **Ctrl+K (Figure 6)**: the palette lists the suggestions, **Ignore** and **Add to your dictionary**, and **Go to the next misspelling**. The browser fetches a language's dictionary the first time it needs it, so the first check in a language takes a moment.
+In the browser you can also put the cursor in the word and press **Ctrl+K (Figure 7)**: the palette lists the suggestions, **Ignore** and **Add to your dictionary**, and **Go to the next misspelling**. The browser fetches a language's dictionary the first time it needs it, so the first check in a language takes a moment.
 
 **Note:** In a spreadsheet only typed text is checked: never a number, a date or the result of a formula.
 
@@ -638,9 +642,9 @@ The windows, the terminal and the command line share one list, kept in a file of
 
 The built-in grammar checker looks for common errors in English and German, including repeated words, commonly confused words, missing commas and extra spaces. It checks each paragraph using the language detected in that paragraph. Grammar checking is on by default and runs on your computer.
 
-A finding gets a blue wavy line (Figure 7), and a suggestion about style a dotted one (the Mac marks them with green dots). Right-click it: the menu starts with what is wrong and what it could be instead, and choosing one replaces the text. **Ignore Rule** stops that kind of finding from being reported, in every document, until you report it again (section 10).
+A finding gets a blue wavy line (Figure 8), and a suggestion about style a dotted one (the Mac marks them with green dots). Right-click it: the menu starts with what is wrong and what it could be instead, and choosing one replaces the text. **Ignore Rule** stops that kind of finding from being reported, in every document, until you report it again (section 10).
 
-![The word processor window, with grammar findings underlined in an English and a German paragraph](user-guide.images/img-3f411aab71b6ae42.png)*Figure 7: Grammar findings underlined in an English and a German paragraph*
+![The word processor window, with grammar findings underlined in an English and a German paragraph](user-guide.images/img-3f411aab71b6ae42.png)*Figure 8: Grammar findings underlined in an English and a German paragraph*
 
 **Style suggestions** flag wordy phrases, repeated intensifiers and sentences longer than 40 words. They are off by default.
 
@@ -725,9 +729,9 @@ y copies to the system clipboard as well, in terminals that allow it, so you can
 
 # **7. Using grind in the browser**
 
-![A spreadsheet in the browser](user-guide.images/img-97d430c47076b6bd.png)*Figure 8: A spreadsheet in the browser*
+![A spreadsheet in the browser](user-guide.images/img-97d430c47076b6bd.png)*Figure 9: A spreadsheet in the browser*
 
-The browser version is a web page with no menus (Figure 8). It has one bar with **Open…**, **Save** or **Download**, undo and redo, and **Commands**, which opens the command palette. A second bar holds the formatting tools for the kind of document that is open. A spreadsheet adds the formula bar and the sheet tabs. A right click opens a menu for what you clicked: cells, a row number, a column letter, a sheet tab, a chart, the sum in the status bar, a word or a picture. Hold Shift to get the browser's own menu.
+The browser version is a web page with no menus (Figure 9). It has one bar with **Open…**, **Save** or **Download**, undo and redo, and **Commands**, which opens the command palette. A second bar holds the formatting tools for the kind of document that is open. A spreadsheet adds the formula bar and the sheet tabs. A right click opens a menu for what you clicked: cells, a row number, a column letter, a sheet tab, a chart, the sum in the status bar, a word or a picture. Hold Shift to get the browser's own menu.
 
 It works on a phone too: the bars scroll sideways, a finger scrolls the spreadsheet and two fingers zoom it, a second tap on a cell edits it, and a text page fits the screen and takes the phone's keyboard.
 

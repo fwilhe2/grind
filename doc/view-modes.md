@@ -380,8 +380,7 @@ cell is* stay in two channels rather than one.
 §4.4's index answers "does anything read this?" for every cell at once. **Trace Dependencies**
 asks it of one cell, in both directions, and shows the answer: *Reads*, what the cell's formula
 takes its value from, and *Read by*, what changes if the cell does. It works on any cell, with a
-formula or without, since an input's dependents are half the point
-(`issues/trace-dependencies.md`).
+formula or without, since an input's dependents are half the point.
 
 Decisions:
 

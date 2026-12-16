@@ -1003,11 +1003,15 @@ impl Ui {
         }
     }
 
-    /// `--trace`: trace the cell at `address` on the sheet it names, as the frame shows it.
+    /// `--trace`: trace the cell at `address` on the sheet it names, with the cursor on it, as
+    /// choosing *Trace Dependencies* there leaves the window.
     fn trace_cell(&self, address: &str) {
         if let Ok((sheet, pos, _)) = grind_sheet::a1::parse(address)
             .and_then(|reference| grind_sheet::a1::resolve(&self.app, &reference))
         {
+            if sheet == self.grid.sheet() {
+                self.grid.set_selection(keymap::Selection::at(pos));
+            }
             self.grid.set_trace(Some((sheet, pos, 2)));
             self.split.set_show_sidebar(true);
             self.show_details();
