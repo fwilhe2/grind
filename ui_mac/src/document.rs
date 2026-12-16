@@ -14,8 +14,8 @@
 //!   so neither Save nor autosave has anything to write into.
 //! - **Undo is the core's** (rule 2): `undo:` and `redo:` forward to `App`.
 //!
-//! Which form a document is saved in comes from its file name (`Form::from_path`), flat when it
-//! has none (`doc/flat-first.md`).
+//! Which form a document is saved in comes from its file name (`Form::from_path`), and the
+//! setting `document-form` when it has none (`doc/flat-first.md`).
 
 use grind_core::DocumentKind;
 
@@ -464,9 +464,9 @@ mod mac {
                 false
             }
 
-            /// The extension a save gives the file: its own when it has one, and the flat form
-            /// for an untitled document — `doc/flat-first.md`'s default, which the declared type
-            /// (a package's identifier for either kind) would otherwise overrule.
+            /// The extension a save gives the file: its own when it has one, and the setting
+            /// `document-form`'s for an untitled document, which the declared type (a package's
+            /// identifier for either kind) would otherwise overrule.
             #[unsafe(method_id(fileNameExtensionForType:saveOperation:))]
             fn file_name_extension(
                 &self,
@@ -549,9 +549,12 @@ mod mac {
                     path.extension()
                         .map(|ext| ext.to_string_lossy().into_owned())
                 });
-            own.unwrap_or_else(|| match self.kind() {
-                Some(DocumentKind::Text) => "fodt".to_owned(),
-                _ => "fods".to_owned(),
+            own.unwrap_or_else(|| {
+                let kind = self.kind().unwrap_or(DocumentKind::Spreadsheet);
+                grind_core::Settings::here()
+                    .document_form()
+                    .extension(kind)
+                    .to_owned()
             })
         }
 
