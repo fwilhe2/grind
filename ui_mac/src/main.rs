@@ -242,6 +242,7 @@ fn render_to(opening: &Opening) -> Result<(), String> {
                 hairline: 1.0 / SCALE,
                 overlays: grind_sheet::view::Overlays::NONE,
                 formulas: false,
+                trace: &[],
             };
             // The cursor where a window opens with it, at A1, so a frame shows what the window
             // would.

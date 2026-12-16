@@ -363,6 +363,7 @@ impl Delegate {
             | Command::InsertColsRight
             | Command::DeleteCols
             | Command::Calculations
+            | Command::TraceDependencies
             | Command::DocumentLocale
             | Command::NormalizeLocale
             | Command::AddRule

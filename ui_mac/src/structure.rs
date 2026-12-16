@@ -389,6 +389,10 @@ impl Pane {
                         prompt::tell(mtm, "Normalize Number Locale", &sentence);
                     }
                 }),
+            Command::TraceDependencies => {
+                self.toggle_trace();
+                return;
+            }
             // On: asked what to search for, listed in the sidebar. On already: off.
             Command::Calculations => {
                 if self.calculations.borrow().is_some() {

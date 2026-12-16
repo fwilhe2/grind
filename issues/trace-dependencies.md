@@ -76,7 +76,7 @@ Decisions:
 - [x] GNOME: the list beside the grid.
 - [x] Browser; `ui_web/smoke.sh`.
 - [x] Windows.
-- [ ] Mac.
+- [x] Mac.
 - [x] Terminal: the list as a pane.
 - [x] Terminal: the cells marked in the grid.
 - [ ] `doc/feature-matrix.md`, `CHANGELOG.md`, the user guide (§3.12, via `grind text`) with a

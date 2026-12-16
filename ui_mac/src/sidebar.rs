@@ -395,10 +395,12 @@ impl Sidebar {
 
 impl Places for Pane {
     fn rows(&self) -> Vec<Row> {
+        let traced = self.trace.get().zip(self.traced());
         places::sheet(
             &self.app,
             &self.app.lint(&Options::default()),
             self.calculations.borrow().as_deref(),
+            traced.as_ref().map(|(at, found)| (*at, found)),
         )
     }
 
