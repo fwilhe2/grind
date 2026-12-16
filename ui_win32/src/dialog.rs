@@ -104,10 +104,10 @@ fn open_filters() -> Vec<(Vec<u16>, Vec<u16>)> {
     filters
 }
 
-/// The Save dialog's filters for the open pane's `kind`, **flat first** (`doc/flat-first.md`):
-/// `.fods`/`.fodt`, then the package, then `.grind`, the extensions from [`Form::extension`] so
-/// this list cannot name one the writer disagrees with.
-fn save_filters(kind: DocumentKind) -> Vec<(Vec<u16>, Vec<u16>)> {
+/// The Save dialog's filters for the open pane's `kind`, `first` the form the setting
+/// `document-form` chooses (`doc/flat-first.md`), then the other ODF form, then `.grind`, the
+/// extensions from [`Form::extension`] so this list cannot name one the writer disagrees with.
+fn save_filters(kind: DocumentKind, first: Form) -> Vec<(Vec<u16>, Vec<u16>)> {
     let label = kind_label(kind);
     let mut filters = vec![
         (
@@ -123,6 +123,9 @@ fn save_filters(kind: DocumentKind) -> Vec<(Vec<u16>, Vec<u16>)> {
             gdi::wide(&format!("*.{}", Form::Projection.extension(kind))),
         ),
     ];
+    if first == Form::Package {
+        filters.swap(0, 1);
+    }
     // A text document saves as Markdown too, keeping what Markdown can say.
     if kind == DocumentKind::Text {
         filters.push((gdi::wide("Markdown"), gdi::wide("*.md")));
@@ -312,24 +315,27 @@ fn save_one_type(
     }
 }
 
-/// Ask where to save. `suggested` seeds the name and the folder; `kind` is which document type
-/// the open pane holds, so a text document suggests `.fodt` rather than always `.fods`.
-pub fn save_path(owner: HWND, suggested: Option<&Path>, kind: DocumentKind) -> Option<PathBuf> {
-    let filters = save_filters(kind);
+/// Ask where to save. `suggested` seeds the name; `kind` is which document type the open pane
+/// holds; `first` is the form listed first and added to a name typed without an extension.
+pub fn save_path(
+    owner: HWND,
+    suggested: &Path,
+    kind: DocumentKind,
+    first: Form,
+) -> Option<PathBuf> {
+    let filters = save_filters(kind, first);
     let specs = specs(&filters);
-    let flat_extension = Form::Flat.extension(kind);
-    let name = suggested.and_then(|path| path.file_name()).map_or_else(
-        || format!("Untitled.{flat_extension}"),
-        |name| name.to_string_lossy().into_owned(),
-    );
+    let name = suggested
+        .file_name()
+        .map_or_default(|name| name.to_string_lossy().into_owned());
     let name = gdi::wide(&name);
-    let extension = gdi::wide(flat_extension);
+    let extension = gdi::wide(first.extension(kind));
     // SAFETY: every buffer outlives the dialog, which is modal. **A nested message loop.**
     unsafe {
         let dialog: IFileSaveDialog =
             CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok()?;
         let _ = dialog.SetFileTypes(&specs);
-        // 1-based, and 1 is the flat form: `doc/flat-first.md`'s default made the dialog's.
+        // 1-based: the form `first` names.
         let _ = dialog.SetFileTypeIndex(1);
         let _ = dialog.SetDefaultExtension(PCWSTR(extension.as_ptr()));
         let _ = dialog.SetFileName(PCWSTR(name.as_ptr()));

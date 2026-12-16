@@ -7927,15 +7927,22 @@ fn save(hwnd: HWND) -> bool {
 }
 
 fn save_as(hwnd: HWND) -> bool {
-    let (suggested, kind) =
-        with_pane(hwnd, |pane| (pane.suggested(), pane.kind())).unwrap_or((None, None));
+    let (path, suggested, kind) =
+        with_pane(hwnd, |pane| (pane.path(), pane.suggested(), pane.kind()))
+            .unwrap_or((None, None, None));
     // Nothing to save: the welcome screen holds no document, and `menu::on_welcome` keeps this verb
     // off its menu bar — so this is only reachable by a stale accelerator, and saying nothing is
     // the right answer to one.
     let Some(kind) = kind else {
         return false;
     };
-    let Some(path) = dialog::save_path(hwnd, suggested.as_deref(), kind) else {
+    // A document with a path keeps its name and form; a new or imported one takes the setting's.
+    let form = grind_core::Settings::here().document_form();
+    let suggested = path.unwrap_or_else(|| {
+        let name = suggested.map_or_else(|| "Untitled".to_owned(), |p| p.display().to_string());
+        PathBuf::from(grind_open::save_name(&name, kind, form))
+    });
+    let Some(path) = dialog::save_path(hwnd, &suggested, kind, form) else {
         return false;
     };
     write(hwnd, &path)
