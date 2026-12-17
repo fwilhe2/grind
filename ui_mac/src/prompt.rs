@@ -167,3 +167,100 @@ pub fn properties(
     });
     Some(grind_core::odf::MetaChanges::edited(meta, typed)).filter(|changes| !changes.is_empty())
 }
+
+/// Grind ▸ Settings…: every setting beside its label, a pop-up for a switch or a choice and a
+/// field for the rest; one a variable decides shows why instead. The settings changed on Save,
+/// each `(key, value as typed)`.
+pub fn settings(mtm: MainThreadMarker) -> Vec<(&'static str, String)> {
+    use grind_spell::preference::{Control, preferences};
+    use objc2_app_kit::NSView;
+    const LABEL_W: f64 = 260.0;
+    const FIELD_W: f64 = 240.0;
+    const ROW_H: f64 = 24.0;
+    const GAP: f64 = 8.0;
+    enum Row {
+        Pick(objc2::rc::Retained<NSPopUpButton>, Vec<&'static str>),
+        Field(objc2::rc::Retained<NSTextField>),
+        Locked,
+    }
+    let all = preferences();
+    let alert = NSAlert::new(mtm);
+    alert.setMessageText(&NSString::from_str("Settings"));
+    alert.setInformativeText(&NSString::from_str("For every document you open."));
+    alert.addButtonWithTitle(&NSString::from_str("Save"));
+    alert.addButtonWithTitle(&NSString::from_str("Cancel"));
+    let height = all.len() as f64 * (ROW_H + GAP) - GAP;
+    let accessory = NSView::initWithFrame(
+        NSView::alloc(mtm),
+        NSRect::new(
+            NSPoint::new(0.0, 0.0),
+            NSSize::new(LABEL_W + GAP + FIELD_W, height),
+        ),
+    );
+    let frame = |at: usize, x: f64, w: f64| {
+        let y = height - (at as f64 + 1.0) * ROW_H - at as f64 * GAP;
+        NSRect::new(NSPoint::new(x, y), NSSize::new(w, ROW_H))
+    };
+    let rows: Vec<Row> = all
+        .iter()
+        .enumerate()
+        .map(|(at, one)| {
+            let name = NSTextField::labelWithString(&NSString::from_str(one.about), mtm);
+            name.setFrame(frame(at, 0.0, LABEL_W));
+            accessory.addSubview(&name);
+            let control_at = frame(at, LABEL_W + GAP, FIELD_W);
+            if let Some(variable) = &one.locked {
+                let why = format!("{} — {variable} is set and decides", one.value);
+                let label = NSTextField::labelWithString(&NSString::from_str(&why), mtm);
+                label.setFrame(control_at);
+                accessory.addSubview(&label);
+                return Row::Locked;
+            }
+            let choices: Vec<(&'static str, &'static str)> = match &one.control {
+                Control::Switch => vec![("on", "On"), ("off", "Off")],
+                Control::Choice(choices) => choices.clone(),
+                Control::Text => {
+                    let field =
+                        NSTextField::textFieldWithString(&NSString::from_str(&one.value), mtm);
+                    field.setFrame(control_at);
+                    accessory.addSubview(&field);
+                    return Row::Field(field);
+                }
+            };
+            let popup = NSPopUpButton::initWithFrame_pullsDown(
+                NSPopUpButton::alloc(mtm),
+                control_at,
+                false,
+            );
+            for (_, label) in &choices {
+                popup.addItemWithTitle(&NSString::from_str(label));
+            }
+            let now = choices
+                .iter()
+                .position(|(value, _)| *value == one.value)
+                .unwrap_or(0);
+            popup.selectItemAtIndex(isize::try_from(now).unwrap_or(0));
+            accessory.addSubview(&popup);
+            Row::Pick(popup, choices.into_iter().map(|(value, _)| value).collect())
+        })
+        .collect();
+    alert.setAccessoryView(Some(&accessory));
+    alert.layout();
+    if alert.runModal() != NSAlertFirstButtonReturn {
+        return Vec::new();
+    }
+    all.iter()
+        .zip(&rows)
+        .filter_map(|(one, row)| {
+            let typed = match row {
+                Row::Pick(popup, values) => usize::try_from(popup.indexOfSelectedItem())
+                    .ok()
+                    .and_then(|at| values.get(at))
+                    .map(|value| (*value).to_owned())?,
+                Row::Field(field) => field.stringValue().to_string().trim().to_owned(),
+                Row::Locked => return None,
+            };
+            (typed != one.value).then_some((one.key, typed))
+        })
+        .collect()
+}

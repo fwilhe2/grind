@@ -156,6 +156,7 @@ impl Delegate {
                     | Command::Starter(_)
                     | Command::UserGuide
                     | Command::About
+                    | Command::Settings
             ),
         }
     }
@@ -234,6 +235,14 @@ impl Delegate {
             }
             Command::About => {
                 about(self.mtm());
+                return;
+            }
+            Command::Settings => {
+                for (key, typed) in prompt::settings(self.mtm()) {
+                    if let Err(why) = grind_spell::preference::prefer(key, &typed) {
+                        alert(self.mtm(), "The setting could not be changed.", &why);
+                    }
+                }
                 return;
             }
             Command::Properties => {

@@ -54,6 +54,8 @@ lands, and the release workflow publishes the section as it stands.
   field and changes it at once for every document; one a variable decides says so.
 - On Windows, *File ▸ Preferences…* lists every setting and changes it for every document; one a
   variable decides says so.
+- On the Mac, *Grind ▸ Settings…* (⌘,) shows every setting beside its label and saves what you
+  change for every document.
 - In the terminal, `:set` lists your settings, `:set <key>` shows one and where it comes from, and
   `:set <key> <value>` changes it for every document; Tab completes the key and the value.
 - Every setting has a variable that counts more than the file, such as `GRIND_SPELLING_TEXT=off`, so

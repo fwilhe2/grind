@@ -140,6 +140,8 @@ pub enum Command {
     /// The standard About panel, told the build's stamp (`grind_core::build_info`) — Grind ▸
     /// About Grind.
     About,
+    /// Every setting, for every document — Grind ▸ Settings….
+    Settings,
     /// A delimited file read into the sheet at the active cell — File ▸ Import CSV….
     ImportCsv,
     /// What the import this document came from carried and did not — File ▸ Import Report.
@@ -453,6 +455,7 @@ impl Command {
             Command::Print,
             Command::PageSetup,
             Command::About,
+            Command::Settings,
             Command::InsertChart(None),
             Command::InsertChart(Some(ChartKind::Bar)),
             Command::InsertChart(Some(ChartKind::Line)),
@@ -519,6 +522,7 @@ impl Command {
             self,
             Command::GoTo
                 | Command::Properties
+                | Command::Settings
                 | Command::RenameSheet
                 | Command::ShowSheet
                 | Command::InsertFunction
@@ -603,7 +607,8 @@ impl Command {
             | Command::Starter(_)
             | Command::Welcome
             | Command::UserGuide
-            | Command::About => true,
+            | Command::About
+            | Command::Settings => true,
             Command::Names
             | Command::ImportReport
             | Command::Properties
@@ -1234,6 +1239,8 @@ pub static MENUS: &[Menu] = &[
         role: Role::Application,
         items: &[
             command("About Grind", None, Command::About),
+            Item::Separator,
+            command("Settings…", key(",", CMD), Command::Settings),
             Item::Separator,
             Item::Submenu {
                 title: "Services",
@@ -2012,6 +2019,7 @@ mod tests {
                             | Command::Welcome
                             | Command::UserGuide
                             | Command::About
+                            | Command::Settings
                     )
             );
         }

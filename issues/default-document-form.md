@@ -51,7 +51,7 @@ Decisions:
       sheet's *Document Settings* is about one document and stays apart.
 - [x] Windows: the Save dialog's name, extension and first type (`save_path`,
       `ui_win32/src/dialog.rs`); Preferences.
-- [ ] Mac: the save panel's type; Settings… under ⌘,.
+- [x] Mac: the save panel's type; Settings… under ⌘,.
 - [ ] Browser: download names (`UNTITLED_SHEET`, `UNTITLED_TEXT`); Preferences.
 - [x] Terminal: `:set <key> <value>`, with the values completed.
 - [ ] `doc/flat-first.md`: the setting, and decisions 1 to 4; `doc/feature-matrix.md`.
