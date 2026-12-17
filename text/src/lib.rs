@@ -1383,19 +1383,7 @@ impl App {
     pub fn split_block(&self, at: Caret) -> Result<()> {
         self.mutate(|state| {
             let (block, second) = Self::split_parts(state, at)?;
-            Self::commit(
-                state,
-                Action::Batch(vec![
-                    Action::SetBlock {
-                        index: at.block,
-                        block: Box::new(block),
-                    },
-                    Action::InsertBlock {
-                        index: at.block + 1,
-                        block: Box::new(second),
-                    },
-                ]),
-            )
+            Self::commit_split(state, at.block, block, second)
         })
     }
 
@@ -1433,19 +1421,7 @@ impl App {
             sayable(state, Some("a page break"))?;
             let (block, mut second) = Self::split_parts(state, at)?;
             second.page_break = true;
-            Self::commit(
-                state,
-                Action::Batch(vec![
-                    Action::SetBlock {
-                        index: at.block,
-                        block: Box::new(block),
-                    },
-                    Action::InsertBlock {
-                        index: at.block + 1,
-                        block: Box::new(second),
-                    },
-                ]),
-            )
+            Self::commit_split(state, at.block, block, second)
         })
     }
 
@@ -1496,6 +1472,43 @@ impl App {
     }
 
     /// The two blocks a split at `at` makes, the first in the place of the one split.
+    /// `block` back at `index` and `second` after it, one undo step. A heading's second half stays
+    /// in the list the first is in, an item of its own: a heading is in a list only by its mark.
+    fn commit_split(state: &mut State, index: usize, block: Block, second: Block) -> Result<()> {
+        let mark = state
+            .doc
+            .list_marks
+            .get(&block.id)
+            .filter(|mark| {
+                mark.in_list.is_some() && matches!(second.kind, BlockKind::Heading { .. })
+            })
+            .map(|mark| numbering::ListMark {
+                first: true,
+                start: None,
+                nested: false,
+                ..mark.clone()
+            });
+        let id = second.id;
+        Self::commit(
+            state,
+            Action::Batch(vec![
+                Action::SetBlock {
+                    index,
+                    block: Box::new(block),
+                },
+                Action::InsertBlock {
+                    index: index + 1,
+                    block: Box::new(second),
+                },
+            ]),
+        )?;
+        // Undo leaves the mark behind with no block to wear it, and redo brings the block back.
+        if let Some(mark) = mark {
+            state.doc.list_marks.insert(id, mark);
+        }
+        Ok(())
+    }
+
     fn split_parts(state: &mut State, at: Caret) -> Result<(Block, Block)> {
         let mut block = block_at(state, at.block)?;
         let offset = at.offset.min(block.len());

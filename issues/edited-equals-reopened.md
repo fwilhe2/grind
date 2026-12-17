@@ -19,7 +19,7 @@ documents apart. Fixed since: notes left at their old place (#130), a picture's 
 (#131), headings in a list saved outside it (#132) and restarting their numbers (#134), empty
 cells losing their paragraph's style and bookmarks (#133), the continuous endnotes (#128).
 
-With those, 11 are left, in four kinds:
+With those, 11 were left, in four kinds:
 
 1. **A page break made here is spaced otherwise once read back.** `set_page_break` sets
    `Block::page_break`; the writer spells it as an automatic style over the block's own (fact 58),
@@ -28,12 +28,13 @@ With those, 11 are left, in four kinds:
    paragraph (`paragraph_spacing`, `print/src/text/mod.rs`): the next lines move up 6 pt or more.
    `long` (the test's own document), `space.odt`, `fdo55939.odt`,
    `redline-notification-during-save.odt`, `tdf141957.odt`, `c2dfc5bd-….odt`.
-2. **Splitting a heading that sits in a list** leaves the second half outside the list: a heading's
-   list is its `ListMark` (`in_list`), kept by block id and never moved by an edit, so the new
-   block has none and the list after it starts again. `tdf106541_noinheritChapterNumbering.odt`,
-   `empty-svg-family-name.odt`.
+2. **Splitting a heading that sits in a list** left the second half outside the list. Fixed: the
+   second half wears a copy of the first's `ListMark` as an item of its own (`App::commit_split`).
+   `tdf106541_noinheritChapterNumbering.odt` now agrees at every step; `empty-svg-family-name.odt`
+   gets as far as kind 3.
 3. **A nested item after an item made a heading** counts on in the open document (`1.2.1`) and
-   from the start once read back (`1.1.1`). `listformat.odt`, `tdf156105_percentSuffix.odt`.
+   from the start once read back (`1.1.1`). `listformat.odt`, `tdf156105_percentSuffix.odt`,
+   `empty-svg-family-name.odt`.
 4. **A style named by its display name** (`text:style-name="R Section heading numbered"`, not a
    valid style name) is not found in the open document and is once written with its encoded name.
    `Broken indent demo.odt`.
@@ -55,7 +56,7 @@ Decisions:
 ## To do
 
 - [ ] Kind 1, decided and fixed, with a test of a page break set on an unstyled paragraph.
-- [ ] Kind 2: a split heading's second half in its list, undo included.
+- [x] Kind 2: a split heading's second half in its list, undo included.
 - [ ] Kind 3: measured against LibreOffice, then fixed.
 - [ ] Kind 4: the open document finds a style by its display name as the reader of the saved one
       does, or neither does.

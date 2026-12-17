@@ -67,6 +67,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A numbered heading in a list, split in two with Enter, keeps both halves in the list. The second
+  half was left outside it, and the list after it started counting again.
 - A picture set among the words of a paragraph, as LibreOffice saves one by default, is drawn
   on the screen and in a PDF. It was a small box.
 - A character none of grind's fonts has, such as Chinese, is a box on the screen, as it is in a

@@ -471,3 +471,66 @@ fn headings_in_lists_that_continue_count_on_when_written_again() {
     again.open_bytes("again.fodt", &saved).unwrap();
     assert_eq!(labels(&again), read, "{}", String::from_utf8_lossy(&saved));
 }
+
+/// A heading split in a list leaves both halves in it, each an item of its own, as they are once
+/// written and read again; undo takes the second out of the list with it.
+#[test]
+fn a_heading_split_in_a_list_stays_in_it_both_halves() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:mimetype="application/vnd.oasis.opendocument.text" office:version="1.4">
+  <office:styles>
+    <text:list-style style:name="Outline">
+      <text:list-level-style-number text:level="1" style:num-format="1" text:display-levels="1"/>
+      <text:list-level-style-number text:level="2" style:num-format="1" text:display-levels="2"/>
+    </text:list-style>
+  </office:styles>
+  <office:body>
+    <office:text>
+      <text:list text:style-name="Outline">
+        <text:list-item>
+          <text:h text:outline-level="3">First</text:h>
+          <text:list><text:list-item><text:h text:outline-level="3">Second</text:h></text:list-item></text:list>
+        </text:list-item>
+        <text:list-item><text:h text:outline-level="3">Third</text:h></text:list-item>
+      </text:list>
+    </office:text>
+  </office:body>
+</office:document>"#;
+    let labels = |app: &App| -> Vec<(String, Option<String>)> {
+        app.get_viewport(0..app.block_count())
+            .iter()
+            .map(|view| (view.text.clone(), view.label.clone()))
+            .collect()
+    };
+    let reopened = |app: &App| {
+        let again = App::new();
+        again
+            .open_bytes("again.fodt", &app.save_bytes(Form::Flat).unwrap())
+            .unwrap();
+        labels(&again)
+    };
+    let app = App::new();
+    app.open_bytes("listed.fodt", doc.as_bytes()).unwrap();
+    let read = labels(&app);
+    for at in [(0, 2), (1, 3), (2, 1)] {
+        app.split_block(Caret {
+            block: at.0,
+            offset: at.1,
+        })
+        .unwrap();
+        let split = labels(&app);
+        assert_eq!(split, reopened(&app), "split at {at:?}");
+        assert!(split.iter().all(|(_, label)| label.is_some()), "{split:?}");
+        assert!(app.undo());
+        assert_eq!(labels(&app), read);
+        assert!(app.redo());
+        assert_eq!(labels(&app), split);
+        assert!(app.undo());
+    }
+    app.break_page(Caret {
+        block: 0,
+        offset: 2,
+    })
+    .unwrap();
+    assert_eq!(labels(&app), reopened(&app));
+}
