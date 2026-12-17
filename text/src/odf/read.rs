@@ -83,6 +83,9 @@ pub struct Builder {
     /// Every paragraph style read so far, and whether it was automatic; `styles.xml`'s automatic
     /// ones are forgotten before `content.xml` is read, like [`Builder::styles`]'.
     paragraph_styles: HashMap<String, (bool, crate::paragraph::ParagraphStyle)>,
+    /// Each paragraph style's `style:display-name`, to its `style:name`: a paragraph naming its
+    /// style by the display name finds it (`doc/odt-format.md` §5c fact 91).
+    displayed: HashMap<String, String>,
     /// Every `text:list-style`, by name, and whether it is an automatic one.
     list_styles: HashMap<String, (bool, crate::numbering::ListStyle)>,
     /// The levels of the `text:list-style` being read.
@@ -274,6 +277,7 @@ impl Builder {
             page_frames: HashMap::new(),
             page_background: None,
             paragraph_styles: HashMap::new(),
+            displayed: HashMap::new(),
             tab_stops: None,
             list_styles: HashMap::new(),
             list_levels: std::collections::BTreeMap::default(),
@@ -388,6 +392,15 @@ impl Builder {
                 .and_then(|mark| mark.style.as_deref());
             let numbered = crate::numbering::numbers(&self.doc, style, depth);
             self.doc.blocks[index].kind = BlockKind::ListItem { depth, numbered };
+        }
+        // A style named by its display name is the style that displays so, where none is named so.
+        for block in &mut self.doc.blocks {
+            if let Some(named) = block.style.as_deref()
+                && !self.paragraph_styles.contains_key(named)
+                && let Some(declared) = self.displayed.get(named)
+            {
+                block.style = Some(declared.clone());
+            }
         }
         self.doc.paragraph_styles = std::mem::take(&mut self.paragraph_styles)
             .into_iter()
@@ -2058,6 +2071,15 @@ impl Context<Builder> for Styles {
             && b.doc.styles.len() < MAX_STYLES
         {
             b.doc.styles.insert(declared.to_owned());
+        }
+        if let Some(declared) = attrs.get(Ns::Style, "name")
+            && let Some(display) = attrs.get(Ns::Style, "display-name")
+            && attrs.get(Ns::Style, "family") == Some("paragraph")
+            && b.displayed.len() < MAX_STYLES
+        {
+            b.displayed
+                .entry(display.to_owned())
+                .or_insert_with(|| declared.to_owned());
         }
         if attrs.get(Ns::Style, "family") == Some("graphic") {
             let declared = attrs.get(Ns::Style, "name")?.to_owned();

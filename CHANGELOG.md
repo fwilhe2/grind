@@ -71,6 +71,8 @@ lands, and the release workflow publishes the section as it stands.
   half was left outside it, and the list after it started counting again.
 - A list item turned into a heading no longer makes the items after it count from 1 again once the
   document is saved and opened.
+- A paragraph that names its style as LibreOffice shows the style's name, such as *Text body*, wears
+  that style, as it does in LibreOffice.
 - A picture set among the words of a paragraph, as LibreOffice saves one by default, is drawn
   on the screen and in a PDF. It was a small box.
 - A character none of grind's fonts has, such as Chinese, is a box on the screen, as it is in a

@@ -38,8 +38,9 @@ With those, 11 were left, in four kinds:
    one before. Fixed: the writer says so. `listformat.odt`, `tdf156105_percentSuffix.odt` and
    `empty-svg-family-name.odt` now agree at every step.
 4. **A style named by its display name** (`text:style-name="R Section heading numbered"`, not a
-   valid style name) is not found in the open document and is once written with its encoded name.
-   `Broken indent demo.odt`.
+   valid style name) was not found in the open document and was once written with its encoded
+   name. Measured (`doc/odt-format.md` §5c fact 91): Writer finds it by display name. Fixed: the
+   reader does too. `Broken indent demo.odt` now agrees at every step.
 
 ## Proposal
 
@@ -61,7 +62,7 @@ Decisions:
 - [ ] Kind 1, decided and fixed, with a test of a page break set on an unstyled paragraph.
 - [x] Kind 2: a split heading's second half in its list, undo included.
 - [x] Kind 3: measured against LibreOffice, then fixed.
-- [ ] Kind 4: the open document finds a style by its display name as the reader of the saved one
+- [x] Kind 4: the open document finds a style by its display name as the reader of the saved one
       does, or neither does.
 - [ ] `print/tests/incremental.rs` holds every saved step to the document opened again, over the
       vendored documents and the corpus. This is also a box of `issues/notes-in-the-core.md`.

@@ -344,3 +344,49 @@ fn letter_spacing_and_kerning_are_read_from_a_paragraph_style_and_a_run() {
         .unwrap();
     assert_eq!(run.props.letter_kerning.as_deref(), Some("false"));
 }
+
+/// A paragraph naming its style by the style's display name wears that style, as Writer reads it,
+/// and is written under the style's name (`doc/odt-format.md` §5c fact 91).
+#[test]
+fn a_style_named_by_its_display_name_is_found() {
+    let styles = r#"<office:styles>
+  <style:style style:name="My_20_Grey" style:display-name="My Grey" style:family="paragraph"/>
+  <style:style style:name="Other" style:display-name="My Plain" style:family="paragraph"/>
+</office:styles>"#;
+    let body = r#"<text:p text:style-name="My Grey">by display name</text:p>
+<text:p text:style-name="My_20_Grey">by name</text:p>
+<text:p text:style-name="My Plain">by the display name of a style named otherwise</text:p>
+<text:p text:style-name="My_20_Plain">by the encoded display name</text:p>
+<text:h text:style-name="My Grey" text:outline-level="1">a heading</text:h>"#;
+    let styles_of = |app: &App| -> Vec<Option<String>> {
+        app.get_viewport(0..app.block_count())
+            .iter()
+            .map(|view| view.style.clone())
+            .collect()
+    };
+    let app = app(styles, body);
+    let read = styles_of(&app);
+    assert_eq!(
+        read,
+        [
+            Some("My_20_Grey".into()),
+            Some("My_20_Grey".into()),
+            Some("Other".into()),
+            Some("My_20_Plain".into()),
+            Some("My_20_Grey".into()),
+        ]
+    );
+    app.split_block(grind_text::Caret {
+        block: 0,
+        offset: 2,
+    })
+    .unwrap();
+    let again = App::new();
+    again
+        .open_bytes(
+            "again.fodt",
+            &app.save_bytes(grind_text::Form::Flat).unwrap(),
+        )
+        .unwrap();
+    assert_eq!(styles_of(&again), styles_of(&app));
+}

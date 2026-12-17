@@ -1390,6 +1390,15 @@ oracle turned out to be unable to answer the font questions (fact 4).
    items hold only the next level, its innermost item shows `1.3.1.`, a second-level item after it
    `1.4.` and a first-level one `2.`; a continued list opening at the second level shows `1.3.`
    after `1.2.`.
+91. **A paragraph that names its style by the display name** — `MEASURED` (2026-12-17, the
+   pinned image, a generated document converted to PDF and to `.fodt`). A `text:style-name` on a
+   `text:p` or `text:h` that no `style:name` answers to finds the paragraph style whose
+   `style:display-name` is that text exactly: `My Grey` takes `My_20_Grey`'s indent and size, and
+   `My Plain` takes the style named `Other` that displays as it. An encoded form is not matched
+   against display names (`My_20_Plain` finds nothing), and a name nothing answers to is
+   `Standard`. Writer saves each found reference under the style's name, `Other` renamed after its
+   display name (`My_20_Plain`). LibreOffice's own `Broken indent demo.odt` names its heading's
+   style `R Section heading numbered` this way.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on
