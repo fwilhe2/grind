@@ -849,6 +849,80 @@ pub mod preference {
         let Some(key) = key(kind) else { return Ok(()) };
         Settings::remember(&[(key, Some(vec![setting.tag().to_owned()]))])
     }
+
+    /// How a window's Preferences shows one setting.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub enum Control {
+        Switch,
+        /// One of these, each `(value, label)`.
+        Choice(Vec<(&'static str, &'static str)>),
+        /// Typed; a list of rules separated by commas.
+        Text,
+    }
+
+    /// One row of Preferences: every setting there is, in the order `grind settings` lists them.
+    #[derive(Debug)]
+    pub struct Preference {
+        pub key: &'static str,
+        pub about: &'static str,
+        pub control: Control,
+        /// What it is now, as it would be typed.
+        pub value: String,
+        /// The variable that decides it, shown instead of a control that would change nothing.
+        pub locked: Option<String>,
+    }
+
+    /// Every setting as Preferences shows it.
+    #[must_use]
+    pub fn preferences() -> Vec<Preference> {
+        use grind_core::Takes;
+        let settings = settings();
+        let var = |name: &str| std::env::var_os(name);
+        settings
+            .answers
+            .iter()
+            .map(|answer| {
+                let setting = answer.setting;
+                let control = match setting.takes {
+                    Takes::OnOff => Control::Switch,
+                    Takes::Form => {
+                        Control::Choice(vec![("flat", "Flat XML"), ("package", "Zip package")])
+                    }
+                    Takes::Spelling => Control::Choice(
+                        Setting::ALL
+                            .iter()
+                            .map(|choice| (choice.tag(), choice.label()))
+                            .collect(),
+                    ),
+                    Takes::Locale | Takes::Name | Takes::Rules => Control::Text,
+                };
+                Preference {
+                    key: setting.key,
+                    about: setting.about,
+                    control,
+                    value: answer.values.join(", "),
+                    locked: Settings::outranked(var, setting.key),
+                }
+            })
+            .collect()
+    }
+
+    /// Remember what Preferences was given for `key`: a choice's or a switch's value, or the text
+    /// typed, nothing taking the entry out of the file.
+    ///
+    /// # Errors
+    /// As [`Settings::remember`], and when the value is not one the setting takes.
+    pub fn prefer(key: &str, typed: &str) -> Result<(), String> {
+        let words: Vec<String> = typed
+            .split(',')
+            .map(str::trim)
+            .filter(|word| !word.is_empty())
+            .map(str::to_owned)
+            .collect();
+        let values = (!words.is_empty()).then_some(words);
+        Settings::changed("", &[(key, values.clone())], has_dictionary)?;
+        Settings::remember(&[(key, values)])
+    }
 }
 
 /// The person's own word list: one word per line, in `$XDG_CONFIG_HOME/grind/words`
@@ -957,6 +1031,32 @@ pub mod personal {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn preferences_hold_every_setting_each_with_its_control() {
+        use super::preference::{Control, prefer, preferences};
+        let all = preferences();
+        let keys: Vec<&str> = all.iter().map(|one| one.key).collect();
+        let listed: Vec<&str> = grind_core::SETTINGS.iter().map(|one| one.key).collect();
+        assert_eq!(keys, listed);
+        let form = all.iter().find(|one| one.key == "document-form").unwrap();
+        let Control::Choice(choices) = &form.control else {
+            panic!("{form:?}")
+        };
+        assert_eq!(
+            choices.iter().map(|(value, _)| *value).collect::<Vec<_>>(),
+            ["flat", "package"]
+        );
+        let grammar = all.iter().find(|one| one.key == "grammar.check").unwrap();
+        assert_eq!(grammar.control, Control::Switch);
+        let spelling = all.iter().find(|one| one.key == "spelling.text").unwrap();
+        assert!(matches!(&spelling.control, Control::Choice(c) if c.len() == Setting::ALL.len()));
+        assert!(
+            prefer("document-form", "zip").is_err(),
+            "refused before the file is touched"
+        );
+        assert!(prefer("no-such-setting", "on").is_err());
+    }
 
     #[test]
     fn a_short_paragraph_supports_a_stated_language_only_with_a_word_of_it() {

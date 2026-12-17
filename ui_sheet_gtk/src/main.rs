@@ -29,6 +29,7 @@ mod keymap;
 mod licences;
 mod lint;
 mod palette;
+mod preferences;
 mod report;
 mod rules;
 mod settings;
@@ -3611,6 +3612,15 @@ fn actions() -> Vec<Verb> {
             ui.user_guide();
         }),
         verb(
+            "preferences",
+            &["<Control>comma"],
+            "Preferences",
+            "Window",
+            |ui| {
+                preferences::present(&ui.window);
+            },
+        ),
+        verb(
             "shortcuts",
             &["<Control>question"],
             "Keyboard Shortcuts",
@@ -3677,6 +3687,7 @@ fn primary_menu() -> gio::Menu {
 
     let rest = gio::Menu::new();
     rest.append(Some("Find a Command…"), Some("win.palette"));
+    rest.append(Some("Preferences"), Some("win.preferences"));
     rest.append(Some("User Guide"), Some("win.user-guide"));
     rest.append(Some("Keyboard Shortcuts"), Some("win.shortcuts"));
     rest.append(Some("About Sheet"), Some("win.about"));

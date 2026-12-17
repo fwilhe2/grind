@@ -47,7 +47,7 @@ Decisions:
       the setting read by the caller and not inside `Form::from_path` or `Form::for_saving`.
 - [x] CLI: `new`, `import`, `build`, `convert` and every other verb that names a new file; a test
       with the variable for each value; a line in `examples/sample-sheet.sh`.
-- [ ] GNOME: the Save dialog, and Preferences (`AdwPreferencesDialog`) in both windows' menus. The
+- [x] GNOME: the Save dialog, and Preferences (`AdwPreferencesDialog`) in both windows' menus. The
       sheet's *Document Settings* is about one document and stays apart.
 - [ ] Windows: the Save dialog's name, extension and first type (`save_path`,
       `ui_win32/src/dialog.rs`); Preferences.

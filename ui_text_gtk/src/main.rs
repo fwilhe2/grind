@@ -21,6 +21,7 @@ mod link;
 mod lint;
 mod outline;
 mod page_setup;
+mod preferences;
 mod print;
 mod report;
 mod sibling;
@@ -2147,6 +2148,9 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
             .present(Some(&ui.window));
         }),
         ("shortcuts", &["<Control>question"][..], |ui| ui.shortcuts()),
+        ("preferences", &["<Control>comma"][..], |ui| {
+            preferences::present(&ui.window);
+        }),
         ("outline", &["<Control><Shift>o", "F9"][..], |ui| {
             ui.split.set_show_sidebar(!ui.split.shows_sidebar());
         }),
@@ -2274,6 +2278,7 @@ fn shortcut_rows() -> Vec<ShortcutGroup> {
                 ("Insert or edit a link", "<Control>k"),
                 ("User guide", "F1"),
                 ("Keyboard shortcuts", "<Control>question"),
+                ("Preferences", "<Control>comma"),
             ],
         ),
         (
@@ -2413,6 +2418,7 @@ fn primary_menu() -> gio::Menu {
     menu.append_section(None, &view);
 
     let rest = gio::Menu::new();
+    rest.append(Some("Preferences"), Some("win.preferences"));
     rest.append(Some("User Guide"), Some("win.user-guide"));
     rest.append(Some("Keyboard Shortcuts"), Some("win.shortcuts"));
     rest.append(Some("About Text"), Some("win.about"));

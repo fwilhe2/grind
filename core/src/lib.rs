@@ -42,7 +42,7 @@ pub use observer::Observer;
 pub use odf::Form;
 pub use person::{Moment, Person};
 pub use settings::{
-    Answer, Changes, HasDictionary, LIST as SETTINGS, Problem, Setting, Settings, Source,
+    Answer, Changes, HasDictionary, LIST as SETTINGS, Problem, Setting, Settings, Source, Takes,
     config_home,
 };
 pub use window::{Remembered, recall_window, remember_window};

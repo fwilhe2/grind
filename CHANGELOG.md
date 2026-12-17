@@ -50,6 +50,8 @@ lands, and the release workflow publishes the section as it stands.
   extension, or a file already there, still decides. Save As in the GNOME windows and on Windows
   proposes that form for a new or imported document, and lists it first; on the Mac an untitled
   document saves with its extension, and in the browser it downloads under it.
+- *Preferences* (Ctrl+,) in the GNOME windows' menu shows every setting as a switch, a choice or a
+  field and changes it at once for every document; one a variable decides says so.
 - In the terminal, `:set` lists your settings, `:set <key>` shows one and where it comes from, and
   `:set <key> <value>` changes it for every document; Tab completes the key and the value.
 - Every setting has a variable that counts more than the file, such as `GRIND_SPELLING_TEXT=off`, so
