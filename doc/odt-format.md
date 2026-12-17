@@ -1399,6 +1399,22 @@ oracle turned out to be unable to answer the font questions (fact 4).
    `Standard`. Writer saves each found reference under the style's name, `Other` renamed after its
    display name (`My_20_Plain`). LibreOffice's own `Broken indent demo.odt` names its heading's
    style `R Section heading numbered` this way.
+92. **How notes are numbered** — `MEASURED` (2026-12-17, the pinned image, generated documents
+   whose stored citations were all `9` for footnotes and `7` for endnotes, read with `pdftotext`).
+   Writer **counts every note itself** and shows none of the stored citations: per class, in
+   document order. With no `text:notes-configuration`, footnotes are `1`, `2`, … and endnotes
+   `i`, `ii`, …. A note whose `text:note-citation` has `text:label` shows that label (`*`) and
+   takes **no number**: the next note goes on from the one before it. A `text:note-ref` with
+   `text:reference-format="text"` shows its note's number as counted, not its own stored text.
+   The configuration, per class: `style:num-format` (`a`, `I`); `text:start-value` counted
+   **from 0** (`3` made the first footnote `d`, `1` the first endnote `II`); `style:num-prefix`
+   and `style:num-suffix` only in front of the note (`(d)`), the citation in the text and a
+   `text:note-ref` bare (`d`); `text:start-numbering-at="page"` starts again on every page (a
+   footnote on page 2 was `1`). **Writer applies a `text:notes-configuration` only in a
+   document that has an `office:master-styles`**, even an empty one: without one every
+   configuration above was ignored and the defaults counted. Saved, every citation is the number
+   counted (the stored `9`s came back `1`, `2`, `3`, `4`, the `7`s `i`, `ii`) and a label stays.
+   Not measured: `text:start-numbering-at="chapter"`.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

@@ -67,11 +67,12 @@ Decisions:
 
 ## To do
 
-- [ ] Facts, measured against LibreOffice and written in `doc/odt-format.md` before code: what it
+- [x] Facts, measured against LibreOffice and written in `doc/odt-format.md` before code: what it
       reads of `text:notes-configuration` (format, prefix and suffix, `text:start-value`,
       `text:start-numbering-at`); what counts endnotes when nothing is configured (fact 67 saw `i`
       for a stored `1`); whether a custom mark takes a number; what a `text:note-ref` shows after
       its note's number changes.
+      Fact 92; `chapter` numbering is left unmeasured.
 - [ ] Facts: which paragraph and character styles LibreOffice gives a new note, and what it makes
       of a note whose `Footnote` style the file does not declare. A document from
       `grind text new` declares none, and grind writes no style definitions (`doc/not-doing.md`).
