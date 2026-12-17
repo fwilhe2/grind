@@ -32,9 +32,11 @@ With those, 11 were left, in four kinds:
    second half wears a copy of the first's `ListMark` as an item of its own (`App::commit_split`).
    `tdf106541_noinheritChapterNumbering.odt` now agrees at every step; `empty-svg-family-name.odt`
    gets as far as kind 3.
-3. **A nested item after an item made a heading** counts on in the open document (`1.2.1`) and
-   from the start once read back (`1.1.1`). `listformat.odt`, `tdf156105_percentSuffix.odt`,
-   `empty-svg-family-name.odt`.
+3. **A nested item after an item made a heading** counted on in the open document (`2.1.1`) and
+   from the start once read back (`1.1.1`). Measured (`doc/odt-format.md` §5c fact 90): Writer
+   reads it as the open document shows it when the list written after the heading continues the
+   one before. Fixed: the writer says so. `listformat.odt`, `tdf156105_percentSuffix.odt` and
+   `empty-svg-family-name.odt` now agree at every step.
 4. **A style named by its display name** (`text:style-name="R Section heading numbered"`, not a
    valid style name) is not found in the open document and is once written with its encoded name.
    `Broken indent demo.odt`.
@@ -51,13 +53,14 @@ Decisions:
    the model does not read when that paragraph is written again. Spacing it as unstyled changes
    `Resolved::declared`, which print reads in several places.
 2. Kind 2: list marks follow a split and a join, as part of the action and its inverse.
-3. Kind 3: which of the two LibreOffice shows, measured, before either is changed.
+3. Kind 3: which of the two LibreOffice shows, measured, before either is changed. Done: the
+   open document's count, which a continued list keeps.
 
 ## To do
 
 - [ ] Kind 1, decided and fixed, with a test of a page break set on an unstyled paragraph.
 - [x] Kind 2: a split heading's second half in its list, undo included.
-- [ ] Kind 3: measured against LibreOffice, then fixed.
+- [x] Kind 3: measured against LibreOffice, then fixed.
 - [ ] Kind 4: the open document finds a style by its display name as the reader of the saved one
       does, or neither does.
 - [ ] `print/tests/incremental.rs` holds every saved step to the document opened again, over the

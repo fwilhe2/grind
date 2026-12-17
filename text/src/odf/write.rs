@@ -1464,13 +1464,23 @@ impl<'a> Origin<'a> {
 
     /// The attributes of the `text:list` the file had at `level` (0 outermost) around `block`, and
     /// whether it starts numbering anew rather than continuing another list, which it cannot where
-    /// it was opened already or that list no longer comes before it.
+    /// it was opened already or that list no longer comes before it. A list opened again right
+    /// after the part written already continues it, every level counting on (`doc/odt-format.md`
+    /// §5c fact 90).
     fn list(&self, block: &Block, level: usize, chain: usize) -> Option<(String, bool)> {
         let (start, attributes) = self.source.lists.get(&block.id)?.get(level)?;
         let again = !self.opened.borrow_mut().insert(*start);
         let follows = self.last.borrow().as_ref().is_some_and(|(last, style)| {
             *last == chain && style.as_deref() == style_name(attributes)
         });
+        if again && follows && level == 0 {
+            let mut kept = envelope::attributes_except(
+                format!("<x{attributes}>").as_bytes(),
+                &["xml:id", "text:continue-numbering", "text:continue-list"],
+            );
+            kept.push_str(" text:continue-numbering=\"true\"");
+            return Some((kept, false));
+        }
         let cut = !follows && attributes.contains(":continue-numbering=");
         if !again && !cut {
             let continues = attributes.contains(":continue-");
@@ -1777,8 +1787,9 @@ fn blocks(out: &mut String, list: &[Block], extra: u32, pool: &Pool, origin: Opt
             )
         };
         // ponytail: a level opened for an item deeper still starts from 1, so a `2.a)` cut off from
-        // its `2.` reads back `1.a)`. Stating the outer number needs a start value on the item
-        // holding nothing but the nested list, and what Writer makes of one measured first.
+        // its `2.` reads back `1.a)` unless its list continues the one before it. The item holding
+        // nothing but the nested list cannot state the number: Writer ignores its start value
+        // (`doc/odt-format.md` §5c fact 90).
         //
         // One element per level, indented as LibreOffice indents a list. A list the file had opens
         // with its own attributes; a new one with its style, unless it is the one around it.

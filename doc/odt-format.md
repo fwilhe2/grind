@@ -1379,6 +1379,17 @@ oracle turned out to be unable to answer the font questions (fact 4).
    a header and a footer are inside the frame as well: a header's line took that place and the
    body followed it, and a footer's line ended at 770.0 pt, 1 pt and 0.5 cm above the frame's
    foot.
+90. **An item that holds only a nested list, and a list that continues another** — `MEASURED`
+   (2026-12-17, the pinned image, generated three-level lists `1.`/`1.1.`/`1.1.1.` read with
+   `pdftotext`). An item holding nothing but a nested `text:list` counts as an item only where
+   nothing came before it in its list (its nested item `1.1.`, the next item `2.`); after an item
+   its nested list belongs to that item (`1.` then `1.1.`, the next item `2.`). Its
+   `text:start-value` is ignored, the next item's number included. A list with
+   `text:continue-numbering="true"` (fact 87's conditions) continues **every** level, not only
+   the outermost: after `1.3.`, a heading outside the lists and such a list whose outer and middle
+   items hold only the next level, its innermost item shows `1.3.1.`, a second-level item after it
+   `1.4.` and a first-level one `2.`; a continued list opening at the second level shows `1.3.`
+   after `1.2.`.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

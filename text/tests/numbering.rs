@@ -534,3 +534,53 @@ fn a_heading_split_in_a_list_stays_in_it_both_halves() {
     .unwrap();
     assert_eq!(labels(&app), reopened(&app));
 }
+
+/// An item made a heading leaves its list; the items after it are written in a list that continues
+/// the one before, so every level counts on as it did (`doc/odt-format.md` §5c fact 90).
+#[test]
+fn the_items_after_one_made_a_heading_count_on_when_written_again() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:mimetype="application/vnd.oasis.opendocument.text" office:version="1.4">
+<office:automatic-styles>
+<text:list-style style:name="L1">
+ <text:list-level-style-number text:level="1" style:num-suffix="." style:num-format="1"/>
+ <text:list-level-style-number text:level="2" style:num-suffix="." style:num-format="1" text:display-levels="2"/>
+ <text:list-level-style-number text:level="3" style:num-suffix="." style:num-format="1" text:display-levels="3"/>
+</text:list-style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:list text:style-name="L1">
+ <text:list-item><text:p>one</text:p></text:list-item>
+ <text:list-item><text:p>two</text:p>
+  <text:list>
+   <text:list-item><text:p>two-a</text:p></text:list-item>
+   <text:list-item><text:p>two-b</text:p>
+    <text:list><text:list-item><text:p>deep</text:p></text:list-item></text:list>
+   </text:list-item>
+   <text:list-item><text:p>two-c</text:p></text:list-item>
+  </text:list>
+ </text:list-item>
+ <text:list-item><text:p>three</text:p></text:list-item>
+</text:list>
+</office:text></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("items.fodt", doc.as_bytes()).unwrap();
+    app.set_kind(3, BlockKind::Heading { level: 2 }).unwrap();
+    let edited = shown(&app);
+    assert_eq!(
+        edited,
+        [
+            ("one".into(), Some("1.".into())),
+            ("two".into(), Some("2.".into())),
+            ("two-a".into(), Some("2.1.".into())),
+            ("two-b".into(), None),
+            ("deep".into(), Some("2.1.1.".into())),
+            ("two-c".into(), Some("2.2.".into())),
+            ("three".into(), Some("3.".into())),
+        ]
+    );
+    let saved = app.save_bytes(Form::Flat).unwrap();
+    let again = App::new();
+    again.open_bytes("again.fodt", &saved).unwrap();
+    assert_eq!(shown(&again), edited, "{}", String::from_utf8_lossy(&saved));
+}
