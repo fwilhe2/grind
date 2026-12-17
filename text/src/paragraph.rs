@@ -365,6 +365,20 @@ pub fn resolve<S: std::hash::BuildHasher>(
     out
 }
 
+/// Whether `name` is a style the document declares, for setting its blocks by it. The style this
+/// suite writes for a page break on an unstyled paragraph (automatic, no parent, nothing but the
+/// break) is not: its paragraph is spaced as the unstyled paragraph it was.
+pub(crate) fn declared(styles: &HashMap<String, ParagraphStyle>, name: Option<&str>) -> bool {
+    let Some(style) = name.and_then(|name| styles.get(name)) else {
+        return false;
+    };
+    let only_break = ParagraphProps {
+        break_before: Some("page".to_owned()),
+        ..ParagraphProps::default()
+    };
+    !(style.automatic && style.parent.is_none() && style.props == only_break)
+}
+
 /// The first named style down `name`'s chain: `name` itself unless it is an automatic style.
 pub(crate) fn named(
     styles: &HashMap<String, ParagraphStyle>,

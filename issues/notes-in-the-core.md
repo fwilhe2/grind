@@ -78,8 +78,8 @@ Decisions:
       reading the runs.
 - [ ] Writer: an edited or new note, the rest of its paragraph spliced as before; the schema check
       (R2) over a document with new notes.
-- [ ] `print/tests/incremental.rs`: after each step, the pages also equal those of the document
-      saved and opened again; steps that erase a mark, type before one and split before one.
+- [ ] `print/tests/incremental.rs`: steps that erase a mark, type before one and split before one.
+      Each step's pages are held to the document saved and opened again already.
 - [ ] Actions: insert, edit and delete a note, each with its inverse; counting in the same step;
       the undo names.
 - [ ] CLI verbs; an address for a place in a note (`text/src/loc.rs`); `doc/cli-parity-text.md`; a

@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! After every edit of a scripted session, the pages set from the pages before (`typeset_after`,
-//! which copies those it finds unchanged) equal the pages set from nothing. Over the vendored documents and a long one made here, and over every `.odt` of a
-//! LibreOffice checkout when `GRIND_LO_CORPUS` names one.
+//! which copies those it finds unchanged) equal the pages set from nothing, and those equal the
+//! pages of the document saved and opened again. Over the vendored documents and a long one made
+//! here, and over every `.odt` of a LibreOffice checkout when `GRIND_LO_CORPUS` names one.
 
 use grind_print::text::{Options, typeset, typeset_after};
 use grind_print::{Fonts, Typesetter};
@@ -16,8 +17,8 @@ fn equivalent(name: &str, app: &App, setter: &Typesetter) -> usize {
     let options = Options::default();
     let mut before = typeset(app, setter, &options);
     let mut copied = 0;
-    for (number, edit) in steps().iter().enumerate() {
-        if !edit(app) {
+    for (number, step) in steps().iter().enumerate() {
+        if !(step.edit)(app) {
             continue;
         }
         let incremental = typeset_after(app, setter, &options, Some(&before));
@@ -42,6 +43,26 @@ fn equivalent(name: &str, app: &App, setter: &Typesetter) -> usize {
             incremental.keys, fresh.keys,
             "{name}: keys after edit {number}"
         );
+        // A save that is refused has nothing to compare; that is the refusal working.
+        if step.saved
+            && let Ok(bytes) = app.save_bytes(grind_text::Form::Package)
+        {
+            let again = App::new();
+            again.open_bytes("again.odt", &bytes).unwrap();
+            let reopened = typeset(&again, setter, &options);
+            assert_eq!(
+                reopened.pages.len(),
+                fresh.pages.len(),
+                "{name}: page count once saved after edit {number}"
+            );
+            for (page, (a, b)) in reopened.pages.iter().zip(&fresh.pages).enumerate() {
+                assert!(
+                    a == b,
+                    "{name}: page {} once saved after edit {number}",
+                    page + 1
+                );
+            }
+        }
         copied += incremental
             .keys
             .iter()
@@ -52,58 +73,68 @@ fn equivalent(name: &str, app: &App, setter: &Typesetter) -> usize {
     copied
 }
 
-/// The edits a person makes, at places spread through the document, each answering whether it
-/// applied.
-/// One edit, answering whether it applied.
-type Step = Box<dyn Fn(&App) -> bool>;
+/// One edit, answering whether it applied, and whether what it leaves is saved.
+struct Step {
+    edit: Box<dyn Fn(&App) -> bool>,
+    saved: bool,
+}
 
+fn step(edit: impl Fn(&App) -> bool + 'static) -> Step {
+    Step {
+        edit: Box::new(edit),
+        saved: true,
+    }
+}
+
+/// The edits a person makes, at places spread through the document. An input method's
+/// composition is never saved.
 fn steps() -> Vec<Step> {
     let at = |block: usize, offset: usize| Caret { block, offset };
     let len = |app: &App, index: usize| grind_text::caret::block_len(app, index);
     vec![
-        Box::new(move |app: &App| {
+        step(move |app: &App| {
             let middle = app.block_count() / 2;
             app.insert_text(at(middle, len(app, middle) / 2), "word ")
                 .is_ok()
         }),
-        Box::new(move |app: &App| {
+        step(move |app: &App| {
             app.insert_text(at(0, 0), "Opening words, enough to wrap a line further. ")
                 .is_ok()
         }),
-        Box::new(move |app: &App| {
+        step(move |app: &App| {
             let middle = app.block_count() / 2;
             app.split_block(at(middle, len(app, middle) / 3)).is_ok()
         }),
-        Box::new(move |app: &App| app.break_page(at(app.block_count() / 3, 0)).is_ok()),
-        Box::new(move |app: &App| app.join_block(app.block_count() / 2).is_ok()),
-        Box::new(move |app: &App| {
+        step(move |app: &App| app.break_page(at(app.block_count() / 3, 0)).is_ok()),
+        step(move |app: &App| app.join_block(app.block_count() / 2).is_ok()),
+        step(move |app: &App| {
             let last = app.block_count().saturating_sub(2);
             app.set_kind(last, BlockKind::Heading { level: 2 }).is_ok()
         }),
-        Box::new(move |app: &App| {
+        step(move |app: &App| {
             let end = app.block_count() - 1;
             let to = len(app, end).min(5);
             app.erase(at(end, 0), at(end, to)).is_ok()
         }),
-        Box::new(move |app: &App| {
+        step(move |app: &App| {
             let middle = app.block_count() / 2;
             app.insert_text(at(middle, 0), "x").is_ok()
         }),
         // A letter typed or taken out, which mostly leaves a paragraph's lines as they were.
-        Box::new(move |app: &App| {
+        step(move |app: &App| {
             let quarter = app.block_count() / 4;
             app.insert_text(at(quarter, len(app, quarter) / 2), "a")
                 .is_ok()
         }),
-        Box::new(move |app: &App| {
+        step(move |app: &App| {
             let quarter = app.block_count() / 4;
             len(app, quarter) > 0 && app.erase(at(quarter, 0), at(quarter, 1)).is_ok()
         }),
-        Box::new(move |app: &App| {
+        step(move |app: &App| {
             let late = app.block_count() * 3 / 4;
             app.insert_text(at(late, len(app, late)), " z").is_ok()
         }),
-        Box::new(move |app: &App| {
+        step(move |app: &App| {
             let item = (0..app.block_count()).find(|&index| {
                 app.get_viewport(index..index + 1)
                     .get(index)
@@ -112,23 +143,26 @@ fn steps() -> Vec<Step> {
             item.is_some_and(|item| app.insert_text(at(item, 0), "b").is_ok())
         }),
         // Lines added to and taken from a paragraph in the middle.
-        Box::new(move |app: &App| {
+        step(move |app: &App| {
             let middle = app.block_count() / 2 + 1;
             let words = "Words enough to wrap onto a line or two more than it had. ".repeat(4);
             app.insert_text(at(middle, len(app, middle) / 2), &words)
                 .is_ok()
         }),
-        Box::new(move |app: &App| {
+        step(move |app: &App| {
             let middle = app.block_count() / 2 + 1;
             let to = len(app, middle).min(240);
             to > 0 && app.erase(at(middle, 0), at(middle, to)).is_ok()
         }),
         // An input method's composition, and the next change taking it out again.
-        Box::new(move |app: &App| {
-            let middle = app.block_count() / 2;
-            app.compose(at(middle, 0), "ka", None).is_ok()
-        }),
-        Box::new(move |app: &App| {
+        Step {
+            saved: false,
+            ..step(move |app: &App| {
+                let middle = app.block_count() / 2;
+                app.compose(at(middle, 0), "ka", None).is_ok()
+            })
+        },
+        step(move |app: &App| {
             let middle = app.block_count() / 2;
             app.insert_text(at(middle, 0), "か").is_ok()
         }),

@@ -156,3 +156,29 @@ fn breaks_made_one_save_at_a_time_share_one_style() {
     }
     assert_eq!(app.paragraph(0).unwrap().props.break_before, None);
 }
+
+/// A break set on an unstyled paragraph is written as an automatic style saying nothing else; read
+/// back, the paragraph is still set as an unstyled one, not by a style stating no spacing.
+#[test]
+fn a_break_on_an_unstyled_paragraph_is_spaced_as_unstyled_when_read_back() {
+    let app = open(
+        "",
+        "<text:p>one</text:p><text:p>two</text:p><text:p>three</text:p>",
+    );
+    app.set_page_break(1, true).unwrap();
+    let shown = |app: &App| {
+        (0..app.block_count())
+            .map(|index| {
+                let resolved = app.paragraph(index).unwrap();
+                (app.starts_page(index), resolved.declared, resolved.props)
+            })
+            .collect::<Vec<_>>()
+    };
+    let edited = shown(&app);
+    assert!(edited[1].0 && !edited[1].1);
+    let (back, xml) = reopened(&app);
+    assert_eq!(shown(&back), edited, "{xml}");
+    back.set_page_break(1, false).unwrap();
+    assert!(!back.starts_page(1));
+    assert_eq!(back.get_viewport(1..2).get(1).unwrap().style, None);
+}

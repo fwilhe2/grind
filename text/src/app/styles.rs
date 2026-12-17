@@ -91,7 +91,7 @@ impl App {
                 &state.doc.default_paragraph,
                 name,
             ),
-            declared: name.is_some_and(|n| state.doc.paragraph_styles.contains_key(n)),
+            declared: paragraph::declared(&state.doc.paragraph_styles, name),
             named: paragraph::named(&state.doc.paragraph_styles, name),
         }
     }
@@ -269,7 +269,7 @@ impl App {
                 &state.doc.default_paragraph,
                 style,
             ),
-            declared: style.is_some_and(|name| state.doc.paragraph_styles.contains_key(name)),
+            declared: paragraph::declared(&state.doc.paragraph_styles, style),
             named: paragraph::named(&state.doc.paragraph_styles, style),
         });
         kept.insert(block.style.clone(), resolved.clone());
