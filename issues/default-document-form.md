@@ -49,7 +49,7 @@ Decisions:
       with the variable for each value; a line in `examples/sample-sheet.sh`.
 - [x] GNOME: the Save dialog, and Preferences (`AdwPreferencesDialog`) in both windows' menus. The
       sheet's *Document Settings* is about one document and stays apart.
-- [ ] Windows: the Save dialog's name, extension and first type (`save_path`,
+- [x] Windows: the Save dialog's name, extension and first type (`save_path`,
       `ui_win32/src/dialog.rs`); Preferences.
 - [ ] Mac: the save panel's type; Settings… under ⌘,.
 - [ ] Browser: download names (`UNTITLED_SHEET`, `UNTITLED_TEXT`); Preferences.

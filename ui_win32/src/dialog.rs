@@ -2428,13 +2428,14 @@ pub fn import_report(owner: HWND, report: &str) {
     );
 }
 
-/// File ▸ Document Properties: one row a property, label and value; the row to edit on *Edit…*,
-/// `None` on Close. `initial` is the row selected on opening.
-pub fn properties(owner: HWND, rows: &[String], initial: usize) -> Option<usize> {
+/// A list to edit a row of, File ▸ Document Properties and File ▸ Preferences: one row a label and
+/// its value; the row to edit on *Edit…*, `None` on Close. `initial` is the row selected on
+/// opening.
+pub fn edit_list(owner: HWND, title: &str, rows: &[String], initial: usize) -> Option<usize> {
     run(
         Spec {
             owner,
-            title: "Document Properties",
+            title,
             body: Body::List {
                 rows: rows.to_vec(),
                 initial,

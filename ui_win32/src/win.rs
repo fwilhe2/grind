@@ -4851,6 +4851,7 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::ToggleSpelling => sheet_toggle_spelling(hwnd),
         Command::ImportReport => show_import_report(hwnd),
         Command::Properties => show_properties(hwnd),
+        Command::Preferences => preferences(hwnd),
         Command::UserGuide => open_user_guide(hwnd),
         Command::Shortcuts => show_shortcuts(hwnd),
         Command::About => dialog::about(hwnd),
@@ -4866,6 +4867,57 @@ fn import_report(hwnd: HWND) -> Option<String> {
 }
 
 /// File ▸ Document Properties, read first and shown with no borrow held.
+/// File ▸ Preferences…: every setting a row, `grind_spell::preference::preferences`; *Edit…* flips a
+/// switch, offers a choice's list or asks for the text. One a variable decides says so instead.
+fn preferences(hwnd: HWND) {
+    use grind_spell::preference::{Control, prefer, preferences};
+    let mut at = 0;
+    loop {
+        let all = preferences();
+        let rows: Vec<String> = all
+            .iter()
+            .map(|one| {
+                let shown = match &one.control {
+                    Control::Choice(choices) => choices
+                        .iter()
+                        .find(|(value, _)| *value == one.value)
+                        .map_or(one.value.as_str(), |(_, label)| label),
+                    _ => one.value.as_str(),
+                };
+                format!("{}\t{shown}", one.about)
+            })
+            .collect();
+        let Some(chosen) = dialog::edit_list(hwnd, "Preferences", &rows, at) else {
+            return;
+        };
+        at = chosen;
+        let Some(one) = all.get(chosen) else { continue };
+        if let Some(variable) = &one.locked {
+            dialog::error(hwnd, &format!("{variable} is set and decides {}.", one.key));
+            continue;
+        }
+        let typed = match &one.control {
+            Control::Switch => Some(if one.value == "on" { "off" } else { "on" }.to_owned()),
+            Control::Choice(choices) => {
+                let labels: Vec<String> = choices.iter().map(|(_, l)| (*l).to_owned()).collect();
+                let now = choices
+                    .iter()
+                    .position(|(v, _)| *v == one.value)
+                    .unwrap_or(0);
+                dialog::choose(hwnd, one.about, &labels, now)
+                    .and_then(|i| choices.get(i))
+                    .map(|(value, _)| (*value).to_owned())
+            }
+            Control::Text => dialog::edit_line(hwnd, "Preferences", one.about, &one.value),
+        };
+        if let Some(typed) = typed
+            && let Err(why) = prefer(one.key, &typed)
+        {
+            dialog::error(hwnd, &why);
+        }
+    }
+}
+
 fn show_properties(hwnd: HWND) {
     let mut at = 0;
     loop {
@@ -4881,7 +4933,7 @@ fn show_properties(hwnd: HWND) {
             .chain(meta.read_only_rows())
             .map(|(label, value)| format!("{label}\t{value}"))
             .collect();
-        let Some(chosen) = dialog::properties(hwnd, &rows, at) else {
+        let Some(chosen) = dialog::edit_list(hwnd, "Document Properties", &rows, at) else {
             return;
         };
         at = chosen;
@@ -8241,6 +8293,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         Command::Shortcuts => show_shortcuts(hwnd),
         Command::About => dialog::about(hwnd),
         Command::Licences => dialog::licences(hwnd),
+        Command::Preferences => preferences(hwnd),
         // Everything else acts on a document, and there is none. `menu::items_for` keeps all of
         // them off this pane's menu bar; these arms are what makes a stale accelerator harmless.
         Command::Welcome
@@ -9427,6 +9480,7 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::ToggleNames => text_toggle_names(hwnd),
         Command::ImportReport => show_import_report(hwnd),
         Command::Properties => show_properties(hwnd),
+        Command::Preferences => preferences(hwnd),
         Command::UserGuide => open_user_guide(hwnd),
         Command::Shortcuts => show_shortcuts(hwnd),
         Command::About => dialog::about(hwnd),

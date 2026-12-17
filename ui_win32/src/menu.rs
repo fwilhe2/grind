@@ -430,6 +430,8 @@ pub enum Command {
     /// What the document says about itself (`office:meta`) — title, author, dates — read-only;
     /// `grind meta` sets it.
     Properties,
+    /// File ▸ Preferences…: the person's settings for every document (`doc/settings.md`).
+    Preferences,
     /// The user guide, read-only, in place of the document.
     UserGuide,
     /// The key list: every accelerator this shell answers, read off [`MENUS`]' own labels.
@@ -620,6 +622,7 @@ impl Command {
         Command::ToggleNames,
         Command::ImportReport,
         Command::Properties,
+        Command::Preferences,
         Command::UserGuide,
         Command::Shortcuts,
         Command::About,
@@ -865,6 +868,11 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::PageSetup,
                 label: "Page Set&up…",
+            },
+            Item::Separator,
+            Item::Verb {
+                command: Command::Preferences,
+                label: "Preferen&ces…",
             },
             Item::Separator,
             Item::Verb {
@@ -1767,6 +1775,7 @@ fn on_welcome(command: Command) -> bool {
             | Command::NewFromMeeting
             | Command::Open
             | Command::Exit
+            | Command::Preferences
             | Command::UserGuide
             | Command::Shortcuts
             | Command::About
@@ -1983,6 +1992,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::ToggleNames
         | Command::ImportReport
         | Command::Properties
+        | Command::Preferences
         | Command::UserGuide
         | Command::Shortcuts
         | Command::About
@@ -2810,6 +2820,7 @@ mod tests {
                 Command::NewSheet,
                 Command::NewText,
                 Command::Open,
+                Command::Preferences,
                 Command::Exit
             ]
         );
