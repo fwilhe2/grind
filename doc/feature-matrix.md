@@ -56,6 +56,8 @@ ones.
 | Reads all three forms (`.ods`/`.fods`, `.odt`/`.fodt`, `.grind`) | ● | ● | ● | ● | ● | ● | ● |
 | Writes all three forms | ● | ● | ● | ● | ● | ● | ● |
 | Flat-first default (`doc/flat-first.md`) | ● | ● | ● | ● | ● | ● | ● ¹ |
+| A new document's form chosen in the settings (`document-form`): a name with no form's extension, Save As, an untitled download | ● ᵈᶠ | ● | ● | ● | ● | ● | ● ¹ |
+| Preferences: every setting shown and changed (`grind_spell::preference`) | ● ˢᵉ | ● | ● | ● ᵖʳ | ● ᵖʷ | ● | ● ¹⁰ |
 | New, empty document | ● | ● | ● | ● ᵗⁿ | ● | ● | ● |
 | A **welcome screen** with no document open | — | ○ | ○ | ● ᵗʷ | ● | ● | ● |
 | Start from a starter (`grind_open::STARTERS`): a welcome card, or the menu's *New from Starter* | ● ˢᵗ | ● | ● | ● | ● | ● | ● ⁹ |
@@ -118,16 +120,21 @@ CLI matters most exactly where a GUI's whole output is colour.
 ᵘᵍ `grind user-guide <file>` writes it out; the CLI needs no read-only mode, since a command that does not edit leaves its file alone.
 ᵍᵗ F1 starts `grind-text-gtk --user-guide`, which shows it: the guide is a text document.
 ᵗᵍ `:guide` in place of the document (refused over unsaved work; `:guide!` discards).
+ᵈᶠ `document-form package` in the settings file, or `GRIND_DOCUMENT_FORM`; a name that ends in a form's extension keeps its form.
+ˢᵉ `grind settings` lists them, shows one and where it comes from, and changes it.
+ᵖʳ `:set` lists them, `:set <key>` shows one and where it comes from, `:set <key> <value>` changes it; Tab completes keys and values.
+ᵖʷ *Preferences* in the palette; kept in `localStorage`, apart from the file the other windows share, so no variable decides one.
 
-**Mac.** ¹ An untitled document saves flat: the document answers `fods` or `fodt` itself,
-since the type it is declared under would have said `.ods`. ² A window of its own beside this
+**Mac.** ¹ An untitled document saves in the form `document-form` chooses: the document answers
+its extension itself, since the type it is declared under would have said `.ods`. ² A window of its own beside this
 one — one window per document is decision 5. ³ The sidebar's Problems section rather than a
 dialog, every row a jump. ⁴ The grid's name box (⌘L) takes any address; on a page ⌘L
 asks for one in an alert, and its sidebar's outline and bookmarks are jumps too. ⁵ Every menu item shows
 its key, and Help ▸ Search finds any item — the platform's own key list. ⁶ The standard About
 panel, told `grind_core::build_info`'s stamp: the version, the commit and the build, and when. ⁷ A universal,
 ad-hoc-signed `Grind.app` in a DMG instead. ⁸ Help ▸ Grind Help (⌘?), in a window of its own that is never autosaved. ⁹ Built from Linux
-and not yet seen running.
+and not yet seen running. ¹⁰ Grind ▸ Settings… (⌘,): one alert, a pop-up or a field beside each label;
+type-checked only.
 
 ## 3. Spreadsheet — navigation and selection
 

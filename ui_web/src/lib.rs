@@ -782,6 +782,11 @@ impl Shell {
                     self.set_message(format!("Could not show the import report: {error:?}"));
                 }
             }
+            "doc.preferences" => {
+                if let Err(error) = self.show_preferences() {
+                    self.set_message(format!("Could not show the preferences: {error:?}"));
+                }
+            }
             "doc.about" => {
                 if let Err(error) = self.about() {
                     self.set_message(format!("Could not show About: {error:?}"));
@@ -979,6 +984,82 @@ impl Shell {
         };
         if let Err(why) = set {
             self.set_message(format!("Could not set the properties: {why}"));
+        }
+    }
+
+    /// *Preferences*: every setting beside its label, a choice for a switch or one of several
+    /// values and a field for the rest; the dialog's `close` remembers what changed, when Save
+    /// closed it.
+    fn show_preferences(&self) -> Result<(), JsValue> {
+        use grind_spell::preference::Control;
+        let mut body = String::new();
+        for (at, one) in settings::preferences().iter().enumerate() {
+            let _ = write!(
+                body,
+                "<label class=\"alt-label\" for=\"preference-{at}\">{}</label>",
+                about::escape(one.about)
+            );
+            let choices: Vec<(&str, &str)> = match &one.control {
+                Control::Switch => vec![("on", "On"), ("off", "Off")],
+                Control::Choice(choices) => choices.clone(),
+                Control::Text => {
+                    let _ = write!(
+                        body,
+                        "<input id=\"preference-{at}\" type=\"text\" autocomplete=\"off\" \
+                         value=\"{}\">",
+                        about::escape(&one.value)
+                    );
+                    continue;
+                }
+            };
+            let _ = write!(body, "<select id=\"preference-{at}\">");
+            for (value, label) in choices {
+                let chosen = if value == one.value { " selected" } else { "" };
+                let _ = write!(
+                    body,
+                    "<option value=\"{}\"{chosen}>{}</option>",
+                    about::escape(value),
+                    about::escape(label)
+                );
+            }
+            body.push_str("</select>");
+        }
+        let dialog: web_sys::HtmlDialogElement = element(&self.dom.document, "preferences")?;
+        dialog.set_inner_html(&format!(
+            "<form method=\"dialog\"><h2>Preferences</h2>{body}\
+             <div class=\"alt-actions\">\
+             <button type=\"submit\" value=\"cancel\">Cancel</button>\
+             <button class=\"alt-save\" type=\"submit\" value=\"save\">Save</button>\
+             </div></form>"
+        ));
+        dialog.show_modal()
+    }
+
+    /// The values [`Shell::show_preferences`] closed with, the changed ones remembered.
+    fn preferences_closed(&self) {
+        let document = &self.dom.document;
+        let Ok(dialog) = element::<web_sys::HtmlDialogElement>(document, "preferences") else {
+            return;
+        };
+        if dialog.return_value() != "save" {
+            return;
+        }
+        for (at, one) in settings::preferences().iter().enumerate() {
+            let id = format!("preference-{at}");
+            let typed = element::<web_sys::HtmlInputElement>(document, &id)
+                .map(|input| input.value())
+                .or_else(|_| {
+                    element::<web_sys::HtmlSelectElement>(document, &id).map(|s| s.value())
+                });
+            let Ok(typed) = typed else { continue };
+            if typed.trim() == one.value {
+                continue;
+            }
+            let values = grind_spell::preference::typed_values(&typed);
+            if let Err(why) = settings::remember(&[(one.key, values)]) {
+                self.set_message(why);
+                return;
+            }
         }
     }
 
@@ -2753,6 +2834,12 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
     let setting = shell.clone();
     listen(&properties, "close", move |_: Event| {
         setting.properties_closed();
+    })?;
+
+    let preferences: HtmlElement = element(&shell.dom.document, "preferences")?;
+    let preferring = shell.clone();
+    listen(&preferences, "close", move |_: Event| {
+        preferring.preferences_closed();
     })?;
 
     let pdf_options: HtmlElement = element(&shell.dom.document, "pdf-options")?;

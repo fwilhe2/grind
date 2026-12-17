@@ -31,3 +31,8 @@ pub(crate) fn remember(changes: Changes<'_>) -> Result<(), String> {
     };
     kept().map_err(|why: String| format!("The setting was not remembered: {why}"))
 }
+
+/// Every setting as Preferences shows it; no variable decides one in a page.
+pub(crate) fn preferences() -> Vec<grind_spell::preference::Preference> {
+    grind_spell::preference::preferences_of(&load(), |_| None)
+}

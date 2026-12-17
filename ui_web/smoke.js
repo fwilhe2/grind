@@ -1440,7 +1440,22 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("with nothing to undo across the boundary", byId("undo").disabled, true);
   check("named after its kind", byId("name").textContent, "untitled.fods");
   const kept = dom.window.localStorage.getItem("grind.settings");
-  dom.window.localStorage.setItem("grind.settings", "document-form package\n");
+  await command("Preferences");
+  check("Preferences opens its dialog", byId("preferences").open, true);
+  const formChoice = () => [...document.querySelectorAll("#preferences select")]
+    .find((select) => [...select.options].some((option) => option.value === "package"));
+  check("the document form is a choice there, flat unless chosen", formChoice().value, "flat");
+  formChoice().value = "package";
+  byId("preferences").close("save");
+  await frame();
+  check("and Save remembers it",
+    (dom.window.localStorage.getItem("grind.settings") || "").includes("document-form package"), true);
+  await command("Preferences");
+  formChoice().value = "flat";
+  byId("preferences").close("cancel");
+  await frame();
+  check("while Cancel changes nothing",
+    dom.window.localStorage.getItem("grind.settings").includes("document-form package"), true);
   await command("New spreadsheet");
   check("and the form the setting chooses", byId("name").textContent, "untitled.ods");
   if (kept === null) dom.window.localStorage.removeItem("grind.settings");

@@ -875,9 +875,16 @@ pub mod preference {
     /// Every setting as Preferences shows it.
     #[must_use]
     pub fn preferences() -> Vec<Preference> {
+        preferences_of(&settings(), |name| std::env::var_os(name))
+    }
+
+    /// Every setting of `settings` as Preferences shows it, `var` giving the variables.
+    #[must_use]
+    pub fn preferences_of(
+        settings: &Settings,
+        var: impl Fn(&str) -> Option<std::ffi::OsString>,
+    ) -> Vec<Preference> {
         use grind_core::Takes;
-        let settings = settings();
-        let var = |name: &str| std::env::var_os(name);
         settings
             .answers
             .iter()
@@ -901,7 +908,7 @@ pub mod preference {
                     about: setting.about,
                     control,
                     value: answer.values.join(", "),
-                    locked: Settings::outranked(var, setting.key),
+                    locked: Settings::outranked(&var, setting.key),
                 }
             })
             .collect()
@@ -913,15 +920,22 @@ pub mod preference {
     /// # Errors
     /// As [`Settings::remember`], and when the value is not one the setting takes.
     pub fn prefer(key: &str, typed: &str) -> Result<(), String> {
+        let values = typed_values(typed);
+        Settings::changed("", &[(key, values.clone())], has_dictionary)?;
+        Settings::remember(&[(key, values)])
+    }
+
+    /// What Preferences was given, as the settings file takes it: the words between commas,
+    /// `None` for none.
+    #[must_use]
+    pub fn typed_values(typed: &str) -> Option<Vec<String>> {
         let words: Vec<String> = typed
             .split(',')
             .map(str::trim)
             .filter(|word| !word.is_empty())
             .map(str::to_owned)
             .collect();
-        let values = (!words.is_empty()).then_some(words);
-        Settings::changed("", &[(key, values.clone())], has_dictionary)?;
-        Settings::remember(&[(key, values)])
+        (!words.is_empty()).then_some(words)
     }
 }
 
