@@ -1039,6 +1039,8 @@ impl Exported {
 struct Out<'a> {
     mode: &'a Pictures,
     pictures: Vec<Picture>,
+    /// Each note's element, as its kept run holds it, to the label its `[^label]` is written with.
+    notes: std::collections::HashMap<String, usize>,
 }
 
 impl Out<'_> {
@@ -1097,9 +1099,22 @@ fn extension(mime: &str) -> &str {
 
 /// The blocks in `range` as CommonMark, pictures where `pictures` says. A numbered item is written
 /// with the number it is shown with, and an item's later paragraph inside it. An index's entries
-/// are left out.
+/// are left out. A footnote or endnote cited in them is `[^1]`, numbered in the order they are
+/// cited, and its text follows the document's.
 #[must_use]
 pub fn export(doc: &Document, range: Range<usize>, pictures: &Pictures) -> Exported {
+    let notes: Vec<crate::marginal::Note> = doc
+        .cited_notes()
+        .into_iter()
+        .filter(|(index, _)| {
+            range.contains(index)
+                && doc
+                    .blocks
+                    .get(*index)
+                    .is_some_and(|block| block.generated.is_none())
+        })
+        .map(|(_, note)| note)
+        .collect();
     let places = crate::numbering::places(doc, range.end);
     let (blocks, lines): (Vec<Block>, Vec<Line>) = doc.blocks[range.clone()]
         .iter()
@@ -1118,13 +1133,23 @@ pub fn export(doc: &Document, range: Range<usize>, pictures: &Pictures) -> Expor
             (block, line)
         })
         .unzip();
-    exported(&blocks, &lines, pictures)
+    exported(&blocks, &lines, pictures, &notes)
 }
 
-fn exported(blocks: &[Block], lines: &[Line], pictures: &Pictures) -> Exported {
+fn exported(
+    blocks: &[Block],
+    lines: &[Line],
+    pictures: &Pictures,
+    notes: &[crate::marginal::Note],
+) -> Exported {
     let mut sink = Out {
         mode: pictures,
         pictures: Vec::new(),
+        notes: notes
+            .iter()
+            .enumerate()
+            .map(|(at, note)| (note.xml.clone(), at + 1))
+            .collect(),
     };
     let mut markdown = fold(
         blocks,
@@ -1136,10 +1161,44 @@ fn exported(blocks: &[Block], lines: &[Line], pictures: &Pictures) -> Exported {
     if !markdown.is_empty() {
         markdown.push('\n');
     }
+    for (at, note) in notes.iter().enumerate() {
+        markdown.push('\n');
+        markdown.push_str(&note_text(at + 1, note));
+    }
     Exported {
         markdown,
         pictures: sink.pictures,
     }
+}
+
+/// A note's text as a footnote definition: `[^label]: ` before its first paragraph, the others
+/// after a blank line and indented into it. Only its words are written; a page number or another
+/// field is left out.
+fn note_text(label: usize, note: &crate::marginal::Note) -> String {
+    use crate::marginal::Part;
+    let paragraphs: Vec<String> = note
+        .paragraphs
+        .iter()
+        .map(|paragraph| {
+            let text: String = paragraph
+                .parts
+                .iter()
+                .filter_map(|part| match part {
+                    Part::Text(text) => Some(text.as_str()),
+                    _ => None,
+                })
+                .collect();
+            escape(text.replace(['\t', '\n'], " ").trim())
+        })
+        .filter(|text| !text.is_empty())
+        .collect();
+    let mut out = format!("[^{label}]:");
+    for (at, paragraph) in paragraphs.iter().enumerate() {
+        out.push_str(if at == 0 { " " } else { "\n\n    " });
+        out.push_str(paragraph);
+    }
+    out.push('\n');
+    out
 }
 
 /// What one block or group of blocks is written as, before the blank lines between them and any
@@ -1717,8 +1776,13 @@ fn inline(
                         }
                         writer.out.push(')');
                     }
-                    // A footnote's mark or a field's value is what the reader sees.
-                    Run::Kept { text, .. } => writer.out.push_str(&escape(text)),
+                    // A note is cited by its label; a field's value is what the reader sees.
+                    Run::Kept { xml, text } => match pictures.notes.get(xml) {
+                        Some(label) => {
+                            let _ = write!(writer.out, "[^{label}]");
+                        }
+                        None => writer.out.push_str(&escape(text)),
+                    },
                     _ => {}
                 }
             }
@@ -1925,7 +1989,7 @@ mod tests {
 
     /// Blocks outside a document, pictures as `data:` URIs.
     fn write(blocks: &[Block]) -> String {
-        exported(blocks, &[], &Pictures::Inline).markdown
+        exported(blocks, &[], &Pictures::Inline, &[]).markdown
     }
     use std::assert_matches;
 
@@ -2050,6 +2114,7 @@ mod tests {
         let mut out = Out {
             mode: &Pictures::Inline,
             pictures: Vec::new(),
+            notes: std::collections::HashMap::new(),
         };
         let mut all = vec![Run::plain("a")];
         all.extend(runs);
@@ -2082,7 +2147,7 @@ mod tests {
     #[test]
     fn a_picture_is_a_file_named_for_its_bytes() {
         let blocks = [picture(Some("A chart"), None), picture(None, None)];
-        let out = exported(&blocks, &[], &Pictures::beside("docs/README.md"));
+        let out = exported(&blocks, &[], &Pictures::beside("docs/README.md"), &[]);
         let path = format!("README.images/img-{:016x}.png", fnv(PNG));
         assert_eq!(
             out.markdown,
@@ -2097,7 +2162,10 @@ mod tests {
             }]
         );
         // And the name is the same on every export.
-        assert_eq!(exported(&blocks, &[], &Pictures::beside("README.md")), out);
+        assert_eq!(
+            exported(&blocks, &[], &Pictures::beside("README.md"), &[]),
+            out
+        );
     }
 
     #[test]

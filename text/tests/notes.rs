@@ -88,3 +88,25 @@ fn undoing_brings_a_note_back() {
     assert!(app.undo());
     assert_eq!(listed(&app), listed(&open()));
 }
+
+/// Markdown cites a note as `[^1]`, numbered as cited, and gives its text after the document's.
+#[test]
+fn markdown_cites_each_note_and_gives_its_text_after() {
+    let app = open();
+    let all = app
+        .export_markdown(
+            0..app.block_count(),
+            &grind_text::commonmark::Pictures::Inline,
+        )
+        .unwrap()
+        .markdown;
+    assert_eq!(
+        all,
+        "Alpha[^1] beta.\n\nGamma[^2] delta.\n\n[^1]: First note.\n\n[^2]: Second note.\n"
+    );
+    let second = app
+        .export_markdown(1..2, &grind_text::commonmark::Pictures::Inline)
+        .unwrap()
+        .markdown;
+    assert_eq!(second, "Gamma[^1] delta.\n\n[^1]: Second note.\n");
+}

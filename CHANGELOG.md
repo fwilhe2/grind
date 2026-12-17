@@ -34,6 +34,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A footnote or endnote exported as Markdown is cited as `[^1]`, and its text follows the document's.
+  It was a bare number.
 - `grind sheet dependencies`, and `:dependencies` in the terminal, list what a cell reads and what
   reads it, as deep as asked. They name the conditional formats and charts that read it too, mark
   a cycle where it closes, name what refers to nothing, and say when OFFSET or INDIRECT may hide

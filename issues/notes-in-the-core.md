@@ -34,8 +34,9 @@ Since 2026-12-16 a note is found by its run (`Document::cited_notes`, `text/test
 these three are fixed; `Document::notes` still holds each note's class, mark and paragraphs as read.
 
 **The rest of grind does not see a note's text.** Search, spelling and the word count skip it.
-`grind text export-md` and converting to `.grind` drop it and leave a bare `1` in the sentence
-(`doc/projection-text.md`, the third named gap).
+Converting to `.grind` drops it and leaves a bare `1` in the sentence (`doc/projection-text.md`,
+the third named gap); `grind text export-md` writes `[^1]` and the note's text after the
+document's.
 
 ## Proposal
 
@@ -87,7 +88,7 @@ Decisions:
 - [ ] Search, replace, spelling, grammar, `lint` and the word count read notes, and say where a
       finding is.
 - [ ] The projection notation (`doc/projection-text.md`), held by loop F.
-- [ ] Markdown export.
+- [x] Markdown export.
 - [ ] Round trips: loop C both ways with footnotes and endnotes inserted, edited and deleted;
       `text/tests/never_worse.rs`; an undo back to the file's own bytes.
 - [ ] `CHANGELOG.md`; the user guide §4.11 (via `grind text`); `doc/not-doing.md`,

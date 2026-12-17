@@ -184,6 +184,7 @@ impl Source {
         let mut sink = Out {
             mode: pictures,
             pictures: Vec::new(),
+            notes: HashMap::new(),
         };
         let at: HashMap<BlockId, usize> =
             blocks.iter().enumerate().map(|(i, b)| (b.id, i)).collect();
