@@ -76,6 +76,9 @@ Decisions:
 - [ ] Facts: which paragraph and character styles LibreOffice gives a new note, and what it makes
       of a note whose `Footnote` style the file does not declare. A document from
       `grind text new` declares none, and grind writes no style definitions (`doc/not-doing.md`).
+      A new note needs LibreOffice to insert one: the pinned image has no Python UNO, and a
+      Basic macro run headless from a profile (`macro:///Standard.Module1.Main`) hung without
+      output on 2026-12-17.
 - [ ] Model and reader: the note run; `Document::notes` removed, with `print` and `App::notes`
       reading the runs.
 - [ ] Writer: an edited or new note, the rest of its paragraph spliced as before; the schema check
