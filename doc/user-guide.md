@@ -128,7 +128,7 @@ grind writes ODF in two forms:
 - **A flat file** (`.fods` or `.fodt`) is a single readable text file. This format is useful for version control.
 - A **package** (`.ods`, `.odt`) is a compressed archive, which is what most other programs save by default.
 
-Both open in every program that reads ODF. Choose the form by the extension you give the file.
+Both open in every program that reads ODF. Choose the form by the extension you give the file. A name with neither extension, and the name **Save As** proposes, takes the form the setting `document-form` chooses: flat, unless you change it in **Preferences** (section 8.8).
 
 **Note:** When you save a document created in another program, grind preserves content and formatting it does not support. If grind cannot preserve that content, it refuses to save the document.
 
@@ -750,7 +750,7 @@ An imported workbook, Word document or CSV file is a new document, and the file 
 
 **If the tab closes before you saved**, nothing is lost: the browser keeps your unsaved work, and the start page offers it under **Not saved**. Click it to go on, or **Discard** it. This does not replace saving. The browser forgets it when you clear the page's data or close a private window, and does not keep documents larger than about 3.5 MB.
 
-**Note:** The browser processes documents locally. It does not upload a document when you open or download it, unless grind serves the page from a folder of your documents (section 7.4). Spelling settings, your personal dictionary, recent documents and unsaved work are stored in the browser; clearing the page’s data removes them.
+**Note:** The browser processes documents locally. It does not upload a document when you open or download it, unless grind serves the page from a folder of your documents (section 7.4). Your settings (**Preferences** in the palette), your personal dictionary, recent documents and unsaved work are stored in the browser; clearing the page’s data removes them.
 
 ## **7.3 Shortcuts and recent documents**
 
@@ -977,7 +977,7 @@ For text documents there is more: `grind text contents` inserts or updates a tab
 
 ## **8.8 Your settings**
 
-Your settings hold for every document and every window, and are never written into a document. They are in one text file, `~/.config/grind/settings.kdl`, or `%APPDATA%\grind\settings.kdl` on Windows. The menus change some of them; `grind settings` lists them all, with the value of each and where it comes from:
+Your settings hold for every document and every window, and are never written into a document. They are in one text file, `~/.config/grind/settings.kdl`, or `%APPDATA%\grind\settings.kdl` on Windows. **Preferences** shows and changes them in every window: **Ctrl+,** in the GNOME windows, **File ▸ Preferences…** on Windows, **Grind ▸ Settings…** on the Mac and `:set` in the terminal. On the command line, `grind settings` lists them all, with the value of each and where it comes from:
 
 ```
 $ grind settings
