@@ -432,12 +432,12 @@ fn splice(doc: &Document, form: Form) -> Option<Vec<u8>> {
     // block goes back as its own bytes, so a run without an exact twin among the file's automatic
     // styles must not turn an untouched save into a regenerate (`tdf97879.odt`).
     let mut pool = Pool::spliced(
-        doc.blocks
-            .iter()
-            .filter(|block| doc.edits.blocks.contains(&block.id))
-            .flat_map(|block| block.runs.iter())
-            .filter_map(Run::props)
-            .filter(|props| props.needs_style()),
+        styled(
+            doc.blocks
+                .iter()
+                .filter(|block| doc.edits.blocks.contains(&block.id))
+                .flat_map(|block| block.runs.iter()),
+        ),
         source,
     )?;
     // A page break made here is a style declared beside the file's own, in its prefixes.
@@ -948,11 +948,23 @@ fn based(
 
 /// Every non-plain run formatting in the document, in document order.
 fn props_of(doc: &Document) -> impl Iterator<Item = &CharStyle> {
-    doc.blocks
-        .iter()
-        .flat_map(|block| block.runs.iter())
-        .filter_map(Run::props)
-        .filter(|props| props.needs_style())
+    styled(doc.blocks.iter().flat_map(|block| block.runs.iter()))
+}
+
+/// The formatting of `runs` that takes a style to write: their own, and that of the text of a
+/// note edited since it was read, which is written from the model as well.
+fn styled<'a>(runs: impl Iterator<Item = &'a Run>) -> impl Iterator<Item = &'a CharStyle> {
+    runs.flat_map(|run| {
+        let notes = match run {
+            Run::Note(note) if note.xml.is_none() => note.paragraphs.as_slice(),
+            _ => &[],
+        };
+        let looks = notes
+            .iter()
+            .flat_map(|paragraph| paragraph.looks.iter().map(|look| &look.props));
+        run.props().into_iter().chain(looks)
+    })
+    .filter(|props| props.needs_style())
 }
 
 /// The `content.xml` payload, which in the flat form is the whole document.
@@ -1929,6 +1941,31 @@ fn paragraph(out: &mut String, block: &Block, indent: String, keep: &str, pool: 
     let _ = writeln!(out, "</{tag}>");
 }
 
+/// A note edited since it was read: its element again, its paragraphs written as blocks are.
+fn written_note(out: &mut String, note: &crate::marginal::Note, pool: &Pool) {
+    let id = note
+        .id
+        .as_deref()
+        .map_or_default(|id| format!(" text:id=\"{}\"", esc(id)));
+    let class = if note.endnote { "endnote" } else { "footnote" };
+    let label = note
+        .label
+        .as_deref()
+        .map_or_default(|label| format!(" text:label=\"{}\"", esc(label)));
+    let _ = write!(
+        out,
+        "<text:note{id} text:note-class=\"{class}\"><text:note-citation{label}>{}</text:note-citation><text:note-body>",
+        esc(&note.citation)
+    );
+    let mut ids = 0..;
+    for block in note.edited_blocks(&mut || crate::model::BlockId(ids.next().unwrap_or(0))) {
+        let mut written = String::new();
+        paragraph(&mut written, &block, String::new(), "", pool);
+        out.push_str(written.trim_end());
+    }
+    out.push_str("</text:note-body></text:note>");
+}
+
 fn run(out: &mut String, run: &Run, pool: &Pool) {
     match run {
         Run::Text {
@@ -1977,7 +2014,10 @@ fn run(out: &mut String, run: &Run, pool: &Pool) {
         }
         // An element the model keeps rather than reads goes back as the file spelled it.
         Run::Kept { xml, .. } => out.push_str(xml),
-        Run::Note(note) => out.push_str(&note.xml),
+        Run::Note(note) => match &note.xml {
+            Some(xml) => out.push_str(xml),
+            None => written_note(out, note, pool),
+        },
         Run::Image { .. } if let Some(frame) = pool.frame(run) => out.push_str(frame),
         Run::Image {
             mime,

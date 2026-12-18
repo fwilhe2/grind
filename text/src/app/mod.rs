@@ -9,6 +9,7 @@ pub(crate) mod contents;
 mod formatting;
 mod grammar;
 mod layout;
+mod notes;
 mod spelling;
 mod structure;
 mod styles;

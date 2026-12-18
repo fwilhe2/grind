@@ -651,6 +651,8 @@ struct Maps<'a> {
     /// in points.
     footnotes: HashMap<usize, Vec<(usize, Marginal<'a>)>>,
     note_heights: HashMap<usize, Vec<(usize, f64)>>,
+    /// What each block's footnotes say, hashed: their marks and paragraphs.
+    note_texts: HashMap<usize, u64>,
     note_look: grind_text::marginal::NoteLook,
     looks: HashMap<String, grind_text::table_look::TableLook>,
     /// Each table's look, hashed once: a cell's drawing reads its table's.
@@ -773,12 +775,18 @@ impl<'a> Maps<'a> {
         let note_look = app.note_look();
         let column = widths.first().copied().unwrap_or(0.0);
         let mut footnotes: HashMap<usize, Vec<(usize, Marginal<'a>)>> = HashMap::new();
+        let mut note_texts: HashMap<usize, u64> = HashMap::new();
         for (at, note) in app.notes() {
+            use std::hash::{Hash, Hasher};
             let index = at.block;
             let in_view = viewport.get(index).is_some_and(|view| view.cell.is_none());
             if note.endnote || !in_view {
                 continue;
             }
+            let mut hasher = key_hasher();
+            note_texts.get(&index).hash(&mut hasher);
+            (&note.citation, format!("{:?}", note.paragraphs)).hash(&mut hasher);
+            note_texts.insert(index, hasher.finish());
             let band = note_band(app, setter, &note, &note_look.footnote, column);
             footnotes.entry(index).or_default().push((at.offset, band));
         }
@@ -833,6 +841,7 @@ impl<'a> Maps<'a> {
             reaches,
             footnotes,
             note_heights,
+            note_texts,
             note_look,
             looks,
             tables,
@@ -929,10 +938,11 @@ impl<'a> Maps<'a> {
         let mut look = key_hasher();
         (&view.kind, &view.style, &view.label, view.generated).hash(&mut look);
         self.breaks.get(&view.index).hash(&mut look);
-        // The footnotes it cites take room from the foot of its page.
+        // The footnotes it cites take room from the foot of its page, and are drawn there.
         for (at, height) in self.note_heights.get(&view.index).into_iter().flatten() {
             (at, height.to_bits()).hash(&mut look);
         }
+        self.note_texts.get(&view.index).hash(&mut look);
         let mut lines = key_hasher();
         for line in layout.lines() {
             (line.top.to_bits(), line.height.to_bits()).hash(&mut lines);
@@ -1016,6 +1026,7 @@ impl<'a> Maps<'a> {
                 continue;
             };
             fingerprint(view, base, &mut hasher);
+            self.note_texts.get(&index).hash(&mut hasher);
             if let Some(cell) = &view.cell {
                 self.tables.get(&cell.table).hash(&mut hasher);
             }

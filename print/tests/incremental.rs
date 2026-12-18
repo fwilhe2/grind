@@ -155,8 +155,22 @@ fn steps() -> Vec<Step> {
             let to = len(app, middle).min(240);
             to > 0 && app.erase(at(middle, 0), at(middle, to)).is_ok()
         }),
-        // Edits at a note's mark, the first note past the middle of the document: typing before
-        // it, splitting its paragraph before it and erasing it.
+        // Edits at a note's mark, the first note past the middle of the document: a letter typed
+        // in its text and words that make it longer, typing before it, splitting its paragraph
+        // before it and erasing it.
+        step(move |app: &App| {
+            mark(app).is_some_and(|mark| {
+                app.in_note(mark, |note| note.insert_text(at(0, 0), "x"))
+                    .is_ok()
+            })
+        }),
+        step(move |app: &App| {
+            mark(app).is_some_and(|mark| {
+                let words = "Words enough to take the note onto another line or two. ".repeat(3);
+                app.in_note(mark, |note| note.insert_text(at(0, 0), &words))
+                    .is_ok()
+            })
+        }),
         step(move |app: &App| {
             mark(app).is_some_and(|mark| app.insert_text(mark, "Before ").is_ok())
         }),

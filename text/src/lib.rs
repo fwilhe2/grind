@@ -24,6 +24,7 @@ mod changes;
 pub mod loc;
 pub mod marginal;
 pub mod model;
+mod note;
 pub mod numbering;
 pub mod paragraph;
 pub mod style;

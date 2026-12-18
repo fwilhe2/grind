@@ -2862,6 +2862,37 @@ fn notes_lists_every_footnote_and_endnote() {
     );
 }
 
+/// A place in a note is its mark's place, a slash and the place in the note: the caret verbs edit
+/// and read a note's text there, and a place with no mark is refused with the file untouched.
+#[test]
+fn the_caret_verbs_edit_a_note_through_its_mark() {
+    let dir = Sandbox::new("note-edit");
+    let doc = dir.path("notes.fodt");
+    std::fs::write(
+        &doc,
+        r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>cited<text:note text:id="n1" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>The source.</text:p></text:note-body></text:note> here.</text:p></office:text></office:body></office:document>"#,
+    )
+    .unwrap();
+    let doc = s(&doc);
+    ok_top(&["text", "type", &doc, "p1+5/p1+4", "first "]);
+    ok_top(&["text", "format", &doc, "p1+5/p1+4:p1+9", "--bold"]);
+    ok_top(&["text", "split", &doc, "p1+5/p1+10"]);
+    ok_top(&["text", "erase", &doc, "p1+5/p1+9:p1+10"]);
+    assert_eq!(ok_top(&["text", "get", &doc, "p1+5/p2"]).trim(), "source.");
+    assert!(ok_top(&["text", "format", &doc, "p1+5/p1+4:p1+9", "--show"]).contains("bold"));
+    let listed = ok_top(&["text", "notes", &doc]);
+    assert_eq!(listed.trim(), "p1+5\tfootnote\t1\tThe first source.");
+    assert_eq!(ok_top(&["text", "get", &doc, "p1"]).trim(), "cited1 here.");
+    let before = std::fs::read(&doc).unwrap();
+    let refused = grind(&["text", "type", &doc, "p1+4/p1", "x"]);
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr).contains("no footnote or endnote"),
+        "{refused:?}"
+    );
+    assert_eq!(std::fs::read(&doc).unwrap(), before);
+}
+
 /// A spreadsheet is not a Word document, and the import says so rather than writing an empty one.
 #[test]
 fn a_workbook_is_refused_by_the_word_import() {

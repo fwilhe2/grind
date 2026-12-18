@@ -34,6 +34,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A footnote's or endnote's text can be changed on the command line: `grind text type`, `set`,
+  `erase`, `split`, `format` and `get` take a place in a note, written as the place of its number,
+  a slash and the place in the note (`p12+40/p1+3`).
 - A footnote or endnote exported as Markdown is cited as `[^1]`, and its text follows the document's.
   It was a bare number.
 - `grind sheet dependencies`, and `:dependencies` in the terminal, list what a cell reads and what

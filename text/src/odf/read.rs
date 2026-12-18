@@ -130,6 +130,9 @@ pub struct Builder {
     marginal_picture: Option<crate::marginal::Picture>,
     /// The citation of the note being read.
     citation: String,
+    /// Whether the note being read holds only what a block does ([`crate::marginal::Note`]);
+    /// `None` outside a note.
+    note_plain: Option<bool>,
     /// The index whose generated entries are being read ([`Block::generated`]), and how many
     /// indexes there have been.
     generating: Option<u64>,
@@ -300,6 +303,7 @@ impl Builder {
             graphic_places: HashMap::new(),
             marginal_picture: None,
             citation: String::new(),
+            note_plain: None,
             generating: None,
             indexes: 0,
             contents_source: None,
@@ -1299,6 +1303,16 @@ impl MarginalInline {
 impl Context<Builder> for MarginalInline {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
         use crate::marginal::{ChapterDisplay, Part};
+        // In a note, anything but these is more than a block holds.
+        if let Some(plain) = &mut b.note_plain
+            && !(name.ns == Ns::Text
+                && matches!(
+                    name.local.as_str(),
+                    "span" | "s" | "tab" | "line-break" | "soft-page-break"
+                ))
+        {
+            *plain = false;
+        }
         if name.is(Ns::Text, "span") {
             let (name, props) =
                 b.span_look(attrs.get(Ns::Text, "style-name"), self.look.props.clone());
@@ -3191,8 +3205,11 @@ fn inline_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
         (Ns::Text, "note") => {
             b.doc.blocks.last()?;
             b.marginal_done.clear();
+            b.note_plain = Some(true);
             Some(Box::new(NoteText {
                 endnote: attrs.get(Ns::Text, "note-class") == Some("endnote"),
+                id: attrs.get(Ns::Text, "id").map(str::to_owned),
+                label: None,
                 start: attrs.span(),
             }))
         }
@@ -3277,14 +3294,20 @@ pub(crate) const FIELDS: &[&str] = &[
 /// A `text:note`: one run holding its citation, its body's paragraphs and the element.
 struct NoteText {
     endnote: bool,
+    id: Option<String>,
+    /// `text:label` on its citation.
+    label: Option<String>,
     /// Where its start tag is, so the whole element can be kept.
     start: std::ops::Range<usize>,
 }
 
 impl Context<Builder> for NoteText {
-    fn start_child(&mut self, name: &Name, _attrs: &Attrs, _b: &mut Builder) -> Option<Ctx> {
+    fn start_child(&mut self, name: &Name, attrs: &Attrs, _b: &mut Builder) -> Option<Ctx> {
         match (name.ns, name.local.as_str()) {
-            (Ns::Text, "note-citation") => Some(Box::new(Citation)),
+            (Ns::Text, "note-citation") => {
+                self.label = attrs.get(Ns::Text, "label").map(str::to_owned);
+                Some(Box::new(Citation))
+            }
             (Ns::Text, "note-body") => Some(Box::new(NoteBody)),
             _ => None,
         }
@@ -3293,13 +3316,17 @@ impl Context<Builder> for NoteText {
     fn end(&mut self, b: &mut Builder) {
         let citation = std::mem::take(&mut b.citation);
         let paragraphs = std::mem::take(&mut b.marginal_done);
+        let plain = b.note_plain.take().unwrap_or(false);
         // A note whose element could not be kept is only its mark.
         match b.element(self.start.clone()) {
             Some(xml) => b.push_run(Run::Note(Box::new(crate::marginal::Note {
-                xml,
+                xml: Some(xml),
+                id: self.id.take(),
                 citation,
+                label: self.label.take(),
                 endnote: self.endnote,
                 paragraphs,
+                plain,
             }))),
             None => b.push_text(&citation),
         }
@@ -3320,6 +3347,9 @@ struct NoteBody;
 
 impl Context<Builder> for NoteBody {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
+        if !name.is(Ns::Text, "p") {
+            b.note_plain = Some(false);
+        }
         if !matches!((name.ns, name.local.as_str()), (Ns::Text, "p" | "h")) {
             return None;
         }

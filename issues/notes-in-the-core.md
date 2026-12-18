@@ -47,7 +47,12 @@ Decisions:
 
 1. **A note's paragraphs are blocks**, edited by the same actions as the body's, so formatting and
    undo are not built twice. How an action and an address name a place inside a note is decided
-   here, since the windows build on it (`issues/edit-notes-on-the-page.md`).
+   here, since the windows build on it (`issues/edit-notes-on-the-page.md`). Decided 2026-12-18:
+   a note is named by its mark's place in the body, and a place in it after that, so
+   `p12+40/p1+3` is the note's first paragraph, character 3, of the note marked at `p12+40`.
+   `App::in_note(mark, edit)` runs any of the body's actions on the note's paragraphs as blocks,
+   and what they leave becomes the note in one undo step; the note keeps its printed paragraphs,
+   converted each way.
 2. **An untouched note keeps its bytes** (R6), with its `text:id`. A new one gets an id no other
    element has.
 3. **A note holding what the model cannot write back** (a picture, a table, a field) is not
@@ -83,13 +88,18 @@ Decisions:
       reading the runs. `Run::Note` holds the element, its class, mark and paragraphs as a header's
       are read; decision 1's blocks come with editing a note.
 - [ ] Writer: an edited or new note, the rest of its paragraph spliced as before; the schema check
-      (R2) over a document with new notes.
+      (R2) over a document with new notes. Edited notes are written (`jing` clean by hand on
+      2026-12-18, loop C in `edited_notes_survive_libreoffice`); new ones wait for the facts.
 - [x] `print/tests/incremental.rs`: steps that erase a mark, type before one and split before one.
       Each step's pages are held to the document saved and opened again already.
 - [ ] Actions: insert, edit and delete a note, each with its inverse; counting in the same step;
-      the undo names.
+      the undo names. Edit is `App::in_note`, named Typing or Formatting; delete is erasing the
+      mark. Insert and counting are open.
 - [ ] CLI verbs; an address for a place in a note (`text/src/loc.rs`); `doc/cli-parity-text.md`; a
-      line in `examples/sample-text.sh`.
+      line in `examples/sample-text.sh`. `get`, `set`, `type`, `erase`, `split` and `format` take
+      `p12+40/p1+3` (the CLI splits at the slash and runs the verb through `App::in_note`), and
+      the parity file says so. Open: `note insert`, and the sample's line, which needs a note to
+      edit and so waits for insert.
 - [ ] Search, replace, spelling, grammar, `lint` and the word count read notes, and say where a
       finding is.
 - [ ] The projection notation (`doc/projection-text.md`), held by loop F.

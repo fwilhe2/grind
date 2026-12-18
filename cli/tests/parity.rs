@@ -88,6 +88,10 @@ const APPS: [App; 3] = [
                 include_str!("../../text/src/app/layout.rs"),
             ),
             (
+                "text/src/app/notes.rs",
+                include_str!("../../text/src/app/notes.rs"),
+            ),
+            (
                 "text/src/app/spelling.rs",
                 include_str!("../../text/src/app/spelling.rs"),
             ),

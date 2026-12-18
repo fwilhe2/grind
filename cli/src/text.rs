@@ -33,6 +33,28 @@ fn caret_at(app: &TextApp, address: &str) -> Result<grind_text::Caret, String> {
     app.resolve_caret(&loc).map_err(|e| e.to_string())
 }
 
+/// Run `verb` in the text `address` is in, with the address inside it: the body, or a footnote's
+/// or endnote's text when the address is its mark's, a slash and a place in the note
+/// (`p3+12/p1+4`), one undo step whatever `verb` does there.
+fn in_text<T>(
+    app: &TextApp,
+    address: &str,
+    verb: impl FnOnce(&TextApp, &str) -> Result<T, String>,
+) -> Result<T, String> {
+    let Some((mark, inner)) = address.split_once('/') else {
+        return verb(app, address);
+    };
+    let mark = caret_at(app, mark)?;
+    let mut failed = None;
+    app.in_note(mark, |note| {
+        verb(note, inner).map_err(|e| {
+            failed = Some(e);
+            grind_text::Error::Xml(String::new())
+        })
+    })
+    .map_err(|e| failed.take().unwrap_or_else(|| e.to_string()))
+}
+
 /// Resolve a range of **characters**, as `erase` takes it.
 ///
 /// Deliberately not [`span`]: there, a bare heading address means the heading's whole *section*,
@@ -224,8 +246,12 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
 
         TextCommand::Get { file, at: address } => {
             let app = open_text(file)?;
-            let index = at(&app, address)?;
-            text_lines(vec![app.input_text(index).map_err(|e| e.to_string())?])
+            // A note's text is read in it, through the edit that changes nothing.
+            let text = in_text(&app, address, |app, address| {
+                let index = at(app, address)?;
+                app.input_text(index).map_err(|e| e.to_string())
+            })?;
+            text_lines(vec![text])
         }
 
         TextCommand::Set {
@@ -234,9 +260,11 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             text,
         } => {
             let app = open_text(file)?;
-            let index = at(&app, address)?;
-            app.set_text(index, &read_stdin_if_dash(text)?)
-                .map_err(|e| e.to_string())?;
+            let text = read_stdin_if_dash(text)?;
+            in_text(&app, address, |app, address| {
+                let index = at(app, address)?;
+                app.set_text(index, &text).map_err(|e| e.to_string())
+            })?;
             finish_text(&app, cli, file, true)
         }
 
@@ -247,17 +275,17 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             markdown,
         } => {
             let app = open_text(file)?;
-            let caret = caret_at(&app, address)?;
             let text = read_stdin_if_dash(text)?;
-            match markdown {
-                // One call rather than one per character: the notation is resolved between
-                // them inside the core, so a whole line is one action and one undo step.
-                true => {
-                    app.type_markdown(caret, &text, None)
-                        .map_err(|e| e.to_string())?;
+            in_text(&app, address, |app, address| {
+                let caret = caret_at(app, address)?;
+                match markdown {
+                    // One call rather than one per character: the notation is resolved between
+                    // them inside the core, so a whole line is one action and one undo step.
+                    true => app.type_markdown(caret, &text, None).map(|_| ()),
+                    false => app.insert_text(caret, &text),
                 }
-                false => app.insert_text(caret, &text).map_err(|e| e.to_string())?,
-            }
+                .map_err(|e| e.to_string())
+            })?;
             finish_text(&app, cli, file, !text.is_empty())
         }
 
@@ -285,15 +313,19 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
 
         TextCommand::Erase { file, range } => {
             let app = open_text(file)?;
-            let (from, to) = caret_span(&app, range)?;
-            let removed = app.erase(from, to).map_err(|e| e.to_string())?;
+            let removed = in_text(&app, range, |app, range| {
+                let (from, to) = caret_span(app, range)?;
+                app.erase(from, to).map_err(|e| e.to_string())
+            })?;
             finish_text(&app, cli, file, removed > 0)
         }
 
         TextCommand::Split { file, at: address } => {
             let app = open_text(file)?;
-            let caret = caret_at(&app, address)?;
-            app.enter(caret).map_err(|e| e.to_string())?;
+            in_text(&app, address, |app, address| {
+                let caret = caret_at(app, address)?;
+                app.enter(caret).map(|_| ()).map_err(|e| e.to_string())
+            })?;
             finish_text(&app, cli, file, true)
         }
 
@@ -833,9 +865,11 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             background,
         } => {
             let app = open_text(file)?;
-            let (from, to) = caret_span(&app, range)?;
             if *show {
-                let style = app.char_style(from, to).map_err(|e| e.to_string())?;
+                let style = in_text(&app, range, |app, range| {
+                    let (from, to) = caret_span(app, range)?;
+                    app.char_style(from, to).map_err(|e| e.to_string())
+                })?;
                 return text_lines(describe_char_style(&style));
             }
             let mut style = grind_text::CharStyle {
@@ -849,9 +883,11 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             style.set_italic(*italic);
             style.set_underlined(*underline);
             style.set_struck(*strike);
-            let changed = app
-                .set_char_style(from, to, &style)
-                .map_err(|e| e.to_string())?;
+            let changed = in_text(&app, range, |app, range| {
+                let (from, to) = caret_span(app, range)?;
+                app.set_char_style(from, to, &style)
+                    .map_err(|e| e.to_string())
+            })?;
             finish_text(&app, cli, file, changed > 0)
         }
 

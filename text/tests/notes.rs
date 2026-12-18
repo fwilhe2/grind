@@ -145,3 +145,93 @@ fn two_notes_alike_are_two_notes() {
         "{markdown}"
     );
 }
+
+/// The text of the note marked at `mark`, paragraph by paragraph.
+fn note_text(app: &App, mark: Caret) -> Vec<String> {
+    let notes = app.notes();
+    let (_, note) = notes.iter().find(|(at, _)| *at == mark).unwrap();
+    note.paragraphs.iter().map(|p| p.text(1, 1)).collect()
+}
+
+/// A note's text is edited with the body's actions; saving writes the note again and nothing
+/// else, and the file opened again says what the edit did.
+#[test]
+fn a_note_is_edited_with_the_bodys_actions() {
+    let app = open();
+    let before = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    app.in_note(at(0, 5), |note| {
+        note.insert_text(at(0, 6), "and only ")?;
+        note.split_block(at(0, 20))
+    })
+    .unwrap();
+    assert_eq!(note_text(&app, at(0, 5)), ["First and only note.", ""]);
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    let changed: Vec<(&str, &str)> = before
+        .lines()
+        .zip(saved.lines())
+        .filter(|(a, b)| a != b)
+        .collect();
+    assert_eq!(changed.len(), 1, "{saved}");
+    assert!(
+        changed[0].1.contains(
+            r#"<text:note text:id="ftn1" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>First and only note.</text:p><text:p/></text:note-body></text:note>"#
+        ),
+        "{saved}"
+    );
+    let again = App::new();
+    again.open_bytes("again.fodt", saved.as_bytes()).unwrap();
+    assert_eq!(note_text(&again, at(0, 5)), ["First and only note.", ""]);
+    assert_eq!(listed(&again), listed(&app));
+}
+
+/// Undoing a note's edit is one step, and the note is written as the file spelled it again.
+#[test]
+fn undoing_a_note_edit_brings_its_element_back() {
+    let app = open();
+    app.in_note(at(1, 5), |note| note.insert_text(at(0, 0), "A "))
+        .unwrap();
+    assert_eq!(note_text(&app, at(1, 5)), ["A Second note."]);
+    assert!(app.undo());
+    assert_eq!(note_text(&app, at(1, 5)), ["Second note."]);
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    let element = &DOC[DOC.find("<text:note text:id=\"ftn2\"").unwrap()..];
+    let element = &element[..element.find("</text:note>").unwrap()];
+    assert!(saved.contains(element), "{saved}");
+}
+
+/// A note holding what a paragraph of the body cannot is not edited, and says why; nor is a
+/// place with no mark.
+#[test]
+fn a_note_with_a_field_is_not_edited() {
+    let doc = DOC.replace(
+        "<text:p>First note.</text:p>",
+        "<text:p>First note, page <text:page-number>1</text:page-number>.</text:p>",
+    );
+    let app = App::new();
+    app.open_bytes("field.fodt", doc.as_bytes()).unwrap();
+    let before = app.save_bytes(Form::Flat).unwrap();
+    let refused = app
+        .in_note(at(0, 5), |note| note.insert_text(at(0, 0), "x"))
+        .unwrap_err();
+    assert!(refused.to_string().contains("field"), "{refused}");
+    assert!(app.in_note(at(0, 4), |_| Ok(())).is_err());
+    assert_eq!(app.save_bytes(Form::Flat).unwrap(), before);
+}
+
+/// Typing in a note undoes as typing, and making its words bold as formatting.
+#[test]
+fn a_note_edit_is_named_for_what_it_did() {
+    let app = open();
+    app.in_note(at(0, 5), |note| note.insert_text(at(0, 0), "A "))
+        .unwrap();
+    assert_eq!(app.undo_name(), Some("Typing"));
+    let bold = grind_text::CharStyle {
+        font_weight: Some("bold".into()),
+        ..Default::default()
+    };
+    app.in_note(at(0, 5), |note| {
+        note.set_char_style(at(0, 0), at(0, 1), &bold).map(|_| ())
+    })
+    .unwrap();
+    assert_eq!(app.undo_name(), Some("Formatting"));
+}

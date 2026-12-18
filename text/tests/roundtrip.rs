@@ -1272,3 +1272,67 @@ fn libreoffice_documents_survive_our_writer() {
         failures.len()
     );
 }
+
+/// A footnote and an endnote edited with the body's actions — words typed, a paragraph split, a
+/// word made bold — come back from LibreOffice as they were saved: class, mark, paragraphs, words
+/// and formatting.
+#[test]
+fn edited_notes_survive_libreoffice() {
+    if !oracle_ready("notes") {
+        return;
+    }
+    const NOTES: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:mimetype="application/vnd.oasis.opendocument.text" office:version="1.4">
+  <office:body>
+    <office:text>
+      <text:p>Alpha<text:note text:id="ftn1" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>First note.</text:p></text:note-body></text:note> beta.</text:p>
+      <text:p>Gamma<text:note text:id="ftn2" text:note-class="endnote"><text:note-citation>i</text:note-citation><text:note-body><text:p>Second note.</text:p></text:note-body></text:note> delta.</text:p>
+    </office:text>
+  </office:body>
+</office:document>"#;
+    let caret = |block, offset| grind_text::Caret { block, offset };
+    let app = grind_text::App::new();
+    app.open_bytes("notes.fodt", NOTES.as_bytes()).unwrap();
+    app.in_note(caret(0, 5), |note| {
+        note.insert_text(caret(0, 6), "and only ")?;
+        note.split_block(caret(0, 10))
+    })
+    .unwrap();
+    app.in_note(caret(1, 5), |note| {
+        note.set_char_style(caret(0, 0), caret(0, 6), &bold())
+            .map(|_| ())
+    })
+    .unwrap();
+    let notes = |app: &grind_text::App| -> Vec<(bool, String, Vec<String>)> {
+        app.notes()
+            .into_iter()
+            .map(|(_, note)| {
+                let text = note.paragraphs.iter().map(|p| p.text(1, 1)).collect();
+                (note.endnote, note.citation, text)
+            })
+            .collect()
+    };
+    let want = notes(&app);
+    assert_eq!(
+        want,
+        [
+            (
+                false,
+                "1".into(),
+                vec!["First and ".into(), "only note.".into()]
+            ),
+            (true, "i".into(), vec!["Second note.".into()])
+        ]
+    );
+    let lab = Lab::new("notes");
+    let path = lab.input("notes.fodt", &app.save_bytes(Form::Flat).unwrap());
+    let out = lab.convert(std::slice::from_ref(&path));
+    let back = grind_text::App::new();
+    back.open_file(&out.join("notes.fodt")).unwrap();
+    assert_eq!(notes(&back), want);
+    let bold_back = back.notes()[1].1.paragraphs[0].looks[0]
+        .props
+        .font_weight
+        .clone();
+    assert_eq!(bold_back.as_deref(), Some("bold"));
+}

@@ -31,15 +31,31 @@ pub enum Action {
     SetMeta { meta: grind_core::odf::MetaChanges },
 }
 
+/// The words of the notes cited in a block.
+fn notes(block: &Block) -> Vec<String> {
+    block
+        .runs
+        .iter()
+        .filter_map(|run| match run {
+            crate::model::Run::Note(note) => Some(note.paragraphs.iter().map(|p| p.text(1, 1))),
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
 impl Action {
     /// This history entry as *Undo* or *Redo* goes on to name it — `Typing`, `Formatting`,
     /// `Delete Paragraph`. `undoing` says it sits on the undo stack, where it is the inverse of
     /// what was done; `doc` is the document as it stands, which tells typing from formatting.
     pub(crate) fn name(&self, doc: &Document, undoing: bool) -> &'static str {
         match self {
-            // A block whose words are those it replaces was restyled, not typed into.
+            // A block whose words, its notes' among them, are those it replaces was restyled, not
+            // typed into.
             Self::SetBlock { index, block } => match doc.blocks.get(*index) {
-                Some(now) if now.text() == block.text() => "Formatting",
+                Some(now) if now.text() == block.text() && notes(now) == notes(block) => {
+                    "Formatting"
+                }
                 _ => "Typing",
             },
             Self::InsertBlock { .. } if undoing => "Delete Paragraph",

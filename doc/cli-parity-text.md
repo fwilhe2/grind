@@ -78,6 +78,10 @@ answer "what happens when you press Return at the end of a heading?" separately 
 (`doc/text-layout.md`); they are on the CLI because rule 4 does not make an exception for the
 operations that feel like they belong to a UI.
 
+- `in_note` — every address of `get`, `set`, `type`, `erase`, `split` and `format` may name a
+  place in a footnote or endnote: its mark's place, a slash and the place in the note
+  (`p12+40/p1+3`). The verb runs on the note's paragraphs as blocks, and what it leaves is the
+  note's text in one undo step; a note holding a field, a picture, a link or a list is refused
 - `insert_text` — `grind text type <at> <text>`, or `-` for stdin. The text takes the style of
   the run at the caret, preferring the one to its left, and its hyperlink only from *inside*
   one — text typed at either edge of a link is not part of it. One `SetBlock` underneath,

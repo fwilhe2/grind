@@ -167,7 +167,9 @@ pub(crate) enum Top {
     /// Blocks are addressed by position (p12), by an offset within one (p12+40), by a range
     /// (p12:p20), by a bookmark (#intro) or by outline path (§2.1.3, or s2.1.3). Bookmarks and
     /// outline paths keep pointing at the same place after edits elsewhere in the document; p12
-    /// does not.
+    /// does not. A place in a footnote or endnote is its mark's place, a slash and the place in
+    /// the note: p12+40/p1+3 is the third character of the first paragraph of the note marked at
+    /// p12+40, which get, set, type, erase, split and format take.
     Text {
         #[command(subcommand)]
         command: TextCommand,

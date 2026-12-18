@@ -225,7 +225,8 @@ impl Paragraph {
     pub(crate) fn push_text(&mut self, text: &str, look: &Look) {
         if let (Some(Part::Text(last)), Some(last_look)) =
             (self.parts.last_mut(), self.looks.last())
-            && last_look == look
+            && last_look.names == look.names
+            && last_look.props.same(&look.props)
         {
             last.push_str(text);
             return;
@@ -250,13 +251,20 @@ pub struct Marginal {
 /// its class, the mark shown where it is cited, and its paragraphs.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Note {
-    /// The element as the file spelled it, written back as it is.
-    pub(crate) xml: String,
+    /// The element as the file spelled it, written back as it is until the note is edited.
+    pub(crate) xml: Option<String>,
+    /// `text:id`, which a `text:note-ref` names.
+    pub(crate) id: Option<String>,
     /// `text:note-citation`'s text — the number or mark shown in the paragraph.
     pub citation: String,
+    /// `text:label` on the citation: a mark of the writer's own, not a number.
+    pub(crate) label: Option<String>,
     /// `text:note-class="endnote"`: set at the end rather than at the foot of the page.
     pub endnote: bool,
     pub paragraphs: Vec<Paragraph>,
+    /// Whether its paragraphs hold only what a block does — text, spans, tabs, line breaks — so
+    /// it can be edited (`crate::note`).
+    pub(crate) plain: bool,
 }
 
 /// How a document's notes look (`doc/odt-format.md` §5c fact 67): each class's citation styles,
