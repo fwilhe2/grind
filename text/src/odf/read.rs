@@ -883,7 +883,7 @@ impl Builder {
             href: last_href,
         }) = block.runs.last_mut()
             && *last_style == style
-            && *last_props == props
+            && last_props.same(&props)
             && *last_href == href
         {
             last.push_str(text);

@@ -69,6 +69,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- Typing in a paragraph LibreOffice saved with revision marks no longer pulls the words after a
+  marked stretch into it when the document is saved.
 - A numbered heading in a list, split in two with Enter, keeps both halves in the list. The second
   half was left outside it, and the list after it started counting again.
 - A list item turned into a heading no longer makes the items after it count from 1 again once the

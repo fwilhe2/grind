@@ -395,3 +395,32 @@ fn typing_beside_a_comment_keeps_it() {
         "{out}"
     );
 }
+
+/// Text after a span whose style says nothing the model reads (a revision id) is not taken into
+/// the span: typing at its end writes the span round what it held, and the text after it outside.
+#[test]
+fn text_after_a_span_stays_outside_it() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:officeooo="http://openoffice.org/2009/office" office:mimetype="application/vnd.oasis.opendocument.text" office:version="1.4">
+  <office:automatic-styles><style:style style:name="T1" style:family="text"><style:text-properties officeooo:rsid="000b4fa9"/></style:style></office:automatic-styles>
+  <office:body>
+    <office:text>
+      <text:p><text:span text:style-name="T1">Revised</text:span> and kept.</text:p>
+    </office:text>
+  </office:body>
+</office:document>"#;
+    let app = open(doc.as_bytes());
+    app.insert_text(
+        grind_text::Caret {
+            block: 0,
+            offset: 17,
+        },
+        "!",
+    )
+    .unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(
+        saved.contains(r#"<text:p><text:span text:style-name="T1">Revised</text:span><text:s/>and kept.!</text:p>"#),
+        "{saved}"
+    );
+}
