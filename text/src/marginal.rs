@@ -279,12 +279,20 @@ pub struct NoteLook {
     pub continuous: bool,
 }
 
-/// `text:notes-configuration`'s character styles for a citation: where it is cited
-/// (`text:citation-body-style-name`) and in front of the note (`text:citation-style-name`).
+/// `text:notes-configuration` for one class: a citation's character styles where it is cited
+/// (`text:citation-body-style-name`) and in front of the note (`text:citation-style-name`), and
+/// how the class is counted (`doc/odt-format.md` §5c fact 92).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Citations {
     pub body: Option<String>,
     pub note: Option<String>,
+    /// `style:num-format`; `None` counts as the class does by default, `1` or `i`.
+    pub(crate) format: Option<String>,
+    /// `text:start-value`, counted from 0: the first note is one more.
+    pub(crate) start: u32,
+    /// `text:start-numbering-at` is `page` or `chapter`: counted again where this model does not
+    /// know, so its marks are left as they are.
+    pub(crate) restarts: bool,
 }
 
 /// `style:footnote-sep` (rng:12543), in millimetres: the rule's thickness, the room above and

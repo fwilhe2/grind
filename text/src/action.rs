@@ -65,7 +65,19 @@ impl Action {
             Self::SetPage { .. } => "Page Setup",
             Self::SetMeta { .. } => "Properties",
             Self::Batch(parts) => {
-                let names: Vec<&str> = parts.iter().map(|part| part.name(doc, undoing)).collect();
+                // A note counted again with the edit that moved it is named for that edit.
+                let recount = |part: &&Action| match part {
+                    Self::SetBlock { index, block } => doc
+                        .blocks
+                        .get(*index)
+                        .is_some_and(|now| crate::note::only_marks(now, block)),
+                    _ => false,
+                };
+                let names: Vec<&str> = parts
+                    .iter()
+                    .filter(|part| parts.len() == 1 || !recount(part))
+                    .map(|part| part.name(doc, undoing))
+                    .collect();
                 let all = |name| names.iter().all(|n| *n == name);
                 match names.first() {
                     Some(first) if all(*first) => first,

@@ -104,3 +104,115 @@ fn paragraph_of(block: &Block) -> Paragraph {
     }
     paragraph
 }
+
+/// Each note's class and mark, in document order: what an edit is compared by, to tell whether
+/// it moved, took out or added a note.
+pub(crate) fn marks(doc: &Document) -> Vec<(bool, &str)> {
+    doc.blocks
+        .iter()
+        .flat_map(|block| &block.runs)
+        .filter_map(|run| match run {
+            Run::Note(note) => Some((note.endnote, note.citation.as_str())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The blocks whose notes are counted to marks other than theirs, with the marks Writer counts
+/// (`doc/odt-format.md` §5c fact 92): per class in document order, in the configured format from
+/// one past `text:start-value`. A note with a label of its own keeps it and takes no number, and
+/// a class counted again on every page or chapter is left as it is.
+pub(crate) fn recounted(doc: &Document) -> Vec<(usize, Block)> {
+    let look = &doc.note_look;
+    let mut counts = [look.footnote.start, look.endnote.start];
+    let mut changed = Vec::new();
+    for (index, block) in doc.blocks.iter().enumerate() {
+        if block.generated.is_some() {
+            continue;
+        }
+        let mut runs = None;
+        for (at, run) in block.runs.iter().enumerate() {
+            let Run::Note(note) = run else {
+                continue;
+            };
+            let citations = if note.endnote {
+                &look.endnote
+            } else {
+                &look.footnote
+            };
+            if note.label.is_some() || citations.restarts {
+                continue;
+            }
+            let count = &mut counts[usize::from(note.endnote)];
+            *count += 1;
+            let default = if note.endnote { "i" } else { "1" };
+            let mark =
+                crate::numbering::number(*count, citations.format.as_deref().unwrap_or(default));
+            if mark != note.citation
+                && let Some(marked) = note.marked(&mark)
+            {
+                runs.get_or_insert_with(|| block.runs.clone())[at] = Run::Note(Box::new(marked));
+            }
+        }
+        if let Some(runs) = runs {
+            changed.push((
+                index,
+                Block {
+                    runs,
+                    ..block.clone()
+                },
+            ));
+        }
+    }
+    changed
+}
+
+/// Whether two blocks differ in their notes' marks and nothing else.
+pub(crate) fn only_marks(a: &Block, b: &Block) -> bool {
+    let unmarked = |block: &Block| {
+        let mut block = block.clone();
+        for run in &mut block.runs {
+            if let Run::Note(note) = run {
+                note.citation.clear();
+                note.xml = None;
+            }
+        }
+        block
+    };
+    a != b && unmarked(a) == unmarked(b)
+}
+
+impl Note {
+    /// This note shown as `mark`: an untouched one keeps its element's bytes with the citation's
+    /// text spliced in. `None` when its element holds no citation to put it in.
+    fn marked(&self, mark: &str) -> Option<Note> {
+        let xml = match &self.xml {
+            Some(xml) => Some(with_citation(xml, mark)?),
+            None => None,
+        };
+        Some(Note {
+            xml,
+            citation: mark.to_owned(),
+            ..self.clone()
+        })
+    }
+}
+
+/// A `text:note` element with its `text:note-citation`'s text replaced, in whatever prefix the
+/// file gives it. A citation holds text only (rng:8481).
+fn with_citation(xml: &str, mark: &str) -> Option<String> {
+    let tag = xml.find("note-citation")?;
+    let open = xml[..tag].rfind('<')?;
+    let name = &xml[open + 1..tag + "note-citation".len()];
+    let end = tag + xml[tag..].find('>')?;
+    let text = grind_core::odf::xml::esc(mark);
+    if xml[..end].ends_with('/') {
+        return Some(format!(
+            "{}>{text}</{name}>{}",
+            &xml[..end - 1],
+            &xml[end + 1..]
+        ));
+    }
+    let close = end + xml[end..].find(&format!("</{name}>"))?;
+    Some(format!("{}{text}{}", &xml[..=end], &xml[close..]))
+}

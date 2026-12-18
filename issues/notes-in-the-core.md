@@ -94,7 +94,10 @@ Decisions:
       Each step's pages are held to the document saved and opened again already.
 - [ ] Actions: insert, edit and delete a note, each with its inverse; counting in the same step;
       the undo names. Edit is `App::in_note`, named Typing or Formatting; delete is erasing the
-      mark. Insert and counting are open.
+      mark; an action that moves, takes out or adds a note counts them all in its own undo step
+      (`App::commit`, `note::recounted`, fact 92), an untouched note's citation spliced into its
+      bytes. Open: insert; a `text:note-ref` still shows the number it was saved with, where
+      Writer shows the one counted; `start-numbering-at` page and chapter are left as stored.
 - [ ] CLI verbs; an address for a place in a note (`text/src/loc.rs`); `doc/cli-parity-text.md`; a
       line in `examples/sample-text.sh`. `get`, `set`, `type`, `erase`, `split` and `format` take
       `p12+40/p1+3` (the CLI splits at the slash and runs the verb through `App::in_note`), and

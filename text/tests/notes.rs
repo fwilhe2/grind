@@ -235,3 +235,112 @@ fn a_note_edit_is_named_for_what_it_did() {
     .unwrap();
     assert_eq!(app.undo_name(), Some("Formatting"));
 }
+
+/// A paragraph per note for counting them as Writer does (`doc/odt-format.md` §5c fact 92): `f`
+/// a footnote stored as `9`, `e` an endnote stored as `7`, anything else a footnote with that
+/// label, and `configuration` before the body.
+fn counting(notes: &[&str], configuration: &str) -> App {
+    use std::fmt::Write;
+    let mut body = String::new();
+    for (n, note) in notes.iter().enumerate() {
+        let (class, citation) = match *note {
+            "f" => (
+                "footnote",
+                "<text:note-citation>9</text:note-citation>".to_owned(),
+            ),
+            "e" => (
+                "endnote",
+                "<text:note-citation>7</text:note-citation>".to_owned(),
+            ),
+            label => (
+                "footnote",
+                format!(r#"<text:note-citation text:label="{label}">{label}</text:note-citation>"#),
+            ),
+        };
+        let _ = write!(
+            body,
+            r#"<text:p>Block {n}<text:note text:id="n{n}" text:note-class="{class}">{citation}<text:note-body><text:p>Note {n}.</text:p></text:note-body></text:note> ends.</text:p>"#
+        );
+    }
+    let doc = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:mimetype="application/vnd.oasis.opendocument.text" office:version="1.4">{configuration}<office:body><office:text>{body}</office:text></office:body></office:document>"#
+    );
+    let app = App::new();
+    app.open_bytes("counting.fodt", doc.as_bytes()).unwrap();
+    app
+}
+
+fn marks(app: &App) -> Vec<String> {
+    app.notes()
+        .into_iter()
+        .map(|(_, note)| note.citation)
+        .collect()
+}
+
+/// Opening and typing change no mark, though Writer would count them; taking a note out counts
+/// them all, per class, a label keeping its own and taking no number. One undo step puts back
+/// the note and every mark, and the saved file says what is shown.
+#[test]
+fn taking_a_note_out_counts_the_rest() {
+    let app = counting(&["f", "e", "*", "f", "e", "f"], "");
+    assert_eq!(marks(&app), ["9", "7", "*", "9", "7", "9"]);
+    app.insert_text(at(0, 0), "Typed ").unwrap();
+    assert_eq!(marks(&app), ["9", "7", "*", "9", "7", "9"]);
+    app.erase(at(0, 13), at(0, 14)).unwrap();
+    assert_eq!(marks(&app), ["i", "*", "1", "ii", "2"]);
+    assert_eq!(app.undo_name(), Some("Typing"));
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(
+        saved.contains(r#"<text:note text:id="n3" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>Note 3.</text:p></text:note-body></text:note>"#),
+        "{saved}"
+    );
+    let again = App::new();
+    again.open_bytes("again.fodt", saved.as_bytes()).unwrap();
+    assert_eq!(marks(&again), marks(&app));
+    assert!(app.undo());
+    assert_eq!(marks(&app), ["9", "7", "*", "9", "7", "9"]);
+}
+
+/// Deleting a paragraph with a note in it counts the rest, and undoes as what it was.
+#[test]
+fn deleting_a_paragraph_counts_and_keeps_its_name() {
+    let app = counting(&["f", "f", "f"], "");
+    app.erase(at(0, 7), at(0, 8)).unwrap();
+    assert_eq!(marks(&app), ["1", "2"]);
+    app.delete(1..2).unwrap();
+    assert_eq!(marks(&app), ["1"]);
+    assert_eq!(app.undo_name(), Some("Delete Paragraph"));
+}
+
+/// Moving paragraphs counts their notes in their new order.
+#[test]
+fn moving_notes_counts_them_in_their_new_order() {
+    let app = counting(&["f", "f", "f"], "");
+    app.erase(at(0, 7), at(0, 8)).unwrap();
+    app.move_blocks(2..3, 0).unwrap();
+    assert_eq!(
+        app.notes()
+            .into_iter()
+            .map(|(_, note)| (note.citation, note.paragraphs[0].text(1, 1)))
+            .collect::<Vec<_>>(),
+        [
+            ("1".to_owned(), "Note 2.".to_owned()),
+            ("2".into(), "Note 1.".into())
+        ]
+    );
+}
+
+/// The configuration's format and start, counted from 0, apply with `office:master-styles` in
+/// the document, and only then.
+#[test]
+fn the_configuration_counts_when_the_document_has_master_styles() {
+    let configuration = r#"<office:styles><text:notes-configuration text:note-class="footnote" style:num-format="a" text:start-value="3"/></office:styles>"#;
+    let masters = "<office:master-styles/>";
+    let app = counting(&["f", "f", "f"], &format!("{configuration}{masters}"));
+    app.erase(at(0, 7), at(0, 8)).unwrap();
+    assert_eq!(marks(&app), ["d", "e"]);
+    let app = counting(&["f", "f", "f"], configuration);
+    app.erase(at(0, 7), at(0, 8)).unwrap();
+    assert_eq!(marks(&app), ["1", "2"]);
+}

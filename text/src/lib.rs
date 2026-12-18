@@ -726,12 +726,35 @@ impl App {
         result
     }
 
-    /// Record an action and its inverse in one step.
+    /// Record an action and its inverse in one step. An action that moved, took out or added a
+    /// note counts the notes again in the same step (`issues/notes-in-the-core.md`, decision 4).
     fn commit(state: &mut State, action: Action) -> Result<()> {
-        let inverse = state
+        let before: Vec<(bool, String)> = note::marks(&state.doc)
+            .into_iter()
+            .map(|(endnote, mark)| (endnote, mark.to_owned()))
+            .collect();
+        let mut inverse = state
             .doc
             .apply(action)
             .ok_or_else(|| Error::Xml("that block is not in the document".to_owned()))?;
+        let moved = note::marks(&state.doc).into_iter().ne(before
+            .iter()
+            .map(|(endnote, mark)| (*endnote, mark.as_str())));
+        if moved {
+            let recount = note::recounted(&state.doc)
+                .into_iter()
+                .map(|(index, block)| Action::SetBlock {
+                    index,
+                    block: Box::new(block),
+                })
+                .collect::<Vec<_>>();
+            if !recount.is_empty()
+                && let Some(Action::Batch(mut undone)) = state.doc.apply(Action::Batch(recount))
+            {
+                undone.push(inverse);
+                inverse = Action::Batch(undone);
+            }
+        }
         state.undo.push(inverse);
         state.redo.clear();
         Ok(())

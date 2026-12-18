@@ -130,6 +130,9 @@ pub struct Builder {
     marginal_picture: Option<crate::marginal::Picture>,
     /// The citation of the note being read.
     citation: String,
+    /// Whether the document has an `office:master-styles`, without which Writer counts notes by
+    /// default whatever `text:notes-configuration` says (`doc/odt-format.md` §5c fact 92).
+    master_styles: bool,
     /// Whether the note being read holds only what a block does ([`crate::marginal::Note`]);
     /// `None` outside a note.
     note_plain: Option<bool>,
@@ -303,6 +306,7 @@ impl Builder {
             graphic_places: HashMap::new(),
             marginal_picture: None,
             citation: String::new(),
+            master_styles: false,
             note_plain: None,
             generating: None,
             indexes: 0,
@@ -417,6 +421,16 @@ impl Builder {
     /// the paragraph styles settle, since the first paragraph's style decides which master starts
     /// the document.
     pub(crate) fn settle_page(&mut self) {
+        if !self.master_styles {
+            for citations in [
+                &mut self.doc.note_look.footnote,
+                &mut self.doc.note_look.endnote,
+            ] {
+                citations.format = None;
+                citations.start = 0;
+                citations.restarts = false;
+            }
+        }
         let named = |name: &str| self.master_pages.iter().find(|(m, _)| m == name);
         // The master the first paragraph's style names (Writer's First Page), and the one later
         // pages are set on: its `next-style-name`, else itself.
@@ -941,7 +955,7 @@ type Ctx = Box<dyn Context<Builder>>;
 pub struct Root;
 
 impl Context<Builder> for Root {
-    fn start_child(&mut self, name: &Name, _a: &Attrs, _b: &mut Builder) -> Option<Ctx> {
+    fn start_child(&mut self, name: &Name, _a: &Attrs, b: &mut Builder) -> Option<Ctx> {
         match (name.ns, name.local.as_str()) {
             (
                 Ns::Office,
@@ -953,7 +967,10 @@ impl Context<Builder> for Root {
             (Ns::Office, "automatic-styles") => Some(Box::new(Styles { automatic: true })),
             (Ns::Office, "styles") => Some(Box::new(Styles { automatic: false })),
             (Ns::Office, "font-face-decls") => Some(Box::new(FontFaces)),
-            (Ns::Office, "master-styles") => Some(Box::new(MasterStyles)),
+            (Ns::Office, "master-styles") => {
+                b.master_styles = true;
+                Some(Box::new(MasterStyles))
+            }
             (Ns::Office, "settings") => Some(Box::new(Settings { item: None })),
             _ => None,
         }
@@ -2058,6 +2075,15 @@ impl Context<Builder> for Styles {
             let citations = crate::marginal::Citations {
                 body: style("citation-body-style-name"),
                 note: style("citation-style-name"),
+                format: attrs.get(Ns::Style, "num-format").map(str::to_owned),
+                start: attrs
+                    .get(Ns::Text, "start-value")
+                    .and_then(|v| v.trim().parse().ok())
+                    .unwrap_or(0),
+                restarts: matches!(
+                    attrs.get(Ns::Text, "start-numbering-at"),
+                    Some("page" | "chapter")
+                ),
             };
             match attrs.get(Ns::Text, "note-class") {
                 Some("endnote") => b.doc.note_look.endnote = citations,
