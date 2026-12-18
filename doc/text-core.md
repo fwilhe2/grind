@@ -94,6 +94,7 @@ keeps every byte of it.
 | `text:a` | rng:16453 | `xlink:href` | Cannot nest inside itself, per the schema |
 | `text:bookmark` | rng:16801 | `text:name` | **The named-range analogue** — what `loc.rs` resolves `#intro` against |
 | `draw:frame` | rng:5089 | `svg:width`, `svg:height` | Holds a `draw:image` (rng:5380). One `Run`, occupying one caret position like a tab — `text:anchor-type="char"` and `"paragraph"` are both this variant, since either way the frame is one child of a `text:p` (rng:8405 lists it in `paragraph-content` directly). LibreOffice nests a second frame inside a `draw:text-box` purely for resizing; both are read as one image, the outermost frame's size preferred over the inner one's. The image itself is `common-draw-data-attlist`'s `xlink:href` (rng:1621, a package's own `Pictures/foo.jpg`) or `office-binary-data` (rng:5383, inline base64) — the schema's own choice, and both are read, the first resolved against the package this document came from. The frame's `svg:title` and `svg:desc` (`common-draw-shape-accessibility`, rng:1756) are the picture's alternative text, read off whichever frame says them first and written after the `draw:image`. The text-box's own caption paragraph — plain text and a `text:sequence` field's computed value (rng:8655's `<rng:text/>`) — becomes a second run, right after the image |
+| `text:note` | rng:8465 | `text:id`, `text:note-class`, `text:label` on its `text:note-citation` | A run holding its class, its mark and its paragraphs, which the body's actions edit (`App::in_note`). Its mark is counted as Writer counts (`doc/odt-format.md` §5c fact 92); it is printed where LibreOffice puts it (fact 67). A note holding a field, a list or a picture is moved and deleted but not edited |
 
 ### Styles
 
@@ -203,7 +204,6 @@ the argument that reopened it.
 
 | Not yet | Gate |
 |---|---|
-| **`text:note` — footnotes and endnotes** | A run holding its class, mark and paragraphs, **printed** where LibreOffice puts them (`doc/odt-format.md` §5c fact 67), inserted, edited and deleted from the CLI and counted as Writer counts (fact 92). In once the projection has a notation for one (`issues/notes-in-the-core.md`) |
 | **Fields** (`text:page-number`, `text:date`, `text:title`, `text:file-name`) | A small named set, when something can display one. `text:page-number` is the one that needs a page model specifically, and it stays out with the rest of pagination |
 | **`text:table-of-content`** | Read and preserved from the start (R6), and **authored**: made from the outline and made again when asked, its page numbers from wherever pages are cut (`doc/table-of-contents.md`) |
 | **`office:annotation` — comments** | Genuinely used, and arguably in. Decided with evidence rather than now: it needs an author, a date and a threading model, and guessing which of those matter is how a feature arrives half-built |

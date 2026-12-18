@@ -71,23 +71,7 @@ impl Note {
     /// A new note holding `text` as one paragraph in Writer's style for its class (fact 94), with
     /// an id no note or kept element of `doc` has. Its mark is counted when it is cited.
     pub(crate) fn new(doc: &Document, endnote: bool, text: &str) -> Note {
-        let taken: Vec<&str> = doc
-            .blocks
-            .iter()
-            .flat_map(|block| &block.runs)
-            .filter_map(|run| match run {
-                Run::Note(note) => note.id.as_deref(),
-                Run::Kept { xml, .. } => Some(xml.as_str()),
-                _ => None,
-            })
-            .collect();
-        let id = (1..=u32::MAX)
-            .map(|n| format!("ftn{n}"))
-            .find(|id| {
-                let quoted = format!("\"{id}\"");
-                !taken.iter().any(|t| *t == id || t.contains(&quoted))
-            })
-            .unwrap_or_default();
+        let id = unused_id(doc);
         let mut paragraph = Paragraph {
             style: Some(if endnote { "Endnote" } else { "Footnote" }.to_owned()),
             ..Paragraph::default()
@@ -100,6 +84,34 @@ impl Note {
             label: None,
             endnote,
             paragraphs: vec![paragraph],
+            plain: true,
+        }
+    }
+
+    /// A note spelled in a projection: its paragraphs, each with its style when it is not its
+    /// class's own, its mark when it has one of its own. Its id and number come when it is read.
+    pub(crate) fn spelled(
+        endnote: bool,
+        label: Option<String>,
+        paragraphs: &[(Option<String>, Vec<Run>)],
+    ) -> Note {
+        let own = if endnote { "Endnote" } else { "Footnote" };
+        let blocks: Vec<Block> = paragraphs
+            .iter()
+            .map(|(style, runs)| {
+                let mut block = Block::new(BlockId(0), BlockKind::Paragraph);
+                block.style = Some(style.clone().unwrap_or_else(|| own.to_owned()));
+                block.runs.clone_from(runs);
+                block
+            })
+            .collect();
+        Note {
+            xml: None,
+            id: None,
+            citation: label.clone().unwrap_or_default(),
+            label,
+            endnote,
+            paragraphs: blocks.iter().map(paragraph_of).collect(),
             plain: true,
         }
     }
@@ -174,6 +186,46 @@ pub(crate) fn read(doc: &Document) -> Vec<(Caret, Vec<Block>)> {
         }
     }
     notes
+}
+
+/// `ftn1`, `ftn2`, …, as Writer names its notes: the first that no note of `doc` has and no kept
+/// element's attributes hold.
+fn unused_id(doc: &Document) -> String {
+    let taken: Vec<&str> = doc
+        .blocks
+        .iter()
+        .flat_map(|block| &block.runs)
+        .filter_map(|run| match run {
+            Run::Note(note) => note.id.as_deref(),
+            Run::Kept { xml, .. } => Some(xml.as_str()),
+            _ => None,
+        })
+        .collect();
+    (1..=u32::MAX)
+        .map(|n| format!("ftn{n}"))
+        .find(|id| {
+            let quoted = format!("\"{id}\"");
+            !taken.iter().any(|t| *t == id || t.contains(&quoted))
+        })
+        .unwrap_or_default()
+}
+
+/// A document read from a projection, whose notes are spelled without an id or a number: each
+/// given an id, and every mark counted (fact 92).
+pub(crate) fn settle(doc: &mut Document) {
+    for index in 0..doc.blocks.len() {
+        for at in 0..doc.blocks[index].runs.len() {
+            if matches!(&doc.blocks[index].runs[at], Run::Note(note) if note.id.is_none()) {
+                let id = unused_id(doc);
+                if let Run::Note(note) = &mut doc.blocks[index].runs[at] {
+                    note.id = Some(id);
+                }
+            }
+        }
+    }
+    for (index, block) in recounted(doc) {
+        doc.blocks[index] = block;
+    }
 }
 
 /// Each note's class and mark, in document order: what an edit is compared by, to tell whether

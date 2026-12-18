@@ -480,9 +480,63 @@ fn spellable(block: &Block) -> Vec<Run> {
     for run in &block.runs {
         match run {
             Run::Image { .. } => {}
-            // The second named gap: a kept element — a footnote, a field — is projected as the
-            // text it shows (`projection::inline::write`), so that text is what is compared.
-            Run::Kept { .. } | Run::Note(_) => runs.push(Run::plain(run.text())),
+            // The third named gap: a field is projected as the text it shows
+            // (`projection::inline::write`), so that text is what is compared.
+            Run::Kept { .. } => runs.push(Run::plain(run.text())),
+            // A note: its class, its own mark and its paragraphs' styles and text, a field in one
+            // being the third gap again; looks merged where they meet, as reading merges them.
+            // Its number is counted when the projection is read (`doc/projection-text.md`), so
+            // it is not compared.
+            Run::Note(note) => {
+                runs.push(Run::plain(format!(
+                    "note {} {:?}",
+                    note.endnote, note.label
+                )));
+                // A tab and a line break are elements with no look of their own, as in the body.
+                for paragraph in &note.paragraphs {
+                    runs.push(Run::plain(format!("paragraph {:?}", paragraph.style)));
+                    let mut parts: Vec<Run> = Vec::new();
+                    for (at, part) in paragraph.parts.iter().enumerate() {
+                        let grind_text::marginal::Part::Text(text) = part else {
+                            continue;
+                        };
+                        let look = paragraph.looks.get(at).cloned().unwrap_or_default();
+                        for (n, piece) in text.split(['\t', '\n']).enumerate() {
+                            if n > 0 {
+                                let at = text
+                                    .split(['\t', '\n'])
+                                    .take(n)
+                                    .map(str::len)
+                                    .sum::<usize>()
+                                    + n
+                                    - 1;
+                                parts.push(if text[at..].starts_with('\t') {
+                                    Run::Tab
+                                } else {
+                                    Run::Break
+                                });
+                            }
+                            if piece.is_empty() {
+                                continue;
+                            }
+                            match parts.last_mut() {
+                                Some(Run::Text {
+                                    text, style, props, ..
+                                }) if *style == look.names && *props == look.props => {
+                                    text.push_str(piece);
+                                }
+                                _ => parts.push(Run::Text {
+                                    text: piece.to_owned(),
+                                    style: look.names.clone(),
+                                    props: look.props.clone(),
+                                    href: None,
+                                }),
+                            }
+                        }
+                    }
+                    runs.extend(parts);
+                }
+            }
             Run::Text {
                 text,
                 style,

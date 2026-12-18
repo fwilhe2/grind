@@ -90,6 +90,7 @@ pub fn implemented() -> Vec<&'static str> {
         "text:a",
         "text:bookmark",
         "draw:frame",
+        "text:note",
         // Tables: rows and cells are spelled as a spreadsheet's, because `table:table` is one of
         // `text-content`'s own alternatives (rng:16938).
         "table:table",

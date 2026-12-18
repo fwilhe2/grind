@@ -78,6 +78,7 @@ type, and a fourth reading of `**` is exactly what `doc/text-core.md` argues aga
 | `text:a` | `[text](url)`, or `href=` in the attribute form when the run is formatted too | `p "the [site](https://example.org)"` |
 | `text:bookmark` | `{#name}` — an anchor, zero characters wide | `p "{#intro}the introduction"` |
 | `draw:frame` | gap: **images**, and the section below is why | |
+| `text:note` | `^[text]`, Pandoc's inline note, its text in this same notation; `{endnote=#true}` and `{mark="*"}` after it; see below | `p "cited^[A source.] here"` |
 
 The attribute form spells every property `CharStyle` carries. The switch-shaped ones are `#true` when they hold the value the markers would have produced and a string otherwise, so an
 unusual weight is still expressible rather than unreachable:
@@ -94,6 +95,30 @@ unusual weight is still expressible rather than unreachable:
 A **raw** KDL string turns the whole notation off — `p #"a literal ** stays literal"#` — which
 is how a paragraph *about* markdown is written (`doc/dsl.md` §3.5). It is the one place in this
 project where how a value was *spelled* carries meaning and not only how it reads.
+
+### Footnotes and endnotes
+
+`^[…]` is a footnote where it stands. Inside it, the note's text is written as a paragraph's is,
+with three differences:
+
+- **A newline starts the note's next paragraph**, so a line break in one is a backslash and a
+  newline (`\\\n` in the KDL string).
+- **A `]` is escaped** as well as a `[`, so the note's own bracket is the one that closes it.
+- **A paragraph names its style first**, `{style=P5}`, when it is not its class's own
+  (`Footnote` or `Endnote`, `doc/odt-format.md` §5c fact 94), and a lone empty paragraph always
+  does, since `^[]` is a note with none.
+
+After the bracket, `{endnote=#true}` makes it an endnote and `{mark="*"}` gives it a mark of its
+own (`text:label`). A note's **number is not written**: reading counts it, per class in document
+order (fact 92), in the default formats, since a projection carries no
+`text:notes-configuration`. Loop F compares a note's class, its own mark and its paragraphs'
+styles and text, and not the number reading counts — the one loosening notes bring, and the
+reason is the configuration this format does not hold.
+
+```
+p "Alpha^[First note, with **bold**.\nIts second paragraph.] beta."
+p "Gamma^[{style=P9}At the end.]{endnote=#true} delta."
+```
 
 ## Images — the one named gap
 
@@ -123,17 +148,18 @@ them back in, so it leaves them out, and loop F compares both sides without them
 such a document to `.grind` drops its indexes' last generated entries — which is what they are:
 generated, and Writer's *Update Index* writes them again.
 
-## Footnotes, fields and comments: the third named gap
+## Fields and comments: the third named gap
 
-A footnote or endnote (`text:note`), a field (`text:date`, `text:page-number`, …) and a comment
+A field (`text:date`, `text:page-number`, …) and a comment
 (`office:annotation`, and the `office:annotation-end` closing its range) and a tracked change's
 marks (`text:change`, `text:change-start`, `text:change-end`) — the last four show nothing — are read as
-**kept runs** (`Run::Kept`): the element, verbatim, shown as the text it shows — the citation's
-mark, the field's cached value — so an edit beside one writes it back rather than refusing the
+**kept runs** (`Run::Kept`): the element, verbatim, shown as the text it shows — the field's
+cached value — so an edit beside one writes it back rather than refusing the
 save. A projection has no notation for an element it does not model, so it spells a kept run as
 that text, which is what it said of one before kept runs existed; read back, it is text. Loop F
 compares a kept run as the text it shows, on both sides. Converting such a document to `.grind`
-keeps every word and number a reader saw and drops the note's body and the field's live value.
+keeps every word and number a reader saw and drops the field's live value. A field, a list or a
+picture inside a note is dropped with it: the note keeps its paragraphs' text.
 
 ## What a projection does not carry, and why that is not a gap
 

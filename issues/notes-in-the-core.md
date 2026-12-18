@@ -106,7 +106,9 @@ Decisions:
       (`App::note_misspellings`, `App::note_grammar`); `correct` takes the place; a window's
       Go to and Problems go to the mark (`App::caret_of`).
 - [x] The word count reads notes' words and characters (fact 93); blocks stay the body's.
-- [ ] The projection notation (`doc/projection-text.md`), held by loop F.
+- [x] The projection notation (`doc/projection-text.md`), held by loop F: `^[text]`, a newline
+      between paragraphs, `{endnote=#true}` and `{mark="*"}` after it; the number is counted on
+      read. `text:note` is in `doc/text-core.md`'s scope line.
 - [x] Markdown export.
 - [x] `text/tests/never_worse.rs`: typing in a note, bold in it and erasing its mark.
 - [x] Round trips: loop C with footnotes and endnotes inserted (`inserted_notes_survive_libreoffice`)

@@ -576,3 +576,60 @@ fn a_note_counted_by_the_page_is_not_inserted() {
     app.insert_note(at(0, 0), true, "x").unwrap();
     assert_eq!(marks(&app), ["i", "9", "ii"]);
 }
+
+/// A note's class, own mark and number, and its paragraphs' styles and text.
+type Spelled = (bool, Option<String>, String, Vec<(Option<String>, String)>);
+
+fn spelled_out(app: &App) -> Vec<Spelled> {
+    app.notes()
+        .into_iter()
+        .map(|(_, note)| {
+            let paragraphs = note
+                .paragraphs
+                .iter()
+                .map(|p| (p.style.clone(), p.text(1, 1)))
+                .collect();
+            (note.endnote, note.label, note.citation, paragraphs)
+        })
+        .collect()
+}
+
+/// A projection spells a note as `^[…]` (`doc/projection-text.md`): paragraphs a line each, a line
+/// break escaped, a `]` escaped, a style that is not the class's own named, a lone empty
+/// paragraph's too; and reading it counts the number. What a body says that looks like the
+/// notation stays text.
+#[test]
+fn a_projection_keeps_a_note() {
+    let doc = DOC
+        .replace(
+            "<text:p>First note.</text:p>",
+            r#"<text:p>First [x] note<text:line-break/>broken.</text:p><text:p text:style-name="P9">{Second} para.</text:p>"#,
+        )
+        .replace(
+            "<text:note-citation>i</text:note-citation><text:note-body><text:p>Second note.</text:p>",
+            r#"<text:note-citation text:label="*">*</text:note-citation><text:note-body><text:p/>"#,
+        )
+        .replace(" beta.", " beta^[not a note].");
+    let app = App::new();
+    app.open_bytes("projected.fodt", doc.as_bytes()).unwrap();
+    let projected = String::from_utf8(app.save_bytes(Form::Projection).unwrap()).unwrap();
+    assert!(
+        projected.contains(r#"p "Alpha^[First \\[x\\] note\\\nbroken.\n{style=P9}{Second} para.] beta\\^\\[not a note].""#),
+        "{projected}"
+    );
+    assert!(
+        projected.contains("Gamma^[{style=Endnote}]{endnote=#true mark=*} delta."),
+        "{projected}"
+    );
+    let again = App::new();
+    again
+        .open_bytes("again.grind", projected.as_bytes())
+        .unwrap();
+    assert_eq!(spelled_out(&again), spelled_out(&app));
+    assert_eq!(again.input_text(0).unwrap(), "Alpha1 beta^[not a note].");
+    let written = String::from_utf8(again.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(
+        written.contains(r#"<text:note text:id="ftn1" text:note-class="footnote">"#),
+        "{written}"
+    );
+}

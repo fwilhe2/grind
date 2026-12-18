@@ -41,7 +41,7 @@ use crate::style::CharStyle;
 /// Every character the notation can begin with, which decides whether a string is worth writing
 /// raw. Not the escape set: [`escape`] looks ahead, since `_` alone and `{` without `#` open
 /// nothing.
-const SPECIAL: [char; 7] = ['\\', '*', '_', '~', '`', '[', '{'];
+const SPECIAL: [char; 8] = ['\\', '*', '_', '~', '`', '[', '{', '^'];
 
 /// The emphases, longest marker first, so `**` is tried before `*`.
 const BY_LENGTH: [Emphasis; 5] = [
@@ -64,72 +64,8 @@ pub struct Inline {
 /// projection's named gap (`doc/projection-text.md`).
 #[must_use]
 pub fn write(runs: &[Run]) -> Option<Inline> {
-    // A kept element (a footnote, a field) is spelled as the text it shows; the element itself is
-    // a named gap (`doc/projection-text.md`).
-    let shown: Vec<Run>;
-    let runs = if runs
-        .iter()
-        .any(|r| matches!(r, Run::Kept { .. } | Run::Note(_)))
-    {
-        shown = runs
-            .iter()
-            .map(|r| match r {
-                Run::Kept { .. } | Run::Note(_) => Run::plain(r.text()),
-                other => other.clone(),
-            })
-            .collect();
-        &shown[..]
-    } else {
-        runs
-    };
     let mut text = String::new();
-    // A raw string is possible only while every run is unformatted.
-    let mut plain = true;
-    for run in runs {
-        match run {
-            Run::Tab => text.push('\t'),
-            Run::Break => text.push('\n'),
-            Run::Bookmark { name } => {
-                plain = false;
-                text.push_str("{#");
-                text.push_str(&escape(name, Some('}')));
-                text.push('}');
-            }
-            Run::Image { .. } => return None,
-            Run::Kept { .. } | Run::Note(_) => {}
-            Run::Text {
-                text: body,
-                style,
-                props,
-                href,
-            } => {
-                match spelling(style.as_deref(), props, href.as_deref()) {
-                    Spelling::Plain => text.push_str(&escape(body, None)),
-                    Spelling::Marked(emphasis) => {
-                        plain = false;
-                        text.push_str(emphasis.markers());
-                        text.push_str(&escape(body, None));
-                        text.push_str(emphasis.markers());
-                    }
-                    Spelling::Attributes => {
-                        plain = false;
-                        text.push('[');
-                        text.push_str(&escape(body, Some(']')));
-                        text.push(']');
-                        match (href, style.is_none() && props.is_plain()) {
-                            // The `(url)` shorthand, for a run that is only a link.
-                            (Some(url), true) => {
-                                text.push('(');
-                                text.push_str(&escape(url, Some(')')));
-                                text.push(')');
-                            }
-                            _ => attributes(&mut text, style.as_deref(), props, href.as_deref()),
-                        }
-                    }
-                }
-            }
-        }
-    }
+    let plain = spell(runs, false, &mut text)?;
     // Not raw with a newline (a KDL multi-line string, with its own dedenting) or a tab (invisible
     // in the file). `plain` means every backslash in `text` is one `escape` added and `unescape`
     // removes, so the raw form is the same characters.
@@ -142,6 +78,113 @@ pub fn write(runs: &[Run]) -> Option<Inline> {
         text = unescape(&text);
     }
     Some(Inline { text, raw })
+}
+
+/// `runs` onto `text`, escaped; whether every run was plain. In a note (`in_note`) a `]` is
+/// escaped too, so the note's bracket finds its end, and a line break is `\` and a newline, since
+/// a newline alone starts the note's next paragraph.
+fn spell(runs: &[Run], in_note: bool, text: &mut String) -> Option<bool> {
+    let close = |c: char| if in_note { vec![c, ']'] } else { vec![c] };
+    let prose: &[char] = if in_note { &[']'] } else { &[] };
+    // A raw string is possible only while every run is unformatted.
+    let mut plain = true;
+    for run in runs {
+        match run {
+            Run::Tab => text.push('\t'),
+            Run::Break if in_note => text.push_str("\\\n"),
+            Run::Break => text.push('\n'),
+            Run::Bookmark { name } => {
+                plain = false;
+                text.push_str("{#");
+                text.push_str(&escape(name, &close('}')));
+                text.push('}');
+            }
+            Run::Image { .. } => return None,
+            // A field is spelled as the text it shows; the element is a named gap
+            // (`doc/projection-text.md`).
+            Run::Kept { text: shown, .. } => text.push_str(&escape(shown, prose)),
+            Run::Note(note) => {
+                plain = false;
+                spell_note(note, text)?;
+            }
+            Run::Text {
+                text: body,
+                style,
+                props,
+                href,
+            } => match spelling(style.as_deref(), props, href.as_deref()) {
+                Spelling::Plain => text.push_str(&escape(body, prose)),
+                Spelling::Marked(emphasis) => {
+                    plain = false;
+                    text.push_str(emphasis.markers());
+                    text.push_str(&escape(body, prose));
+                    text.push_str(emphasis.markers());
+                }
+                Spelling::Attributes => {
+                    plain = false;
+                    text.push('[');
+                    text.push_str(&escape(body, &[']']));
+                    text.push(']');
+                    match (href, style.is_none() && props.is_plain()) {
+                        // The `(url)` shorthand, for a run that is only a link.
+                        (Some(url), true) => {
+                            text.push('(');
+                            text.push_str(&escape(url, &close(')')));
+                            text.push(')');
+                        }
+                        _ => attributes(text, style.as_deref(), props, href.as_deref()),
+                    }
+                }
+            },
+        }
+    }
+    Some(plain)
+}
+
+/// `^[…]`: a footnote's paragraphs, one a line, each led by `{style=…}` when it is not in its
+/// class's own style; then `{endnote=#true}` for an endnote and `{mark="*"}` for a mark of its
+/// own. Its number is not spelled: reading counts it.
+fn spell_note(note: &crate::marginal::Note, text: &mut String) -> Option<()> {
+    let own = if note.endnote { "Endnote" } else { "Footnote" };
+    text.push_str("^[");
+    for (at, paragraph) in note.read().iter().enumerate() {
+        if at > 0 {
+            text.push('\n');
+        }
+        let mut body = String::new();
+        spell(&paragraph.runs, true, &mut body)?;
+        // `^[]` is a note with no paragraph, so a lone empty one names its style.
+        let lone = note.paragraphs.len() == 1 && body.is_empty();
+        match paragraph
+            .style
+            .as_deref()
+            .filter(|style| *style != own || lone)
+        {
+            Some(style) => {
+                text.push_str("{style=");
+                text.push_str(&quote(style));
+                text.push('}');
+            }
+            // A literal `{` leading the paragraph would read as its attributes.
+            None if body.starts_with('{') && !body.starts_with("{#") => text.push('\\'),
+            None => {}
+        }
+        text.push_str(&body);
+    }
+    text.push(']');
+    let mut attributes = Vec::new();
+    if note.endnote {
+        attributes.push("endnote=#true".to_owned());
+    }
+    if let Some(label) = &note.label {
+        attributes.push(format!("mark={}", quote(label)));
+    }
+    if !attributes.is_empty() {
+        text.push('{');
+        text.push_str(&attributes.join(" "));
+        text.push('}');
+    }
+    Some(())
 }
 
 /// Read a string back into runs. With `raw` (the KDL string was `#"…"#`) the notation is off, and
@@ -167,9 +210,20 @@ pub fn read(text: &str, raw: bool) -> Vec<Run> {
             continue;
         }
         match c {
+            // A line break in a note, whose newline alone starts its next paragraph.
+            '\\' if chars.get(at + 1) == Some(&'\n') => {
+                flush(&mut runs, &mut buffer);
+                runs.push(Run::Break);
+                at += 2;
+            }
             '\\' if at + 1 < chars.len() => {
                 buffer.push(chars[at + 1]);
                 at += 2;
+            }
+            '^' if let Some((run, next)) = note(&chars, at) => {
+                flush(&mut runs, &mut buffer);
+                runs.push(run);
+                at = next;
             }
             '{' => {
                 if let Some((name, next)) = bookmark(&chars, at) {
@@ -372,6 +426,80 @@ fn bracketed(chars: &[char], at: usize) -> Option<(Run, usize)> {
     }
 }
 
+/// `^[…]` and its attributes: a note whose paragraphs are its lines, each read as a paragraph's
+/// string. Its end is the `]` that closes its `[`, counting the brackets of what is inside it.
+fn note(chars: &[char], at: usize) -> Option<(Run, usize)> {
+    if chars.get(at + 1) != Some(&'[') {
+        return None;
+    }
+    let mut depth = 0;
+    let mut scan = at + 1;
+    let close = loop {
+        match chars.get(scan)? {
+            '\\' => scan += 1,
+            '[' => depth += 1,
+            ']' if depth == 1 => break scan,
+            ']' => depth -= 1,
+            _ => {}
+        }
+        scan += 1;
+    };
+    let mut next = close + 1;
+    let (mut endnote, mut label) = (false, None);
+    if chars.get(next) == Some(&'{')
+        && chars.get(next + 1) != Some(&'#')
+        && let Some((list, end)) = until(chars, next + 1, '}')
+    {
+        for (name, value) in pairs(&list) {
+            match name.as_str() {
+                "endnote" => endnote = value == "#true",
+                "mark" => label = Some(value),
+                _ => {}
+            }
+        }
+        next = end + 1;
+    }
+    let mut paragraphs = Vec::new();
+    let body = &chars[at + 2..close];
+    for line in lines(body).into_iter().filter(|_| !body.is_empty()) {
+        let mut style = None;
+        let mut from = 0;
+        if line.first() == Some(&'{')
+            && line.get(1) != Some(&'#')
+            && let Some((list, end)) = until(&line, 1, '}')
+        {
+            style = pairs(&list)
+                .into_iter()
+                .find_map(|(name, value)| (name == "style").then_some(value));
+            from = end + 1;
+        }
+        let text: String = line[from..].iter().collect();
+        paragraphs.push((style, read(&text, false)));
+    }
+    let note = crate::marginal::Note::spelled(endnote, label, &paragraphs);
+    Some((Run::Note(Box::new(note)), next))
+}
+
+/// A note's body cut at each newline no backslash escapes.
+fn lines(body: &[char]) -> Vec<Vec<char>> {
+    let mut lines = Vec::new();
+    let mut line = Vec::new();
+    let mut at = 0;
+    while at < body.len() {
+        match body[at] {
+            '\\' if at + 1 < body.len() => {
+                line.extend(&body[at..at + 2]);
+                at += 1;
+            }
+            '\n' => lines.push(std::mem::take(&mut line)),
+            c => line.push(c),
+        }
+        at += 1;
+    }
+    lines.push(line);
+    lines
+}
+
 /// A marker pair. The content is literal by construction, so this never recurses.
 fn marked(chars: &[char], at: usize) -> Option<(Run, usize)> {
     for emphasis in BY_LENGTH {
@@ -551,10 +679,10 @@ fn quote(value: &str) -> String {
 }
 
 /// Backslash every character that would open a construct here, with the reader's lookahead: `_`,
-/// `~` and `{` only where they would mean something (not in `snake_case`), `*` always. `also` is
-/// the closer of the bracket this text goes inside — `]` in a `[…]` body, `)` in a URL — or `None`
-/// in prose.
-fn escape(text: &str, also: Option<char>) -> String {
+/// `~` and `{` only where they would mean something (not in `snake_case`), `^` before `[`, `*`
+/// always. `also` are the closers of the brackets this text goes inside — `]` in a `[…]` body or a
+/// note, `)` in a URL — and empty in prose.
+fn escape(text: &str, also: &[char]) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
     for (i, c) in chars.iter().enumerate() {
@@ -563,7 +691,8 @@ fn escape(text: &str, also: Option<char>) -> String {
             '\\' | '*' | '`' | '[' => true,
             '_' | '~' => next == Some(*c),
             '{' => next == Some('#'),
-            c => Some(*c) == also,
+            '^' => next == Some('['),
+            c => also.contains(c),
         };
         if opens {
             out.push('\\');

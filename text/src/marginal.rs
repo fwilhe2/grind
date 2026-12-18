@@ -258,7 +258,7 @@ pub struct Note {
     /// `text:note-citation`'s text — the number or mark shown in the paragraph.
     pub citation: String,
     /// `text:label` on the citation: a mark of the writer's own, not a number.
-    pub(crate) label: Option<String>,
+    pub label: Option<String>,
     /// `text:note-class="endnote"`: set at the end rather than at the foot of the page.
     pub endnote: bool,
     pub paragraphs: Vec<Paragraph>,

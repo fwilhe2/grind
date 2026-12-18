@@ -28,6 +28,7 @@ pub fn read(text: &str) -> Result<Document> {
     let mut source = Source::new(text);
     blocks(&mut doc, body.nodes(), 0, None, &mut source)?;
     doc.reindex_bookmarks();
+    crate::note::settle(&mut doc);
     doc.projection_source = Some(Box::new(source));
     Ok(doc)
 }
