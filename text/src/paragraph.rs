@@ -359,10 +359,27 @@ pub fn resolve<S: std::hash::BuildHasher>(
         at = style.parent.as_deref();
     }
     let mut out = default.clone();
+    if let Some(builtin) = at
+        .filter(|name| !styles.contains_key(*name))
+        .and_then(builtin)
+    {
+        out.layer(&builtin);
+    }
     for style in chain.iter().rev() {
         out.layer(&style.props);
     }
     out
+}
+
+/// What Writer sets a style it has built in by, when the document does not declare it: a note's
+/// paragraph style (`doc/odt-format.md` §5c fact 94).
+fn builtin(name: &str) -> Option<ParagraphProps> {
+    matches!(name, "Footnote" | "Endnote").then(|| ParagraphProps {
+        margin_left: Some("0.6cm".to_owned()),
+        text_indent: Some("-0.6cm".to_owned()),
+        font_size: Some("10pt".to_owned()),
+        ..ParagraphProps::default()
+    })
 }
 
 /// Whether `name` is a style the document declares, for setting its blocks by it. The style this

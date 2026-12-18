@@ -1421,6 +1421,20 @@ oracle turned out to be unable to answer the font questions (fact 4).
    paragraph. The same with a footnote citing `Alpha beta gamma.` after `five`: **8 words**,
    **42 characters**, 36 not whitespace, **2 paragraphs** — the note's text is counted, and its
    mark in the sentence is one character more (24 + 1 + 17). An endnote counted the same.
+94. **The styles of a note the file says nothing about** — `MEASURED` (2026-12-18, the pinned
+   image, generated `.fodt` with no `office:styles` converted to `.fodt`, and an HTML page with
+   a footnote converted with Writer's HTML import). A note's `text:p` **with no
+   `text:style-name`** comes back with `text:style-name="Footnote"` (an endnote's
+   `"Endnote"`), and one naming `Footnote` that the file does not declare keeps the name. Either
+   way Writer declares its built-in style in the saved file: `Footnote` and `Endnote` both
+   `style:parent-style-name="Standard"` and `style:class="extra"`, `fo:margin-left="0.2362in"`
+   and `fo:text-indent="-0.2362in"` (0.6 cm, hanging), `fo:font-size="10pt"`. It adds
+   `Footnote Symbol` (no properties) and `Footnote anchor` (`style:text-position="super 58%"`) as
+   the `text:notes-configuration`'s citation and citation-body styles (`Endnote Symbol` and
+   `Endnote anchor` for endnotes, which also name `text:master-page-name="Endnote"`). A note
+   the HTML import made has an automatic paragraph style whose parent is `Footnote`. So a note
+   written as `<text:p text:style-name="Footnote">` with no definition is set as Writer's own
+   footnotes are.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

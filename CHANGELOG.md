@@ -79,6 +79,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A footnote or endnote whose file gives its text no style is printed small and with a hanging
+  indent, as LibreOffice prints it, rather than as body text.
 - Erasing the last endnote's mark, in a document whose endnotes follow its last line, takes the
   endnote off the page too. It stayed until the document was opened again.
 - Erasing a footnote's mark gives its room at the foot of the page back to the text at once. The

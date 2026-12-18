@@ -4599,6 +4599,44 @@ mod tests {
         );
     }
 
+    /// §5c fact 94: a note whose paragraph names no style, or a `Footnote` the file does not
+    /// declare, is set in Writer's built-in one: 10 pt, hanging 0.6 cm.
+    #[test]
+    fn a_note_the_file_gives_no_style_is_set_as_writers_own() {
+        let note = |id: &str, style: &str, text: &str| {
+            format!(
+                r#"<text:note text:id="{id}" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p{style}>{text}</text:p></text:note-body></text:note>"#
+            )
+        };
+        let bytes = format!(
+            r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p>cited{bare} and{named} here</text:p></office:text></office:body></office:document>"#,
+            bare = note("n1", "", "Baretext"),
+            named = note("n2", r#" text:style-name="Footnote""#, "Namedtext"),
+        );
+        let app = App::new();
+        app.open_bytes("notes.fodt", bytes.as_bytes()).unwrap();
+        let t = setter();
+        let doc = typeset(&app, &t, &Options::default());
+        let page = &doc.pages[0];
+        let set = |want: &str| {
+            page.ops.iter().find_map(|op| match op {
+                Op::Text { x, text, size, .. } if text.trim() == want => Some((*x, *size)),
+                _ => None,
+            })
+        };
+        let margin = set("cited").expect("the body").0;
+        let cm = (72.0 / 2.54) as f32;
+        for word in ["Baretext", "Namedtext"] {
+            let (x, size) = set(word).expect(word);
+            assert!((size - 10.0).abs() < 0.01, "{word}: {size} pt");
+            assert!(
+                (x - margin - 0.6 * cm).abs() < 0.1 * cm,
+                "{word}: {} cm",
+                (x - margin) / cm
+            );
+        }
+    }
+
     /// §5c fact 67: a page's footnotes stand at the foot of its body under their rule, their
     /// citations raised where they are cited, and endnotes get a page after the body.
     #[test]

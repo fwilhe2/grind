@@ -154,7 +154,8 @@ fn note_text(app: &App, mark: Caret) -> Vec<String> {
 }
 
 /// A note's text is edited with the body's actions; saving writes the note again and nothing
-/// else, and the file opened again says what the edit did.
+/// else, and the file opened again says what the edit did. A paragraph that named no style is
+/// written in the one Writer gives it (`doc/odt-format.md` §5c fact 94).
 #[test]
 fn a_note_is_edited_with_the_bodys_actions() {
     let app = open();
@@ -174,7 +175,7 @@ fn a_note_is_edited_with_the_bodys_actions() {
     assert_eq!(changed.len(), 1, "{saved}");
     assert!(
         changed[0].1.contains(
-            r#"<text:note text:id="ftn1" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>First and only note.</text:p><text:p/></text:note-body></text:note>"#
+            r#"<text:note text:id="ftn1" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p text:style-name="Footnote">First and only note.</text:p><text:p text:style-name="Footnote"/></text:note-body></text:note>"#
         ),
         "{saved}"
     );

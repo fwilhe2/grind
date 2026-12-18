@@ -78,12 +78,10 @@ Decisions:
       for a stored `1`); whether a custom mark takes a number; what a `text:note-ref` shows after
       its note's number changes.
       Fact 92; `chapter` numbering is left unmeasured.
-- [ ] Facts: which paragraph and character styles LibreOffice gives a new note, and what it makes
-      of a note whose `Footnote` style the file does not declare. A document from
-      `grind text new` declares none, and grind writes no style definitions (`doc/not-doing.md`).
-      A new note needs LibreOffice to insert one: the pinned image has no Python UNO, and a
-      Basic macro run headless from a profile (`macro:///Standard.Module1.Main`) hung without
-      output on 2026-12-17.
+- [x] Facts: which paragraph and character styles LibreOffice gives a new note, and what it makes
+      of a note whose `Footnote` style the file does not declare. Fact 94: an unstyled note
+      paragraph is `Footnote` (`Endnote`), and an undeclared one is Writer's built-in style, so a
+      new note names `Footnote` and declares nothing. Read and printed so since 2026-12-18.
 - [x] Model and reader: the note run; `Document::notes` removed, with `print` and `App::notes`
       reading the runs. `Run::Note` holds the element, its class, mark and paragraphs as a header's
       are read; decision 1's blocks come with editing a note.

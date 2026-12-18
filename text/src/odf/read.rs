@@ -3341,7 +3341,12 @@ impl Context<Builder> for NoteText {
 
     fn end(&mut self, b: &mut Builder) {
         let citation = std::mem::take(&mut b.citation);
-        let paragraphs = std::mem::take(&mut b.marginal_done);
+        let mut paragraphs = std::mem::take(&mut b.marginal_done);
+        // A paragraph naming no style is in Writer's own (`doc/odt-format.md` §5c fact 94).
+        let own = if self.endnote { "Endnote" } else { "Footnote" };
+        for paragraph in &mut paragraphs {
+            paragraph.style.get_or_insert_with(|| own.to_owned());
+        }
         let plain = b.note_plain.take().unwrap_or(false);
         // A note whose element could not be kept is only its mark.
         match b.element(self.start.clone()) {
