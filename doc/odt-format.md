@@ -1415,6 +1415,12 @@ oracle turned out to be unable to answer the font questions (fact 4).
    configuration above was ignored and the defaults counted. Saved, every citation is the number
    counted (the stored `9`s came back `1`, `2`, `3`, `4`, the `7`s `i`, `ii`) and a label stays.
    Not measured: `text:start-numbering-at="chapter"`.
+93. **What the word count counts of a note** — `MEASURED` (2026-12-18, the pinned image, three
+   generated `.fodt` converted to `.odt`, `meta:document-statistic` read from `meta.xml`). The
+   paragraph `One two three four five.` alone: 5 words, 24 characters, 20 not whitespace, 1
+   paragraph. The same with a footnote citing `Alpha beta gamma.` after `five`: **8 words**,
+   **42 characters**, 36 not whitespace, **2 paragraphs** — the note's text is counted, and its
+   mark in the sentence is one character more (24 + 1 + 17). An endnote counted the same.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

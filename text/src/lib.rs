@@ -447,9 +447,20 @@ pub struct Counts {
 }
 
 impl Counts {
-    /// One block's.
+    /// One block's, with the words and characters of the notes it cites, as Writer counts them
+    /// (`doc/odt-format.md` §5c fact 93).
     fn of(block: &Block) -> Counts {
-        Counts::part(block, 0..usize::MAX)
+        let mut counts = Counts::part(block, 0..usize::MAX);
+        for run in &block.runs {
+            if let Run::Note(note) = run {
+                for paragraph in note.read() {
+                    let more = Counts::part(&paragraph, 0..usize::MAX);
+                    counts.words += more.words;
+                    counts.characters += more.characters;
+                }
+            }
+        }
+        counts
     }
 
     /// The characters `chars` of one block, by character offset.

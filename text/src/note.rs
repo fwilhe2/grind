@@ -50,6 +50,24 @@ impl Note {
             .collect()
     }
 
+    /// Its paragraphs as blocks to read, a field, a picture or a drawing left out.
+    pub(crate) fn read(&self) -> Vec<Block> {
+        self.paragraphs
+            .iter()
+            .map(|paragraph| {
+                let mut read = Block::new(BlockId(0), BlockKind::Paragraph);
+                read.style.clone_from(&paragraph.style);
+                for (at, part) in paragraph.parts.iter().enumerate() {
+                    if let Part::Text(text) = part {
+                        let look = paragraph.looks.get(at).cloned().unwrap_or_default();
+                        runs_of(text, &look, &mut read.runs);
+                    }
+                }
+                read
+            })
+            .collect()
+    }
+
     /// This note holding `blocks` as its text: written from them from now on, not as its bytes.
     pub(crate) fn with_blocks(&self, blocks: &[Block]) -> Note {
         Note {
@@ -114,22 +132,7 @@ pub(crate) fn read(doc: &Document) -> Vec<(Caret, Vec<Block>)> {
         let mut offset = 0;
         for run in &runs.runs {
             if let Run::Note(note) = run {
-                let paragraphs = note
-                    .paragraphs
-                    .iter()
-                    .map(|paragraph| {
-                        let mut read = Block::new(BlockId(0), BlockKind::Paragraph);
-                        read.style.clone_from(&paragraph.style);
-                        for (at, part) in paragraph.parts.iter().enumerate() {
-                            if let Part::Text(text) = part {
-                                let look = paragraph.looks.get(at).cloned().unwrap_or_default();
-                                runs_of(text, &look, &mut read.runs);
-                            }
-                        }
-                        read
-                    })
-                    .collect();
-                notes.push((Caret { block, offset }, paragraphs));
+                notes.push((Caret { block, offset }, note.read()));
             }
             offset += run.len();
         }

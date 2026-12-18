@@ -41,6 +41,7 @@ lands, and the release workflow publishes the section as it stands.
   endnotes; a finding there is printed as `p12+40/p1+3`, and a window's Go to and Problems take
   such a place to the note's number. A note holding a field or a picture is searched but left as
   it is by replace.
+- The word count counts the words and characters of footnotes and endnotes, as LibreOffice does.
 - Taking out, moving or deleting a footnote or endnote numbers the rest again, each kind on its
   own, as LibreOffice numbers them. One undo puts the note and every number back.
 - A footnote or endnote exported as Markdown is cited as `[^1]`, and its text follows the document's.

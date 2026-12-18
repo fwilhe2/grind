@@ -387,6 +387,22 @@ fn a_grammar_finding_in_a_note_is_named_by_its_mark() {
     );
 }
 
+/// The word count counts what a note says as Writer does (`doc/odt-format.md` §5c fact 93): its
+/// words and characters, but no block of the body.
+#[test]
+fn the_word_count_reads_notes() {
+    let app = open();
+    let counts = app.counts();
+    assert_eq!(
+        (counts.blocks, counts.words, counts.characters),
+        (2, 8, 25 + 11 + 12),
+        "Alpha¹ beta. / Gamma^i delta. and two notes of two words"
+    );
+    app.in_note(at(0, 5), |note| note.insert_text(at(0, 0), "The "))
+        .unwrap();
+    assert_eq!(app.counts().words, 9, "an edit in a note counts again");
+}
+
 /// A paragraph per note for counting them as Writer does (`doc/odt-format.md` §5c fact 92): `f`
 /// a footnote stored as `9`, `e` an endnote stored as `7`, anything else a footnote with that
 /// label, and `configuration` before the body.
