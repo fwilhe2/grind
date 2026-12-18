@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! **Saving never makes an existing file worse**, held to every document LibreOffice Writer
-//! wrote that is vendored in `tests/data/`, under eight ordinary edits — typing, Enter,
-//! Backspace at a block's front, deleting and inserting a block, making one a heading or a list
-//! item, and bold.
+//! wrote that is vendored in `tests/data/`, under ordinary edits — typing, Enter, Backspace at a
+//! block's front, deleting and inserting a block, making one a heading or a list item, bold, and
+//! typing in a note, making its words bold and erasing its mark.
 //!
 //! Each save either writes — and then the file reads back as the document (the writer's own
 //! read-back check), every byte outside `office:body` is the original's, and a package keeps
@@ -51,6 +51,45 @@ const EDITS: &[Edit] = &[
         };
         a.set_char_style(caret(a, "p1+0"), caret(a, "p1+3"), &bold)
             .unwrap();
+    }),
+    // The first note, where a document has one: its text typed in and made bold, and its mark
+    // erased, which counts the rest again. A note holding more than text is refused unchanged.
+    ("note", |a| {
+        if let Some((mark, _)) = a.notes().first() {
+            let start = grind_text::Caret {
+                block: 0,
+                offset: 0,
+            };
+            let _ = a.in_note(*mark, |note| note.insert_text(start, "x"));
+        }
+    }),
+    ("note bold", |a| {
+        if let Some((mark, _)) = a.notes().first() {
+            let bold = CharStyle {
+                font_weight: Some("bold".into()),
+                ..Default::default()
+            };
+            let (from, to) = (
+                grind_text::Caret {
+                    block: 0,
+                    offset: 0,
+                },
+                grind_text::Caret {
+                    block: 0,
+                    offset: 1,
+                },
+            );
+            let _ = a.in_note(*mark, |note| note.set_char_style(from, to, &bold));
+        }
+    }),
+    ("note out", |a| {
+        if let Some((mark, _)) = a.notes().first() {
+            let end = grind_text::Caret {
+                offset: mark.offset + 1,
+                ..*mark
+            };
+            a.erase(*mark, end).unwrap();
+        }
     }),
 ];
 

@@ -107,8 +107,9 @@ Decisions:
       finding is.
 - [ ] The projection notation (`doc/projection-text.md`), held by loop F.
 - [x] Markdown export.
-- [ ] Round trips: loop C both ways with footnotes and endnotes inserted, edited and deleted;
-      `text/tests/never_worse.rs`; an undo back to the file's own bytes.
+- [x] `text/tests/never_worse.rs`: typing in a note, bold in it and erasing its mark.
+- [ ] Round trips: loop C both ways with footnotes and endnotes inserted (edited and deleted
+      are held by `edited_notes_survive_libreoffice`); an undo back to the file's own bytes.
 - [ ] `CHANGELOG.md`; the user guide §4.11 (via `grind text`); `doc/not-doing.md`,
       `doc/text-core.md` and `doc/feature-matrix.md`.
 
