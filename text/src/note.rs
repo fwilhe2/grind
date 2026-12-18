@@ -5,6 +5,7 @@
 //! A footnote's or endnote's text as blocks, so the body's actions edit it
 //! (`issues/notes-in-the-core.md`, decision 1), and the blocks back as the note's paragraphs.
 
+use crate::Caret;
 use crate::marginal::{Look, Note, Paragraph, Part};
 use crate::model::{Block, BlockId, BlockKind, Document, Run};
 
@@ -103,6 +104,32 @@ fn paragraph_of(block: &Block) -> Paragraph {
         }
     }
     paragraph
+}
+
+/// Each note's paragraphs' text, with its mark's place and the paragraph's index in the note:
+/// what search reads. A field in a note shows nothing here.
+pub(crate) fn texts(doc: &Document) -> Vec<(Caret, usize, String)> {
+    let mut texts = Vec::new();
+    for (block, runs) in doc.blocks.iter().enumerate() {
+        let mut offset = 0;
+        for run in &runs.runs {
+            if let Run::Note(note) = run {
+                for (at, paragraph) in note.paragraphs.iter().enumerate() {
+                    let text = paragraph
+                        .parts
+                        .iter()
+                        .filter_map(|part| match part {
+                            Part::Text(text) => Some(text.as_str()),
+                            _ => None,
+                        })
+                        .collect();
+                    texts.push((Caret { block, offset }, at, text));
+                }
+            }
+            offset += run.len();
+        }
+    }
+    texts
 }
 
 /// Each note's class and mark, in document order: what an edit is compared by, to tell whether

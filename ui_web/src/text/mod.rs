@@ -1223,7 +1223,8 @@ impl Ui {
         if query.chars().count() < 2 {
             return Vec::new();
         }
-        let hits = self.app.find_ignoring_case(query);
+        let mut hits = self.app.find_ignoring_case(query);
+        hits.retain(|hit| hit.note.is_none());
         let mut out: Vec<Entry> = hits
             .iter()
             .take(SHOWN)

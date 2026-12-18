@@ -49,6 +49,8 @@ Decisions:
       endnotes is set whole after every edit (`typeset_after`). `print/tests/incremental.rs` with
       edits in notes.
 - [ ] `grind text hit` and `grind text locate` answer for a place in a note.
+- [ ] Find steps into notes: every find bar drops `Match::note` hits (`grind_text::find::hits`,
+      the Mac's, the browser palette's and the terminal's) while a caret cannot stand there.
 - [ ] GNOME: click, mark to note and back, the two insert commands in the menu and the palette.
 - [ ] Browser; `ui_web/smoke.sh`.
 - [ ] Windows.

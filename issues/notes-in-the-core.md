@@ -103,8 +103,10 @@ Decisions:
       `p12+40/p1+3` (the CLI splits at the slash and runs the verb through `App::in_note`), and
       the parity file says so. Open: `note insert`, and the sample's line, which needs a note to
       edit and so waits for insert.
-- [ ] Search, replace, spelling, grammar, `lint` and the word count read notes, and say where a
-      finding is.
+- [x] Search and replace read notes: a hit in one is `p12+40/p1+3` (`Match::note`); replace
+      leaves a note holding a field as it is.
+- [ ] Spelling, grammar, `lint` and the word count read notes, and say where a finding is, as
+      search does.
 - [ ] The projection notation (`doc/projection-text.md`), held by loop F.
 - [x] Markdown export.
 - [x] `text/tests/never_worse.rs`: typing in a note, bold in it and erasing its mark.

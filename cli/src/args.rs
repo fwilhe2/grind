@@ -1268,6 +1268,9 @@ pub(crate) enum TextCommand {
     Formatting { file: PathBuf },
 
     /// Print every occurrence of some text, with the address of each
+    ///
+    /// Footnotes and endnotes are searched too: a hit in one is addressed as the place of its
+    /// number, a slash and the place in the note (p12+40/p1+3), as `type` and `get` take it.
     Find {
         file: PathBuf,
         #[arg(allow_hyphen_values = true)]
@@ -1277,7 +1280,7 @@ pub(crate) enum TextCommand {
         ignore_case: bool,
     },
 
-    /// Replace every occurrence of some text
+    /// Replace every occurrence of some text, in footnotes and endnotes too
     Replace {
         file: PathBuf,
         #[arg(allow_hyphen_values = true)]

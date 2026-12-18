@@ -1913,6 +1913,7 @@ impl App {
             .core
             .find(needle)
             .into_iter()
+            .filter(|found| found.note.is_none())
             .map(|found| (found.index, found.offset))
             .collect();
         let here = (self.caret.block, self.caret.offset);

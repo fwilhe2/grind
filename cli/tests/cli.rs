@@ -2883,6 +2883,10 @@ fn the_caret_verbs_edit_a_note_through_its_mark() {
     let listed = ok_top(&["text", "notes", &doc]);
     assert_eq!(listed.trim(), "p1+5\tfootnote\t1\tThe first source.");
     assert_eq!(ok_top(&["text", "get", &doc, "p1"]).trim(), "cited1 here.");
+    let found = ok_top(&["text", "find", &doc, "source"]);
+    assert_eq!(found.trim(), "p1+5/p2+0\tsource.");
+    ok_top(&["text", "replace", &doc, "source", "origin"]);
+    assert_eq!(ok_top(&["text", "get", &doc, "p1+5/p2"]).trim(), "origin.");
     let before = std::fs::read(&doc).unwrap();
     let refused = grind(&["text", "type", &doc, "p1+4/p1", "x"]);
     assert!(!refused.status.success());

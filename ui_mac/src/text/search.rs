@@ -27,6 +27,7 @@ pub fn next(app: &App, needle: &str, at: Caret, towards: Towards) -> Option<Foun
     let hits: Vec<Caret> = app
         .find_ignoring_case(needle)
         .iter()
+        .filter(|hit| hit.note.is_none())
         .map(|hit| Caret {
             block: hit.index,
             offset: hit.offset,

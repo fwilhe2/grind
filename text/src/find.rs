@@ -17,11 +17,12 @@ pub enum Towards {
     Previous,
 }
 
-/// Where every occurrence of `needle` starts, in document order — asked again at every step, since
-/// the document may have changed.
+/// Where every occurrence of `needle` in the body starts, in document order — asked again at every
+/// step, since the document may have changed. A caret cannot stand in a note, so its hits are left.
 pub fn hits(app: &App, needle: &str) -> Vec<Caret> {
     app.find_ignoring_case(needle)
         .into_iter()
+        .filter(|hit| hit.note.is_none())
         .map(|hit| Caret {
             block: hit.index,
             offset: hit.offset,

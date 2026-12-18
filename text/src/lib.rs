@@ -370,15 +370,54 @@ pub struct Match {
     pub index: usize,
     /// Character offset within the block, so the address is `p12+40`.
     pub offset: usize,
+    /// In a footnote or endnote, the place in its text; `index` and `offset` are then its mark's.
+    pub note: Option<Caret>,
     /// The line the hit is on, for context.
     pub text: String,
 }
 
 impl Match {
+    /// `p12+40`, or `p12+40/p1+3` for character 3 of the first paragraph of the note marked there.
     #[must_use]
     pub fn address(&self) -> String {
-        loc::format_offset(self.index, self.offset)
+        let at = loc::format_offset(self.index, self.offset);
+        match self.note {
+            Some(place) => format!("{at}/{}", loc::format_offset(place.block, place.offset)),
+            None => at,
+        }
     }
+}
+
+/// Every hit `starts` finds, as character offsets, in the body and in its notes, in document
+/// order: a note's after its paragraph's hits up to its mark.
+fn hits_in(doc: &Document, starts: impl Fn(&str) -> Vec<usize>) -> Vec<Match> {
+    let mut hits = Vec::new();
+    for (index, block) in doc.blocks.iter().enumerate() {
+        let text = block.text();
+        for offset in starts(&text) {
+            hits.push(Match {
+                index,
+                offset,
+                note: None,
+                text: text.clone(),
+            });
+        }
+    }
+    for (mark, paragraph, text) in note::texts(doc) {
+        for offset in starts(&text) {
+            hits.push(Match {
+                index: mark.block,
+                offset: mark.offset,
+                note: Some(Caret {
+                    block: paragraph,
+                    offset,
+                }),
+                text: text.clone(),
+            });
+        }
+    }
+    hits.sort_by_key(|hit| (hit.index, hit.offset, hit.note.is_some()));
+    hits
 }
 
 /// A `table:name` no table here has: `Table1`, `Table2`, …, as LibreOffice names them. A table is
@@ -1050,25 +1089,19 @@ impl App {
             .collect()
     }
 
-    /// Every occurrence of `needle`, case-sensitively, in document order.
+    /// Every occurrence of `needle`, case-sensitively, in document order, footnotes and endnotes
+    /// included.
     pub fn find(&self, needle: &str) -> Vec<Match> {
         if needle.is_empty() {
             return Vec::new();
         }
         let state = self.state.read().unwrap();
-        let mut hits = Vec::new();
-        for (index, block) in state.doc.blocks.iter().enumerate() {
-            let text = block.text();
+        hits_in(&state.doc, |text| {
             // `match_indices` gives bytes; addresses count characters.
-            for (at, _) in text.match_indices(needle) {
-                hits.push(Match {
-                    index,
-                    offset: text[..at].chars().count(),
-                    text: text.clone(),
-                });
-            }
-        }
-        hits
+            text.match_indices(needle)
+                .map(|(at, _)| text[..at].chars().count())
+                .collect()
+        })
     }
 
     /// [`App::find`], ignoring case. Folded one character at a time to its first lowercase
@@ -1080,26 +1113,21 @@ impl App {
             return Vec::new();
         }
         let state = self.state.read().unwrap();
-        let mut hits = Vec::new();
-        for (index, block) in state.doc.blocks.iter().enumerate() {
-            let text = block.text();
+        hits_in(&state.doc, |text| {
             let chars: Vec<char> = text.chars().map(fold).collect();
+            let mut starts = Vec::new();
             let mut at = 0;
             // Non-overlapping, left to right — the same hits `match_indices` gives `find`.
             while at + needle.len() <= chars.len() {
                 if chars[at..at + needle.len()] == needle[..] {
-                    hits.push(Match {
-                        index,
-                        offset: at,
-                        text: text.clone(),
-                    });
+                    starts.push(at);
                     at += needle.len();
                 } else {
                     at += 1;
                 }
             }
-        }
-        hits
+            starts
+        })
     }
 
     pub fn counts(&self) -> Counts {
@@ -1597,7 +1625,8 @@ impl App {
         })
     }
 
-    /// Replace every occurrence of `needle`. Returns how many blocks changed.
+    /// Replace every occurrence of `needle`, in footnotes and endnotes too, except in a note holding
+    /// more than text, which editing would lose. Returns how many blocks changed.
     pub fn replace(&self, needle: &str, with: &str) -> Result<usize> {
         if needle.is_empty() {
             return Ok(0);
@@ -1609,13 +1638,23 @@ impl App {
                     continue;
                 }
                 let mut block = block_at(state, index)?;
-                let mut hit = false;
+                let mut hit = replaced_in(&mut block.runs, needle, with);
                 for run in &mut block.runs {
-                    if let Run::Text { text, .. } = run
-                        && text.contains(needle)
+                    if let Run::Note(note) = run
+                        && note
+                            .paragraphs
+                            .iter()
+                            .any(|p| p.text(1, 1).contains(needle))
+                        && let Some(mut blocks) = note.blocks(&mut state.doc)
                     {
-                        *text = text.replace(needle, with);
-                        hit = true;
+                        let mut changed = false;
+                        for text in &mut blocks {
+                            changed |= replaced_in(&mut text.runs, needle, with);
+                        }
+                        if changed {
+                            **note = note.with_blocks(&blocks);
+                            hit = true;
+                        }
                     }
                 }
                 if hit {
@@ -1873,6 +1912,20 @@ fn block_language(state: &State, block: &Block) -> Option<String> {
 
 /// A block's runs with `from..to` replaced by `with`, in the formatting of the first character
 /// replaced.
+/// `needle` replaced in every text run of `runs`; whether there was one.
+fn replaced_in(runs: &mut [Run], needle: &str, with: &str) -> bool {
+    let mut hit = false;
+    for run in runs {
+        if let Run::Text { text, .. } = run
+            && text.contains(needle)
+        {
+            *text = text.replace(needle, with);
+            hit = true;
+        }
+    }
+    hit
+}
+
 fn replaced(block: &Block, from: usize, to: usize, with: &str) -> Vec<Run> {
     let (mut head, rest) = model::split_runs(&block.runs, from);
     let (middle, tail) = model::split_runs(&rest, to.saturating_sub(from));

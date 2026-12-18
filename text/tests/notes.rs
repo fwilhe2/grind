@@ -236,6 +236,56 @@ fn a_note_edit_is_named_for_what_it_did() {
     assert_eq!(app.undo_name(), Some("Formatting"));
 }
 
+/// Find reads a note's text and names a hit by its mark and its place in the note, in document
+/// order: after its paragraph's hits up to the mark.
+#[test]
+fn find_names_a_hit_in_a_note_by_its_mark() {
+    let app = open();
+    let found: Vec<String> = app
+        .find("e")
+        .iter()
+        .map(grind_text::Match::address)
+        .collect();
+    assert_eq!(
+        found,
+        ["p1+5/p1+9", "p1+8", "p2+5/p1+1", "p2+5/p1+10", "p2+8"],
+        "Alpha¹ beta. / First note. / Gamma^i delta. / Second note."
+    );
+    let folded: Vec<String> = app
+        .find_ignoring_case("second")
+        .iter()
+        .map(grind_text::Match::address)
+        .collect();
+    assert_eq!(folded, ["p2+5/p1+0"]);
+    assert_eq!(
+        grind_text::find::hits(&app, "note"),
+        [],
+        "a find bar's caret stays in the body"
+    );
+}
+
+/// Replace reaches into notes, in the same undo step as the body, and leaves a note holding a
+/// field as it is.
+#[test]
+fn replace_reaches_into_notes() {
+    let doc = DOC.replace(
+        "<text:p>Second note.</text:p>",
+        "<text:p>Second note, page <text:page-number>1</text:page-number>.</text:p>",
+    );
+    let app = App::new();
+    app.open_bytes("replace.fodt", doc.as_bytes()).unwrap();
+    assert_eq!(app.replace("note", "remark").unwrap(), 1);
+    assert_eq!(note_text(&app, at(0, 5)), ["First remark."]);
+    assert_eq!(note_text(&app, at(1, 5)), ["Second note, page 1."]);
+    let again = App::new();
+    again
+        .open_bytes("again.fodt", &app.save_bytes(Form::Flat).unwrap())
+        .unwrap();
+    assert_eq!(note_text(&again, at(0, 5)), ["First remark."]);
+    assert!(app.undo());
+    assert_eq!(note_text(&app, at(0, 5)), ["First note."]);
+}
+
 /// A paragraph per note for counting them as Writer does (`doc/odt-format.md` §5c fact 92): `f`
 /// a footnote stored as `9`, `e` an endnote stored as `7`, anything else a footnote with that
 /// label, and `configuration` before the body.
