@@ -327,8 +327,8 @@ fn owned(key: &str) -> bool {
         || is(OFFICE, &["binary-data", "text"])
         || is(TABLE, &["table", "table-column", "table-row", "table-cell"])
         || is(TABLE, &["covered-table-cell"]);
-    // A footnote or field is kept whole (`Run::Kept`) and written back as the file's bytes, so one
-    // that is gone was erased.
+    // A footnote or field is kept whole (`Run::Note`, `Run::Kept`) and written back as the
+    // file's bytes, so one that is gone was erased.
     let kept = is(TEXT, &["note", "note-citation", "note-body"])
         || is(TEXT, super::read::FIELDS)
         || is(OFFICE, &["annotation", "annotation-end"])
@@ -1977,6 +1977,7 @@ fn run(out: &mut String, run: &Run, pool: &Pool) {
         }
         // An element the model keeps rather than reads goes back as the file spelled it.
         Run::Kept { xml, .. } => out.push_str(xml),
+        Run::Note(note) => out.push_str(&note.xml),
         Run::Image { .. } if let Some(frame) = pool.frame(run) => out.push_str(frame),
         Run::Image {
             mime,

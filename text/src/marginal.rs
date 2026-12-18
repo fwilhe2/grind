@@ -246,16 +246,11 @@ pub struct Marginal {
     pub height: Option<f64>,
 }
 
-/// A footnote or endnote (`text:note`, rng:8465): where it is cited, the citation's text and its
-/// paragraphs, read for a printed page to set at its foot. Never written; the paragraph holding
-/// one keeps it.
+/// A footnote or endnote (`text:note`, rng:8465), as its [`crate::model::Run::Note`] holds it:
+/// its class, the mark shown where it is cited, and its paragraphs.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Note {
-    /// The block the citation stands in, and the character offset its text starts at: where its
-    /// element's run stands now.
-    pub block: crate::model::BlockId,
-    pub offset: usize,
-    /// The element, as its [`crate::model::Run::Kept`] holds it.
+    /// The element as the file spelled it, written back as it is.
     pub(crate) xml: String,
     /// `text:note-citation`'s text — the number or mark shown in the paragraph.
     pub citation: String,

@@ -67,11 +67,14 @@ pub fn write(runs: &[Run]) -> Option<Inline> {
     // A kept element (a footnote, a field) is spelled as the text it shows; the element itself is
     // a named gap (`doc/projection-text.md`).
     let shown: Vec<Run>;
-    let runs = if runs.iter().any(|r| matches!(r, Run::Kept { .. })) {
+    let runs = if runs
+        .iter()
+        .any(|r| matches!(r, Run::Kept { .. } | Run::Note(_)))
+    {
         shown = runs
             .iter()
             .map(|r| match r {
-                Run::Kept { text, .. } => Run::plain(text.clone()),
+                Run::Kept { .. } | Run::Note(_) => Run::plain(r.text()),
                 other => other.clone(),
             })
             .collect();
@@ -93,7 +96,7 @@ pub fn write(runs: &[Run]) -> Option<Inline> {
                 text.push('}');
             }
             Run::Image { .. } => return None,
-            Run::Kept { .. } => {}
+            Run::Kept { .. } | Run::Note(_) => {}
             Run::Text {
                 text: body,
                 style,

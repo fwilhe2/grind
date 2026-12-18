@@ -936,10 +936,11 @@ fn a_footnote_is_set_where_it_is_cited() {
     let body = r#"<w:p><w:r><w:t>Claim</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r><w:r><w:t>.</w:t></w:r></w:p>"#;
     let (doc, report) = import(&docx(body, &[notes]));
     assert_eq!(report.notes, 1);
-    assert_eq!(doc.notes.len(), 1);
-    let note = &doc.notes[0];
+    let notes: Vec<_> = doc.notes().collect();
+    assert_eq!(notes.len(), 1);
+    let (at, note) = notes[0];
     assert_eq!(note.citation, "1");
-    assert_eq!(note.offset, 5);
+    assert_eq!(at.offset, 5);
     assert_eq!(
         note.paragraphs[0].text(1, 1),
         "The source.",
@@ -973,7 +974,7 @@ fn notes_count_in_the_format_the_settings_state() {
     );
     let body = r#"<w:p><w:r><w:endnoteReference w:id="1"/></w:r><w:r><w:endnoteReference w:id="2"/></w:r></w:p>"#;
     let citations =
-        |doc: &Document| -> Vec<String> { doc.notes.iter().map(|n| n.citation.clone()).collect() };
+        |doc: &Document| -> Vec<String> { doc.notes().map(|(_, n)| n.citation.clone()).collect() };
     let (plain, _) = import(&docx(body, &[notes()]));
     assert_eq!(citations(&plain), ["i", "ii"]);
     let (stated, _) = import(&docx(body, &[notes(), settings]));

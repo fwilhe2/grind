@@ -76,7 +76,7 @@ pub(crate) fn skipped(block: &Block) -> Vec<Range<usize>> {
         let len = run.len();
         let prose = match run {
             Run::Text { props, href, .. } => prose_run(props, href.as_deref()),
-            Run::Kept { .. } => false,
+            Run::Kept { .. } | Run::Note(_) => false,
             _ => true,
         };
         if !prose {

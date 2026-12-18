@@ -470,10 +470,8 @@ fn a_sections_paragraphs_are_read() {
     );
 }
 
-/// A footnote: its citation shows in the paragraph where it stands, and the note's own
-/// paragraphs are read beside the blocks, with the block and offset they are cited at — for a
-/// printed page to put at its foot. Read and never written: an edit to the paragraph holding one
-/// is refused at save, as before.
+/// A footnote: its citation shows in the paragraph where it stands, the run holding the note's
+/// own paragraphs for a printed page to put at its foot, and it is written back as it was.
 #[test]
 fn a_footnote_is_read_with_where_it_is_cited() {
     let bytes = String::from_utf8(flat("")).unwrap().replace(
@@ -482,12 +480,10 @@ fn a_footnote_is_read_with_where_it_is_cited() {
     ).into_bytes();
     let doc = grind_text::read_bytes("n.fodt", &bytes).unwrap();
     assert_eq!(doc.blocks[0].text(), "A statement1 continues.");
-    assert_eq!(doc.notes.len(), 1);
-    let note = &doc.notes[0];
-    assert_eq!(
-        (note.block, note.offset, note.citation.as_str()),
-        (doc.blocks[0].id, 11, "1")
-    );
+    let notes: Vec<_> = doc.notes().collect();
+    assert_eq!(notes.len(), 1);
+    let (at, note) = notes[0];
+    assert_eq!((at.block, at.offset, note.citation.as_str()), (0, 11, "1"));
     assert!(!note.endnote);
     assert_eq!(note.paragraphs[0].text(1, 1), "The note's own text.");
     assert_eq!(note.paragraphs[0].style.as_deref(), Some("Footnote"));

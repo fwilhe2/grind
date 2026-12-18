@@ -21,7 +21,7 @@ const DOC: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 fn listed(app: &App) -> Vec<(usize, usize, String, bool)> {
     app.notes()
         .into_iter()
-        .map(|(block, note)| (block, note.offset, note.citation, note.endnote))
+        .map(|(at, note)| (at.block, at.offset, note.citation, note.endnote))
         .collect()
 }
 
@@ -109,4 +109,39 @@ fn markdown_cites_each_note_and_gives_its_text_after() {
         .unwrap()
         .markdown;
     assert_eq!(second, "Gamma[^1] delta.\n\n[^1]: Second note.\n");
+}
+
+/// Two notes alike to the byte are two notes: each listed where it is cited, each with its own
+/// label in Markdown.
+#[test]
+fn two_notes_alike_are_two_notes() {
+    let note = r#"<text:note text:note-class="footnote"><text:note-citation>*</text:note-citation><text:note-body><text:p>Same.</text:p></text:note-body></text:note>"#;
+    let doc = DOC
+        .replace(
+            "<text:note text:id=\"ftn1\"",
+            &format!("{note}<text:note text:id=\"ftn1\""),
+        )
+        .replace("Gamma", &format!("Gamma{note}"));
+    let app = App::new();
+    app.open_bytes("alike.fodt", doc.as_bytes()).unwrap();
+    assert_eq!(
+        listed(&app),
+        [
+            (0, 5, "*".into(), false),
+            (0, 6, "1".into(), false),
+            (1, 5, "*".into(), false),
+            (1, 6, "i".into(), true)
+        ]
+    );
+    let markdown = app
+        .export_markdown(
+            0..app.block_count(),
+            &grind_text::commonmark::Pictures::Inline,
+        )
+        .unwrap()
+        .markdown;
+    assert!(
+        markdown.starts_with("Alpha[^1][^2] beta.\n\nGamma[^3][^4] delta.\n"),
+        "{markdown}"
+    );
 }

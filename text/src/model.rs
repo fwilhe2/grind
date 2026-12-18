@@ -186,7 +186,7 @@ mod indent_tests {
 /// ODF's run-length encoding of spaces is expanded on reading and re-encoded on writing
 /// (`doc/odt-format.md` §3.3).
 #[allow(clippy::large_enum_variant)]
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Run {
     /// Character data, with the styling that applies to it.
     Text {
@@ -234,8 +234,10 @@ pub enum Run {
         title: Option<String>,
         description: Option<String>,
     },
-    /// An inline element this model does not read — a footnote (`text:note`, rng:8465) or a field
-    /// (`text:date`, `text:page-number`, …, rng:8549 on) — kept as the file spelled it and shown
+    /// A footnote or endnote (`text:note`, rng:8465), shown as its mark: one caret position, moved
+    /// and erased whole like an image.
+    Note(Box<crate::marginal::Note>),
+    /// An inline element this model does not read — a field (`text:date`, `text:page-number`, …, rng:8549 on) — kept as the file spelled it and shown
     /// as the text it shows (the citation mark, the field's cached value). Atomic like an image:
     /// it moves with the text, is erased whole and written back as its own bytes. Only a document
     /// read from a file holds one, spelled with that file's prefixes.
@@ -278,6 +280,7 @@ impl Run {
             // one character for the image.
             Run::Image { .. } => "\u{fffc}",
             Run::Text { text, .. } | Run::Kept { text, .. } => text,
+            Run::Note(note) => &note.citation,
         }
     }
 
@@ -434,7 +437,7 @@ impl Cell {
 }
 
 /// One block: a paragraph, a heading, or a list item — possibly inside a table cell.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Block {
     pub id: BlockId,
     pub kind: BlockKind,
@@ -666,8 +669,6 @@ pub struct Document {
     /// Every `text:section` in the body, in opening order: its start tag as the file spelled it
     /// and its parent section, so a regenerated body wraps its blocks again ([`Block::section`]).
     pub sections: Vec<crate::model::Section>,
-    /// Every footnote and endnote, in the order they are cited (`crate::marginal::Note`).
-    pub notes: Vec<crate::marginal::Note>,
     /// How they look: their citations' styles and the rule over the footnotes.
     pub note_look: crate::marginal::NoteLook,
     /// The page's header and footer, from [`Document::page`]'s master page; read for printing
@@ -742,7 +743,6 @@ impl Document {
             char_styles: std::collections::HashMap::new(),
             table_looks: std::collections::HashMap::new(),
             sections: Vec::new(),
-            notes: Vec::new(),
             note_look: crate::marginal::NoteLook::default(),
             header: None,
             masters: BTreeMap::new(),
@@ -771,41 +771,23 @@ impl Document {
         self.blocks.get(index)
     }
 
-    /// Where a block with this id currently sits.
-    #[must_use]
-    /// Every note whose mark is in the text, in document order, with its block's index: where the
-    /// run keeping its element stands now, so an edit moves, splits off or erases it.
-    pub(crate) fn cited_notes(&self) -> Vec<(usize, crate::marginal::Note)> {
-        if self.notes.is_empty() {
-            return Vec::new();
-        }
-        let by_xml: std::collections::HashMap<&str, &crate::marginal::Note> = self
-            .notes
-            .iter()
-            .map(|note| (note.xml.as_str(), note))
-            .collect();
-        let mut cited = Vec::new();
-        for (index, block) in self.blocks.iter().enumerate() {
+    /// Every footnote and endnote in document order, with where its mark stands.
+    pub fn notes(&self) -> impl Iterator<Item = (crate::Caret, &crate::marginal::Note)> {
+        self.blocks.iter().enumerate().flat_map(|(block, b)| {
             let mut offset = 0;
-            for run in &block.runs {
-                if let Run::Kept { xml, .. } = run
-                    && let Some(note) = by_xml.get(xml.as_str())
-                {
-                    cited.push((
-                        index,
-                        crate::marginal::Note {
-                            block: block.id,
-                            offset,
-                            ..(*note).clone()
-                        },
-                    ));
-                }
+            b.runs.iter().filter_map(move |run| {
+                let at = offset;
                 offset += run.len();
-            }
-        }
-        cited
+                match run {
+                    Run::Note(note) => Some((crate::Caret { block, offset: at }, &**note)),
+                    _ => None,
+                }
+            })
+        })
     }
 
+    /// Where a block with this id currently sits.
+    #[must_use]
     pub(crate) fn index_of(&self, id: BlockId) -> Option<usize> {
         self.blocks.iter().position(|b| b.id == id)
     }

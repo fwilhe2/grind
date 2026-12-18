@@ -103,10 +103,15 @@ impl App {
         paragraph::shown(&state.doc.char_styles, look.names.as_deref(), &look.props)
     }
 
-    /// Every footnote and endnote with the index of the block it is cited in
-    /// ([`Document::notes`]), read for printing.
-    pub fn notes(&self) -> Vec<(usize, marginal::Note)> {
-        self.state.read().unwrap().doc.cited_notes()
+    /// Every footnote and endnote in document order, with where its mark stands
+    /// ([`Document::notes`]).
+    pub fn notes(&self) -> Vec<(crate::Caret, marginal::Note)> {
+        let state = self.state.read().unwrap();
+        state
+            .doc
+            .notes()
+            .map(|(at, note)| (at, note.clone()))
+            .collect()
     }
 
     /// How the notes look: their citations' styles and the rule over the footnotes

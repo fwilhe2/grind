@@ -767,16 +767,14 @@ impl<'a> Maps<'a> {
         let note_look = app.note_look();
         let column = widths.first().copied().unwrap_or(0.0);
         let mut footnotes: HashMap<usize, Vec<(usize, Marginal<'a>)>> = HashMap::new();
-        for (index, note) in app.notes() {
+        for (at, note) in app.notes() {
+            let index = at.block;
             let in_view = viewport.get(index).is_some_and(|view| view.cell.is_none());
             if note.endnote || !in_view {
                 continue;
             }
             let band = note_band(app, setter, &note, &note_look.footnote, column);
-            footnotes
-                .entry(index)
-                .or_default()
-                .push((note.offset, band));
+            footnotes.entry(index).or_default().push((at.offset, band));
         }
         let note_heights = footnotes
             .iter()

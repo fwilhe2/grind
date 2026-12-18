@@ -1039,8 +1039,10 @@ impl Exported {
 struct Out<'a> {
     mode: &'a Pictures,
     pictures: Vec<Picture>,
-    /// Each note's element, as its kept run holds it, to the label its `[^label]` is written with.
-    notes: std::collections::HashMap<String, usize>,
+    /// The notes cited so far, and how many are labelled `[^1]` on: their texts follow the
+    /// document's. A note past them is written as its mark.
+    cited: usize,
+    labelled: usize,
 }
 
 impl Out<'_> {
@@ -1103,14 +1105,13 @@ fn extension(mime: &str) -> &str {
 /// cited, and its text follows the document's.
 #[must_use]
 pub fn export(doc: &Document, range: Range<usize>, pictures: &Pictures) -> Exported {
-    let notes: Vec<crate::marginal::Note> = doc
-        .cited_notes()
-        .into_iter()
-        .filter(|(index, _)| {
-            range.contains(index)
+    let notes: Vec<&crate::marginal::Note> = doc
+        .notes()
+        .filter(|(at, _)| {
+            range.contains(&at.block)
                 && doc
                     .blocks
-                    .get(*index)
+                    .get(at.block)
                     .is_some_and(|block| block.generated.is_none())
         })
         .map(|(_, note)| note)
@@ -1140,16 +1141,13 @@ fn exported(
     blocks: &[Block],
     lines: &[Line],
     pictures: &Pictures,
-    notes: &[crate::marginal::Note],
+    notes: &[&crate::marginal::Note],
 ) -> Exported {
     let mut sink = Out {
         mode: pictures,
         pictures: Vec::new(),
-        notes: notes
-            .iter()
-            .enumerate()
-            .map(|(at, note)| (note.xml.clone(), at + 1))
-            .collect(),
+        cited: 0,
+        labelled: notes.len(),
     };
     let mut markdown = fold(
         blocks,
@@ -1553,7 +1551,7 @@ fn is_code_line(block: &Block) -> bool {
                             .is_some_and(|f| f.eq_ignore_ascii_case(MONOSPACE)))
             }
             Run::Tab | Run::Break | Run::Bookmark { .. } => true,
-            Run::Image { .. } | Run::Kept { .. } => false,
+            Run::Image { .. } | Run::Kept { .. } | Run::Note(_) => false,
         })
 }
 
@@ -1777,12 +1775,15 @@ fn inline(
                         writer.out.push(')');
                     }
                     // A note is cited by its label; a field's value is what the reader sees.
-                    Run::Kept { xml, text } => match pictures.notes.get(xml) {
-                        Some(label) => {
-                            let _ = write!(writer.out, "[^{label}]");
+                    Run::Note(note) => {
+                        pictures.cited += 1;
+                        if pictures.cited <= pictures.labelled {
+                            let _ = write!(writer.out, "[^{}]", pictures.cited);
+                        } else {
+                            writer.out.push_str(&escape(&note.citation));
                         }
-                        None => writer.out.push_str(&escape(text)),
-                    },
+                    }
+                    Run::Kept { text, .. } => writer.out.push_str(&escape(text)),
                     _ => {}
                 }
             }
@@ -2114,7 +2115,8 @@ mod tests {
         let mut out = Out {
             mode: &Pictures::Inline,
             pictures: Vec::new(),
-            notes: std::collections::HashMap::new(),
+            cited: 0,
+            labelled: 0,
         };
         let mut all = vec![Run::plain("a")];
         all.extend(runs);

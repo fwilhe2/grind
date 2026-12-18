@@ -30,8 +30,8 @@ and never again. Compared with the same document saved and opened again:
 `print/tests/incremental.rs` cannot see this: both of the layouts it compares read the same stale
 list.
 
-Since 2026-12-16 a note is found by its run (`Document::cited_notes`, `text/tests/notes.rs`), so
-these three are fixed; `Document::notes` still holds each note's class, mark and paragraphs as read.
+Since 2026-12-16 a note is found by its run, so these three are fixed (`text/tests/notes.rs`);
+since 2026-12-18 the run is the note (`Run::Note`), holding its class, mark and paragraphs.
 
 **The rest of grind does not see a note's text.** Search, spelling and the word count skip it.
 Converting to `.grind` drops it and leaves a bare `1` in the sentence (`doc/projection-text.md`,
@@ -79,8 +79,9 @@ Decisions:
       A new note needs LibreOffice to insert one: the pinned image has no Python UNO, and a
       Basic macro run headless from a profile (`macro:///Standard.Module1.Main`) hung without
       output on 2026-12-17.
-- [ ] Model and reader: the note run; `Document::notes` removed, with `print` and `App::notes`
-      reading the runs.
+- [x] Model and reader: the note run; `Document::notes` removed, with `print` and `App::notes`
+      reading the runs. `Run::Note` holds the element, its class, mark and paragraphs as a header's
+      are read; decision 1's blocks come with editing a note.
 - [ ] Writer: an edited or new note, the rest of its paragraph spliced as before; the schema check
       (R2) over a document with new notes.
 - [ ] `print/tests/incremental.rs`: steps that erase a mark, type before one and split before one.

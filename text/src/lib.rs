@@ -2033,10 +2033,9 @@ fn borrowed_look(block: &Block, index: usize) -> Option<(Option<&str>, &CharStyl
 /// 58% where none is configured or the style is not declared, as LibreOffice sets it
 /// (`doc/odt-format.md` §5c fact 67). `None` for any other run.
 fn citation(run: &Run, doc: &model::Document) -> Option<(Option<String>, CharStyle)> {
-    let Run::Kept { xml, .. } = run else {
+    let Run::Note(note) = run else {
         return None;
     };
-    let note = doc.notes.iter().find(|note| note.xml == *xml)?;
     let citations = if note.endnote {
         &doc.note_look.endnote
     } else {
@@ -2245,7 +2244,8 @@ fn run_views(block: &Block, doc: &model::Document) -> Vec<RunView> {
         let props = run.props().cloned().unwrap_or_default();
         let shown = match (citation(run, doc), run) {
             (Some((style, props)), _) => paragraph::shown(named, style.as_deref(), &props),
-            (None, Run::Kept { .. } | Run::Tab) => match borrowed_look(block, index) {
+            (None, Run::Kept { .. } | Run::Note(_) | Run::Tab) => match borrowed_look(block, index)
+            {
                 Some((style, props)) => paragraph::shown(named, style, props),
                 None => paragraph::shown(named, None, &props),
             },

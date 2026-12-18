@@ -310,7 +310,7 @@ fn two_edits_are_two_lines_and_stay_in_file_order() {
     );
 }
 
-/// **A footnote is a run the model keeps** (`Run::Kept`): typing beside one rewrites the paragraph
+/// **A footnote is a run the model keeps** (`Run::Note`): typing beside one rewrites the paragraph
 /// from the model, and the note goes back as the file's own bytes, where the edit left it. Erasing
 /// it — replacing the whole paragraph's text — is an edit like any other.
 #[test]

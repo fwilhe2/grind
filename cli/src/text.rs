@@ -785,7 +785,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             text_lines(
                 app.notes()
                     .into_iter()
-                    .map(|(index, note)| {
+                    .map(|(at, note)| {
                         let text: Vec<String> = note
                             .paragraphs
                             .iter()
@@ -793,7 +793,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                             .collect();
                         format!(
                             "{}\t{}\t{}\t{}",
-                            grind_text::loc::format_offset(index, note.offset),
+                            grind_text::loc::format_offset(at.block, at.offset),
                             if note.endnote { "endnote" } else { "footnote" },
                             note.citation,
                             text.join(" ")

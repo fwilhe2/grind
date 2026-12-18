@@ -901,24 +901,22 @@ impl Builder {
     /// text when there are no bytes to keep. A kept element showing nothing is zero-width, a
     /// position like a bookmark.
     fn keep(&mut self, start: std::ops::Range<usize>, text: &str) {
-        let xml = self
-            .doc
-            .source
-            .as_deref()
-            .filter(|_| !start.is_empty())
-            .and_then(|source| {
-                let range = grind_core::odf::xml::element_extent(&source.bytes, start)?;
-                std::str::from_utf8(source.bytes.get(range)?)
-                    .ok()
-                    .map(str::to_owned)
-            });
-        match xml {
+        match self.element(start) {
             Some(xml) => self.push_run(Run::Kept {
                 xml,
                 text: text.to_owned(),
             }),
             None => self.push_text(text),
         }
+    }
+
+    /// The source's element whose start tag is at `start`, as the file spelled it.
+    fn element(&self, start: std::ops::Range<usize>) -> Option<String> {
+        let source = self.doc.source.as_deref().filter(|_| !start.is_empty())?;
+        let range = grind_core::odf::xml::element_extent(&source.bytes, start)?;
+        std::str::from_utf8(source.bytes.get(range)?)
+            .ok()
+            .map(str::to_owned)
     }
 
     fn push_run(&mut self, run: Run) {
@@ -3188,22 +3186,13 @@ fn inline_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
             text: String::new(),
             silent: false,
         })),
-        // A footnote or endnote: its citation shows where it stands and its paragraphs are read
-        // beside the blocks (`crate::marginal::Note`); the element is kept, so an edit beside
-        // it writes it back.
+        // A footnote or endnote: a run showing its citation, holding its paragraphs and the
+        // element, so an edit beside it writes it back.
         (Ns::Text, "note") => {
-            let block = b.doc.blocks.last()?;
-            let note = crate::marginal::Note {
-                block: block.id,
-                offset: block.runs.iter().map(Run::len).sum(),
-                xml: String::new(),
-                citation: String::new(),
-                endnote: attrs.get(Ns::Text, "note-class") == Some("endnote"),
-                paragraphs: Vec::new(),
-            };
+            b.doc.blocks.last()?;
             b.marginal_done.clear();
             Some(Box::new(NoteText {
-                note: Some(note),
+                endnote: attrs.get(Ns::Text, "note-class") == Some("endnote"),
                 start: attrs.span(),
             }))
         }
@@ -3285,10 +3274,10 @@ pub(crate) const FIELDS: &[&str] = &[
     "bibliography-mark",
 ];
 
-/// A `text:note`: its citation into the run, and its body's paragraphs into the note.
+/// A `text:note`: one run holding its citation, its body's paragraphs and the element.
 struct NoteText {
-    note: Option<crate::marginal::Note>,
-    /// Where its start tag is, so the whole element can be kept ([`Run::Kept`]).
+    endnote: bool,
+    /// Where its start tag is, so the whole element can be kept.
     start: std::ops::Range<usize>,
 }
 
@@ -3302,17 +3291,17 @@ impl Context<Builder> for NoteText {
     }
 
     fn end(&mut self, b: &mut Builder) {
-        if let Some(mut note) = self.note.take() {
-            note.citation = std::mem::take(&mut b.citation);
-            note.paragraphs = std::mem::take(&mut b.marginal_done);
-            b.keep(self.start.clone(), &note.citation);
-            // A note whose element could not be kept has no mark to stand at.
-            if let Some(Run::Kept { xml, .. }) =
-                b.doc.blocks.last().and_then(|block| block.runs.last())
-            {
-                note.xml.clone_from(xml);
-                b.doc.notes.push(note);
-            }
+        let citation = std::mem::take(&mut b.citation);
+        let paragraphs = std::mem::take(&mut b.marginal_done);
+        // A note whose element could not be kept is only its mark.
+        match b.element(self.start.clone()) {
+            Some(xml) => b.push_run(Run::Note(Box::new(crate::marginal::Note {
+                xml,
+                citation,
+                endnote: self.endnote,
+                paragraphs,
+            }))),
+            None => b.push_text(&citation),
         }
     }
 }
