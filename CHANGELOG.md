@@ -69,6 +69,10 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- Erasing the last endnote's mark, in a document whose endnotes follow its last line, takes the
+  endnote off the page too. It stayed until the document was opened again.
+- Erasing a footnote's mark gives its room at the foot of the page back to the text at once. The
+  page kept its old lines until the document was opened again.
 - Typing in a paragraph LibreOffice saved with revision marks no longer pulls the words after a
   marked stretch into it when the document is saved.
 - A numbered heading in a list, split in two with Enter, keeps both halves in the list. The second

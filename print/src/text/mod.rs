@@ -66,13 +66,16 @@ pub fn typeset_after(
     previous: Option<&Document>,
 ) -> Document {
     setter.hint(app.font_generics());
-    // Endnote pages follow the cut ones, which setting again in part does not know of.
+    // Endnote pages follow the cut ones, which setting again in part does not know of; nor of
+    // the endnotes a page before the edit holds when the edit took the last mark out.
     let endnotes: Vec<grind_text::marginal::Note> = app
         .notes()
         .into_iter()
         .filter_map(|(_, note)| note.endnote.then_some(note))
         .collect();
-    if let Some(previous) = previous.filter(|_| endnotes.is_empty())
+    let had_endnotes = |previous: &&Document| previous.cut.as_ref().is_some_and(|cut| cut.endnotes);
+    if let Some(previous) =
+        previous.filter(|previous| endnotes.is_empty() && !had_endnotes(previous))
         && let Some(set) = touch_up(app, setter, options, previous)
             .or_else(|| recut(app, setter, options, previous))
     {
@@ -183,6 +186,7 @@ pub fn typeset_after(
             chapters: chapters.into(),
             shapes,
             relative: relative.into(),
+            endnotes: !endnotes.is_empty(),
         })),
     }
 }
@@ -203,6 +207,8 @@ pub(crate) struct Cut {
     shapes: Arc<[Option<Shape>]>,
     /// Each page's [`Maps::key`], before [`page_key`] says where the page is.
     relative: Arc<[u64]>,
+    /// Whether endnotes were set after the pages.
+    endnotes: bool,
 }
 
 /// What of a block the cut reads, hashed: its kind, style, label and breaks, and apart from
@@ -923,6 +929,10 @@ impl<'a> Maps<'a> {
         let mut look = key_hasher();
         (&view.kind, &view.style, &view.label, view.generated).hash(&mut look);
         self.breaks.get(&view.index).hash(&mut look);
+        // The footnotes it cites take room from the foot of its page.
+        for (at, height) in self.note_heights.get(&view.index).into_iter().flatten() {
+            (at, height.to_bits()).hash(&mut look);
+        }
         let mut lines = key_hasher();
         for line in layout.lines() {
             (line.top.to_bits(), line.height.to_bits()).hash(&mut lines);

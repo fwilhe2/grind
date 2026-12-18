@@ -84,7 +84,7 @@ Decisions:
       are read; decision 1's blocks come with editing a note.
 - [ ] Writer: an edited or new note, the rest of its paragraph spliced as before; the schema check
       (R2) over a document with new notes.
-- [ ] `print/tests/incremental.rs`: steps that erase a mark, type before one and split before one.
+- [x] `print/tests/incremental.rs`: steps that erase a mark, type before one and split before one.
       Each step's pages are held to the document saved and opened again already.
 - [ ] Actions: insert, edit and delete a note, each with its inverse; counting in the same step;
       the undo names.

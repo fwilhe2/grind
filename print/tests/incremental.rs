@@ -10,6 +10,7 @@
 use grind_print::text::{Options, typeset, typeset_after};
 use grind_print::{Fonts, Typesetter};
 use grind_text::{App, BlockKind, Caret};
+use std::fmt::Write;
 
 /// Set `app` again after each edit, both ways, and say where they differ.
 /// Answers how many pages were copied rather than drawn.
@@ -154,6 +155,25 @@ fn steps() -> Vec<Step> {
             let to = len(app, middle).min(240);
             to > 0 && app.erase(at(middle, 0), at(middle, to)).is_ok()
         }),
+        // Edits at a note's mark, the first note past the middle of the document: typing before
+        // it, splitting its paragraph before it and erasing it.
+        step(move |app: &App| {
+            mark(app).is_some_and(|mark| app.insert_text(mark, "Before ").is_ok())
+        }),
+        step(move |app: &App| {
+            mark(app).is_some_and(|mark| {
+                mark.offset > 0 && app.split_block(at(mark.block, mark.offset - 1)).is_ok()
+            })
+        }),
+        step(move |app: &App| {
+            mark(app).is_some_and(|mark| {
+                let end = Caret {
+                    offset: mark.offset + 1,
+                    ..mark
+                };
+                app.erase(mark, end).is_ok()
+            })
+        }),
         // An input method's composition, and the next change taking it out again.
         Step {
             saved: false,
@@ -167,6 +187,17 @@ fn steps() -> Vec<Step> {
             app.insert_text(at(middle, 0), "か").is_ok()
         }),
     ]
+}
+
+/// Where the first note past the middle of the document is cited, or the first at all.
+fn mark(app: &App) -> Option<Caret> {
+    let notes: Vec<Caret> = app.notes().into_iter().map(|(at, _)| at).collect();
+    let middle = app.block_count() / 2;
+    notes
+        .iter()
+        .find(|at| at.block >= middle)
+        .or(notes.first())
+        .copied()
 }
 
 fn setter() -> Typesetter {
@@ -202,6 +233,33 @@ fn copied_pages_equal_drawn_ones_in_a_long_document() {
     let copied = equivalent("long", &app, &setter());
     assert!(
         copied > 10,
+        "only {copied} pages copied: the test proves nothing"
+    );
+}
+
+/// Footnotes on many pages, so edits at a mark move notes from page to page.
+#[test]
+fn copied_pages_equal_drawn_ones_with_footnotes() {
+    let paragraph = "A statement long enough to take a few lines of the page it is set on, \
+                     and then some more words so that it does";
+    let mut body = String::new();
+    for n in 0..40 {
+        let _ = write!(
+            body,
+            r#"<text:p>{paragraph}<text:note text:id="ftn{n}" text:note-class="footnote"><text:note-citation>{}</text:note-citation><text:note-body><text:p>Note {n}, which says where the statement comes from.</text:p></text:note-body></text:note> and ends.</text:p>"#,
+            n + 1
+        );
+    }
+    let doc = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:mimetype="application/vnd.oasis.opendocument.text" office:version="1.4"><office:body><office:text>{body}</office:text></office:body></office:document>"#
+    );
+    let app = App::new();
+    app.open_bytes("footnotes.fodt", doc.as_bytes()).unwrap();
+    assert_eq!(app.notes().len(), 40);
+    let copied = equivalent("footnotes", &app, &setter());
+    assert!(
+        copied > 5,
         "only {copied} pages copied: the test proves nothing"
     );
 }
