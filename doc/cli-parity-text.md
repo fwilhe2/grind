@@ -246,6 +246,9 @@ had no width and therefore no lines.
 - `resolve_range` — every command that takes a range of blocks
 - `resolve_caret` — every command that takes a caret: `type`, `split`. It is what makes `p3+12`
   mean something, having been a spelling `loc` parsed and nothing consumed until S7
+- `caret_of` — what a window's Go to box and a finding's link resolve with; the CLI resolves the
+  same addresses with `resolve_caret`, and a place in a note through `in_note` rather than at
+  its mark
 - `resolve_caret_range` — `grind text erase <range>`. A second resolver rather than a flag on
   the first, because an end with no offset of its own means the **end** of its block here and
   the start of it there, and `p3` has to mean the span a person would point at
@@ -270,9 +273,11 @@ had no width and therefore no lines.
 - `set_lexicon` — `grind text spell` and `grind text lint`, which attach `grind_spell`'s dictionary for the document's language (`doc/spelling.md`); `--language` names one
 - `set_checker` — `grind text grammar` and `grind text lint`, which attach the built-in checker with the style level the setting `grammar.style` gives (`doc/grammar.md`)
 - `grammar` — `grind text grammar [range]`, one finding a line with its address, rule, kind and the text it covers
+- `note_grammar` — the same verb, for the footnotes and endnotes cited in the range, each address `p12+40/p1+3`
 - `spelling_language` — `grind text spell`, which prints the language it checks in, and why, on stderr
 - `language` — `grind text spell` without `--language`: the language the document states is the second thing asked
 - `misspellings` — `grind text spell [range]`, one `p12+40<TAB>word` line per misspelt word, and `grind text lint`'s `misspelt` rule
+- `note_misspellings` — the same verb, for the footnotes and endnotes cited in the range, each address `p12+40/p1+3`
 - `suggest` — `grind text spell --suggest`, a third column with what each word might have been
 - `correct` — `grind text correct <at> <word> <with>`, one undo step, the word's formatting kept
 - `counts` — `grind text words` — blocks, headings, words, characters

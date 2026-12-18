@@ -1386,10 +1386,7 @@ impl Ui {
     /// Put the caret in whatever block a code-view line projects: `p12`, `#intro` or `§2.1.3`,
     /// all of which `loc::parse` takes.
     pub fn select_projected(&self, address: &str) {
-        let Ok(caret) = grind_text::loc::parse(address)
-            .map_err(|e| e.to_string())
-            .and_then(|loc| self.app.resolve_caret(&loc).map_err(|e| e.to_string()))
-        else {
+        let Ok(caret) = self.app.caret_of(address) else {
             return;
         };
         self.move_to(caret);

@@ -1291,6 +1291,8 @@ pub(crate) enum TextCommand {
 
     /// Print every misspelt word, with its address
     ///
+    /// Footnotes and endnotes cited in the blocks are checked too, a word in one addressed as
+    /// p12+40/p1+3: the place of its number, a slash, and the place in the note.
     /// A word any of the dictionaries knows is accepted, unless --language names one, which is
     /// then the only one checked. Suggestions come from the document's own language — the one it
     /// states, else the one whose dictionary knows most of its words — which is printed to stderr.
@@ -1317,7 +1319,9 @@ pub(crate) enum TextCommand {
     ///
     /// Each line is where the finding starts, its rule, its kind (grammar, punctuation,
     /// typography or style), the text it covers, what is wrong, and what it might be instead.
-    /// `grind text correct` takes the address, the covered text and a replacement. Each
+    /// `grind text correct` takes the address, the covered text and a replacement. Footnotes and
+    /// endnotes cited in the blocks are checked too, a finding in one addressed as p12+40/p1+3.
+    /// Each
     /// paragraph is checked in the language the document states, else the one its common words
     /// suggest. Nothing is written to the document.
     Grammar {

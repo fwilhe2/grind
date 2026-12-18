@@ -22,13 +22,24 @@ pub struct Misspelling {
     pub offset: usize,
     pub len: usize,
     pub word: String,
+    /// In a footnote or endnote, where the word starts in its text; `block` and `offset` are then
+    /// its mark's.
+    pub note: Option<crate::Caret>,
 }
 
 impl Misspelling {
-    /// `p12+40` — the address `grind text get`, a go-to box and a problems pane all take.
+    /// `p12+40`, or `p12+40/p1+3` in the note marked at `p12+40` — the address `grind text get`, a
+    /// go-to box and a problems pane all take.
     #[must_use]
     pub fn address(&self) -> String {
-        format!("{}+{}", crate::loc::format(self.block), self.offset)
+        let at = crate::loc::format_offset(self.block, self.offset);
+        match self.note {
+            Some(place) => format!(
+                "{at}/{}",
+                crate::loc::format_offset(place.block, place.offset)
+            ),
+            None => at,
+        }
     }
 
     /// Where the word starts, for [`crate::find::step`] to step between.
@@ -104,8 +115,30 @@ pub(crate) fn check_block(block: &Block, index: usize, lexicon: &dyn Lexicon) ->
             offset: range.start,
             len: range.len(),
             word,
+            note: None,
         })
         .collect()
+}
+
+/// Every word of `doc`'s footnotes and endnotes that `lexicon` does not know, each placed by its
+/// note's mark.
+pub(crate) fn check_notes(doc: &crate::model::Document, lexicon: &dyn Lexicon) -> Vec<Misspelling> {
+    let mut wrong = Vec::new();
+    for (mark, paragraphs) in crate::note::read(doc) {
+        for (index, paragraph) in paragraphs.iter().enumerate() {
+            wrong.extend(
+                check_block(paragraph, index, lexicon)
+                    .into_iter()
+                    .map(|word| Misspelling {
+                        block: mark.block,
+                        offset: mark.offset,
+                        note: Some(word.caret()),
+                        ..word
+                    }),
+            );
+        }
+    }
+    wrong
 }
 
 /// The first [`GUESS_SAMPLE`] checkable words of `blocks`, for a guess at the language.
@@ -208,6 +241,7 @@ pub(crate) mod tests {
                 offset: 9,
                 len: 7,
                 word: "recieve".to_owned(),
+                note: None,
             }]
         );
         assert_eq!(got[0].address(), "p5+9");

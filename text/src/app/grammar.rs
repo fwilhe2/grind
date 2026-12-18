@@ -31,4 +31,16 @@ impl App {
         flags.sort_by_key(|f| (f.block, f.finding.range.start, f.finding.range.end));
         flags
     }
+
+    /// Every grammar finding in the footnotes and endnotes cited in `blocks`, in document order.
+    pub fn note_grammar(&self, blocks: Range<usize>) -> Vec<grammar::Flag> {
+        let Some(checker) = self.checker.read().unwrap().clone() else {
+            return Vec::new();
+        };
+        let language = self.language();
+        let state = self.state.read().unwrap();
+        let mut flags = grammar::check_notes(&state.doc, language.as_deref(), checker.as_ref());
+        flags.retain(|flag| flag.mark.is_some_and(|mark| blocks.contains(&mark.block)));
+        flags
+    }
 }

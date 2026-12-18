@@ -2439,9 +2439,7 @@ impl App {
         // vocabulary of its own.
         if nav == crate::code::Nav::Moved
             && let Some(address) = self.code.address(&projection)
-            && let Ok(caret) = grind_text::loc::parse(address)
-                .map_err(|e| e.to_string())
-                .and_then(|loc| self.core.resolve_caret(&loc).map_err(|e| e.to_string()))
+            && let Ok(caret) = self.core.caret_of(address)
         {
             self.caret = caret;
             self.anchor = None;
@@ -2476,7 +2474,7 @@ impl App {
     }
 
     fn cmd_jump(&mut self, addr: &str) {
-        match grind_text::loc::parse(addr).map_err(|e| e.to_string()) {
+        match grind_text::loc::parse(grind_text::loc::in_body(addr)).map_err(|e| e.to_string()) {
             Ok(loc) => match self.core.resolve_caret(&loc) {
                 Ok(caret) => {
                     self.caret = caret;

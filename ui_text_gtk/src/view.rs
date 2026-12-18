@@ -2432,8 +2432,7 @@ mod imp {
 /// and `§2.1` survive edits above them where a line number does not, which is why this window has
 /// a Go to box.
 pub fn caret_of(app: &App, address: &str) -> Result<Caret, String> {
-    let loc = grind_text::loc::parse(address).map_err(|error| error.to_string())?;
-    app.resolve_caret(&loc).map_err(|error| error.to_string())
+    app.caret_of(address)
 }
 
 #[cfg(test)]

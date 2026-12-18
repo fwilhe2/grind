@@ -105,8 +105,10 @@ Decisions:
       edit and so waits for insert.
 - [x] Search and replace read notes: a hit in one is `p12+40/p1+3` (`Match::note`); replace
       leaves a note holding a field as it is.
-- [ ] Spelling, grammar, `lint` and the word count read notes, and say where a finding is, as
-      search does.
+- [x] Spelling, grammar and `lint` read notes and say where a finding is, as search does
+      (`App::note_misspellings`, `App::note_grammar`); `correct` takes the place; a window's
+      Go to and Problems go to the mark (`App::caret_of`).
+- [ ] The word count reads notes, if LibreOffice's does: to be measured first.
 - [ ] The projection notation (`doc/projection-text.md`), held by loop F.
 - [x] Markdown export.
 - [x] `text/tests/never_worse.rs`: typing in a note, bold in it and erasing its mark.

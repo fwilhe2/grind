@@ -1015,8 +1015,11 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 Some(range) => span(&app, range)?,
                 None => 0..app.block_count(),
             };
+            let mut wrong = app.misspellings(blocks.clone());
+            wrong.extend(app.note_misspellings(blocks));
+            wrong.sort_by_key(|wrong| (wrong.block, wrong.offset, wrong.note));
             text_lines(
-                app.misspellings(blocks)
+                wrong
                     .into_iter()
                     .map(|wrong| {
                         if *suggest {
@@ -1046,15 +1049,27 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 None => 0..app.block_count(),
             };
             let viewport = app.get_viewport(blocks.clone());
-            let flags = app.grammar(blocks);
+            let mut flags = app.grammar(blocks.clone());
+            flags.extend(app.note_grammar(blocks));
+            flags.sort_by_key(|f| (f.caret(), f.mark.is_some(), f.block, f.finding.range.start));
             text_lines(
                 flags
                     .into_iter()
                     .map(|flag| {
-                        let text = viewport
-                            .iter()
-                            .find(|view| view.index == flag.block)
-                            .map_or_default(|view| view.text.as_str());
+                        let text = match flag.mark {
+                            Some(mark) => app
+                                .in_note(mark, |note| {
+                                    let views = note.get_viewport(flag.block..flag.block + 1);
+                                    Ok(views.iter().next().map(|view| view.text.clone()))
+                                })
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default(),
+                            None => viewport
+                                .iter()
+                                .find(|view| view.index == flag.block)
+                                .map_or_default(|view| view.text.clone()),
+                        };
                         let range = flag.finding.range.clone();
                         let covered: String =
                             text.chars().skip(range.start).take(range.len()).collect();
@@ -1078,8 +1093,10 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             with,
         } => {
             let app = open_text(file)?;
-            let caret = caret_at(&app, address)?;
-            app.correct(caret, word, with).map_err(|e| e.to_string())?;
+            in_text(&app, address, |app, address| {
+                let caret = caret_at(app, address)?;
+                app.correct(caret, word, with).map_err(|e| e.to_string())
+            })?;
             finish_text(&app, cli, file, word != with)
         }
 

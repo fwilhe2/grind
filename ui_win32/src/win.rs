@@ -6229,13 +6229,10 @@ fn current_address(hwnd: HWND) -> Option<String> {
 fn go_to_address(hwnd: HWND, address: &str) {
     if is_text(hwnd) {
         let outcome = with_text(hwnd, |text| {
-            grind_text::loc::parse(address)
-                .map_err(|e| e.to_string())
-                .and_then(|loc| text.app.resolve_caret(&loc).map_err(|e| e.to_string()))
-                .map(|caret| {
-                    text.place(caret, false);
-                    text.caret_on = true;
-                })
+            text.app.caret_of(address).map(|caret| {
+                text.place(caret, false);
+                text.caret_on = true;
+            })
         });
         match outcome {
             Some(Err(message)) => dialog::error(hwnd, &message),
@@ -9613,13 +9610,10 @@ fn text_go_to(hwnd: HWND) {
         return;
     };
     let outcome = with_text(hwnd, |text| {
-        grind_text::loc::parse(&address)
-            .map_err(|e| e.to_string())
-            .and_then(|loc| text.app.resolve_caret(&loc).map_err(|e| e.to_string()))
-            .map(|caret| {
-                text.place(caret, false);
-                text.caret_on = true;
-            })
+        text.app.caret_of(&address).map(|caret| {
+            text.place(caret, false);
+            text.caret_on = true;
+        })
     });
     match outcome {
         Some(Err(message)) => dialog::error(hwnd, &message),

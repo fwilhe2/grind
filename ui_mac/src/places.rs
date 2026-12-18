@@ -334,8 +334,7 @@ pub fn cells(app: &grind_sheet::App, showing: usize, address: &str) -> Option<(u
 
 /// Where a page's address is.
 pub fn caret(app: &grind_text::App, address: &str) -> Option<grind_text::Caret> {
-    let loc = grind_text::loc::parse(address).ok()?;
-    app.resolve_caret(&loc).ok()
+    app.caret_of(address).ok()
 }
 
 /// Where a sheet dragged from index `from` goes when the list drops it above row `row`:

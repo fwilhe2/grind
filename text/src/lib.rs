@@ -403,17 +403,20 @@ fn hits_in(doc: &Document, starts: impl Fn(&str) -> Vec<usize>) -> Vec<Match> {
             });
         }
     }
-    for (mark, paragraph, text) in note::texts(doc) {
-        for offset in starts(&text) {
-            hits.push(Match {
-                index: mark.block,
-                offset: mark.offset,
-                note: Some(Caret {
-                    block: paragraph,
-                    offset,
-                }),
-                text: text.clone(),
-            });
+    for (mark, paragraphs) in note::read(doc) {
+        for (paragraph, block) in paragraphs.iter().enumerate() {
+            let text = block.text();
+            for offset in starts(&text) {
+                hits.push(Match {
+                    index: mark.block,
+                    offset: mark.offset,
+                    note: Some(Caret {
+                        block: paragraph,
+                        offset,
+                    }),
+                    text: text.clone(),
+                });
+            }
         }
     }
     hits.sort_by_key(|hit| (hit.index, hit.offset, hit.note.is_some()));
@@ -1045,6 +1048,14 @@ impl App {
     pub fn resolve_caret(&self, at: &Loc) -> Result<Caret> {
         let state = self.state.read().unwrap();
         loc::resolve_caret(&state.doc, at).map_err(|e| Error::Xml(e.to_string()))
+    }
+
+    /// Where a window's caret goes for an address typed or reported — `p12+40`, `#intro`,
+    /// `§2.1.3` — in the document as it now is, or what is wrong with the address.
+    pub fn caret_of(&self, address: &str) -> std::result::Result<Caret, String> {
+        let at = loc::parse(loc::in_body(address)).map_err(|e| e.to_string())?;
+        let state = self.state.read().unwrap();
+        loc::resolve_caret(&state.doc, &at).map_err(|e| e.to_string())
     }
 
     /// Resolve a range of characters, as [`App::erase`] takes it. An end without an offset means

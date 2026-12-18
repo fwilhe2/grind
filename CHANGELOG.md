@@ -37,8 +37,10 @@ lands, and the release workflow publishes the section as it stands.
 - A footnote's or endnote's text can be changed on the command line: `grind text type`, `set`,
   `erase`, `split`, `format` and `get` take a place in a note, written as the place of its number,
   a slash and the place in the note (`p12+40/p1+3`).
-- `grind text find` and `replace` reach into footnotes and endnotes; a hit there is printed as
-  `p12+40/p1+3`. A note holding a field or a picture is searched but left as it is by replace.
+- `grind text find`, `replace`, `spell`, `grammar`, `correct` and `lint` reach into footnotes and
+  endnotes; a finding there is printed as `p12+40/p1+3`, and a window's Go to and Problems take
+  such a place to the note's number. A note holding a field or a picture is searched but left as
+  it is by replace.
 - Taking out, moving or deleting a footnote or endnote numbers the rest again, each kind on its
   own, as LibreOffice numbers them. One undo puts the note and every number back.
 - A footnote or endnote exported as Markdown is cited as `[^1]`, and its text follows the document's.

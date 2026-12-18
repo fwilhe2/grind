@@ -168,6 +168,13 @@ pub fn format_offset(index: usize, offset: usize) -> String {
     format!("p{}+{}", index + 1, offset)
 }
 
+/// The body's part of an address: a place in a footnote or endnote, `p12+40/p1+3`, is where its
+/// mark is, `p12+40`.
+#[must_use]
+pub fn in_body(address: &str) -> &str {
+    address.split_once('/').map_or(address, |(mark, _)| mark)
+}
+
 /// An outline path back as `§2.1.3`.
 pub(crate) fn format_outline(path: &[u32]) -> String {
     let parts: Vec<String> = path.iter().map(u32::to_string).collect();

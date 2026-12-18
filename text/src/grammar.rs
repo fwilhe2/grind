@@ -14,25 +14,32 @@ use crate::model::Block;
 pub struct Flag {
     pub block: usize,
     pub finding: Finding,
+    /// In a footnote or endnote, where its mark is; `block` is then the paragraph in the note.
+    pub mark: Option<crate::Caret>,
 }
 
 impl Flag {
-    /// `p12+40` — where the finding starts, in the address every verb takes.
+    /// `p12+40`, or `p12+40/p1+3` in the note marked at `p12+40` — where the finding starts, in
+    /// the address every verb takes.
     #[must_use]
     pub fn address(&self) -> String {
-        format!(
-            "{}+{}",
-            crate::loc::format(self.block),
-            self.finding.range.start
-        )
+        let at = crate::loc::format_offset(self.block, self.finding.range.start);
+        match self.mark {
+            Some(mark) => format!(
+                "{}/{at}",
+                crate::loc::format_offset(mark.block, mark.offset)
+            ),
+            None => at,
+        }
     }
 
+    /// Where the finding starts in the body, or the mark of the note it is in.
     #[must_use]
     pub fn caret(&self) -> crate::Caret {
-        crate::Caret {
+        self.mark.unwrap_or(crate::Caret {
             block: self.block,
             offset: self.finding.range.start,
-        }
+        })
     }
 }
 
@@ -58,7 +65,28 @@ pub(crate) fn check_blocks<'a>(
                 .map(move |finding| Flag {
                     block: index,
                     finding,
+                    mark: None,
                 })
         })
         .collect()
+}
+
+/// [`check_blocks`] over `doc`'s footnotes and endnotes, each flag carrying its note's mark.
+pub(crate) fn check_notes(
+    doc: &crate::model::Document,
+    language: Option<&str>,
+    checker: &dyn Checker,
+) -> Vec<Flag> {
+    let mut flags = Vec::new();
+    for (mark, paragraphs) in crate::note::read(doc) {
+        flags.extend(
+            check_blocks(paragraphs.iter().enumerate(), language, checker)
+                .into_iter()
+                .map(|flag| Flag {
+                    mark: Some(mark),
+                    ..flag
+                }),
+        );
+    }
+    flags
 }

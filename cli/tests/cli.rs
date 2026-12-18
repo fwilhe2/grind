@@ -2887,6 +2887,20 @@ fn the_caret_verbs_edit_a_note_through_its_mark() {
     assert_eq!(found.trim(), "p1+5/p2+0\tsource.");
     ok_top(&["text", "replace", &doc, "source", "origin"]);
     assert_eq!(ok_top(&["text", "get", &doc, "p1+5/p2"]).trim(), "origin.");
+    ok_top(&["text", "type", &doc, "p1+5/p2+0", "Teh "]);
+    let wrong = ok_top(&["text", "spell", &doc, "--language", "en-US"]);
+    assert_eq!(wrong.trim(), "p1+5/p2+0\tTeh");
+    ok_top(&["text", "correct", &doc, "p1+5/p2+0", "Teh", "The"]);
+    assert_eq!(
+        ok_top(&["text", "get", &doc, "p1+5/p2"]).trim(),
+        "The origin."
+    );
+    ok_top(&["text", "type", &doc, "p1+5/p1+0", "I saw the the cat. "]);
+    let flags = ok_top(&["text", "grammar", &doc]);
+    assert!(
+        flags.contains("p1+5/p1+9\tbuiltin:repeated-word\tgrammar\t the\t"),
+        "{flags}"
+    );
     let before = std::fs::read(&doc).unwrap();
     let refused = grind(&["text", "type", &doc, "p1+4/p1", "x"]);
     assert!(!refused.status.success());

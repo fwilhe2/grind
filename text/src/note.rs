@@ -106,30 +106,35 @@ fn paragraph_of(block: &Block) -> Paragraph {
     paragraph
 }
 
-/// Each note's paragraphs' text, with its mark's place and the paragraph's index in the note:
-/// what search reads. A field in a note shows nothing here.
-pub(crate) fn texts(doc: &Document) -> Vec<(Caret, usize, String)> {
-    let mut texts = Vec::new();
+/// Each note's paragraphs as blocks to read, with its mark's place: what search and spelling
+/// read. A field, a picture or a drawing in a note is left out, so it shows nothing here.
+pub(crate) fn read(doc: &Document) -> Vec<(Caret, Vec<Block>)> {
+    let mut notes = Vec::new();
     for (block, runs) in doc.blocks.iter().enumerate() {
         let mut offset = 0;
         for run in &runs.runs {
             if let Run::Note(note) = run {
-                for (at, paragraph) in note.paragraphs.iter().enumerate() {
-                    let text = paragraph
-                        .parts
-                        .iter()
-                        .filter_map(|part| match part {
-                            Part::Text(text) => Some(text.as_str()),
-                            _ => None,
-                        })
-                        .collect();
-                    texts.push((Caret { block, offset }, at, text));
-                }
+                let paragraphs = note
+                    .paragraphs
+                    .iter()
+                    .map(|paragraph| {
+                        let mut read = Block::new(BlockId(0), BlockKind::Paragraph);
+                        read.style.clone_from(&paragraph.style);
+                        for (at, part) in paragraph.parts.iter().enumerate() {
+                            if let Part::Text(text) = part {
+                                let look = paragraph.looks.get(at).cloned().unwrap_or_default();
+                                runs_of(text, &look, &mut read.runs);
+                            }
+                        }
+                        read
+                    })
+                    .collect();
+                notes.push((Caret { block, offset }, paragraphs));
             }
             offset += run.len();
         }
     }
-    texts
+    notes
 }
 
 /// Each note's class and mark, in document order: what an edit is compared by, to tell whether

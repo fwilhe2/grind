@@ -286,6 +286,107 @@ fn replace_reaches_into_notes() {
     assert_eq!(note_text(&app, at(0, 5)), ["First note."]);
 }
 
+/// The words of [`DOC`] less `note`, which its first note misspells as `nnote`.
+struct Words;
+
+impl grind_text::Lexicon for Words {
+    fn knows(&self, word: &str) -> bool {
+        [
+            "alpha", "beta", "gamma", "delta", "first", "second", "note", "the",
+        ]
+        .contains(&word.to_lowercase().as_str())
+    }
+    fn suggest(&self, _: &str) -> Vec<String> {
+        Vec::new()
+    }
+    fn language(&self) -> &'static str {
+        "en-US"
+    }
+}
+
+/// Spelling reads a note's text, marked by the note's mark and its place in it, and only for the
+/// notes cited in the blocks asked about; the body's own list stays the body's.
+#[test]
+fn a_misspelling_in_a_note_is_named_by_its_mark() {
+    let doc = DOC.replace(
+        "<text:p>First note.</text:p>",
+        "<text:p>First nnote.</text:p>",
+    );
+    let app = App::new();
+    app.open_bytes("spelling.fodt", doc.as_bytes()).unwrap();
+    app.set_lexicon(Some(std::sync::Arc::new(Words)));
+    assert_eq!(app.misspellings(0..2), []);
+    let wrong: Vec<(String, String)> = app
+        .note_misspellings(0..2)
+        .into_iter()
+        .map(|w| (w.address(), w.word))
+        .collect();
+    assert_eq!(wrong, [("p1+5/p1+6".to_owned(), "nnote".to_owned())]);
+    assert_eq!(app.note_misspellings(1..2), []);
+    let report = app.lint(&grind_core::lint::Options::default());
+    let misspelt: Vec<&str> = report
+        .diagnostics
+        .iter()
+        .filter(|d| d.rule == "misspelt")
+        .map(|d| d.at.as_str())
+        .collect();
+    assert_eq!(misspelt, ["p1+5/p1+6"]);
+    assert_eq!(
+        app.caret_of("p1+5/p1+6"),
+        Ok(at(0, 5)),
+        "a window goes to the mark"
+    );
+}
+
+/// A checker that flags every `the` followed by another.
+struct Twice;
+
+impl grind_text::grammar::Checker for Twice {
+    fn check(
+        &self,
+        paragraph: &grind_text::grammar::Paragraph,
+    ) -> Vec<grind_text::grammar::Finding> {
+        paragraph
+            .text
+            .match_indices("the the")
+            .map(|(at, _)| grind_text::grammar::Finding {
+                range: at..at + 7,
+                rule: "twice".into(),
+                kind: grind_text::grammar::Kind::Grammar,
+                message: "the twice".into(),
+                replacements: Vec::new(),
+                url: None,
+            })
+            .collect()
+    }
+}
+
+/// Grammar reads a note's text as it reads the body's, each finding marked by the note's mark.
+#[test]
+fn a_grammar_finding_in_a_note_is_named_by_its_mark() {
+    let doc = DOC.replace(
+        "<text:p>Second note.</text:p>",
+        "<text:p>See the the note.</text:p>",
+    );
+    let app = App::new();
+    app.open_bytes("grammar.fodt", doc.as_bytes()).unwrap();
+    app.set_checker(Some(std::sync::Arc::new(Twice)));
+    assert_eq!(app.grammar(0..2), []);
+    let flags = app.note_grammar(0..2);
+    let found: Vec<String> = flags
+        .iter()
+        .map(grind_text::grammar::Flag::address)
+        .collect();
+    assert_eq!(found, ["p2+5/p1+4"]);
+    assert_eq!(flags[0].caret(), at(1, 5));
+    assert_eq!(app.note_grammar(0..1), []);
+    let report = app.lint(&grind_core::lint::Options::default());
+    assert!(
+        report.diagnostics.iter().any(|d| d.at == "p2+5/p1+4"),
+        "{report:?}"
+    );
+}
+
 /// A paragraph per note for counting them as Writer does (`doc/odt-format.md` §5c fact 92): `f`
 /// a footnote stored as `9`, `e` an endnote stored as `7`, anything else a footnote with that
 /// label, and `configuration` before the body.

@@ -137,7 +137,11 @@ pub fn grammar(
     language: Option<&str>,
     report: &mut Report,
 ) {
-    for flag in crate::grammar::check_blocks(doc.blocks.iter().enumerate(), language, checker) {
+    let body = crate::grammar::check_blocks(doc.blocks.iter().enumerate(), language, checker);
+    for flag in body
+        .into_iter()
+        .chain(crate::grammar::check_notes(doc, language, checker))
+    {
         let rule = match flag.finding.kind {
             crate::grammar::Kind::Style => &STYLE,
             _ => &GRAMMAR,
@@ -313,19 +317,22 @@ fn unspellable(doc: &Document, report: &mut Report) {
 }
 
 fn misspelt(doc: &Document, lexicon: &dyn Lexicon, report: &mut Report) {
-    for (index, block) in doc.blocks.iter().enumerate() {
-        for wrong in spell::check_block(block, index, lexicon) {
-            if !report.push(Diagnostic::new(
-                &MISSPELT,
-                wrong.address(),
-                format!(
-                    "{:?} is not in the {} dictionary",
-                    wrong.word,
-                    lexicon.language()
-                ),
-            )) {
-                return;
-            }
+    let body = doc
+        .blocks
+        .iter()
+        .enumerate()
+        .flat_map(|(index, block)| spell::check_block(block, index, lexicon));
+    for wrong in body.chain(spell::check_notes(doc, lexicon)) {
+        if !report.push(Diagnostic::new(
+            &MISSPELT,
+            wrong.address(),
+            format!(
+                "{:?} is not in the {} dictionary",
+                wrong.word,
+                lexicon.language()
+            ),
+        )) {
+            return;
         }
     }
 }

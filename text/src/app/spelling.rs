@@ -56,6 +56,18 @@ impl App {
             .collect()
     }
 
+    /// Every misspelt word in the footnotes and endnotes cited in `blocks`, in document order;
+    /// empty without a lexicon.
+    pub fn note_misspellings(&self, blocks: Range<usize>) -> Vec<spell::Misspelling> {
+        let Some(lexicon) = self.lexicon.read().unwrap().clone() else {
+            return Vec::new();
+        };
+        let state = self.state.read().unwrap();
+        let mut wrong = spell::check_notes(&state.doc, lexicon.as_ref());
+        wrong.retain(|word| blocks.contains(&word.block));
+        wrong
+    }
+
     /// What `word` might have been, best first; empty without a lexicon. Tens of milliseconds, so
     /// one word at a time.
     pub fn suggest(&self, word: &str) -> Vec<String> {
