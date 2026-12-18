@@ -82,6 +82,9 @@ operations that feel like they belong to a UI.
   place in a footnote or endnote: its mark's place, a slash and the place in the note
   (`p12+40/p1+3`). The verb runs on the note's paragraphs as blocks, and what it leaves is the
   note's text in one undo step; a note holding a field, a picture, a link or a list is refused
+- `insert_note` — `grind text note <at> <text> [--endnote]`, or `-` for stdin: a new note cited
+  there, every note counted again in the same undo step; refused in a table cell, in a Markdown
+  document, and where the class is counted again on every page
 - `insert_text` — `grind text type <at> <text>`, or `-` for stdin. The text takes the style of
   the run at the caret, preferring the one to its left, and its hyperlink only from *inside*
   one — text typed at either edge of a link is not part of it. One `SetBlock` underneath,

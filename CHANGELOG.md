@@ -42,6 +42,8 @@ lands, and the release workflow publishes the section as it stands.
   such a place to the note's number. A note holding a field or a picture is searched but left as
   it is by replace.
 - The word count counts the words and characters of footnotes and endnotes, as LibreOffice does.
+- `grind text note` cites a new footnote, or with `--endnote` an endnote, and numbers every note
+  again in the same undo step. Undo names it *Insert Footnote* or *Insert Endnote*.
 - Taking out, moving or deleting a footnote or endnote numbers the rest again, each kind on its
   own, as LibreOffice numbers them. One undo puts the note and every number back.
 - A footnote or endnote exported as Markdown is cited as `[^1]`, and its text follows the document's.

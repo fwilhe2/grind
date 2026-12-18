@@ -2901,6 +2901,17 @@ fn the_caret_verbs_edit_a_note_through_its_mark() {
         flags.contains("p1+5/p1+9\tbuiltin:repeated-word\tgrammar\t the\t"),
         "{flags}"
     );
+    ok_top(&["text", "note", &doc, "p1+0", "Opening."]);
+    ok_top(&["text", "note", &doc, "p1+1", "Closing.", "--endnote"]);
+    let listed = ok_top(&["text", "notes", &doc]);
+    assert_eq!(
+        listed
+            .lines()
+            .map(|l| l.split('\t').take(3).collect::<Vec<_>>().join(" "))
+            .collect::<Vec<_>>(),
+        ["p1+0 footnote 1", "p1+1 endnote i", "p1+7 footnote 2"],
+        "{listed}"
+    );
     let before = std::fs::read(&doc).unwrap();
     let refused = grind(&["text", "type", &doc, "p1+4/p1", "x"]);
     assert!(!refused.status.success());

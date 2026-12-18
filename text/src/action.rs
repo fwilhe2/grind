@@ -52,12 +52,31 @@ impl Action {
         match self {
             // A block whose words, its notes' among them, are those it replaces was restyled, not
             // typed into.
-            Self::SetBlock { index, block } => match doc.blocks.get(*index) {
-                Some(now) if now.text() == block.text() && notes(now) == notes(block) => {
-                    "Formatting"
+            Self::SetBlock { index, block } => {
+                match doc.blocks.get(*index) {
+                    Some(now) => {
+                        let block: &Block = block;
+                        let (before, after) = if undoing { (block, now) } else { (now, block) };
+                        let count = |block: &Block, endnote: bool| {
+                            block
+                            .runs
+                            .iter()
+                            .filter(|r| matches!(r, crate::model::Run::Note(n) if n.endnote == endnote))
+                            .count()
+                        };
+                        if count(after, false) > count(before, false) {
+                            "Insert Footnote"
+                        } else if count(after, true) > count(before, true) {
+                            "Insert Endnote"
+                        } else if now.text() == block.text() && notes(now) == notes(block) {
+                            "Formatting"
+                        } else {
+                            "Typing"
+                        }
+                    }
+                    None => "Typing",
                 }
-                _ => "Typing",
-            },
+            }
             Self::InsertBlock { .. } if undoing => "Delete Paragraph",
             Self::RemoveBlock { .. } if undoing => "New Paragraph",
             Self::InsertBlock { .. } => "New Paragraph",

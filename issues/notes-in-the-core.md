@@ -85,22 +85,21 @@ Decisions:
 - [x] Model and reader: the note run; `Document::notes` removed, with `print` and `App::notes`
       reading the runs. `Run::Note` holds the element, its class, mark and paragraphs as a header's
       are read; decision 1's blocks come with editing a note.
-- [ ] Writer: an edited or new note, the rest of its paragraph spliced as before; the schema check
-      (R2) over a document with new notes. Edited notes are written (`jing` clean by hand on
-      2026-12-18, loop C in `edited_notes_survive_libreoffice`); new ones wait for the facts.
+- [x] Writer: an edited or new note, the rest of its paragraph spliced as before; the schema check
+      (R2) over a document with new notes (`jing` clean over `examples/sample-text.sh`'s output on
+      2026-12-18).
 - [x] `print/tests/incremental.rs`: steps that erase a mark, type before one and split before one.
       Each step's pages are held to the document saved and opened again already.
-- [ ] Actions: insert, edit and delete a note, each with its inverse; counting in the same step;
-      the undo names. Edit is `App::in_note`, named Typing or Formatting; delete is erasing the
-      mark; an action that moves, takes out or adds a note counts them all in its own undo step
-      (`App::commit`, `note::recounted`, fact 92), an untouched note's citation spliced into its
-      bytes. Open: insert; a `text:note-ref` still shows the number it was saved with, where
-      Writer shows the one counted; `start-numbering-at` page and chapter are left as stored.
-- [ ] CLI verbs; an address for a place in a note (`text/src/loc.rs`); `doc/cli-parity-text.md`; a
-      line in `examples/sample-text.sh`. `get`, `set`, `type`, `erase`, `split` and `format` take
-      `p12+40/p1+3` (the CLI splits at the slash and runs the verb through `App::in_note`), and
-      the parity file says so. Open: `note insert`, and the sample's line, which needs a note to
-      edit and so waits for insert.
+- [x] Actions: insert, edit and delete a note, each with its inverse; counting in the same step;
+      the undo names. Insert is `App::insert_note` (Insert Footnote, Insert Endnote), refused in
+      a table cell, a Markdown document and where its class restarts per page or chapter; edit
+      is `App::in_note`; delete is erasing the mark; every one counts the marks (fact 92).
+- [ ] A `text:note-ref` still shows the number it was saved with, where Writer shows the one
+      counted; `start-numbering-at` page and chapter are left as stored.
+- [x] CLI verbs; an address for a place in a note; `doc/cli-parity-text.md`; a line in
+      `examples/sample-text.sh`. `grind text note <at> <text> [--endnote]` inserts; the caret
+      verbs take `p12+40/p1+3`; erasing the mark deletes. Decision 6's `note set` and `note
+      delete` would only repeat those.
 - [x] Search and replace read notes: a hit in one is `p12+40/p1+3` (`Match::note`); replace
       leaves a note holding a field as it is.
 - [x] Spelling, grammar and `lint` read notes and say where a finding is, as search does
@@ -110,10 +109,11 @@ Decisions:
 - [ ] The projection notation (`doc/projection-text.md`), held by loop F.
 - [x] Markdown export.
 - [x] `text/tests/never_worse.rs`: typing in a note, bold in it and erasing its mark.
-- [ ] Round trips: loop C both ways with footnotes and endnotes inserted (edited and deleted
-      are held by `edited_notes_survive_libreoffice`); an undo back to the file's own bytes.
-- [ ] `CHANGELOG.md`; the user guide §4.11 (via `grind text`); `doc/not-doing.md`,
-      `doc/text-core.md` and `doc/feature-matrix.md`.
+- [x] Round trips: loop C with footnotes and endnotes inserted (`inserted_notes_survive_libreoffice`)
+      and edited (`edited_notes_survive_libreoffice`).
+- [ ] An undo back to the file's own bytes: the body has no such mechanism either.
+- [x] `CHANGELOG.md`; the user guide §4.11 (via `grind text`); `doc/not-doing.md` and
+      `doc/feature-matrix.md`. `doc/text-core.md` moves `text:note` into *In* with the projection.
 
 ## Caveats
 

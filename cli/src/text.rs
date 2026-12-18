@@ -812,6 +812,20 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             finish_text(&app, cli, file, true)
         }
 
+        TextCommand::Note {
+            file,
+            at: address,
+            text,
+            endnote,
+        } => {
+            let app = open_text(file)?;
+            let text = read_stdin_if_dash(text)?;
+            let caret = caret_at(&app, address)?;
+            app.insert_note(caret, *endnote, &text)
+                .map_err(|e| e.to_string())?;
+            finish_text(&app, cli, file, true)
+        }
+
         TextCommand::Notes { file } => {
             let app = open_text(file)?;
             text_lines(

@@ -404,6 +404,58 @@ fn the_word_count_reads_notes() {
     assert_eq!(app.counts().words, 9, "an edit in a note counts again");
 }
 
+/// A new note is cited where asked, numbered with the rest in one undo step, and written as
+/// Writer writes one: an id no other note has, its paragraph in Writer's style for its class.
+#[test]
+fn a_new_note_is_counted_with_the_rest() {
+    let app = open();
+    app.insert_note(at(0, 0), false, "New.").unwrap();
+    assert_eq!(
+        listed(&app),
+        [
+            (0, 0, "1".into(), false),
+            (0, 6, "2".into(), false),
+            (1, 5, "i".into(), true)
+        ]
+    );
+    assert_eq!(app.undo_name(), Some("Insert Footnote"));
+    assert_eq!(note_text(&app, at(0, 0)), ["New."]);
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(
+        saved.contains(
+            r#"<text:p><text:note text:id="ftn3" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p text:style-name="Footnote">New.</text:p></text:note-body></text:note>Alpha<text:note text:id="ftn1" text:note-class="footnote"><text:note-citation>2</text:note-citation>"#
+        ),
+        "{saved}"
+    );
+    assert_eq!(reopened(&app), listed(&app));
+    app.insert_note(at(1, 13), true, "Last.").unwrap();
+    assert_eq!(app.undo_name(), Some("Insert Endnote"));
+    assert_eq!(listed(&app)[3], (1, 13, "ii".into(), true));
+    assert!(app.undo());
+    assert!(app.undo());
+    assert_eq!(listed(&app), listed(&open()));
+}
+
+/// No note is cited in a table cell, whose footnotes are not set on the page, nor in a Markdown
+/// document, which keeps its footnotes as source.
+#[test]
+fn a_note_is_not_inserted_where_it_could_not_be_kept() {
+    let app = App::new();
+    app.open_bytes("cell.md", b"| a | b |\n|---|---|\n| c | d |\n")
+        .unwrap();
+    assert!(app.insert_note(at(0, 0), false, "x").is_err());
+    let doc = DOC.replace(
+        "<text:p>Gamma",
+        r#"<table:table xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" table:name="T"><table:table-column/><table:table-row><table:table-cell><text:p>cell</text:p></table:table-cell></table:table-row></table:table><text:p>Gamma"#,
+    );
+    let app = App::new();
+    app.open_bytes("table.fodt", doc.as_bytes()).unwrap();
+    let before = app.save_bytes(Form::Flat).unwrap();
+    let refused = app.insert_note(at(1, 0), false, "x").unwrap_err();
+    assert!(refused.to_string().contains("table cell"), "{refused}");
+    assert_eq!(app.save_bytes(Form::Flat).unwrap(), before);
+}
+
 /// A paragraph per note for counting them as Writer does (`doc/odt-format.md` §5c fact 92): `f`
 /// a footnote stored as `9`, `e` an endnote stored as `7`, anything else a footnote with that
 /// label, and `configuration` before the body.
@@ -511,4 +563,16 @@ fn the_configuration_counts_when_the_document_has_master_styles() {
     let app = counting(&["f", "f", "f"], configuration);
     app.erase(at(0, 7), at(0, 8)).unwrap();
     assert_eq!(marks(&app), ["1", "2"]);
+}
+
+/// Where Writer counts a class again on every page, a new note of it is refused: its number
+/// needs the pages. The other class is still inserted.
+#[test]
+fn a_note_counted_by_the_page_is_not_inserted() {
+    let configuration = r#"<office:styles><text:notes-configuration text:note-class="footnote" text:start-numbering-at="page"/></office:styles><office:master-styles/>"#;
+    let app = counting(&["f", "e"], configuration);
+    let refused = app.insert_note(at(0, 0), false, "x").unwrap_err();
+    assert!(refused.to_string().contains("every page"), "{refused}");
+    app.insert_note(at(0, 0), true, "x").unwrap();
+    assert_eq!(marks(&app), ["i", "9", "ii"]);
 }

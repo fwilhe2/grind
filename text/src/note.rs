@@ -68,6 +68,42 @@ impl Note {
             .collect()
     }
 
+    /// A new note holding `text` as one paragraph in Writer's style for its class (fact 94), with
+    /// an id no note or kept element of `doc` has. Its mark is counted when it is cited.
+    pub(crate) fn new(doc: &Document, endnote: bool, text: &str) -> Note {
+        let taken: Vec<&str> = doc
+            .blocks
+            .iter()
+            .flat_map(|block| &block.runs)
+            .filter_map(|run| match run {
+                Run::Note(note) => note.id.as_deref(),
+                Run::Kept { xml, .. } => Some(xml.as_str()),
+                _ => None,
+            })
+            .collect();
+        let id = (1..=u32::MAX)
+            .map(|n| format!("ftn{n}"))
+            .find(|id| {
+                let quoted = format!("\"{id}\"");
+                !taken.iter().any(|t| *t == id || t.contains(&quoted))
+            })
+            .unwrap_or_default();
+        let mut paragraph = Paragraph {
+            style: Some(if endnote { "Endnote" } else { "Footnote" }.to_owned()),
+            ..Paragraph::default()
+        };
+        paragraph.push_text(text, &Look::default());
+        Note {
+            xml: None,
+            id: Some(id),
+            citation: String::new(),
+            label: None,
+            endnote,
+            paragraphs: vec![paragraph],
+            plain: true,
+        }
+    }
+
     /// This note holding `blocks` as its text: written from them from now on, not as its bytes.
     pub(crate) fn with_blocks(&self, blocks: &[Block]) -> Note {
         Note {

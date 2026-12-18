@@ -1336,3 +1336,56 @@ fn edited_notes_survive_libreoffice() {
         .clone();
     assert_eq!(bold_back.as_deref(), Some("bold"));
 }
+
+/// Footnotes and endnotes grind inserts — into a new document that declares no styles, and among
+/// notes LibreOffice wrote — come back from LibreOffice where they were cited, counted as grind
+/// counted them, with their words and Writer's own paragraph style (`doc/odt-format.md` §5c
+/// facts 92 and 94).
+#[test]
+fn inserted_notes_survive_libreoffice() {
+    if !oracle_ready("inserted-notes") {
+        return;
+    }
+    let caret = |block, offset| grind_text::Caret { block, offset };
+    let app = grind_text::App::new();
+    app.insert_text(caret(0, 0), "Cited here and there.")
+        .unwrap();
+    app.insert_note(caret(0, 10), false, "Second, typed first.")
+        .unwrap();
+    app.insert_note(caret(0, 5), false, "First.").unwrap();
+    app.insert_note(caret(0, 22), true, "At the end.").unwrap();
+    let notes =
+        |app: &grind_text::App| -> Vec<(usize, usize, bool, String, String, Option<String>)> {
+            app.notes()
+                .into_iter()
+                .map(|(at, note)| {
+                    let paragraph = &note.paragraphs[0];
+                    (
+                        at.block,
+                        at.offset,
+                        note.endnote,
+                        note.citation,
+                        paragraph.text(1, 1),
+                        paragraph.style.clone(),
+                    )
+                })
+                .collect()
+        };
+    let want = notes(&app);
+    assert_eq!(
+        want.iter()
+            .map(|n| (n.1, n.3.as_str(), n.5.as_deref()))
+            .collect::<Vec<_>>(),
+        [
+            (5, "1", Some("Footnote")),
+            (11, "2", Some("Footnote")),
+            (22, "i", Some("Endnote"))
+        ]
+    );
+    let lab = Lab::new("inserted-notes");
+    let path = lab.input("inserted.fodt", &app.save_bytes(Form::Flat).unwrap());
+    let out = lab.convert(std::slice::from_ref(&path));
+    let back = grind_text::App::new();
+    back.open_file(&out.join("inserted.fodt")).unwrap();
+    assert_eq!(notes(&back), want);
+}

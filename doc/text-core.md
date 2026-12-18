@@ -203,7 +203,7 @@ the argument that reopened it.
 
 | Not yet | Gate |
 |---|---|
-| **`text:note` — footnotes and endnotes** | Read and kept, and **printed** where LibreOffice puts them (`doc/odt-format.md` §5c fact 67). Authoring and editing one waits for a request |
+| **`text:note` — footnotes and endnotes** | A run holding its class, mark and paragraphs, **printed** where LibreOffice puts them (`doc/odt-format.md` §5c fact 67), inserted, edited and deleted from the CLI and counted as Writer counts (fact 92). In once the projection has a notation for one (`issues/notes-in-the-core.md`) |
 | **Fields** (`text:page-number`, `text:date`, `text:title`, `text:file-name`) | A small named set, when something can display one. `text:page-number` is the one that needs a page model specifically, and it stays out with the rest of pagination |
 | **`text:table-of-content`** | Read and preserved from the start (R6), and **authored**: made from the outline and made again when asked, its page numbers from wherever pages are cut (`doc/table-of-contents.md`) |
 | **`office:annotation` — comments** | Genuinely used, and arguably in. Decided with evidence rather than now: it needs an author, a date and a threading model, and guessing which of those matter is how a feature arrives half-built |

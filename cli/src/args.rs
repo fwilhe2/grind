@@ -1168,6 +1168,24 @@ pub(crate) enum TextCommand {
     /// Print every footnote and endnote: where it is cited, its class, its mark and its text
     Notes { file: PathBuf },
 
+    /// Cite a new footnote, or with --endnote an endnote, holding some text
+    ///
+    /// Every note is numbered again, as LibreOffice numbers them, in the same undo step. The
+    /// note's text is changed afterwards with type, set, erase, split and format at an address
+    /// such as p12+40/p1+0, and erasing its number deletes it. Not in a table cell, whose
+    /// footnotes LibreOffice does not print, nor in a Markdown document.
+    Note {
+        file: PathBuf,
+        /// Where its number goes, e.g. p3+12
+        at: String,
+        /// The note's text; "-" reads it from stdin
+        #[arg(allow_hyphen_values = true)]
+        text: String,
+        /// An endnote, set after the text, rather than a footnote at the foot of its page
+        #[arg(long)]
+        endnote: bool,
+    },
+
     /// Print every heading, its level and the address that finds it again
     Outline {
         file: PathBuf,
