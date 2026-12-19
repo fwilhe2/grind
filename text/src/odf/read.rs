@@ -748,6 +748,7 @@ impl Builder {
         image: &Run,
         start_tag: Option<std::ops::Range<usize>>,
         look: crate::picture::Look,
+        caption: &str,
     ) {
         let (Some(key), Some(start_tag)) = (super::source::image_key(image), start_tag) else {
             return;
@@ -759,7 +760,7 @@ impl Builder {
             source.looks.push((block.id, key, look));
         }
         if let Some(range) = element_extent(&source.bytes, start_tag) {
-            source.frames.push((key, range));
+            source.frames.push((key, range, caption.to_owned()));
         }
     }
 
@@ -3535,7 +3536,7 @@ impl Context<Builder> for Frame {
                 title: pending.title,
                 description: pending.description,
             };
-            b.record_frame(&image, pending.start, pending.look);
+            b.record_frame(&image, pending.start, pending.look, &pending.caption);
             b.push_run(image);
             // The caption after the image, whatever order its parts arrived in.
             if !pending.caption.is_empty() {

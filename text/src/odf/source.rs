@@ -69,7 +69,8 @@ pub struct Source {
     /// as ([`image_key`]). The model keeps a picture's bytes, size and anchor; a regenerated
     /// paragraph writes the file's own frame for a picture that is unchanged — its name, style,
     /// nested resizing frame and caption, `Pictures/` reference — wherever the edit moved it.
-    pub frames: Vec<(u64, Range<usize>)>,
+    /// The caption's text, which the model reads as text after the picture, comes third.
+    pub frames: Vec<(u64, Range<usize>, String)>,
     /// How each picture among them looks ([`crate::picture::Look`]), by the block it was read in
     /// and the same key, since one logo may float in one place and not another. Read for layout
     /// and drawing only: the model's picture is the same either way.

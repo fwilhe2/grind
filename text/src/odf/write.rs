@@ -555,7 +555,7 @@ struct Pool {
     declared: std::collections::HashSet<String>,
     /// The file's own picture frames by what each read as ([`super::source::Source::frames`]),
     /// each handed out once so two identical pictures do not share one `draw:name`.
-    frames: Vec<(u64, String)>,
+    frames: Vec<(u64, String, String)>,
     used: std::cell::RefCell<Vec<bool>>,
     /// New styles built from the one their run was read from, by name: that element renamed with
     /// only the changed properties rewritten, so unread superscript, language or letter spacing
@@ -696,26 +696,35 @@ impl Pool {
         self.frames = source
             .frames
             .iter()
-            .filter_map(|(key, range)| {
+            .filter_map(|(key, range, caption)| {
                 let bytes = source.bytes.get(range.clone())?;
-                Some((*key, std::str::from_utf8(bytes).ok()?.to_owned()))
+                Some((
+                    *key,
+                    std::str::from_utf8(bytes).ok()?.to_owned(),
+                    caption.clone(),
+                ))
             })
             .collect();
         self.used = std::cell::RefCell::new(vec![false; self.frames.len()]);
     }
 
     /// The file's own `draw:frame` for this image run, if the file spelled one that read as
-    /// exactly this picture and it has not been written yet.
-    fn frame(&self, run: &Run) -> Option<&str> {
+    /// exactly this picture, it has not been written yet, and its caption still begins `after`,
+    /// the text following the run; with the caption's length in characters, which the frame
+    /// writes and the text after it then must not.
+    fn frame(&self, run: &Run, after: &str) -> Option<(&str, usize)> {
         let key = super::source::image_key(run)?;
         let mut used = self.used.borrow_mut();
         let at = self
             .frames
             .iter()
             .enumerate()
-            .position(|(i, (k, _))| *k == key && !used[i])?;
+            .position(|(i, (k, _, caption))| {
+                *k == key && !used[i] && after.starts_with(caption.as_str())
+            })?;
         used[at] = true;
-        Some(&self.frames[at].1)
+        let (_, xml, caption) = &self.frames[at];
+        Some((xml, caption.chars().count()))
     }
 
     /// The pool built only from names `source` declares, or `None` when the document needs a
@@ -1935,9 +1944,7 @@ fn paragraph(out: &mut String, block: &Block, indent: String, keep: &str, pool: 
         return;
     }
     let _ = write!(out, "{indent}<{tag}{style}{extra}{keep}>");
-    for run in &block.runs {
-        self::run(out, run, pool);
-    }
+    runs(out, &block.runs, pool);
     let _ = writeln!(out, "</{tag}>");
 }
 
@@ -1964,6 +1971,46 @@ fn written_note(out: &mut String, note: &crate::marginal::Note, pool: &Pool) {
         out.push_str(written.trim_end());
     }
     out.push_str("</text:note-body></text:note>");
+}
+
+/// A paragraph's runs. A picture written as the file's own frame writes its caption too, so the
+/// caption's text, which follows it in the model, is not written again.
+fn runs(out: &mut String, runs: &[Run], pool: &Pool) {
+    let mut skip = 0;
+    for (at, run) in runs.iter().enumerate() {
+        if skip > 0
+            && let Run::Text { text, .. } = run
+        {
+            let len = text.chars().count();
+            if len <= skip {
+                skip -= len;
+                continue;
+            }
+            let mut rest = run.clone();
+            if let Run::Text { text: rest, .. } = &mut rest {
+                *rest = text.chars().skip(skip).collect();
+            }
+            skip = 0;
+            self::run(out, &rest, pool);
+            continue;
+        }
+        skip = 0;
+        if matches!(run, Run::Image { .. }) {
+            let after: String = runs[at + 1..]
+                .iter()
+                .map_while(|run| match run {
+                    Run::Text { text, .. } => Some(text.as_str()),
+                    _ => None,
+                })
+                .collect();
+            if let Some((frame, caption)) = pool.frame(run, &after) {
+                out.push_str(frame);
+                skip = caption;
+                continue;
+            }
+        }
+        self::run(out, run, pool);
+    }
 }
 
 fn run(out: &mut String, run: &Run, pool: &Pool) {
@@ -2018,7 +2065,6 @@ fn run(out: &mut String, run: &Run, pool: &Pool) {
             Some(xml) => out.push_str(xml),
             None => written_note(out, note, pool),
         },
-        Run::Image { .. } if let Some(frame) = pool.frame(run) => out.push_str(frame),
         Run::Image {
             mime,
             data,

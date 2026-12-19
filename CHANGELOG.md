@@ -89,6 +89,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A paragraph holding a picture with a caption, as LibreOffice's Insert Caption makes one, can be
+  saved after an edit. Saving refused it before.
 - A footnote or endnote whose file gives its text no style is printed small and with a hanging
   indent, as LibreOffice prints it, rather than as body text.
 - Erasing the last endnote's mark, in a document whose endnotes follow its last line, takes the
