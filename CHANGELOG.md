@@ -17,6 +17,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- The VS Code extension is built on a newer language client, which leaves behind three moderate
+  advisories in the libraries it used (minimatch, semver).
 ## 0.8.0 — 2026-12-19
 
 ### Breaking changes
