@@ -19,7 +19,7 @@
 //! place between characters: `+0` is the front of the block, `+<len>` the back, and past the end
 //! clamps ([`resolve_caret`]). `s` is accepted for `§`.
 
-use crate::model::{Block, BlockKind, Document};
+use crate::model::{Block, Document};
 
 /// A place in the document: a block and a character offset in it — a caret, what a shell holds as
 /// its cursor. Ordered by document position. Both 0-based; [`format_offset`] spells `p12+40`.
@@ -303,19 +303,10 @@ pub fn resolve_caret_range(doc: &Document, range: &Range) -> Result<(Caret, Care
     Ok((start, end))
 }
 
-/// Whether a block is a heading — for a caller deciding whether `§` addressing applies.
-#[must_use]
-pub fn is_heading(doc: &Document, index: usize) -> bool {
-    matches!(
-        doc.block(index).map(|b| &b.kind),
-        Some(BlockKind::Heading { .. })
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Run;
+    use crate::model::{BlockKind, Run};
 
     fn doc(spec: &[(u32, &str)]) -> Document {
         // (0, text) is a paragraph; (n, text) is a heading at level n.
@@ -366,7 +357,13 @@ mod tests {
         // A `+` not followed by a number is part of the name.
         assert_eq!(parse("#a+b"), loc(Target::Bookmark("a+b".to_owned()), None));
         // And an offset is still refused where the rest of the address is nonsense.
-        assert!(parse("+3").is_err());
+        assert!(
+            parse("+3")
+                .unwrap_err()
+                .to_string()
+                .starts_with("+3 is not a location"),
+            "the message names what was typed"
+        );
         assert!(parse("q1+3").is_err());
     }
 
@@ -560,6 +557,12 @@ mod tests {
         // Backwards within one block is caught too, which a block-level range cannot see.
         assert!(resolve_caret_range(&d, &parse_range("p1+4:p1+2").unwrap()).is_err());
         assert!(resolve_caret_range(&d, &parse_range("p2:p1").unwrap()).is_err());
+        // An empty range is a place, not a mistake.
+        let here = Caret {
+            block: 0,
+            offset: 2,
+        };
+        assert_eq!(span("p1+2:p1+2"), (here, here));
     }
 
     #[test]

@@ -602,7 +602,9 @@ mod tests {
     fn numbers_in_every_format_odf_names() {
         assert_eq!(number(4, "1"), "4");
         assert_eq!(number(2, "a"), "b");
+        assert_eq!(number(26, "a"), "z");
         assert_eq!(number(27, "a"), "aa");
+        assert_eq!(number(52, "a"), "zz");
         assert_eq!(number(28, "A"), "BB");
         assert_eq!(number(4, "I"), "IV");
         assert_eq!(number(1994, "i"), "mcmxciv");

@@ -55,8 +55,26 @@ Decisions:
       letter spacing, kerning, small capitals and case) have a test since.
 - [x] `scripts/mutants.sh [BASE]`: the diff from `BASE`, through `--in-diff`. Git is told
       `--default-prefix`, since a person's `diff.noprefix` gives paths the tool may not match.
-- [ ] The rest of `numbering.rs` and of `loc.rs`'s list: each miss gets a test or a line in the
-      configuration.
+- [x] The rest of `numbering.rs` and of `loc.rs`'s list run: 231 changes in 40 minutes at `-j 3`,
+      26 missed. Tests since for the address error's text, an empty character range, where a new
+      list's items sit (`ours`) and letters at multiples of 26; `loc::is_heading`, which nothing
+      called, removed.
+- [ ] The 16 misses left in `numbering.rs` (`cargo mutants -p grind-text --file text/src/numbering.rs`,
+      about 25 minutes), each a test or a line in the configuration:
+  - [ ] `places`: the guard choosing the style of the list around a new item (`numbers(..) ==
+        numbered`), the `mark.chain != 0` guard (three), and `open[..level - 1]` as `level / 1` on
+        the `around` line. Which edits tell them apart is not found yet: a probe of switched and
+        nested lists was cut short.
+  - [ ] `heading`: `!mark.header && mark.first` (two) — a heading that is an item's later
+        paragraph, or a list header, has no label.
+  - [ ] `compose` with a template (three): no test composes a `%1%.%2%` label at all.
+  - [ ] `count`'s `start_of(i + 1)`: a level above that no item opened, in a style whose start is
+        not 1.
+  - [ ] `template_affixes`' `digits > 0 &&` (`%%` is no placeholder) and `fill`'s `1..=10` guard
+        (`%11%` is kept).
+  - [ ] Equivalent, for the configuration or a rewrite: `count`'s `take(level - 1)` as `level + 1`
+        and `level / 1`, and `places`' `open[..level - 1]` as `level / 1` before the levels between
+        are filled — the extra slot is already set, or set straight after.
 - [x] Decision 2: both, `mutants.yml` on Sundays and the script by hand. A workflow installs the
       released binary, as the others do their tools, and never fails on a miss.
 - [x] `CLAUDE.md`: one line under *The loops*, saying it is a report.

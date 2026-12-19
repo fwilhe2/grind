@@ -124,6 +124,16 @@ fn a_new_list_is_written_with_a_style_that_draws_its_bullets() {
         .expect("inserts");
     app.insert(2, BlockKind::bullet(2), "deeper")
         .expect("inserts");
+    // Placed as LibreOffice places its own new list: a quarter inch further in per level, the
+    // label hanging before a tab to the text.
+    let views: Vec<_> = app.get_viewport(1..3).iter().cloned().collect();
+    let indent = |view| app.level_indent(view).expect("a list level");
+    let first = indent(&views[0]);
+    assert_eq!(first.margin_left.as_deref(), Some("1.270cm"));
+    assert_eq!(first.text_indent.as_deref(), Some("-0.635cm"));
+    assert_eq!(first.tab.as_deref(), Some("1.270cm"));
+    assert_eq!(first.followed_by.as_deref(), Some("listtab"));
+    assert_eq!(indent(&views[1]).margin_left.as_deref(), Some("1.905cm"));
     let bytes = app.save_bytes(Form::Flat).expect("saves");
     let xml = String::from_utf8_lossy(&bytes);
     assert!(
