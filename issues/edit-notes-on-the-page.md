@@ -37,7 +37,7 @@ the caret to stand outside the body in every editor and `grind-print` to map poi
 - [x] Core: `App::note_near`, `App::set_note_text`; parity rows.
 - [x] GNOME: the three commands in the main menu.
 - [x] Browser: in the palette; `ui_web/smoke.sh`.
-- [ ] Windows.
+- [x] Windows: the Insert menu.
 - [ ] Mac.
 - [ ] Terminal: `:footnote`, `:endnote`, `:note`.
 - [ ] `doc/feature-matrix.md`, `CHANGELOG.md`, the user guide §4.11 (via `grind text`).

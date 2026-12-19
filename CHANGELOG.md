@@ -48,8 +48,8 @@ lands, and the release workflow publishes the section as it stands.
   numbered again.
 - `grind text note` cites a new footnote, or with `--endnote` an endnote, and numbers every note
   again in the same undo step. Undo names it *Insert Footnote* or *Insert Endnote*.
-- Footnotes and endnotes can be inserted and their text changed in the GNOME text window and the
-  browser: Insert Footnote…, Insert Endnote… and Edit Note… ask for the text, a line per
+- Footnotes and endnotes can be inserted and their text changed in the GNOME text window, the
+  browser and on Windows: Insert Footnote…, Insert Endnote… and Edit Note… ask for the text, a line per
   paragraph, and a change keeps the formatting of the words it does not touch.
 - Taking out, moving or deleting a footnote or endnote numbers the rest again, each kind on its
   own, as LibreOffice numbers them. One undo puts the note and every number back.

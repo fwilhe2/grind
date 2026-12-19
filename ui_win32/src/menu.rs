@@ -367,6 +367,12 @@ pub enum Command {
     /// already there moves it. Switches the name overlay on, since a bookmark contributes no
     /// characters and would otherwise leave nothing on the page to say it was made.
     Bookmark,
+    /// Cite a new footnote at the caret, its text asked for (`App::insert_note`).
+    InsertFootnote,
+    /// Cite a new endnote at the caret, its text asked for.
+    InsertEndnote,
+    /// Change the text of the note cited at the caret or just before it (`App::note_near`).
+    EditNote,
     /// Link the selection, or edit the link the caret is on, or with neither insert the address
     /// as its own linked text (`App::link_here`); an empty answer over a link removes it. Ctrl+K.
     Link,
@@ -597,6 +603,9 @@ impl Command {
         Command::ReplacePicture,
         Command::InsertTable,
         Command::Bookmark,
+        Command::InsertFootnote,
+        Command::InsertEndnote,
+        Command::EditNote,
         Command::Link,
         Command::RemoveLink,
         Command::ParagraphStyle,
@@ -1137,6 +1146,18 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::Bookmark,
                 label: "&Bookmark Here…\tCtrl+Shift+F5",
+            },
+            Item::Verb {
+                command: Command::InsertFootnote,
+                label: "Foot&note…",
+            },
+            Item::Verb {
+                command: Command::InsertEndnote,
+                label: "&Endnote…",
+            },
+            Item::Verb {
+                command: Command::EditNote,
+                label: "Edit N&ote…",
             },
             Item::Verb {
                 command: Command::Link,
@@ -1940,6 +1961,9 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::ReplacePicture
         | Command::InsertTable
         | Command::Bookmark
+        | Command::InsertFootnote
+        | Command::InsertEndnote
+        | Command::EditNote
         | Command::Link
         | Command::RemoveLink
         | Command::ParagraphStyle
@@ -2359,6 +2383,9 @@ mod tests {
             Command::ReplacePicture,
             Command::InsertTable,
             Command::Bookmark,
+            Command::InsertFootnote,
+            Command::InsertEndnote,
+            Command::EditNote,
             Command::Link,
             Command::RemoveLink,
             Command::ParagraphStyle,
@@ -2555,6 +2582,9 @@ mod tests {
                 Command::InsertPicture,
                 Command::InsertTable,
                 Command::Bookmark,
+                Command::InsertFootnote,
+                Command::InsertEndnote,
+                Command::EditNote,
                 Command::Link,
                 Command::RemoveLink
             ]

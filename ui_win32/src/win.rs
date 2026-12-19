@@ -4829,6 +4829,9 @@ fn do_command(hwnd: HWND, command: Command) {
         | Command::ReplacePicture
         | Command::InsertTable
         | Command::Bookmark
+        | Command::InsertFootnote
+        | Command::InsertEndnote
+        | Command::EditNote
         | Command::Link
         | Command::RemoveLink
         | Command::ParagraphStyle
@@ -8433,6 +8436,9 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::ReplacePicture
         | Command::InsertTable
         | Command::Bookmark
+        | Command::InsertFootnote
+        | Command::InsertEndnote
+        | Command::EditNote
         | Command::Link
         | Command::RemoveLink
         | Command::ParagraphStyle
@@ -9452,6 +9458,9 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::ReplacePicture => text_replace_picture(hwnd),
         Command::InsertTable => text_insert_table(hwnd),
         Command::Bookmark => text_bookmark(hwnd),
+        Command::InsertFootnote => text_insert_note(hwnd, false),
+        Command::InsertEndnote => text_insert_note(hwnd, true),
+        Command::EditNote => text_edit_note(hwnd),
         Command::Link => text_link(hwnd),
         Command::RemoveLink => text_unlink(hwnd),
         Command::ParagraphStyle => text_paragraph_style(hwnd),
@@ -10234,6 +10243,48 @@ fn text_unlink(hwnd: HWND) {
         text.app.set_link(from, to, None).map(|_| ())
     });
     match outcome {
+        Some(Err(error)) => dialog::error(hwnd, &error.to_string()),
+        Some(Ok(())) => refresh(hwnd),
+        None => {}
+    }
+}
+
+/// Insert ▸ Footnote… and Endnote… — the note's text, cited at the caret.
+fn text_insert_note(hwnd: HWND, endnote: bool) {
+    let title = if endnote { "Endnote" } else { "Footnote" };
+    let Some(note) = dialog::prompt(hwnd, title, "Text:", "") else {
+        return;
+    };
+    let outcome = with_text(hwnd, |text| {
+        text.app
+            .insert_note(text.editor.caret, endnote, note.trim())
+    });
+    match outcome {
+        Some(Err(error)) => dialog::error(hwnd, &error.to_string()),
+        Some(Ok(())) => refresh(hwnd),
+        None => {}
+    }
+}
+
+/// Insert ▸ Edit Note… — the text of the note cited at the caret or just before it. The field
+/// holds one line, so a note of several paragraphs is left to the CLI.
+fn text_edit_note(hwnd: HWND) {
+    let Some(Some((mark, initial))) = with_text(hwnd, |text| text.app.note_near(text.editor.caret))
+    else {
+        dialog::error(hwnd, "No footnote or endnote is cited at the caret.");
+        return;
+    };
+    if initial.contains('\n') {
+        dialog::error(
+            hwnd,
+            "This note has several paragraphs; change it with grind text set.",
+        );
+        return;
+    }
+    let Some(note) = dialog::edit_line(hwnd, "Note", "Text:", &initial) else {
+        return;
+    };
+    match with_text(hwnd, |text| text.app.set_note_text(mark, note.trim())) {
         Some(Err(error)) => dialog::error(hwnd, &error.to_string()),
         Some(Ok(())) => refresh(hwnd),
         None => {}
