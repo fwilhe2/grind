@@ -212,6 +212,9 @@ documents always and over a LibreOffice checkout with `GRIND_LO_CORPUS`:
 `print/tests/incremental.rs` (pages set again after an edit equal pages set from nothing) and
 `print/tests/screen_is_paper.rs` (each page's raster against a PDF renderer's of our PDF).
 
+`scripts/mutants.sh [BASE]` runs cargo-mutants over the diff from `BASE` (`.cargo/mutants.toml`,
+weekly in `mutants.yml`): the changes no test noticed are a report to read, never a gate.
+
 - A `FLOOR` in a loop test is a ratchet: raise it, never lower it.
 - Each loop has its documented loosenings and no others; any other exception is a bug in the
   code. A corpus file is never special-cased by name.

@@ -1,0 +1,81 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: mutants
+
+# The week's changes to core, sheet and text, tried by cargo-mutants (`scripts/mutants.sh`); the
+# changes no test noticed go into the run's summary. A report to read, never a failure: a miss is
+# a question, not a bug.
+
+on:
+  schedule:
+    - cron: "17 2 * * 0"
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Diff from this commit (default: main as it was a week ago)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  mutants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-mutants@27.1.0
+
+      - name: The week's base
+        id: base
+        env:
+          BASE: ${{ inputs.base }}
+        run: |
+          base="${BASE:-$(git rev-list -1 --before='7 days ago' HEAD)}"
+          echo "base=$base" | tee -a "$GITHUB_OUTPUT"
+
+      # A large week may not finish: what was tried by then is still the report.
+      - name: Try the changes
+        timeout-minutes: 300
+        continue-on-error: true
+        run: scripts/mutants.sh "${{ steps.base.outputs.base }}" -j 2
+
+      - name: Summary
+        if: always()
+        run: |
+          out=target/mutants.out
+          {
+            echo "## Changes no test noticed, since \`${{ steps.base.outputs.base }}\`"
+            echo
+            if [ -s "$out/missed.txt" ]; then
+              echo "Each wants a test, or a line in \`.cargo/mutants.toml\` saying why none can see it."
+              echo
+              echo '```'
+              cat "$out/missed.txt"
+              echo '```'
+            elif [ -d "$out" ]; then
+              echo "None."
+            else
+              echo "Nothing to try."
+            fi
+            if [ -s "$out/timeout.txt" ]; then
+              echo
+              echo "Timed out:"
+              echo '```'
+              cat "$out/timeout.txt"
+              echo '```'
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutants.out
+          path: target/mutants.out
+          if-no-files-found: ignore

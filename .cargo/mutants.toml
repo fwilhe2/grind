@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# cargo-mutants, run over a diff by `scripts/mutants.sh`. Its list is a report to read, not a gate.
+
+# The semantics live here. A shell's tests do not catch a drawing bug.
+examine_globs = ["core/src/**/*.rs", "sheet/src/**/*.rs", "text/src/**/*.rs"]
+
+# The tests that take seconds. The oracle loops skip by themselves without `soffice` or the
+# corpus. These are slow besides, 7 to 19 seconds each in a debug build.
+additional_cargo_test_args = [
+    "--",
+    "--skip", "saving_into_the_other_form_carries_everything",
+    "--skip", "every_edit_to_somebody_elses_spreadsheet_saves_or_is_refused",
+    "--skip", "styling_never_spends_the_budget_values_need",
+]
+
+# Changes that do the same as the code, so no test can tell them apart.
+exclude_re = [
+    # When the depth equals the counters' length, `resize` and `truncate` both leave them alone.
+    "replace > with >= in outline_(index|path)$",
+]

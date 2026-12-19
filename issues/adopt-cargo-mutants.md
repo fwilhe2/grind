@@ -50,14 +50,16 @@ Decisions:
 
 ## To do
 
-- [ ] Decisions 1 and 3 in `.cargo/mutants.toml`, and the time for one real commit measured with them.
-- [ ] `scripts/mutants.sh [BASE]`: the diff from `BASE`, through `--in-diff`. Git is told
+- [x] Decisions 1 and 3 in `.cargo/mutants.toml`, and the time for one real commit measured with them:
+      68a3957f, 37 changes, 7 minutes at `-j 3`. Its four misses (`CharStyle::carrying` dropping
+      letter spacing, kerning, small capitals and case) have a test since.
+- [x] `scripts/mutants.sh [BASE]`: the diff from `BASE`, through `--in-diff`. Git is told
       `--default-prefix`, since a person's `diff.noprefix` gives paths the tool may not match.
 - [ ] The rest of `numbering.rs` and of `loc.rs`'s list: each miss gets a test or a line in the
       configuration.
-- [ ] Decision 2. A workflow installs the released binary, as the others do their tools, and never
-      fails on a miss.
-- [ ] `CLAUDE.md`: one line under *The loops*, saying it is a report.
+- [x] Decision 2: both, `mutants.yml` on Sundays and the script by hand. A workflow installs the
+      released binary, as the others do their tools, and never fails on a miss.
+- [x] `CLAUDE.md`: one line under *The loops*, saying it is a report.
 - [ ] After a month: is the list read, and did it find something? If not, take it out again
       (`doc/simplicity.md` rule 7).
 
@@ -68,6 +70,8 @@ Decisions:
 - It copies the tree and builds in it: 2 GB in the trial, which filled much of a `/tmp` in memory.
   `TMPDIR` moves it.
 - A diff that touches only tests tries nothing.
+- 27.1.0's "delete field" changes ignore `--file` and `--re`, though `--in-diff` keeps them in
+  its lines: a run over whole files tries every one of them in the crate.
 - A miss is a question, not a bug. A score to reach is not a goal here: it would reward tests that
   repeat the code.
 - Out of scope: proving code correct (Anneal, Kani, Verus, Creusot). Looked at on the same day;

@@ -277,12 +277,12 @@ fn saving_into_the_other_form_carries_everything() {
     }
 }
 
-/// A run that is superscript, German and bold — the language unread by `CharStyle` — and a
+/// A run that is superscript, spaced, kerned, in small capitals, upper case, German and bold — the language unread by `CharStyle` — and a
 /// run that is only bold, as LibreOffice writes them.
 const SUPERSCRIPT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text">
  <office:automatic-styles>
-  <style:style style:name="T1" style:family="text"><style:text-properties style:text-position="super 58%" fo:language="de" fo:country="DE" fo:font-weight="bold"/></style:style>
+  <style:style style:name="T1" style:family="text"><style:text-properties style:text-position="super 58%" fo:letter-spacing="0.05cm" style:letter-kerning="true" fo:font-variant="small-caps" fo:text-transform="uppercase" fo:language="de" fo:country="DE" fo:font-weight="bold"/></style:style>
   <style:style style:name="T2" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
  </office:automatic-styles>
  <office:body>
@@ -351,6 +351,10 @@ fn restyling_a_run_keeps_what_the_model_does_not_read() {
         .unwrap();
     let look = app.char_style(start, end).unwrap();
     assert_eq!(look.text_position.as_deref(), Some("super 58%"));
+    assert_eq!(look.letter_spacing.as_deref(), Some("0.05cm"));
+    assert_eq!(look.letter_kerning.as_deref(), Some("true"));
+    assert_eq!(look.font_variant.as_deref(), Some("small-caps"));
+    assert_eq!(look.text_transform.as_deref(), Some("uppercase"));
     assert_eq!(look.font_weight, None);
 
     // Bold "words": the plain bold style, never the superscript one.
