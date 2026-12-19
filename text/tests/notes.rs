@@ -656,3 +656,44 @@ fn a_reference_to_a_note_shows_its_new_number() {
     assert!(app.undo());
     assert_eq!(app.input_text(1).unwrap(), "Also2 see 2 and 1.");
 }
+
+/// Edit Note offers the note cited at the caret or just before it, and setting its text changes
+/// only what differs, so a bold word the edit does not touch stays bold.
+#[test]
+fn a_note_is_edited_as_text() {
+    let app = open();
+    assert_eq!(app.note_near(at(0, 0)), None);
+    assert_eq!(
+        app.note_near(at(0, 5)),
+        Some((at(0, 5), "First note.".into()))
+    );
+    assert_eq!(
+        app.note_near(at(0, 6)),
+        Some((at(0, 5), "First note.".into()))
+    );
+    assert_eq!(app.note_near(at(0, 7)), None);
+    let bold = grind_text::CharStyle {
+        font_weight: Some("bold".into()),
+        ..Default::default()
+    };
+    app.in_note(at(0, 5), |note| {
+        note.set_char_style(at(0, 0), at(0, 5), &bold).map(|_| ())
+    })
+    .unwrap();
+    app.set_note_text(at(0, 5), "First longer note.\nSecond.")
+        .unwrap();
+    assert_eq!(note_text(&app, at(0, 5)), ["First longer note.", "Second."]);
+    let bold_runs: Vec<String> = app.notes()[0].1.paragraphs[0]
+        .looks
+        .iter()
+        .zip(&app.notes()[0].1.paragraphs[0].parts)
+        .filter(|(look, _)| look.props.font_weight.as_deref() == Some("bold"))
+        .map(|(_, part)| format!("{part:?}"))
+        .collect();
+    assert_eq!(bold_runs, [r#"Text("First")"#]);
+    assert!(app.undo());
+    assert_eq!(note_text(&app, at(0, 5)), ["First note."]);
+    app.set_note_text(at(0, 5), "Short.").unwrap();
+    assert_eq!(note_text(&app, at(0, 5)), ["Short."]);
+    assert!(app.set_note_text(at(0, 0), "x").is_err());
+}

@@ -102,6 +102,82 @@ impl App {
     }
 }
 
+impl App {
+    /// The note cited at `at` or just before it, as its mark's place and its text, paragraphs
+    /// separated by newlines: what an Edit Note command offers.
+    #[must_use]
+    pub fn note_near(&self, at: Caret) -> Option<(Caret, String)> {
+        let state = self.state.read().unwrap();
+        let doc = state.committed();
+        std::iter::once(at.offset)
+            .chain(at.offset.checked_sub(1))
+            .find_map(|offset| {
+                let mark = Caret {
+                    block: at.block,
+                    offset,
+                };
+                let (_, note) = note_at(&doc, mark).ok()?;
+                let text: Vec<String> = note.read().iter().map(model::Block::text).collect();
+                Some((mark, text.join("\n")))
+            })
+    }
+
+    /// Make the text of the note cited at `mark` read `text`, a newline starting a paragraph.
+    /// Only what differs is replaced, so the formatting of the rest stays.
+    pub fn set_note_text(&self, mark: Caret, text: &str) -> Result<()> {
+        self.in_note(mark, |note| {
+            let old: Vec<char> = note
+                .state
+                .read()
+                .unwrap()
+                .committed()
+                .text()
+                .chars()
+                .collect();
+            let new: Vec<char> = text.chars().collect();
+            let head = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+            let tail = old[head..]
+                .iter()
+                .rev()
+                .zip(new[head..].iter().rev())
+                .take_while(|(a, b)| a == b)
+                .count();
+            let from = note.caret_at_char(head);
+            note.erase(from, note.caret_at_char(old.len() - tail))?;
+            let middle: String = new[head..new.len() - tail].iter().collect();
+            let mut at = from;
+            for (n, line) in middle.split('\n').enumerate() {
+                if n > 0 {
+                    note.split_block(at)?;
+                    at = Caret {
+                        block: at.block + 1,
+                        offset: 0,
+                    };
+                }
+                note.insert_text(at, line)?;
+                at.offset += line.chars().count();
+            }
+            Ok(())
+        })
+    }
+
+    /// The caret `n` characters into the document's text, each block boundary counting one.
+    fn caret_at_char(&self, mut n: usize) -> Caret {
+        let state = self.state.read().unwrap();
+        let blocks = &state.committed().blocks;
+        for (block, b) in blocks.iter().enumerate() {
+            if n <= b.len() {
+                return Caret { block, offset: n };
+            }
+            n -= b.len() + 1;
+        }
+        Caret {
+            block: blocks.len().saturating_sub(1),
+            offset: blocks.last().map_or(0, model::Block::len),
+        }
+    }
+}
+
 /// The run of the note whose mark is at `mark`, and its index in the block's runs.
 fn note_at(doc: &Document, mark: Caret) -> Result<(usize, marginal::Note)> {
     let block = doc
