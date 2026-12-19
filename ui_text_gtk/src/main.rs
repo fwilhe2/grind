@@ -1741,6 +1741,77 @@ impl Ui {
         );
     }
 
+    /// *Insert Footnote…* and *Insert Endnote…* — the note's text, cited at the caret.
+    fn insert_note(self: &Rc<Self>, endnote: bool) {
+        let title = if endnote { "Endnote" } else { "Footnote" };
+        self.ask_lines(
+            title,
+            "The note's text, a line per paragraph.",
+            "",
+            move |ui, text| {
+                if let Err(error) = ui.app.insert_note(ui.doc.caret(), endnote, &text) {
+                    ui.toast(&error.to_string());
+                }
+            },
+        );
+    }
+
+    /// *Edit Note…* — the text of the note cited at the caret or just before it.
+    fn edit_note(self: &Rc<Self>) {
+        let Some((mark, text)) = self.app.note_near(self.doc.caret()) else {
+            self.toast("No footnote or endnote is cited at the caret");
+            return;
+        };
+        self.ask_lines("Note", "A line per paragraph.", &text, move |ui, text| {
+            if let Err(error) = ui.app.set_note_text(mark, &text) {
+                ui.toast(&error.to_string());
+            }
+        });
+    }
+
+    /// [`Self::ask`] with a field of several lines, for a note's paragraphs.
+    fn ask_lines(
+        self: &Rc<Self>,
+        title: &str,
+        body: &str,
+        default: &str,
+        then: impl Fn(&Rc<Self>, String) + 'static,
+    ) {
+        let field = gtk::TextView::builder()
+            .wrap_mode(gtk::WrapMode::WordChar)
+            .accepts_tab(false)
+            .height_request(96)
+            .width_request(320)
+            .build();
+        field.buffer().set_text(default);
+        let dialog = adw::AlertDialog::new(Some(title), Some(body));
+        dialog.set_extra_child(Some(
+            &gtk::ScrolledWindow::builder()
+                .child(&field)
+                .has_frame(true)
+                .build(),
+        ));
+        dialog.add_response("cancel", "Cancel");
+        dialog.add_response("ok", "OK");
+        dialog.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
+        dialog.set_close_response("cancel");
+        dialog.choose(
+            &self.window,
+            gio::Cancellable::NONE,
+            glib::clone!(
+                #[strong(rename_to = ui)]
+                self,
+                move |response| {
+                    if response == "ok" {
+                        let buffer = field.buffer();
+                        let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), false);
+                        then(&ui, text.trim_end().to_owned());
+                    }
+                }
+            ),
+        );
+    }
+
     /// *Paragraph Style Name…* — `App::set_style` over the touched blocks; empty removes it.
     fn name_style(self: &Rc<Self>) {
         let current = self
@@ -2235,6 +2306,9 @@ fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
         ("paragraph-down", &[][..], |ui| ui.shift_paragraphs(false)),
         ("paragraph-delete", &[][..], |ui| ui.delete_paragraphs()),
         ("bookmark", &[][..], |ui| ui.add_bookmark()),
+        ("footnote", &[][..], |ui| ui.insert_note(false)),
+        ("endnote", &[][..], |ui| ui.insert_note(true)),
+        ("edit-note", &[][..], |ui| ui.edit_note()),
         ("style-name", &[][..], |ui| ui.name_style()),
         ("indent", &[][..], |ui| ui.indent(1)),
         ("outdent", &[][..], |ui| ui.indent(-1)),
@@ -2388,6 +2462,9 @@ fn primary_menu() -> gio::Menu {
     insert.append(Some("Picture Alt Text…"), Some("win.alt-text"));
     insert.append(Some("Insert Table…"), Some("win.table"));
     insert.append(Some("Insert Link…"), Some("win.link"));
+    insert.append(Some("Insert Footnote…"), Some("win.footnote"));
+    insert.append(Some("Insert Endnote…"), Some("win.endnote"));
+    insert.append(Some("Edit Note…"), Some("win.edit-note"));
     menu.append_section(None, &insert);
 
     let structure = gio::Menu::new();

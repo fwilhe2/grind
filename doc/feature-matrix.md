@@ -514,7 +514,7 @@ There is no dialog.
 | Find | ● | ● | ● ᶠ | ● ˣ | ● ʷ | ● |
 | Replace | ● | ● ʸ | ● | ● ˣ | ● ʷ | ● |
 | Word count | ● | ● | ● | ● | ● | ● |
-| Footnotes and endnotes: insert, change the text, delete, counted again ⁿᵗ | ● | ○ | ○ | ○ | ○ | ○ |
+| Footnotes and endnotes: insert, change the text, delete, counted again ⁿᵗ | ● | ● | ○ | ○ | ○ | ○ |
 | Focus mode: the page alone, the line being typed at the middle | — | ● | ● | ● | ● | ● |
 | Misspelt words listed, with addresses (`doc/spelling.md`) | ● | ● | ● | ● ʷˢ | ● | ● |
 | Misspelt words underlined, suggestions, Add to Dictionary | ◐ ˢᵖ | ● | ● ˢᵖ | ● ʷˢ | ● ˢᵖ | ● ˢᵖ |
@@ -640,7 +640,7 @@ reads it back — the shape `ui_text_gtk/src/view.rs`'s `Column` has, and requir
 chosen: `Faces::of` is called while `App` holds its read lock. The map covers the view and a page
 either side of it, which is the `ponytail` `doc/tui-shell.md` records.
 ᶠ `:find`, then `n`/`N`, with every match marked in the line rather than only counted.
-ⁿᵗ `grind text note` cites a new one, the caret verbs take a place in one (`p12+40/p1+3`) and erasing its number deletes it, each one undo step with the marks counted as LibreOffice counts them; find, replace, spelling, grammar and the word count read the notes' text. Every window shows and prints notes and counts them again after an edit, but cannot put the caret in one (`issues/edit-notes-on-the-page.md`).
+ⁿᵗ `grind text note` cites a new one, the caret verbs take a place in one (`p12+40/p1+3`) and erasing its number deletes it, each one undo step with the marks counted as LibreOffice counts them; find, replace, spelling, grammar and the word count read the notes' text. Every window shows and prints notes and counts them again after an edit; a window that inserts them asks for the text with Insert Footnote…, Insert Endnote… and Edit Note…, a line per paragraph, and the caret does not go into a note.
 ʷ Edit ▸ Find… (Ctrl+F), Find Next/Previous (F3/Shift+F3) and Replace… (Ctrl+H) over the page: `grind_text::find` finds (ignoring case) and steps, the hit is selected, and `App::replace` writes (exactly, one undo step).
 ʸ A second row in the find bar — *Replace with* and **Replace All** (`App::replace`: every occurrence, exact, one undo step). Its widget test skips without a display.
 ʰʳ Also typed as `[label](target)` (`App::type_markdown`) in every client. The commands share `App::link_span` and `App::link_here`: the selection, else the link the
