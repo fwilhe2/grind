@@ -34,28 +34,21 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
-- A footnote's or endnote's text can be changed on the command line: `grind text type`, `set`,
-  `erase`, `split`, `format` and `get` take a place in a note, written as the place of its number,
-  a slash and the place in the note (`p12+40/p1+3`).
-- `grind text find`, `replace`, `spell`, `grammar`, `correct` and `lint` reach into footnotes and
-  endnotes; a finding there is printed as `p12+40/p1+3`, and a window's Go to and Problems take
-  such a place to the note's number. A note holding a field or a picture is searched but left as
-  it is by replace.
-- The word count counts the words and characters of footnotes and endnotes, as LibreOffice does.
-- Converting a document to `.grind` keeps its footnotes and endnotes, written `^[text]` where
-  they are cited; their numbers are counted when the file is read.
-- A cross-reference showing a footnote's or endnote's number follows it when the notes are
-  numbered again.
-- `grind text note` cites a new footnote, or with `--endnote` an endnote, and numbers every note
-  again in the same undo step. Undo names it *Insert Footnote* or *Insert Endnote*.
-- Footnotes and endnotes can be inserted and their text changed in every window: Insert
-  Footnote…, Insert Endnote… and Edit Note… ask for the text, and in the terminal `:footnote`,
-  `:endnote` and `:note` do the same. A change keeps the formatting of the words it does not
-  touch. Only the GNOME window edits a note of several paragraphs; the others ask for one line.
-- Taking out, moving or deleting a footnote or endnote numbers the rest again, each kind on its
-  own, as LibreOffice numbers them. One undo puts the note and every number back.
-- A footnote or endnote exported as Markdown is cited as `[^1]`, and its text follows the document's.
-  It was a bare number.
+- Footnotes and endnotes can be written and edited, in every window and on the command line:
+  - Insert Footnote…, Insert Endnote… and Edit Note… ask for the note's text; in the terminal
+    they are `:footnote`, `:endnote` and `:note`, and on the command line `grind text note`
+    (`--endnote` for an endnote). A change keeps the formatting of the words it does not touch.
+    Only the GNOME window edits a note of several paragraphs; the others ask for one line.
+  - `grind text type`, `set`, `erase`, `split`, `format` and `get` take a place in a note: the
+    place of its number, a slash and the place in the note (`p12+40/p1+3`).
+  - Inserting, moving or deleting a note numbers the rest again, each kind on its own, as
+    LibreOffice numbers them, and a cross-reference showing a note's number follows it. One undo
+    puts the note and every number back.
+  - Find, replace, spelling, grammar, `correct`, `lint` and the word count read the notes too; a
+    finding in one is printed as `p12+40/p1+3`, and Go to and Problems take you to its number. A
+    note holding a field or a picture is searched but left as it is by replace.
+  - Converting to `.grind` keeps them, written `^[text]` where they are cited, and Markdown export
+    cites each as `[^1]`, its text after the document's. It was a bare number.
 - `grind sheet dependencies`, and `:dependencies` in the terminal, list what a cell reads and what
   reads it, as deep as asked. They name the conditional formats and charts that read it too, mark
   a cycle where it closes, name what refers to nothing, and say when OFFSET or INDIRECT may hide
@@ -72,15 +65,11 @@ lands, and the release workflow publishes the section as it stands.
   extension, or a file already there, still decides. Save As in the GNOME windows and on Windows
   proposes that form for a new or imported document, and lists it first; on the Mac an untitled
   document saves with its extension, and in the browser it downloads under it.
-- *Preferences* (Ctrl+,) in the GNOME windows' menu shows every setting as a switch, a choice or a
-  field and changes it at once for every document; one a variable decides says so.
-- On Windows, *File ▸ Preferences…* lists every setting and changes it for every document; one a
-  variable decides says so.
-- On the Mac, *Grind ▸ Settings…* (⌘,) shows every setting beside its label and saves what you
-  change for every document.
-- In the browser, *Preferences* in the palette shows every setting and remembers what you change.
-- In the terminal, `:set` lists your settings, `:set <key>` shows one and where it comes from, and
-  `:set <key> <value>` changes it for every document; Tab completes the key and the value.
+- Every window shows your settings and changes them for every document: *Preferences* (Ctrl+,) in
+  the GNOME windows' menu, *File ▸ Preferences…* on Windows, *Grind ▸ Settings…* (⌘,) on the Mac
+  and *Preferences* in the browser's palette. In the terminal, `:set` lists them, `:set <key>`
+  shows one and where it comes from, and `:set <key> <value>` changes it; Tab completes the key
+  and the value. A setting a variable decides says so.
 - Every setting has a variable that counts more than the file, such as `GRIND_SPELLING_TEXT=off`, so
   a script or a container needs no settings file.
 - grind can run in a sandbox that sees only the folders you give it, for documents you do not
@@ -93,18 +82,18 @@ lands, and the release workflow publishes the section as it stands.
   `xml:`, as if the file were broken.
 - A paragraph holding a picture with a caption, as LibreOffice's Insert Caption makes one, can be
   saved after an edit. Saving refused it before.
+- Footnotes and endnotes follow their marks while you edit. Typing before a mark, splitting its
+  paragraph or erasing it moves or removes the note on the page at once, and gives its room back
+  to the text; it waited until the document was opened again. Endnotes that follow the last line
+  are no longer shown twice on that page.
 - A footnote or endnote whose file gives its text no style is printed small and with a hanging
   indent, as LibreOffice prints it, rather than as body text.
-- Erasing the last endnote's mark, in a document whose endnotes follow its last line, takes the
-  endnote off the page too. It stayed until the document was opened again.
-- Erasing a footnote's mark gives its room at the foot of the page back to the text at once. The
-  page kept its old lines until the document was opened again.
 - Typing in a paragraph LibreOffice saved with revision marks no longer pulls the words after a
   marked stretch into it when the document is saved.
-- A numbered heading in a list, split in two with Enter, keeps both halves in the list. The second
-  half was left outside it, and the list after it started counting again.
-- A list item turned into a heading no longer makes the items after it count from 1 again once the
-  document is saved and opened.
+- Headings numbered as items of a list keep their place and their numbers. Split in two with
+  Enter, both halves stay in the list; saved after splitting or joining a paragraph, they keep
+  their numbers; and a list item turned into a heading no longer makes the items after it count
+  from 1 again once the document is saved and opened.
 - A paragraph that names its style as LibreOffice shows the style's name, such as *Text body*, wears
   that style, as it does in LibreOffice.
 - A paragraph given a page break keeps its spacing once the document is saved and opened again. The
@@ -112,15 +101,10 @@ lands, and the release workflow publishes the section as it stands.
 - A picture set among the words of a paragraph, as LibreOffice saves one by default, is drawn
   on the screen and in a PDF. It was a small box.
 - A character none of grind's fonts has, such as Chinese, is a box on the screen, as it is in a
-  PDF. It was blank, so a page of such text looked empty.
-- In a PDF, text after such a character keeps its colour. It turned black.
-- A footnote or endnote follows its mark while you edit: typing before it, splitting the
-  paragraph or erasing the mark no longer leaves the note where it was until the document is
-  opened again.
+  PDF. It was blank, so a page of such text looked empty. In a PDF, the text after it keeps its
+  colour; it turned black.
 - A document in the packaged form (`.ods`, `.odt`) whose name has no extension, or an unusual one,
   stays packaged when you save it. It was turned into flat XML.
-- Headings numbered as items of a list keep their numbers when you save after splitting or
-  joining a paragraph. They were saved outside the list, without them.
 - A long column of formulas, each reading the one below it, no longer crashes grind when it is
   recalculated, and every cell gets its value. It crashed at about 4,000 cells.
 - A cropped picture, or one centred on its line, keeps its look when you split or join the
@@ -138,8 +122,6 @@ lands, and the release workflow publishes the section as it stands.
 - An empty table cell keeps its paragraph's style and its bookmarks when you edit the table.
   Saving dropped them, and with the style the row's height.
 - A Word document with no settings of its own spaces its paragraphs as LibreOffice does.
-- In a document whose endnotes follow its last line, editing no longer shows the endnotes twice
-  on that page.
 
 ## 0.7.0 — 2026-12-13
 
