@@ -9,9 +9,7 @@ What changed for the people who use grind, release by release. `## Unreleased` i
 the next release's notes: every change someone using grind would notice adds a line there as it
 lands, and the release workflow publishes the section as it stands.
 
-## Unreleased
-
-### Breaking changes
+## 0.8.1 — 2026-12-19
 
 ### Changes
 
@@ -25,6 +23,7 @@ lands, and the release workflow publishes the section as it stands.
   in the body's font and saved as an ordinary paragraph.
 - The VS Code extension is built on a newer language client, which leaves behind three moderate
   advisories in the libraries it used (minimatch, semver).
+
 ## 0.8.0 — 2026-12-19
 
 ### Breaking changes
