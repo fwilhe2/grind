@@ -781,7 +781,8 @@ impl App {
     }
 
     /// Record an action and its inverse in one step. An action that moved, took out or added a
-    /// note counts the notes again in the same step (`issues/notes-in-the-core.md`, decision 4).
+    /// note counts the notes again in the same step (`doc/text-core.md`, *Footnotes and
+    /// endnotes*, decision 4).
     fn commit(state: &mut State, action: Action) -> Result<()> {
         let before: Vec<(bool, String)> = note::marks(&state.doc)
             .into_iter()

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! Editing a footnote's or endnote's text with the body's own actions
-//! (`issues/notes-in-the-core.md`, decision 1).
+//! (`doc/text-core.md`, *Footnotes and endnotes*, decision 1).
 
 use crate::*;
 

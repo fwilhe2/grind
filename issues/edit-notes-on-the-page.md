@@ -6,7 +6,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Footnotes and endnotes are edited where they are printed
 
-Needs `issues/notes-in-the-core.md`.
+Builds on `doc/text-core.md`, *Footnotes and endnotes*.
 
 ## Problem
 

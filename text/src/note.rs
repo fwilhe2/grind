@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! A footnote's or endnote's text as blocks, so the body's actions edit it
-//! (`issues/notes-in-the-core.md`, decision 1), and the blocks back as the note's paragraphs.
+//! A footnote's or endnote's text as blocks, so the body's actions edit it (`doc/text-core.md`,
+//! *Footnotes and endnotes*, decision 1), and the blocks back as the note's paragraphs.
 
 use crate::Caret;
 use crate::marginal::{Look, Note, Paragraph, Part};

@@ -311,3 +311,34 @@ One divergence from markdown, named: `__x__` is *underline*, where markdown read
 second spelling of bold. ODF has underline and bold is already `**x**`. In a Markdown document, which
 has no underline, it is strong as Markdown reads it (`doc/markdown.md` §5). `_x_` alone means
 nothing — `snake_case` is not emphasis.
+
+## Footnotes and endnotes
+
+A `text:note` is a run (`Run::Note`) holding its class, its mark and its paragraphs. The
+decisions it was built on:
+
+1. **A note's paragraphs are edited as blocks**, by the body's own actions: `App::in_note(mark,
+   edit)` runs any of them on the note's paragraphs, and what they leave is the note in one undo
+   step. A place in a note is its mark's place, a slash and the place in the note:
+   `p12+40/p1+3`. Search, spelling, grammar and lint name what they find there the same way.
+2. **An untouched note keeps its bytes** (R6), its `text:id` with them. A new note gets an id no
+   other note or kept element has, and Writer's paragraph style for its class
+   (`doc/odt-format.md` §5c fact 94).
+3. **A note holding a field, a picture, a list or a table is not edited**, and the refusal says
+   so. It still moves, is deleted with its mark and is counted.
+4. **Marks are counted as Writer counts them** (fact 92): per class in document order, in the
+   same undo step as the edit that moved, added or took out a note, and a `text:note-ref` showing
+   the number as text with them. A mark of the note's own (`text:label`) takes no number.
+   Opening a document changes no mark.
+5. **A note is not inserted** in a table cell, whose footnotes are not printed (fact 67), in
+   another note, or in a Markdown document, which keeps its footnotes as source.
+6. **Numbering that starts again on every page or chapter is left as stored**, and a note of such
+   a class is not inserted: counting it needs the pages, which `grind-text` does not have, and
+   such documents are rare. LibreOffice counts them again on opening.
+7. **Undo gives back a note's content, not the file's spelling of it**: an edited note is written
+   again, as an edited paragraph is.
+8. **`.grind` writes a note as `^[text]`** (`doc/projection-text.md`), and Markdown export as
+   `[^1]` with its text after the document's.
+
+Not built: drawing a footnote cited in a table cell, one note continued on the next page (both
+fact 67), a dialog for the notes' settings, and turning Markdown's `[^1]` into notes on import.
