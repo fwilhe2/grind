@@ -38,6 +38,6 @@ the caret to stand outside the body in every editor and `grind-print` to map poi
 - [x] GNOME: the three commands in the main menu.
 - [x] Browser: in the palette; `ui_web/smoke.sh`.
 - [x] Windows: the Insert menu.
-- [ ] Mac.
+- [x] Mac: the Insert menu.
 - [ ] Terminal: `:footnote`, `:endnote`, `:note`.
 - [ ] `doc/feature-matrix.md`, `CHANGELOG.md`, the user guide §4.11 (via `grind text`).

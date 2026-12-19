@@ -242,6 +242,11 @@ pub enum Command {
     InsertTable,
     /// A bookmark on the caret's block — Insert ▸ Bookmark….
     InsertBookmark,
+    /// A new footnote, or with `true` an endnote, at the caret, its text asked for — Insert ▸
+    /// Footnote… and Endnote….
+    InsertNote(bool),
+    /// The text of the note cited at the caret or just before it — Insert ▸ Edit Note….
+    EditNote,
     /// Link the selection or edit the link at the caret, or put the address in as its own link —
     /// Insert ▸ Link… (⌘K), `App::link_here`.
     Link,
@@ -498,6 +503,9 @@ impl Command {
             Command::TraceDependencies,
             Command::InsertTable,
             Command::InsertBookmark,
+            Command::InsertNote(false),
+            Command::InsertNote(true),
+            Command::EditNote,
             Command::Link,
             Command::RemoveLink,
             Command::InsertPicture,
@@ -539,6 +547,8 @@ impl Command {
                 | Command::PageSetup
                 | Command::InsertTable
                 | Command::InsertBookmark
+                | Command::InsertNote(_)
+                | Command::EditNote
                 | Command::Link
                 | Command::InsertPicture
                 | Command::ImageDescription
@@ -591,6 +601,7 @@ impl Command {
                 | Command::TextColor(_)
                 | Command::Background(_)
                 | Command::InsertBookmark
+                | Command::InsertNote(_)
                 | Command::PageSetup
         )
     }
@@ -627,6 +638,8 @@ impl Command {
             | Command::Block(_)
             | Command::InsertTable
             | Command::InsertBookmark
+            | Command::InsertNote(_)
+            | Command::EditNote
             | Command::Link
             | Command::RemoveLink
             | Command::InsertPicture
@@ -1406,6 +1419,10 @@ pub static MENUS: &[Menu] = &[
             command("Table…", None, Command::InsertTable),
             command("Bookmark…", None, Command::InsertBookmark),
             command("Picture…", None, Command::InsertPicture),
+            Item::Separator,
+            command("Footnote…", None, Command::InsertNote(false)),
+            command("Endnote…", None, Command::InsertNote(true)),
+            command("Edit Note…", None, Command::EditNote),
             Item::Separator,
             command("Link…", key("k", CMD), Command::Link),
             command("Remove Link", None, Command::RemoveLink),

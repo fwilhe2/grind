@@ -642,6 +642,35 @@ impl TextPane {
         }
     }
 
+    /// Insert ▸ Edit Note… — the text of the note cited at the caret or just before it. The
+    /// field holds one line, so a note of several paragraphs is left to the CLI.
+    fn edit_note(&self, mtm: MainThreadMarker) {
+        let caret = self.state.borrow().caret;
+        let Some((mark, text)) = self.app.note_near(caret) else {
+            prompt::tell(
+                mtm,
+                "There is no note here.",
+                "Put the insertion point just after a footnote's or endnote's number.",
+            );
+            return;
+        };
+        if text.contains('\n') {
+            prompt::tell(
+                mtm,
+                "This note has several paragraphs.",
+                "Change it with grind text set.",
+            );
+            return;
+        }
+        let Some(answer) = prompt::ask(mtm, "Edit Note", "The note's text.", "Change", &text)
+        else {
+            return;
+        };
+        if let Err(error) = self.app.set_note_text(mark, &answer) {
+            prompt::tell(mtm, "That could not be done.", &error.to_string());
+        }
+    }
+
     /// One of the page's structural verbs: a table after the caret's block, a bookmark on it, or
     /// a picture.
     pub fn structure(&self, command: Command, mtm: MainThreadMarker) {
@@ -679,6 +708,24 @@ impl TextPane {
                 };
                 self.app.set_bookmark(&name, Some(block)).map(|_| ())
             }
+            Command::InsertNote(endnote) => {
+                let Some(text) = prompt::ask(
+                    mtm,
+                    if endnote {
+                        "Insert Endnote"
+                    } else {
+                        "Insert Footnote"
+                    },
+                    "The note's text, cited at the insertion point.",
+                    "Insert",
+                    "",
+                ) else {
+                    return;
+                };
+                let caret = self.state.borrow().caret;
+                self.app.insert_note(caret, endnote, &text)
+            }
+            Command::EditNote => return self.edit_note(mtm),
             Command::Link => return self.link(mtm),
             Command::RemoveLink => {
                 let (from, to) = self.span();

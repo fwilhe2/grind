@@ -387,6 +387,8 @@ impl Delegate {
             }
             Command::InsertTable
             | Command::InsertBookmark
+            | Command::InsertNote(_)
+            | Command::EditNote
             | Command::Link
             | Command::RemoveLink
             | Command::InsertPicture
