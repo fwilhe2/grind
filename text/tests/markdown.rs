@@ -418,3 +418,43 @@ fn a_markdown_file_saved_by_name_is_markdown_and_as_odf_is_odf() {
     assert_eq!(back.block_count(), app.block_count());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A fenced block brought into an ODF document wears `Preformatted Text`, which LibreOffice does
+/// not supply when the file leaves it undeclared (`doc/odt-format.md` §5c fact 95): saving
+/// declares it once, in either form, and a second save does not declare it again.
+#[test]
+fn a_fenced_block_saved_as_odf_declares_its_style() {
+    use grind_text::Form;
+    let app = App::new();
+    app.import_markdown(0, "Text\n\n```\nlet x = 1;\n```\n", &nowhere)
+        .unwrap();
+    let declared = |xml: &str| xml.matches("style:name=\"Preformatted_20_Text\"").count();
+    let flat = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert_eq!(declared(&flat), 1, "{flat}");
+    assert!(flat.contains("fo:font-family=\"monospace\""), "{flat}");
+    let back = App::new();
+    back.open_bytes("a.fodt", flat.as_bytes()).unwrap();
+    assert_eq!(
+        back.get_viewport(1..2)
+            .iter()
+            .next()
+            .unwrap()
+            .style
+            .as_deref(),
+        Some("Preformatted_20_Text")
+    );
+    back.insert_text(
+        Caret {
+            block: 0,
+            offset: 0,
+        },
+        "More ",
+    )
+    .unwrap();
+    let again = String::from_utf8(back.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert_eq!(declared(&again), 1, "{again}");
+
+    let package = app.save_bytes(Form::Package).unwrap();
+    let styles = grind_core::odf::package::part(&package, "styles.xml").expect("styles.xml");
+    assert_eq!(declared(&String::from_utf8(styles).unwrap()), 1);
+}

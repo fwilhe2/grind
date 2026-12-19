@@ -67,18 +67,30 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
     };
     // A page set here is written into the part its layout lives in: the document itself when it
     // is flat, `styles.xml` in a package.
-    let content = if doc.edits.page && form == Form::Flat {
-        with_page(&content, doc)?
-    } else {
-        content
-    };
-    let styles = if doc.edits.page && form == Form::Package {
+    // So is `Preformatted Text`, which LibreOffice does not supply (fact 95).
+    let preformatted = wears_preformatted(doc);
+    let mut content = content;
+    if form == Form::Flat {
+        if doc.edits.page {
+            content = with_page(&content, doc)?;
+        }
+        if preformatted {
+            content = with_preformatted(&content)?;
+        }
+    }
+    let styles = if (doc.edits.page || preformatted) && form == Form::Package {
         let original = source
             .and_then(|source| source.package.as_deref())
             .and_then(|package| grind_core::odf::package::part(package, "styles.xml"));
         let added = original.is_none();
-        let part = original.unwrap_or_else(|| page_styles_part().into_bytes());
-        Some((with_page(&part, doc)?, added))
+        let mut part = original.unwrap_or_else(|| page_styles_part().into_bytes());
+        if doc.edits.page {
+            part = with_page(&part, doc)?;
+        }
+        if preformatted {
+            part = with_preformatted(&part)?;
+        }
+        Some((part, added))
     } else {
         None
     };
@@ -272,32 +284,115 @@ fn with_page(bytes: &[u8], doc: &Document) -> Result<Vec<u8>> {
             format!("<office:automatic-styles>{layout}</office:automatic-styles>"),
         )),
     }
+    match style_namespaces(bytes) {
+        Ok(Some(root)) => inserts.push(root),
+        Ok(None) => {}
+        Err(()) => return refuse("it spells the style namespaces with other prefixes"),
+    }
+    Ok(spliced(bytes, inserts))
+}
+
+/// The root's start tag declaring `style:` and `fo:` where `bytes` does not; `Err` when it binds
+/// either prefix to another namespace.
+fn style_namespaces(
+    bytes: &[u8],
+) -> std::result::Result<Option<(std::ops::Range<usize>, String)>, ()> {
     let mut declare = Vec::new();
     for (uri, prefix) in [(STYLE, "style"), (FO, "fo")] {
         match envelope::prefix_for(bytes, uri).as_deref() {
             Some(found) if found == prefix => {}
-            Some(_) => return refuse("it spells the style namespaces with other prefixes"),
+            Some(_) => return Err(()),
             None => declare.push((format!("xmlns:{prefix}"), uri)),
         }
     }
-    if !declare.is_empty()
-        && let Some((_, root)) = envelope::top_element(bytes, "body")
-            .or_else(|| envelope::top_element(bytes, "master-styles"))
-            .or_else(|| envelope::top_element(bytes, "automatic-styles"))
-    {
-        let tag = String::from_utf8_lossy(&bytes[root.clone()]).into_owned();
-        let changes: Vec<(&str, Option<&str>)> = declare
-            .iter()
-            .map(|(name, uri)| (name.as_str(), Some(*uri)))
-            .collect();
-        inserts.push((root, envelope::set_attributes(&tag, &changes)));
+    if declare.is_empty() {
+        return Ok(None);
     }
+    let Some((_, root)) = ["body", "master-styles", "automatic-styles", "styles"]
+        .into_iter()
+        .find_map(|local| envelope::top_element(bytes, local))
+    else {
+        return Ok(None);
+    };
+    let tag = String::from_utf8_lossy(&bytes[root.clone()]).into_owned();
+    let changes: Vec<(&str, Option<&str>)> = declare
+        .iter()
+        .map(|(name, uri)| (name.as_str(), Some(*uri)))
+        .collect();
+    Ok(Some((root, envelope::set_attributes(&tag, &changes))))
+}
+
+/// `bytes` with each insertion made, the later ones first so none moves another.
+fn spliced(bytes: &[u8], mut inserts: Vec<(std::ops::Range<usize>, String)>) -> Vec<u8> {
     inserts.sort_by_key(|(range, _)| std::cmp::Reverse((range.start, range.end)));
     let mut out = bytes.to_vec();
     for (range, xml) in inserts {
         out.splice(range, xml.into_bytes());
     }
-    Ok(out)
+    out
+}
+
+/// Writer's `Preformatted Text`, which it does not supply for a file that wears the style without
+/// declaring it (`doc/odt-format.md` §5c fact 95).
+const PREFORMATTED: &str = "<style:style style:name=\"Preformatted_20_Text\" \
+     style:display-name=\"Preformatted Text\" style:family=\"paragraph\">\
+     <style:paragraph-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\"/>\
+     <style:text-properties fo:font-family=\"monospace\"/></style:style>";
+
+/// Whether a paragraph of `doc` wears `Preformatted Text`, as a fenced block does.
+fn wears_preformatted(doc: &Document) -> bool {
+    doc.blocks
+        .iter()
+        .any(|block| crate::markdown::is_preformatted(block.style.as_deref()))
+}
+
+/// `bytes` — a flat document, or a package's `styles.xml` — declaring `Preformatted Text` in
+/// `office:styles` when it does not already; nothing else changes (R6).
+fn with_preformatted(bytes: &[u8]) -> Result<Vec<u8>> {
+    let refuse = |why: &str| {
+        Err(grind_core::Error::Refused(format!(
+            "the code block's style was not declared: {why}"
+        )))
+    };
+    let styles = envelope::top_element(bytes, "styles");
+    if let Some((range, _)) = &styles
+        && String::from_utf8_lossy(&bytes[range.clone()])
+            .contains("style:name=\"Preformatted_20_Text\"")
+    {
+        return Ok(bytes.to_vec());
+    }
+    let mut inserts = Vec::new();
+    if let Some((range, _)) = styles {
+        let element = &bytes[range.clone()];
+        if element.ends_with(b"/>") {
+            inserts.push((
+                range,
+                format!("<office:styles>{PREFORMATTED}</office:styles>"),
+            ));
+        } else {
+            let at = range.start + element.iter().rposition(|c| *c == b'<').unwrap_or(0);
+            inserts.push((at..at, PREFORMATTED.to_owned()));
+        }
+    } else {
+        let text = String::from_utf8_lossy(bytes);
+        let Some(at) = ["automatic-styles", "master-styles", "body"]
+            .into_iter()
+            .find_map(|local| envelope::top_element(bytes, local).map(|(r, _)| r.start))
+            .or_else(|| text.rfind("</office:document-styles>"))
+        else {
+            return refuse("there is nowhere to put it");
+        };
+        inserts.push((
+            at..at,
+            format!("<office:styles>{PREFORMATTED}</office:styles>"),
+        ));
+    }
+    match style_namespaces(bytes) {
+        Ok(Some(root)) => inserts.push(root),
+        Ok(None) => {}
+        Err(()) => return refuse("it spells the style namespaces with other prefixes"),
+    }
+    Ok(spliced(bytes, inserts))
 }
 
 /// A `styles.xml` stating only the page, for a package that has none.

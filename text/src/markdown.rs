@@ -20,11 +20,6 @@
 // (`ui_text_gtk/src/metrics.rs`), and `grind-tui` shows code with `Modifier::DIM` and `pre` in the
 // gutter. None of it has been typed on a real keyboard on the reporter's layout — the tests use
 // constructed composition events, not dead keys — so ask the reporter before calling this closed.
-//
-// TODO: LibreOffice may not resolve `monospace`. Measured: `soffice --convert-to` keeps
-// `fo:font-family="monospace"` but declares no `style:font-face` for it. Whether it renders
-// monospace there is unchecked; if not, put a real face ahead of the generic (XSL-FO list quoting
-// applies). A fenced block's `Preformatted Text` is also a style name with no definition here.
 
 use crate::BlockKind;
 use crate::style::CharStyle;

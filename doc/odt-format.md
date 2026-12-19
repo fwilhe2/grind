@@ -1435,6 +1435,18 @@ oracle turned out to be unable to answer the font questions (fact 4).
    the HTML import made has an automatic paragraph style whose parent is `Footnote`. So a note
    written as `<text:p text:style-name="Footnote">` with no definition is set as Writer's own
    footnotes are.
+95. **`Preformatted Text` the file does not declare** — `MEASURED` (2026-12-19, the pinned
+   image; a generated `.fodt` with no `office:styles` converted to PDF and to `.fodt`, and an
+   HTML page with a `<pre>` converted with Writer's HTML import). Unlike a note's style
+   (fact 94), Writer does **not** set an undeclared `Preformatted_20_Text` as its built-in: the
+   paragraph comes out in the body's face (DejaVu Serif in the PDF), and the saved `.fodt` names
+   it `Standard`, the style lost. A run with `fo:font-family="monospace"` in the same document
+   comes out in DejaVu Sans Mono, so the generic family resolves. Writer's own, as its HTML
+   import declares it: `style:name="Preformatted_20_Text"`,
+   `style:display-name="Preformatted Text"`, parent `Standard`, `style:class="html"`,
+   `fo:margin-top="0in"` and `fo:margin-bottom="0in"`, and the system's fixed-pitch face
+   (`style:font-family-generic="modern"`, `style:font-pitch="fixed"`) at `fo:font-size="10pt"`.
+   So a document wearing the style has to declare it to keep it, in look and in name.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

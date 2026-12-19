@@ -17,6 +17,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A fenced code block brought into an ODF document from Markdown is in a monospace font in
+  LibreOffice too, and keeps its style, *Preformatted Text*, when LibreOffice saves it. It was set
+  in the body's font and saved as an ordinary paragraph.
 - The VS Code extension is built on a newer language client, which leaves behind three moderate
   advisories in the libraries it used (minimatch, semver).
 ## 0.8.0 — 2026-12-19
