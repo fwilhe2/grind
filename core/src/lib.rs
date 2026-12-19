@@ -67,6 +67,9 @@ pub enum Error {
     /// A save that would make the file worse, refused: the document on disk is left as it was.
     /// Carries what would have gone, spelled for a person (`2 × text:note`).
     WouldLose(Vec<String>),
+    /// An edit refused with nothing changed, saying why in a person's words: a place not in the
+    /// document, a range that runs backwards, a save that would not read back.
+    Refused(String),
     /// An edit to a document opened only to be read, refused with nothing changed.
     ReadOnly,
     /// An edit the file's format has no way to write, refused rather than dropped on save:
@@ -96,6 +99,7 @@ impl fmt::Display for Error {
                  — undo the edit that changed it",
                 what.join(", ")
             ),
+            Error::Refused(why) => f.write_str(why),
             Error::ReadOnly => write!(f, "this document is read-only"),
             Error::Unsayable { format, what } => write!(
                 f,

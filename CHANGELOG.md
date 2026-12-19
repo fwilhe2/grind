@@ -89,6 +89,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A message saying why an edit was refused, such as `p9 is past the end`, no longer begins with
+  `xml:`, as if the file were broken.
 - A paragraph holding a picture with a caption, as LibreOffice's Insert Caption makes one, can be
   saved after an edit. Saving refused it before.
 - A footnote or endnote whose file gives its text no style is printed small and with a hanging

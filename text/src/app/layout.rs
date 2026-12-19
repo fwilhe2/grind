@@ -16,7 +16,7 @@ impl App {
         let block = state
             .doc
             .block(index)
-            .ok_or_else(|| Error::Xml(format!("no block {}", loc::format(index))))?;
+            .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(index))))?;
         Ok(lay_out(block, width, metrics, &state.doc))
     }
 
@@ -32,7 +32,7 @@ impl App {
         let block = state
             .doc
             .block(index)
-            .ok_or_else(|| Error::Xml(format!("no block {}", loc::format(index))))?;
+            .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(index))))?;
         Ok(lay_out_kept(
             block,
             width,
@@ -69,7 +69,10 @@ impl App {
             model::coalesce(&mut runs);
             block.runs = runs;
             let Some(slot) = state.doc.blocks.get_mut(at.block) else {
-                return Err(Error::Xml(format!("no block {}", loc::format(at.block))));
+                return Err(Error::Refused(format!(
+                    "no block {}",
+                    loc::format(at.block)
+                )));
             };
             state.composing = Some((at.block, std::mem::replace(slot, block)));
             state.doc.changes.record(changes::Changed::set(at.block));
@@ -86,7 +89,7 @@ impl App {
         let block = state
             .doc
             .block(at.block)
-            .ok_or_else(|| Error::Xml(format!("no block {}", loc::format(at.block))))?;
+            .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(at.block))))?;
         Ok(set_out(block, at.block, faces, &state.doc, &self.layouts).x_at(at.offset))
     }
 
@@ -108,7 +111,7 @@ impl App {
             state
                 .doc
                 .block(block)
-                .ok_or_else(|| Error::Xml(format!("no block {}", loc::format(block))))?,
+                .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(block))))?,
             block,
             faces,
             &state.doc,
@@ -153,7 +156,7 @@ impl App {
         let block = state
             .doc
             .block(at.block)
-            .ok_or_else(|| Error::Xml(format!("no block {}", loc::format(at.block))))?;
+            .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(at.block))))?;
         let layout = set_out(block, at.block, faces, &state.doc, &self.layouts);
         let line = layout.lines()[layout.line_at(at.offset)];
         Ok((

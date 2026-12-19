@@ -139,7 +139,7 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
 /// written the model's cannot quietly undo an edit.
 fn verify(doc: &Document, content: &[u8]) -> Result<()> {
     let refuse = |why: String| -> Result<()> {
-        Err(grind_core::Error::Xml(format!(
+        Err(grind_core::Error::Refused(format!(
             "not saved: the file would not read back as the document ({why}) — this is a bug"
         )))
     };
@@ -194,7 +194,7 @@ fn page_attributes(page: &grind_core::page::PageGeometry) -> Vec<(String, Option
 /// states no page at all, a layout and a `Standard` master page wearing it added.
 fn with_page(bytes: &[u8], doc: &Document) -> Result<Vec<u8>> {
     let refuse = |why: &str| {
-        Err(grind_core::Error::Xml(format!(
+        Err(grind_core::Error::Refused(format!(
             "the page was not set: {why}"
         )))
     };

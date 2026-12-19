@@ -18,7 +18,7 @@ impl App {
             let doc = &mut state.doc;
             let (index, note) = note_at(doc, mark)?;
             let blocks = note.blocks(doc).ok_or_else(|| {
-                Error::Xml(
+                Error::Refused(
                     "that note holds more than text (a field, a picture, a link or a list), \
                      which editing it would lose"
                         .to_owned(),
@@ -37,7 +37,7 @@ impl App {
                 .iter()
                 .any(|block| block.cell.is_some() || !matches!(block.kind, BlockKind::Paragraph))
             {
-                return Err(Error::Xml(
+                return Err(Error::Refused(
                     "a note's paragraphs hold text, tabs and line breaks only".to_owned(),
                 ));
             }
@@ -69,7 +69,7 @@ impl App {
             sayable(state, Some(what))?;
             let mut block = block_at(state, at.block)?;
             if block.cell.is_some() {
-                return Err(Error::Xml(format!(
+                return Err(Error::Refused(format!(
                     "{what} in a table cell is not set on the page; cite it outside the table"
                 )));
             }
@@ -81,7 +81,7 @@ impl App {
             })
             .restarts
             {
-                return Err(Error::Xml(format!(
+                return Err(Error::Refused(format!(
                     "this document counts its notes again on every page or chapter, which \
                      needs its pages; {what} is not inserted"
                 )));
@@ -183,7 +183,7 @@ fn note_at(doc: &Document, mark: Caret) -> Result<(usize, marginal::Note)> {
     let block = doc
         .blocks
         .get(mark.block)
-        .ok_or_else(|| Error::Xml("that block is not in the document".to_owned()))?;
+        .ok_or_else(|| Error::Refused("that block is not in the document".to_owned()))?;
     let mut offset = 0;
     for (index, run) in block.runs.iter().enumerate() {
         if offset == mark.offset
@@ -196,7 +196,7 @@ fn note_at(doc: &Document, mark: Caret) -> Result<(usize, marginal::Note)> {
             break;
         }
     }
-    Err(Error::Xml(
+    Err(Error::Refused(
         "no footnote or endnote is cited there".to_owned(),
     ))
 }

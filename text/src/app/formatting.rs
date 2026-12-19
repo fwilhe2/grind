@@ -14,14 +14,14 @@ impl App {
     pub fn char_style(&self, from: Caret, to: Caret) -> Result<CharStyle> {
         let state = self.state.read().unwrap();
         if to < from {
-            return Err(Error::Xml("that range runs backwards".to_owned()));
+            return Err(Error::Refused("that range runs backwards".to_owned()));
         }
         let mut common: Option<CharStyle> = None;
         for index in from.block..=to.block {
             let block = state
                 .doc
                 .block(index)
-                .ok_or_else(|| Error::Xml(format!("no block {}", loc::format(index))))?;
+                .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(index))))?;
             let start = if index == from.block { from.offset } else { 0 };
             let end = if index == to.block {
                 to.offset
@@ -46,7 +46,7 @@ impl App {
         self.mutate(|state| {
             sayable(state, commonmark::unsayable(style))?;
             if to < from {
-                return Err(Error::Xml("that range runs backwards".to_owned()));
+                return Err(Error::Refused("that range runs backwards".to_owned()));
             }
             let mut batch = Vec::new();
             for index in from.block..=to.block {
@@ -82,7 +82,7 @@ impl App {
     /// as on it.
     pub fn link(&self, from: Caret, to: Caret) -> Result<Option<String>> {
         if to < from {
-            return Err(Error::Xml("that range runs backwards".to_owned()));
+            return Err(Error::Refused("that range runs backwards".to_owned()));
         }
         if from == to {
             return Ok(self.link_at(from)?.map(|link| link.href));
@@ -93,7 +93,7 @@ impl App {
             let block = state
                 .doc
                 .block(index)
-                .ok_or_else(|| Error::Xml(format!("no block {}", loc::format(index))))?;
+                .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(index))))?;
             let start = if index == from.block { from.offset } else { 0 };
             let end = if index == to.block {
                 to.offset
@@ -123,7 +123,7 @@ impl App {
         let block = state
             .doc
             .block(at.block)
-            .ok_or_else(|| Error::Xml(format!("no block {}", loc::format(at.block))))?;
+            .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(at.block))))?;
         // Each text run's span and target, in caret offsets.
         let mut spans = Vec::new();
         let mut pos = 0usize;
@@ -173,11 +173,11 @@ impl App {
     /// changed. An empty `href` is refused: `xlink:href` is required on `text:a` (rng:16453).
     pub fn set_link(&self, from: Caret, to: Caret, href: Option<&str>) -> Result<usize> {
         if href.is_some_and(|href| href.trim().is_empty()) {
-            return Err(Error::Xml("a link needs somewhere to point".to_owned()));
+            return Err(Error::Refused("a link needs somewhere to point".to_owned()));
         }
         self.mutate(|state| {
             if to < from {
-                return Err(Error::Xml("that range runs backwards".to_owned()));
+                return Err(Error::Refused("that range runs backwards".to_owned()));
             }
             let mut batch = Vec::new();
             for index in from.block..=to.block {
@@ -221,7 +221,7 @@ impl App {
     /// linked text, as a word processor's link box does. Returns where the link ends.
     pub fn link_here(&self, from: Caret, to: Caret, href: &str) -> Result<Caret> {
         if href.trim().is_empty() {
-            return Err(Error::Xml("a link needs somewhere to point".to_owned()));
+            return Err(Error::Refused("a link needs somewhere to point".to_owned()));
         }
         let (from, to) = if let Some(span) = self.link_span(from, to)? {
             span
@@ -245,7 +245,7 @@ impl App {
                 .is_none_or(|s| markdown::is_literal(Some(s)));
             sayable(state, (!literal).then_some("a named style"))?;
             if blocks.end > state.doc.blocks.len() {
-                return Err(Error::Xml("that range runs past the end".to_owned()));
+                return Err(Error::Refused("that range runs past the end".to_owned()));
             }
             let mut batch = Vec::new();
             for index in blocks {

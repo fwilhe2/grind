@@ -85,7 +85,7 @@ const EMPHASES: [Emphasis; 5] = [
 /// Inspect the span from `from` to `to`; equal carets are a caret.
 pub fn at(app: &App, from: Caret, to: Caret) -> Result<Inspection> {
     if to < from {
-        return Err(Error::Xml("that range runs backwards".to_owned()));
+        return Err(Error::Refused("that range runs backwards".to_owned()));
     }
     let counted = app.counts_between(from, to);
     let state = app.state.read().unwrap();
@@ -93,7 +93,7 @@ pub fn at(app: &App, from: Caret, to: Caret) -> Result<Inspection> {
         state
             .doc
             .block(index)
-            .ok_or_else(|| Error::Xml(format!("no block {}", loc::format(index))))
+            .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(index))))
     };
     let first = block(from.block)?;
     block(to.block)?;

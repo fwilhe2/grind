@@ -85,7 +85,7 @@ impl App {
             let (cut, tail) = model::split_runs(&rest, len);
             let found: String = cut.iter().map(Run::text).collect();
             if found != word {
-                return Err(Error::Xml(format!(
+                return Err(Error::Refused(format!(
                     "{}+{} reads {found:?}, not {word:?}",
                     loc::format(at.block),
                     at.offset

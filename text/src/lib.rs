@@ -791,7 +791,7 @@ impl App {
         let mut inverse = state
             .doc
             .apply(action)
-            .ok_or_else(|| Error::Xml("that block is not in the document".to_owned()))?;
+            .ok_or_else(|| Error::Refused("that block is not in the document".to_owned()))?;
         let moved = note::marks(&state.doc).into_iter().ne(before
             .iter()
             .map(|(endnote, mark)| (*endnote, mark.as_str())));
@@ -1042,25 +1042,25 @@ impl App {
             .doc
             .block(index)
             .map(Block::text)
-            .ok_or_else(|| Error::Xml(format!("no block {}", loc::format(index))))
+            .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(index))))
     }
 
     /// Resolve an address — `p12`, `#intro`, `§2.1.3` — against the document as it now is.
     pub fn resolve(&self, at: &Loc) -> Result<usize> {
         let state = self.state.read().unwrap();
-        loc::resolve(&state.doc, at).map_err(|e| Error::Xml(e.to_string()))
+        loc::resolve(&state.doc, at).map_err(|e| Error::Refused(e.to_string()))
     }
 
     /// Resolve a range of blocks, inclusive of both ends.
     pub fn resolve_range(&self, range: &loc::Range) -> Result<Range<usize>> {
         let state = self.state.read().unwrap();
-        loc::resolve_range(&state.doc, range).map_err(|e| Error::Xml(e.to_string()))
+        loc::resolve_range(&state.doc, range).map_err(|e| Error::Refused(e.to_string()))
     }
 
     /// Resolve an address to a [`Caret`] — a block and an offset in it, as `p12+40` names.
     pub fn resolve_caret(&self, at: &Loc) -> Result<Caret> {
         let state = self.state.read().unwrap();
-        loc::resolve_caret(&state.doc, at).map_err(|e| Error::Xml(e.to_string()))
+        loc::resolve_caret(&state.doc, at).map_err(|e| Error::Refused(e.to_string()))
     }
 
     /// Where a window's caret goes for an address typed or reported — `p12+40`, `#intro`,
@@ -1075,7 +1075,7 @@ impl App {
     /// the end of its block, so `p3` is all of p3's text.
     pub fn resolve_caret_range(&self, range: &loc::Range) -> Result<(Caret, Caret)> {
         let state = self.state.read().unwrap();
-        loc::resolve_caret_range(&state.doc, range).map_err(|e| Error::Xml(e.to_string()))
+        loc::resolve_caret_range(&state.doc, range).map_err(|e| Error::Refused(e.to_string()))
     }
 
     /// The blocks belonging to the heading at `index`: itself and everything up to the next
@@ -1401,7 +1401,7 @@ impl App {
     pub fn erase(&self, from: Caret, to: Caret) -> Result<usize> {
         self.mutate(|state| {
             if to < from {
-                return Err(Error::Xml("that range runs backwards".to_owned()));
+                return Err(Error::Refused("that range runs backwards".to_owned()));
             }
             let mut first = block_at(state, from.block)?;
             let last = block_at(state, to.block)?;
@@ -1530,7 +1530,7 @@ impl App {
                         block.style.clone_from(&style.parent);
                     }
                     _ => {
-                        return Err(Error::Xml(
+                        return Err(Error::Refused(
                             "that page break is the paragraph style's own; change the style"
                                 .to_owned(),
                         ));
@@ -1615,11 +1615,10 @@ impl App {
     pub fn join_block(&self, index: usize) -> Result<()> {
         self.mutate(|state| {
             let mut block = block_at(state, index)?;
-            let next = state
-                .doc
-                .block(index + 1)
-                .cloned()
-                .ok_or_else(|| Error::Xml(format!("nothing follows {}", loc::format(index))))?;
+            let next =
+                state.doc.block(index + 1).cloned().ok_or_else(|| {
+                    Error::Refused(format!("nothing follows {}", loc::format(index)))
+                })?;
             // Never across a table cell's edge: the survivor's cell would swallow the other's text
             // and leave a cell with no block, which a save writes as an empty cell. Backspace at
             // the front of a cell does nothing in every word processor.
@@ -1629,7 +1628,7 @@ impl App {
                 _ => false,
             };
             if !same_cell {
-                return Err(Error::Xml(format!(
+                return Err(Error::Refused(format!(
                     "{} and the block after it are in different table cells",
                     loc::format(index)
                 )));
@@ -2384,9 +2383,9 @@ fn block_at(state: &State, index: usize) -> Result<Block> {
     let block = state
         .doc
         .block(index)
-        .ok_or_else(|| Error::Xml(format!("no block {}", loc::format(index))))?;
+        .ok_or_else(|| Error::Refused(format!("no block {}", loc::format(index))))?;
     if block.generated.is_some() {
-        return Err(Error::Xml(format!(
+        return Err(Error::Refused(format!(
             "{} is an entry of a table of contents or an index, made from the document: edit \
              the heading, then update the table",
             loc::format(index)

@@ -80,7 +80,7 @@ impl App {
                 ..
             }) = run
             else {
-                return Err(Error::Xml(format!(
+                return Err(Error::Refused(format!(
                     "{}+{} is not in front of a picture",
                     loc::format(at.block),
                     at.offset
@@ -121,7 +121,7 @@ impl App {
                 ..
             }) = run
             else {
-                return Err(Error::Xml(format!(
+                return Err(Error::Refused(format!(
                     "{}+{} is not in front of a picture",
                     loc::format(at.block),
                     at.offset
@@ -148,7 +148,9 @@ impl App {
     pub fn resize_image(&self, at: Caret, width: String, height: String) -> Result<()> {
         for length in [&width, &height] {
             if grind_core::style::length_mm(length).is_none_or(|mm| mm <= 0.0) {
-                return Err(Error::Xml(format!("{length} is not a length, e.g. 5cm")));
+                return Err(Error::Refused(format!(
+                    "{length} is not a length, e.g. 5cm"
+                )));
             }
         }
         self.mutate(|state| {
@@ -263,12 +265,12 @@ impl App {
         let columns = cells.iter().map(Vec::len).max().unwrap_or(0);
         self.mutate(|state| {
             if columns == 0 {
-                return Err(Error::Xml(
+                return Err(Error::Refused(
                     "a table needs at least one row and one column".to_owned(),
                 ));
             }
             if index > state.doc.blocks.len() {
-                return Err(Error::Xml(format!(
+                return Err(Error::Refused(format!(
                     "{} is past the end",
                     loc::format(index)
                 )));
@@ -307,12 +309,11 @@ impl App {
     pub fn paste_table(&self, at: Caret, cells: &[Vec<String>]) -> Result<usize> {
         let index = {
             let state = self.state.read().unwrap();
-            let block =
-                state.doc.blocks.get(at.block).ok_or_else(|| {
-                    Error::Xml(format!("{} is past the end", loc::format(at.block)))
-                })?;
+            let block = state.doc.blocks.get(at.block).ok_or_else(|| {
+                Error::Refused(format!("{} is past the end", loc::format(at.block)))
+            })?;
             if block.cell.is_some() {
-                return Err(Error::Xml("a table cannot hold a table".to_owned()));
+                return Err(Error::Refused("a table cannot hold a table".to_owned()));
             }
             at.block + usize::from(at.offset > 0)
         };
@@ -331,7 +332,7 @@ impl App {
     ) -> Result<usize> {
         self.mutate(|state| {
             if index > state.doc.blocks.len() {
-                return Err(Error::Xml(format!(
+                return Err(Error::Refused(format!(
                     "{} is past the end",
                     loc::format(index)
                 )));
@@ -365,7 +366,7 @@ impl App {
         let state = self.state.read().unwrap();
         let doc = state.committed();
         if range.start > range.end || range.end > doc.blocks.len() {
-            return Err(Error::Xml("that range runs past the end".to_owned()));
+            return Err(Error::Refused("that range runs past the end".to_owned()));
         }
         Ok(commonmark::export(&doc, range, pictures))
     }
@@ -413,7 +414,7 @@ impl App {
     pub fn delete(&self, blocks: Range<usize>) -> Result<usize> {
         self.mutate(|state| {
             if blocks.end > state.doc.blocks.len() {
-                return Err(Error::Xml("that range runs past the end".to_owned()));
+                return Err(Error::Refused("that range runs past the end".to_owned()));
             }
             // Removing at the same index repeatedly: each removal shifts the rest down.
             let removed = blocks.len();
@@ -486,14 +487,14 @@ impl App {
     /// dropped in an outline: before it when coming from below, after its section when coming from
     /// above. One undo step; returns where the section now is. Into itself is refused.
     pub fn move_section(&self, heading: usize, onto: usize) -> Result<Range<usize>> {
-        let not_a_heading = || Error::Xml("that block is not a heading".to_owned());
+        let not_a_heading = || Error::Refused("that block is not a heading".to_owned());
         let from = self.section(heading).ok_or_else(not_a_heading)?;
         let target = self.section(onto).ok_or_else(not_a_heading)?;
         if heading == onto {
             return Ok(from);
         }
         if from.contains(&onto) {
-            return Err(Error::Xml(
+            return Err(Error::Refused(
                 "a section cannot be moved into itself".to_owned(),
             ));
         }
@@ -510,7 +511,7 @@ impl App {
         let at = headings
             .iter()
             .rposition(|&index| index <= block)
-            .ok_or_else(|| Error::Xml("there is no heading above this".to_owned()))?;
+            .ok_or_else(|| Error::Refused("there is no heading above this".to_owned()))?;
         let heading = headings[at];
         let onto = if down {
             let end = self.section(heading).map_or(heading + 1, |s| s.end);
@@ -519,7 +520,7 @@ impl App {
             at.checked_sub(1).and_then(|before| headings.get(before))
         };
         let onto = *onto.ok_or_else(|| {
-            Error::Xml(
+            Error::Refused(
                 if down {
                     "this is the last section"
                 } else {
@@ -536,10 +537,10 @@ impl App {
     pub fn move_blocks(&self, blocks: Range<usize>, to: usize) -> Result<usize> {
         self.mutate(|state| {
             if blocks.end > state.doc.blocks.len() || to > state.doc.blocks.len() {
-                return Err(Error::Xml("that range runs past the end".to_owned()));
+                return Err(Error::Refused("that range runs past the end".to_owned()));
             }
             if to > blocks.start && to < blocks.end {
-                return Err(Error::Xml(
+                return Err(Error::Refused(
                     "a range cannot be moved into the middle of itself".to_owned(),
                 ));
             }
@@ -576,7 +577,7 @@ fn image_run(block: &Block, at: Caret) -> Result<usize> {
             here == at.offset && matches!(run, Run::Image { .. })
         })
         .ok_or_else(|| {
-            Error::Xml(format!(
+            Error::Refused(format!(
                 "{}+{} is not in front of a picture",
                 loc::format(at.block),
                 at.offset

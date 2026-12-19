@@ -29,7 +29,7 @@ impl App {
     /// [`App::update_contents`] is told where the headings are.
     pub fn insert_contents(&self, at: usize, levels: u32, title: &str) -> Result<()> {
         if !(1..=10).contains(&levels) {
-            return Err(Error::Xml(format!(
+            return Err(Error::Refused(format!(
                 "a table of contents lists levels 1 to 10, not {levels}"
             )));
         }
@@ -37,14 +37,16 @@ impl App {
             sayable(state, Some("a table of contents"))?;
             let doc = &mut state.doc;
             if at > doc.blocks.len() {
-                return Err(Error::Xml("that block is not in the document".to_owned()));
+                return Err(Error::Refused(
+                    "that block is not in the document".to_owned(),
+                ));
             }
             if doc
                 .blocks
                 .get(at)
                 .is_some_and(|block| block.generated.is_some())
             {
-                return Err(Error::Xml(
+                return Err(Error::Refused(
                     "a table of contents cannot go inside another index".to_owned(),
                 ));
             }

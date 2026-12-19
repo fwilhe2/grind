@@ -386,7 +386,7 @@ fn children_named(
 /// a column with a default style reads back with it, which is the file's meaning.
 fn verify(doc: &Document, content: &[u8]) -> Result<()> {
     let refuse = |why: String| -> Result<()> {
-        Err(grind_core::Error::Xml(format!(
+        Err(grind_core::Error::Refused(format!(
             "not saved: the file would not read back as the document ({why}) — this is a bug"
         ))
         .into())

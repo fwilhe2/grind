@@ -49,7 +49,7 @@ fn in_text<T>(
     app.in_note(mark, |note| {
         verb(note, inner).map_err(|e| {
             failed = Some(e);
-            grind_text::Error::Xml(String::new())
+            grind_text::Error::Refused(String::new())
         })
     })
     .map_err(|e| failed.take().unwrap_or_else(|| e.to_string()))
