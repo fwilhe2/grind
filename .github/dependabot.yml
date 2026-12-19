@@ -45,6 +45,29 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
+  # The VS Code extension: its .vsix bundles what `dependencies` names (editors/vscode/package.sh).
+  - package-ecosystem: "npm"
+    directory: '/editors/vscode'
+    schedule:
+      interval: 'weekly'
+      time: '01:00'
+    groups:
+      production-dependencies:
+        dependency-type: 'production'
+        applies-to: 'version-updates'
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
+      development-dependencies:
+        dependency-type: 'development'
+        applies-to: 'version-updates'
+        patterns:
+          - '*'
+        update-types:
+          - 'minor'
+          - 'patch'
   - package-ecosystem: "github-actions"
     directory: '/'
     schedule:
