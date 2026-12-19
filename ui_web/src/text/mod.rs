@@ -633,6 +633,9 @@ impl Ui {
             "block.table" => self.insert_table(),
             "block.alt" => self.open_alt(),
             "block.bookmark" => self.bookmark(),
+            "block.footnote" => self.insert_note(false),
+            "block.endnote" => self.insert_note(true),
+            "block.note" => self.edit_note(),
             "block.style" => self.name_style(),
             "block.indent" => self.renest(1),
             "block.outdent" => self.renest(-1),
@@ -1178,6 +1181,44 @@ impl Ui {
                 });
             }
             Err(error) => self.set_message(error.to_string()),
+        }
+    }
+
+    /// *Insert a footnote…* and *Insert an endnote…* — the note's text, cited at the caret.
+    fn insert_note(&self, endnote: bool) {
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        let title = if endnote { "Endnote" } else { "Footnote" };
+        let Ok(Some(text)) = window.prompt_with_message_and_default(title, "") else {
+            return;
+        };
+        if let Err(error) = self.app.insert_note(self.caret(), endnote, text.trim()) {
+            self.set_message(error.to_string());
+        }
+    }
+
+    /// *Edit the note…* — the text of the note cited at the caret or just before it. The prompt
+    /// holds one line, so a note of several paragraphs is left to a window with a larger field.
+    fn edit_note(&self) {
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        let Some((mark, text)) = self.app.note_near(self.caret()) else {
+            self.set_message("No footnote or endnote is cited at the caret".to_owned());
+            return;
+        };
+        if text.contains('\n') {
+            self.set_message(
+                "This note has several paragraphs; change it with grind text set".to_owned(),
+            );
+            return;
+        }
+        let Ok(Some(text)) = window.prompt_with_message_and_default("Note", &text) else {
+            return;
+        };
+        if let Err(error) = self.app.set_note_text(mark, text.trim()) {
+            self.set_message(error.to_string());
         }
     }
 

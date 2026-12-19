@@ -845,6 +845,21 @@ pub const TEXT: &[Command] = &[
     cmd("block.table", "Insert a table…", "Structure", "", false),
     cmd("block.picture", "Insert a picture…", "Structure", "", false),
     cmd(
+        "block.footnote",
+        "Insert a footnote…",
+        "Structure",
+        "",
+        false,
+    ),
+    cmd(
+        "block.endnote",
+        "Insert an endnote…",
+        "Structure",
+        "",
+        false,
+    ),
+    cmd("block.note", "Edit the note…", "Structure", "", false),
+    cmd(
         "block.alt",
         "Alt text for the picture…",
         "Structure",
