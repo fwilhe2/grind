@@ -3751,7 +3751,7 @@ pub(super) const COMPONENTS: &[Component] = &[
     },
     Component {
         name: "zune-jpeg",
-        version: "0.5.15",
+        version: "0.5.17",
         licence: "MIT OR Apache-2.0 OR Zlib",
         copyright: "Copyright (c) zune-image developers",
         source: "https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg",
