@@ -244,16 +244,17 @@ pub(crate) fn marks(doc: &Document) -> Vec<(bool, &str)> {
 /// The blocks whose notes are counted to marks other than theirs, with the marks Writer counts
 /// (`doc/odt-format.md` §5c fact 92): per class in document order, in the configured format from
 /// one past `text:start-value`. A note with a label of its own keeps it and takes no number, and
-/// a class counted again on every page or chapter is left as it is.
+/// a class counted again on every page or chapter is left as it is. A `text:note-ref` showing a
+/// counted note's number as text shows the new one.
 pub(crate) fn recounted(doc: &Document) -> Vec<(usize, Block)> {
     let look = &doc.note_look;
     let mut counts = [look.footnote.start, look.endnote.start];
-    let mut changed = Vec::new();
+    let mut marks = Vec::new();
+    let mut by_id = std::collections::HashMap::new();
     for (index, block) in doc.blocks.iter().enumerate() {
         if block.generated.is_some() {
             continue;
         }
-        let mut runs = None;
         for (at, run) in block.runs.iter().enumerate() {
             let Run::Note(note) = run else {
                 continue;
@@ -271,10 +272,38 @@ pub(crate) fn recounted(doc: &Document) -> Vec<(usize, Block)> {
             let default = if note.endnote { "i" } else { "1" };
             let mark =
                 crate::numbering::number(*count, citations.format.as_deref().unwrap_or(default));
-            if mark != note.citation
+            if let Some(id) = &note.id {
+                by_id.insert(id.as_str(), mark.clone());
+            }
+            marks.push((index, at, mark));
+        }
+    }
+    let mut marks = marks.into_iter().peekable();
+    let mut changed = Vec::new();
+    for (index, block) in doc.blocks.iter().enumerate() {
+        if block.generated.is_some() {
+            continue;
+        }
+        let mut runs = None;
+        while let Some((_, at, mark)) = marks.next_if(|(i, ..)| *i == index) {
+            if let Run::Note(note) = &block.runs[at]
+                && mark != note.citation
                 && let Some(marked) = note.marked(&mark)
             {
                 runs.get_or_insert_with(|| block.runs.clone())[at] = Run::Note(Box::new(marked));
+            }
+        }
+        for (at, run) in block.runs.iter().enumerate() {
+            if let Run::Kept { xml, text } = run
+                && let Some(id) = counted_ref(xml)
+                && let Some(mark) = by_id.get(id)
+                && mark != text
+                && let Some(xml) = with_content(xml, "note-ref", mark)
+            {
+                runs.get_or_insert_with(|| block.runs.clone())[at] = Run::Kept {
+                    xml,
+                    text: mark.clone(),
+                };
             }
         }
         if let Some(runs) = runs {
@@ -290,14 +319,40 @@ pub(crate) fn recounted(doc: &Document) -> Vec<(usize, Block)> {
     changed
 }
 
-/// Whether two blocks differ in their notes' marks and nothing else.
+/// The note a `text:note-ref` names, when it shows that note's number as text
+/// (`text:reference-format="text"`, fact 92); any other reference format is not measured.
+fn counted_ref(xml: &str) -> Option<&str> {
+    let start = &xml[..xml.find('>')?];
+    let local = start.split_whitespace().next()?;
+    if !local.ends_with(":note-ref") && local != "<note-ref" {
+        return None;
+    }
+    let attribute = |name: &str| {
+        let at = start.find(&format!(":{name}=\""))? + name.len() + 3;
+        start.get(at..).and_then(|rest| rest.split('"').next())
+    };
+    (attribute("reference-format")? == "text").then_some(())?;
+    attribute("ref-name")
+}
+
+/// Whether two blocks differ in their notes' marks, and the references showing them, and
+/// nothing else.
 pub(crate) fn only_marks(a: &Block, b: &Block) -> bool {
     let unmarked = |block: &Block| {
         let mut block = block.clone();
         for run in &mut block.runs {
-            if let Run::Note(note) = run {
-                note.citation.clear();
-                note.xml = None;
+            match run {
+                Run::Note(note) => {
+                    note.citation.clear();
+                    note.xml = None;
+                }
+                Run::Kept { xml, text } if counted_ref(xml).is_some() => {
+                    if let Some(bare) = with_content(xml, "note-ref", "") {
+                        *xml = bare;
+                    }
+                    text.clear();
+                }
+                _ => {}
             }
         }
         block
@@ -310,7 +365,7 @@ impl Note {
     /// text spliced in. `None` when its element holds no citation to put it in.
     fn marked(&self, mark: &str) -> Option<Note> {
         let xml = match &self.xml {
-            Some(xml) => Some(with_citation(xml, mark)?),
+            Some(xml) => Some(with_content(xml, "note-citation", mark)?),
             None => None,
         };
         Some(Note {
@@ -321,12 +376,13 @@ impl Note {
     }
 }
 
-/// A `text:note` element with its `text:note-citation`'s text replaced, in whatever prefix the
-/// file gives it. A citation holds text only (rng:8481).
-fn with_citation(xml: &str, mark: &str) -> Option<String> {
-    let tag = xml.find("note-citation")?;
+/// An element with the text of its first `local` element (in whatever prefix the file gives it)
+/// replaced: a note's `text:note-citation`, which holds text only (rng:8481), or a
+/// `text:note-ref` itself.
+fn with_content(xml: &str, local: &str, mark: &str) -> Option<String> {
+    let tag = xml.find(local)?;
     let open = xml[..tag].rfind('<')?;
-    let name = &xml[open + 1..tag + "note-citation".len()];
+    let name = &xml[open + 1..tag + local.len()];
     let end = tag + xml[tag..].find('>')?;
     let text = grind_core::odf::xml::esc(mark);
     if xml[..end].ends_with('/') {

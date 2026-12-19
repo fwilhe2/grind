@@ -633,3 +633,26 @@ fn a_projection_keeps_a_note() {
         "{written}"
     );
 }
+
+/// A reference showing a note's number as text follows the note when it is counted again, in the
+/// same undo step (`doc/odt-format.md` §5c fact 92); one in any other format is left as it is.
+#[test]
+fn a_reference_to_a_note_shows_its_new_number() {
+    let doc = DOC.replace(
+        "<text:p>Gamma",
+        r#"<text:p>Also<text:note text:id="ftn3" text:note-class="footnote"><text:note-citation>2</text:note-citation><text:note-body><text:p>Third.</text:p></text:note-body></text:note> see <text:note-ref text:note-class="footnote" text:reference-format="text" text:ref-name="ftn3">2</text:note-ref> and <text:note-ref text:note-class="footnote" text:reference-format="page" text:ref-name="ftn3">1</text:note-ref>.</text:p><text:p>Gamma"#,
+    );
+    let app = App::new();
+    app.open_bytes("refs.fodt", doc.as_bytes()).unwrap();
+    assert_eq!(app.input_text(1).unwrap(), "Also2 see 2 and 1.");
+    app.erase(at(0, 5), at(0, 6)).unwrap();
+    assert_eq!(app.input_text(1).unwrap(), "Also1 see 1 and 1.");
+    assert_eq!(app.undo_name(), Some("Typing"));
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(
+        saved.contains(r#"text:reference-format="text" text:ref-name="ftn3">1</text:note-ref>"#),
+        "{saved}"
+    );
+    assert!(app.undo());
+    assert_eq!(app.input_text(1).unwrap(), "Also2 see 2 and 1.");
+}

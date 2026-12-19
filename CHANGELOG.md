@@ -44,6 +44,8 @@ lands, and the release workflow publishes the section as it stands.
 - The word count counts the words and characters of footnotes and endnotes, as LibreOffice does.
 - Converting a document to `.grind` keeps its footnotes and endnotes, written `^[text]` where
   they are cited; their numbers are counted when the file is read.
+- A cross-reference showing a footnote's or endnote's number follows it when the notes are
+  numbered again.
 - `grind text note` cites a new footnote, or with `--endnote` an endnote, and numbers every note
   again in the same undo step. Undo names it *Insert Footnote* or *Insert Endnote*.
 - Taking out, moving or deleting a footnote or endnote numbers the rest again, each kind on its

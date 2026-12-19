@@ -94,8 +94,11 @@ Decisions:
       the undo names. Insert is `App::insert_note` (Insert Footnote, Insert Endnote), refused in
       a table cell, a Markdown document and where its class restarts per page or chapter; edit
       is `App::in_note`; delete is erasing the mark; every one counts the marks (fact 92).
-- [ ] A `text:note-ref` still shows the number it was saved with, where Writer shows the one
-      counted; `start-numbering-at` page and chapter are left as stored.
+- [x] A `text:note-ref` with `text:reference-format="text"` shows the number counted, changed in
+      the same step (`note::recounted`); other formats, and a note with a mark of its own, are
+      left as stored (unmeasured).
+- [ ] `start-numbering-at` page and chapter are left as stored, and inserting a note of such a
+      class is refused: counting them needs the pages.
 - [x] CLI verbs; an address for a place in a note; `doc/cli-parity-text.md`; a line in
       `examples/sample-text.sh`. `grind text note <at> <text> [--endnote]` inserts; the caret
       verbs take `p12+40/p1+3`; erasing the mark deletes. Decision 6's `note set` and `note
