@@ -205,8 +205,9 @@ list pane, Enter jumping to a rule's range — and `:rule! [n]`; the banding `:f
 paints is static cell styling, applied once, not one of those. No charts, no autofit — a column's ideal width is
 `ui_sheet_gtk`'s measurement of the text in it, and this shell would need the same pass.
 
-**The document.** No pages, no print, no zoom, no RTL (`doc/text-layout.md`). No footnotes or
-fields, because the core has none. An image in a file is kept and not drawn — though its
+**The document.** No pages, no print, no zoom, no RTL (`doc/text-layout.md`). No fields. A footnote or
+endnote shows as its number; `:footnote <text>` and `:endnote <text>` cite one at the caret, and
+`:note` changes the text of the one numbered there, bare putting it on the command line to edit. An image in a file is kept and not drawn — though its
 alternative text is this shell's to write: `:alt <text>` and `:desc <text>` beside a picture, `:alt!`
 to remove both, and either bare puts the command line back holding what the picture says now,
 to edit in place rather than retype — and a named

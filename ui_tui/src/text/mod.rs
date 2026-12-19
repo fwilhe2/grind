@@ -47,6 +47,8 @@ Word processor:
   :image! <file>                    — the picture here replaced, its width and alt text kept
   :alt [text]    :desc [text]       — the picture here: what a screen reader says, and its long
                                       description; bare, edit what it says now; :alt! removes both
+  :footnote <text>  :endnote <text> — a note cited here, numbered with the others
+  :note [text]                      — the note numbered here: bare, edit what it says now
   :pdf <file>    :pages             — the document as a PDF, ready to print; where each of its
                                       pages begins, Enter goes to one
   :pdf --anonymous <file>           — no author and a fixed date in it; --without-properties,

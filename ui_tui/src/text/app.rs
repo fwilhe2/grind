@@ -1202,6 +1202,14 @@ impl App {
             }
             _ if let Some(rest) = cmd.strip_prefix("image ") => self.cmd_image(rest.trim()),
             "alt" => self.cmd_alt_edit(false),
+            "note" => self.cmd_note_edit(),
+            _ if let Some(rest) = cmd.strip_prefix("note ") => self.cmd_note(rest.trim()),
+            _ if let Some(rest) = cmd.strip_prefix("footnote ") => {
+                self.cmd_insert_note(false, rest.trim());
+            }
+            _ if let Some(rest) = cmd.strip_prefix("endnote ") => {
+                self.cmd_insert_note(true, rest.trim());
+            }
             "desc" => self.cmd_alt_edit(true),
             "alt!" => self.cmd_alt(Some(""), Some("")),
             _ if let Some(rest) = cmd.strip_prefix("alt ") => self.cmd_alt(Some(rest.trim()), None),
@@ -1641,6 +1649,43 @@ impl App {
         let now = now.unwrap_or_default();
         self.mode = Mode::Command {
             buf: format!("{verb} {now}"),
+        };
+    }
+
+    /// `:footnote <text>` and `:endnote <text>` — a new note cited at the caret.
+    fn cmd_insert_note(&mut self, endnote: bool, text: &str) {
+        self.status = match self.core.insert_note(self.caret, endnote, text) {
+            Ok(()) => "note inserted \u{2014} :note beside its number changes it".to_owned(),
+            Err(e) => e.to_string(),
+        };
+    }
+
+    /// `:note` bare — the command line again, holding the text of the note cited at the caret
+    /// or just before it. A note of several paragraphs does not fit on one line.
+    fn cmd_note_edit(&mut self) {
+        match self.core.note_near(self.caret) {
+            None => "no footnote or endnote is cited at the caret".clone_into(&mut self.status),
+            Some((_, text)) if text.contains('\n') => {
+                "this note has several paragraphs \u{2014} grind text set changes them"
+                    .clone_into(&mut self.status);
+            }
+            Some((_, text)) => {
+                self.mode = Mode::Command {
+                    buf: format!("note {text}"),
+                };
+            }
+        }
+    }
+
+    /// `:note <text>` — the text of the note cited at the caret or just before it.
+    fn cmd_note(&mut self, text: &str) {
+        let Some((mark, _)) = self.core.note_near(self.caret) else {
+            "no footnote or endnote is cited at the caret".clone_into(&mut self.status);
+            return;
+        };
+        self.status = match self.core.set_note_text(mark, text) {
+            Ok(()) => "note changed \u{2014} u takes it back".to_owned(),
+            Err(e) => e.to_string(),
         };
     }
 
@@ -3993,6 +4038,31 @@ mod tests {
         app.mode = Mode::Normal;
         app.run_command("alt!");
         assert_eq!(said(&app), Some((None, None)));
+    }
+
+    /// `:footnote`, `:endnote` and `:note` — a note cited at the caret, and its text edited in
+    /// place on the command line.
+    #[test]
+    fn the_command_line_inserts_and_edits_a_note() {
+        let mut app = app(&["words"]);
+        app.run_command("note x");
+        assert_eq!(app.status, "no footnote or endnote is cited at the caret");
+        app.caret = Caret {
+            block: 0,
+            offset: 5,
+        };
+        app.run_command("footnote A source.");
+        assert!(app.status.starts_with("note inserted"), "{}", app.status);
+        app.run_command("note");
+        assert_matches!(&app.mode, Mode::Command { buf } if buf == "note A source.");
+        app.mode = Mode::Normal;
+        app.run_command("note Another source.");
+        assert_eq!(
+            app.core.note_near(app.caret),
+            Some((app.caret, "Another source.".into()))
+        );
+        app.run_command("endnote Later.");
+        assert_eq!(app.core.notes().len(), 2);
     }
 
     /// `:move` — a block put somewhere else, in one action and so one press of `u`.

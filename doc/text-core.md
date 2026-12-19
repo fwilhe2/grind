@@ -339,6 +339,11 @@ decisions it was built on:
    again, as an edited paragraph is.
 8. **`.grind` writes a note as `^[text]`** (`doc/projection-text.md`), and Markdown export as
    `[^1]` with its text after the document's.
+9. **A window edits a note through a prompt**, not with the caret on the page: Insert Footnote…,
+   Insert Endnote… and Edit Note… ask for the text (`App::insert_note`, `App::note_near`,
+   `App::set_note_text`), and a change replaces only what differs, so formatting outside it
+   stays. A caret in a note needs the caret to stand outside the body in every editor and
+   `grind-print` to map points in notes; it waits for someone who needs it.
 
 Not built: drawing a footnote cited in a table cell, one note continued on the next page (both
 fact 67), a dialog for the notes' settings, and turning Markdown's `[^1]` into notes on import.
