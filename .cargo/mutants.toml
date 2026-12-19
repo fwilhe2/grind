@@ -3,9 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 # cargo-mutants, run over a diff by `scripts/mutants.sh`. Its list is a report to read, not a gate.
-
-# The semantics live here. A shell's tests do not catch a drawing bug.
-examine_globs = ["core/src/**/*.rs", "sheet/src/**/*.rs", "text/src/**/*.rs"]
+# Which crates is the script's diff: `examine_globs` here would add to a `--file` given by hand
+# rather than give way to it.
 
 # The tests that take seconds. The oracle loops skip by themselves without `soffice` or the
 # corpus. These are slow besides, 7 to 19 seconds each in a debug build.

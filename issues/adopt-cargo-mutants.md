@@ -50,7 +50,7 @@ Decisions:
 
 ## To do
 
-- [x] Decisions 1 and 3 in `.cargo/mutants.toml`, and the time for one real commit measured with them:
+- [x] Decision 1 in the script's diff, 3 in `.cargo/mutants.toml`, and the time for one real commit measured with them:
       68a3957f, 37 changes, 7 minutes at `-j 3`. Its four misses (`CharStyle::carrying` dropping
       letter spacing, kerning, small capitals and case) have a test since.
 - [x] `scripts/mutants.sh [BASE]`: the diff from `BASE`, through `--in-diff`. Git is told
@@ -70,8 +70,8 @@ Decisions:
 - It copies the tree and builds in it: 2 GB in the trial, which filled much of a `/tmp` in memory.
   `TMPDIR` moves it.
 - A diff that touches only tests tries nothing.
-- 27.1.0's "delete field" changes ignore `--file` and `--re`, though `--in-diff` keeps them in
-  its lines: a run over whole files tries every one of them in the crate.
+- `examine_globs` in the configuration adds to `--file` rather than giving way to it, so the
+  crates are the script's diff, not the configuration's.
 - A miss is a question, not a bug. A score to reach is not a goal here: it would reward tests that
   repeat the code.
 - Out of scope: proving code correct (Anneal, Kani, Verus, Creusot). Looked at on the same day;

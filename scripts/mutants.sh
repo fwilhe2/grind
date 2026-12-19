@@ -23,6 +23,7 @@ shift || true
 
 mkdir -p target
 diff=target/mutants.diff
+# Core, sheet and text: the semantics live there, and a shell's tests do not catch a drawing bug.
 # `--default-prefix`, since a person's `diff.noprefix` writes paths the tool does not match.
 git diff --default-prefix "$base" -- 'core/src/*.rs' 'sheet/src/*.rs' 'text/src/*.rs' >"$diff"
 if [ ! -s "$diff" ]; then
