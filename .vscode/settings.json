@@ -11,5 +11,6 @@
         "editor.snippetSuggestions": "top",
         "editor.insertSpaces": true,
         "editor.tabSize": 4
-    }
+    },
+    "rust-analyzer.check.command": "clippy"
 }

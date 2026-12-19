@@ -89,17 +89,18 @@ const NOT_SHIPPED: &[&str] = &[
 /// `cli/templates/` is what `grind init` writes into somebody else's project (`doc/init.md`):
 /// a starter script, its data and editor settings. CC0 so that a project started from them owes
 /// nothing to this one's licence — a model somebody writes by editing the starter is theirs, not
-/// a derivative of AGPL code. `examples/` and `.vscode/` are MIT for the same reason with a line
-/// of credit kept; the READMEs, CONTRIBUTING.md, CHANGELOG.md, CLAUDE.md and AGENTS.md are
-/// prose, so CC-BY-4.0, and the AppStream metainfo is CC0 because the format asks for a
-/// permissive `metadata_license`. The user guide is prose too, compiled into every binary for
-/// its Help menu.
+/// a derivative of AGPL code. `examples/`, `.vscode/` and `.helix/` are MIT for the same reason
+/// with a line of credit kept; the READMEs, CONTRIBUTING.md, CHANGELOG.md, CLAUDE.md and
+/// AGENTS.md are prose, so CC-BY-4.0, and the AppStream metainfo is CC0 because the format asks
+/// for a permissive `metadata_license`. The user guide is prose too, compiled into every binary
+/// for its Help menu.
 const OURS_OTHERWISE: &[&str] = &[
     "cli/templates/",
     "open/starters/",
     "doc/user-guide.fodt",
     "examples/",
     ".vscode/",
+    ".helix/",
     "README",
     "CONTRIBUTING.md",
     "CHANGELOG.md",
@@ -827,7 +828,8 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
         if path.is_dir() {
-            let skip = name.starts_with('.') && name != ".github" && name != ".vscode"
+            let skip = name.starts_with('.')
+                && ![".github", ".vscode", ".helix"].contains(&name.as_str())
                 || ["target", "node_modules", "dist", "pkg"].contains(&name.as_str());
             if !skip {
                 walk(&path, out);

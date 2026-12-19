@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- A project `grind init` sets up recommends the KDL extension VSCodium can install as well as
+  VS Code's, so a `.grind` is highlighted and checked in either editor.
+
 ### Fixes
 
 - A fenced code block brought into an ODF document from Markdown is in a monospace font in

@@ -51,12 +51,13 @@ command. Set it up as a task (§6) and it is one keystroke.
 
 ## 2. Working in this repository
 
-Nothing to do. Open the repository root as the workspace folder and VS Code will offer the two
-extensions it recommends, then read the three files already checked in:
+Nothing to do. Open the repository root as the workspace folder and VS Code will offer the
+extensions it recommends, then read the files already checked in. (The Rust side of them —
+rust-analyzer, clippy, debugging — is `doc/contributing-editors.md`.)
 
 | File | What it does |
 |---|---|
-| `.vscode/extensions.json` | recommends `kdl-org.kdl` and `rhaiscript.vscode-rhai` |
+| `.vscode/extensions.json` | recommends the KDL extension — `kdl-org.kdl` in VS Code, `v1hz.kdl` in VSCodium — and `rhaiscript.vscode-rhai` |
 | `.vscode/settings.json` | maps `*.grind` to the KDL language, and puts snippets at the top of the completion list for both |
 | `.vscode/grind.code-snippets` | every function `grind build` registers — **generated**, and a test fails when it is stale |
 | `.vscode/grind-projection.code-snippets` | every node of the projection's grammar, for both document types |
@@ -64,9 +65,13 @@ extensions it recommends, then read the three files already checked in:
 Install the two extensions when prompted, or:
 
 ```console
-$ code --install-extension kdl-org.kdl
-$ code --install-extension rhaiscript.vscode-rhai
+$ code --install-extension kdl-org.kdl              # VS Code, from Microsoft's marketplace
+$ codium --install-extension v1hz.kdl               # VSCodium, from Open VSX
+$ code --install-extension rhaiscript.vscode-rhai   # either
 ```
+
+Each registry has one of the two KDL extensions and not the other, and they are one extension
+(§5); a recommendation the editor's registry lacks is skipped without a word.
 
 Then open `examples/quote.grind` and `examples/timesheet/timesheet.rhai` and type. In the first, `cell`
 offers a cell node with its formula as a tab stop; in the second, `s.` then `pu` offers `push`
@@ -183,9 +188,11 @@ a copy kept in this repository for exactly that reading.
 
 Both were read as installed, rather than taken from a marketplace description.
 
-### `kdl-org.kdl` — for `.grind`
+### `kdl-org.kdl` (or `v1hz.kdl`) — for `.grind`
 
-Version 2.1.3. A KDL grammar, `language-configuration.json` for brackets and comments, and a
+Version 2.1.3. `v1hz.kdl` is the same extension rebuilt for Open VSX, VSCodium's registry: its
+entry names `kdl-org/vscode-kdl` as its source, and its grammar, language configuration and
+contributions are identical, measured on 2026-12-19. A KDL grammar, `language-configuration.json` for brackets and comments, and a
 **bundled language server** that reports syntax diagnostics (`kdl.enable`, `kdl.command`,
 `kdl.argv`, `kdl.loglevel`).
 
@@ -308,7 +315,8 @@ folder is trusted: in Restricted Mode a folder cannot choose the program VS Code
 extension and the folder untrusted, asked through its own completion, hover, inlay-hint and
 diagnostic commands.
 
-**Helix** (`languages.toml`, global or a project's `.helix/`):
+**Helix** (`languages.toml`, global or a project's `.helix/`; this repository's own is
+`.helix/languages.toml`):
 
 ```toml
 [language-server.grind]
@@ -316,11 +324,8 @@ command = "grind"
 args = ["lsp"]
 
 [[language]]
-name = "grind"
-scope = "source.grind"
-file-types = ["grind"]
-grammar = "kdl"
-comment-token = "//"
+name = "kdl"
+file-types = ["kdl", "grind"]
 indent = { tab-width = 4, unit = "    " }
 language-servers = ["grind"]
 
@@ -342,9 +347,15 @@ vim.lsp.config("grind", { cmd = { "grind", "lsp" }, filetypes = { "grind", "rhai
 vim.lsp.enable("grind")
 ```
 
-None of the three editors above was installed where this was written, so these two blocks are
-the editors' documented shapes and have **not been run**; what has been is the server itself,
-over real stdio, by `cli/tests/lsp.rs`. Inline values are an *inlay hint* in the protocol, which
+A `.grind` joins Helix's own `kdl` language rather than being a language of its own, because
+Helix finds highlighting queries by language name and only in its runtime directories, never in
+a project: a `grind` language with `grammar = "kdl"` parses but is not coloured. `grind lsp`
+answers only for `.grind` and `.rhai`, so a plain `.kdl` gets nothing from it. Helix's KDL
+grammar is KDL 1, which colours a `#null` as an identifier but reads no `#` as a comment. Helix
+has no Rhai grammar: a `.rhai` gets the server and no colour. The Helix block was run in Helix
+25.07.1 on 2026-12-19 — `hx --health` finds the server, and a `.grind` completes inside a
+formula. The Neovim block was not, and is its documented shape; the server itself is run over
+real stdio by `cli/tests/lsp.rs`. Inline values are an *inlay hint* in the protocol, which
 Neovim shows after `vim.lsp.inlay_hint.enable(true)`.
 
 ---

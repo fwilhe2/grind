@@ -85,11 +85,12 @@ SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
 SPDX-License-Identifier = "MIT"
 
 # Editor configuration. JSON has no comments, so these cannot carry a header; declared here
-# for the same reason `Cargo.lock` is. What they do: recommend the KDL and Rhai extensions —
-# the two languages this project invented (doc/dsl.md) — and tell the editor that a `.grind`
-# is KDL, which is what `.gitattributes` tells GitHub.
+# for the same reason `Cargo.lock` is, and Helix's beside them so the two stay one licence.
+# What they do: tell the editor that a `.grind` is KDL, which is what `.gitattributes` tells
+# GitHub, recommend the extensions for the two languages this project invented (doc/dsl.md),
+# and set up rust-analyzer and the debugger for working on grind (doc/contributing-editors.md).
 [[annotations]]
-path = ".vscode/**"
+path = [".vscode/**", ".helix/**"]
 SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
 SPDX-License-Identifier = "MIT"
 

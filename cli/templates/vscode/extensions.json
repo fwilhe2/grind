@@ -1,6 +1,7 @@
 {
     "recommendations": [
         "kdl-org.kdl",
+        "v1hz.kdl",
         "rhaiscript.vscode-rhai"
     ]
 }

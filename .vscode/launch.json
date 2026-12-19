@@ -1,0 +1,38 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "grind info",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": { "args": ["build", "--package=grind-cli", "--bin=grind"] },
+            "args": ["info", "examples/loc/loc.fods"],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "grind-sheet-gtk",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": { "args": ["build", "--package=grind-sheet-gtk", "--bin=grind-sheet-gtk"] },
+            "args": ["examples/loc/loc.fods"],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "grind-text-gtk",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": { "args": ["build", "--package=grind-text-gtk", "--bin=grind-text-gtk"] },
+            "args": ["examples/letters/brief-din5008.fodt"],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "name": "grind-tui",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": { "args": ["build", "--package=grind-tui", "--bin=grind-tui"] },
+            "args": ["examples/loc/loc.fods"],
+            "cwd": "${workspaceFolder}",
+            "terminal": "integrated"
+        }
+    ]
+}

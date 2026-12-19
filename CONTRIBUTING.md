@@ -146,6 +146,14 @@ Carried over from [fwilhe2/editor](https://github.com/fwilhe2/editor)'s
 Rule 7 is also the anti-bloat mechanism: if it doesn't round-trip, it isn't done, and if it
 isn't on the "in" list in `doc/plan.md`, it doesn't get built.
 
+## Your editor
+
+The repository is set up for VSCodium (and VS Code) in `.vscode/` and for Helix in
+`.helix/languages.toml`: rust-analyzer checks with clippy, so the editor shows the lints CI
+refuses, and each editor can start `grind` and the three shells under a debugger.
+`doc/contributing-editors.md` is what to install for each, and how to check the Windows or Mac
+shell from Linux.
+
 ## The language
 
 `doc/rust-idioms.md` is which spelling this code uses where Rust offers several: how a string

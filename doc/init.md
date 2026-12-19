@@ -126,6 +126,11 @@ keeps project configuration in a file and expensive where it does not:
 cross-editor answer is a language server (§3.9), and the matrix above is the argument for
 building one rather than five sets of configuration.
 
+The VS Code row covers VSCodium with one difference: VSCodium installs from Open VSX, which has
+no `kdl-org.kdl`. The same extension is there as `v1hz.kdl` (`doc/editor-setup.md` §5), which
+Microsoft's marketplace in turn lacks, so `extensions.json` recommends both and each editor
+offers the one its registry has; the `.rhai` extension is in both.
+
 ### 3.4 "as complete an experience as possible" — complete against *what*?
 
 The suite's stated character is *a feature list that ends*. "As complete as possible" has no
@@ -300,7 +305,7 @@ done to it: `wrote`, `kept`, `stale`, `updated`, `would add` (§3.6).
 
 | File | Kind | Content |
 |---|---|---|
-| `.vscode/extensions.json` | seeded | `kdl-org.kdl`, `rhaiscript.vscode-rhai` |
+| `.vscode/extensions.json` | seeded | `kdl-org.kdl`, `v1hz.kdl`, `rhaiscript.vscode-rhai` |
 | `.vscode/settings.json` | seeded | `*.grind` → `kdl`, snippets on top, four-space indent — `doc/editor-setup.md` §3, verbatim |
 | `.vscode/tasks.json` | seeded | §4.3 |
 | `.vscode/grind.code-snippets` | generated | `grind definitions --snippets` |

@@ -5,8 +5,9 @@ hand-written spreadsheet (`.grind`) in `doc/projection-guide.md`:
 
 ## First time in VS Code
 
-1. **Install the two extensions it offers** — *KDL* (`kdl-org.kdl`) and *Rhai*
-   (`rhaiscript.vscode-rhai`), recommended in `.vscode/extensions.json`.
+1. **Install the two extensions it offers** — *KDL* and *Rhai* (`rhaiscript.vscode-rhai`),
+   recommended in `.vscode/extensions.json`. *KDL* is `kdl-org.kdl` in VS Code and the same
+   extension rebuilt as `v1hz.kdl` in VSCodium; each editor offers the one it can install.
 2. **Trust this folder.** VS Code opens a folder it has not been told to trust in *Restricted
    Mode*, and there it ignores `.vscode/settings.json`'s line saying a `.grind` is KDL — so a
    `.grind` stays plain text with no highlighting and no completion — and it runs no tasks, so

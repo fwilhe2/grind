@@ -1,0 +1,55 @@
+# Helix, for working on grind (doc/contributing-editors.md), merged over its own languages.
+
+[language-server.rust-analyzer.config]
+check.command = "clippy"
+
+[language-server.grind]
+command = "grind"
+args = ["lsp"]
+
+[[language]]
+name = "rust"
+
+[language.debugger]
+name = "lldb-dap"
+transport = "stdio"
+command = "lldb-dap"
+
+[[language.debugger.templates]]
+name = "grind"
+request = "launch"
+completion = [{ name = "document", completion = "filename", default = "examples/loc/loc.fods" }]
+args = { program = "target/debug/grind", args = ["info", "{0}"] }
+
+[[language.debugger.templates]]
+name = "grind-sheet-gtk"
+request = "launch"
+completion = [{ name = "document", completion = "filename", default = "examples/loc/loc.fods" }]
+args = { program = "target/debug/grind-sheet-gtk", args = ["{0}"] }
+
+[[language.debugger.templates]]
+name = "grind-text-gtk"
+request = "launch"
+completion = [{ name = "document", completion = "filename", default = "examples/letters/brief-din5008.fodt" }]
+args = { program = "target/debug/grind-text-gtk", args = ["{0}"] }
+
+[[language.debugger.templates]]
+name = "grind-tui"
+request = "launch"
+completion = [{ name = "document", completion = "filename", default = "examples/loc/loc.fods" }]
+args = { program = "target/debug/grind-tui", args = ["{0}"], runInTerminal = true }
+
+# A .grind is KDL 2 (doc/editor-setup.md §7.1); `grind lsp` ignores every other .kdl.
+[[language]]
+name = "kdl"
+file-types = ["kdl", "grind"]
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["grind"]
+
+[[language]]
+name = "rhai"
+scope = "source.rhai"
+file-types = ["rhai"]
+comment-token = "//"
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["grind"]
