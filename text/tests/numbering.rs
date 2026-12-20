@@ -313,6 +313,11 @@ fn a_list_switches_whole() {
     );
     assert_eq!(marks[8], None, "a header stays one");
     assert_eq!(marks[1].as_deref(), Some("1.a)"), "{marks:?}");
+    assert_eq!(
+        marks[7].as_deref(),
+        Some("2.a)"),
+        "a list nested in a switched item still counts under it"
+    );
     assert_eq!(marks[11].as_deref(), Some("1."), "the next list is another");
     assert!(app.undo());
     assert_eq!(shown(&app), before);
@@ -373,6 +378,69 @@ fn every_list_edit_reads_back_as_it_was_shown() {
             String::from_utf8_lossy(&bytes)
         );
     }
+}
+
+/// A numbered item put in a file's list, after a bulleted one at its depth, wears that list's style
+/// and counts from its level's start, and is saved where it is shown.
+#[test]
+fn a_new_item_in_a_files_list_wears_its_style() {
+    let app = App::new();
+    app.open_bytes("lists.fodt", LISTS.as_bytes())
+        .expect("opens");
+    app.insert(1, BlockKind::bullet(2), "bullet")
+        .expect("inserts");
+    app.insert(2, BlockKind::number(2), "number")
+        .expect("inserts");
+    let shows = shown(&app);
+    let marks: Vec<Option<&str>> = shows[..5].iter().map(|(_, m)| m.as_deref()).collect();
+    assert_eq!(
+        marks,
+        [
+            Some("1."),
+            Some("\u{25e6}"),
+            Some("1.a)"),
+            Some("1.b)"),
+            Some("1.c)")
+        ]
+    );
+    let back = App::new();
+    back.open_bytes("lists.fodt", &app.save_bytes(Form::Flat).expect("saves"))
+        .expect("reopens");
+    assert_eq!(shown(&back), shows);
+}
+
+/// A heading in a list is labelled only where an item's first paragraph is: not as the item's
+/// later paragraph, and not in a list header.
+#[test]
+fn a_heading_in_a_list_is_labelled_only_where_an_item_starts() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:automatic-styles>
+<text:list-style style:name="L1">
+ <text:list-level-style-number text:level="1" style:num-suffix="." style:num-format="1"/>
+</text:list-style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:list text:style-name="L1">
+ <text:list-item><text:p>one</text:p><text:h text:outline-level="1">later</text:h></text:list-item>
+ <text:list-header><text:h text:outline-level="1">header</text:h></text:list-header>
+ <text:list-item><text:h text:outline-level="1">two</text:h></text:list-item>
+ <text:list-item><text:p>three</text:p></text:list-item>
+</text:list>
+</office:text></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("headings.fodt", doc.as_bytes())
+        .expect("opens");
+    let labels: Vec<Option<String>> = app
+        .get_viewport(0..app.block_count())
+        .iter()
+        .map(|view| view.label.clone())
+        .collect();
+    let some = |label: &str| Some(label.to_owned());
+    assert_eq!(
+        labels,
+        [some("1."), some(""), some(""), some("2."), some("3.")]
+    );
 }
 
 /// A heading read inside a list is numbered by the list (`doc/odt-format.md` §5c fact 23), and

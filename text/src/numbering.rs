@@ -396,15 +396,16 @@ pub(crate) fn places(doc: &Document, upto: usize) -> Vec<Place> {
         };
         // The levels between wear what the list around them does, or this one.
         let between = around.map_or_else(|| style.clone(), |list| list.style);
-        for (above, slot) in (1..).zip(&mut open[..level - 1]) {
+        let (here, above) = open.split_last_mut().expect("open holds `level` levels");
+        for (n, slot) in (1..).zip(above) {
             slot.get_or_insert_with(|| Open {
                 style: between.clone(),
                 chain,
-                numbered: numbers(doc, between.as_deref(), above),
+                numbered: numbers(doc, between.as_deref(), n),
                 empty: true,
             });
         }
-        open[level - 1] = Some(Open {
+        *here = Some(Open {
             style: style.clone(),
             chain,
             numbered,
@@ -497,8 +498,10 @@ fn count(
         (None, None) => start_of(level),
     });
     // A level shown above this one that no item opened counts as its first number.
-    for (i, slot) in chain.iter_mut().enumerate().take(level - 1) {
-        slot.get_or_insert(start_of(i + 1));
+    if let Some((_, above)) = chain.split_last_mut() {
+        for (n, slot) in (1..).zip(above) {
+            slot.get_or_insert(start_of(n));
+        }
     }
     let label = compose(style, chain, level);
     chain.truncate(level);
@@ -626,6 +629,11 @@ mod tests {
         );
         assert_eq!(template_affixes("%1%."), (String::new(), ".".into()));
         assert_eq!(template_affixes("100%"), ("100%".into(), String::new()));
+        assert_eq!(
+            template_affixes("50%% off"),
+            ("50%% off".into(), String::new()),
+            "`%%` holds no level"
+        );
         assert_eq!(number(3, "1st"), "3", "an unknown format is arabic");
     }
 
@@ -640,6 +648,38 @@ mod tests {
         assert_eq!(fill("%6%.", level), ".");
         assert_eq!(fill("%5%/%7%", level), "1/i");
         assert_eq!(fill("100% %x% %1", level), "100% %x% %1");
+        assert_eq!(fill("%0% %11%", level), "%0% %11%", "ten levels, from 1");
+    }
+
+    fn number_level(format: &str, start: u32, display: u32, template: Option<&str>) -> Level {
+        Level::Number {
+            format: format.to_owned(),
+            prefix: String::new(),
+            suffix: ")".to_owned(),
+            display,
+            start,
+            template: template.map(str::to_owned),
+        }
+    }
+
+    /// A template's `%N%` is level N's number in level N's own format.
+    #[test]
+    fn a_template_numbers_each_level_in_its_own_format() {
+        let mut style = ListStyle::default();
+        style.levels.insert(1, number_level("I", 1, 1, None));
+        style
+            .levels
+            .insert(2, number_level("a", 1, 1, Some("%1%-%2%)")));
+        assert_eq!(compose(&style, &[Some(2), Some(3)], 2), "II-c)");
+    }
+
+    /// A level shown above an item that no item opened counts as that level's first number.
+    #[test]
+    fn a_level_no_item_opened_shows_its_start() {
+        let mut style = ListStyle::default();
+        style.levels.insert(1, number_level("1", 4, 1, None));
+        style.levels.insert(2, number_level("a", 1, 2, None));
+        assert_eq!(count(&style, &mut Vec::new(), 2, None), "4.a)");
     }
 
     #[test]
