@@ -583,8 +583,8 @@ fn an_exported_item_numbers_on_from_its_sibling() {
     );
 }
 
-/// An item inserted into a saved list stands where its siblings stand, and under a numbered
-/// parent at its text; one exported keeps to its own kind of list.
+/// An item inserted into a saved list stands where the siblings it continues stand, and under a
+/// numbered parent at its text; one exported keeps to its own kind of list.
 #[test]
 fn an_inserted_item_stands_where_its_list_stands() {
     let inserted = |source: &str, at: usize, kind: BlockKind| {
@@ -595,6 +595,11 @@ fn an_inserted_item_stands_where_its_list_stands() {
     assert_eq!(
         inserted("  - a\n  - b\n", 1, BlockKind::bullet(1)),
         "  - a\n  - new\n  - b\n"
+    );
+    // A numbered item among bullets starts a list of its own, at the margin.
+    assert_eq!(
+        inserted("  - a\n  - b\n", 1, BlockKind::number(1)),
+        "  - a\n1. new\n  - b\n"
     );
     assert_eq!(
         inserted("- a\n    - b\n", 2, BlockKind::bullet(2)),
