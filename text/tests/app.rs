@@ -1957,3 +1957,11 @@ fn a_document_is_written_where_it_is_told_and_knows_its_form() {
     assert_eq!(App::new().source_form(), None);
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A move whose range runs past the end is refused, whatever its destination.
+#[test]
+fn a_move_past_the_end_is_refused() {
+    let app = App::new();
+    let refused = app.move_blocks(0..5, 0).unwrap_err();
+    assert!(refused.to_string().contains("past the end"), "{refused}");
+}

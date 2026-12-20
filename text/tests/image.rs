@@ -785,3 +785,41 @@ fn the_text_after_a_caption_is_written_whole() {
     let text = again.get_viewport(0..1).iter().next().unwrap().text.clone();
     assert_eq!(text, "See \u{fffc}Figure 1: a rake and more");
 }
+
+/// A picture the file shows in several places takes its look into a paragraph an edit made when
+/// every place showed it alike, and none when they differ.
+#[test]
+fn a_picture_shown_alike_everywhere_keeps_its_look_when_split_off() {
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+    let doc = |second: &str| {
+        format!(
+            r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+        <office:automatic-styles>
+          <style:style style:name="fr1" style:family="graphic"><style:graphic-properties fo:clip="rect(0.1cm, 0cm, 0.2cm, 0cm)"/></style:style>
+          <style:style style:name="fr2" style:family="graphic"><style:graphic-properties fo:clip="rect(0.3cm, 0cm, 0cm, 0cm)"/></style:style>
+        </office:automatic-styles>
+        <office:body><office:text><text:p>Before <draw:frame draw:style-name="fr1" text:anchor-type="as-char" svg:width="2cm" svg:height="1cm"><draw:image><office:binary-data>{png}</office:binary-data></draw:image></draw:frame></text:p><text:p><draw:frame draw:style-name="{second}" text:anchor-type="as-char" svg:width="2cm" svg:height="1cm"><draw:image><office:binary-data>{png}</office:binary-data></draw:image></draw:frame></text:p></office:text></office:body></office:document>"#
+        )
+    };
+    let split_crop = |second: &str| {
+        let app = grind_text::App::new();
+        app.open_bytes("twice.fodt", doc(second).as_bytes())
+            .unwrap();
+        app.split_block(grind_text::Caret {
+            block: 0,
+            offset: 4,
+        })
+        .unwrap();
+        let view = app.get_viewport(1..2);
+        let block = view.iter().next().unwrap();
+        block
+            .runs
+            .iter()
+            .find_map(|run| run.image.as_ref())
+            .unwrap()
+            .crop
+            .clone()
+    };
+    assert!(split_crop("fr1").is_some(), "shown alike");
+    assert!(split_crop("fr2").is_none(), "shown two ways");
+}

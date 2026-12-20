@@ -416,6 +416,29 @@ pub(crate) fn named(
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_style_is_declared_unless_it_is_an_automatic_page_break_alone() {
+        let only_break = ParagraphProps {
+            break_before: Some("page".to_owned()),
+            ..ParagraphProps::default()
+        };
+        let style = |automatic, parent: Option<&str>| ParagraphStyle {
+            parent: parent.map(str::to_owned),
+            props: only_break.clone(),
+            automatic,
+        };
+        let styles: HashMap<String, ParagraphStyle> = [
+            ("P1".to_owned(), style(true, None)),
+            ("P2".to_owned(), style(true, Some("Text"))),
+            ("Break".to_owned(), style(false, None)),
+        ]
+        .into();
+        assert!(!declared(&styles, Some("P1")));
+        assert!(declared(&styles, Some("P2")));
+        assert!(declared(&styles, Some("Break")));
+        assert!(!declared(&styles, Some("Missing")));
+    }
+
     fn props(size: Option<&str>, align: Option<&str>) -> ParagraphProps {
         ParagraphProps {
             font_size: size.map(str::to_owned),

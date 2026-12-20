@@ -887,7 +887,7 @@ fn an_edited_list_keeps_its_items_together_and_its_id_once() {
 }
 
 /// A heading the file marks as a list header outside any list is in the outline unnumbered, and
-/// the next heading numbers on as if it were not there.
+/// the next heading numbers on as if it were not there; split, its second half is numbered.
 #[test]
 fn an_outline_header_is_unnumbered_and_counts_nothing() {
     let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -907,6 +907,19 @@ fn an_outline_header_is_unnumbered_and_counts_nothing() {
         .collect();
     let some = |label: &str| Some(label.to_owned());
     assert_eq!(labels, [some("1."), some(""), some("2.")]);
+
+    // Split, the header's second half is a heading of the outline, numbered as one.
+    app.split_block(Caret {
+        block: 1,
+        offset: 2,
+    })
+    .unwrap();
+    let labels: Vec<Option<String>> = app
+        .get_viewport(0..app.block_count())
+        .iter()
+        .map(|view| view.label.clone())
+        .collect();
+    assert_eq!(labels, [some("1."), some(""), some("2."), some("3.")]);
 }
 
 /// An empty list nested in an item restarts nothing: the item after it counts on.

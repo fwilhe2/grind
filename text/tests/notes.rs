@@ -5,7 +5,7 @@
 //! A note stands where its mark is: after an edit, [`App::notes`] says what saving the document
 //! and opening it again says.
 
-use grind_text::{App, Caret, Form};
+use grind_text::{App, Caret, CharStyle, Form};
 
 const DOC: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:mimetype="application/vnd.oasis.opendocument.text" office:version="1.4">
@@ -842,4 +842,20 @@ fn a_note_is_edited_as_text() {
     app.set_note_text(at(0, 5), "Short.").unwrap();
     assert_eq!(note_text(&app, at(0, 5)), ["Short."]);
     assert!(app.set_note_text(at(0, 0), "x").is_err());
+}
+
+/// A note made bold where it was edited declares the style its bold text names.
+#[test]
+fn an_edited_notes_formatting_is_declared() {
+    let app = open();
+    let bold = CharStyle {
+        font_weight: Some("bold".to_owned()),
+        ..CharStyle::default()
+    };
+    app.in_note(at(0, 5), |note| {
+        note.set_char_style(at(0, 0), at(0, 5), &bold)
+    })
+    .unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(saved.contains("fo:font-weight=\"bold\""), "{saved}");
 }
