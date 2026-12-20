@@ -840,3 +840,48 @@ fn a_list_continues_the_one_it_names() {
     let some = |mark: &str| Some(mark.to_owned());
     assert_eq!(marks, [some("1."), some("2."), some("a)"), some("3.")]);
 }
+
+/// Splicing an edited list: items the file held in one list stay in one, and a list the file
+/// opened once keeps its id on the first part written, not on each.
+#[test]
+fn an_edited_list_keeps_its_items_together_and_its_id_once() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:xml="http://www.w3.org/XML/1998/namespace" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:automatic-styles>
+<text:list-style style:name="L1"><text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix="."/><text:list-level-style-number text:level="2" style:num-format="a" style:num-suffix=")"/></text:list-style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:list xml:id="list1" text:style-name="L1">
+ <text:list-item>
+  <text:p>level1</text:p>
+  <text:list>
+   <text:list-item>
+    <text:p>level2</text:p>
+   </text:list-item>
+  </text:list>
+ </text:list-item>
+</text:list>
+</office:text></office:body></office:document>"#;
+    let open = || {
+        let app = App::new();
+        app.open_bytes("nested.fodt", doc.as_bytes()).unwrap();
+        app
+    };
+    let body = |app: &App| {
+        let xml = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+        let start = xml.find("<office:text>").unwrap();
+        let end = xml.find("</office:text>").unwrap();
+        xml[start..end].to_owned()
+    };
+
+    let app = open();
+    app.set_kind(0, BlockKind::number(2)).unwrap();
+    let written = body(&app);
+    assert_eq!(written.matches("<text:list>").count(), 1, "{written}");
+    assert!(!written.contains("start-value"), "{written}");
+
+    let app = open();
+    app.insert(1, BlockKind::bullet(1), "new").unwrap();
+    let written = body(&app);
+    assert_eq!(written.matches("xml:id=\"list1\"").count(), 1, "{written}");
+}
