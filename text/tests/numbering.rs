@@ -1060,3 +1060,26 @@ fn typing_in_a_list_item_splices_only_its_paragraph() {
     let untouched = r#"<text:list text:style-name="L1"><text:list-item><text:p>restart</text:p></text:list-item></text:list>"#;
     assert!(saved.contains(untouched), "{saved}");
 }
+
+/// An item's later paragraph moved out a level is an item of that level, not another paragraph of
+/// the item above it.
+#[test]
+fn a_later_paragraph_moved_out_is_an_item_of_its_own() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:automatic-styles>
+<text:list-style style:name="L1"><text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix="."/><text:list-level-style-number text:level="2" style:num-format="a" style:num-suffix=")"/></text:list-style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:list text:style-name="L1"><text:list-item><text:p>a</text:p><text:list><text:list-item><text:p>b</text:p><text:p>b, again</text:p></text:list-item></text:list></text:list-item></text:list>
+</office:text></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("later.fodt", doc.as_bytes()).unwrap();
+    app.set_kind(2, BlockKind::number(1)).unwrap();
+    let back = App::new();
+    back.open_bytes("back.fodt", &app.save_bytes(Form::Flat).unwrap())
+        .unwrap();
+    let marks: Vec<Option<String>> = shown(&back).into_iter().map(|(_, m)| m).collect();
+    let some = |mark: &str| Some(mark.to_owned());
+    assert_eq!(marks, [some("1."), some("a)"), some("2.")]);
+}
