@@ -421,4 +421,122 @@ mod tests {
             ]
         );
     }
+
+    fn note(paragraph: Paragraph) -> Note {
+        Note {
+            xml: None,
+            id: None,
+            citation: "1".to_owned(),
+            label: None,
+            endnote: false,
+            paragraphs: vec![paragraph],
+            plain: true,
+        }
+    }
+
+    fn text(part: &str) -> Paragraph {
+        Paragraph {
+            parts: vec![Part::Text(part.to_owned())],
+            ..Paragraph::default()
+        }
+    }
+
+    #[test]
+    fn a_note_paragraph_in_a_table_cell_or_with_a_line_is_not_a_block() {
+        let mut ids = 0..;
+        let mut id = || BlockId(ids.next().unwrap_or(0));
+        assert!(note(text("plain")).blocks_with(&mut id).is_some());
+        let in_cell = Paragraph {
+            cell: Some(crate::model::Cell {
+                table: "T".to_owned(),
+                row: 0,
+                column: 0,
+                columns_spanned: 1,
+                rows_spanned: 1,
+            }),
+            ..text("in a cell")
+        };
+        assert!(note(in_cell).blocks_with(&mut id).is_none());
+        let lined = Paragraph {
+            lines: vec![crate::marginal::Line {
+                from: (0.0, 0.0),
+                to: (10.0, 0.0),
+                rel: ("paragraph".to_owned(), "paragraph".to_owned()),
+                width: 0.2,
+                color: "#000000".to_owned(),
+            }],
+            ..text("over a rule")
+        };
+        assert!(note(lined).blocks_with(&mut id).is_none());
+    }
+
+    #[test]
+    fn a_blocks_tab_and_break_are_a_note_paragraphs_text() {
+        let mut block = Block::new(BlockId(0), BlockKind::Paragraph);
+        block.runs = vec![Run::plain("a"), Run::Tab, Run::plain("b"), Run::Break];
+        assert_eq!(paragraph_of(&block).parts, text("a\tb\n").parts);
+    }
+
+    #[test]
+    fn a_new_note_takes_no_id_a_kept_element_names() {
+        let mut doc = Document::default();
+        doc.blocks[0].runs.push(Run::Kept {
+            xml: r#"<text:note-ref text:ref-name="ftn1">1</text:note-ref>"#.to_owned(),
+            text: "1".to_owned(),
+        });
+        assert_eq!(unused_id(&doc), "ftn2");
+    }
+
+    #[test]
+    fn a_counted_reference_names_its_note_in_any_prefix() {
+        let refers = |xml: &str| counted_ref(xml).map(str::to_owned);
+        assert_eq!(
+            refers(
+                r#"<text:note-ref text:reference-format="text" text:ref-name="ftn1">1</text:note-ref>"#
+            ),
+            Some("ftn1".to_owned())
+        );
+        assert_eq!(
+            refers(r#"<note-ref text:reference-format="text" text:ref-name="ftn2">2</note-ref>"#),
+            Some("ftn2".to_owned())
+        );
+        assert_eq!(
+            refers(
+                r#"<text:note-ref text:reference-format="page" text:ref-name="ftn1">3</text:note-ref>"#
+            ),
+            None
+        );
+        assert_eq!(
+            refers(
+                r#"<text:bookmark-ref text:reference-format="text" text:ref-name="b">x</text:bookmark-ref>"#
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn blocks_differing_in_a_counted_reference_differ_only_in_marks() {
+        let with = |xml: &str, shown: &str| {
+            let mut block = Block::new(BlockId(0), BlockKind::Paragraph);
+            block.runs = vec![
+                Run::plain("see "),
+                Run::Kept {
+                    xml: xml.to_owned(),
+                    text: shown.to_owned(),
+                },
+            ];
+            block
+        };
+        let reference = |n: &str| {
+            with(
+                &format!(
+                    r#"<text:note-ref text:reference-format="text" text:ref-name="ftn1">{n}</text:note-ref>"#
+                ),
+                n,
+            )
+        };
+        assert!(only_marks(&reference("1"), &reference("2")));
+        let field = |shown: &str| with("<text:page-number/>", shown);
+        assert!(!only_marks(&field("1"), &field("2")));
+    }
 }

@@ -157,6 +157,35 @@ mod indent_tests {
     }
 
     #[test]
+    fn tab_at_the_front_of_a_paragraph_only_starts_a_list_going_in() {
+        assert_eq!(indent_kind(&BlockKind::Paragraph, 0, 0), None);
+    }
+
+    #[test]
+    fn an_item_is_named_by_its_kind_and_a_nested_one_by_its_level() {
+        assert_eq!(BlockKind::item_name(1, false), "List item");
+        assert_eq!(BlockKind::item_name(1, true), "Numbered item");
+        assert_eq!(BlockKind::item_name(2, true), "Numbered item, level 2");
+    }
+
+    #[test]
+    fn two_blocks_share_a_cell_when_table_row_and_column_agree() {
+        let cell = |table: &str, row, column| Cell {
+            table: table.to_owned(),
+            row,
+            column,
+            columns_spanned: 1,
+            rows_spanned: 1,
+        };
+        let a = cell("T", 1, 2);
+        assert!(Cell::same(Some(&a), Some(&cell("T", 1, 2))));
+        assert!(!Cell::same(Some(&a), Some(&cell("T", 1, 3))));
+        assert!(!Cell::same(Some(&a), Some(&cell("U", 1, 2))));
+        assert!(!Cell::same(Some(&a), None));
+        assert!(Cell::same(None, None));
+    }
+
+    #[test]
     fn choosing_paragraph_after_title_clears_the_name_this_build_put_on() {
         assert_eq!(named_style_for(Some("Title"), None), None);
     }
