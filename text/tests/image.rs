@@ -717,34 +717,45 @@ fn a_pictures_look_moves_with_it() {
 fn a_captioned_picture_keeps_one_caption_when_its_paragraph_is_edited() {
     use base64::Engine as _;
     let base64 = base64::engine::general_purpose::STANDARD.encode(PIXELS);
-    let bytes = format!(
-        r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p><draw:frame draw:name="Frame1" text:anchor-type="char" svg:width="4cm"><draw:text-box><text:p text:style-name="Figure"><draw:frame draw:name="Image1" svg:width="4cm" svg:height="3cm"><draw:image draw:mime-type="image/jpeg"><office:binary-data>{base64}</office:binary-data></draw:image></draw:frame>Figure <text:sequence text:name="Figure">1</text:sequence>: a rake</text:p></draw:text-box></draw:frame></text:p></office:text></office:body></office:document>"#
-    )
-    .into_bytes();
-    let app = grind_text::App::new();
-    app.open_bytes("captioned.fodt", &bytes).unwrap();
-    let text = |app: &grind_text::App| app.get_viewport(0..1).iter().next().unwrap().text.clone();
-    assert_eq!(text(&app), "\u{fffc}Figure 1: a rake");
-    app.insert_text(
-        grind_text::Caret {
-            block: 0,
-            offset: 0,
-        },
-        "See ",
-    )
-    .unwrap();
-    app.insert_text(
-        grind_text::Caret {
-            block: 0,
-            offset: 21,
-        },
-        " here",
-    )
-    .unwrap();
-    let saved = app.save_bytes(Form::Flat).unwrap();
-    let again = grind_text::App::new();
-    again.open_bytes("again.fodt", &saved).unwrap();
-    assert_eq!(text(&again), "See \u{fffc}Figure 1: a rake here");
-    let saved = String::from_utf8(saved).unwrap();
-    assert_eq!(saved.matches(": a rake").count(), 1, "{saved}");
+    // The second caption is in two runs, a bookmark between them.
+    for caption in [
+        "Figure <text:sequence text:name=\"Figure\">1</text:sequence>: a rake",
+        "Figure <text:bookmark text:name=\"fig\"/>1: a rake",
+    ] {
+        let bytes = format!(
+            r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><text:p><draw:frame draw:name="Frame1" text:anchor-type="char" svg:width="4cm"><draw:text-box><text:p text:style-name="Figure"><draw:frame draw:name="Image1" svg:width="4cm" svg:height="3cm"><draw:image draw:mime-type="image/jpeg"><office:binary-data>{base64}</office:binary-data></draw:image></draw:frame>{caption}</text:p></draw:text-box></draw:frame></text:p></office:text></office:body></office:document>"#
+        )
+        .into_bytes();
+        let app = grind_text::App::new();
+        app.open_bytes("captioned.fodt", &bytes).unwrap();
+        let text =
+            |app: &grind_text::App| app.get_viewport(0..1).iter().next().unwrap().text.clone();
+        assert_eq!(text(&app), "\u{fffc}Figure 1: a rake");
+        app.insert_text(
+            grind_text::Caret {
+                block: 0,
+                offset: 0,
+            },
+            "See ",
+        )
+        .unwrap();
+        app.insert_text(
+            grind_text::Caret {
+                block: 0,
+                offset: 21,
+            },
+            " here",
+        )
+        .unwrap();
+        let saved = app.save_bytes(Form::Flat).unwrap();
+        let again = grind_text::App::new();
+        again.open_bytes("again.fodt", &saved).unwrap();
+        assert_eq!(
+            text(&again),
+            "See \u{fffc}Figure 1: a rake here",
+            "{caption}"
+        );
+        let saved = String::from_utf8(saved).unwrap();
+        assert_eq!(saved.matches(": a rake").count(), 1, "{saved}");
+    }
 }

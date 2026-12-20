@@ -542,3 +542,24 @@ fn an_empty_cells_paragraph_keeps_its_style_and_bookmarks() {
         "{out}"
     );
 }
+
+/// An empty cell is written in the schema's shortest form, which reads back as one empty
+/// paragraph (`doc/odt-format.md` §5b); a cell with something in it holds its paragraph.
+#[test]
+fn an_empty_cell_is_written_short() {
+    let app = App::new();
+    app.insert_table(1, 1, 2, Some("T".into())).unwrap();
+    app.insert_text(
+        Caret {
+            block: 2,
+            offset: 0,
+        },
+        "x",
+    )
+    .unwrap();
+    let xml = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(
+        xml.contains("<table:table-cell/>\n      <table:table-cell>\n       <text:p>x</text:p>"),
+        "{xml}"
+    );
+}
