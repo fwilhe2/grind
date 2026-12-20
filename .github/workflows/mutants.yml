@@ -51,7 +51,11 @@ jobs:
       - name: Try the changes
         timeout-minutes: 270
         continue-on-error: true
-        run: scripts/mutants.sh "${{ steps.base.outputs.base }}" -j 2 --shard "${{ matrix.shard }}/8"
+        # A change that loops forever pushing onto a list fills memory in seconds, faster than
+        # any timeout, and the runner is lost with the whole shard: each process gets 6 GiB.
+        run: |
+          ulimit -v $((6 * 1024 * 1024))
+          scripts/mutants.sh "${{ steps.base.outputs.base }}" -j 2 --shard "${{ matrix.shard }}/8"
 
       - name: Summary
         if: always()

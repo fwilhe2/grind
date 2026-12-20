@@ -545,3 +545,33 @@ fn an_exported_item_numbers_on_from_its_sibling() {
         "a list that starts again"
     );
 }
+
+/// An item inserted into a saved list stands where its siblings stand, and under a numbered
+/// parent at its text; one exported keeps to its own kind of list.
+#[test]
+fn an_inserted_item_stands_where_its_list_stands() {
+    let inserted = |source: &str, at: usize, kind: BlockKind| {
+        let app = open(source);
+        app.insert(at, kind, "new").unwrap();
+        saved(&app)
+    };
+    assert_eq!(
+        inserted("  - a\n  - b\n", 1, BlockKind::bullet(1)),
+        "  - a\n  - new\n  - b\n"
+    );
+    assert_eq!(
+        inserted("- a\n    - b\n", 2, BlockKind::bullet(2)),
+        "- a\n    - b\n    - new\n"
+    );
+    assert_eq!(
+        inserted("1. a\n2. b\n", 1, BlockKind::bullet(2)),
+        "1. a\n   - new\n2. b\n"
+    );
+    let app = open("- a\n- b\n");
+    app.insert(0, BlockKind::number(1), "new").unwrap();
+    let exported = app
+        .export_markdown(0..app.block_count(), &Pictures::Inline)
+        .unwrap()
+        .markdown;
+    assert_eq!(exported, "1. new\n- a\n- b\n");
+}

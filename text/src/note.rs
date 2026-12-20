@@ -128,23 +128,21 @@ impl Note {
 
 /// A paragraph's text as runs: a tab and a line break each their own.
 fn runs_of(text: &str, look: &Look, runs: &mut Vec<Run>) {
-    let mut rest = text;
-    while !rest.is_empty() {
-        let cut = rest.find(['\t', '\n']).unwrap_or(rest.len());
-        if cut > 0 {
+    for piece in text.split_inclusive(['\t', '\n']) {
+        let body = piece.trim_end_matches(['\t', '\n']);
+        if !body.is_empty() {
             runs.push(Run::Text {
-                text: rest[..cut].to_owned(),
+                text: body.to_owned(),
                 style: look.names.clone(),
                 props: look.props.clone(),
                 href: None,
             });
         }
-        match rest[cut..].chars().next() {
+        match piece.chars().next_back() {
             Some('\t') => runs.push(Run::Tab),
-            Some(_) => runs.push(Run::Break),
-            None => break,
+            Some('\n') => runs.push(Run::Break),
+            _ => {}
         }
-        rest = &rest[cut + 1..];
     }
 }
 
@@ -394,4 +392,33 @@ fn with_content(xml: &str, local: &str, mark: &str) -> Option<String> {
     }
     let close = end + xml[end..].find(&format!("</{name}>"))?;
     Some(format!("{}{text}{}", &xml[..=end], &xml[close..]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tab_and_a_line_break_are_runs_of_their_own() {
+        let mut runs = Vec::new();
+        runs_of("a\tb\n\ncd\t", &Look::default(), &mut runs);
+        let plain = |text: &str| Run::Text {
+            text: text.to_owned(),
+            style: None,
+            props: crate::style::CharStyle::default(),
+            href: None,
+        };
+        assert_eq!(
+            runs,
+            [
+                plain("a"),
+                Run::Tab,
+                plain("b"),
+                Run::Break,
+                Run::Break,
+                plain("cd"),
+                Run::Tab
+            ]
+        );
+    }
 }

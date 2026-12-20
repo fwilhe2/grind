@@ -41,4 +41,18 @@ exclude_re = [
     "replace match guard mark.chain != 0 with true in places$",
     # Where settling starts decides how much an unwinding evaluates again, never what it answers.
     "replace (> with >=|/ with %) in Engine<'a>::settle$",
+    # A Markdown marker comes to `Lists::marker` agreeing with its item already: a save has
+    # respelled it, and an export gives only a numbered item one. Lists filled past the depth hold
+    # bullets, and an export's bullet is `-` as theirs is.
+    "replace match guard is_number\\(own\\) == numbered with true in Lists::marker$",
+    "text/src/commonmark/mod\\.rs:1241:51: replace - with [+/] in Lists::marker$",
+    # A Markdown list's start number is on its first item, which has no sibling to fall silent
+    # after.
+    "delete field first from struct crate::numbering::ListMark expression in Reader<'_>::begin$",
+    # A nested line already stands at or past its item's text, so carrying a respelling on past
+    # an item that stayed moves nothing.
+    "replace match guard respelled.is_some_and\\(\\|outer\\| depth <= outer\\) with (true|false) in Source::place$",
+    "text/src/commonmark/source\\.rs:365:73: replace <= with > in Source::place$",
+    "replace match guard line.within == 0 with (true|false) in Source::place$",
+    "text/src/commonmark/source\\.rs:368:37: replace == with != in Source::place$",
 ]
