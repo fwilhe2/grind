@@ -971,3 +971,72 @@ fn switched_items_are_written_as_the_list_they_now_make() {
         "a and b inside n's item, in a list of their own: {written}"
     );
 }
+
+/// A list style whose name the file escapes is still the list around its items: rewriting the
+/// list keeps them in one list, with no second list continuing the first.
+#[test]
+fn a_list_style_with_an_escaped_name_stays_one_list() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:automatic-styles>
+<text:list-style style:name="A&amp;B"><text:list-level-style-number text:level="1" style:num-format="1"/><text:list-level-style-number text:level="2" style:num-format="a"/></text:list-style>
+<text:list-style style:name="C"><text:list-level-style-number text:level="1" style:num-format="I"/><text:list-level-style-number text:level="2" style:num-format="i"/></text:list-style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:list text:style-name="A&amp;B"><text:list-item><text:p>a</text:p><text:list><text:list-item><text:p>a1</text:p></text:list-item></text:list></text:list-item><text:list-item><text:p>b</text:p></text:list-item></text:list>
+<text:list text:style-name="C"><text:list-item><text:p>c</text:p><text:list text:style-name="A&amp;B"><text:list-item><text:p>c1</text:p></text:list-item><text:list-item><text:p>c2</text:p></text:list-item></text:list></text:list-item></text:list>
+</office:text></office:body></office:document>"#;
+    let saved = |edit: &dyn Fn(&App)| {
+        let app = App::new();
+        app.open_bytes("escaped.fodt", doc.as_bytes()).unwrap();
+        edit(&app);
+        let xml = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+        let start = xml.find("<office:text>").unwrap();
+        xml[start..].to_owned()
+    };
+    let written = saved(&|app| app.insert(0, BlockKind::number(1), "new").unwrap());
+    assert!(!written.contains("continue-numbering"), "{written}");
+    let written = saved(&|app| {
+        app.move_blocks(4..5, 3).unwrap();
+    });
+    assert!(!written.contains("continue-numbering"), "{written}");
+}
+
+/// An edit to a list writes what it needs and no more: a start value only where a list opens,
+/// and a new list's style on its outermost element and on the list that holds the items.
+#[test]
+fn an_edited_list_names_its_style_and_numbers_only_where_needed() {
+    let saved = |edit: &dyn Fn(&App)| {
+        let app = App::new();
+        app.open_bytes("lists.fodt", LISTS.as_bytes()).unwrap();
+        edit(&app);
+        let xml = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+        let start = xml.find("<office:text>").unwrap();
+        xml[start..].to_owned()
+    };
+    let written = saved(&|app| app.insert(0, BlockKind::number(1), "new").unwrap());
+    assert_eq!(
+        written.matches("text:start-value").count(),
+        1,
+        "only the file's own `7`: {written}"
+    );
+
+    let written = saved(&|app| app.insert(0, BlockKind::number(2), "new").unwrap());
+    let first = written.find("<text:list").unwrap();
+    assert!(
+        written[first..].starts_with("<text:list text:style-name="),
+        "{written}"
+    );
+
+    let written = saved(&|app| app.set_kind(2, BlockKind::bullet(1)).unwrap());
+    let deep = written.find("deep1").unwrap();
+    let holder = ["<text:list ", "<text:list>"]
+        .iter()
+        .filter_map(|open| written[..deep].rfind(open))
+        .max()
+        .unwrap();
+    assert!(
+        written[holder..].starts_with("<text:list text:style-name=\"L1\">"),
+        "{written}"
+    );
+}
