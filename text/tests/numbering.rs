@@ -885,3 +885,44 @@ fn an_edited_list_keeps_its_items_together_and_its_id_once() {
     let written = body(&app);
     assert_eq!(written.matches("xml:id=\"list1\"").count(), 1, "{written}");
 }
+
+/// A heading the file marks as a list header outside any list is in the outline unnumbered, and
+/// the next heading numbers on as if it were not there.
+#[test]
+fn an_outline_header_is_unnumbered_and_counts_nothing() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:styles><text:outline-style style:name="Outline"><text:outline-level-style text:level="1" style:num-format="1" style:num-suffix="."/></text:outline-style></office:styles>
+<office:body><office:text>
+<text:h text:outline-level="1">first</text:h>
+<text:h text:outline-level="1" text:is-list-header="true">aside</text:h>
+<text:h text:outline-level="1">second</text:h>
+</office:text></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("outline.fodt", doc.as_bytes()).unwrap();
+    let labels: Vec<Option<String>> = app
+        .get_viewport(0..app.block_count())
+        .iter()
+        .map(|view| view.label.clone())
+        .collect();
+    let some = |label: &str| Some(label.to_owned());
+    assert_eq!(labels, [some("1."), some(""), some("2.")]);
+}
+
+/// An empty list nested in an item restarts nothing: the item after it counts on.
+#[test]
+fn an_empty_nested_list_restarts_nothing() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:automatic-styles>
+<text:list-style style:name="L1"><text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix="."/></text:list-style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:list text:style-name="L1"><text:list-item><text:p>a</text:p><text:list/></text:list-item><text:list-item><text:p>b</text:p></text:list-item></text:list>
+</office:text></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("empty.fodt", doc.as_bytes()).unwrap();
+    let marks: Vec<Option<String>> = shown(&app).into_iter().map(|(_, m)| m).collect();
+    let some = |mark: &str| Some(mark.to_owned());
+    assert_eq!(marks, [some("1."), some("2.")]);
+}

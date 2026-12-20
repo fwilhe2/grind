@@ -41,10 +41,12 @@ exclude_re = [
     "replace match guard mark.chain != 0 with true in places$",
     # Where settling starts decides how much an unwinding evaluates again, never what it answers.
     "replace (> with >=|/ with %) in Engine<'a>::settle$",
-    # A Markdown marker comes to `Lists::marker` agreeing with its item already: a save has
-    # respelled it, and an export gives only a numbered item one. Lists filled past the depth hold
-    # bullets, and an export's bullet is `-` as theirs is.
+    # A Markdown marker reaches `Lists::marker` agreeing with its item already: a save has
+    # respelled it, and an export gives every numbered item its number. What is left is a bullet,
+    # `-` in an export whatever its sibling was, so the sibling changes nothing.
     "replace match guard is_number\\(own\\) == numbered with true in Lists::marker$",
+    "replace match guard is_number\\(sibling\\) == numbered with false in Lists::marker$",
+    "replace match guard numbered with false in Lists::marker$",
     "text/src/commonmark/mod\\.rs:1241:51: replace - with [+/] in Lists::marker$",
     # A Markdown list's start number is on its first item, which has no sibling to fall silent
     # after.
@@ -55,4 +57,9 @@ exclude_re = [
     "text/src/commonmark/source\\.rs:365:73: replace <= with > in Source::place$",
     "replace match guard line.within == 0 with (true|false) in Source::place$",
     "text/src/commonmark/source\\.rs:368:37: replace == with != in Source::place$",
+    # A cap on how many styles are kept, one higher, is the same defence.
+    "text/src/odf/read\\.rs:1909:40: replace < with <= in ",
+    "text/src/odf/read\\.rs:2117:34: replace < with <= in ",
+    # A top-level list's first item is at level 1, where a nested list's restart does nothing.
+    "text/src/odf/read\\.rs:2506:31: replace > with >= in block_child$",
 ]

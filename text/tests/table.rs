@@ -366,7 +366,7 @@ fn a_tables_widths_cell_styles_and_header_rows_are_read() {
   xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
   office:mimetype="application/vnd.oasis.opendocument.text">
 <office:styles>
-  <style:style style:name="Head" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #174a5b" fo:padding="0.07in" fo:background-color="#287271" style:vertical-align="middle"/></style:style>
+  <style:style style:name="Head" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #174a5b" fo:padding="0.07in" fo:background-color="#287271" style:vertical-align="middle"/><style:paragraph-properties fo:text-align="center"/></style:style>
   <style:style style:name="Body" style:family="table-cell"><style:table-cell-properties fo:border-bottom="1pt solid #000000" fo:padding-left="0.1in"/></style:style>
   <style:style style:name="Double" style:family="table-cell"><style:table-cell-properties fo:border="6pt double #000000" style:border-line-width="0.05cm 0.05cm 0.1cm" style:border-line-width-top="0.1cm 0.05cm 0.05cm"/></style:style>
 </office:styles>
