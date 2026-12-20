@@ -39,4 +39,6 @@ exclude_re = [
     # Chain 0 is a Markdown item's mark, which carries only its start number, and that start sets
     # the item's number whichever chain it counts in.
     "replace match guard mark.chain != 0 with true in places$",
+    # Where settling starts decides how much an unwinding evaluates again, never what it answers.
+    "replace (> with >=|/ with %) in Engine<'a>::settle$",
 ]

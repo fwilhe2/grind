@@ -4130,6 +4130,23 @@ mod tests {
     }
 
     #[test]
+    fn a_file_that_reads_back_as_another_document_is_refused() {
+        let mut one = Document::default();
+        one.sheet_mut(0)
+            .unwrap()
+            .set(Pos::new(0, 0), CellValue::Number(1.0));
+        let written = flat(&one);
+        verify(&one, written.as_bytes()).unwrap();
+        let mut other = one.clone();
+        other
+            .sheet_mut(0)
+            .unwrap()
+            .set(Pos::new(0, 0), CellValue::Number(2.0));
+        let refused = verify(&other, written.as_bytes()).unwrap_err().to_string();
+        assert!(refused.contains("this is a bug"), "{refused}");
+    }
+
+    #[test]
     fn an_empty_sheet_still_has_a_column_and_a_row() {
         let xml = flat(&Document::default());
         // §3.2: both blocks are `oneOrMore` in the grammar. Omitting either is invalid even

@@ -746,6 +746,32 @@ mod tests {
         assert!(insert(&app, 0, Selection::whole_row(2), Dir::Down).is_ok());
         let last = Selection::at(Pos::new(MAX_ROWS - 1, 0));
         assert!(insert(&app, 0, last, Dir::Down).is_err());
+        assert!(
+            insert(&app, 0, last, Dir::Up).is_ok(),
+            "the last row has room above"
+        );
+        let last = Selection::at(Pos::new(0, MAX_COLS - 1));
+        assert!(insert(&app, 0, last, Dir::Right).is_err());
+        let refused = |selection, side| insert(&app, 0, selection, side).unwrap_err().to_string();
+        assert!(refused(Selection::whole_col(2), Dir::Up).contains("where the rows go"));
+        assert!(refused(Selection::whole_row(2), Dir::Left).contains("where the columns go"));
+    }
+
+    /// Only a lone merged cell inserts past its merge; a wider selection inserts past itself, as
+    /// many lines as it spans.
+    #[test]
+    fn inserting_counts_the_selection_wherever_it_starts() {
+        let app = App::new();
+        let recalc = crate::RecalcMode::Document;
+        app.merge(0, Pos::new(2, 1), Pos::new(5, 1)).unwrap();
+        app.enter(0, Pos::new(6, 0), "x", recalc).unwrap();
+        let two = Selection {
+            anchor: Pos::new(3, 0),
+            active: Pos::new(2, 1),
+        };
+        let below = insert(&app, 0, two, Dir::Down).unwrap();
+        assert_eq!(below.rect(), (Pos::new(4, 0), Pos::new(5, 1)));
+        assert_eq!(app.input_text(0, Pos::new(8, 0)).unwrap(), "x");
     }
 
     /// A double-click on the handle fills as far as the column beside the selection goes.

@@ -2273,3 +2273,20 @@ fn characters(out: &mut String, text: &str) {
 
     out.push_str(&esc(rest));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_that_reads_back_as_another_document_is_refused() {
+        let one = Document::default();
+        let written = write(&one, Form::Flat).unwrap();
+        verify(&one, &written).unwrap();
+        let mut two = Document::default();
+        two.blocks.push(two.blocks[0].clone());
+        let refused = verify(&two, &written).unwrap_err().to_string();
+        assert!(refused.contains("1 blocks, not 2"), "{refused}");
+        assert!(verify(&one, b"not a document").is_err());
+    }
+}
