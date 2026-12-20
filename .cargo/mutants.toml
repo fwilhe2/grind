@@ -17,8 +17,22 @@ additional_cargo_test_args = [
     "--skip", "styling_never_spends_the_budget_values_need",
 ]
 
-# Changes that do the same as the code, so no test can tell them apart.
+# Changes that do the same as the code, so no test can tell them apart, and functions that only
+# read the machine they run on, which a test cannot pin down. An entry naming a line stops
+# matching when the line moves, and the change is reported again.
 exclude_re = [
+    # The process id, the desktop's locale, the account's name in /etc/passwd, and the person's
+    # own settings file.
+    "replace this_process -> ",
+    "replace from_desktop -> ",
+    "replace from_environment_or -> ",
+    "replace account_name -> ",
+    "replace Person::remembered -> ",
+    "replace Settings::remember -> ",
+    "delete match arm \"identity.name\" in Settings::gather$",
+    # A hang larger than the overflow changes nothing: a line fits exactly when its overflow is
+    # within the reach, and the hang is clamped to the reach.
+    "core/src/layout\\.rs:833:49: replace - with [+/] in wrap_set$",
     # When the depth equals the counters' length, `resize` and `truncate` both leave them alone.
     "replace > with >= in outline_(index|path)$",
     # Chain 0 is a Markdown item's mark, which carries only its start number, and that start sets

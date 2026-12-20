@@ -1809,6 +1809,30 @@ mod tests {
         assert_eq!(left.x_at(4), 45.0, "a left stop's text starts at it");
     }
 
+    /// Text against a stop past the end of the line hangs by as much as it overflows, as far as the
+    /// reach and no further; a stop on the end itself is inside the line.
+    #[test]
+    fn text_hangs_past_the_line_by_its_overflow_and_up_to_the_reach() {
+        let at = |position| Tabs {
+            stops: vec![stop(position, TabAlign::Left)],
+            interval: 0.0,
+            reach: 20.0,
+        };
+        let lines = |text, position| tabbed(text, 40.0, 0.0, &at(position)).lines().len();
+        assert_eq!(lines("aa AAA\tshortish", 45.0), 1, "13 over, within reach");
+        assert_eq!(
+            lines("\tshortish more", 45.0),
+            1,
+            "18 over, from the start of the line"
+        );
+        assert_eq!(lines("aa AAA\tshortish words more", 45.0), 2, "26 over");
+        assert_eq!(
+            lines("aa AAA\tshort", 40.0),
+            2,
+            "a stop on the end is no hanging one"
+        );
+    }
+
     /// Only text against a stop past the end of the line hangs into the reach: after a stop
     /// inside it, a paragraph wraps at its edge as it would with no reach at all (`doc/odt-format.md`
     /// §5c fact 32).

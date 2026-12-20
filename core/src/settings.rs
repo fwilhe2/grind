@@ -78,7 +78,6 @@ impl Takes {
         let word = word.trim();
         let value = match self {
             Takes::OnOff => matches!(word, "on" | "off").then(|| word.to_owned()),
-            Takes::Locale if word.eq_ignore_ascii_case("none") => Some("none".to_owned()),
             Takes::Locale => Locale::parse(word).map(|locale| locale.tag()),
             Takes::Name => {
                 let name = word.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -944,6 +943,44 @@ spelling { text auto }
     }
 
     #[test]
+    fn a_setting_of_a_fixed_list_offers_it() {
+        for setting in &LIST {
+            if matches!(setting.takes, Takes::OnOff | Takes::Form) {
+                assert!(!setting.takes.choices().is_empty(), "{}", setting.key);
+            }
+        }
+        let none = Takes::Locale.read(&["None".to_owned()], german);
+        assert_eq!(none, Some(vec!["none".to_owned()]));
+    }
+
+    #[test]
+    fn a_variable_that_decides_is_named() {
+        let var = |pairs: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                let (_, value) = pairs.iter().find(|(one, _)| *one == name)?;
+                Some(OsString::from(value))
+            }
+        };
+        let set = var(&[("GRIND_LOCALE", "de-DE")]);
+        assert_eq!(
+            Settings::outranked(set, "locale").as_deref(),
+            Some("GRIND_LOCALE")
+        );
+        assert_eq!(
+            Settings::outranked(var(&[("GRIND_LOCALE", "")]), "locale"),
+            None
+        );
+        assert_eq!(Settings::outranked(var(&[]), "locale"), None);
+    }
+
+    #[test]
+    fn a_settings_file_that_cannot_be_read_is_not_an_empty_one() {
+        let home = Home::new("settings-unreadable", None);
+        assert_eq!(text_of(&home.0.join("absent.kdl")), Ok(String::new()));
+        assert!(text_of(&home.0).is_err(), "a directory");
+    }
+
+    #[test]
     fn a_new_documents_form_is_flat_unless_the_package_is_chosen() {
         use crate::odf::Form;
         let home = Home::new("settings-form", Some("document-form package\n"));
@@ -1052,6 +1089,15 @@ spelling { text auto }
             &[("GRIND_IDENTITY_ANONYMOUS", "off")]
         ));
         assert!(!closed("locale 1", &[]));
+        let home = Home::new(
+            "settings-closed-rest",
+            Some("identity { anonymous yes }\nlocale fr-FR\n"),
+        );
+        assert_eq!(
+            home.read(&[]).value("locale"),
+            Some("fr-FR"),
+            "the rest is as read"
+        );
     }
 
     #[test]
@@ -1080,6 +1126,20 @@ spelling { text auto }
             assert!(changed.contains("    name Ada\n"), "{changed}");
             assert_eq!(changed.contains("// "), start.contains("// "), "{changed}");
         }
+        assert_eq!(
+            set(
+                "identity {\n    anonymous off // no\n}\n",
+                "identity.name",
+                &["Ada"]
+            )
+            .unwrap(),
+            "identity {\n    anonymous off // no\n    name Ada\n}\n"
+        );
+        assert_eq!(
+            set("locale   de-DE\n", "locale", &["fr-FR"]).unwrap(),
+            "locale   fr-FR\n",
+            "only the value is rewritten"
+        );
         let rules = set("grammar { ignore a }\n", "grammar.ignore", &["a", "b:c"]).unwrap();
         assert_eq!(rules, "grammar { ignore a b:c }\n");
         assert_eq!(
@@ -1111,6 +1171,10 @@ spelling { text auto }
         );
         assert!(set(FILE, "identity.name", &[" "]).is_err());
         assert!(set(FILE, "locale", &["de-DE", "fr-FR"]).is_err());
+        assert!(
+            set("locale de-DE\nlocale it-IT\n", "locale", &["fr-FR"]).is_err(),
+            "an edit the file would not read back"
+        );
         let said = set(FILE, "identity.anonymos", &["on"]).unwrap_err();
         assert!(said.ends_with("did you mean identity.anonymous?"), "{said}");
     }
@@ -1157,6 +1221,11 @@ spelling { text auto }
             "GRIND_LOCALE",
             "LOCALE",
         ];
+        assert_eq!(distance("abc", ""), 3);
+        assert_eq!(distance("a", "ab"), 1);
+        assert_eq!(distance("a", "abc"), 2);
+        assert_eq!(distance("abc", "a"), 2);
+        assert_eq!(distance("kitten", "sitting"), 3);
         let stray = Settings::stray_variables(names.map(str::to_owned));
         let said: Vec<&str> = stray.iter().map(|problem| problem.place.as_str()).collect();
         assert_eq!(said, ["GRIND_ANONYMOUS", "GRIND_LOCAL"]);

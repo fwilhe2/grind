@@ -170,6 +170,17 @@ mod tests {
     }
 
     #[test]
+    fn a_person_is_who_the_settings_say() {
+        let settings = Settings::of_text(
+            "identity {\n    name \"Jane Example\"\n    anonymous on\n}\n",
+            |_| false,
+        );
+        let person = Person::of(&settings);
+        assert_eq!(person.name.as_deref(), Some("Jane Example"));
+        assert!(person.anonymous);
+    }
+
+    #[test]
     fn an_anonymous_person_has_no_name_to_write() {
         let person = Person {
             name: Some("Jane".into()),
