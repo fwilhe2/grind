@@ -419,6 +419,43 @@ fn a_markdown_file_saved_by_name_is_markdown_and_as_odf_is_odf() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// A new document is saved with no `styles.xml`; a file's own styles get `Preformatted Text` at
+/// the end of the ones it has; and a file binding the style namespace to another prefix is
+/// refused rather than given a prefix it does not declare.
+#[test]
+fn preformatted_text_goes_into_the_files_own_styles() {
+    use grind_text::Form;
+    let package = App::new().save_bytes(Form::Package).unwrap();
+    assert!(grind_core::odf::package::part(&package, "styles.xml").is_none());
+
+    let file = |style_prefix: &str| {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:{style_prefix}="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:styles><{style_prefix}:style {style_prefix}:name="Body" {style_prefix}:family="paragraph"/></office:styles>
+<office:body><office:text><text:p>let x = 1;</text:p></office:text></office:body></office:document>"#
+        )
+    };
+    let preformatted = |xml: &str| {
+        let app = App::new();
+        app.open_bytes("code.fodt", xml.as_bytes()).unwrap();
+        app.set_style(0..1, Some("Preformatted_20_Text".to_owned()))
+            .unwrap();
+        app.save_bytes(Form::Flat)
+            .map(|bytes| String::from_utf8(bytes).unwrap())
+    };
+    let saved = preformatted(&file("style")).unwrap();
+    let declared = saved
+        .find("style:name=\"Preformatted_20_Text\"")
+        .expect("declared");
+    let body = saved.find("style:name=\"Body\"").unwrap();
+    let end = saved.find("</office:styles>").unwrap();
+    assert!(body < declared && declared < end, "{saved}");
+
+    let refused = preformatted(&file("s")).unwrap_err().to_string();
+    assert!(refused.contains("other prefixes"), "{refused}");
+}
+
 /// A fenced block brought into an ODF document wears `Preformatted Text`, which LibreOffice does
 /// not supply when the file leaves it undeclared (`doc/odt-format.md` §5c fact 95): saving
 /// declares it once, in either form, and a second save does not declare it again.

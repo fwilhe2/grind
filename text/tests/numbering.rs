@@ -1040,3 +1040,23 @@ fn an_edited_list_names_its_style_and_numbers_only_where_needed() {
         "{written}"
     );
 }
+
+/// Typing in a list item rewrites that paragraph and leaves every other byte of the file as it
+/// was, the lists around it included.
+#[test]
+fn typing_in_a_list_item_splices_only_its_paragraph() {
+    let app = App::new();
+    app.open_bytes("lists.fodt", LISTS.as_bytes()).unwrap();
+    app.insert_text(
+        Caret {
+            block: 0,
+            offset: 3,
+        },
+        "!",
+    )
+    .unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(saved.contains("<text:p>one!</text:p>"), "{saved}");
+    let untouched = r#"<text:list text:style-name="L1"><text:list-item><text:p>restart</text:p></text:list-item></text:list>"#;
+    assert!(saved.contains(untouched), "{saved}");
+}

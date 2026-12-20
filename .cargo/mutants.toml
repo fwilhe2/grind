@@ -65,4 +65,7 @@ exclude_re = [
     # A note not edited is written as the file had it, naming the file's own styles, which carry
     # its formatting already.
     "replace match guard note.xml.is_none\\(\\) with true in styled$",
+    # With nothing to skip, a text run is written whole either way; runs are coalesced, so none
+    # is empty.
+    "replace > with >= in runs$",
 ]

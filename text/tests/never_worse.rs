@@ -397,3 +397,27 @@ fn a_byte_order_mark_does_not_shift_a_save() {
         );
     }
 }
+
+/// What the writer models may go with an edit, a merged cell's covered half included; an element
+/// it does not know may not, and the save is refused.
+#[test]
+fn only_what_the_writer_models_may_go_with_an_edit() {
+    let file = |body: &str| {
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:foo="urn:example:foo" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:body><office:text>{body}<text:p>after</text:p></office:text></office:body></office:document>"#
+        )
+    };
+    let deleted = |body: &str| {
+        let app = App::new();
+        app.open_bytes("edited.fodt", file(body).as_bytes())
+            .unwrap();
+        app.delete(0..1).unwrap();
+        app.save_bytes(Form::Flat)
+    };
+    let merged = r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell table:number-columns-spanned="2"><text:p>wide</text:p></table:table-cell><table:covered-table-cell/></table:table-row></table:table>"#;
+    deleted(merged).expect("a merged table is the writer's to delete");
+    let refused = deleted("<text:p>a<foo:bar/></text:p>").unwrap_err();
+    assert!(refused.to_string().contains("foo:bar"), "{refused}");
+}
