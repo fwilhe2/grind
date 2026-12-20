@@ -974,4 +974,40 @@ mod tests {
         ];
         assert!(write(&runs).is_none());
     }
+
+    fn footnote(paragraphs: &[Vec<Run>]) -> Run {
+        let paragraphs: Vec<(Option<String>, Vec<Run>)> =
+            paragraphs.iter().map(|runs| (None, runs.clone())).collect();
+        Run::Note(Box::new(crate::marginal::Note::spelled(
+            false,
+            None,
+            &paragraphs,
+        )))
+    }
+
+    #[test]
+    fn a_note_spells_its_brackets_braces_and_line_breaks_and_reads_back() {
+        round_trip(vec![
+            Run::plain("see [1]"),
+            footnote(&[vec![
+                Run::plain("{braces} lead"),
+                Run::Break,
+                Run::plain("b"),
+            ]]),
+        ]);
+        round_trip(vec![
+            footnote(&[vec![Run::plain("one")], vec![Run::plain("{#two}")]]),
+            Run::plain("{#after}"),
+        ]);
+    }
+
+    #[test]
+    fn a_backslash_before_a_newline_is_a_line_break_and_a_bookmark_may_follow_a_note() {
+        assert_eq!(
+            read("a\\\nb", false),
+            [Run::plain("a"), Run::Break, Run::plain("b")]
+        );
+        let runs = read("^[n]{#x}", false);
+        assert!(matches!(runs.as_slice(), [Run::Note(_), Run::Bookmark { name }] if name == "x"));
+    }
 }
