@@ -116,3 +116,9 @@ opt-level = 3
 lto = true
 strip = true
 codegen-units = 1
+
+# cargo-mutants' builds (`.cargo/mutants.toml`): the tests' own, without debug info, which takes
+# a copy of the tree from 2.4 GB to 0.7 GB and a build of grind-text's tests from 32 s to 26 s.
+[profile.mutants]
+inherits = "dev"
+debug = "none"

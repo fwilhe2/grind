@@ -21,8 +21,15 @@ permissions:
 
 jobs:
   mutants:
+    # A week of changes was 1,649 mutants, and one runner trying them all was lost after four and a
+    # half hours with nothing to show: each shard reports on its own, and a lost one loses only its
+    # share.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,16 +49,16 @@ jobs:
 
       # A large week may not finish: what was tried by then is still the report.
       - name: Try the changes
-        timeout-minutes: 300
+        timeout-minutes: 270
         continue-on-error: true
-        run: scripts/mutants.sh "${{ steps.base.outputs.base }}" -j 2
+        run: scripts/mutants.sh "${{ steps.base.outputs.base }}" -j 2 --shard "${{ matrix.shard }}/8"
 
       - name: Summary
         if: always()
         run: |
           out=target/mutants.out
           {
-            echo "## Changes no test noticed, since \`${{ steps.base.outputs.base }}\`"
+            echo "## Shard ${{ matrix.shard }} of 8: changes no test noticed, since \`${{ steps.base.outputs.base }}\`"
             echo
             if [ -s "$out/missed.txt" ]; then
               echo "Each wants a test, or a line in \`.cargo/mutants.toml\` saying why none can see it."
@@ -72,10 +79,11 @@ jobs:
               echo '```'
             fi
           } >>"$GITHUB_STEP_SUMMARY"
+          df -h / "${TMPDIR:-/tmp}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: mutants.out
+          name: mutants.out-${{ matrix.shard }}
           path: target/mutants.out
           if-no-files-found: ignore

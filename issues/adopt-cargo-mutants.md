@@ -77,6 +77,9 @@ Decisions:
 - It copies the tree and builds in it: 2 GB in the trial, which filled much of a `/tmp` in memory.
   `TMPDIR` moves it.
 - A diff that touches only tests tries nothing.
+- A week of changes can be 1,600 mutants: one runner at it was lost after four and a half hours
+  with no report, so the workflow runs eight shards, each reporting on its own, built without
+  debug info (`[profile.mutants]`, a quarter of the disk).
 - `examine_globs` in the configuration adds to `--file` rather than giving way to it, so the
   crates are the script's diff, not the configuration's.
 - A miss is a question, not a bug. A score to reach is not a goal here: it would reward tests that
