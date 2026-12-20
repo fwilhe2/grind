@@ -549,3 +549,26 @@ fn a_headers_automatic_style_is_the_one_from_its_own_part() {
         "a first page's too"
     );
 }
+
+/// A page's frame is its lines and padding, drawn around the text area; its fill is the
+/// paper's, not the frame's, and a page with neither line nor padding has none.
+#[test]
+fn a_pages_frame_is_its_lines_and_padding() {
+    let frame = |properties: &str| {
+        let styles = format!(
+            r#"<office:automatic-styles><style:page-layout style:name="pm1"><style:page-layout-properties {properties}/></style:page-layout></office:automatic-styles>
+<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"/></office:master-styles>"#
+        );
+        let app = grind_text::App::new();
+        app.open_bytes("x.fodt", &flat(&styles)).expect("opens");
+        app.master("Standard").expect("the master").frame
+    };
+    let lined = frame(r##"fo:border="0.5pt solid #000000" fo:background-color="#ffff00""##)
+        .expect("a frame");
+    assert!(lined.edge(0).is_some());
+    assert_eq!(lined.background, None, "the fill is the paper's");
+    let padded = frame(r#"fo:padding="0.2cm""#).expect("a frame");
+    assert!(padded.padding.iter().all(|&pad| pad > 0.0));
+    assert_eq!(frame(r#"fo:padding="0cm""#), None);
+    assert_eq!(frame(r##"fo:background-color="#ffff00""##), None);
+}

@@ -390,3 +390,33 @@ fn a_style_named_by_its_display_name_is_found() {
         .unwrap();
     assert_eq!(styles_of(&again), styles_of(&app));
 }
+
+/// Writer's own note styles, when a document leaves them out, set a note's paragraphs as Writer
+/// does (`doc/odt-format.md` §5c fact 94); one the document declares is its own, with nothing of
+/// Writer's under it.
+#[test]
+fn a_note_style_the_document_leaves_out_is_writers() {
+    let plain = app("", "<text:p>x</text:p>");
+    for name in ["Footnote", "Endnote"] {
+        let props = plain.resolve_style(Some(name)).props;
+        assert_eq!(props.margin_left.as_deref(), Some("0.6cm"), "{name}");
+        assert_eq!(props.text_indent.as_deref(), Some("-0.6cm"), "{name}");
+        assert_eq!(props.font_size.as_deref(), Some("10pt"), "{name}");
+    }
+    let declared = app(
+        r#"<office:styles><style:style style:name="Footnote" style:family="paragraph">
+  <style:paragraph-properties fo:margin-left="1cm"/></style:style></office:styles>"#,
+        "<text:p>x</text:p>",
+    );
+    let props = declared.resolve_style(Some("Footnote")).props;
+    assert_eq!(props.margin_left.as_deref(), Some("1cm"));
+    assert_eq!(props.text_indent, None);
+}
+
+/// An automatic style is declared like any other, unless it is the one this suite writes for a
+/// page break alone.
+#[test]
+fn an_automatic_style_with_more_than_a_break_is_declared() {
+    let styled = app(CHAIN, r#"<text:p text:style-name="P1">x</text:p>"#);
+    assert!(styled.resolve_style(Some("P1")).declared);
+}

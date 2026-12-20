@@ -393,6 +393,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_seat_is_read_from_its_position_and_what_it_is_relative_to() {
+        assert_eq!(Seat::of(None, None), Seat::Baseline);
+        assert_eq!(Seat::of(Some("top"), Some("paragraph")), Seat::Baseline);
+        assert_eq!(Seat::of(Some("middle"), Some("text")), Seat::MiddleOfText);
+        assert_eq!(
+            Seat::of(Some("middle"), Some("baseline")),
+            Seat::MiddleOfBaseline
+        );
+        assert_eq!(Seat::of(Some("bottom"), Some("line")), Seat::Unmeasured);
+    }
+
+    #[test]
     fn a_picture_is_known_by_its_signature() {
         assert_eq!(mime(b"\x89PNG\r\n\x1a\n...."), Some("image/png"));
         assert_eq!(mime(b"\xff\xd8\xff\xe0"), Some("image/jpeg"));

@@ -186,6 +186,49 @@ fn a_new_list_is_written_with_a_style_that_draws_its_bullets() {
     assert!(saved.contains("<text:list-header>") && saved.contains(r#"text:start-value="7""#));
 }
 
+/// A list made here is written one step further in per element, so the flat file reads and diffs
+/// as an outline (`doc/flat-first.md`).
+#[test]
+fn a_new_list_is_written_indented_by_its_nesting() {
+    let app = App::new();
+    app.insert(1, BlockKind::bullet(1), "a").expect("inserts");
+    app.insert(2, BlockKind::bullet(2), "b").expect("inserts");
+    app.insert(3, BlockKind::bullet(2), "c").expect("inserts");
+    app.insert(4, BlockKind::bullet(1), "d").expect("inserts");
+    app.insert(5, BlockKind::number(1), "e").expect("inserts");
+    app.insert(6, BlockKind::Paragraph, "f").expect("inserts");
+    let xml = String::from_utf8(app.save_bytes(Form::Flat).expect("saves")).unwrap();
+    let start = xml.find("    <text:p/>").expect("the body");
+    let end = xml.find("  </office:text>").expect("its end");
+    assert_eq!(
+        &xml[start..end],
+        r#"    <text:p/>
+    <text:list text:style-name="Lgrind1">
+     <text:list-item>
+      <text:p>a</text:p>
+      <text:list>
+       <text:list-item>
+        <text:p>b</text:p>
+       </text:list-item>
+       <text:list-item>
+        <text:p>c</text:p>
+       </text:list-item>
+      </text:list>
+     </text:list-item>
+     <text:list-item>
+      <text:p>d</text:p>
+     </text:list-item>
+    </text:list>
+    <text:list text:style-name="Lgrind2">
+     <text:list-item>
+      <text:p>e</text:p>
+     </text:list-item>
+    </text:list>
+    <text:p>f</text:p>
+"#
+    );
+}
+
 /// Nested lists and lists side by side, as LibreOffice numbers them (`doc/odt-format.md` §5c
 /// fact 87): a nested list starts over whatever its style, and a list continues only one of its
 /// own style that nothing but paragraphs separates it from.
@@ -661,4 +704,139 @@ fn the_items_after_one_made_a_heading_count_on_when_written_again() {
     let again = App::new();
     again.open_bytes("again.fodt", &saved).unwrap();
     assert_eq!(shown(&again), edited, "{}", String::from_utf8_lossy(&saved));
+}
+
+/// Switching a list stops where the list does: at an item of the other kind at its depth, and at
+/// the edge of its table cell.
+#[test]
+fn a_switch_stops_at_the_list_of_the_other_kind() {
+    let app = App::new();
+    app.insert(1, BlockKind::bullet(1), "a").expect("inserts");
+    app.insert(2, BlockKind::number(1), "b").expect("inserts");
+    app.insert(3, BlockKind::bullet(1), "c").expect("inserts");
+    app.set_list(1..2, true).expect("switches");
+    let kinds: Vec<BlockKind> = app
+        .get_viewport(1..4)
+        .iter()
+        .map(|v| v.kind.clone())
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            BlockKind::number(1),
+            BlockKind::number(1),
+            BlockKind::bullet(1)
+        ]
+    );
+
+    let cells = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:body><office:text><table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row>
+<table:table-cell><text:list><text:list-item><text:p>left</text:p></text:list-item></text:list></table:table-cell>
+<table:table-cell><text:list><text:list-item><text:p>right</text:p></text:list-item></text:list></table:table-cell>
+</table:table-row></table:table></office:text></office:body></office:document>"#;
+    let table = App::new();
+    table
+        .open_bytes("cells.fodt", cells.as_bytes())
+        .expect("opens");
+    let before = table.get_viewport(1..2).iter().next().unwrap().kind.clone();
+    table
+        .set_list(
+            0..1,
+            !matches!(before, BlockKind::ListItem { numbered: true, .. }),
+        )
+        .expect("switches");
+    assert_eq!(table.get_viewport(1..2).iter().next().unwrap().kind, before);
+}
+
+/// A list level's picture bullet and its label's character style are what the level names
+/// (`doc/odt-format.md` §5c facts 41 and 85).
+#[test]
+fn a_level_names_its_picture_and_its_labels_style() {
+    let doc = r##"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:styles>
+<style:style style:name="Red" style:family="text"><style:text-properties fo:color="#ff0000"/></style:style>
+</office:styles>
+<office:automatic-styles>
+<text:list-style style:name="L1">
+ <text:list-level-style-image text:level="1"><style:list-level-properties fo:width="0.3cm" fo:height="0.3cm"/><office:binary-data>iVBORw0KGgo=</office:binary-data></text:list-level-style-image>
+ <text:list-level-style-number text:level="2" text:style-name="Red" style:num-format="1" style:num-suffix="."/>
+</text:list-style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:list text:style-name="L1"><text:list-item><text:p>pictured</text:p>
+<text:list><text:list-item><text:p>red</text:p></text:list-item></text:list></text:list-item></text:list>
+</office:text></office:body></office:document>"##;
+    let app = App::new();
+    app.open_bytes("levels.fodt", doc.as_bytes())
+        .expect("opens");
+    let views: Vec<_> = app.get_viewport(0..2).iter().cloned().collect();
+    let picture = app.level_picture(&views[0]).expect("a picture bullet");
+    assert!(!picture.data.is_empty());
+    assert_eq!(picture.width.as_deref(), Some("0.3cm"));
+    assert_eq!(app.level_picture(&views[1]), None);
+    let look = app.label_look(&views[1]).expect("the level names a style");
+    assert_eq!(look.color.as_deref(), Some("#ff0000"));
+    assert_eq!(app.label_look(&views[0]), None);
+}
+
+/// A heading split in a list makes its second half an item of its own that counts on: not
+/// restarting at the first half's start value, and an item even where the first half was an
+/// item's later paragraph. A nested one stays nested, and a split paragraph item is two items.
+#[test]
+fn the_second_half_of_a_split_heading_counts_on() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:mimetype="application/vnd.oasis.opendocument.text" office:version="1.4">
+<office:automatic-styles><text:list-style style:name="L1"><text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix="."/><text:list-level-style-number text:level="2" style:num-format="a" style:num-suffix=")"/></text:list-style></office:automatic-styles>
+<office:body><office:text><text:list text:style-name="L1">
+<text:list-item text:start-value="5"><text:h text:outline-level="1">Five</text:h></text:list-item>
+<text:list-item><text:p>item</text:p><text:h text:outline-level="1">Later</text:h></text:list-item>
+<text:list-item><text:p>plain</text:p><text:list><text:list-item><text:h text:outline-level="2">Deep</text:h></text:list-item></text:list></text:list-item>
+<text:list-item><text:p>last</text:p></text:list-item>
+</text:list></office:text></office:body></office:document>"#;
+    let labels = |app: &App| -> Vec<String> {
+        app.get_viewport(0..app.block_count())
+            .iter()
+            .map(|view| view.label.clone().unwrap_or_default())
+            .collect()
+    };
+    let split = |block, offset| {
+        let app = App::new();
+        app.open_bytes("split.fodt", doc.as_bytes()).unwrap();
+        app.split_block(Caret { block, offset }).unwrap();
+        let again = App::new();
+        again
+            .open_bytes("again.fodt", &app.save_bytes(Form::Flat).unwrap())
+            .unwrap();
+        assert_eq!(labels(&again), labels(&app), "saved as shown");
+        labels(&app)
+    };
+    assert_eq!(split(0, 2), ["5.", "6.", "7.", "", "8.", "a)", "9."]);
+    assert_eq!(split(2, 2), ["5.", "6.", "", "7.", "8.", "a)", "9."]);
+    assert_eq!(split(3, 2), ["5.", "6.", "", "7.", "8.", "a)", "9."]);
+    assert_eq!(split(4, 2), ["5.", "6.", "", "7.", "a)", "b)", "8."]);
+}
+
+/// A list that names another by its `xml:id` in `text:continue-list` (rng:17517) counts on from it,
+/// whatever lies between.
+#[test]
+fn a_list_continues_the_one_it_names() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:xml="http://www.w3.org/XML/1998/namespace" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:automatic-styles>
+<text:list-style style:name="L1"><text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix="."/></text:list-style>
+<text:list-style style:name="L2"><text:list-level-style-number text:level="1" style:num-format="a" style:num-suffix=")"/></text:list-style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:list xml:id="first" text:style-name="L1"><text:list-item><text:p>one</text:p></text:list-item><text:list-item><text:p>two</text:p></text:list-item></text:list>
+<text:list text:style-name="L2"><text:list-item><text:p>other</text:p></text:list-item></text:list>
+<text:list text:continue-list="first" text:style-name="L1"><text:list-item><text:p>three</text:p></text:list-item></text:list>
+</office:text></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("continued.fodt", doc.as_bytes())
+        .expect("opens");
+    let marks: Vec<Option<String>> = shown(&app).into_iter().map(|(_, m)| m).collect();
+    let some = |mark: &str| Some(mark.to_owned());
+    assert_eq!(marks, [some("1."), some("2."), some("a)"), some("3.")]);
 }

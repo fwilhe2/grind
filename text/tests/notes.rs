@@ -339,6 +339,32 @@ fn a_misspelling_in_a_note_is_named_by_its_mark() {
     );
 }
 
+/// A note's misspelling is placed by its own note's mark, in whichever block that is, and lint
+/// reports every one.
+#[test]
+fn every_misspelling_in_the_notes_is_reported_where_it_is_cited() {
+    let doc = DOC
+        .replace(
+            "<text:p>First note.</text:p>",
+            "<text:p>First nnote.</text:p>",
+        )
+        .replace(
+            "<text:p>Second note.</text:p>",
+            "<text:p>Secnd note.</text:p>",
+        );
+    let app = App::new();
+    app.open_bytes("spelling.fodt", doc.as_bytes()).unwrap();
+    app.set_lexicon(Some(std::sync::Arc::new(Words)));
+    let report = app.lint(&grind_core::lint::Options::default());
+    let misspelt: Vec<&str> = report
+        .diagnostics
+        .iter()
+        .filter(|d| d.rule == "misspelt")
+        .map(|d| d.at.as_str())
+        .collect();
+    assert_eq!(misspelt, ["p1+5/p1+6", "p2+5/p1+0"]);
+}
+
 /// A checker that flags every `the` followed by another.
 struct Twice;
 
@@ -630,6 +656,126 @@ fn a_projection_keeps_a_note() {
     let written = String::from_utf8(again.save_bytes(Form::Flat).unwrap()).unwrap();
     assert!(
         written.contains(r#"<text:note text:id="ftn1" text:note-class="footnote">"#),
+        "{written}"
+    );
+}
+
+/// Setting a note's text gives it exactly that text, whatever it shares with the old one, in
+/// whichever paragraph the change is; a note cited after several runs is found all the same.
+#[test]
+fn a_notes_new_text_is_exactly_what_was_set() {
+    let app = open();
+    for text in [
+        "Fx",
+        "xFirst note.",
+        "First note.\nSecond.",
+        "First note.\nSecund.",
+        "First\nnote.\nSecund.",
+        "Last.",
+    ] {
+        app.set_note_text(at(0, 5), text).unwrap();
+        assert_eq!(note_text(&app, at(0, 5)).join("\n"), text);
+    }
+    let bold = grind_text::CharStyle {
+        font_weight: Some("bold".into()),
+        ..Default::default()
+    };
+    app.set_char_style(at(0, 2), at(0, 5), &bold).unwrap();
+    app.set_note_text(at(0, 5), "After a bold run.").unwrap();
+    assert_eq!(note_text(&app, at(0, 5)), ["After a bold run."]);
+}
+
+/// An edit that leaves a note holding more than text, tabs and line breaks is refused, and a
+/// note read holding a link is not offered for editing at all.
+#[test]
+fn a_note_holds_text_and_nothing_more() {
+    let app = open();
+    let before = note_text(&app, at(0, 5));
+    assert!(
+        app.in_note(at(0, 5), |note| note
+            .set_kind(0, grind_text::BlockKind::Heading { level: 1 }))
+            .is_err()
+    );
+    assert!(
+        app.in_note(at(0, 5), |note| note
+            .set_link(at(0, 0), at(0, 5), Some("https://example.org"))
+            .map(|_| ()))
+            .is_err()
+    );
+    assert_eq!(note_text(&app, at(0, 5)), before);
+
+    let spanned = App::new();
+    spanned
+        .open_bytes(
+            "span.fodt",
+            DOC.replace(
+                "<text:p>First note.</text:p>",
+                "<text:p>First <text:span>note</text:span>.</text:p>",
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+    assert!(
+        spanned.in_note(at(0, 5), |_| Ok(())).is_ok(),
+        "a span is text"
+    );
+    let linked = App::new();
+    linked
+        .open_bytes(
+            "link.fodt",
+            DOC.replace(
+                "<text:p>First note.</text:p>",
+                r#"<text:p>First <text:a xlink:href="https://example.org">note</text:a>.</text:p>"#,
+            )
+            .replace(
+                "xmlns:text=",
+                r#"xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:text="#,
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+    assert!(
+        linked.in_note(at(0, 5), |_| Ok(())).is_err(),
+        "a link is more"
+    );
+}
+
+/// A note's citation is raised as LibreOffice sets it where no style for it is declared
+/// (`doc/odt-format.md` §5c fact 67).
+#[test]
+fn a_citation_is_raised_where_no_style_says_otherwise() {
+    let app = App::new();
+    app.open_bytes("doc.fodt", DOC.as_bytes()).unwrap();
+    let view = app.get_viewport(0..1);
+    let citation = view
+        .iter()
+        .next()
+        .unwrap()
+        .runs
+        .iter()
+        .find(|run| run.text == "1")
+        .expect("the citation");
+    assert_eq!(citation.shown.text_position.as_deref(), Some("super 58%"));
+}
+
+/// A note typed into a projection may hold brackets in pairs, an escaped `]`, a line break and a
+/// paragraph that starts with an escaped `{`: it ends at the `]` that closes its own `[`.
+#[test]
+fn a_typed_note_ends_at_its_own_bracket() {
+    let app = App::new();
+    app.open_bytes("doc.fodt", DOC.as_bytes()).unwrap();
+    let projected = String::from_utf8(app.save_bytes(Form::Projection).unwrap()).unwrap();
+    let typed = projected.replace(
+        "Alpha^[First note.]",
+        r"Alpha^[see [this] and \\] that\\\nbroken\n\\{plain}]",
+    );
+    assert_ne!(typed, projected, "{projected}");
+    let again = App::new();
+    again.open_bytes("typed.grind", typed.as_bytes()).unwrap();
+    assert_eq!(again.input_text(0).unwrap(), "Alpha1 beta.");
+    let written = String::from_utf8(again.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(
+        written.contains(r#"see [this] and ] that<text:line-break/>broken</text:p><text:p text:style-name="Footnote">{plain}</text:p>"#),
         "{written}"
     );
 }

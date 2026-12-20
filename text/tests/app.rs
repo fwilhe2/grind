@@ -485,6 +485,31 @@ fn an_empty_block_is_still_one_line_of_the_metrics_own_height() {
     }
 }
 
+/// Each run is measured as it looks: a bold run in bold.
+#[test]
+fn a_run_is_measured_in_its_own_formatting() {
+    struct Bold;
+    impl grind_text::Metrics for Bold {
+        fn advances(&self, text: &str, style: &grind_core::style::TextStyle, out: &mut Vec<f32>) {
+            let each = if style.font_weight.as_deref() == Some("bold") {
+                2.0
+            } else {
+                1.0
+            };
+            for (index, _) in text.chars().enumerate() {
+                out.push((index + 1) as f32 * each);
+            }
+        }
+        fn line_height(&self, _: &grind_core::style::TextStyle) -> f32 {
+            1.0
+        }
+    }
+    let app = app(&["abcd"]);
+    app.set_char_style(at(2), at(4), &bold()).expect("bolds");
+    let layout = app.layout_block(0, 0.0, &Bold).expect("lays out");
+    assert_eq!(layout.x_at(4), 6.0, "two plain, two bold");
+}
+
 #[test]
 fn down_and_up_move_by_line_and_keep_the_goal_column() {
     let app = app(&["the cat sat on the mat"]);
@@ -731,6 +756,56 @@ fn a_range_cannot_be_moved_into_its_own_middle() {
     let app = app(&["a", "b", "c", "d"]);
     assert!(app.move_blocks(0..3, 1).is_err());
     assert_eq!(text(&app), "a\nb\nc\nd", "a refused move changes nothing");
+    assert!(app.move_blocks(0..1, 5).is_err(), "past the end");
+    app.move_blocks(1..2, 1).expect("onto its own start");
+    app.move_blocks(0..2, 2).expect("onto its own end");
+    assert_eq!(text(&app), "a\nb\nc\nd");
+    app.move_blocks(0..1, 4).expect("to the very end");
+    assert_eq!(text(&app), "b\nc\nd\na");
+}
+
+/// A span may run forwards or be empty; only one that runs backwards is refused. The end of the
+/// document is a place too.
+#[test]
+fn an_empty_span_is_a_span_and_the_end_is_a_place() {
+    let app = app(&["hello world"]);
+    let (here, before) = (at(5), at(4));
+    let plain = grind_text::CharStyle::default();
+    assert!(app.set_char_style(here, before, &plain).is_err());
+    app.set_char_style(here, here, &plain)
+        .expect("an empty span");
+    assert!(app.link(here, before).is_err());
+    assert_eq!(app.link(here, here).expect("an empty span"), None);
+    assert!(
+        app.set_link(here, before, Some("https://example.org"))
+            .is_err()
+    );
+    app.set_link(here, here, Some("https://example.org"))
+        .expect("an empty span");
+    assert!(app.erase(here, before).is_err());
+    app.erase(here, here).expect("an empty span");
+    assert_eq!(text(&app), "hello world");
+
+    assert!(
+        app.import_markdown(2, "x", &grind_text::commonmark::nowhere)
+            .is_err()
+    );
+    app.import_markdown(1, "after", &grind_text::commonmark::nowhere)
+        .expect("at the end");
+    let pictures = grind_text::commonmark::Pictures::Inline;
+    assert!(
+        app.export_markdown(0..3, &pictures).is_err(),
+        "past the end"
+    );
+    #[allow(clippy::reversed_empty_ranges, reason = "the range under test")]
+    let backwards = 1..0;
+    assert!(app.export_markdown(backwards, &pictures).is_err());
+    assert!(
+        app.export_markdown(2..2, &pictures).is_ok(),
+        "nothing, at the end"
+    );
+    app.insert_contents(2, 2, "Contents").expect("at the end");
+    assert!(app.insert_contents(9, 2, "Contents").is_err());
 }
 
 #[test]
@@ -1862,4 +1937,23 @@ fn undo_and_redo_name_their_next_step() {
     assert!(app.undo());
     assert_eq!(app.redo_name(), Some("Delete Paragraph"));
     assert_eq!(app.undo_name(), Some("Formatting"));
+}
+
+/// A document is written to a file, in the form its name says, and remembers the form it was
+/// read in.
+#[test]
+fn a_document_is_written_where_it_is_told_and_knows_its_form() {
+    let dir = std::env::temp_dir().join(format!("grind-text-write-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("written.fodt");
+    let doc =
+        grind_text::read_bytes("x.fodt", &app(&["hello"]).save_bytes(Form::Flat).unwrap()).unwrap();
+    grind_text::write_file(&doc, &path, Form::Package).unwrap();
+    let back = App::new();
+    back.open_bytes("written.fodt", &std::fs::read(&path).unwrap())
+        .unwrap();
+    assert_eq!(text(&back), "hello");
+    assert_eq!(back.source_form(), Some(Form::Flat), "the name said flat");
+    assert_eq!(App::new().source_form(), None);
+    std::fs::remove_dir_all(&dir).ok();
 }

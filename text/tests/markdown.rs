@@ -8,7 +8,7 @@
 use std::path::{Path, PathBuf};
 
 use grind_text::commonmark::{Pictures, nowhere};
-use grind_text::{App, Caret, CharStyle, Error};
+use grind_text::{App, BlockKind, Caret, CharStyle, Error};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -457,4 +457,91 @@ fn a_fenced_block_saved_as_odf_declares_its_style() {
     let package = app.save_bytes(Form::Package).unwrap();
     let styles = grind_core::odf::package::part(&package, "styles.xml").expect("styles.xml");
     assert_eq!(declared(&String::from_utf8(styles).unwrap()), 1);
+}
+
+/// A new item in a Markdown file takes its marker from the item before it at its depth when that
+/// one is of its kind (`3)` after `2)`), and starts a list of its own otherwise.
+#[test]
+fn a_new_item_takes_its_siblings_marker_or_starts_its_own_list() {
+    let app = open("1) one\n2) two\n");
+    let at = app.enter(Caret {
+        block: 1,
+        offset: 3,
+    });
+    app.insert_text(at.unwrap(), "three").unwrap();
+    assert_eq!(saved(&app), "1) one\n2) two\n3) three\n");
+    let inserted = |source: &str, at: usize, kind: BlockKind| {
+        let app = open(source);
+        app.insert(at, kind, "new").unwrap();
+        saved(&app)
+    };
+    assert_eq!(
+        inserted("1. one\n2. two\n\nEnd.\n", 2, BlockKind::bullet(1)),
+        "1. one\n2. two\n- new\n\nEnd.\n"
+    );
+    assert_eq!(
+        inserted("- a\n  1. b\n", 2, BlockKind::number(2)),
+        "- a\n  1. b\n  2. new\n"
+    );
+    assert_eq!(
+        inserted("- a\n  1. b\n", 2, BlockKind::bullet(2)),
+        "- a\n  1. b\n  - new\n"
+    );
+    assert_eq!(
+        inserted("1. a\n   - b\n", 2, BlockKind::number(1)),
+        "1. a\n   - b\n2. new\n"
+    );
+}
+
+/// Exported, an item is numbered on from the item before it at its depth when that is of its
+/// kind, starts at `1.` or a bullet otherwise, and a list that starts again is one again.
+#[test]
+fn an_exported_item_numbers_on_from_its_sibling() {
+    let exported = |markdown: &str, edit: &dyn Fn(&App)| {
+        let app = App::new();
+        app.import_markdown(0, markdown, &nowhere).unwrap();
+        edit(&app);
+        app.export_markdown(0..app.block_count(), &Pictures::Inline)
+            .unwrap()
+            .markdown
+    };
+    let insert = |at: usize, kind: BlockKind| {
+        move |app: &App| {
+            app.insert(at, kind.clone(), "c").unwrap();
+        }
+    };
+    assert_eq!(
+        exported("* a\n* b\n", &|app| {
+            app.set_list(0..1, true).unwrap();
+        }),
+        "1. a\n2. b\n"
+    );
+    assert_eq!(
+        exported("3) a\n4) b\n", &insert(2, BlockKind::number(1))),
+        "3. a\n4. b\n5. c\n"
+    );
+    assert_eq!(
+        exported("1) a\n   1) b\n", &insert(2, BlockKind::number(2))),
+        "1. a\n   1. b\n   2. c\n"
+    );
+    assert_eq!(
+        exported("* a\n* b\n", &insert(2, BlockKind::number(1))),
+        "- a\n- b\n1. c\n"
+    );
+    assert_eq!(exported("", &insert(0, BlockKind::number(1))), "1. c\n");
+
+    let app = App::new();
+    app.import_markdown(0, "1. a\n2. b\n\n1) c\n", &nowhere)
+        .unwrap();
+    let marks: Vec<Option<String>> = app
+        .get_viewport(0..3)
+        .iter()
+        .map(|b| b.mark().map(str::to_owned))
+        .collect();
+    let some = |mark: &str| Some(mark.to_owned());
+    assert_eq!(
+        marks,
+        [some("1."), some("2."), some("1.")],
+        "a list that starts again"
+    );
 }
