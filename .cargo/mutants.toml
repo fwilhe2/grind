@@ -62,4 +62,7 @@ exclude_re = [
     "text/src/odf/read\\.rs:2117:34: replace < with <= in ",
     # A top-level list's first item is at level 1, where a nested list's restart does nothing.
     "text/src/odf/read\\.rs:2506:31: replace > with >= in block_child$",
+    # A note not edited is written as the file had it, naming the file's own styles, which carry
+    # its formatting already.
+    "replace match guard note.xml.is_none\\(\\) with true in styled$",
 ]

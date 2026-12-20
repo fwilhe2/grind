@@ -926,3 +926,48 @@ fn an_empty_nested_list_restarts_nothing() {
     let some = |mark: &str| Some(mark.to_owned());
     assert_eq!(marks, [some("1."), some("2.")]);
 }
+
+/// Items switched to the other kind are a list of their own making: two lists the file had
+/// side by side, numbered together, are written as one, and switched items nested under another
+/// list's item continue the list open around them.
+#[test]
+fn switched_items_are_written_as_the_list_they_now_make() {
+    let side_by_side = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:automatic-styles>
+<text:list-style style:name="L1"><text:list-level-style-bullet text:level="1" text:bullet-char="•"/></text:list-style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:list text:style-name="L1"><text:list-item><text:p>a</text:p></text:list-item><text:list-item><text:p>b</text:p></text:list-item></text:list>
+<text:list text:style-name="L1"><text:list-item><text:p>c</text:p></text:list-item></text:list>
+</office:text></office:body></office:document>"#;
+    let nested = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:automatic-styles>
+<text:list-style style:name="L1"><text:list-level-style-number text:level="1" style:num-format="1"/><text:list-level-style-number text:level="2" style:num-format="1"/></text:list-style>
+<text:list-style style:name="L2"><text:list-level-style-number text:level="1" style:num-format="1"/><text:list-level-style-number text:level="2" style:num-format="1"/></text:list-style>
+</office:automatic-styles>
+<office:body><office:text>
+<text:list text:style-name="L1"><text:list-item><text:p>m</text:p></text:list-item><text:list-item><text:p>n</text:p></text:list-item></text:list>
+<text:list text:style-name="L2"><text:list-item><text:list><text:list-item><text:p>a</text:p></text:list-item><text:list-item><text:p>b</text:p></text:list-item></text:list></text:list-item></text:list>
+</office:text></office:body></office:document>"#;
+    let saved = |doc: &str, blocks: std::ops::Range<usize>, numbered: bool| {
+        let app = App::new();
+        app.open_bytes("lists.fodt", doc.as_bytes()).unwrap();
+        app.set_list(blocks, numbered).unwrap();
+        let xml = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+        let start = xml.find("<office:text>").unwrap();
+        xml[start..].to_owned()
+    };
+
+    let written = saved(side_by_side, 0..3, true);
+    assert_eq!(written.matches("<text:list ").count(), 1, "{written}");
+    assert!(!written.contains("start-value"), "{written}");
+
+    let written = saved(nested, 2..3, false);
+    let lists = written.matches("<text:list ").count() + written.matches("<text:list>").count();
+    assert_eq!(
+        lists, 2,
+        "a and b inside n's item, in a list of their own: {written}"
+    );
+}
