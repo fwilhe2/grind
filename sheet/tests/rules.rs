@@ -196,6 +196,7 @@ fn the_reference_index_knows_what_a_rule_reads_on_every_cell_it_covers() {
     // `[.$A2]>0` over B2:C3 reads A2 from row 2 and A3 from row 3 — and nothing reads A4.
     assert!(index.read_by_a_rule(Address::new(0, Pos::new(1, 0))));
     assert!(index.read_by_a_rule(Address::new(0, Pos::new(2, 0))));
+    assert!(!index.read_by_a_rule(Address::new(0, Pos::new(3, 0))));
     assert!(index.is_referenced(Address::new(0, Pos::new(2, 0))));
     assert!(!index.is_referenced(Address::new(0, Pos::new(3, 0))));
     let trace = index.dependencies(Address::new(0, Pos::new(2, 0)), 1);

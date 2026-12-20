@@ -1176,4 +1176,122 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn indirect_or_offset_anywhere_in_a_formula_makes_it_incomplete() {
+        for formula in [
+            "=INDIRECT(\"A1\")",
+            "=1+OFFSET([.A1];0;0)",
+            "=OFFSET([.A1];0;0)+1",
+        ] {
+            let d = doc(&[("Sheet1", &[(0, 0, "1"), (1, 0, formula)])], &[]);
+            let trace = RefIndex::build(&d).dependencies(at(0, "A2"), 1);
+            assert_eq!(
+                trace.incomplete,
+                [
+                    Incomplete::Evaluated(at(0, "A2")),
+                    Incomplete::EvaluatedElsewhere(1)
+                ],
+                "{formula}"
+            );
+        }
+        let d = doc(&[("Sheet1", &[(0, 0, "1"), (1, 0, "=1+[.A1]")])], &[]);
+        let trace = RefIndex::build(&d).dependencies(at(0, "A2"), 1);
+        assert_eq!(trace.incomplete, []);
+    }
+
+    #[test]
+    fn a_long_answer_is_cut_once_where_it_reaches_the_limit() {
+        let mut cells = vec![(0, 0, "1"), (0, 1, "=[.A1]"), (1, 1, "=[.A1]")];
+        let rows = u32::try_from(MAX_ENTRIES).unwrap();
+        cells.extend((0..=rows).map(|row| (row, 2, "=[.B1]")));
+        let d = doc(&[("Sheet1", &cells)], &[]);
+        let trace = RefIndex::build(&d).dependencies(at(0, "A1"), 2);
+        assert_eq!(trace.incomplete, [Incomplete::Cut]);
+        assert_eq!(trace.read_by.len(), 1, "B2 is past the limit");
+        assert_eq!(trace.read_by[0].next.len(), MAX_ENTRIES - 1);
+    }
+
+    #[test]
+    fn a_chart_reading_a_cell_twice_is_one_reader_and_each_cell_counts_to_the_limit() {
+        use crate::{App, ChartKind, ChartSpec};
+        let app = App::new();
+        app.set_cell(0, Pos::new(0, 0), 1.0).unwrap();
+        let spec = |categories: &str, series: &[&str]| ChartSpec {
+            categories: Some(categories.to_owned()),
+            series: series.iter().map(|s| ((*s).to_owned(), None)).collect(),
+            ..ChartSpec::new(ChartKind::Bar)
+        };
+        app.add_chart(
+            0,
+            &spec("Sheet1.A1:Sheet1.A2", &["Sheet1.A1:Sheet1.A2"]),
+            "0cm",
+            "0cm",
+            "8cm",
+            "6cm",
+        )
+        .unwrap();
+        let found = app.dependencies(0, Pos::new(0, 0), 1).unwrap();
+        assert_eq!(found.charts.len(), 1);
+
+        app.add_chart(
+            0,
+            &spec("Sheet1.A1:Sheet1.A1048576", &["Sheet1.B1:Sheet1.B2"]),
+            "0cm",
+            "0cm",
+            "8cm",
+            "6cm",
+        )
+        .unwrap();
+        let state = app.state.read().unwrap();
+        assert!(RefIndex::build(&state.doc).truncated());
+    }
+
+    #[test]
+    fn every_reason_says_what_it_is_about() {
+        use crate::{App, RecalcMode};
+        let app = App::new();
+        app.enter(0, Pos::new(1, 0), "=INDIRECT(\"A1\")", RecalcMode::Document)
+            .unwrap();
+        let says = |reason: Incomplete| reason.says(&app).unwrap();
+        assert_eq!(
+            says(Incomplete::Evaluated(at(0, "A2"))),
+            "Sheet1.A2 calls OFFSET or INDIRECT, which read cells only calculating knows"
+        );
+        assert_eq!(
+            says(Incomplete::EvaluatedElsewhere(2)),
+            "2 formula(s) call OFFSET or INDIRECT and may read this cell too"
+        );
+        assert_eq!(
+            says(Incomplete::IndexFull),
+            "the document has too many references to list them all"
+        );
+        assert_eq!(
+            says(Incomplete::Cut),
+            "the list stops here; ask for fewer levels"
+        );
+    }
+
+    #[test]
+    fn names_are_followed_to_a_fixed_depth() {
+        for (last, reads) in [(MAX_NAME_DEPTH - 1, true), (MAX_NAME_DEPTH, false)] {
+            let names: Vec<(String, String)> = (0..=last)
+                .map(|k| {
+                    let body = if k == last {
+                        "[.A1]+0".to_owned()
+                    } else {
+                        format!("n{}+0", k + 1)
+                    };
+                    (format!("n{k}"), body)
+                })
+                .collect();
+            let names: Vec<(&str, &str)> = names
+                .iter()
+                .map(|(name, body)| (name.as_str(), body.as_str()))
+                .collect();
+            let d = doc(&[("Sheet1", &[(0, 0, "1"), (1, 0, "=n0")])], &names);
+            let index = RefIndex::build(&d);
+            assert_eq!(index.is_referenced(at(0, "A1")), reads, "{last} deep");
+        }
+    }
 }

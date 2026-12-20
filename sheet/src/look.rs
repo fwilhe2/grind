@@ -364,6 +364,17 @@ mod tests {
         assert!(reader.iter().all(|rect| rect.2.min(rect.3) == 1.0));
         let top: Vec<_> = reader.iter().filter(|r| r.1 == 0.0 && r.3 == 1.0).collect();
         assert_eq!(top, [&(0.0, 0.0, 4.0, 1.0), &(7.0, 0.0, 4.0, 1.0)]);
+        // Two pixels a point: twice the weight, twice the dashes.
+        let doubled = trace_outline(
+            (0.0, 0.0, 28.0, 14.0),
+            Mark {
+                reads: false,
+                direct: true,
+            },
+            2.0,
+        );
+        let top: Vec<_> = doubled.iter().filter(|r| r.1 == 0.0 && r.2 > r.3).collect();
+        assert_eq!(top, [&(0.0, 0.0, 8.0, 4.0), &(14.0, 0.0, 8.0, 4.0)]);
         assert_eq!(
             trace_outline(
                 (0.0, 0.0, 0.0, 7.0),

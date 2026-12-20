@@ -1204,6 +1204,12 @@ spelling { text auto }
     }
 
     #[test]
+    fn a_node_sharing_its_line_goes_with_its_semicolon() {
+        assert_eq!(cut("a 1; b 2\n", 0..3), " b 2\n");
+        assert_eq!(cut("b 2 // x\na 1\n", 9..12), "b 2 // x\n");
+    }
+
+    #[test]
     fn a_name_close_to_a_settings_is_pointed_out() {
         let settings = Settings::of_text("identity { anonymos on }\ncolour blue\n", german);
         let said: Vec<String> = settings.unknown.iter().map(ToString::to_string).collect();

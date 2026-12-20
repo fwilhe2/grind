@@ -29,6 +29,7 @@ exclude_re = [
     "replace account_name -> ",
     "replace Person::remembered -> ",
     "replace Settings::remember -> ",
+    "replace (on_open|remember_on_open) -> ",
     "delete match arm \"identity.name\" in Settings::gather$",
     # A hang larger than the overflow changes nothing: a line fits exactly when its overflow is
     # within the reach, and the hang is clamped to the reach.

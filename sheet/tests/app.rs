@@ -2059,3 +2059,24 @@ fn first_row_is_header_recognises_headings_and_skips_titles_and_lists() {
     names.set_cell(0, p(1, 0), "Bob").unwrap();
     assert!(!names.first_row_is_header(0));
 }
+
+/// A document is written to a file, in the form its name says, and remembers the form it was
+/// read in.
+#[test]
+fn a_document_is_written_where_it_is_told_and_knows_its_form() {
+    use grind_sheet::Form;
+    let dir = std::env::temp_dir().join(format!("grind-sheet-write-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("written.fods");
+    let app = App::new();
+    app.set_cell(0, p(0, 0), 7.0).unwrap();
+    let doc = grind_sheet::read_bytes("x.fods", &app.save_bytes(Form::Flat).unwrap()).unwrap();
+    grind_sheet::write_file(&doc, &path, Form::Package).unwrap();
+    let back = App::new();
+    back.open_bytes("written.fods", &std::fs::read(&path).unwrap())
+        .unwrap();
+    assert_eq!(value_at(&back, 0, p(0, 0)).unwrap(), CellValue::Number(7.0));
+    assert_eq!(back.source_form(), Some(Form::Flat), "the name said flat");
+    assert_eq!(App::new().source_form(), None);
+    std::fs::remove_dir_all(&dir).ok();
+}
