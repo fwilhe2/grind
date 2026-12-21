@@ -53,8 +53,9 @@ Decisions:
   without appearing in it. It is reached with **Ctrl+Shift+P**, *Find a Command…* in the main menu,
   and a search button in the header bar. Ctrl+K stays Insert Link, as in every word processor.
   The spreadsheet adds Ctrl+Shift+P beside its Ctrl+K, so one key works in both windows.
-- **Print Preview moves to Ctrl+Shift+O**, assuming LibreOffice Writer uses that key; this is
-  checked before anything changes. The Outline toggle loses Ctrl+Shift+O and keeps F9.
+- **Print Preview moves to Ctrl+Shift+O**, LibreOffice Writer's key: its global accelerator
+  `O_SHIFT_MOD1` is `.uno:PrintPreview`, and Writer's module does not rebind it (26.8.3.1,
+  `share/registry/main.xcd`). The Outline toggle loses Ctrl+Shift+O and keeps F9.
 - **The palette's code is shared, not copied.** `palette.rs` moves to a place both GNOME
   windows use; the ranking is already `grind_core::search::score`. If a shared GTK crate is more
   than this is worth, the file is copied the way `sibling.rs` is, with a note saying so.
@@ -65,8 +66,8 @@ Decisions:
 
 ## To do
 
-- [ ] Check LibreOffice Writer's key for print preview; on a different key, choose again before
-      going on.
+- [x] Check LibreOffice Writer's key for print preview; on a different key, choose again before
+      going on. Ctrl+Shift+O, as planned.
 - [ ] Palette: share or copy `palette.rs`, feed it from the text window's actions table, and add
       Ctrl+Shift+P and a header button; Ctrl+Shift+P in the spreadsheet as well.
 - [ ] Header bar: the Insert and View menu buttons; each menu a function returning a `gio::Menu`,
