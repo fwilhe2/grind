@@ -952,6 +952,10 @@ async fn read_html(clipboard: &gtk::gdk::Clipboard) -> Option<String> {
 }
 
 mod imp {
+    #[allow(
+        clippy::wildcard_imports,
+        reason = "a subclass sees what its wrapper sees, the prelude's traits included"
+    )]
     use super::*;
 
     use grind_sheet::Pos;

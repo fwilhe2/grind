@@ -5,7 +5,10 @@
 //! Paste Special's operations: pasted numbers combined with the cells under them.
 
 use crate::clip::{Operation, literal};
-use crate::*;
+use crate::{
+    Action, App, CellValue, EnterOutcome, Entered, Error, Pos, RecalcMode, Result, commit, formula,
+    typed,
+};
 
 impl App {
     /// Combine pasted numbers with the cells under them — Paste Special's *Add*, *Subtract*,

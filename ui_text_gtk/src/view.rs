@@ -503,6 +503,10 @@ pub fn context_menu_model() -> gtk::gio::Menu {
 }
 
 mod imp {
+    #[allow(
+        clippy::wildcard_imports,
+        reason = "a subclass sees what its wrapper sees, the prelude's traits included"
+    )]
     use super::*;
 
     use std::collections::HashMap;

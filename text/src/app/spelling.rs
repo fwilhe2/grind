@@ -5,7 +5,9 @@
 //! Spelling: the lexicon a shell attaches, and checking and correcting against it
 //! (`doc/spelling.md`).
 
-use crate::*;
+use crate::{
+    Action, App, Arc, Caret, Error, Range, Result, Run, block_at, loc, model, paragraph, spell,
+};
 
 impl App {
     /// Check spelling against `lexicon` from now on, or with `None` stop. Observers are not told,

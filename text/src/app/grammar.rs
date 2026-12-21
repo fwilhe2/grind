@@ -4,7 +4,7 @@
 
 //! Grammar: the checker a shell attaches, and checking against it (`doc/grammar.md`).
 
-use crate::*;
+use crate::{App, Arc, Range, grammar};
 
 impl App {
     /// Check grammar with `checker` from now on, or with `None` stop. Observers are not told, as

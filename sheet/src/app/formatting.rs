@@ -4,7 +4,10 @@
 //! How cells and tracks look: number formats, cell styles, column widths, row heights, and
 //! hidden tracks.
 
-use crate::*;
+use crate::{
+    Action, App, CellValue, Error, MAX_FORMATTED_CELLS, MAX_TRACK_RUN, Pos, Range, RecalcMode,
+    Result, State, apply_batch, commit, fit, locale, locale_fix, numfmt, style,
+};
 
 impl App {
     /// Spell every number one way, as one undo step: the document's locale set to `to` when

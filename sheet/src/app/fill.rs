@@ -6,7 +6,10 @@
 //! lines define one ([`crate::series`]).
 
 use crate::series::{self, Seed};
-use crate::*;
+use crate::{
+    Action, App, CellValue, Document, EnterOutcome, Entered, Error, Pos, RecalcMode, Result, Sheet,
+    commit, date_kind, entered_kind, formula, model, nav,
+};
 
 impl App {
     /// Extend the selection `start..=end` towards `to`, along the one axis

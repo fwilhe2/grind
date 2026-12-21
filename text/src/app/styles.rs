@@ -5,7 +5,10 @@
 //! What a renderer reads besides the text: the page, its marginals and notes, and the styles a
 //! block resolves to.
 
-use crate::*;
+use crate::{
+    App, Arc, BlockKind, BlockView, CharStyle, ParagraphDefaults, Result, marginal, model,
+    numbering, paragraph, sayable, table_look,
+};
 
 impl App {
     /// The page this document says it is set on, or `None` — in which case printing uses A4
@@ -23,7 +26,8 @@ impl App {
         })
     }
 
-    /// The default paragraph style's widows and orphans ([`Document::default_paragraph`]).
+    /// The default paragraph style's widows and orphans
+    /// ([`Document::default_paragraph`](crate::Document::default_paragraph)).
     pub fn paragraph_defaults(&self) -> ParagraphDefaults {
         let state = self.state.read().unwrap();
         let count = |value: &Option<String>| value.as_deref().and_then(|v| v.trim().parse().ok());
@@ -33,7 +37,8 @@ impl App {
         }
     }
 
-    /// The page's header and footer ([`Document::header`], `crate::marginal`), read for printing.
+    /// The page's header and footer ([`Document::header`](crate::Document::header),
+    /// `crate::marginal`), read for printing.
     pub fn marginals(&self) -> (Option<marginal::Marginal>, Option<marginal::Marginal>) {
         let state = self.state.read().unwrap();
         (state.doc.header.clone(), state.doc.footer.clone())
@@ -104,7 +109,7 @@ impl App {
     }
 
     /// Every footnote and endnote in document order, with where its mark stands
-    /// ([`Document::notes`]).
+    /// ([`Document::notes`](crate::Document::notes)).
     pub fn notes(&self) -> Vec<(crate::Caret, marginal::Note)> {
         let state = self.state.read().unwrap();
         state
@@ -115,13 +120,13 @@ impl App {
     }
 
     /// How the notes look: their citations' styles and the rule over the footnotes
-    /// ([`Document::note_look`]).
+    /// ([`Document::note_look`](crate::Document::note_look)).
     pub fn note_look(&self) -> marginal::NoteLook {
         self.state.read().unwrap().doc.note_look.clone()
     }
 
     /// The look of the table named `name` — widths, cell styles, heading rows
-    /// ([`Document::table_looks`]) — read for showing and printing.
+    /// ([`Document::table_looks`](crate::Document::table_looks)) — read for showing and printing.
     pub fn table_look(&self, name: &str) -> Option<table_look::TableLook> {
         self.state
             .read()
@@ -197,7 +202,8 @@ impl App {
             .then(|| paragraph::shown(&doc.char_styles, Some(name), &CharStyle::default()))
     }
 
-    /// What kind of face each declared font family is ([`Document::font_generics`]).
+    /// What kind of face each declared font family is
+    /// ([`Document::font_generics`](crate::Document::font_generics)).
     pub fn font_generics(&self) -> std::collections::HashMap<String, String> {
         self.state.read().unwrap().doc.font_generics.clone()
     }

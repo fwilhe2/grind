@@ -3,7 +3,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Named expressions: defining, renaming and inlining them, each carrying every use with it.
 
-use crate::*;
+use crate::{
+    Action, App, CellValue, Error, Pos, Result, Unchanged, a1, formula, rules_rewritten,
+    validate_name,
+};
 
 impl App {
     /// Define or redefine a named expression (§5.11). `expression` is OpenFormula without `of:=` —

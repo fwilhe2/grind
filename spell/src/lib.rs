@@ -799,7 +799,7 @@ pub fn ensure(app: &(impl Spelled + ?Sized)) {
 /// Whether spelling is checked at all, and in what: the settings `spelling.spreadsheet` and
 /// `spelling.text` (`doc/settings.md`), the person's and never the document's.
 pub mod preference {
-    use super::*;
+    use super::{Language, Setting};
     use grind_core::{DocumentKind, Settings};
 
     /// Whether `tag` names a language this build has a dictionary for, whose words it may still
@@ -944,7 +944,7 @@ pub mod preference {
 /// document's, so one list serves every language and every document, and nothing here writes it
 /// into a file it saves.
 pub mod personal {
-    use super::*;
+    use super::{BTreeSet, PathBuf, normalise};
 
     /// Where the list lives, or `None` with no home directory to put it in.
     #[must_use]

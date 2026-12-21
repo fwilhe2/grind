@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Charts: adding, reshaping, restyling and removing them, and the data they draw.
 
-use crate::*;
+use crate::{Action, App, Chart, ChartData, Error, Pos, Result, chart};
 
 impl App {
     /// Add a chart at the given place (`x`/`y`/`width`/`height` are ODF lengths), resolving the

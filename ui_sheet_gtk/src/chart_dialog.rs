@@ -751,6 +751,10 @@ impl Dialog {
 // --- the preview ---------------------------------------------------------------------------
 
 mod imp {
+    #[allow(
+        clippy::wildcard_imports,
+        reason = "a subclass sees what its wrapper sees, the prelude's traits included"
+    )]
     use super::*;
 
     #[derive(Default)]

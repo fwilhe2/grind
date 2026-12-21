@@ -4,7 +4,9 @@
 //! Spelling in a spreadsheet (`doc/spelling.md`, "In a spreadsheet"): which words in the cells are
 //! misspelt, what they might have been, and correcting one.
 
-use crate::*;
+use crate::{
+    Action, App, Arc, CellValue, Error, Pos, Recalc, RecalcMode, Result, a1, commit, spell,
+};
 
 impl App {
     /// Check spelling against `lexicon` from now on, or with `None` stop. Observers are not told,
@@ -22,7 +24,7 @@ impl App {
 
     /// Every misspelt word in one sheet, or every sheet with `None`, in reading order; empty
     /// without a dictionary. `within` narrows it to a rectangle on whichever sheets are checked.
-    /// Only typed text is checked ([`Sheet::text_cells`]).
+    /// Only typed text is checked ([`Sheet::text_cells`](crate::Sheet::text_cells)).
     pub fn misspellings(
         &self,
         sheet: Option<usize>,

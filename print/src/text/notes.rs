@@ -5,7 +5,9 @@
 //! Footnotes at the foot of a page and endnotes after the body (`doc/odt-format.md` §5c facts 67
 //! and 69).
 
-use super::*;
+use super::{
+    App, Boxes, Marginal, Op, Page, PageGeometry, Rgb, Typesetter, length_mm, marginal, pt,
+};
 
 /// The endnotes, on pages of their own after the body: on its last page's paper, with no header
 /// or footer, one after another from the top margin, a note that does not fit going on to the

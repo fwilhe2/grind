@@ -4,7 +4,10 @@
 
 //! Formatting: direct character formatting, links, and named paragraph styles.
 
-use crate::*;
+use crate::{
+    Action, App, Caret, CharStyle, Error, Link, Range, Result, Run, block_at, commonmark,
+    generated, loc, markdown, model, relinked, restyled, run_href, sayable, spanned,
+};
 
 impl App {
     /// The character formatting over a span — what a toolbar shows: whatever every character

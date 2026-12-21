@@ -6,7 +6,10 @@
 //! `grind_core::layout` (`doc/text-layout.md`). The caret operations take [`Faces`], since a
 //! motion by line may end in a block set differently from where it started.
 
-use crate::*;
+use crate::{
+    App, Caret, CharStyle, Error, Faces, Layout, Metrics, Result, Run, block_at, caret_formatting,
+    changes, lay_out, lay_out_kept, layout, loc, model, set_out,
+};
 
 impl App {
     /// Break one block into lines at `width`, in `metrics`' unit; zero or less means do not wrap.

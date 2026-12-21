@@ -11,7 +11,7 @@ use icu_collator::options::{CollatorOptions, Strength};
 use icu_collator::{Collator, CollatorBorrowed};
 
 use crate::model::NumberKind;
-use crate::*;
+use crate::{Action, CellValue, Document, Pos, Sheet, formula, is_error};
 
 /// One column to sort by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

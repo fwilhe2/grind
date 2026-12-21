@@ -5,7 +5,9 @@
 //! Editing a footnote's or endnote's text with the body's own actions
 //! (`doc/text-core.md`, *Footnotes and endnotes*, decision 1).
 
-use crate::*;
+use crate::{
+    Action, App, BlockKind, Caret, Document, Error, Result, block_at, marginal, model, odf, sayable,
+};
 
 impl App {
     /// Run `edit` on the text of the note whose mark is at `mark`: an `App` holding the note's

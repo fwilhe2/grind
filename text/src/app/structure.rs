@@ -7,7 +7,10 @@
 
 use std::collections::BTreeMap;
 
-use crate::*;
+use crate::{
+    Action, App, Block, BlockKind, Caret, Cell, Error, Range, Result, Run, Table, block_at,
+    commonmark, loc, model, named_style_for, picture, sayable, unused_table_name,
+};
 
 impl App {
     /// Insert an image at a caret (`doc/text-core.md`'s `draw:frame` row): one [`Run::Image`]

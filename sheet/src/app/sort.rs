@@ -7,7 +7,10 @@
 use std::cmp::Ordering;
 
 use crate::sort::{collator, compare, has_header, moved_cell, sorts_as};
-use crate::*;
+use crate::{
+    Action, App, CellValue, Error, Footprint, MAX_FORMATTED_CELLS, Pos, RecalcMode, Result,
+    SortKey, SortOrder, Span, a1, chart, commit, formula,
+};
 
 /// What [`App::sort`] sorted, for a window to select and name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

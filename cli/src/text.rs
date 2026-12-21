@@ -3,7 +3,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! `grind text …`: one arm per subcommand, each driving [`TextApp`].
 
-use super::*;
+use super::{
+    Cli, DocumentKind, Failure, Path, Report, Say, TextApp, TextCommand, as_read_report, as_saved,
+    at, finish_text, fonts, kebab, lines, lint_options, lint_report, open_text, open_text_checked,
+    pdf_properties, project_report, read_stdin_if_dash, read_text_file_or_stdin, report, rule_list,
+    show_path, spell_language, text_document, text_lines,
+};
 
 /// `--paper`: the ISO 216 A series and nothing else (`doc/pdf-export.md`, decision 7).
 pub(super) fn paper(name: &str) -> Result<grind_core::page::PageGeometry, String> {

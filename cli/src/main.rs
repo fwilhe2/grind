@@ -25,7 +25,7 @@ mod settings;
 mod sheet;
 mod text;
 
-use args::*;
+use args::{Align, Cli, Command, PasteOp, Style, TextCommand, Top, VAlign};
 use clap::{Parser, Subcommand, ValueEnum};
 use failure::Failure;
 use grind_core::lint::{Options as LintOptions, Report as LintFindings, Rule, Severity};
@@ -40,10 +40,10 @@ use report::{
     Cell, CellsReport, DocumentReport, Format, LintReport, Name, Report, SheetInfo, Shown,
     TextDocumentReport, TextReport,
 };
-use sheet::*;
+use sheet::{delimiter, locale, run_sheet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use text::*;
+use text::{paper, run_text};
 
 /// Whether this run saves anonymously: `--anonymous`, or the setting.
 static ANONYMOUS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();

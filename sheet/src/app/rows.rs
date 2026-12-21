@@ -8,7 +8,10 @@
 use crate::filter::Filter;
 use crate::formula::rows::{Edit, Line, moved_in_formula, range, single};
 use crate::model::Span;
-use crate::*;
+use crate::{
+    Action, App, CellValue, Document, Error, MAX_COLS, MAX_FORMATTED_CELLS, MAX_ROWS, Pos,
+    RecalcMode, Result, Sheet, State, commit_after, formula, rule, rules_rewritten,
+};
 
 impl App {
     /// `count` empty rows before row `at` of `sheet`, everything below moved down with its row

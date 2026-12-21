@@ -8,7 +8,10 @@
     reason = "these doc comments are printed by --help, where a backtick is a character"
 )]
 
-use super::*;
+use super::{
+    App, Format, Parser, PathBuf, Say, Subcommand, ValueEnum, a1, delimiter, init, locale, paper,
+    style,
+};
 use std::fmt::Write as _;
 
 fn long_version() -> &'static str {

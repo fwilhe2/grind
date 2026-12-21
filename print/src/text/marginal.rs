@@ -4,7 +4,10 @@
 
 //! Headers and footers: their paragraphs laid out once for every page and drawn on each.
 
-use super::*;
+use super::{
+    Align, App, Fragment, Frame, Mark, Op, Piece, Rgb, RoleFace, TextStyle, Typesetter,
+    aligned_width, cut, length_mm, pt, styled_cell,
+};
 
 /// A header or footer laid out once for every page: each paragraph in the face and alignment its
 /// own paragraph style gives it, the height it takes, and the space between it and the body.

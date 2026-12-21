@@ -4,7 +4,7 @@
 
 //! Windows metafiles: an optional placeable header, then records of a size in 16-bit words.
 
-use super::*;
+use super::{Bytes, Canvas, Font, Fonts, Metafile, Object, Source, brush, latin1, pen};
 
 /// A Windows metafile, with or without the placeable header that gives its bounds: records
 /// of a size in 16-bit words, a function and parameters, many of them in reverse order.
