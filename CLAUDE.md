@@ -103,9 +103,10 @@ reuse lint                                     # CI gates on it
 ```
 
 `grind` is the CLI: `grind <app> <verb>`, plus suite-level verbs that read the kind from the file
-(`info`, `convert`, `lint`, `project`, `diff`) and seven with no document (`build`, `test`, `init`,
-`serve`, `settings`, `user-guide`, which writes the guide every shell's Help opens read-only, and `calc`, the
-scratch calculator, `doc/calc.md`).
+(`info`, `meta`, `convert`, `lint`, `project`, `diff`) and verbs with no document (`build`, `test`,
+`init`, `serve`, `settings`, `guide`, `definitions`, `lsp`, `licences`, `words`, `user-guide`, which
+writes the guide every shell's Help opens read-only, and `calc`, the scratch calculator,
+`doc/calc.md`). `grind --help` is the full list.
 
 ```sh
 cargo run -p grind-cli -- sheet new book.ods

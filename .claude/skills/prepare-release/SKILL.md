@@ -84,7 +84,7 @@ cargo update --dry-run --workspace 2>&1 | grep -i updating | head -40   # semver
 gh pr list --author 'app/dependabot' --json number,title,statusCheckRollup \
   --jq '.[] | "\(.number) \(.title)"'               # open Dependabot PRs: merge, or say why not
 (cd editors/vscode && npm audit --omit=dev 2>&1 | tail -20)
-grep -rhn '^FROM' Containerfile* deploy/*/Dockerfile   # base images: tags, and whether pinned
+grep -rhn '^FROM' Containerfile* deploy/Dockerfile     # base images: tags, and whether pinned
 ```
 
 - `cargo deny` fails on *unmaintained* notices as well as vulnerabilities: sort them apart.
