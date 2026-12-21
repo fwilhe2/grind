@@ -611,9 +611,10 @@ SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
 SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <!-- Written by `cargo test -p grind-win32` from ui_win32/src/assoc.rs: edit that, not this. -->
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Fragment>
-    <Component Id="Associations" Directory="INSTALLFOLDER" Guid="5bfea479-e2d6-4353-b273-39fffa49c6a1">
+    <DirectoryRef Id="INSTALLFOLDER">
+    <Component Id="Associations" Guid="5bfea479-e2d6-4353-b273-39fffa49c6a1">
       <RegistryValue Root="HKCU" Key="Software\Grind\Installer" Name="Associations" Type="integer"
                      Value="1" KeyPath="yes" />
 "#,
@@ -631,15 +632,17 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         }
         for removal in unregister(&exe) {
             if let Removal::Tree(key) = removal {
+                // In the Registry table, a value named `-` with no data deletes its key and
+                // everything under it on uninstall, and writes nothing on install.
                 let key = xml(&installed(&key));
                 writeln!(
                     wxs,
-                    r#"      <RemoveRegistryKey Root="HKCU" Key="{key}" Action="removeOnUninstall" />"#
+                    r#"      <RegistryValue Root="HKCU" Key="{key}" Name="-" Type="string" Value="" />"#
                 )
                 .unwrap();
             }
         }
-        wxs.push_str("    </Component>\n  </Fragment>\n</Wix>\n");
+        wxs.push_str("    </Component>\n    </DirectoryRef>\n  </Fragment>\n</Wix>\n");
 
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),

@@ -276,11 +276,15 @@ jobs:
   # grind-X.Y.Z-x86_64.msi: the Windows shell, `grind` and `grind-tui` for the current user,
   # upgrading any earlier one. x64 only; Windows on Arm runs it emulated, or takes the arm64
   # shell attached beside it.
-  installer:
+  # The Windows installer is built on Linux by wixl (GNOME's msitools, LGPL), whose newest
+  # release is Fedora's: Ubuntu's predates Environment, which puts Grind on the user's PATH.
+  installer-build:
     needs: [version, binaries, artifacts]
-    runs-on: windows-latest
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:43
+    timeout-minutes: 15
     steps:
+      - run: dnf install -y -q msitools
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.version.outputs.commit }}
@@ -289,20 +293,36 @@ jobs:
           pattern: '{grind-cli-windows-x64,grind-win32-x64}'
           path: bin
           merge-multiple: true
-      # WiX 5 on purpose: 6 and later come under the Open Source Maintenance Fee EULA
-      # (wixtoolset/wix's OSMFEULA.txt); issues/windows-installer-without-wix.md looks for another way.
-      - name: WiX
-        run: |
-          dotnet tool install --global wix --version 5.0.2
-          "$env:USERPROFILE\.dotnet\tools" >> $env:GITHUB_PATH
-      - name: Build the installer, and install, upgrade and uninstall it here
+      - name: Build the installer
         env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: ./.github/scripts/win-msi.ps1 -Version $env:VERSION -Bin bin -Out "grind-$env:VERSION-x86_64.msi"
+        run: .github/scripts/msi-build.sh "$VERSION" bin msi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: grind-msi-unchecked
+          path: msi
+          if-no-files-found: error
+
+  installer:
+    needs: [version, installer-build]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.commit }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: grind-msi-unchecked
+          path: msi
+      - name: Install, upgrade and uninstall the installer here
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: ./.github/scripts/win-msi.ps1 -Version $env:VERSION -Msi "msi/grind-$env:VERSION-x86_64.msi" -Older msi/grind-older.msi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: grind-msi
-          path: grind-${{ needs.version.outputs.version }}-x86_64.msi
+          path: msi/grind-${{ needs.version.outputs.version }}-x86_64.msi
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}

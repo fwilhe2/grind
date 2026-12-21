@@ -838,8 +838,9 @@ frame is a CI step, not a person. `--register` does it and exits, for a script;
 value where it is shared (`.xlsx\OpenWithProgids` belongs to everybody who opens one) — which a
 second test holds in both directions.
 
-**The installer** (`packaging/windows/grind.wxs`, built and checked by
-`.github/scripts/win-msi.ps1` in `release.yml`) is a Windows Installer package for the current
+**The installer** (`packaging/windows/grind.wxs`, built on Linux by `wixl` from GNOME's msitools
+in `.github/scripts/msi-build.sh`, and installed and checked on Windows by
+`.github/scripts/win-msi.ps1`, both in `release.yml`) is a Windows Installer package for the current
 user, as the associations are: the window, `grind` and `grind-tui` in
 `%LOCALAPPDATA%\Programs\Grind`, that folder on the user's `PATH`, a Start menu entry, and an
 entry in Installed apps. It writes the associations itself, the same values `--register`

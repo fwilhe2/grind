@@ -51,19 +51,18 @@ candidates in *Caveats* here.
 
 ## To do
 
-- [ ] Facts: the terms that apply to WiX 5.0.2 as fetched from NuGet, and to 6 and 7, quoted with
-      links, in `doc/windows-shell.md` or `doc/third-party.md`.
-- [ ] wixl first: build the package from `grind.wxs` and `associations.wxs` on Linux, and note
-      every element it does not support.
-- [ ] Each candidate tried far enough to fill one table: per-user install, `PATH`, Start menu,
-      Installed apps, associations, upgrade, downgrade refused, clean uninstall, builds on Linux
-      or Windows, licence.
-- [ ] Decide, with the user.
-- [ ] Migrate: the package definition, `assoc.rs`'s test that renders `associations.wxs`,
-      `win-msi.ps1` and its checks, `release.yml` and a release dry run, `cli/tests/packaging.rs`
-      if it names the MSI.
-- [ ] `doc/windows-shell.md`, the user guide's install section (via `grind text`),
-      `CHANGELOG.md` if what a person downloads or how it upgrades changes.
+- [x] Decide, with the user: wixl. The other candidates were not tried.
+- [x] wixl builds the package from `grind.wxs` and `associations.wxs` on Linux. What it lacks, and
+      the way round each: no `RemoveRegistryKey` (a Registry row named `-` deletes the key tree on
+      uninstall), no `RemoveFolder/@Directory` (a component in the folder it removes), no
+      `Environment` before msitools 0.106 (the build runs in Fedora 43), and `Permanent` inverted
+      in every release so far (`msi-build.sh` picks the value that gives `=-PATH`).
+- [x] Migrate: `grind.wxs` in WiX 3's dialect, `assoc.rs`'s test rendering `associations.wxs`
+      the same way, `.github/scripts/msi-build.sh`, `win-msi.ps1` checking what it built,
+      `release.yml`'s `installer-build` (Linux) and `installer` (Windows) jobs. Install, upgrade,
+      refused downgrade and clean uninstall pass under Wine.
+- [ ] A release dry run: `installer` green on `windows-latest`.
+- [x] `doc/windows-shell.md`. No `CHANGELOG.md` line: the package a person downloads is the same.
 
 ## Caveats
 
@@ -74,5 +73,5 @@ candidates in *Caveats* here.
 - WiX came in with 10deb7d7 (2026-11-28) without its terms being checked or the user asked. The
   rule since is in `CLAUDE.md`, *Conventions*: a new tool or dependency with terms beyond an
   ordinary open-source licence is the user's call.
-- Staying on WiX 5 remains possible if the facts show its terms are the old ones. Then this
-  issue ends with that written down.
+- The package is no longer ICE-validated: that was `wix msi validate`, and wixl has no
+  validator. The install, upgrade, downgrade and uninstall checks on Windows stay.
