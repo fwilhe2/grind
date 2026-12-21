@@ -435,38 +435,17 @@ pub fn materialise(doc: &Doc) -> Result<App, String> {
         (None, true) => None,
     };
     if let Some(source) = &source {
-        // The template's body is read as the empty document it should be; what survives is the
-        // part a save carries through untouched — page, master pages, styles.
         app.open_bytes("template.fodt", source.as_bytes())
             .map_err(say)?;
-        let kept = app.block_count();
-        if kept > 0 {
-            app.delete(0..kept).map_err(say)?;
-        }
     }
-    // A new document has one empty paragraph, and a dropped template body may leave one: the first
-    // block fills it, so a generated document does not start with a blank line — and one opening
-    // with a table has nothing to fill, so the placeholder goes.
-    let mut spare = app.block_count();
-    if matches!(items.first(), Some(Item::Table { .. })) && spare > 0 {
-        app.delete(0..spare).map_err(say)?;
-        spare = 0;
-    }
-    let mut spare = spare.min(1);
-    let mut leftover = app.block_count();
+    // The template's body, or a new document's empty paragraph, goes once the script's blocks
+    // are in: what a save keeps of the template is its page, master pages and styles.
+    let placeholder = app.block_count();
     for item in items.iter() {
         match item {
             Item::Block(block) => {
-                let index = if spare > 0 {
-                    spare = 0;
-                    leftover = 0;
-                    0
-                } else {
-                    app.insert(app.block_count(), block.kind.clone(), "")
-                        .map_err(say)?;
-                    app.block_count() - 1
-                };
-                app.set_kind(index, block.kind.clone()).map_err(say)?;
+                let index = app.block_count();
+                app.insert(index, block.kind.clone(), "").map_err(say)?;
                 if !block.markdown.is_empty() {
                     let at = Caret {
                         block: index,
@@ -510,10 +489,7 @@ pub fn materialise(doc: &Doc) -> Result<App, String> {
             }
         }
     }
-    // The placeholder a table-first document could not delete is still in front of it.
-    if leftover > 0 && matches!(items.first(), Some(Item::Table { .. })) {
-        app.delete(0..leftover).map_err(say)?;
-    }
+    app.delete(0..placeholder).map_err(say)?;
     Ok(app)
 }
 

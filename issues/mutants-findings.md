@@ -255,13 +255,13 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 ### `build`: 73 missed in 7 files, 12 functions whole
 
-- [ ] `build/src/sheet.rs`: 26 (2 whole)
-- [ ] `build/src/text.rs`: 16 (3 whole)
-- [ ] `build/src/lib.rs`: 12 (2 whole)
-- [ ] `build/src/test.rs`: 10 (4 whole)
-- [ ] `build/src/data.rs`: 7 (1 whole)
-- [ ] `build/src/chart.rs`: 1
-- [ ] `build/src/numbers.rs`: 1
+- [x] `build/src/sheet.rs`: 26 (2 whole)
+- [x] `build/src/text.rs`: 16 (3 whole)
+- [x] `build/src/lib.rs`: 12 (2 whole)
+- [x] `build/src/test.rs`: 10 (4 whole)
+- [x] `build/src/data.rs`: 7 (1 whole)
+- [x] `build/src/chart.rs`: 1
+- [x] `build/src/numbers.rs`: 1
 
 ### `spell`: 56 missed in 1 file, 16 functions whole
 

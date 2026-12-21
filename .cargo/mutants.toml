@@ -54,6 +54,11 @@ exclude_re = [
     "replace Faces::setting -> layout::Setting with Default::default\\(\\)$",
     # Only a paragraph's numbering reads `nested`, and a split heading's second half is a heading.
     "delete field nested from struct numbering::ListMark expression in App::commit_split$",
+    # Runs of agreeing cells are joined to save calls; a cell styled alone ends the same.
+    "replace match guard at == row && col == last \\+ 1 && held == style with false in Layered::apply$",
+    "build/src/sheet\\.rs:[0-9]+:[0-9]+: replace \\+ with \\* in Layered::apply$",
+    # The builder checks what the text document would refuse, so none of its refusals is reached.
+    "build/src/text\\.rs:[0-9]+:[0-9]+: replace say -> String with ",
     # A hang larger than the overflow changes nothing: a line fits exactly when its overflow is
     # within the reach, and the hang is clamped to the reach.
     "core/src/layout\\.rs:833:49: replace - with [+/] in wrap_set$",
@@ -97,4 +102,9 @@ exclude_re = [
     "replace > with >= in needs_brackets$",
     # Only a list item's place reads `nested`; a split heading's mark is a heading's.
     "delete field nested from struct numbering::ListMark expression in App::commit_split$",
+    # Runs of agreeing cells are joined to save calls; a cell styled alone ends the same.
+    "replace match guard at == row && col == last \\+ 1 && held == style with false in Layered::apply$",
+    "build/src/sheet\\.rs:[0-9]+:[0-9]+: replace \\+ with \\* in Layered::apply$",
+    # The builder checks what the text document would refuse, so none of its refusals is reached.
+    "build/src/text\\.rs:[0-9]+:[0-9]+: replace say -> String with ",
 ]

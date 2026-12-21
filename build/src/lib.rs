@@ -139,11 +139,9 @@ pub fn snippets() -> String {
             continue;
         }
         let Some(signature) = line.strip_circumfix("fn ", ';') else {
-            // A blank line between registrations, or `module static;` — either way whatever
-            // documentation was accumulating belongs to nothing and is dropped.
-            if !line.is_empty() {
-                doc.clear();
-            }
+            // A blank line between registrations, or `module static;`: documentation belongs
+            // to the function right under it.
+            doc.clear();
             continue;
         };
         if let Some(entry) = snippet(signature, &doc) {
@@ -388,5 +386,83 @@ fn without_position(message: &str) -> String {
     match message.rsplit_once(" (line ") {
         Some((head, tail)) if tail.ends_with(')') => head.to_owned(),
         _ => message.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_snippet_offers_the_parameters_after_the_receiver() {
+        let body = |signature: &str| snippet(signature, &[]).expect("a snippet")["body"][0].clone();
+        assert_eq!(
+            body("push(sheet: Sheet, cells: array) -> int"),
+            "push(${1:cells})"
+        );
+        assert_eq!(
+            body("at(sheet: Sheet, row: int, column: int) -> string"),
+            "at(${1:row}, ${2:column})"
+        );
+        assert_eq!(body("sheet(name: string) -> Sheet"), "sheet(${1:name})");
+        assert_eq!(body("text() -> Text"), "text()");
+        assert_eq!(body("get rows(_: Sheet) -> int"), "rows");
+        assert_eq!(body("set rows(_: Sheet, n: int)"), "rows");
+        assert_eq!(snippet("rows", &[]), None);
+        let documented = snippet("text() -> Text", &["A text.".into(), "Empty.".into()]).unwrap();
+        assert_eq!(documented["description"], "A text.\nEmpty.");
+        assert_eq!(documented["prefix"], "text");
+    }
+
+    #[test]
+    fn the_snippets_carry_each_function_with_its_own_documentation() {
+        let snippets: serde_json::Value = serde_json::from_str(&snippets()).expect("JSON");
+        let decimals = &snippets["decimals(format: Format, decimals: int) -> Format"];
+        assert_eq!(decimals["body"][0], "decimals(${1:decimals})");
+        assert_eq!(
+            decimals["description"],
+            "Fraction digits, 0 to 255. Exactly this many, never \"up to\"."
+        );
+    }
+
+    #[test]
+    fn an_error_says_as_much_of_its_position_as_it_knows() {
+        let error = |line, column| {
+            Error {
+                script: "s.rhai".to_owned(),
+                line,
+                column,
+                message: "no".to_owned(),
+            }
+            .to_string()
+        };
+        assert_eq!(error(Some(3), Some(5)), "s.rhai:3:5: no");
+        assert_eq!(error(Some(3), None), "s.rhai:3: no");
+        assert_eq!(error(None, None), "s.rhai: no");
+    }
+
+    #[test]
+    fn rhai_s_own_position_is_dropped_only_where_it_closes_the_message() {
+        assert_eq!(without_position("bad (line 3, position 5)"), "bad");
+        assert_eq!(
+            without_position("bad (line 3, position 5"),
+            "bad (line 3, position 5"
+        );
+        assert_eq!(without_position("bad"), "bad");
+    }
+
+    #[test]
+    fn distance_counts_edits() {
+        assert_eq!(distance("kitten", "sitting"), 3);
+        assert_eq!(distance("", "abc"), 3);
+        assert_eq!(distance("abc", ""), 3);
+        assert_eq!(distance("rwo", "row"), 2);
+        assert_eq!(distance("same", "same"), 0);
+    }
+
+    #[test]
+    fn a_long_name_is_near_within_a_third_of_its_letters() {
+        assert!(not_found("pagz_brzaz").contains("did you mean `page_break`?"));
+        assert!(!not_found("pzgz_brzaz").contains("did you mean"));
     }
 }

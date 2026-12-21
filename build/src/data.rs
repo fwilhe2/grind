@@ -37,12 +37,6 @@ pub trait Data {
     /// The text of one data file, by the name the script used. The name is untrusted: **an
     /// implementation must refuse anything outside its own root**, as [`Directory`] does.
     fn read(&self, name: &str) -> Result<String, String>;
-
-    /// What to say when there is nothing to read from. Overridden by [`NoData`] so that the
-    /// error names the flag rather than the file.
-    fn unavailable(&self) -> Option<String> {
-        None
-    }
 }
 
 /// No data at all: every read is an error that explains how to get some — loudly, at the line that
@@ -55,10 +49,6 @@ impl Data for NoData {
             "{name}: this build has no data directory. `grind build` reads data from the \
              script's own directory, or from the one `--data` names"
         ))
-    }
-
-    fn unavailable(&self) -> Option<String> {
-        Some("no data directory".to_owned())
     }
 }
 

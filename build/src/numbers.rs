@@ -198,5 +198,8 @@ mod tests {
         assert!(number(f64::NAN, 2, "de-DE").is_err());
         assert!(number(1.0, 2, "").is_err());
         assert!(number(1.0, 12, "de-DE").is_err());
+        assert!(number(1.0, 10, "de-DE").is_err());
+        assert_eq!(number(1.0, 9, "de-DE").unwrap(), "1,000000000");
+        assert_eq!(number(2.0, 0, "de-DE").unwrap(), "2");
     }
 }

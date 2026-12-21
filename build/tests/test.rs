@@ -135,3 +135,112 @@ fn a_build_ignores_the_tests() {
     let source = format!("{MODEL}\nfn test_never_run(d) {{ assert(false); }}");
     assert!(grind_build::build(&source, "model.rhai").is_ok());
 }
+
+/// A run passes only when every test does.
+#[test]
+fn one_failure_fails_the_run() {
+    let tests =
+        run(&format!("{MODEL}\n{TESTS}"), "model.rhai", Rc::new(NoData)).expect("it builds");
+    assert!(!tests.passed());
+}
+
+/// Values of one type compare by what they say, and a failure prints each as a script writes it.
+#[test]
+fn a_failure_prints_each_value_as_it_is_written() {
+    let got = outcomes(
+        r#"
+fn test_a_text(d) { assert_eq("a", "b"); }
+fn test_a_bool(d) { assert_eq(true, false); }
+fn test_nothing(d) { assert_eq((), 1); }
+fn test_a_number_and_its_text(d) { assert_eq(780, "780"); }
+"#,
+    );
+    let said: Vec<String> = got
+        .iter()
+        .map(|(_, failure)| {
+            let failure = failure.as_deref().expect("each fails");
+            failure.split_once(": ").expect("a position").1.to_owned()
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "expected false, got true",
+            "expected \"780\", got 780",
+            "expected \"b\", got \"a\"",
+            "expected 1, got ()",
+        ]
+    );
+}
+
+/// A formula reading a cell the script filled after it is answered by the time a test looks.
+#[test]
+fn a_formula_above_what_it_reads_is_answered() {
+    let source = r#"
+let s = sheet("S");
+s.push(["=[.A2]*2"]);
+s.push([5]);
+s;
+fn test_it(d) { assert_eq(d.cell("A1").value, 10); }
+"#;
+    let tests = run(source, "model.rhai", Rc::new(NoData)).expect("it builds");
+    assert!(
+        tests.passed(),
+        "{:?}",
+        tests.outcomes[0].failure.as_ref().map(ToString::to_string)
+    );
+}
+
+/// A series is read document by document, by the names it gave them, and linted as a whole.
+#[test]
+fn a_series_is_tested_by_name() {
+    let source = r#"
+let one = sheet("S");
+one.push(["first"]);
+let two = sheet("S");
+two.push(["second"]);
+#{ "one": one, "two": two };
+fn test_series(d) {
+    assert_eq(d.docs(), ["one", "two"]);
+    assert_eq(d.doc("one").cell("A1").value, "first");
+    assert_eq(d.doc("two").cell("A1").value, "second");
+}
+fn test_single(d) { assert_eq(d.doc("one").docs(), []); }
+fn test_lint(d) { assert_eq(d.lint(), []); }
+"#;
+    let tests = run(source, "series.rhai", Rc::new(NoData)).expect("it builds");
+    let failures: Vec<_> = tests
+        .outcomes
+        .iter()
+        .map(|o| (o.name.as_str(), o.failure.as_ref().map(ToString::to_string)))
+        .collect();
+    assert_eq!(
+        failures,
+        [
+            ("test_lint", None),
+            ("test_series", None),
+            ("test_single", None)
+        ]
+    );
+}
+
+/// Every finding `grind lint` has for the document is in a test's hands.
+#[test]
+fn a_test_sees_what_lint_finds() {
+    let source = r#"
+let d = text();
+d.para("x");
+d.style("Missing");
+d;
+fn test_lint(d) {
+    assert_eq(d.lint().len(), 1);
+    assert(d.lint()[0].contains("Missing"));
+}
+"#;
+    let tests = run(source, "model.rhai", Rc::new(NoData)).expect("it builds");
+    assert!(
+        tests.passed(),
+        "{:?}",
+        tests.outcomes[0].failure.as_ref().map(ToString::to_string)
+    );
+}

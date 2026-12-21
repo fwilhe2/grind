@@ -161,6 +161,21 @@ fn a_series_is_named_for_files_and_is_one_kind() {
     assert!(
         bad(r#"let d = text(); d.para("x"); #{ "../evil": d }"#).contains("cannot be a file name")
     );
+    let long = "a".repeat(101);
+    for name in ["", ".hidden", "a b", "a/b", long.as_str()] {
+        assert!(
+            bad(&format!(
+                r#"let d = text(); d.para("x"); #{{ "{name}": d }}"#
+            ))
+            .contains("cannot be a file name"),
+            "{name}"
+        );
+    }
+    let longest = "a".repeat(100);
+    let all = series(&format!(
+        r#"let d = text(); d.para("x"); #{{ "{longest}": d, "v1.2_x-y": d }}"#
+    ));
+    assert_eq!(all.len(), 2);
     assert!(bad(r"#{}").contains("at least one"));
     assert!(
         bad(r#"let d = text(); d.para("x"); #{ "a": d, "b": sheet("S") }"#)
@@ -190,4 +205,46 @@ fn numbers_are_spelled_for_a_locale_by_the_host() {
         .expect("refused")
         .to_string();
     assert!(error.contains("not a locale"), "{error}");
+}
+
+/// `blocks` counts what was said, a table's cells each as one, and the document holds exactly
+/// that: no empty paragraph in front.
+#[test]
+fn a_document_holds_the_blocks_said_and_nothing_else() {
+    let app = text(
+        r#"
+        let d = text();
+        d.para("first");
+        d.table([["a", "b"], ["c", "d"]]);
+        d.heading(1, "last");
+        if d.blocks != 6 { throw `six blocks, not ${d.blocks}`; }
+        d
+        "#,
+    );
+    assert_eq!(app.block_count(), 6);
+    let text = |index: usize| {
+        app.get_viewport(index..index + 1)
+            .iter()
+            .next()
+            .expect("a block")
+            .text
+            .clone()
+    };
+    assert_eq!(text(0), "first");
+    assert_eq!(text(5), "last");
+}
+
+/// A table with a row but no cell in it is no table.
+#[test]
+fn a_table_without_a_cell_is_refused() {
+    for table in ["[]", "[[]]"] {
+        let message = build(&format!("let d = text(); d.table({table}); d"), "doc.rhai")
+            .err()
+            .expect("refused")
+            .to_string();
+        assert!(
+            message.contains("a table needs at least one row and one cell"),
+            "{table}: {message}"
+        );
+    }
 }

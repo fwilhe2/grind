@@ -329,3 +329,24 @@ fn value_at(
     let view = app.get_viewport(sheet, pos.row..pos.row + 1, pos.col..pos.col + 1)?;
     Ok(view.get(pos.row, pos.col).cloned().unwrap_or_default())
 }
+
+/// One file of a fixed size, whatever its name.
+struct Sized(usize);
+
+impl grind_build::Data for Sized {
+    fn read(&self, _: &str) -> Result<String, String> {
+        Ok(format!("[{}]", " ".repeat(self.0 - 2)))
+    }
+}
+
+/// A data file may be as large as the limit and no larger.
+#[test]
+fn a_data_file_is_read_up_to_its_limit() {
+    let limit = grind_build::data::MAX_BYTES;
+    let source = r#"let s = sheet("S"); s.push([json("big.json").len]); s"#;
+    assert!(build_with(source, "model.rhai", Rc::new(Sized(limit))).is_ok());
+    let Err(error) = build_with(source, "model.rhai", Rc::new(Sized(limit + 1))) else {
+        panic!("a byte past the limit is refused");
+    };
+    assert!(error.to_string().contains("is larger than the"), "{error}");
+}

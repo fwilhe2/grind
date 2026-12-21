@@ -214,6 +214,11 @@ fn a_whole_column_means_the_one_the_script_filled() {
         "#,
     );
     assert_eq!(app.col_widths(0).unwrap(), vec![(0, "4cm".to_owned())]);
+    let rows = spreadsheet(r#"let s = sheet("S"); s.push([1]); s.height("2:3", "1cm"); s"#);
+    assert_eq!(
+        rows.row_heights(0).unwrap(),
+        vec![(1, "1cm".to_owned()), (2, "1cm".to_owned())]
+    );
     assert!(app.style_at(0, Pos::new(1, 1)).unwrap().is_some());
     // Two rows were filled, so two rows are styled — not a million.
     assert!(app.style_at(0, Pos::new(2, 1)).unwrap().is_none());
@@ -403,6 +408,7 @@ fn a_chart_reads_its_own_sheet_or_another() {
             .series("B2:B3", "B1")
             .series("Data.A1:A2")
             .legend("bottom")
+            .x_label("Month")
             .y_label("EUR")
             .gridlines()
             .colors(["navy", "#ff8800"])
@@ -431,6 +437,7 @@ fn a_chart_reads_its_own_sheet_or_another() {
     );
     assert_eq!(line.series[1].values, "Data.A1:Data.A2");
     assert_eq!(line.legend, Some(grind_sheet::ChartLegend::Bottom));
+    assert_eq!(line.x_axis.label.as_deref(), Some("Month"));
     assert_eq!(line.y_axis.label.as_deref(), Some("EUR"));
     assert!(line.y_axis.gridlines);
     assert_eq!(
@@ -503,4 +510,128 @@ fn value_at(
 ) -> grind_sheet::Result<grind_sheet::CellValue> {
     let view = app.get_viewport(sheet, pos.row..pos.row + 1, pos.col..pos.col + 1)?;
     Ok(view.get(pos.row, pos.col).cloned().unwrap_or_default())
+}
+
+/// A cell past the grid's last row or column is refused at the script's line, and an empty
+/// row still advances; a `set` further down moves `push` below it.
+#[test]
+fn a_row_lands_on_the_grid_or_is_refused() {
+    let wide = format!(
+        "let s = sheet(\"S\");\nlet r = [];\nfor i in 0..{} {{ r.push(1); }}\ns.push(r);\ns",
+        grind_sheet::MAX_COLS + 1
+    );
+    let message = error(&wide);
+    assert!(
+        message.contains("row 1 column 16385 is past the end of the sheet"),
+        "{message}"
+    );
+    let message = error("let s = sheet(\"S\");\ns.set(\"A1048576\", 1);\ns.push([2]);\ns");
+    assert!(
+        message.contains("row 1048577 column 1 is past the end of the sheet"),
+        "{message}"
+    );
+
+    let app = spreadsheet(
+        r#"
+        let s = sheet("S");
+        s.push(["first"]);
+        s.push([]);
+        s.set("B5", "set");
+        s.push(["after"]);
+        s
+        "#,
+    );
+    assert_eq!(at(&app, "A1"), CellValue::Text("first".into()));
+    assert_eq!(at(&app, "A2"), CellValue::Empty);
+    assert_eq!(at(&app, "B5"), CellValue::Text("set".into()));
+    assert_eq!(at(&app, "A6"), CellValue::Text("after".into()));
+    assert_eq!(at(&app, "A5"), CellValue::Empty);
+}
+
+/// One script may decorate a million cells at a time, counted over the rectangle.
+#[test]
+fn a_decoration_is_bounded_by_the_cells_it_covers() {
+    let app = spreadsheet(r#"let s = sheet("S"); s.push([1]); s.width("B2:E250001", "2cm"); s"#);
+    assert_eq!(app.col_widths(0).unwrap().len(), 4);
+    let message = error(r#"let s = sheet("S"); s.push([1]); s.width("B2:E250002", "2cm"); s"#);
+    assert!(
+        message.contains("B2:E250002: 1000004 cells is more than one script may decorate"),
+        "{message}"
+    );
+}
+
+/// Each styled cell gets its own style, however the cells next to it are styled.
+#[test]
+fn styles_land_on_the_cells_they_name_and_no_others() {
+    let app = spreadsheet(
+        r#"
+        let s = sheet("S");
+        s.push([1, 2, 3]);
+        s.push([4, 5, 6]);
+        s.style("A1", style().bold());
+        s.style("C1", style().bold());
+        s.style("B2", style().bold());
+        s.style("C2", style().italic());
+        s
+        "#,
+    );
+    let style = |row, col| app.style_at(0, Pos::new(row, col)).unwrap();
+    assert_eq!(style(0, 0).unwrap().font_weight.as_deref(), Some("bold"));
+    assert_eq!(style(0, 1), None);
+    assert_eq!(style(0, 2).unwrap().font_weight.as_deref(), Some("bold"));
+    assert_eq!(style(1, 0), None);
+    assert_eq!(style(1, 1).unwrap().font_weight.as_deref(), Some("bold"));
+    let italic = style(1, 2).unwrap();
+    assert_eq!(italic.font_style.as_deref(), Some("italic"));
+    assert_eq!(italic.font_weight, None);
+
+    // A diagonal is two cells, not a run along the first one's row.
+    let app = spreadsheet(
+        r#"
+        let s = sheet("S");
+        s.push([1, 2]);
+        s.push([3, 4]);
+        s.style("A1", style().bold());
+        s.style("B2", style().bold());
+        s
+        "#,
+    );
+    assert_eq!(app.style_at(0, Pos::new(0, 1)).unwrap(), None);
+    assert!(app.style_at(0, Pos::new(1, 1)).unwrap().is_some());
+}
+
+/// A currency with no symbol named is the euro, and a named one is kept.
+#[test]
+fn a_currency_is_the_euro_unless_another_is_named() {
+    let app = spreadsheet(
+        r#"
+        let s = sheet("S");
+        s.push(row([5]).format(format("currency")));
+        s.push(row([5]).format(format("currency").symbol("$")));
+        s
+        "#,
+    );
+    let shown = |row| {
+        let format = app
+            .format_at(0, Pos::new(row, 0))
+            .unwrap()
+            .expect("a format");
+        format.render(&CellValue::Number(5.0), 0)
+    };
+    assert!(shown(0).contains('€'), "{}", shown(0));
+    assert!(shown(1).contains('$'), "{}", shown(1));
+}
+
+/// What the spreadsheet refuses is said in its own words.
+#[test]
+fn a_refusal_from_the_spreadsheet_says_why() {
+    let message = error(
+        r#"
+        let d = spreadsheet();
+        d.push(sheet("Same"));
+        d.push(sheet("Same"));
+        d
+        "#,
+    );
+    assert!(message.contains("Same"), "{message}");
 }
