@@ -853,7 +853,8 @@ Installer cannot write `REG_NONE`, and Explorer reads only the name of an `OpenW
 entry. Its UpgradeCode never changes, so any later package replaces the installed one (a major
 upgrade) and an earlier one is refused. The release job installs an older build, upgrades it,
 reinstalls the same version, is refused the downgrade, and uninstalls without a restart,
-checking files, `PATH`, shortcut and registry at each step. x64 only; Windows on
+checking files, `PATH`, shortcut and registry at each step; wixl has no validator, so those
+checks stand in for the ICE validation WiX ran. x64 only; Windows on
 Arm runs it emulated, or takes the arm64 window, which the release attaches as
 `grind-win32-X.Y.Z-aarch64.exe`, built and checked on `windows-11-arm` as the x64 one is on
 `windows-latest`.
