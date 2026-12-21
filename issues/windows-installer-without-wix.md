@@ -44,13 +44,17 @@ Candidates, each held against the release job's checks:
 - **MSIX**: needs a signing certificate.
 - **No installer**: a zip, the window's own registration, and possibly a winget manifest.
 
-Decision: **which one**. The reasons are written in `doc/windows-shell.md` and the rejected
+Decision: **which one**. wixl is the preferred candidate, since it keeps the MSI and most of the
+`.wxs` files, and it is tried first; the others are the fallback if it cannot keep what the
+release job checks. The reasons are written in `doc/windows-shell.md` and the rejected
 candidates in *Caveats* here.
 
 ## To do
 
 - [ ] Facts: the terms that apply to WiX 5.0.2 as fetched from NuGet, and to 6 and 7, quoted with
       links, in `doc/windows-shell.md` or `doc/third-party.md`.
+- [ ] wixl first: build the package from `grind.wxs` and `associations.wxs` on Linux, and note
+      every element it does not support.
 - [ ] Each candidate tried far enough to fill one table: per-user install, `PATH`, Start menu,
       Installed apps, associations, upgrade, downgrade refused, clean uninstall, builds on Linux
       or Windows, licence.
@@ -67,5 +71,8 @@ candidates in *Caveats* here.
   installed MSI by itself. The migration has to say what happens to an existing install, at the
   least: uninstall the old one first, said in the release notes.
 - **Code signing** is out of scope here; MSIX would pull it in.
+- WiX came in with 10deb7d7 (2026-11-28) without its terms being checked or the user asked. The
+  rule since is in `CLAUDE.md`, *Conventions*: a new tool or dependency with terms beyond an
+  ordinary open-source licence is the user's call.
 - Staying on WiX 5 remains possible if the facts show its terms are the old ones. Then this
   issue ends with that written down.
