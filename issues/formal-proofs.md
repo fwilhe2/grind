@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Problem
 
-Tests check the inputs somebody wrote, fuzzing (`issues/fuzz-the-readers.md`) the inputs a
+Tests check the inputs somebody wrote, fuzzing (`doc/differential-fuzz.md` part II) the inputs a
 generator reaches, and cargo-mutants (`issues/adopt-cargo-mutants.md`) whether a test would notice
 a change. None of them says a property holds for *every* input. For the integer arithmetic under
 dates, addresses and moving references, that is both cheap to state and cheap to prove, and a
