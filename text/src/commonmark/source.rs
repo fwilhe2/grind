@@ -143,18 +143,13 @@ impl Recent {
                             ..sibling.clone()
                         }
                     }
-                    (_, Some(parent)) if parent.marker.is_some() => Line {
+                    (_, parent) => Line {
                         quote,
                         within: depth as u32,
                         marker: None,
-                        column: parent.column.map(|c| {
-                            c + parent.marker.as_deref().map_or(1, |m| m.chars().count()) + 1
+                        column: parent.and_then(|parent| {
+                            Some(parent.column? + parent.marker.as_deref()?.chars().count() + 1)
                         }),
-                    },
-                    _ => Line {
-                        quote,
-                        within: depth as u32,
-                        ..Line::default()
                     },
                 }
             }

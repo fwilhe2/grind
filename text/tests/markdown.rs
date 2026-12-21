@@ -674,3 +674,25 @@ fn inline_html_is_a_monospace_run_of_its_source() {
         [("<kbd>", Some("monospace")), ("</kbd>", Some("monospace"))]
     );
 }
+
+#[test]
+fn a_paragraph_inserted_after_an_item_continues_or_leaves_its_list() {
+    let inserted = |source: &str, at: usize| {
+        let app = open(source);
+        app.insert(at, BlockKind::Paragraph, "new").unwrap();
+        saved(&app)
+    };
+    assert_eq!(inserted("- a\n\n  more\n", 2), "- a\n\n  more\n\n  new\n");
+    assert_eq!(inserted("- a\n  - b\n", 2), "- a\n  - b\n\nnew\n");
+    assert_eq!(
+        inserted("> - a\n>\n>   more\n", 2),
+        "> - a\n>\n>   more\n\n>   new\n"
+    );
+}
+
+#[test]
+fn an_item_inserted_deeper_than_any_list_above_is_indented_to_its_depth() {
+    let app = open("Text\n");
+    app.insert(1, BlockKind::bullet(2), "item").unwrap();
+    assert_eq!(saved(&app), "Text\n\n  - item\n");
+}
