@@ -8,6 +8,10 @@
 
 profile = "mutants"
 
+# The automatic timeout is five times the unmutated tests' time, at least 20 seconds: a crate
+# whose tests take two seconds then times out whenever the machine is busy building others.
+minimum_test_timeout = 60
+
 # The tests that take seconds. The oracle loops skip by themselves without `soffice` or the
 # corpus. These are slow besides, 7 to 19 seconds each in a debug build.
 additional_cargo_test_args = [

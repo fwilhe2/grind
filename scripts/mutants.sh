@@ -27,19 +27,32 @@ crates=(core sheet text xlsx docx ooxml open print spell grammar build lsp serve
 export TMPDIR="${TMPDIR:-$PWD/target/mutants.tmp}"
 mkdir -p "$TMPDIR" target
 
+# A crate whose behaviour is tested from the crates built on it: its own tests alone would report
+# most of its changes as unnoticed. Each is tried in a pass of its own, with those crates' tests.
+declare -A tested_by=([grind-ooxml]="grind-ooxml,grind-xlsx,grind-docx")
+
+passes=()
 if [ "${1:-}" = all ]; then
     shift
-    packages=()
+    chosen=()
     while [[ "${1:-}" == grind-* ]]; do
-        packages+=(--package "$1")
+        chosen+=("$1")
         shift
     done
-    if [ ${#packages[@]} -eq 0 ]; then
-        for crate in "${crates[@]}"; do
-            packages+=(--package "grind-$crate")
-        done
+    if [ ${#chosen[@]} -eq 0 ]; then
+        chosen=("${crates[@]/#/grind-}")
     fi
-    selection=("${packages[@]}")
+    own=()
+    for package in "${chosen[@]}"; do
+        if [ -n "${tested_by[$package]:-}" ]; then
+            passes+=("--package $package --test-package ${tested_by[$package]}")
+        else
+            own+=(--package "$package")
+        fi
+    done
+    if [ ${#own[@]} -gt 0 ]; then
+        passes=("${own[*]}" "${passes[@]}")
+    fi
 else
     base="${1:-HEAD}"
     shift || true
@@ -50,16 +63,37 @@ else
         echo "mutants: no change to the library crates since $base"
         exit 0
     fi
-    selection=(--in-diff "$diff")
+    others=()
+    for package in "${!tested_by[@]}"; do
+        dir="${package#grind-}"
+        others+=(--exclude "$dir/**")
+        if grep -q "^+++ b/$dir/" "$diff"; then
+            passes+=("--in-diff $diff --file $dir/** --test-package ${tested_by[$package]}")
+        fi
+    done
+    passes=("--in-diff $diff ${others[*]}" "${passes[@]}")
 fi
 
-status=0
-cargo mutants "${selection[@]}" --output target "$@" || status=$?
-# 2: some changes were missed; 3: some timed out. Both are the report.
-case "$status" in
-    0 | 2 | 3) ;;
-    *) exit "$status" ;;
-esac
+# Each pass reports into a directory of its own; target/mutants.out is all of them together.
+rm -rf target/mutants.out target/mutants.pass-*
+mkdir -p target/mutants.out
+for i in "${!passes[@]}"; do
+    status=0
+    # Word splitting on purpose: a pass is its arguments, none with a space, and `**` reaches
+    # cargo mutants as a glob of its own.
+    set -f
+    # shellcheck disable=SC2086
+    cargo mutants ${passes[$i]} --output "target/mutants.pass-$i" "$@" || status=$?
+    set +f
+    # 2: some changes were missed; 3: some timed out. Both are the report.
+    case "$status" in
+        0 | 2 | 3) ;;
+        *) exit "$status" ;;
+    esac
+    for list in missed caught timeout unviable; do
+        cat "target/mutants.pass-$i/mutants.out/$list.txt" >>"target/mutants.out/$list.txt" 2>/dev/null || true
+    done
+done
 
 missed=target/mutants.out/missed.txt
 if [ -s "$missed" ]; then
