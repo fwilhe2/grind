@@ -1220,7 +1220,11 @@ wine reg add 'HKCU\Software\Microsoft\Windows\DWM' \
 DISPLAY=:99 wine target/x86_64-pc-windows-msvc/debug/grind-win32.exe book.fods
 ```
 
-`cargo-xwin` links a real msvc binary with `lld-link` against Microsoft's own CRT and SDK. **The
+`cargo-xwin` links a real msvc binary with `lld-link` against Microsoft's own CRT and SDK, which
+it downloads. Its code is MIT, but **running it accepts Microsoft's licence for those
+downloads** (its README: "By using this software you are consented to accept the license at
+https://go.microsoft.com/fwlink/?LinkId=2086102"). Kept knowingly, 2026-12-21: no shipped
+binary is linked with it. **The
 artifacts that ship come off `windows-latest` (x64) and `windows-11-arm` (arm64) and nowhere
 else**, the same rule
 `.github/workflows/gtk.yml` states for the GTK shells: "its own workflow on its own runner,

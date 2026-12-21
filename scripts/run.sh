@@ -169,7 +169,8 @@ case "$shell" in
         for tool in cargo-xwin wine; do
             if ! command -v "$tool" >/dev/null; then
                 echo "$(basename "$0"): $tool is not on PATH." >&2
-                echo "  cargo install cargo-xwin      # links a real msvc binary with lld-link" >&2
+                echo "  cargo install cargo-xwin      # links a real msvc binary with lld-link;" >&2
+                echo "                                # using it accepts Microsoft's CRT/SDK licence" >&2
                 echo "  sudo dnf install wine         # runs it" >&2
                 exit 1
             fi

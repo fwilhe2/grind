@@ -103,6 +103,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq wine clang lld llvm xvfb
           wine --version
+          # Running cargo-xwin accepts Microsoft's licence for the CRT and SDK it downloads;
+          # kept knowingly, since nothing it links ships (doc/windows-shell.md).
           cargo install cargo-xwin --locked
       - name: Link the shell for arm64 Windows
         run: cargo xwin build --locked -p grind-win32 --target aarch64-pc-windows-msvc
