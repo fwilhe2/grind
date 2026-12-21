@@ -74,6 +74,12 @@ For every file in `issues/`:
 
 ## 3. Dependencies and CVEs
 
+Run the `audit-pins` skill first (`.claude/skills/audit-pins/SKILL.md`): every exact version,
+Dependabot `ignore` rule, workflow tool version and image held back is checked against what its
+reason waits for, and lifted when that has cleared. A pin it reports as still held goes on this
+release's list only when a vulnerability is involved. A missing Dependabot ecosystem or a stuck
+Dependabot pull request is a finding here too.
+
 The goal is no known advisory in what ships. Run each, and read what it reports before calling it
 relevant: an advisory against a crate only a test, `build.rs` or a dev-tool uses is lower than one
 in a shipped binary (`cargo tree -i <crate> -e normal --target all` says which).
