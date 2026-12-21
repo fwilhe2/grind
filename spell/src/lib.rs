@@ -464,10 +464,10 @@ pub fn choose(app: &(impl Spelled + ?Sized), named: Option<Language>) -> Result<
 /// and English, the two the default would pick between anyway — so at most two are loaded.
 fn guess(app: &(impl Spelled + ?Sized), desktop: Option<Language>) -> Option<Language> {
     let sample = app.sample();
-    let common: Vec<Common> = Language::ALL.iter().map(|l| Common(*l)).collect();
-    let lexicons: Vec<&dyn Lexicon> = common.iter().map(|c| c as &dyn Lexicon).collect();
-    if let Some(at) = grind_core::spell::guess(&sample, &lexicons) {
-        return Some(Language::ALL[at]);
+    if let Some(&(best, language)) = common_counts_of(&sample).first()
+        && best > 0
+    {
+        return Some(language);
     }
     let mut fallback = vec![desktop.unwrap_or(Language::English), Language::English];
     fallback.dedup();
@@ -517,6 +517,12 @@ fn common_counts(text: &str) -> Vec<(usize, Language)> {
         .into_iter()
         .map(|range| text.chars().skip(range.start).take(range.len()).collect())
         .collect();
+    common_counts_of(&words)
+}
+
+/// How many of `words` are each language's common words, most first; a tie keeps
+/// [`Language::ALL`]'s order.
+fn common_counts_of(words: &[String]) -> Vec<(usize, Language)> {
     let mut counts: Vec<(usize, Language)> = Language::ALL
         .iter()
         .map(|&language| {
@@ -528,11 +534,11 @@ fn common_counts(text: &str) -> Vec<(usize, Language)> {
     counts
 }
 
-/// A [`Lexicon`] that knows only a language's commonest short words — articles, pronouns,
-/// particles, the forms of *to be* — chosen to be that language's alone where they can be: `la`
-/// is French, Spanish and Italian at once and is in none of the lists, `die` and `und` are only
-/// German. None has a single letter, because a one-letter word is never a candidate
-/// (`doc/spelling.md`, decision 3). What [`guess`] votes with before it loads anything.
+/// A language's commonest short words — articles, pronouns, particles, the forms of *to be* —
+/// chosen to be that language's alone where they can be: `la` is French, Spanish and Italian at
+/// once and is in none of the lists, `die` and `und` are only German. None has a single letter,
+/// because a one-letter word is never a candidate (`doc/spelling.md`, decision 3). What [`guess`]
+/// votes with before it loads anything.
 struct Common(Language);
 
 impl Common {
@@ -584,20 +590,9 @@ impl Common {
             ],
         }
     }
-}
 
-impl Lexicon for Common {
     fn knows(&self, word: &str) -> bool {
-        let word = word.to_lowercase();
-        self.words().contains(&word.as_str())
-    }
-
-    fn suggest(&self, _: &str) -> Vec<String> {
-        Vec::new()
-    }
-
-    fn language(&self) -> &str {
-        self.0.tag()
+        self.words().contains(&word.to_lowercase().as_str())
     }
 }
 
@@ -945,6 +940,7 @@ pub mod preference {
 /// into a file it saves.
 pub mod personal {
     use super::{BTreeSet, PathBuf, normalise};
+    use std::path::Path;
 
     /// Where the list lives, or `None` with no home directory to put it in.
     #[must_use]
@@ -963,9 +959,11 @@ pub mod personal {
 
     /// The list on disk, or an empty one when there is none.
     pub fn load() -> BTreeSet<String> {
-        path()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .map_or_else(BTreeSet::new, |text| parse(&text))
+        path().map_or_else(BTreeSet::new, |path| load_at(&path))
+    }
+
+    pub(crate) fn load_at(path: &Path) -> BTreeSet<String> {
+        std::fs::read_to_string(path).map_or_else(|_| BTreeSet::new(), |text| parse(&text))
     }
 
     /// What somebody typed as a word to add, made into one — trimmed, `’` folded to `'` — or
@@ -1005,16 +1003,17 @@ pub mod personal {
     /// Take `word` off the list on disk. `Ok(false)` when it was not there, and nothing is
     /// written then.
     pub fn remove(word: &str) -> std::io::Result<bool> {
-        let Some(path) = path() else {
-            return Ok(false);
-        };
-        let Ok(existing) = std::fs::read_to_string(&path) else {
+        path().map_or(Ok(false), |path| remove_at(&path, word))
+    }
+
+    pub(crate) fn remove_at(path: &Path, word: &str) -> std::io::Result<bool> {
+        let Ok(existing) = std::fs::read_to_string(path) else {
             return Ok(false);
         };
         if !parse(&existing).contains(&normalise(word.trim())) {
             return Ok(false);
         }
-        std::fs::write(&path, without(&existing, word))?;
+        std::fs::write(path, without(&existing, word))?;
         Ok(true)
     }
 
@@ -1024,10 +1023,15 @@ pub mod personal {
         let path = path().ok_or_else(|| {
             std::io::Error::new(std::io::ErrorKind::NotFound, "no home directory")
         })?;
+        add_at(&path, word)?;
+        Ok(path)
+    }
+
+    pub(crate) fn add_at(path: &Path, word: &str) -> std::io::Result<()> {
         let word = normalise(word.trim());
-        let existing = std::fs::read_to_string(&path).unwrap_or_default();
+        let existing = std::fs::read_to_string(path).unwrap_or_default();
         if parse(&existing).contains(&word) {
-            return Ok(path);
+            return Ok(());
         }
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
@@ -1038,8 +1042,7 @@ pub mod personal {
         }
         text.push_str(&word);
         text.push('\n');
-        std::fs::write(&path, text)?;
-        Ok(path)
+        std::fs::write(path, text)
     }
 }
 
@@ -1075,6 +1078,12 @@ mod tests {
     #[test]
     fn a_short_paragraph_supports_a_stated_language_only_with_a_word_of_it() {
         assert!(paragraph_supports("Complete the form.", Language::English));
+        assert!(!paragraph_supports("", Language::English));
+        // Two in twelve.
+        assert!(paragraph_supports(
+            "Quarterly revenue forecast and budget review for northern region sales teams meeting",
+            Language::English
+        ));
         assert!(!paragraph_supports("Ewch i gwestiwn 19", Language::English));
         assert!(!paragraph_supports(
             "Ich weiß, dass die Katze schläft.",
@@ -1292,11 +1301,134 @@ mod tests {
 
     #[test]
     fn a_personal_word_is_known_as_listed_and_capitalised() {
-        let speller = Speller::new(Language::English, personal::parse("# mine\ngrind\n\nODF\n"));
-        assert!(speller.knows("grind") && speller.knows("Grind"));
-        assert!(!speller.knows("grnid"));
-        speller.accept("Florian’s");
-        assert!(speller.knows("Florian's"));
+        let listed = personal::parse("# mine\n  zorblax \n\nODF\n#zz\n");
+        assert_eq!(
+            listed,
+            BTreeSet::from(["zorblax".to_owned(), "ODF".to_owned()])
+        );
+        let speller = Speller::new(Language::English, listed);
+        assert!(speller.knows("zorblax") && speller.knows("Zorblax"));
+        assert!(!speller.knows("zorbalx"));
+        speller.accept("Ada’s");
+        assert!(speller.knows("Ada's"));
+    }
+
+    #[test]
+    fn the_list_on_disk_is_appended_to_and_loses_only_the_word_taken_off() {
+        let dir = std::env::temp_dir().join(format!("grind-spell-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("grind/words");
+        let read = || std::fs::read_to_string(&path).unwrap();
+        assert!(personal::load_at(&path).is_empty());
+        assert!(
+            !personal::remove_at(&path, "zorblax").unwrap(),
+            "no list yet"
+        );
+        personal::add_at(&path, " Ada’s ").unwrap();
+        assert_eq!(read(), "Ada's\n", "its folder made, one word to a line");
+        // Kept by hand, without a last line break.
+        std::fs::write(&path, "# mine\nzorblax").unwrap();
+        personal::add_at(&path, "quux").unwrap();
+        personal::add_at(&path, "quux").unwrap();
+        assert_eq!(read(), "# mine\nzorblax\nquux\n");
+        assert_eq!(
+            personal::load_at(&path),
+            BTreeSet::from(["zorblax".to_owned(), "quux".to_owned()])
+        );
+        assert!(!personal::remove_at(&path, "nope").unwrap());
+        assert_eq!(read(), "# mine\nzorblax\nquux\n", "nothing written");
+        assert!(personal::remove_at(&path, "zorblax").unwrap());
+        assert_eq!(read(), "# mine\nquux\n");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn answers_are_kept_until_another_dictionary_arrives_or_too_many_are() {
+        let speller = english();
+        let arrived = Language::ALL.iter().filter(|l| l.available()).count();
+        let kept = |pairs: &[(&str, bool)]| -> HashMap<String, bool> {
+            pairs.iter().map(|&(w, k)| (w.to_owned(), k)).collect()
+        };
+        // A kept answer is the answer, so one kept wrongly shows.
+        *speller.answers.write().unwrap() = (arrived, kept(&[("receive", false)]));
+        assert!(!speller.knows("receive"));
+        *speller.answers.write().unwrap() = (arrived - 1, kept(&[("receive", false), ("x", true)]));
+        assert!(speller.knows("receive"), "kept before a dictionary arrived");
+        assert!(!speller.knows("recieve"));
+        assert_eq!(
+            speller.answers.read().unwrap().1,
+            kept(&[("receive", true), ("recieve", false)])
+        );
+        let full = (0..ANSWERS_KEPT).map(|n| (n.to_string(), true)).collect();
+        *speller.answers.write().unwrap() = (arrived, full);
+        assert!(speller.knows("receive"));
+        assert_eq!(
+            speller.answers.read().unwrap().1,
+            kept(&[("receive", true)])
+        );
+    }
+
+    #[test]
+    fn a_dictionary_is_parsed_once_for_the_process() {
+        assert!(std::ptr::eq(
+            Language::English.dictionary(),
+            Language::English.dictionary()
+        ));
+    }
+
+    #[test]
+    fn a_choice_says_what_is_checked_and_why() {
+        let guessed = Choice {
+            language: Language::German,
+            source: Source::Guessed,
+        };
+        assert_eq!(
+            guessed.describe(),
+            "every language, suggestions in Deutsch (guessed from the text)"
+        );
+        assert_eq!(guessed.tag(), "all");
+        let named = Choice {
+            source: Source::Named,
+            ..guessed
+        };
+        assert_eq!(named.describe(), "Deutsch (chosen)");
+        assert_eq!(named.tag(), "de-DE");
+        assert!(
+            Unchecked::NoDictionary("nl".into())
+                .to_string()
+                .contains("nl")
+        );
+        assert!(
+            Unchecked::NotLoaded(Language::German)
+                .to_string()
+                .contains("Deutsch")
+        );
+    }
+
+    #[test]
+    fn a_document_with_no_spelling_attached_gets_its_own_language_and_a_chosen_one_stays() {
+        let app = App::new();
+        app.insert(
+            0,
+            BlockKind::Paragraph,
+            "Das ist ein Haus mit einem roten Dach.",
+        )
+        .unwrap();
+        ensure(&app);
+        assert_eq!(app.spelling_language().as_deref(), Some("de-DE"));
+        attach(&app, Some(Language::English)).unwrap();
+        ensure(&app);
+        assert_eq!(app.spelling_language().as_deref(), Some("en-US"));
+    }
+
+    #[test]
+    fn what_preferences_was_typed_is_the_words_between_commas() {
+        use preference::typed_values;
+        assert_eq!(
+            typed_values(" en-US , ,de "),
+            Some(vec!["en-US".to_owned(), "de".to_owned()])
+        );
+        assert_eq!(typed_values(" , "), None);
     }
 
     #[test]
@@ -1361,7 +1493,7 @@ mod tests {
     #[test]
     fn the_personal_list_is_kept_one_word_a_line_and_loses_only_the_line_asked() {
         assert_eq!(personal::word("  Grind "), Ok("Grind".to_owned()));
-        assert_eq!(personal::word("Florian’s"), Ok("Florian's".to_owned()));
+        assert_eq!(personal::word("Ada’s"), Ok("Ada's".to_owned()));
         assert!(personal::word("").is_err());
         assert!(personal::word("two words").is_err());
         assert!(personal::word("#tag").is_err());
@@ -1391,6 +1523,16 @@ mod tests {
         assert_eq!(Setting::Off.chip(true), "Off");
         assert_eq!(Setting::In(Language::German).row(false), "DE  Deutsch");
         assert_eq!(Setting::Off.row(true), "Off");
+    }
+
+    #[test]
+    fn a_menu_lists_all_languages_then_each_then_off() {
+        assert_eq!(Setting::ALL[0], Setting::Automatic);
+        assert_eq!(
+            Setting::ALL[1..=Language::ALL.len()],
+            Language::ALL.map(Setting::In)
+        );
+        assert_eq!(Setting::ALL.last(), Some(&Setting::Off));
     }
 
     #[test]
@@ -1436,6 +1578,15 @@ mod tests {
         assert!(
             !reguess(&app, Setting::Automatic, guessed, 10_000),
             "past the sample"
+        );
+        assert!(reguess(&app, Setting::Automatic, guessed, GUESS_SAMPLE));
+        let german = Choice {
+            language: Language::German,
+            source: Source::Guessed,
+        };
+        assert!(
+            !reguess(&app, Setting::Automatic, german, 8),
+            "guessed the same"
         );
     }
 

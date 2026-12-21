@@ -265,7 +265,7 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 ### `spell`: 56 missed in 1 file, 16 functions whole
 
-- [ ] `spell/src/lib.rs`: 56 (16 whole)
+- [x] `spell/src/lib.rs`: 56 (16 whole)
 
 ### `lsp`: 36 missed in 3 files
 
@@ -288,7 +288,7 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 ### `open`: 1 missed in 1 file, 1 function whole
 
-- [ ] `open/src/lib.rs`: 1 (1 whole)
+- [x] `open/src/lib.rs`: 1 (1 whole)
 
 ## Caveats
 

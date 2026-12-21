@@ -416,11 +416,17 @@ mod tests {
             !is_delimited("lying.csv", &flat_text()),
             "ODF bytes are ODF whatever the name"
         );
-        let imported = import("/somewhere/prices.csv", b"item,price\nbread,2.5\n")
-            .unwrap()
-            .unwrap();
+        let imported = import_file(
+            Path::new("/somewhere/prices.csv"),
+            b"item,price\nbread,2.5\n",
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(imported.kind, DocumentKind::Spreadsheet);
-        assert_eq!(imported.name, "/somewhere/prices.fods");
+        assert_eq!(
+            imported.name, "/somewhere/prices.fods",
+            "named after its path"
+        );
         assert!(imported.report.starts_with("Imported from CSV"));
         assert_eq!(imported.warning, None, "a CSV loses nothing");
         let app = grind_sheet::App::new();

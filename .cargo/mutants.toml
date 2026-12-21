@@ -35,6 +35,18 @@ exclude_re = [
     "replace Settings::remember -> ",
     "replace (on_open|remember_on_open) -> ",
     "delete match arm \"identity.name\" in Settings::gather$",
+    # The person's own word list and spelling setting.
+    "replace personal::(path|load|words|add|remove) -> ",
+    "replace preference::(load|save) -> ",
+    # A build that carries the dictionaries has every language at hand: providing one, and asking
+    # whether it has arrived, are for the browser, which fetches them.
+    "replace Language::available -> bool with true$",
+    "replace Language::provide -> ",
+    "replace match guard !choice.language.available\\(\\) with false in attach$",
+    # Parsing every dictionary ahead changes when one is parsed, never what it answers.
+    "replace warm with \\(\\)$",
+    # The first dictionary, asked again among the others, answers as it did the first time.
+    "spell/src/lib\\.rs:290:62: replace && with \\|\\| in <impl Lexicon for Speller>::knows$",
     # A hang larger than the overflow changes nothing: a line fits exactly when its overflow is
     # within the reach, and the hang is clamped to the reach.
     "core/src/layout\\.rs:833:49: replace - with [+/] in wrap_set$",
