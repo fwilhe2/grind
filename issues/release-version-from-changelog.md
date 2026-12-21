@@ -65,7 +65,7 @@ Decisions:
       changelog convention's questions.
 - [ ] `.claude/skills/prepare-release/SKILL.md`: re-check every line's heading, and report the
       version the release will compute.
-- [ ] `issues/what-1-0-promises.md`: its release-notes box points here.
+- [x] `issues/what-1-0-promises.md`: its release-notes box points here (a7cc56d2).
 
 ## Caveats
 
