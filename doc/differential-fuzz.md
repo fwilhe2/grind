@@ -270,6 +270,9 @@ The document targets also reach the projection (`.grind`), which `read_bytes` sn
 from the repository's own. Deliberately outside the
 workspace: the crate wants nightly (pinned by date in `fuzz/rust-toolchain.toml`) and libFuzzer, so
 `cargo test` and the stable toolchain never see it and no crate of the suite gains a dependency.
+The pin moves weekly: `fuzz.yml`'s first job runs `fuzz/update-nightly.sh`, which pins the newest
+nightly of the past week that builds every target and commits it to main, and a week with none
+leaves the pin and fuzzes on it. By hand, the same script does it.
 
 **The properties live with the tests**, not with the fuzzer: `sheet/tests/fuzz/mod.rs`,
 `text/tests/fuzz/mod.rs` and `open/tests/fuzz/mod.rs`, which the targets include by path. A finding is minimised

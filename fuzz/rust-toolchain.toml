@@ -4,5 +4,5 @@
 
 # libFuzzer wants nightly; pinned by date so a run is repeatable.
 [toolchain]
-channel = "nightly-2026-12-20"
+channel = "nightly-2026-12-21"
 profile = "minimal"

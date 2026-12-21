@@ -4,7 +4,7 @@
 name: fuzz
 
 # Every fuzz target (`fuzz/`, `doc/differential-fuzz.md` part II) for half an hour, from the corpus
-# the last run left. What crashed goes into the run's summary and its input into an artifact. A
+# the last run left, on the newest nightly that builds them. What crashed goes into the run's summary and its input into an artifact. A
 # report to read, never a failure: a finding is minimised and kept as a fixture by hand.
 
 on:
@@ -21,11 +21,50 @@ permissions:
   contents: read
 
 jobs:
+  # The newest nightly that builds every target becomes the pin, committed to main, so the fuzzer
+  # moves with the compiler without a release of its own; one that does not build leaves it.
+  nightly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-fuzz@0.13.2
+      - name: Move the pin
+        id: pin
+        run: |
+          if fuzz/update-nightly.sh 2>update.log; then
+            echo "outcome=ok" >>"$GITHUB_OUTPUT"
+          fi
+          {
+            echo "## The fuzzer's nightly"
+            echo
+            tail -n 1 update.log
+          } >>"$GITHUB_STEP_SUMMARY"
+      - name: Commit it
+        if: steps.pin.outputs.outcome == 'ok' && github.ref == 'refs/heads/main'
+        run: |
+          git diff --quiet fuzz/rust-toolchain.toml && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Fuzz on $(sed -n 's/^channel = "\(.*\)"$/\1/p' fuzz/rust-toolchain.toml)" \
+            fuzz/rust-toolchain.toml
+          .github/scripts/retry.sh git push origin HEAD:main
+
   fuzz:
+    needs: nightly
+    # A week whose nightlies none build still fuzzes, on the pin it had.
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pin the job before may just have moved.
+          ref: ${{ github.ref }}
       # The nightly is fuzz/rust-toolchain.toml's, which rustup installs on the first cargo there.
       - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
