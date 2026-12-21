@@ -722,7 +722,7 @@ fn an_unknown_element_in_a_list_item_is_not_carried_beside_the_list() {
         .unwrap()
         .replace(
             "<text:p>Hi</text:p>",
-            r#"<text:list><text:list-item><text:p>One</text:p><text:soft-page-break/></text:list-item><text:list-item><text:p>Two</text:p></text:list-item></text:list>"#,
+            "<text:list><text:list-item><text:p>One</text:p><text:soft-page-break/></text:list-item><text:list-item><text:p>Two</text:p></text:list-item></text:list>",
         )
         .into_bytes();
     let app = grind_text::App::new();
