@@ -91,3 +91,50 @@ jobs:
           name: mutants.out-${{ matrix.shard }}
           path: target/mutants.out
           if-no-files-found: ignore
+
+  # Every shard's list in one, by file, so the week reads as one report. The shards' own
+  # summaries stay for a shard that was lost before it said anything.
+  report:
+    needs: mutants
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: mutants.out-*
+          path: shards
+      - name: Summary
+        run: |
+          missed=$(cat shards/*/missed.txt 2>/dev/null | sort -u)
+          timeout=$(cat shards/*/timeout.txt 2>/dev/null | sort -u)
+          caught=$(cat shards/*/caught.txt 2>/dev/null | wc -l)
+          {
+            echo "## The week's mutants: $(printf '%s' "$missed" | grep -c . || true) missed, $caught caught"
+            echo
+            if [ -n "$missed" ]; then
+              echo "Each wants a test, or a line in \`.cargo/mutants.toml\` saying why none can see it."
+              printf '%s\n' "$missed" | cut -d: -f1 | sort | uniq -c | sort -rn | while read -r count file; do
+                echo
+                echo "### \`$file\` ($count)"
+                echo
+                echo '```'
+                printf '%s\n' "$missed" | grep -F "$file:"
+                echo '```'
+              done
+            else
+              echo "None missed."
+            fi
+            if [ -n "$timeout" ]; then
+              echo
+              echo "### Timed out"
+              echo
+              echo '```'
+              printf '%s\n' "$timeout"
+              echo '```'
+            fi
+            lost=$(( 8 - $(ls -d shards/*/ 2>/dev/null | wc -l) ))
+            if [ "$lost" -gt 0 ]; then
+              echo
+              echo "**$lost shard(s) reported nothing**: their changes were not tried."
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
