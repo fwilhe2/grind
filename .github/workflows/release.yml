@@ -289,6 +289,8 @@ jobs:
           pattern: '{grind-cli-windows-x64,grind-win32-x64}'
           path: bin
           merge-multiple: true
+      # WiX 5 on purpose: 6 and later come under the Open Source Maintenance Fee EULA
+      # (wixtoolset/wix's OSMFEULA.txt). Revisit if 5 stops building on windows-latest.
       - name: WiX
         run: |
           dotnet tool install --global wix --version 5.0.2
