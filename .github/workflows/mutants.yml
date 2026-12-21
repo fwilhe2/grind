@@ -3,31 +3,65 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 name: mutants
 
-# The week's changes to core, sheet and text, tried by cargo-mutants (`scripts/mutants.sh`); the
+# The week's changes to the library crates, tried by cargo-mutants (`scripts/mutants.sh`); the
 # changes no test noticed go into the run's summary. A report to read, never a failure: a miss is
-# a question, not a bug.
+# a question, not a bug. Dispatched with `scope: all`, every line of them instead, about 30,000
+# changes: some twelve hours with every runner this repository gets busy, so other runs wait.
 
 on:
   schedule:
     - cron: "17 2 * * 0"
   workflow_dispatch:
     inputs:
+      scope:
+        description: "week: the changes since base; all: every line of the crates"
+        type: choice
+        options: [week, all]
+        default: week
       base:
-        description: "Diff from this commit (default: main as it was a week ago)"
+        description: "week: diff from this commit (default: main as it was a week ago)"
+        required: false
+      crates:
+        description: "all: only these packages, space-separated (default: every library crate)"
+        required: false
+      shards:
+        description: "How many runners share the work (default: 8 for week, 128 for all)"
         required: false
 
 permissions:
   contents: read
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - id: plan
+        env:
+          SCOPE: ${{ inputs.scope }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          if [ -n "$SHARDS" ]; then
+            count="$SHARDS"
+          elif [ "$SCOPE" = all ]; then
+            count=128
+          else
+            count=8
+          fi
+          echo "count=$count" >>"$GITHUB_OUTPUT"
+          echo "shards=[$(seq -s, 0 $((count - 1)))]" >>"$GITHUB_OUTPUT"
+
   mutants:
+    needs: plan
     # A week of changes was 1,649 mutants, and one runner trying them all was lost after four and a
     # half hours with nothing to show: each shard reports on its own, and a lost one loses only its
-    # share.
+    # share. A GitHub job ends at six hours, which is what the shard count is sized by.
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -39,30 +73,40 @@ jobs:
         with:
           tool: cargo-mutants@27.1.0
 
-      - name: The week's base
-        id: base
+      - name: What to try
+        id: what
         env:
+          SCOPE: ${{ inputs.scope }}
           BASE: ${{ inputs.base }}
+          CRATES: ${{ inputs.crates }}
         run: |
-          base="${BASE:-$(git rev-list -1 --before='7 days ago' HEAD)}"
-          echo "base=$base" | tee -a "$GITHUB_OUTPUT"
+          if [ "$SCOPE" = all ]; then
+            echo "what=all $CRATES" | tee -a "$GITHUB_OUTPUT"
+            echo "title=every line" >>"$GITHUB_OUTPUT"
+          else
+            base="${BASE:-$(git rev-list -1 --before='7 days ago' HEAD)}"
+            echo "what=$base" | tee -a "$GITHUB_OUTPUT"
+            echo "title=changes since \`$base\`" >>"$GITHUB_OUTPUT"
+          fi
 
-      # A large week may not finish: what was tried by then is still the report.
       - name: Try the changes
         timeout-minutes: 270
         continue-on-error: true
-        # A change that loops forever pushing onto a list fills memory in seconds, faster than
-        # any timeout, and the runner is lost with the whole shard: each process gets 6 GiB.
+        env:
+          WHAT: ${{ steps.what.outputs.what }}
+          SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.count }}
         run: |
           ulimit -v $((6 * 1024 * 1024))
-          scripts/mutants.sh "${{ steps.base.outputs.base }}" -j 2 --shard "${{ matrix.shard }}/8"
+          # Word splitting on purpose: `all` and the crates are separate arguments.
+          # shellcheck disable=SC2086
+          scripts/mutants.sh $WHAT -j 2 --shard "$SHARD"
 
       - name: Summary
         if: always()
         run: |
           out=target/mutants.out
           {
-            echo "## Shard ${{ matrix.shard }} of 8: changes no test noticed, since \`${{ steps.base.outputs.base }}\`"
+            echo "## Shard ${{ matrix.shard }} of ${{ needs.plan.outputs.count }}: no test noticed, ${{ steps.what.outputs.title }}"
             echo
             if [ -s "$out/missed.txt" ]; then
               echo "Each wants a test, or a line in \`.cargo/mutants.toml\` saying why none can see it."
@@ -95,7 +139,7 @@ jobs:
   # Every shard's list in one, by file, so the week reads as one report. The shards' own
   # summaries stay for a shard that was lost before it said anything.
   report:
-    needs: mutants
+    needs: [plan, mutants]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -109,10 +153,16 @@ jobs:
           timeout=$(cat shards/*/timeout.txt 2>/dev/null | sort -u)
           caught=$(cat shards/*/caught.txt 2>/dev/null | wc -l)
           {
-            echo "## The week's mutants: $(printf '%s' "$missed" | grep -c . || true) missed, $caught caught"
+            echo "## Mutants: $(printf '%s' "$missed" | grep -c . || true) missed, $caught caught"
             echo
             if [ -n "$missed" ]; then
               echo "Each wants a test, or a line in \`.cargo/mutants.toml\` saying why none can see it."
+              echo
+              echo "| Crate | Missed | Caught |"
+              echo "|---|---|---|"
+              printf '%s\n' "$missed" | cut -d/ -f1 | sort | uniq -c | sort -rn | while read -r count crate; do
+                echo "| \`$crate\` | $count | $(cat shards/*/caught.txt | grep -c "^$crate/" || true) |"
+              done
               printf '%s\n' "$missed" | cut -d: -f1 | sort | uniq -c | sort -rn | while read -r count file; do
                 echo
                 echo "### \`$file\` ($count)"
@@ -132,9 +182,18 @@ jobs:
               printf '%s\n' "$timeout"
               echo '```'
             fi
-            lost=$(( 8 - $(ls -d shards/*/ 2>/dev/null | wc -l) ))
+            lost=$(( ${{ needs.plan.outputs.count }} - $(ls -d shards/*/ 2>/dev/null | wc -l) ))
             if [ "$lost" -gt 0 ]; then
               echo
               echo "**$lost shard(s) reported nothing**: their changes were not tried."
             fi
           } >>"$GITHUB_STEP_SUMMARY"
+      - name: Every miss, in one file
+        run: |
+          mkdir -p report
+          cat shards/*/missed.txt 2>/dev/null | sort -u >report/missed.txt
+          cat shards/*/timeout.txt 2>/dev/null | sort -u >report/timeout.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants-report
+          path: report

@@ -67,6 +67,11 @@ Decisions:
 - [x] Decision 2: both, `mutants.yml` on Sundays and the script by hand. A workflow installs the
       released binary, as the others do their tools, and never fails on a miss.
 - [x] `CLAUDE.md`: one line under *The loops*, saying it is a report.
+- [x] Every library crate's changes, not only core, sheet and text; `scripts/mutants.sh all`
+      and `mutants.yml`'s `scope: all` try every line of them, about 30,000 changes on 128
+      shards, with a table of misses by crate.
+- [ ] The first run of everything, read: how many misses per crate, and from that whether old
+      code is tried weekly whole, a crate at a time, or not again.
 - [ ] After a month: is the list read, and did it find something? If not, take it out again
       (`doc/simplicity.md` rule 7).
 
