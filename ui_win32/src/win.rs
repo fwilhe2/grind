@@ -394,7 +394,8 @@ struct Sheet {
     /// For an imported workbook, which has no `path`: the ODF name beside it that the title shows
     /// and Save As starts from (`import.rs`). Cleared by the first save.
     imported: Option<PathBuf>,
-    sheet: usize,
+    /// The sheet shown, by index.
+    current: usize,
     geom: GridGeom,
     theme: Theme,
     /// An anchor and an active cell — presentation state; a range reaches `App` as two positions
@@ -662,19 +663,19 @@ impl Sheet {
         // The one place the sheet index is checked, since every path changing the document ends in
         // a relayout: deleting a sheet, undoing an insertion or opening a smaller document can
         // leave it past the end.
-        self.sheet = self.sheet.min(self.app.sheet_count().saturating_sub(1));
-        let widths = self.app.col_widths(self.sheet).unwrap_or_default();
-        let heights = self.app.row_heights(self.sheet).unwrap_or_default();
+        self.current = self.current.min(self.app.sheet_count().saturating_sub(1));
+        let widths = self.app.col_widths(self.current).unwrap_or_default();
+        let heights = self.app.row_heights(self.current).unwrap_or_default();
         // Hiding is `table:visibility`, not a width of zero, so it is a second question and
         // three answers: a column hidden by hand, a row hidden by hand, and a row a *filter*
         // excludes — `App` keeps the last two apart and this shell draws both as gone.
-        let hidden_cols = self.app.hidden_cols(self.sheet).unwrap_or_default();
+        let hidden_cols = self.app.hidden_cols(self.current).unwrap_or_default();
         let mut hidden_rows = self
             .app
-            .manually_hidden_rows(self.sheet)
+            .manually_hidden_rows(self.current)
             .unwrap_or_default();
-        hidden_rows.extend(self.app.hidden_rows(self.sheet).unwrap_or_default());
-        let (frozen_rows, frozen_cols) = self.app.frozen(self.sheet).unwrap_or_default();
+        hidden_rows.extend(self.app.hidden_rows(self.current).unwrap_or_default());
+        let (frozen_rows, frozen_cols) = self.app.frozen(self.current).unwrap_or_default();
         self.geom = GridGeom {
             // The format strip is one Fluent strip tall, like the name box's strip under it and
             // the text pane's own — three bands of chrome that measure the same in one window.
@@ -737,14 +738,14 @@ impl Sheet {
             let pad = scale(4.0, dpi).round();
             let grown = grind_sheet::autoheight::grown_rows(
                 &self.app,
-                self.sheet,
+                self.current,
                 &|col| self.geom.cols.size_of(col),
                 pad,
                 2.0 * scale(2.0, dpi),
                 row_h,
                 &metrics,
             );
-            let measured = self.app.measured_rows(self.sheet).unwrap_or_default();
+            let measured = self.app.measured_rows(self.current).unwrap_or_default();
             if !grown.is_empty() || !measured.is_empty() {
                 // The document's own heights, and its hidden rows, go on after — `Sizes::new`
                 // keeps the last entry given for a row, so they win, but for one that only
@@ -793,7 +794,7 @@ impl Sheet {
             keymap::Action::Move { motion, extend } => {
                 self.selection = grind_sheet::nav::apply(
                     &self.app,
-                    self.sheet,
+                    self.current,
                     self.selection,
                     (motion, extend),
                     self.page(),
@@ -803,7 +804,7 @@ impl Sheet {
             // Everything the sheet *uses*, with the active cell at A1 so that the view goes
             // home rather than to the far corner. An empty sheet selects the one cell it has.
             keymap::Action::SelectAll => {
-                self.selection = grind_sheet::nav::all(&self.app, self.sheet, self.selection);
+                self.selection = grind_sheet::nav::all(&self.app, self.current, self.selection);
             }
             keymap::Action::GoTo => {}
         }
@@ -815,7 +816,7 @@ impl Sheet {
     /// already in view falls between and nothing moves. Also where a single cell landing inside a
     /// merge is moved onto its top-left cell, since every selection move ends here.
     fn reveal(&mut self) {
-        let merges = grind_sheet::nav::merges(&self.app, self.sheet);
+        let merges = grind_sheet::nav::merges(&self.app, self.current);
         self.selection = grind_sheet::nav::onto_merge(self.selection, &merges);
         let (body, active) = (self.geom.body(), self.selection.active);
         let g = &mut self.geom;
@@ -865,15 +866,18 @@ impl Sheet {
     /// The selected chart's index, if it is on the sheet showing and still exists.
     fn chart_now(&self) -> Option<usize> {
         let (sheet, index) = self.chart_selected?;
-        let count = self.app.charts(self.sheet).map_or(0, |charts| charts.len());
-        (sheet == self.sheet && index < count).then_some(index)
+        let count = self
+            .app
+            .charts(self.current)
+            .map_or(0, |charts| charts.len());
+        (sheet == self.current && index < count).then_some(index)
     }
 
     /// The chart a chart verb means: the selected one, else the sheet's last.
     fn chart_target(&self) -> Option<usize> {
         self.chart_now().or_else(|| {
             self.app
-                .charts(self.sheet)
+                .charts(self.current)
                 .ok()
                 .and_then(|charts| charts.len().checked_sub(1))
         })
@@ -892,8 +896,8 @@ impl Sheet {
         if !self.mode.is_editing()
             && self.geom.first_row > 0
             && self.banner.is_none()
-            && grind_sheet::verbs::should_offer_freeze_header(&self.app, self.sheet)
-            && let Ok(name) = self.app.sheet_name(self.sheet)
+            && grind_sheet::verbs::should_offer_freeze_header(&self.app, self.current)
+            && let Ok(name) = self.app.sheet_name(self.current)
             && self.freeze_offered.insert(name)
         {
             self.say(Some(grind_sheet::verbs::FREEZE_HEADER_OFFER.to_owned()));
@@ -924,7 +928,7 @@ impl Sheet {
         self.assist.refresh(text, caret, &names);
         self.text_completion = if !text.starts_with('=') && caret == text.len() {
             self.app
-                .text_completion(self.sheet, self.selection.active, text)
+                .text_completion(self.current, self.selection.active, text)
         } else {
             None
         };
@@ -1585,7 +1589,7 @@ fn opened_sheet_on(app: grind_sheet::App, path: Option<PathBuf>, theme: Theme) -
         tabs: std::cell::RefCell::new(Vec::new()),
         path,
         imported: None,
-        sheet: first,
+        current: first,
         geom: GridGeom {
             format_h: draw::STRIP_H,
             strip_h: draw::STRIP_H,
@@ -2465,11 +2469,11 @@ fn context_on_chart(hwnd: HWND, lparam: LPARAM) -> bool {
         if keyboard {
             return state.chart_now().is_some();
         }
-        let charts = state.app.charts(state.sheet).unwrap_or_default();
+        let charts = state.app.charts(state.current).unwrap_or_default();
         let (x, y) = (f64::from(at.x), f64::from(at.y));
         match crate::sheet::chart::hit(&charts, &state.geom, state.chart_now(), x, y) {
             Some((index, _)) => {
-                state.chart_selected = Some((state.sheet, index));
+                state.chart_selected = Some((state.current, index));
                 true
             }
             None => false,
@@ -2722,7 +2726,7 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
             };
             state
                 .app
-                .misspellings(Some(state.sheet), Some((pos, pos)))
+                .misspellings(Some(state.current), Some((pos, pos)))
                 .ok()?
                 .into_iter()
                 .next()
@@ -3088,7 +3092,7 @@ fn set_resize_cursor(hwnd: HWND) -> bool {
                 if let Some(grab) = state.chart_grab {
                     Some(grab.grip)
                 } else {
-                    let charts = state.app.charts(state.sheet).unwrap_or_default();
+                    let charts = state.app.charts(state.current).unwrap_or_default();
                     let (x, y) = (f64::from(at.x), f64::from(at.y));
                     crate::sheet::chart::hit(&charts, &state.geom, state.chart_now(), x, y)
                         .map(|(_, grip)| grip)
@@ -3169,7 +3173,7 @@ fn key_down(hwnd: HWND, vk: u32) -> bool {
 /// A press at `(x, y)` on the grid, asked of the charts first: on one it is selected and held —
 /// `Some` — and anywhere else a selected chart is let go of.
 fn chart_press(state: &mut Sheet, x: f64, y: f64) -> Option<()> {
-    let charts = state.app.charts(state.sheet).unwrap_or_default();
+    let charts = state.app.charts(state.current).unwrap_or_default();
     let selected = state.chart_now();
     let Some((index, grip)) = crate::sheet::chart::hit(&charts, &state.geom, selected, x, y) else {
         state.chart_selected = None;
@@ -3179,7 +3183,7 @@ fn chart_press(state: &mut Sheet, x: f64, y: f64) -> Option<()> {
         .get(index)
         .copied()
         .flatten()?;
-    state.chart_selected = Some((state.sheet, index));
+    state.chart_selected = Some((state.current, index));
     state.chart_grab = Some(crate::sheet::chart::Grab {
         index,
         grip,
@@ -3231,7 +3235,7 @@ fn chart_key(hwnd: HWND, vk: u32) -> bool {
         }
         nudge @ Key::Nudge(..) => {
             with_sheet(hwnd, |state| {
-                let charts = state.app.charts(state.sheet).unwrap_or_default();
+                let charts = state.app.charts(state.current).unwrap_or_default();
                 let Some(Some(frame)) = crate::sheet::chart::frames(&charts, &state.geom)
                     .get(index)
                     .copied()
@@ -3240,7 +3244,10 @@ fn chart_key(hwnd: HWND, vk: u32) -> bool {
                 };
                 let moved = crate::sheet::chart::nudged(frame, nudge, &state.geom);
                 let [x, y, w, h] = crate::sheet::chart::lengths(moved, &state.geom);
-                if let Err(error) = state.app.reshape_chart(state.sheet, index, &x, &y, &w, &h) {
+                if let Err(error) = state
+                    .app
+                    .reshape_chart(state.current, index, &x, &y, &w, &h)
+                {
                     state.say(Some(error.to_string()));
                 }
             });
@@ -3580,9 +3587,9 @@ fn typed_char(hwnd: HWND, code: u32) -> bool {
                 && state.selection.is_single()
                 && state
                     .app
-                    .checkboxes(state.sheet)
+                    .checkboxes(state.current)
                     .is_ok_and(|b| b.iter().any(|(p, _)| *p == at));
-            boxed && state.app.toggle_checkbox(state.sheet, at).is_ok()
+            boxed && state.app.toggle_checkbox(state.current, at).is_ok()
         });
         if ticked == Some(true) {
             refresh(hwnd);
@@ -3729,7 +3736,7 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
         if state.banner_action == Some(BannerAction::FreezeHeader)
             && crate::sheet::geom::banner_action_in(card, state.geom.dpi).contains(x, y)
         {
-            let _ = grind_sheet::verbs::freeze_first_row(&state.app, state.sheet);
+            let _ = grind_sheet::verbs::freeze_first_row(&state.app, state.current);
             state.say(None);
             return true;
         }
@@ -3861,12 +3868,12 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
             && !extend
             && state
                 .app
-                .checkboxes(state.sheet)
+                .checkboxes(state.current)
                 .is_ok_and(|b| b.iter().any(|(p, _)| *p == Pos::new(row, col)))
             && state.geom.checkbox(row, col).contains(x, y)
         {
             state.selection = Selection::at(Pos::new(row, col));
-            if let Err(error) = state.app.toggle_checkbox(state.sheet, Pos::new(row, col)) {
+            if let Err(error) = state.app.toggle_checkbox(state.current, Pos::new(row, col)) {
                 state.say(Some(error.to_string()));
             }
             state.drag = None;
@@ -3876,7 +3883,7 @@ fn button_down(hwnd: HWND, lparam: LPARAM) {
         // caught here, before the click becomes a selection, the same way the strip's own
         // two fields are caught above.
         if let Hit::Cell { row, col } = hit
-            && let Ok(Some(filter)) = state.app.filter(state.sheet)
+            && let Ok(Some(filter)) = state.app.filter(state.current)
             && filter.buttons
             && row == filter.start.row
             && (filter.start.col..=filter.end.col).contains(&col)
@@ -3987,7 +3994,7 @@ fn double_click(hwnd: HWND, lparam: LPARAM) {
     // A double-click on a chart changes it — Return on a selected one, with the mouse. The first
     // click has selected it, so the verb means this one.
     let on_chart = with_sheet(hwnd, |state| {
-        let charts = state.app.charts(state.sheet).unwrap_or_default();
+        let charts = state.app.charts(state.current).unwrap_or_default();
         crate::sheet::chart::hit(&charts, &state.geom, state.chart_now(), x, y).is_some()
     });
     if on_chart == Some(true) {
@@ -4006,7 +4013,7 @@ fn double_click(hwnd: HWND, lparam: LPARAM) {
         Some(Edge::Row(row)) => {
             with_sheet(hwnd, |state| {
                 state.resize = None;
-                let _ = state.app.set_row_height(state.sheet, row..row + 1, None);
+                let _ = state.app.set_row_height(state.current, row..row + 1, None);
             });
             refresh(hwnd);
             return;
@@ -4089,7 +4096,7 @@ fn button_up(hwnd: HWND) {
         Some(
             state
                 .app
-                .reshape_chart(state.sheet, grab.index, &x, &y, &w, &h),
+                .reshape_chart(state.current, grab.index, &x, &y, &w, &h),
         )
     })
     .flatten();
@@ -4118,14 +4125,14 @@ fn button_up(hwnd: HWND) {
         let to_mm = 1.0 / (mm_to_px(state.geom.dpi)(1.0) * state.geom.zoom);
         Some(match edge {
             Edge::Col(col) => state.app.set_col_width(
-                state.sheet,
+                state.current,
                 col..col + 1,
                 Some(grind_sheet::style::mm_length(
                     state.geom.cols.size_of(col) * to_mm,
                 )),
             ),
             Edge::Row(row) => state.app.set_row_height(
-                state.sheet,
+                state.current,
                 row..row + 1,
                 Some(grind_sheet::style::mm_length(
                     state.geom.rows.size_of(row) * to_mm,
@@ -4173,7 +4180,7 @@ type BarKey = (usize, Selection, Option<usize>);
 
 /// What is selected now, inspected (`grind_sheet::inspect`) — the selected chart, else the cells.
 fn inspection(state: &Sheet) -> grind_sheet::inspect::Inspection {
-    let key = (state.sheet, state.selection, state.chart_now());
+    let key = (state.current, state.selection, state.chart_now());
     if let Some((held, seen)) = &*state.inspected.borrow()
         && *held == key
     {
@@ -4181,8 +4188,8 @@ fn inspection(state: &Sheet) -> grind_sheet::inspect::Inspection {
     }
     let seen = key
         .2
-        .and_then(|index| grind_sheet::inspect::chart(&state.app, state.sheet, index))
-        .unwrap_or_else(|| grind_sheet::inspect::cells(&state.app, state.sheet, state.selection));
+        .and_then(|index| grind_sheet::inspect::chart(&state.app, state.current, index))
+        .unwrap_or_else(|| grind_sheet::inspect::cells(&state.app, state.current, state.selection));
     state.inspected.replace(Some((key, seen.clone())));
     seen
 }
@@ -4341,7 +4348,7 @@ fn open_name_box(hwnd: HWND) {
         (
             state.name_box,
             state.geom.name_box_rect(),
-            status::name_box_text(&state.app, state.sheet, state.selection),
+            status::name_box_text(&state.app, state.current, state.selection),
         )
     }) else {
         return;
@@ -4393,7 +4400,7 @@ fn close_name_box(hwnd: HWND, commit: bool) {
         with_sheet(hwnd, |state| {
             // Nonsense goes nowhere: the box closes and the selection stays, less alarming than an
             // error dialog for a typo.
-            if let Some(to) = status::locate(&state.app, state.sheet, &typed) {
+            if let Some(to) = status::locate(&state.app, state.current, &typed) {
                 state.selection = to;
                 state.reveal();
             }
@@ -4416,7 +4423,7 @@ fn begin_edit(hwnd: HWND, seed: Seed, on_bar: bool) {
     // window.
     let Some(text) = with_sheet(hwnd, |state| match seed {
         Seed::Char(c) => c.to_string(),
-        Seed::Cell => status::formula_bar_text(&state.app, state.sheet, state.selection),
+        Seed::Cell => status::formula_bar_text(&state.app, state.current, state.selection),
     }) else {
         return;
     };
@@ -4501,7 +4508,7 @@ fn commit_edit(hwnd: HWND, dir: Option<Dir>) {
         // Whatever the banner was saying, it was about this edit, and so was the band.
         state.say(None);
         state.assist_done();
-        (state.sheet, state.selection.active)
+        (state.current, state.selection.active)
     }) else {
         return;
     };
@@ -5047,12 +5054,19 @@ fn copy(hwnd: HWND, cut: bool) {
     with_sheet(hwnd, |state| {
         // A whole row or column is cut to what the sheet uses, or a copy of a column would
         // be a million lines (`nav::target`).
-        let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let used = state.app.used_extent(state.current).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(state.selection, used);
-        let text = clip::rect_text(&state.app, state.sheet, start, end, App::input_text, "\r\n");
-        let html = clip::rect_html(&state.app, state.sheet, start, end);
+        let text = clip::rect_text(
+            &state.app,
+            state.current,
+            start,
+            end,
+            App::input_text,
+            "\r\n",
+        );
+        let html = clip::rect_html(&state.app, state.current, start, end);
         clipboard::set(hwnd, &text, Some(&html));
-        if cut && let Err(error) = state.app.clear_range(state.sheet, start, end) {
+        if cut && let Err(error) = state.app.clear_range(state.current, start, end) {
             state.say(Some(error.to_string()));
         }
     });
@@ -5085,10 +5099,10 @@ fn paste_special(hwnd: HWND, operation: Option<clip::Operation>) {
         return paste_rows(hwnd, &clip::transpose(&rows));
     };
     with_sheet(hwnd, |state| {
-        let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let used = state.app.used_extent(state.current).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(state.selection, used);
         let done = state.app.paste_operation(
-            state.sheet,
+            state.current,
             start,
             end,
             &rows,
@@ -5105,7 +5119,7 @@ fn paste_rows(hwnd: HWND, rows: &[Vec<String>]) {
         let (start, _) = state.selection.rect();
         match state
             .app
-            .enter_range(state.sheet, start, rows, RecalcMode::Document)
+            .enter_range(state.current, start, rows, RecalcMode::Document)
         {
             Ok(outcome) => {
                 if let Some(recalc) = outcome.recalc.filter(|r| r.spoiled > 0) {
@@ -5140,7 +5154,7 @@ fn paste_rows(hwnd: HWND, rows: &[Vec<String>]) {
 fn clear_cells(hwnd: HWND) {
     with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
-        if let Err(error) = state.app.clear_range(state.sheet, start, end) {
+        if let Err(error) = state.app.clear_range(state.current, start, end) {
             state.say(Some(error.to_string()));
         }
     });
@@ -5156,7 +5170,7 @@ fn fill(hwnd: HWND, down: bool) {
         for (source, start, end) in grind_sheet::nav::fills(state.selection, down) {
             match state
                 .app
-                .fill(state.sheet, source, start, end, RecalcMode::Document)
+                .fill(state.current, source, start, end, RecalcMode::Document)
             {
                 Ok(done) => cells += done.cells as u64,
                 Err(error) => return state.say(Some(error.to_string())),
@@ -5171,10 +5185,10 @@ fn fill(hwnd: HWND, down: bool) {
 /// a whole row or column cut to the part in use (`nav::target`); what the covered cells held stays.
 fn merge_cells(hwnd: HWND, merge: bool) {
     with_sheet(hwnd, |state| {
-        let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let used = state.app.used_extent(state.current).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(state.selection, used);
         let said = if merge {
-            match state.app.merge(state.sheet, start, end) {
+            match state.app.merge(state.current, start, end) {
                 Ok(_) => {
                     state.selection = Selection::at(start);
                     None
@@ -5182,7 +5196,7 @@ fn merge_cells(hwnd: HWND, merge: bool) {
                 Err(error) => Some(error.to_string()),
             }
         } else {
-            match state.app.unmerge(state.sheet, start, end) {
+            match state.app.unmerge(state.current, start, end) {
                 Ok(_) => None,
                 Err(error) => Some(error.to_string()),
             }
@@ -5198,8 +5212,8 @@ fn merge_cells(hwnd: HWND, merge: bool) {
 fn go_to_error_cause(hwnd: HWND) -> bool {
     let went = with_sheet(hwnd, |state| {
         let (_, sheet, pos) =
-            grind_sheet::place::error_cause(&state.app, state.sheet, state.selection)?;
-        state.sheet = sheet;
+            grind_sheet::place::error_cause(&state.app, state.current, state.selection)?;
+        state.current = sheet;
         state.selection = Selection::at(pos);
         Some(())
     })
@@ -5214,7 +5228,7 @@ fn go_to_error_cause(hwnd: HWND) -> bool {
 fn copy_total(hwnd: HWND) {
     let number = with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
-        grind_sheet::inspect::copied(&state.app, state.sheet, start, end)
+        grind_sheet::inspect::copied(&state.app, state.current, start, end)
     })
     .flatten();
     match number {
@@ -5238,7 +5252,7 @@ fn fill_to(hwnd: HWND, to: Pos) {
         let (start, end) = state.selection.rect();
         match state
             .app
-            .extend(state.sheet, start, end, to, RecalcMode::Document)
+            .extend(state.current, start, end, to, RecalcMode::Document)
         {
             Ok(_) => {
                 state.selection = Selection {
@@ -5258,12 +5272,12 @@ fn fill_to(hwnd: HWND, to: Pos) {
 fn fill_down_beside(hwnd: HWND) {
     let to = with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
-        let (rows, _) = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let (rows, _) = state.app.used_extent(state.current).unwrap_or((0, 0));
         grind_sheet::nav::fill_down_to(
             start,
             end,
             rows,
-            grind_sheet::nav::occupied(&state.app, state.sheet),
+            grind_sheet::nav::occupied(&state.app, state.current),
         )
     })
     .flatten();
@@ -5283,7 +5297,7 @@ fn fill_down_beside(hwnd: HWND) {
 fn insert_total(hwnd: HWND, total: grind_sheet::inspect::Total) {
     with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
-        match grind_sheet::inspect::insert_below(&state.app, state.sheet, start, end, total) {
+        match grind_sheet::inspect::insert_below(&state.app, state.current, start, end, total) {
             Ok(Some(at)) => {
                 state.selection = Selection::at(at);
                 state.say(None);
@@ -5299,7 +5313,7 @@ fn insert_total(hwnd: HWND, total: grind_sheet::inspect::Total) {
 /// the cursor's column (`grind_sheet::nav::sort`), left selected; a refusal is said.
 fn sort(hwnd: HWND, descending: bool) {
     with_sheet(hwnd, |state| {
-        match grind_sheet::nav::sort(&state.app, state.sheet, state.selection, descending) {
+        match grind_sheet::nav::sort(&state.app, state.current, state.selection, descending) {
             Ok(sorted) => {
                 state.selection = sorted;
                 state.say(None);
@@ -5318,7 +5332,7 @@ fn insert_lines(hwnd: HWND, side: grind_sheet::nav::Dir) {
         if state.mode.is_editing() {
             return;
         }
-        match grind_sheet::nav::insert(&state.app, state.sheet, state.selection, side) {
+        match grind_sheet::nav::insert(&state.app, state.current, state.selection, side) {
             Ok(inserted) => {
                 state.selection = inserted;
                 state.reveal();
@@ -5339,10 +5353,10 @@ fn delete_lines(hwnd: HWND, cols: bool) {
         let (start, end) = state.selection.rect();
         let done = if cols {
             let count = end.col - start.col + 1;
-            state.app.delete_cols(state.sheet, start.col, count)
+            state.app.delete_cols(state.current, start.col, count)
         } else {
             let count = end.row - start.row + 1;
-            state.app.delete_rows(state.sheet, start.row, count)
+            state.app.delete_rows(state.current, start.row, count)
         };
         state.say(done.err().map(|error| error.to_string()));
     });
@@ -5358,7 +5372,7 @@ fn insert_chart(hwnd: HWND, kind: Option<grind_sheet::ChartKind>) {
         let px = 1.0 / (crate::sheet::geom::mm_to_px(state.geom.dpi)(1.0) * state.geom.zoom);
         let result = grind_sheet::verbs::insert_chart(
             &state.app,
-            state.sheet,
+            state.current,
             start,
             end,
             kind,
@@ -5384,7 +5398,7 @@ fn preview_chart(hwnd: HWND) {
     let made = with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
         let preview = |kind| {
-            grind_sheet::verbs::preview_insert_chart(&state.app, state.sheet, start, end, kind)
+            grind_sheet::verbs::preview_insert_chart(&state.app, state.current, start, end, kind)
         };
         let made = preview(None).and_then(|(guessed, _)| {
             let pictures = grind_sheet::ChartKind::ALL
@@ -5420,7 +5434,7 @@ fn set_chart_kind(hwnd: HWND, kind: grind_sheet::ChartKind) {
         state.say(Some(match state.chart_target() {
             None => "This sheet has no chart.".to_owned(),
             Some(index) => {
-                match grind_sheet::verbs::set_chart_kind(&state.app, state.sheet, index, kind) {
+                match grind_sheet::verbs::set_chart_kind(&state.app, state.current, index, kind) {
                     Ok(said) => format!("{said} Ctrl+Z takes it back."),
                     Err(why) => why,
                 }
@@ -5445,7 +5459,7 @@ fn restyle_chart(hwnd: HWND) {
         state.say(Some(match state.chart_target() {
             None => "This sheet has no chart.".to_owned(),
             Some(index) => {
-                match grind_sheet::verbs::restyle_chart(&state.app, state.sheet, index, &words) {
+                match grind_sheet::verbs::restyle_chart(&state.app, state.current, index, &words) {
                     Ok(said) => format!("{said} Ctrl+Z takes it back."),
                     Err(why) => why,
                 }
@@ -5464,7 +5478,7 @@ fn move_chart(hwnd: HWND) {
             None => "This sheet has no chart.".to_owned(),
             Some(index) => match grind_sheet::verbs::move_chart(
                 &state.app,
-                state.sheet,
+                state.current,
                 index,
                 state.selection.active,
                 |col, row| {
@@ -5489,7 +5503,7 @@ fn delete_chart(hwnd: HWND) {
         state.chart_selected = None;
         state.say(Some(match target {
             None => "This sheet has no chart.".to_owned(),
-            Some(index) => match state.app.remove_chart(state.sheet, index) {
+            Some(index) => match state.app.remove_chart(state.current, index) {
                 Ok(()) => grind_sheet::chart_frame::deleted_sentence("Ctrl+Z"),
                 Err(error) => error.to_string(),
             },
@@ -5505,7 +5519,7 @@ fn fill_across(hwnd: HWND) {
         let (start, end) = state.selection.rect();
         state.say(Some(
             match state.app.fill(
-                state.sheet,
+                state.current,
                 // The cell the selection grew from, which is the one somebody means.
                 state.selection.anchor,
                 start,
@@ -5526,7 +5540,7 @@ fn wrap_text(hwnd: HWND) {
     format_write(hwnd, |state, start, end| {
         let style = active_style(state);
         state.app.set_style(
-            state.sheet,
+            state.current,
             start,
             end,
             grind_sheet::format::Toggle::Wrap.flipped(&style),
@@ -5542,12 +5556,12 @@ fn borders(hwnd: HWND, on: bool) {
         let (start, end) = state.selection.rect();
         let style = state
             .app
-            .style_at(state.sheet, state.selection.active)
+            .style_at(state.current, state.selection.active)
             .ok()
             .flatten()
             .unwrap_or_default();
         if let Err(error) = state.app.set_style(
-            state.sheet,
+            state.current,
             start,
             end,
             grind_sheet::format::bordered(&style, on),
@@ -5562,10 +5576,17 @@ fn borders(hwnd: HWND, on: bool) {
 /// (`App::value_text`). The bytes of Copy's own rectangle, with the answer instead of the source.
 fn copy_value(hwnd: HWND) {
     with_sheet(hwnd, |state| {
-        let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let used = state.app.used_extent(state.current).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(state.selection, used);
-        let text = clip::rect_text(&state.app, state.sheet, start, end, App::value_text, "\r\n");
-        let html = clip::rect_html(&state.app, state.sheet, start, end);
+        let text = clip::rect_text(
+            &state.app,
+            state.current,
+            start,
+            end,
+            App::value_text,
+            "\r\n",
+        );
+        let html = clip::rect_html(&state.app, state.current, start, end);
         clipboard::set(hwnd, &text, Some(&html));
     });
 }
@@ -5573,9 +5594,9 @@ fn copy_value(hwnd: HWND) {
 /// Edit ▸ Copy Formatting — the selection remembered, for Paste Formatting.
 fn copy_formatting(hwnd: HWND) {
     with_sheet(hwnd, |state| {
-        let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let used = state.app.used_extent(state.current).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(state.selection, used);
-        state.format_source = Some((state.sheet, start, end));
+        state.format_source = Some((state.current, start, end));
     });
 }
 
@@ -5587,11 +5608,11 @@ fn paste_formatting(hwnd: HWND) {
             state.say(Some(notice::FORMAT_FIRST.to_owned()));
             return;
         };
-        let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let used = state.app.used_extent(state.current).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(state.selection, used);
         if let Err(error) = state
             .app
-            .clone_formatting(source, (state.sheet, start, end))
+            .clone_formatting(source, (state.current, start, end))
         {
             state.say(Some(error.to_string()));
         }
@@ -5603,10 +5624,10 @@ fn paste_formatting(hwnd: HWND) {
 /// it last computed.
 fn formula_to_value(hwnd: HWND) {
     with_sheet(hwnd, |state| {
-        let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let used = state.app.used_extent(state.current).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(state.selection, used);
         state.say(Some(
-            match grind_sheet::verbs::formulas_to_values(&state.app, state.sheet, start, end) {
+            match grind_sheet::verbs::formulas_to_values(&state.app, state.current, start, end) {
                 Ok(n) => notice::formulas_dropped(n),
                 Err(error) => error.to_string(),
             },
@@ -5622,13 +5643,13 @@ fn hide_tracks(hwnd: HWND, rows: bool, hidden: bool) {
     with_sheet(hwnd, |state| {
         let result = if rows {
             state.app.set_row_hidden(
-                state.sheet,
+                state.current,
                 grind_sheet::verbs::rows(state.selection),
                 hidden,
             )
         } else {
             state.app.set_col_hidden(
-                state.sheet,
+                state.current,
                 grind_sheet::verbs::cols(state.selection),
                 hidden,
             )
@@ -5658,13 +5679,17 @@ fn track_size(hwnd: HWND, rows: bool) {
     let size = Some(answer.trim().to_owned()).filter(|size| !size.is_empty());
     with_sheet(hwnd, |state| {
         let result = if rows {
-            state
-                .app
-                .set_row_height(state.sheet, grind_sheet::verbs::rows(state.selection), size)
+            state.app.set_row_height(
+                state.current,
+                grind_sheet::verbs::rows(state.selection),
+                size,
+            )
         } else {
-            state
-                .app
-                .set_col_width(state.sheet, grind_sheet::verbs::cols(state.selection), size)
+            state.app.set_col_width(
+                state.current,
+                grind_sheet::verbs::cols(state.selection),
+                size,
+            )
         };
         state.say(Some(match result {
             Ok(count) => notice::track_sized(count, rows),
@@ -5693,7 +5718,7 @@ enum Fit {
 /// Cells.
 fn fit_tracks(hwnd: HWND, fit: Fit) {
     with_sheet(hwnd, |state| {
-        let sheet = state.sheet;
+        let sheet = state.current;
         let (start, end) = state.selection.rect();
         let (cols, rows) = match fit {
             Fit::Columns(cols) => (
@@ -5807,7 +5832,7 @@ fn find_calculation(hwnd: HWND) {
 /// with a cell a jump to it; on the traced cell again, the trace goes.
 fn trace_dependencies(hwnd: HWND) {
     let Some(found) = with_sheet(hwnd, |state| {
-        let at = (state.sheet, state.selection.active);
+        let at = (state.current, state.selection.active);
         if state
             .trace
             .is_some_and(|(sheet, pos, _)| (sheet, pos) == at)
@@ -5932,7 +5957,7 @@ fn normalize_locale(hwnd: HWND) {
 /// `grind sheet name`'s.
 fn define_name(hwnd: HWND) {
     let Some(target) = with_sheet(hwnd, |state| {
-        let sheet = state.app.sheet_name(state.sheet).unwrap_or_default();
+        let sheet = state.app.sheet_name(state.current).unwrap_or_default();
         grind_sheet::verbs::name_target(&sheet, state.selection)
     }) else {
         return;
@@ -6031,7 +6056,7 @@ fn evaluate(hwnd: HWND) {
     with_sheet(hwnd, |state| {
         let at = state.selection.active;
         state.say(Some(
-            match grind_sheet::verbs::evaluated(&state.app, state.sheet, at, &typed) {
+            match grind_sheet::verbs::evaluated(&state.app, state.current, at, &typed) {
                 Ok(value) => notice::evaluated(typed.trim(), &value),
                 Err(why) => format!("That cannot be worked out: {why}"),
             },
@@ -6170,7 +6195,7 @@ fn explain_formula(hwnd: HWND) {
     let Some((address, text)) = with_sheet(hwnd, |state| {
         (
             grind_sheet::a1::format(None, state.selection.active),
-            status::formula_bar_text(&state.app, state.sheet, state.selection),
+            status::formula_bar_text(&state.app, state.current, state.selection),
         )
     }) else {
         return;
@@ -6221,7 +6246,7 @@ fn current_address(hwnd: HWND) -> Option<String> {
         });
     }
     with_sheet(hwnd, |state| {
-        let name = state.app.sheet_name(state.sheet).ok();
+        let name = state.app.sheet_name(state.current).ok();
         grind_sheet::a1::format(name.as_deref(), state.selection.active)
     })
 }
@@ -6251,7 +6276,7 @@ fn go_to_address(hwnd: HWND, address: &str) {
                 grind_sheet::a1::resolve(&state.app, &reference).map_err(|e| e.to_string())
             })
             .map(|(found, start, end)| {
-                state.sheet = found;
+                state.current = found;
                 state.selection = Selection {
                     anchor: end,
                     active: start,
@@ -6290,17 +6315,17 @@ fn recalculate(hwnd: HWND) {
 /// Drawing the buttons and folding the hidden rows is `sheet/draw.rs`'s and `relayout`'s.
 fn toggle_filter(hwnd: HWND) {
     with_sheet(hwnd, |state| {
-        if state.app.filter(state.sheet).unwrap_or(None).is_some() {
-            if let Err(error) = state.app.set_filter(state.sheet, None) {
+        if state.app.filter(state.current).unwrap_or(None).is_some() {
+            if let Err(error) = state.app.set_filter(state.current, None) {
                 state.say(Some(error.to_string()));
             }
             return;
         }
         let (start, end) = state.selection.rect();
-        let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let used = state.app.used_extent(state.current).unwrap_or((0, 0));
         match Filter::over_selection(start, end, used) {
             Ok(filter) => {
-                if let Err(error) = state.app.set_filter(state.sheet, Some(filter)) {
+                if let Err(error) = state.app.set_filter(state.current, Some(filter)) {
                     state.say(Some(error.to_string()));
                 }
             }
@@ -6315,13 +6340,13 @@ fn toggle_filter(hwnd: HWND) {
 /// Two `with_sheet` calls, since `dialog::choose_multi` runs a nested loop (decision 7).
 fn open_filter_menu(hwnd: HWND, col: u32) {
     let Some((field, title, values, checked)) = (with_sheet(hwnd, |state| {
-        let filter = state.app.filter(state.sheet).ok()??;
+        let filter = state.app.filter(state.current).ok()??;
         let field = col - filter.start.col;
         let first = filter.first_data_row();
         let viewport = state
             .app
             .get_viewport(
-                state.sheet,
+                state.current,
                 first..filter.end.row.saturating_add(1),
                 col..col.saturating_add(1),
             )
@@ -6340,7 +6365,7 @@ fn open_filter_menu(hwnd: HWND, col: u32) {
         let title = state
             .app
             .get_viewport(
-                state.sheet,
+                state.current,
                 filter.start.row..filter.start.row.saturating_add(1),
                 col..col.saturating_add(1),
             )
@@ -6360,7 +6385,7 @@ fn open_filter_menu(hwnd: HWND, col: u32) {
         return;
     };
     with_sheet(hwnd, |state| {
-        let Ok(Some(mut filter)) = state.app.filter(state.sheet) else {
+        let Ok(Some(mut filter)) = state.app.filter(state.current) else {
             return;
         };
         match choice {
@@ -6377,7 +6402,7 @@ fn open_filter_menu(hwnd: HWND, col: u32) {
                 filter.keep.insert(field, keep);
             }
         }
-        if let Err(error) = state.app.set_filter(state.sheet, Some(filter)) {
+        if let Err(error) = state.app.set_filter(state.current, Some(filter)) {
             state.say(Some(error.to_string()));
         }
     });
@@ -6393,7 +6418,7 @@ fn format_table(hwnd: HWND, totals: Option<grind_sheet::TotalsFunction>) {
         let (start, mut end) = state.selection.rect();
         // A single cell is a click, not a range — the same rule `sheet.filter` uses.
         if start == end
-            && let Ok((rows, cols)) = state.app.used_extent(state.sheet)
+            && let Ok((rows, cols)) = state.app.used_extent(state.current)
         {
             end = Pos::new(rows.saturating_sub(1), cols.saturating_sub(1));
         }
@@ -6407,7 +6432,7 @@ fn format_table(hwnd: HWND, totals: Option<grind_sheet::TotalsFunction>) {
             totals,
             name: None,
         };
-        if let Err(error) = state.app.format_table(state.sheet, start, end, options) {
+        if let Err(error) = state.app.format_table(state.current, start, end, options) {
             state.say(Some(error.to_string()));
         }
     });
@@ -6423,15 +6448,18 @@ fn set_currency(hwnd: HWND, index: usize) {
         return;
     };
     with_sheet(hwnd, |state| {
-        let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let used = state.app.used_extent(state.current).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(state.selection, used);
         let current = state
             .app
-            .format_at(state.sheet, state.selection.active)
+            .format_at(state.current, state.selection.active)
             .ok()
             .flatten();
         let format = currency::format_for(current.as_ref(), symbol, locale());
-        if let Err(error) = state.app.set_format(state.sheet, start, end, Some(format)) {
+        if let Err(error) = state
+            .app
+            .set_format(state.current, start, end, Some(format))
+        {
             state.say(Some(error.to_string()));
         }
     });
@@ -6450,22 +6478,22 @@ fn format_control(hwnd: HWND, control: format::Control) {
         Control::Number => format_pick_number(hwnd),
         Control::Outdent => format_write(hwnd, |state, start, end| {
             let style = grind_sheet::format::indented(&active_style(state), -1);
-            state.app.set_style(state.sheet, start, end, style)
+            state.app.set_style(state.current, start, end, style)
         }),
         Control::Indent => format_write(hwnd, |state, start, end| {
             let style = grind_sheet::format::indented(&active_style(state), 1);
-            state.app.set_style(state.sheet, start, end, style)
+            state.app.set_style(state.current, start, end, style)
         }),
         Control::FewerDecimals => format_step_decimals(hwnd, -1),
         Control::MoreDecimals => format_step_decimals(hwnd, 1),
         Control::Clear => format_write(hwnd, |state, start, end| {
-            state.app.set_style(state.sheet, start, end, None)?;
-            state.app.set_format(state.sheet, start, end, None)
+            state.app.set_style(state.current, start, end, None)?;
+            state.app.set_format(state.current, start, end, None)
         }),
         toggle => format_write(hwnd, |state, start, end| {
             let style = active_style(state);
             match format::toggled(&style, toggle) {
-                Some(written) => state.app.set_style(state.sheet, start, end, written),
+                Some(written) => state.app.set_style(state.current, start, end, written),
                 None => Ok(0),
             }
         }),
@@ -6480,7 +6508,7 @@ fn format_write(
     write: impl FnOnce(&mut Sheet, Pos, Pos) -> grind_sheet::Result<usize>,
 ) {
     with_sheet(hwnd, |state| {
-        let used = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+        let used = state.app.used_extent(state.current).unwrap_or((0, 0));
         let (start, end) = grind_sheet::nav::target(state.selection, used);
         match write(state, start, end) {
             Ok(_) => state.say(None),
@@ -6494,7 +6522,7 @@ fn format_write(
 fn active_style(state: &Sheet) -> grind_sheet::style::CellStyle {
     state
         .app
-        .style_at(state.sheet, state.selection.active)
+        .style_at(state.current, state.selection.active)
         .ok()
         .flatten()
         .unwrap_or_default()
@@ -6525,7 +6553,7 @@ fn format_pick_color(hwnd: HWND, background: bool) {
     let value = (choice != 0).then(|| grind_core::style::PALETTE[choice - 1].1.to_owned());
     format_write(hwnd, |state, start, end| {
         let written = format::coloured(&active_style(state), background, value);
-        state.app.set_style(state.sheet, start, end, written)
+        state.app.set_style(state.current, start, end, written)
     });
 }
 
@@ -6546,14 +6574,14 @@ fn format_pick_rotation(hwnd: HWND) {
     };
     format_write(hwnd, |state, start, end| {
         let style = rotated(&active_style(state), ROTATIONS[choice].0);
-        state.app.set_style(state.sheet, start, end, style)
+        state.app.set_style(state.current, start, end, style)
     });
 }
 
 fn format_pick_number(hwnd: HWND) {
     let Some((current, items)) = with_sheet(hwnd, |state| {
         let at = state.selection.active;
-        let current = state.app.format_at(state.sheet, at).ok().flatten();
+        let current = state.app.format_at(state.current, at).ok().flatten();
         let locale = locale();
         // The live sample: what the cell would show under each row, `App::shown_as` and
         // nothing written — the line the GNOME popover and the Mac's menu items carry.
@@ -6562,7 +6590,7 @@ fn format_pick_number(hwnd: HWND) {
             .enumerate()
             .map(|(index, (label, _))| {
                 let format = format::format_for_kind(current.as_ref(), index, locale.clone());
-                let sample = state.app.shown_as(state.sheet, at, format.as_ref()).ok();
+                let sample = state.app.shown_as(state.current, at, format.as_ref()).ok();
                 format::row_label(label, sample.as_deref())
             })
             .collect();
@@ -6577,11 +6605,11 @@ fn format_pick_number(hwnd: HWND) {
     format_write(hwnd, |state, start, end| {
         let current = state
             .app
-            .format_at(state.sheet, state.selection.active)
+            .format_at(state.current, state.selection.active)
             .ok()
             .flatten();
         let written = format::format_for_kind(current.as_ref(), choice, locale());
-        state.app.set_format(state.sheet, start, end, written)
+        state.app.set_format(state.current, start, end, written)
     });
 }
 
@@ -6591,11 +6619,11 @@ fn format_pick_number(hwnd: HWND) {
 fn format_group_thousands(hwnd: HWND) {
     format_write(hwnd, |state, start, end| {
         let active = state.selection.active;
-        let current = state.app.format_at(state.sheet, active).ok().flatten();
+        let current = state.app.format_at(state.current, active).ok().flatten();
         let shown = state
             .app
             .get_viewport(
-                state.sheet,
+                state.current,
                 active.row..active.row + 1,
                 active.col..active.col + 1,
             )
@@ -6606,7 +6634,9 @@ fn format_group_thousands(hwnd: HWND) {
             })
             .unwrap_or(0);
         match grind_sheet::format::grouped(current.as_ref(), shown, locale()) {
-            Some(written) => state.app.set_format(state.sheet, start, end, Some(written)),
+            Some(written) => state
+                .app
+                .set_format(state.current, start, end, Some(written)),
             None => Ok(0),
         }
     });
@@ -6615,11 +6645,11 @@ fn format_group_thousands(hwnd: HWND) {
 fn format_step_decimals(hwnd: HWND, step: i8) {
     format_write(hwnd, |state, start, end| {
         let active = state.selection.active;
-        let current = state.app.format_at(state.sheet, active).ok().flatten();
+        let current = state.app.format_at(state.current, active).ok().flatten();
         let shown = state
             .app
             .get_viewport(
-                state.sheet,
+                state.current,
                 active.row..active.row + 1,
                 active.col..active.col + 1,
             )
@@ -6630,7 +6660,9 @@ fn format_step_decimals(hwnd: HWND, step: i8) {
             })
             .unwrap_or(0);
         match format::stepped(current.as_ref(), step, shown, locale()) {
-            Some(written) => state.app.set_format(state.sheet, start, end, Some(written)),
+            Some(written) => state
+                .app
+                .set_format(state.current, start, end, Some(written)),
             None => Ok(0),
         }
     });
@@ -6643,7 +6675,7 @@ fn check_chart_kind(hwnd: HWND, popup: HMENU) {
         let index = state.chart_target()?;
         state
             .app
-            .charts(state.sheet)
+            .charts(state.current)
             .ok()?
             .get(index)
             .map(|chart| chart.kind)
@@ -6738,7 +6770,7 @@ fn check_format(hwnd: HWND, popup: HMENU) {
     let Some((chosen, grouped)) = with_sheet(hwnd, |state| {
         let current = state
             .app
-            .format_at(state.sheet, state.selection.active)
+            .format_at(state.current, state.selection.active)
             .ok()
             .flatten();
         (
@@ -6804,7 +6836,7 @@ fn add_rule(hwnd: HWND) {
     use grind_sheet::rule::{self, Look};
     let Some((sheet, start, end)) = with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
-        (state.sheet, start, end)
+        (state.current, start, end)
     }) else {
         return;
     };
@@ -6844,7 +6876,7 @@ fn add_rule(hwnd: HWND) {
 fn remove_rule(hwnd: HWND) {
     let Some((sheet, rows, initial)) = with_sheet(hwnd, |state| {
         let (start, end) = state.selection.rect();
-        let rules = state.app.rules(state.sheet).unwrap_or_default();
+        let rules = state.app.rules(state.current).unwrap_or_default();
         let rows: Vec<String> = rules
             .iter()
             .enumerate()
@@ -6860,7 +6892,7 @@ fn remove_rule(hwnd: HWND) {
             .iter()
             .position(|r| r.touches(start, end))
             .unwrap_or(0);
-        (state.sheet, rows, initial)
+        (state.current, rows, initial)
     }) else {
         return;
     };
@@ -6911,11 +6943,11 @@ fn find_step(hwnd: HWND, towards: find::Towards) {
             .app
             .find(&find::Search::new(state.needle.as_str()))
             .map_or_default(|hits| hits.into_iter().map(|hit| (hit.sheet, hit.pos)).collect());
-        let here = (state.sheet, state.selection.active);
+        let here = (state.current, state.selection.active);
         let said = match find::step(&hits, here, towards) {
             Some(index) => {
                 let (sheet, pos) = hits[index];
-                state.sheet = sheet;
+                state.current = sheet;
                 state.selection = Selection::at(pos);
                 notice::found(index, hits.len(), &state.needle)
             }
@@ -7221,11 +7253,11 @@ fn sheet_next_misspelling(hwnd: HWND) {
         // From the word F7 last stopped on while its cell is still the active one, else from
         // just before the active cell, so a cell's own first word is the next one.
         let after = match &state.spell_stop {
-            Some(stop) if stop.sheet == state.sheet && stop.pos == active => key(stop),
-            _ => (state.sheet, active.row, active.col, usize::MAX),
+            Some(stop) if stop.sheet == state.current && stop.pos == active => key(stop),
+            _ => (state.current, active.row, active.col, usize::MAX),
         };
         let fresh = !matches!(&state.spell_stop,
-                Some(stop) if stop.sheet == state.sheet && stop.pos == active);
+                Some(stop) if stop.sheet == state.current && stop.pos == active);
         let index = all
             .iter()
             .position(|m| {
@@ -7238,7 +7270,7 @@ fn sheet_next_misspelling(hwnd: HWND) {
             })
             .unwrap_or(0);
         let wrong = all[index].clone();
-        state.sheet = wrong.sheet;
+        state.current = wrong.sheet;
         state.selection = Selection::at(wrong.pos);
         state.spell_stop = Some(wrong.clone());
         state.say(Some(notice::misspelt(index, all.len(), &wrong.word)));
@@ -7609,7 +7641,7 @@ fn import_csv(hwnd: HWND, with_options: bool) {
         };
         match state
             .app
-            .import_csv(state.sheet, at, &text, &options, RecalcMode::Document)
+            .import_csv(state.current, at, &text, &options, RecalcMode::Document)
         {
             Ok(outcome) => {
                 let spoiled = outcome.recalc.map_or(0, |recalc| recalc.spoiled);
@@ -7644,7 +7676,7 @@ fn export_csv(hwnd: HWND) {
     let written = with_sheet(hwnd, |state| {
         let (mut start, mut end) = state.selection.rect();
         if start == end {
-            let (rows, cols) = state.app.used_extent(state.sheet).unwrap_or((0, 0));
+            let (rows, cols) = state.app.used_extent(state.current).unwrap_or((0, 0));
             if rows == 0 || cols == 0 {
                 return Err("There is nothing in this sheet to export".to_owned());
             }
@@ -7656,7 +7688,7 @@ fn export_csv(hwnd: HWND) {
         };
         state
             .app
-            .export_csv(state.sheet, start, end, &options)
+            .export_csv(state.current, start, end, &options)
             .map_err(|error| error.to_string())
             .map(|text| (text, start, end))
     });
@@ -7749,8 +7781,8 @@ fn context_on_summary(hwnd: HWND, lparam: LPARAM) -> bool {
 fn sheet_show(hwnd: HWND, index: usize) {
     commit_edit(hwnd, None);
     with_sheet(hwnd, |state| {
-        if index < state.app.sheet_count() && index != state.sheet {
-            state.sheet = index;
+        if index < state.app.sheet_count() && index != state.current {
+            state.current = index;
             state.selection = Selection::default();
         }
     });
@@ -7767,7 +7799,7 @@ fn sheet_move(hwnd: HWND, from: usize, to: usize) {
         }
     });
     if moved == Some(true) {
-        with_sheet(hwnd, |state| state.sheet = to);
+        with_sheet(hwnd, |state| state.current = to);
     }
     refresh(hwnd);
 }
@@ -7779,12 +7811,12 @@ fn sheet_step(hwnd: HWND, by: i64) {
         // Past the hidden sheets, which have no tab to step onto.
         let shown = |index: &usize| !state.app.sheet_hidden(*index).unwrap_or(false);
         let next = if by > 0 {
-            (state.sheet + 1..state.app.sheet_count()).find(shown)
+            (state.current + 1..state.app.sheet_count()).find(shown)
         } else {
-            (0..state.sheet).rev().find(shown)
+            (0..state.current).rev().find(shown)
         };
         if let Some(next) = next {
-            state.sheet = next;
+            state.current = next;
         }
     });
     refresh(hwnd);
@@ -7800,7 +7832,7 @@ fn sheet_add(hwnd: HWND) {
     };
     let refused = with_sheet(hwnd, |state| match state.app.add_sheet(&name) {
         Ok(at) => {
-            state.sheet = at;
+            state.current = at;
             state.selection = Selection::default();
             None
         }
@@ -7817,8 +7849,8 @@ fn sheet_add(hwnd: HWND) {
 fn sheet_rename(hwnd: HWND) {
     let Some((sheet, current)) = with_sheet(hwnd, |state| {
         (
-            state.sheet,
-            state.app.sheet_name(state.sheet).unwrap_or_default(),
+            state.current,
+            state.app.sheet_name(state.current).unwrap_or_default(),
         )
     }) else {
         return;
@@ -7847,8 +7879,8 @@ fn sheet_rename(hwnd: HWND) {
 fn sheet_delete(hwnd: HWND) {
     let Some((sheet, name)) = with_sheet(hwnd, |state| {
         (
-            state.sheet,
-            state.app.sheet_name(state.sheet).unwrap_or_default(),
+            state.current,
+            state.app.sheet_name(state.current).unwrap_or_default(),
         )
     }) else {
         return;
@@ -7866,7 +7898,7 @@ fn sheet_delete(hwnd: HWND) {
     }
     let refused = with_sheet(hwnd, |state| match state.app.remove_sheet(sheet) {
         Ok(()) => {
-            state.sheet = sheet.min(state.app.sheet_count().saturating_sub(1));
+            state.current = sheet.min(state.app.sheet_count().saturating_sub(1));
             state.selection = Selection::default();
             None
         }
@@ -7882,11 +7914,11 @@ fn sheet_delete(hwnd: HWND) {
 /// front.
 fn sheet_hide(hwnd: HWND) {
     let refused = with_sheet(hwnd, |state| {
-        let sheet = state.sheet;
+        let sheet = state.current;
         match state.app.set_sheet_hidden(sheet, true) {
             Ok(()) => {
                 let shown = |i: &usize| !state.app.sheet_hidden(*i).unwrap_or(true);
-                state.sheet = (sheet + 1..state.app.sheet_count())
+                state.current = (sheet + 1..state.app.sheet_count())
                     .find(shown)
                     .or_else(|| (0..sheet).rev().find(shown))
                     .unwrap_or(0);
@@ -7926,7 +7958,7 @@ fn sheet_unhide(hwnd: HWND) {
     let refused = with_sheet(hwnd, |state| {
         match state.app.set_sheet_hidden(sheet, false) {
             Ok(()) => {
-                state.sheet = sheet;
+                state.current = sheet;
                 state.selection = Selection::default();
                 None
             }
@@ -7950,14 +7982,14 @@ fn toggle_details(hwnd: HWND) {
 fn toggle_freeze(hwnd: HWND) {
     let refused = with_sheet(hwnd, |state| {
         let at = state.selection.active;
-        let freeze = match state.app.frozen(state.sheet) {
+        let freeze = match state.app.frozen(state.current) {
             Ok((0, 0)) => (at.row, at.col),
             Ok(_) => (0, 0),
             Err(error) => return Some(error.to_string()),
         };
         state
             .app
-            .set_frozen(state.sheet, freeze.0, freeze.1)
+            .set_frozen(state.current, freeze.0, freeze.1)
             .err()
             .map(|error| error.to_string())
     });
@@ -8614,7 +8646,7 @@ fn draw_frame(dc: HDC, state: &Sheet) {
     let cols = state.geom.visible_cols();
     let viewport = state
         .app
-        .get_viewport_with(state.sheet, rows, cols, state.overlays)
+        .get_viewport_with(state.current, rows, cols, state.overlays)
         .unwrap_or_else(|_| {
             state
                 .app
@@ -8630,12 +8662,12 @@ fn draw_frame(dc: HDC, state: &Sheet) {
             let (rows, cols) = (pane.geom.visible_rows(), pane.geom.visible_cols());
             let viewport = state
                 .app
-                .get_viewport_with(state.sheet, rows, cols, state.overlays)
+                .get_viewport_with(state.current, rows, cols, state.overlays)
                 .ok()?;
             Some((pane, viewport))
         })
         .collect();
-    let mut status_right = status::status_right(&state.app, state.sheet, state.selection);
+    let mut status_right = status::status_right(&state.app, state.current, state.selection);
     // With findings marked, the active cell's worst is said ahead of the arithmetic.
     let active = state.selection.active;
     if let Some(finding) = viewport.findings(active.row, active.col).first() {
@@ -8644,11 +8676,11 @@ fn draw_frame(dc: HDC, state: &Sheet) {
     // A hidden sheet has no tab unless something went to it by name.
     let sheets: Vec<Option<String>> = (0..state.app.sheet_count())
         .map(|index| {
-            (index == state.sheet || !state.app.sheet_hidden(index).unwrap_or(false))
+            (index == state.current || !state.app.sheet_hidden(index).unwrap_or(false))
                 .then(|| state.app.sheet_name(index).unwrap_or_default())
         })
         .collect();
-    let name = status::name_box_text(&state.app, state.sheet, state.selection);
+    let name = status::name_box_text(&state.app, state.current, state.selection);
     // While an in-cell edit is open the bar mirrors the control, which is what makes the strip a
     // read-out of *the cell* rather than of the document underneath it. When the control is on
     // the bar it is covering this text, and reading it back would be drawing under a window.
@@ -8656,7 +8688,7 @@ fn draw_frame(dc: HDC, state: &Sheet) {
     let formula = if editing && !state.editor_on_bar {
         window_text(state.editor)
     } else {
-        status::formula_bar_text(&state.app, state.sheet, state.selection)
+        status::formula_bar_text(&state.app, state.current, state.selection)
     };
     // The friendly reading, if it is on and there is a formula to read — never while editing,
     // because the text under the caret has to be the text that will be stored. A formula this
@@ -8672,7 +8704,7 @@ fn draw_frame(dc: HDC, state: &Sheet) {
             .then(|| {
                 grind_sheet::place::named_reading(
                     &state.app,
-                    state.sheet,
+                    state.current,
                     state.selection.active,
                     &formula,
                 )
@@ -8684,11 +8716,11 @@ fn draw_frame(dc: HDC, state: &Sheet) {
     let active = state.selection.active;
     let style = state
         .app
-        .style_at(state.sheet, active)
+        .style_at(state.current, active)
         .ok()
         .flatten()
         .unwrap_or_default();
-    let number = state.app.format_at(state.sheet, active).ok().flatten();
+    let number = state.app.format_at(state.current, active).ok().flatten();
     // With formulas shown, the formula's own text stands in for the result in every formula cell
     // the viewport covers (`App::input_text`, display syntax).
     let mut formula_text = std::collections::HashMap::new();
@@ -8696,25 +8728,30 @@ fn draw_frame(dc: HDC, state: &Sheet) {
         for row in state.geom.visible_rows() {
             for col in state.geom.visible_cols() {
                 let pos = Pos::new(row, col);
-                if state.app.formula(state.sheet, pos).ok().flatten().is_some()
-                    && let Ok(text) = state.app.input_text(state.sheet, pos)
+                if state
+                    .app
+                    .formula(state.current, pos)
+                    .ok()
+                    .flatten()
+                    .is_some()
+                    && let Ok(text) = state.app.input_text(state.current, pos)
                 {
                     formula_text.insert((row, col), text);
                 }
             }
         }
     }
-    let charts = state.app.charts(state.sheet).unwrap_or_default();
+    let charts = state.app.charts(state.current).unwrap_or_default();
     let chart_data: Vec<Option<grind_sheet::ChartData>> = (0..charts.len())
-        .map(|index| state.app.chart_data(state.sheet, index).ok())
+        .map(|index| state.app.chart_data(state.current, index).ok())
         .collect();
     let trace = state
         .trace
         .and_then(|(sheet, pos, depth)| state.app.dependencies(sheet, pos, depth).ok())
-        .map_or_else(Vec::new, |found| found.marks(state.sheet));
+        .map_or_else(Vec::new, |found| found.marks(state.current));
     let (bar_buttons, bar_placed) = bar_laid(state);
     let details = if state.details {
-        let name = state.app.sheet_name(state.sheet).unwrap_or_default();
+        let name = state.app.sheet_name(state.current).unwrap_or_default();
         crate::sheet::details::rows(&state.app, &name, state.selection, &inspection(state))
     } else {
         Vec::new()
@@ -8744,7 +8781,7 @@ fn draw_frame(dc: HDC, state: &Sheet) {
             viewport: &viewport,
             panes: &panes,
             sheets: &sheets,
-            sheet: state.sheet,
+            sheet: state.current,
             status_right: &status_right,
             status_picker: state.spelling.chip(false),
             name: &name,
@@ -8759,8 +8796,8 @@ fn draw_frame(dc: HDC, state: &Sheet) {
             flash: state
                 .touched
                 .and_then(|(footprint, at)| Some((footprint, flash_strength(at)?))),
-            filter: state.app.filter(state.sheet).ok().flatten(),
-            used: state.app.used_extent(state.sheet).unwrap_or((0, 0)),
+            filter: state.app.filter(state.current).ok().flatten(),
+            used: state.app.used_extent(state.current).unwrap_or((0, 0)),
             font_px: (scale(theme::text::CELL, state.geom.dpi) * state.geom.zoom).round() as i32,
             caption_px: scale(theme::text::CAPTION, state.geom.dpi).round() as i32,
             body_px: scale(theme::text::BODY, state.geom.dpi).round() as i32,

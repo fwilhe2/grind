@@ -2900,22 +2900,22 @@ impl Context<Builder> for Table {
                 let header = self.header;
                 b.record_table(
                     |table, tag| {
-                        table.rows.insert(row.row, tag.to_owned());
+                        table.rows.insert(row.at, tag.to_owned());
                         if header {
-                            table.header_rows.extend(row.row..row.row + row.repeated);
+                            table.header_rows.extend(row.at..row.at + row.repeated);
                         }
                     },
                     attrs.span(),
                 );
                 let pending = b.table_pending.entry(row.table.clone()).or_default();
-                pending.rows = pending.rows.max(row.row + row.repeated);
+                pending.rows = pending.rows.max(row.at + row.repeated);
                 if let Some(style) = attrs.get(Ns::Table, "style-name") {
                     pending
                         .row_styles
-                        .push((row.row, row.repeated, style.to_owned()));
+                        .push((row.at, row.repeated, style.to_owned()));
                 }
                 if self.header {
-                    pending.header_rows.extend(row.row..row.row + row.repeated);
+                    pending.header_rows.extend(row.at..row.at + row.repeated);
                 }
                 Some(Box::new(row))
             }
@@ -2951,7 +2951,8 @@ const MAX_TABLE_SPAN: u32 = 1024;
 /// `table:table-row` (rng:16223) — the cells of one row, numbered as they arrive.
 struct Row {
     table: String,
-    row: u32,
+    /// Which row of its table it is, from 0.
+    at: u32,
     column: u32,
     /// `table:number-rows-repeated`: how many identical rows this element stands for.
     repeated: u32,
@@ -2972,7 +2973,7 @@ impl Row {
         };
         Row {
             table,
-            row,
+            at: row,
             column: 0,
             repeated: repeated.max(1),
             before: b.doc.blocks.len(),
@@ -2994,7 +2995,7 @@ impl Context<Builder> for Row {
             .max(1);
         let column = self.column;
         self.column += repeated;
-        let row = self.row;
+        let row = self.at;
         b.record_table(
             |table, tag| {
                 for offset in 0..repeated {
@@ -3011,12 +3012,12 @@ impl Context<Builder> for Row {
             for offset in 0..repeated {
                 pending
                     .cells
-                    .push(((self.row, column + offset), style.to_owned()));
+                    .push(((self.at, column + offset), style.to_owned()));
             }
         }
         let cell = crate::model::Cell {
             table: self.table.clone(),
-            row: self.row,
+            row: self.at,
             column,
             columns_spanned: attrs
                 .count(Ns::Table, "number-columns-spanned", MAX_TABLE_SPAN)

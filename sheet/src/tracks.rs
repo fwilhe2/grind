@@ -14,7 +14,7 @@ pub struct Sizes {
     default: f64,
     count: u32,
     /// Ascending by index, distinct: the tracks the document gave a size of their own.
-    sizes: Vec<(u32, f64)>,
+    own: Vec<(u32, f64)>,
     /// `run[k]` is how far the first `k` entries displace everything after them — their sizes
     /// minus the default's. An offset is `index * default + run[entries before it]`.
     run: Vec<f64>,
@@ -41,7 +41,7 @@ impl Sizes {
         Self {
             default,
             count,
-            sizes,
+            own: sizes,
             run,
         }
     }
@@ -74,13 +74,13 @@ impl Sizes {
 
     /// How many entries lie strictly before `index`.
     fn before(&self, index: u32) -> usize {
-        self.sizes.partition_point(|(i, _)| *i < index)
+        self.own.partition_point(|(i, _)| *i < index)
     }
 
     #[must_use]
     pub fn size_of(&self, index: u32) -> f64 {
-        match self.sizes.binary_search_by_key(&index, |(i, _)| *i) {
-            Ok(k) => self.sizes[k].1,
+        match self.own.binary_search_by_key(&index, |(i, _)| *i) {
+            Ok(k) => self.own[k].1,
             Err(_) => self.default,
         }
     }
@@ -98,12 +98,12 @@ impl Sizes {
         // The last sized track that starts at or before `offset`; everything else is one of the
         // uniform runs, before it or after it.
         let k = self
-            .sizes
+            .own
             .partition_point(|(i, _)| self.offset_of(*i) <= offset);
         let (from, at) = match k {
             0 => (0, 0.0),
             k => {
-                let (i, size) = self.sizes[k - 1];
+                let (i, size) = self.own[k - 1];
                 let end = self.offset_of(i) + size;
                 if offset < end {
                     return i;
@@ -132,7 +132,7 @@ impl Sizes {
         Self::new(
             self.default * factor,
             self.count,
-            self.sizes
+            self.own
                 .iter()
                 .map(|(i, size)| (*i, size * factor))
                 .collect(),
@@ -151,17 +151,14 @@ impl Sizes {
         Self::new(
             snap(self.default),
             self.count,
-            self.sizes
-                .iter()
-                .map(|(i, size)| (*i, snap(*size)))
-                .collect(),
+            self.own.iter().map(|(i, size)| (*i, snap(*size))).collect(),
         )
     }
 
     /// The same axis with one track resized — what a resize drag paints before it commits.
     #[must_use]
     pub fn with(&self, index: u32, size: f64) -> Self {
-        let mut sizes = self.sizes.clone();
+        let mut sizes = self.own.clone();
         sizes.push((index, size));
         Self::new(self.default, self.count, sizes)
     }

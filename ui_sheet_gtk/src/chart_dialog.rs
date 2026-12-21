@@ -75,10 +75,10 @@ pub fn present(
     // The dialog holds itself for as long as it is open, and lets go when it closes — every
     // signal handler below holds it weakly, so this is the one strong reference.
     let keep = RefCell::new(Some(this.clone()));
-    this.dialog.connect_closed(move |_| {
+    this.window.connect_closed(move |_| {
         keep.borrow_mut().take();
     });
-    this.dialog.present(Some(window));
+    this.window.present(Some(window));
 }
 
 /// One axis' worth of rows: its title, and a switch each for its labels and its gridlines.
@@ -135,7 +135,7 @@ struct Dialog {
     grid: Grid,
     sheet: usize,
     editing: Option<usize>,
-    dialog: adw::Dialog,
+    window: adw::Dialog,
     title_widget: adw::WindowTitle,
     toasts: adw::ToastOverlay,
     preview: Preview,
@@ -318,7 +318,7 @@ impl Dialog {
             grid: grid.clone(),
             sheet: grid.sheet(),
             editing,
-            dialog,
+            window: dialog,
             title_widget,
             toasts,
             preview,
@@ -422,7 +422,7 @@ impl Dialog {
             let commit = on(|this| this.commit());
             row.connect_entry_activated(move |_| commit());
         }
-        let dialog = self.dialog.downgrade();
+        let dialog = self.window.downgrade();
         cancel.connect_clicked(move |_| {
             if let Some(dialog) = dialog.upgrade() {
                 dialog.close();
@@ -741,7 +741,7 @@ impl Dialog {
         };
         match result {
             Ok(()) => {
-                self.dialog.close();
+                self.window.close();
             }
             Err(error) => self.toasts.add_toast(adw::Toast::new(&error.to_string())),
         }

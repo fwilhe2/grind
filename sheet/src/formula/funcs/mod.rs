@@ -39,7 +39,11 @@ mod beyond;
 /// Dispatch. §5.6: function names are case-insensitive.
 pub fn call(engine: &mut Engine, name: &str, args: &[Expr], at: Address) -> Value {
     let name = name.to_uppercase();
-    let mut args = Args { engine, args, at };
+    let mut args = Args {
+        engine,
+        exprs: args,
+        at,
+    };
     for category in [
         logical::call,
         math::call,
@@ -73,7 +77,11 @@ pub(super) fn call_array(
     let name = matrix::ARRAYS
         .iter()
         .find(|known| name.eq_ignore_ascii_case(known))?;
-    let mut args = Args { engine, args, at };
+    let mut args = Args {
+        engine,
+        exprs: args,
+        at,
+    };
     Some(
         matrix::array(name, &mut args)?
             .unwrap_or_else(|e| super::array::Matrix::single(Value::Error(e))),
@@ -551,25 +559,25 @@ const NAMES: &[&str] = &[
 /// A call's arguments, plus the engine needed to evaluate them.
 pub struct Args<'a, 'd> {
     engine: &'a mut Engine<'d>,
-    args: &'a [Expr],
+    exprs: &'a [Expr],
     at: Address,
 }
 
 impl Args<'_, '_> {
     #[must_use]
     pub fn len(&self) -> usize {
-        self.args.len()
+        self.exprs.len()
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.args.is_empty()
+        self.exprs.is_empty()
     }
 
     /// Reject a call whose argument count the function does not accept: `#VALUE!`, since the
     /// formula is well formed and its parameters are not (§5.12).
     pub fn arity(&self, accepted: impl std::ops::RangeBounds<usize>) -> Result<(), FormulaError> {
-        if accepted.contains(&self.args.len()) {
+        if accepted.contains(&self.exprs.len()) {
             Ok(())
         } else {
             Err(FormulaError::Value)
@@ -579,7 +587,7 @@ impl Args<'_, '_> {
     /// The `i`th argument, unreduced. A missing one is [`Value::Empty`], which is what an
     /// omitted optional parameter means.
     pub fn operand(&mut self, i: usize) -> Operand {
-        match self.args.get(i) {
+        match self.exprs.get(i) {
             Some(expr) if self.engine.array_mode && super::array::computes(expr) => {
                 let matrix = super::array::evaluate(self.engine, expr, self.at);
                 if matrix.rows * matrix.cols == 1 {
@@ -671,7 +679,7 @@ impl Args<'_, '_> {
     /// §6.3.8 Conversion to `NumberSequenceList`: every argument flattened into one list of
     /// numbers, references filtered and scalars converted.
     pub fn numbers(&mut self) -> Result<Vec<f64>, FormulaError> {
-        self.numbers_range(0..self.args.len())
+        self.numbers_range(0..self.exprs.len())
     }
 
     /// [`Args::numbers`] over some of the arguments — for the functions whose first
@@ -709,7 +717,7 @@ impl Args<'_, '_> {
     /// that count or inspect rather than compute (`COUNTA`, `MAX` on text, the lookups).
     pub fn values(&mut self) -> Vec<Value> {
         let mut out = Vec::new();
-        for i in 0..self.args.len() {
+        for i in 0..self.exprs.len() {
             match self.operand(i) {
                 reference @ (Operand::Area(_) | Operand::Cuboid(_) | Operand::List(_)) => {
                     for area in reference.layers().unwrap_or_default() {
@@ -742,7 +750,7 @@ impl Args<'_, '_> {
     /// The `i`th argument evaluated in array mode — a `ForceArray` parameter (§6.3.4,
     /// `array.rs`).
     pub fn array(&mut self, i: usize) -> super::array::Matrix {
-        match self.args.get(i) {
+        match self.exprs.get(i) {
             Some(expr) => super::array::evaluate(self.engine, expr, self.at),
             None => super::array::evaluate(self.engine, &Expr::Empty, self.at),
         }
@@ -774,7 +782,7 @@ impl Args<'_, '_> {
             Value::Bool(b) => Value::Number(f64::from(u8::from(*b))),
             other => other.clone(),
         };
-        if self.args.get(i).is_some_and(super::array::computes) {
+        if self.exprs.get(i).is_some_and(super::array::computes) {
             return Ok(self.array(i).values().iter().map(as_number).collect());
         }
         match self.operand(i) {
@@ -794,14 +802,14 @@ impl Args<'_, '_> {
     /// shapes of `IF` turn on exactly this.
     #[must_use]
     pub fn omitted(&self, i: usize) -> bool {
-        matches!(self.args.get(i), None | Some(Expr::Empty))
+        matches!(self.exprs.get(i), None | Some(Expr::Empty))
     }
 
     /// §6.3.13 Conversion to `LogicalSequence`, over every argument. Numbers are included, as in
     /// LibreOffice: `AND([.A1:.A3])` over 1s and 0s is TRUE there, and the oracle wins.
     pub fn logicals(&mut self) -> Result<Vec<bool>, FormulaError> {
         let mut out = Vec::new();
-        for i in 0..self.args.len() {
+        for i in 0..self.exprs.len() {
             let values = match self.operand(i) {
                 reference @ (Operand::Area(_) | Operand::Cuboid(_) | Operand::List(_)) => reference
                     .layers()
