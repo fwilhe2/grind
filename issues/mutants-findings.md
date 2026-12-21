@@ -157,7 +157,7 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 - [ ] `text/src/commonmark/mod.rs`: 122 (3 whole)
 - [ ] `text/src/page.rs`: 102
-- [ ] `text/src/lib.rs`: 99 (22 whole)
+- [x] `text/src/lib.rs`: 99 (22 whole)
 - [ ] `text/src/odf/read.rs`: 75 (2 whole)
 - [ ] `text/src/flow.rs`: 72 (2 whole)
 - [ ] `text/src/diff.rs`: 60 (2 whole)

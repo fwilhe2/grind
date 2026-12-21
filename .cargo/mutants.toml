@@ -50,6 +50,10 @@ exclude_re = [
     "delete match arm Some\\(\"hyperlink\"\\) in RelType::from_uri$",
     # The first dictionary, asked again among the others, answers as it did the first time.
     "spell/src/lib\\.rs:290:62: replace && with \\|\\| in <impl Lexicon for Speller>::knows$",
+    # The default is the type's own.
+    "replace Faces::setting -> layout::Setting with Default::default\\(\\)$",
+    # Only a paragraph's numbering reads `nested`, and a split heading's second half is a heading.
+    "delete field nested from struct numbering::ListMark expression in App::commit_split$",
     # A hang larger than the overflow changes nothing: a line fits exactly when its overflow is
     # within the reach, and the hang is clamped to the reach.
     "core/src/layout\\.rs:833:49: replace - with [+/] in wrap_set$",

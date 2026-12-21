@@ -125,6 +125,15 @@ fn an_entry_cannot_be_typed_into() {
     assert!(app.set_text(1, "edited").is_err() || texts(&app)[1] != "edited");
 }
 
+/// Replace All leaves the table alone: it is made again from the headings.
+#[test]
+fn replacing_leaves_an_entry_as_it_was_made() {
+    let app = outline();
+    app.insert_contents(0, 1, "Contents").unwrap();
+    assert_eq!(app.replace("Results", "Findings").unwrap(), 1);
+    assert_eq!(texts(&app)[2], "Results\t");
+}
+
 #[test]
 fn markdown_leaves_a_table_of_contents_out() {
     let app = outline();

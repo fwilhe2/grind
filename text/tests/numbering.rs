@@ -935,6 +935,14 @@ fn an_outline_header_is_unnumbered_and_counts_nothing() {
         .collect();
     let some = |label: &str| Some(label.to_owned());
     assert_eq!(labels, [some("1."), some(""), some("2.")]);
+    let views = app.get_viewport(0..3);
+    let numbers: Vec<Option<&str>> = views.iter().map(grind_text::BlockView::number).collect();
+    assert_eq!(numbers, [Some("1."), None, Some("2.")]);
+    let unnumbered: Vec<bool> = views
+        .iter()
+        .map(grind_text::BlockView::unnumbered)
+        .collect();
+    assert_eq!(unnumbered, [false, true, false]);
 
     // Split, the header's second half is a heading of the outline, numbered as one.
     app.split_block(Caret {

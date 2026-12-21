@@ -1174,7 +1174,7 @@ impl App {
     /// What the span from `from` to `to` holds, in either order: every block it touches counts
     /// as one, and a span within one block is still one block. Equal carets count nothing.
     pub fn counts_between(&self, from: Caret, to: Caret) -> Counts {
-        let (from, to) = if to < from { (to, from) } else { (from, to) };
+        let (from, to) = (from.min(to), from.max(to));
         if from == to {
             return Counts::default();
         }
@@ -1921,16 +1921,15 @@ fn typographic(
     typography::substitution(&block.text(), caret, language)
 }
 
-/// The language a block's paragraph style states, or the document's.
+/// The language a block's paragraph style states, or the document's. `none` and `zxx` are no
+/// language the quotation marks know, so English's are typed in them as in any other.
 fn block_language(state: &State, block: &Block) -> Option<String> {
-    let props = paragraph::resolve(
+    paragraph::resolve(
         &state.doc.paragraph_styles,
         &state.doc.default_paragraph,
         block.style.as_deref().or(Some("Standard")),
-    );
-    props
-        .language
-        .filter(|l| !l.is_empty() && l != "none" && l != "zxx")
+    )
+    .language
 }
 
 /// A block's runs with `from..to` replaced by `with`, in the formatting of the first character
@@ -2086,7 +2085,6 @@ fn lay_out_kept(
 fn measured(block: &Block, doc: &model::Document) -> Vec<grind_core::style::TextStyle> {
     let named = &doc.char_styles;
     let mut last: Option<char> = None;
-    let mut at = 0;
     block
         .runs
         .iter()
@@ -2106,7 +2104,6 @@ fn measured(block: &Block, doc: &model::Document) -> Vec<grind_core::style::Text
             };
             metrics.mid_word = last.is_some_and(|c| !c.is_whitespace());
             last = run.text().chars().next_back().or(last);
-            at += run.len();
             metrics
         })
         .collect()
@@ -2122,9 +2119,10 @@ fn borrowed_look(block: &Block, index: usize) -> Option<(Option<&str>, &CharStyl
             _ => None,
         }
     }
+    // From the run itself, which has no look of its own.
     let after = block
         .runs
-        .get(index + 1..)
+        .get(index..)
         .and_then(|after| after.iter().find_map(look));
     after.or_else(|| block.runs.get(..index)?.iter().rev().find_map(look))
 }
@@ -2168,7 +2166,7 @@ fn lay_out(block: &Block, width: f32, metrics: &dyn Metrics, doc: &model::Docume
 /// when that is one look.
 fn look<'a>(block: &Block, run: &Run, doc: &'a model::Document) -> Option<&'a picture::Look> {
     let source = doc.source.as_deref()?;
-    if source.looks.is_empty() || !matches!(run, Run::Image { .. }) {
+    if source.looks.is_empty() {
         return None;
     }
     let key = odf::source::image_key(run)?;
@@ -2446,6 +2444,124 @@ mod tests {
 
     fn read(body: &str) -> Document {
         odf::read(fodt(body).as_bytes()).expect("the document parses")
+    }
+
+    fn plain_run(text: &str, props: &CharStyle) -> Run {
+        Run::Text {
+            text: text.to_owned(),
+            style: None,
+            props: props.clone(),
+            href: None,
+        }
+    }
+
+    /// A tab is set in the text after it, or before it at the end (`doc/odt-format.md` §5c fact
+    /// 74), and a run carries on a word only after no space.
+    #[test]
+    fn a_run_with_no_look_of_its_own_borrows_the_nearest() {
+        let doc = read("<text:p/>");
+        let mut bold = CharStyle::default();
+        bold.set_bold(true);
+        let italic = CharStyle {
+            font_style: Some("italic".into()),
+            ..CharStyle::default()
+        };
+        let block = Block {
+            runs: vec![
+                plain_run("ab", &bold),
+                Run::Tab,
+                plain_run("cd ", &italic),
+                plain_run("ef", &bold),
+                Run::Tab,
+            ],
+            ..doc.blocks[0].clone()
+        };
+        let shown = measured(&block, &doc);
+        let looks: Vec<(bool, bool)> = shown
+            .iter()
+            .map(|s| (s.font_weight.is_some(), s.font_style.is_some()))
+            .collect();
+        let (b, i) = ((true, false), (false, true));
+        assert_eq!(looks, [b, i, i, b, b]);
+        let mid: Vec<bool> = shown.iter().map(|s| s.mid_word).collect();
+        assert_eq!(mid, [false, true, false, false, true]);
+    }
+
+    /// A screen, the CLI and a terminal set every block alike: nothing a style would decide.
+    #[test]
+    fn uniform_faces_answer_nothing_a_style_would() {
+        let faces = Uniform::new(10.0, &Fixed);
+        assert_eq!(faces.breaks(0), None);
+        assert_eq!(faces.columns("t"), None);
+        assert_eq!(faces.kept_above(0), (0.0, 0.0));
+        assert_eq!(faces.footnotes(0), []);
+        assert!(faces.footnote_rule().abs() < f64::EPSILON);
+        assert_eq!(faces.row_height("t", 0), None);
+    }
+
+    /// Fixed's measures, under a name that says they are the same each time.
+    struct Kept;
+
+    impl Metrics for Kept {
+        fn advances(&self, text: &str, style: &grind_core::style::TextStyle, out: &mut Vec<f32>) {
+            Fixed.advances(text, style, out);
+        }
+        fn line_height(&self, style: &grind_core::style::TextStyle) -> f32 {
+            Fixed.line_height(style)
+        }
+        fn identity(&self) -> Option<u64> {
+            Some(1)
+        }
+    }
+
+    #[test]
+    fn laid_out_paragraphs_are_kept_until_they_hold_more_than_the_ceiling() {
+        let doc = read(
+            "<text:p>one</text:p><text:p>three</text:p><text:p>fifteen</text:p><text:p>x</text:p>",
+        );
+        let layouts = std::sync::Mutex::new(Layouts::default());
+        let lay = |index: usize| {
+            let setting = layout::Setting::default();
+            lay_out_kept(&doc.blocks[index], 0.0, &Kept, &setting, &doc, &layouts);
+        };
+        let held = || {
+            let layouts = layouts.lock().unwrap();
+            (layouts.made.len(), layouts.held)
+        };
+        lay(0);
+        lay(1);
+        assert_eq!(held(), (2, 4 + 6), "each holds its characters and one");
+        lay(1);
+        assert_eq!(held(), (2, 10), "asked again, kept");
+        layouts.lock().unwrap().held = Layouts::CEILING;
+        lay(2);
+        assert_eq!(
+            held(),
+            (3, Layouts::CEILING + 8),
+            "at the ceiling, still kept"
+        );
+        lay(3);
+        assert_eq!(held(), (1, 2), "past it, all dropped first");
+    }
+
+    /// Raised to 58% unless the note class names a character style the file declares
+    /// (`doc/odt-format.md` §5c fact 67).
+    #[test]
+    fn a_citation_is_raised_unless_its_style_is_declared() {
+        let mut doc = read(
+            r#"<text:p>a<text:note text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>n</text:p></text:note-body></text:note></text:p>"#,
+        );
+        let block = doc.blocks[0].clone();
+        let raised = |doc: &Document| {
+            let shown = measured(&block, doc);
+            shown[1].text_position.clone()
+        };
+        assert_eq!(raised(&doc).as_deref(), Some("super 58%"));
+        doc.note_look.footnote.body = Some("Cite".into());
+        assert_eq!(raised(&doc).as_deref(), Some("super 58%"), "not declared");
+        doc.char_styles
+            .insert("Cite".into(), paragraph::NamedChar::default());
+        assert_eq!(raised(&doc), None);
     }
 
     fn image_run(mime: &str) -> RunView {

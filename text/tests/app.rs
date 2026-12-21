@@ -104,6 +104,7 @@ fn a_viewport_is_clamped_to_the_document_however_much_is_asked() {
     let app = app(&["a", "b", "c"]);
     let all = app.get_viewport(0..usize::MAX);
     assert_eq!((all.blocks.clone(), all.len()), (0..3, 3));
+    assert!(!all.is_empty());
     assert!(app.get_viewport(usize::MAX..usize::MAX).is_empty());
     #[allow(clippy::reversed_empty_ranges)]
     let inverted = app.get_viewport(2..1);
@@ -133,11 +134,13 @@ fn every_edit_undoes_and_redoes_in_one_step() {
     app.set_style(0..3, Some("Body".into())).expect("styles");
     app.delete(0..2).expect("deletes");
     assert_eq!(text(&app), "three");
+    assert!(app.can_undo() && !app.can_redo());
 
     // Three edits, three undos — a batch is one step, not three. `set_style` over three
     // blocks and `delete` over two are each *one* entry.
     assert!(app.undo() && app.undo() && app.undo());
     assert_eq!(text(&app), before);
+    assert!(app.can_redo());
 
     assert!(app.redo() && app.redo() && app.redo());
     assert_eq!(text(&app), "three");
@@ -313,6 +316,24 @@ fn erasing_across_blocks_leaves_one_and_undoes_in_a_single_step() {
     // One step, whatever it took internally — four Ctrl+Z would be the surprise.
     assert!(app.undo());
     assert_eq!(text(&app), "first line\nmiddle\nlast line");
+}
+
+#[test]
+fn erasing_counts_each_boundary_it_closes_and_nothing_to_erase_is_no_edit() {
+    let app = app(&["head", "first line", "middle", "last line"]);
+    let (from, to) = app
+        .resolve_caret_range(&loc::parse_range("p2+5:p4+5").expect("parses"))
+        .expect("resolves");
+    // " line" + "\n" + "middle" + "\n" + "last "
+    assert_eq!(app.erase(from, to).expect("erases"), 5 + 1 + 6 + 1 + 5);
+    assert_eq!(text(&app), "head\nfirstline");
+    let revision = app.revision();
+    let here = Caret {
+        block: 1,
+        offset: 2,
+    };
+    assert_eq!(app.erase(here, here).expect("erases"), 0);
+    assert_eq!(app.revision(), revision);
 }
 
 #[test]
@@ -821,11 +842,33 @@ fn a_bookmark_survives_the_paragraph_being_retyped() {
     assert_eq!(app.input_text(0).expect("reads"), "completely rewritten");
 
     // Setting it again moves it rather than leaving two.
-    app.set_bookmark("intro", Some(1)).expect("moves");
+    assert!(app.set_bookmark("intro", Some(1)).expect("moves"));
     assert_eq!(app.bookmarks(), vec![("intro".to_owned(), 1)]);
+    assert_eq!(app.get_viewport(0..1).get(0).unwrap().marks, []);
 
-    app.set_bookmark("intro", None).expect("removes");
+    assert!(app.set_bookmark("intro", None).expect("removes"));
     assert!(app.bookmarks().is_empty(), "{:?}", app.bookmarks());
+    assert!(!app.set_bookmark("intro", None).expect("nothing to remove"));
+    assert!(app.set_bookmark("fresh", Some(0)).expect("sets"));
+}
+
+#[test]
+fn a_block_shows_where_its_bookmarks_are_but_not_a_contents_anchor() {
+    let app = App::new();
+    app.open_bytes(
+        "marks.fodt",
+        br#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+  office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:body><office:text><text:p>hello <text:bookmark text:name="mid"/>world<text:bookmark text:name="__RefHeading___Toc1"/></text:p></office:text></office:body>
+</office:document>"#,
+    )
+    .expect("opens");
+    assert_eq!(
+        app.get_viewport(0..1).get(0).unwrap().marks,
+        [(6, "mid".to_owned())]
+    );
 }
 
 #[test]
@@ -872,6 +915,10 @@ fn replace_changes_every_occurrence_and_undoes_as_one_step() {
     assert_eq!(text(&app), "z b z\nc\nz");
     assert!(app.undo());
     assert_eq!(text(&app), "a b a\nc\na");
+    let revision = app.revision();
+    assert_eq!(app.replace("absent", "z").expect("replaces"), 0);
+    assert_eq!(app.revision(), revision, "nothing found is no edit");
+    assert!(app.redo(), "and leaves the undone step to redo");
 }
 
 #[test]
@@ -1228,7 +1275,7 @@ fn typing_markdown_formats_the_span_and_takes_the_markers_out() {
     ] {
         let app = App::new();
         app.insert(0, BlockKind::Paragraph, "").expect("inserts");
-        type_markdown(
+        let end = type_markdown(
             &app,
             Caret {
                 block: 0,
@@ -1240,6 +1287,7 @@ fn typing_markdown_formats_the_span_and_takes_the_markers_out() {
         let view = app.get_viewport(0..1);
         let block = view.get(0).expect("the block");
         assert_eq!(block.text, want, "{source}: the markers are gone");
+        assert_eq!(end.offset, want.len(), "{source}: the caret after the span");
         let props = &block.runs.first().expect("a run").props;
         let on = match set {
             "weight" => props.font_weight.is_some(),
@@ -1277,6 +1325,73 @@ fn typing_sets_quotes_and_dashes_and_undo_gives_back_what_was_typed() {
     assert_eq!(app.input_text(0).unwrap(), "a--", "the dashes as typed");
     assert!(app.undo());
     assert_eq!(app.input_text(0).unwrap(), "a-");
+}
+
+/// In a code paragraph, and in a run set in monospace, quotes are meant as typed.
+#[test]
+fn code_keeps_its_straight_quotes() {
+    let at = Caret {
+        block: 0,
+        offset: 0,
+    };
+    let code = App::new();
+    code.set_style(0..1, Some(grind_text::markdown::PREFORMATTED.into()))
+        .expect("styles");
+    type_markdown(&code, at, "\"x\"");
+    assert_eq!(code.input_text(0).unwrap(), "\"x\"");
+
+    let app = app(&["code"]);
+    let monospace = grind_text::CharStyle {
+        font_family: Some(grind_text::markdown::MONOSPACE.into()),
+        ..grind_text::CharStyle::default()
+    };
+    app.set_char_style(at, caret(&app, "p1+4"), &monospace)
+        .expect("styles");
+    type_markdown(&app, caret(&app, "p1+2"), "\"");
+    assert_eq!(app.input_text(0).unwrap(), "co\"de");
+}
+
+/// What the spelling crate chooses a language through, and attaches its dictionary by.
+#[test]
+fn spelling_reads_the_stated_language_and_the_first_words() {
+    use grind_core::spell::{Lexicon, Spelled};
+    struct Known;
+    impl Lexicon for Known {
+        fn knows(&self, word: &str) -> bool {
+            word != "Fehller"
+        }
+        fn suggest(&self, _: &str) -> Vec<String> {
+            Vec::new()
+        }
+        fn language(&self) -> &'static str {
+            "de-DE"
+        }
+    }
+    let app = App::new();
+    app.open_bytes(
+        "de.fodt",
+        br#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+  xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+  xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+  office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:styles>
+  <style:default-style style:family="paragraph">
+   <style:text-properties fo:language="de" fo:country="DE"/>
+  </style:default-style>
+ </office:styles>
+ <office:body><office:text><text:p>Ein Fehller hier.</text:p></office:text></office:body>
+</office:document>"#,
+    )
+    .expect("opens");
+    assert_eq!(Spelled::stated_language(&app).as_deref(), Some("de-DE"));
+    assert_eq!(Spelled::sample(&app), ["Ein", "Fehller", "hier"]);
+    assert_eq!(Spelled::spelling_language(&app), None);
+    Spelled::set_lexicon(&app, Some(Arc::new(Known)));
+    assert_eq!(Spelled::spelling_language(&app).as_deref(), Some("de-DE"));
+    let wrong: Vec<String> = app.misspellings(0..1).into_iter().map(|w| w.word).collect();
+    assert_eq!(wrong, ["Fehller"]);
 }
 
 /// The marks are the paragraph language's: German opens low.
@@ -1412,7 +1527,7 @@ fn a_block_prefix_sets_the_kind_and_a_fence_the_style() {
     let app = App::new();
     app.insert(0, BlockKind::Paragraph, "title")
         .expect("inserts");
-    type_markdown(
+    let end = type_markdown(
         &app,
         Caret {
             block: 0,
@@ -1423,6 +1538,7 @@ fn a_block_prefix_sets_the_kind_and_a_fence_the_style() {
     let view = app.get_viewport(0..1);
     assert_eq!(view.get(0).unwrap().kind, BlockKind::Heading { level: 2 });
     assert_eq!(view.get(0).unwrap().text, "title", "the prefix is gone");
+    assert_eq!(end.offset, 0, "the caret where the prefix was");
 
     let app = App::new();
     app.insert(0, BlockKind::Paragraph, "").expect("inserts");
@@ -1500,9 +1616,16 @@ fn a_document_saves_as_a_projection_and_opens_again() {
     let text = String::from_utf8(bytes.clone()).expect("a projection is text");
     assert!(text.starts_with("grind text\n"), "{text}");
 
+    assert_eq!(app.project().text(), text);
+    assert!(
+        app.source_anchors().is_empty(),
+        "not read from a projection"
+    );
+
     let reopened = App::new();
     reopened.open_bytes("x.grind", &bytes).expect("opens");
     assert_eq!(reopened.input_text(0).unwrap(), "Hello");
+    assert_ne!(reopened.source_anchors(), []);
 }
 
 // --- an input method's composition ------------------------------------------------------------
@@ -1715,7 +1838,9 @@ fn a_link_spans_runs_of_different_formatting() {
 #[test]
 fn typing_a_markdown_link_links_the_label_and_ends_there() {
     let app = App::new();
-    let caret = type_markdown(&app, at(0), "see [the **spec**](https://x.org/a_b) now");
+    let caret = type_markdown(&app, at(0), "see [the **spec**](https://x.org/a_b)");
+    assert_eq!(caret, at(12), "at the label's end");
+    let caret = type_markdown(&app, caret, " now");
     assert_eq!(text(&app), "see the spec now");
     assert_eq!(caret, at(16));
     let link = app.link_at(at(6)).unwrap().expect("linked");
@@ -1881,6 +2006,11 @@ fn properties_set_in_the_window_are_saved_and_undo() {
         assert_eq!(saved.title.as_deref(), Some("Letter"), "{form:?}");
         assert_eq!(saved.author(), Some("Ada"), "{form:?}");
     }
+    let projected = app.save_bytes(Form::Projection).unwrap();
+    assert!(
+        projected.starts_with(b"grind text\n"),
+        "a projection carries no ODF metadata"
+    );
     let reopened = App::new();
     reopened
         .open_bytes("letter.odt", &app.save_bytes(Form::Package).unwrap())
@@ -1894,6 +2024,27 @@ fn properties_set_in_the_window_are_saved_and_undo() {
     assert_eq!(saved.title, None);
     assert!(app.redo());
     assert_eq!(app.meta().author(), Some("Ada"));
+    app.set_anonymous(true);
+    let saved = grind_core::odf::Meta::read(&app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert_eq!(saved.author(), None, "saved with no name");
+}
+
+#[test]
+fn an_edit_moves_the_revision_and_says_which_block_it_changed() {
+    let app = app(&["one", "two", "three"]);
+    let before = app.revision();
+    app.set_text(1, "changed").unwrap();
+    assert_ne!(app.revision(), before);
+    let changed = app.changed_since(before).expect("recent enough to follow");
+    assert_eq!((changed.blocks, changed.before), (1..2, 1));
+}
+
+#[test]
+fn a_document_compared_with_an_earlier_one_says_what_changed() {
+    let earlier = app(&["one", "two"]);
+    let later = app(&["one", "two", "three"]);
+    assert!(!later.diff(&earlier).is_empty());
+    assert!(later.diff(&later).is_empty());
 }
 
 /// An undo or a redo names the blocks it wrote, so a shell can light them up; a removed block has

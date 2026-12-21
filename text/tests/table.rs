@@ -491,6 +491,14 @@ fn a_block_is_never_joined_across_a_cells_edge() {
     assert!(app.join_block(0).is_err(), "out of the body into a cell");
     assert!(app.join_block(1).is_err(), "from one cell into the next");
     assert_eq!(app.block_count(), 3);
+
+    // Two paragraphs of one cell join as any two do.
+    let bytes = fodt(
+        r#"<table:table table:name="T"><table:table-column/><table:table-row><table:table-cell><text:p>a</text:p><text:p>b</text:p></table:table-cell></table:table-row></table:table>"#,
+    );
+    app.open_bytes("t.fodt", &bytes).unwrap();
+    app.join_block(0).unwrap();
+    assert_eq!(app.input_text(0).unwrap(), "ab");
 }
 
 /// An empty cell is written in the schema's shortest form only when it holds a plain empty
