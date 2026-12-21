@@ -781,6 +781,34 @@ fn a_level_names_its_picture_and_its_labels_style() {
     assert_eq!(app.label_look(&views[0]), None);
 }
 
+/// A picture bullet in a package is the part its level names.
+#[test]
+fn a_level_picture_in_a_package_is_the_part_it_names() {
+    let content = br#"<?xml version="1.0"?>
+<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.4">
+<office:automatic-styles><text:list-style style:name="L1"><text:list-level-style-image text:level="1" xlink:href="Pictures/dot.png"/></text:list-style></office:automatic-styles>
+<office:body><office:text><text:list text:style-name="L1"><text:list-item><text:p>pictured</text:p></text:list-item></text:list></office:text></office:body>
+</office:document-content>"#;
+    let png = b"\x89PNG\r\n\x1a\nrest";
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let stored =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for (name, bytes) in [
+        ("mimetype", &b"application/vnd.oasis.opendocument.text"[..]),
+        ("content.xml", &content[..]),
+        ("Pictures/dot.png", &png[..]),
+    ] {
+        zip.start_file(name, stored).unwrap();
+        std::io::Write::write_all(&mut zip, bytes).unwrap();
+    }
+    let app = App::new();
+    app.open_bytes("levels.odt", &zip.finish().unwrap().into_inner())
+        .expect("opens");
+    let view = app.get_viewport(0..1).iter().next().cloned().unwrap();
+    let picture = app.level_picture(&view).expect("a picture bullet");
+    assert_eq!(*picture.data, png);
+}
+
 /// A heading split in a list makes its second half an item of its own that counts on: not
 /// restarting at the first half's start value, and an item even where the first half was an
 /// item's later paragraph. A nested one stays nested, and a split paragraph item is two items.

@@ -713,3 +713,22 @@ fn a_section_opens_with_its_own_tag() {
         ]
     );
 }
+
+/// What a list item holds and no block is made of stays out of the body's own elements: an edit
+/// elsewhere writes the list back as one list.
+#[test]
+fn an_unknown_element_in_a_list_item_is_not_carried_beside_the_list() {
+    let bytes = String::from_utf8(flat(""))
+        .unwrap()
+        .replace(
+            "<text:p>Hi</text:p>",
+            r#"<text:list><text:list-item><text:p>One</text:p><text:soft-page-break/></text:list-item><text:list-item><text:p>Two</text:p></text:list-item></text:list>"#,
+        )
+        .into_bytes();
+    let app = grind_text::App::new();
+    app.open_bytes("l.fodt", &bytes).unwrap();
+    app.insert(0, grind_text::BlockKind::Paragraph, "New")
+        .unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(!saved.contains("continue-numbering"), "{saved}");
+}
