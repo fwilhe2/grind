@@ -20,6 +20,8 @@ lands, and the release workflow publishes the section as it stands.
 - A sum, average, count or other statistic over a long range such as `B2:B1048576` takes as long as
   the data it covers. Each one took about a second on an empty sheet, and a tape line naming a
   range past its last line, as `#2:#99999999`, was as slow.
+- A formula laid out over lines (`grind sheet eval --pretty`) takes as long as its length. A long
+  chain of operators took time growing with the square of its length.
 - A whole-column or whole-row reference such as `SUM(C:C)` counts every cell of an array formula in
   it. The cells it spills into below or beside its own were left out until the file was saved and
   opened again.

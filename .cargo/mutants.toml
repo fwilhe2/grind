@@ -73,6 +73,8 @@ exclude_re = [
     "text/src/projection/inline\\.rs:436:23: replace \\+ with \\* in note$",
     "replace match guard at \\+ 1 < body.len\\(\\) with true in lines$",
     "text/src/projection/inline\\.rs:490:2[48]: replace (\\+ with \\*|< with <=) in lines$",
+    # No operator binds at exactly a sign's strength, so nothing after a sign is as tight as it.
+    "replace > with >= in needs_brackets$",
     # Only a list item's place reads `nested`; a split heading's mark is a heading's.
     "delete field nested from struct numbering::ListMark expression in App::commit_split$",
 ]

@@ -309,10 +309,19 @@ readable file was read, which is the loops' work, not this.
   (`Engine::numbers_in`) stops at `Sheet::cell_extent`, past which every cell is empty and skipped;
   and the index keeps an area of more than 4,096 cells whole instead of one entry per cell.
   `cell_extent` itself now counts an array formula's span, which a whole-column `SUM` had missed.
+- **A slow layout**: a 2 KB chain of comparisons took 90 ms to lay out over lines (`pretty`),
+  10 s under the sanitizer. Each level of a left-deep chain was printed flat to see whether it
+  fit, and printing starts at the innermost operand. Now a flat try stops at the width, and a
+  chain is tried flat only when its left operand fit: 0.6 ms.
 - The projection wrote a property's value without escaping the code points KDL forbids, so a
   control character in a formula or a style name saved a `.grind` that did not open.
 - KDL also ends a quoted string at the newlines other than `\n` and `\r` — U+0085, U+2028,
   U+2029, a vertical tab, a form feed — which the projection wrote raw; found by the first run in CI.
+
+**What is slow and not ours**: the `kdl` crate reads a `.grind` at about 0.6 MB/s, linearly
+(6.7.1, the newest: nine tenths of a read are its parser). A 47 KB file of garbage took 10 s under
+the sanitizer, and a valid 943 KB projection of 20,000 rows takes 1.6 s. The document targets
+report such a file as a slow unit; it is not kept as a finding.
 
 ```sh
 fuzz/run.sh 600                        # seed, build once, every target for ten minutes, side by side

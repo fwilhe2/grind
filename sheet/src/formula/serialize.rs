@@ -296,7 +296,6 @@ fn reference(f: &mut fmt::Formatter<'_>, r: &Reference, bare: bool) -> fmt::Resu
         let end = if end.sheet == r.start.sheet {
             CellRef {
                 sheet: None,
-                sheet_absolute: false,
                 ..end.clone()
             }
         } else {
@@ -375,8 +374,30 @@ pub fn pretty(e: &Expr, width: usize) -> String {
 }
 
 fn lines(e: &Expr, width: usize, between: Between) -> Vec<String> {
-    let flat = Flat(e, between).to_string();
-    if flat.chars().count() <= width.max(UNBROKEN) {
+    // Printing starts at the innermost left operand, so trying a left-deep chain flat at every
+    // level would be quadratic: the left operand is laid out first, and the whole is tried flat
+    // only when that fits.
+    let left = match e {
+        Expr::Binary(op, lhs, _) if *op != Op::Range => {
+            let bp = infix_bp(*op);
+            let between = Between {
+                after: bp,
+                ..between
+            };
+            Some(child_lines(lhs, bp, width, between))
+        }
+        Expr::Postfix(_, operand) => {
+            let between = Between {
+                after: POSTFIX_BP,
+                ..between
+            };
+            Some(child_lines(operand, POSTFIX_BP, width, between))
+        }
+        _ => None,
+    };
+    if left.as_ref().is_none_or(|left| left.len() == 1)
+        && let Some(flat) = within(width, Flat(e, between))
+    {
         return vec![flat];
     }
     let inner = width.saturating_sub(INDENT);
@@ -396,17 +417,9 @@ fn lines(e: &Expr, width: usize, between: Between) -> Vec<String> {
         Expr::Paren(inner_expr) => bracketed(lines(inner_expr, inner, ALONE)),
         // The range operator keeps its operands' brackets in display form (see `expr`), so
         // it is printed whole rather than taken apart.
-        Expr::Binary(op, lhs, rhs) if *op != Op::Range => {
+        Expr::Binary(op, _, rhs) if *op != Op::Range => {
             let bp = infix_bp(*op);
-            let mut out = child_lines(
-                lhs,
-                bp,
-                width,
-                Between {
-                    after: bp,
-                    ..between
-                },
-            );
+            let mut out = left.expect("laid out above");
             let lead = format!("{} ", op.text());
             let rhs = child_lines(
                 rhs,
@@ -427,16 +440,12 @@ fn lines(e: &Expr, width: usize, between: Between) -> Vec<String> {
             };
             led(op.text(), child_lines(operand, PREFIX_BP, width, between))
         }
-        Expr::Postfix(op, operand) => {
-            let between = Between {
-                after: POSTFIX_BP,
-                ..between
-            };
-            let mut out = child_lines(operand, POSTFIX_BP, width, between);
+        Expr::Postfix(op, _) => {
+            let mut out = left.expect("laid out above");
             out.last_mut().expect("never empty").push_str(op.text());
             out
         }
-        _ => vec![flat],
+        _ => vec![Flat(e, between).to_string()],
     }
 }
 
@@ -444,15 +453,37 @@ fn lines(e: &Expr, width: usize, between: Between) -> Vec<String> {
 /// rule — the one rule, so a laid-out formula cannot re-associate where a flat one would not.
 fn child_lines(e: &Expr, parent_bp: u8, width: usize, between: Between) -> Vec<String> {
     if needs_brackets(e, parent_bp, between) {
-        let flat = format!("({})", Bare(e));
-        if flat.chars().count() <= width.max(UNBROKEN) {
-            vec![flat]
-        } else {
-            bracketed(lines(e, width.saturating_sub(INDENT), ALONE))
-        }
+        within(width, format_args!("({})", Bare(e))).map_or_else(
+            || bracketed(lines(e, width.saturating_sub(INDENT), ALONE)),
+            |flat| vec![flat],
+        )
     } else {
         lines(e, width, between)
     }
+}
+
+/// `shown`, if it fits in `width` (at least [`UNBROKEN`]) characters. Printing stops
+/// at the first character past it, so a deep formula is not printed whole at every level.
+fn within(width: usize, shown: impl fmt::Display) -> Option<String> {
+    struct Bounded {
+        out: String,
+        room: usize,
+    }
+    impl fmt::Write for Bounded {
+        fn write_str(&mut self, s: &str) -> fmt::Result {
+            let n = s.chars().count();
+            self.room = self.room.checked_sub(n).ok_or(fmt::Error)?;
+            self.out.push_str(s);
+            Ok(())
+        }
+    }
+    let mut bounded = Bounded {
+        out: String::new(),
+        room: width.max(UNBROKEN),
+    };
+    fmt::write(&mut bounded, format_args!("{shown}"))
+        .ok()
+        .map(|()| bounded.out)
 }
 
 fn bracketed(inner: Vec<String>) -> Vec<String> {
@@ -591,6 +622,81 @@ mod tests {
         assert_eq!(
             laid_out("=\"a long piece of text\"", 3),
             "\"a long piece of text\""
+        );
+    }
+
+    fn call(name: &str) -> Expr {
+        Expr::Call {
+            name: name.into(),
+            args: vec![Expr::Number(1.0)],
+        }
+    }
+
+    fn binary(op: Op, lhs: Expr, rhs: Expr) -> Expr {
+        Expr::Binary(op, Box::new(lhs), Box::new(rhs))
+    }
+
+    fn neg(e: Expr) -> Expr {
+        Expr::Prefix(Op::Sub, Box::new(e))
+    }
+
+    fn percent(e: Expr) -> Expr {
+        Expr::Postfix(Op::Percent, Box::new(e))
+    }
+
+    /// Trees nobody parsed, each with a sign or a `%` whose brackets are decided by its
+    /// neighbours: laid out at any width, each reads back as it does printed flat.
+    #[test]
+    fn a_sign_or_a_percentage_is_bracketed_by_its_neighbours() {
+        let a = || call("SOMEWHATLONGNAME");
+        let b = || call("B");
+        for (tree, flat) in [
+            (neg(percent(b())), "-(B(1)%)"),
+            (percent(neg(b())), "-B(1)%"),
+            (binary(Op::Intersect, percent(neg(b())), b()), "-B(1)%!B(1)"),
+            (binary(Op::Intersect, neg(b()), b()), "(-B(1))!B(1)"),
+            (binary(Op::Add, neg(b()), b()), "-B(1)+B(1)"),
+            (binary(Op::Intersect, b(), percent(b())), "B(1)!(B(1)%)"),
+            (binary(Op::Intersect, b(), neg(b())), "B(1)!-B(1)"),
+            (
+                binary(Op::Sub, b(), binary(Op::Sub, b(), b())),
+                "B(1)-(B(1)-B(1))",
+            ),
+        ] {
+            assert_eq!(tree.to_string(), flat);
+            fn widened(e: Expr, a: &dyn Fn() -> Expr) -> Expr {
+                match e {
+                    Expr::Call { .. } => a(),
+                    Expr::Binary(op, l, r) => binary(op, widened(*l, a), widened(*r, a)),
+                    Expr::Prefix(op, e) => Expr::Prefix(op, Box::new(widened(*e, a))),
+                    Expr::Postfix(op, e) => Expr::Postfix(op, Box::new(widened(*e, a))),
+                    other => other,
+                }
+            }
+            for e in [&tree, &widened(tree.clone(), &a)] {
+                let flat = parse(&e.to_string()).expect("prints readable");
+                for width in [0, 12, 40] {
+                    let laid = pretty(e, width);
+                    let back = crate::formula::display::from_display(&laid).expect(&laid);
+                    assert_eq!(parse(&back).expect(&back), flat, "{laid}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_sign_a_percentage_and_brackets_that_do_not_fit_are_broken_inside() {
+        let sum = || binary(Op::Add, call("SOMEWHATLONGNAME"), call("ANOTHERLONGNAME"));
+        let body = "(\n    SOMEWHATLONGNAME(1)\n    + ANOTHERLONGNAME(1)\n)";
+        assert_eq!(pretty(&Expr::Paren(Box::new(sum())), 26), body);
+        assert_eq!(
+            pretty(&neg(sum()), 26),
+            format!("-{}", body.replace('\n', "\n "))
+        );
+        assert_eq!(pretty(&percent(sum()), 26), format!("{body}%"));
+        assert_eq!(
+            pretty(&binary(Op::Sub, call("A"), sum()), 26),
+            format!("A(1)\n- {}", body.replace('\n', "\n  "))
         );
     }
 
