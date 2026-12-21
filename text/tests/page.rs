@@ -605,3 +605,111 @@ fn a_named_styles_master_and_list_and_a_placed_background_are_read() {
     assert!((width - 30.0).abs() < 1e-9 && (height - 20.0).abs() < 1e-9);
     assert_eq!(at, "top-right");
 }
+
+/// A page layout's `style:page-usage`, and the endnotes' own configuration beside the
+/// footnotes'.
+#[test]
+fn a_layouts_page_usage_and_the_endnotes_configuration_are_read() {
+    let usage = |stated: &str| {
+        let doc = read_bytes(
+            "x.fodt",
+            &flat(&format!(
+                r#"<office:automatic-styles><style:page-layout style:name="pm1" style:page-usage="{stated}"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm"/></style:page-layout></office:automatic-styles>
+                <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"/></office:master-styles>"#
+            )),
+        )
+        .unwrap();
+        doc.masters["Standard"].usage
+    };
+    use grind_text::model::PageUsage;
+    assert_eq!(usage("left"), PageUsage::Left);
+    assert_eq!(usage("right"), PageUsage::Right);
+    assert_eq!(usage("mirrored"), PageUsage::Mirrored);
+    assert_eq!(usage("all"), PageUsage::default());
+
+    let doc = read_bytes(
+        "x.fodt",
+        &flat(
+            r#"<office:styles>
+              <text:notes-configuration text:note-class="footnote" text:citation-style-name="Foot"/>
+              <text:notes-configuration text:note-class="endnote" text:citation-style-name="End"/>
+            </office:styles>"#,
+        ),
+    )
+    .unwrap();
+    assert_eq!(doc.note_look.footnote.note.as_deref(), Some("Foot"));
+    assert_eq!(doc.note_look.endnote.note.as_deref(), Some("End"));
+}
+
+/// Two indexes come back once each after a structural edit, and an element no index is made of
+/// is not read as one. A layout's empty `style:num-format` is no format, and an element in a
+/// page layout other than its properties states no page.
+#[test]
+fn two_indexes_stay_two_and_an_unknown_element_is_none() {
+    let index = |name: &str, entry: &str| {
+        format!(
+            r#"<text:alphabetical-index text:name="{name}"><text:alphabetical-index-source/><text:index-body><text:p>{entry}</text:p></text:index-body></text:alphabetical-index>"#
+        )
+    };
+    let bytes = String::from_utf8(flat(
+        r#"<office:automatic-styles><style:page-layout style:name="pm1"><style:unknown fo:page-width="5cm" fo:page-height="5cm"/><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" style:num-format=""/></style:page-layout></office:automatic-styles>
+        <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"/></office:master-styles>"#,
+    ))
+    .unwrap()
+    .replace(
+        "<text:p>Hi</text:p>",
+        &format!(
+            "<text:p>Before</text:p>{}{}<text:unknown><text:p>Inside</text:p></text:unknown>",
+            index("One", "apple"),
+            index("Two", "pear")
+        ),
+    )
+    .into_bytes();
+    let doc = read_bytes("i.fodt", &bytes).unwrap();
+    let mut ids: Vec<u64> = doc
+        .blocks
+        .iter()
+        .filter_map(|block| Some(block.generated.as_ref()?.index))
+        .collect();
+    ids.dedup();
+    assert_eq!(ids.len(), 2, "each index has an identity of its own");
+    assert_eq!(doc.page.unwrap().iso_name().as_deref(), Some("A4"));
+    assert_eq!(doc.masters["Standard"].number_format, None);
+    let app = grind_text::App::new();
+    app.open_bytes("i.fodt", &bytes).unwrap();
+    let view = app.get_viewport(0..app.block_count());
+    let generated: Vec<String> = view
+        .iter()
+        .filter(|b| b.generated)
+        .map(|b| b.text.clone())
+        .collect();
+    assert_eq!(generated, ["apple", "pear"]);
+    app.insert(0, grind_text::BlockKind::Paragraph, "New")
+        .unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    for entry in ["apple", "pear"] {
+        assert_eq!(saved.matches(entry).count(), 1, "{saved}");
+    }
+}
+
+/// A section opens with its own start tag as the file spelled it; an empty one, written
+/// `<text:section/>`, with one made from its name.
+#[test]
+fn a_section_opens_with_its_own_tag() {
+    let bytes = String::from_utf8(flat(""))
+        .unwrap()
+        .replace(
+            "<text:p>Hi</text:p>",
+            r#"<text:section text:style-name="Sect1" text:name="S"><text:p>x</text:p></text:section><text:section text:name="E"/>"#,
+        )
+        .into_bytes();
+    let doc = read_bytes("s.fodt", &bytes).unwrap();
+    let starts: Vec<&str> = doc.sections.iter().map(|s| s.start.as_str()).collect();
+    assert_eq!(
+        starts,
+        [
+            r#"<text:section text:style-name="Sect1" text:name="S">"#,
+            r#"<text:section text:name="E">"#
+        ]
+    );
+}

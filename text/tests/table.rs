@@ -563,3 +563,40 @@ fn an_empty_cell_is_written_short() {
         "{xml}"
     );
 }
+
+/// A table style's placement, and a row style's height and keep-together (`doc/odt-format.md` §5c
+/// fact 26). A style of another family holding table properties places nothing.
+#[test]
+fn a_tables_placement_and_its_rows_height_and_keeping_are_read() {
+    let bytes = br#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+  xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+  xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+  xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+  office:mimetype="application/vnd.oasis.opendocument.text">
+<office:automatic-styles>
+  <style:style style:name="Tab" style:family="table"><style:table-properties style:width="10cm" table:align="center" fo:margin-left="1cm"/></style:style>
+  <style:style style:name="Tall" style:family="table-row"><style:table-row-properties style:min-row-height="2cm" fo:keep-together="always"/></style:style>
+  <style:style style:name="Loose" style:family="table-row"><style:table-row-properties fo:keep-together="auto"/><style:table-properties table:align="right"/></style:style>
+</office:automatic-styles>
+<office:body><office:text><table:table table:name="T" table:style-name="Tab">
+  <table:table-column/>
+  <table:table-row table:style-name="Tall"><table:table-cell><text:p>a</text:p></table:table-cell></table:table-row>
+  <table:table-row table:style-name="Loose"><table:table-cell><text:p>b</text:p></table:table-cell></table:table-row>
+</table:table><table:table table:name="U" table:style-name="Loose">
+  <table:table-column/><table:table-row><table:table-cell><text:p>c</text:p></table:table-cell></table:table-row>
+</table:table></office:text></office:body></office:document>"#;
+    let doc = grind_text::read_bytes("t.fodt", bytes).unwrap();
+    let look = &doc.table_looks["T"];
+    let placement = look.placement.as_ref().expect("placed");
+    assert_eq!(placement.align.as_deref(), Some("center"));
+    assert!((placement.width.unwrap() - 100.0).abs() < 1e-9);
+    assert!((placement.margin_left - 10.0).abs() < 1e-9);
+    assert!((look.row_heights[&0] - 20.0).abs() < 1e-9);
+    assert!(!look.row_heights.contains_key(&1));
+    assert!(look.kept_rows.contains(&0) && !look.kept_rows.contains(&1));
+    assert_eq!(
+        doc.table_looks.get("U").and_then(|u| u.placement.as_ref()),
+        None
+    );
+}
