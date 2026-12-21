@@ -300,9 +300,12 @@ readable file was read, which is the loops' work, not this.
   absolute row alone, read back relative. `Column ::= '$'? [A-Z]+`: such a `$` is the row's.
 - A tape line of dollars times dollars (`price * 9 usd`) saves as a plain number, and the tape
   read back from the file found no currency to put on the `9`: it tried one only where the saved
-  format was a currency. Where the format is plain it now tries the currency the line comes to.
+  format was a currency. Where the format is plain it now tries the currency the line comes to,
+  then the tape's others, then any: `9% / 2 eur` saves with no trace of the euro at all.
 - The projection wrote a property's value without escaping the code points KDL forbids, so a
   control character in a formula or a style name saved a `.grind` that did not open.
+- KDL also ends a quoted string at the newlines other than `\n` and `\r` — U+0085, U+2028,
+  U+2029, a vertical tab, a form feed — which the projection wrote raw; found by the first run in CI.
 
 ```sh
 fuzz/run.sh 600                        # seed, build once, every target for ten minutes, side by side

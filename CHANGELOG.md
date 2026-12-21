@@ -24,10 +24,11 @@ lands, and the release workflow publishes the section as it stands.
 - A number in a formula keeps every digit it was written with when the formula is saved or shown.
   It was rounded to fifteen significant digits: `=1234567890.1234567` saved as
   `=1234567890.12346`.
-- A tape with a line that multiplies or divides two amounts in one currency (`price * 9 usd`)
-  opens again after it is saved. It was refused as not a tape.
-- A spreadsheet or text document with a control character in a formula, a name or a style saves as
-  a `.grind` file that opens again. The character was written as it was, which the format forbids.
+- A tape with a line whose currencies cancel out (`price * 9 usd`, `9% / 2 eur`) opens again after
+  it is saved. It was refused as not a tape.
+- A spreadsheet or text document with a control character or an unusual line separator (U+0085,
+  U+2028) in its text, a formula, a name or a style saves as a `.grind` file that opens again. The
+  character was written as it was, which the format forbids.
 
 ## 0.8.1 — 2026-12-19
 

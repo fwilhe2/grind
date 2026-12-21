@@ -176,7 +176,9 @@ not hold is refused with its cell, as *not a tape: C1 holds something, and a tap
 and B*. A number's format gives its kind back — a percentage is typed as one again, a currency
 gets its code. A formula line keeps only its result's format, so which of its numbers carried a
 currency is read as the first that promotes the same: one number, then each in turn, then all
-(`5 EUR * 3`). `#1 + 2 EUR` comes back as `#1 + 2` when `#1` is euros already, since the two
+(`5 EUR * 3`). A line saved plain whose money cancels out (`price * 9 usd`, `9% / 2 eur`) names no
+currency at all, so its numbers take the one the line comes to, else the tape's others, else any:
+the reading promotes the same whichever it is. `#1 + 2 EUR` comes back as `#1 + 2` when `#1` is euros already, since the two
 promote alike. Cached values are not read, the tape computes its own, and widths, fonts and fills
 are dropped: a tape has nowhere to keep them, which is why saving over the file it came from
 asks for `--force`. A tape LibreOffice opened and saved again reads back (measured, the pinned

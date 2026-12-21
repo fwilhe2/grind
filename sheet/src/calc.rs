@@ -632,10 +632,11 @@ impl Tape {
     }
 
     /// Where a formula line's format is not the one its kind comes to by itself, some of its
-    /// numbers were typed in a currency: the format's, or, where the line is plain, the one it
-    /// comes to (`price * 9 usd` is dollars times dollars). Promotion keeps only the line's
-    /// format, so the first reading that gives it back is taken: one number in that currency,
-    /// then each in turn, then all.
+    /// numbers were typed in a currency: the format's, or, where the line is plain, any whose
+    /// money cancels out (`price * 9 usd`, `9% / 2 eur`). Promotion keeps only the line's format,
+    /// so the first reading that gives it back is taken: one number in a currency, then each in
+    /// turn, then all; for a plain line, the currency the line comes to first, then the tape's
+    /// others, then every one.
     fn read_kinds(&mut self, sheet: &crate::model::Sheet) {
         for i in 0..self.len() {
             let b = Pos::new(u32::try_from(i).unwrap_or(u32::MAX), 1);
@@ -644,23 +645,38 @@ impl Tape {
             if sheet.formula(b).is_none() || count == 0 || self.shown_format(i).as_ref() == wanted {
                 continue;
             }
-            let currency = match wanted {
-                Some(wanted) => Currency::every().find(|c| &c.format() == wanted),
-                None => match self.kinds()[i] {
-                    Ok(Kind::Money(currency)) => Some(currency),
-                    _ => None,
-                },
+            let candidates: Vec<Currency> = if let Some(wanted) = wanted {
+                Currency::every()
+                    .filter(|c| &c.format() == wanted)
+                    .collect()
+            } else {
+                let comes_to = if let Ok(Kind::Money(currency)) = self.kinds()[i] {
+                    Some(currency)
+                } else {
+                    None
+                };
+                let mut candidates: Vec<Currency> = comes_to
+                    .into_iter()
+                    .chain(self.money.iter().flatten().flatten().copied())
+                    .chain(Currency::every())
+                    .collect();
+                let mut seen = Vec::new();
+                candidates.retain(|c| {
+                    let new = !seen.contains(c);
+                    seen.push(*c);
+                    new
+                });
+                candidates
             };
-            let Some(currency) = currency else {
-                continue;
-            };
-            let readings = (0..count)
-                .map(|k| {
-                    let mut typed = vec![None; count];
-                    typed[k] = Some(currency);
-                    typed
-                })
-                .chain(std::iter::once(vec![Some(currency); count]));
+            let readings = candidates.into_iter().flat_map(|currency| {
+                (0..count)
+                    .map(move |k| {
+                        let mut typed = vec![None; count];
+                        typed[k] = Some(currency);
+                        typed
+                    })
+                    .chain(std::iter::once(vec![Some(currency); count]))
+            });
             for typed in readings {
                 self.money[i] = typed;
                 if self.shown_format(i).as_ref() == wanted {

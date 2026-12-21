@@ -60,11 +60,14 @@ Decisions:
 - [x] The two ODF reader targets, seeded from the vendored documents.
 - [x] The `.xlsx` and `.docx` targets.
 - [x] Markdown, CSV, the tape and `.grind` (the projection, through the document targets).
-- [ ] Every target run locally until it stops finding anything new. On 2026-12-21 each ran
-      fifteen minutes; the formula and tape targets found something in every run so far.
+- [ ] Every target run until it stops finding anything new. On 2026-12-21 each ran fifteen
+      minutes locally and five in CI; the formula target then ran twenty minutes clean, and the
+      tape and `text_document` targets found something in their latest runs.
 - [x] The weekly workflow, nightly pinned by date, corpus cached, crashes in the summary.
-- [ ] The workflow's first run, dispatched by hand: it installs the pinned nightly and caches a
+- [x] The workflow's first run, dispatched by hand: it installs the pinned nightly and caches a
       corpus.
+- [x] The pin moves weekly to the newest nightly that builds (`fuzz/update-nightly.sh`, the
+      workflow's first job).
 - [x] `doc/differential-fuzz.md`'s part II says what is built; `CLAUDE.md` one line under *The
       loops*.
 - [x] REUSE: `fuzz/` is code (AGPL); the findings kept as fixtures are data (CC0, in

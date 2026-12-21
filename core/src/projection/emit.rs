@@ -253,12 +253,16 @@ pub fn repr(value: &KdlValue) -> String {
 }
 
 /// The code points KDL refuses to see literally: C0 controls without an escape, the Unicode
-/// direction controls and the byte-order mark (`disallowed-literal-code-points`). `kdl`'s own
-/// printer emits them raw, and a U+200E in a corpus document produced a file `kdl` rejected.
+/// direction controls and the byte-order mark (`disallowed-literal-code-points`), and the
+/// newlines other than `\n` and `\r`, which end a quoted string. `kdl`'s own printer emits them
+/// raw, and a U+200E in a corpus document produced a file `kdl` rejected.
 fn is_disallowed(c: char) -> bool {
     matches!(c,
         '\u{0000}'..='\u{0008}'
+        | '\u{000B}'..='\u{000C}'
         | '\u{000E}'..='\u{001F}'
+        | '\u{0085}'
+        | '\u{2028}'..='\u{2029}'
         | '\u{200E}'..='\u{200F}'
         | '\u{202A}'..='\u{202E}'
         | '\u{2066}'..='\u{2069}'
