@@ -1010,4 +1010,9 @@ mod tests {
         let runs = read("^[n]{#x}", false);
         assert!(matches!(runs.as_slice(), [Run::Note(_), Run::Bookmark { name }] if name == "x"));
     }
+
+    #[test]
+    fn a_backslash_at_the_end_escapes_nothing_and_stays() {
+        assert_eq!(read("a\\", false), [Run::plain("a\\")]);
+    }
 }

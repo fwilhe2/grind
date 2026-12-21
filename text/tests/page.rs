@@ -572,3 +572,36 @@ fn a_pages_frame_is_its_lines_and_padding() {
     assert_eq!(frame(r#"fo:padding="0cm""#), None);
     assert_eq!(frame(r##"fo:background-color="#ffff00""##), None);
 }
+
+/// A named paragraph style's master page and list style, and a page layout's picture set at
+/// its own size in a corner (`doc/odt-format.md` §5c fact 44).
+#[test]
+fn a_named_styles_master_and_list_and_a_placed_background_are_read() {
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+    let doc = read_bytes(
+        "x.fodt",
+        &flat(&format!(
+            r#"<office:styles>
+              <style:style style:name="Chapter" style:family="paragraph" style:master-page-name="Wide" style:list-style-name="L1"/>
+              <style:style style:name="Plain" style:family="paragraph" style:master-page-name=""/>
+            </office:styles>
+            <office:automatic-styles xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0">
+              <style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" draw:fill="bitmap" style:repeat="no-repeat" draw:fill-image-width="3cm" draw:fill-image-height="2cm" draw:fill-image-ref-point="top-right"><style:background-image><office:binary-data>{png}</office:binary-data></style:background-image></style:page-layout-properties></style:page-layout>
+            </office:automatic-styles>
+            <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"/></office:master-styles>"#
+        )),
+    )
+    .unwrap();
+    let chapter = &doc.paragraph_styles["Chapter"].props;
+    assert_eq!(chapter.master_page.as_deref(), Some("Wide"));
+    assert_eq!(chapter.list_style.as_deref(), Some("L1"));
+    assert_eq!(doc.paragraph_styles["Plain"].props.master_page, None);
+    let background = doc.masters["Standard"]
+        .background
+        .as_ref()
+        .expect("a picture");
+    assert_eq!(background.mime, "image/png");
+    let (width, height, at) = background.placed.as_ref().expect("placed");
+    assert!((width - 30.0).abs() < 1e-9 && (height - 20.0).abs() < 1e-9);
+    assert_eq!(at, "top-right");
+}

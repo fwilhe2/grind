@@ -617,3 +617,60 @@ fn an_inserted_item_stands_where_its_list_stands() {
         .markdown;
     assert_eq!(exported, "1. new\n- a\n- b\n");
 }
+
+/// Inside a block quote, an inserted item or paragraph stays in the quote, an item under its
+/// parent's text.
+#[test]
+fn an_item_inserted_in_a_quote_stays_in_it() {
+    let inserted = |source: &str, at: usize, kind: BlockKind| {
+        let app = open(source);
+        app.insert(at, kind, "new").unwrap();
+        saved(&app)
+    };
+    assert_eq!(
+        inserted("> - a\n", 1, BlockKind::bullet(2)),
+        "> - a\n>   - new\n"
+    );
+    assert_eq!(
+        inserted("> - a\n", 1, BlockKind::bullet(1)),
+        "> - a\n> - new\n"
+    );
+    assert_eq!(
+        inserted("> - a\n", 1, BlockKind::number(1)),
+        "> - a\n> 1. new\n"
+    );
+    assert_eq!(
+        inserted("> 1. a\n", 1, BlockKind::bullet(2)),
+        "> 1. a\n>    - new\n"
+    );
+    assert_eq!(
+        inserted("> - a\n> - b\n", 1, BlockKind::bullet(3)),
+        "> - a\n>     - new\n> - b\n"
+    );
+    assert_eq!(
+        inserted("> - a\n\nEnd.\n", 1, BlockKind::Paragraph),
+        "> - a\n\n> new\n\nEnd.\n"
+    );
+}
+
+/// Inline HTML is kept as its source, set in monospace so it reads as source.
+#[test]
+fn inline_html_is_a_monospace_run_of_its_source() {
+    let doc = grind_text::open_bytes("x.md", b"a <kbd>x</kbd> b\n").unwrap();
+    let source: Vec<_> = doc.blocks[0]
+        .runs
+        .iter()
+        .filter_map(|run| match run {
+            grind_text::Run::Text {
+                text, style, props, ..
+            } if style.as_deref() == Some(grind_text::markdown::SOURCE) => {
+                Some((text.as_str(), props.font_family.as_deref()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        source,
+        [("<kbd>", Some("monospace")), ("</kbd>", Some("monospace"))]
+    );
+}

@@ -25,6 +25,11 @@ const MAX_LIST_DEPTH: u32 = 64;
 /// thousand.
 const MAX_STYLES: usize = 100_000;
 
+/// Whether a collection of `len` may take one more ([`MAX_STYLES`]).
+fn room(len: usize) -> bool {
+    len < MAX_STYLES
+}
+
 /// Everything the contexts share: the document under construction, and the style stack.
 pub struct Builder {
     pub doc: Document,
@@ -600,7 +605,7 @@ impl Builder {
 
     /// Record a style definition, if it is one this model has somewhere to put.
     fn declare(&mut self, name: String, style: TextFamily) {
-        if self.styles.len() < MAX_STYLES {
+        if room(self.styles.len()) {
             self.styles.insert(name, style);
         }
     }
@@ -1040,7 +1045,7 @@ impl Context<Builder> for FontFaces {
             if let Some(family) = attrs
                 .get(Ns::Svg, "font-family")
                 .or_else(|| attrs.get(Ns::Fo, "font-family"))
-                && b.fonts.len() < MAX_STYLES
+                && room(b.fonts.len())
             {
                 let family = style::unquote_family(family);
                 if let Some(generic) = attrs.get(Ns::Style, "font-family-generic") {
@@ -1070,7 +1075,7 @@ impl Context<Builder> for MasterStyles {
                 attrs.get(Ns::Style, "name"),
                 attrs.get(Ns::Style, "page-layout-name"),
             )
-            && b.master_pages.len() < MAX_STYLES
+            && room(b.master_pages.len())
         {
             b.master_pages.push((master.to_owned(), layout.to_owned()));
             if let Some(next) = attrs.get(Ns::Style, "next-style-name") {
@@ -1377,7 +1382,7 @@ impl Context<Builder> for MarginalInline {
                 };
                 if let (Some(x1), Some(y1), Some(x2), Some(y2)) =
                     (at("x1"), at("y1"), at("x2"), at("y2"))
-                    && paragraph.lines.len() < MAX_STYLES
+                    && room(paragraph.lines.len())
                 {
                     let style = attrs.get(Ns::Draw, "style-name");
                     let (width, color) = style
@@ -1543,7 +1548,7 @@ fn placed<'a>(
 
 impl Context<Builder> for GraphicStyleDef {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
-        if name.is(Ns::Style, "graphic-properties") && b.graphic_strokes.len() < MAX_STYLES {
+        if name.is(Ns::Style, "graphic-properties") && room(b.graphic_strokes.len()) {
             let width = attrs
                 .get(Ns::Svg, "stroke-width")
                 .and_then(grind_core::style::length_mm)
@@ -1594,46 +1599,58 @@ impl Context<Builder> for TableStyleDef {
                 .get(Ns::Fo, local)
                 .and_then(grind_core::style::length_mm)
         };
-        if self.family == TableFamily::Table && name.is(Ns::Style, "table-properties") {
-            let placement = crate::table_look::Placement {
-                align: attrs.get(Ns::Table, "align").map(str::to_owned),
-                width: attrs
-                    .get(Ns::Style, "width")
-                    .and_then(grind_core::style::length_mm),
-                margin_left: mm("margin-left").unwrap_or(0.0),
-                margin_right: mm("margin-right").unwrap_or(0.0),
-            };
-            if b.table_styles.len() < MAX_STYLES {
-                b.table_styles
-                    .insert(self.name.clone(), (self.automatic, placement));
+        let properties = match self.family {
+            TableFamily::Table => "table-properties",
+            TableFamily::Row => "table-row-properties",
+            TableFamily::Column => "table-column-properties",
+            TableFamily::Cell => "table-cell-properties",
+        };
+        if !name.is(Ns::Style, properties) {
+            return None;
+        }
+        match self.family {
+            TableFamily::Table => {
+                let placement = crate::table_look::Placement {
+                    align: attrs.get(Ns::Table, "align").map(str::to_owned),
+                    width: attrs
+                        .get(Ns::Style, "width")
+                        .and_then(grind_core::style::length_mm),
+                    margin_left: mm("margin-left").unwrap_or(0.0),
+                    margin_right: mm("margin-right").unwrap_or(0.0),
+                };
+                if room(b.table_styles.len()) {
+                    b.table_styles
+                        .insert(self.name.clone(), (self.automatic, placement));
+                }
             }
-        } else if self.family == TableFamily::Row && name.is(Ns::Style, "table-row-properties") {
-            let style = RowStyle {
-                kept: attrs.get(Ns::Fo, "keep-together") == Some("always"),
-                height: attrs
-                    .get(Ns::Style, "min-row-height")
-                    .or_else(|| attrs.get(Ns::Style, "row-height"))
-                    .and_then(grind_core::style::length_mm),
-            };
-            if (style.kept || style.height.is_some()) && b.row_styles.len() < MAX_STYLES {
-                b.row_styles
-                    .insert(self.name.clone(), (self.automatic, style));
+            TableFamily::Row => {
+                let style = RowStyle {
+                    kept: attrs.get(Ns::Fo, "keep-together") == Some("always"),
+                    height: attrs
+                        .get(Ns::Style, "min-row-height")
+                        .or_else(|| attrs.get(Ns::Style, "row-height"))
+                        .and_then(grind_core::style::length_mm),
+                };
+                if room(b.row_styles.len()) {
+                    b.row_styles
+                        .insert(self.name.clone(), (self.automatic, style));
+                }
             }
-        } else if self.family == TableFamily::Column
-            && name.is(Ns::Style, "table-column-properties")
-        {
-            let width = attrs
-                .get(Ns::Style, "column-width")
-                .and_then(grind_core::style::length_mm);
-            if b.column_styles.len() < MAX_STYLES {
-                b.column_styles
-                    .insert(self.name.clone(), (self.automatic, width));
+            TableFamily::Column => {
+                let width = attrs
+                    .get(Ns::Style, "column-width")
+                    .and_then(grind_core::style::length_mm);
+                if room(b.column_styles.len()) {
+                    b.column_styles
+                        .insert(self.name.clone(), (self.automatic, width));
+                }
             }
-        } else if self.family == TableFamily::Cell && name.is(Ns::Style, "table-cell-properties") {
-            let look = boxed(attrs);
-            if b.cell_styles.len() < MAX_STYLES {
-                b.cell_styles
-                    .insert(self.name.clone(), (self.automatic, look));
+            TableFamily::Cell => {
+                let look = boxed(attrs);
+                if room(b.cell_styles.len()) {
+                    b.cell_styles
+                        .insert(self.name.clone(), (self.automatic, look));
+                }
             }
         }
         None
@@ -1785,7 +1802,7 @@ impl Context<Builder> for ParagraphStyleDef {
                 parent,
                 automatic,
             } => {
-                if b.paragraph_styles.len() < MAX_STYLES {
+                if room(b.paragraph_styles.len()) {
                     let style = crate::paragraph::ParagraphStyle {
                         parent: parent.clone(),
                         props,
@@ -1811,7 +1828,7 @@ impl Context<Builder> for TabStopsDef {
         if name.is(Ns::Style, "tab-stop")
             && let (Some(stops), Some(position)) =
                 (b.tab_stops.as_mut(), attrs.get(Ns::Style, "position"))
-            && stops.len() < MAX_STYLES
+            && room(stops.len())
         {
             // The leader character its text states, else its style's; a space or `none` is no
             // leader.
@@ -1893,7 +1910,7 @@ impl Context<Builder> for PageLayout {
                 header,
             }));
         }
-        if name.is(Ns::Style, "page-layout-properties") && b.page_layouts.len() < MAX_STYLES {
+        if name.is(Ns::Style, "page-layout-properties") && room(b.page_layouts.len()) {
             let page =
                 grind_core::page::PageGeometry::from_properties(|local| attrs.get(Ns::Fo, local));
             // The first of a name is the one master pages name: `styles.xml`'s, read first, and
@@ -1906,7 +1923,7 @@ impl Context<Builder> for PageLayout {
             };
             if ((0..4).any(|side| frame.edge(side).is_some())
                 || frame.padding.iter().any(|&pad| pad > 0.0))
-                && b.page_frames.len() < MAX_STYLES
+                && room(b.page_frames.len())
             {
                 b.page_frames.entry(self.name.clone()).or_insert(frame);
             }
@@ -1994,7 +2011,7 @@ struct PageLayoutProps {
 
 impl Context<Builder> for PageLayoutProps {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
-        if name.is(Ns::Style, "footnote-sep") && b.footnote_rules.len() < MAX_STYLES {
+        if name.is(Ns::Style, "footnote-sep") && room(b.footnote_rules.len()) {
             b.footnote_rules
                 .entry(self.layout.clone())
                 .or_insert_with(|| footnote_rule(attrs));
@@ -2018,7 +2035,7 @@ impl Context<Builder> for PageLayoutProps {
     fn end(&mut self, b: &mut Builder) {
         if let Some(mut background) = b.page_background.take()
             && let Some(mime) = crate::picture::mime(&background.data)
-            && b.page_backgrounds.len() < MAX_STYLES
+            && room(b.page_backgrounds.len())
         {
             mime.clone_into(&mut background.mime);
             b.page_backgrounds.insert(self.layout.clone(), background);
@@ -2045,7 +2062,7 @@ impl Context<Builder> for Styles {
                 _ => None,
             };
             if let Some(usage) = usage
-                && b.page_usage.len() < MAX_STYLES
+                && room(b.page_usage.len())
             {
                 b.page_usage.insert(name.clone(), usage);
             }
@@ -2107,14 +2124,14 @@ impl Context<Builder> for Styles {
             return None;
         }
         if let Some(declared) = attrs.get(Ns::Style, "name")
-            && b.doc.styles.len() < MAX_STYLES
+            && room(b.doc.styles.len())
         {
             b.doc.styles.insert(declared.to_owned());
         }
         if let Some(declared) = attrs.get(Ns::Style, "name")
             && let Some(display) = attrs.get(Ns::Style, "display-name")
             && attrs.get(Ns::Style, "family") == Some("paragraph")
-            && b.displayed.len() < MAX_STYLES
+            && room(b.displayed.len())
         {
             b.displayed
                 .entry(display.to_owned())
@@ -2246,7 +2263,7 @@ impl Context<Builder> for ListStyleDef {
         };
         if self.outline {
             b.doc.outline_style = Some(style);
-        } else if b.list_styles.len() < MAX_STYLES {
+        } else if room(b.list_styles.len()) {
             b.list_styles
                 .insert(self.name.clone(), (self.automatic, style));
         }
@@ -2464,7 +2481,7 @@ fn block_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
             let level = attrs
                 .get(Ns::Text, "outline-level")
                 .and_then(|v| v.trim().parse::<u32>().ok())
-                .filter(|n| *n > 0)
+                .filter(|&n| n != 0)
                 .unwrap_or(1);
             let id = b.open(BlockKind::Heading { level }, style);
             // What the outline's numbering needs beyond the level: whether it is left out, and a
@@ -2503,7 +2520,7 @@ fn block_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
             // The style in effect is the list's own or its enclosing list's; a top-level list
             // starts its own numbering unless it says it continues one.
             let frames = b.list_frames.len();
-            b.nested = frames > 0;
+            b.nested = frames != 0;
             let style = attrs
                 .get(Ns::Text, "style-name")
                 .map(str::to_owned)

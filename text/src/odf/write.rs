@@ -2289,4 +2289,71 @@ mod tests {
         assert!(refused.contains("1 blocks, not 2"), "{refused}");
         assert!(verify(&one, b"not a document").is_err());
     }
+
+    /// What going down on a save is this writer's business, rather than a loss to refuse.
+    #[test]
+    fn what_the_writer_owns_may_go_and_nothing_else() {
+        let key = |uri: &str, local: &str| format!("{{{uri}}}{local}");
+        let at = |element: &str, uri: &str, local: &str| format!("{element}@{}", key(uri, local));
+        let elements = [
+            (TEXT, "p"),
+            (TEXT, "soft-page-break"),
+            (DRAW, "image"),
+            (OFFICE, "binary-data"),
+            (TABLE, "table-cell"),
+            (TABLE, "covered-table-cell"),
+            (TEXT, "note-body"),
+            (TEXT, super::super::read::FIELDS[0]),
+            (OFFICE, "annotation"),
+            (TEXT, "change-start"),
+            (DUBLIN_CORE, "date"),
+        ];
+        for (uri, local) in elements {
+            assert!(owned(&key(uri, local)), "{local}");
+        }
+        let (a, frame, image, table, cell) = (
+            key(TEXT, "a"),
+            key(DRAW, "frame"),
+            key(DRAW, "image"),
+            key(TABLE, "table"),
+            key(TABLE, "table-cell"),
+        );
+        let attributes = [
+            at(&key(TEXT, "h"), STYLE, "anything"),
+            at(&key(TEXT, "list-item"), TEXT, "continue-numbering"),
+            at(&key(TEXT, "span"), TEXT, "style-name"),
+            at(&key(TEXT, "s"), TEXT, "c"),
+            at(&key(TEXT, "bookmark"), TEXT, "name"),
+            at(&a, XLINK, "href"),
+            at(&a, XLINK, "type"),
+            at(&a, XLINK, "show"),
+            at(&a, OFFICE, "target-frame-name"),
+            at(&frame, SVG, "width"),
+            at(&frame, SVG, "height"),
+            at(&frame, TEXT, "anchor-type"),
+            at(&image, DRAW, "mime-type"),
+            at(&image, XLINK, "actuate"),
+            at(&table, TABLE, "name"),
+            at(
+                &key(TABLE, "table-column"),
+                TABLE,
+                "number-columns-repeated",
+            ),
+            at(&cell, TABLE, "number-columns-spanned"),
+            at(&cell, TABLE, "number-rows-spanned"),
+            at(&key(TEXT, "span"), OFFICEOOO, "rsid"),
+        ];
+        for attribute in &attributes {
+            assert!(owned(attribute), "{attribute}");
+        }
+        for foreign in [
+            key(TEXT, "section"),
+            at(&key(TEXT, "span"), TEXT, "class-names"),
+            at(&frame, DRAW, "z-index"),
+            at(&cell, TABLE, "style-name"),
+            at(&key(TEXT, "section"), TABLE, "number-columns-spanned"),
+        ] {
+            assert!(!owned(&foreign), "{foreign}");
+        }
+    }
 }

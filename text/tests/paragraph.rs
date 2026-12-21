@@ -420,3 +420,27 @@ fn an_automatic_style_with_more_than_a_break_is_declared() {
     let styled = app(CHAIN, r#"<text:p text:style-name="P1">x</text:p>"#);
     assert!(styled.resolve_style(Some("P1")).declared);
 }
+
+/// `text:outline-level` is a positive integer; a heading stating 0, or nothing, is at level 1.
+#[test]
+fn a_heading_at_level_zero_or_none_is_at_level_one() {
+    let doc = read_bytes(
+        "x.fodt",
+        format!(
+            "<office:document {NS}><office:body><office:text>\
+             <text:h text:outline-level=\"0\">a</text:h><text:h>b</text:h>\
+             <text:h text:outline-level=\"3\">c</text:h></office:text></office:body></office:document>"
+        )
+        .as_bytes(),
+    )
+    .unwrap();
+    let levels: Vec<_> = doc
+        .blocks
+        .iter()
+        .map(|block| match block.kind {
+            grind_text::BlockKind::Heading { level } => level,
+            _ => 0,
+        })
+        .collect();
+    assert_eq!(levels, [1, 1, 3]);
+}

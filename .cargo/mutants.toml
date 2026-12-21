@@ -58,10 +58,7 @@ exclude_re = [
     "replace match guard line.within == 0 with (true|false) in Source::place$",
     "text/src/commonmark/source\\.rs:368:37: replace == with != in Source::place$",
     # A cap on how many styles are kept, one higher, is the same defence.
-    "text/src/odf/read\\.rs:1909:40: replace < with <= in ",
-    "text/src/odf/read\\.rs:2117:34: replace < with <= in ",
-    # A top-level list's first item is at level 1, where a nested list's restart does nothing.
-    "text/src/odf/read\\.rs:2506:31: replace > with >= in block_child$",
+    "replace < with <= in room$",
     # A note not edited is written as the file had it, naming the file's own styles, which carry
     # its formatting already.
     "replace match guard note.xml.is_none\\(\\) with true in styled$",

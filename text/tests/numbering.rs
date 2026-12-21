@@ -1096,3 +1096,24 @@ fn a_later_paragraph_moved_out_is_an_item_of_its_own() {
     let some = |mark: &str| Some(mark.to_owned());
     assert_eq!(marks, [some("1."), some("a)"), some("2.")]);
 }
+
+/// A level in the older `label-width-and-position` mode keeps its place for the printer, and
+/// one in `label-alignment` has none (`doc/odt-format.md` §5c fact 60).
+#[test]
+fn a_level_in_the_older_mode_keeps_its_width_and_position() {
+    let doc = r#"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.text">
+<office:automatic-styles><text:list-style style:name="L1">
+ <text:list-level-style-number text:level="1" style:num-format="1"><style:list-level-properties text:space-before="1cm" text:min-label-width="0.5cm" text:min-label-distance="0.1cm"/></text:list-level-style-number>
+ <text:list-level-style-number text:level="2" style:num-format="1"><style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment fo:margin-left="2cm"/></style:list-level-properties></text:list-level-style-number>
+</text:list-style></office:automatic-styles>
+<office:body><office:text><text:list text:style-name="L1"><text:list-item><text:p>one</text:p></text:list-item></text:list></office:text></office:body></office:document>"#;
+    let doc = grind_text::read_bytes("x.fodt", doc.as_bytes()).expect("reads");
+    let indents = &doc.list_styles["L1"].indents;
+    let place = indents[&1].width_and_position.as_ref().expect("older mode");
+    assert_eq!(place.space_before.as_deref(), Some("1cm"));
+    assert_eq!(place.min_label_width.as_deref(), Some("0.5cm"));
+    assert_eq!(place.min_label_distance.as_deref(), Some("0.1cm"));
+    assert_eq!(indents[&2].width_and_position, None);
+    assert_eq!(indents[&2].margin_left.as_deref(), Some("2cm"));
+}
