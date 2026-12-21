@@ -290,7 +290,7 @@ jobs:
           path: bin
           merge-multiple: true
       # WiX 5 on purpose: 6 and later come under the Open Source Maintenance Fee EULA
-      # (wixtoolset/wix's OSMFEULA.txt). Revisit if 5 stops building on windows-latest.
+      # (wixtoolset/wix's OSMFEULA.txt); issues/windows-installer-without-wix.md looks for another way.
       - name: WiX
         run: |
           dotnet tool install --global wix --version 5.0.2
