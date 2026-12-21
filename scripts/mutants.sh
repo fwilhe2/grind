@@ -28,7 +28,8 @@ export TMPDIR="${TMPDIR:-$PWD/target/mutants.tmp}"
 mkdir -p "$TMPDIR" target
 
 # A crate whose behaviour is tested from the crates built on it: its own tests alone would report
-# most of its changes as unnoticed. Each is tried in a pass of its own, with those crates' tests.
+# most of its changes as unnoticed. Each is tried in a pass of its own, with those crates' tests,
+# and a timeout of its own: the unmutated run that sets the automatic one tests the crate alone.
 declare -A tested_by=([grind-ooxml]="grind-ooxml,grind-xlsx,grind-docx")
 
 passes=()
@@ -45,7 +46,7 @@ if [ "${1:-}" = all ]; then
     own=()
     for package in "${chosen[@]}"; do
         if [ -n "${tested_by[$package]:-}" ]; then
-            passes+=("--package $package --test-package ${tested_by[$package]}")
+            passes+=("--package $package --test-package ${tested_by[$package]} --timeout 300")
         else
             own+=(--package "$package")
         fi
@@ -68,7 +69,7 @@ else
         dir="${package#grind-}"
         others+=(--exclude "$dir/**")
         if grep -q "^+++ b/$dir/" "$diff"; then
-            passes+=("--in-diff $diff --file $dir/** --test-package ${tested_by[$package]}")
+            passes+=("--in-diff $diff --file $dir/** --test-package ${tested_by[$package]} --timeout 300")
         fi
     done
     passes=("--in-diff $diff ${others[*]}" "${passes[@]}")
