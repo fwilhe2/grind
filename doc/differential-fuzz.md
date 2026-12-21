@@ -121,7 +121,8 @@ regression. So the oracle is pinned rather than left to whatever a machine has i
 currently `ghcr.io/fwilhe2/libreoffice@sha256:adb88646…` (LibreOffice 26.2.5.2 on Debian 13,
 Calc **and** Writer). Held there on purpose as of 2026-12-21: the image's `latest` has
 LibreOffice 26.8.3.1 and Liberation 2 fonts (2026-12-19), and `xlsx/tests/loop_d.rs` already
-disagrees with a local 26.8.3.1. Moving is a task of its own, through the steps below.
+disagrees with a local 26.8.3.1. Moving is `issues/oracle-libreoffice-26-8.md`, through the steps
+below.
 A digest is the strongest pin available — it names bytes, not a version string whose
 contents a distribution can rebuild underneath it — and, unlike the Ubuntu package version
 this used to be, it means the same binary answers on a laptop, in CI, and on any OS with
