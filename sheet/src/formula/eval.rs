@@ -1262,6 +1262,22 @@ mod tests {
         assert_eq!(sum("=SUM([.C:.C])"), Value::Number(10.0));
         assert_eq!(sum("=SUM([.C1:.C1048576])"), Value::Number(10.0));
         assert_eq!(sum("=COUNT([.C1:.C1048576])"), Value::Number(4.0));
+
+        let mut d = doc(&[], &[(0, 0, "={1;2;3}")]);
+        d.sheets[0].set_matrix(
+            Pos::new(0, 0),
+            Some(crate::model::Span { cols: 3, rows: 1 }),
+        );
+        let sum = |formula: &str| Engine::new(&d).eval(formula, Address::new(0, Pos::new(5, 5)));
+        assert_eq!(sum("=SUM([.1:.1])"), Value::Number(6.0));
+    }
+
+    #[test]
+    fn a_formula_alone_on_the_last_row_or_column_counts_in_a_whole_one() {
+        let d = doc(&[], &[(5, 0, "=7"), (0, 4, "=8")]);
+        let sum = |formula: &str| Engine::new(&d).eval(formula, Address::new(0, Pos::new(9, 9)));
+        assert_eq!(sum("=SUM([.A:.A])"), Value::Number(7.0));
+        assert_eq!(sum("=SUM([.1:.1])"), Value::Number(8.0));
     }
 
     #[test]

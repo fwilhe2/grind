@@ -1146,6 +1146,23 @@ mod tests {
     }
 
     #[test]
+    fn an_area_of_up_to_wide_cells_is_indexed_cell_by_cell() {
+        let square = format!("=SUM([.A1:.D{}])", WIDE / 4);
+        let taller = format!("=SUM([.A1:.D{}])", WIDE / 4 + 1);
+        let d = doc(
+            &[(
+                "Sheet1",
+                &[(0, 5, square.as_str()), (1, 5, taller.as_str())],
+            )],
+            &[],
+        );
+        let index = RefIndex::build(&d);
+        let wide: Vec<Address> = index.read_by_wide.iter().map(|(_, at)| *at).collect();
+        assert_eq!(wide, [at(0, "F2")]);
+        assert_eq!(index.read_by.len(), usize::try_from(WIDE).unwrap());
+    }
+
+    #[test]
     fn a_wide_area_is_kept_whole_and_still_answers_for_every_cell() {
         let d = doc(
             &[(
@@ -1156,6 +1173,11 @@ mod tests {
         );
         let index = RefIndex::build(&d);
         assert!(!index.truncated());
+        assert_eq!(
+            index.read_by_wide.len(),
+            1,
+            "B2's one cell is indexed as a cell"
+        );
         assert_eq!(index.dependents(at(0, "A5")), [at(0, "B1"), at(0, "B2")]);
         assert!(index.is_referenced(at(0, "A22222222")));
         assert!(!index.is_referenced(at(0, "A1")));

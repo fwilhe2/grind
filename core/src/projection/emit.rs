@@ -335,6 +335,31 @@ mod tests {
         out.finish()
     }
 
+    /// Every code point KDL will not take raw, in each place a document's text reaches.
+    #[test]
+    fn what_kdl_will_not_take_raw_is_escaped_and_reads_back() {
+        let awkward = "a\u{0}\u{8}\u{b}\u{c}\u{e}\u{1f}\u{85}\u{200e}\u{202a}\u{2028}\u{2029}\u{2066}\u{feff}z";
+        let mut out = Emitter::new();
+        out.header(DocumentKind::Text);
+        out.begin(awkward);
+        out.arg(awkward);
+        out.arg_string(awkward);
+        out.arg_raw(awkward);
+        out.arg_word(awkward);
+        out.prop("style", awkward);
+        out.end();
+        let projection = out.finish();
+        let (_, body) = parse(projection.text()).expect("escaped, it parses");
+        let node = &body.nodes()[0];
+        assert_eq!(node.name().value(), awkward);
+        let read: Vec<&str> = node
+            .entries()
+            .iter()
+            .map(|entry| entry.value().as_string().expect("a string"))
+            .collect();
+        assert_eq!(read, [awkward; 5]);
+    }
+
     #[test]
     fn what_it_writes_is_what_kdl_reads_back() {
         let projection = sample();

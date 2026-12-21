@@ -291,3 +291,38 @@ fn libreoffice_recalculates_promoted_tapes_to_the_same_values() {
         }
     }
 }
+
+/// A formula line's currencies are not in the file, only its format: reading one back finds the
+/// reading that gives that format, and leaves a line whose format it already gives as it is.
+#[test]
+fn a_saved_tape_reads_back_with_the_currencies_its_lines_were_typed_in() {
+    let mut tape = Tape::new(None);
+    for line in [
+        "price = 5 EUR",
+        "price * 2",
+        "price * 9 usd",
+        "9% / 2 eur",
+        "3 EUR * 4",
+        "price + 1",
+    ] {
+        tape.push(line).unwrap();
+    }
+    let saved =
+        grind_sheet::write_bytes(&tape.promote().unwrap(), grind_sheet::Form::Flat).unwrap();
+    let opened = Tape::open_bytes(&saved).unwrap();
+    let text = |tape: &Tape| -> Vec<String> { tape.lines().into_iter().map(|l| l.text).collect() };
+    assert_eq!(
+        text(&opened),
+        [
+            "price = 5 EUR",
+            "price*2",
+            "price*9 EUR",
+            "9%/2 EUR",
+            "3 EUR*4",
+            "price+1",
+        ]
+    );
+    let values =
+        |tape: &Tape| -> Vec<String> { tape.lines().into_iter().map(|l| l.value).collect() };
+    assert_eq!(values(&opened), values(&tape));
+}
