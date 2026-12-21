@@ -52,7 +52,8 @@ finding becomes a fixture.
 - [ ] Inserting rows and then deleting them leaves formulas and chart ranges as they were.
 - [ ] A sheet and a text document written and read back are the same model; Markdown export and
       import of the generated text is stable after one round.
-- [ ] A1 notation and `loc` positions convert there and back for every generated value in range.
+- [ ] `loc` positions convert there and back for every generated value in range. A1 notation is
+      `issues/formal-proofs.md`'s, proved for every input rather than sampled.
 - [ ] Each shrunk failure kept as a named test next to the code it found a bug in.
 - [ ] A weekly run with many more cases (in `fuzz.yml` or a job of its own), reported, not gating.
 - [ ] After a month: did it find anything the fuzzing and the loops did not? If not, keep only the
