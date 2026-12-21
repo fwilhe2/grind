@@ -70,7 +70,6 @@ similar_names = "allow"
 struct_excessive_bools = "allow"
 too_many_lines = "allow"
 unnecessary_wraps = "allow"
-unused_self = "allow"
 wildcard_imports = "allow"
 
 # The XML parser, the zip reader, the inflater and the byte scanner under them, optimised even

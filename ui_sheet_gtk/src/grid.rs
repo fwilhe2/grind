@@ -1925,9 +1925,9 @@ mod imp {
             // Cell backgrounds go **under** the selection wash: a tint over a yellow cell
             // still reads as selected, where a yellow cell over the tint hides it.
             self.draw_backgrounds(frame);
-            self.draw_selection(frame);
+            Self::draw_selection(frame);
             self.draw_flash(frame);
-            self.draw_lines(frame);
+            Self::draw_lines(frame);
             // And a cell's own borders over the grid lines, which is what makes a ruled
             // table look ruled rather than slightly darker.
             self.draw_borders(frame);
@@ -1946,7 +1946,7 @@ mod imp {
             // Over the text, because the button sits on top of the heading's right-hand end
             // and the heading is what would otherwise run through it.
             self.draw_filter_buttons(frame);
-            self.draw_active(frame);
+            Self::draw_active(frame);
             self.draw_fill(frame);
             self.draw_trace(frame);
             self.draw_references(frame);
@@ -4033,7 +4033,7 @@ mod imp {
                 self.resize.set(Some(Resize { track: hit, size }));
                 return;
             }
-            let Some(target) = self.selection_for(hit) else {
+            let Some(target) = Self::selection_for(hit) else {
                 return;
             };
             self.set_selection(if extend {
@@ -4122,7 +4122,7 @@ mod imp {
                 (Hit::RowHeader(_) | Hit::RowEdge(_), Hit::Cell { row, .. }) => Hit::RowHeader(row),
                 _ => hit,
             };
-            let Some(target) = self.selection_for(hit) else {
+            let Some(target) = Self::selection_for(hit) else {
                 return;
             };
             self.set_selection(Selection {
@@ -4136,7 +4136,7 @@ mod imp {
         /// **near** end and the anchor the far one: [`Self::set_selection`] scrolls the active
         /// cell into view, and a far active cell would fling the view sixteen thousand columns
         /// away. [`Selection::rect`] normalises either way.
-        fn selection_for(&self, hit: Hit) -> Option<Selection> {
+        fn selection_for(hit: Hit) -> Option<Selection> {
             Some(selection_for_hit(hit))
         }
 
@@ -4403,7 +4403,7 @@ mod imp {
 
         /// The selected rectangle, with the active cell left out of the wash so that it
         /// reads as the cell the cursor is in.
-        fn draw_selection(&self, f: &Frame) {
+        fn draw_selection(f: &Frame) {
             if f.selection.is_single() {
                 return;
             }
@@ -4544,7 +4544,7 @@ mod imp {
         /// The active cell's border, drawn after the text, and a hairline in the same accent round
         /// a range: a twelve per cent wash is hard to see on a filled table, and the edge says
         /// where a fill or a paste will stop.
-        fn draw_active(&self, f: &Frame) {
+        fn draw_active(f: &Frame) {
             if !f.selection.is_single() {
                 let (start, end) = f.selection.rect();
                 let top_left = f.geom.cell_rect(start.row, start.col);
@@ -4619,7 +4619,7 @@ mod imp {
         }
 
         /// The grid lines — except through a merge, whose inside is one cell.
-        fn draw_lines(&self, f: &Frame) {
+        fn draw_lines(f: &Frame) {
             let merges = f.cells.as_ref().map_or(&[][..], |cells| cells.merges());
             let area = |m: &grind_sheet::Merged| {
                 f.geom

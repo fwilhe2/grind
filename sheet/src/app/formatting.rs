@@ -89,7 +89,7 @@ impl App {
         end: Pos,
         format: Option<numfmt::Format>,
     ) -> Result<usize> {
-        let cells = self.rectangle(start, end)?;
+        let cells = Self::rectangle(start, end)?;
         self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
                 return Err(Error::NoSuchSheet(sheet));
@@ -120,7 +120,7 @@ impl App {
         end: Pos,
         style: Option<style::CellStyle>,
     ) -> Result<usize> {
-        let cells = self.rectangle(start, end)?;
+        let cells = Self::rectangle(start, end)?;
         // A style that sets nothing is no style, so both spellings of "plain" give the same
         // document.
         let style = style.filter(|s| !s.is_plain());
@@ -167,7 +167,7 @@ impl App {
         } else {
             end
         };
-        let cells = self.rectangle(start, end)?;
+        let cells = Self::rectangle(start, end)?;
         self.mutate(|state| {
             let source = state.doc.sheet(from).ok_or(Error::NoSuchSheet(from))?;
             let target = state.doc.sheet(to).ok_or(Error::NoSuchSheet(to))?;
@@ -211,7 +211,7 @@ impl App {
         cols: Range<u32>,
         width: Option<String>,
     ) -> Result<usize> {
-        let width = self.track_size(cols.len() as u64, width)?;
+        let width = Self::track_size(cols.len() as u64, width)?;
         self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
                 return Err(Error::NoSuchSheet(sheet));
@@ -237,7 +237,7 @@ impl App {
         rows: Range<u32>,
         height: Option<String>,
     ) -> Result<usize> {
-        let height = self.track_size(rows.len() as u64, height)?;
+        let height = Self::track_size(rows.len() as u64, height)?;
         self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
                 return Err(Error::NoSuchSheet(sheet));
@@ -280,7 +280,7 @@ impl App {
         }
         let widths = widths
             .into_iter()
-            .map(|(col, width)| Ok((col, self.track_size(1, width)?)))
+            .map(|(col, width)| Ok((col, Self::track_size(1, width)?)))
             .collect::<Result<Vec<_>>>()?;
         self.mutate(|state| {
             let Some(s) = state.doc.sheet(sheet) else {
@@ -371,7 +371,7 @@ impl App {
     }
 
     /// A track size as it will be stored: bounded, and a length something can measure.
-    fn track_size(&self, tracks: u64, size: Option<String>) -> Result<Option<String>> {
+    fn track_size(tracks: u64, size: Option<String>) -> Result<Option<String>> {
         if tracks > u64::from(MAX_TRACK_RUN) {
             return Err(Error::TooLarge {
                 asked: tracks,

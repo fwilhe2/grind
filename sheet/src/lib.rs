@@ -700,7 +700,7 @@ impl App {
             anchor.col + width.saturating_sub(1),
         );
         // For the size check only; the cells themselves come from `rows`.
-        let _bounded = self.rectangle(anchor, last)?;
+        let _bounded = Self::rectangle(anchor, last)?;
         self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
                 return Err(Error::NoSuchSheet(sheet));
@@ -759,7 +759,7 @@ impl App {
             anchor.col + width.saturating_sub(1),
         );
         // For the size check only, exactly as `enter_range` does it.
-        let _bounded = self.rectangle(anchor, last)?;
+        let _bounded = Self::rectangle(anchor, last)?;
         self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
                 return Err(Error::NoSuchSheet(sheet));
@@ -878,7 +878,7 @@ impl App {
         end: Pos,
         recalc: RecalcMode,
     ) -> Result<EnterOutcome> {
-        let targets: Vec<Pos> = self.rectangle(start, end)?.collect();
+        let targets: Vec<Pos> = Self::rectangle(start, end)?.collect();
         let (formula, value) = {
             let state = self.state.read().unwrap();
             let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
@@ -1016,7 +1016,7 @@ impl App {
     /// [`MAX_FORMATTED_CELLS`]; already empty cells are left out. Returns how many were not
     /// already empty.
     pub fn clear_range(&self, sheet: usize, start: Pos, end: Pos) -> Result<usize> {
-        let cells = self.rectangle(start, end)?;
+        let cells = Self::rectangle(start, end)?;
         self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
                 return Err(Error::NoSuchSheet(sheet));
@@ -1311,7 +1311,7 @@ impl App {
     }
 
     /// Every position in an inclusive rectangle, once its size has been checked.
-    fn rectangle(&self, start: Pos, end: Pos) -> Result<impl Iterator<Item = Pos> + use<>> {
+    fn rectangle(start: Pos, end: Pos) -> Result<impl Iterator<Item = Pos> + use<>> {
         let rows = u64::from(end.row.saturating_sub(start.row)) + 1;
         let cols = u64::from(end.col.saturating_sub(start.col)) + 1;
         if rows.saturating_mul(cols) > MAX_FORMATTED_CELLS {

@@ -34,7 +34,7 @@ impl App {
         };
         let (a, b) = nav::fill_rect(start, end, dir, line);
         // The rectangle with the selection in it bounds the targets as well.
-        drop(self.rectangle(a, b)?);
+        drop(Self::rectangle(a, b)?);
         let down = matches!(dir, nav::Dir::Down | nav::Dir::Up);
         let targets: Vec<u32> = match dir {
             nav::Dir::Down => (end.row + 1..=line).collect(),

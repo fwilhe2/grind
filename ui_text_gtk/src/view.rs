@@ -1366,7 +1366,7 @@ mod imp {
                 if let Some(grab) = self.grab.get()
                     && grab.grip == Grip::Body
                     && grab.moved
-                    && let Some(to) = self.drop_caret(shown, &grab)
+                    && let Some(to) = Self::drop_caret(shown, &grab)
                     && let Some((x, y, h)) = spot_of(shown, to)
                 {
                     snapshot.append_color(&palette.accent, &rect(x - 1.0, y, 2.0 * CARET, h));
@@ -1579,7 +1579,7 @@ mod imp {
             }
             let at = grab.at;
             if grab.grip == Grip::Body {
-                let Some(to) = self.drop_caret(&shown, &grab) else {
+                let Some(to) = Self::drop_caret(&shown, &grab) else {
                     return true;
                 };
                 self.edit(|editor, app| {
@@ -1609,7 +1609,7 @@ mod imp {
 
         /// The caret a picture dragged by its body would go to: under the middle of its left
         /// edge, where the pointer put it. `None` where it already is.
-        fn drop_caret(&self, shown: &Shown, grab: &Grab) -> Option<Caret> {
+        fn drop_caret(shown: &Shown, grab: &Grab) -> Option<Caret> {
             let (x, y) = (grab.now.x, grab.now.y + grab.now.h / 2.0);
             let page = shown.strip.page_at(y)?;
             let (x, y) = shown.strip.on_page(page, x, y)?;

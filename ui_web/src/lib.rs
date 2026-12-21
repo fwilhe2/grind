@@ -1741,7 +1741,7 @@ impl Shell {
                     return self.set_message(format!("Could not export: {:?}", printed.err()));
                 };
                 if what == Paper::Print {
-                    if self.open_pdf(&pdf).is_err() {
+                    if Self::open_pdf(&pdf).is_err() {
                         self.set_message("The browser would not open the PDF".to_owned());
                     }
                     return;
@@ -1812,7 +1812,7 @@ impl Shell {
     }
 
     /// The PDF in a tab of its own, where the browser's viewer prints it.
-    fn open_pdf(&self, bytes: &[u8]) -> Result<(), JsValue> {
+    fn open_pdf(bytes: &[u8]) -> Result<(), JsValue> {
         let parts = js_sys::Array::new();
         parts.push(&js_sys::Uint8Array::from(bytes));
         let options = web_sys::BlobPropertyBag::new();

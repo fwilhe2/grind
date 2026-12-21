@@ -1671,7 +1671,7 @@ impl Ui {
     /// and every formula `Calculation::matches` finds with it. `None` when the question was
     /// dismissed.
     pub fn find_calculations(&self) -> Option<Vec<grind_sheet::Calculation>> {
-        let needle = self.ask(
+        let needle = Self::ask(
             "Find a calculation — a word in its formula, its address or a function it calls \
              (empty lists every one)",
             "",
@@ -2444,7 +2444,7 @@ impl Ui {
     }
 
     /// A window prompt, or `None` when there is no window or the question was cancelled.
-    fn ask(&self, message: &str, default: &str) -> Option<String> {
+    fn ask(message: &str, default: &str) -> Option<String> {
         web_sys::window()?
             .prompt_with_message_and_default(message, default)
             .ok()
@@ -2454,7 +2454,7 @@ impl Ui {
     /// *Row height…* / *Column width…* — a length (`2.5cm`, `1in`, `64pt`), set on every selected
     /// row or column in one undo step; empty puts the default back. `App` checks the length.
     fn track_size(&self, rows: bool) {
-        let Some(answer) = self.ask(
+        let Some(answer) = Self::ask(
             if rows {
                 "Row height — 2.5cm, 1in or 64pt; empty for the default"
             } else {
@@ -2524,7 +2524,7 @@ impl Ui {
     fn define_name(&self) {
         let sheet = self.app.sheet_name(self.sheet.get()).unwrap_or_default();
         let target = grind_sheet::verbs::name_target(&sheet, self.selection.get());
-        let Some(name) = self.ask(&format!("A name for {target}"), "") else {
+        let Some(name) = Self::ask(&format!("A name for {target}"), "") else {
             return;
         };
         let name = name.trim();
@@ -2542,10 +2542,10 @@ impl Ui {
     /// *Rename a name…* — every formula and every other name that uses it comes with it, in one
     /// undo step (`App::rename_name`, §6.5).
     fn rename_name(&self) {
-        let Some(from) = self.ask("Rename which name?", "") else {
+        let Some(from) = Self::ask("Rename which name?", "") else {
             return;
         };
-        let Some(to) = self.ask(&format!("Rename “{}” to", from.trim()), from.trim()) else {
+        let Some(to) = Self::ask(&format!("Rename “{}” to", from.trim()), from.trim()) else {
             return;
         };
         self.set_message(match self.app.rename_name(from.trim(), to.trim()) {
@@ -2557,7 +2557,7 @@ impl Ui {
     /// *Inline a name into its uses…* — the name's definition written where it is used, and the
     /// name deleted, in one undo step (`App::inline_name`, §6.5).
     fn inline_name(&self) {
-        let Some(name) = self.ask("Inline which name?", "") else {
+        let Some(name) = Self::ask("Inline which name?", "") else {
             return;
         };
         self.set_message(match self.app.inline_name(name.trim()) {
@@ -2568,7 +2568,7 @@ impl Ui {
 
     /// *Delete a name…* — the definition only; formulas that used it will say `#NAME?`.
     fn delete_name(&self) {
-        let Some(name) = self.ask("Delete which name?", "") else {
+        let Some(name) = Self::ask("Delete which name?", "") else {
             return;
         };
         self.set_message(if self.app.clear_name(name.trim()) {
@@ -2584,14 +2584,14 @@ impl Ui {
         use grind_sheet::rule::{self, Look};
         let (start, end) = self.rect();
         let range = rule::range_hint(start, end);
-        let Some(condition) = self.ask(
+        let Some(condition) = Self::ask(
             &format!("Draw {range} differently where this is true (written for its first cell)"),
             &rule::condition_hint(start),
         ) else {
             return;
         };
         let words: Vec<&str> = Look::ALL.iter().map(|look| look.word()).collect();
-        let Some(word) = self.ask(
+        let Some(word) = Self::ask(
             &format!("Draw it how? {}", words.join(", ")),
             Look::RedFill.word(),
         ) else {
@@ -2635,7 +2635,7 @@ impl Ui {
             .iter()
             .position(|r| r.touches(start, end))
             .map_or(String::new(), |index| (index + 1).to_string());
-        let Some(answer) = self.ask(
+        let Some(answer) = Self::ask(
             &format!("Remove which rule?\n{}", listed.join("\n")),
             &offered,
         ) else {
@@ -2847,7 +2847,7 @@ impl Ui {
         let Some(index) = self.chart_target() else {
             return self.set_message("This sheet has no chart".to_owned());
         };
-        let Some(words) = self.ask(
+        let Some(words) = Self::ask(
             &format!("Change the chart. {}", grind_sheet::verbs::CHART_HINT),
             "",
         ) else {
@@ -2900,7 +2900,7 @@ impl Ui {
     /// (`App::set_locale`, `grind sheet locale`'s call).
     fn document_locale(&self) {
         let now = self.app.locale().map_or_default(|l| l.tag());
-        let Some(typed) = self.ask("A locale tag such as de-DE; empty for none", &now) else {
+        let Some(typed) = Self::ask("A locale tag such as de-DE; empty for none", &now) else {
             return;
         };
         match grind_sheet::verbs::locale(&typed) {
@@ -3017,7 +3017,7 @@ impl Ui {
     /// *Evaluate a formula…* — worked out at the active cell and said, never stored
     /// (`grind_sheet::verbs::evaluated`).
     fn evaluate(&self) {
-        let Some(typed) = self.ask("A formula, worked out at the active cell", "=") else {
+        let Some(typed) = Self::ask("A formula, worked out at the active cell", "=") else {
             return;
         };
         let at = self.selection.get().active;

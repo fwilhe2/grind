@@ -269,7 +269,7 @@ pub fn write(input: Input, report: &mut Report) -> String {
     for (index, &k) in masters.iter().enumerate() {
         let section = input.sections.get(k).cloned().unwrap_or_default();
         let page = input.pages.get(k).cloned().unwrap_or_default();
-        w.page_layout(&mut out, &section, &page, index + 1);
+        Writer::page_layout(&mut out, &section, &page, index + 1);
     }
     w.automatic_styles(&mut out);
     out.push_str(" </office:automatic-styles>\n");
@@ -1565,7 +1565,7 @@ impl Writer<'_, '_> {
         }
     }
 
-    fn page_layout(&self, out: &mut String, s: &Section, page: &Page, number: usize) {
+    fn page_layout(out: &mut String, s: &Section, page: &Page, number: usize) {
         // Word's own default page when a document states none: US Letter, one-inch margins
         // (§17.6.13's and §17.6.11's absent-element behaviour is Word's application default —
         // `doc/docx-format.md` §5.1).

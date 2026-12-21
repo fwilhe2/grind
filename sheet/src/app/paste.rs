@@ -38,7 +38,7 @@ impl App {
         } else {
             end
         };
-        let targets: Vec<Pos> = self.rectangle(start, end)?.collect();
+        let targets: Vec<Pos> = Self::rectangle(start, end)?.collect();
         self.mutate(|state| {
             let doc = &state.doc;
             let s = doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;

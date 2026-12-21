@@ -298,7 +298,7 @@ impl App {
         end: Pos,
         options: table_format::TableOptions,
     ) -> Result<String> {
-        let _ = self.rectangle(start, end)?;
+        let _ = Self::rectangle(start, end)?;
         self.mutate(|state| {
             let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
             let plan = table_format::plan(sheet, start, end, &options, s, &state.doc.names)?;

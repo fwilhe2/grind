@@ -91,6 +91,13 @@ impl Session {
     }
 
     /// The fonts for `app` on this machine, every character it uses marked as looked for.
+    #[cfg_attr(
+        not(feature = "system-fonts"),
+        allow(
+            clippy::unused_self,
+            reason = "with no system fonts there is nothing to mark as looked for"
+        )
+    )]
     fn looked_up(&self, app: &App) -> Fonts {
         #[cfg(feature = "system-fonts")]
         {

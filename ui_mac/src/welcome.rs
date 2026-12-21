@@ -146,6 +146,10 @@ impl Welcome {
         self.focus = (self.focus as i32 + by).rem_euclid(count.max(1)) as usize;
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "every rectangle of the layout is asked of the welcome being drawn"
+    )]
     pub fn heading(&self) -> Rect {
         Rect::new(MARGIN, MARGIN, WIDTH - 2.0 * MARGIN, HEADING_H)
     }
@@ -173,6 +177,10 @@ impl Welcome {
     }
 
     /// Where the Start from heading is, over the starters.
+    #[allow(
+        clippy::unused_self,
+        reason = "every rectangle of the layout is asked of the welcome being drawn"
+    )]
     pub fn starters_heading(&self) -> Rect {
         let top = MARGIN + HEADING_H + CARD_GAP + MAIN_CARDS as f64 * (CARD_H + CARD_GAP);
         Rect::new(

@@ -379,11 +379,11 @@ impl TapeDialog {
             "ArrowDown" if offering => self.assist.borrow_mut().step(1),
             "ArrowUp" if offering => self.assist.borrow_mut().step(-1),
             "Escape" if offering => self.assist.borrow_mut().dismiss(),
-            "Enter" => return self.claimed(event, || self.step(input, Step::Enter)),
-            "ArrowDown" => return self.claimed(event, || self.step(input, Step::Down)),
-            "ArrowUp" => return self.claimed(event, || self.step(input, Step::Up)),
+            "Enter" => return Self::claimed(event, || self.step(input, Step::Enter)),
+            "ArrowDown" => return Self::claimed(event, || self.step(input, Step::Down)),
+            "ArrowUp" => return Self::claimed(event, || self.step(input, Step::Up)),
             "Backspace" if input.value().is_empty() => {
-                return self.claimed(event, || self.step(input, Step::Erase));
+                return Self::claimed(event, || self.step(input, Step::Erase));
             }
             _ => return,
         }
@@ -392,7 +392,7 @@ impl TapeDialog {
         self.draw_band();
     }
 
-    fn claimed(&self, event: &KeyboardEvent, then: impl FnOnce()) {
+    fn claimed(event: &KeyboardEvent, then: impl FnOnce()) {
         event.prevent_default();
         event.stop_propagation();
         then();
