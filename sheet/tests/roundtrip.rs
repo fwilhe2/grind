@@ -620,7 +620,7 @@ fn case(name: &str, cells: &[(u32, u32, CellValue)]) -> (String, Document) {
 /// the feature is not real.
 fn dates() -> (String, Document) {
     let e = grind_sheet::formula::date::DEFAULT_NULL_DATE;
-    let day = |y, m, d| grind_sheet::formula::date::serial(y, m, d, e);
+    let day = |y, m, d| grind_sheet::formula::date::serial(y, m, d, e).unwrap();
 
     let mut doc = Document {
         sheets: vec![Sheet::new("Data")],
@@ -761,7 +761,7 @@ fn formats() -> (String, Document) {
         (CellValue::Number(-19.99), None, currency.clone()),
         (CellValue::Number(19.99), None, currency),
         (
-            CellValue::Number(grind_sheet::formula::date::serial(2026, 8, 16, epoch)),
+            CellValue::Number(grind_sheet::formula::date::serial(2026, 8, 16, epoch).unwrap()),
             Some(NumberKind::Date),
             date,
         ),

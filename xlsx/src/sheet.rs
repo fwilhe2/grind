@@ -1130,7 +1130,7 @@ mod tests {
         assert_eq!(sheet.get(at("G1")), CellValue::Text("#DIV/0!".into()));
         assert_eq!(
             sheet.get(at("H1")),
-            CellValue::Number(date::serial(2024, 3, 17, date::DEFAULT_NULL_DATE))
+            CellValue::Number(date::serial(2024, 3, 17, date::DEFAULT_NULL_DATE).unwrap())
         );
         assert_eq!(sheet.kind(at("H1")), Some(NumberKind::Date));
         assert_eq!(report.cells, 8);

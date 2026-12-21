@@ -1268,12 +1268,12 @@ mod tests {
 
     #[test]
     fn a_date_style_walks_the_calendar_not_the_serial() {
-        let serial = date::serial(1983, 1, 31, EPOCH);
+        let serial = date::serial(1983, 1, 31, EPOCH).unwrap();
         assert_eq!(render(&iso_date(), serial), "1983-01-31");
         // The epoch itself, and the 1900 non-leap-year that an off-by-one lands on.
         assert_eq!(render(&iso_date(), 0.0), "1899-12-30");
         assert_eq!(
-            render(&iso_date(), date::serial(1900, 3, 1, EPOCH)),
+            render(&iso_date(), date::serial(1900, 3, 1, EPOCH).unwrap()),
             "1900-03-01"
         );
     }
@@ -1291,7 +1291,7 @@ mod tests {
         f.push(Part::Day { long: false });
         // 2026-08-16 is a Sunday.
         assert_eq!(
-            render(&f, date::serial(2026, 8, 16, EPOCH)),
+            render(&f, date::serial(2026, 8, 16, EPOCH).unwrap()),
             "Sun, August 16"
         );
     }
@@ -1302,7 +1302,7 @@ mod tests {
         let mut f = Format::new(Kind::Date);
         f.push(Part::DayOfWeek { long: true });
         let names: Vec<String> = (16..=22)
-            .map(|day| render(&f, date::serial(2026, 8, day, EPOCH)))
+            .map(|day| render(&f, date::serial(2026, 8, day, EPOCH).unwrap()))
             .collect();
         assert_eq!(
             names,
@@ -1464,7 +1464,7 @@ mod tests {
     #[test]
     fn without_a_format_a_date_still_prints_as_a_date() {
         use crate::model::NumberKind;
-        let serial = date::serial(2026, 8, 16, EPOCH);
+        let serial = date::serial(2026, 8, 16, EPOCH).unwrap();
         assert_eq!(
             general(&CellValue::Number(serial), Some(NumberKind::Date), EPOCH),
             "2026-08-16"

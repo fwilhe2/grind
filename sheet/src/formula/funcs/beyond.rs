@@ -891,6 +891,39 @@ fn eomonth_and_edate_add_whole_months() {
     assert_eq!(number("=EDATE(DATE(2026;5;31);-12)"), 45808.0); // 2025-05-31
 }
 
+/// A date runs to year 32767 and no further, however large the argument that reaches past it
+/// (`doc/ods-format.md` §4.1, measured): no overflow, no date that cannot exist.
+#[test]
+fn a_date_past_year_32767_or_before_32768_bc_is_num() {
+    assert_eq!(number("=DATE(32767;12;31)"), 11_274_306.0);
+    assert_eq!(number("=DAY(\"32767-12-31\")"), 31.0);
+    assert_eq!(number("=DATE(10000;1;1)"), 2_958_466.0);
+    assert_eq!(number("=EDATE(1;120000)"), 3_652_426.0);
+    assert_eq!(number("=EDATE(1;100000)"), 3_043_687.0);
+    for formula in [
+        "=DATE(32768;1;1)",
+        "=EDATE(1;1E18)",
+        "=EDATE(1;-1E18)",
+        "=EDATE(1;380000)",
+        "=EOMONTH(1;9E18)",
+        "=DATE(2000;9E18;1)",
+        "=DATE(2000;1;9E18)",
+        "=DATE(2000;1;-9E18)",
+        "=DATE(1E15;1;1)",
+        "=WEEKNUM(1E15)",
+        "=ISOWEEKNUM(1E15)",
+        "=DATEDIF(1;1E15;\"yd\")",
+    ] {
+        assert_eq!(error(formula), FormulaError::Num, "{formula}");
+    }
+    // Text past the calendar is no date, so not a number either.
+    assert_eq!(error("=DAY(\"32768-01-01\")"), FormulaError::Value);
+    assert_eq!(
+        error("=DAY(\"9223372036854775807-01-01\")"),
+        FormulaError::Value
+    );
+}
+
 #[test]
 fn weeknum_counts_from_the_week_holding_the_first_of_january() {
     // §6.10.22: Mode picks the day a week starts on; "the week containing January 1 is the
@@ -2155,7 +2188,7 @@ fn date_differences_count_as_the_conventions_say() {
 fn excels_working_weeks_are_a_code_or_seven_flags_from_monday() {
     // 2026-11-27 is a Friday; D1:D2 are Christmas Eve and Day.
     let null = Document::default().null_date;
-    let date = |y, m, d| crate::formula::date::serial(y, m, d, null);
+    let date = |y, m, d| crate::formula::date::serial(y, m, d, null).unwrap();
     for (formula, want) in [
         (
             "=COM.MICROSOFT.WORKDAY.INTL(DATE(2026;11;27);5)",

@@ -34,7 +34,9 @@ pub fn read(text: &str) -> Result<Document> {
         match node.name().value() {
             "null-date" => {
                 let (y, m, d) = ymd(node)?;
-                doc.null_date = formula::date::days_from_civil(y, m, d);
+                doc.null_date = formula::date::serial(y, m, d, 0)
+                    .ok_or_else(|| at(node, format!("{y}-{m}-{d} is not a date")))?
+                    as i64;
             }
             "null-year" => doc.null_year = integer(node, 0)?,
             // The document's own locale, as the tag a person writes (`de-DE`).

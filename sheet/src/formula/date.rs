@@ -16,9 +16,15 @@
 //! §3.4 Note 2 names ISO 8601 as the interoperable form. Guessing a locale would make
 //! `DAY("01/02/03")` mean different days in different countries.
 
+/// The years a date can fall in: LibreOffice's, whose `DATE` refuses a year past 32767 and whose
+/// `YEAR` names none outside these (`doc/ods-format.md` §4.1). The arithmetic under them stays
+/// far from `i64`'s limits, which a formula's argument would otherwise reach.
+pub const YEARS: std::ops::RangeInclusive<i64> = -32768..=32767;
+
 /// Days from 1970-01-01 in the proleptic Gregorian calendar — Howard Hinnant's `days_from_civil`
 /// (public domain), exact for every year §4.3.3 asks for and for the corpus's negative ones
-/// (`-0001-11-25`).
+/// (`-0001-11-25`). `y` within [`YEARS`]; anything a formula or a file hands over goes through
+/// [`serial`], which checks.
 #[must_use]
 pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = y - i64::from(m <= 2);
@@ -81,10 +87,17 @@ pub fn ymd(serial: f64, null_date: i64) -> (i64, i64, i64) {
 
 /// The serial number of a calendar date. Out-of-range months and days roll over, as §6.10.2
 /// requires of `DATE`: month 0 is the previous December, day 0 the last of the previous month.
+/// `None` for a date outside [`YEARS`], however it was reached.
 #[must_use]
-pub fn serial(y: i64, m: i64, d: i64, null_date: i64) -> f64 {
-    let (y, m) = (y + (m - 1).div_euclid(12), (m - 1).rem_euclid(12) + 1);
-    (days_from_civil(y, m, 1) + d - 1 - null_date) as f64
+pub fn serial(y: i64, m: i64, d: i64, null_date: i64) -> Option<f64> {
+    let months = m.checked_sub(1)?;
+    let y = y.checked_add(months.div_euclid(12))?;
+    if !YEARS.contains(&y) {
+        return None;
+    }
+    let day = days_from_civil(y, months.rem_euclid(12) + 1, 1).checked_add(d.checked_sub(1)?)?;
+    let within = days_from_civil(*YEARS.start(), 1, 1)..=days_from_civil(*YEARS.end(), 12, 31);
+    within.contains(&day).then(|| (day - null_date) as f64)
 }
 
 /// The clock time a serial number names, as whole seconds since midnight (0..86400). Rounded once,
@@ -125,7 +138,7 @@ pub fn parse_date(s: &str, null_date: i64) -> Option<f64> {
         return None;
     }
     let y = if negative { -y } else { y };
-    let day = (days_from_civil(y, m, d) - null_date) as f64;
+    let day = serial(y, m, d, null_date)?;
     match clock {
         Some(t) => Some(day + parse_clock(t)?),
         None => Some(day),
@@ -305,14 +318,14 @@ mod tests {
     fn out_of_range_months_and_days_roll_over() {
         // §6.10.2, and the corpus's `DATE(1983;0;31)` = 1982-12-31.
         let e = DEFAULT_NULL_DATE;
-        assert_eq!(ymd(serial(1983, 0, 31, e), e), (1982, 12, 31));
-        assert_eq!(ymd(serial(1983, 1, 31, e), e), (1983, 1, 31));
-        assert_eq!(ymd(serial(2000, 13, 31, e), e), (2001, 1, 31));
-        assert_eq!(ymd(serial(2000, 1, 0, e), e), (1999, 12, 31));
+        assert_eq!(ymd(serial(1983, 0, 31, e).unwrap(), e), (1982, 12, 31));
+        assert_eq!(ymd(serial(1983, 1, 31, e).unwrap(), e), (1983, 1, 31));
+        assert_eq!(ymd(serial(2000, 13, 31, e).unwrap(), e), (2001, 1, 31));
+        assert_eq!(ymd(serial(2000, 1, 0, e).unwrap(), e), (1999, 12, 31));
         // Day past the month's end carries into the next, which is the other half of the
         // sentence and the reason February needs no special case.
-        assert_eq!(ymd(serial(2001, 2, 29, e), e), (2001, 3, 1));
-        assert_eq!(ymd(serial(2000, 2, 29, e), e), (2000, 2, 29));
+        assert_eq!(ymd(serial(2001, 2, 29, e).unwrap(), e), (2001, 3, 1));
+        assert_eq!(ymd(serial(2000, 2, 29, e).unwrap(), e), (2000, 2, 29));
     }
 
     #[test]
@@ -334,22 +347,31 @@ mod tests {
         let e = DEFAULT_NULL_DATE;
         // 2000-06-14 was a Wednesday; the corpus's WEEKDAY("2000-06-14") is 4 with Sunday
         // as day 1, which is index 3 here.
-        assert_eq!(weekday(serial(2000, 6, 14, e), e), 3);
-        assert_eq!(weekday(serial(2016, 7, 24, e), e), 0); // a Sunday
-        assert_eq!(weekday(serial(1996, 7, 24, e), e), 3);
+        assert_eq!(weekday(serial(2000, 6, 14, e).unwrap(), e), 3);
+        assert_eq!(weekday(serial(2016, 7, 24, e).unwrap(), e), 0); // a Sunday
+        assert_eq!(weekday(serial(1996, 7, 24, e).unwrap(), e), 3);
     }
 
     #[test]
     fn iso_text_parses_and_anything_else_does_not() {
         let e = DEFAULT_NULL_DATE;
-        assert_eq!(parse_date("2000-06-14", e), Some(serial(2000, 6, 14, e)));
-        assert_eq!(parse_date(" 1983-01-31 ", e), Some(serial(1983, 1, 31, e)));
+        assert_eq!(
+            parse_date("2000-06-14", e),
+            Some(serial(2000, 6, 14, e).unwrap())
+        );
+        assert_eq!(
+            parse_date(" 1983-01-31 ", e),
+            Some(serial(1983, 1, 31, e).unwrap())
+        );
         // The dateTime and negative-year forms, both taken from the corpus.
         assert_eq!(
             parse_date("1899-12-26T12:00:00", e),
-            Some(serial(1899, 12, 26, e) + 0.5)
+            Some(serial(1899, 12, 26, e).unwrap() + 0.5)
         );
-        assert_eq!(parse_date("-0001-11-25", e), Some(serial(-1, 11, 25, e)));
+        assert_eq!(
+            parse_date("-0001-11-25", e),
+            Some(serial(-1, 11, 25, e).unwrap())
+        );
         // A locale-shaped date is not guessed at — see the module docs.
         assert_eq!(parse_date("14/06/2000", e), None);
         assert_eq!(parse_date("2000-13-01", e), None);
@@ -375,10 +397,10 @@ mod tests {
     fn the_written_forms_read_back_as_themselves() {
         let e = DEFAULT_NULL_DATE;
         for (y, m, d) in [(1983, 1, 31), (1899, 12, 30), (2000, 2, 29), (-1, 11, 25)] {
-            let s = serial(y, m, d, e);
+            let s = serial(y, m, d, e).unwrap();
             assert_eq!(parse_date(&format_date(s, e), e), Some(s), "{y}-{m}-{d}");
         }
-        let noon = serial(1899, 12, 26, e) + 0.5;
+        let noon = serial(1899, 12, 26, e).unwrap() + 0.5;
         assert_eq!(format_date(noon, e), "1899-12-26T12:00:00");
         assert_eq!(parse_date(&format_date(noon, e), e), Some(noon));
         assert_eq!(format_time(0.5), "PT12H00M00S");

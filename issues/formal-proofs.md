@@ -19,7 +19,7 @@ checker, over copies of `sheet/src/formula/date.rs` and `core/src/utf16.rs`:
 
 | Property | Result |
 |---|---|
-| `serial` never overflows, for any `i64` | fails in 3 s: ten overflow paths, one of them `=EDATE(1;1E18)`, a panic in a debug build (`issues/date-overflow.md`) |
+| `serial` never overflows, for any `i64` | fails in 3 s: ten overflow paths, one of them `=EDATE(1;1E18)`, a panic in a debug build; since bounded by `date::YEARS`, and `serial` returns `Option` |
 | `civil_from_days` then `days_from_civil` is the identity, every day from 1583 to 9999 | proved in 61 s |
 | the same over a million years either side | no answer in 5 minutes |
 | `byte_of(units_before(b)) == b` on three-character strings | no answer in 2 minutes |
@@ -35,8 +35,8 @@ a report.
 
 Targets, chosen because their properties are short and their state is integers:
 
-1. **Dates** (`sheet/src/formula/date.rs`): the round trip over 1583..=9999, `serial`'s overflow
-   once `issues/date-overflow.md` bounds it, `expand_year` stays within its century.
+1. **Dates** (`sheet/src/formula/date.rs`): the round trip over 1583..=9999, that `serial` never overflows
+   within its `Option`, `expand_year` stays within its century.
 2. **Moving references** (`sheet/src/formula/shift.rs`): an absolute axis never moves, a shifted
    axis stays on the sheet or becomes `#REF!`, shifting by `d` then `-d` is the identity where
    both fit.
@@ -67,7 +67,7 @@ Decisions:
 - [ ] Build `grind-sheet` under `cargo kani` with one harness, under a memory cap, and record what
       it costs (the trial built copies of the functions, not the crate with its dependencies).
 - [ ] `cfg(kani)` in `[workspace.lints]`' `unexpected_cfgs`.
-- [ ] The date harnesses, the overflow one after `issues/date-overflow.md` is fixed.
+- [ ] The date harnesses, the overflow one included.
 - [ ] The `shift.rs` and `a1.rs` harnesses.
 - [ ] The insert-then-delete harness, if the row-moving code can be reached without a whole
       `Document`; otherwise say so here and drop it.

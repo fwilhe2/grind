@@ -61,8 +61,8 @@ fn nullary(args: &mut Args, f: impl Fn(i64) -> f64) -> Answer {
 }
 
 /// §6.10.2 `DATE(Year; Month; Day)`. Truncation and roll-over are [`date::serial`]'s. A two-digit
-/// year expands through `HOST-NULL-YEAR` first (`DATE(0;13;31)` is 2001-01-31), and a year before
-/// §7.4's 1583 is `#VALUE!`.
+/// year expands through `HOST-NULL-YEAR` first (`DATE(0;13;31)` is 2001-01-31), a year before
+/// §7.4's 1583 is `#VALUE!`, and a date past [`date::YEARS`] `#NUM!`.
 fn date_from_parts(args: &mut Args) -> Answer {
     args.arity(3..=3)?;
     let (y, m, d) = (args.integer(0)?, args.integer(1)?, args.integer(2)?);
@@ -70,7 +70,9 @@ fn date_from_parts(args: &mut Args) -> Answer {
     if y < date::MIN_YEAR {
         return Err(FormulaError::Value);
     }
-    Ok(Value::number(date::serial(y, m, d, args.null_date())))
+    date::serial(y, m, d, args.null_date())
+        .map(Value::number)
+        .ok_or(FormulaError::Num)
 }
 
 /// §6.10.18 `TIME(Hours; Minutes; Seconds)`. The parameters are not limited to their ranges, so
@@ -127,17 +129,15 @@ fn months_on(args: &mut Args, end_of_month: bool) -> Answer {
     let months = args.number(1)?.trunc() as i64;
     let null_date = args.null_date();
     let (y, m, d) = date::ymd(start, null_date);
-    let last = date::serial(y, m + months + 1, 0, null_date);
+    let month = m.checked_add(months).ok_or(FormulaError::Num)?;
+    let last = date::serial(y, month.saturating_add(1), 0, null_date).ok_or(FormulaError::Num)?;
     if end_of_month {
         return Ok(Value::number(last));
     }
     let (_, _, last_day) = date::ymd(last, null_date);
-    Ok(Value::number(date::serial(
-        y,
-        m + months,
-        d.min(last_day),
-        null_date,
-    )))
+    date::serial(y, month, d.min(last_day), null_date)
+        .map(Value::number)
+        .ok_or(FormulaError::Num)
 }
 
 /// The weekday a week starts on for each of §6.10.22's `Mode`s (Sunday is 0), or `None` for
@@ -167,16 +167,17 @@ fn weeknum(args: &mut Args) -> Answer {
     };
     let null_date = args.null_date();
     let Some(first) = week_start(mode)? else {
-        return Ok(Value::number(iso_week(day, null_date) as f64));
+        return iso_week(day, null_date).map(|week| Value::number(week as f64));
     };
     let starts =
         |serial: f64| serial - (date::weekday(serial, null_date) - first).rem_euclid(7) as f64;
     let week = starts(day);
     let (year, _, _) = date::ymd(day, null_date);
-    if week + 6.0 >= date::serial(year + 1, 1, 1, null_date) {
+    let new_year = |year: i64| date::serial(year, 1, 1, null_date).ok_or(FormulaError::Num);
+    if week + 6.0 >= new_year(year + 1)? {
         return Ok(Value::Number(1.0));
     }
-    let first_week = starts(date::serial(year, 1, 1, null_date));
+    let first_week = starts(new_year(year)?);
     Ok(Value::number(((week - first_week) / 7.0).round() + 1.0))
 }
 
@@ -184,16 +185,17 @@ fn weeknum(args: &mut Args) -> Answer {
 fn isoweeknum(args: &mut Args) -> Answer {
     args.arity(1..=1)?;
     let day = args.serial(0)?.floor();
-    Ok(Value::number(iso_week(day, args.null_date()) as f64))
+    iso_week(day, args.null_date()).map(|week| Value::number(week as f64))
 }
 
 /// ISO 8601's week number: a week runs Monday to Sunday and belongs to the year its Thursday
 /// is in, so the week's number is where that Thursday falls in its own year.
-fn iso_week(day: f64, null_date: i64) -> i64 {
+fn iso_week(day: f64, null_date: i64) -> Result<i64, FormulaError> {
     let monday_based = (date::weekday(day, null_date) + 6).rem_euclid(7);
     let thursday = day - monday_based as f64 + 3.0;
     let (year, _, _) = date::ymd(thursday, null_date);
-    ((thursday - date::serial(year, 1, 1, null_date)) / 7.0).floor() as i64 + 1
+    let new_year = date::serial(year, 1, 1, null_date).ok_or(FormulaError::Num)?;
+    Ok(((thursday - new_year) / 7.0).floor() as i64 + 1)
 }
 
 /// The `Holidays` parameter of §6.10.15 and §6.10.23: a `DateSequence`, each date's time
@@ -476,6 +478,7 @@ fn datedif(args: &mut Args) -> Answer {
         return Err(FormulaError::Num);
     }
     let (a, b) = (civil(start, null_date), civil(end, null_date));
+    let on = |y, m, d| date::serial(y, m, d, null_date).ok_or(FormulaError::Num);
     let months = (b.0 - a.0) * 12 + (b.1 - a.1) - i64::from(b.2 < a.2);
     let answer = match format.as_str() {
         "y" => (months / 12) as f64,
@@ -483,11 +486,11 @@ fn datedif(args: &mut Args) -> Answer {
         "d" => end - start,
         "ym" => (months % 12) as f64,
         "md" if b.2 >= a.2 => (b.2 - a.2) as f64,
-        "md" => end - date::serial(b.0, b.1 - 1, a.2, null_date),
+        "md" => end - on(b.0, b.1 - 1, a.2)?,
         "yd" => {
-            let mut from = date::serial(b.0, a.1, a.2, null_date);
+            let mut from = on(b.0, a.1, a.2)?;
             if from > end {
-                from = date::serial(b.0 - 1, a.1, a.2, null_date);
+                from = on(b.0 - 1, a.1, a.2)?;
             }
             end - from
         }

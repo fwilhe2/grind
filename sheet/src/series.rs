@@ -82,10 +82,10 @@ pub(crate) fn at(series: Series, k: i64, null_date: i64) -> Option<f64> {
             step,
             month_end,
         } => {
-            let month = month + k * step;
-            let last = last_day(year, month, null_date);
+            let month = month.checked_add(k.checked_mul(step)?)?;
+            let last = last_day(year, month, null_date)?;
             let day = if month_end { last } else { day.min(last) };
-            Some(date::serial(year, month, day, null_date))
+            date::serial(year, month, day, null_date)
         }
     }
 }
@@ -125,7 +125,9 @@ fn months(serials: &[f64], null_date: i64) -> Option<Series> {
         return None;
     }
     let (year, month, day) = days[0];
-    let month_end = days.iter().all(|&(y, m, d)| d == last_day(y, m, null_date));
+    let month_end = days
+        .iter()
+        .all(|&(y, m, d)| Some(d) == last_day(y, m, null_date));
     let same_day = days.iter().all(|&(.., d)| d == day);
     (month_end || same_day).then_some(Series::Months {
         year,
@@ -137,8 +139,14 @@ fn months(serials: &[f64], null_date: i64) -> Option<Series> {
 }
 
 /// The last day of month `month` of `year`, months past twelve rolling into later years.
-fn last_day(year: i64, month: i64, null_date: i64) -> i64 {
-    date::ymd(date::serial(year, month + 1, 0, null_date), null_date).2
+fn last_day(year: i64, month: i64, null_date: i64) -> Option<i64> {
+    Some(
+        date::ymd(
+            date::serial(year, month.checked_add(1)?, 0, null_date)?,
+            null_date,
+        )
+        .2,
+    )
 }
 
 /// How many decimals `n` is written with, shortest form; `None` for one only an exponent writes.
@@ -173,7 +181,7 @@ mod tests {
 
     fn day(y: i64, m: i64, d: i64) -> Seed {
         Seed {
-            number: Some(date::serial(y, m, d, NULL)),
+            number: Some(date::serial(y, m, d, NULL).unwrap()),
             date: true,
         }
     }
