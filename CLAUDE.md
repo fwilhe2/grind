@@ -217,7 +217,9 @@ documents always and over a LibreOffice checkout with `GRIND_LO_CORPUS`:
 `scripts/mutants.sh [BASE]` runs cargo-mutants over the library crates' diff from `BASE`
 (`.cargo/mutants.toml`, weekly in `mutants.yml`), and `scripts/mutants.sh all [CRATE…]` over every
 line of them (`mutants.yml` dispatched with `scope: all`, 128 shards): the changes no test noticed
-are a report to read, never a gate.
+are a report to read, never a gate. `scripts/coverage.sh` (weekly in `coverage.yml`) is the
+lines no test runs, to read beside it: a miss there wants a test, a miss in a line that runs a
+stronger assertion. No percentage is a target.
 
 - A `FLOOR` in a loop test is a ratchet: raise it, never lower it.
 - Each loop has its documented loosenings and no others; any other exception is a bug in the

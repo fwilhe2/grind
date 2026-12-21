@@ -36,11 +36,20 @@ report next to `mutants.yml`, never a gate:
 
 ## To do
 
-- [ ] One local run over the library crates: how long it takes, and the per-crate table.
-- [ ] Hold it against the full mutants run's per-file misses and note which of the top files are
-      not reached at all.
-- [ ] A weekly `coverage.yml` (or a job in `mutants.yml`): the table in the summary, the HTML
-      report as an artifact.
-- [ ] `CLAUDE.md`, under *The loops*: one line next to the mutants line, saying it is a report.
+- [x] One local run over the library crates (`scripts/coverage.sh`), soffice hidden as on CI's
+      runners: 7 minutes with the instrumented build, 3 once built. 94 % of 93,693 lines run;
+      `build` lowest at 84 %, `sheet` the most lines not run (1,939), then `print` (1,146).
+- [x] Held against the mutants run (103 of 128 shards reported). Two kinds:
+      - **not reached**: the metafile reader — `print/src/metafile/emf.rs` 35 % run (225
+        misses), `wmf.rs` 51 % (104), `dib.rs` 65 % (133), `mod.rs` 72 % (327). These want EMF
+        and WMF fixtures that reach the records not yet tested.
+      - **run, not checked**: `print/src/text/mod.rs` 99 % run with 294 misses, `docx/src/emit.rs`
+        95 % (129), `core/src/odf/envelope.rs` 95 % (112), `sheet/src/formula/funcs/fin.rs` 95 %
+        (86), `text/src/flow.rs` 97 % (72), `core/src/layout.rs` 99 % (71). These want tests
+        that check what the code produced, not new tests that only run it.
+      - `sheet/src/chart_paint.rs` is both: 82 % run, 399 misses.
+- [x] A weekly `coverage.yml`, Sundays before `mutants.yml`: the table in the summary, the HTML
+      report as the `coverage-report` artifact.
+- [x] `CLAUDE.md`, under *The loops*: next to the mutants line, saying it is a report.
 - [ ] After a month: did anyone read it, and did it lead to a test? If not, remove it
       (`doc/simplicity.md` rule 7).
