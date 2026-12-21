@@ -22,7 +22,7 @@ than discovered, and every line of it is a thing the CLI can already do.
 |---|---|---|
 | Open, save | `.odt` and `.fodt`, file dialog and recent files | bytes in through the File API, out as a download — no path anywhere (rule 5) |
 | Draw | custom widget, `snapshot()`: the pages as they print, `grind_print`'s raster, with the caret and marks over it (`doc/page-model.md`) | the pages as they print too, a canvas each, once the print module has loaded (PM7); one `<div>` per **laid-out line** until then |
-| Pages | **Page Setup…** in the menu's paper section (`page_setup.rs`): A3–A6 or the page's own size, landscape, four margins, through `App::set_page`; Ctrl+Enter starts a page (`App::break_page`) | Ctrl+Enter starts a page; *Page setup…* in the palette takes the page in words |
+| Pages | **Page Setup…** in the main menu (`page_setup.rs`): A3–A6 or the page's own size, landscape, four margins, through `App::set_page`; Ctrl+Enter starts a page (`App::break_page`) | Ctrl+Enter starts a page; *Page setup…* in the palette takes the page in words |
 | Caret motion | arrows, Home/End, Page, Ctrl+Home/End — all answered by the core | the same set |
 | Editing | type, Enter, Backspace, Delete | the same four |
 | Markdown as you type | `**bold**`, `*italic*`, `__underline__`, `~~struck~~`, `` `code` ``, `# `, ``` — `App::type_markdown` | the same, same call. The two backtick notations were reported broken in every shell and each shell turned out to have its own reason — a dropped dead key here, an undrawn family in the window, an optional SGR in the terminal. All three are addressed; what is still owed is somebody typing on the reporter's own keyboard (`TODO:` at the top of `text/src/markdown.rs`) |
@@ -35,7 +35,7 @@ than discovered, and every line of it is a thing the CLI can already do.
 | Block structure | Paragraph, `Title`, `Subtitle`, Heading 1–6, a bulleted and a numbered list from the format bar's first control, which also shows what the caret is in; Tab and Shift+Tab nest and un-nest a list | the same set, in the Ctrl+K palette |
 | Tables | **Insert Table…** (Ctrl+Shift+T) makes one, and a table read from a file is **drawn as a grid**: equal columns across the measure, each row as tall as its tallest cell, a rule round every cell, and a merged cell as wide as the columns it spans. Every other verb reaches inside a cell unchanged — a cell holds blocks, so typing, formatting, Tab and the caret all work there because they never knew about tables in the first place | drawn as a grid too, since the UX pass — a CSS grid with `ui_text_gtk`'s answers (equal shares, a merged cell across its span), and each cell's lines broken at the cell's own width by the same lookup a motion asks (`ui_web/src/text/table.rs`) |
 | Images | **Insert Picture…** (Ctrl+Shift+I) puts one in a paragraph of its own, and `grind text image` inserts one anywhere (`App::insert_image`); a block that is a picture — with or without a caption read alongside it — is decoded and drawn fit-to-column, the caption wrapped underneath, both sized into the flow from the picture and the caption rather than a line of text; reads either the schema's `office:binary-data` or a package's own `xlink:href` part. **Alt text** (`ui_text_gtk/src/alt.rs`): an `adw::Dialog` over the picture beside the caret — the picture itself on a card, an entry row for what a screen reader says, `grind_text::picture::advice` and a count under it as it is typed, and an optional long description — from the page's right-click menu, Insert ▸ *Picture Alt Text…*, Ctrl+Alt+A, and the *Add Alt Text* button on the toast an insert raises | drawn, as a `data:` URL, with the picture's title as its `alt`; a chip over its corner asks for alt text until it has some, and opens a `<dialog>` for it (`doc/web-shell.md`) |
-| Details | a **utility pane** (`utility.rs`, `doc/native-chrome.md` §4.3): `grind_text::inspect`'s subject, facts and emphases as boxed lists, read-only, in a trailing `AdwOverlaySplitView`; off at first, the header bar's toggle, the main menu's *Details* and Alt+Return open it. Below 640sp it and the outline overlay the page and the format bar moves to the bottom (`narrow_layout`) | — |
+| Details | a **utility pane** (`utility.rs`, `doc/native-chrome.md` §4.3): `grind_text::inspect`'s subject, facts and emphases as boxed lists, read-only, in a trailing `AdwOverlaySplitView`; off at first, the header bar's toggle, the View menu's *Details* and Alt+Return open it. Below 640sp it and the outline overlay the page and the format bar moves to the bottom (`narrow_layout`) | — |
 | Cross-app | a `.ods` opens a banner: *"This is a spreadsheet"* + **Open in Sheet** | one bundle, so the other pane simply opens |
 | Assertable output | `--render-to <png>`, one frame then exit | `ui_web/smoke.js`, jsdom, no browser |
 | Packaging | `.desktop`, AppStream metainfo and a scalable icon under `io.github.fwilhe2.Text` (`ui_text_gtk/data/`), and `.deb` + `.rpm` built by `artifacts.yml` from the two `[package.metadata.*]` blocks — the twin of the spreadsheet's, since S11's binary split is what makes them two entries and not one | nothing to install |
@@ -326,6 +326,50 @@ The three it left owed are built too:
 * **A keyboard shortcuts window** (Ctrl+?, and the primary menu), from `shortcut_rows` — written
   out because Ctrl+Left, Tab and the formatting keys are not all actions, and held to the action
   table by `every_declared_accelerator_is_in_the_shortcuts_window`.
+
+## Four surfaces
+
+The main menu had become the place every verb went: about forty entries in eight sections, verbs
+at the caret among them, which broke the rule it was written under. The window now has the
+spreadsheet's four surfaces (`doc/sheet-shell.md`, "The rule"), each with a test for what goes in
+it, and one difference.
+
+| Surface | Holds | Grows? |
+|---|---|---|
+| **Header bar** | Outline · Open · Save · Undo/Redo · Go to · **Insert** · … · Find a Command · **View** · Details · ☰ | No |
+| **Format bar** (`format.rs`) | what reads and writes a property of the selection | No |
+| **Right-click menu** (`view::context_menu_model`) | what acts on the thing at the caret: the clipboard, Link…, Edit Note… on a note's citation, Alt Text… and Replace Picture… on a picture, an Insert submenu, the paragraph's moves | Slowly |
+| **Command palette** (`palette.rs`) + the menus | everything else | **Yes** |
+
+- **The difference: Insert has a button.** Putting something in at the caret is what a writer
+  does most after typing, and a right-click alone hides it, so Picture…, Table…, Link…,
+  Footnote… and Endnote… are on a header-bar menu (`menus::insert_menu`) as well as in the
+  right-click menu's Insert submenu and the palette. It is the one exception to "a verb lives in
+  one menu", listed by name in `a_verb_lives_in_one_menu`, and **not a precedent**: the next verb
+  about the caret goes in the right-click menu and the palette.
+- **View** (`menus::view_menu`): the zoom row, Fit Width and Fit Page; the Outline, Details and
+  Focus Mode as check items over stateful actions whose state follows the panes, however they
+  were opened; Show Bookmarks and Show Source. The status bar keeps its zoom button.
+- **The main menu** holds the document and the window, nothing about the selection, which
+  `the_main_menu_holds_nothing_about_the_selection` checks against each verb's group: the five file
+  verbs; Import and Export ▸, Print…, Page Setup…, Document Properties…; Find a Command…, Check
+  Document, Spelling ▸, Grammar ▸, Word Count; Preferences, Keyboard Shortcuts, User Guide,
+  About. Print Preview, Find and Go to are on their keys and in the palette; Import Report on its
+  toast and in the palette.
+- **The palette** is the spreadsheet's file, compiled into this crate with `#[path]` rather than
+  copied (`doc/suite.md` has no shared GTK crate), over this window's own table of verbs
+  (`actions`, `READINGS`): a verb in the table is in the palette, which
+  `every_verb_is_in_the_palette_or_is_the_palette` holds. **Ctrl+Shift+P** opens it, since Ctrl+K
+  is Insert Link here as in every word processor; the spreadsheet answers Ctrl+Shift+P too.
+- **Keys moved.** Print Preview is **Ctrl+Shift+O**, LibreOffice Writer's (its global
+  accelerator `O_SHIFT_MOD1` is `.uno:PrintPreview`, not rebound by Writer's module, 26.8.3.1,
+  `share/registry/main.xcd`); the Outline keeps F9. The Windows window keeps Ctrl+Shift+P for
+  Print Preview and Ctrl+Shift+O for its Outline.
+- **Narrow** (below 640sp): the header keeps Outline, Undo/Redo, Go to, Insert and ☰; Open, Save,
+  Find a Command, View and Details hide, and the main menu takes View in as a submenu
+  (`menus::primary_menu_folding_view`), the zoom row as items. Everything hidden is in the main
+  menu. The find bar no longer has a fixed width, which had been the narrowest the window could
+  be.
 
 ## How to see them
 

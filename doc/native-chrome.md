@@ -103,10 +103,10 @@ primary menu instead of a menu bar, popovers, and layouts that adapt down to a p
 
 | Surface | What it is |
 |---|---|
-| **Header bar** | As built: a handful of buttons and the primary menu, nothing about the selection. |
+| **Header bar** | As built: a handful of buttons, a View menu and the primary menu, nothing about the selection; the word processor's also has an Insert menu, the one exception (`doc/text-shell.md`, "Four surfaces"). |
 | **Format bar** | The top bar of the window's `AdwToolbarView`, as built, admission test unchanged. Under a narrow breakpoint it moves to the **bottom** bar, where a thumb reaches it. |
 | **Utility pane** | The HIG's pattern for a pane subordinate to the main view: trailing, `AdwOverlaySplitView`, overlaying the document when narrow. Shows the inspection as boxed lists. **Off at first**, toggled from the header bar. Its key is Alt+Return, the HIG's *Properties*: F9, the HIG's sidebar key, is Recalculate in a spreadsheet and the outline in the word processor. |
-| **Command palette** | Ctrl+K, as built: GNOME has no menu bar, so this is where the long tail of verbs is searched. |
+| **Command palette** | Ctrl+Shift+P in both windows, and Ctrl+K in the spreadsheet, as built: GNOME has no menu bar, so this is where the long tail of verbs is searched. |
 | **Context menus** | Popover menus from the inspection's verbs, as built. |
 
 The HIG's *selection mode* (an action bar of verbs along the bottom while items are selected) is
@@ -126,14 +126,14 @@ facts, its properties and the verbs a surface has room for.
 
 | | Windows | macOS | GNOME |
 |---|---|---|---|
-| The long tail of commands | menu bar: File · Edit · View · Insert · Format · Sheet · Data · Tools · Help (no Sheet or Data over text) | menu bar, searched by Help | the primary menu; in the spreadsheet also the Ctrl+K palette |
-| Frequent commands | the **command bar**, one row under the menu bar | the **toolbar**, customizable | the **header bar**, a few buttons, never about the selection |
+| The long tail of commands | menu bar: File · Edit · View · Insert · Format · Sheet · Data · Tools · Help (no Sheet or Data over text) | menu bar, searched by Help | the command palette (Ctrl+Shift+P; Ctrl+K in the spreadsheet) and the primary menu |
+| Frequent commands | the **command bar**, one row under the menu bar | the **toolbar**, customizable | the **header bar**, a few buttons and the View menu, never about the selection but the word processor's Insert |
 | Formatting the selection | the command bar's fixed part, the rest in `…` and the Format menu | the **inspector** (and the system's Font and Colors panels) | the **format bar** under the header bar |
 | What the selection is | the **Details pane** | the top of the **inspector** | the **utility pane** |
 | Shown at first | Details pane closed, as Explorer's | inspector open, as a Mac document app's | utility pane closed |
-| Opened with | Alt+Shift+P, View ▸ Details Pane, the toggle at the bar's far end | ⌥⌘I, View ▸ Show Inspector, the toolbar's trailing button | the header bar's *Details* toggle; *Details* in the palette (spreadsheet) or the main menu (text); Alt+Return, the HIG's key for an item's properties |
+| Opened with | Alt+Shift+P, View ▸ Details Pane, the toggle at the bar's far end | ⌥⌘I, View ▸ Show Inspector, the toolbar's trailing button | the header bar's *Details* toggle; *Details* in the palette, and in the word processor's View menu; Alt+Return, the HIG's key for an item's properties |
 | A document window opens | maximised (a second `ShowWindow`, since the first takes the launcher's) | zoomed to the screen's visible frame | maximised |
-| A narrow window | commands move into `…`, latest first | the toolbar's own overflow | the format bar moves to the bottom; the panes overlay the document |
+| A narrow window | commands move into `…`, latest first | the toolbar's own overflow | the format bar moves to the bottom; the panes overlay the document; the word processor's header hides what its main menu has, and takes View into it |
 
 ### 5.2 Verbs that follow the selection
 

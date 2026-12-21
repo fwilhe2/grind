@@ -541,7 +541,9 @@ Stated as one sentence, which is the sentence to hold this window to:
   Calculator, Document Settings…), and Find a Command ·
   Keyboard Shortcuts · About. **Nothing about the selection**, which is the HIG's own rule for
   a primary menu and the thing that finally sizes it.
-- **Command palette**: Ctrl+K, the search button, or the menu. Type three letters, Enter.
+- **Command palette**: Ctrl+K or Ctrl+Shift+P, the search button, or the menu. Type three
+  letters, Enter. Ctrl+Shift+P is the word processor's key for it, where Ctrl+K is Insert Link, so
+  one key opens it in both windows.
 - **The tape** (`doc/calc.md`; `tape.rs`): *Scratch Calculator* in the header bar,
   the palette and the primary menu, or `grind-sheet-gtk --tape` (`--tape-from lines.txt` with a file's
   lines typed in, as `grind calc` replays one), opens an `adw::Dialog` centred over this
@@ -589,7 +591,10 @@ the palette and another in the shortcuts window is a verb a reader has to learn 
 `grind_core::search::score`, moved down from `ui_web/src/command.rs` so that the two shells with
 a palette cannot rank the same query two ways. That is the only thing this window and the
 browser one now share, and it is the right amount: the *vocabulary* stays per-shell, because
-`ui_web`'s list is its own answer to having no menu bar at all (`doc/web-shell.md`).
+`ui_web`'s list is its own answer to having no menu bar at all (`doc/web-shell.md`). The GNOME
+word processor compiles this same `palette.rs` with `#[path]` over its own table
+(`doc/text-shell.md`, "Four surfaces"); `present` takes the window's name for
+`grind_core::search::Lately`, so each remembers its own.
 
 ### What this is not, and the ribbon question
 

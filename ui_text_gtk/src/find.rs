@@ -38,6 +38,10 @@ impl Find {
             .placeholder_text("Find in the document")
             .hexpand(true)
             .build();
+        // Wide where there is room and narrow where there is not: a fixed width here was the
+        // narrowest the whole window could be.
+        entry.set_width_chars(8);
+        entry.set_max_width_chars(36);
         let count = gtk::Label::new(None);
         count.add_css_class("dim-label");
         count.add_css_class("numeric");
@@ -55,7 +59,6 @@ impl Find {
         arrows.append(&next);
 
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        row.set_width_request(420);
         row.append(&entry);
         row.append(&count);
         row.append(&arrows);
@@ -64,6 +67,7 @@ impl Find {
         let with = gtk::Entry::builder()
             .placeholder_text("Replace with")
             .hexpand(true)
+            .width_chars(8)
             .build();
         let replace_all = gtk::Button::with_label("Replace All");
         replace_all.set_tooltip_text(Some(

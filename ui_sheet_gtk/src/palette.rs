@@ -3,18 +3,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! **The command palette — where a verb goes when it is not worth a button**, and the one surface
-//! allowed to grow (`doc/sheet-shell.md`, "Four surfaces"). Ctrl+K, three letters, Enter.
+//! allowed to grow (`doc/sheet-shell.md`, "Four surfaces"). Three letters, Enter.
 //!
-//! **A view over the window's own action table**: `main.rs`'s [`crate::Verb`] list already feeds
-//! the actions, accelerators, menus and shortcuts window, and this is one more reader of it, so a
-//! verb cannot be added without appearing here.
+//! **A view over the window's own action table**: the table that feeds the actions,
+//! accelerators, menus and shortcuts window has this as one more reader, so a verb cannot be
+//! added without appearing here. Both GNOME windows compile this one file; the word processor
+//! reaches it with `#[path]`, since `doc/suite.md` has no shared GTK crate.
 //!
 //! Two things it is not:
 //!
-//! * **Not a go-to box**: this window has the formula bar's name box for `B12`, and two boxes
-//!   taking addresses is one too many.
+//! * **Not a go-to box**: each window has one already, the spreadsheet's name box for `B12` and
+//!   the word processor's Go to for `p12`, and two boxes taking addresses is one too many.
 //! * **Not a launcher for what a pointer wants**: Bold is on the format bar because the bar shows
-//!   whether a cell is bold; the palette can only run it.
+//!   whether the selection is bold; the palette can only run it.
 //!
 //! The ranking is [`grind_core::search::score`].
 
@@ -27,9 +28,6 @@ use libadwaita::prelude::*;
 
 use grind_core::search::Lately;
 use gtk::glib;
-
-/// Whose palette this is, for [`Lately::recall`].
-const PROGRAM: &str = "sheet";
 
 /// One row of the palette: a `win.` action, spelled for a reader — borrowed from the window's
 /// table, so a row cannot say what the table does not.
@@ -142,8 +140,9 @@ fn markup(title: &str, hits: &[usize]) -> String {
 }
 
 /// Open the palette over `window`, running the chosen row. Every row activates a `win.` action, so
-/// the palette owns no capability and has no `App` in it.
-pub fn present(window: &adw::ApplicationWindow, rows: &'static [Row]) {
+/// the palette owns no capability and has no `App` in it. `program` names the window for
+/// [`Lately::recall`], so each keeps its own list of what ran lately.
+pub fn present(window: &adw::ApplicationWindow, rows: &'static [Row], program: &'static str) {
     let search = gtk::SearchEntry::builder()
         .placeholder_text("Find a command")
         .build();
@@ -162,14 +161,14 @@ pub fn present(window: &adw::ApplicationWindow, rows: &'static [Row]) {
 
     // Running one is the same three steps however it was chosen — clicked, or Enter on the
     // first row — so it exists once and both paths call it.
-    let lately = Rc::new(std::cell::RefCell::new(Lately::recall(PROGRAM)));
+    let lately = Rc::new(std::cell::RefCell::new(Lately::recall(program)));
     let run: Rc<dyn Fn(&str)> = {
         let (window, dialog, lately) = (window.clone(), dialog.clone(), lately.clone());
         Rc::new(move |name: &str| {
             dialog.close();
             lately.borrow_mut().ran(name);
             // Losing the list costs an ordering, not work, so a failed write is not worth a word.
-            let _ = lately.borrow().remember(PROGRAM);
+            let _ = lately.borrow().remember(program);
             // Activated on the window rather than called: the window already owns every one
             // of these, and going through the action is what keeps this file incapable of
             // doing anything the menu and the keyboard cannot.

@@ -15,7 +15,20 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- The word processor on Linux has an Insert button (+) for a picture, a table, a link or a note, a
+  View menu for the zoom, the outline, the Details pane, Focus Mode, bookmarks and the source, and
+  Find a Command, which searches every command and lists the ones you ran last first. The main
+  menu keeps the document and the window. Right-click a picture for its alt text, or a note's mark
+  to edit the note.
+- In the word processor on Linux, Print Preview moved to Ctrl+Shift+O, as in LibreOffice Writer,
+  and F9 alone shows and hides the outline. Ctrl+Shift+P opens Find a Command, in the spreadsheet
+  too.
+
 ### Fixes
+
+- The word processor window on Linux fits a phone-sized screen. The find bar kept it at least 470
+  pixels wide even when hidden, and the header bar now keeps its main buttons and moves the View
+  menu into the main menu.
 
 - A sum, average, count or other statistic over a long range such as `B2:B1048576` takes as long as
   the data it covers. Each one took about a second on an empty sheet, and a tape line naming a

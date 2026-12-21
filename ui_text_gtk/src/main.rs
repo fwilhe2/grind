@@ -19,8 +19,11 @@ mod format;
 mod licences;
 mod link;
 mod lint;
+mod menus;
 mod outline;
 mod page_setup;
+#[path = "../../ui_sheet_gtk/src/palette.rs"]
+mod palette;
 mod preferences;
 mod print;
 mod report;
@@ -412,10 +415,11 @@ impl Ui {
             .popover(&popover)
             .build();
         header.pack_start(&goto);
+        header.pack_start(&menus::insert_menu());
 
         let menu = gtk::MenuButton::builder()
             .icon_name("open-menu-symbolic")
-            .menu_model(&primary_menu())
+            .menu_model(&menus::primary_menu())
             .tooltip_text("Main Menu")
             .primary(true)
             .build();
@@ -424,8 +428,18 @@ impl Ui {
         let details_button = gtk::ToggleButton::builder()
             .icon_name("sidebar-show-right-symbolic")
             .tooltip_text("Details")
+            .action_name("win.details")
             .build();
         header.pack_end(&details_button);
+        let view_button = menus::view_menu(&doc);
+        header.pack_end(&view_button);
+        // A header bar has no room to teach a key, and a verb nobody can find does not exist.
+        let find_command = gtk::Button::builder()
+            .icon_name("system-search-symbolic")
+            .action_name("win.palette")
+            .tooltip_text("Find a Command (Shift+Ctrl+P)")
+            .build();
+        header.pack_end(&find_command);
 
         // The formatting bar, a second top bar under the header. It is connected to the document
         // in `wire`, because the `Ui` it writes through does not exist yet.
@@ -440,11 +454,11 @@ impl Ui {
             .build();
         status.add_css_class("dim-label");
         status.set_hexpand(true);
-        let spelling_picker = spelling_picker();
+        let spelling_picker = menus::spelling_picker();
         let zoom = gtk::MenuButton::builder()
             .label("100%")
             .tooltip_text("Zoom")
-            .menu_model(&zoom_menu())
+            .menu_model(&menus::zoom_menu())
             .direction(gtk::ArrowType::Up)
             .build();
         zoom.add_css_class("flat");
@@ -464,11 +478,6 @@ impl Ui {
             .show_sidebar(false)
             .content(&toasts)
             .sidebar(&utility.widget)
-            .build();
-        details_button
-            .bind_property("active", &details, "show-sidebar")
-            .bidirectional()
-            .sync_create()
             .build();
 
         // In a scroller, so a window narrower than the bar still fits: the bar scrolls sideways.
@@ -501,10 +510,6 @@ impl Ui {
             .min_sidebar_width(180.0)
             .max_sidebar_width(300.0)
             .build();
-        split
-            .bind_property("show-sidebar", &pane, "active")
-            .sync_create()
-            .build();
 
         let window = adw::ApplicationWindow::builder()
             .application(application)
@@ -513,12 +518,25 @@ impl Ui {
             .maximized(true)
             .content(&split)
             .build();
-        window.add_breakpoint(narrow_layout(
-            [&split, &details],
-            &format_bar,
-            &top_slot,
-            &bottom_slot,
-        ));
+        let narrow = narrow_layout([&split, &details], &format_bar, &top_slot, &bottom_slot);
+        // Below 640sp the header keeps the outline, undo, go to, insert and the main menu, which
+        // takes in what the hidden buttons did: Open and Save are in it already, Find a Command
+        // too, and the View menu, Details included, becomes its submenu.
+        for hidden in [
+            open.upcast_ref::<gtk::Widget>(),
+            save.upcast_ref(),
+            find_command.upcast_ref(),
+            view_button.upcast_ref(),
+            details_button.upcast_ref(),
+        ] {
+            narrow.add_setter(hidden, "visible", Some(&false.to_value()));
+        }
+        narrow.add_setter(
+            &menu,
+            "menu-model",
+            Some(&menus::primary_menu_folding_view().to_value()),
+        );
+        window.add_breakpoint(narrow);
         // The document is what the keys are for, so it starts focused rather than waiting
         // for a click to make the arrows work.
         gtk::prelude::GtkWindowExt::set_focus(&window, Some(&doc));
@@ -642,7 +660,7 @@ impl Ui {
         self.doc.connect_zoomed(glib::clone!(
             #[strong(rename_to = ui)]
             self,
-            move |zoom| ui.zoom.set_label(&format!("{:.0}%", zoom * 100.0))
+            move |zoom| ui.zoom.set_label(&menus::zoom_label(zoom))
         ));
 
         self.address.connect_activate(glib::clone!(
@@ -709,18 +727,49 @@ impl Ui {
         ));
         self.window.add_action(&starter);
 
-        for (name, accels, handler) in actions() {
-            let action = gio::SimpleAction::new(name, None);
+        for verb in actions() {
+            let action = gio::SimpleAction::new(verb.name, None);
+            let run = verb.run;
             action.connect_activate(glib::clone!(
                 #[strong(rename_to = ui)]
                 self,
-                move |_, _| handler(&ui)
+                move |_, _| run(&ui)
             ));
             self.window.add_action(&action);
-            if !accels.is_empty() {
-                application.set_accels_for_action(&format!("win.{name}"), accels);
+            if !verb.accels.is_empty() {
+                application.set_accels_for_action(&format!("win.{}", verb.name), verb.accels);
             }
         }
+
+        // The two panes and focus mode, as check items: each action's state follows the pane
+        // itself, however it was opened — its button, a swipe, focus mode putting it away.
+        for (name, split) in [("outline", &self.split), ("details", &self.details)] {
+            let action =
+                gio::SimpleAction::new_stateful(name, None, &split.shows_sidebar().to_variant());
+            action.connect_activate(glib::clone!(
+                #[weak]
+                split,
+                move |_, _| split.set_show_sidebar(!split.shows_sidebar())
+            ));
+            split.connect_show_sidebar_notify(glib::clone!(
+                #[weak]
+                action,
+                move |split| action.set_state(&split.shows_sidebar().to_variant())
+            ));
+            self.window.add_action(&action);
+            accelerate(application, name);
+        }
+        let focus = gio::SimpleAction::new_stateful("focus", None, &false.to_variant());
+        focus.connect_activate(glib::clone!(
+            #[strong(rename_to = ui)]
+            self,
+            move |action, _| {
+                ui.focus();
+                action.set_state(&ui.focused.get().is_some().to_variant());
+            }
+        ));
+        self.window.add_action(&focus);
+        accelerate(application, "focus");
 
         // `doc/view-modes.md` §3.6, stateful because it is a *mode* rather than a verb: the
         // menu item carries its own checkmark, and the same key turns it off. Nothing is
@@ -737,7 +786,7 @@ impl Ui {
             }
         ));
         self.window.add_action(&names);
-        application.set_accels_for_action("win.show-names", &["<Control><Shift>n"]);
+        accelerate(application, "show-names");
 
         // The document as its projection, on the other page of the stack. Stateful like
         // `show-names`: a reading that writes nothing, turned off by the same item.
@@ -752,7 +801,7 @@ impl Ui {
             }
         ));
         self.window.add_action(&source);
-        application.set_accels_for_action("win.show-source", &["<Control><Shift>u"]);
+        accelerate(application, "show-source");
 
         // The Spelling submenu's radio items: one string-valued action whose state is the
         // choice, so the menu ticks the one in effect with no bookkeeping of its own.
@@ -2174,145 +2223,394 @@ impl Ui {
     }
 }
 
-/// Every action the window has, with its accelerators. One table, read twice: once to wire
-/// the actions and once by the menu.
-fn actions() -> Vec<(&'static str, &'static [&'static str], Handler)> {
+/// One verb this window has: a `win.` action, its name, and what runs it. **The one table**, with
+/// four readers: `wire` builds the actions and accelerators, the menus name them, the shortcuts
+/// window is held to them and the palette searches them, so a verb that is here is findable.
+struct Verb {
+    /// The action's name, without the `win.` prefix.
+    name: &'static str,
+    accels: &'static [&'static str],
+    /// How the palette names it. `""` only for the palette itself, which cannot list itself.
+    title: &'static str,
+    /// What it is about, as the palette shows it. Edit, Insert and Format act at the caret, so
+    /// the main menu holds none of them.
+    group: &'static str,
+    run: Handler,
+}
+
+/// The stateful actions, as `(name, title, group, accelerator)`: ways of looking at the document
+/// and the window, and the grammar checker's two switches. `wire` builds them by hand, since each
+/// keeps its state where it lives; named here so the menus, the palette and the shortcuts window
+/// read the list the wiring does. None writes to the document.
+const READINGS: [(&str, &str, &str, &str); 7] = [
+    // F9, the HIG's sidebar key; Ctrl+Shift+O is Print Preview, as in LibreOffice Writer.
+    ("outline", "Outline", "View", "F9"),
+    // Alt+Return, the GNOME HIG's key for an item's properties.
+    ("details", "Details", "View", "<Alt>Return"),
+    ("focus", "Focus Mode", "View", "F11"),
+    ("show-names", "Show Bookmarks", "View", "<Control><Shift>n"),
+    ("show-source", "Show Source", "View", "<Control><Shift>u"),
+    ("check-grammar", "Check Grammar", "Spelling and Grammar", ""),
+    (
+        "grammar-style",
+        "Style Suggestions",
+        "Spelling and Grammar",
+        "",
+    ),
+];
+
+/// Bind a reading's accelerator as [`READINGS`] spells it.
+fn accelerate(application: &adw::Application, name: &str) {
+    for (reading, _, _, accel) in READINGS {
+        if reading == name && !accel.is_empty() {
+            application.set_accels_for_action(&format!("win.{name}"), &[accel]);
+        }
+    }
+}
+
+/// Every verb as the palette takes them, the plain ones and the readings. `OnceLock` because
+/// [`palette::present`] holds the rows for the dialog's life, and `actions()` builds from function
+/// pointers, which a `const` cannot hold.
+fn palette_rows() -> &'static [palette::Row] {
+    static ROWS: std::sync::OnceLock<Vec<palette::Row>> = std::sync::OnceLock::new();
+    ROWS.get_or_init(|| {
+        actions()
+            .into_iter()
+            .filter(|verb| !verb.title.is_empty())
+            .map(|verb| palette::Row {
+                name: verb.name,
+                title: verb.title,
+                group: verb.group,
+                accels: verb.accels,
+            })
+            .chain(
+                READINGS
+                    .iter()
+                    .map(|(name, title, group, accel)| palette::Row {
+                        name,
+                        title,
+                        group,
+                        accels: if accel.is_empty() {
+                            &[]
+                        } else {
+                            std::slice::from_ref(accel)
+                        },
+                    }),
+            )
+            .collect()
+    })
+}
+
+/// Every verb, in the order the palette offers them with nothing typed: grouped by what they are
+/// about, because that empty list is one to read.
+fn actions() -> Vec<Verb> {
+    // A row per verb, which is one line of noise per verb less than a struct literal.
+    const fn verb(
+        name: &'static str,
+        accels: &'static [&'static str],
+        title: &'static str,
+        group: &'static str,
+        run: Handler,
+    ) -> Verb {
+        Verb {
+            name,
+            accels,
+            title,
+            group,
+            run,
+        }
+    }
     vec![
-        (
-            "new",
-            &["<Control>n"][..],
-            (|ui: &Rc<Ui>| ui.new_document()) as Handler,
+        // --- the document ---
+        verb("new", &["<Control>n"], "New Document", "Document", |ui| {
+            ui.new_document();
+        }),
+        verb("open", &["<Control>o"], "Open…", "Document", Ui::open),
+        verb("save", &["<Control>s"], "Save", "Document", Ui::save),
+        verb(
+            "save-as",
+            &["<Control><Shift>s"],
+            "Save As…",
+            "Document",
+            Ui::save_as,
         ),
-        ("open", &["<Control>o"][..], |ui| ui.open()),
-        ("save", &["<Control>s"][..], |ui| ui.save()),
-        ("save-as", &["<Control><Shift>s"][..], |ui| ui.save_as()),
-        ("import-markdown", &[][..], |ui| ui.import_markdown()),
-        ("export-markdown", &[][..], |ui| ui.export_markdown()),
-        ("save-markdown", &["<Control><Alt>s"][..], |ui| {
-            ui.save_and_export_markdown();
-        }),
+        verb(
+            "import-markdown",
+            &[],
+            "Import Markdown…",
+            "Document",
+            |ui| {
+                ui.import_markdown();
+            },
+        ),
+        verb(
+            "export-markdown",
+            &[],
+            "Export Markdown…",
+            "Document",
+            |ui| {
+                ui.export_markdown();
+            },
+        ),
+        verb(
+            "save-markdown",
+            &["<Control><Alt>s"],
+            "Save and Export Markdown",
+            "Document",
+            Ui::save_and_export_markdown,
+        ),
         // The page, three ways (`doc/pdf-export.md`): one typesetting for all of them.
-        ("export-pdf", &["<Control><Shift>e"][..], print::export_pdf),
-        ("print-preview", &["<Control><Shift>p"][..], |ui| {
-            print::preview(ui);
-        }),
-        ("print", &["<Control>p"][..], print::print),
-        ("page-setup", &[][..], |ui| {
+        verb(
+            "export-pdf",
+            &["<Control><Shift>e"],
+            "Export PDF…",
+            "Document",
+            print::export_pdf,
+        ),
+        // LibreOffice Writer's key for it.
+        verb(
+            "print-preview",
+            &["<Control><Shift>o"],
+            "Print Preview",
+            "Document",
+            |ui| {
+                print::preview(ui);
+            },
+        ),
+        verb("print", &["<Control>p"], "Print…", "Document", print::print),
+        verb("page-setup", &[], "Page Setup…", "Document", |ui| {
             let told = ui.clone();
             page_setup::present(&ui.window, &ui.app, move |message| told.toast(&message));
         }),
-        ("undo", &["<Control>z"][..], |ui| ui.step_back(true)),
-        ("redo", &["<Control><Shift>z", "<Control>y"][..], |ui| {
-            ui.step_back(false);
+        verb(
+            "properties",
+            &[],
+            "Document Properties…",
+            "Document",
+            |ui| {
+                let edited = ui.clone();
+                report::properties(&ui.app.meta(), move |changes| {
+                    if let Err(error) = edited.app.set_meta(&changes) {
+                        edited.toast(&format!("Could not set the properties: {error}"));
+                    }
+                })
+                .present(Some(&ui.window));
+            },
+        ),
+        verb("import-report", &[], "Import Report", "Document", |ui| {
+            ui.import_report();
         }),
-        ("goto", &["<Control>g"][..], |ui| ui.goto.popup()),
-        ("find", &["<Control>f"][..], |ui| ui.find.open()),
-        ("user-guide", &["F1"][..], |ui| ui.user_guide()),
-        ("import-report", &[][..], |ui| ui.import_report()),
-        ("properties", &[][..], |ui| {
-            let edited = ui.clone();
-            report::properties(&ui.app.meta(), move |changes| {
-                if let Err(error) = edited.app.set_meta(&changes) {
-                    edited.toast(&format!("Could not set the properties: {error}"));
-                }
-            })
-            .present(Some(&ui.window));
+        verb("undo", &["<Control>z"], "Undo", "Document", |ui| {
+            ui.step_back(true);
         }),
-        ("shortcuts", &["<Control>question"][..], |ui| ui.shortcuts()),
-        ("preferences", &["<Control>comma"][..], |ui| {
-            preferences::present(&ui.window);
+        verb(
+            "redo",
+            &["<Control><Shift>z", "<Control>y"],
+            "Redo",
+            "Document",
+            |ui| ui.step_back(false),
+        ),
+        verb("find", &["<Control>f"], "Find…", "Document", |ui| {
+            ui.find.open();
         }),
-        ("outline", &["<Control><Shift>o", "F9"][..], |ui| {
-            ui.split.set_show_sidebar(!ui.split.shows_sidebar());
-        }),
-        // Alt+Return, the GNOME HIG's key for an item's properties.
-        ("details", &["<Alt>Return"][..], |ui| {
-            ui.details.set_show_sidebar(!ui.details.shows_sidebar());
-        }),
-        ("words", &[][..], |ui| ui.word_count()),
-        ("focus", &["F11"][..], |ui| ui.focus()),
+        verb(
+            "goto",
+            &["<Control>g"],
+            "Go to Address…",
+            "Document",
+            |ui| {
+                ui.goto.popup();
+            },
+        ),
+        verb("words", &[], "Word Count", "Document", Ui::word_count),
         // F8, the same key as `grind-sheet-gtk`'s.
-        ("lint", &["F8"][..], |ui| ui.lint()),
-        ("personal-dictionary", &[][..], |ui| {
-            let again = ui.clone();
-            words::present(&ui.window, move || again.check_spelling());
-        }),
+        verb("lint", &["F8"], "Check Document", "Document", Ui::lint),
+        verb(
+            "personal-dictionary",
+            &[],
+            "Personal Dictionary…",
+            "Spelling and Grammar",
+            |ui| {
+                let again = ui.clone();
+                words::present(&ui.window, move || again.check_spelling());
+            },
+        ),
+        // --- at the caret ---
+        //
         // The clipboard. Plain text both ways — see `Doc::copy` — and the three keys every
         // other application uses, so nothing here needs learning.
-        ("cut", &["<Control>x"][..], |ui| {
+        verb("cut", &["<Control>x"], "Cut", "Edit", |ui| {
             ui.doc.cut();
         }),
-        ("copy", &["<Control>c"][..], |ui| {
+        verb("copy", &["<Control>c"], "Copy", "Edit", |ui| {
             ui.doc.copy();
         }),
-        ("paste", &["<Control>v"][..], |ui| ui.doc.paste()),
-        // Ctrl+0 is Paragraph, as in every word processor, so 100% has no key.
-        ("zoom-in", &["<Control>plus", "<Control>equal"][..], |ui| {
-            ui.doc.zoom_step(true);
+        verb("paste", &["<Control>v"], "Paste", "Edit", |ui| {
+            ui.doc.paste();
         }),
-        ("zoom-out", &["<Control>minus"][..], |ui| {
-            ui.doc.zoom_step(false);
+        verb("select-all", &["<Control>a"], "Select All", "Edit", |ui| {
+            ui.doc.select_all();
         }),
-        ("zoom-fit", &[][..], |ui| ui.doc.fit_width()),
-        ("zoom-page", &[][..], |ui| ui.doc.fit_page()),
-        ("zoom-reset", &[][..], |ui| ui.doc.set_zoom(1.0, None)),
-        ("select-all", &["<Control>a"][..], |ui| ui.doc.select_all()),
+        // Whole paragraphs: the touched blocks swapped past their neighbour or deleted
+        // (`grind_text::blocks`), and a bookmark anchored on the caret's block. No
+        // accelerators: Alt+Up is the toolkit's.
+        verb("paragraph-up", &[], "Move Paragraph Up", "Edit", |ui| {
+            ui.shift_paragraphs(true);
+        }),
+        verb("paragraph-down", &[], "Move Paragraph Down", "Edit", |ui| {
+            ui.shift_paragraphs(false);
+        }),
+        verb("paragraph-delete", &[], "Delete Paragraph", "Edit", |ui| {
+            ui.delete_paragraphs();
+        }),
+        verb("bookmark", &[], "Bookmark Here…", "Edit", |ui| {
+            ui.add_bookmark();
+        }),
+        verb("edit-note", &[], "Edit Note…", "Edit", Ui::edit_note),
+        verb(
+            "alt-text",
+            &["<Control><Alt>a"],
+            "Picture Alt Text…",
+            "Edit",
+            Ui::edit_alt,
+        ),
+        verb("replace-picture", &[], "Replace Picture…", "Edit", |ui| {
+            ui.replace_picture();
+        }),
+        verb(
+            "image",
+            &["<Control><Shift>i"],
+            "Insert Picture…",
+            "Insert",
+            Ui::insert_image,
+        ),
+        verb(
+            "table",
+            &["<Control><Shift>t"],
+            "Insert Table…",
+            "Insert",
+            Ui::insert_table,
+        ),
+        verb("link", &["<Control>k"], "Insert Link…", "Insert", |ui| {
+            ui.link.open();
+        }),
+        verb("footnote", &[], "Insert Footnote…", "Insert", |ui| {
+            ui.insert_note(false);
+        }),
+        verb("endnote", &[], "Insert Endnote…", "Insert", |ui| {
+            ui.insert_note(true);
+        }),
         // The three keys every word processor has, over the same call the bar's toggles make —
         // on when the selection (or the caret's pending style) is not already, off when it is.
-        ("bold", &["<Control>b"][..], |ui| {
+        verb("bold", &["<Control>b"], "Bold", "Format", |ui| {
             let on = !ui.style_here().is_bold();
             ui.apply_char_style(format::Change::Bold(on));
         }),
-        ("italic", &["<Control>i"][..], |ui| {
+        verb("italic", &["<Control>i"], "Italic", "Format", |ui| {
             let on = !ui.style_here().is_italic();
             ui.apply_char_style(format::Change::Italic(on));
         }),
-        ("underline", &["<Control>u"][..], |ui| {
+        verb("underline", &["<Control>u"], "Underline", "Format", |ui| {
             let on = !ui.style_here().is_underlined();
             ui.apply_char_style(format::Change::Underline(on));
         }),
-        ("image", &["<Control><Shift>i"][..], |ui| ui.insert_image()),
-        ("alt-text", &["<Control><Alt>a"][..], |ui| ui.edit_alt()),
-        ("replace-picture", &[][..], |ui| ui.replace_picture()),
-        ("table", &["<Control><Shift>t"][..], |ui| ui.insert_table()),
-        ("link", &["<Control>k"][..], |ui| ui.link.open()),
-        ("paragraph", &["<Control>0"][..], |ui| {
+        verb("paragraph", &["<Control>0"], "Paragraph", "Format", |ui| {
             ui.set_kind(BlockKind::Paragraph, None);
         }),
-        ("heading-1", &["<Control>1"][..], |ui| ui.heading(1)),
-        ("heading-2", &["<Control>2"][..], |ui| ui.heading(2)),
-        ("heading-3", &["<Control>3"][..], |ui| ui.heading(3)),
+        verb("heading-1", &["<Control>1"], "Heading 1", "Format", |ui| {
+            ui.heading(1);
+        }),
+        verb("heading-2", &["<Control>2"], "Heading 2", "Format", |ui| {
+            ui.heading(2);
+        }),
+        verb("heading-3", &["<Control>3"], "Heading 3", "Format", |ui| {
+            ui.heading(3);
+        }),
         // Four to six have no accelerator: Ctrl+4…6 are free here, and a key for a level
         // nobody reaches for is a key somebody hits by accident.
-        ("heading-4", &[][..], |ui| ui.heading(4)),
-        ("heading-5", &[][..], |ui| ui.heading(5)),
-        ("heading-6", &[][..], |ui| ui.heading(6)),
+        verb("heading-4", &[], "Heading 4", "Format", |ui| ui.heading(4)),
+        verb("heading-5", &[], "Heading 5", "Format", |ui| ui.heading(5)),
+        verb("heading-6", &[], "Heading 6", "Format", |ui| ui.heading(6)),
         // The two named paragraph styles this window can both apply and draw
         // (`grind_text::look::TITLE_SCALE`), and the only two it will ever apply — see `set_kind`.
-        ("title", &[][..], |ui| {
+        verb("title", &[], "Title", "Format", |ui| {
             ui.set_kind(BlockKind::Paragraph, Some("Title"));
         }),
-        ("subtitle", &[][..], |ui| {
+        verb("subtitle", &[], "Subtitle", "Format", |ui| {
             ui.set_kind(BlockKind::Paragraph, Some("Subtitle"));
         }),
-        ("bulleted-list", &["<Control>l"][..], |ui| ui.list(false)),
-        ("numbered-list", &["<Control><Shift>l"][..], |ui| {
-            ui.list(true);
+        verb(
+            "bulleted-list",
+            &["<Control>l"],
+            "Bulleted List",
+            "Format",
+            |ui| {
+                ui.list(false);
+            },
+        ),
+        verb(
+            "numbered-list",
+            &["<Control><Shift>l"],
+            "Numbered List",
+            "Format",
+            |ui| ui.list(true),
+        ),
+        verb("indent", &[], "Indent", "Format", |ui| ui.indent(1)),
+        verb("outdent", &[], "Outdent", "Format", |ui| ui.indent(-1)),
+        verb(
+            "style-name",
+            &[],
+            "Paragraph Style Name…",
+            "Format",
+            |ui| {
+                ui.name_style();
+            },
+        ),
+        // --- how it is shown ---
+        //
+        // Ctrl+0 is Paragraph, as in every word processor, so 100% has no key.
+        verb(
+            "zoom-in",
+            &["<Control>plus", "<Control>equal"],
+            "Zoom In",
+            "View",
+            |ui| ui.doc.zoom_step(true),
+        ),
+        verb("zoom-out", &["<Control>minus"], "Zoom Out", "View", |ui| {
+            ui.doc.zoom_step(false);
         }),
-        // Whole paragraphs, from the page's context menu: the touched blocks swapped past their
-        // neighbour or deleted (`grind_text::blocks`), a bookmark anchored on the caret's block,
-        // and a paragraph style name typed in. No accelerators: Alt+Up is the toolkit's.
-        ("paragraph-up", &[][..], |ui| ui.shift_paragraphs(true)),
-        ("paragraph-down", &[][..], |ui| ui.shift_paragraphs(false)),
-        ("paragraph-delete", &[][..], |ui| ui.delete_paragraphs()),
-        ("bookmark", &[][..], |ui| ui.add_bookmark()),
-        ("footnote", &[][..], |ui| ui.insert_note(false)),
-        ("endnote", &[][..], |ui| ui.insert_note(true)),
-        ("edit-note", &[][..], |ui| ui.edit_note()),
-        ("style-name", &[][..], |ui| ui.name_style()),
-        ("indent", &[][..], |ui| ui.indent(1)),
-        ("outdent", &[][..], |ui| ui.indent(-1)),
-        ("about", &[][..], |ui| ui.about()),
+        verb("zoom-fit", &[], "Fit Width", "View", |ui| {
+            ui.doc.fit_width();
+        }),
+        verb("zoom-page", &[], "Fit Page", "View", |ui| ui.doc.fit_page()),
+        verb("zoom-reset", &[], "Actual Size", "View", |ui| {
+            ui.doc.set_zoom(1.0, None);
+        }),
+        // --- the window ---
+        //
+        // Ctrl+Shift+P, since Ctrl+K is Insert Link here as in every word processor. The
+        // palette cannot list itself: a row that opens the box it is read in does nothing.
+        verb("palette", &["<Control><Shift>p"], "", "Window", |ui| {
+            palette::present(&ui.window, palette_rows(), "text");
+        }),
+        verb("user-guide", &["F1"], "User Guide", "Window", |ui| {
+            ui.user_guide();
+        }),
+        verb(
+            "preferences",
+            &["<Control>comma"],
+            "Preferences",
+            "Window",
+            |ui| preferences::present(&ui.window),
+        ),
+        verb(
+            "shortcuts",
+            &["<Control>question"],
+            "Keyboard Shortcuts",
+            "Window",
+            |ui| ui.shortcuts(),
+        ),
+        verb("about", &[], "About Text", "Window", |ui| ui.about()),
     ]
 }
 
@@ -2331,15 +2629,16 @@ fn shortcut_rows() -> Vec<ShortcutGroup> {
                 ("Save As", "<Control><Shift>s"),
                 ("Save and export Markdown", "<Control><Alt>s"),
                 ("Export PDF", "<Control><Shift>e"),
-                ("Print preview", "<Control><Shift>p"),
+                ("Print preview", "<Control><Shift>o"),
                 ("Print", "<Control>p"),
                 ("Undo", "<Control>z"),
                 ("Redo", "<Control><Shift>z <Control>y"),
                 ("Find", "<Control>f"),
                 ("Go to an address", "<Control>g"),
-                ("Show or hide the outline", "<Control><Shift>o F9"),
+                ("Show or hide the outline", "F9"),
                 ("Show or hide the details", "<Alt>Return"),
                 ("Open the main menu", "F10"),
+                ("Find a command", "<Control><Shift>p"),
                 ("Check the document", "F8"),
                 ("Show bookmarks", "<Control><Shift>n"),
                 ("Show the source", "<Control><Shift>u"),
@@ -2395,147 +2694,6 @@ fn shortcut_rows() -> Vec<ShortcutGroup> {
             ],
         ),
     ]
-}
-
-/// The status bar's zoom menu.
-fn zoom_menu() -> gio::Menu {
-    let menu = gio::Menu::new();
-    let steps = gio::Menu::new();
-    steps.append(Some("Zoom In"), Some("win.zoom-in"));
-    steps.append(Some("Zoom Out"), Some("win.zoom-out"));
-    menu.append_section(None, &steps);
-    let sizes = gio::Menu::new();
-    sizes.append(Some("Fit Width"), Some("win.zoom-fit"));
-    sizes.append(Some("Fit Page"), Some("win.zoom-page"));
-    sizes.append(Some("Actual Size"), Some("win.zoom-reset"));
-    menu.append_section(None, &sizes);
-    menu
-}
-
-/// One item for each text document among `grind_open::STARTERS`, naming it by its index.
-fn starters() -> gio::Menu {
-    let menu = gio::Menu::new();
-    for (at, starter) in grind_open::STARTERS.iter().enumerate() {
-        if starter.kind == KIND {
-            let item = gio::MenuItem::new(Some(starter.title), None);
-            item.set_action_and_target_value(
-                Some("win.new-from-starter"),
-                Some(&u32::try_from(at).unwrap_or(u32::MAX).to_variant()),
-            );
-            menu.append_item(&item);
-        }
-    }
-    menu
-}
-
-fn primary_menu() -> gio::Menu {
-    let menu = gio::Menu::new();
-    let files = gio::Menu::new();
-    files.append(Some("New"), Some("win.new"));
-    files.append_submenu(Some("New from Starter"), &starters());
-    files.append(Some("Open…"), Some("win.open"));
-    files.append(Some("Save"), Some("win.save"));
-    files.append(Some("Save As…"), Some("win.save-as"));
-    menu.append_section(None, &files);
-
-    // Markdown, the word processor's CSV: blocks in before the caret, blocks out.
-    let markdown = gio::Menu::new();
-    markdown.append(Some("Import Markdown…"), Some("win.import-markdown"));
-    markdown.append(Some("Export Markdown…"), Some("win.export-markdown"));
-    markdown.append(Some("Save and Export Markdown"), Some("win.save-markdown"));
-    markdown.append(Some("Import Report"), Some("win.import-report"));
-    markdown.append(Some("Document Properties"), Some("win.properties"));
-    menu.append_section(None, &markdown);
-
-    let paper = gio::Menu::new();
-    paper.append(Some("Export PDF…"), Some("win.export-pdf"));
-    paper.append(Some("Print Preview"), Some("win.print-preview"));
-    paper.append(Some("Print…"), Some("win.print"));
-    paper.append(Some("Page Setup…"), Some("win.page-setup"));
-    menu.append_section(None, &paper);
-
-    // **The document and the window, nothing about the selection** — the HIG's rule for a primary
-    // menu (`doc/sheet-shell.md`, "Four surfaces"). The clipboard is on the page's right-click
-    // menu, the block kinds on the format bar.
-    let insert = gio::Menu::new();
-    insert.append(Some("Insert Picture…"), Some("win.image"));
-    insert.append(Some("Picture Alt Text…"), Some("win.alt-text"));
-    insert.append(Some("Insert Table…"), Some("win.table"));
-    insert.append(Some("Insert Link…"), Some("win.link"));
-    insert.append(Some("Insert Footnote…"), Some("win.footnote"));
-    insert.append(Some("Insert Endnote…"), Some("win.endnote"));
-    insert.append(Some("Edit Note…"), Some("win.edit-note"));
-    menu.append_section(None, &insert);
-
-    let structure = gio::Menu::new();
-    structure.append(Some("Find…"), Some("win.find"));
-    structure.append(Some("Outline"), Some("win.outline"));
-    structure.append(Some("Details"), Some("win.details"));
-    structure.append(Some("Go to Address…"), Some("win.goto"));
-    structure.append(Some("Word Count"), Some("win.words"));
-    structure.append(Some("Focus Mode"), Some("win.focus"));
-    structure.append(Some("Check Document"), Some("win.lint"));
-    let spelling = spelling_menu();
-    let words = gio::Menu::new();
-    words.append(
-        Some("Personal Dictionary…"),
-        Some("win.personal-dictionary"),
-    );
-    spelling.append_section(None, &words);
-    structure.append_submenu(Some("Spelling"), &spelling);
-    let grammar = gio::Menu::new();
-    grammar.append(Some("Check Grammar"), Some("win.check-grammar"));
-    grammar.append(Some("Style Suggestions"), Some("win.grammar-style"));
-    structure.append_submenu(Some("Grammar"), &grammar);
-    menu.append_section(None, &structure);
-
-    let view = gio::Menu::new();
-    view.append(Some("Show Bookmarks"), Some("win.show-names"));
-    view.append(Some("Show Source"), Some("win.show-source"));
-    menu.append_section(None, &view);
-
-    let rest = gio::Menu::new();
-    rest.append(Some("Preferences"), Some("win.preferences"));
-    rest.append(Some("User Guide"), Some("win.user-guide"));
-    rest.append(Some("Keyboard Shortcuts"), Some("win.shortcuts"));
-    rest.append(Some("About Text"), Some("win.about"));
-    menu.append_section(None, &rest);
-    menu
-}
-
-/// The Spelling submenu: Automatic, each dictionary by its own name, and Off — radio items over
-/// the one `spell-language` action.
-fn spelling_menu() -> gio::Menu {
-    let menu = gio::Menu::new();
-    for choice in grind_spell::Setting::ALL {
-        // `🇩🇪  Deutsch`, as the spreadsheet window's menu has it.
-        let item = gio::MenuItem::new(Some(&choice.row(true)), None);
-        item.set_action_and_target_value(
-            Some("win.spell-language"),
-            Some(&choice.tag().to_variant()),
-        );
-        menu.append_item(&item);
-    }
-    menu
-}
-
-/// The status line's spelling picker: the setting's flag as the button, the languages and the
-/// personal dictionary under it. `check_spelling` sets the label.
-fn spelling_picker() -> gtk::MenuButton {
-    let menu = gio::Menu::new();
-    menu.append_section(None, &spelling_menu());
-    let words = gio::Menu::new();
-    words.append(
-        Some("Personal Dictionary…"),
-        Some("win.personal-dictionary"),
-    );
-    menu.append_section(None, &words);
-    let picker = gtk::MenuButton::builder()
-        .menu_model(&menu)
-        .direction(gtk::ArrowType::Up)
-        .build();
-    picker.add_css_class("flat");
-    picker
 }
 
 /// The observer's end of the bridge: a token, because nothing from the page may cross a
@@ -2919,7 +3077,7 @@ mod tests {
         );
         let declared: Vec<String> = actions()
             .iter()
-            .map(|(name, _, _)| format!("win.{name}"))
+            .map(|verb| format!("win.{}", verb.name))
             .collect();
         for (label, action) in BLOCK_STYLES {
             assert!(
@@ -2937,47 +3095,206 @@ mod tests {
             .flat_map(|(_, rows)| rows)
             .flat_map(|(_, accels)| accels.split(' ').collect::<Vec<_>>())
             .collect();
-        for (name, accels, _) in actions() {
-            for accel in accels {
+        for (name, accel) in every_accelerator() {
+            assert!(
+                listed.contains(&accel),
+                "{name}'s {accel} is in no shortcuts row"
+            );
+        }
+    }
+
+    /// Two actions on one key is one of them never running, whichever GTK prefers.
+    #[test]
+    fn no_key_does_two_things() {
+        let mut seen: Vec<(&str, &str)> = Vec::new();
+        for (name, accel) in every_accelerator() {
+            if let Some((other, _)) = seen.iter().find(|(_, key)| *key == accel) {
+                panic!("{accel} is both {other} and {name}");
+            }
+            seen.push((name, accel));
+        }
+    }
+
+    fn every_accelerator() -> Vec<(&'static str, &'static str)> {
+        actions()
+            .into_iter()
+            .flat_map(|verb| verb.accels.iter().map(move |accel| (verb.name, *accel)))
+            .chain(
+                READINGS
+                    .iter()
+                    .filter(|(_, _, _, accel)| !accel.is_empty())
+                    .map(|(name, _, _, accel)| (*name, *accel)),
+            )
+            .collect()
+    }
+
+    /// The actions a menu reaches with a target: the Spelling submenu's radio items and New from
+    /// Starter's, which the palette, activating an action with none, cannot offer.
+    const TARGETED: [&str; 2] = ["spell-language", "new-from-starter"];
+
+    /// The groups whose verbs act at the caret or on the selection.
+    const AT_THE_CARET: [&str; 3] = ["Edit", "Insert", "Format"];
+
+    /// Every action this window answers to: the verbs, the readings and the targeted two.
+    fn every_action() -> Vec<&'static str> {
+        actions()
+            .into_iter()
+            .map(|verb| verb.name)
+            .chain(READINGS.iter().map(|(name, _, _, _)| *name))
+            .chain(TARGETED)
+            .collect()
+    }
+
+    /// The page's right-click menu with everything it can hold.
+    fn page_menu() -> gio::Menu {
+        view::context_menu_model(view::Here {
+            picture: true,
+            note: true,
+        })
+    }
+
+    /// A menu item naming an action that does not exist is silent: GTK greys it, so it looks
+    /// merely unavailable.
+    #[test]
+    fn every_menu_item_names_an_action_the_window_has() {
+        let known = every_action();
+        for (menu, model) in [
+            ("the main menu", menus::primary_menu()),
+            ("the View menu", menus::view_menu_model()),
+            ("the Insert menu", menus::insert_menu_model(true)),
+            ("the page's menu", page_menu()),
+            ("the status bar's zoom menu", menus::zoom_menu()),
+        ] {
+            for action in menu_actions(model.upcast_ref()) {
+                let name = action.trim_prefix("win.");
                 assert!(
-                    listed.contains(accel),
-                    "{name}'s {accel} is in no shortcuts row"
+                    known.contains(&name),
+                    "{menu} names {action}, which nothing declares"
                 );
             }
         }
     }
 
-    /// Every item in both menus names an action the window declares.
+    /// The surfaces divide the verbs rather than repeat them. The one exception is inserting: on
+    /// the header bar's Insert button and in the page's menu, by `doc/text-shell.md`'s decision,
+    /// which no other verb takes as precedent. The status bar's zoom and spelling buttons are
+    /// read-outs whose menus repeat the View and main menus', and are not walked here.
     #[test]
-    fn every_menu_item_names_a_declared_action() {
-        let declared: Vec<String> = actions()
-            .iter()
-            .map(|(name, _, _)| format!("win.{name}"))
-            .collect();
+    fn a_verb_lives_in_one_menu() {
+        const INSERTED: [&str; 5] = [
+            "win.image",
+            "win.table",
+            "win.link",
+            "win.footnote",
+            "win.endnote",
+        ];
+        let mut seen: Vec<(String, &str)> = Vec::new();
         for (menu, model) in [
-            ("the primary menu", primary_menu()),
-            ("the page's menu", view::context_menu_model()),
-            ("the zoom menu", zoom_menu()),
+            ("the main menu", menus::primary_menu()),
+            ("the View menu", menus::view_menu_model()),
+            ("the Insert menu", menus::insert_menu_model(true)),
+            ("the page's menu", page_menu()),
         ] {
             for action in menu_actions(model.upcast_ref()) {
-                // The stateful readings and the targeted starter action are added beside the
-                // table, not in it.
-                if matches!(
-                    action.as_str(),
-                    "win.new-from-starter"
-                        | "win.show-names"
-                        | "win.show-source"
-                        | "win.spell-language"
-                        | "win.check-grammar"
-                        | "win.grammar-style"
-                ) {
-                    continue;
+                if let Some((_, first)) = seen.iter().find(|(seen, _)| *seen == action) {
+                    // A radio group is one action under several targets: one verb, one menu.
+                    let targeted = TARGETED.iter().any(|t| action == format!("win.{t}"));
+                    let inserted = INSERTED.contains(&action.as_str())
+                        && *first == "the Insert menu"
+                        && menu == "the page's menu";
+                    if (targeted && *first == menu) || inserted {
+                        continue;
+                    }
+                    panic!("{action} is in {first} and again in {menu}");
                 }
+                seen.push((action, menu));
+            }
+        }
+    }
+
+    /// The HIG's rule for a main menu: the document and the window, nothing about the selection.
+    #[test]
+    fn the_main_menu_holds_nothing_about_the_selection() {
+        let verbs = actions();
+        for action in menu_actions(menus::primary_menu().upcast_ref()) {
+            let name = action.trim_prefix("win.");
+            if let Some(verb) = verbs.iter().find(|verb| verb.name == name) {
                 assert!(
-                    declared.contains(&action),
-                    "{menu} names {action}, which nothing declares"
+                    !AT_THE_CARET.contains(&verb.group),
+                    "{action} acts at the caret ({}) and is in the main menu",
+                    verb.group
                 );
             }
+        }
+    }
+
+    /// A picture's and a note's verbs are offered where there is one, and only there.
+    #[test]
+    fn the_page_menu_offers_what_is_at_the_caret() {
+        let offered = |here| menu_actions(view::context_menu_model(here).upcast_ref());
+        let plain = offered(view::Here::default());
+        for absent in ["win.alt-text", "win.replace-picture", "win.edit-note"] {
+            assert!(!plain.iter().any(|a| a == absent), "{absent} in {plain:?}");
+        }
+        let picture = offered(view::Here {
+            picture: true,
+            note: false,
+        });
+        assert!(picture.iter().any(|a| a == "win.alt-text"));
+        assert!(picture.iter().any(|a| a == "win.replace-picture"));
+        assert!(!picture.iter().any(|a| a == "win.edit-note"));
+        let note = offered(view::Here {
+            picture: false,
+            note: true,
+        });
+        assert!(note.iter().any(|a| a == "win.edit-note"));
+        for inserted in ["win.image", "win.table", "win.footnote", "win.endnote"] {
+            assert!(
+                plain.iter().any(|a| a == inserted),
+                "{inserted} in {plain:?}"
+            );
+        }
+    }
+
+    /// **The growth rule, made mechanical**: every verb is in the palette, which is built from the
+    /// table `wire` is, so a feature cannot be added without becoming findable. The exceptions
+    /// are the command that opens the palette and the targeted two.
+    #[test]
+    fn every_verb_is_in_the_palette_or_is_the_palette() {
+        let listed: Vec<&str> = palette_rows().iter().map(|row| row.name).collect();
+        for name in every_action() {
+            if TARGETED.contains(&name) || name == "palette" {
+                assert!(!listed.contains(&name), "the palette offers {name}");
+                continue;
+            }
+            assert!(
+                listed.contains(&name),
+                "win.{name} is a verb this window has and the palette does not offer"
+            );
+        }
+    }
+
+    /// One action, one row: two verbs sharing a name is one shadowing the other at `add_action`.
+    #[test]
+    fn no_two_verbs_share_a_name() {
+        let mut names = every_action();
+        let count = names.len();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), count, "a duplicate action name");
+    }
+
+    /// Every verb a person can find says what it is and what it is about, as a label.
+    #[test]
+    fn every_findable_verb_says_what_it_is_and_what_it_is_about() {
+        for row in palette_rows() {
+            assert!(!row.group.is_empty(), "{} has no group", row.name);
+            assert!(
+                !row.title.ends_with('.'),
+                "{}'s title ends in a stop: {:?}",
+                row.name,
+                row.title
+            );
         }
     }
 
@@ -2985,7 +3302,7 @@ mod tests {
     /// (`doc/grammar.md` §7).
     #[test]
     fn the_primary_menu_switches_grammar() {
-        let actions = menu_actions(primary_menu().upcast_ref());
+        let actions = menu_actions(menus::primary_menu().upcast_ref());
         for wanted in ["win.check-grammar", "win.grammar-style"] {
             assert!(
                 actions.iter().any(|a| a == wanted),
@@ -2996,7 +3313,7 @@ mod tests {
 
     #[test]
     fn the_spelling_menu_offers_every_dictionary_and_reads_back_its_own_targets() {
-        let menu = spelling_menu();
+        let menu = menus::spelling_menu();
         assert_eq!(
             menu.n_items() as usize,
             grind_spell::Language::ALL.len() + 2

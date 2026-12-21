@@ -30,8 +30,8 @@ stale. §10 says how to re-derive it, and why that step is worth keeping.
 | Column | Crate | Binary | Document types | Command surface |
 |---|---|---|---|---|
 | **CLI** | `grind-cli` | `grind` | both, kind read from the file | subcommands (`grind <app> <verb>`) |
-| **Sheet GTK** | `grind-sheet-gtk` | `grind-sheet-gtk` | spreadsheet only | header bar, format bar, context menus, **Ctrl+K palette** |
-| **Text GTK** | `grind-text-gtk` | `grind-text-gtk` | text only | header bar, format bar (paragraph style first), primary menu, a context menu on the page |
+| **Sheet GTK** | `grind-sheet-gtk` | `grind-sheet-gtk` | spreadsheet only | header bar, format bar, context menus, **Ctrl+K palette** (also Ctrl+Shift+P) |
+| **Text GTK** | `grind-text-gtk` | `grind-text-gtk` | text only | header bar with Insert and View menus, format bar (paragraph style first), a context menu on the page, **Ctrl+Shift+P palette** |
 | **TUI** | `grind-tui` | `grind-tui` | both, one binary | vi keys and a `:` command line |
 | **Web** | `grind-web` | one wasm bundle | both, one bundle | verb bar, one tool row per type, context menus, **Ctrl+K palette** |
 | **Win32** | `grind-win32` | `grind-win32.exe` | both, one binary | **menu bar**, context menus, format strip |
@@ -61,7 +61,7 @@ ones.
 | New, empty document | ● | ● | ● | ● ᵗⁿ | ● | ● | ● |
 | A **welcome screen** with no document open | — | ○ | ○ | ● ᵗʷ | ● | ● | ● |
 | Start from a starter (`grind_open::STARTERS`): a welcome card, or the menu's *New from Starter* | ● ˢᵗ | ● | ● | ● | ● | ● | ● ⁹ |
-| The palette leads with the commands run lately (`grind_core::search::Lately`) | — | ● | — | ● ʳᵉ | ● | — | — |
+| The palette leads with the commands run lately (`grind_core::search::Lately`) | — | ● | ● | ● ʳᵉ | ● | — | — |
 | New document of the *other* kind, in place | — ⁱ | ○ | ○ | ● ᵗⁿ | ● | ● | ● ² |
 | Undo / redo — spreadsheet | ◐ ᵇ | ● | — | ● | ● | ● | ● |
 | Undo / redo — text | ○ ᶜ | — | ● | ● | ● | ● | ● |
@@ -472,7 +472,7 @@ Behind each crate's `xlsx` feature, on by default.
 lost, stays until dismissed: a toast with no timeout and a Details button in GNOME (both windows),
 the status line in the terminal, a strip under the toolbar in the browser, the notice bar in
 Windows, the window's subtitle on the Mac. The report, the one `grind sheet import` and `grind text
-import` print, is *Import Report* in GNOME's main menu, `:report` in the terminal, *Import report*
+import` print, is *Import Report* in the GNOME spreadsheet's main menu and both GNOME palettes, `:report` in the terminal, *Import report*
 in the browser's palette, File ▸ Import Report in Windows and on the Mac (type-checked only).
 ˡ The same shape as ᵏ, through `grind_sheet::csv::open`: a `.csv`, `.tsv` or `.tab` whose bytes
 are neither ODF nor a workbook — plain text has no signature, so the name is asked last — is read

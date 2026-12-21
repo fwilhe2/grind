@@ -474,9 +474,17 @@ pub fn texture(image: &grind_text::ImageView) -> Option<gtk::gdk::Texture> {
     gtk::gdk::Texture::from_bytes(&glib::Bytes::from(&image.data)).ok()
 }
 
-/// The right-click menu on the page: the clipboard, and nothing about the document as a whole,
-/// which is the primary menu's. A free function so a test can walk it without a display.
-pub fn context_menu_model() -> gtk::gio::Menu {
+/// What is at the caret, for the right-click menu's verbs that act only on such a thing.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Here {
+    pub picture: bool,
+    pub note: bool,
+}
+
+/// The right-click menu on the page: what acts on the thing at the caret, and nothing about the
+/// document as a whole, which is the main menu's. A free function so a test walks it without a
+/// display.
+pub fn context_menu_model(here: Here) -> gtk::gio::Menu {
     let model = gtk::gio::Menu::new();
     let clipboard = gtk::gio::Menu::new();
     clipboard.append(Some("Cut"), Some("win.cut"));
@@ -486,13 +494,18 @@ pub fn context_menu_model() -> gtk::gio::Menu {
     let selection = gtk::gio::Menu::new();
     selection.append(Some("Select All"), Some("win.select-all"));
     model.append_section(None, &selection);
+    let caret = gtk::gio::Menu::new();
+    caret.append(Some("Link…"), Some("win.link"));
+    if here.note {
+        caret.append(Some("Edit Note…"), Some("win.edit-note"));
+    }
+    if here.picture {
+        caret.append(Some("Alt Text…"), Some("win.alt-text"));
+        caret.append(Some("Replace Picture…"), Some("win.replace-picture"));
+    }
+    caret.append_submenu(Some("Insert"), &crate::menus::insert_menu_model(false));
+    model.append_section(None, &caret);
     let paragraph = gtk::gio::Menu::new();
-    let link = gtk::gio::Menu::new();
-    link.append(Some("Link…"), Some("win.link"));
-    // Greyed unless the caret is beside a picture, which a right-click on one makes it.
-    link.append(Some("Alt Text…"), Some("win.alt-text"));
-    link.append(Some("Replace Picture…"), Some("win.replace-picture"));
-    model.append_section(None, &link);
     paragraph.append(Some("Move Paragraph Up"), Some("win.paragraph-up"));
     paragraph.append(Some("Move Paragraph Down"), Some("win.paragraph-down"));
     paragraph.append(Some("Delete Paragraph"), Some("win.paragraph-delete"));
@@ -938,7 +951,8 @@ mod imp {
 
             // The right-click menu. A secondary press outside the selection moves the caret there
             // first, so the menu acts on what is under the pointer.
-            let menu = gtk::PopoverMenu::from_model(Some(&super::context_menu_model()));
+            let menu =
+                gtk::PopoverMenu::from_model(Some(&super::context_menu_model(Here::default())));
             menu.set_parent(&*widget);
             menu.set_has_arrow(false);
             menu.set_halign(gtk::Align::Start);
@@ -1795,7 +1809,15 @@ mod imp {
             // Over a misspelt word the menu leads with what it might have been. Asked for here,
             // one word at a time, because a suggestion costs tens of milliseconds.
             let spot = self.misspelling_at(x, y);
-            let model = super::context_menu_model();
+            if let Some(caret) = self.caret_at(x, y) {
+                let inside = self
+                    .selection()
+                    .is_some_and(|(from, to)| from <= caret && caret <= to);
+                if !inside {
+                    self.move_caret(caret);
+                }
+            }
+            let model = super::context_menu_model(self.here());
             if let (Some(wrong), Some(app)) = (&spot, self.app()) {
                 let spelling = super::spelling_menu_model(&app.suggest(&wrong.word));
                 model.insert_section(0, None, &spelling);
@@ -1808,16 +1830,24 @@ mod imp {
             menu.set_menu_model(Some(&model));
             self.spot.replace(spot);
             self.grammar_spot.replace(finding);
-            if let Some(caret) = self.caret_at(x, y) {
-                let inside = self
-                    .selection()
-                    .is_some_and(|(from, to)| from <= caret && caret <= to);
-                if !inside {
-                    self.move_caret(caret);
-                }
-            }
             menu.set_pointing_to(Some(&gtk::gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
             menu.popup();
+        }
+
+        /// Whether a picture or a note's citation is at the caret.
+        fn here(&self) -> Here {
+            let Some(app) = self.app() else {
+                return Here::default();
+            };
+            let caret = self.caret();
+            let viewport = app.get_viewport(caret.block..caret.block + 1);
+            Here {
+                picture: viewport
+                    .get(caret.block)
+                    .and_then(|block| grind_text::picture::at(block, caret.offset))
+                    .is_some(),
+                note: app.note_near(caret).is_some(),
+            }
         }
 
         /// The misspelt word under a point, if there is one.

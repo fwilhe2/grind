@@ -158,7 +158,9 @@ $ grind settings set identity.anonymous on
 
 grind's programs can do the same things on Linux, Windows and a Mac, but each is laid out the way programs on its own system are. The figures in this guide show the Linux windows.
 
-On Linux the header bar at the top has a few buttons and the main menu, and the format bar under it formats the selection. In the spreadsheet, Find a Command (Ctrl+K) has everything else, the commands you ran last first. The Details button at the right of the header bar, or Alt+Enter, opens a pane at the right that says what is selected; Details is also in Find a Command in the spreadsheet and in the main menu of the word processor. The pane starts closed. In a narrow window the format bar moves to the bottom, where a thumb reaches it, and scrolls sideways when it does not fit; the pane, and the word processor's outline, lie over the document.
+On Linux the header bar at the top has a few buttons and the main menu, and the format bar under it formats the selection. In the word processor, the + button inserts a picture, a table, a link or a note at the cursor, and the View button holds the zoom, the outline, the Details pane, Focus Mode, Show Bookmarks and Show Source (Figure 3). Find a Command has everything else, the commands you ran last first: press Ctrl+Shift+P, or Ctrl+K in the spreadsheet, or click the magnifying glass. The Details button at the right of the header bar, or Alt+Enter, opens a pane at the right that says what is selected; Details is also in Find a Command and in the word processor's View menu. The pane starts closed. In a narrow window the format bar moves to the bottom, where a thumb reaches it, and scrolls sideways when it does not fit; the pane, and the word processor's outline, lie over the document, and the word processor's View menu moves into its main menu.
+
+![The word processor's header bar, with the View menu open](user-guide.images/img-4390a39c5d87862d.png)*Figure 3: The word processor's header bar, with the View menu open*
 
 **On Windows** the menu bar has every command: File, Edit, View, Insert, Format, Sheet, Data, Tools and Help, with Sheet and Data for spreadsheets only. Under it is a **command bar**, as in File Explorer: save, undo, cut, copy, paste, bold, italic and underline, then the number format, or in a text document the font and the size. After those come buttons for what is selected:
 
@@ -326,9 +328,9 @@ To change a chart after it is made, right-click it and choose **Edit Chart…**.
 
 Use cell roles to distinguish entered values, formulas, labels and errors in a spreadsheet.
 
-![Cell roles: inputs in blue, calculations and labels marked](user-guide.images/img-54615a9951d59dd9.png)*Figure 3: Cell roles — inputs in blue, calculations and labels marked*
+![Cell roles: inputs in blue, calculations and labels marked](user-guide.images/img-54615a9951d59dd9.png)*Figure 4: Cell roles — inputs in blue, calculations and labels marked*
 
-Turn on **Show What Each Cell Is** in the View menu. Every cell gets a small mark (Figure 3):
+Turn on **Show What Each Cell Is** in the View menu. Every cell gets a small mark (Figure 4):
 
 | Mark | Meaning |
 | --- | --- |
@@ -343,9 +345,9 @@ Turn on **Show What Each Cell Is** in the View menu. Every cell gets a small mar
 
 **Show Where Names Live** outlines every named range. **Show Formulas** shows formulas instead of their results. **Show the Source** (**Ctrl+Shift+U**) shows the whole document as plain text, one line per cell, and selecting a line selects its cell. None of these views changes the document.
 
-**Trace Dependencies** shows what a cell is made of and what it feeds. Right-click the cell and choose **Trace Dependencies** (on Windows it is in the Data menu, on the Mac in the View menu). A solid line goes round the cells it reads and a dashed one round the cells that read it, thicker one step away than further off (Figure 4). The pane beside the grid lists both, with what each cell shows; choose a line to go there. The list also names the conditional formats and charts that read the cell, says where a cycle closes and which references point at nothing, and warns when OFFSET or INDIRECT may hide cells. Choose **Trace Dependencies** on the same cell again to stop. In the terminal the command is `:dependencies`; in the browser it is **Trace dependencies** in the command palette.
+**Trace Dependencies** shows what a cell is made of and what it feeds. Right-click the cell and choose **Trace Dependencies** (on Windows it is in the Data menu, on the Mac in the View menu). A solid line goes round the cells it reads and a dashed one round the cells that read it, thicker one step away than further off (Figure 5). The pane beside the grid lists both, with what each cell shows; choose a line to go there. The list also names the conditional formats and charts that read the cell, says where a cycle closes and which references point at nothing, and warns when OFFSET or INDIRECT may hide cells. Choose **Trace Dependencies** on the same cell again to stop. In the terminal the command is `:dependencies`; in the browser it is **Trace dependencies** in the command palette.
 
-![A cell's dependencies: what it reads outlined solid, what reads it dashed, and both listed beside the grid](user-guide.images/img-896cf62a994fce78.png)*Figure 4: Trace Dependencies on a total*
+![A cell's dependencies: what it reads outlined solid, what reads it dashed, and both listed beside the grid](user-guide.images/img-896cf62a994fce78.png)*Figure 5: Trace Dependencies on a total*
 
 ## **3.13 Finding and replacing**
 
@@ -406,9 +408,9 @@ $ grind sheet checkbox orders.fods E3 --link F3
 
 **Sorting rows.** Put the cursor in the column to sort by and choose **Sort Ascending** or **Sort Descending** from the context menu or **Find a Command** (the palette in the browser, the Data menu on Windows, the Edit menu on a Mac, `:sort` and `:sort desc` in the terminal). With one cell selected, the whole table around it is sorted; with a range selected, only that range. A first row of headings above rows of numbers stays where it is. Numbers come before text, and empty cells always come last. Text is sorted the way the document's language sorts it, so in a Swedish document *å*, *ä* and *ö* come after *z*. Each row moves as a whole, with its formatting and its formulas, and one **Ctrl+Z** puts everything back. To sort by more than one column, or with capital letters after small ones, use `grind sheet sort` (section 8).
 
-**Formatting as a table. Format as Table…** in the context menu does several things in one step (Figure 5): it adds the filter buttons, shades every other row, can add a **totals** row under the table with a sum, average, count, minimum or maximum for each column, and gives the range a name such as `Table1`, which formulas can use. Everything it adds is ordinary formatting, so you can change any part of it afterwards. One **Ctrl+Z** undoes all of it.
+**Formatting as a table. Format as Table…** in the context menu does several things in one step (Figure 6): it adds the filter buttons, shades every other row, can add a **totals** row under the table with a sum, average, count, minimum or maximum for each column, and gives the range a name such as `Table1`, which formulas can use. Everything it adds is ordinary formatting, so you can change any part of it afterwards. One **Ctrl+Z** undoes all of it.
 
-![A table with a merged title, filter buttons, banded rows, a totals row, a conditional-format rule and checkboxes](user-guide.images/img-fd2f8f7ddf78c4f2.png)*Figure 5: A table with a merged title, filter buttons, banded rows, a totals row, a conditional format and checkboxes*
+![A table with a merged title, filter buttons, banded rows, a totals row, a conditional-format rule and checkboxes](user-guide.images/img-fd2f8f7ddf78c4f2.png)*Figure 6: A table with a merged title, filter buttons, banded rows, a totals row, a conditional format and checkboxes*
 
 ## **3.21 Conditional formatting**
 
@@ -476,7 +478,7 @@ The box also offers Title, Subtitle and Headings 4 to 6. Press **Tab** at the st
 
 **Bulleted List** and **Numbered List** switch the whole list the cursor is in and leave the lists nested in it as they are. Numbers follow as you add, move and delete items, and you never type them yourself. On Windows the two are under **Format ▸ Paragraph Style**, on a Mac in the **Format** menu, in the browser in the command palette; in the terminal they are `:li` and `:ol`, and on the command line `grind text list`.
 
-Headings make up the document's outline. The outline pane beside the page lists them and marks the section the cursor is in; choosing a heading takes you there. **F9** or **Ctrl+Shift+O** shows or hides the pane. Drag a heading onto another to move its section, with everything under it, to that place; one Ctrl+Z puts it back. On Windows, use Move Up and Move Down in the Outline dialog; in the browser, Move section up and Move section down in the command palette; in the terminal, J and K in :outline.
+Headings make up the document's outline. The outline pane beside the page lists them and marks the section the cursor is in; choosing a heading takes you there. **F9** shows or hides the pane. Drag a heading onto another to move its section, with everything under it, to that place; one Ctrl+Z puts it back. On Windows, use Move Up and Move Down in the Outline dialog; in the browser, Move section up and Move section down in the command palette; in the terminal, J and K in :outline.
 
 ## **4.2 Formatting text**
 
@@ -530,13 +532,13 @@ Ctrl+Shift+T inserts a table. Click a cell to type in it; a cell can hold severa
 
 You write on the pages as they will print: the window shows each page with its margins, header and footer, set exactly as the PDF sets it, so what you see is what comes out of the printer. The status bar says which page the cursor is on. **Ctrl** with the mouse wheel, **Ctrl++** and **Ctrl+-** zoom, and the zoom button on the status bar offers **Fit Width** and **Actual Size**.
 
-**Ctrl+Enter** starts a new page at the cursor; **Backspace** at the start of that page joins it to the one before. **Page Setup…** chooses the paper, the orientation and the margins. Print preview shows the pages before they print (Figure 6).
+**Ctrl+Enter** starts a new page at the cursor; **Backspace** at the start of that page joins it to the one before. **Page Setup…** chooses the paper, the orientation and the margins. Print preview shows the pages before they print (Figure 7).
 
-![Print preview of a letter on A4](user-guide.images/img-95ee2aa24c691b3f.png)*Figure 6: Print preview of a letter on A4*
+![Print preview of a letter on A4](user-guide.images/img-95ee2aa24c691b3f.png)*Figure 7: Print preview of a letter on A4*
 
 | Keys | Command |
 | --- | --- |
-| Ctrl+Shift+P | Print preview |
+| Ctrl+Shift+O (Ctrl+Shift+P on Windows) | Print preview |
 | Ctrl+Shift+E | Export as PDF |
 | Ctrl+P | Print |
 
@@ -595,7 +597,7 @@ Check the Document (F8) lists what may be wrong, and choosing a row takes you th
 
 The status bar shows the number of words and how long the document takes to read, and while text is selected, how many words the selection holds. Word Count in the main menu adds the paragraphs, headings and characters. Show the Source (Ctrl+Shift+U) shows the whole document as plain text, one line per paragraph, and choosing a line takes you to that paragraph.
 
-Focus Mode hides everything but the page: the bars and the side panes go, the window fills the screen, and the line you are typing stays in the middle of it. Press F11 or choose Focus Mode in the main menu (View ▸ Focus Mode on Windows); on a Mac choose View ▸ Focus Mode (⌥⌘F), in a browser choose Focus mode in the command palette, and in the terminal type :focus. The same key or command brings everything back, and in a browser Esc does too.
+Focus Mode hides everything but the page: the bars and the side panes go, the window fills the screen, and the line you are typing stays in the middle of it. Press F11 or choose Focus Mode in the View menu (View ▸ Focus Mode on Windows); on a Mac choose View ▸ Focus Mode (⌥⌘F), in a browser choose Focus mode in the command palette, and in the terminal type :focus. The same key or command brings everything back, and in a browser Esc does too.
 
 # **5. Spelling and grammar**
 
@@ -620,9 +622,9 @@ The selected spelling language applies to all documents of that type until you c
 
 Right-click a misspelt word. The menu lists suggestions; choose one to replace the word. **Ignore All** accepts the word until you close the program. **Add to Dictionary** keeps it in your own word list for good.
 
-![The command palette in the browser, listing the spelling commands](user-guide.images/img-5fb8e7ea9fbd8eac.png)*Figure 7: The browser's command palette, listing the spelling commands*
+![The command palette in the browser, listing the spelling commands](user-guide.images/img-5fb8e7ea9fbd8eac.png)*Figure 8: The browser's command palette, listing the spelling commands*
 
-In the browser you can also put the cursor in the word and press **Ctrl+K (Figure 7)**: the palette lists the suggestions, **Ignore** and **Add to your dictionary**, and **Go to the next misspelling**. The browser fetches a language's dictionary the first time it needs it, so the first check in a language takes a moment.
+In the browser you can also put the cursor in the word and press **Ctrl+K (Figure 8)**: the palette lists the suggestions, **Ignore** and **Add to your dictionary**, and **Go to the next misspelling**. The browser fetches a language's dictionary the first time it needs it, so the first check in a language takes a moment.
 
 **Note:** In a spreadsheet only typed text is checked: never a number, a date or the result of a formula.
 
@@ -642,9 +644,9 @@ The windows, the terminal and the command line share one list, kept in a file of
 
 The built-in grammar checker looks for common errors in English and German, including repeated words, commonly confused words, missing commas and extra spaces. It checks each paragraph using the language detected in that paragraph. Grammar checking is on by default and runs on your computer.
 
-A finding gets a blue wavy line (Figure 8), and a suggestion about style a dotted one (the Mac marks them with green dots). Right-click it: the menu starts with what is wrong and what it could be instead, and choosing one replaces the text. **Ignore Rule** stops that kind of finding from being reported, in every document, until you report it again (section 10).
+A finding gets a blue wavy line (Figure 9), and a suggestion about style a dotted one (the Mac marks them with green dots). Right-click it: the menu starts with what is wrong and what it could be instead, and choosing one replaces the text. **Ignore Rule** stops that kind of finding from being reported, in every document, until you report it again (section 10).
 
-![The word processor window, with grammar findings underlined in an English and a German paragraph](user-guide.images/img-3f411aab71b6ae42.png)*Figure 8: Grammar findings underlined in an English and a German paragraph*
+![The word processor window, with grammar findings underlined in an English and a German paragraph](user-guide.images/img-3f411aab71b6ae42.png)*Figure 9: Grammar findings underlined in an English and a German paragraph*
 
 **Style suggestions** flag wordy phrases, repeated intensifiers and sentences longer than 40 words. They are off by default.
 
@@ -729,9 +731,9 @@ y copies to the system clipboard as well, in terminals that allow it, so you can
 
 # **7. Using grind in the browser**
 
-![A spreadsheet in the browser](user-guide.images/img-97d430c47076b6bd.png)*Figure 9: A spreadsheet in the browser*
+![A spreadsheet in the browser](user-guide.images/img-97d430c47076b6bd.png)*Figure 10: A spreadsheet in the browser*
 
-The browser version is a web page with no menus (Figure 9). It has one bar with **Open…**, **Save** or **Download**, undo and redo, and **Commands**, which opens the command palette. A second bar holds the formatting tools for the kind of document that is open. A spreadsheet adds the formula bar and the sheet tabs. A right click opens a menu for what you clicked: cells, a row number, a column letter, a sheet tab, a chart, the sum in the status bar, a word or a picture. Hold Shift to get the browser's own menu.
+The browser version is a web page with no menus (Figure 10). It has one bar with **Open…**, **Save** or **Download**, undo and redo, and **Commands**, which opens the command palette. A second bar holds the formatting tools for the kind of document that is open. A spreadsheet adds the formula bar and the sheet tabs. A right click opens a menu for what you clicked: cells, a row number, a column letter, a sheet tab, a chart, the sum in the status bar, a word or a picture. Hold Shift to get the browser's own menu.
 
 It works on a phone too: the bars scroll sideways, a finger scrolls the spreadsheet and two fingers zoom it, a second tap on a cell edits it, and a text page fits the screen and takes the phone's keyboard.
 
@@ -1149,7 +1151,7 @@ A document outside that folder cannot be read or written, but the others inside 
 
 # **Appendix A: Keyboard shortcuts**
 
-These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** shows the full list. In the spreadsheet window, anything without a shortcut is in the command palette (**Ctrl+K**); in the word processor, it is in the main menu. In the spreadsheet, **Alt+Shift** with an arrow key inserts rows or columns on that side (section 3.17).
+These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** shows the full list. Anything without a shortcut is in the command palette: **Ctrl+Shift+P** in both windows, or **Ctrl+K** in the spreadsheet. In the spreadsheet, **Alt+Shift** with an arrow key inserts rows or columns on that side (section 3.17).
 
 | Keys | Spreadsheet | Text document |
 | --- | --- | --- |
@@ -1171,11 +1173,11 @@ These are the shortcuts of the Linux windows. In the word processor, **Ctrl+?** 
 | Ctrl+Enter |  | Start a new page |
 | Ctrl+Shift+T |  | Insert a table |
 | Ctrl+Shift+I |  | Insert a picture |
-| Ctrl+Shift+O |  | Outline |
+| Ctrl+Shift+O |  | Print preview (the outline on Windows) |
 | Ctrl+Shift+U | Show the source | Show the source |
 | Ctrl+Alt+S |  | Save as Markdown |
 | Ctrl+Shift+E |  | Export as PDF |
-| Ctrl+Shift+P |  | Print preview |
+| Ctrl+Shift+P | Command palette | Command palette (print preview on Windows) |
 | Ctrl+P |  | Print |
 | F2 | Edit the cell |  |
 | F4 | Cycle the `$` markers of a reference, while typing a formula |  |

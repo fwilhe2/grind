@@ -3605,9 +3605,15 @@ fn actions() -> Vec<Verb> {
         //
         // The palette cannot list itself: a row that opens the box it is being read in is a
         // row that does nothing, which is why this one has no title.
-        verb("palette", &["<Control>k"], "", "Window", |ui| {
-            palette::present(&ui.window, palette_rows());
-        }),
+        // Ctrl+Shift+P is the word processor's key for it, where Ctrl+K is Insert Link, so
+        // one key opens the palette in both windows.
+        verb(
+            "palette",
+            &["<Control>k", "<Control><Shift>p"],
+            "",
+            "Window",
+            |ui| palette::present(&ui.window, palette_rows(), "sheet"),
+        ),
         verb("user-guide", &["F1"], "User Guide", "Window", |ui| {
             ui.user_guide();
         }),
