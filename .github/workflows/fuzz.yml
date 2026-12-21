@@ -67,7 +67,11 @@ jobs:
                 echo '```'
               done
             done
-            [ "$found" = 1 ] || echo "Nothing."
+            if [ ! -d fuzz/logs ]; then
+              echo "**The targets did not build**: see the Fuzz step."
+            elif [ "$found" = 0 ]; then
+              echo "Nothing."
+            fi
             echo
             echo "Corpus: $(find fuzz/corpus -type f | wc -l) inputs."
           } >>"$GITHUB_STEP_SUMMARY"

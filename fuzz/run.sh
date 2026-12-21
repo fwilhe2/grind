@@ -19,8 +19,12 @@ if [ ${#targets[@]} -eq 0 ]; then
 fi
 
 python3 -I seed.py
-cargo fuzz build || exit 100
-bin="target/$(rustc -vV | sed -n 's/^host: //p')/release"
+# Named, because cargo-fuzz otherwise builds for the target it was itself built for, which for a
+# prebuilt one is musl, where the sanitizer does not link.
+host="$(rustc -vV | sed -n 's/^host: //p')"
+rm -rf logs
+cargo fuzz build --target "$host" || exit 100
+bin="target/$host/release"
 
 mkdir -p logs
 for target in "${targets[@]}"; do
