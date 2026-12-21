@@ -57,7 +57,7 @@ Deterministic from `GRIND_FUZZ_SEED`, so a disagreement replays exactly.
 
 Coverage-guided fuzzing *is* the right tool for a different target, and it needs no oracle at
 all: the lexer/parser/serializer, where the property is "never panics, and
-`parse → serialize → parse` is stable". That is part II below, not built yet.
+`parse → serialize → parse` is stable". That is part II below.
 
 ## Clean room
 
@@ -196,9 +196,6 @@ one already written down in `doc/ods-format.md` §3.4.
   total. The classes are below.
 * **Nesting.** Arguments that are themselves generated calls, one level deep — where an error
   propagates through, which is §4.6 territory.
-* **`cargo-fuzz` targets** for `lex`, `parse` and `display`, whose property needs no oracle: no
-  panic on any input, and `parse → serialize → parse` stable. They want nightly and a
-  dev-dependency, so they land on their own.
 
 ## The first run, and its disagreements
 
@@ -251,3 +248,66 @@ cargo test -p grind-sheet --test loop_e                       # needs soffice; s
 GRIND_LOOP_E_DUMP=1 cargo test -p grind-sheet --test loop_e -- --nocapture   # print every disagreement
 GRIND_FUZZ_SEED=12345 GRIND_LOOP_E_PER_FUNCTION=30 cargo test -p grind-sheet --test loop_e
 ```
+
+# Part II — coverage-guided fuzzing
+
+Hostile input, with no oracle: `fuzz/` holds libFuzzer targets (`cargo fuzz`) for what a stranger's
+file reaches first, each held to two properties — **no panic on any bytes**, and **a stable round
+trip** where there is one. An error or a refusal is a fine answer; a crash or a slow input is a
+finding.
+
+| Target | Input | Property |
+|---|---|---|
+| `formula` | any text | `lex`, `parse`, `to_display`, `from_display` and `pretty` never panic; what parses prints canonically and reads back as the same tree, and so do its display form and its laid-out form |
+| `sheet_document`, `text_document` | any bytes, as a file | what reads is written flat, packaged and as a projection, and each reads again |
+| `sheet_content`, `text_content` | a `content.xml`, packaged by the target | the same: a fuzzer changing a package's own bytes mostly breaks its checksums, so the target zips the XML |
+| `xlsx`, `docx` | a workbook's or a Word document's main parts, NUL between them, zipped by the target | an import through `grind-open` is flat ODF that reads |
+| `csv` | any bytes, named `.csv` | the same |
+| `markdown` | any bytes, named `.md` | what opens is written flat and reads back |
+| `tape` | lines typed into a tape | a tape that saves opens again with as many lines |
+
+The document targets also reach the projection (`.grind`), which `read_bytes` sniffs, seeded
+from the repository's own. Deliberately outside the
+workspace: the crate wants nightly (pinned by date in `fuzz/rust-toolchain.toml`) and libFuzzer, so
+`cargo test` and the stable toolchain never see it and no crate of the suite gains a dependency.
+
+**The properties live with the tests**, not with the fuzzer: `sheet/tests/fuzz/mod.rs`,
+`text/tests/fuzz/mod.rs` and `open/tests/fuzz/mod.rs`, which the targets include by path. A finding is minimised
+(`cargo fuzz tmin`) and kept as a file in `<crate>/tests/data/fuzz/<target>/`, and
+`fuzz_findings.rs` holds every one of them to its target's property on stable, so the fix is kept
+without nightly. A tolerant reader can hide a bug as an empty document; "no panic" does not show a
+readable file was read, which is the loops' work, not this.
+
+**What the first runs found** (2026-12-21), each fixed with its fixture:
+
+- The display printer quoted a sheet name only when it held `].#$'` or a space, but display form
+  reads an unquoted sheet name only as an identifier: `'}'.A1` came back unreadable.
+- A name or a number as an operand of `:` (`=1:2`, `=[.A1]:T`) printed bare in display form,
+  where it reads as rows or a column; and a name spelled `TRUE` printed bare, which display form
+  reads as the call. Inside an inline array a bare `TRUE` stays itself, as display form reads it.
+- A lone row or column with no sheet (`[.5]`, `[.B]`, which a hand-edited file can hold) printed
+  bare in display form, where it reads as a number or a name; it keeps its brackets.
+- A sign or a `%` was bracketed by its parent's precedence, but the parser gives a sign everything
+  after it that binds tighter and a `%` everything before it: `=[.A1]!-[.B2]` and `=[.A1]%:[.B2]`
+  printed with brackets that read back as an extra node.
+- The printer wrote a constant through `format_number`, the fifteen significant digits a value
+  shows, so `=666666666666666666666` saved as a different number. A constant is now the shortest
+  text that reads back as the same double, which `doc/ods-format.md` §3.4 already called correct.
+- The lexer took a `$` for a column's marker with no column after it, so `[.$1:.$3]`, an
+  absolute row alone, read back relative. `Column ::= '$'? [A-Z]+`: such a `$` is the row's.
+- A tape line of dollars times dollars (`price * 9 usd`) saves as a plain number, and the tape
+  read back from the file found no currency to put on the `9`: it tried one only where the saved
+  format was a currency. Where the format is plain it now tries the currency the line comes to.
+- The projection wrote a property's value without escaping the code points KDL forbids, so a
+  control character in a formula or a style name saved a `.grind` that did not open.
+
+```sh
+fuzz/run.sh 600                        # seed, build once, every target for ten minutes, side by side
+fuzz/run.sh 60 formula                 # one target
+cd fuzz && cargo fuzz tmin formula artifacts/formula/crash-…   # minimise a finding
+cargo test -p grind-sheet -p grind-text --test fuzz_findings     # the findings, on stable
+```
+
+`fuzz/seed.py` adds to each corpus what the repository vendors — its documents, every
+`table:formula` in them, the workbooks' and Word documents' parts, its Markdown and CSV — and never
+removes a file, so a grown corpus keeps what it found. The tape's seeds are written into it.

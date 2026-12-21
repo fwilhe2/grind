@@ -56,15 +56,19 @@ Decisions:
 
 ## To do
 
-- [ ] `fuzz/` with the formula target, both properties; run locally until it stops finding
-      anything new, and each finding fixed with its fixture.
-- [ ] The two ODF reader targets, seeded from the vendored documents.
-- [ ] The `.xlsx` and `.docx` targets.
-- [ ] Markdown, CSV, the tape and `.grind`.
-- [ ] The weekly workflow, nightly pinned by date, corpus cached, crashes in the summary.
-- [ ] `doc/differential-fuzz.md`'s part II says what is built; `CLAUDE.md` one line under *The
+- [x] `fuzz/` with the formula target, both properties; each finding fixed with its fixture.
+- [x] The two ODF reader targets, seeded from the vendored documents.
+- [x] The `.xlsx` and `.docx` targets.
+- [x] Markdown, CSV, the tape and `.grind` (the projection, through the document targets).
+- [ ] Every target run locally until it stops finding anything new. On 2026-12-21 each ran
+      fifteen minutes; the formula and tape targets found something in every run so far.
+- [x] The weekly workflow, nightly pinned by date, corpus cached, crashes in the summary.
+- [ ] The workflow's first run, dispatched by hand: it installs the pinned nightly and caches a
+      corpus.
+- [x] `doc/differential-fuzz.md`'s part II says what is built; `CLAUDE.md` one line under *The
       loops*.
-- [ ] REUSE: `fuzz/` is code (AGPL); its corpus is data (CC0, in `REUSE.toml`).
+- [x] REUSE: `fuzz/` is code (AGPL); the findings kept as fixtures are data (CC0, in
+      `REUSE.toml`). The corpus is never committed: CI caches it and `fuzz/seed.py` rebuilds it.
 
 ## Caveats
 

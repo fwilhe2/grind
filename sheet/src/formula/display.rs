@@ -377,6 +377,12 @@ fn dotted_ident(chars: &[(usize, char)], mut i: usize) -> usize {
     i
 }
 
+/// Whether a sheet name can be written unquoted in display form: what [`scan_end`] reads as one.
+pub(crate) fn is_plain_sheet_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(is_name_start) && chars.all(|c| c.is_alphanumeric() || c == '_')
+}
+
 /// An `Identifier` (§5.11): no dots, so a sheet name stops at the separator.
 fn plain_ident(chars: &[(usize, char)], mut i: usize) -> usize {
     while matches!(chars.get(i), Some((_, c)) if c.is_alphanumeric() || *c == '_') {

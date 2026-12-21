@@ -19,3 +19,6 @@ grind-sheet = { path = "../sheet" }
 grind-text = { path = "../text" }
 grind-xlsx = { path = "../xlsx" }
 grind-docx = { path = "../docx" }
+
+[dev-dependencies]
+zip = { version = "9", default-features = false, features = ["deflate", "unreserved"] }

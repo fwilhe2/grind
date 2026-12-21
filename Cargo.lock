@@ -1348,6 +1348,7 @@ dependencies = [
  "grind-sheet",
  "grind-text",
  "grind-xlsx",
+ "zip",
 ]
 
 [[package]]

@@ -76,7 +76,7 @@ impl Emitter {
         self.indent();
         let start = self.text.len();
         self.text
-            .push_str(&KdlValue::String(name.to_owned()).to_string());
+            .push_str(&repr(&KdlValue::String(name.to_owned())));
         self.token(TokenKind::Node, start);
         self.line = Some(Frame {
             start,
@@ -118,7 +118,7 @@ impl Emitter {
         self.space();
         let start = self.text.len();
         self.text
-            .push_str(&KdlValue::String(word.to_owned()).to_string());
+            .push_str(&repr(&KdlValue::String(word.to_owned())));
         self.token(TokenKind::Keyword, start);
     }
 
@@ -166,7 +166,7 @@ impl Emitter {
         self.text.push('=');
         self.token(TokenKind::Property, start);
         let start = self.text.len();
-        self.text.push_str(&value.to_string());
+        self.text.push_str(&repr(&value));
         self.token(kind_of(&value), start);
     }
 

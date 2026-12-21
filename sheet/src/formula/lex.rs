@@ -539,7 +539,9 @@ fn parse_cell_ref(src: &[char], at: usize) -> Result<CellRef, SyntaxError> {
         return err("a column is written in capitals (as in [.A1])", at);
     }
 
-    let col_absolute = src.get(i) == Some(&'$');
+    // `Column ::= '$'? [A-Z]+`: a `$` with no letter after it is the row's.
+    let col_absolute =
+        src.get(i) == Some(&'$') && src.get(i + 1).is_some_and(char::is_ascii_uppercase);
     if col_absolute {
         i += 1;
     }

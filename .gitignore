@@ -32,3 +32,11 @@ scripts/__pycache__/
 # What deploy/server/compose.yaml keeps beside itself: the login, and the documents.
 /deploy/server/.env
 /deploy/server/documents
+
+# A fuzz run's own (`fuzz/`): a finding is kept as a fixture beside the reader's tests, and CI
+# caches the corpus. Here rather than in `fuzz/`, because reuse reads only this file.
+/fuzz/target
+/fuzz/corpus
+/fuzz/artifacts
+/fuzz/coverage
+/fuzz/logs

@@ -631,20 +631,27 @@ impl Tape {
         Ok(tape)
     }
 
-    /// Where a formula line's format is a currency its kind does not come to by itself, some of
-    /// its numbers were typed in that currency. Promotion keeps only the line's format, so the
-    /// first reading that gives it back is taken: one number in it, then each in turn, then all.
+    /// Where a formula line's format is not the one its kind comes to by itself, some of its
+    /// numbers were typed in a currency: the format's, or, where the line is plain, the one it
+    /// comes to (`price * 9 usd` is dollars times dollars). Promotion keeps only the line's
+    /// format, so the first reading that gives it back is taken: one number in that currency,
+    /// then each in turn, then all.
     fn read_kinds(&mut self, sheet: &crate::model::Sheet) {
         for i in 0..self.len() {
             let b = Pos::new(u32::try_from(i).unwrap_or(u32::MAX), 1);
             let count = self.money[i].len();
-            let (Some(_), Some(wanted)) = (sheet.formula(b), sheet.format(b)) else {
-                continue;
-            };
-            if count == 0 || self.shown_format(i).as_ref() == Some(wanted) {
+            let wanted = sheet.format(b);
+            if sheet.formula(b).is_none() || count == 0 || self.shown_format(i).as_ref() == wanted {
                 continue;
             }
-            let Some(currency) = Currency::every().find(|c| &c.format() == wanted) else {
+            let currency = match wanted {
+                Some(wanted) => Currency::every().find(|c| &c.format() == wanted),
+                None => match self.kinds()[i] {
+                    Ok(Kind::Money(currency)) => Some(currency),
+                    _ => None,
+                },
+            };
+            let Some(currency) = currency else {
                 continue;
             };
             let readings = (0..count)
@@ -656,7 +663,7 @@ impl Tape {
                 .chain(std::iter::once(vec![Some(currency); count]));
             for typed in readings {
                 self.money[i] = typed;
-                if self.shown_format(i).as_ref() == Some(wanted) {
+                if self.shown_format(i).as_ref() == wanted {
                     break;
                 }
             }

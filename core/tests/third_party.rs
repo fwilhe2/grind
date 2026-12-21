@@ -830,7 +830,10 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         if path.is_dir() {
             let skip = name.starts_with('.')
                 && ![".github", ".vscode", ".helix"].contains(&name.as_str())
-                || ["target", "node_modules", "dist", "pkg"].contains(&name.as_str());
+                || ["target", "node_modules", "dist", "pkg"].contains(&name.as_str())
+                || ["fuzz/corpus", "fuzz/artifacts"]
+                    .iter()
+                    .any(|run| path.ends_with(run));
             if !skip {
                 walk(&path, out);
             }

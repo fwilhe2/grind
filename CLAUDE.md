@@ -202,6 +202,7 @@ oracle image pinned by digest in `ci/libreoffice-image`. Loops A and B want a Li
 | E | generated formulas, evaluated by us and by LibreOffice | `sheet/tests/loop_e.rs`, `doc/differential-fuzz.md` |
 | F | project → read back is the same model | `sheet/tests/loop_f.rs`, `text/tests/loop_f.rs` |
 | G′ | the built-in grammar checker over written slips and tempting correct sentences, with a `FLOOR` | `grammar/tests/loop_g_prime.rs`, `doc/grammar.md` §6 |
+| Fuzz | no panic on any bytes, and a formula or document reads back as written; weekly, a report (`fuzz.yml`); each finding a fixture | `fuzz/`, `{sheet,text,open}/tests/fuzz_findings.rs`, `doc/differential-fuzz.md` part II |
 | Craft | Office files written by WordCraft and GridCraft, one per feature plus Northstar-style tiers to 200k rows and 1,600 pages: each probe held to `expected.json` both ways, import timed (`craft-corpus.yml`) | `scripts/craft-corpus/`, `doc/craft-corpus.md` |
 
 These never skip: `sheet/tests/kb.rs` (R7, plus R2/R3/R6), `text/tests/libreoffice.rs` (vendored

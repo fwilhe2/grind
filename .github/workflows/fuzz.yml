@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: fuzz
+
+# Every fuzz target (`fuzz/`, `doc/differential-fuzz.md` part II) for half an hour, from the corpus
+# the last run left. What crashed goes into the run's summary and its input into an artifact. A
+# report to read, never a failure: a finding is minimised and kept as a fixture by hand.
+
+on:
+  schedule:
+    - cron: "17 4 * * 0"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "How long each target runs"
+        required: false
+        default: "1800"
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The nightly is fuzz/rust-toolchain.toml's, which rustup installs on the first cargo there.
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-fuzz@0.13.2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: fuzz
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # Each run saves the corpus it grew under a new key; the newest is the next run's start.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: fuzz/corpus
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+
+      - name: Fuzz
+        continue-on-error: true
+        env:
+          SECONDS_EACH: ${{ inputs.seconds || '1800' }}
+        run: fuzz/run.sh "$SECONDS_EACH"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## What the fuzzer found"
+            echo
+            found=0
+            for dir in fuzz/artifacts/*/; do
+              target=$(basename "$dir")
+              for input in "$dir"*; do
+                [ -f "$input" ] || continue
+                found=1
+                echo "### \`$target\`: \`$(basename "$input")\`"
+                echo
+                echo '```'
+                grep -a -m1 -A3 'panicked at\|ERROR: libFuzzer' "fuzz/logs/$target.log" | head -c 2000
+                echo '```'
+              done
+            done
+            [ "$found" = 1 ] || echo "Nothing."
+            echo
+            echo "Corpus: $(find fuzz/corpus -type f | wc -l) inputs."
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: fuzz-findings
+          path: |
+            fuzz/artifacts
+            fuzz/logs
+          if-no-files-found: ignore

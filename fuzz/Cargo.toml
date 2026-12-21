@@ -1,0 +1,100 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Coverage-guided fuzz targets (`doc/differential-fuzz.md`, part II). Outside the workspace: it
+# wants nightly and libFuzzer, and no crate of the suite gains a dependency for it.
+
+[package]
+name = "grind-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "AGPL-3.0-or-later"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+grind-core = { path = "../core" }
+grind-open = { path = "../open" }
+grind-sheet = { path = "../sheet" }
+grind-text = { path = "../text" }
+zip = { version = "9", default-features = false, features = ["deflate", "unreserved"] }
+
+# Its own workspace, so the suite's never sees it.
+[workspace]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "formula"
+path = "fuzz_targets/formula.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sheet_document"
+path = "fuzz_targets/sheet_document.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sheet_content"
+path = "fuzz_targets/sheet_content.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "text_document"
+path = "fuzz_targets/text_document.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "text_content"
+path = "fuzz_targets/text_content.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "xlsx"
+path = "fuzz_targets/xlsx.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "docx"
+path = "fuzz_targets/docx.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "csv"
+path = "fuzz_targets/csv.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "markdown"
+path = "fuzz_targets/markdown.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tape"
+path = "fuzz_targets/tape.rs"
+test = false
+doc = false
+bench = false

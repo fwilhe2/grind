@@ -17,6 +17,18 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- The formula bar shows every formula in a form that enters back as the same formula. A sheet name
+  that starts with a digit or holds punctuation is quoted (`'2024'.A1`), a name spelled `TRUE` or
+  like a column stays a name, and a sign or a percentage beside a range keeps no brackets that were
+  not in the formula.
+- A number in a formula keeps every digit it was written with when the formula is saved or shown.
+  It was rounded to fifteen significant digits: `=1234567890.1234567` saved as
+  `=1234567890.12346`.
+- A tape with a line that multiplies or divides two amounts in one currency (`price * 9 usd`)
+  opens again after it is saved. It was refused as not a tape.
+- A spreadsheet or text document with a control character in a formula, a name or a style saves as
+  a `.grind` file that opens again. The character was written as it was, which the format forbids.
+
 ## 0.8.1 — 2026-12-19
 
 ### Changes

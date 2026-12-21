@@ -25,46 +25,94 @@ pub struct Bare<'a>(pub &'a Expr);
 
 impl fmt::Display for Bare<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        expr(f, self.0, DISPLAY)
+        expr(f, self.0, DISPLAY, ALONE)
+    }
+}
+
+/// [`Bare`] between two operators.
+struct Flat<'a>(&'a Expr, Between);
+
+impl fmt::Display for Flat<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        expr(f, self.0, DISPLAY, self.1)
     }
 }
 
 /// How [`expr`] spells what it writes: `display` is the formula bar's form as a whole, and
-/// `bare` whether a reference at this point goes without its brackets.
+/// `bare` whether a reference at this point goes without its brackets, and `array` whether it
+/// is inside an inline array, where display form reads a bare `TRUE` as itself.
 #[derive(Clone, Copy)]
 struct Form {
     display: bool,
     bare: bool,
+    array: bool,
 }
 
 const CANONICAL: Form = Form {
     display: false,
     bare: false,
+    array: false,
 };
 const DISPLAY: Form = Form {
     display: true,
     bare: true,
+    array: false,
 };
 
 impl fmt::Display for Expr {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        expr(f, self, CANONICAL)
+        expr(f, self, CANONICAL, ALONE)
     }
 }
 
-fn expr(f: &mut fmt::Formatter<'_>, e: &Expr, form: Form) -> fmt::Result {
+/// The binding powers of the operators written right before and right after an expression, 0
+/// for none: what decides whether a sign or a `%` needs brackets.
+#[derive(Clone, Copy)]
+struct Between {
+    before: u8,
+    after: u8,
+}
+
+const ALONE: Between = Between {
+    before: 0,
+    after: 0,
+};
+
+fn expr(f: &mut fmt::Formatter<'_>, e: &Expr, form: Form, between: Between) -> fmt::Result {
     match e {
-        Expr::Number(n) => f.write_str(&format_number(*n)),
+        // Beside a range operator in display form, `1:2` would read as two rows.
+        Expr::Number(n) if form.display && !form.bare => {
+            let text = number(*n);
+            if text.bytes().all(|b| b.is_ascii_digit()) {
+                write!(f, "{text}.0")
+            } else {
+                f.write_str(&text)
+            }
+        }
+        Expr::Number(n) => f.write_str(&number(*n)),
         // §5.4: a literal `"` is written doubled.
         Expr::Text(s) => write!(f, "\"{}\"", s.replace('"', "\"\"")),
         Expr::Error(e) => f.write_str(e.name()),
         Expr::Ref(r) => reference(f, r, form.bare),
-        // In display form a bare `S2` is the cell, so a name spelled like one is quoted.
-        Expr::Name(name) if form.display && super::display::reads_as_reference(name) => {
+        // In display form a bare `S2` is the cell, so a name spelled like one is quoted, and so
+        // is any name beside a range operator, where `T:U` is two columns, and a name `TRUE`
+        // outside an inline array, which display form reads as the call.
+        Expr::Name(name)
+            if form.display
+                && (!form.bare
+                    || super::display::reads_as_reference(name)
+                    || (!form.array
+                        && (name.eq_ignore_ascii_case("TRUE")
+                            || name.eq_ignore_ascii_case("FALSE")))) =>
+        {
             write!(f, "$$'{}'", name.replace('\'', "''"))
         }
         Expr::Name(name) => write!(f, "{}", name_text(name)),
         Expr::Array(rows) => {
+            let form = Form {
+                array: true,
+                ..form
+            };
             f.write_str("{")?;
             for (r, row) in rows.iter().enumerate() {
                 if r > 0 {
@@ -74,7 +122,7 @@ fn expr(f: &mut fmt::Formatter<'_>, e: &Expr, form: Form) -> fmt::Result {
                     if c > 0 {
                         f.write_str(";")?;
                     }
-                    expr(f, element, form)?;
+                    expr(f, element, form, ALONE)?;
                 }
             }
             f.write_str("}")
@@ -85,16 +133,24 @@ fn expr(f: &mut fmt::Formatter<'_>, e: &Expr, form: Form) -> fmt::Result {
                 if i > 0 {
                     f.write_str(";")?;
                 }
-                expr(f, arg, form)?;
+                expr(f, arg, form, ALONE)?;
             }
             f.write_str(")")
         }
         Expr::Prefix(op, operand) => {
             f.write_str(op.text())?;
-            child(f, operand, PREFIX_BP, form)
+            let between = Between {
+                before: PREFIX_BP,
+                ..between
+            };
+            child(f, operand, PREFIX_BP, form, between)
         }
         Expr::Postfix(op, operand) => {
-            child(f, operand, POSTFIX_BP, form)?;
+            let between = Between {
+                after: POSTFIX_BP,
+                ..between
+            };
+            child(f, operand, POSTFIX_BP, form, between)?;
             f.write_str(op.text())
         }
         Expr::Binary(op, lhs, rhs) => {
@@ -106,15 +162,33 @@ fn expr(f: &mut fmt::Formatter<'_>, e: &Expr, form: Form) -> fmt::Result {
                 ..form
             };
             let bp = infix_bp(*op);
-            child(f, lhs, bp, form)?;
+            child(
+                f,
+                lhs,
+                bp,
+                form,
+                Between {
+                    after: bp,
+                    ..between
+                },
+            )?;
             f.write_str(op.text())?;
             // Every infix operator in §5.5 Table 1 is left-associative, so a right
             // child of equal precedence needs brackets: `1-(2-3)` is not `1-2-3`.
-            child(f, rhs, bp + 1, form)
+            child(
+                f,
+                rhs,
+                bp + 1,
+                form,
+                Between {
+                    before: bp,
+                    ..between
+                },
+            )
         }
         Expr::Paren(inner) => {
             f.write_str("(")?;
-            expr(f, inner, form)?;
+            expr(f, inner, form, ALONE)?;
             f.write_str(")")
         }
         Expr::Empty => Ok(()),
@@ -122,14 +196,50 @@ fn expr(f: &mut fmt::Formatter<'_>, e: &Expr, form: Form) -> fmt::Result {
 }
 
 /// Write `e` as the child of something binding at `parent_bp`, bracketing if it would
-/// otherwise re-associate.
-fn child(f: &mut fmt::Formatter<'_>, e: &Expr, parent_bp: u8, form: Form) -> fmt::Result {
-    if binding_power(e) < parent_bp {
+/// otherwise re-associate. A sign takes as its operand everything after it that binds tighter
+/// than itself, and a `%` everything before it back to an operator that binds as tight, so each
+/// is bracketed only by its neighbours: `[.A1]!-[.B2]` is the intersection of a negation, and
+/// `[.A1]%:[.B2]` a range from a percentage.
+fn child(
+    f: &mut fmt::Formatter<'_>,
+    e: &Expr,
+    parent_bp: u8,
+    form: Form,
+    between: Between,
+) -> fmt::Result {
+    if needs_brackets(e, parent_bp, between) {
         f.write_str("(")?;
-        expr(f, e, form)?;
+        expr(f, e, form, ALONE)?;
         f.write_str(")")
     } else {
-        expr(f, e, form)
+        expr(f, e, form, between)
+    }
+}
+
+/// A constant (§5.3 `StandardNumber`) as the shortest text that reads back as the same double:
+/// a formula is data, and `format_number`'s 15 digits, which is what a value shows, would change
+/// it (`doc/ods-format.md` §3.4). The exponent form outside `[1e-5, 1e15)`, as `format_number`.
+fn number(n: f64) -> String {
+    if !n.is_finite() || n == 0.0 {
+        return format_number(n);
+    }
+    if (1e-5..1e15).contains(&n.abs()) {
+        return format!("{n}");
+    }
+    let scientific = format!("{n:E}");
+    match scientific.split_once('E') {
+        Some((mantissa, exponent)) if !exponent.starts_with('-') => {
+            format!("{mantissa}E+{exponent}")
+        }
+        _ => scientific,
+    }
+}
+
+fn needs_brackets(e: &Expr, parent_bp: u8, between: Between) -> bool {
+    match e {
+        Expr::Prefix(..) => between.after > PREFIX_BP,
+        Expr::Postfix(..) => between.before >= POSTFIX_BP,
+        _ => binding_power(e) < parent_bp,
     }
 }
 
@@ -168,8 +278,11 @@ impl fmt::Display for Reference {
 
 fn reference(f: &mut fmt::Formatter<'_>, r: &Reference, bare: bool) -> fmt::Result {
     // An external reference keeps its brackets in display form: the `'…'#` part has no unbracketed
-    // spelling.
-    let bare = bare && r.source.is_none();
+    // spelling. So does a lone row or column with no sheet, which would read as a number or a name.
+    let half = r.end.is_none()
+        && r.start.sheet.is_none()
+        && (r.start.col.is_none() || r.start.row.is_none());
+    let bare = bare && r.source.is_none() && !half;
     if !bare {
         f.write_str("[")?;
         if let Some(source) = &r.source {
@@ -210,9 +323,14 @@ fn cell_ref(f: &mut fmt::Formatter<'_>, c: &CellRef, bare: bool) -> fmt::Result 
             f.write_str("$")?;
         }
         // SheetName ::= '$'? [^\].#$']+ — anything outside that set forces the quoted
-        // form, and a literal quote inside it is doubled (§5.8). The set is the same in
-        // display form, where a `.` in an unquoted name would read as the separator.
-        if sheet.contains([']', '.', '#', '$', '\'', ' ']) || sheet.is_empty() {
+        // form, and a literal quote inside it is doubled (§5.8). Display form reads an
+        // unquoted name only as an identifier, so it quotes every other name.
+        let plain = if bare {
+            super::display::is_plain_sheet_name(sheet)
+        } else {
+            !sheet.contains([']', '.', '#', '$', '\'', ' '])
+        };
+        if !plain || sheet.is_empty() {
             write!(f, "'{}'", sheet.replace('\'', "''"))?;
         } else {
             f.write_str(sheet)?;
@@ -253,11 +371,11 @@ pub const UNBROKEN: usize = 16;
 /// operator; brackets open and close on lines of their own. A range is never broken.
 #[must_use]
 pub fn pretty(e: &Expr, width: usize) -> String {
-    lines(e, width).join("\n")
+    lines(e, width, ALONE).join("\n")
 }
 
-fn lines(e: &Expr, width: usize) -> Vec<String> {
-    let flat = Bare(e).to_string();
+fn lines(e: &Expr, width: usize, between: Between) -> Vec<String> {
+    let flat = Flat(e, between).to_string();
     if flat.chars().count() <= width.max(UNBROKEN) {
         return vec![flat];
     }
@@ -266,7 +384,7 @@ fn lines(e: &Expr, width: usize) -> Vec<String> {
         Expr::Call { name, args } if !args.is_empty() => {
             let mut out = vec![format!("{name}(")];
             for (i, arg) in args.iter().enumerate() {
-                let mut arg = lines(arg, inner);
+                let mut arg = lines(arg, inner, ALONE);
                 if i + 1 < args.len() {
                     arg.last_mut().expect("never empty").push(';');
                 }
@@ -275,20 +393,46 @@ fn lines(e: &Expr, width: usize) -> Vec<String> {
             out.push(")".to_owned());
             out
         }
-        Expr::Paren(inner_expr) => bracketed(lines(inner_expr, inner)),
+        Expr::Paren(inner_expr) => bracketed(lines(inner_expr, inner, ALONE)),
         // The range operator keeps its operands' brackets in display form (see `expr`), so
         // it is printed whole rather than taken apart.
         Expr::Binary(op, lhs, rhs) if *op != Op::Range => {
             let bp = infix_bp(*op);
-            let mut out = child_lines(lhs, bp, width);
+            let mut out = child_lines(
+                lhs,
+                bp,
+                width,
+                Between {
+                    after: bp,
+                    ..between
+                },
+            );
             let lead = format!("{} ", op.text());
-            let rhs = child_lines(rhs, bp + 1, width.saturating_sub(lead.len()));
+            let rhs = child_lines(
+                rhs,
+                bp + 1,
+                width.saturating_sub(lead.len()),
+                Between {
+                    before: bp,
+                    ..between
+                },
+            );
             out.extend(led(&lead, rhs));
             out
         }
-        Expr::Prefix(op, operand) => led(op.text(), child_lines(operand, PREFIX_BP, width)),
+        Expr::Prefix(op, operand) => {
+            let between = Between {
+                before: PREFIX_BP,
+                ..between
+            };
+            led(op.text(), child_lines(operand, PREFIX_BP, width, between))
+        }
         Expr::Postfix(op, operand) => {
-            let mut out = child_lines(operand, POSTFIX_BP, width);
+            let between = Between {
+                after: POSTFIX_BP,
+                ..between
+            };
+            let mut out = child_lines(operand, POSTFIX_BP, width, between);
             out.last_mut().expect("never empty").push_str(op.text());
             out
         }
@@ -298,16 +442,16 @@ fn lines(e: &Expr, width: usize) -> Vec<String> {
 
 /// [`lines`] for the child of something binding at `parent_bp`, bracketed by [`child`]'s
 /// rule — the one rule, so a laid-out formula cannot re-associate where a flat one would not.
-fn child_lines(e: &Expr, parent_bp: u8, width: usize) -> Vec<String> {
-    if binding_power(e) < parent_bp {
+fn child_lines(e: &Expr, parent_bp: u8, width: usize, between: Between) -> Vec<String> {
+    if needs_brackets(e, parent_bp, between) {
         let flat = format!("({})", Bare(e));
         if flat.chars().count() <= width.max(UNBROKEN) {
             vec![flat]
         } else {
-            bracketed(lines(e, width.saturating_sub(INDENT)))
+            bracketed(lines(e, width.saturating_sub(INDENT), ALONE))
         }
     } else {
-        lines(e, width)
+        lines(e, width, between)
     }
 }
 
