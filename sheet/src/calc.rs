@@ -164,7 +164,10 @@ impl Tape {
                                     .and_then(|e| e.row)
                                     .map_or(first, |r| r.index as usize);
                                 let mut shared = None;
-                                for j in first.min(last)..=first.max(last) {
+                                // Every line past the tape's end is plain alike, so one stands
+                                // for them all: `#2:#22222222` is three lines on a short tape.
+                                let end = first.max(last).min(entries.len());
+                                for j in first.min(last)..=end {
                                     let k = read(j)?;
                                     match shared {
                                         None => shared = Some(k),

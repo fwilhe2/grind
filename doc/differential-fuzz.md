@@ -302,6 +302,13 @@ readable file was read, which is the loops' work, not this.
   read back from the file found no currency to put on the `9`: it tried one only where the saved
   format was a currency. Where the format is plain it now tries the currency the line comes to,
   then the tape's others, then any: `9% / 2 eur` saves with no trace of the euro at all.
+- **A slow input**, a timeout: a tape line `b:#22222222` took 14 s under the sanitizer, 250 ms in a
+  release build. The tape walked every line the range named, and so did the evaluator for a
+  sheet's `SUM([.B2:.B22222222])` (1.5 s, 0.9 s for a million rows) and the dependency index for
+  each formula reading one. Now a tape range stops at the tape's end; a number sequence
+  (`Engine::numbers_in`) stops at `Sheet::cell_extent`, past which every cell is empty and skipped;
+  and the index keeps an area of more than 4,096 cells whole instead of one entry per cell.
+  `cell_extent` itself now counts an array formula's span, which a whole-column `SUM` had missed.
 - The projection wrote a property's value without escaping the code points KDL forbids, so a
   control character in a formula or a style name saved a `.grind` that did not open.
 - KDL also ends a quoted string at the newlines other than `\n` and `\r` — U+0085, U+2028,

@@ -32,6 +32,11 @@ const MAX_NAME_DEPTH: usize = 64;
 /// ([`RefIndex::truncated`]).
 pub const MAX_EDGES: usize = 1 << 20;
 
+/// How many cells a formula's area may cover and still be indexed cell by cell. A wider one, as
+/// `=SUM([.B2:.B1048576])`, is kept whole and asked whether it holds a cell: indexing a million
+/// empty cells took a second for each such formula.
+const WIDE: u64 = 1 << 12;
+
 /// Which cells every formula in a document reads, and which formulas read every cell — valid only
 /// for the document it was built from.
 #[derive(Clone, Debug, Default)]
@@ -42,6 +47,9 @@ pub struct RefIndex {
     /// Every cell read by at least one formula → the formula cells reading it, in address
     /// order.
     read_by: BTreeMap<Address, Vec<Address>>,
+    /// The areas wider than [`WIDE`], each with the formula cell reading it, in address order of
+    /// the reader: `read_by` for every cell they hold.
+    read_by_wide: Vec<(Area, Address)>,
     /// How many distinct formulas read each cell on its own — through a single-cell reference
     /// rather than a range ([`RefIndex::singled_out_by`], `doc/view-modes.md` §4.2).
     read_singly: BTreeMap<Address, usize>,
@@ -90,6 +98,14 @@ impl RefIndex {
                         for cell in area.cells() {
                             *index.read_singly.entry(cell).or_default() += 1;
                         }
+                    }
+                    if u64::from(area.rows.end - area.rows.start)
+                        * u64::from(area.cols.end - area.cols.start)
+                        > WIDE
+                    {
+                        index.read_by_wide.push((area.clone(), at));
+                        edges += 1;
+                        continue;
                     }
                     for cell in area.cells() {
                         if edges >= MAX_EDGES {
@@ -188,15 +204,21 @@ impl RefIndex {
     }
 
     /// The formula cells that read `at`, in address order.
-    #[cfg(test)]
-    pub(crate) fn dependents(&self, at: Address) -> &[Address] {
-        self.read_by.get(&at).map_or(&[], Vec::as_slice)
+    pub(crate) fn dependents(&self, at: Address) -> Vec<Address> {
+        let mut readers = self.read_by.get(&at).cloned().unwrap_or_default();
+        let wide = self.read_by_wide.iter().filter(|(area, _)| area.holds(at));
+        readers.extend(wide.map(|(_, reader)| *reader));
+        readers.sort_unstable();
+        readers.dedup();
+        readers
     }
 
     /// Whether any formula or conditional-format rule reads this cell.
     #[must_use]
     pub fn is_referenced(&self, at: Address) -> bool {
-        self.read_by.contains_key(&at) || self.read_by_rules.contains_key(&at)
+        self.read_by.contains_key(&at)
+            || self.read_by_rules.contains_key(&at)
+            || self.read_by_wide.iter().any(|(area, _)| area.holds(at))
     }
 
     /// Whether a conditional-format rule reads this cell at some cell it covers.
@@ -528,8 +550,12 @@ impl Walk<'_> {
     }
 
     fn read_by(&mut self, at: Address, depth: usize, path: &mut Vec<Address>) -> Vec<Entry> {
-        let readers = self.index.read_by.get(&at).map_or(&[][..], Vec::as_slice);
-        let areas = readers.iter().copied().map(Area::of).collect();
+        let areas = self
+            .index
+            .dependents(at)
+            .into_iter()
+            .map(Area::of)
+            .collect();
         self.entries(areas, depth, path, false, |walk, area, depth, path| {
             area.single()
                 .map_or_else(Vec::new, |cell| walk.read_by(cell, depth, path))
@@ -1107,22 +1133,33 @@ mod tests {
 
     #[test]
     fn past_the_index_limit_a_trace_says_it_is_incomplete() {
-        let rows = u32::try_from(MAX_EDGES).unwrap();
-        let d = doc(
-            &[(
-                "Sheet1",
-                &[
-                    (rows - 1, 0, "1"),
-                    (0, 1, "=SUM([.A1:.A1048576])"),
-                    (0, 2, "=SUM([.A1:.A1048576])"),
-                ],
-            )],
-            &[],
-        );
+        // Each formula's area is just narrow enough to be indexed cell by cell.
+        let formulas = u32::try_from(MAX_EDGES as u64 / WIDE + 1).unwrap();
+        let sum = format!("=SUM([.A1:.A{WIDE}])");
+        let cells: Vec<(u32, u32, &str)> =
+            (0..formulas).map(|row| (row, 1, sum.as_str())).collect();
+        let d = doc(&[("Sheet1", &cells)], &[]);
         let index = RefIndex::build(&d);
         assert!(index.truncated());
         let trace = index.dependencies(at(0, "A1"), 1);
         assert_eq!(trace.incomplete, [Incomplete::IndexFull]);
+    }
+
+    #[test]
+    fn a_wide_area_is_kept_whole_and_still_answers_for_every_cell() {
+        let d = doc(
+            &[(
+                "Sheet1",
+                &[(0, 1, "=SUM([.A2:.A22222222])"), (1, 1, "=[.A5]")],
+            )],
+            &[],
+        );
+        let index = RefIndex::build(&d);
+        assert!(!index.truncated());
+        assert_eq!(index.dependents(at(0, "A5")), [at(0, "B1"), at(0, "B2")]);
+        assert!(index.is_referenced(at(0, "A22222222")));
+        assert!(!index.is_referenced(at(0, "A1")));
+        assert!(!index.is_referenced(at(0, "C5")));
     }
 
     #[test]

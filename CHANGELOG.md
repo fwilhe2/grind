@@ -17,6 +17,12 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A sum, average, count or other statistic over a long range such as `B2:B1048576` takes as long as
+  the data it covers. Each one took about a second on an empty sheet, and a tape line naming a
+  range past its last line, as `#2:#99999999`, was as slow.
+- A whole-column or whole-row reference such as `SUM(C:C)` counts every cell of an array formula in
+  it. The cells it spills into below or beside its own were left out until the file was saved and
+  opened again.
 - The formula bar shows every formula in a form that enters back as the same formula. A sheet name
   that starts with a digit or holds punctuation is quoted (`'2024'.A1`), a name spelled `TRUE` or
   like a column stays a name, and a sign or a percentage beside a range keeps no brackets that were

@@ -787,13 +787,20 @@ impl<'a> Engine<'a> {
     }
 
     /// §6.3.7 Conversion to `NumberSequence` over a whole area — the referenced-cells case,
-    /// where text and empty cells are skipped rather than converted.
+    /// where text and empty cells are skipped rather than converted, and so the cells past what
+    /// the sheet holds are not visited: `SUM([.B2:.B1048576])` reads as far as the data goes.
     pub(crate) fn numbers_in(
         &mut self,
         area: &Area,
         out: &mut Vec<f64>,
     ) -> Result<(), FormulaError> {
-        let cells: Vec<Address> = area.cells().collect();
+        let (rows, cols) = self.extent(area.sheet);
+        let held = Area {
+            sheet: area.sheet,
+            rows: area.rows.start..area.rows.end.min(rows),
+            cols: area.cols.start..area.cols.end.min(cols),
+        };
+        let cells: Vec<Address> = held.cells().collect();
         numbers_of(cells.into_iter().map(|cell| self.value(cell)), out)
     }
 
@@ -862,13 +869,7 @@ impl<'a> Engine<'a> {
         }
         // A whole column or row is bounded by what the sheet uses (values and formulas only,
         // `Sheet::cell_extent`): cells past it are empty and contribute nothing.
-        let extent = || {
-            *self.extents.borrow_mut().entry(sheet).or_insert_with(|| {
-                self.doc
-                    .sheet(sheet)
-                    .map_or((0, 0), crate::Sheet::cell_extent)
-            })
-        };
+        let extent = || self.extent(sheet);
         self.doc.sheet(sheet)?;
         let axis = |a: Option<u32>, b: Option<u32>, used: fn((u32, u32)) -> u32| match (a, b) {
             (Some(a), Some(b)) => a.min(b)..a.max(b) + 1,
@@ -886,6 +887,15 @@ impl<'a> Engine<'a> {
                 end.col.map(|a| a.index),
                 |extent| extent.1,
             ),
+        })
+    }
+
+    /// [`Sheet::cell_extent`] of `sheet`, asked once per engine.
+    fn extent(&self, sheet: usize) -> (u32, u32) {
+        *self.extents.borrow_mut().entry(sheet).or_insert_with(|| {
+            self.doc
+                .sheet(sheet)
+                .map_or((0, 0), crate::Sheet::cell_extent)
         })
     }
 
@@ -1239,6 +1249,19 @@ mod tests {
     fn eval(formula: &str) -> Value {
         let document = Document::default();
         Engine::new(&document).eval(formula, Address::new(0, Pos::new(0, 0)))
+    }
+
+    #[test]
+    fn an_array_formula_s_rows_count_in_a_whole_column_and_a_long_range() {
+        let mut d = doc(&[], &[(0, 2, "={1|2|3|4}")]);
+        d.sheets[0].set_matrix(
+            Pos::new(0, 2),
+            Some(crate::model::Span { cols: 1, rows: 4 }),
+        );
+        let sum = |formula: &str| Engine::new(&d).eval(formula, Address::new(0, Pos::new(0, 0)));
+        assert_eq!(sum("=SUM([.C:.C])"), Value::Number(10.0));
+        assert_eq!(sum("=SUM([.C1:.C1048576])"), Value::Number(10.0));
+        assert_eq!(sum("=COUNT([.C1:.C1048576])"), Value::Number(4.0));
     }
 
     #[test]

@@ -235,7 +235,9 @@ impl ExprList {
                 }
                 let from = r.start.row.map_or(0, |a| a.index as usize);
                 let to = end.row.map_or(len.saturating_sub(1), |a| a.index as usize);
-                out.extend((from.min(to)..=from.max(to)).filter(|&i| i < len));
+                if from.min(to) < len {
+                    out.extend(from.min(to)..=from.max(to).min(len - 1));
+                }
             }
             Expr::Name(n) => out.extend(self.index_of(n)),
             Expr::Call { args, .. } => args.iter().for_each(|a| self.collect(a, out)),

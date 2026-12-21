@@ -801,25 +801,32 @@ impl Sheet {
         (self.cols.len() as u32).max(extra)
     }
 
-    /// One past the last row and column holding a value or a formula — what `Engine::area` bounds
-    /// an open reference (`A:A`) by. Narrower than [`Sheet::used_rows`] because a styled blank
-    /// contributes nothing to a function: `fdo67682-2.ods` has 94,868 of them past its data, and
-    /// counting them took its recalculation from 1.8 to 8.3 seconds.
+    /// One past the last row and column holding a value or a formula, an array formula's whole
+    /// span included — what `Engine::area` bounds an open reference (`A:A`) by. Narrower than
+    /// [`Sheet::used_rows`] because a styled blank contributes nothing to a function:
+    /// `fdo67682-2.ods` has 94,868 of them past its data, and counting them took its
+    /// recalculation from 1.8 to 8.3 seconds.
     pub(crate) fn cell_extent(&self) -> (u32, u32) {
         let values = self.cols.iter().map(Column::len).max().unwrap_or(0);
+        let spans = self.matrices().map(|(anchor, span)| span.end(anchor));
+        let (span_rows, span_cols) = spans.fold((0, 0), |(rows, cols), end| {
+            (rows.max(end.row + 1), cols.max(end.col + 1))
+        });
         let rows = self
             .formulas
             .keys()
             .next_back()
             .map_or(0, |pos| pos.row + 1)
-            .max(values);
+            .max(values)
+            .max(span_rows);
         let cols = self
             .formulas
             .keys()
             .map(|pos| pos.col + 1)
             .max()
             .unwrap_or(0)
-            .max(self.cols.len() as u32);
+            .max(self.cols.len() as u32)
+            .max(span_cols);
         (rows, cols)
     }
 
