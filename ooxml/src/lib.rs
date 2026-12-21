@@ -114,8 +114,16 @@ pub fn has_core_properties(core: &[u8]) -> bool {
 }
 
 #[cfg(test)]
-mod core_properties_tests {
-    use super::has_core_properties;
+mod tests {
+    use super::{Error, has_core_properties};
+
+    #[test]
+    fn a_locked_file_is_told_apart_and_every_refusal_says_what_it_is() {
+        assert!(Error::Encrypted.is_encrypted());
+        assert!(!Error::NotSpreadsheet.is_encrypted());
+        assert!(Error::Encrypted.to_string().contains("password"));
+        assert!(Error::NotWordDocument.to_string().contains("Word"));
+    }
 
     const HEAD: &str = r#"<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">"#;
 

@@ -307,6 +307,65 @@ mod tests {
         );
         // An invalid escape is text, not a refusal.
         assert_eq!(normalise("xl/a%zz.xml").as_deref(), Some("xl/a%zz.xml"));
+        assert_eq!(percent_decode("abcd%41"), "abcdA");
+        assert_eq!(percent_decode("a%4"), "a%4", "cut short at the end");
+    }
+
+    /// A stored zip of `names`, each part holding `content`.
+    fn zipped(names: &[&str], content: &[u8]) -> Vec<u8> {
+        use std::io::Write;
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let stored = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        for name in names {
+            zip.start_file(*name, stored).unwrap();
+            zip.write_all(content).unwrap();
+        }
+        zip.finish().unwrap().into_inner()
+    }
+
+    /// `zipped`, with each part's central directory entry claiming `sizes` decompressed: what a
+    /// zip bomb's directory says.
+    fn claiming(sizes: &[u64]) -> Vec<u8> {
+        let names: Vec<String> = (0..sizes.len()).map(|n| format!("p{n}")).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut bytes = zipped(&names, b"x");
+        let mut sizes = sizes.iter();
+        let mut at = 0;
+        while let Some(found) = bytes[at..].windows(4).position(|w| w == b"PK\x01\x02") {
+            at += found;
+            let size = u32::try_from(*sizes.next().unwrap()).unwrap();
+            bytes[at + 24..at + 28].copy_from_slice(&size.to_le_bytes());
+            at += 4;
+        }
+        bytes
+    }
+
+    #[test]
+    fn a_package_is_read_up_to_each_cap_and_refused_past_it() {
+        let names: Vec<String> = (0..=MAX_PARTS).map(|n| format!("p{n}")).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        assert!(Package::open(&zipped(&names[..MAX_PARTS], b"")).is_ok());
+        assert!(Package::open(&zipped(&names, b"")).is_err());
+        assert!(Package::open(&claiming(&[MAX_PART_BYTES])).is_ok());
+        assert!(Package::open(&claiming(&[MAX_PART_BYTES + 1])).is_err());
+        let total = MAX_TOTAL_BYTES / MAX_PART_BYTES;
+        let whole = vec![MAX_PART_BYTES; usize::try_from(total).unwrap()];
+        assert!(Package::open(&claiming(&whole)).is_ok());
+        assert!(Package::open(&claiming(&[whole, vec![1]].concat())).is_err());
+    }
+
+    #[test]
+    fn a_relationship_of_a_kind_is_the_first_inside_the_package() {
+        let rels = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+            <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="https://example.invalid/a.xlsx" TargetMode="External"/>
+            <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme.xml"/>
+            <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="sheet.xml"/>
+        </Relationships>"#;
+        let bytes = zipped(&["_rels/.rels"], rels);
+        let mut package = Package::open(&bytes).unwrap();
+        let rel = package.rel_of("", RelType::Worksheet, &mut Seen::default());
+        assert_eq!(rel.map(|rel| rel.id).as_deref(), Some("rId3"));
     }
 
     /// Zip-slip: a target that climbs out of the package names a file on the machine running

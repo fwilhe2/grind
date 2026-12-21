@@ -228,8 +228,8 @@ impl<'a> Reader<'a> {
                         visit(self, &name, &attrs)?;
                     }
                 }
-                Ev::End if self.depth < base => return Ok(()),
-                Ev::Eof => return Ok(()),
+                // A child's end tag goes with the child, so an end here is the element's own.
+                Ev::End | Ev::Eof => return Ok(()),
                 _ => {}
             }
         }
@@ -262,8 +262,7 @@ impl<'a> Reader<'a> {
                     }
                     self.skip_to(base)?;
                 }
-                Ev::End if self.depth < base => return Ok(()),
-                Ev::Eof => return Ok(()),
+                Ev::End | Ev::Eof => return Ok(()),
                 _ => {}
             }
         }
@@ -427,6 +426,32 @@ mod tests {
 
     const MAIN: &str = crate::names::MAIN_T;
     const MCE: &str = crate::names::MCE;
+
+    #[test]
+    fn cdata_is_text_as_written() {
+        let mut reader = Reader::new(b"<v><![CDATA[1 < 2 & 3]]></v>");
+        reader.root().unwrap();
+        assert_eq!(reader.text().unwrap(), "1 < 2 & 3");
+    }
+
+    #[test]
+    fn elements_are_nested_up_to_the_cap_and_refused_past_it() {
+        let read = |depth: usize| {
+            let xml = format!("{}{}", "<a>".repeat(depth), "</a>".repeat(depth));
+            let mut reader = Reader::new(xml.as_bytes());
+            reader.root().and_then(|_| reader.text()).is_ok()
+        };
+        assert!(read(MAX_DEPTH));
+        assert!(!read(MAX_DEPTH + 1));
+    }
+
+    #[test]
+    fn a_part_cut_short_inside_alternate_content_ends_there() {
+        let xml = format!(
+            r#"<root xmlns="{MAIN}" xmlns:mc="{MCE}"><mc:AlternateContent><mc:Fallback><a/>"#
+        );
+        assert_eq!(sheet_children(&xml), ["a"]);
+    }
 
     #[test]
     fn an_unknown_element_takes_its_whole_subtree_with_it() {

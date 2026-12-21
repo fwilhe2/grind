@@ -275,10 +275,10 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 ### `ooxml`: 32 missed in 4 files, 2 functions whole
 
-- [ ] `ooxml/src/names.rs`: 12 (1 whole)
-- [ ] `ooxml/src/package.rs`: 10
-- [ ] `ooxml/src/xml.rs`: 8
-- [ ] `ooxml/src/lib.rs`: 2 (1 whole)
+- [x] `ooxml/src/names.rs`: 12 (1 whole)
+- [x] `ooxml/src/package.rs`: 10
+- [x] `ooxml/src/xml.rs`: 8
+- [x] `ooxml/src/lib.rs`: 2 (1 whole)
 
 ### `grammar`: 23 missed in 3 files, 1 function whole
 

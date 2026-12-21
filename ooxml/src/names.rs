@@ -30,11 +30,6 @@ pub enum Ns {
     Picture,
     /// The `r:` attribute namespace: `r:id` on a `<sheet>` names a relationship.
     Relationships,
-    /// The root namespace of a `_rels/*.rels` part — Part 2 (OPC), so the same in both flavours;
-    /// measured.
-    PackageRels,
-    /// `[Content_Types].xml`. Part 2 as well, and likewise invariant.
-    ContentTypes,
     /// Markup Compatibility and Extensibility — Part 3, invariant, and the reason `mce.rs`
     /// exists.
     Mce,
@@ -135,8 +130,6 @@ pub const DRAWING_S: &str = "http://purl.oclc.org/ooxml/drawingml/main";
 
 // ---- Parts 2 and 3: one spelling each, in both flavours ----
 
-pub const PACKAGE_RELS: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
-pub const CONTENT_TYPES: &str = "http://schemas.openxmlformats.org/package/2006/content-types";
 pub const MCE: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 /// VML and its Excel vocabulary — one spelling in every file, since VML predates both flavours.
 pub const VML: &str = "urn:schemas-microsoft-com:vml";
@@ -153,8 +146,6 @@ impl Ns {
             SPREADSHEET_DRAWING_T => Ns::SpreadsheetDrawing,
             CHART_T => Ns::Chart,
             REL_T | REL_S => Ns::Relationships,
-            PACKAGE_RELS => Ns::PackageRels,
-            CONTENT_TYPES => Ns::ContentTypes,
             MCE => Ns::Mce,
             DRAWING_T | DRAWING_S => Ns::Drawing,
             VML => Ns::Vml,
@@ -187,7 +178,6 @@ pub fn family(uri: &str) -> Option<Flavour> {
 pub enum RelType {
     OfficeDocument,
     Worksheet,
-    ChartSheet,
     SharedStrings,
     Styles,
     Theme,
@@ -206,23 +196,13 @@ pub enum RelType {
     /// A worksheet's table definition (`xl/tables/tableN.xml`) — read, because a structured
     /// reference is only a range once the table says which.
     Table,
-    /// Recognised so it can be *ignored* cheaply: a calculation chain is Excel's evaluation
-    /// order cache and says nothing this filter wants.
-    CalcChain,
     // ---- WordprocessingML's parts (`doc/docx-format.md` §1.3) ----
     /// `word/numbering.xml` — what makes a paragraph a list item, and which kind.
     Numbering,
-    /// A header part (`word/header1.xml`), named from a section's `w:headerReference`.
-    Header,
-    Footer,
     Footnotes,
     Endnotes,
-    /// A picture's bytes (`word/media/image1.png`), named from an `a:blip`'s `r:embed`.
-    Image,
     /// A hyperlink's target, always `TargetMode="External"` and **never fetched**.
     Hyperlink,
-    /// An embedded OLE object — counted.
-    OleObject,
     /// `word/settings.xml` — the default tab stop, and whether even pages have headers of
     /// their own.
     Settings,
@@ -244,7 +224,6 @@ impl RelType {
         match rest {
             Some("officeDocument") => RelType::OfficeDocument,
             Some("worksheet") => RelType::Worksheet,
-            Some("chartsheet") => RelType::ChartSheet,
             Some("sharedStrings") => RelType::SharedStrings,
             Some("styles") => RelType::Styles,
             Some("theme") => RelType::Theme,
@@ -254,15 +233,10 @@ impl RelType {
             Some("vmlDrawing") => RelType::VmlDrawing,
             Some("pivotTable") => RelType::PivotTable,
             Some("table") => RelType::Table,
-            Some("calcChain") => RelType::CalcChain,
             Some("numbering") => RelType::Numbering,
-            Some("header") => RelType::Header,
-            Some("footer") => RelType::Footer,
             Some("footnotes") => RelType::Footnotes,
             Some("endnotes") => RelType::Endnotes,
-            Some("image") => RelType::Image,
             Some("hyperlink") => RelType::Hyperlink,
-            Some("oleObject") => RelType::OleObject,
             Some("settings") => RelType::Settings,
             Some("fontTable") => RelType::FontTable,
             _ => RelType::Other,
@@ -296,9 +270,25 @@ mod tests {
     fn the_invariant_namespaces_are_evidence_of_nothing() {
         assert_eq!(family(MAIN_T), Some(Flavour::Transitional));
         assert_eq!(family(MAIN_S), Some(Flavour::Strict));
-        assert_eq!(family(PACKAGE_RELS), None);
-        assert_eq!(family(CONTENT_TYPES), None);
+        // Part 2's, the same in both flavours.
+        assert_eq!(
+            family("http://schemas.openxmlformats.org/package/2006/relationships"),
+            None
+        );
+        assert_eq!(
+            family("http://schemas.openxmlformats.org/package/2006/content-types"),
+            None
+        );
         assert_eq!(family(MCE), None);
+    }
+
+    #[test]
+    fn a_report_names_each_flavour() {
+        let labels = [Flavour::Transitional, Flavour::Strict, Flavour::Mixed].map(Flavour::label);
+        assert_eq!(
+            labels,
+            ["Transitional", "Strict", "Transitional and Strict, mixed"]
+        );
     }
 
     #[test]

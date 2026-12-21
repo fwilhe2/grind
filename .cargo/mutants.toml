@@ -45,6 +45,9 @@ exclude_re = [
     "replace match guard !choice.language.available\\(\\) with false in attach$",
     # Parsing every dictionary ahead changes when one is parsed, never what it answers.
     "replace warm with \\(\\)$",
+    # A hyperlink's relationship is external in every file measured, and an external one is a
+    # link's target whatever its type.
+    "delete match arm Some\\(\"hyperlink\"\\) in RelType::from_uri$",
     # The first dictionary, asked again among the others, answers as it did the first time.
     "spell/src/lib\\.rs:290:62: replace && with \\|\\| in <impl Lexicon for Speller>::knows$",
     # A hang larger than the overflow changes nothing: a line fits exactly when its overflow is
