@@ -83,7 +83,7 @@ Decisions:
       `GIT_CEILING_DIRECTORIES` since). Proposed from it: not weekly whole, which costs 90 runner
       hours for a list nobody reads at once; a crate at a time, by hand
       (`scripts/mutants.sh all grind-print`), when that crate is being worked on, starting with
-      the metafile reader and `chart_paint.rs`.
+      the metafile reader and `chart_paint.rs`. Every miss is tracked in `issues/mutants-findings.md`.
 - [ ] After a month: is the list read, and did it find something? If not, take it out again
       (`doc/simplicity.md` rule 7).
 
