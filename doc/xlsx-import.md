@@ -127,7 +127,7 @@ core/     [GENERIC] container, namespaces, tolerant reading, styling primitives 
 sheet/    the spreadsheet: model, ODF I/O, formula engine   (untouched, knows nothing of Excel)
 cli/      the `grind` binary                                optional dep: grind-xlsx
 ui_*/     the five shells                                   optional dep: grind-xlsx
-xlsx/     the import filter — crate `grind-xlsx`            depends on grind-sheet, zip, quick-xml
+xlsx/     the import filter — crate `grind-xlsx`            depends on grind-sheet, grind-ooxml
 ```
 
 ```

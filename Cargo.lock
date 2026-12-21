@@ -1392,7 +1392,6 @@ dependencies = [
  "icu_collator",
  "icu_locale_core",
  "libm",
- "quick-xml",
  "serde",
  "serde_json",
  "zip",
@@ -1513,7 +1512,6 @@ dependencies = [
  "grind-core",
  "grind-ooxml",
  "grind-sheet",
- "quick-xml",
  "serde_json",
  "zip",
 ]

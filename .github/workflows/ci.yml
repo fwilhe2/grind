@@ -28,6 +28,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6.0.0
 
+  dependencies:
+    # A dependency no code uses, or one only the tests use outside `[dev-dependencies]`, is
+    # compiled into every binary for nothing.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-shear@1.14.1
+      - run: cargo shear
+
+  workflows:
+    # A broken expression or `needs:` in a workflow otherwise shows only when its run fails.
+    # Shellcheck's notes stay quiet: the `run:` blocks quote backticks on purpose.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: actionlint@1.7.12
+      - run: actionlint
+        env:
+          SHELLCHECK_OPTS: -S warning
+
   fmt:
     # `rustfmt.toml` is only worth having if something checks it: the whole workspace,
     # `ui_sheet_gtk` included, because formatting compiles nothing and needs no GTK.

@@ -119,3 +119,7 @@ codegen-units = 1
 [profile.mutants]
 inherits = "dev"
 debug = "none"
+
+[workspace.metadata.cargo-shear]
+# The GTK shells name gtk4 only to turn on its newer API; the code reaches it as libadwaita::gtk.
+ignored = ["gtk4"]

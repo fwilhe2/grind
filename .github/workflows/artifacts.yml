@@ -797,6 +797,7 @@ jobs:
       - name: What went into it
         env:
           CARGO_PROFILE_RELEASE_STRIP: "false"
+        shell: pwsh
         run: |
           $bloat = cargo bloat --release -p grind-win32 --crates -n 20
           if ($LASTEXITCODE -ne 0) { throw "cargo bloat failed with $LASTEXITCODE" }
