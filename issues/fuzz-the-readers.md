@@ -63,6 +63,15 @@ Decisions:
 - [ ] Every target run until it stops finding anything new. On 2026-12-21 each ran fifteen
       minutes locally and five in CI; the formula target then ran twenty minutes clean, and the
       tape and `text_document` targets found something in their latest runs.
+- [ ] **A long closed range is slow to index.** Found by the tape target as a timeout
+      (`b:#22222222`, 14 s under the sanitizer). On an empty sheet, in a release build,
+      `grind sheet set book.fods A1 '=SUM([.B2:.B22222222])'` takes 1.5 s and `[.B2:.B1048576]`
+      0.9 s, where `[.B:.B]` takes 5 ms: `RefIndex::build` (`sheet/src/graph.rs`) puts every cell of
+      a closed range into the reverse index, up to `MAX_EDGES`, while an open axis is bounded by
+      `cell_extent` through `Engine::area`. To decide: whether a closed range may be bounded the
+      same way, which turns on how an edit to a cell that is empty now finds the formulas reading
+      it. Then the minimised input becomes a fixture (`sheet/tests/data/fuzz/tape/`) and the runs
+      keep libFuzzer's timeout.
 - [x] The weekly workflow, nightly pinned by date, corpus cached, crashes in the summary.
 - [x] The workflow's first run, dispatched by hand: it installs the pinned nightly and caches a
       corpus.
