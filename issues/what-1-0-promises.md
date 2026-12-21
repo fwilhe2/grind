@@ -66,7 +66,9 @@ Decisions to take in the document, each with a recommendation to argue over:
       waits for. Decide each recommendation above.
 - [ ] CLI: a test that holds the verb and flag list.
 - [ ] JSON: write down each verb's success shape; add `"version"`; a test per verb.
-- [ ] Settings: an unknown or retired name warns and is ignored; a test.
+- [x] Settings: an unknown or retired name warns and is ignored; a test. Built with the settings
+      file: "… is no setting; did you mean …?", and `cli/tests/settings.rs`'s
+      `names_that_are_no_settings_are_pointed_out` (fb44fbfc).
 - [ ] Generator: `requires` in a `.grind` file, checked by `grind build`, `grind test` and
       `grind lint`; `doc/dsl.md`; the language server's completion and diagnostics.
 - [ ] `CONTRIBUTING.md` and `CLAUDE.md`: what makes a change *breaking*, pointing at the document.
