@@ -65,6 +65,10 @@ the suite does that and how it is kept from going stale.
      notice was missing from every About until then.
    - **No stale claims.** An extra that claims a path REUSE no longer knows also fails.
 
+5. **Advisories are a separate check.** `deny.yml` runs cargo-deny (`deny.toml`) on every push
+   and weekly: RustSec vulnerabilities, unmaintained crates and where each crate comes from. It
+   leaves licences to the test above, so there is one allow list.
+
 ## What is deliberately not on it
 
 - **System libraries linked dynamically** (GTK, libadwaita, Pango, cairo, glibc on Linux;

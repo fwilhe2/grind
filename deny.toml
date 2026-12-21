@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# cargo-deny, run by ci.yml's `deny` job. Licences are core/tests/third_party.rs's and network
+# crates cli/tests/local_only.rs's, so neither is checked here.
+
+[graph]
+all-features = true
+
+[advisories]
+# A vulnerability fails, and so does a newly unmaintained crate anywhere in the tree, so each one
+# is decided once and listed here with the reason it stays.
+unmaintained = "all"
+ignore = [
+    { id = "RUSTSEC-2026-0206", reason = "rustybuzz, through krilla and usvg: replaced when they move, not by us" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser, through krilla and usvg: replaced when they move, not by us" },
+]
+
+[bans]
+multiple-versions = "warn"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

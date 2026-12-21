@@ -12,7 +12,9 @@ SPDX-License-Identifier: CC-BY-4.0
 > service, no update check, no telemetry, no server named in a setting. Not as a default, not
 > as an option. Checked by `cli/tests/local_only.rs`: no HTTP, WebSocket or TLS client crate in
 > `Cargo.lock`, no manifest turning on a browser or Windows network API (`RequestInit`,
-> `Win32_Networking`, …), and no socket or spawned downloader in shipped code.
+> `Win32_Networking`, …), and no socket or spawned downloader in shipped code. `deny.toml` does
+> not ban the same crates again: the test runs with every `cargo test`, offline, and checks the
+> manifests and the code as well.
 
 ## What it rules out, and what it does not
 

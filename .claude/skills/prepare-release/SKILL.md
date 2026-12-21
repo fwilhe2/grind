@@ -79,7 +79,8 @@ relevant: an advisory against a crate only a test, `build.rs` or a dev-tool uses
 in a shipped binary (`cargo tree -i <crate> -e normal --target all` says which).
 
 ```sh
-cargo deny check advisories 2>&1 | tail -60        # RustSec, against Cargo.lock; or `cargo audit`
+gh run list --workflow deny.yml --branch main --limit 1 --json conclusion,createdAt,url \
+  --jq '.[] | "\(.conclusion) \(.createdAt) \(.url)"'   # RustSec against Cargo.lock (deny.toml)
 cargo update --dry-run --workspace 2>&1 | grep -i updating | head -40   # semver-compatible updates
 gh pr list --author 'app/dependabot' --json number,title,statusCheckRollup \
   --jq '.[] | "\(.number) \(.title)"'               # open Dependabot PRs: merge, or say why not
@@ -87,11 +88,13 @@ gh pr list --author 'app/dependabot' --json number,title,statusCheckRollup \
 grep -rhn '^FROM' Containerfile* deploy/Dockerfile     # base images: tags, and whether pinned
 ```
 
-- `cargo deny` fails on *unmaintained* notices as well as vulnerabilities: sort them apart.
-  An unmaintained crate with no advisory (rustybuzz and ttf-parser, through krilla and usvg) is
-  "can wait" unless a maintained successor drops in; a vulnerability is not.
+- `deny.yml` runs on every push and weekly. Read its latest run on main; if it is older than
+  `Cargo.lock`'s last change or red, open its log. It fails on a vulnerability and on a newly
+  unmaintained crate. An unmaintained one already decided is in `deny.toml`'s `ignore` with its
+  reason (rustybuzz and ttf-parser, through krilla and usvg): "can wait" unless a maintained
+  successor drops in. A vulnerability is not.
 - Dependabot *alerts* are off for this repository, so the API answers 403; Dependabot *updates*
-  (`.github/dependabot.yml`) still open PRs, and `cargo deny` is the advisory check.
+  (`.github/dependabot.yml`) still open PRs, and `deny.yml` is the advisory check.
 - A fixed version exists: update it (`cargo update -p <crate> --precise <v>`), run the tests and
   every gate, commit (`Dependencies: <crate> <v> for RUSTSEC-…`). `core/tests/third_party.rs`
   regenerates the licence list; commit that with it.

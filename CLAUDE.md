@@ -240,7 +240,8 @@ and drives both browser images as `deploy/`'s Compose files run them;
 `documents.yml`, `screenshots.yml` and `mac-drive.yml`
 compile nothing and use published binaries; `mac-session.yml` is dispatch-only;
 `setup-action.yml` runs the root `action.yml` (the GitHub Action that installs the released CLI,
-`doc/github-action.md`) on every runner kind; `dependabot-third-party.yml` commits the
+`doc/github-action.md`) on every runner kind; `deny.yml` checks Cargo.lock against RustSec on every push and weekly
+(`deny.toml`); `dependabot-third-party.yml` commits the
 regenerated licence list on Dependabot's branches; `runner-retry.yml` reruns a run's failed jobs
 when each got no hosted runner or failed on the network (a registry timeout, a 5xx), up to three
 times; registry pushes retry in place (`.github/scripts/retry.sh`).
