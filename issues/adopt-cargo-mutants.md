@@ -70,8 +70,20 @@ Decisions:
 - [x] Every library crate's changes, not only core, sheet and text; `scripts/mutants.sh all`
       and `mutants.yml`'s `scope: all` try every line of them, about 30,000 changes on 128
       shards, with a table of misses by crate.
-- [ ] The first run of everything, read: how many misses per crate, and from that whether old
-      code is tried weekly whole, a crate at a time, or not again.
+- [x] The first run of everything, read (run 50821494412, 2026-12-21: 90 runner hours, six and a
+      half hours end to end). 6,191 missed against 20,483 caught, 354 timeouts. By crate, caught
+      of noticed or missed: print 56%, spell 69%, docx 72%, lsp 72%, build 75%, core 78%, sheet
+      81%, text 81%, xlsx 81%, grammar 82%, ooxml 85%, open 97%. Most misses change a number or a
+      comparison (3,600 of 6,191): sizes and positions that run and are never compared. The
+      largest files: `sheet/src/chart_paint.rs` 399, the metafile reader in `print/src/metafile/`
+      about 800 (its tests reach only half of it), `print/src/text/mod.rs` 294, `raster.rs` 229.
+      Shards 21 and 117 lost their runners (grammar, lsp, part of text), and `grind-server`
+      tested nothing: with the copies under `target/`, its tests' directories were inside this
+      work tree, which `grind serve` keeps history in (`scripts/mutants.sh` sets
+      `GIT_CEILING_DIRECTORIES` since). Proposed from it: not weekly whole, which costs 90 runner
+      hours for a list nobody reads at once; a crate at a time, by hand
+      (`scripts/mutants.sh all grind-print`), when that crate is being worked on, starting with
+      the metafile reader and `chart_paint.rs`.
 - [ ] After a month: is the list read, and did it find something? If not, take it out again
       (`doc/simplicity.md` rule 7).
 

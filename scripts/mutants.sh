@@ -26,6 +26,9 @@ crates=(core sheet text xlsx docx ooxml open print spell grammar build lsp serve
 
 export TMPDIR="${TMPDIR:-$PWD/target/mutants.tmp}"
 mkdir -p "$TMPDIR" target
+# A test's directory under TMPDIR is then inside this work tree, and `grind serve` keeps history
+# in whatever work tree its directory is in.
+export GIT_CEILING_DIRECTORIES="$TMPDIR"
 
 # A crate whose behaviour is tested from the crates built on it: its own tests alone would report
 # most of its changes as unnoticed. Each is tried in a pass of its own, with those crates' tests,
