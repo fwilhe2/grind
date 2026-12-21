@@ -45,9 +45,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
-        with:
-          tool: actionlint@1.7.12
+      - name: Install actionlint
+        # install-action does not carry it, and it is no crate.
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          name="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 5 --retry-all-errors -O "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/$name"
+          echo "$ACTIONLINT_SHA256  $name" | sha256sum --check
+          mkdir actionlint
+          tar -xzf "$name" -C actionlint actionlint
+          echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
       - run: actionlint
         env:
           SHELLCHECK_OPTS: -S warning
