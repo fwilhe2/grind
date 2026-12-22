@@ -139,4 +139,7 @@ exclude_re = [
     # These read and write the user's own state directory, which no test may touch; what they
     # read and write is held through the path they are given.
     "replace Lately::(recall|remember) -> ",
+    # Looking back for the space before a word from the word's own first letter stops at the
+    # same space, and a chunk with a space in front of it is the same chunk.
+    "core/src/spell\\.rs:[0-9]+:[0-9]+: replace - with / in candidates$",
 ]

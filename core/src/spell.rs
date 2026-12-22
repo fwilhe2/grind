@@ -237,6 +237,63 @@ mod tests {
     }
 
     #[test]
+    fn a_joiner_needs_a_letter_on_both_sides() {
+        assert_eq!(words("don'"), std::slice::from_ref(&(0..3)));
+        assert_eq!(words("3-d"), [0..1, 2..3]);
+        assert_eq!(words("a-"), std::slice::from_ref(&(0..1)));
+    }
+
+    /// Of a hyphenated word only a part of one letter goes unasked.
+    #[test]
+    fn a_two_letter_part_is_asked_about() {
+        let lexicon = List(&["cd", "mail"]);
+        assert!(!known(&lexicon, "ab-cd"));
+        assert!(known(&lexicon, "E-Mail"));
+    }
+
+    /// A skipped range takes only the words it overlaps, and a word's chunk starts after the
+    /// space before it.
+    #[test]
+    fn a_skip_and_a_chunk_end_where_they_end() {
+        let kept = |skip: Range<usize>| {
+            candidates("word next", &[skip])
+                .into_iter()
+                .map(|(_, w)| w)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(kept(4..5), ["word", "next"]);
+        assert_eq!(kept(3..4), ["next"]);
+        assert_eq!(kept(5..6), ["word"]);
+        assert_eq!(found("a/ word"), ["word"]);
+    }
+
+    /// What a shell holds in an `Arc` answers as what is inside it.
+    #[test]
+    fn a_shared_document_answers_as_itself() {
+        struct Doc(std::sync::Mutex<Option<String>>);
+        impl Spelled for Doc {
+            fn set_lexicon(&self, lexicon: Option<Arc<dyn Lexicon>>) {
+                *self.0.lock().unwrap() = lexicon.map(|l| l.language().to_owned());
+            }
+            fn spelling_language(&self) -> Option<String> {
+                self.0.lock().unwrap().clone()
+            }
+            fn stated_language(&self) -> Option<String> {
+                Some("de-DE".into())
+            }
+            fn sample(&self) -> Vec<String> {
+                vec!["Wort".into()]
+            }
+        }
+        let shared = Arc::new(Doc(std::sync::Mutex::new(None)));
+        let doc: &dyn Spelled = &shared;
+        doc.set_lexicon(Some(Arc::new(List(&[]))));
+        assert_eq!(doc.spelling_language().as_deref(), Some("en-US"));
+        assert_eq!(doc.stated_language().as_deref(), Some("de-DE"));
+        assert_eq!(doc.sample(), ["Wort"]);
+    }
+
+    #[test]
     fn a_word_joins_across_one_apostrophe_or_hyphen_between_letters() {
         let s = "don't l’eau E-Mail-Adresse 'quoted' - dash";
         let got: Vec<String> = words(s)
