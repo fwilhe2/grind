@@ -209,11 +209,7 @@ const SEGMENTS_PER_TURN: f64 = 120.0;
 /// How many straight segments a rounded corner is drawn with.
 const CORNER_SEGMENTS: usize = 4;
 
-/// Every text on a chart: the shell's own face, its title bold.
-fn plain() -> TextStyle {
-    TextStyle::default()
-}
-
+/// A title is bold, and every other text on a chart in the shell's own face.
 fn title_style() -> TextStyle {
     TextStyle {
         font_weight: Some("bold".into()),
@@ -350,18 +346,8 @@ impl Picture {
 }
 
 /// One chart in `frame`: a card on the page, then its title and legend, then the plot in what is
-/// left — gridlines, marks, tick labels and axis titles, in that order.
-pub fn draw(
-    chart: &Chart,
-    data: &ChartData,
-    frame: Rect,
-    palette: &Colours,
-    metrics: &dyn Metrics,
-) -> Vec<Mark> {
-    picture(chart, data, frame, palette, metrics).marks
-}
-
-/// [`draw`], keeping where each bar, line, slice and legend entry went.
+/// left — gridlines, marks, tick labels and axis titles, in that order — and where each bar, line,
+/// slice and legend entry went.
 pub fn picture(
     chart: &Chart,
     data: &ChartData,
@@ -492,7 +478,7 @@ impl Painter<'_> {
         if items.is_empty() {
             return rect;
         }
-        let style = plain();
+        let style = TextStyle::default();
         let line = self.line_h(&style).max(SWATCH);
         let sized: Vec<(String, (usize, Option<usize>), f64)> = items
             .into_iter()
@@ -616,7 +602,7 @@ impl Painter<'_> {
     fn plot(&mut self, frame: Rect) {
         let ticks = axis_ticks(max_value(self.data));
         let (x_axis, y_axis) = axes(self.chart, self.data);
-        let style = plain();
+        let style = TextStyle::default();
         let tick_h = self.line_h(&style);
         let widest = ticks
             .values

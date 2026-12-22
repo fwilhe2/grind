@@ -263,7 +263,8 @@ pub fn draw(
         dark: palette.dark,
     };
     let frame = paint::Rect::new(frame.x, frame.y, frame.w, frame.h);
-    paint::draw(chart, data, frame, &colours, metrics)
+    paint::picture(chart, data, frame, &colours, metrics)
+        .marks
         .into_iter()
         .map(|mark| match mark {
             Mark::Fill { rect: r, color } => Op::Fill {

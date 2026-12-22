@@ -35,6 +35,9 @@ exclude_re = [
     "replace Settings::remember -> ",
     "replace (on_open|remember_on_open) -> ",
     "delete match arm \"identity.name\" in Settings::gather$",
+    # A polygon's inside, counted to the left rather than the right, or a point exactly on an
+    # edge: the same but for that edge.
+    "chart_paint.rs.* replace [<>] with [<>]=? in inside$",
     # The person's own word list and spelling setting.
     "replace personal::(path|load|words|add|remove) -> ",
     "replace preference::(load|save) -> ",

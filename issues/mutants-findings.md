@@ -51,7 +51,7 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 ### `sheet`: 2177 missed in 82 files, 82 functions whole
 
-- [ ] `sheet/src/chart_paint.rs`: 399 (6 whole)
+- [x] `sheet/src/chart_paint.rs`: 399 (6 whole)
 - [ ] `sheet/src/odf/write.rs`: 194 (10 whole)
 - [ ] `sheet/src/odf/read.rs`: 93 (2 whole)
 - [ ] `sheet/src/formula/funcs/fin.rs`: 86 (1 whole)

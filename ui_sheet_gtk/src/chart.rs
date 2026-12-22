@@ -57,7 +57,7 @@ pub fn draw(
 ) {
     let metrics = SheetMetrics::of(widget);
     let frame = chart_paint::Rect::new(rect.x, rect.y, rect.w, rect.h);
-    for mark in chart_paint::draw(chart, data, frame, &colours(palette), &metrics) {
+    for mark in chart_paint::picture(chart, data, frame, &colours(palette), &metrics).marks {
         put(widget, snapshot, &metrics, mark);
     }
 }

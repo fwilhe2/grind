@@ -17,7 +17,7 @@ use grind_core::color::Rgb;
 use grind_core::layout::Metrics;
 use grind_core::style::TextStyle;
 use grind_sheet::chart::Series;
-use grind_sheet::chart_paint::{self, Colours, Mark, Picture, Rect};
+use grind_sheet::chart_paint::{self, Colours, Mark, Picture, Rect, Target};
 use grind_sheet::{Chart, ChartAxis, ChartData, ChartKind, ChartLegend};
 
 /// Six units a letter, seven in bold, and twelve or fourteen a line.
@@ -372,4 +372,157 @@ fn a_chart_too_small_for_its_dress_leaves_it_off() {
     hold("small", &it, &LIGHT, 100.0, 80.0);
     it.0.legend = Some(ChartLegend::End);
     hold("tiny", &it, &LIGHT, 90.0, 50.0);
+}
+
+/// Where the legend's entries stand, top to bottom and left to right: nothing when it is left off.
+fn legend(names: &[&str], at: ChartLegend, w: f64, h: f64) -> Vec<(f64, f64)> {
+    let series: Vec<(&str, &[f64])> = names.iter().map(|name| (*name, &[1.0][..])).collect();
+    let mut it = chart(ChartKind::Bar, &MONTHS[..1], &series);
+    it.0.legend = Some(at);
+    let frame = Rect::new(0.0, 0.0, w, h);
+    let marks = chart_paint::picture(&it.0, &it.1, frame, &LIGHT, &Letters).marks;
+    let entry = |mark: &Mark| match mark {
+        Mark::Text { x, top, text, .. } if names.contains(&text.as_str()) => Some((*x, *top)),
+        _ => None,
+    };
+    marks.iter().filter_map(entry).collect()
+}
+
+/// A legend stays while it fits exactly in its share of the chart, and goes with a unit less.
+#[test]
+fn a_legend_has_its_share_of_the_chart_and_no_more() {
+    // `ab` beside its key is 28 wide, and 10 from the plot: 38, against 45 % of the width.
+    let side = |w: f64, h: f64| legend(&["ab"], ChartLegend::End, w, h).len();
+    assert_eq!((side(38.0 / 0.45, 200.0), side(84.0, 200.0)), (1, 0));
+    // One line of 12, between insets of 6.
+    assert_eq!((side(200.0, 24.0), side(200.0, 23.0)), (1, 0));
+    // Above the plot: a line and the space under it are 22, against 35 % of the height.
+    let above = |w: f64, h: f64| legend(&["ab"], ChartLegend::Top, w, h).len();
+    assert_eq!((above(200.0, 22.0 / 0.35), above(200.0, 62.0)), (1, 0));
+    // Two entries and the space between them are 70, between insets of 6.
+    let rows = |names: &[&str], w: f64| {
+        let mut tops: Vec<f64> = legend(names, ChartLegend::Top, w, 400.0)
+            .iter()
+            .map(|at| at.1)
+            .collect();
+        tops.dedup();
+        tops.len()
+    };
+    assert_eq!(
+        (rows(&["ab", "cd"], 82.0), rows(&["ab", "cd"], 81.0)),
+        (1, 2)
+    );
+    // Three rows at most.
+    assert_eq!(rows(&["ab", "cd", "ef"], 50.0), 3);
+    assert_eq!(rows(&["ab", "cd", "ef", "gh"], 50.0), 0);
+    assert_eq!(rows(&["ab", "cd", "ef", "gh", "ij"], 50.0), 0);
+}
+
+#[test]
+fn a_title_takes_no_more_than_a_quarter_of_the_chart() {
+    let mut it = chart(ChartKind::Bar, &MONTHS[..1], &[("One", &[1.0])]);
+    it.0.title = Some("T".into());
+    let titled = |h: f64| {
+        let frame = Rect::new(0.0, 0.0, 100.0, h);
+        let picture = chart_paint::picture(&it.0, &it.1, frame, &LIGHT, &Letters);
+        let bold = |mark: &&Mark| matches!(mark, Mark::Text { text, .. } if text == "T");
+        picture.marks.iter().filter(bold).count()
+    };
+    assert_eq!((titled(56.0), titled(57.0)), (0, 1));
+}
+
+#[test]
+fn a_chart_with_no_room_draws_what_it_has_room_for() {
+    let (mut it, data) = chart(ChartKind::Bar, &MONTHS[..1], &[("One", &[1.0])]);
+    let at = |it: &Chart, w: f64, h: f64| {
+        chart_paint::picture(it, &data, Rect::new(0.0, 0.0, w, h), &LIGHT, &Letters)
+    };
+    assert_eq!(at(&it, 0.0, 100.0).marks, []);
+    assert_eq!(at(&it, 100.0, 0.0).marks, []);
+    // The card alone, where one side leaves the plot nothing.
+    it.x_axis = titled("x", false, false);
+    let card = at(&it, 100.0, 100.0);
+    assert!(card.plot.is_some());
+    assert_eq!(at(&it, 12.0, 100.0).plot, None);
+    assert_eq!(at(&it, 100.0, 12.0).plot, None);
+}
+
+/// A legend's words in a face shorter than its keys stand at the middle of them.
+#[test]
+fn small_words_stand_at_the_middle_of_their_key() {
+    struct Small;
+    impl Metrics for Small {
+        fn advances(&self, text: &str, style: &TextStyle, out: &mut Vec<f32>) {
+            Letters.advances(text, style, out);
+        }
+        fn line_height(&self, _: &TextStyle) -> f32 {
+            4.0
+        }
+    }
+    let mut it = chart(ChartKind::Bar, &MONTHS[..1], &[("One", &[1.0])]);
+    it.0.legend = Some(ChartLegend::Top);
+    let frame = Rect::new(0.0, 0.0, 200.0, 200.0);
+    let picture = chart_paint::picture(&it.0, &it.1, frame, &LIGHT, &Small);
+    let word = picture.marks.iter().find_map(|mark| match mark {
+        Mark::Text { top, text, .. } if text == "One" => Some(*top),
+        _ => None,
+    });
+    assert_eq!(word, Some(6.0 + (10.0 - 4.0) / 2.0));
+}
+
+#[test]
+fn an_area_needs_two_points_and_a_flat_bar_keeps_its_corners_inside() {
+    let paths = |kind: ChartKind, values: &[f64], h: f64| {
+        let it = chart(kind, &MONTHS[..values.len()], &[("One", values)]);
+        let frame = Rect::new(0.0, 0.0, 200.0, h);
+        chart_paint::picture(&it.0, &it.1, frame, &LIGHT, &Letters)
+            .marks
+            .into_iter()
+            .filter_map(|mark| match mark {
+                Mark::Path { points, .. } => Some(points),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(paths(ChartKind::Area, &[1.0], 100.0).len(), 0);
+    assert_eq!(paths(ChartKind::Area, &[1.0, 2.0], 100.0).len(), 1);
+    // A bar of 1 against one of 100 is about a unit high, less than its corners' radius.
+    let bars = paths(ChartKind::Bar, &[100.0, 1.0], 150.0);
+    let ys = bars[1].iter().map(|at| at.1);
+    let (top, bottom) = (ys.clone().fold(f64::MAX, f64::min), ys.fold(0.0, f64::max));
+    let tall = bars[0].iter().map(|at| at.1).fold(0.0, f64::max);
+    assert_eq!(bottom, tall, "both stand on the axis");
+    assert!((0.5..3.0).contains(&(bottom - top)), "{top} to {bottom}");
+    // Going round it, the corners never cross: the left edge is left of the right one throughout.
+    let left = bars[1].first().unwrap().0;
+    assert!(bars[1].iter().all(|at| at.0 >= left));
+    let first = bars[1][0].1;
+    assert!(
+        (top..=bottom).contains(&first),
+        "the corner starts on the bar"
+    );
+}
+
+#[test]
+fn a_target_names_the_mark_it_colours() {
+    let of = |target: Target| target.mark();
+    assert_eq!(
+        of(Target::Bar {
+            series: 1,
+            point: 2
+        }),
+        (1, Some(2))
+    );
+    assert_eq!(of(Target::Line { series: 3 }), (3, None));
+    assert_eq!(of(Target::Area { series: 0 }), (0, None));
+    assert_eq!(of(Target::Slice { point: 4 }), (0, Some(4)));
+    let key = Target::Legend {
+        series: 0,
+        point: None,
+    };
+    assert_eq!(of(key), (0, None));
+    // A rectangle holds its left and top edges, not its right and bottom ones.
+    let r = Rect::new(1.0, 1.0, 2.0, 2.0);
+    assert!(r.contains(1.0, 1.0));
+    assert!(!r.contains(3.0, 2.0) && !r.contains(2.0, 3.0));
 }

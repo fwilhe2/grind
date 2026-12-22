@@ -65,7 +65,7 @@ fn svg_in(chart: &Chart, data: &ChartData, w: f64, h: f64, dark: bool) -> String
          xmlns=\"http://www.w3.org/2000/svg\" font-size=\"{FONT_PX}\">"
     );
     let frame = chart_paint::Rect::new(0.0, 0.0, w, h);
-    for mark in chart_paint::draw(chart, data, frame, &colours(dark), &Estimate) {
+    for mark in chart_paint::picture(chart, data, frame, &colours(dark), &Estimate).marks {
         put(&mut out, mark);
     }
     out.push_str("</svg>");

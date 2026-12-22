@@ -210,7 +210,7 @@ mod gdi_half {
                 }
                 _ => chart_paint::Rect::new(origin.x + x, origin.y + y, w, h),
             };
-            for mark in chart_paint::draw(chart, data, frame, &colours, &metrics) {
+            for mark in chart_paint::picture(chart, data, frame, &colours, &metrics).marks {
                 put(dc, face, &metrics, mark);
             }
         }
@@ -222,7 +222,7 @@ mod gdi_half {
     }
 
     /// One chart drawn to fill `width` × `height` pixels at the DC's origin — the preview dialog's
-    /// picture. The same marks as [`paint`], over the same `chart_paint::draw`, with the frame
+    /// picture. The same marks as [`paint`], over the same `chart_paint::picture`, with the frame
     /// the dialog's rather than the chart's own ODF position.
     pub fn paint_in(
         dc: HDC,
@@ -248,7 +248,7 @@ mod gdi_half {
             zoom: 1.0,
         };
         let frame = chart_paint::Rect::new(0.0, 0.0, f64::from(size.0), f64::from(size.1));
-        for mark in chart_paint::draw(chart, data, frame, &colours, &metrics) {
+        for mark in chart_paint::picture(chart, data, frame, &colours, &metrics).marks {
             put(dc, face, &metrics, mark);
         }
     }
