@@ -250,3 +250,11 @@ E12	"t"
 =VLOOKUP(1;{1;2};2;0)	2
 =VLOOKUP(1;{1;2};3;0)	error
 =VLOOKUP(1;{1;2};-1;0)	error
+# one row, and cells with nothing in them
+=MATCH(2;{1;2;3};0)	2
+=MATCH(2;{1|2|3};0)	2
+=COM.MICROSOFT.XMATCH(0;[.E1:.E4])	#N/A
+=COM.MICROSOFT.XMATCH("";[.E1:.E4])	#N/A
+=COM.MICROSOFT.XMATCH(5;[.E1:.E4];-1)	2 ! #N/A
+=ADDRESS(;2)	error
+=ADDRESS(2;)	error

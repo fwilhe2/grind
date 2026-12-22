@@ -1667,3 +1667,34 @@ static CATALOG: &[FuncInfo] = &[
         section: "6.10.25",
     },
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::takes_one_value;
+
+    #[test]
+    fn a_repeated_group_goes_on_as_it_began() {
+        let one = |name, count| {
+            (0..count)
+                .map(|i| takes_one_value(name, i))
+                .collect::<Vec<_>>()
+        };
+        // A range, then ranges and criteria in turn.
+        assert_eq!(
+            one("SUMIFS", 9),
+            [false, false, true, false, true, false, true, false, true]
+        );
+        assert_eq!(
+            one("COUNTIFS", 7),
+            [false, true, false, true, false, true, false]
+        );
+        assert_eq!(one("CHOOSE", 4), [true; 4]);
+        assert_eq!(
+            one("COM.MICROSOFT.SWITCH", 7),
+            [true, true, true, false, false, false, false]
+        );
+        // Nothing repeats, so there is no fourth argument to ask about.
+        assert_eq!(one("SIN", 4), [true, false, false, false]);
+        assert_eq!(one("NO.SUCH.FUNCTION", 1), [false]);
+    }
+}

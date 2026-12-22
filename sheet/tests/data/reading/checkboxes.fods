@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:chart="urn:oasis:names:tc:opendocument:xmlns:chart:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" xmlns:x="urn:x" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+<office:body><office:spreadsheet>
+ <table:table table:name="Boxes">
+  <office:forms><form:form><form:checkbox form:id="on" form:current-state="checked" form:name="One" form:label="First"/><form:checkbox form:id="off" form:current-state="unchecked"/><form:checkbox form:id="silent"/><form:checkbox form:id="linked" form:current-state="checked" form:linked-cell="Boxes.C1"/><form:checkbox form:id="broken" form:current-state="checked" form:linked-cell="?"/><form:form><form:checkbox form:id="nested" form:current-state="checked"/></form:form><form:button form:id="button"/><form:checkbox form:name="nameless"/></form:form></office:forms>
+  <table:table-row><table:table-cell><draw:control draw:control="on"/></table:table-cell><table:table-cell><draw:control draw:control="off"/></table:table-cell><table:table-cell><draw:control draw:control="silent"/></table:table-cell><table:table-cell><draw:control draw:control="linked"/></table:table-cell><table:table-cell><draw:control draw:control="broken"/></table:table-cell><table:table-cell><draw:control draw:control="nested"/></table:table-cell><table:table-cell><draw:control draw:control="button"/></table:table-cell><table:table-cell><draw:control draw:control="nobody"/></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell><draw:control draw:control="on" svg:y="0mm" svg:height="4mm"/></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell><draw:control draw:control="on" svg:y="2mm" svg:height="4mm"/></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell><draw:control draw:control="on" svg:y="4mm" svg:height="4mm"/></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell><draw:control draw:control="on" svg:y="1mm" svg:height="8mm"/></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell><draw:control draw:control="on" svg:y="4.5mm"/></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell table:number-columns-repeated="2"><draw:control draw:control="on"/></table:table-cell></table:table-row>
+  <table:table-row table:number-rows-repeated="2"><table:table-cell><draw:control draw:control="on"/></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell><draw:control draw:control="on"/><draw:control draw:control="off"/></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="Later">
+  <table:table-row><table:table-cell><draw:control draw:control="on"/></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="Within">
+  <table:table-rows><office:forms><form:form><form:checkbox form:id="inner"/></form:form></office:forms>
+  <table:table-row><table:table-cell><draw:control draw:control="inner"/></table:table-cell></table:table-row></table:table-rows>
+ </table:table>
+</office:spreadsheet></office:body>
+</office:document>

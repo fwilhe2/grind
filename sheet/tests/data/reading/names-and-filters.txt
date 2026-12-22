@@ -1,0 +1,179 @@
+epoch -25569 century 1930 locale None size None
+name own Some("Own") of:=1
+name rate Some("Rate") [$plain.$A$1]
+name twice None of:=2*[.A1]
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {"0":["a"]}
+  filter name "f-plain"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "plain"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header false
+  filter end {"col":1,"row":1}
+  filter keep {"0":["a"]}
+  filter name "f-buttons"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "buttons"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {"0":["a"]}
+  filter name "f-shown"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "shown"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {"1":["b","c"]}
+  filter name "f-items"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "items"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {"0":["a"],"1":["b"]}
+  filter name "f-and"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "and"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {"1":["a","b"]}
+  filter name "f-or"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "or"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {}
+  filter name "f-or-mixed"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "or-mixed"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {"0":["a","b"],"1":["c","d"]}
+  filter name "f-or-in-and"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "or-in-and"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {}
+  filter name "f-nested"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "nested"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {}
+  filter name "f-and-in-or"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "and-in-or"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {}
+  filter name "f-less"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "less"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {}
+  filter name "f-colour"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "colour"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {"0":["3"]}
+  filter name "f-typed"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "typed"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {}
+  filter name "f-no-field"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "no-field"
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"x"},{"Text":"a"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"y"},{"Text":"b"}]}]}
+  filter buttons, contains_header true
+  filter end {"col":1,"row":1}
+  filter keep {}
+  filter name "f-bare"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "bare"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  filter buttons, contains_header true
+  filter end {"col":0,"row":0}
+  filter keep {}
+  filter name "one"
+  filter start {"col":0,"row":0}
+  frozen 0, 1 0
+  hidden  false
+  name  "Own names"

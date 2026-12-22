@@ -115,7 +115,7 @@ fn transpose(args: &mut Args) -> Result<Matrix, FormulaError> {
 fn munit(args: &mut Args) -> Result<Matrix, FormulaError> {
     args.arity(1..=1)?;
     let n = usize::try_from(args.integer(0)?).map_err(|_| FormulaError::Value)?;
-    if n == 0 || n.saturating_mul(n) > Matrix::MAX_CELLS {
+    if n == 0 || !Matrix::fits(n, n) {
         return Err(FormulaError::Value);
     }
     let cells = (0..n * n)

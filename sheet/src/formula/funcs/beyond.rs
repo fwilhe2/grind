@@ -2489,4 +2489,10 @@ fn depreciation_and_dated_cash_flows() {
         assert!(n == 1.0 || n == 2.0, "{n}");
         assert_eq!(number("=RANDBETWEEN(3;3)"), 3.0);
     }
+    // Each of the three about as often as the others.
+    let mut drawn = [0; 3];
+    for _ in 0..600 {
+        drawn[number("=RANDBETWEEN(10;12)") as usize - 10] += 1;
+    }
+    assert!(drawn.iter().all(|&n| n > 100), "{drawn:?}");
 }

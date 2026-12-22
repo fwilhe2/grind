@@ -1,0 +1,103 @@
+epoch -25569 century 1930 locale None size None
+sheet
+  charts 0 {"clockwise":true,"height":"5cm","kind":"Bar","reversed":false,"series":[{"point_colors":[],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"1cm","x_axis":{"gridlines":false,"tick_labels":false},"y":"2cm","y_axis":{"gridlines":false,"tick_labels":false}}
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "plain"
+sheet
+  charts 0 {"categories":"S.B1:S.B3","clockwise":true,"height":"5cm","kind":"Line","legend":"Bottom","reversed":false,"series":[{"color":"#ff0000","label":"S.A1","point_colors":[],"values":"S.A1:S.A3"},{"point_colors":[],"values":"S.A1:S.A3"},{"name":"Spent","point_colors":[],"values":"S.A1:S.A3"},{"name":"bare","point_colors":[],"values":"S.A1:S.A3"}],"stacked":false,"title":"Two words","width":"8cm","x":"1cm","x_axis":{"gridlines":false,"label":"Month","tick_labels":false},"y":"2cm","y_axis":{"gridlines":false,"label":"Euro","tick_labels":true}}
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "all"
+sheet
+  charts 0 {"clockwise":true,"height":"5cm","kind":"Bar","legend":"End","reversed":false,"series":[{"point_colors":[],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"1cm","x_axis":{"gridlines":false,"tick_labels":false},"y":"2cm","y_axis":{"gridlines":false,"tick_labels":false}}
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "empty title"
+sheet
+  charts 0 {"clockwise":true,"height":"5cm","kind":"Bar","reversed":false,"series":[{"color":"#ff8080","point_colors":[],"values":"S.A1:S.A3"},{"color":"#ff0000","point_colors":[],"values":"S.A1:S.A3"}],"stacked":true,"width":"8cm","x":"1cm","x_axis":{"gridlines":false,"tick_labels":true},"y":"2cm","y_axis":{"gridlines":false,"tick_labels":false}}
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "stacked"
+sheet
+  charts 0 {"clockwise":true,"height":"5cm","kind":"Area","reversed":true,"series":[{"point_colors":[],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"1cm","x_axis":{"gridlines":false,"tick_labels":false},"y":"2cm","y_axis":{"gridlines":false,"tick_labels":false}}
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "flat"
+sheet
+  charts 0 {"clockwise":true,"height":"5cm","kind":"Pie","reversed":false,"series":[{"point_colors":["#ff0000",null,null,"#ff8080"],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"1cm","x_axis":{"gridlines":false,"tick_labels":false},"y":"2cm","y_axis":{"gridlines":false,"tick_labels":false}}
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "pie"
+sheet
+  charts 0 {"clockwise":false,"height":"5cm","kind":"Pie","reversed":false,"series":[{"point_colors":["#ff0000"],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"1cm","x_axis":{"gridlines":false,"tick_labels":false},"y":"2cm","y_axis":{"gridlines":false,"tick_labels":false}}
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "pie forth"
+sheet
+  charts 0 {"clockwise":true,"height":"5cm","kind":"Bar","reversed":false,"series":[{"color":"#ff0000","point_colors":[null,"#ff8080"],"values":"S.A1:S.A3"},{"point_colors":[null,"#ff0000"],"values":"S.A1:S.A3"},{"color":"#0074d9","point_colors":["#ff0000"],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"1cm","x_axis":{"gridlines":false,"tick_labels":false},"y":"2cm","y_axis":{"gridlines":false,"tick_labels":false}}
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "bar points"
+sheet
+  charts 0 {"clockwise":true,"height":"5cm","kind":"Line","reversed":false,"series":[{"point_colors":[],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"1cm","x_axis":{"gridlines":false,"tick_labels":false},"y":"2cm","y_axis":{"gridlines":false,"tick_labels":false}}
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "line points"
+sheet
+  charts 0 {"clockwise":true,"height":"5cm","kind":"Area","reversed":false,"series":[{"color":"#ff0000","kind":"Line","point_colors":[],"values":"S.A1:S.A3"},{"point_colors":[],"values":"S.A1:S.A3"},{"point_colors":[],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"1cm","x_axis":{"gridlines":false,"tick_labels":false},"y":"2cm","y_axis":{"gridlines":false,"tick_labels":false}}
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "mixed"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "no series"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "other kind"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "no size"
+sheet
+  charts 0 {"clockwise":true,"height":"5cm","kind":"Bar","reversed":false,"series":[{"point_colors":[],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"0cm","x_axis":{"gridlines":false,"tick_labels":false},"y":"0cm","y_axis":{"gridlines":false,"tick_labels":false}}
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "no place"
+sheet
+  charts 0 {"clockwise":true,"height":"5cm","kind":"Bar","reversed":false,"series":[{"point_colors":[],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"1cm","x_axis":{"gridlines":false,"tick_labels":false},"y":"2cm","y_axis":{"gridlines":false,"tick_labels":false}}
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "no values"
+sheet
+  charts 0 {"clockwise":true,"height":"5cm","kind":"Bar","reversed":false,"series":[{"point_colors":[],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"1cm","x_axis":{"gridlines":false,"tick_labels":false},"y":"2cm","y_axis":{"gridlines":false,"tick_labels":false}}
+  charts 1 {"clockwise":true,"height":"5cm","kind":"Line","reversed":false,"series":[{"point_colors":[],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"1cm","x_axis":{"gridlines":false,"tick_labels":false},"y":"2cm","y_axis":{"gridlines":false,"tick_labels":false}}
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "A picture"
+sheet
+  charts 0 {"clockwise":true,"height":"5cm","kind":"Bar","reversed":false,"series":[{"point_colors":[],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"82.580mm","x_axis":{"gridlines":false,"tick_labels":false},"y":"44.520mm","y_axis":{"gridlines":false,"tick_labels":false}}
+  charts 1 {"clockwise":true,"height":"5cm","kind":"Line","reversed":false,"series":[{"point_colors":[],"values":"S.A1:S.A3"}],"stacked":false,"width":"8cm","x":"95.160mm","x_axis":{"gridlines":false,"tick_labels":false},"y":"24.520mm","y_axis":{"gridlines":false,"tick_labels":false}}
+  col_widths 0 "5cm"
+  frozen 0, 1 0
+  hidden  false
+  name  "In a cell"
+  row_heights 0 "2cm"

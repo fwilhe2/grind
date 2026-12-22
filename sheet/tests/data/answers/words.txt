@@ -183,3 +183,10 @@ A6	=1/0
 =SEARCH("*";"abc";4)	#VALUE!
 =LEN(REPT("x";1048576))	1048576
 =LEN(REPT("x";1048577))	1048577 ! #NUM!
+=COM.MICROSOFT.TEXTJOIN({"-";"+";"/"};FALSE();"a";"b";"c";"d";"e")	"a-b+c/d-e"
+# one value computed where arrays are taken
+=SUMPRODUCT(SUM("1"&"2"))	#VALUE! ! 12
+=SUMPRODUCT(AND("1"&"2"))	#VALUE!
+=SUMPRODUCT(SUM("a"&"b"))	#VALUE!
+=SUMPRODUCT(COUNTA("a"&"b"))	1
+=SUMPRODUCT(MAX(1+1))	2

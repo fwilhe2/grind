@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:chart="urn:oasis:names:tc:opendocument:xmlns:chart:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" xmlns:x="urn:x" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+<office:body><office:spreadsheet>
+ <table:table table:name="plain">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="buttons">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="shown">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="items">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="and">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="or">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="or-mixed">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="or-in-and">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="nested">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="and-in-or">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="less">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="colour">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="typed">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="no-field">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="bare">
+  <table:table-row><table:table-cell office:value-type="string"><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>y</text:p></table:table-cell></table:table-row>
+  <table:table-row><table:table-cell office:value-type="string"><text:p>a</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>b</text:p></table:table-cell></table:table-row>
+ </table:table>
+ <table:table table:name="Own names">
+  <table:table-row><table:table-cell office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>
+  <table:named-expressions><table:named-expression table:name="Own" table:expression="of:=1"/></table:named-expressions>
+ </table:table>
+ <table:named-expressions><table:named-range table:name="Rate" table:cell-range-address="$plain.$A$1"/><table:named-expression table:name="twice" table:expression="of:=2*[.A1]"/><table:named-expression table:expression="of:=3"/><table:named-range table:name="nowhere"/><table:other table:name="Other" table:expression="of:=4"/></table:named-expressions>
+ <table:database-ranges>
+  <table:database-range table:name="f-plain" table:target-range-address="&apos;plain&apos;.A1:&apos;plain&apos;.B2"><table:filter><table:filter-condition table:field-number="0" table:operator="=" table:value="a"></table:filter-condition></table:filter></table:database-range>
+  <table:database-range table:name="f-buttons" table:target-range-address="&apos;buttons&apos;.A1:&apos;buttons&apos;.B2" table:display-filter-buttons="false" table:contains-header="false"><table:filter><table:filter-condition table:field-number="0" table:operator="=" table:value="a"></table:filter-condition></table:filter></table:database-range>
+  <table:database-range table:name="f-shown" table:target-range-address="&apos;shown&apos;.A1:&apos;shown&apos;.B2" table:display-filter-buttons="true" table:contains-header="true"><table:filter><table:filter-condition table:field-number="0" table:operator="=" table:value="a"></table:filter-condition></table:filter></table:database-range>
+  <table:database-range table:name="f-items" table:target-range-address="&apos;items&apos;.A1:&apos;items&apos;.B2"><table:filter><table:filter-condition table:field-number="1" table:operator="=" table:value="a"><table:filter-set-item table:value="b"/><table:filter-set-item table:value="c"/></table:filter-condition></table:filter></table:database-range>
+  <table:database-range table:name="f-and" table:target-range-address="&apos;and&apos;.A1:&apos;and&apos;.B2"><table:filter><table:filter-and><table:filter-condition table:field-number="0" table:operator="=" table:value="a"></table:filter-condition><table:filter-condition table:field-number="1" table:operator="=" table:value="b"></table:filter-condition></table:filter-and></table:filter></table:database-range>
+  <table:database-range table:name="f-or" table:target-range-address="&apos;or&apos;.A1:&apos;or&apos;.B2"><table:filter><table:filter-or><table:filter-condition table:field-number="1" table:operator="=" table:value="a"></table:filter-condition><table:filter-condition table:field-number="1" table:operator="=" table:value="b"></table:filter-condition></table:filter-or></table:filter></table:database-range>
+  <table:database-range table:name="f-or-mixed" table:target-range-address="&apos;or-mixed&apos;.A1:&apos;or-mixed&apos;.B2"><table:filter><table:filter-or><table:filter-condition table:field-number="0" table:operator="=" table:value="a"></table:filter-condition><table:filter-condition table:field-number="1" table:operator="=" table:value="b"></table:filter-condition></table:filter-or></table:filter></table:database-range>
+  <table:database-range table:name="f-or-in-and" table:target-range-address="&apos;or-in-and&apos;.A1:&apos;or-in-and&apos;.B2"><table:filter><table:filter-and><table:filter-or><table:filter-condition table:field-number="0" table:operator="=" table:value="a"></table:filter-condition><table:filter-condition table:field-number="0" table:operator="=" table:value="b"></table:filter-condition></table:filter-or><table:filter-or><table:filter-condition table:field-number="1" table:operator="=" table:value="c"></table:filter-condition><table:filter-condition table:field-number="1" table:operator="=" table:value="d"></table:filter-condition></table:filter-or></table:filter-and></table:filter></table:database-range>
+  <table:database-range table:name="f-nested" table:target-range-address="&apos;nested&apos;.A1:&apos;nested&apos;.B2"><table:filter><table:filter-or><table:filter-condition table:field-number="1" table:operator="=" table:value="a"></table:filter-condition><table:filter-or><table:filter-condition table:field-number="1" table:operator="=" table:value="b"></table:filter-condition></table:filter-or></table:filter-or></table:filter></table:database-range>
+  <table:database-range table:name="f-and-in-or" table:target-range-address="&apos;and-in-or&apos;.A1:&apos;and-in-or&apos;.B2"><table:filter><table:filter-or><table:filter-and><table:filter-condition table:field-number="0" table:operator="=" table:value="a"></table:filter-condition><table:filter-condition table:field-number="1" table:operator="=" table:value="b"></table:filter-condition></table:filter-and><table:filter-and><table:filter-condition table:field-number="0" table:operator="=" table:value="c"></table:filter-condition><table:filter-condition table:field-number="1" table:operator="=" table:value="d"></table:filter-condition></table:filter-and></table:filter-or></table:filter></table:database-range>
+  <table:database-range table:name="f-less" table:target-range-address="&apos;less&apos;.A1:&apos;less&apos;.B2"><table:filter><table:filter-condition table:field-number="0" table:operator="&lt;" table:value="3"></table:filter-condition></table:filter></table:database-range>
+  <table:database-range table:name="f-colour" table:target-range-address="&apos;colour&apos;.A1:&apos;colour&apos;.B2"><table:filter><table:filter-condition table:field-number="0" table:operator="=" table:value="#e8f2a1" loext:data-type="background-color"></table:filter-condition></table:filter></table:database-range>
+  <table:database-range table:name="f-typed" table:target-range-address="&apos;typed&apos;.A1:&apos;typed&apos;.B2"><table:filter><table:filter-condition table:field-number="0" table:operator="=" table:value="3" table:data-type="number"></table:filter-condition></table:filter></table:database-range>
+  <table:database-range table:name="f-no-field" table:target-range-address="&apos;no-field&apos;.A1:&apos;no-field&apos;.B2"><table:filter><table:filter-condition table:operator="=" table:value="3"></table:filter-condition></table:filter></table:database-range>
+  <table:database-range table:name="f-bare" table:target-range-address="&apos;bare&apos;.A1:&apos;bare&apos;.B2"></table:database-range>
+  <table:database-range table:name="col" table:target-range-address="plain.A:plain.B"></table:database-range>
+  <table:database-range table:name="none" table:target-range-address="nosuch.A1:nosuch.B2"></table:database-range>
+  <table:database-range table:name="one" table:target-range-address="&apos;Own names&apos;.A1"></table:database-range>
+  <table:other/></table:database-ranges>
+</office:spreadsheet></office:body>
+</office:document>

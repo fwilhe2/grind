@@ -413,16 +413,22 @@ fn secant(guess: f64, f: &impl Fn(f64) -> f64) -> f64 {
 /// form a geometric ladder in `1 + Rate`, since both `−1 + 10^−9` and `10000` are plausible rates.
 fn scan(f: &impl Fn(f64) -> f64) -> Option<f64> {
     let probe = |k: i32| -1.0 + 10f64.powf(f64::from(k) / 10.0);
-    let (mut lo, mut y_lo) = (probe(-90), f(probe(-90)));
-    for k in -89..=40 {
+    let mut below: Option<(f64, f64)> = None;
+    for k in -90..=40 {
         let (hi, y_hi) = (probe(k), f(probe(k)));
         if y_hi == 0.0 {
             return Some(hi);
         }
-        if y_lo.is_finite() && y_hi.is_finite() && (y_lo < 0.0) != (y_hi < 0.0) {
+        if !y_hi.is_finite() {
+            below = None;
+            continue;
+        }
+        if let Some((lo, y_lo)) = below
+            && y_lo.is_sign_negative() != y_hi.is_sign_negative()
+        {
             return Some(bisect(lo, hi, y_lo, f));
         }
-        (lo, y_lo) = (hi, y_hi);
+        below = Some((hi, y_hi));
     }
     None
 }
@@ -435,10 +441,10 @@ fn bisect(mut lo: f64, mut hi: f64, mut y_lo: f64, f: &impl Fn(f64) -> f64) -> f
             return mid;
         }
         let y_mid = f(mid);
-        if y_mid == 0.0 || !y_mid.is_finite() {
+        if y_mid == 0.0 {
             return mid;
         }
-        if (y_mid < 0.0) == (y_lo < 0.0) {
+        if y_mid.is_sign_negative() == y_lo.is_sign_negative() {
             (lo, y_lo) = (mid, y_mid);
         } else {
             hi = mid;

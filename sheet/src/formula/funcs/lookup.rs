@@ -373,9 +373,6 @@ fn lookup_array(args: &mut Args, key: &Value, table: &Matrix, vertical: bool) ->
 /// (`doc/ods-format.md` §4.1).
 fn address(args: &mut Args) -> Answer {
     args.arity(2..=5)?;
-    if args.omitted(0) || args.omitted(1) {
-        return Err(FormulaError::Value);
-    }
     let (row, col) = (args.integer(0)?, args.integer(1)?);
     if !(1..=i64::from(crate::MAX_ROWS)).contains(&row)
         || !(1..=i64::from(crate::MAX_COLS)).contains(&col)

@@ -1,0 +1,19 @@
+epoch -25569 century 1930 locale None size None
+sheet
+  checkboxes r0 c0 {"checked":true,"label":"First","name":"One"}
+  checkboxes r0 c1, r0 c2 {"checked":false}
+  checkboxes r0 c3 {"checked":false,"link":{"pos":{"col":2,"row":0}}}
+  checkboxes r0 c4, r0 c5 {"checked":true}
+  checkboxes r1 c0, r2 c0, r4 c0, r6 c0, r7 c0, r12 c0 {"checked":true,"label":"First","name":"One"}
+  frozen 0, 1 0
+  hidden  false
+  name  "Boxes"
+sheet
+  checkboxes r0 c0 {"checked":true,"label":"First","name":"One"}
+  frozen 0, 1 0
+  hidden  false
+  name  "Later"
+sheet
+  frozen 0, 1 0
+  hidden  false
+  name  "Within"

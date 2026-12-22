@@ -1,0 +1,129 @@
+epoch -25569 century 1930 locale None size None
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"two\nlines"}]}]}
+  cols 1 {"blocks":[{"Other":[{"Text":"a   b\tc"}]}]}
+  cols 2 {"blocks":[{"Other":[{"Text":"one\n\nthree"}]}]}
+  cols 3 {"blocks":[{"Other":[{"Text":"\n  as \n written "}]}]}
+  cols 4 {"blocks":[{"Other":[{"Text":"a span"}]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "Text"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]},{"Empty":1},{"Number":[5.0,5.0,5.0,6.0,6.0,6.0,7.0,8.0]}]}
+  cols 1 {"blocks":[{"Empty":5},{"Number":[6.0,6.0,6.0]}]}
+  cols 2 {"blocks":[{"Number":[2.0]}]}
+  cols 3 {"blocks":[{"Number":[3.0]}]}
+  cols 4 {"blocks":[{"Number":[4.0]}]}
+  cols 5 {"blocks":[{"Number":[9.0]}]}
+  cols 6 to 16381, 16376 {"blocks":[]}
+  cols 16382 {"blocks":[{"Empty":10},{"Number":[1.0]}]}
+  cols 16383 {"blocks":[{"Empty":11},{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  merges r0 c0 {"cols":2,"rows":1}
+  merges r0 c2 {"cols":1,"rows":2}
+  merges r0 c4 {"cols":2,"rows":2}
+  merges r2 c0, r3 c0, r4 c0 {"cols":3,"rows":1}
+  merges r5 c0 {"cols":1,"rows":2}
+  merges r5 c1, r9 c0 {"cols":2,"rows":2}
+  merges r10 c16382 {"cols":2,"rows":1}
+  name  "Merges"
+sheet
+  frozen 0, 1 0
+  hidden  false
+  merges r0 c0 to r1023 c0, 1024 {"cols":2,"rows":1}
+  name  "Often merged"
+sheet
+  frozen 0, 1 0
+  hidden  false
+  merges r0 c0 {"cols":2,"rows":1}
+  name  "Merged too often"
+sheet
+  cols 0 {"blocks":[{"Number":[3.0]},{"Empty":1},{"Number":[3.0]}]}
+  cols 1 {"blocks":[{"Number":[2.0,3.0]}]}
+  cols 2 {"blocks":[{"Number":[3.0]}]}
+  cols 3 {"blocks":[{"Number":[1.0]}]}
+  cols 4, 5 {"blocks":[{"Number":[3.0]}]}
+  cols 6 {"blocks":[{"Number":[1.0]}]}
+  cols 7 to 16380, 16374 {"blocks":[]}
+  cols 16381 {"blocks":[{"Empty":3},{"Number":[3.0]}]}
+  formulas r0 c0 "of:={1;2}"
+  formulas r0 c2, r0 c4, r0 c5 "of:=[.A1]"
+  formulas r1 c1 "of:={1;2;3}"
+  formulas r2 c0 "of:={1;2}"
+  formulas r3 c16381 "of:={1;2;3;4}"
+  frozen 0, 1 0
+  hidden  false
+  matrices r0 c0, r0 c2 {"cols":2,"rows":1}
+  matrices r0 c4 {"cols":1,"rows":2}
+  matrices r2 c0 {"cols":2,"rows":1}
+  matrices r3 c16381 {"cols":3,"rows":1}
+  name  "Arrays"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0,1.0]},{"Empty":1048572},{"Number":[2.0,3.0]}]}
+  cols 1 {"blocks":[{"Empty":1048574},{"Number":[3.0]}]}
+  formulas r1048575 c0 "of:={1|2|3}"
+  frozen 0, 1 0
+  hidden  false
+  matrices r1048575 c0 {"cols":1,"rows":1}
+  merges r1048574 c0 {"cols":2,"rows":2}
+  name  "The end"
+sheet
+  col_widths 0, 3 "5cm"
+  col_widths 5 "2cm"
+  cols 0 {"blocks":[{"Number":[1.0,2.0,3.0,4.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  hidden_cols 0 1
+  hidden_cols 1 2
+  hidden_cols 2 3
+  manually_hidden_rows 0 1
+  measured_rows 0 1
+  name  "Columns"
+  row_heights 0 "2cm"
+  row_heights 1 "1cm"
+  row_heights 3 "9cm"
+  row_heights 4, 5, 6 "2cm"
+sheet
+  col_widths 0 to 1023, 1024 "5cm"
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  manually_hidden_rows 0 0
+  name  "Many columns"
+  row_heights 1 to 1024, 1024 "2cm"
+sheet
+  cols 0 {"blocks":[{"Empty":6},{"Number":[5.0,5.0]}]}
+  cols 1 {"blocks":[{"Empty":3},{"Number":[7.0,7.0,7.0,5.0,5.0]}]}
+  cols 2 {"blocks":[{"Empty":6},{"Number":[5.0,5.0]}]}
+  cols 3 {"blocks":[{"Number":[1.0]}]}
+  cols 4, 5, 6, 7 {"blocks":[]}
+  cols 8 {"blocks":[{"Number":[2.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "Blanks"
+  styles r0 c0 to r5 c0, 1031 {"borders":[null,null,null,null],"font_weight":"bold"}
+sheet
+  frozen 0, 1 0
+  hidden  false
+  name  "Blank rows"
+  styles r0 c0 to r1023 c0, 1024 {"borders":[null,null,null,null],"font_weight":"bold"}
+sheet
+  frozen 0, 1 0
+  hidden  false
+  name  "More blank rows"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  true
+  name  "Away"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "Here"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "Sheet"

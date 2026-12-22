@@ -158,12 +158,13 @@ fn criterion_at(args: &mut Args, i: usize) -> Criterion {
 /// its criterion, is `#VALUE!`.
 pub fn several(args: &mut Args, mode: Mode) -> Result<Value, FormulaError> {
     let first = usize::from(mode != Mode::Count);
-    if args.len() < first + 2 || !(args.len() - first).is_multiple_of(2) {
+    if args.len() < first + 2 || args.len() % 2 != first {
         return Err(FormulaError::Value);
     }
-    let values = match mode {
-        Mode::Count => None,
-        _ => Some(args.area(0).ok_or(FormulaError::Value)?),
+    let values = if first == 1 {
+        Some(args.area(0).ok_or(FormulaError::Value)?)
+    } else {
+        None
     };
     let mut pairs = Vec::new();
     for i in (first..args.len()).step_by(2) {

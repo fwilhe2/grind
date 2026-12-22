@@ -27,7 +27,12 @@ pub struct Matrix {
 impl Matrix {
     /// The most elements one result may have: `[.A:.A]*[.1:.1]` must be an error, not an
     /// allocation the size of the grid.
-    pub(crate) const MAX_CELLS: usize = 1 << 24;
+    const MAX_CELLS: usize = 1 << 24;
+
+    /// Is a result of this shape small enough to make?
+    pub(crate) fn fits(rows: usize, cols: usize) -> bool {
+        rows.saturating_mul(cols) <= Self::MAX_CELLS
+    }
 
     /// `cells` row by row, `rows` × `cols` of them.
     pub(crate) fn new(rows: usize, cols: usize, cells: Vec<Value>) -> Self {
@@ -67,7 +72,7 @@ impl Matrix {
     fn combine(matrices: &[&Matrix], mut f: impl FnMut(&[Value]) -> Value) -> Self {
         let rows = matrices.iter().map(|m| m.rows).max().unwrap_or(1);
         let cols = matrices.iter().map(|m| m.cols).max().unwrap_or(1);
-        if rows.saturating_mul(cols) > Self::MAX_CELLS {
+        if !Self::fits(rows, cols) {
             return Self::single(Value::Error(FormulaError::Value));
         }
         let mut cells = Vec::with_capacity(rows * cols);
@@ -448,11 +453,18 @@ fn ranged(expr: &Expr) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::one_cell_array_is_plain;
+    use super::{Matrix, one_cell_array_is_plain};
     use crate::formula::parse::parse;
 
     fn plain(formula: &str) -> bool {
         one_cell_array_is_plain(&parse(formula).expect("parses"))
+    }
+
+    #[test]
+    fn a_result_is_at_most_4096_by_4096() {
+        assert!(Matrix::fits(4096, 4096));
+        assert!(!Matrix::fits(4096, 4097));
+        assert!(!Matrix::fits(usize::MAX, 2));
     }
 
     /// The shapes a spreadsheet service writes as one-cell array formulas, from a Monte Carlo

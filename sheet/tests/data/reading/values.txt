@@ -1,0 +1,10 @@
+epoch -24107 century 1919 locale None size None
+sheet
+  cols 0 {"blocks":[{"Number":[1.5,0.0,0.0,12.0,0.5,7.0]},{"Other":[{"Bool":true},{"Bool":true},{"Bool":false},{"Bool":false}]},{"Number":[43889.0,43889.5]},{"Other":[{"Text":"soon"},{"Text":"12"}]},{"Number":[0.5]},{"Other":[{"Text":"noon"},{"Text":"12"},{"Text":"said"},{"Text":"12"},{"Text":"12"},{"Text":"12"},{"Text":"kept"},{"Text":"alone"},{"Text":"#DIV/0!"}]},{"Number":[4.0]}]}
+  formulas r23 c0 "of:=1/0"
+  formulas r25 c0 "of:=[.Z99]"
+  frozen 0, 1 0
+  hidden  false
+  kinds r10 c0, r11 c0 "Date"
+  kinds r14 c0 "Time"
+  name  "Values"

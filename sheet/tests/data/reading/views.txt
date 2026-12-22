@@ -1,0 +1,55 @@
+epoch -25569 century 1930 locale None size None
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0 3
+  frozen 1 1
+  hidden  false
+  name  "Both"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0 4
+  frozen 1 0
+  hidden  false
+  name  "Rows"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0 0
+  frozen 1 5
+  hidden  false
+  name  "Columns"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "Split"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "Mode alone"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "Place alone"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "Neither"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0 1048576
+  frozen 1 16384
+  hidden  false
+  name  "Far"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "Elsewhere"
+sheet
+  cols 0 {"blocks":[{"Number":[1.0]}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "Unlisted"

@@ -423,15 +423,12 @@ fn mround(args: &mut Args) -> Answer {
     }
     let q = shown(a / b);
     let below = q.floor();
-    let k = match (q - below).partial_cmp(&0.5) {
-        Some(std::cmp::Ordering::Less) => below,
-        Some(std::cmp::Ordering::Greater) => below + 1.0,
-        // A tie: of `b·below` and `b·(below + 1)`, the greater — which is the upper step for
-        // a positive `b` and the lower one for a negative.
-        _ if b > 0.0 => below + 1.0,
-        _ => below,
-    };
-    Ok(Value::number(shown(k * b)))
+    let (lower, upper) = (below * b, (below + 1.0) * b);
+    Ok(Value::number(shown(match (q - below).partial_cmp(&0.5) {
+        Some(std::cmp::Ordering::Less) => lower,
+        Some(std::cmp::Ordering::Greater) => upper,
+        _ => lower.max(upper),
+    })))
 }
 
 /// §6.17.1 `CEILING` and §6.17.3 `FLOOR`: `N` stepped to a multiple of `Significance`. With no or
@@ -457,7 +454,7 @@ fn multiple(args: &mut Args, step: fn(f64) -> f64) -> Answer {
     let q = shown(n / significance);
     // Both signs agree, so the quotient is positive and `step` on it steps the magnitude;
     // on the number line a negative pair needs the opposite step.
-    let k = if magnitude || n > 0.0 {
+    let k = if magnitude || n.is_sign_positive() {
         step(q)
     } else {
         -step(-q)
@@ -510,7 +507,7 @@ fn precise_multiple(args: &mut Args, step: fn(f64) -> f64, most: usize) -> Answe
 fn math_multiple(args: &mut Args, step: fn(f64) -> f64, other: fn(f64) -> f64) -> Answer {
     args.arity(1..=3)?;
     let n = args.number(0)?;
-    let reversed = n < 0.0 && !args.omitted(2) && args.number(2)? != 0.0;
+    let reversed = n.is_sign_negative() && !args.omitted(2) && args.number(2)? != 0.0;
     precise_multiple(args, if reversed { other } else { step }, 3)
 }
 

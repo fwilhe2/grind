@@ -77,6 +77,8 @@ exclude_re = [
     # Binding powers are multiples of ten and a right operand asks for one above its operator's,
     # so no operator binds at exactly the minimum asked for.
     "xlsx/src/formula\\.rs:[0-9]+:[0-9]+: replace < with <= in Parser<'_>::expr$",
+    # Matching a text that is no pattern as one finds the same cells, only slower.
+    "replace match guard wildcard::is_pattern\\(pattern\\) with true in search$",
     # No stops written as `<style:tab-stops/>` or as an open and a close tag is the same XML.
     "replace match guard tabs.is_empty\\(\\) with false in write_props$",
     # The process's own stdin and stdout; `run`, the same loop on any connection, is what the

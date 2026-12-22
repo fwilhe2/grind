@@ -202,10 +202,9 @@ fn number_value(args: &mut Args) -> Answer {
     }
     // xsd:float: a sign, digits with an optional point, an optional exponent — no `inf` or `nan`
     // spelled the way Rust reads them.
-    let float = !plain.is_empty()
-        && plain
-            .chars()
-            .all(|c| c.is_ascii_digit() || matches!(c, '.' | '+' | '-' | 'e' | 'E'));
+    let float = plain
+        .chars()
+        .all(|c| c.is_ascii_digit() || matches!(c, '.' | '+' | '-' | 'e' | 'E'));
     match plain.parse::<f64>() {
         Ok(n) if float && n.is_finite() => Ok(Value::number(n * scale)),
         _ => Err(FormulaError::Value),

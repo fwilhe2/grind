@@ -370,16 +370,8 @@ impl Builder {
     /// A style and its ancestors, nearest first. A chain that loops or runs deeper than any
     /// real document's is cut short rather than followed (§9).
     fn lineage<'a>(&'a self, name: &'a str) -> Vec<&'a str> {
-        let mut chain = Vec::new();
-        let mut at = Some(name);
-        while let Some(name) = at {
-            if chain.len() == 32 || chain.contains(&name) {
-                break;
-            }
-            chain.push(name);
-            at = self.style_parents.get(name).map(String::as_str);
-        }
-        chain
+        let parent = |name: &&str| self.style_parents.get(*name).map(String::as_str);
+        std::iter::successors(Some(name), parent).take(32).collect()
     }
 
     /// What a cell styled `name` looks like: the farthest ancestor first, each nearer style
@@ -814,9 +806,7 @@ impl Context<Builder> for Settings {
         let split = std::mem::take(&mut b.split);
         let rows = frozen(split[0], split[1]);
         let cols = frozen(split[2], split[3]).min(MAX_COLS);
-        if rows > 0 || cols > 0 {
-            b.frozen.insert(sheet, (rows, cols));
-        }
+        b.frozen.insert(sheet, (rows, cols));
     }
 }
 

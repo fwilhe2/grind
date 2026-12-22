@@ -112,3 +112,23 @@ F3	2
 =COM.MICROSOFT.PERCENTILE.EXC({1;2;3;4};0.81)	error
 =COM.MICROSOFT.PERCENTILE.EXC({7};0.5)	7
 =COM.MICROSOFT.PERCENTILE.EXC({1;2};-0.5)	error
+# counted and summed by a criterion
+=COUNTIF([.A1:.A8];"<=3")	4
+=COUNTIF([.A1:.A8];"<3")	3
+=COUNTIF([.A1:.A8];"<=8")	6
+=COUNTIF([.A1:.A8];">=8")	3
+=COUNTIF([.A1:.A8];">=3")	4
+=COUNTIF([.A1:.A8];">3")	3
+=COUNTIF([.A1:.A8];"<>3")	7
+=SUMIF([.A1:.B4];">2";[.B1])	21
+=SUMIF([.A1:.B4];">2")	26
+=COUNTIFS([.A1:.A4];">1";[.B1:.B4];"<=2")	2
+=COUNTIFS([.A1:.A4];">1";[.B1:.B4])	error
+=COUNTIFS([.A1:.A4])	error
+=SUMIFS([.B1:.B4];[.A1:.A4];">1")	7
+=SUMIFS([.B1:.B4];[.A1:.A4];">1";[.B1:.B4])	error
+=SUMIFS([.B1:.B4];[.A1:.A4])	error
+# logicals out of cells
+=AND([.B1:.B4])	TRUE
+=OR([.B1:.B4])	TRUE
+=AND([.D20:.D21])	#VALUE!

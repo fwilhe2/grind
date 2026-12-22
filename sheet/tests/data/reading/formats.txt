@@ -1,0 +1,32 @@
+epoch -25569 century 1930 locale None size None
+sheet
+  cols 0 {"blocks":[{"Other":[{"Text":"year"},{"Text":"month"},{"Text":"days"},{"Text":"clock"},{"Text":"truth"},{"Text":"words"},{"Text":"share"},{"Text":"money"},{"Text":"sci"},{"Text":"sci-zero"},{"Text":"sci-no-exponent"},{"Text":"sci-no-integer"},{"Text":"sci-grouped"},{"Text":"thousands"},{"Text":"one"},{"Text":"two"},{"Text":"half"},{"Text":"widest"},{"Text":"too-wide"},{"Text":"negative"},{"Text":"dashes"},{"Text":"dashes-64"},{"Text":"dashes-65"},{"Text":"general"},{"Text":"general-red"},{"Text":"general-unit"},{"Text":"below"},{"Text":"branches"}]}]}
+  cols 1 {"blocks":[{"Number":[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0]}]}
+  formats r0 c1 {"kind":"Date","parts":[{"Year":{"long":false}},{"Year":{"long":true}}]}
+  formats r1 c1 {"kind":"Date","parts":[{"Month":{"long":false,"textual":false}},{"Text":"."},{"Month":{"long":true,"textual":true}}]}
+  formats r2 c1 {"kind":"Date","parts":[{"DayOfWeek":{"long":true}},{"Text":", "},{"Day":{"long":false}}]}
+  formats r3 c1 {"kind":"Time","parts":[{"Hours":{"long":false}},{"Text":":"},{"Minutes":{"long":true}},{"Text":":"},{"Seconds":{"decimals":2,"long":true}},"AmPm"]}
+  formats r4 c1 {"kind":"Boolean","parts":["Boolean"]}
+  formats r5 c1 {"kind":"Text","parts":["Content",{"Text":" !"}]}
+  formats r6 c1 {"kind":"Percentage","parts":[{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}},{"Text":"%"}]}
+  formats r7 c1 {"kind":"Currency","parts":[{"Currency":""},{"Number":{"decimals":2,"grouping":true,"min_decimals":2,"min_int":1}}]}
+  formats r8 c1 {"kind":"Number","parts":[{"Scientific":{"decimals":3,"interval":3,"min_decimals":3,"min_exp":2,"min_int":1,"plus":true}}]}
+  formats r9 c1 {"kind":"Number","parts":[{"Scientific":{"decimals":2,"min_decimals":2,"min_exp":2,"min_int":1}}]}
+  formats r10 c1 {"kind":"Number","parts":[{"Text":"a"}]}
+  formats r11 c1 {"kind":"Number","parts":[{"Text":"b"}]}
+  formats r12 c1 {"kind":"Number","parts":[{"Text":"c"}]}
+  formats r13 c1 {"kind":"Number","parts":[{"Number":{"decimals":0,"display_factor":1000,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  formats r14 c1 {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  formats r15 c1 {"kind":"Number","parts":[{"Number":{"decimals":0,"display_factor":2,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  formats r16 c1 {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  formats r17 c1 {"kind":"Number","parts":[{"Number":{"decimals":0,"display_factor":4294967295,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  formats r18 c1, r19 c1 {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  formats r20 c1 {"kind":"Number","parts":[{"Number":{"decimals":0,"embedded":[{"position":3,"text":"-"}],"grouping":false,"min_decimals":0,"min_int":9}}]}
+  formats r21 c1, r22 c1 {"kind":"Number","parts":[{"Number":{"decimals":0,"embedded":[{"position":0,"text":"-"},{"position":1,"text":"-"},{"position":2,"text":"-"},{"position":3,"text":"-"},{"position":4,"text":"-"},{"position":5,"text":"-"},{"position":6,"text":"-"},{"position":7,"text":"-"},{"position":8,"text":"-"},{"position":9,"text":"-"},{"position":10,"text":"-"},{"position":11,"text":"-"},{"position":12,"text":"-"},{"position":13,"text":"-"},{"position":14,"text":"-"},{"position":15,"text":"-"},{"position":16,"text":"-"},{"position":17,"text":"-"},{"position":18,"text":"-"},{"position":19,"text":"-"},{"position":20,"text":"-"},{"position":21,"text":"-"},{"position":22,"text":"-"},{"position":23,"text":"-"},{"position":24,"text":"-"},{"position":25,"text":"-"},{"position":26,"text":"-"},{"position":27,"text":"-"},{"position":28,"text":"-"},{"position":29,"text":"-"},{"position":30,"text":"-"},{"position":31,"text":"-"},{"position":32,"text":"-"},{"position":33,"text":"-"},{"position":34,"text":"-"},{"position":35,"text":"-"},{"position":36,"text":"-"},{"position":37,"text":"-"},{"position":38,"text":"-"},{"position":39,"text":"-"},{"position":40,"text":"-"},{"position":41,"text":"-"},{"position":42,"text":"-"},{"position":43,"text":"-"},{"position":44,"text":"-"},{"position":45,"text":"-"},{"position":46,"text":"-"},{"position":47,"text":"-"},{"position":48,"text":"-"},{"position":49,"text":"-"},{"position":50,"text":"-"},{"position":51,"text":"-"},{"position":52,"text":"-"},{"position":53,"text":"-"},{"position":54,"text":"-"},{"position":55,"text":"-"},{"position":56,"text":"-"},{"position":57,"text":"-"},{"position":58,"text":"-"},{"position":59,"text":"-"},{"position":60,"text":"-"},{"position":61,"text":"-"},{"position":62,"text":"-"},{"position":63,"text":"-"}],"grouping":false,"min_decimals":0,"min_int":1}}]}
+  formats r24 c1 {"color":"#ff0000","kind":"Number","parts":[{"Number":{"decimals":2,"grouping":false,"min_decimals":2,"min_int":1}}]}
+  formats r25 c1 {"kind":"Number","parts":[{"Number":{"decimals":2,"grouping":false,"min_decimals":2,"min_int":1}},{"Text":" kg"}]}
+  formats r26 c1 {"color":"#ff0000","kind":"Number","locale":{"country":"DE","language":"de"},"parts":[{"Text":"-"},{"Number":{"decimals":2,"grouping":false,"min_decimals":2,"min_int":1}}]}
+  formats r27 c1 {"kind":"Number","locale":{"country":"FR","language":"fr"},"maps":[{"format":{"kind":"Number","locale":{"country":"FR","language":"fr"},"parts":[{"Text":"("},{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}},{"Text":")"}]},"op":"Lt","value":"0"},{"format":{"color":"#ff0000","kind":"Number","locale":{"country":"DE","language":"de"},"parts":[{"Text":"-"},{"Number":{"decimals":2,"grouping":false,"min_decimals":2,"min_int":1}}]},"op":"Ge","value":"100"}],"parts":[{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}}]}
+  frozen 0, 1 0
+  hidden  false
+  name  "Formats"
