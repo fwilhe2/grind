@@ -134,23 +134,41 @@ fn the_corpus_projects() {
     }
     files.sort();
 
-    let (mut matched, mut unreadable) = (0usize, 0usize);
-    let mut failures: Vec<String> = Vec::new();
-    for path in &files {
-        // A document loop A cannot read is loop A's problem, not this one's.
-        let Ok(original) = grind_sheet::read_file(path) else {
-            unreadable += 1;
-            continue;
-        };
+    // `None` where the document cannot be read, which is loop A's problem and not this one's.
+    let project = |path: &PathBuf| -> Option<Result<(), String>> {
+        let original = grind_sheet::read_file(path).ok()?;
         let text = projection::project(&original).into_text();
-        match projection::read(&text) {
-            Ok(back) => match differences(&original, &back) {
-                diff if diff.is_empty() => matched += 1,
-                diff => failures.push(format!("{}: {}", path.display(), diff[0])),
+        Some(match projection::read(&text) {
+            Ok(back) => match differences(&original, &back).first() {
+                None => Ok(()),
+                Some(diff) => Err(format!("{}: {diff}", path.display())),
             },
-            Err(e) => failures.push(format!("{}: will not parse back: {e}", path.display())),
-        }
-    }
+            Err(e) => Err(format!("{}: will not parse back: {e}", path.display())),
+        })
+    };
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let results: Vec<_> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..4)
+            .map(|_| {
+                scope.spawn(|| {
+                    let turn = || next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    std::iter::from_fn(|| files.get(turn()))
+                        .map(project)
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| worker.join().expect("no document panics"))
+            .collect()
+    });
+    let unreadable = results.iter().filter(|result| result.is_none()).count();
+    let mut failures: Vec<String> = (results.into_iter().flatten())
+        .filter_map(Result::err)
+        .collect();
+    failures.sort();
+    let matched = files.len() - unreadable - failures.len();
 
     println!(
         "loop F: {matched}/{} projected and read back identically \
@@ -508,10 +526,14 @@ fn sheet_differences(a: &Sheet, b: &Sheet, out: &mut Vec<String>) {
     if a.name != b.name {
         out.push(format!("sheet name {:?} vs {:?}", a.name, b.name));
     }
-    // The union of the two extents, so a cell that only one of them has is still compared.
-    let rows = a.used_rows().max(b.used_rows());
+    // Every row either of them has anything on, so a cell that only one of them has is still
+    // compared, and a million blank rows above a far cell are not.
+    let rows: std::collections::BTreeSet<u32> = (a.rows_carrying().into_iter())
+        .chain(b.rows_carrying())
+        .flatten()
+        .collect();
     let cols = a.used_cols().max(b.used_cols());
-    for row in 0..rows {
+    for row in rows {
         for col in 0..cols {
             let pos = Pos::new(row, col);
             let at = || format!("{name}.{}", grind_sheet::a1::format(None, pos));

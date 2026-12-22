@@ -6,8 +6,6 @@
 //! returns its inverse; the undo stack is a stack of inverses, and no shell implements history of
 //! its own.
 
-use std::collections::BTreeSet;
-
 use serde::{Deserialize, Serialize};
 
 use crate::chart::Chart;
@@ -1015,25 +1013,17 @@ impl Document {
                     p.filter = true;
                 }
             }
-            // Every cell the old rules or the new ones are written on is restyled: its style
-            // carries the rules that cover it.
-            Action::SetRules { sheet: i, rules } => {
+            // Every cell the old rules or the new ones cover is restyled: its style carries the
+            // rules that cover it. Which cells those are is asked when saving, since the sheet
+            // may have grown by then.
+            Action::SetRules { sheet: i, .. } => {
                 let Some(s) = self.sheets.get_mut(*i) else {
                     return;
                 };
-                let (rows, cols) = (s.used_rows(), s.used_cols());
-                let mut cells = BTreeSet::new();
-                for (start, end) in s.rules().iter().chain(rules).flat_map(|r| &r.ranges) {
-                    for row in start.row..(end.row + 1).min(rows) {
-                        for col in start.col..(end.col + 1).min(cols) {
-                            cells.insert(Pos::new(row, col));
-                        }
-                    }
-                }
-                let p = &mut s.origin;
-                p.rules = true;
-                p.cells.extend(&cells);
-                p.looks.extend(cells);
+                let old = s.rules().iter().flat_map(|r| r.ranges.clone());
+                let old: Vec<_> = old.filter(|r| !s.origin.ruled.contains(r)).collect();
+                s.origin.ruled.extend(old);
+                s.origin.rules = true;
             }
             // The spans are attributes of the cell holding the formula.
             Action::SetMatrix {

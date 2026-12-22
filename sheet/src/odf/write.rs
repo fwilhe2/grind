@@ -868,11 +868,16 @@ struct RowPatch {
     visibility: Option<Option<&'static str>>,
     /// Whether a merge was added to it or taken from it.
     merges: bool,
+    /// Runs of blank columns past the sheet's content that a changed rule restyles, in order, each
+    /// with one look: its first cell's.
+    blanks: Vec<std::ops::Range<u32>>,
+    /// How many more rows below are patched exactly like it.
+    more: u32,
 }
 
 impl RowPatch {
     fn touches_cells(&self) -> bool {
-        self.merges || !self.cells.is_empty()
+        self.merges || !self.cells.is_empty() || !self.blanks.is_empty()
     }
 }
 
@@ -896,6 +901,8 @@ impl Scope {
             heights: self.heights.clone(),
             columns: self.columns,
             bases: self.bases.clone(),
+            restyled: self.restyled.clone(),
+            ruled_columns: self.ruled_columns.clone(),
         }
     }
 }
@@ -948,6 +955,17 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                 ..Default::default()
             };
             let extent = cols_or_rows_extent(sheet, doc.null_date, doc.locale.as_ref());
+            // What changed rules restyle: the cells of the content one by one, the blanks around
+            // it in runs.
+            let ranges: Vec<Area> = if p.rules {
+                let now = sheet.rules().iter().flat_map(|rule| &rule.ranges);
+                p.ruled.iter().chain(now).copied().collect()
+            } else {
+                Vec::new()
+            };
+            scope.restyled = ruled_cells(sheet, &ranges);
+            let blanks = ruled_blanks(sheet, &ranges);
+            let touched: BTreeSet<Pos> = p.cells.union(&scope.restyled).copied().collect();
             let mut rows = Vec::with_capacity(t.rows.len());
             let mut covered = 0u32;
             for e in &t.rows {
@@ -956,9 +974,16 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                 let tag = std::str::from_utf8(&source.bytes[e.start.clone()]).unwrap_or("");
                 let mut patches: BTreeMap<u32, RowPatch> = BTreeMap::new();
                 let mut scanned: Option<Vec<super::source::Cell>> = None;
-                for pos in p.cells.iter().filter(|pos| span.contains(&pos.row)) {
+                let first = Pos::new(span.start, 0);
+                for pos in touched.range(first..Pos::new(span.end, 0)) {
                     patches.entry(pos.row).or_default().cells.push(pos.col);
-                    if p.looks.contains(pos) {
+                    let ruled = blanks
+                        .iter()
+                        .any(|b| b.rows.contains(&pos.row) && b.cols.contains(&pos.col));
+                    if ruled {
+                        scope.restyled.insert(*pos);
+                    }
+                    if ruled || p.looks.contains(pos) || scope.restyled.contains(pos) {
                         scope.cells.insert(*pos);
                         let cells = scanned.get_or_insert_with(|| scan_cells(&source.bytes, e).0);
                         let own = cells
@@ -966,7 +991,37 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                             .find(|c| c.cols.contains(&pos.col))
                             .and_then(|c| tag_attr(&c.keep, &format!("{tp}:style-name")));
                         if let Some(base) = own.or_else(|| t.column_default(pos.col)) {
-                            scope.bases.insert(*pos, unescape(base));
+                            let (base, whole) = (unescape(base), !p.looks.contains(pos));
+                            if !whole || keeps_base(sheet, *pos, &base, t, &source.bytes) {
+                                scope.bases.insert(*pos, (base, whole));
+                            }
+                        }
+                    }
+                }
+                if blanks.iter().any(|b| overlap(&b.rows, &span).is_some()) {
+                    // A row changed on its own is not one of a run.
+                    let alone: BTreeSet<u32> = touched
+                        .range(first..Pos::new(span.end, 0))
+                        .map(|pos| pos.row)
+                        .chain(p.heights.range(span.clone()).copied())
+                        .chain(p.merges.range(span.clone()).copied())
+                        .chain(p.rows.range(span.clone()).copied())
+                        .collect();
+                    let (cells, width) = scan_cells(&source.bytes, e);
+                    for (first, more, ruled) in blank_rows(&blanks, &span, &alone, sheet) {
+                        let patch = patches.entry(first).or_default();
+                        patch.more = more;
+                        for (cols, base) in
+                            split_blanks(&ruled, &patch.cells, &cells, width, t, &tp)
+                        {
+                            let pos = Pos::new(first, cols.start);
+                            scope.cells.insert(pos);
+                            let base =
+                                base.filter(|base| keeps_base(sheet, pos, base, t, &source.bytes));
+                            if let Some(base) = base {
+                                scope.bases.insert(pos, (base, true));
+                            }
+                            patch.blanks.push(cols);
                         }
                     }
                 }
@@ -1030,6 +1085,20 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
             let append = (extent > covered).then_some(covered..extent);
             if let Some(range) = &append {
                 scope.rows.push(range.clone());
+            }
+            for (cols, style) in &t.column_defaults {
+                let Some(style) = style.as_deref().filter(|style| {
+                    envelope::automatic_style_range(&source.bytes, "table-cell", &unescape(style))
+                        .and_then(|range| std::str::from_utf8(&source.bytes[range]).ok())
+                        .is_some_and(|element| with_maps(element, "") != element)
+                }) else {
+                    continue;
+                };
+                for rows in &scope.rows {
+                    let last = Pos::new(rows.end - 1, cols.end - 1);
+                    let range = (Pos::new(rows.start, cols.start), last);
+                    scope.ruled_columns.push((range, unescape(style)));
+                }
             }
             Plan {
                 table: Some(ti),
@@ -1519,6 +1588,7 @@ fn split_row(
             && sheet.row_size(**row) == sheet.row_size(**next)
     }) {
         let (row, patch) = run[0];
+        let rows = run.len() as u32 + patch.more;
         if *row > cursor {
             pieces.push(copy(row - cursor));
         }
@@ -1526,7 +1596,7 @@ fn split_row(
             sheet, doc, e, *row, patch, &tag, &cells, width, source, pool, tp,
         );
         pieces.push(if let Some(text) = patched {
-            let count = (run.len() > 1).then(|| run.len().to_string());
+            let count = (rows > 1).then(|| rows.to_string());
             envelope::set_attributes(&text, &[(repeated.as_str(), count.as_deref())])
         } else {
             // A written column the file's row cannot place — inside a merge's covered half —
@@ -1535,14 +1605,14 @@ fn split_row(
             write_rows(
                 &mut ours,
                 sheet,
-                *row..row + 1,
+                *row..row + rows,
                 doc.null_date,
                 pool,
                 &visibility,
             );
             ours.trim().to_owned()
         });
-        cursor = row + run.len() as u32;
+        cursor = row + rows;
     }
     if cursor < span_end {
         pieces.push(copy(span_end - cursor));
@@ -1594,40 +1664,64 @@ fn patched_row(
         }
     }
     // The touched columns, by the element holding them.
-    let mut by_element: BTreeMap<usize, Vec<u32>> = BTreeMap::new();
-    for col in patch
-        .cells
-        .iter()
-        .filter(|col| **col < width && !patch.merges)
-    {
-        let index = cells.iter().position(|s| s.cell.cols.contains(col))?;
-        by_element.entry(index).or_default().push(*col);
+    let mut by_element: BTreeMap<usize, (Vec<u32>, Vec<std::ops::Range<u32>>)> = BTreeMap::new();
+    if !patch.merges {
+        let holding = |col: u32| cells.iter().position(|s| s.cell.cols.contains(&col));
+        for col in patch.cells.iter().filter(|col| **col < width) {
+            by_element.entry(holding(*col)?).or_default().0.push(*col);
+        }
+        for run in patch.blanks.iter().filter(|run| run.start < width) {
+            let index = holding(run.start)?;
+            by_element.entry(index).or_default().1.push(run.clone());
+        }
     }
-    for (index, cols) in by_element {
+    for (index, (cols, blanks)) in by_element {
         let scanned = &cells[index];
         let element = &scanned.cell;
-        let restyled_only = cols
-            .iter()
-            .all(|col| !sheet.origin.values.contains(&Pos::new(row, *col)));
-        if restyled_only {
-            // Only looks changed: the element's own bytes, split around the restyled columns
-            // with the pool's style name on each — whatever it holds stays, a merge's covered
-            // half included.
-            inside.push((
-                element.range.clone(),
-                restyle(sheet, row, element, &cols, bytes, pool, tp),
-            ));
-            continue;
+        // The element's own bytes where only looks changed, split around the restyled columns with
+        // the pool's style name on each — whatever it holds stays, a merge's covered half
+        // included — and written from the model where a value did.
+        let mut text = String::new();
+        let mut part = |cols_here: std::ops::Range<u32>, ruled: bool| -> Option<()> {
+            let mut element = element.clone();
+            element.cols = cols_here.clone();
+            if ruled {
+                text += &restyle(sheet, row, &element, &[cols_here], bytes, pool, tp);
+                return Some(());
+            }
+            let cols: Vec<u32> = cols
+                .iter()
+                .copied()
+                .filter(|col| cols_here.contains(col))
+                .collect();
+            if cols
+                .iter()
+                .all(|col| !sheet.origin.values.contains(&Pos::new(row, *col)))
+            {
+                let runs: Vec<_> = cols.iter().map(|col| *col..col + 1).collect();
+                text += &restyle(sheet, row, &element, &runs, bytes, pool, tp);
+                return Some(());
+            }
+            // A value in the covered half of a merge has nowhere to go but out of the merge: the
+            // row from the model, whose losses the guard then names.
+            if scanned.covered {
+                return None;
+            }
+            text += &rewrite_cells(sheet, row, &element, doc.null_date, pool, source);
+            Some(())
+        };
+        let mut cursor = element.cols.start;
+        for run in blanks {
+            if cursor < run.start {
+                part(cursor..run.start, false)?;
+            }
+            cursor = run.end;
+            part(run, true)?;
         }
-        // A value in the covered half of a merge has nowhere to go but out of the merge: the row
-        // from the model, whose losses the guard then names.
-        if scanned.covered {
-            return None;
+        if cursor < element.cols.end {
+            part(cursor..element.cols.end, false)?;
         }
-        inside.push((
-            element.range.clone(),
-            rewrite_cells(sheet, row, element, doc.null_date, pool, source),
-        ));
+        inside.push((element.range.clone(), text));
     }
     // Columns past the last cell the file's row spells: an empty run up to the first of them,
     // then each from the model.
@@ -1649,6 +1743,7 @@ fn patched_row(
                 .into_iter()
                 .flatten(),
         )
+        .chain(patch.blanks.iter().map(|run| run.end - 1))
         .filter(|c| *c >= width)
         .collect();
     if let Some(last) = beyond.iter().max() {
@@ -1657,9 +1752,18 @@ fn patched_row(
         while col <= *last {
             let pos = Pos::new(row, col);
             let look = pool.look(sheet, pos);
+            let blank = patch.blanks.iter().find(|run| run.contains(&col));
+            if let Some(run) = blank.filter(|_| !patch.merges) {
+                ours += &blank_cells(run.end - col, &pool.attr(look));
+                col = run.end;
+                continue;
+            }
             if !carries(sheet, pos) {
                 let run = (col..=*last)
-                    .take_while(|c| !carries(sheet, Pos::new(row, *c)))
+                    .take_while(|c| {
+                        !carries(sheet, Pos::new(row, *c))
+                            && !patch.blanks.iter().any(|run| run.contains(c))
+                    })
                     .count() as u32;
                 let _ = write!(ours, "<table:table-cell{}/>", count(run, "columns"));
                 col += run;
@@ -1813,7 +1917,7 @@ fn remerge(
                     ],
                 );
                 let look = pool.look(sheet, pos);
-                let style = if sheet.origin.looks.contains(&pos) {
+                let style = if pool.restyles(sheet, pos) {
                     pool.attr(look)
                 } else {
                     tag_attr(&element.keep, &styled)
@@ -1865,12 +1969,12 @@ fn remerge(
 
 /// A cell element whose columns `restyled` only had their look changed: copies of the element
 /// for the runs between them (`table:number-columns-repeated` set to each run's length) and a
-/// copy per restyled column carrying the pool's style for it.
+/// copy per restyled run carrying the pool's style for its first column.
 fn restyle(
     sheet: &Sheet,
     row: u32,
     element: &super::source::Cell,
-    restyled: &[u32],
+    restyled: &[std::ops::Range<u32>],
     bytes: &[u8],
     pool: &Pool,
     tp: &str,
@@ -1889,19 +1993,18 @@ fn restyle(
     let mut out = String::new();
     let mut cursor = element.cols.start;
     let mut sorted = restyled.to_vec();
-    sorted.sort_unstable();
+    sorted.sort_unstable_by_key(|run| run.start);
     sorted.dedup();
-    for col in sorted {
-        if col > cursor {
-            out.push_str(&copy(col - cursor, None));
+    for run in sorted {
+        if run.start > cursor {
+            out.push_str(&copy(run.start - cursor, None));
         }
-        let pos = Pos::new(row, col);
-        let attr = pool.attr(pool.look(sheet, pos));
+        let attr = pool.attr(pool.look(sheet, Pos::new(row, run.start)));
         out.push_str(&copy(
-            1,
+            run.end - run.start,
             Some(tag_attr(&attr, "table:style-name").map(str::to_owned)),
         ));
-        cursor = col + 1;
+        cursor = run.end;
     }
     if cursor < element.cols.end {
         out.push_str(&copy(element.cols.end - cursor, None));
@@ -1974,7 +2077,6 @@ fn rewrite_cells(
     pool: &Pool,
     source: &super::source::Source,
 ) -> String {
-    let looks = &sheet.origin.looks;
     let restyled_keep = grind_core::odf::envelope::attributes_except(
         format!("<x{}>", at.keep).as_bytes(),
         &["table:style-name"],
@@ -1984,7 +2086,7 @@ fn rewrite_cells(
     while col < at.cols.end {
         let pos = Pos::new(row, col);
         let (value, formula, kind) = (sheet.get(pos), sheet.formula(pos), sheet.kind(pos));
-        let restyled = looks.contains(&pos);
+        let restyled = pool.restyles(sheet, pos);
         let look = pool.look(sheet, pos);
         // Not even itself when it holds a formula or a checkbox, which stand alone.
         let repeat = (col..at.cols.end)
@@ -1993,7 +2095,7 @@ fn rewrite_cells(
                 sheet.get(p) == value
                     && sheet.formula(p).is_none()
                     && sheet.kind(p) == kind
-                    && looks.contains(&p) == restyled
+                    && pool.restyles(sheet, p) == restyled
                     && (!restyled || pool.look(sheet, p) == look)
                     && sheet.checkbox(p).is_none()
             })
@@ -2184,12 +2286,17 @@ struct Pool<'a> {
     rows: Vec<(&'a str, bool)>,
     row_index: HashMap<(&'a str, bool), usize>,
     /// The style names restyled cells had in the file (`Scope::bases`), each once, and by sheet
-    /// name and position which of them a cell had.
-    bases: Vec<String>,
+    /// name and position which of them a cell had. `true` for a cell only a rule restyled, which
+    /// keeps all of its old style but the conditions.
+    bases: Vec<(String, bool)>,
     based: HashMap<&'a str, HashMap<Pos, usize>>,
     /// Each base's element, when it is one of the file's own automatic styles — what a new
     /// style is patched from. `None` for a named style, which a new one takes as its parent.
     base_elements: Vec<Option<String>>,
+    /// The cells a changed rule restyles, by sheet name.
+    restyled: HashMap<&'a str, &'a BTreeSet<Pos>>,
+    /// [`Scope::ruled_columns`] by sheet name, each style as an index into `bases`.
+    ruled_columns: HashMap<&'a str, Vec<(Area, usize)>>,
     /// Every distinct list of conditional-format `style:map`s a cell style carries, as the XML
     /// it is written as, and by sheet name and the indices of the rules covering a cell which
     /// one that cell's style carries.
@@ -2222,13 +2329,19 @@ struct Scope {
     columns: bool,
     /// The style each restyled cell had in the file — its own `table:style-name`, or its
     /// column's default — which its new style is built from.
-    bases: HashMap<Pos, String>,
+    /// `true` where only a rule restyled it.
+    bases: HashMap<Pos, (String, bool)>,
+    /// The cells a changed rule restyles.
+    restyled: BTreeSet<Pos>,
+    /// Among the rows this save writes whole, the columns whose default style in the file carries
+    /// conditions, and that style: a cell written there says which of them it has.
+    ruled_columns: Vec<(Area, String)>,
 }
 
 impl<'a> Pool<'a> {
     /// The pool for exactly what a save writes: everything (`None`), or per sheet what
     /// [`Scope`] says.
-    fn scoped(doc: &'a Document, scopes: Option<&[Scope]>) -> Self {
+    fn scoped(doc: &'a Document, scopes: Option<&'a [Scope]>) -> Self {
         let mut pool = Pool {
             formats: Vec::new(),
             index: HashMap::new(),
@@ -2241,6 +2354,8 @@ impl<'a> Pool<'a> {
             bases: Vec::new(),
             based: HashMap::new(),
             base_elements: Vec::new(),
+            restyled: HashMap::new(),
+            ruled_columns: HashMap::new(),
             maps: Vec::new(),
             map_index: HashMap::new(),
             hidden_table: false,
@@ -2284,26 +2399,40 @@ impl<'a> Pool<'a> {
                 }
             }
             if let Some(scope) = scope {
+                pool.restyled.insert(sheet.name.as_str(), &scope.restyled);
+                for (range, style) in &scope.ruled_columns {
+                    let at = pool.base(&(style.clone(), true));
+                    let columns = pool.ruled_columns.entry(sheet.name.as_str()).or_default();
+                    columns.push((*range, at));
+                }
                 for (pos, base) in &scope.bases {
-                    let at = if let Some(at) = pool.bases.iter().position(|b| b == base) {
-                        at
-                    } else {
-                        pool.bases.push(base.clone());
-                        pool.bases.len() - 1
-                    };
+                    let at = pool.base(base);
                     pool.based
                         .entry(sheet.name.as_str())
                         .or_default()
                         .insert(*pos, at);
                 }
             }
-            // Every cell a rule is written on, with the maps its style will carry.
-            let ruled = ruled_cells(sheet);
+            // Every cell a rule is written on, with the maps its style will carry: a run of blanks
+            // by its first cell.
+            let ranges = pool.ranges(sheet);
+            let mut ruled = ruled_cells(sheet, &ranges);
+            for blank in ruled_blanks(sheet, &ranges) {
+                let whole = std::iter::once(0..u32::MAX).filter(|_| all);
+                let some = scope.iter().flat_map(|scope| scope.rows.iter().cloned());
+                for rows in whole.chain(some).filter_map(|r| overlap(&r, &blank.rows)) {
+                    ruled.insert(Pos::new(rows.start, blank.cols.start));
+                }
+            }
+            ruled.extend(scope.iter().flat_map(|scope| &scope.cells).copied());
             for pos in &ruled {
                 if !cell_written(*pos) {
                     continue;
                 }
                 let covering = covering(sheet, *pos);
+                if covering.is_empty() {
+                    continue;
+                }
                 let sets = pool.map_index.entry(sheet.name.as_str()).or_default();
                 if !sets.contains_key(&covering) {
                     sets.insert(covering.clone(), pool.maps.len());
@@ -2321,7 +2450,12 @@ impl<'a> Pool<'a> {
                 if let Some(format) = look.0 {
                     pool.add(format);
                 }
-                if look.1.is_none() && look.0.is_none() && look.3.is_none() {
+                // Nothing left to say, unless it is that a rule is gone.
+                if look.1.is_none()
+                    && look.0.is_none()
+                    && look.3.is_none()
+                    && !look.2.is_some_and(|base| pool.bases[base].1)
+                {
                     continue;
                 }
                 if !pool.look_index.contains_key(&look) {
@@ -2333,6 +2467,23 @@ impl<'a> Pool<'a> {
         pool
     }
 
+    /// The place of a style name in `bases`.
+    fn base(&mut self, base: &(String, bool)) -> usize {
+        if let Some(at) = self.bases.iter().position(|b| b == base) {
+            return at;
+        }
+        self.bases.push(base.clone());
+        self.bases.len() - 1
+    }
+
+    /// The ranges whose cells this save writes one by one or in runs for the conditions they have
+    /// or must not get: the rules', and [`Scope::ruled_columns`].
+    fn ranges(&self, sheet: &Sheet) -> Vec<Area> {
+        let columns = self.ruled_columns.get(sheet.name.as_str());
+        let columns = columns.into_iter().flatten().map(|(range, _)| *range);
+        rule_ranges(sheet).into_iter().chain(columns).collect()
+    }
+
     /// How the cell at `pos` is written: its format, its styling, and the style it had in the
     /// file when this save restyled it.
     fn look(&self, sheet: &'a Sheet, pos: Pos) -> Look<'a> {
@@ -2340,7 +2491,18 @@ impl<'a> Pool<'a> {
             .based
             .get(sheet.name.as_str())
             .and_then(|cells| cells.get(&pos))
-            .copied();
+            .copied()
+            .or_else(|| {
+                let columns = self.ruled_columns.get(sheet.name.as_str())?;
+                let bare = effective(sheet, pos).is_none() && sheet.style(pos).is_none();
+                columns
+                    .iter()
+                    .find(|((start, end), _)| {
+                        bare && (start.row..=end.row).contains(&pos.row)
+                            && (start.col..=end.col).contains(&pos.col)
+                    })
+                    .map(|(_, base)| *base)
+            });
         let maps = if sheet.rules().is_empty() {
             None
         } else {
@@ -2402,6 +2564,15 @@ impl<'a> Pool<'a> {
             .map(|(_, style, _)| style.as_str())
     }
 
+    /// Whether this save gives the cell at `pos` a style other than the file's.
+    fn restyles(&self, sheet: &Sheet, pos: Pos) -> bool {
+        sheet.origin.looks.contains(&pos)
+            || self
+                .restyled
+                .get(sheet.name.as_str())
+                .is_some_and(|cells| cells.contains(&pos))
+    }
+
     /// Read each base's element out of the file this document came from.
     fn adopt_bases(&mut self, source: &[u8]) {
         // The patch spells attributes as LibreOffice and this writer both do; a file binding
@@ -2411,7 +2582,7 @@ impl<'a> Pool<'a> {
         self.base_elements = self
             .bases
             .iter()
-            .map(|base| {
+            .map(|(base, _)| {
                 let range = envelope::automatic_style_range(source, "table-cell", base)?;
                 let element = std::str::from_utf8(&source[range]).ok()?.to_owned();
                 Some(element)
@@ -2529,12 +2700,18 @@ impl<'a> Pool<'a> {
                     .get(*base)
                     .and_then(Option::as_deref)
                     .and_then(|element| {
+                        let renamed = ("style:name", Some(name.as_str()));
+                        if self.bases[*base].1 {
+                            return envelope::patch_style(
+                                element,
+                                &[renamed],
+                                &[],
+                                &PROPERTY_ORDER,
+                            );
+                        }
                         envelope::patch_style(
                             element,
-                            &[
-                                ("style:name", Some(name.as_str())),
-                                ("style:data-style-name", data_name.as_deref()),
-                            ],
+                            &[renamed, ("style:data-style-name", data_name.as_deref())],
                             &owned_properties(*style),
                             &PROPERTY_ORDER,
                         )
@@ -2552,7 +2729,7 @@ impl<'a> Pool<'a> {
             // LibreOffice writes one.
             let parent =
                 match base.filter(|b| self.base_elements.get(*b).is_some_and(Option::is_none)) {
-                    Some(b) => format!(" style:parent-style-name=\"{}\"", esc(&self.bases[b])),
+                    Some(b) => format!(" style:parent-style-name=\"{}\"", esc(&self.bases[b].0)),
                     None => String::new(),
                 };
             let _ = write!(
@@ -3304,7 +3481,8 @@ fn write_columns(
     // is lost — widening or hiding an empty column is a perfectly ordinary thing to do.
     let mut declared = cols
         .max(last(sheet.col_widths()))
-        .max(last_index(sheet.hidden_cols()));
+        .max(last_index(sheet.hidden_cols()))
+        .max(ruled_end(sheet).col);
     if let Some(table) = defaults {
         // Every column the file gave a default style keeps it — the file's own run, however
         // far past the content it reached.
@@ -3392,11 +3570,23 @@ fn write_rows(
     // Which rows carry anything, asked once of the sparse storage (`Sheet::rows_carrying`) rather
     // than of every cell in the used rectangle.
     let carrying = sheet.rows_carrying();
+    let ranges = pool.ranges(sheet);
+    let blanks = ruled_blanks(sheet, &ranges);
+    let bare_columns = pool.ruled_columns.contains_key(sheet.name.as_str());
     let is_blank = |row: u32| {
         let i = carrying.partition_point(|range| range.end <= row);
         carrying.get(i).is_none_or(|range| range.start > row)
+            && !ranges
+                .iter()
+                .any(|(start, end)| (start.row..=end.row).contains(&row))
     };
 
+    let own: BTreeSet<u32> = sheet
+        .row_heights()
+        .map(|(row, _)| row)
+        .chain(visibility.manual.iter().copied())
+        .chain(visibility.filtered.iter().copied())
+        .collect();
     let mut row = range.start;
     while row < range.end {
         let height = sheet.row_size(row);
@@ -3420,8 +3610,47 @@ fn write_rows(
             row += blank;
             continue;
         }
-        write_row(out, sheet, row, cols, null_date, pool, visibility.attr(row));
-        row += 1;
+        // The blanks a rule covers beside and below the content, repeated where rows are alike.
+        let ruled: Vec<&Blanks> = blanks.iter().filter(|b| b.rows.contains(&row)).collect();
+        let end = match ruled.first() {
+            Some(first) if row >= sheet.used_rows() => first.rows.end.min(range.end),
+            _ => row + 1,
+        };
+        // Only a row with a size or a visibility of its own can differ from the one above.
+        let same =
+            |r: u32| sheet.row_size(r) == height && visibility.value(r) == visibility.value(row);
+        let mut next = row + 1;
+        while next < end && same(next) {
+            next = if own.contains(&next) {
+                next + 1
+            } else {
+                own.range(next..end).next().map_or(end, |r| *r)
+            };
+        }
+        let alike = next - row;
+        let _ = write!(
+            out,
+            "    <table:table-row{}{}{}>",
+            pool.row_attr(height),
+            visibility.attr(row),
+            count(alike, "rows")
+        );
+        let whole = bare_columns || !ruled.is_empty();
+        let mut col = 0;
+        if row < sheet.used_rows() {
+            col = write_row(out, sheet, row, cols, whole, null_date, pool);
+        }
+        for blank in ruled {
+            if col < blank.cols.start {
+                out.push_str(&blank_cells(blank.cols.start - col, ""));
+            }
+            let first = Pos::new(row, blank.cols.start);
+            let run = blank.cols.end - blank.cols.start;
+            out.push_str(&blank_cells(run, &pool.attr(pool.look(sheet, first))));
+            col = blank.cols.end;
+        }
+        out.push_str("</table:table-row>\n");
+        row += alike;
     }
 }
 
@@ -3437,6 +3666,7 @@ fn cols_or_rows_extent(
         .max(last(sheet.row_heights()))
         .max(last_index(sheet.manually_hidden_rows()))
         .max(last_index(sheet.hidden_rows(null_date, locale).into_iter()))
+        .max(ruled_end(sheet).row)
 }
 
 /// One past the last track a sparse size table mentions.
@@ -3464,24 +3694,184 @@ fn carries(sheet: &Sheet, pos: Pos) -> bool {
         || sheet.rules().iter().any(|rule| rule.covers(pos))
 }
 
-/// Every cell a conditional-format rule is written on: its ranges, inside the rectangle the rest
-/// of the sheet spans (`doc/conditional-format.md`). In address order, each once.
-fn ruled_cells(sheet: &Sheet) -> Vec<Pos> {
-    if sheet.rules().is_empty() {
-        return Vec::new();
+/// The first and the last cell of a rectangle.
+type Area = (Pos, Pos);
+
+/// The ranges of every rule of `sheet`.
+fn rule_ranges(sheet: &Sheet) -> Vec<Area> {
+    let ranges = sheet.rules().iter().flat_map(|rule| &rule.ranges);
+    ranges.copied().collect()
+}
+
+/// One past the last row and column a rule covers.
+fn ruled_end(sheet: &Sheet) -> Pos {
+    let ends = sheet.rules().iter().flat_map(|rule| &rule.ranges);
+    ends.fold(Pos::new(0, 0), |end, (_, last)| {
+        Pos::new(end.row.max(last.row + 1), end.col.max(last.col + 1))
+    })
+}
+
+/// The cells of `ranges` inside the rectangle the rest of the sheet spans, one by one.
+fn ruled_cells(sheet: &Sheet, ranges: &[Area]) -> BTreeSet<Pos> {
+    if ranges.is_empty() {
+        return BTreeSet::new();
     }
     let (rows, cols) = (sheet.used_rows(), sheet.used_cols());
-    let cells: BTreeSet<Pos> = sheet
-        .rules()
+    ranges
         .iter()
-        .flat_map(|rule| &rule.ranges)
         .flat_map(|(start, end)| {
             (start.row..(end.row + 1).min(rows)).flat_map(move |row| {
                 (start.col..(end.col + 1).min(cols)).map(move |col| Pos::new(row, col))
             })
         })
+        .collect()
+}
+
+/// Blank cells past the rectangle the rest of the sheet spans, all covered by the same rules: a
+/// rule over a whole column is one of these, not a million cells.
+#[derive(Clone, Debug, PartialEq)]
+struct Blanks {
+    rows: std::ops::Range<u32>,
+    cols: std::ops::Range<u32>,
+}
+
+/// The cells of `ranges` that [`ruled_cells`] leaves out, by row and then by column. Two of them
+/// either share all their rows or none.
+fn ruled_blanks(sheet: &Sheet, ranges: &[Area]) -> Vec<Blanks> {
+    if ranges.is_empty() {
+        return Vec::new();
+    }
+    let (rows, cols) = (sheet.used_rows(), sheet.used_cols());
+    let past: Vec<&Area> = ranges
+        .iter()
+        .filter(|(_, end)| end.row >= rows || end.col >= cols)
         .collect();
-    cells.into_iter().collect()
+    let edges = |of: &dyn Fn(&Area) -> [u32; 2], content: u32| -> Vec<u32> {
+        let mut edges: Vec<u32> = past.iter().flat_map(|range| of(range)).collect();
+        edges.push(content);
+        edges.sort_unstable();
+        edges.dedup();
+        edges
+    };
+    let row_edges = edges(&|(start, end)| [start.row, end.row + 1], rows);
+    let col_edges = edges(&|(start, end)| [start.col, end.col + 1], cols);
+    let mut out = Vec::new();
+    for &[top, bottom] in row_edges.array_windows() {
+        let here: Vec<_> = past
+            .iter()
+            .filter(|(start, end)| start.row <= top && top <= end.row)
+            .collect();
+        for &[left, right] in col_edges.array_windows() {
+            let inside = top < rows && left < cols;
+            if !inside
+                && here
+                    .iter()
+                    .any(|(start, end)| start.col <= left && left <= end.col)
+            {
+                out.push(Blanks {
+                    rows: top..bottom,
+                    cols: left..right,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// What two ranges share, if anything.
+fn overlap(a: &std::ops::Range<u32>, b: &std::ops::Range<u32>) -> Option<std::ops::Range<u32>> {
+    let both = a.start.max(b.start)..a.end.min(b.end);
+    (!both.is_empty()).then_some(both)
+}
+
+/// The rows of a file's row element that `blanks` lie on: the first of each run of alike rows, how
+/// many more follow it, and its runs of columns. A row of `alone`, and one the content reaches, is
+/// a run of its own.
+fn blank_rows(
+    blanks: &[Blanks],
+    span: &std::ops::Range<u32>,
+    alone: &BTreeSet<u32>,
+    sheet: &Sheet,
+) -> Vec<(u32, u32, Vec<std::ops::Range<u32>>)> {
+    let content = sheet.used_rows();
+    let mut out = Vec::new();
+    for band in blanks.chunk_by(|a, b| a.rows == b.rows) {
+        let Some(rows) = overlap(&band[0].rows, span) else {
+            continue;
+        };
+        let mut row = rows.start;
+        while row < rows.end {
+            let end = if row < content || alone.contains(&row) {
+                row + 1
+            } else {
+                alone.range(row..rows.end).next().map_or(rows.end, |r| *r)
+            };
+            let cols = band.iter().map(|b| b.cols.clone()).collect();
+            out.push((row, end - row - 1, cols));
+            row = end;
+        }
+    }
+    out
+}
+
+/// Whether a cell only a rule restyled still needs the style it had in the file: not when no rule
+/// covers it any more, that style said nothing else, and no column default shows without it.
+fn keeps_base(sheet: &Sheet, pos: Pos, base: &str, t: &super::source::Table, bytes: &[u8]) -> bool {
+    let bare = || {
+        let range = envelope::automatic_style_range(bytes, "table-cell", base)?;
+        let element = std::str::from_utf8(&bytes[range]).ok()?;
+        let parent = tag_attr(element, "style:parent-style-name");
+        Some(
+            parent.is_none_or(|parent| parent == "Default")
+                && tag_attr(element, "style:data-style-name").is_none()
+                && !element.contains("-properties"),
+        )
+    };
+    !covering(sheet, pos).is_empty()
+        || t.column_default(pos.col)
+            .is_some_and(|style| style != "Default")
+        || !bare().unwrap_or(false)
+}
+
+/// Runs of blank columns cut where the file's row changes: at its cell elements, and at the columns
+/// whose default style a cell without one of its own has. Each with the style it has in the file.
+/// The columns `written` one by one are left out.
+fn split_blanks(
+    runs: &[std::ops::Range<u32>],
+    written: &[u32],
+    cells: &[super::source::Cell],
+    width: u32,
+    t: &super::source::Table,
+    tp: &str,
+) -> Vec<(std::ops::Range<u32>, Option<String>)> {
+    let styled = format!("{tp}:style-name");
+    let mut edges: BTreeSet<u32> = BTreeSet::from([width]);
+    edges.extend(cells.iter().flat_map(|c| [c.cols.start, c.cols.end]));
+    edges.extend(t.column_defaults.iter().flat_map(|(c, _)| [c.start, c.end]));
+    edges.extend(written.iter().flat_map(|col| [*col, col + 1]));
+    let mut out = Vec::new();
+    for run in runs {
+        let mut col = run.start;
+        while col < run.end {
+            let next = edges.range(col + 1..).next();
+            let end = next.map_or(run.end, |edge| run.end.min(*edge));
+            if !written.contains(&col) {
+                let own = cells
+                    .iter()
+                    .find(|c| c.cols.contains(&col))
+                    .and_then(|c| tag_attr(&c.keep, &styled));
+                let base = own.or_else(|| t.column_default(col)).map(unescape);
+                out.push((col..end, base));
+            }
+            col = end;
+        }
+    }
+    out
+}
+
+/// `n` blank cells with the attributes `attrs`.
+fn blank_cells(n: u32, attrs: &str) -> String {
+    format!("<table:table-cell{}{attrs}/>", count(n, "columns"))
 }
 
 /// The rules covering `pos`, by index, in priority order.
@@ -3650,26 +4040,21 @@ fn collapse(hidden: bool) -> &'static str {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+/// One row's cells inside the sheet's content, and the column after them. `whole` writes the
+/// trailing empty ones too, for what follows them.
 fn write_row(
     out: &mut String,
     sheet: &Sheet,
     row: u32,
     cols: u32,
+    whole: bool,
     null_date: i64,
     pool: &Pool,
-    visibility: &'static str,
-) {
-    let _ = write!(
-        out,
-        "    <table:table-row{}{}>",
-        pool.row_attr(sheet.row_size(row)),
-        visibility
-    );
+) -> u32 {
     // Trailing empty cells are not written: unmentioned is empty (§3.3). Empty means not
     // [`carries`], so a style-only cell is still spelled.
     let last = (0..cols)
-        .rposition(|col| carries(sheet, Pos::new(row, col)))
+        .rposition(|col| whole || carries(sheet, Pos::new(row, col)))
         .map_or(0, |c| c as u32);
 
     let mut col = 0;
@@ -3744,7 +4129,7 @@ fn write_row(
         out.push_str(&with_control(one, sheet, pos));
         col += repeat;
     }
-    out.push_str("</table:table-row>\n");
+    last + 1
 }
 
 #[allow(clippy::too_many_arguments)]

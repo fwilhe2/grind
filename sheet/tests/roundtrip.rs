@@ -1044,6 +1044,51 @@ fn rules() -> (String, Document) {
     ("rules".to_owned(), doc)
 }
 
+/// Rules past the data (`doc/ods-format.md` §3.6): below it, over a whole column, a whole row and
+/// blanks far away, and on a sheet with nothing else.
+fn rules_past_the_data() -> (String, Document) {
+    use grind_sheet::rule::Rule;
+    use grind_sheet::style::CellStyle;
+    let rule = |from: (u32, u32), to: (u32, u32), condition: &str, colour: &str| {
+        let style = CellStyle {
+            background: Some(colour.into()),
+            ..CellStyle::default()
+        };
+        Rule::over(
+            Pos::new(from.0, from.1),
+            Pos::new(to.0, to.1),
+            condition,
+            style,
+        )
+    };
+    let (rows, cols) = (grind_sheet::MAX_ROWS, grind_sheet::MAX_COLS);
+    let mut doc = Document {
+        sheets: vec![Sheet::new("Data"), Sheet::new("Empty"), Sheet::new("Row")],
+        ..Default::default()
+    };
+    for (sheet, rules) in [
+        (
+            0,
+            vec![
+                rule((0, 0), (9, 0), "[.A1]>1", "#ff0000"),
+                rule((0, 1), (rows - 1, 1), "[.B1]>2", "#00ff00"),
+                rule((99, 3), (199, 4), "[.D100]>3", "#0000ff"),
+            ],
+        ),
+        (1, vec![rule((1, 1), (4, 2), "[.B2]>4", "#ff0000")]),
+        (2, vec![rule((1, 0), (1, cols - 1), "[.A2]>5", "#ff0000")]),
+    ] {
+        let sheet = doc.sheet_mut(sheet).unwrap();
+        sheet.set_rules(rules);
+        if sheet.name != "Empty" {
+            for row in 0..3 {
+                sheet.set(Pos::new(row, 0), CellValue::Number(f64::from(row)));
+            }
+        }
+    }
+    ("rules past the data".to_owned(), doc)
+}
+
 /// An autofilter (§9.4): the range, the values it keeps, and the rows it therefore hides.
 fn filtered() -> (String, Document) {
     let mut doc = Document {
@@ -1296,6 +1341,7 @@ fn cases() -> Vec<(String, Document)> {
         arrays(),
         checkboxes(),
         rules(),
+        rules_past_the_data(),
         filtered(),
         charts(),
         fan(),

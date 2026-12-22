@@ -91,6 +91,8 @@ pub struct Builder {
     /// `table:default-cell-style-name` per column of the current sheet, and for the current row. A
     /// cell's own style wins over the row's, which wins over the column's (§5.1).
     col_styles: Vec<Option<String>>,
+    /// The column after each column declaration, in order.
+    col_edges: Vec<u32>,
     row_style: Option<String>,
     /// Next column to be claimed by a `table:table-column` declaration.
     col_decl: u32,
@@ -282,6 +284,7 @@ impl Builder {
             rule_rects: HashMap::new(),
             rule_styles: Vec::new(),
             col_styles: Vec::new(),
+            col_edges: Vec::new(),
             row_style: None,
             col_decl: 0,
             track_sizes: HashMap::new(),
@@ -326,6 +329,7 @@ impl Builder {
         self.sheet = self.doc.sheets.len() - 1;
         self.row = 0;
         self.col_styles.clear();
+        self.col_edges.clear();
         self.col_decl = 0;
     }
 
@@ -421,28 +425,34 @@ impl Builder {
     }
 
     /// Note the cells `start..start + repeat` of the row being read as carrying their style's
-    /// conditional-format maps, if it has any.
+    /// conditional-format maps, if it has any. A cell with no style of its own has its column's
+    /// default, and one element may stand for blanks under several of those.
     fn note_rule_cells(&mut self, own: Option<&str>, start: u32, repeat: u32) {
         if self.cell_maps.is_empty() {
             return;
         }
-        let Some(style) = self.style_name(own, start) else {
-            return;
-        };
-        if !self.cell_maps.contains_key(style) {
-            return;
-        }
-        let style = style.to_owned();
         let rows = self.row.min(MAX_ROWS)..self.row.saturating_add(self.row_repeat).min(MAX_ROWS);
-        let cols = start.min(MAX_COLS)..start.saturating_add(repeat).min(MAX_COLS);
-        if rows.is_empty() || cols.is_empty() {
-            return;
+        let end = start.saturating_add(repeat).min(MAX_COLS);
+        let by_column = own.is_none() && self.row_style.is_none();
+        let mut col = start;
+        while col < end && !rows.is_empty() {
+            let style = self.style_name(own, col);
+            let next = if by_column {
+                let at = self.col_edges.partition_point(|edge| *edge <= col);
+                self.col_edges.get(at).map_or(end, |edge| end.min(*edge))
+            } else {
+                end
+            };
+            if let Some(style) = style.filter(|style| self.cell_maps.contains_key(*style)) {
+                let style = style.to_owned();
+                let rects = self.rule_rects.entry(style.clone()).or_default();
+                if rects.is_empty() {
+                    self.rule_styles.push(style);
+                }
+                rects.push([rows.start, rows.end, col, next]);
+            }
+            col = next;
         }
-        let rects = self.rule_rects.entry(style.clone()).or_default();
-        if rects.is_empty() {
-            self.rule_styles.push(style);
-        }
-        rects.push([rows.start, rows.end, cols.start, cols.end]);
     }
 
     /// The current sheet's rules, out of the cells that carried a map (`doc/ods-format.md` §3.6):
@@ -527,6 +537,7 @@ impl Builder {
                 .column_defaults
                 .push((self.col_decl..end, style.clone()));
         }
+        self.col_edges.push(end);
         // A column that names no default style still has to occupy its slots, or every
         // later declaration lands on the wrong column.
         if style.is_some() {

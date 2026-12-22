@@ -141,6 +141,9 @@ pub struct Provenance {
     /// `calcext:conditional-formats` copy stale.
     #[serde(default)]
     pub rules: bool,
+    /// The ranges of the rules replaced since: a save takes their conditions off the file's cells.
+    #[serde(default)]
+    pub ruled: Vec<(Pos, Pos)>,
     /// Whether the sheet was hidden or shown since, which points its table at another style.
     #[serde(default)]
     pub table_style: bool,
@@ -178,6 +181,19 @@ impl Provenance {
         };
         for cells in [&mut self.cells, &mut self.looks, &mut self.values] {
             *cells = cells.iter().filter_map(cell).collect();
+        }
+        // A corner taken out goes to where the hole closed, which can only report too much.
+        let corner = |p: Pos| {
+            let (at, line) = (m.at, if m.columns { p.col } else { p.row });
+            let line = m.after(line).unwrap_or(at);
+            if m.columns {
+                Pos::new(p.row, line.min(crate::MAX_COLS - 1))
+            } else {
+                Pos::new(line.min(crate::MAX_ROWS - 1), p.col)
+            }
+        };
+        for (start, end) in &mut self.ruled {
+            (*start, *end) = (corner(*start), corner(*end));
         }
         if !m.columns {
             for rows in [&mut self.heights, &mut self.rows, &mut self.merges] {
@@ -996,12 +1012,8 @@ impl Sheet {
         merged
     }
 
-    /// The rows a rule covers inside the rectangle the sheet's content spans, as ranges: the
-    /// cells a save spells to carry a rule (`doc/conditional-format.md`).
-    ///
-    /// ponytail: a rule drawn on blank rows below everything else does not survive a save, which
-    /// keeps `A1:A1048576` from becoming a million rows. The upgrade is a rule on a column's
-    /// `table:default-cell-style-name`.
+    /// The rows a rule covers inside the rectangle the sheet's content spans, as ranges. The
+    /// writer spells the cells past it as repeated ones (`doc/ods-format.md` §3.6).
     fn ruled_rows(&self) -> Vec<std::ops::Range<u32>> {
         if self.rules.is_empty() {
             return Vec::new();

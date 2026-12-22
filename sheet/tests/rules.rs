@@ -241,3 +241,228 @@ fn renaming_a_sheet_or_a_name_carries_every_rule_that_uses_it() {
     app.inline_name("cap").unwrap();
     assert_eq!(app.rules(0).unwrap()[1].condition, "[.B1]>5");
 }
+
+/// LibreOffice's own save of rules past the data: over `A1:A10` of three rows, a whole column, an
+/// empty sheet, blanks far from everything, and a whole sheet (`doc/ods-format.md` §3.6).
+fn past() -> Vec<u8> {
+    std::fs::read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/data/samples/rules-past-the-data.fods"),
+    )
+    .unwrap()
+}
+
+const LAST: Pos = Pos {
+    row: grind_sheet::MAX_ROWS - 1,
+    col: grind_sheet::MAX_COLS - 1,
+};
+
+/// What the rules of two documents say on every cell where a range of either starts or ends, and
+/// just outside: how a rule is cut into ranges is the file's business, the cells it covers are not.
+fn assert_same_rules(was: &App, now: &App, context: &str) {
+    for sheet in 0..was.sheet_count() {
+        let (a, b) = (was.rules(sheet).unwrap(), now.rules(sheet).unwrap());
+        let ranges = || a.iter().chain(&b).flat_map(|rule| &rule.ranges);
+        let edges = |of: fn(Pos) -> u32, last: u32| -> std::collections::BTreeSet<u32> {
+            ranges()
+                .flat_map(|(start, end)| [of(*start), of(*end)])
+                .flat_map(|at| [at.saturating_sub(1), at, (at + 1).min(last)])
+                .collect()
+        };
+        let cols = edges(|pos| pos.col, LAST.col);
+        for row in edges(|pos| pos.row, LAST.row) {
+            for col in &cols {
+                let at = Pos::new(row, *col);
+                let on = |rules: &[Rule]| -> Vec<(Pos, String, CellStyle)> {
+                    let here = rules.iter().filter(|rule| rule.covers(at));
+                    here.map(|r| (r.base, r.condition.clone(), r.style.clone()))
+                        .collect()
+                };
+                assert_eq!(on(&a), on(&b), "{context}: sheet {sheet}, {at:?}");
+            }
+        }
+        assert_eq!(
+            was.used_extent(sheet).unwrap(),
+            now.used_extent(sheet).unwrap()
+        );
+    }
+}
+
+fn saved(app: &App) -> (App, Vec<u8>) {
+    let bytes = app.save_bytes(Form::Flat).unwrap();
+    (open(&bytes), bytes)
+}
+
+fn over(start: (u32, u32), end: (u32, u32), colour: &str) -> Rule {
+    let start = Pos::new(start.0, start.1);
+    let condition = format!("[.{}]>5", grind_sheet::a1::format(None, start));
+    Rule::over(start, Pos::new(end.0, end.1), &condition, fill(colour))
+}
+
+#[test]
+fn a_rule_keeps_the_range_it_was_given_past_the_data() {
+    let app = App::new();
+    for row in 0..3 {
+        app.set_cell(0, Pos::new(row, 0), CellValue::Number(9.0))
+            .unwrap();
+    }
+    for rules in [
+        vec![over((0, 0), (9, 0), "#ff0000")],
+        vec![over((0, 1), (LAST.row, 1), "#ff0000")],
+        vec![over((1, 0), (1, LAST.col), "#ff0000")],
+        vec![over((0, 0), (LAST.row, LAST.col), "#ff0000")],
+        vec![
+            over((99, 3), (199, 4), "#ff0000"),
+            over((150, 0), (LAST.row, 3), "#00ff00"),
+            over((1, 2), (4, 6), "#0000ff"),
+        ],
+    ] {
+        app.set_rules(0, rules.clone()).unwrap();
+        let (back, bytes) = saved(&app);
+        assert_same_rules(&app, &back, &format!("{rules:?}"));
+        assert_eq!(back.used_extent(0).unwrap(), (3, 1));
+        assert!(bytes.len() < 8000, "{} bytes for {rules:?}", bytes.len());
+    }
+}
+
+#[test]
+fn a_rule_over_an_empty_sheet_is_kept() {
+    let app = App::new();
+    app.set_rules(0, vec![over((1, 1), (4, 2), "#ff0000")])
+        .unwrap();
+    let (back, _) = saved(&app);
+    assert_same_rules(&app, &back, "empty");
+    assert_eq!(back.used_extent(0).unwrap(), (0, 0));
+    assert_eq!(back.rules(0).unwrap(), app.rules(0).unwrap());
+}
+
+#[test]
+fn a_rule_covers_what_is_typed_under_it_before_the_save() {
+    let app = open(&past());
+    app.set_rules(0, vec![over((0, 0), (19, 0), "#00ff00")])
+        .unwrap();
+    app.set_cell(0, Pos::new(14, 0), CellValue::Number(8.0))
+        .unwrap();
+    app.set_cell(0, Pos::new(1, 2), CellValue::Number(8.0))
+        .unwrap();
+    let (back, _) = saved(&app);
+    assert_same_rules(&app, &back, "typed");
+    assert_eq!(background(&back, 14, 0).as_deref(), Some("#00ff00"));
+}
+
+#[test]
+fn libreoffices_rules_past_the_data_are_read_whole_and_changed_whole() {
+    let app = open(&past());
+    let ranges: Vec<_> = (0..5)
+        .map(|sheet| app.rules(sheet).unwrap()[0].ranges.clone())
+        .collect();
+    let range = |a: (u32, u32), b: (u32, u32)| vec![(Pos::new(a.0, a.1), Pos::new(b.0, b.1))];
+    assert_eq!(
+        ranges,
+        [
+            range((0, 0), (9, 0)),
+            range((0, 1), (LAST.row, 1)),
+            range((1, 1), (4, 2)),
+            range((99, 3), (199, 4)),
+            vec![(Pos::new(0, 0), LAST)],
+        ]
+    );
+    // Another colour over the same cells, then no rule at all: nothing of the old one is left.
+    for sheet in 0..5 {
+        let mut rules = app.rules(sheet).unwrap();
+        rules[0].style = fill("#00ff00");
+        app.set_rules(sheet, rules).unwrap();
+    }
+    let (green, bytes) = saved(&app);
+    assert_same_rules(&app, &green, "another colour");
+    assert!(bytes.len() < past().len() + 4000, "{}", bytes.len());
+    for sheet in 0..5 {
+        app.set_rules(sheet, Vec::new()).unwrap();
+    }
+    let (none, _) = saved(&app);
+    for sheet in 0..5 {
+        assert_eq!(none.rules(sheet).unwrap(), [], "sheet {sheet}");
+    }
+}
+
+/// A cell only a rule touched keeps the rest of the style it had, whether or not grind reads it.
+#[test]
+fn a_rule_taken_off_blank_cells_leaves_the_rest_of_their_style() {
+    let text = String::from_utf8(past()).unwrap();
+    let plain = "<style:style style:name=\"ce2\" style:family=\"table-cell\" \
+                 style:parent-style-name=\"Default\">";
+    let locked = format!("{plain}<style:table-cell-properties style:cell-protect=\"none\"/>");
+    assert!(text.contains(plain));
+    let app = open(text.replace(plain, &locked).as_bytes());
+    app.set_rules(1, vec![over((2, 1), (5, 1), "#00ff00")])
+        .unwrap();
+    let (back, bytes) = saved(&app);
+    assert_same_rules(&app, &back, "locked");
+    let bytes = String::from_utf8(bytes).unwrap();
+    // The file's own, one with the new rule and one with none.
+    assert_eq!(bytes.matches("style:cell-protect=\"none\"").count(), 3);
+}
+
+#[test]
+fn rules_and_edits_in_any_order_read_back_as_they_were() {
+    std::thread::scope(|scope| {
+        for seed in 1..=4 {
+            scope.spawn(move || rules_and_edits(seed));
+        }
+    });
+}
+
+fn rules_and_edits(mut seed: u64) {
+    let mut roll = move |n: u32| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        ((seed >> 33) as u32) % n
+    };
+    let far = |n: u32, last: u32| if n == 11 { last } else { n };
+    for round in 0..40 {
+        let app = if round % 3 == 0 {
+            App::new()
+        } else {
+            open(&past())
+        };
+        let sheets = app.sheet_count() as u32;
+        let mut said = Vec::new();
+        for _ in 0..=roll(5) {
+            let sheet = roll(sheets) as usize;
+            let at = Pos::new(roll(12), roll(6));
+            match roll(8) {
+                0..=3 => {
+                    let rules: Vec<Rule> = (0..roll(4))
+                        .map(|i| {
+                            let start = (roll(12).min(10), roll(12).min(10));
+                            let end = (
+                                far(start.0.max(roll(12)), LAST.row),
+                                far(start.1.max(roll(12)), LAST.col),
+                            );
+                            over(start, end, ["#ff0000", "#00ff00", "#0000ff"][i as usize])
+                        })
+                        .collect();
+                    said.push(format!("{sheet} {rules:?}"));
+                    app.set_rules(sheet, rules).unwrap();
+                }
+                4 | 5 => {
+                    said.push(format!("{sheet} {at:?} = 3"));
+                    app.set_cell(sheet, at, CellValue::Number(3.0)).unwrap();
+                }
+                6 => {
+                    said.push(format!("{sheet} {at:?} cleared"));
+                    app.set_cell(sheet, at, CellValue::Empty).unwrap();
+                }
+                _ => {
+                    said.push(format!("{sheet} row {} hidden", at.row));
+                    app.set_row_hidden(sheet, at.row..at.row + 1, true).unwrap();
+                }
+            }
+        }
+        let (back, bytes) = saved(&app);
+        assert_same_rules(&app, &back, &format!("round {round}: {said:#?}"));
+        assert!(bytes.len() < 60_000, "round {round}: {} bytes", bytes.len());
+        // And once more, out of the file it has just written.
+        let (again, _) = saved(&back);
+        assert_same_rules(&back, &again, &format!("round {round}, again"));
+    }
+}

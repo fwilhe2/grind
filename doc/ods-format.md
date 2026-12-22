@@ -342,6 +342,14 @@ over ten ranges, `$E5=TRUE`, with a `dxf` that sets only a fill) to `.fods`, the
 - **LibreOffice's `calcext:value`** spells the three standard kinds `formula-is(…)`,
   `between(a,b)`/`not-between(a,b)` and a bare comparison (`>3`, `!="x"`); the kinds with no
   standard spelling (`contains-text(…)`, `top-elements(n)`, …) appear only there.
+- **Blank cells carry a rule like any other** (`MEASURED` 2026-12-22, five rules over blanks,
+  `sheet/tests/data/samples/rules-past-the-data.fods`). LibreOffice writes rows down to the end of
+  the rule and no further, blank ones as one repeated row, over an empty sheet as well. It names
+  the ruled style as the column's `table:default-cell-style-name` where that is the column's
+  commonest style, and then writes `table:style-name="Default"` on the cells beside the rule:
+  **a cell with no style of its own under such a column has the rule**. One blank element may
+  stand for cells under several columns, each with its own column's default
+  (`<table:table-cell table:number-columns-repeated="3"/>` over `Default`, `ce3`, `ce3`).
 - **Not carried by a rule**: a colour scale (`<cfRule type="colorScale">`, `H5` in the sample)
   comes out as a `calcext:color-scale` and no `style:map` at all.
 

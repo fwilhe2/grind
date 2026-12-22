@@ -266,10 +266,11 @@ fn plain_rows(sheet: &Sheet) -> Vec<(u32, Vec<(u32, CellValue)>)> {
         .map(|(pos, _)| pos)
         .chain(sheet.kinds().map(|(pos, _)| pos))
         .collect();
+    let cols = sheet.used_cols();
     let mut rows = Vec::new();
-    for row in 0..sheet.used_rows() {
+    for row in sheet.rows_carrying().into_iter().flatten() {
         let mut cells = Vec::new();
-        for col in 0..sheet.used_cols() {
+        for col in 0..cols {
             let pos = Pos::new(row, col);
             if extra.contains(&pos) {
                 continue;
