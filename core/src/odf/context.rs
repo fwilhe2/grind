@@ -403,7 +403,7 @@ mod tests {
     fn attributes_are_read_by_name_and_counted_within_bounds() {
         let attrs = Attrs {
             items: vec![
-                (Name::new(Ns::Table, "a"), "3".into()),
+                (Name::new(Ns::Style, "a"), "3".into()),
                 (Name::new(Ns::Office, "b"), " 7 ".into()),
                 (Name::new(Ns::Office, "c"), "x".into()),
                 (Name::new(Ns::Office, "d"), "0".into()),
@@ -411,15 +411,15 @@ mod tests {
             ],
             span: 0..0,
         };
-        assert_eq!(attrs.get(Ns::Table, "a"), Some("3"));
+        assert_eq!(attrs.get(Ns::Style, "a"), Some("3"));
         assert_eq!(attrs.get(Ns::Office, "a"), None);
         assert_eq!(
-            attrs.get_any(&[(Ns::Office, "a"), (Ns::Office, "c"), (Ns::Table, "a")]),
+            attrs.get_any(&[(Ns::Office, "a"), (Ns::Office, "c"), (Ns::Style, "a")]),
             Some("x")
         );
-        assert_eq!(attrs.get_any(&[(Ns::Text, "a")]), None);
+        assert_eq!(attrs.get_any(&[(Ns::Fo, "a")]), None);
         let count =
-            |local| attrs.count(if local == "a" { Ns::Table } else { Ns::Office }, local, 10);
+            |local| attrs.count(if local == "a" { Ns::Style } else { Ns::Office }, local, 10);
         assert_eq!(
             ["a", "b", "c", "d", "e", "f"].map(count),
             [3, 7, 1, 1, 10, 1]
