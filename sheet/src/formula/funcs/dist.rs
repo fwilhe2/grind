@@ -113,9 +113,10 @@ fn normal_cdf(x: f64) -> f64 {
     0.5 * libm::erfc(-x / std::f64::consts::SQRT_2)
 }
 
-/// Φ⁻¹(p) for `0 < p < 1`: Abramowitz and Stegun's 26.2.23 to four places, then Halley's method
-/// on Φ, which triples the correct digits each step. Solved in the lower half, where Φ keeps
-/// its precision, and mirrored; `1 - p` is exact for `p ≥ 0.5`.
+/// Φ⁻¹(p) for `0 < p < 1`, by Halley's method on Φ, which triples the correct digits each step:
+/// from `-√(-2·ln p)`, the tail's leading term, six steps settle every `p` a double can hold.
+/// Solved in the lower half, where Φ keeps its precision, and mirrored; `1 - p` is exact for
+/// `p ≥ 0.5`.
 fn inverse_normal(p: f64) -> f64 {
     if p > 0.5 {
         return -inverse_normal(1.0 - p);
@@ -123,18 +124,11 @@ fn inverse_normal(p: f64) -> f64 {
     if p == 0.5 {
         return 0.0;
     }
-    let t = (-2.0 * p.ln()).sqrt();
-    let mut x = -(t
-        - (2.515_517 + 0.802_853 * t + 0.010_328 * t * t)
-            / (1.0 + 1.432_788 * t + 0.189_269 * t * t + 0.001_308 * t * t * t));
+    let mut x = -(-2.0 * p.ln()).sqrt();
     for _ in 0..8 {
         let density = (-x * x / 2.0).exp() / (2.0 * std::f64::consts::PI).sqrt();
         let step = (normal_cdf(x) - p) / density;
-        let next = x - step / (1.0 + x * step / 2.0);
-        if (next - x).abs() <= f64::EPSILON * x.abs() {
-            return next;
-        }
-        x = next;
+        x -= step / (1.0 + x * step / 2.0);
     }
     x
 }
@@ -155,25 +149,18 @@ fn lower_regularized_gamma(a: f64, x: f64) -> f64 {
         }
         return (prefix * sum).min(1.0);
     }
-    // Lentz's method on Q's continued fraction.
-    let tiny = f64::MIN_POSITIVE / f64::EPSILON;
+    // Lentz's method on Q's continued fraction. From `a + 1` up, neither denominator comes near
+    // zero, so it needs none of the method's guards.
     let mut b = x + 1.0 - a;
-    let mut c = 1.0 / tiny;
+    let mut c = f64::INFINITY;
     let mut d = 1.0 / b;
     let mut h = d;
     let mut i = 1.0;
     loop {
         let an = -i * (i - a);
         b += 2.0;
-        d = an * d + b;
-        if d.abs() < tiny {
-            d = tiny;
-        }
+        d = 1.0 / (an * d + b);
         c = b + an / c;
-        if c.abs() < tiny {
-            c = tiny;
-        }
-        d = 1.0 / d;
         let delta = d * c;
         h *= delta;
         if (delta - 1.0).abs() <= f64::EPSILON {

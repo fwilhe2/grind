@@ -803,10 +803,7 @@ fn rezip(
         })
         .collect();
     // `mimetype` first, as §3.3 wants; the rest in the package's own order.
-    if let Some(i) = names.iter().position(|n| n == "mimetype") {
-        let name = names.remove(i);
-        names.insert(0, name);
-    }
+    names.sort_by_key(|name| name != "mimetype");
     let mut manifest = None;
     if !declare.is_empty() {
         let part = package::part(original, "META-INF/manifest.xml")

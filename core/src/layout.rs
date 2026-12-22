@@ -511,9 +511,7 @@ fn breaks(text: &str) -> Vec<(usize, BreakOpportunity)> {
     let tailored = text.replace('\u{2013}', "\u{2014}");
     let bytes = text.as_bytes();
     let mut out: Vec<(usize, BreakOpportunity)> = linebreaks(&tailored)
-        .filter(|&(at, opportunity)| {
-            opportunity == BreakOpportunity::Mandatory || at == 0 || bytes[at - 1] != b'/'
-        })
+        .filter(|&(at, _)| at == text.len() || !text[..at].ends_with('/'))
         .collect();
     let mut added = false;
     for (at, _) in text.match_indices('-') {
@@ -828,11 +826,7 @@ pub fn wrap_set(
                         let step = (position - lead - x).max(0.0);
                         // Only a stop past the end lets its text hang; after one inside the
                         // line, the text wraps at the edge.
-                        hang = if position > room {
-                            (x + step + visible - room).clamp(0.0, tabs.reach)
-                        } else {
-                            0.0
-                        };
+                        hang = if position > room { tabs.reach } else { 0.0 };
                         step
                     }
                 },
@@ -1061,11 +1055,6 @@ impl Layout {
             slot.stretch = stretch;
             slot.letters = letters;
             slot.width += wider;
-        }
-        if let Some(rest) = xs.get_mut(lines.last().map_or(0, |l| l.end) + 1..) {
-            for x in rest {
-                *x += added;
-            }
         }
         self.xs = xs.into();
         self.lines = lines.into();
@@ -2017,6 +2006,47 @@ mod tests {
         // Unbroken, it shows nothing; and the paragraph's end is never hyphenated.
         assert_eq!(set("abc\u{AD}def", 100.0), [(0, 7, 0.0)]);
         assert_eq!(set("abc\u{AD}", 3.0).last().map(|l| l.2), Some(0.0));
+        // In a column no wider than the hyphen, every character is still on one line only.
+        for text in ["ab\u{AD}cd", "a\u{AD}b", "abc\u{AD}\u{AD}d e"] {
+            let lines = set(text, 0.5);
+            let joined = lines.array_windows().all(|[a, b]| a.1 == b.0 && a.0 < a.1);
+            assert!(joined, "{text:?}: {lines:?}");
+            assert_eq!(lines.last().unwrap().1, text.chars().count(), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_hyphen_wider_than_the_column_leaves_the_next_line_full() {
+        struct LongHyphen;
+        impl Metrics for LongHyphen {
+            fn advances(&self, text: &str, style: &TextStyle, out: &mut Vec<f32>) {
+                Fixed.advances(text, style, out);
+                if text == "-" {
+                    *out = vec![3.0];
+                }
+            }
+            fn line_height(&self, style: &TextStyle) -> f32 {
+                Fixed.line_height(style)
+            }
+        }
+        let style = TextStyle::default();
+        let text = "ab\u{AD}cd";
+        let layout = wrap(
+            &[Fragment {
+                text,
+                style: &style,
+            }],
+            2.0,
+            &LongHyphen,
+        );
+        assert_eq!(rendered(text, &layout).last().unwrap(), "cd");
+    }
+
+    #[test]
+    fn a_solidus_ends_a_line_only_at_the_end_of_the_text() {
+        let text = "aaaa/bb cc/";
+        assert_eq!(rendered(text, &at(text, 6.0)), ["aaaa/b", "b cc/"]);
+        assert_eq!(rendered("aaa/", &at("aaa/", 2.0)), ["aa", "a/"]);
     }
 
     /// `doc/odt-format.md` §5c fact 53: a justified paragraph's last line set as
@@ -2057,6 +2087,12 @@ mod tests {
             (spread.x_at(1), spread.x_at(4), spread.x_at(5)),
             (4.75, 19.0, 20.0)
         );
+        // Two words, a line each: each spread to the measure.
+        let two = set("abcde fghijklmnopqrst", Align::Justify, true);
+        let lines: Vec<_> = two.lines().iter().map(|l| (l.start, l.letters)).collect();
+        assert_eq!(lines, [(0, 15.0 / 4.0), (6, 5.0 / 14.0)]);
+        assert_eq!((two.x_at(5), two.x_at(6), two.x_at(21)), (20.0, 0.0, 20.0));
+        assert_eq!((two.lines()[0].width, two.lines()[1].width), (21.0, 20.0));
     }
 
     /// `Fixed`, knowing that `hyphenation` breaks as `hy-phen-ation`.
@@ -2336,6 +2372,13 @@ mod tests {
         };
         let layout = mixed(&[("aaa ", false), ("\u{fffc}", false)], 4.0, &setting);
         assert_eq!(heights(&layout), [10.0, 10.0]);
+        // One in a paragraph with no text at all stands on its own line, one above it.
+        let setting = Setting {
+            objects: vec![(0, object)],
+            ..Setting::default()
+        };
+        let alone = mixed(&[("\u{fffc}", false)], 9.0, &setting);
+        assert_eq!((alone.baseline(), alone.lines()[0].raise), (0.0, 1.0));
         // An object standing for two characters shares its width between them.
         let setting = Setting {
             objects: vec![(0, object)],

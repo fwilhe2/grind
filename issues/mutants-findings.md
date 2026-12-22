@@ -199,33 +199,33 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 ### `core`: 560 missed in 27 files, 61 functions whole
 
-- [ ] `core/src/odf/envelope.rs`: 112 (9 whole)
-- [ ] `core/src/layout.rs`: 71 (7 whole)
-- [ ] `core/src/odf/forms.rs`: 49 (2 whole)
-- [ ] `core/src/odf/meta.rs`: 39 (4 whole)
-- [ ] `core/src/odf/package.rs`: 30 (5 whole)
-- [ ] `core/src/frame.rs`: 28
-- [ ] `core/src/odf/context.rs`: 28 (5 whole)
-- [ ] `core/src/color.rs`: 24 (1 whole)
-- [ ] `core/src/page.rs`: 24 (2 whole)
-- [ ] `core/src/projection/mod.rs`: 19 (2 whole)
-- [ ] `core/src/spell.rs`: 18
-- [ ] `core/src/odf/names.rs`: 17 (1 whole)
-- [ ] `core/src/search.rs`: 16 (4 whole)
-- [ ] `core/src/window.rs`: 10 (3 whole)
-- [ ] `core/src/html.rs`: 9 (1 whole)
-- [ ] `core/src/kind.rs`: 8 (1 whole)
-- [ ] `core/src/person.rs`: 8
-- [ ] `core/src/style.rs`: 8 (2 whole)
-- [ ] `core/src/odf/xml.rs`: 7 (1 whole)
-- [ ] `core/src/projection/source.rs`: 7 (3 whole)
-- [ ] `core/src/third_party/mod.rs`: 7 (3 whole)
-- [ ] `core/src/atomic.rs`: 4
-- [ ] `core/src/build_info.rs`: 4 (2 whole)
-- [ ] `core/src/locale.rs`: 4 (1 whole)
-- [ ] `core/src/grammar.rs`: 3 (1 whole)
-- [ ] `core/src/lint.rs`: 3 (1 whole)
-- [ ] `core/src/projection/emit.rs`: 3
+- [x] `core/src/odf/envelope.rs`: 112 (9 whole)
+- [x] `core/src/layout.rs`: 71 (7 whole)
+- [x] `core/src/odf/forms.rs`: 49 (2 whole)
+- [x] `core/src/odf/meta.rs`: 39 (4 whole)
+- [x] `core/src/odf/package.rs`: 30 (5 whole)
+- [x] `core/src/frame.rs`: 28
+- [x] `core/src/odf/context.rs`: 28 (5 whole)
+- [x] `core/src/color.rs`: 24 (1 whole)
+- [x] `core/src/page.rs`: 24 (2 whole)
+- [x] `core/src/projection/mod.rs`: 19 (2 whole)
+- [x] `core/src/spell.rs`: 18
+- [x] `core/src/odf/names.rs`: 17 (1 whole)
+- [x] `core/src/search.rs`: 16 (4 whole)
+- [x] `core/src/window.rs`: 10 (3 whole)
+- [x] `core/src/html.rs`: 9 (1 whole)
+- [x] `core/src/kind.rs`: 8 (1 whole)
+- [x] `core/src/person.rs`: 8
+- [x] `core/src/style.rs`: 8 (2 whole)
+- [x] `core/src/odf/xml.rs`: 7 (1 whole)
+- [x] `core/src/projection/source.rs`: 7 (3 whole)
+- [x] `core/src/third_party/mod.rs`: 7 (3 whole)
+- [x] `core/src/atomic.rs`: 4
+- [x] `core/src/build_info.rs`: 4 (2 whole)
+- [x] `core/src/locale.rs`: 4 (1 whole)
+- [x] `core/src/grammar.rs`: 3 (1 whole)
+- [x] `core/src/lint.rs`: 3 (1 whole)
+- [x] `core/src/projection/emit.rs`: 3
 
 ### `docx`: 396 missed in 8 files, 11 functions whole
 
