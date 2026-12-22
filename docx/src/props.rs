@@ -178,27 +178,31 @@ pub fn color(hex: &str) -> Option<String> {
 }
 
 /// `w:highlight`'s sixteen names (§17.18.40, `ST_HighlightColor`), as colours.
+const HIGHLIGHTS: [(&str, &str); 16] = [
+    ("black", "#000000"),
+    ("blue", "#0000ff"),
+    ("cyan", "#00ffff"),
+    ("green", "#00ff00"),
+    ("magenta", "#ff00ff"),
+    ("red", "#ff0000"),
+    ("yellow", "#ffff00"),
+    ("white", "#ffffff"),
+    ("darkBlue", "#000080"),
+    ("darkCyan", "#008080"),
+    ("darkGreen", "#008000"),
+    ("darkMagenta", "#800080"),
+    ("darkRed", "#800000"),
+    ("darkYellow", "#808000"),
+    ("darkGray", "#808080"),
+    ("lightGray", "#c0c0c0"),
+];
+
 #[must_use]
 pub fn highlight(name: &str) -> Option<&'static str> {
-    Some(match name {
-        "black" => "#000000",
-        "blue" => "#0000ff",
-        "cyan" => "#00ffff",
-        "green" => "#00ff00",
-        "magenta" => "#ff00ff",
-        "red" => "#ff0000",
-        "yellow" => "#ffff00",
-        "white" => "#ffffff",
-        "darkBlue" => "#000080",
-        "darkCyan" => "#008080",
-        "darkGreen" => "#008000",
-        "darkMagenta" => "#800080",
-        "darkRed" => "#800000",
-        "darkYellow" => "#808000",
-        "darkGray" => "#808080",
-        "lightGray" => "#c0c0c0",
-        _ => return None,
-    })
+    HIGHLIGHTS
+        .iter()
+        .find(|(each, _)| *each == name)
+        .map(|(_, colour)| *colour)
 }
 
 /// `w:shd` as one colour: the fill, unless the pattern is `solid`, which paints the *pattern*
@@ -415,31 +419,38 @@ fn language(tag: &str) -> Option<(String, String)> {
     Some((language.to_ascii_lowercase(), country))
 }
 
-/// `w:u` (§17.18.99, `ST_Underline`) onto ODF's three underline attributes.
+/// `w:u` (§17.18.99, `ST_Underline`) as ODF's style, type and whether it is bold. `single`,
+/// `words`, and anything a later Word adds, are a plain solid line.
+const UNDERLINES: [(&str, &str, Option<&str>, bool); 15] = [
+    ("double", "solid", Some("double"), false),
+    ("thick", "solid", None, true),
+    ("dotted", "dotted", None, false),
+    ("dottedHeavy", "dotted", None, true),
+    ("dash", "dash", None, false),
+    ("dashedHeavy", "dash", None, true),
+    ("dashLong", "long-dash", None, false),
+    ("dashLongHeavy", "long-dash", None, true),
+    ("dotDash", "dot-dash", None, false),
+    ("dashDotHeavy", "dot-dash", None, true),
+    ("dotDotDash", "dot-dot-dash", None, false),
+    ("dashDotDotHeavy", "dot-dot-dash", None, true),
+    ("wave", "wave", None, false),
+    ("wavyHeavy", "wave", None, true),
+    ("wavyDouble", "wave", Some("double"), false),
+];
+
+/// `w:u` onto ODF's three underline attributes.
 fn underline(p: &mut Props, attrs: &Attrs) {
-    let (style, kind, bold) = match attrs.val().unwrap_or("single") {
-        "none" => {
-            p.set("style:text-underline-style", "none");
-            return;
-        }
-        "double" => ("solid", Some("double"), false),
-        "thick" => ("solid", None, true),
-        "dotted" => ("dotted", None, false),
-        "dottedHeavy" => ("dotted", None, true),
-        "dash" => ("dash", None, false),
-        "dashedHeavy" => ("dash", None, true),
-        "dashLong" => ("long-dash", None, false),
-        "dashLongHeavy" => ("long-dash", None, true),
-        "dotDash" => ("dot-dash", None, false),
-        "dashDotHeavy" => ("dot-dash", None, true),
-        "dotDotDash" => ("dot-dot-dash", None, false),
-        "dashDotDotHeavy" => ("dot-dot-dash", None, true),
-        "wave" => ("wave", None, false),
-        "wavyHeavy" => ("wave", None, true),
-        "wavyDouble" => ("wave", Some("double"), false),
-        // `single`, `words`, and anything a later Word adds.
-        _ => ("solid", None, false),
-    };
+    let val = attrs.val().unwrap_or("single");
+    if val == "none" {
+        p.set("style:text-underline-style", "none");
+        return;
+    }
+    let (_, style, kind, bold) = UNDERLINES
+        .iter()
+        .find(|(each, ..)| *each == val)
+        .copied()
+        .unwrap_or(("", "solid", None, false));
     p.set("style:text-underline-style", style);
     p.set(
         "style:text-underline-width",
@@ -455,7 +466,7 @@ fn underline(p: &mut Props, attrs: &Attrs) {
     if let Some(kind) = kind {
         p.set("style:text-underline-type", kind);
     }
-    if attrs.val() == Some("words") {
+    if val == "words" {
         p.set("style:text-underline-mode", "skip-white-space");
     }
 }
@@ -673,6 +684,279 @@ mod tests {
         let mut reader = Reader::new(xml.as_bytes());
         reader.root().unwrap();
         read_ppr(&mut reader).unwrap()
+    }
+
+    /// Each run property, as the ODF text property it becomes.
+    #[test]
+    fn every_run_property_says_its_odf_property() {
+        let one = |xml: &str, key: &str| rpr(xml).props.get(key).map(str::to_owned);
+        let some = |v: &str| Some(v.to_owned());
+        assert_eq!(one(r"<w:bCs/>", "style:font-weight-complex"), some("bold"));
+        assert_eq!(
+            one(r#"<w:bCs w:val="0"/>"#, "style:font-weight-complex"),
+            some("normal")
+        );
+        assert_eq!(one(r"<w:iCs/>", "style:font-style-complex"), some("italic"));
+        assert_eq!(
+            one(r#"<w:iCs w:val="0"/>"#, "style:font-style-complex"),
+            some("normal")
+        );
+        assert_eq!(one(r#"<w:sz w:val="21"/>"#, "fo:font-size"), some("10.5pt"));
+        assert_eq!(one(r#"<w:sz w:val="0"/>"#, "fo:font-size"), None);
+        assert_eq!(
+            one(r#"<w:szCs w:val="21"/>"#, "style:font-size-complex"),
+            some("10.5pt")
+        );
+        assert_eq!(
+            one(r#"<w:szCs w:val="0"/>"#, "style:font-size-complex"),
+            None
+        );
+        assert_eq!(
+            one(r#"<w:szCs w:val="1"/>"#, "style:font-size-complex"),
+            some("0.5pt")
+        );
+        let fonts = r#"<w:rFonts w:ascii="Arial" w:eastAsia="MS Mincho" w:cs="Noto Naskh"/>"#;
+        assert_eq!(one(fonts, "style:font-family-asian"), some("'MS Mincho'"));
+        assert_eq!(
+            one(fonts, "style:font-family-complex"),
+            some("'Noto Naskh'")
+        );
+        let empty = r#"<w:rFonts w:ascii="" w:eastAsia="" w:cs=""/>"#;
+        assert!(rpr(empty).props.is_empty());
+        assert_eq!(
+            one(r#"<w:highlight w:val="none"/>"#, "fo:background-color"),
+            some("transparent")
+        );
+        assert_eq!(
+            one(r#"<w:highlight w:val="nope"/>"#, "fo:background-color"),
+            None
+        );
+        assert_eq!(
+            one(
+                r#"<w:shd w:val="clear" w:fill="00FF00"/>"#,
+                "fo:background-color"
+            ),
+            some("#00ff00")
+        );
+        assert_eq!(
+            one(r#"<w:vertAlign w:val="subscript"/>"#, "style:text-position"),
+            some("sub 58%")
+        );
+        assert_eq!(
+            one(r#"<w:vertAlign w:val="baseline"/>"#, "style:text-position"),
+            some("0% 100%")
+        );
+        assert_eq!(
+            one(r#"<w:position w:val="6"/>"#, "style:text-position"),
+            some("25% 100%")
+        );
+        assert_eq!(
+            one(r#"<w:position w:val="-12"/>"#, "style:text-position"),
+            some("-50% 100%")
+        );
+        assert_eq!(
+            one(r#"<w:position w:val="0"/>"#, "style:text-position"),
+            None
+        );
+        assert_eq!(one(r"<w:caps/>", "fo:text-transform"), some("uppercase"));
+        assert_eq!(
+            one(r#"<w:caps w:val="0"/>"#, "fo:text-transform"),
+            some("none")
+        );
+        assert_eq!(
+            one(r"<w:smallCaps/>", "fo:font-variant"),
+            some("small-caps")
+        );
+        assert_eq!(
+            one(r#"<w:smallCaps w:val="0"/>"#, "fo:font-variant"),
+            some("normal")
+        );
+        assert_eq!(one(r"<w:vanish/>", "text:display"), some("none"));
+        assert_eq!(one(r#"<w:vanish w:val="0"/>"#, "text:display"), None);
+        assert_eq!(
+            one(r#"<w:spacing w:val="20"/>"#, "fo:letter-spacing"),
+            some("1pt")
+        );
+        assert_eq!(
+            one(r#"<w:w w:val="150"/>"#, "style:text-scale"),
+            some("150%")
+        );
+        assert_eq!(one(r#"<w:w w:val="0"/>"#, "style:text-scale"), None);
+        assert_eq!(one(r#"<w:w w:val="1"/>"#, "style:text-scale"), some("1%"));
+        assert_eq!(
+            one(r#"<w:kern w:val="28"/>"#, "style:letter-kerning"),
+            some("true")
+        );
+        assert_eq!(
+            one(r#"<w:kern w:val="0"/>"#, "style:letter-kerning"),
+            some("false")
+        );
+        assert_eq!(one(r"<w:emboss/>", "style:font-relief"), some("embossed"));
+        assert_eq!(one(r#"<w:emboss w:val="0"/>"#, "style:font-relief"), None);
+        assert_eq!(one(r"<w:imprint/>", "style:font-relief"), some("engraved"));
+        assert_eq!(one(r#"<w:imprint w:val="0"/>"#, "style:font-relief"), None);
+        assert_eq!(one(r"<w:outline/>", "style:text-outline"), some("true"));
+        assert_eq!(
+            one(r#"<w:outline w:val="0"/>"#, "style:text-outline"),
+            some("false")
+        );
+        assert_eq!(one(r"<w:shadow/>", "fo:text-shadow"), some("1pt 1pt"));
+        assert_eq!(one(r#"<w:shadow w:val="0"/>"#, "fo:text-shadow"), None);
+    }
+
+    /// Each paragraph property, as the ODF property it becomes.
+    #[test]
+    fn every_paragraph_property_says_its_odf_property() {
+        let one = |xml: &str, key: &str| ppr(xml).props.para.get(key).map(str::to_owned);
+        let some = |v: &str| Some(v.to_owned());
+        assert_eq!(one(r"<w:keepLines/>", "fo:keep-together"), some("always"));
+        assert_eq!(
+            one(r#"<w:keepLines w:val="0"/>"#, "fo:keep-together"),
+            some("auto")
+        );
+        assert_eq!(
+            one(r"<w:pageBreakBefore/>", "fo:break-before"),
+            some("page")
+        );
+        assert_eq!(
+            one(r#"<w:pageBreakBefore w:val="0"/>"#, "fo:break-before"),
+            None
+        );
+        assert_eq!(one(r"<w:widowControl/>", "fo:widows"), some("2"));
+        assert_eq!(
+            one(r#"<w:widowControl w:val="0"/>"#, "fo:orphans"),
+            some("0")
+        );
+        assert_eq!(
+            one(r#"<w:jc w:val="left"/>"#, "fo:text-align"),
+            some("start")
+        );
+        assert_eq!(
+            one(
+                r#"<w:shd w:val="clear" w:fill="FFFF00"/>"#,
+                "fo:background-color"
+            ),
+            some("#ffff00")
+        );
+        let borders = ppr(
+            r#"<w:pBdr><w:top w:val="single" w:sz="8" w:space="4"/><w:start w:val="dotted"/><w:end w:val="dashed"/><w:bottom w:val="double"/></w:pBdr>"#,
+        )
+        .props
+        .para;
+        assert_eq!(borders.get("fo:border-top"), Some("1pt solid #000000"));
+        assert_eq!(borders.get("fo:padding-top"), Some("4pt"));
+        assert_eq!(borders.get("fo:border-left"), Some("0.5pt dotted #000000"));
+        assert_eq!(borders.get("fo:border-right"), Some("0.5pt dashed #000000"));
+        assert_eq!(
+            borders.get("fo:border-bottom"),
+            Some("0.5pt double #000000")
+        );
+        assert_eq!(borders.get("fo:padding-bottom"), None);
+        assert_eq!(one(r"<w:bidi/>", "style:writing-mode"), some("rl-tb"));
+        assert_eq!(one(r#"<w:bidi w:val="0"/>"#, "style:writing-mode"), None);
+        let hyphens = |xml: &str| ppr(xml).props.text.get("fo:hyphenate").map(str::to_owned);
+        assert_eq!(hyphens(r"<w:suppressAutoHyphens/>"), some("false"));
+        assert_eq!(hyphens(r#"<w:suppressAutoHyphens w:val="0"/>"#), None);
+        assert!(ppr(r"<w:pPrChange/>").changed);
+        let frame = ppr(r#"<w:framePr w:dropCap="drop"/>"#);
+        assert!(frame.frame && frame.drop_cap);
+        let frame = ppr(r"<w:framePr/>");
+        assert!(frame.frame && !frame.drop_cap);
+        assert_eq!(
+            one(
+                r#"<w:spacing w:line="240" w:lineRule="exact"/>"#,
+                "fo:line-height"
+            ),
+            some("12pt")
+        );
+    }
+
+    #[test]
+    fn a_tab_stop_reads_its_kind_and_leader() {
+        let tabs = ppr(
+            r#"<w:tabs><w:tab w:val="decimal" w:pos="100" w:leader="hyphen"/><w:tab w:val="left" w:pos="200" w:leader="underscore"/>
+               <w:tab w:val="left" w:pos="300" w:leader="heavy"/><w:tab w:val="left" w:pos="400" w:leader="middleDot"/>
+               <w:tab w:val="left" w:pos="500" w:leader="none"/></w:tabs>"#,
+        )
+        .props
+        .tabs
+        .unwrap();
+        let read: Vec<(&str, Option<char>)> = tabs.iter().map(|t| (t.kind, t.leader)).collect();
+        assert_eq!(
+            read,
+            [
+                ("char", Some('-')),
+                ("left", Some('_')),
+                ("left", Some('_')),
+                ("left", Some('·')),
+                ("left", None)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_colour_a_family_a_language_and_a_shading_are_read_as_odf_spells_them() {
+        assert_eq!(color("1F4E79").as_deref(), Some("#1f4e79"));
+        assert_eq!(color("GGGGGG"), None);
+        assert_eq!(color("FFF"), None);
+        assert_eq!(family("Times New Roman"), "'Times New Roman'");
+        assert_eq!(family("'Times New Roman'"), "'Times New Roman'");
+        assert_eq!(family("Arial"), "Arial");
+        assert_eq!(language("en-US"), Some(("en".into(), "US".into())));
+        assert_eq!(language("en-USA"), Some(("en".into(), "none".into())));
+        assert_eq!(language("es-41"), Some(("es".into(), "none".into())));
+        assert_eq!(language("de"), Some(("de".into(), "none".into())));
+        let shd = |xml: &str| {
+            ppr(xml)
+                .props
+                .para
+                .get("fo:background-color")
+                .map(str::to_owned)
+        };
+        assert_eq!(
+            shd(r#"<w:shd w:val="solid" w:color="FF0000" w:fill="00FF00"/>"#).as_deref(),
+            Some("#ff0000")
+        );
+        assert_eq!(shd(r#"<w:shd w:val="nil" w:fill="00FF00"/>"#), None);
+    }
+
+    #[test]
+    fn a_highlight_is_one_of_sixteen_colours() {
+        assert_eq!(highlight("yellow"), Some("#ffff00"));
+        assert_eq!(highlight("darkGray"), Some("#808080"));
+        assert_eq!(highlight("lightGray"), Some("#c0c0c0"));
+        assert_eq!(highlight("none"), None);
+        let all: std::collections::HashSet<_> = HIGHLIGHTS.iter().map(|(_, c)| c).collect();
+        assert_eq!(all.len(), 16, "each a colour of its own");
+    }
+
+    #[test]
+    fn an_underline_is_a_style_a_type_and_a_weight() {
+        let line = |val: &str| {
+            let props = rpr(&format!(r#"<w:u w:val="{val}"/>"#)).props;
+            let get = |key: &str| props.get(key).map(str::to_owned);
+            (
+                get("style:text-underline-style"),
+                get("style:text-underline-type"),
+                get("style:text-underline-width"),
+            )
+        };
+        let some = |v: &str| Some(v.to_owned());
+        assert_eq!(
+            line("wavyDouble"),
+            (some("wave"), some("double"), some("auto"))
+        );
+        assert_eq!(line("dashedHeavy"), (some("dash"), None, some("bold")));
+        assert_eq!(line("single"), (some("solid"), None, some("auto")));
+        assert_eq!(line("somethingNew"), (some("solid"), None, some("auto")));
+        assert_eq!(line("none"), (some("none"), None, None));
+        let words = rpr(r#"<w:u w:val="words"/>"#).props;
+        assert_eq!(
+            words.get("style:text-underline-mode"),
+            Some("skip-white-space")
+        );
+        let single = rpr(r#"<w:u w:val="single"/>"#).props;
+        assert_eq!(single.get("style:text-underline-mode"), None);
     }
 
     #[test]

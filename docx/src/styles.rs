@@ -435,25 +435,37 @@ pub fn cell_look_child(
                 _ => None,
             }
         }
-        "tcBorders" => {
-            r.children(|_, name, attrs| {
-                let side = match name.local.as_str() {
-                    "top" => "top",
-                    "bottom" => "bottom",
-                    "left" | "start" => "left",
-                    "right" | "end" => "right",
-                    "insideH" => "insideH",
-                    "insideV" => "insideV",
-                    _ => return Ok(Handled::No),
-                };
-                look.borders
-                    .insert(side, props::border(attrs).map(|(line, _)| line));
-                Ok(Handled::Yes)
-            })?;
-        }
+        "tcBorders" => read_borders(r, &mut look.borders)?,
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+/// A border element's side, `w:start` and `w:end` read as left and right.
+fn side(local: &str) -> Option<&'static str> {
+    Some(match local {
+        "top" => "top",
+        "bottom" => "bottom",
+        "left" | "start" => "left",
+        "right" | "end" => "right",
+        "insideH" => "insideH",
+        "insideV" => "insideV",
+        _ => return None,
+    })
+}
+
+/// A `w:tcBorders` or `w:tblBorders` that has just been opened, each side as an ODF line.
+fn read_borders(
+    r: &mut Reader,
+    borders: &mut BTreeMap<&'static str, Option<String>>,
+) -> grind_ooxml::Result<()> {
+    r.children(|_, name, attrs| {
+        let Some(side) = side(&name.local) else {
+            return Ok(Handled::No);
+        };
+        borders.insert(side, props::border(attrs).map(|(line, _)| line));
+        Ok(Handled::Yes)
+    })
 }
 
 /// One child of a `w:tblPr` that has just been opened, if it is `w:tblBorders`,
@@ -466,29 +478,12 @@ pub fn table_look_child(
     look: &mut TableLook,
 ) -> grind_ooxml::Result<bool> {
     if name.w("tblBorders") {
-        r.children(|_, name, attrs| {
-            let side = match name.local.as_str() {
-                "top" => "top",
-                "bottom" => "bottom",
-                "left" | "start" => "left",
-                "right" | "end" => "right",
-                "insideH" => "insideH",
-                "insideV" => "insideV",
-                _ => return Ok(Handled::No),
-            };
-            look.borders
-                .insert(side, props::border(attrs).map(|(line, _)| line));
-            Ok(Handled::Yes)
-        })?;
+        read_borders(r, &mut look.borders)?;
         Ok(true)
     } else if name.w("tblCellMar") {
         r.children(|_, name, attrs| {
-            let side = match name.local.as_str() {
-                "top" => "top",
-                "bottom" => "bottom",
-                "left" | "start" => "left",
-                "right" | "end" => "right",
-                _ => return Ok(Handled::No),
+            let Some(side) = side(&name.local).filter(|side| !side.starts_with("inside")) else {
+                return Ok(Handled::No);
             };
             // `w:type="dxa"` is twips; the other types (`nil`, `pct`) say nothing usable for a
             // margin.
@@ -673,6 +668,145 @@ mod tests {
 
     /// A style called `heading 2` that says no level is not a heading (`doc/docx-format.md`
     /// §3.2); a level is inherited, and level 9 is body text.
+    /// Every side of a table style's borders and margins, its cells' look, and a condition.
+    #[test]
+    fn a_table_style_reads_every_side_and_condition() {
+        let line = r#"w:val="single" w:sz="4""#;
+        let s = styles(&format!(
+            r#"<w:style w:type="table" w:default="1" w:styleId="Grid"><w:name w:val="Grid"/>
+                 <w:next w:val="Grid"/>
+                 <w:tblPr>
+                   <w:tblBorders><w:top {line}/><w:bottom {line}/><w:start {line}/><w:end {line}/><w:insideH {line}/><w:insideV {line}/></w:tblBorders>
+                   <w:tblCellMar><w:top w:w="10" w:type="dxa"/><w:bottom w:w="20"/><w:left w:w="30"/><w:right w:w="40"/><w:insideH w:w="50"/><w:end w:w="60" w:type="pct"/></w:tblCellMar>
+                 </w:tblPr>
+                 <w:tcPr><w:shd w:val="clear" w:fill="FFFF00"/></w:tcPr>
+                 <w:tblStylePr w:type="wholeTable">
+                   <w:pPr><w:jc w:val="center"/></w:pPr>
+                   <w:tcPr><w:vAlign w:val="center"/>
+                     <w:tcBorders><w:top {line}/><w:bottom w:val="nil"/><w:left {line}/><w:right {line}/><w:insideH {line}/><w:insideV {line}/><w:tl2br {line}/></w:tcBorders></w:tcPr>
+                 </w:tblStylePr>
+                 <w:tblStylePr w:type="firstRow"><w:tcPr><w:vAlign w:val="top"/></w:tcPr></w:tblStylePr>
+                 <w:tblStylePr w:type="lastRow"><w:tcPr><w:vAlign w:val="bottom"/></w:tcPr></w:tblStylePr>
+               </w:style>
+               <w:style w:type="numbering" w:styleId="List"><w:name w:val="List"/></w:style>"#
+        ));
+        assert_eq!(s.default_table.as_deref(), Some("Grid"));
+        let grid = s.get("Grid").unwrap();
+        assert_eq!(grid.kind, Kind::Table);
+        assert_eq!(grid.next.as_deref(), Some("Grid"));
+        let sides: Vec<&str> = grid.table.borders.keys().copied().collect();
+        assert_eq!(
+            sides,
+            ["bottom", "insideH", "insideV", "left", "right", "top"]
+        );
+        assert!(grid.table.borders.values().all(Option::is_some));
+        let margins: Vec<(&str, i64)> = grid.table.margins.iter().map(|(k, v)| (*k, *v)).collect();
+        assert_eq!(
+            margins,
+            [("bottom", 20), ("left", 30), ("right", 40), ("top", 10)]
+        );
+        assert!(grid.table.fill.is_some());
+        let whole = &grid.table.conditions["wholeTable"];
+        assert_eq!(whole.valign, Some("middle"));
+        assert!(whole.props.para.get("fo:text-align").is_some());
+        let sides: Vec<(&str, bool)> = whole
+            .borders
+            .iter()
+            .map(|(k, v)| (*k, v.is_some()))
+            .collect();
+        assert_eq!(
+            sides,
+            [
+                ("bottom", false),
+                ("insideH", true),
+                ("insideV", true),
+                ("left", true),
+                ("right", true),
+                ("top", true)
+            ]
+        );
+        assert_eq!(grid.table.conditions["firstRow"].valign, Some("top"));
+        assert_eq!(grid.table.conditions["lastRow"].valign, Some("bottom"));
+        assert_eq!(s.get("List").unwrap().kind, Kind::Numbering);
+        assert_eq!(s.odf_name("Grid"), None, "a table style has no ODF name");
+        assert_eq!(s.odf_name("List"), None);
+    }
+
+    /// Only Word's own elements are read: another vocabulary's of the same name is not a style's.
+    #[test]
+    fn another_vocabulary_says_nothing_about_a_style() {
+        let s = read(
+            format!(
+                r#"<w:styles xmlns:w="{W}" xmlns:x="urn:example:x">
+                     <w:style w:type="paragraph" w:styleId="P"><x:name w:val="Wrong"/>
+                       <w:tblStylePr w:type="wholeTable"><x:pPr><w:jc w:val="center"/></x:pPr></w:tblStylePr></w:style>
+                   </w:styles>"#
+            )
+            .as_bytes(),
+            &Fonts::default(),
+        );
+        let p = s.get("P").unwrap();
+        assert_eq!(p.name, None);
+        assert_eq!(p.table.conditions["wholeTable"], CellLook::default());
+    }
+
+    /// Three styles shown under one name are told apart by a number, and a name is spelled as
+    /// ODF allows.
+    #[test]
+    fn every_style_gets_a_name_of_its_own() {
+        let s = styles(
+            r#"<w:style w:type="paragraph" w:styleId="A"><w:name w:val="Body"/></w:style>
+               <w:style w:type="paragraph" w:styleId="B"><w:name w:val="Body"/></w:style>
+               <w:style w:type="character" w:styleId="C"><w:name w:val="body"/></w:style>"#,
+        );
+        let names: Vec<_> = ["A", "B", "C"].iter().map(|id| s.odf_name(id)).collect();
+        assert_eq!(names, [Some("Body"), Some("Body_2"), Some("Body_3")]);
+        assert_eq!(encode("1a"), "_31_a");
+        assert_eq!(encode("a1-b.c"), "a1-b.c");
+        assert_eq!(encode("-x"), "_2d_x");
+        assert_eq!(encode("Überschrift ½"), "Überschrift_20__bd_");
+        assert_eq!(encode(""), "_");
+    }
+
+    #[test]
+    fn the_font_table_gives_each_font_its_generic_family() {
+        let table = |fonts: &str| {
+            read_font_table(format!(r#"<w:fonts xmlns:w="{W}">{fonts}</w:fonts>"#).as_bytes())
+        };
+        let font = |name: &str, family: &str| {
+            format!(r#"<w:font w:name="{name}"><w:family w:val="{family}"/></w:font>"#)
+        };
+        let all: String = [
+            ("Times", "roman"),
+            ("Arial", "swiss"),
+            ("Courier", "modern"),
+            ("Brush", "script"),
+            ("Ornaments", "decorative"),
+            ("Mystery", "auto"),
+            ("", "roman"),
+        ]
+        .iter()
+        .map(|(name, family)| font(name, family))
+        .collect();
+        assert_eq!(
+            table(&format!("{all}<w:other/>")),
+            [
+                ("Times".to_owned(), "roman"),
+                ("Arial".to_owned(), "swiss"),
+                ("Courier".to_owned(), "modern"),
+                ("Brush".to_owned(), "script"),
+                ("Ornaments".to_owned(), "decorative"),
+            ]
+        );
+        let many: String = (0..1025).map(|n| font(&format!("F{n}"), "swiss")).collect();
+        assert_eq!(
+            table(&many).len(),
+            1024,
+            "a bound on what a file can make us hold"
+        );
+        assert_eq!(read_font_table(b"not xml"), []);
+    }
+
     #[test]
     fn a_heading_is_a_stated_level_not_a_name() {
         let s = styles(

@@ -81,6 +81,20 @@ fn a_lone_lowercase_i_is_a_capital() {
     );
     nothing("That is, i.e. this one.", EN);
     nothing("See part (i) and i) above.", EN);
+    assert_eq!(found("i went home with the dog.", EN), ["lowercase-i:i"]);
+    assert_eq!(
+        found("It rained. i went home with the dog.", EN),
+        ["lowercase-i:i"]
+    );
+    nothing("It rained.i went home with the dog.", EN);
+    nothing("It rained, i went home with the dog.", EN);
+}
+
+/// A word of one letter is said as its letter, and its spelling does not say how that starts.
+#[test]
+fn a_letter_alone_takes_either_article() {
+    nothing("Mark it with an x and a b.", EN);
+    assert_eq!(found("I saw a ox with the dog.", EN), ["a-an:a"]);
 }
 
 #[test]

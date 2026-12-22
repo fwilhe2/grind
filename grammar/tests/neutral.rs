@@ -67,6 +67,32 @@ fn spaces_that_lay_a_line_out_are_not() {
 fn two_spaces_after_a_sentence_are_a_style_finding() {
     nothing("End.  Next one.", None);
     assert_eq!(found_picky("End.  Next one.", None), ["double-space:  "]);
+    nothing_picky("Item 3.  Next one.");
+    nothing_picky(".  Next one.");
+}
+
+fn nothing_picky(text: &str) {
+    assert_eq!(found_picky(text, None), Vec::<String>::new(), "{text}");
+}
+
+/// A path or an address is told by the whole run of text around the mark, and only that run.
+#[test]
+fn a_mark_inside_a_path_is_left_alone_but_not_one_beside_it() {
+    nothing("Open docs,notes/index here.", None);
+    nothing("Write to ann,bob@example.org now.", None);
+    nothing("Set width,height=12 now.", None);
+    assert_eq!(
+        found("See a/b and Red,green here.", None),
+        ["missing-space-after:,"]
+    );
+    assert_eq!(
+        found("Red,green and a/b here.", None),
+        ["missing-space-after:,"]
+    );
+    assert_eq!(
+        found("See a/b\nRed,green here.", None),
+        ["missing-space-after:,"]
+    );
 }
 
 #[test]

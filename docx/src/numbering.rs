@@ -51,6 +51,14 @@ impl List {
     pub fn level(&self, ilvl: usize) -> Option<&Level> {
         self.levels.get(ilvl)
     }
+
+    /// Whether a paragraph at `ilvl` shows a number or bullet: a level that formats as `none`,
+    /// or whose text is empty, shows nothing.
+    #[must_use]
+    pub fn shows(&self, ilvl: usize) -> bool {
+        self.level(ilvl)
+            .is_some_and(|l| l.format != "none" && !l.text.is_empty())
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -273,6 +281,27 @@ mod tests {
 
     const W: &str = grind_ooxml::names::WORD_T;
 
+    #[test]
+    fn a_level_shows_a_number_only_with_a_format_and_text() {
+        let level = |format: &str, text: &str| Level {
+            format: format.into(),
+            text: text.into(),
+            ..Level::default()
+        };
+        let list = List {
+            levels: vec![
+                level("decimal", "%1."),
+                level("none", "%2."),
+                level("decimal", ""),
+            ],
+            abstract_id: 0,
+        };
+        assert!(list.shows(0));
+        assert!(!list.shows(1));
+        assert!(!list.shows(2));
+        assert!(!list.shows(3), "no such level");
+    }
+
     /// Word's custom format is the `mc:Choice` requiring `w14`; its fallback is plain decimal.
     /// A format with no ODF spelling still counts in decimal (`doc/docx-format.md` §4.8).
     #[test]
@@ -347,6 +376,39 @@ mod tests {
         assert_eq!(label_parts("%1.%2.%3"), (String::new(), String::new(), 3));
         assert_eq!(label_parts("Step %1:"), ("Step ".into(), ":".into(), 1));
         assert_eq!(label_parts("•"), ("•".into(), String::new(), 0));
+        assert_eq!(label_parts("x%"), ("x%".into(), String::new(), 0));
+        assert_eq!(label_parts("a1"), ("a1".into(), String::new(), 0));
+    }
+
+    #[test]
+    fn a_format_odf_spells_is_spelled_so() {
+        assert_eq!(num_format("lowerLetter"), "a");
+        assert_eq!(num_format("upperLetter"), "A");
+        assert_eq!(num_format("lowerRoman"), "i");
+        assert_eq!(num_format("upperRoman"), "I");
+        assert_eq!(num_format("none"), "");
+        assert_eq!(num_format("decimal"), "1");
+    }
+
+    /// A level says only what it sets: decimal from 1 otherwise, an indent given as a first line
+    /// is the hanging one's negative, and another vocabulary's element of the same name is not
+    /// Word's.
+    #[test]
+    fn a_level_reads_what_it_sets_and_defaults_the_rest() {
+        let xml = format!(
+            r#"<w:numbering xmlns:w="{W}" xmlns:x="urn:example:x">
+                 <w:abstractNum w:abstractNumId="0">
+                   <w:lvl w:ilvl="0"><x:start w:val="7"/><w:pStyle w:val="Heading1"/>
+                     <w:pPr><w:ind w:left="720" w:firstLine="360"/></w:pPr></w:lvl>
+                 </w:abstractNum>
+                 <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+               </w:numbering>"#
+        );
+        let n = read(xml.as_bytes(), &Fonts::default());
+        let level = n.lists[&1].level(0).unwrap();
+        assert_eq!((level.format.as_str(), level.start), ("decimal", 1));
+        assert_eq!(level.style.as_deref(), Some("Heading1"));
+        assert_eq!((level.left, level.hanging), (Some(720), Some(-360)));
     }
 
     /// A symbol font's bullet written as the low character, as Word's own lists often are, is
@@ -364,6 +426,11 @@ mod tests {
         assert_eq!(bullet("§", Some("Arial")), '§');
         assert_eq!(bullet("§", None), '§');
         assert_eq!(bullet("o", Some("'Courier New'")), '◦');
+        assert_eq!(
+            bullet("\u{F020}", None),
+            '•',
+            "a symbol font's glyph nothing maps"
+        );
         assert_eq!(
             bullet("–", Some("Wingdings")),
             '–',

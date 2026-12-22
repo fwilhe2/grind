@@ -168,6 +168,58 @@ fn a_strict_document_reads_by_the_same_table() {
     assert_eq!(report.flavour, Flavour::Strict);
 }
 
+/// A package related in one vocabulary whose document is written in the other is both.
+#[test]
+fn a_document_in_the_other_vocabulary_is_mixed() {
+    let document = |w: &str| {
+        format!(r#"<w:document xmlns:w="{w}"><w:body><w:p><w:r><w:t>Both</w:t></w:r></w:p></w:body></w:document>"#)
+            .into_bytes()
+    };
+    let related = |r: &str| {
+        format!(
+            r#"<Relationships xmlns="{PKG}"><Relationship Id="rId1" Type="{r}/officeDocument" Target="word/document.xml"/></Relationships>"#
+        )
+        .into_bytes()
+    };
+    for (r, w) in [(R_STRICT, W), (R, W_STRICT)] {
+        let bytes = package(&[
+            ("_rels/.rels", related(r)),
+            ("word/document.xml", document(w)),
+        ]);
+        let (doc, report) = import(&bytes);
+        assert_eq!(texts(&doc), ["Both"]);
+        assert_eq!(report.flavour, Flavour::Mixed, "{r} {w}");
+    }
+}
+
+/// Macros are counted whether the document relates them or they only sit in the package.
+#[test]
+fn a_macro_project_is_counted_as_dropped() {
+    let project = ("word/vbaProject.bin", "", b"not really".to_vec());
+    let (_, report) = import(&docx(&p("x"), &[project]));
+    assert_eq!(report.dropped.get(&Dropped::Macro), Some(&1));
+    let related = (
+        "word/vbaProject.bin",
+        "../2006/relationships/vbaProject",
+        b"not really".to_vec(),
+    );
+    let (_, report) = import(&docx(&p("x"), &[related]));
+    assert_eq!(report.dropped.get(&Dropped::Macro), Some(&1));
+    let (_, report) = import(&docx(&p("x"), &[]));
+    assert_eq!(report.dropped.get(&Dropped::Macro), None);
+}
+
+/// The file on disk reads as its bytes do.
+#[test]
+fn a_document_on_disk_is_imported_from_its_bytes() {
+    let path = std::env::temp_dir().join(format!("grind-docx-{}.docx", std::process::id()));
+    std::fs::write(&path, docx(&p("On disk"), &[])).unwrap();
+    let read = grind_docx::import_file(&path);
+    std::fs::remove_file(&path).unwrap();
+    let (doc, _) = read.expect("it imports");
+    assert_eq!(texts(&doc), ["On disk"]);
+}
+
 #[test]
 fn a_workbook_is_not_a_word_document_and_says_so() {
     let bytes = package(&[
@@ -929,15 +981,16 @@ fn a_footnote_is_set_where_it_is_cited() {
             r#"<w:footnotes xmlns:w="{W}">
                  <w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>
                  <w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> The source.</w:t></w:r></w:p></w:footnote>
+                 <w:footnote w:type="normal" w:id="2"><w:p><w:r><w:t>Another.</w:t></w:r></w:p></w:footnote>
                </w:footnotes>"#
         )
         .into_bytes(),
     );
-    let body = r#"<w:p><w:r><w:t>Claim</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r><w:r><w:t>.</w:t></w:r></w:p>"#;
+    let body = r#"<w:p><w:r><w:t>Claim</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r><w:r><w:t>.</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r></w:p>"#;
     let (doc, report) = import(&docx(body, &[notes]));
-    assert_eq!(report.notes, 1);
+    assert_eq!(report.notes, 2);
     let notes: Vec<_> = doc.notes().collect();
-    assert_eq!(notes.len(), 1);
+    assert_eq!(notes.len(), 2, "a note stated normal is one");
     let (at, note) = notes[0];
     assert_eq!(note.citation, "1");
     assert_eq!(at.offset, 5);
@@ -979,6 +1032,28 @@ fn notes_count_in_the_format_the_settings_state() {
     assert_eq!(citations(&plain), ["i", "ii"]);
     let (stated, _) = import(&docx(body, &[notes(), settings]));
     assert_eq!(citations(&stated), ["1", "2"]);
+
+    let footnotes = (
+        "word/footnotes.xml",
+        "footnotes",
+        format!(
+            r#"<w:footnotes xmlns:w="{W}"><w:footnote w:id="1"><w:p><w:r><w:t>one</w:t></w:r></w:p></w:footnote></w:footnotes>"#
+        )
+        .into_bytes(),
+    );
+    let settings = (
+        "word/settings.xml",
+        "settings",
+        format!(
+            r#"<w:settings xmlns:w="{W}"><w:footnotePr><w:numFmt w:val="lowerRoman"/></w:footnotePr></w:settings>"#
+        )
+        .into_bytes(),
+    );
+    let body = r#"<w:p><w:r><w:footnoteReference w:id="1"/></w:r></w:p>"#;
+    let (plain, _) = import(&docx(body, std::slice::from_ref(&footnotes)));
+    assert_eq!(citations(&plain), ["1"]);
+    let (stated, _) = import(&docx(body, &[footnotes, settings]));
+    assert_eq!(citations(&stated), ["i"]);
 }
 
 /// `doc/docx-format.md` §2.9: a document with an endnote sets them after its text, as Word does;
@@ -1465,8 +1540,8 @@ fn endnotes_and_spacing_share_one_settings_element() {
 #[test]
 fn a_table_of_contents_links_name_a_style_of_their_own() {
     let styles = styles(
-        r#"<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:u w:val="single"/></w:rPr></w:style>
-           <w:style w:type="character" w:styleId="IndexLink"><w:name w:val="Index Link"/><w:rPr><w:b/></w:rPr></w:style>"#,
+        r#"<w:style w:type="character" w:styleId="IndexLink"><w:name w:val="Index Link"/><w:rPr><w:b/></w:rPr></w:style>
+           <w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:u w:val="single"/></w:rPr></w:style>"#,
     );
     let entry = |anchor: &str, text: &str| {
         format!(
@@ -1491,4 +1566,830 @@ fn a_table_of_contents_links_name_a_style_of_their_own() {
     // After the field the style is the document's own again.
     assert!(fodt.contains(r##"<text:a xlink:type="simple" xlink:href="#c"><text:span text:style-name="Hyperlink">After</text:span></text:a>"##), "{fodt}");
     assert_eq!(report.dropped[&Dropped::Field], 1, "the TOC field itself");
+}
+
+// ---- what a story carries besides paragraphs ----
+
+#[test]
+fn what_stands_between_paragraphs_is_read_through_or_counted() {
+    let comments = (
+        "word/comments.xml",
+        "comments",
+        format!(
+            r#"<w:comments xmlns:w="{W}"><w:comment w:id="3" w:author="Ada"><w:p><w:r><w:t>Note</w:t></w:r></w:p></w:comment></w:comments>"#
+        )
+        .into_bytes(),
+    );
+    let body = r#"<w:customXml><w:p><w:r><w:t>custom</w:t></w:r></w:p></w:customXml>
+        <w:ins w:id="1" w:author="a"><w:p><w:r><w:t>inserted</w:t></w:r></w:p></w:ins>
+        <w:moveTo w:id="2" w:author="a"><w:p><w:r><w:t>moved</w:t></w:r></w:p></w:moveTo>
+        <w:del w:id="3" w:author="a"><w:p><w:r><w:delText>deleted</w:delText></w:r></w:p></w:del>
+        <w:moveFrom w:id="4" w:author="a"><w:p><w:r><w:t>away</w:t></w:r></w:p></w:moveFrom>
+        <w:bookmarkStart w:id="5" w:name="here"/><w:commentRangeStart w:id="3"/>
+        <w:p><w:r><w:t>next</w:t></w:r></w:p>
+        <w:commentRangeEnd w:id="3"/><w:altChunk r:id="rId9"/>
+        <w:p><w:r><w:commentReference w:id="3"/></w:r><w:r><w:t>last</w:t></w:r></w:p>
+        <w:bookmarkStart w:id="6" w:name="end"/>"#;
+    let bytes = docx(body, &[comments]);
+    let (doc, report) = import(&bytes);
+    assert_eq!(texts(&doc), ["custom", "inserted", "moved", "next", "last"]);
+    assert_eq!(report.dropped.get(&Dropped::TrackedChange), Some(&4));
+    assert_eq!(report.dropped.get(&Dropped::EmbeddedObject), Some(&1));
+    assert_eq!(doc.bookmarks.get("here"), Some(&doc.blocks[3].id));
+    assert_eq!(doc.bookmarks.get("end"), Some(&doc.blocks[4].id));
+    let odf = String::from_utf8(grind_docx::convert(&bytes).unwrap().0).unwrap();
+    assert!(odf.contains("</office:annotation>next"), "{odf}");
+    assert!(
+        odf.contains(r#"<office:annotation-end office:name="comment3"/>last"#),
+        "{odf}"
+    );
+}
+
+#[test]
+fn wrappers_inside_a_paragraph_are_read_through() {
+    let body = r#"<w:p><w:smartTag w:element="x"><w:r><w:t>a</w:t></w:r></w:smartTag><w:customXml><w:r><w:t>b</w:t></w:r></w:customXml><w:dir w:val="ltr"><w:r><w:t>c</w:t></w:r></w:dir><w:bdo w:val="ltr"><w:r><w:t>d</w:t></w:r></w:bdo></w:p>"#;
+    let (doc, report) = import(&docx(body, &[]));
+    assert_eq!(texts(&doc), ["abcd"]);
+    assert!(report.lossless(), "{:?}", report.dropped);
+}
+
+/// A hyperlink's relationship is its target when it is a hyperlink's or external, and only
+/// then: a picture's relationship is no link.
+#[test]
+fn a_hyperlink_follows_only_a_relationship_that_can_be_a_link() {
+    let body = r#"<w:p><w:hyperlink r:id="rId1"><w:r><w:t>picture</w:t></w:r></w:hyperlink><w:hyperlink r:id="rId2"><w:r><w:t>page</w:t></w:r></w:hyperlink><w:hyperlink r:id="rId3"><w:r><w:t>other</w:t></w:r></w:hyperlink></w:p>"#;
+    let bytes = package(&[
+        (
+            "_rels/.rels",
+            format!(r#"<Relationships xmlns="{PKG}"><Relationship Id="rId1" Type="{R}/officeDocument" Target="word/document.xml"/></Relationships>"#).into_bytes(),
+        ),
+        (
+            "word/document.xml",
+            format!(r#"<w:document xmlns:w="{W}" xmlns:r="{R}"><w:body>{body}</w:body></w:document>"#).into_bytes(),
+        ),
+        (
+            "word/_rels/document.xml.rels",
+            format!(r#"<Relationships xmlns="{PKG}"><Relationship Id="rId1" Type="{R}/image" Target="media/image1.png"/><Relationship Id="rId2" Type="{R}/hyperlink" Target="page.html"/><Relationship Id="rId3" Type="{R}/attachedTemplate" Target="file:///t.dotx" TargetMode="External"/></Relationships>"#).into_bytes(),
+        ),
+    ]);
+    let (doc, _) = import(&bytes);
+    let got = runs(&doc);
+    let href = |t: &str| got.iter().find(|r| r.0 == t).and_then(|r| r.3.clone());
+    assert_eq!(href("picture"), None);
+    assert!(href("page").is_some());
+    assert!(href("other").is_some());
+}
+
+fn field(instruction: &str, result: &str) -> String {
+    format!(
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve">{instruction}</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{result}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+    )
+}
+
+fn t(text: &str) -> String {
+    format!(r#"<w:r><w:t xml:space="preserve">{text}</w:t></w:r>"#)
+}
+
+#[test]
+fn each_kind_of_field_shows_what_it_means() {
+    let page_alone = r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#;
+    let body = [
+        format!(
+            r#"<w:p><w:bookmarkStart w:id="0" w:name="intro"/>{}<w:bookmarkEnd w:id="0"/></w:p>"#,
+            t("Intro")
+        ),
+        format!(
+            "<w:p>{}</w:p>",
+            field(r#" HYPERLINK "https://example.invalid/" "#, &t("link"))
+        ),
+        format!(
+            "<w:p>{}</w:p>",
+            field(r#" HYPERLINK \l "intro" "#, &t("back"))
+        ),
+        format!("<w:p>{}</w:p>", field(" FORMTEXT ", &t("typed"))),
+        format!(
+            "<w:p>{}{}</w:p>",
+            field(" SET x 1 ", &t("hidden")),
+            t("shown")
+        ),
+        format!("<w:p>{}</w:p>", field(" ", &t("plain"))),
+        format!("<w:p>{}{page_alone}</w:p>", t("Page ")),
+        format!("<w:p>{}</w:p>", field(" REF x ", page_alone)),
+        format!("<w:p>{}{}</w:p>", field(" SET y 2 ", page_alone), t("none")),
+    ]
+    .concat();
+    let bytes = docx(&body, &[]);
+    let (doc, report) = import(&bytes);
+    let got = runs(&doc);
+    let href = |t: &str| got.iter().find(|r| r.0 == t).and_then(|r| r.3.clone());
+    assert_eq!(href("link").as_deref(), Some("https://example.invalid/"));
+    assert_eq!(href("back").as_deref(), Some("#intro"));
+    assert_eq!(report.dropped.get(&Dropped::FormField), Some(&1));
+    assert_eq!(
+        report.dropped.get(&Dropped::Field),
+        Some(&3),
+        "the two SETs and the REF"
+    );
+    assert_eq!(texts(&doc)[3..6], ["typed", "shown", "plain"]);
+    assert_eq!(texts(&doc)[8], "none");
+    let odf = String::from_utf8(grind_docx::convert(&bytes).unwrap().0).unwrap();
+    assert_eq!(odf.matches("<text:page-number").count(), 2, "{odf}");
+}
+
+/// What a picture's run carries: its type, width, height and anchor.
+fn pictures(doc: &Document) -> Vec<(Option<String>, Option<String>, Option<String>)> {
+    doc.blocks
+        .iter()
+        .flat_map(|b| b.runs.iter())
+        .filter_map(|r| match r {
+            Run::Image {
+                width,
+                height,
+                anchor,
+                ..
+            } => Some((width.clone(), height.clone(), anchor.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_vml_picture_is_a_picture_and_a_vml_box_a_text_box() {
+    let pict = |inner: &str| {
+        format!(
+            r#"<w:p><w:r><w:pict xmlns:v="urn:schemas-microsoft-com:vml">{inner}</w:pict></w:r></w:p>"#
+        )
+    };
+    let body = [
+        pict(r#"<v:shape style="width:72pt;height:36pt"><v:imagedata r:id="rId1"/></v:shape>"#),
+        pict(r#"<v:image style="width:18pt;height:9pt"><v:imagedata r:id="rId1"/></v:image>"#),
+        pict(
+            r#"<v:rect style="position:absolute;width:36pt;height:36pt"><v:imagedata r:id="rId1"/></v:rect>"#,
+        ),
+        pict(r#"<v:shape style="width:10pt;height:10pt"/>"#),
+        pict(r"<v:shape><v:textbox/></v:shape>"),
+    ]
+    .concat();
+    let media = ("word/media/image1.png", "image", PNG.to_vec());
+    let (doc, report) = import(&docx(&body, &[media]));
+    assert_eq!(report.images, 3);
+    let got = pictures(&doc);
+    assert_eq!(
+        got[..2],
+        [
+            (
+                Some("72pt".into()),
+                Some("36pt".into()),
+                Some("as-char".into())
+            ),
+            (
+                Some("18pt".into()),
+                Some("9pt".into()),
+                Some("as-char".into())
+            ),
+        ]
+    );
+    assert_ne!(got[2].2.as_deref(), Some("as-char"), "the absolute one");
+    assert_eq!(report.dropped.get(&Dropped::FloatingPosition), Some(&1));
+    assert_eq!(
+        report.dropped.get(&Dropped::Drawing),
+        Some(&1),
+        "the empty shape"
+    );
+    assert_eq!(report.dropped.get(&Dropped::TextBox), Some(&1));
+}
+
+#[test]
+fn a_drawing_text_box_is_counted_and_a_picture_placed_where_odf_cannot_say_floats_free() {
+    let wps = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+    let boxed = format!(
+        r#"<w:p><w:r><w:t>Anchor</w:t></w:r><w:r><w:drawing><wp:anchor><wp:extent cx="1" cy="1"/><a:graphic><a:graphicData uri="{wps}"><wps:wsp xmlns:wps="{wps}"><wps:txbx><w:txbxContent><w:p><w:r><w:t>Boxed</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>"#
+    );
+    let picture = r#"<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rId1"/></pic:blipFill></pic:pic></a:graphicData></a:graphic>"#;
+    let by_character = format!(
+        r#"<w:p><w:r><w:drawing><wp:anchor><wp:positionH relativeFrom="character"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="720000" cy="360000"/><wp:wrapNone/>{picture}</wp:anchor></w:drawing></w:r></w:p>"#
+    );
+    let inline = format!(
+        r#"<w:p><w:r><w:drawing><wp:inline><wp:extent cx="720000" cy="360000"/>{picture}</wp:inline></w:drawing></w:r></w:p>"#
+    );
+    let media = ("word/media/image1.png", "image", PNG.to_vec());
+    let (doc, report) = import(&docx(&[boxed, by_character, inline].concat(), &[media]));
+    assert_eq!(texts(&doc)[..2], ["Anchor", "Boxed"]);
+    assert_eq!(report.dropped.get(&Dropped::TextBox), Some(&1));
+    assert_eq!(report.dropped.get(&Dropped::Drawing), None);
+    assert_eq!(
+        report.dropped.get(&Dropped::FloatingPosition),
+        Some(&1),
+        "the one by a character, and not the inline one"
+    );
+}
+
+#[test]
+fn a_cells_margins_merges_and_stories_are_read() {
+    let body = r#"<w:tbl><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>
+        <w:tr><w:trPr><w:trHeight w:val="400" w:hRule="exact"/></w:trPr>
+          <w:tc><w:tcPr><w:hMerge w:val="restart"/><w:tcMar><w:top w:w="100" w:type="dxa"/><w:bottom w:w="200"/><w:start w:w="300"/><w:end w:w="400"/></w:tcMar></w:tcPr>
+            <w:bookmarkStart w:id="1" w:name="cell"/><w:p><w:r><w:t>one</w:t></w:r></w:p></w:tc>
+          <w:tc><w:tcPr><w:tcMar><w:left w:w="500"/><w:right w:w="600"/></w:tcMar></w:tcPr>
+            <w:customXml><w:p><w:r><w:t>two</w:t></w:r></w:p></w:customXml>
+            <w:sdt><w:sdtPr><w:dropDownList/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>three</w:t></w:r></w:p></w:sdtContent></w:sdt>
+            <w:tbl><w:tr><w:tc><w:p><w:r><w:t>inner</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:tc></w:tr>
+        <w:tr><w:trPr><w:trHeight w:val="0"/></w:trPr><w:tc><w:p/></w:tc><w:tc><w:tcPr><x:vMerge xmlns:x="urn:x"/></w:tcPr><w:p/></w:tc></w:tr>
+        <w:tr><w:trPr><w:trHeight w:val="300"/></w:trPr><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr>
+      </w:tbl>"#;
+    let bytes = docx(body, &[]);
+    let (doc, report) = import(&bytes);
+    let all = texts(&doc);
+    for text in ["one", "two", "three", "inner"] {
+        assert!(all.iter().any(|t| t == text), "{text}: {all:?}");
+    }
+    assert_eq!(report.dropped.get(&Dropped::ContentControl), Some(&1));
+    assert!(doc.bookmarks.contains_key("cell"));
+    let odf = String::from_utf8(grind_docx::convert(&bytes).unwrap().0).unwrap();
+    assert!(odf.contains(r#"fo:padding-bottom="10pt" fo:padding-left="15pt" fo:padding-right="20pt" fo:padding-top="5pt""#), "{odf}");
+    assert!(
+        odf.contains(r#"fo:padding-left="25pt" fo:padding-right="30pt""#),
+        "{odf}"
+    );
+    assert!(
+        odf.contains(r#"<style:table-row-properties style:row-height="20pt"/>"#),
+        "{odf}"
+    );
+    assert!(
+        odf.contains(r#"<style:table-row-properties style:min-row-height="15pt"/>"#),
+        "{odf}"
+    );
+    assert_eq!(
+        odf.matches("style:family=\"table-row\"").count(),
+        2,
+        "none for a height of 0"
+    );
+    assert!(
+        !odf.contains("number-rows-spanned"),
+        "another vocabulary's merge is not Word's"
+    );
+}
+
+#[test]
+fn page_breaks_split_paragraphs_and_reach_what_follows() {
+    let br = r#"<w:br w:type="page"/>"#;
+    let body = format!(
+        r#"<w:p><w:r><w:t>a</w:t>{br}</w:r></w:p>
+        <w:tbl><w:tr><w:tc><w:p><w:r><w:t>x</w:t>{br}<w:t>y</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+        <w:p><w:r>{br}<w:t>b</w:t></w:r></w:p>
+        <w:p><w:r><w:t>c</w:t>{br}{br}<w:t>d</w:t></w:r><w:pPr><w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:pPr></w:p>
+        <w:p><w:r><w:t>e</w:t>{br}<w:t>f</w:t></w:r></w:p>
+        <w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgNumType w:start="5"/></w:sectPr>"#
+    );
+    let bytes = docx(&body, &[]);
+    let (fodt, _) = grind_docx::convert(&bytes).unwrap();
+    let fodt = String::from_utf8(fodt).unwrap();
+    let flat: String = fodt.lines().map(str::trim).collect();
+    // A break at a paragraph's end starts the table's page; one in a cell starts nothing.
+    assert!(
+        flat.contains(
+            r#"<text:p>a</text:p><table:table table:name="Table1" table:style-name="Table1">"#
+        ),
+        "{fodt}"
+    );
+    assert!(fodt.contains(r#"<style:style style:name="Table1" style:family="table"><style:table-properties fo:break-before="page""#), "{fodt}");
+    assert!(
+        flat.contains("<text:p>x</text:p><text:p>y</text:p>"),
+        "{fodt}"
+    );
+    // Two breaks leave an empty page between; the section ends with its paragraph's last
+    // piece, and the next one's page and number go to the first piece of its first paragraph.
+    assert!(flat.contains(r#"<text:p text:style-name="P1">b</text:p><text:p>c</text:p><text:p text:style-name="P1"/><text:p text:style-name="P1">d</text:p><text:p text:style-name="P2">e</text:p><text:p text:style-name="P1">f</text:p>"#), "{fodt}");
+    assert!(flat.contains(r#"<style:style style:name="P2" style:family="paragraph" style:master-page-name="Section2"><style:paragraph-properties fo:break-before="page" style:page-number="5"/>"#), "{fodt}");
+}
+
+/// The table as written: the grid widened for a row that needs more, the header rows as one
+/// group, spans and merges covered, missing cells filled, and each level indented by one.
+#[test]
+fn a_table_is_written_cell_for_cell() {
+    let body = r#"<w:tbl><w:tblPr><w:jc w:val="center"/></w:tblPr><w:tblGrid><w:gridCol w:w="1000"/><w:gridCol w:w="1000"/><w:gridCol w:w="1000"/></w:tblGrid>
+        <w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>h</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>v</w:t></w:r></w:p></w:tc></w:tr>
+        <w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc/><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc></w:tr>
+        <w:tr><w:trPr><w:gridBefore w:val="1"/></w:trPr><w:tc><w:tcPr><w:gridSpan w:val="3"/></w:tcPr><w:p><w:r><w:t>w</w:t></w:r></w:p></w:tc></w:tr>
+        <w:tr><w:tc><w:p><w:r><w:t>s</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>in</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:tc></w:tr>
+      </w:tbl><w:tbl><w:tblPr><w:jc w:val="end"/></w:tblPr><w:tr><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p><w:r><w:t>o</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+    let (fodt, _) = grind_docx::convert(&docx(body, &[])).unwrap();
+    let fodt = String::from_utf8(fodt).unwrap();
+    let expected = r#"
+  <office:text>
+   <table:table table:name="Table1" table:style-name="Table1">
+    <table:table-column table:style-name="Table1.C1"/>
+    <table:table-column table:style-name="Table1.C2"/>
+    <table:table-column table:style-name="Table1.C3"/>
+    <table:table-column table:number-columns-repeated="1"/>
+    <table:table-header-rows>
+     <table:table-row>
+      <table:table-cell table:style-name="Cell1" office:value-type="string" table:number-columns-spanned="2">
+       <text:p>h</text:p>
+      </table:table-cell>
+      <table:covered-table-cell/>
+      <table:table-cell table:style-name="Cell1" office:value-type="string" table:number-rows-spanned="2">
+       <text:p>v</text:p>
+      </table:table-cell>
+      <table:table-cell office:value-type="string"><text:p/></table:table-cell>
+     </table:table-row>
+     <table:table-row>
+      <table:table-cell table:style-name="Cell1" office:value-type="string">
+       <text:p>a</text:p>
+      </table:table-cell>
+      <table:table-cell table:style-name="Cell1" office:value-type="string">
+       <text:p/>
+      </table:table-cell>
+      <table:covered-table-cell/>
+      <table:table-cell office:value-type="string"><text:p/></table:table-cell>
+     </table:table-row>
+    </table:table-header-rows>
+    <table:table-row>
+     <table:table-cell office:value-type="string"><text:p/></table:table-cell>
+     <table:table-cell table:style-name="Cell1" office:value-type="string" table:number-columns-spanned="3">
+      <text:p>w</text:p>
+     </table:table-cell>
+     <table:covered-table-cell/>
+     <table:covered-table-cell/>
+    </table:table-row>
+    <table:table-row>
+     <table:table-cell table:style-name="Cell1" office:value-type="string">
+      <text:p>s</text:p>
+      <table:table table:name="Table2" table:style-name="Table2">
+       <table:table-column table:number-columns-repeated="1"/>
+       <table:table-row>
+        <table:table-cell table:style-name="Cell1" office:value-type="string">
+         <text:p>in</text:p>
+        </table:table-cell>
+       </table:table-row>
+      </table:table>
+     </table:table-cell>
+     <table:table-cell office:value-type="string"><text:p/></table:table-cell>
+     <table:table-cell office:value-type="string"><text:p/></table:table-cell>
+     <table:table-cell office:value-type="string"><text:p/></table:table-cell>
+    </table:table-row>
+   </table:table>
+   <table:table table:name="Table3" table:style-name="Table3">
+    <table:table-column table:number-columns-repeated="1"/>
+    <table:table-row>
+     <table:table-cell table:style-name="Cell1" office:value-type="string">
+      <text:p>o</text:p>
+     </table:table-cell>
+    </table:table-row>
+   </table:table>
+   <text:p/>
+  </office:text>
+"#;
+    assert!(fodt.contains(expected.trim_start_matches('\n')), "{fodt}");
+    for (table, align) in [("Table1", "center"), ("Table3", "right")] {
+        assert!(
+            fodt.contains(&format!(
+                r#"<style:style style:name="{table}" style:family="table"><style:table-properties"#
+            )) && fodt.contains(&format!(r#"table:align="{align}""#)),
+            "{fodt}"
+        );
+    }
+    assert!(
+        fodt.contains(r#"<style:table-properties style:width="150pt" table:align="center""#),
+        "{fodt}"
+    );
+}
+
+/// Sections on the same paper share a master page only when their headers and footers are
+/// the same parts too.
+#[test]
+fn sections_share_a_master_page_only_with_the_same_marginals() {
+    let header = |n: u32, text: &str| {
+        (
+            format!("word/header{n}.xml"),
+            format!(r#"<w:hdr xmlns:w="{W}"><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:hdr>"#)
+                .into_bytes(),
+        )
+    };
+    let section = |id: u32| {
+        format!(
+            r#"<w:sectPr><w:headerReference w:type="default" r:id="rId{id}"/><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>"#
+        )
+    };
+    let body = format!(
+        r"<w:p><w:pPr>{}</w:pPr><w:r><w:t>one</w:t></w:r></w:p><w:p><w:pPr>{}</w:pPr><w:r><w:t>two</w:t></w:r></w:p><w:p><w:r><w:t>three</w:t></w:r></w:p>{}",
+        section(1),
+        section(1),
+        section(2)
+    );
+    let (one, two) = (header(1, "First"), header(2, "Second"));
+    let parts = [
+        (one.0.as_str(), "header", one.1),
+        (two.0.as_str(), "header", two.1),
+    ];
+    let fodt = String::from_utf8(grind_docx::convert(&docx(&body, &parts)).unwrap().0).unwrap();
+    assert_eq!(
+        fodt.matches("<style:master-page ").count(),
+        2,
+        "the first two share one: {fodt}"
+    );
+}
+
+/// The outline numbering is the list most headings are numbered by, of those that number each
+/// heading at its own outline level.
+#[test]
+fn the_outline_numbering_is_the_list_most_headings_follow_at_their_level() {
+    let s = styles(
+        r#"<w:style w:type="paragraph" w:styleId="H1"><w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>"#,
+    );
+    let level = |format: &str| {
+        format!(
+            r#"<w:lvl w:ilvl="0"><w:numFmt w:val="{format}"/><w:lvlText w:val="%1"/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="{format}"/><w:lvlText w:val="%2"/></w:lvl>"#
+        )
+    };
+    let numbering = (
+        "word/numbering.xml",
+        "numbering",
+        format!(
+            r#"<w:numbering xmlns:w="{W}">
+                 <w:abstractNum w:abstractNumId="0">{}</w:abstractNum>
+                 <w:abstractNum w:abstractNumId="1">{}</w:abstractNum>
+                 <w:abstractNum w:abstractNumId="2">{}</w:abstractNum>
+                 <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+                 <w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>
+                 <w:num w:numId="3"><w:abstractNumId w:val="2"/></w:num>
+               </w:numbering>"#,
+            level("decimal"),
+            level("upperRoman"),
+            level("lowerLetter")
+        )
+        .into_bytes(),
+    );
+    let heading = |num: u32, ilvl: u32, text: &str| {
+        format!(
+            r#"<w:p><w:pPr><w:pStyle w:val="H1"/><w:numPr><w:ilvl w:val="{ilvl}"/><w:numId w:val="{num}"/></w:numPr></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"#
+        )
+    };
+    let body = [
+        heading(1, 0, "decimal"),
+        heading(2, 0, "roman"),
+        heading(2, 0, "roman again"),
+        heading(3, 1, "letter"),
+        heading(3, 1, "letter again"),
+        heading(3, 1, "letter thrice"),
+    ]
+    .concat();
+    let fodt = String::from_utf8(
+        grind_docx::convert(&docx(&body, &[s, numbering]))
+            .unwrap()
+            .0,
+    )
+    .unwrap();
+    assert!(
+        fodt.contains(r#"<text:outline-level-style text:level="1" style:num-format="I""#),
+        "{fodt}"
+    );
+}
+
+/// Lists as written: each level a list inside the item before it, a level returned to closing
+/// what was deeper, another list closing this one, and a list inside a cell indented with it.
+#[test]
+fn nested_lists_are_written_level_in_level() {
+    let body = [
+        item(1, 0, "one"),
+        item(1, 1, "one a"),
+        item(1, 2, "one a i"),
+        item(1, 1, "one b"),
+        item(1, 0, "two"),
+        item(2, 0, "bullet"),
+        p("plain"),
+        format!(
+            "<w:tbl><w:tr><w:tc>{}{}</w:tc></w:tr></w:tbl>",
+            item(1, 0, "cell"),
+            item(1, 1, "cell a")
+        ),
+    ]
+    .concat();
+    let fodt =
+        String::from_utf8(grind_docx::convert(&docx(&body, &[numbering()])).unwrap().0).unwrap();
+    let expected = r#"
+  <office:text>
+   <text:list xml:id="list1" text:style-name="L1">
+    <text:list-item>
+     <text:p>one</text:p>
+     <text:list>
+      <text:list-item>
+       <text:p>one a</text:p>
+       <text:list>
+        <text:list-item>
+         <text:p>one a i</text:p>
+        </text:list-item>
+       </text:list>
+      </text:list-item>
+      <text:list-item>
+       <text:p>one b</text:p>
+      </text:list-item>
+     </text:list>
+    </text:list-item>
+    <text:list-item>
+     <text:p>two</text:p>
+    </text:list-item>
+   </text:list>
+   <text:list xml:id="list2" text:style-name="L2">
+    <text:list-item>
+     <text:p>bullet</text:p>
+    </text:list-item>
+   </text:list>
+   <text:p>plain</text:p>
+   <table:table table:name="Table1" table:style-name="Table1">
+    <table:table-column table:number-columns-repeated="1"/>
+    <table:table-row>
+     <table:table-cell table:style-name="Cell1" office:value-type="string">
+      <text:list text:style-name="L1" text:continue-list="list1">
+       <text:list-item>
+        <text:p>cell</text:p>
+        <text:list>
+         <text:list-item>
+          <text:p>cell a</text:p>
+         </text:list-item>
+        </text:list>
+       </text:list-item>
+      </text:list>
+     </table:table-cell>
+    </table:table-row>
+   </table:table>
+   <text:p/>
+  </office:text>
+"#;
+    assert!(fodt.contains(expected.trim_start_matches('\n')), "{fodt}");
+}
+
+/// Each written cell's automatic style, in document order: its vertical alignment and its top
+/// border.
+fn cell_looks(fodt: &str) -> Vec<(Option<String>, Option<String>)> {
+    let attribute = |definition: &str, name: &str| {
+        let start = definition.find(&format!("{name}=\""))? + name.len() + 2;
+        let end = definition[start..].find('"')?;
+        Some(definition[start..start + end].to_owned())
+    };
+    fodt.split("<table:table-cell table:style-name=\"")
+        .skip(1)
+        .map(|rest| {
+            let name = &rest[..rest.find('"').expect("a name")];
+            let definition = fodt
+                .split(&format!(
+                    "<style:style style:name=\"{name}\" style:family=\"table-cell\">"
+                ))
+                .nth(1)
+                .map_or("", |d| &d[..d.find("</style:style>").expect("its end")]);
+            (
+                attribute(definition, "style:vertical-align"),
+                attribute(definition, "fo:border-top"),
+            )
+        })
+        .collect()
+}
+
+/// A table style's conditions reach the cells they pick out: a band with no size stated is a
+/// band of one row, a band's top border is its own on every banded row, and a corner applies
+/// only where both its row and its column are switched on.
+#[test]
+fn a_table_styles_conditions_pick_out_their_cells() {
+    let condition = |kind: &str, inner: &str| {
+        format!(r#"<w:tblStylePr w:type="{kind}"><w:tcPr>{inner}</w:tcPr></w:tblStylePr>"#)
+    };
+    let middle = r#"<w:vAlign w:val="center"/>"#;
+    let s = styles(&format!(
+        r#"<w:style w:type="table" w:styleId="T"><w:name w:val="T"/><w:tblPr><w:tblStyleRowBandSize w:val="0"/></w:tblPr>{}{}{}{}{}{}{}</w:style>"#,
+        condition("firstRow", r#"<w:vAlign w:val="bottom"/>"#),
+        condition("lastRow", r#"<w:vAlign w:val="bottom"/>"#),
+        condition(
+            "band1Horz",
+            r#"<w:vAlign w:val="center"/><w:tcBorders><w:top w:val="single" w:sz="4" w:color="FF0000"/><w:insideH w:val="single" w:sz="4" w:color="00FF00"/></w:tcBorders>"#
+        ),
+        condition("nwCell", middle),
+        condition("neCell", middle),
+        condition("swCell", middle),
+        condition("seCell", middle),
+    ));
+    let table = |look: &str| {
+        let row = format!(
+            "<w:tr>{}{}</w:tr>",
+            "<w:tc><w:p/></w:tc>", "<w:tc><w:p/></w:tc>"
+        );
+        format!(
+            r#"<w:tbl><w:tblPr><w:tblStyle w:val="T"/><w:tblLook {look} w:firstColumn="0" w:lastColumn="0" w:noVBand="1"/></w:tblPr><w:tblGrid><w:gridCol w:w="1000"/><w:gridCol w:w="1000"/></w:tblGrid>{}</w:tbl><w:p/>"#,
+            row.repeat(4)
+        )
+    };
+    let body = [
+        table(r#"w:firstRow="1" w:lastRow="1" w:noHBand="0""#),
+        table(r#"w:firstRow="0" w:lastRow="0" w:noHBand="1""#),
+    ]
+    .concat();
+    let fodt = String::from_utf8(grind_docx::convert(&docx(&body, &[s])).unwrap().0).unwrap();
+    let look = |align: Option<&str>, top: &str| (align.map(str::to_owned), Some(top.to_owned()));
+    let bottom = look(Some("bottom"), "none");
+    let band = look(Some("middle"), "0.5pt solid #ff0000");
+    let plain = look(None, "none");
+    let first = [
+        &bottom, &bottom, &band, &band, &plain, &plain, &bottom, &bottom,
+    ];
+    let looks = cell_looks(&fodt);
+    assert_eq!(looks.len(), 16, "{fodt}");
+    for (i, (got, want)) in looks
+        .iter()
+        .zip(first.into_iter().chain([&plain; 8]))
+        .enumerate()
+    {
+        assert_eq!(got, want, "cell {i}: {fodt}");
+    }
+}
+
+#[test]
+fn a_custom_mark_takes_no_number_and_each_note_its_own_id() {
+    let notes = (
+        "word/footnotes.xml",
+        "footnotes",
+        format!(
+            r#"<w:footnotes xmlns:w="{W}">
+                 <w:footnote w:id="1"><w:p><w:r><w:t>starred</w:t></w:r></w:p></w:footnote>
+                 <w:footnote w:id="2"><w:p><w:r><w:t>first</w:t></w:r></w:p></w:footnote>
+                 <w:footnote w:id="3"><w:p><w:r><w:t>second</w:t></w:r></w:p></w:footnote>
+               </w:footnotes>"#
+        )
+        .into_bytes(),
+    );
+    let body = r#"<w:p><w:r><w:footnoteReference w:customMarkFollows="1" w:id="1"/><w:t>*</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:footnoteReference w:id="3"/></w:r></w:p>"#;
+    let fodt = String::from_utf8(grind_docx::convert(&docx(body, &[notes])).unwrap().0).unwrap();
+    for id in ["ftn1", "ftn2", "ftn3"] {
+        assert!(fodt.contains(&format!(r#"text:id="{id}""#)), "{id}: {fodt}");
+    }
+    assert!(
+        fodt.contains(r#"<text:note-citation text:label="*">*</text:note-citation>"#),
+        "{fodt}"
+    );
+    assert!(
+        fodt.contains("<text:note-citation>1</text:note-citation>"),
+        "{fodt}"
+    );
+    assert!(
+        fodt.contains("<text:note-citation>2</text:note-citation>"),
+        "{fodt}"
+    );
+}
+
+#[test]
+fn an_even_header_with_no_default_hides_the_default() {
+    let header = (
+        "word/header1.xml",
+        "header",
+        format!(r#"<w:hdr xmlns:w="{W}"><w:p><w:r><w:t>Even</w:t></w:r></w:p></w:hdr>"#)
+            .into_bytes(),
+    );
+    let settings = (
+        "word/settings.xml",
+        "settings",
+        format!(r#"<w:settings xmlns:w="{W}"><w:evenAndOddHeaders/></w:settings>"#).into_bytes(),
+    );
+    let body = format!(
+        r#"{}<w:sectPr><w:headerReference w:type="even" r:id="rId1"/></w:sectPr>"#,
+        p("Body")
+    );
+    let with = String::from_utf8(
+        grind_docx::convert(&docx(&body, &[header, settings]))
+            .unwrap()
+            .0,
+    )
+    .unwrap();
+    assert!(
+        with.contains(r#"<style:header style:display="false"/>"#),
+        "{with}"
+    );
+    assert!(
+        !with.contains(r#"<style:footer style:display="false"/>"#),
+        "{with}"
+    );
+}
+
+#[test]
+fn the_font_table_declares_its_faces_and_no_table_declares_none() {
+    let fonts = (
+        "word/fontTable.xml",
+        "fontTable",
+        format!(
+            r#"<w:fonts xmlns:w="{W}"><w:font w:name="Liberation Serif"><w:family w:val="roman"/></w:font></w:fonts>"#
+        )
+        .into_bytes(),
+    );
+    let with = String::from_utf8(grind_docx::convert(&docx(&p("x"), &[fonts])).unwrap().0).unwrap();
+    assert!(with.contains("<office:font-face-decls>"), "{with}");
+    assert!(with.contains(r#"style:name="Liberation Serif""#), "{with}");
+    let without = String::from_utf8(grind_docx::convert(&docx(&p("x"), &[])).unwrap().0).unwrap();
+    assert!(!without.contains("<office:font-face-decls>"), "{without}");
+}
+
+#[test]
+fn a_body_ending_in_a_table_is_given_a_paragraph_to_end_in() {
+    let table = "<w:tbl><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>";
+    let (_, report) = grind_docx::convert(&docx(&format!("{}{table}", p("x")), &[])).unwrap();
+    let (_, plain) = grind_docx::convert(&docx(&p("x"), &[])).unwrap();
+    assert_eq!(
+        report.paragraphs,
+        plain.paragraphs + 2,
+        "the cell's and the closing one"
+    );
+}
+
+#[test]
+fn placed_pictures_share_a_style_only_with_the_same_place() {
+    let picture = r#"<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:blipFill><a:blip r:embed="rId1"/></pic:blipFill></pic:pic></a:graphicData></a:graphic>"#;
+    let anchored = |from: &str, x: u32, extent: &str| {
+        format!(
+            r#"<w:p><w:r><w:drawing><wp:anchor><wp:positionH relativeFrom="{from}"><wp:posOffset>{x}</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV>{extent}<wp:wrapNone/>{picture}</wp:anchor></w:drawing></w:r></w:p>"#
+        )
+    };
+    let sized = r#"<wp:extent cx="720000" cy="360000"/>"#;
+    let body = [
+        anchored("page", 0, sized),
+        anchored("margin", 0, sized),
+        anchored("page", 360_000, sized),
+        anchored("character", 0, r#"<wp:extent cx="0" cy="0"/>"#),
+    ]
+    .concat();
+    let media = ("word/media/image1.png", "image", PNG.to_vec());
+    let fodt = String::from_utf8(grind_docx::convert(&docx(&body, &[media])).unwrap().0).unwrap();
+    let frames: Vec<&str> = fodt
+        .split("<draw:frame ")
+        .skip(1)
+        .map(|f| &f[..f.find('>').expect("its end")])
+        .collect();
+    assert_eq!(frames.len(), 4, "{fodt}");
+    assert!(
+        frames[0].starts_with(r#"text:anchor-type="paragraph" draw:style-name="fr1""#),
+        "{frames:?}"
+    );
+    assert!(frames[1].contains(r#"draw:style-name="fr2""#), "{frames:?}");
+    assert!(
+        frames[2].contains(r#"draw:style-name="fr1" svg:x="#),
+        "{frames:?}"
+    );
+    assert_eq!(frames[3], r#"text:anchor-type="char""#, "unplaced, unsized");
+}
+
+/// The space after a note's number goes even when a bookmark stands before it.
+#[test]
+fn a_notes_leading_space_goes_past_a_bookmark() {
+    let notes = (
+        "word/footnotes.xml",
+        "footnotes",
+        format!(
+            r#"<w:footnotes xmlns:w="{W}"><w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r><w:bookmarkStart w:id="9" w:name="src"/><w:r><w:t xml:space="preserve"> The source.</w:t></w:r><w:bookmarkEnd w:id="9"/></w:p></w:footnote></w:footnotes>"#
+        )
+        .into_bytes(),
+    );
+    let body =
+        r#"<w:p><w:r><w:t>Claim</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>"#;
+    let (doc, _) = import(&docx(body, &[notes]));
+    let (_, note) = doc.notes().next().expect("a note");
+    assert_eq!(note.paragraphs[0].text(1, 1), "The source.");
+}
+
+/// A heading numbered by the headings' own list at its level is the outline numbering's; by
+/// another list, it is that list's item; at a level that shows nothing, neither.
+#[test]
+fn a_numbered_heading_is_the_outline_s_or_a_list_s() {
+    let s = styles(
+        r#"<w:style w:type="paragraph" w:styleId="H1"><w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>"#,
+    );
+    let numbering = (
+        "word/numbering.xml",
+        "numbering",
+        format!(
+            r#"<w:numbering xmlns:w="{W}">
+                 <w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/><w:lvlText w:val="%1"/></w:lvl></w:abstractNum>
+                 <w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="upperLetter"/><w:lvlText w:val="%1)"/></w:lvl></w:abstractNum>
+                 <w:abstractNum w:abstractNumId="2"><w:lvl w:ilvl="0"><w:numFmt w:val="none"/><w:lvlText w:val="%1"/></w:lvl></w:abstractNum>
+                 <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+                 <w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>
+                 <w:num w:numId="3"><w:abstractNumId w:val="2"/></w:num>
+               </w:numbering>"#
+        )
+        .into_bytes(),
+    );
+    let heading = |num: u32, text: &str| {
+        format!(
+            r#"<w:p><w:pPr><w:pStyle w:val="H1"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="{num}"/></w:numPr></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"#
+        )
+    };
+    let body = [
+        heading(1, "outline"),
+        heading(1, "outline again"),
+        heading(2, "listed"),
+        heading(3, "bare"),
+    ]
+    .concat();
+    let fodt = String::from_utf8(
+        grind_docx::convert(&docx(&body, &[s, numbering]))
+            .unwrap()
+            .0,
+    )
+    .unwrap();
+    let flat: String = fodt.lines().map(str::trim).collect();
+    assert!(flat.contains(r#"<office:text><text:h text:style-name="Heading_20_1" text:outline-level="1">outline</text:h><text:h text:style-name="Heading_20_1" text:outline-level="1">outline again</text:h><text:list xml:id="list2" text:style-name="L1"><text:list-item><text:h text:style-name="Heading_20_1" text:outline-level="1">listed</text:h></text:list-item></text:list><text:h text:style-name="P1" text:outline-level="1" text:is-list-header="true">bare</text:h></office:text>"#), "{fodt}");
 }

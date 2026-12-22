@@ -214,6 +214,20 @@ mod tests {
     }
 
     #[test]
+    fn the_log_names_the_extensions_asked_for_and_only_when_there_are_some() {
+        let mut report = Report::default();
+        assert!(!report.log("a.docx").contains("Extensions"));
+        report.must_understand.insert("urn:example:ext".to_owned());
+        let log = report.log("a.docx");
+        assert!(
+            log.contains(
+                "Extensions the document asks for and grind does not read:\n  urn:example:ext\n"
+            ),
+            "{log}"
+        );
+    }
+
+    #[test]
     fn a_fresh_report_is_lossless_and_a_count_of_zero_is_no_loss() {
         let mut report = Report::default();
         assert!(report.lossless());

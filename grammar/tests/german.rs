@@ -34,6 +34,11 @@ fn a_comma_before_dass_weil_and_obwohl() {
         found("Er blieb zu Hause weil er krank war, sagt sie.", DE),
         ["comma-before-conjunction: "]
     );
+    // The space before the conjunction is where the comma goes, whatever follows it.
+    assert_eq!(
+        found("Die Straße ist nass und er kam trotzdem weil.", DE),
+        ["comma-before-conjunction: "]
+    );
     nothing("Ich weiß, dass es regnet und die Straße nass ist.", DE);
     nothing("Es regnet, so dass die Straße nass ist.", DE);
     nothing(

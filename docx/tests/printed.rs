@@ -866,6 +866,14 @@ fn the_compatibility_setting_lets_normal_override() {
         r#"<w:compat><w:compatSetting w:name="overrideTableStyleFontSizeAndJustification" w:uri="http://schemas.microsoft.com/office/word" w:val="1"/></w:compat>"#,
     );
     assert!(close(page.find("cell").size, 12.0, 0.01));
+    let other = sized(
+        r#"<w:rPr><w:sz w:val="24"/></w:rPr>"#,
+        r#"<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat>"#,
+    );
+    assert!(
+        close(other.find("cell").size, 8.0, 0.01),
+        "another setting is not it"
+    );
 }
 
 /// `Normal`'s left alignment gives way to the table style's centring; its justification does

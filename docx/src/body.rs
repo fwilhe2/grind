@@ -371,25 +371,27 @@ impl<'p, 'a> Ctx<'p, 'a> {
     }
 }
 
-/// A picture's media type from its part name, for the formats `picture::mime` does not sniff —
-/// Windows' own metafiles, which old Word documents are full of.
+/// A picture's media type by its part name's extension, for the formats `picture::mime` does not
+/// sniff — Windows' own metafiles, which old Word documents are full of.
+const MEDIA_TYPES: [(&str, &str); 10] = [
+    ("emf", "image/x-emf"),
+    ("wmf", "image/x-wmf"),
+    ("png", "image/png"),
+    ("jpg", "image/jpeg"),
+    ("jpeg", "image/jpeg"),
+    ("gif", "image/gif"),
+    ("svg", "image/svg+xml"),
+    ("tif", "image/tiff"),
+    ("tiff", "image/tiff"),
+    ("bmp", "image/bmp"),
+];
+
 fn by_extension(name: &str) -> &'static str {
-    match name
-        .rsplit('.')
-        .next()
-        .map(str::to_ascii_lowercase)
-        .as_deref()
-    {
-        Some("emf") => "image/x-emf",
-        Some("wmf") => "image/x-wmf",
-        Some("png") => "image/png",
-        Some("jpg" | "jpeg") => "image/jpeg",
-        Some("gif") => "image/gif",
-        Some("svg") => "image/svg+xml",
-        Some("tif" | "tiff") => "image/tiff",
-        Some("bmp") => "image/bmp",
-        _ => "application/octet-stream",
-    }
+    let extension = name.rsplit('.').next().unwrap_or_default();
+    MEDIA_TYPES
+        .iter()
+        .find(|(each, _)| each.eq_ignore_ascii_case(extension))
+        .map_or("application/octet-stream", |(_, media)| media)
 }
 
 /// Read the story under the element the reader has just opened — `w:body`, `w:hdr`, `w:ftr`, a
@@ -809,13 +811,6 @@ fn read_run(r: &mut Reader, ctx: &mut Ctx, out: &mut Vec<Inline>) -> grind_ooxml
                     .style
                     .filter(|id| !(run.contents && ctx.hyperlink_style.as_ref() == Some(id)));
             }
-            "t" => {
-                let preserve = attrs.get(Ns::Other, "space") == Some("preserve");
-                let text = whitespace(&r.text()?, preserve);
-                if ctx.showing() {
-                    push_shown(out, &text, &run);
-                }
-            }
             "instrText" => {
                 let text = r.text()?;
                 if let Some(field) = ctx.fields.last_mut()
@@ -830,15 +825,30 @@ fn read_run(r: &mut Reader, ctx: &mut Ctx, out: &mut Vec<Inline>) -> grind_ooxml
                 Some("end") => end_field(ctx, out, &run),
                 _ => {}
             },
-            "tab" | "ptab" if ctx.showing() => out.push(Inline::Tab(run.clone())),
-            "br" if ctx.showing() => match attrs.w("type") {
+            "object" => ctx.report.drop_one(Dropped::EmbeddedObject),
+            "commentReference" => {
+                if let Some(id) = attrs.w("id")
+                    && !ctx.commented.contains(id)
+                {
+                    ctx.commented.insert(id.to_owned());
+                    out.push(Inline::CommentAt(id.to_owned()));
+                }
+            }
+            // A field's code, and a result it hides, are not the paragraph's text.
+            _ if !ctx.showing() => return Ok(Handled::No),
+            "t" => {
+                let preserve = attrs.get(Ns::Other, "space") == Some("preserve");
+                push_shown(out, &whitespace(&r.text()?, preserve), &run);
+            }
+            "tab" | "ptab" => out.push(Inline::Tab(run.clone())),
+            "br" => match attrs.w("type") {
                 Some("page" | "column") => out.push(Inline::PageBreak),
                 _ => out.push(Inline::Break(run.clone())),
             },
-            "cr" if ctx.showing() => out.push(Inline::Break(run.clone())),
-            "noBreakHyphen" if ctx.showing() => push_text(out, "\u{2011}", &run),
-            "softHyphen" if ctx.showing() => push_text(out, "\u{00AD}", &run),
-            "sym" if ctx.showing() => {
+            "cr" => out.push(Inline::Break(run.clone())),
+            "noBreakHyphen" => push_text(out, "\u{2011}", &run),
+            "softHyphen" => push_text(out, "\u{00AD}", &run),
+            "sym" => {
                 if let Some(c) = attrs
                     .w("char")
                     .and_then(|hex| u32::from_str_radix(hex, 16).ok())
@@ -851,7 +861,7 @@ fn read_run(r: &mut Reader, ctx: &mut Ctx, out: &mut Vec<Inline>) -> grind_ooxml
                     push_shown(out, &c.to_string(), &symbol);
                 }
             }
-            "footnoteReference" | "endnoteReference" if ctx.showing() => {
+            "footnoteReference" | "endnoteReference" => {
                 if let Some(id) = attrs.w("id") {
                     out.push(Inline::Note {
                         endnote: name.local == "endnoteReference",
@@ -865,23 +875,14 @@ fn read_run(r: &mut Reader, ctx: &mut Ctx, out: &mut Vec<Inline>) -> grind_ooxml
                     });
                 }
             }
-            "drawing" if ctx.showing() => {
+            "drawing" => {
                 if let Some(image) = read_drawing(r, ctx)? {
                     out.push(Inline::Image(image));
                 }
             }
-            "pict" if ctx.showing() => {
+            "pict" => {
                 if let Some(image) = read_vml(r, ctx)? {
                     out.push(Inline::Image(image));
-                }
-            }
-            "object" => ctx.report.drop_one(Dropped::EmbeddedObject),
-            "commentReference" => {
-                if let Some(id) = attrs.w("id")
-                    && !ctx.commented.contains(id)
-                {
-                    ctx.commented.insert(id.to_owned());
-                    out.push(Inline::CommentAt(id.to_owned()));
                 }
             }
             _ => return Ok(Handled::No),
@@ -1350,7 +1351,6 @@ fn read_cell(r: &mut Reader, ctx: &mut Ctx) -> grind_ooxml::Result<Cell> {
                             _ => VMerge::Continue,
                         }
                     }
-                    "hMerge" => {}
                     _ if crate::styles::cell_look_child(r, name, attrs, &mut cell.look)? => {}
                     "tcMar" => {
                         r.children(|_, name, attrs| {
@@ -1493,7 +1493,7 @@ fn split_at_breaks(blocks: Vec<Block>) -> (Vec<Block>, bool) {
                     // the paragraph's edge. An empty piece *between* two breaks is an empty
                     // page, and is a paragraph of its own.
                     if !visible(&piece) && (i == 0 || i == last) {
-                        if i == last && i > 0 {
+                        if i == last {
                             carry = true;
                             match emitted.last_mut() {
                                 Some(previous) => previous.inlines.append(&mut piece),
@@ -1561,6 +1561,52 @@ mod tests {
             hyperlink_target(r"HYPERLINK https://example.invalid/x").as_deref(),
             Some("https://example.invalid/x")
         );
+    }
+
+    #[test]
+    fn a_media_type_is_told_by_the_extension_in_any_case() {
+        assert_eq!(by_extension("media/image1.EMF"), "image/x-emf");
+        assert_eq!(by_extension("media/image2.jpeg"), "image/jpeg");
+        assert_eq!(by_extension("media/image3.Tif"), "image/tiff");
+        assert_eq!(by_extension("media/image4.bin"), "application/octet-stream");
+        assert_eq!(by_extension("emf"), "image/x-emf");
+    }
+
+    #[test]
+    fn a_css_length_is_emu_in_every_unit() {
+        assert_eq!(css_length("72pt"), Some(914_400));
+        assert_eq!(css_length("72"), Some(914_400));
+        assert_eq!(css_length("2.54cm"), Some(914_400));
+        assert_eq!(css_length("25.4mm"), Some(914_400));
+        assert_eq!(css_length("96px"), Some(914_400));
+        assert_eq!(css_length("1in"), Some(914_400));
+        assert_eq!(css_length("1em"), None);
+        assert_eq!(css_length("wide"), None);
+    }
+
+    #[test]
+    fn math_is_known_by_its_name_outside_word() {
+        let name = |ns, local: &str| Name {
+            ns,
+            local: local.to_owned(),
+        };
+        assert!(is_math(&name(Ns::Other, "oMath")));
+        assert!(is_math(&name(Ns::Other, "oMathPara")));
+        assert!(!is_math(&name(Ns::Word, "oMath")));
+        assert!(!is_math(&name(Ns::Other, "r")));
+    }
+
+    #[test]
+    fn a_deletion_keeps_its_text_tabs_and_breaks_but_no_field_code() {
+        let xml = format!(
+            r#"<w:del xmlns:w="{}"><w:r><w:delText>a</w:delText><w:tab/><w:br/><w:cr/><w:instrText>PAGE</w:instrText><w:delInstrText>X</w:delInstrText><w:t>b</w:t></w:r><o:x xmlns:o="urn:example:o">c</o:x></w:del>"#,
+            grind_ooxml::names::WORD_T
+        );
+        let mut reader = Reader::new(xml.as_bytes());
+        reader.root().unwrap();
+        let mut out = String::new();
+        deleted_text(&mut reader, &mut out).unwrap();
+        assert_eq!(out, "a\t\n\nb");
     }
 
     #[test]

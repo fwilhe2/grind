@@ -203,4 +203,49 @@ mod tests {
         assert_eq!(s.columns, None, "one column is no columns");
         assert!(s.starts_a_page(), "an absent type is nextPage");
     }
+
+    fn section(children: &str) -> Section {
+        let xml = format!(r#"<w:sectPr xmlns:w="{W}" xmlns:r="{R}">{children}</w:sectPr>"#);
+        let mut reader = Reader::new(xml.as_bytes());
+        reader.root().unwrap();
+        read(&mut reader).unwrap()
+    }
+
+    #[test]
+    fn a_section_reads_its_orientation_columns_borders_and_even_pages() {
+        let s = section(
+            r#"<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>
+               <w:headerReference w:type="even" r:id="rId3"/>
+               <w:cols w:num="2"/>
+               <w:type w:val="continuous"/>
+               <w:pgBorders w:offsetFrom="page">
+                 <w:top w:val="single" w:sz="4" w:space="24"/>
+                 <w:right w:val="single" w:sz="4" w:space="24"/>
+                 <w:bottom w:val="single" w:sz="4" w:space="24"/>
+               </w:pgBorders>"#,
+        );
+        assert!(s.landscape);
+        assert_eq!(s.headers, vec![(Which::Even, "rId3".to_owned())]);
+        assert_eq!(s.columns, Some(2));
+        assert_eq!(section(r#"<w:cols w:num="1"/>"#).columns, None);
+        assert!(!s.starts_a_page());
+        assert!(s.borders_from_page);
+        let sides: Vec<bool> = s.borders.iter().map(Option::is_some).collect();
+        assert_eq!(sides, [true, true, true, false]);
+        assert!(!section(r#"<w:pgSz w:w="11906" w:h="16838" w:orient="portrait"/>"#).landscape);
+        assert!(!section(r#"<w:type w:val="nextColumn"/>"#).starts_a_page());
+        assert!(section(r#"<w:type w:val="oddPage"/>"#).starts_a_page());
+    }
+
+    #[test]
+    fn two_sections_share_a_page_only_when_its_size_margins_and_borders_agree() {
+        let a = section(r#"<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417"/>"#);
+        assert!(a.same_page(&a.clone()));
+        assert!(!a.same_page(&section(r#"<w:pgSz w:w="11906" w:h="16838"/>"#)));
+        let bordered = section(
+            r#"<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417"/>
+               <w:pgBorders><w:top w:val="single" w:sz="4"/></w:pgBorders>"#,
+        );
+        assert!(!a.same_page(&bordered));
+    }
 }

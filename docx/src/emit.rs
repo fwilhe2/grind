@@ -122,7 +122,6 @@ pub fn write(input: Input, report: &mut Report) -> String {
         notes_written: 0,
         comments_open: HashSet::new(),
         comments_written: HashSet::new(),
-        images: 0,
         in_note: false,
         contents_link: None,
         label_styles: BTreeMap::new(),
@@ -455,7 +454,6 @@ struct Writer<'i, 'r> {
     /// Comments written, so one the body never anchors — a reply with no range of its own — is
     /// counted rather than lost without a word.
     comments_written: HashSet<String>,
-    images: usize,
     in_note: bool,
 }
 
@@ -546,12 +544,8 @@ impl Writer<'_, '_> {
             // other, it is written inside that list, which numbers it instead
             // (`doc/odt-format.md` §5c fact 23) — unless it shows nothing anyway, which is how a
             // document with outline numbering switched off says it.
-            let ilvl = level.unwrap_or(0).clamp(0, 8);
-            let by_outline = self.outline_list == Some(num) && ilvl == outline;
-            let shown = self.input.numbering.lists[&num]
-                .level(ilvl as usize)
-                .is_some_and(|l| l.format != "none" && !l.text.is_empty());
-            return (shown && !by_outline).then_some((num, ilvl as usize));
+            let (num, ilvl) = self.heading_number(para)?;
+            return (!self.by_outline(num, ilvl, outline)).then_some((num, ilvl as usize));
         }
         Some((num, level.unwrap_or(0).clamp(0, 8) as usize))
     }
@@ -621,9 +615,14 @@ impl Writer<'_, '_> {
             .numbering
             .lists
             .get(&num)?
-            .level(ilvl as usize)
-            .filter(|l| l.format != "none" && !l.text.is_empty())?;
-        Some((num, ilvl))
+            .shows(ilvl as usize)
+            .then_some((num, ilvl))
+    }
+
+    /// Whether the outline numbering is what numbers a heading at `outline` that Word numbers
+    /// with list `num` at `ilvl`.
+    fn by_outline(&self, num: i64, ilvl: i64, outline: i64) -> bool {
+        self.outline_list == Some(num) && ilvl == outline
     }
 
     /// The list that numbers the document's headings, if one does consistently: the one most
@@ -668,13 +667,10 @@ impl Writer<'_, '_> {
         else {
             return false;
         };
-        let numbered_level = list
-            .level(outline as usize)
-            .is_some_and(|l| l.format != "none" && !l.text.is_empty());
-        numbered_level
+        list.shows(outline as usize)
             && self
                 .heading_number(para)
-                .is_none_or(|(num, ilvl)| Some(num) != self.outline_list || ilvl != outline)
+                .is_none_or(|(num, ilvl)| !self.by_outline(num, ilvl, outline))
     }
 
     /// The paragraph's style id: its own, or the document's default paragraph style.
@@ -1137,7 +1133,6 @@ impl Writer<'_, '_> {
 
     fn image(&mut self, out: &mut String, image: &Image) {
         use base64::Engine as _;
-        self.images += 1;
         self.report.images += 1;
         let mut graphic = String::new();
         let mut offsets = String::new();
@@ -2235,7 +2230,7 @@ fn encode(out: &mut String, text: &str, space: &mut bool) {
             }
             // Characters XML 1.0 cannot carry at all — a control character a producer let
             // through — are dropped rather than making the whole document unreadable.
-            c if (c as u32) < 0x20 => {}
+            '\0'..='\x1f' => {}
             c => {
                 flush(out, &mut run);
                 out.push_str(&esc(&c.to_string()));
@@ -2360,7 +2355,95 @@ mod tests {
     }
 
     #[test]
+    fn a_date_is_written_only_when_it_is_a_date_and_time() {
+        assert!(is_date_time("2013-11-05T12:43:00Z"));
+        assert!(is_date_time("2013-11-05T12:43:00"));
+        for not in [
+            "2013-11-05",
+            "2013-11-05 12:43:00",
+            "2013/11-05T12:43:00",
+            "2013-11/05T12:43:00",
+            "2013-11-05T12-43:00",
+            "2013-11-05T12:43-00",
+            "2013-11-0xT12:43:00",
+            "x013-11-05T12:43:00",
+        ] {
+            assert!(!is_date_time(not), "{not}");
+        }
+    }
+
+    #[test]
+    fn a_word_axis_in_odf_terms() {
+        let axis = |from: &str, at: At| Axis {
+            from: from.into(),
+            at,
+        };
+        let align = |a: &str| At::Align(a.into());
+        let across = [
+            (
+                axis("margin", align("left")),
+                Some(("paragraph", "left", None)),
+            ),
+            (
+                axis("column", align("center")),
+                Some(("paragraph", "center", None)),
+            ),
+            (axis("page", align("right")), Some(("page", "right", None))),
+            (
+                axis("margin", At::Offset(7)),
+                Some(("paragraph", "from-left", Some(7))),
+            ),
+            (axis("margin", align("inside")), None),
+            (axis("character", At::Offset(7)), None),
+            (axis("paragraph", At::Offset(7)), None),
+        ];
+        for (axis, odf) in across {
+            assert_eq!(odf_axis(&axis, true), odf, "{axis:?}");
+        }
+        let down = [
+            (
+                axis("margin", align("top")),
+                Some(("page-content", "top", None)),
+            ),
+            (
+                axis("page", align("center")),
+                Some(("page", "middle", None)),
+            ),
+            (
+                axis("page", align("bottom")),
+                Some(("page", "bottom", None)),
+            ),
+            (
+                axis("paragraph", At::Offset(7)),
+                Some(("paragraph", "from-top", Some(7))),
+            ),
+            (axis("paragraph", align("top")), None),
+            (axis("page", align("inside")), None),
+            (axis("line", At::Offset(7)), None),
+            (axis("column", At::Offset(7)), None),
+        ];
+        for (axis, odf) in down {
+            assert_eq!(odf_axis(&axis, false), odf, "{axis:?}");
+        }
+        let good = axis("page", At::Offset(0));
+        let bad = axis("character", At::Offset(0));
+        assert!(placeable(&good, &good));
+        assert!(!placeable(&bad, &good));
+        assert!(!placeable(&good, &bad));
+    }
+
+    #[test]
+    fn a_control_character_is_dropped() {
+        let mut out = String::new();
+        encode(&mut out, "a\u{1}b\u{1f}c", &mut false);
+        assert_eq!(out, "abc");
+    }
+
+    #[test]
     fn roman_numerals() {
+        assert_eq!(count(14, "upperRoman"), "XIV");
+        assert_eq!(count(14, "lowerRoman"), "xiv");
+        assert_eq!(count(14, "decimal"), "14");
         assert_eq!(roman(1), "i");
         assert_eq!(roman(4), "iv");
         assert_eq!(roman(14), "xiv");
