@@ -1910,8 +1910,9 @@ mod tests {
         );
     }
 
-    /// Two masters, the first with a plain page and a left one, the second for right pages only.
-    fn masters() -> [Slot; 4] {
+    /// Three masters: one with a plain page and a left one, one for right pages only and one for
+    /// either hand, both followed by the first.
+    fn masters() -> [Slot; 5] {
         let first = Slot {
             plain: 1,
             left: 2,
@@ -1929,6 +1930,7 @@ mod tests {
                 hand: Some(Hand::Right),
                 ..Slot::single(3, 1.0, 0, 0)
             },
+            Slot::single(4, 1.0, 0, 0),
         ]
     }
 
@@ -1952,6 +1954,10 @@ mod tests {
         assert_eq!(
             numbered(&app, &Starts::from([(2, (3, None))])),
             [(0, 1), (2, 2), (3, 3), (2, 4)]
+        );
+        assert_eq!(
+            numbered(&app, &Starts::from([(1, (4, None))])),
+            [(0, 1), (4, 2), (0, 3), (2, 4)]
         );
     }
 
@@ -1983,16 +1989,25 @@ mod tests {
 
     #[test]
     fn notes_and_their_rule_take_room_on_every_page_that_cites_one() {
-        // Notes cited on the first and the fifth line; each page gives one unit to the note and
+        // Notes cited on the first and the sixth line; each page gives one unit to the note and
         // one to the rule.
         let faces = Stated {
-            notes: HashMap::from([(0, vec![(0, 1.0), (36, 1.0)])]),
+            notes: HashMap::from([(0, vec![(0, 1.0), (45, 1.0)])]),
             rule: 1.0,
             ..Stated::default()
         };
         assert_eq!(
             shape(&stated(&doc(&[para(10)]), &faces, 6.0, &TIGHT)),
             vec![vec![(0, 0..4)], vec![(0, 4..8)], vec![(0, 8..10)]]
+        );
+        // A line that fits without its note does not fit with it.
+        let faces = Stated {
+            notes: HashMap::from([(0, vec![(27, 1.0)])]),
+            ..Stated::default()
+        };
+        assert_eq!(
+            shape(&stated(&doc(&[para(4)]), &faces, 4.5, &TIGHT)),
+            vec![vec![(0, 0..2)], vec![(0, 2..4)]]
         );
     }
 

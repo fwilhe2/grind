@@ -164,7 +164,7 @@ fn split(flat: &[u8]) -> Result<Split> {
 
     let mut parts: BTreeMap<&str, Vec<u8>> = BTreeMap::new();
     for (_, node) in tree.top() {
-        if node.ns != super::names::Ns::Office || envelope::rank(node).is_none() {
+        if envelope::rank(node).is_none() {
             return Err(refuse(format!(
                 "{} (a part of the document a package has no place for)",
                 String::from_utf8_lossy(envelope::qname(&flat[node.start.clone()]))

@@ -1252,8 +1252,7 @@ fn rewrite_manifest(
         at = range.end;
     }
     out.push_str(&text[at..root_end]);
-    let trailing_ws = out.len() - out.trim_end().len();
-    let indent = out.split_off(out.len() - trailing_ws);
+    let indent = out.split_off(out.trim_end().len());
     for entry in added {
         let path = entry
             .split("full-path=\"")
@@ -1943,10 +1942,27 @@ mod tests {
     }
 
     #[test]
+    fn a_vocabulary_of_ranges_counts_what_starts_in_one_and_nothing_else() {
+        let document = doc(
+            " xmlns:x=\"urn:x\"",
+            "<office:body><x:a><x:b></x:b></x:a><x:c><x:d/></x:c><x:e/></office:body>",
+        );
+        let at = |tag: &str| document.find(tag).unwrap();
+        let ranges = [
+            at("<x:c>")..at("<x:d/>") + 1,
+            at("<x:e/>")..at("<x:e/>") + 1,
+        ];
+        let counted = vocabulary_within(document.as_bytes(), Some(&ranges), false).unwrap();
+        let keys: Vec<&str> = counted.keys().map(String::as_str).collect();
+        assert_eq!(keys, ["{urn:x}c", "{urn:x}d", "{urn:x}e"]);
+    }
+
+    #[test]
     fn a_manifest_loses_only_dropped_entries_and_gains_only_new_ones() {
         let manifest = "\u{feff}<m:manifest xmlns:m=\"urn:m\">\n <m:file-entry m:full-path=\"/\"/>\n \
                         <m:file-entry m:full-path=\"a.xml\"/>\n <m:file-entry m:full-path=\"Gone/x.xml\">\
-                        <m:encryption-data/></m:file-entry>\n <m:file-entry m:full-path=\"b.xml\"/>\n\
+                        <m:encryption-data/></m:file-entry>\n <m:file-entry m:full-path=\"Gone/y.xml\"/>\n \
+                        <m:file-entry m:full-path=\"b.xml\"/>\n\
                         </m:manifest>\n";
         let out = rewrite_manifest(
             manifest.as_bytes(),

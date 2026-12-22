@@ -157,8 +157,8 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 ### `text`: 975 missed in 39 files, 56 functions whole
 
-- [ ] `text/src/commonmark/mod.rs`: 122 (3 whole)
-- [ ] `text/src/page.rs`: 102
+- [x] `text/src/commonmark/mod.rs`: 122 (3 whole)
+- [x] `text/src/page.rs`: 102
 - [x] `text/src/lib.rs`: 99 (22 whole)
 - [ ] `text/src/odf/read.rs`: 75 (2 whole)
 - [ ] `text/src/flow.rs`: 72 (2 whole)
@@ -174,8 +174,8 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [ ] `text/src/paragraph.rs`: 21 (1 whole)
 - [ ] `text/src/app/structure.rs`: 17
 - [ ] `text/src/caret.rs`: 17
-- [ ] `text/src/commonmark/source.rs`: 15
-- [ ] `text/src/spell.rs`: 15 (2 whole)
+- [x] `text/src/commonmark/source.rs`: 15
+- [x] `text/src/spell.rs`: 15 (2 whole)
 - [ ] `text/src/markdown.rs`: 11
 - [ ] `text/src/app/layout.rs`: 9
 - [ ] `text/src/app/formatting.rs`: 8

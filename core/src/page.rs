@@ -442,6 +442,13 @@ mod tests {
     }
 
     #[test]
+    fn a_page_is_the_size_it_states() {
+        let stated = props(&[("page-width", "10cm"), ("page-height", "12cm")]);
+        let page = PageGeometry::from_properties(stated);
+        assert_eq!((page.width, page.height), (100.0, 120.0));
+    }
+
+    #[test]
     fn a_page_of_no_size_is_a4s() {
         let page =
             PageGeometry::from_properties(props(&[("page-width", "0cm"), ("page-height", "0cm")]));
