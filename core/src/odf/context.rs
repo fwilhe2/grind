@@ -313,6 +313,119 @@ mod tests {
         assert_eq!(text_of("<x:p>a&nosuch;b</x:p>"), "ab");
     }
 
+    /// Each start, text and end, at its depth, as `parse` drives the contexts.
+    struct Record(usize);
+
+    impl Context<Vec<String>> for Record {
+        fn start_child(
+            &mut self,
+            name: &Name,
+            attrs: &Attrs,
+            sink: &mut Vec<String>,
+        ) -> Option<Box<dyn Context<Vec<String>>>> {
+            let listed: Vec<String> = attrs
+                .names()
+                .map(|n| {
+                    format!(
+                        "{:?}:{}={}",
+                        n.ns,
+                        n.local,
+                        attrs.get(n.ns, &n.local).unwrap()
+                    )
+                })
+                .collect();
+            sink.push(format!(
+                "{} {:?}:{} {listed:?} {:?}",
+                self.0,
+                name.ns,
+                name.local,
+                attrs.span()
+            ));
+            (name.local != "skip").then(|| Box::new(Record(self.0 + 1)) as Box<_>)
+        }
+
+        fn text(&mut self, text: &str, sink: &mut Vec<String>) {
+            sink.push(format!("{} text {text}", self.0));
+        }
+
+        fn end(&mut self, sink: &mut Vec<String>) {
+            sink.push(format!("{} end", self.0));
+        }
+    }
+
+    fn recorded(xml: &[u8]) -> Vec<String> {
+        let mut out = Vec::new();
+        parse(xml, Box::new(Record(0)), &mut out).expect("parses");
+        out
+    }
+
+    #[test]
+    fn every_element_reaches_its_context_in_order_with_its_namespace_and_place() {
+        let xml = "\u{feff}<o:a xmlns:o=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" \
+                   o:v=\"1\" w=\"2\"><o:b/><x>t<![CDATA[<c>]]></x><skip>gone</skip></o:a>";
+        let bytes = xml.as_bytes();
+        let got = recorded(bytes);
+        assert_eq!(
+            got,
+            [
+                "0 Office:a [\"Other:o=urn:oasis:names:tc:opendocument:xmlns:office:1.0\", \"Office:v=1\", \"Other:w=2\"] 3..81",
+                "1 Office:b [] 81..87",
+                "2 end",
+                "1 Other:x [] 87..90",
+                "2 text t",
+                "2 text <c>",
+                "2 end",
+                "1 Other:skip [] 110..116",
+                "1 end",
+                "0 end",
+            ]
+        );
+        assert_eq!(&bytes[81..87], b"<o:b/>");
+        assert_eq!(&bytes[110..116], b"<skip>");
+    }
+
+    #[test]
+    fn what_a_document_leaves_open_is_closed_innermost_first() {
+        assert_eq!(
+            recorded(b"<a><b>t"),
+            [
+                "0 Other:a [] 0..3",
+                "1 Other:b [] 3..6",
+                "2 text t",
+                "2 end",
+                "1 end",
+                "0 end"
+            ]
+        );
+    }
+
+    #[test]
+    fn attributes_are_read_by_name_and_counted_within_bounds() {
+        let attrs = Attrs {
+            items: vec![
+                (Name::new(Ns::Table, "a"), "3".into()),
+                (Name::new(Ns::Office, "b"), " 7 ".into()),
+                (Name::new(Ns::Office, "c"), "x".into()),
+                (Name::new(Ns::Office, "d"), "0".into()),
+                (Name::new(Ns::Office, "e"), "99".into()),
+            ],
+            span: 0..0,
+        };
+        assert_eq!(attrs.get(Ns::Table, "a"), Some("3"));
+        assert_eq!(attrs.get(Ns::Office, "a"), None);
+        assert_eq!(
+            attrs.get_any(&[(Ns::Office, "a"), (Ns::Office, "c"), (Ns::Table, "a")]),
+            Some("x")
+        );
+        assert_eq!(attrs.get_any(&[(Ns::Text, "a")]), None);
+        let count =
+            |local| attrs.count(if local == "a" { Ns::Table } else { Ns::Office }, local, 10);
+        assert_eq!(
+            ["a", "b", "c", "d", "e", "f"].map(count),
+            [3, 7, 1, 1, 10, 1]
+        );
+    }
+
     #[test]
     fn a_stray_byte_costs_that_byte_and_not_the_document() {
         let mut bytes = b"<x:p>a\xffb</x:p>".to_vec();
@@ -328,5 +441,12 @@ mod tests {
         let mut cut = "é".as_bytes()[..1].to_vec();
         repair_utf8(&mut cut);
         assert_eq!(cut, b"?");
+        let mut tail = b"ab\xc3".to_vec();
+        repair_utf8(&mut tail);
+        assert_eq!(tail, b"ab?");
+        // A broken sequence two bytes long, and a stray byte right after it.
+        let mut both = b"abc\xe2\x82\xff".to_vec();
+        repair_utf8(&mut both);
+        assert_eq!(both, b"abc???");
     }
 }

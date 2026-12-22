@@ -125,4 +125,9 @@ exclude_re = [
     "core/src/odf/meta\\.rs:[0-9]+:[0-9]+: replace && with \\|\\| in walk$",
     # Seeing the total refused takes parts holding more than 2 GiB, in memory.
     "core/src/odf/forms\\.rs:[0-9]+:[0-9]+: replace (\\+= with \\*=|> with (==|>=)) in Archive::read$",
+    # The parser refuses an end tag with nothing open, so the root is never what one closes; and
+    # closing what a document left open ends the root the same way inside the loop or after it.
+    "core/src/odf/context\\.rs:[0-9]+:[0-9]+: replace > with >= in parse$",
+    # A side exactly at the smallest size scales by one.
+    "core/src/frame\\.rs:[0-9]+:[0-9]+: replace < with <= in Frame::dragged$",
 ]

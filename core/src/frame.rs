@@ -349,6 +349,84 @@ mod tests {
     }
 
     #[test]
+    fn a_frame_holds_its_left_and_top_edges_and_not_its_right_and_bottom() {
+        let f = frame();
+        assert!(f.contains(100.0, 100.0));
+        assert!(!f.contains(300.0, 150.0));
+        assert!(!f.contains(150.0, 200.0));
+        assert!(!f.contains(99.9, 150.0));
+    }
+
+    #[test]
+    fn each_handle_is_centred_on_its_edge_or_corner() {
+        let squares = frame()
+            .handles(10.0)
+            .map(|(_, square)| (square.x, square.y));
+        assert_eq!(
+            squares,
+            [
+                (95.0, 95.0),
+                (195.0, 95.0),
+                (295.0, 95.0),
+                (295.0, 145.0),
+                (295.0, 195.0),
+                (195.0, 195.0),
+                (95.0, 195.0),
+                (95.0, 145.0),
+            ]
+        );
+    }
+
+    /// Half the handle and the slop, and not a hair more; where two handles reach, the corner.
+    #[test]
+    fn a_handle_reaches_exactly_its_half_and_the_slop() {
+        let f = frame();
+        let at = |x, y| f.grip_at(true, x, y, 9.0, 4.0);
+        assert_eq!(at(200.0 + 8.5, 100.0 - 8.5), Some(Grip::North));
+        assert_eq!(at(200.0, 100.0 - 8.6), None);
+        assert_eq!(at(200.0 + 8.6, 120.0), Some(Grip::Body));
+        let small = Frame::new(0.0, 0.0, 10.0, 10.0);
+        assert_eq!(
+            small.grip_at(true, 3.0, 0.0, 9.0, 4.0),
+            Some(Grip::NorthWest)
+        );
+    }
+
+    /// A frame with no width or no height has no proportions to keep.
+    #[test]
+    fn a_frame_of_no_size_resizes_freely() {
+        for start in [
+            Frame::new(0.0, 0.0, 0.0, 100.0),
+            Frame::new(0.0, 0.0, 100.0, 0.0),
+        ] {
+            let resized = start.dragged(Grip::SouthEast, 10.0, 10.0, 32.0, true);
+            assert_eq!(
+                (resized.w, resized.h),
+                ((start.w + 10.0).max(32.0), (start.h + 10.0).max(32.0))
+            );
+        }
+    }
+
+    /// Kept in proportion, a corner stops where the first side reaches the smallest size.
+    #[test]
+    fn a_proportional_resize_stops_at_the_smallest_size_on_either_side() {
+        let wide = frame();
+        let both = wide.dragged(Grip::SouthEast, -190.0, 0.0, 32.0, true);
+        assert_eq!((both.w, both.h), (64.0, 32.0));
+        let height = wide.dragged(Grip::SouthEast, -150.0, 0.0, 32.0, true);
+        assert_eq!((height.w, height.h), (64.0, 32.0));
+        let tall = Frame::new(0.0, 0.0, 100.0, 200.0);
+        let width = tall.dragged(Grip::SouthEast, -80.0, 0.0, 32.0, true);
+        assert_eq!((width.w, width.h), (32.0, 64.0));
+    }
+
+    #[test]
+    fn a_movement_of_the_slop_itself_is_a_drag() {
+        assert!(!Frame::is_click(4.0, 0.0, 4.0));
+        assert!(!Frame::is_click(0.0, -4.0, 4.0));
+    }
+
+    #[test]
     fn every_grip_has_a_cursor() {
         assert_eq!(Grip::Body.cursor(), "move");
         for grip in Grip::HANDLES {
