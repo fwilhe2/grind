@@ -197,3 +197,50 @@ fn a_rule_with_no_dxf_or_one_the_model_cannot_draw_is_counted() {
     );
     assert_eq!(report.dropped.get(&Dropped::ConditionalFormat), Some(&2));
 }
+
+#[test]
+fn each_comparison_is_its_operator() {
+    let rule = |operator: &str, priority: usize| {
+        format!(
+            r#"<conditionalFormatting sqref="A1"><cfRule type="cellIs" dxfId="0" priority="{priority}" operator="{operator}"><formula>3</formula></cfRule></conditionalFormatting>"#
+        )
+    };
+    let operators = [
+        "lessThan",
+        "lessThanOrEqual",
+        "equal",
+        "notEqual",
+        "greaterThanOrEqual",
+        "greaterThan",
+    ];
+    let rules: String = operators
+        .iter()
+        .enumerate()
+        .map(|(i, op)| rule(op, i + 1))
+        .collect();
+    let (document, _) = grind_xlsx::import_bytes(&workbook(&rules, DXFS)).expect("imports");
+    let conditions: Vec<String> = document.sheets[0]
+        .rules()
+        .iter()
+        .map(|r| r.condition.clone())
+        .collect();
+    assert_eq!(
+        conditions,
+        [
+            "[.A1]<3", "[.A1]<=3", "[.A1]=3", "[.A1]<>3", "[.A1]>=3", "[.A1]>3"
+        ]
+    );
+}
+
+/// A rule calling a function grind does not calculate still comes across, and the function is
+/// named; one it does calculate is not.
+#[test]
+fn a_rules_unknown_function_is_named() {
+    let rules = r#"<conditionalFormatting sqref="A1"><cfRule type="expression" dxfId="0" priority="1"><formula>ISEVEN(A1)</formula></cfRule><cfRule type="expression" dxfId="0" priority="2"><formula>_xlfn.ISOMITTED(A1)</formula></cfRule></conditionalFormatting>"#;
+    let (document, report) = grind_xlsx::import_bytes(&workbook(rules, DXFS)).expect("imports");
+    assert_eq!(document.sheets[0].rules().len(), 2);
+    assert_eq!(
+        report.unknown_functions.iter().collect::<Vec<_>>(),
+        ["COM.MICROSOFT.ISOMITTED"]
+    );
+}

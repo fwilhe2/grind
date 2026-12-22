@@ -373,6 +373,51 @@ mod tests {
         }
     }
 
+    /// One colour in each sixth of the hue circle, dark and light, comes back from HSL as it
+    /// went in.
+    #[test]
+    fn hsl_goes_there_and_back_in_every_sextant() {
+        for c in [
+            [1.0, 0.5, 0.0],
+            [0.5, 1.0, 0.0],
+            [0.0, 1.0, 0.5],
+            [0.0, 0.5, 1.0],
+            [0.5, 0.0, 1.0],
+            [1.0, 0.0, 0.5],
+        ] {
+            for scale in [1.0, 0.4] {
+                let [r, g, b] = c.map(|v: f64| v * scale);
+                let (h, s, l) = to_hsl(r, g, b);
+                let (r2, g2, b2) = from_hsl(h, s, l);
+                assert!(
+                    (r - r2).abs() < 1e-9 && (g - g2).abs() < 1e-9 && (b - b2).abs() < 1e-9,
+                    "{c:?} at {scale}: {:?}",
+                    (h, s, l)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_workbooks_own_palette_keeps_every_slot() {
+        let palette = |xml: &str| {
+            let xml = format!(
+                r#"<colors xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">{xml}</colors>"#
+            );
+            let mut reader = Reader::new(xml.as_bytes());
+            reader.root().unwrap();
+            read_indexed(&mut reader).unwrap()
+        };
+        assert_eq!(
+            palette(
+                r#"<mruColors><color rgb="FF00FF00"/></mruColors><indexedColors><rgbColor rgb="FFFF0000"/><x/><rgbColor rgb="junk"/><rgbColor rgb="0000FF"/></indexedColors>"#
+            ),
+            Some(vec![[255, 0, 0], [0, 0, 0], [0, 0, 255]])
+        );
+        assert_eq!(palette("<indexedColors/>"), None, "an empty override");
+        assert_eq!(palette(""), None);
+    }
+
     #[test]
     fn index_64_and_65_are_the_system_not_a_colour() {
         let palette = Palette::default();

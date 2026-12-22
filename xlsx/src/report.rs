@@ -336,6 +336,54 @@ mod tests {
         );
     }
 
+    /// Each kind of loss the log has a section for appears when there is one, and only then.
+    #[test]
+    fn the_log_has_a_section_for_each_loss_there_is() {
+        let sections = [
+            "Defined names not carried:",
+            "Sheets renamed",
+            "Functions grind does not calculate",
+            "Extensions the workbook asks for",
+        ];
+        let empty = Report::default().log("book.xlsx");
+        for section in sections {
+            assert!(!empty.contains(section), "{section}: {empty}");
+        }
+        let mut report = Report::default();
+        let why = crate::formula::Refusal::Syntax;
+        report.names_lost.push(("Total".into(), why));
+        report.renamed.push(("A/B".into(), "A_B".into()));
+        report.unknown_functions.insert("XLOOKUP".into());
+        report.must_understand.insert("urn:example".into());
+        let log = report.log("book.xlsx");
+        for section in sections {
+            assert!(log.contains(section), "{section}: {log}");
+        }
+        for line in [
+            format!("  Total: {}\n", why.label()),
+            "  “A/B” is now “A_B”\n".to_owned(),
+            "  XLOOKUP\n".to_owned(),
+            "  urn:example\n".to_owned(),
+        ] {
+            assert!(log.contains(&line), "{line}: {log}");
+        }
+    }
+
+    #[test]
+    fn formulas_kept_as_values_and_cells_past_the_limit_are_losses() {
+        let mut report = Report::default();
+        assert_eq!(report.losses(), []);
+        report.refused.insert(crate::formula::Refusal::Syntax, 3);
+        report.over_budget = 2;
+        assert_eq!(
+            report.losses(),
+            [
+                (3, "formula kept as its value".to_owned()),
+                (2, "cell past the size limit".to_owned())
+            ]
+        );
+    }
+
     #[test]
     fn a_fresh_report_is_lossless() {
         assert!(Report::default().lossless());

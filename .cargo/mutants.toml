@@ -59,6 +59,12 @@ exclude_re = [
     "build/src/sheet\\.rs:[0-9]+:[0-9]+: replace \\+ with \\* in Layered::apply$",
     # The builder checks what the text document would refuse, so none of its refusals is reached.
     "build/src/text\\.rs:[0-9]+:[0-9]+: replace say -> String with ",
+    # A part related as anything else holds no VML shape and no table definition, so reading
+    # one finds nothing.
+    "xlsx/src/controls\\.rs:[0-9]+:[0-9]+: replace \\|\\| with && in read$",
+    "xlsx/src/lib\\.rs:[0-9]+:[0-9]+: replace \\|\\| with && in import_bytes$",
+    # A tint of 0 has returned before the comparison.
+    "xlsx/src/color\\.rs:[0-9]+:[0-9]+: replace < with <= in tint$",
     # No stops written as `<style:tab-stops/>` or as an open and a close tag is the same XML.
     "replace match guard tabs.is_empty\\(\\) with false in write_props$",
     # The process's own stdin and stdout; `run`, the same loop on any connection, is what the

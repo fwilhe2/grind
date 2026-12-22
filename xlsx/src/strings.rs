@@ -120,6 +120,13 @@ pub fn unescape(text: &str) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn an_escape_needs_both_its_underscores() {
+        assert_eq!(unescape("_x0041_"), "A");
+        assert_eq!(unescape("_x0041x"), "_x0041x");
+        assert_eq!(unescape("x0041_"), "x0041_");
+    }
+
     const MAIN: &str = crate::names::MAIN_T;
 
     fn table(body: &str) -> Vec<Item> {

@@ -371,6 +371,22 @@ mod tests {
     const MAIN: &str = crate::names::MAIN_T;
     const REL: &str = crate::names::REL_T;
 
+    #[test]
+    fn a_part_that_is_not_a_workbook_says_what_it_is() {
+        let error = |xml: &str| match read(xml.as_bytes(), &mut Report::default()) {
+            Err(Error::Xml(message)) => message,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(
+            error(r#"<workbook xmlns="urn:other"/>"#),
+            "workbook part's <workbook> is not in SpreadsheetML's namespace"
+        );
+        assert_eq!(
+            error(&format!(r#"<sheet xmlns="{MAIN}"/>"#)),
+            "workbook part is a <sheet>, not a <workbook>"
+        );
+    }
+
     fn parse(xml: &str) -> (Workbook, Report) {
         let mut report = Report::default();
         let workbook = read(xml.as_bytes(), &mut report).expect("a workbook");

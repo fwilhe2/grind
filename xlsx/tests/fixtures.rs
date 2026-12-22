@@ -105,6 +105,57 @@ fn a_zip_that_is_not_a_spreadsheet_says_so() {
     assert_matches!(err, grind_xlsx::Error::NotSpreadsheet, "{err}");
 }
 
+#[test]
+fn a_workbook_is_sniffed_from_its_bytes_and_nothing_else_is() {
+    let book = package(&[
+        ("_rels/.rels", root_rels("xl/workbook.xml")),
+        (
+            "xl/workbook.xml",
+            workbook(r#"<sheet name="S" sheetId="1"/>"#),
+        ),
+    ]);
+    assert!(grind_xlsx::sniff(&book));
+    let not_a_book = package(&[
+        ("_rels/.rels", root_rels("word/document.xml")),
+        ("word/document.xml", "<document/>".to_owned()),
+    ]);
+    assert!(!grind_xlsx::sniff(&not_a_book));
+    assert!(!grind_xlsx::sniff(b"not a zip"));
+}
+
+/// The workbook's default font size is the document's only where it differs from the sheet's
+/// own default.
+#[test]
+fn the_default_font_size_is_stated_only_when_it_differs() {
+    let size = |pt: &str| {
+        let bytes = package(&[
+            ("_rels/.rels", root_rels("xl/workbook.xml")),
+            (
+                "xl/workbook.xml",
+                workbook(r#"<sheet name="S" sheetId="1"/>"#),
+            ),
+            (
+                "xl/_rels/workbook.xml.rels",
+                format!(
+                    r#"<Relationships xmlns="{PKG}"><Relationship Id="rId9" Type="{REL}/styles" Target="styles.xml"/></Relationships>"#
+                ),
+            ),
+            (
+                "xl/styles.xml",
+                format!(
+                    r#"<styleSheet xmlns="{MAIN}"><fonts count="1"><font><sz val="{pt}"/><name val="Arial"/></font></fonts><cellXfs count="1"><xf numFmtId="0" fontId="0"/></cellXfs></styleSheet>"#
+                ),
+            ),
+        ]);
+        grind_xlsx::import_bytes(&bytes)
+            .expect("a workbook")
+            .0
+            .default_font_size
+    };
+    assert_eq!(size("10"), None);
+    assert_eq!(size("12").as_deref(), Some("12pt"));
+}
+
 // ---- markup compatibility, end to end through a real package ----
 
 /// The fixture the plan asks for by name: the choice and the fallback hold **different**

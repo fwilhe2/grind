@@ -195,8 +195,10 @@ mod tests {
    <x:NoThreeD/>
   </x:ClientData>
  </v:shape>
- <v:shape id="_x0000_s1026"><v:textbox><div>Done</div></v:textbox>
+ <v:shapetype id="_x0000_t201"><x:ClientData ObjectType="Checkbox"/></v:shapetype>
+ <v:shape id="_x0000_s1026"><v:textbox><div>Done</div></v:textbox><v:fill/>
   <x:ClientData ObjectType="Checkbox"><x:Anchor>1, 0, 6, 0, 2, 0, 6, 20</x:Anchor><x:Checked>1</x:Checked></x:ClientData>
+  <x:Other/>
  </v:shape>
  <v:shape id="_x0000_s1027"><x:ClientData ObjectType="Note"><x:Row>0</x:Row></x:ClientData></v:shape>
  <v:shape id="_x0000_s1028"><x:ClientData ObjectType="Button"/></v:shape>
@@ -266,5 +268,44 @@ mod tests {
         let at: Vec<Pos> = sheet.checkboxes().map(|(pos, _)| pos).collect();
         assert_eq!(at, [Pos::new(34, 1), Pos::new(35, 1)]);
         assert!(report.dropped.is_empty());
+    }
+
+    /// The end's offset counts too: a box from 20 to 60 pixels into one row has its middle in
+    /// the next.
+    #[test]
+    fn the_end_offset_moves_the_middle() {
+        let mut sheet = Sheet::new("Checkliste");
+        for row in 34..37 {
+            sheet.set_row_height(row, Some("0.794cm".into()));
+        }
+        let mut report = Report::default();
+        let control = Control {
+            anchor: [1, 0, 34, 20, 2, 0, 34, 60],
+            ..Control::default()
+        };
+        place(&mut sheet, control, &mut report);
+        let at: Vec<Pos> = sheet.checkboxes().map(|(pos, _)| pos).collect();
+        assert_eq!(at, [Pos::new(35, 1)]);
+    }
+
+    /// A second box drawn in a cell that has one, and a box linked to what is not a cell, are
+    /// counted rather than placed.
+    #[test]
+    fn a_box_on_a_box_or_with_a_broken_link_is_counted() {
+        let mut sheet = Sheet::new("S");
+        let mut report = Report::default();
+        let control = |link: Option<&str>| Control {
+            anchor: [1, 0, 2, 0, 2, 0, 2, 10],
+            link: link.map(str::to_owned),
+            ..Control::default()
+        };
+        place(&mut sheet, control(None), &mut report);
+        assert!(report.dropped.is_empty());
+        place(&mut sheet, control(None), &mut report);
+        let mut other = Sheet::new("S");
+        place(&mut other, control(Some("nonsense")), &mut report);
+        assert_eq!(report.dropped.get(&Dropped::FormControl), Some(&2));
+        assert_eq!(sheet.checkboxes().count(), 1);
+        assert_eq!(other.checkboxes().count(), 0);
     }
 }

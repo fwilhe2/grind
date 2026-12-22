@@ -80,6 +80,20 @@ mod tests {
     }
 
     #[test]
+    fn only_a_theme_is_read_as_one() {
+        let body =
+            r#"<a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>"#;
+        assert_eq!(
+            read(scheme(body).as_bytes()),
+            [[0xFF, 0xFF, 0xFF], [0, 0, 0]]
+        );
+        let other = scheme(body).replace("a:theme", "a:themeOverride");
+        assert_eq!(read(other.as_bytes()), Vec::<[u8; 3]>::new());
+        let foreign = scheme(body).replace(A, "urn:other");
+        assert_eq!(read(foreign.as_bytes()), Vec::<[u8; 3]>::new());
+    }
+
+    #[test]
     fn light_and_dark_swap_places_and_the_accents_do_not() {
         let xml = scheme(
             r#"<a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>
