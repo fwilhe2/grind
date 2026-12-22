@@ -118,9 +118,7 @@ pub fn vocabulary(definitions: &str) -> Vec<Function> {
             continue;
         }
         let Some(signature) = line.strip_circumfix("fn ", ';') else {
-            if !line.is_empty() {
-                doc.clear();
-            }
+            doc.clear();
             continue;
         };
         if let Some(function) = parse(signature, doc.join("\n")) {
@@ -283,6 +281,88 @@ fn get rows(sheet: Sheet) -> int;
     }
 
     #[test]
+    fn a_completion_says_what_a_registration_takes_and_gives() {
+        let v = vocabulary(DEFINITIONS);
+        let items: Vec<CompletionItem> = v.iter().map(Function::completion).collect();
+        let details = |item: &CompletionItem| {
+            let details = item.label_details.clone().expect("label details");
+            (details.detail, details.description)
+        };
+        assert_eq!(
+            details(&items[0]),
+            (Some("(name)".to_owned()), Some("Sheet".to_owned()))
+        );
+        assert_eq!(details(&items[2]), (None, Some("int".to_owned())));
+        let kinds: Vec<_> = items.iter().map(|i| i.kind).collect();
+        assert_eq!(
+            kinds,
+            [
+                Some(CompletionItemKind::FUNCTION),
+                Some(CompletionItemKind::METHOD),
+                Some(CompletionItemKind::PROPERTY)
+            ]
+        );
+        assert_eq!(
+            items[1].detail.as_deref(),
+            Some("Sheet.push(row: Row) -> int")
+        );
+        assert_eq!(items[1].filter_text.as_deref(), Some("push"));
+        assert_eq!(items[1].insert_text_format, Some(InsertTextFormat::SNIPPET));
+        assert_eq!(items[2].insert_text.as_deref(), Some("rows"));
+
+        let nothing = vocabulary("fn clear(sheet: Sheet) -> ();");
+        assert_eq!(
+            details(&nothing[0].completion()),
+            (Some("()".to_owned()), None)
+        );
+    }
+
+    #[test]
+    fn documentation_belongs_to_the_function_right_under_it() {
+        let v = vocabulary("/// Lost.\nmodule static;\nfn text() -> Text;");
+        assert_eq!(v[0].doc, "");
+    }
+
+    #[test]
+    fn a_syntax_error_is_one_character_where_the_compiler_put_it() {
+        let lines = Lines::new("let a = 1;\nlet = 2;\n");
+        let error = |line, column| crate::ScriptError {
+            line,
+            column,
+            message: "expected a name".to_owned(),
+        };
+        let range = |found: Vec<Diagnostic>| {
+            let d = &found[0];
+            assert_eq!(d.severity, Some(DiagnosticSeverity::ERROR));
+            assert_eq!(d.message, "expected a name");
+            d.range
+        };
+        let at = |line, character| Position::new(line, character);
+        assert_eq!(
+            range(diagnostics(&lines, Some(error(Some(2), Some(5))))),
+            Range {
+                start: at(1, 4),
+                end: at(1, 5)
+            }
+        );
+        assert_eq!(
+            range(diagnostics(&lines, Some(error(Some(2), None)))),
+            Range {
+                start: at(1, 0),
+                end: at(1, 1)
+            }
+        );
+        assert_eq!(
+            range(diagnostics(&lines, Some(error(None, None)))),
+            Range {
+                start: at(0, 0),
+                end: at(0, 1)
+            }
+        );
+        assert_eq!(diagnostics(&lines, None), []);
+    }
+
+    #[test]
     fn hover_names_the_method_after_a_dot() {
         let v = vocabulary(DEFINITIONS);
         let lines = Lines::new("s.push(r);");
@@ -300,5 +380,17 @@ fn get rows(sheet: Sheet) -> int;
             super::hover(&v, &lines, Position::new(0, 8)).is_none(),
             "`r` is the script's own"
         );
+        // A free function after a dot is still described, rather than nothing.
+        let lines = Lines::new("s.sheet");
+        let hover = super::hover(&v, &lines, Position::new(0, 3)).expect("the function");
+        let HoverContents::Markup(text) = hover.contents else {
+            panic!("markdown")
+        };
+        assert!(
+            text.value.contains("sheet(name: string) -> Sheet"),
+            "{}",
+            text.value
+        );
+        assert!(!text.value.contains("push"), "{}", text.value);
     }
 }

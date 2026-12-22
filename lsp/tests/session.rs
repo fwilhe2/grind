@@ -52,7 +52,18 @@ impl Client {
             next: 1,
         };
         let capabilities = client.request("initialize", json!({ "capabilities": {} }));
-        assert_eq!(capabilities["capabilities"]["hoverProvider"], true);
+        let offered = &capabilities["capabilities"];
+        assert_eq!(offered["hoverProvider"], true);
+        assert_eq!(
+            offered["textDocumentSync"], 1,
+            "the whole text on every change"
+        );
+        assert_eq!(
+            offered["completionProvider"]["triggerCharacters"],
+            json!(["."])
+        );
+        assert_eq!(offered["definitionProvider"], true);
+        assert_eq!(offered["inlayHintProvider"], true);
         client.notify("initialized", json!({}));
         client
     }
@@ -168,6 +179,23 @@ fn the_quote_is_clean_and_every_formula_shows_its_value() {
     assert_eq!(f5["label"], "→ £62.00");
 }
 
+/// An unsaved script is known by its language too, and a closed one's findings are withdrawn.
+#[test]
+fn an_unsaved_script_is_known_by_its_language_and_closing_clears_it() {
+    let client = Client::start();
+    let uri = "untitled:Untitled-2";
+    client.notify(
+        "textDocument/didOpen",
+        json!({ "textDocument": { "uri": uri, "languageId": "rhai", "version": 1, "text": "s.push((\n" } }),
+    );
+    assert_eq!(client.diagnostics().len(), 1);
+    client.notify(
+        "textDocument/didClose",
+        json!({ "textDocument": { "uri": uri } }),
+    );
+    assert_eq!(client.diagnostics(), Vec::<Value>::new());
+}
+
 /// An unsaved document has no `.grind` to go by — only grind's own client calling it `grind`.
 #[test]
 fn an_unsaved_projection_is_known_by_its_language() {
@@ -258,9 +286,16 @@ fn a_finding_and_a_read_error_land_on_their_lines() {
     assert_eq!(found[0]["range"]["start"]["character"], 4);
     assert_eq!(found[0]["code"], "missing-sheet");
     assert_eq!(found[0]["severity"], 1, "an error");
+    assert_eq!(found[0]["source"], "grind");
+    assert!(
+        found[0]["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("Gone")),
+        "{found:?}"
+    );
 
     // A node the reader does not know, and then a string the parser cannot close.
-    let found = client.change(uri, 2, "grind spreadsheet\n\nsheet A {\n    cel B1 1\n}\n");
+    let found = client.change(uri, 3, "grind spreadsheet\n\nsheet A {\n    cel B1 1\n}\n");
     assert_eq!(
         (
             found[0]["range"]["start"]["line"].clone(),
@@ -270,14 +305,14 @@ fn a_finding_and_a_read_error_land_on_their_lines() {
     );
     let found = client.change(
         uri,
-        3,
+        4,
         "grind spreadsheet\n\nsheet A {\n    cell B1 \"=SUM(\n}\n",
     );
     assert_eq!(found[0]["range"]["start"]["line"], 3, "{found:?}");
 
     // And fixed again, the diagnostics go away; the server is still answering.
     assert_eq!(
-        client.change(uri, 4, "grind spreadsheet\n\nsheet A {\n    cell B1 1\n}\n"),
+        client.change(uri, 5, "grind spreadsheet\n\nsheet A {\n    cell B1 1\n}\n"),
         Vec::<Value>::new()
     );
     assert!(client.at("textDocument/hover", uri, 3, 10).is_object());

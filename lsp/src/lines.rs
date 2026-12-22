@@ -134,6 +134,12 @@ mod tests {
         // Column 5 is `t`: two spaces, `é`, a space, then `t`.
         assert_eq!(lines.at_line_column(2, 5), Position::new(1, 4));
         assert_eq!(lines.at_line_column(9, 1), Position::new(2, 0), "clamped");
+        assert_eq!(
+            lines.at_line_column(1, 40),
+            Position::new(0, 3),
+            "the line's end"
+        );
+        assert_eq!(lines.offset(Position::new(0, 40)), 3, "not its newline");
     }
 
     #[test]
