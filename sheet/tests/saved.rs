@@ -13,14 +13,14 @@ use std::fmt::Write as _;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
-use grind_sheet::chart::Spec;
+use grind_sheet::chart::{Axis, Chart, Legend, Series, Spec};
 use grind_sheet::filter::Filter;
 use grind_sheet::locale::Locale;
-use grind_sheet::model::{Checkbox, Link};
+use grind_sheet::model::{Checkbox, Link, NumberKind};
 use grind_sheet::numfmt::{Kind, preset};
 use grind_sheet::rule::Rule;
 use grind_sheet::style::CellStyle;
-use grind_sheet::{App, ChartKind, Pos, RecalcMode};
+use grind_sheet::{App, ChartKind, Document, Form, Pos, RecalcMode, Sheet, Span, write_bytes};
 
 type Edit = (&'static str, fn(&App));
 
@@ -832,4 +832,239 @@ fn what_other_writers_spell_differently_is_carried() {
             }),
         ],
     );
+}
+
+/// A document with no file behind it, with something of everything a spreadsheet holds.
+fn new_document() -> Document {
+    let mut doc = Document {
+        sheets: vec![Sheet::new("All & sundry"), Sheet::new("Plain")],
+        ..Document::default()
+    };
+    doc.locale = Locale::parse("en-GB");
+    doc.default_font_size = Some("11pt".into());
+    doc.name_spell("Rate");
+    doc.names.insert("rate".into(), "0.2".into());
+    doc.names
+        .insert("costs".into(), "[$Plain.$A$1:.$A$3]".into());
+
+    let sheet = &mut doc.sheets[0];
+    for (row, name) in ["Kind", "a", "b", "a"].into_iter().enumerate() {
+        sheet.set(at(row as u32, 0), name.into());
+    }
+    let mut filter = Filter::new("Kinds", at(0, 0), at(3, 0));
+    filter.keep.insert(0, ["a".to_owned()].into());
+    sheet.set_filter(Some(filter));
+    sheet.set_row_hidden(1, true);
+    sheet.set_row_hidden(9, true);
+    sheet.set_row_height(1, Some("1cm".into()));
+    sheet.set_col_width(1, Some("4cm".into()));
+    sheet.set_col_hidden(6, true);
+
+    // Dates and times that bring no format, and formats that bring a language.
+    for (row, value, kind) in [
+        (0, 46_000.0, NumberKind::Date),
+        (1, 46_000.75, NumberKind::Date),
+        (2, 0.75, NumberKind::Time),
+    ] {
+        sheet.set(at(row, 1), value.into());
+        sheet.set_kind(at(row, 1), kind);
+    }
+    let mut spoken = preset(Kind::Number, 2, true, "");
+    spoken.locale = Locale::parse("eo");
+    sheet.set(at(3, 1), 1234.5.into());
+    sheet.set_format(at(3, 1), spoken);
+    let mut euro = preset(Kind::Currency, 2, true, "€");
+    euro.locale = Locale::parse("de-DE");
+    sheet.set(at(4, 1), (-1.0).into());
+    sheet.set_format(at(4, 1), euro);
+
+    // Merges, one with something under it, and a look beside each.
+    sheet.set_merge(at(0, 2), Some(Span { cols: 2, rows: 1 }));
+    sheet.set_merge(at(1, 2), Some(Span { cols: 1, rows: 2 }));
+    sheet.set_merge(at(3, 2), Some(Span { cols: 4, rows: 2 }));
+    sheet.set(at(3, 2), "merged".into());
+    sheet.set(at(3, 4), "under".into());
+    sheet.set_formula(at(4, 3), "of:=1+1".into());
+    sheet.set_style(at(4, 4), bold());
+
+    // An array formula, and one of its cells.
+    sheet.set_formula(at(6, 0), "of:={1;2|3;4}".into());
+    sheet.set_matrix(at(6, 0), Some(Span { cols: 2, rows: 2 }));
+    for (cell, value) in [
+        (at(6, 0), 1.0),
+        (at(6, 1), 2.0),
+        (at(7, 0), 3.0),
+        (at(7, 1), 4.0),
+    ] {
+        sheet.set(cell, value.into());
+    }
+    sheet.set_checkbox(at(6, 3), Some(checkbox(None, true)));
+    sheet.set_checkbox(at(7, 3), Some(checkbox(None, false)));
+    sheet.set_checkbox(at(8, 3), Some(checkbox(Some(at(8, 4)), true)));
+    sheet.set_rules(vec![
+        Rule::over(at(0, 1), at(1, 1), "[.B1]>4", bold()),
+        Rule::over(at(1, 1), at(2, 1), "[.B2]>5", bold()),
+    ]);
+
+    let series = |values: &str| Series {
+        values: values.into(),
+        label: None,
+        color: None,
+        point_colors: Vec::new(),
+        name: None,
+        kind: None,
+    };
+    let chart = |kind| Chart::new(kind, "1cm".into(), "1cm".into(), "8cm".into(), "6cm".into());
+    let mut bars = chart(ChartKind::Bar);
+    bars.title = Some("Bars & more".into());
+    bars.legend = Some(Legend::Bottom);
+    bars.categories = Some("Plain.A1:Plain.A3".into());
+    bars.x_axis.label = Some("Name".into());
+    bars.y_axis = Axis {
+        gridlines: true,
+        ..Axis::default()
+    };
+    let red = || Some("#ff0000".to_owned());
+    bars.series = vec![
+        Series {
+            point_colors: vec![None, None, red(), red()],
+            name: Some("Named & shown".into()),
+            ..series("Plain.B1:Plain.C3")
+        },
+        Series {
+            point_colors: vec![red()],
+            name: Some("a \"quoted\" name".into()),
+            ..series("Plain.B1:Plain.B3")
+        },
+        Series {
+            label: Some("Plain.B1".into()),
+            color: Some("#00ff00".into()),
+            ..series("Plain.B2")
+        },
+    ];
+    let mut stacked = chart(ChartKind::Line);
+    stacked.stacked = true;
+    stacked.reversed = true;
+    stacked.series = vec![series("Plain.B1:Plain.B3")];
+    let mut pie = chart(ChartKind::Pie);
+    pie.series = vec![Series {
+        point_colors: vec![None, red()],
+        ..series("Plain.B1:Plain.B3")
+    }];
+
+    let plain = &mut doc.sheets[1];
+    for row in 0..3 {
+        plain.set(at(row, 0), format!("n{row}").as_str().into());
+        plain.set(at(row, 1), f64::from(row).into());
+        plain.set(at(row, 2), true.into());
+    }
+    for (i, chart) in [bars, stacked, pie].into_iter().enumerate() {
+        plain.insert_chart(i, chart);
+    }
+    plain.set_hidden(true);
+    doc
+}
+
+#[test]
+fn a_new_document_is_written_whole() {
+    let doc = new_document();
+    let flat = String::from_utf8(write_bytes(&doc, Form::Flat).unwrap()).unwrap();
+    held("saved/new.fods", &flat);
+
+    let package = write_bytes(&doc, Form::Package).unwrap();
+    let mut diff = format!("== written\n{}", told(&empty_package(), &package));
+    let edits: [Edit; 7] = [
+        ("bold", |a| {
+            a.set_style(1, at(0, 0), at(0, 0), Some(bold())).unwrap();
+        }),
+        ("another locale", |a| {
+            a.set_locale(Locale::parse("fr")).unwrap();
+        }),
+        ("no locale", |a| a.set_locale(None).unwrap()),
+        ("frozen", |a| a.set_frozen(1, 1, 0).unwrap()),
+        ("a chart moved", |a| {
+            a.reshape_chart(1, 1, "2cm", "2cm", "9cm", "7cm").unwrap();
+        }),
+        ("a chart more", |a| {
+            let mut spec = Spec::new(ChartKind::Bar);
+            spec.series = vec![("Plain.B1:.B3".into(), None)];
+            a.add_chart(0, &spec, "1cm", "1cm", "8cm", "6cm").unwrap();
+        }),
+        ("a rule more", |a| {
+            let look = CellStyle {
+                color: Some("#0000ff".into()),
+                ..CellStyle::default()
+            };
+            a.add_rule(1, Rule::over(at(0, 1), at(0, 1), "[.B1]>9", look))
+                .unwrap();
+        }),
+    ];
+    for edit in &edits {
+        diff += &edited("new.ods", &package, edit);
+    }
+    held("saved/new-package.diff", &diff);
+}
+
+fn empty_package() -> Vec<u8> {
+    let mut bytes = Vec::new();
+    zip::ZipWriter::new(std::io::Cursor::new(&mut bytes))
+        .finish()
+        .unwrap();
+    bytes
+}
+
+/// The styles and settings a package gets when it had none.
+#[test]
+fn a_package_with_little_in_it_gets_what_an_edit_needs() {
+    let package = write_bytes(&Document::default(), Form::Package).unwrap();
+    let edits: [Edit; 4] = [
+        ("bold", |a| {
+            a.set_style(0, at(0, 0), at(0, 0), Some(bold())).unwrap();
+        }),
+        ("a locale", |a| {
+            a.set_locale(Locale::parse("fr-FR")).unwrap();
+        }),
+        ("a rule", |a| {
+            a.add_rule(0, Rule::over(at(0, 0), at(0, 0), "[.A1]>9", bold()))
+                .unwrap();
+        }),
+        ("frozen, and a name", |a| {
+            a.set_frozen(0, 1, 0).unwrap();
+            a.set_name("Rate", "0.2").unwrap();
+        }),
+    ];
+    let diff: String = edits
+        .iter()
+        .map(|edit| edited("little.ods", &package, edit))
+        .collect();
+    held("saved/little.diff", &diff);
+}
+
+/// The epoch, which only the text projection sets; a file's own is carried.
+#[test]
+fn an_epoch_is_written_where_the_schema_has_it() {
+    let own = |year, days| {
+        let mut doc = Document {
+            null_year: year,
+            null_date: days,
+            ..Document::default()
+        };
+        doc.sheets[0].set(at(0, 0), 1.0.into());
+        doc
+    };
+    let (usual, mac) = (Document::default(), -24_107);
+    let mut out = String::new();
+    for (what, doc) in [
+        ("the usual", own(usual.null_year, usual.null_date)),
+        ("another date", own(usual.null_year, mac)),
+        ("another year", own(1919, usual.null_date)),
+        ("both", own(1919, mac)),
+    ] {
+        let xml = String::from_utf8(write_bytes(&doc, Form::Flat).unwrap()).unwrap();
+        let said = xml
+            .lines()
+            .find(|line| line.contains("calculation-settings"));
+        writeln!(out, "== {what}\n{}", said.unwrap_or("nothing")).unwrap();
+    }
+    held("saved/epoch.txt", &out);
 }

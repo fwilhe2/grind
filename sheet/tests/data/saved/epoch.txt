@@ -1,0 +1,8 @@
+== the usual
+nothing
+== another date
+   <table:calculation-settings><table:null-date table:value-type="date" table:date-value="1904-01-01"/></table:calculation-settings>
+== another year
+   <table:calculation-settings table:null-year="1919"><table:null-date table:value-type="date" table:date-value="1899-12-30"/></table:calculation-settings>
+== both
+   <table:calculation-settings table:null-year="1919"><table:null-date table:value-type="date" table:date-value="1904-01-01"/></table:calculation-settings>

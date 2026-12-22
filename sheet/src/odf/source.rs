@@ -61,10 +61,6 @@ pub struct Source {
     /// prelude ahead of the first table and the epilogue after the last, carried verbatim
     /// unless the model owns and changed them.
     pub parts: Vec<Part>,
-    /// `null-date` and `null-year` as the file stated them, so `table:calculation-settings`
-    /// (wildcards, case sensitivity and more) goes back as the file's own unless the epoch
-    /// changed.
-    pub epoch: (i64, i64),
     /// The content of `office:spreadsheet` — between its start tag and its end tag.
     pub body: Option<Range<usize>>,
 }
@@ -141,7 +137,6 @@ pub struct RowElement {
 /// What a non-table child of `office:spreadsheet` is, as far as a save cares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PartKind {
-    CalculationSettings,
     NamedExpressions,
     DatabaseRanges,
     /// Anything else — content validations, label ranges, a data pilot, a vendor's own.
@@ -212,7 +207,6 @@ impl Source {
             chart_parts: Vec::new(),
             tables: Vec::new(),
             parts: Vec::new(),
-            epoch: (0, 0),
             body: None,
         }
     }

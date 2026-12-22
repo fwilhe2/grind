@@ -869,7 +869,6 @@ impl Context<Builder> for Spreadsheet {
             // regenerates the body carries it through (`source::Part`).
             let kind = match name.local.as_str() {
                 _ if name.ns != Ns::Table => source::PartKind::Other,
-                "calculation-settings" => source::PartKind::CalculationSettings,
                 "named-expressions" => source::PartKind::NamedExpressions,
                 "database-ranges" => source::PartKind::DatabaseRanges,
                 _ => source::PartKind::Other,

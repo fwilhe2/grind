@@ -1,0 +1,62 @@
+== bold
+@ content.xml
+  <?xml version="1.0" encoding="UTF-8"?>
+- ⏎<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.4">
+- ⏎ <office:body>
++ ⏎<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.4" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
++ ⏎ ⏎ <office:automatic-styles>
++ ⏎  <style:style style:name="ce0" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
++ ⏎ </office:automatic-styles>
++ <office:body>
+  ⏎    <table:table-row>
+- <table:table-cell/>
++ <table:table-cell table:style-name="ce0"/>
+== a locale
+@ META-INF/manifest.xml
+  ⏎ <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
++ ⏎ <manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>
+@ styles.xml
++ <?xml version="1.0" encoding="UTF-8"?>
++ ⏎<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.4">
++ ⏎ <office:styles>
++ <style:default-style style:family="table-cell">
++ <style:text-properties fo:language="fr" fo:country="FR"/>
++ </style:default-style>
++ </office:styles>
++ ⏎</office:document-styles>
++ ⏎
+== a rule
+== frozen, and a name
+@ META-INF/manifest.xml
+  ⏎ <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
++ ⏎ <manifest:file-entry manifest:full-path="settings.xml" manifest:media-type="text/xml"/>
+@ content.xml
+  ⏎   </table:table>
++ ⏎   <table:named-expressions>
++ ⏎   <table:named-expression table:name="Rate" table:expression="0.2"/>
++ ⏎   </table:named-expressions>
+@ settings.xml
++ <?xml version="1.0" encoding="UTF-8"?>
++ ⏎<office:document-settings xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" xmlns:ooo="http://openoffice.org/2004/office" office:version="1.4">
++ ⏎ <office:settings>
++ ⏎  <config:config-item-set config:name="ooo:view-settings">
++ ⏎   <config:config-item-map-indexed config:name="Views">
++ ⏎    <config:config-item-map-entry>
++ ⏎     <config:config-item-map-named config:name="Tables">
++ ⏎      <config:config-item-map-entry config:name="Sheet1">
++ ⏎       <config:config-item config:name="VerticalSplitMode" config:type="short">
++ 2
++ </config:config-item>
++ ⏎       <config:config-item config:name="VerticalSplitPosition" config:type="int">
++ 1
++ </config:config-item>
++ ⏎      </config:config-item-map-entry>
++ ⏎     </config:config-item-map-named>
++ ⏎    </config:config-item-map-entry>
++ ⏎   </config:config-item-map-indexed>
++ ⏎  </config:config-item-set>
++ ⏎ </office:settings>
++ ⏎</office:document-settings>
++ ⏎

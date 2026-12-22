@@ -1178,18 +1178,8 @@ fn origin_body(
     }
     let tables_end = source.tables.last().map(|t| t.range.end);
 
-    // The epoch: the file's own `table:calculation-settings` unless the epoch moved.
     let part = |kind| source.parts.iter().find(|part| part.kind == kind);
     use super::source::PartKind;
-    if (doc.null_date, doc.null_year) != source.epoch {
-        let ours = calculation_settings(doc);
-        if let Some(existing) = part(PartKind::CalculationSettings) {
-            patches.push((existing.range.clone(), ours.trim().to_owned()));
-        } else {
-            let at = first_table.unwrap_or(inner.end);
-            patches.push((at..at, format!("{}\n{}", ours.trim(), indent_of(bytes, at))));
-        }
-    }
 
     // Names: the file's own, globally and per table, unless somebody changed one — then the
     // model's, all of them, in one place.
