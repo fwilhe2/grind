@@ -655,7 +655,7 @@ pub fn wrap_set(
         .collect();
     if let Some(hyphenate) = &setting.hyphenate {
         let width_at = |at: usize| {
-            let fragment = &fragments[starts.partition_point(|&start| start <= at).max(1) - 1];
+            let fragment = &fragments[starts.partition_point(|&start| start <= at) - 1];
             let mut hyphen = Vec::new();
             metrics.advances("-", fragment.style, &mut hyphen);
             hyphen.last().copied().unwrap_or(0.0)
@@ -686,8 +686,7 @@ pub fn wrap_set(
             }
             word = end;
         }
-        opportunities
-            .sort_by_key(|&(at, opportunity)| (at, opportunity == BreakOpportunity::Allowed));
+        opportunities.sort_by_key(|&(at, _)| at);
         opportunities.dedup_by_key(|&mut (at, _)| at);
     }
 
@@ -849,24 +848,23 @@ pub fn wrap_set(
         if tabbed {
             let mut out = scratch.borrow_mut();
             let hang = place(from, to, if first_line { first } else { 0.0 }, &mut out);
-            // Text right-aligned at a stop on the margin ends *at* the margin, which the
-            // arithmetic of getting there may overshoot by a rounding error.
-            out.last().copied().unwrap_or(0.0) - hang - 1e-3
+            out.last().copied().unwrap_or(0.0) - hang
         } else {
             xs[to] - xs[from]
         }
     };
 
-    // The first line has the indent less room; every other line the whole width. The spaces a
-    // break would end the line with hang past the margin, as they do in every word processor:
-    // they are part of the line and take no room on it.
+    // The first line has the indent less room; every other line the whole width.
+    let room_on = |first_line: bool| width - if first_line { first } else { 0.0 };
+    // The spaces a break would end the line with hang past the margin, as they do in every word
+    // processor: they are part of the line and take no room on it.
     let fits = |from: usize, to: usize, first_line: bool| {
-        let room = width - if first_line { first } else { 0.0 };
         let visible = (from..to)
             .rev()
             .find(|&i| !text_chars[i].is_whitespace())
             .map_or(from, |i| i + 1);
-        width <= 0.0 || span(from, visible, first_line) + hyphen_at(to) <= room + FIT_SLACK
+        width <= 0.0
+            || span(from, visible, first_line) + hyphen_at(to) <= room_on(first_line) + FIT_SLACK
     };
 
     // After a run of spaces where UAX #14 has no opportunity: a break there only when one of the
@@ -896,7 +894,7 @@ pub fn wrap_set(
     let split = |start: &mut usize, at: usize, top: &mut f32, lines: &mut Vec<Line>| {
         while *start < at && !fits(*start, at, lines.is_empty()) {
             let first_line = lines.is_empty();
-            let room = width - if first_line { first } else { 0.0 };
+            let room = room_on(first_line);
             let from = *start;
             let end = (from + 2..at)
                 .take_while(|&end| span(from, end, first_line) <= room + FIT_SLACK)
@@ -913,7 +911,7 @@ pub fn wrap_set(
         }
         let Some(opportunity) = opportunity else {
             let first_line = lines.is_empty();
-            let room = width - if first_line { first } else { 0.0 };
+            let room = room_on(first_line);
             if width > 0.0 && fits(start, at, first_line) && span(start, at, first_line) > room {
                 push(start, at, &mut top, &mut lines);
                 start = at;
@@ -935,30 +933,29 @@ pub fn wrap_set(
         // Writer does not break before a solidus that is itself the first thing past the measure.
         let overflowing_solidus = || {
             let first_line = lines.is_empty();
-            let room = width - if first_line { first } else { 0.0 };
+            let room = room_on(first_line);
             chars.get(at) == Some(&'/')
                 && span(start, at, first_line) <= room
                 && span(start, at + 1, first_line) > room
         };
         if opportunity == BreakOpportunity::Mandatory {
-            if width > 0.0 {
-                split(&mut start, at, &mut top, &mut lines);
-            }
+            split(&mut start, at, &mut top, &mut lines);
             if at > start {
                 push(start, at, &mut top, &mut lines);
             }
             start = at;
             last_fit = None;
-        } else if width > 0.0 && overflowing_solidus() {
+        } else if overflowing_solidus() {
         } else if fits(start, at, lines.is_empty()) {
             last_fit = Some(at);
         } else {
             split(&mut start, at, &mut top, &mut lines);
-            last_fit = Some(at);
+            last_fit = (at > start).then_some(at);
         }
     }
-    if start < len || lines.is_empty() {
-        push(start, len, &mut top, &mut lines);
+    // Every text ends in a mandatory break but an empty one.
+    if lines.is_empty() {
+        push(0, 0, &mut top, &mut lines);
     }
 
     // The tabs are placed line by line now the lines are known: every caret x on a line is then
@@ -989,7 +986,7 @@ pub fn wrap_set(
         baseline,
         first,
     };
-    if width > 0.0 && setting.align != Align::Start {
+    if setting.align != Align::Start {
         layout.align(setting, width, &chars);
     }
     layout
@@ -1559,9 +1556,13 @@ mod tests {
     fn a_space_past_the_measure_is_a_break_whatever_follows() {
         let text = "cc aa ! b";
         assert_eq!(rendered(text, &at(text, 5.5)), ["cc aa ", "! b"]);
+        assert_eq!(rendered(text, &at(text, 6.0)), ["cc ", "aa ! b"]);
         assert_eq!(rendered(text, &at(text, 6.5)), ["cc ", "aa ! b"]);
+        assert_eq!(rendered(text, &at(text, 0.0)), [text], "with no measure");
         let text = "cc aa /b";
         assert_eq!(rendered(text, &at(text, 6.5)), ["cc ", "aa /b"]);
+        assert_eq!(rendered(text, &at(text, 6.0)), ["cc ", "aa /b"]);
+        assert_eq!(rendered(text, &at(text, 7.0)), ["cc aa ", "/b"]);
         assert_eq!(rendered(text, &at(text, 7.5)), ["cc aa ", "/b"]);
     }
 
@@ -1577,6 +1578,10 @@ mod tests {
         // The paragraph's end is no exception, nor a line narrower than one letter.
         assert_eq!(rendered("abcde", &at("abcde", 2.0)), ["ab", "cd", "e"]);
         assert_eq!(rendered("abc", &at("abc", 0.5)), ["a", "b", "c"]);
+        // A soft hyphen left over from a word just broken is no line of its own.
+        let broken = at("ab\u{AD}cd", 0.5);
+        let ends: Vec<_> = broken.lines().iter().map(|l| (l.start, l.end)).collect();
+        assert_eq!(ends, [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]);
         // Never between a letter and its combining mark.
         assert_eq!(
             rendered("abe\u{301}cd", &at("abe\u{301}cd", 3.0)),
@@ -1807,6 +1812,11 @@ mod tests {
         let left = tabbed("AAA\tshort", 40.0, 0.0, &at(45.0, TabAlign::Left));
         assert_eq!(left.lines().len(), 1);
         assert_eq!(left.x_at(4), 45.0, "a left stop's text starts at it");
+        let hair = tabbed("AAA\tshort", 40.0, 0.0, &at(60.0 + 1e-3, TabAlign::Left));
+        assert_eq!(hair.lines()[0].width, 60.0, "a hair past the reach");
+        let past = tabbed("AAA\tshort", 40.0, 0.0, &at(61.0, TabAlign::Left));
+        assert_eq!(past.lines()[0].width, 40.0, "the tab fills its line");
+        assert_eq!(past.x_at(4), 0.0, "and the text starts the next");
     }
 
     /// Text against a stop past the end of the line hangs by as much as it overflows, as far as the
@@ -1881,6 +1891,22 @@ mod tests {
         assert_eq!(centre.x_at(2), 18.5);
         let decimal = tabbed("x\t123.45", 0.0, 0.0, &at(TabAlign::Decimal('.')));
         assert_eq!(decimal.x_at(5), 20.0, "the point at the stop");
+        let two = Tabs {
+            stops: vec![stop(20.0, TabAlign::Right), stop(30.0, TabAlign::Left)],
+            ..Tabs::default()
+        };
+        let two = tabbed("x\tab\tcd", 0.0, 0.0, &two);
+        assert_eq!((two.x_at(4), two.x_at(5)), (20.0, 30.0), "to the next tab");
+        let out = tabbed("a\tb", 20.0, 5.0, &at_far());
+        assert_eq!(out.x_at(3), 20.0, "at the end of an indented line");
+    }
+
+    /// A right stop past the end of any line here.
+    fn at_far() -> Tabs {
+        Tabs {
+            stops: vec![stop(40.0, TabAlign::Right)],
+            ..Tabs::default()
+        }
     }
 
     /// A stop is measured from the paragraph's left edge, so on a first line set in by its indent
@@ -2195,6 +2221,7 @@ mod tests {
             ..Tabs::default()
         };
         assert_eq!(tabs.next(1.0).map(|s| s.position), Some(3.0));
+        assert_eq!(tabs.next(1.0 - 1e-3).map(|s| s.position), Some(3.0));
         assert_eq!(
             tabs.next(-1e-3).map(|s| s.position),
             Some(1.0),
@@ -2261,5 +2288,145 @@ mod tests {
             "{:?}",
             layout.lines()
         );
+    }
+
+    /// The lines of fragments set as `setting` says, in a face of ten units a line, twenty
+    /// where `true` marks a fragment as big.
+    fn mixed(parts: &[(&str, bool)], width: f32, setting: &Setting) -> Layout {
+        let small = TextStyle::default();
+        let big = TextStyle {
+            font_size: Some("24pt".into()),
+            ..TextStyle::default()
+        };
+        let fragments: Vec<Fragment> = parts
+            .iter()
+            .map(|&(text, large)| Fragment {
+                text,
+                style: if large { &big } else { &small },
+            })
+            .collect();
+        wrap_set(&fragments, width, &Tall, setting)
+    }
+
+    fn heights(layout: &Layout) -> Vec<f32> {
+        layout.lines().iter().map(|line| line.height).collect()
+    }
+
+    #[test]
+    fn a_line_is_measured_by_the_fragments_on_it_alone() {
+        let plain = Setting::default();
+        let layout = mixed(&[("aaa ", true), ("bbb", false)], 4.0, &plain);
+        assert_eq!(heights(&layout), [20.0, 10.0]);
+        // A line showing nothing is as tall as what it touches, an empty run at its start too.
+        let layout = mixed(&[("a\n", false), ("", true), ("\n", false)], 9.0, &plain);
+        assert_eq!(heights(&layout), [10.0, 20.0]);
+        assert_eq!(mixed(&[], 9.0, &plain).baseline(), 7.0, "no text at all");
+    }
+
+    #[test]
+    fn an_object_alone_on_its_line_sits_on_a_line_of_text() {
+        let object = Object {
+            width: 4.0,
+            above: 1.0,
+            below: 1.0,
+        };
+        let setting = Setting {
+            objects: vec![(4, object)],
+            ..Setting::default()
+        };
+        let layout = mixed(&[("aaa ", false), ("\u{fffc}", false)], 4.0, &setting);
+        assert_eq!(heights(&layout), [10.0, 10.0]);
+        // An object standing for two characters shares its width between them.
+        let setting = Setting {
+            objects: vec![(0, object)],
+            ..Setting::default()
+        };
+        let layout = mixed(&[("ab", false)], 9.0, &setting);
+        assert_eq!((layout.x_at(1), layout.x_at(2)), (2.0, 4.0));
+    }
+
+    #[test]
+    fn a_hyphen_is_as_wide_as_in_the_style_it_follows() {
+        struct Sized;
+        impl Metrics for Sized {
+            fn advances(&self, text: &str, style: &TextStyle, out: &mut Vec<f32>) {
+                let wide = |at: usize| (at + 1) as f32 * scale(style);
+                out.extend((0..text.chars().count()).map(wide));
+            }
+            fn line_height(&self, _: &TextStyle) -> f32 {
+                1.0
+            }
+            fn hyphens(&self, _: &str, _: &str, _: usize, _: usize) -> Vec<usize> {
+                vec![2]
+            }
+        }
+        let small = TextStyle::default();
+        let big = TextStyle {
+            font_size: Some("24pt".into()),
+            ..TextStyle::default()
+        };
+        let setting = Setting {
+            hyphenate: Some(Hyphenate::default()),
+            ..Setting::default()
+        };
+        let hyphen = |parts: [(&str, &TextStyle); 2]| {
+            let fragments = parts.map(|(text, style)| Fragment { text, style });
+            wrap_set(&fragments, 7.0, &Sized, &setting).lines()[0].hyphen
+        };
+        assert_eq!(hyphen([("ab", &big), ("cdefgh", &small)]), 2.0);
+        assert_eq!(hyphen([("abc", &small), ("defgh", &big)]), 1.0);
+    }
+
+    #[test]
+    fn an_indent_takes_its_room_wherever_a_first_line_is_broken() {
+        let lines = |text: &str, width: f32, first: f32| {
+            let style = TextStyle::default();
+            let fragments = [Fragment {
+                text,
+                style: &style,
+            }];
+            rendered(text, &wrap_set(&fragments, width, &Fixed, &indent(first)))
+        };
+        assert_eq!(lines("abcdefgh", 6.0, 2.0), ["abcd", "efgh"]);
+        // A space past the measure and a solidus past it, both nearer by the indent.
+        assert_eq!(lines("cc aa ! b", 7.5, 2.0), ["cc aa ", "! b"]);
+        assert_eq!(lines("cc aa /b", 8.5, 2.0), ["cc ", "aa /b"]);
+        assert_eq!(lines("cc aa /b", 9.5, 2.0), ["cc aa ", "/b"]);
+    }
+
+    #[test]
+    fn a_hyphen_is_part_of_the_line_an_alignment_places() {
+        let style = TextStyle::default();
+        let fragments = [Fragment {
+            text: "ab\u{AD}cdef",
+            style: &style,
+        }];
+        let setting = Setting {
+            align: Align::End,
+            ..Setting::default()
+        };
+        // Two letters, a soft hyphen as wide as one, and the hyphen it shows.
+        let layout = wrap_set(&fragments, 6.0, &Fixed, &setting);
+        assert_eq!(layout.lines()[0].shift, 2.0);
+    }
+
+    #[test]
+    fn a_justified_line_widens_nothing_past_its_last_word() {
+        let layout = aligned("a b cc", 5.0, Align::Justify, 0.0);
+        let line = layout.lines()[0];
+        assert_eq!((line.stretch, line.width), (2.0, 6.0), "and its space");
+        let style = TextStyle::default();
+        let fragments = [Fragment {
+            text: "a\nbb",
+            style: &style,
+        }];
+        let setting = Setting {
+            align: Align::Justify,
+            single_word: true,
+            ..Setting::default()
+        };
+        let layout = wrap_set(&fragments, 5.0, &Fixed, &setting);
+        assert_eq!(layout.lines()[0].letters, 0.0, "one letter has no gap");
+        assert_eq!(layout.x_at(1), 1.0);
     }
 }
