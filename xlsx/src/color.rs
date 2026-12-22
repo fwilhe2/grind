@@ -384,6 +384,9 @@ mod tests {
             [0.0, 0.5, 1.0],
             [0.5, 0.0, 1.0],
             [1.0, 0.0, 0.5],
+            // Greyed, so its saturation is not one: dark, and light.
+            [0.4, 0.2, 0.3],
+            [1.0, 0.6, 0.7],
         ] {
             for scale in [1.0, 0.4] {
                 let [r, g, b] = c.map(|v: f64| v * scale);

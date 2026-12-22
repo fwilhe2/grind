@@ -831,6 +831,9 @@ mod tests {
         let plain = "<xdr:oneCellAnchor><xdr:pic/></xdr:oneCellAnchor>";
         let absolute = "<xdr:absoluteAnchor><xdr:sp/></xdr:absoluteAnchor>";
         assert!(only_control_twins(ws_dr(&twin.repeat(2)).as_bytes()));
+        let twins = "<xdr:oneCellAnchor><a14:compatExt/></xdr:oneCellAnchor>\
+                     <xdr:absoluteAnchor><a14:compatExt/></xdr:absoluteAnchor>";
+        assert!(only_control_twins(ws_dr(twins).as_bytes()));
         assert!(!only_control_twins(
             ws_dr(&format!("{twin}{plain}")).as_bytes()
         ));
