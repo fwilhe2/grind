@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="260" font-family="monospace" font-size="10">
+<rect x="20" y="10" width="360" height="240" fill="#ffffff"/>
+<rect x="20" y="10" width="360" height="1" fill="#c8c8c8"/>
+<rect x="20" y="249" width="360" height="1" fill="#c8c8c8"/>
+<rect x="20" y="10" width="1" height="240" fill="#c8c8c8"/>
+<rect x="379" y="10" width="1" height="240" fill="#c8c8c8"/>
+<text x="168.5" y="16" dy="10" textLength="63" fill="#000000" font-weight="bold">Two years</text>
+<polygon fill="#0074d9" points="138,235 138.15,234.23 138.59,233.59 139.23,233.15 140,233 146,233 146.77,233.15 147.41,233.59 147.85,234.23 148,235 148,241 147.85,241.77 147.41,242.41 146.77,242.85 146,243 140,243 139.23,242.85 138.59,242.41 138.15,241.77 138,241"/>
+<text x="154" y="232" dy="10" textLength="30" fill="#000000">Sales</text>
+<polygon fill="#2ecc40" points="198,235 198.15,234.23 198.59,233.59 199.23,233.15 200,233 206,233 206.77,233.15 207.41,233.59 207.85,234.23 208,235 208,241 207.85,241.77 207.41,242.41 206.77,242.85 206,243 200,243 199.23,242.85 198.59,242.41 198.15,241.77 198,241"/>
+<text x="214" y="232" dy="10" textLength="48" fill="#000000">Series 2</text>
+<rect x="64" y="187.5" width="310" height="1" fill="#c8c8c8"/>
+<rect x="64" y="158.3" width="310" height="1" fill="#c8c8c8"/>
+<rect x="64" y="129.1" width="310" height="1" fill="#c8c8c8"/>
+<rect x="64" y="99.9" width="310" height="1" fill="#c8c8c8"/>
+<rect x="64" y="70.7" width="310" height="1" fill="#c8c8c8"/>
+<rect x="64" y="41.5" width="310" height="1" fill="#c8c8c8"/>
+<rect x="94.5" y="42" width="1" height="146" fill="#c8c8c8"/>
+<rect x="156.5" y="42" width="1" height="146" fill="#c8c8c8"/>
+<rect x="218.5" y="42" width="1" height="146" fill="#c8c8c8"/>
+<rect x="280.5" y="42" width="1" height="146" fill="#c8c8c8"/>
+<rect x="342.5" y="42" width="1" height="146" fill="#c8c8c8"/>
+<polygon fill="#0074d9" points="70.2,156.96 70.5,155.43 71.37,154.13 72.67,153.26 74.2,152.96 90,152.96 91.53,153.26 92.83,154.13 93.7,155.43 94,156.96 94,188 70.2,188"/>
+<polygon fill="#2ecc40" points="96,133.6 96.3,132.07 97.17,130.77 98.47,129.9 100,129.6 115.8,129.6 117.33,129.9 118.63,130.77 119.5,132.07 119.8,133.6 119.8,188 96,188"/>
+<polygon fill="#aa0000" points="132.2,101.48 132.5,99.95 133.37,98.65 134.67,97.78 136.2,97.48 152,97.48 153.53,97.78 154.83,98.65 155.7,99.95 156,101.48 156,188 132.2,188"/>
+<polygon fill="#2ecc40" points="158,168.64 158.3,167.11 159.17,165.81 160.47,164.94 162,164.64 177.8,164.64 179.33,164.94 180.63,165.81 181.5,167.11 181.8,168.64 181.8,188 158,188"/>
+<polygon fill="#2ecc40" points="220,119 220.3,117.47 221.17,116.17 222.47,115.3 224,115 239.8,115 241.33,115.3 242.63,116.17 243.5,117.47 243.8,119 243.8,188 220,188"/>
+<polygon fill="#0074d9" points="256.2,54.76 256.5,53.23 257.37,51.93 258.67,51.06 260.2,50.76 276,50.76 277.53,51.06 278.83,51.93 279.7,53.23 280,54.76 280,188 256.2,188"/>
+<text x="54" y="182" dy="10" textLength="6" fill="#000000">0</text>
+<text x="48" y="152.8" dy="10" textLength="12" fill="#000000">10</text>
+<text x="48" y="123.6" dy="10" textLength="12" fill="#000000">20</text>
+<text x="48" y="94.4" dy="10" textLength="12" fill="#000000">30</text>
+<text x="48" y="65.2" dy="10" textLength="12" fill="#000000">40</text>
+<text x="48" y="36" dy="10" textLength="12" fill="#000000">50</text>
+<text x="86" y="192" dy="10" textLength="18" fill="#000000">Jan</text>
+<text x="148" y="192" dy="10" textLength="18" fill="#000000">Feb</text>
+<text x="210" y="192" dy="10" textLength="18" fill="#000000">Mar</text>
+<text x="272" y="192" dy="10" textLength="18" fill="#000000">Apr</text>
+<text x="334" y="192" dy="10" textLength="18" fill="#000000">May</text>
+<text x="185" y="213" dy="10" textLength="30" fill="#000000">Month</text>
+<text x="23" y="144" dy="10" textLength="30" fill="#000000" transform="rotate(-90 23 144)">Euros</text>
+<rect x="64" y="42" width="310" height="146" fill="none"/>
+<!--
+
+
+
+
+
+
+
+
+...............................................AAAAA
+...............................................AAAAA
+...............................................AAAAA
+...............................................AAAAA
+...............................................AAAAA
+...............................................AAAAA
+...............................................AAAAA
+...............................................AAAAA
+...............................................AAAAA
+......................BBBBB....................AAAAA
+......................BBBBB....................AAAAA
+......................BBBBB....................AAAAA
+......................BBBBB....................AAAAA
+......................BBBBB.............CCCCC..AAAAA
+......................BBBBB.............CCCCC..AAAAA
+......................BBBBB.............CCCCC..AAAAA
+...............DDDDD..BBBBB.............CCCCC..AAAAA
+...............DDDDD..BBBBB.............CCCCC..AAAAA
+...............DDDDD..BBBBB.............CCCCC..AAAAA
+...............DDDDD..BBBBB.............CCCCC..AAAAA
+...............DDDDD..BBBBB.............CCCCC..AAAAA
+..........EEEEEDDDDD..BBBBB.............CCCCC..AAAAA
+..........EEEEEDDDDD..BBBBB.............CCCCC..AAAAA
+..........EEEEEDDDDD..BBBBB.FFFF........CCCCC..AAAAA
+..........EEEEEDDDDD..BBBBB.FFFF........CCCCC..AAAAA
+..........EEEEEDDDDD..BBBBB.FFFF........CCCCC..AAAAA
+..........EEEEEDDDDD..BBBBB.FFFF........CCCCC..AAAAA
+..........EEEEEDDDDD..BBBBB.FFFF........CCCCC..AAAAA
+
+
+
+
+
+
+
+
+........................GGGGGGGGG...HHHHHHHHHHHH
+........................GGGGGGGGG...HHHHHHHHHHHH
+........................GGGGGGGGG...HHHHHHHHHHHH
+
+A Bar { series: 0, point: 3 } Sales · Apr: 47
+B Bar { series: 0, point: 1 } Sales · Feb: 31
+C Bar { series: 1, point: 2 } Series 2 · Mar: 25
+D Bar { series: 1, point: 0 } Series 2 · Jan: 20
+E Bar { series: 0, point: 0 } Sales · Jan: 12
+F Bar { series: 1, point: 1 } Series 2 · Feb: 8
+G Legend { series: 0, point: None }
+H Legend { series: 1, point: None }
+-->
+</svg>

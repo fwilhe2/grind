@@ -123,6 +123,12 @@ mod tests {
         assert_eq!(esc("a\tb\nc\rd"), "a\tb\nc&#13;d");
     }
 
+    #[test]
+    fn a_tag_with_no_name_names_nothing() {
+        assert_eq!(qualified_name(b"<a:b c=\"d\">"), Some(&b"a:b"[..]));
+        assert_eq!(qualified_name(b"< a>"), None);
+    }
+
     /// `start` is the span of the first start tag in `xml`, found the crude way a test may.
     fn extent(xml: &str) -> Option<(usize, usize)> {
         let bytes = xml.as_bytes();

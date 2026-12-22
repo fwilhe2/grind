@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="130" height="70" font-family="monospace" font-size="10">
+<rect x="20" y="10" width="90" height="50" fill="#ffffff"/>
+<rect x="20" y="10" width="90" height="1" fill="#c8c8c8"/>
+<rect x="20" y="59" width="90" height="1" fill="#c8c8c8"/>
+<rect x="20" y="10" width="1" height="50" fill="#c8c8c8"/>
+<rect x="109" y="10" width="1" height="50" fill="#c8c8c8"/>
+<polygon fill="#0074d9" points="50.8,34 51.1,32.47 51.97,31.17 53.27,30.3 54.8,30 57,30 58.53,30.3 59.83,31.17 60.7,32.47 61,34 61,38 50.8,38"/>
+<polygon fill="#2ecc40" points="63,26 63.3,24.47 64.17,23.17 65.47,22.3 67,22 69.2,22 70.73,22.3 72.03,23.17 72.9,24.47 73.2,26 73.2,38 63,38"/>
+<polygon fill="#0074d9" points="78.8,26 79.1,24.47 79.97,23.17 81.27,22.3 82.8,22 85,22 86.53,22.3 87.83,23.17 88.7,24.47 89,26 89,38 78.8,38"/>
+<polygon fill="#2ecc40" points="91,34 91.3,32.47 92.17,31.17 93.47,30.3 95,30 97.2,30 98.73,30.3 100.03,31.17 100.9,32.47 101.2,34 101.2,38 91,38"/>
+<text x="26" y="32" dy="10" textLength="18" fill="#000000">0.0</text>
+<text x="26" y="28" dy="10" textLength="18" fill="#000000">0.5</text>
+<text x="26" y="24" dy="10" textLength="18" fill="#000000">1.0</text>
+<text x="26" y="20" dy="10" textLength="18" fill="#000000">1.5</text>
+<text x="26" y="16" dy="10" textLength="18" fill="#000000">2.0</text>
+<text x="53" y="42" dy="10" textLength="18" fill="#000000">Jan</text>
+<text x="81" y="42" dy="10" textLength="18" fill="#000000">Feb</text>
+<rect x="48" y="22" width="56" height="16" fill="none"/>
+<!--
+
+
+.........AA.BB
+.........AA.BB
+......CC.AA.BBDD
+......CC.AA.BBDD
+
+
+
+
+A Bar { series: 1, point: 0 } Two · Jan: 2
+B Bar { series: 0, point: 1 } One · Feb: 2
+C Bar { series: 0, point: 0 } One · Jan: 1
+D Bar { series: 1, point: 1 } Two · Feb: 1
+-->
+</svg>

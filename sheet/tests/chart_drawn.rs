@@ -1,0 +1,375 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! Every mark of a chart, held to a drawing of it that a person can open and look at:
+//! `sheet/tests/data/charts/*.svg`. Each also carries what a pointer finds where, as a map with a
+//! letter for each thing on the chart.
+//!
+//! A drawing that is meant to change: look at the one the failing test writes under `target/`,
+//! then copy it over the old one.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::path::Path;
+
+use grind_core::color::Rgb;
+use grind_core::layout::Metrics;
+use grind_core::style::TextStyle;
+use grind_sheet::chart::Series;
+use grind_sheet::chart_paint::{self, Colours, Mark, Picture, Rect};
+use grind_sheet::{Chart, ChartAxis, ChartData, ChartKind, ChartLegend};
+
+/// Six units a letter, seven in bold, and twelve or fourteen a line.
+struct Letters;
+
+impl Metrics for Letters {
+    fn advances(&self, text: &str, style: &TextStyle, out: &mut Vec<f32>) {
+        let each = if style.font_weight.is_some() {
+            7.0
+        } else {
+            6.0
+        };
+        out.extend((1..=text.chars().count()).map(|n| n as f32 * each));
+    }
+
+    fn line_height(&self, style: &TextStyle) -> f32 {
+        if style.font_weight.is_some() {
+            14.0
+        } else {
+            12.0
+        }
+    }
+}
+
+const LIGHT: Colours = Colours {
+    page: (255, 255, 255),
+    ink: (0, 0, 0),
+    grid: (200, 200, 200),
+    accent: (0, 0, 255),
+    dark: false,
+};
+
+const DARK: Colours = Colours {
+    page: (30, 30, 30),
+    ink: (240, 240, 240),
+    grid: (80, 80, 80),
+    accent: (255, 200, 0),
+    dark: true,
+};
+
+/// A chart of `kind` over `series`, each its name and values, with names for the categories.
+fn chart(kind: ChartKind, names: &[&str], series: &[(&str, &[f64])]) -> (Chart, ChartData) {
+    let mut chart = Chart::new(kind, "0cm".into(), "0cm".into(), "1cm".into(), "1cm".into());
+    chart.series = series
+        .iter()
+        .map(|_| Series {
+            values: "A1".into(),
+            label: None,
+            color: None,
+            point_colors: Vec::new(),
+            name: None,
+            kind: None,
+        })
+        .collect();
+    let data = ChartData {
+        kind,
+        categories: names.iter().map(|name| (*name).to_owned()).collect(),
+        series: series
+            .iter()
+            .map(|(name, values)| ((*name).to_owned(), values.to_vec()))
+            .collect(),
+        value_format: None,
+        kinds: Vec::new(),
+        stacked: false,
+        reversed: false,
+    };
+    (chart, data)
+}
+
+fn titled(label: &str, tick_labels: bool, gridlines: bool) -> ChartAxis {
+    ChartAxis {
+        label: Some(label.to_owned()),
+        tick_labels,
+        gridlines,
+    }
+}
+
+fn hex((r, g, b): Rgb) -> String {
+    format!("#{r:02x}{g:02x}{b:02x}")
+}
+
+/// A number as a drawing writes it: to a hundredth, and never a negative nothing.
+fn n(value: f64) -> String {
+    let text = format!("{value:.2}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    if text == "-0" { "0" } else { text }.to_owned()
+}
+
+fn rect(at: Rect) -> String {
+    let (x, y, w, h) = (n(at.x), n(at.y), n(at.w), n(at.h));
+    format!("x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\"")
+}
+
+/// `picture` as a drawing, over the map of what is hit where.
+fn svg(picture: &Picture, data: &ChartData, frame: Rect) -> String {
+    let mut out = String::new();
+    let (w, h) = (frame.right() + frame.x, frame.bottom() + frame.y);
+    writeln!(
+        out,
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" \
+         font-family=\"monospace\" font-size=\"10\">"
+    )
+    .unwrap();
+    for mark in &picture.marks {
+        match mark {
+            Mark::Fill { rect: at, color } => {
+                writeln!(out, "<rect {} fill=\"{}\"/>", rect(*at), hex(*color)).unwrap();
+            }
+            Mark::Text {
+                x,
+                top,
+                text,
+                style,
+                color,
+                clip,
+                turn,
+            } => {
+                assert_eq!(*clip, frame, "text is cut at the chart's edge");
+                let (x, top, width) = (n(*x), n(*top), chart_paint::width(&Letters, text, style));
+                write!(
+                    out,
+                    "<text x=\"{x}\" y=\"{top}\" dy=\"10\" textLength=\"{width}\" fill=\"{}\"",
+                    hex(*color)
+                )
+                .unwrap();
+                if style.font_weight.is_some() {
+                    out.push_str(" font-weight=\"bold\"");
+                }
+                if *turn != 0.0 {
+                    write!(out, " transform=\"rotate(-{turn} {x} {top})\"").unwrap();
+                }
+                writeln!(out, ">{text}</text>").unwrap();
+            }
+            Mark::Path {
+                points,
+                fill,
+                stroke,
+            } => {
+                let each: Vec<String> = points
+                    .iter()
+                    .map(|(x, y)| format!("{},{}", n(*x), n(*y)))
+                    .collect();
+                let shape = if fill.is_some() {
+                    "polygon"
+                } else {
+                    "polyline"
+                };
+                let fill = fill.map_or("none".to_owned(), hex);
+                write!(out, "<{shape} fill=\"{fill}\"").unwrap();
+                if let Some((color, width)) = stroke {
+                    write!(out, " stroke=\"{}\" stroke-width=\"{width}\"", hex(*color)).unwrap();
+                }
+                writeln!(out, " points=\"{}\"/>", each.join(" ")).unwrap();
+            }
+        }
+    }
+    if let Some(plot) = picture.plot {
+        writeln!(out, "<rect {} fill=\"none\"/>", rect(plot)).unwrap();
+    }
+    out.push_str("<!--\n");
+    // The middle of each square of five units: a letter for what is there, in the order found.
+    let mut letters: BTreeMap<String, char> = BTreeMap::new();
+    let mut key = String::new();
+    let mut y = frame.y + 2.5;
+    while y < frame.bottom() {
+        let mut row = String::new();
+        let mut x = frame.x + 2.5;
+        while x < frame.right() {
+            row.push(match picture.target_at(x, y, data) {
+                None => '.',
+                Some(target) => {
+                    let told = picture.describe(x, y, data);
+                    let what = format!("{target:?} {}", told.unwrap_or_default());
+                    let next = ('A'..='Z')
+                        .chain('a'..='z')
+                        .nth(letters.len())
+                        .unwrap_or('+');
+                    *letters.entry(what).or_insert_with_key(|what| {
+                        writeln!(key, "{next} {}", what.trim_end()).unwrap();
+                        next
+                    })
+                }
+            });
+            x += 5.0;
+        }
+        writeln!(out, "{}", row.trim_end_matches('.')).unwrap();
+        y += 5.0;
+    }
+    write!(out, "{key}-->\n</svg>\n").unwrap();
+    out
+}
+
+/// Hold `chart`, drawn `w` by `h`, to `sheet/tests/data/charts/<name>.svg`.
+fn hold(name: &str, (chart, data): &(Chart, ChartData), colours: &Colours, w: f64, h: f64) {
+    let frame = Rect::new(20.0, 10.0, w, h);
+    let picture = chart_paint::picture(chart, data, frame, colours, &Letters);
+    let drawn = svg(&picture, data, frame);
+    let file = format!("{name}.svg");
+    let held = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/data/charts")
+        .join(&file);
+    let expected = std::fs::read_to_string(&held).unwrap_or_default();
+    if drawn != expected.replace("\r\n", "\n") {
+        let new = Path::new(env!("CARGO_TARGET_TMPDIR")).join(&file);
+        std::fs::write(&new, &drawn).unwrap();
+        let line = drawn
+            .lines()
+            .zip(expected.lines())
+            .position(|(new, old)| new != old)
+            .unwrap_or_else(|| drawn.lines().count().min(expected.lines().count()));
+        panic!(
+            "{file} differs from line {}: now {:?}\nlook at {}, and if it is meant, copy it to {}",
+            line + 1,
+            drawn.lines().nth(line).unwrap_or("(nothing)"),
+            new.display(),
+            held.display()
+        );
+    }
+}
+
+const MONTHS: [&str; 5] = ["Jan", "Feb", "Mar", "Apr", "May"];
+
+#[test]
+fn grouped_bars_with_everything_a_chart_can_wear() {
+    let mut it = chart(
+        ChartKind::Bar,
+        &MONTHS,
+        &[
+            ("Sales", &[12.0, 31.0, 0.0, 47.0, -5.0]),
+            ("", &[20.0, 8.0, 25.0]),
+        ],
+    );
+    it.0.title = Some("Two years".into());
+    it.0.legend = Some(ChartLegend::Bottom);
+    it.0.x_axis = titled("Month", true, true);
+    it.0.y_axis = titled("Euros", true, true);
+    it.0.series[0].point_colors = vec![None, Some("#aa0000".into())];
+    hold("bars", &it, &LIGHT, 360.0, 240.0);
+}
+
+#[test]
+fn bars_from_the_right_under_long_names() {
+    let mut it = chart(
+        ChartKind::Bar,
+        &[
+            "Housing costs",
+            "Groceries",
+            "",
+            "Utilities",
+            "Leisure and travel",
+        ],
+        &[("Budget", &[900.0, 500.0, 220.0, 260.0, 80.0])],
+    );
+    it.1.reversed = true;
+    it.0.legend = Some(ChartLegend::End);
+    it.0.y_axis = titled("Euros", true, false);
+    hold("bars-reversed", &it, &LIGHT, 300.0, 200.0);
+}
+
+#[test]
+fn names_too_close_to_read_are_left_out() {
+    let names: Vec<String> = (1..=30).map(|day| format!("Day {day}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let values: Vec<f64> = (1..=30).map(|day| f64::from(day % 7)).collect();
+    let it = chart(ChartKind::Bar, &names, &[("Days", &values)]);
+    hold("bars-many", &it, &LIGHT, 240.0, 120.0);
+}
+
+#[test]
+fn stacked_bars_with_no_scale() {
+    let mut it = chart(
+        ChartKind::Bar,
+        &MONTHS[..3],
+        &[
+            ("Low", &[10.0, 20.0, 30.0]),
+            ("Middle", &[10.0, -4.0, 5.0]),
+            ("High", &[5.0, 10.0, 0.0]),
+        ],
+    );
+    it.1.stacked = true;
+    it.0.legend = Some(ChartLegend::Start);
+    it.0.x_axis = titled("Quarter", false, false);
+    it.0.y_axis = titled("Tonnes", false, true);
+    hold("bars-stacked", &it, &LIGHT, 300.0, 180.0);
+}
+
+#[test]
+fn lines_on_a_dark_page_under_a_legend_of_two_rows() {
+    let mut it = chart(
+        ChartKind::Line,
+        &MONTHS,
+        &[
+            ("Northern", &[1.0, 3.0, 2.0, 5.0, 4.0]),
+            ("Southern", &[4.0, 4.0, 1.0, 0.5, 2.5]),
+            ("Eastern", &[2.0, 2.5]),
+            ("Western", &[5.0]),
+        ],
+    );
+    it.0.legend = Some(ChartLegend::Top);
+    it.0.series[1].color = Some("no colour".into());
+    it.0.series[2].color = Some("#101040".into());
+    hold("lines", &it, &DARK, 280.0, 200.0);
+}
+
+#[test]
+fn stacked_areas_and_lines_through_their_totals() {
+    let series: [(&str, &[f64]); 3] = [
+        ("Base", &[10.0, 12.0, 8.0, 9.0]),
+        ("Band", &[5.0, 6.0, -7.0]),
+        ("Median", &[13.0, 15.0, 10.0, 11.0]),
+    ];
+    let mut it = chart(ChartKind::Area, &MONTHS[..4], &series);
+    it.1.stacked = true;
+    it.1.kinds = vec![ChartKind::Area, ChartKind::Area, ChartKind::Line];
+    it.0.legend = Some(ChartLegend::Bottom);
+    hold("areas-stacked", &it, &LIGHT, 300.0, 200.0);
+
+    let mut it = chart(ChartKind::Line, &MONTHS[..4], &series);
+    it.1.stacked = true;
+    it.1.reversed = true;
+    hold("lines-stacked", &it, &LIGHT, 300.0, 160.0);
+
+    let it = chart(ChartKind::Area, &MONTHS[..4], &series[..2]);
+    hold("areas", &it, &LIGHT, 300.0, 160.0);
+}
+
+#[test]
+fn a_pie_and_its_slices() {
+    let mut it = chart(
+        ChartKind::Pie,
+        &["Rent", "", "Food", "Fun"],
+        &[("Share", &[50.0, 25.0, 0.0, 12.5])],
+    );
+    it.0.title = Some("Where it goes".into());
+    it.0.legend = Some(ChartLegend::End);
+    hold("pie", &it, &LIGHT, 260.0, 180.0);
+    it.0.clockwise = false;
+    it.0.legend = Some(ChartLegend::Start);
+    it.0.title = None;
+    hold("pie-widdershins", &it, &LIGHT, 180.0, 220.0);
+}
+
+#[test]
+fn a_chart_too_small_for_its_dress_leaves_it_off() {
+    let mut it = chart(
+        ChartKind::Bar,
+        &MONTHS[..2],
+        &[("One", &[1.0, 2.0]), ("Two", &[2.0, 1.0])],
+    );
+    it.0.title = Some("A title longer than its chart".into());
+    it.0.legend = Some(ChartLegend::Bottom);
+    hold("small", &it, &LIGHT, 100.0, 80.0);
+    it.0.legend = Some(ChartLegend::End);
+    hold("tiny", &it, &LIGHT, 90.0, 50.0);
+}

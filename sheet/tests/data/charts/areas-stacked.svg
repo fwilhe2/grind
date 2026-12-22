@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="220" font-family="monospace" font-size="10">
+<rect x="20" y="10" width="300" height="200" fill="#ffffff"/>
+<rect x="20" y="10" width="300" height="1" fill="#c8c8c8"/>
+<rect x="20" y="209" width="300" height="1" fill="#c8c8c8"/>
+<rect x="20" y="10" width="1" height="200" fill="#c8c8c8"/>
+<rect x="319" y="10" width="1" height="200" fill="#c8c8c8"/>
+<polygon fill="#0074d9" points="90,195 90.15,194.23 90.59,193.59 91.23,193.15 92,193 98,193 98.77,193.15 99.41,193.59 99.85,194.23 100,195 100,201 99.85,201.77 99.41,202.41 98.77,202.85 98,203 92,203 91.23,202.85 90.59,202.41 90.15,201.77 90,201"/>
+<text x="106" y="192" dy="10" textLength="24" fill="#000000">Base</text>
+<polygon fill="#2ecc40" points="144,195 144.15,194.23 144.59,193.59 145.23,193.15 146,193 152,193 152.77,193.15 153.41,193.59 153.85,194.23 154,195 154,201 153.85,201.77 153.41,202.41 152.77,202.85 152,203 146,203 145.23,202.85 144.59,202.41 144.15,201.77 144,201"/>
+<text x="160" y="192" dy="10" textLength="24" fill="#000000">Band</text>
+<rect x="198" y="197" width="10" height="2" fill="#ff851b"/>
+<text x="214" y="192" dy="10" textLength="36" fill="#000000">Median</text>
+<polygon fill="#0074d9" points="76,94 144,79.6 212,108.4 280,101.2 280,166 212,166 144,166 76,166"/>
+<polygon fill="#2ecc40" points="76,58 144,36.4 212,108.4 280,101.2 280,101.2 212,108.4 144,79.6 76,94"/>
+<polyline fill="none" stroke="#ff851b" stroke-width="2" points="76,72.4 144,58 212,94 280,86.8"/>
+<text x="32" y="160" dy="10" textLength="6" fill="#000000">0</text>
+<text x="32" y="124" dy="10" textLength="6" fill="#000000">5</text>
+<text x="26" y="88" dy="10" textLength="12" fill="#000000">10</text>
+<text x="26" y="52" dy="10" textLength="12" fill="#000000">15</text>
+<text x="26" y="16" dy="10" textLength="12" fill="#000000">20</text>
+<text x="67" y="170" dy="10" textLength="18" fill="#000000">Jan</text>
+<text x="135" y="170" dy="10" textLength="18" fill="#000000">Feb</text>
+<text x="203" y="170" dy="10" textLength="18" fill="#000000">Mar</text>
+<text x="271" y="170" dy="10" textLength="18" fill="#000000">Apr</text>
+<rect x="42" y="22" width="272" height="144" fill="none"/>
+<!--
+
+
+
+
+
+........................A
+.....................AAAAA
+..................AAAAAAAAA
+...............BBBAAAAAAAAAA
+............BBBBBBAAACCCCCAAA
+...........BBBBBBDCCCCCCACCCAA
+...........BDDDDDDCCAAAAAAACCCA
+..........DDDDDBBBAAAAAAAAAAACCC
+...........BBBBBBBAAAAAAAAAAAACCEE
+...........BBBBBBBAAAAFFFFAAAAAAEEEE
+...........BBBBBBGFFFFFFFFFFFAAAHHEEEE.....EEIIIIIIII
+...........BBGGGGGFFFFFFFFFFFFFAHHH.EEEEEEEEEIIII
+...........GGGGGGGFFFFFFFFFFFFFFJHHH..E
+...........GGGGGGGFFFFFFFFFFFFFFJJJJH.............KK
+...........GGGGGGGFFFFFFFFFFFFFFJJJJJJ..JJJJJKKKKKKK
+...........GGGGGGGFFFFFFFFFFFFFFJJJJJJJJJJJJJKKKKKKK
+...........GGGGGGGFFFFFFFFFFFFFFJJJJJJJJJJJJJKKKKKKK
+...........GGGGGGGFFFFFFFFFFFFFFJJJJJJJJJJJJJKKKKKKK
+...........GGGGGGGFFFFFFFFFFFFFFJJJJJJJJJJJJJKKKKKKK
+...........GGGGGGGFFFFFFFFFFFFFFJJJJJJJJJJJJJKKKKKKK
+...........GGGGGGGFFFFFFFFFFFFFFJJJJJJJJJJJJJKKKKKKK
+...........GGGGGGGFFFFFFFFFFFFFFJJJJJJJJJJJJJKKKKKKK
+...........GGGGGGGFFFFFFFFFFFFFFJJJJJJJJJJJJJKKKKKKK
+...........GGGGGGGFFFFFFFFFFFFFFJJJJJJJJJJJJJKKKKKKK
+...........GGGGGGGFFFFFFFFFFFFFFJJJJJJJJJJJJJKKKKKKK
+...........GGGGGGGFFFFFFFFFFFFFFJJJJJJJJJJJJJKKKKKKK
+
+
+
+
+
+..............LLLLLLLL...MMMMMMMM...NNNNNNNNNN
+..............LLLLLLLL...MMMMMMMM...NNNNNNNNNN
+..............LLLLLLLL...MMMMMMMM...NNNNNNNNNN
+
+A Area { series: 1 } Band · Feb: 6
+B Area { series: 1 } Band · Jan: 5
+C Line { series: 2 } Median · Feb: 15
+D Line { series: 2 } Median · Jan: 13
+E Line { series: 2 } Median · Mar: 10
+F Area { series: 0 } Base · Feb: 12
+G Area { series: 0 } Base · Jan: 10
+H Area { series: 1 } Band · Mar: -7
+I Line { series: 2 } Median · Apr: 11
+J Area { series: 0 } Base · Mar: 8
+K Area { series: 0 } Base · Apr: 9
+L Legend { series: 0, point: None }
+M Legend { series: 1, point: None }
+N Legend { series: 2, point: None }
+-->
+</svg>

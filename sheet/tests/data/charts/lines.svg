@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" font-family="monospace" font-size="10">
+<rect x="20" y="10" width="280" height="200" fill="#1e1e1e"/>
+<rect x="20" y="10" width="280" height="1" fill="#505050"/>
+<rect x="20" y="209" width="280" height="1" fill="#505050"/>
+<rect x="20" y="10" width="1" height="200" fill="#505050"/>
+<rect x="299" y="10" width="1" height="200" fill="#505050"/>
+<rect x="53" y="21" width="10" height="2" fill="#038aff"/>
+<text x="69" y="16" dy="10" textLength="48" fill="#f0f0f0">Northern</text>
+<rect x="131" y="21" width="10" height="2" fill="#ffc800"/>
+<text x="147" y="16" dy="10" textLength="48" fill="#f0f0f0">Southern</text>
+<rect x="209" y="21" width="10" height="2" fill="#7b7bde"/>
+<text x="225" y="16" dy="10" textLength="42" fill="#f0f0f0">Eastern</text>
+<rect x="131" y="37" width="10" height="2" fill="#ff4136"/>
+<text x="147" y="32" dy="10" textLength="42" fill="#f0f0f0">Western</text>
+<polyline fill="none" stroke="#038aff" stroke-width="2" points="61.8,162.4 113.4,111.2 165,136.8 216.6,60 268.2,85.6"/>
+<polyline fill="none" stroke="#ffc800" stroke-width="2" points="61.8,85.6 113.4,85.6 165,162.4 216.6,175.2 268.2,124"/>
+<polyline fill="none" stroke="#7b7bde" stroke-width="2" points="61.8,136.8 113.4,124"/>
+<text x="26" y="182" dy="10" textLength="6" fill="#f0f0f0">0</text>
+<text x="26" y="156.4" dy="10" textLength="6" fill="#f0f0f0">1</text>
+<text x="26" y="130.8" dy="10" textLength="6" fill="#f0f0f0">2</text>
+<text x="26" y="105.2" dy="10" textLength="6" fill="#f0f0f0">3</text>
+<text x="26" y="79.6" dy="10" textLength="6" fill="#f0f0f0">4</text>
+<text x="26" y="54" dy="10" textLength="6" fill="#f0f0f0">5</text>
+<text x="52.8" y="192" dy="10" textLength="18" fill="#f0f0f0">Jan</text>
+<text x="104.4" y="192" dy="10" textLength="18" fill="#f0f0f0">Feb</text>
+<text x="156" y="192" dy="10" textLength="18" fill="#f0f0f0">Mar</text>
+<text x="207.6" y="192" dy="10" textLength="18" fill="#f0f0f0">Apr</text>
+<text x="259.2" y="192" dy="10" textLength="18" fill="#f0f0f0">May</text>
+<rect x="36" y="60" width="258" height="128" fill="none"/>
+<!--
+
+.......AAAAAAAAAAAA...BBBBBBBBBBBBB...CCCCCCCCCCC
+.......AAAAAAAAAAAA...BBBBBBBBBBBBB...CCCCCCCCCCC
+.......AAAAAAAAAAAA...BBBBBBBBBBBBB...CCCCCCCCCCC
+......................DDDDDDDDDDDD
+......................DDDDDDDDDDDD
+......................DDDDDDDDDDDD
+
+
+.......................................E
+......................................EEEE
+.....................................EE..EEE
+.....................................EE....EFF
+....................................EE.......FFF
+........GGGGGGHHHHH................EE..........FFF
+........GGGGGGHHHHHH...............EE............F
+...................HH.............EE
+...................HH............IE
+....................HH...........IE
+..................J..HH.........II
+.................JJJJHH........II
+................JJJJJJJH.......II
+...............JJJK..JJJI.....II.................L
+.............MJJJKK....JIII..II.................LL
+.........MMMMNJJ........OIIIIII................LL
+........MMM.NNJ..........OOIII................LL
+...........NNN...........OO..................LL
+..........NN..............OO................LL
+.........NN................OO..............PL
+........NN.................OO.............PP
+........N...................OOOO.........PP
+..............................OOOOPP....PP
+..................................PPPPPPP
+......................................PP
+
+
+
+
+
+
+A Legend { series: 0, point: None }
+B Legend { series: 1, point: None }
+C Legend { series: 2, point: None }
+D Legend { series: 3, point: None }
+E Line { series: 0 } Northern · Apr: 5
+F Line { series: 0 } Northern · May: 4
+G Line { series: 1 } Southern · Jan: 4
+H Line { series: 1 } Southern · Feb: 4
+I Line { series: 0 } Northern · Mar: 2
+J Line { series: 0 } Northern · Feb: 3
+K Line { series: 2 } Eastern · Feb: 2.5
+L Line { series: 1 } Southern · May: 2.5
+M Line { series: 2 } Eastern · Jan: 2
+N Line { series: 0 } Northern · Jan: 1
+O Line { series: 1 } Southern · Mar: 1
+P Line { series: 1 } Southern · Apr: 0.5
+-->
+</svg>

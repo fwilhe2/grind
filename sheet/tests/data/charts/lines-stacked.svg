@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="180" font-family="monospace" font-size="10">
+<rect x="20" y="10" width="300" height="160" fill="#ffffff"/>
+<rect x="20" y="10" width="300" height="1" fill="#c8c8c8"/>
+<rect x="20" y="169" width="300" height="1" fill="#c8c8c8"/>
+<rect x="20" y="10" width="1" height="160" fill="#c8c8c8"/>
+<rect x="319" y="10" width="1" height="160" fill="#c8c8c8"/>
+<polyline fill="none" stroke="#0074d9" stroke-width="2" points="264,116.5 196,110.2 128,122.8 60,119.65"/>
+<polyline fill="none" stroke="#2ecc40" stroke-width="2" points="264,100.75 196,91.3 128,122.8"/>
+<polyline fill="none" stroke="#ff851b" stroke-width="2" points="264,59.8 196,44.05 128,91.3 60,85"/>
+<text x="302" y="142" dy="10" textLength="6" fill="#000000">0</text>
+<text x="302" y="110.5" dy="10" textLength="12" fill="#000000">10</text>
+<text x="302" y="79" dy="10" textLength="12" fill="#000000">20</text>
+<text x="302" y="47.5" dy="10" textLength="12" fill="#000000">30</text>
+<text x="302" y="16" dy="10" textLength="12" fill="#000000">40</text>
+<text x="255" y="152" dy="10" textLength="18" fill="#000000">Jan</text>
+<text x="187" y="152" dy="10" textLength="18" fill="#000000">Feb</text>
+<text x="119" y="152" dy="10" textLength="18" fill="#000000">Mar</text>
+<text x="51" y="152" dy="10" textLength="18" fill="#000000">Apr</text>
+<rect x="26" y="22" width="272" height="126" fill="none"/>
+<!--
+
+
+
+
+
+
+..................................AAA
+.................................AAAAAAAAA
+...............................AAA.....AAABBBB
+..............................AAA..........BBBBBB
+............................AAA.................B
+...........................CAA
+..........................CC
+........................CCC
+.......DDDD............CCC
+.......DDDDDDDDCCCCCCCCC...........E
+................CCCCCCC..........EEEEEEEEEF
+...............................EEE....EEEEFFFFFFF
+............................EEEE..............FFFF
+..........................GGEE....HHHH
+........................GGGGHHHHHHHHHHHHHHIIIIIII
+.......JJJJJJJJK......GKKKKKHHHH..........IIIIIIII
+.......JJJJJJJJKKKKKKKKKKK
+
+
+
+
+
+
+
+
+
+A Line { series: 2 } Median · Feb: 15
+B Line { series: 2 } Median · Jan: 13
+C Line { series: 2 } Median · Mar: 10
+D Line { series: 2 } Median · Apr: 11
+E Line { series: 1 } Band · Feb: 6
+F Line { series: 1 } Band · Jan: 5
+G Line { series: 1 } Band · Mar: -7
+H Line { series: 0 } Base · Feb: 12
+I Line { series: 0 } Base · Jan: 10
+J Line { series: 0 } Base · Apr: 9
+K Line { series: 0 } Base · Mar: 8
+-->
+</svg>

@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="200" font-family="monospace" font-size="10">
+<rect x="20" y="10" width="300" height="180" fill="#ffffff"/>
+<rect x="20" y="10" width="300" height="1" fill="#c8c8c8"/>
+<rect x="20" y="189" width="300" height="1" fill="#c8c8c8"/>
+<rect x="20" y="10" width="1" height="180" fill="#c8c8c8"/>
+<rect x="319" y="10" width="1" height="180" fill="#c8c8c8"/>
+<polygon fill="#0074d9" points="26,81 26.15,80.23 26.59,79.59 27.23,79.15 28,79 34,79 34.77,79.15 35.41,79.59 35.85,80.23 36,81 36,87 35.85,87.77 35.41,88.41 34.77,88.85 34,89 28,89 27.23,88.85 26.59,88.41 26.15,87.77 26,87"/>
+<text x="42" y="78" dy="10" textLength="18" fill="#000000">Low</text>
+<polygon fill="#2ecc40" points="26,97 26.15,96.23 26.59,95.59 27.23,95.15 28,95 34,95 34.77,95.15 35.41,95.59 35.85,96.23 36,97 36,103 35.85,103.77 35.41,104.41 34.77,104.85 34,105 28,105 27.23,104.85 26.59,104.41 26.15,103.77 26,103"/>
+<text x="42" y="94" dy="10" textLength="36" fill="#000000">Middle</text>
+<polygon fill="#ff851b" points="26,113 26.15,112.23 26.59,111.59 27.23,111.15 28,111 34,111 34.77,111.15 35.41,111.59 35.85,112.23 36,113 36,119 35.85,119.77 35.41,120.41 34.77,120.85 34,121 28,121 27.23,120.85 26.59,120.41 26.15,119.77 26,119"/>
+<text x="42" y="110" dy="10" textLength="24" fill="#000000">High</text>
+<rect x="106" y="165.5" width="208" height="1" fill="#c8c8c8"/>
+<rect x="106" y="128" width="208" height="1" fill="#c8c8c8"/>
+<rect x="106" y="90.5" width="208" height="1" fill="#c8c8c8"/>
+<rect x="106" y="53" width="208" height="1" fill="#c8c8c8"/>
+<rect x="106" y="15.5" width="208" height="1" fill="#c8c8c8"/>
+<polygon fill="#0074d9" points="128.67,128.5 152.67,128.5 152.67,166 128.67,166"/>
+<polygon fill="#2ecc40" points="128.67,91 152.67,91 152.67,128.5 128.67,128.5"/>
+<polygon fill="#ff851b" points="128.67,76.25 128.97,74.72 129.84,73.42 131.14,72.55 132.67,72.25 148.67,72.25 150.2,72.55 151.5,73.42 152.36,74.72 152.67,76.25 152.67,91 128.67,91"/>
+<polygon fill="#0074d9" points="198,91 222,91 222,166 198,166"/>
+<polygon fill="#ff851b" points="198,57.5 198.3,55.97 199.17,54.67 200.47,53.8 202,53.5 218,53.5 219.53,53.8 220.83,54.67 221.7,55.97 222,57.5 222,91 198,91"/>
+<polygon fill="#0074d9" points="267.33,53.5 291.33,53.5 291.33,166 267.33,166"/>
+<polygon fill="#2ecc40" points="267.33,34.75 291.33,34.75 291.33,53.5 267.33,53.5"/>
+<text x="180" y="175" dy="10" textLength="42" fill="#000000">Quarter</text>
+<text x="85" y="118" dy="10" textLength="36" fill="#000000" transform="rotate(-90 85 118)">Tonnes</text>
+<rect x="106" y="16" width="208" height="150" fill="none"/>
+<!--
+
+
+
+
+
+.................................................AAAAA
+.................................................AAAAA
+.................................................AAAAA
+.................................................AAAAA
+....................................BBBB.........CCCCC
+....................................BBBB.........CCCCC
+....................................BBBB.........CCCCC
+......................DDDDD.........BBBB.........CCCCC
+......................DDDDD.........BBBB.........CCCCC
+.EEEEEEE..............DDDDD.........BBBB.........CCCCC
+.EEEEEEE..............DDDDD.........BBBB.........CCCCC
+......................FFFFF.........GGGG.........CCCCC
+.HHHHHHHHHHH..........FFFFF.........GGGG.........CCCCC
+.HHHHHHHHHHH..........FFFFF.........GGGG.........CCCCC
+......................FFFFF.........GGGG.........CCCCC
+.IIIIIIII.............FFFFF.........GGGG.........CCCCC
+.IIIIIIII.............FFFFF.........GGGG.........CCCCC
+......................FFFFF.........GGGG.........CCCCC
+......................FFFFF.........GGGG.........CCCCC
+......................JJJJJ.........GGGG.........CCCCC
+......................JJJJJ.........GGGG.........CCCCC
+......................JJJJJ.........GGGG.........CCCCC
+......................JJJJJ.........GGGG.........CCCCC
+......................JJJJJ.........GGGG.........CCCCC
+......................JJJJJ.........GGGG.........CCCCC
+......................JJJJJ.........GGGG.........CCCCC
+
+
+
+
+
+A Bar { series: 1, point: 2 } Middle · Mar: 5
+B Bar { series: 2, point: 1 } High · Feb: 10
+C Bar { series: 0, point: 2 } Low · Mar: 30
+D Bar { series: 2, point: 0 } High · Jan: 5
+E Legend { series: 0, point: None }
+F Bar { series: 1, point: 0 } Middle · Jan: 10
+G Bar { series: 0, point: 1 } Low · Feb: 20
+H Legend { series: 1, point: None }
+I Legend { series: 2, point: None }
+J Bar { series: 0, point: 0 } Low · Jan: 10
+-->
+</svg>

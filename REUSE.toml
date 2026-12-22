@@ -136,6 +136,12 @@ path = "sheet/tests/data/functions/**"
 SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
 SPDX-License-Identifier = "CC0-1.0"
 
+# Charts as `sheet/tests/chart_drawn.rs` draws them, compared byte for byte.
+[[annotations]]
+path = "sheet/tests/data/charts/**"
+SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
+SPDX-License-Identifier = "CC0-1.0"
+
 # What the fuzzer found (`fuzz/`): each input minimised, kept so `fuzz_findings.rs` holds the fix
 # on stable. Data, and a header would change the input; the text side's are under
 # `text/tests/data/**` below.
