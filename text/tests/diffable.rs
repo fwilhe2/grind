@@ -424,3 +424,84 @@ fn text_after_a_span_stays_outside_it() {
         "{saved}"
     );
 }
+
+/// A flat document of `body`, in one line, declaring `namespaces` beside the usual two.
+fn one_line(namespaces: &str, body: &str) -> String {
+    format!(
+        r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:vendor="urn:vendor" {namespaces} office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text"><office:automatic-styles></office:automatic-styles><office:body><office:text>{body}</office:text></office:body></office:document>"#
+    )
+}
+
+fn saved(app: &App) -> String {
+    String::from_utf8(app.save_bytes(Form::Flat).expect("saves")).expect("utf-8")
+}
+
+/// However close together the paragraphs stand, each edited one is replaced where it was.
+#[test]
+fn every_paragraph_edited_is_replaced_in_place() {
+    for between in ["", "  <vendor:mark/>  "] {
+        let body = |texts: &[&str]| {
+            let paragraphs: Vec<String> = texts
+                .iter()
+                .map(|text| format!(r#"<text:p vendor:k="1">{text}</text:p>"#))
+                .collect();
+            one_line("", &paragraphs.join(between))
+        };
+        let app = open(body(&["a", "b"]).as_bytes());
+        app.set_text(0, "x").unwrap();
+        app.set_text(1, "y").unwrap();
+        assert_eq!(saved(&app), body(&["x", "y"]));
+
+        let alone = open(body(&["a"]).as_bytes());
+        alone.set_text(0, "x").unwrap();
+        assert_eq!(saved(&alone), body(&["x"]));
+    }
+}
+
+const XLINK: &str = r#"xmlns:xlink="http://www.w3.org/1999/xlink""#;
+
+#[test]
+fn a_link_is_spliced_into_a_file_that_can_spell_one_and_regenerates_one_that_cannot() {
+    let body = r#"<text:p vendor:k="1">here</text:p>  <text:p>other</text:p>"#;
+    let linked = |namespaces: &str| {
+        let app = open(one_line(namespaces, body).as_bytes());
+        let caret = |offset| grind_text::Caret { block: 0, offset };
+        app.set_link(caret(0), caret(4), Some("http://a.b/"))
+            .unwrap();
+        saved(&app)
+    };
+    assert_eq!(
+        linked(XLINK),
+        one_line(
+            XLINK,
+            r#"<text:p vendor:k="1"><text:a xlink:type="simple" xlink:href="http://a.b/">here</text:a></text:p>  <text:p>other</text:p>"#
+        )
+    );
+    let regenerated = linked("");
+    assert!(regenerated.contains(XLINK), "{regenerated}");
+    let back = open(regenerated.as_bytes());
+    let view = back.get_viewport(0..1);
+    let href = view.iter().next().unwrap().runs[0].href.clone();
+    assert_eq!(href.as_deref(), Some("http://a.b/"));
+}
+
+/// A break is a style of `style:` and `fo:` prefixes, spliced only where the file has both.
+#[test]
+fn a_page_break_reads_back_whatever_the_file_calls_its_namespaces() {
+    const STYLE: &str = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
+    const FO: &str = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0";
+    let body = r#"<text:p vendor:k="1">one</text:p>   <text:p>two</text:p>"#;
+    for (style, fo) in [("style", "fo"), ("s", "fo"), ("style", "f"), ("s", "f")] {
+        let namespaces = format!(r#"xmlns:{style}="{STYLE}" xmlns:{fo}="{FO}""#);
+        let app = open(one_line(&namespaces, body).as_bytes());
+        app.set_page_break(1, true).unwrap();
+        let out = saved(&app);
+        let back = open(out.as_bytes());
+        assert!(back.starts_page(1) && !back.starts_page(0), "{out}");
+        assert_eq!(
+            out.contains(r#"vendor:k="1">one</text:p>   <text:p"#),
+            (style, fo) == ("style", "fo"),
+            "spliced: {out}"
+        );
+    }
+}

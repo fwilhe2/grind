@@ -455,6 +455,12 @@ impl Cell {
         self.table == other.table && self.row == other.row && self.column == other.column
     }
 
+    /// Whether its spans reach over this position, its own included.
+    pub(crate) fn covers(&self, row: u32, column: u32) -> bool {
+        (self.row..self.row + self.rows_spanned.max(1)).contains(&row)
+            && (self.column..self.column + self.columns_spanned.max(1)).contains(&column)
+    }
+
     /// Whether two blocks in these are in one cell, or both in none.
     pub(crate) fn same(a: Option<&Cell>, b: Option<&Cell>) -> bool {
         match (a, b) {

@@ -608,3 +608,97 @@ fn a_tables_placement_and_its_rows_height_and_keeping_are_read() {
         None
     );
 }
+
+/// Written again, a table's merges, its holes and its band of header rows are as they were.
+#[test]
+fn a_table_written_again_keeps_its_spans_holes_and_header_rows() {
+    let cell = |attributes: &str, text: &str| {
+        format!("<table:table-cell{attributes}><text:p>{text}</text:p></table:table-cell>")
+    };
+    let covered = "<table:covered-table-cell/>";
+    let wide = r#" table:style-name="W" table:number-columns-spanned="2""#;
+    let tall = r#" table:style-name="W" table:number-rows-spanned="2""#;
+    let table = [
+        "<table:table table:name=\"T\"><table:table-column table:number-columns-repeated=\"3\"/>",
+        "<table:table-header-rows>",
+        &format!(
+            "<table:table-row>{}{covered}{}</table:table-row>",
+            cell(wide, "wide"),
+            cell("", "c")
+        ),
+        &format!(
+            "<table:table-row>{}{}{}</table:table-row>",
+            cell("", "d"),
+            cell("", "e"),
+            cell(tall, "tall")
+        ),
+        "</table:table-header-rows>",
+        &format!(
+            "<table:table-row>{}{}{covered}</table:table-row>",
+            cell("", "g"),
+            cell("", "h")
+        ),
+        "</table:table>",
+    ]
+    .concat();
+    let app = App::new();
+    app.open_bytes("t.fodt", &fodt(&format!("{table}<text:p>after</text:p>")))
+        .unwrap();
+    app.split_block(Caret {
+        block: 5,
+        offset: 1,
+    })
+    .unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    let flat: String = saved.lines().map(str::trim).collect();
+    let again = table.replace("<text:p>g</text:p>", "<text:p>g</text:p><text:p></text:p>");
+    assert!(
+        flat.replace("<text:p/>", "<text:p></text:p>")
+            .contains(&again),
+        "{flat}"
+    );
+}
+
+/// A table with no file behind it writes the element each position is.
+#[test]
+fn a_new_table_writes_covered_positions_and_empty_ones() {
+    let mut doc = grind_text::projection::read(
+        r#"grind text
+table "T" {
+    row { cell { p "a" }; cell span=2 rows=2 { p "b" }; cell { p "c" } }
+    row { cell { p "d" }; cell { p "e" } }
+}
+"#,
+    )
+    .unwrap();
+    doc.blocks.retain(|block| block.text() != "d");
+    let xml = String::from_utf8(odf::write(&doc, Form::Flat).unwrap()).unwrap();
+    let flat: String = xml.lines().map(str::trim).collect();
+    let rows: Vec<Vec<&str>> = flat
+        .split("<table:table-row>")
+        .skip(1)
+        .map(|row| {
+            row.split("<table:")
+                .skip(1)
+                .map(|cell| &cell[..cell.find(['/', '>']).unwrap()])
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            vec![
+                "table-cell",
+                "table-cell table:number-columns-spanned=\"2\" table:number-rows-spanned=\"2\"",
+                "covered-table-cell",
+                "table-cell",
+            ],
+            vec![
+                "table-cell",
+                "covered-table-cell",
+                "covered-table-cell",
+                "table-cell",
+            ],
+        ]
+    );
+}

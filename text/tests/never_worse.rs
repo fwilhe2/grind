@@ -342,6 +342,10 @@ fn restyling_a_run_keeps_what_the_model_does_not_read() {
     assert!(two.contains("fo:language=\"de\""), "{two}");
     assert!(!two.contains("font-weight"), "{two}");
 
+    // Its new style takes a name the file does not use.
+    let name = |span: &str| span.split('"').nth(1).unwrap().to_owned();
+    assert!(!SUPERSCRIPT.contains(&format!("style:name=\"{}\"", name(&two))));
+
     // What is shown is what is saved: the model says superscript too.
     let app = App::new();
     app.open_bytes("superscript.fodt", SUPERSCRIPT.as_bytes())

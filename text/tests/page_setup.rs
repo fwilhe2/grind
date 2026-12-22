@@ -109,3 +109,19 @@ fn setting_the_page_undoes_in_one_step() {
     assert!(app.undo());
     assert_eq!(app.page(), before);
 }
+
+/// The page's own layout never takes a name the file already uses.
+#[test]
+fn a_page_added_to_a_file_takes_a_free_name() {
+    let bytes = r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text"><office:automatic-styles><style:style style:name="pm1" style:family="paragraph"/></office:automatic-styles><office:body><office:text><text:p text:style-name="pm1">a</text:p></office:text></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("a.fodt", bytes.as_bytes()).unwrap();
+    app.set_page(a5_landscape()).unwrap();
+    let (back, saved) = reopened(&app, Form::Flat);
+    assert!(close(back.page().unwrap(), a5_landscape()));
+    let xml = String::from_utf8(saved).unwrap();
+    assert!(
+        xml.contains(r#"<style:page-layout style:name="pm2">"#),
+        "{xml}"
+    );
+}

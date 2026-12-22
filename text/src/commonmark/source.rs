@@ -230,7 +230,7 @@ impl Source {
                 continue;
             }
             let span = owner.get(&blocks[i].id).map(|&(s, _)| s).or(last_span);
-            let mut end = i + 1;
+            let mut end = i;
             while end < blocks.len()
                 && !starts_kept(&blocks[end])
                 && owner.get(&blocks[end].id).map_or(span, |&(s, _)| Some(s)) == span

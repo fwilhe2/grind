@@ -245,8 +245,7 @@ fn with_page(bytes: &[u8], doc: &Document) -> Result<Vec<u8>> {
         return refuse("its master pages name a page layout that is not there");
     }
     let taken = envelope::automatic_style_names(bytes);
-    // One more name than there are taken ones is enough for one of them to be free.
-    let name = (1..=taken.len() + 1)
+    let name = (1..=u32::MAX)
         .map(|n| format!("pm{n}"))
         .find(|name| !taken.contains(name))
         .unwrap_or_default();
@@ -514,10 +513,7 @@ fn splice(doc: &Document, form: Form) -> Option<Vec<u8>> {
         .iter()
         .flat_map(|b| b.runs.iter())
         .any(|r| matches!(r, Run::Text { href: Some(_), .. }))
-        && !source
-            .bytes
-            .windows(XLINK.len())
-            .any(|w| w == XLINK.as_bytes())
+        && !declares(XLINK)
     {
         return None;
     }
@@ -732,7 +728,14 @@ impl Pool {
         reserved: &std::collections::HashSet<String>,
     ) -> Self {
         let mut pool = Pool::default();
-        let mut next = 1;
+        let mut names = (1..=u32::MAX).map(|n| format!("T{n}"));
+        let mut fresh = |entries: &[(CharStyle, String)]| {
+            names
+                .find(|name| {
+                    !reserved.contains(name) && !entries.iter().any(|(_, taken)| taken == name)
+                })
+                .unwrap_or_default()
+        };
         for props in props_of(doc) {
             if pool.name(props).is_some() {
                 continue;
@@ -745,15 +748,7 @@ impl Pool {
                     pool.entries.push((props.clone(), base.name.clone()));
                     continue;
                 }
-                let name = loop {
-                    let name = format!("T{next}");
-                    next += 1;
-                    if !reserved.contains(&name)
-                        && !pool.entries.iter().any(|(_, taken)| *taken == name)
-                    {
-                        break name;
-                    }
-                };
+                let name = fresh(&pool.entries);
                 if let Some(element) = source.and_then(|source| based(source, base, props, &name)) {
                     pool.patched.insert(name.clone(), element);
                 }
@@ -768,15 +763,7 @@ impl Pool {
                     pool.declared.insert(name.to_owned());
                     name.to_owned()
                 }
-                None => loop {
-                    let name = format!("T{next}");
-                    next += 1;
-                    if !reserved.contains(&name)
-                        && !pool.entries.iter().any(|(_, taken)| *taken == name)
-                    {
-                        break name;
-                    }
-                },
+                None => fresh(&pool.entries),
             };
             pool.entries.push((props.clone(), name));
         }
@@ -1732,7 +1719,7 @@ fn table(
     };
 
     for row in 0..rows.max(1) {
-        if header(row) && (row == 0 || !header(row - 1)) {
+        if header(row) && !row.checked_sub(1).is_some_and(header) {
             let _ = writeln!(out, "{}<table:table-header-rows>", pad(4, origin));
         }
         let row_tag = recorded
@@ -1770,7 +1757,11 @@ fn table(
             } else {
                 // Nothing names this position: covered by a span above or to the left (the covered
                 // element, counted as a column), or a gap (an empty cell).
-                let element = if covered(blocks_in, row, column) {
+                let covered = blocks_in
+                    .iter()
+                    .filter_map(|block| block.cell.as_ref())
+                    .any(|cell| cell.covers(row, column));
+                let element = if covered {
                     "table:covered-table-cell"
                 } else {
                     "table:table-cell"
@@ -1825,18 +1816,6 @@ fn span_attributes(cell: &crate::model::Cell) -> String {
         let _ = write!(out, " table:number-rows-spanned=\"{}\"", cell.rows_spanned);
     }
     out
-}
-
-/// Whether some cell's span reaches over this position.
-fn covered(blocks: &[Block], row: u32, column: u32) -> bool {
-    blocks.iter().filter_map(|b| b.cell.as_ref()).any(|cell| {
-        (cell.columns_spanned > 1 || cell.rows_spanned > 1)
-            && row >= cell.row
-            && row < cell.row + cell.rows_spanned.max(1)
-            && column >= cell.column
-            && column < cell.column + cell.columns_spanned.max(1)
-            && !(row == cell.row && column == cell.column)
-    })
 }
 
 /// A sequence of blocks with `text:list` nesting folded back in from their depths. `extra` is how
@@ -2288,6 +2267,38 @@ mod tests {
         let refused = verify(&two, &written).unwrap_err().to_string();
         assert!(refused.contains("1 blocks, not 2"), "{refused}");
         assert!(verify(&one, b"not a document").is_err());
+
+        let mut heading = Document::default();
+        heading.blocks[0].kind = BlockKind::Heading { level: 1 };
+        let mut text = Document::default();
+        text.blocks[0].runs.push(Run::plain("a"));
+        let mut cell = Document::default();
+        cell.blocks[0].cell = Some(crate::model::Cell::new("T", 0, 0));
+        for (other, why) in [
+            (heading, "block p1)"),
+            (text, "block p1)"),
+            (cell, "table cell"),
+        ] {
+            let refused = verify(&other, &written).unwrap_err().to_string();
+            assert!(refused.contains(why), "{refused}");
+        }
+    }
+
+    #[test]
+    fn a_page_as_wide_as_it_is_high_is_portrait() {
+        let orientation = |width: f64| {
+            let page = grind_core::page::PageGeometry {
+                width,
+                height: 200.0,
+                ..grind_core::page::PageGeometry::a4()
+            };
+            page_attributes(&page)
+                .into_iter()
+                .find(|(name, _)| name == "style:print-orientation")
+                .and_then(|(_, value)| value)
+        };
+        assert_eq!(orientation(200.0).as_deref(), Some("portrait"));
+        assert_eq!(orientation(201.0).as_deref(), Some("landscape"));
     }
 
     /// What going down on a save is this writer's business, rather than a loss to refuse.

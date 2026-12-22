@@ -64,7 +64,11 @@ fn write_table(out: &mut Emitter, doc: &Document, range: std::ops::Range<usize>)
             let Some(at) = at else {
                 // A position no block names: covered by a span (whose `span=` moves the reader's
                 // counter past it) or a hole, written as an empty cell either way.
-                if !covered(doc, range.clone(), row, column) {
+                let covered = doc.blocks[range.clone()]
+                    .iter()
+                    .filter_map(|block| block.cell.as_ref())
+                    .any(|cell| cell.covers(row, column));
+                if !covered {
                     out.begin("cell");
                     out.end();
                 }
@@ -98,17 +102,6 @@ fn write_table(out: &mut Emitter, doc: &Document, range: std::ops::Range<usize>)
         out.close();
     }
     out.close();
-}
-
-/// Whether a cell's span reaches over this position, which no block names and then gets no node.
-fn covered(doc: &Document, range: std::ops::Range<usize>, row: u32, column: u32) -> bool {
-    doc.blocks[range]
-        .iter()
-        .filter_map(|b| b.cell.as_ref())
-        .any(|cell| {
-            (cell.row..cell.row + cell.rows_spanned.max(1)).contains(&row)
-                && (cell.column..cell.column + cell.columns_spanned.max(1)).contains(&column)
-        })
 }
 
 /// The projection this document was read from, with edited blocks put back in place (R6). `None`
