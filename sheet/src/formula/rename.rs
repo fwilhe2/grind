@@ -65,26 +65,10 @@ pub fn rename(expr: &Expr, from: &str, to: &str) -> Expr {
 /// `expr` with every reference passed through `f`. A named expression is a name, not a reference:
 /// what it stands for is stored apart (`Document::names`) and rewritten there.
 fn map_references(expr: &Expr, f: &impl Fn(&Reference) -> Reference) -> Expr {
-    let again = |e: &Expr| map_references(e, f);
-    match expr {
-        Expr::Ref(r) => Expr::Ref(f(r)),
-        Expr::Call { name, args } => Expr::Call {
-            name: name.clone(),
-            args: args.iter().map(again).collect(),
-        },
-        Expr::Array(rows) => Expr::Array(
-            rows.iter()
-                .map(|row| row.iter().map(again).collect())
-                .collect(),
-        ),
-        Expr::Prefix(op, e) => Expr::Prefix(*op, Box::new(again(e))),
-        Expr::Postfix(op, e) => Expr::Postfix(*op, Box::new(again(e))),
-        Expr::Binary(op, l, r) => Expr::Binary(*op, Box::new(again(l)), Box::new(again(r))),
-        Expr::Paren(e) => Expr::Paren(Box::new(again(e))),
-        Expr::Number(_) | Expr::Text(_) | Expr::Error(_) | Expr::Name(_) | Expr::Empty => {
-            expr.clone()
-        }
-    }
+    expr.replaced(&|e| match e {
+        Expr::Ref(r) => Some(Expr::Ref(f(r))),
+        _ => None,
+    })
 }
 
 /// One stored formula on sheet `own` whose range across sheets ends on sheet `gone`, that end
@@ -157,36 +141,11 @@ pub fn rename_name(expr: &Expr, from: &str, to: &str) -> Expr {
 /// Every use of the named expression `name` in `expr`, replaced by the tree `with` — the walk
 /// under [`rename_name`] and [`inline_name`]. The printer adds brackets by precedence, so `rate*2`
 /// with `rate` as `0.2+[.A1]` prints `(0.2+[.A1])*2`.
-fn substitute_name(expr: &Expr, name: &str, with: &Expr) -> Expr {
-    match expr {
-        Expr::Name(n) if n.eq_ignore_ascii_case(name) => with.clone(),
-        Expr::Call { name: f, args } => Expr::Call {
-            name: f.clone(),
-            args: args
-                .iter()
-                .map(|a| substitute_name(a, name, with))
-                .collect(),
-        },
-        Expr::Array(rows) => Expr::Array(
-            rows.iter()
-                .map(|row| row.iter().map(|a| substitute_name(a, name, with)).collect())
-                .collect(),
-        ),
-        Expr::Prefix(op, e) => Expr::Prefix(*op, Box::new(substitute_name(e, name, with))),
-        Expr::Postfix(op, e) => Expr::Postfix(*op, Box::new(substitute_name(e, name, with))),
-        Expr::Binary(op, l, r) => Expr::Binary(
-            *op,
-            Box::new(substitute_name(l, name, with)),
-            Box::new(substitute_name(r, name, with)),
-        ),
-        Expr::Paren(e) => Expr::Paren(Box::new(substitute_name(e, name, with))),
-        Expr::Name(_)
-        | Expr::Ref(_)
-        | Expr::Number(_)
-        | Expr::Text(_)
-        | Expr::Error(_)
-        | Expr::Empty => expr.clone(),
-    }
+pub(crate) fn substitute_name(expr: &Expr, name: &str, with: &Expr) -> Expr {
+    expr.replaced(&|e| match e {
+        Expr::Name(n) if n.eq_ignore_ascii_case(name) => Some(with.clone()),
+        _ => None,
+    })
 }
 
 /// Whether `expr` uses the named expression `name` anywhere; a name that mentions itself cannot be

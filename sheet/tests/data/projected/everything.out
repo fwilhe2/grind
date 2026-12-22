@@ -1,0 +1,155 @@
+grind spreadsheet
+
+null-date "1904-01-01"
+null-year 1950
+locale de-DE
+font-size "12pt"
+name Rate "[$'First one'.$A$1]"
+
+sheet "First one" frozen-rows=1 frozen-cols=2 {
+    col 1 width="2cm"
+    col 3 hidden=#true
+    col 4 width="1cm" hidden=#true
+    row 2 height="1cm"
+    row 3 height="2cm" measured=#true
+    row 5 hidden=#true
+
+    at A1 {
+        row 1 2.5 three #true
+        row #null "after a gap"
+    }
+
+    at C4 {
+        row 9007199254740991
+        row 9007199254740992.0 9007199254740992.0
+        row 0 1e300
+    }
+
+    at F8 {
+        row 46000.5
+    }
+
+    at A20 {
+        row alone
+    }
+
+    cell A8 5 formula="of:=[.A1]*5"
+    cell B8 formula="of:=[.A1]+1"
+    cell C8 "=text" formula="of:=\"a\""
+    cell D8 46000 date=#true
+    cell E8 0.5 time=#true
+
+    style A1:B2 bold=#true italic=#true size="14pt" color="#ff4136" background="#eeeeee"
+    style C1 weight="600" slant=oblique align=center valign=middle indent="1cm"
+    style D1 rotate="90" underline=#true strike=#true wrap=#true
+    style E1 rotate="12.5" underline=dotted strike=double wrap=#false
+    style F1 rotate="45deg" wrap=other
+    style G1 border="1pt solid #000000"
+    style H1 border-left="1pt solid #000000" border-right="1pt solid #000000" border-top="2pt solid #ff0000" border-bottom="1pt solid #000000"
+    style I1 border-left="1pt solid #000000"
+
+    format A1 number
+    format A2 number decimals=2 grouping=#true
+    format A3 currency decimals=2 symbol=€ locale=de-DE
+    format A4 percentage decimals=1 color="#ff4136"
+    format A5:B6 datetime
+    format A7 date
+    format A8 time locale=en-GB
+    format A9 boolean
+    format A20 boolean
+    format A10 text
+    format A21 text
+    format A11 number {
+        number decimals=3 min-decimals=1 min-int=4 grouping=#true display-factor=1000
+        text " k"
+    }
+    format A12 number {
+        number min-int=7 {
+            embedded -2 -
+            embedded 4 " "
+        }
+    }
+    format A13 number {
+        scientific decimals=2 min-decimals=1 min-int=1 min-exp=2 interval=3 plus=#true
+    }
+    format A14 number {
+        scientific min-exp=1 plus=#false
+    }
+    format A15 number {
+        scientific interval=1
+    }
+    format A16 date {
+        day-of-week long=#true
+        text " "
+        day
+        text .
+        month long=#true textual=#true
+        text .
+        year
+    }
+    format A17 date {
+        day-of-week
+        day long=#true
+        month
+        year long=#true
+    }
+    format A18 time {
+        hours
+        text :
+        minutes
+        text :
+        seconds decimals=2
+        am-pm
+    }
+    format A19 time {
+        hours long=#true
+        minutes long=#true
+        seconds long=#true
+    }
+    format A22 currency color="#ff0000" {
+        text -
+        number decimals=2 min-decimals=2 min-int=1
+        currency €
+        map ">=" "0" currency locale=de-DE color="#2ecc40" {
+            number min-int=1
+            currency €
+        }
+        map <> "5" number {
+            number
+        }
+    }
+
+    merge A30:B31
+    merge D30:E30
+
+    array A40:B41
+    array D40
+
+    checkbox A50 checked=#true name=one label=Done
+    checkbox A51 link=B51
+    checkbox A52 link=Second.B1
+    checkbox A53 link=C1
+    checkbox A54
+
+    rule A1:A5 when="[.A1]>1" bold=#true
+    rule B2:C3 E5 when="[.B2]=0" color="#ff4136"
+    rule B2:C3 when="[.A1]<0" base=A1 background="#ffeeee"
+
+    filter "Table 1" A60:C70 header=#true buttons=#true {
+        keep 0 "5" x
+        keep 2
+    }
+}
+
+sheet Second hidden=#true frozen-cols=1 {
+    col 2 width="3cm"
+
+    at B1 {
+        row #false
+    }
+
+    filter plain A1:B2
+}
+
+sheet Empty {
+}

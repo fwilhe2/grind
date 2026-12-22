@@ -1016,7 +1016,7 @@ impl Document {
                 }
             }
             // Every cell the old rules or the new ones are written on is restyled: its style
-            // carries the rules that cover it (`Sheet::ruled`).
+            // carries the rules that cover it.
             Action::SetRules { sheet: i, rules } => {
                 let Some(s) = self.sheets.get_mut(*i) else {
                     return;
@@ -1201,6 +1201,121 @@ mod tests {
         );
     }
 
+    /// A batch is applied or refused before any of it lands, whichever index is wrong.
+    #[test]
+    fn a_batch_reaching_past_the_last_sheet_or_chart_writes_nothing() {
+        let chart = || {
+            let app = crate::App::new();
+            let spec = crate::ChartSpec {
+                series: vec![("A1:A2".to_owned(), None)],
+                ..crate::ChartSpec::new(crate::ChartKind::Pie)
+            };
+            app.add_chart(0, &spec, "0mm", "0mm", "60mm", "40mm")
+                .unwrap();
+            Box::new(app.charts(0).unwrap().remove(0))
+        };
+        let doc = || {
+            let mut doc = Document::default();
+            let sheet = Box::new(Sheet::new("Second"));
+            doc.apply(Action::InsertSheet { index: 1, sheet }).unwrap();
+            let chart = chart();
+            doc.apply(Action::InsertChart {
+                sheet: 0,
+                index: 0,
+                chart,
+            })
+            .unwrap();
+            doc
+        };
+        let lands = |action: Action| {
+            let mut doc = doc();
+            let done = doc
+                .apply(Action::Batch(vec![set(0, 1.0), action]))
+                .is_some();
+            let landed = !doc.sheet(0).unwrap().get(Pos::new(0, 0)).is_empty()
+                || !doc.sheet(1).unwrap().get(Pos::new(0, 0)).is_empty();
+            assert_eq!(done, landed, "in full or not at all");
+            done
+        };
+        for (from, to, may) in [(0, 1, true), (1, 0, true), (0, 2, false), (2, 0, false)] {
+            assert_eq!(lands(Action::MoveSheet { from, to }), may, "{from} to {to}");
+            assert_eq!(
+                doc().apply(Action::MoveSheet { from, to }).is_some(),
+                may,
+                "{from} to {to} on its own"
+            );
+        }
+        for (index, may) in [(1, true), (2, false)] {
+            let insert = || Action::InsertChart {
+                sheet: 0,
+                index,
+                chart: chart(),
+            };
+            assert_eq!(lands(insert()), may, "a chart at {index}");
+            assert_eq!(doc().apply(insert()).is_some(), may, "a chart at {index}");
+        }
+        assert!(lands(Action::RemoveChart { sheet: 0, index: 0 }));
+        assert!(!lands(Action::RemoveChart { sheet: 0, index: 1 }));
+        let mut one = doc();
+        let past = Action::RemoveSheet { index: 2 };
+        assert!(one.apply(Action::Batch(vec![set(0, 1.0), past])).is_none());
+        assert!(one.sheet(0).unwrap().get(Pos::new(0, 0)).is_empty());
+    }
+
+    /// A batch is called after the part that matters most in it.
+    #[test]
+    fn a_batch_is_named_for_its_heaviest_part() {
+        let format = || Action::SetFormat {
+            sheet: 0,
+            pos: Pos::new(0, 0),
+            format: None,
+        };
+        let height = || Action::SetRowHeight {
+            sheet: 0,
+            row: 0,
+            height: None,
+            measured: false,
+        };
+        let insert = || Action::InsertRows {
+            sheet: 0,
+            at: 0,
+            count: 1,
+            kinds: Vec::new(),
+        };
+        let both = || Action::Batch(vec![set(0, 1.0), format()]);
+        for (parts, name) in [
+            (vec![set(0, 1.0), set(0, 2.0)], "Typing in A1"),
+            (vec![format(), format()], "Formatting of A1"),
+            (vec![set(0, 1.0), format()], "Changes of A1"),
+            (vec![height(), set(0, 1.0)], "Resize row 1"),
+            (vec![insert(), set(0, 1.0)], "Insert row 1"),
+            (vec![insert(), format()], "Insert row 1"),
+            (vec![insert(), both()], "Insert row 1"),
+            (vec![both(), format()], "Changes of A1"),
+        ] {
+            assert_eq!(Action::Batch(parts).name(false), name);
+        }
+    }
+
+    /// Whether a height is a measure of the row's content goes with it, back and forth.
+    #[test]
+    fn a_measured_height_is_still_one_after_undo() {
+        let mut doc = Document::default();
+        let height = |measured, mm: &str| Action::SetRowHeight {
+            sheet: 0,
+            row: 3,
+            height: Some(mm.to_owned()),
+            measured,
+        };
+        doc.apply(height(true, "9mm")).unwrap();
+        assert!(doc.sheet(0).unwrap().row_measured(3));
+        let back = doc.apply(height(false, "7mm")).unwrap();
+        assert!(!doc.sheet(0).unwrap().row_measured(3));
+        doc.apply(back).unwrap();
+        assert!(doc.sheet(0).unwrap().row_measured(3));
+        assert_eq!(doc.sheet(0).unwrap().row_height(3), Some("9mm"));
+    }
+
     /// Undoing a row insertion scrolls to the rows, not back to column A.
     #[test]
     fn a_footprint_is_revealed_without_losing_the_other_axis() {
@@ -1220,6 +1335,19 @@ mod tests {
         .footprint()
         .unwrap();
         assert_eq!(cols.reveal(Pos::new(90, 2)), Some(Pos::new(90, 7)));
+        assert_eq!(
+            (rows.start, rows.end),
+            (Pos::new(40, 0), Pos::new(41, crate::MAX_COLS - 1))
+        );
+        assert_eq!(
+            (cols.start, cols.end),
+            (Pos::new(0, 7), Pos::new(crate::MAX_ROWS - 1, 7))
+        );
+        // Cells that start in row 1 are not whole columns.
+        let cells = Action::Batch(vec![set(0, 1.0), set(5, 1.0)])
+            .footprint()
+            .unwrap();
+        assert_eq!(cells.reveal(Pos::new(90, 2)), Some(Pos::new(0, 0)));
         let batch = Action::Batch(vec![set(5, 1.0), set(2, 1.0)])
             .footprint()
             .unwrap();

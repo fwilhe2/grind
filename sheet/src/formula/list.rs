@@ -6,11 +6,14 @@
 //! has laid out yet (`doc/calc.md` §3). Entry `i` is cell `B(i+1)` of a private one-sheet
 //! document, so the engine evaluates it, and a name is a named range over that cell.
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::formula::eval::{Address, Engine, to_cell};
 use crate::formula::lex::{Axis, CellRef, Op, Reference};
 use crate::formula::parse::{Expr, parse};
+use crate::formula::rename::substitute_name;
+use crate::formula::rows::{Edit, Line, moved};
 use crate::formula::value::{FormulaError, Value};
 use crate::model::{Document, Pos};
 use crate::{Error, Result};
@@ -79,11 +82,22 @@ impl ExprList {
         check(formula)?;
         let len = u32::try_from(self.entries.len()).unwrap_or(u32::MAX);
         let at32 = u32::try_from(at).unwrap_or(u32::MAX);
-        self.remap(|row| {
-            Some(if row >= at32 && row < len {
-                row + 1
-            } else {
-                row
+        // A line that is not there yet stays where it is asked for.
+        let below = |cell: &CellRef| CellRef {
+            row: cell.row.map(|row| Axis {
+                index: row.index + u32::from((at32..len).contains(&row.index)),
+                ..row
+            }),
+            ..cell.clone()
+        };
+        self.rewrite(|expr| {
+            expr.replaced(&|e| match e {
+                Expr::Ref(r) => Some(Expr::Ref(Reference {
+                    source: r.source.clone(),
+                    start: below(&r.start),
+                    end: r.end.as_ref().map(below),
+                })),
+                _ => None,
             })
         });
         self.entries.insert(
@@ -114,11 +128,7 @@ impl ExprList {
                 Some(n) => Expr::Name(n.to_owned()),
                 None => Expr::Ref(cell(u32::try_from(at).unwrap_or(u32::MAX))),
             };
-            for entry in &mut self.entries {
-                if let Ok(expr) = parse(&entry.formula) {
-                    entry.formula = rename(&expr, old, &with).to_string();
-                }
-            }
+            self.rewrite(|expr| substitute_name(expr, old, &with));
         }
         self.entries[at] = Entry {
             name: name.map(str::to_owned),
@@ -133,11 +143,12 @@ impl ExprList {
             return Err(Error::Formula(format!("there is no position {}", at + 1)));
         }
         let at32 = u32::try_from(at).unwrap_or(u32::MAX);
-        self.remap(|row| match row.cmp(&at32) {
-            std::cmp::Ordering::Less => Some(row),
-            std::cmp::Ordering::Equal => None,
-            std::cmp::Ordering::Greater => Some(row - 1),
-        });
+        let edit = Edit::Delete {
+            line: Line::Row,
+            at: at32,
+            count: 1,
+        };
+        self.rewrite(|expr| moved(expr, Some(""), "", edit));
         self.entries.remove(at);
         self.values.remove(at);
         Ok(self.evaluate(None))
@@ -176,38 +187,12 @@ impl ExprList {
         }
     }
 
-    fn remap(&mut self, f: impl Fn(u32) -> Option<u32>) {
+    fn rewrite(&mut self, f: impl Fn(&Expr) -> Expr) {
         for entry in &mut self.entries {
             if let Ok(expr) = parse(&entry.formula) {
-                entry.formula = remap(&expr, &f).to_string();
+                entry.formula = f(&expr).to_string();
             }
         }
-    }
-
-    /// Every row past the last entry that some entry reads on its own.
-    fn past_the_end(&self) -> BTreeSet<u32> {
-        fn walk(expr: &Expr, len: u32, out: &mut BTreeSet<u32>) {
-            match expr {
-                Expr::Ref(r) if r.end.is_none() => {
-                    out.extend(r.start.row.map(|a| a.index).filter(|&i| i >= len));
-                }
-                Expr::Call { args, .. } => args.iter().for_each(|a| walk(a, len, out)),
-                Expr::Prefix(_, e) | Expr::Postfix(_, e) | Expr::Paren(e) => walk(e, len, out),
-                Expr::Binary(_, a, b) => {
-                    walk(a, len, out);
-                    walk(b, len, out);
-                }
-                _ => {}
-            }
-        }
-        let len = row(self.entries.len());
-        let mut out = BTreeSet::new();
-        for entry in &self.entries {
-            if let Ok(expr) = parse(&entry.formula) {
-                walk(&expr, len, &mut out);
-            }
-        }
-        out
     }
 
     /// Which entries each entry reads.
@@ -251,6 +236,23 @@ impl ExprList {
         }
     }
 
+    /// This list with every reference to a single line past the last one an error: there is no such
+    /// line. A range past it is empty.
+    fn with_missing_lines(&self) -> Self {
+        let len = row(self.entries.len());
+        let mut list = self.clone();
+        list.rewrite(|expr| {
+            expr.replaced(&|e| match e {
+                Expr::Ref(r) if r.end.is_none() && r.start.row.is_some_and(|r| r.index >= len) => {
+                    Some(Expr::Error(FormulaError::Ref))
+                }
+                Expr::Binary(Op::Range, ..) => Some(e.clone()),
+                _ => None,
+            })
+        });
+        list
+    }
+
     /// Recompute `edited` and everything downstream of it, or everything for `None`, and return
     /// the entries whose value changed.
     fn evaluate(&mut self, edited: Option<usize>) -> Vec<usize> {
@@ -289,20 +291,10 @@ impl ExprList {
                 overlay.insert(at(i), value.clone());
             }
         }
-        // A single reference past the last entry names a line that is not there.
-        for r in self.past_the_end() {
-            overlay.insert(
-                Address::new(0, Pos::new(r, COLUMN)),
-                Value::Error(FormulaError::Ref),
-            );
-        }
-        let doc = self.document();
+        let doc = self.with_missing_lines().document();
         let mut engine = Engine::with_overlay(&doc, &overlay);
         let mut changed = Vec::new();
-        for i in 0..self.entries.len() {
-            if !affected.contains(&i) && !cyclic.contains(&i) {
-                continue;
-            }
+        for i in affected {
             let value = engine.value(at(i));
             if self.values[i] != value {
                 self.values[i] = value;
@@ -405,88 +397,6 @@ fn cycles(reads: &[BTreeSet<usize>]) -> Vec<Vec<usize>> {
     s.out
 }
 
-/// `expr` with every row of every reference passed through `f`; `None` is `#REF!`. A range whose
-/// end goes keeps the rows that stay.
-fn remap(expr: &Expr, f: &impl Fn(u32) -> Option<u32>) -> Expr {
-    let axis = |a: Option<Axis>, fallback: Option<u32>| -> Option<Option<Axis>> {
-        match a {
-            None => Some(None),
-            Some(a) => f(a.index)
-                .or(fallback)
-                .map(|index| Some(Axis { index, ..a })),
-        }
-    };
-    let go = |e: &Expr| Box::new(remap(e, f));
-    match expr {
-        Expr::Ref(r) => {
-            let start_row = r.start.row.map(|a| a.index);
-            let fixed = match &r.end {
-                None => axis(r.start.row, None).map(|row| Reference {
-                    start: CellRef {
-                        row,
-                        ..r.start.clone()
-                    },
-                    ..r.clone()
-                }),
-                Some(end) => {
-                    let end_row = end.row.map(|a| a.index);
-                    // A removed end shrinks the range onto its neighbour inside it.
-                    let start = axis(r.start.row, start_row.and_then(|s| f(s + 1)));
-                    let finish = axis(end.row, end_row.and_then(|e| e.checked_sub(1).and_then(f)));
-                    match (start, finish) {
-                        (Some(s), Some(e)) => Some(Reference {
-                            start: CellRef {
-                                row: s,
-                                ..r.start.clone()
-                            },
-                            end: Some(CellRef {
-                                row: e,
-                                ..end.clone()
-                            }),
-                            ..r.clone()
-                        }),
-                        _ => None,
-                    }
-                }
-            };
-            fixed.map_or(Expr::Error(FormulaError::Ref), Expr::Ref)
-        }
-        Expr::Call { name, args } => Expr::Call {
-            name: name.clone(),
-            args: args.iter().map(|a| remap(a, f)).collect(),
-        },
-        Expr::Array(rows) => Expr::Array(
-            rows.iter()
-                .map(|row| row.iter().map(|a| remap(a, f)).collect())
-                .collect(),
-        ),
-        Expr::Prefix(op, e) => Expr::Prefix(*op, go(e)),
-        Expr::Postfix(op, e) => Expr::Postfix(*op, go(e)),
-        Expr::Binary(op, a, b) => Expr::Binary(*op, go(a), go(b)),
-        Expr::Paren(e) => Expr::Paren(go(e)),
-        Expr::Number(_) | Expr::Text(_) | Expr::Error(_) | Expr::Name(_) | Expr::Empty => {
-            expr.clone()
-        }
-    }
-}
-
-/// `expr` with every use of the name `from` replaced by `with`.
-fn rename(expr: &Expr, from: &str, with: &Expr) -> Expr {
-    let go = |e: &Expr| Box::new(rename(e, from, with));
-    match expr {
-        Expr::Name(n) if n.eq_ignore_ascii_case(from) => with.clone(),
-        Expr::Call { name, args } => Expr::Call {
-            name: name.clone(),
-            args: args.iter().map(|a| rename(a, from, with)).collect(),
-        },
-        Expr::Prefix(op, e) => Expr::Prefix(*op, go(e)),
-        Expr::Postfix(op, e) => Expr::Postfix(*op, go(e)),
-        Expr::Binary(op, a, b) => Expr::Binary(*op, go(a), go(b)),
-        Expr::Paren(e) => Expr::Paren(go(e)),
-        _ => expr.clone(),
-    }
-}
-
 /// A number literal found in a formula: its value, and whether a `%` follows it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Literal {
@@ -502,86 +412,31 @@ pub(crate) fn replace_literal(
     nth: Option<usize>,
     with: &Expr,
 ) -> std::result::Result<(Expr, Literal), String> {
-    fn count(expr: &Expr, value: f64) -> usize {
-        match expr {
-            Expr::Postfix(Op::Percent, inner) if matches!(**inner, Expr::Number(v) if v == value) => {
-                1
-            }
-            Expr::Number(v) if *v == value => 1,
-            Expr::Call { args, .. } => args.iter().map(|a| count(a, value)).sum(),
-            Expr::Prefix(_, e) | Expr::Postfix(_, e) | Expr::Paren(e) => count(e, value),
-            Expr::Binary(_, a, b) => count(a, value) + count(b, value),
-            _ => 0,
+    let wanted = nth.unwrap_or(1);
+    let seen = Cell::new(0);
+    let found = Cell::new(None);
+    let out = expr.replaced(&|e| {
+        let percent = match e {
+            Expr::Postfix(Op::Percent, inner) if **inner == Expr::Number(value) => true,
+            Expr::Number(v) if *v == value => false,
+            _ => return None,
+        };
+        seen.set(seen.get() + 1);
+        if seen.get() != wanted {
+            return Some(e.clone());
         }
-    }
-    fn go(
-        expr: &Expr,
-        value: f64,
-        left: &mut usize,
-        with: &Expr,
-        found: &mut Option<Literal>,
-    ) -> Expr {
-        fn hit(percent: bool, value: f64, left: &mut usize, found: &mut Option<Literal>) -> bool {
-            if *left == 0 {
-                return false;
-            }
-            *left -= 1;
-            if *left == 0 {
-                *found = Some(Literal { value, percent });
-            }
-            *left == 0
-        }
-        match expr {
-            Expr::Postfix(Op::Percent, inner) if matches!(**inner, Expr::Number(v) if v == value) => {
-                if hit(true, value, left, found) {
-                    with.clone()
-                } else {
-                    expr.clone()
-                }
-            }
-            Expr::Number(v) if *v == value => {
-                if hit(false, value, left, found) {
-                    with.clone()
-                } else {
-                    expr.clone()
-                }
-            }
-            Expr::Call { name, args } => Expr::Call {
-                name: name.clone(),
-                args: args
-                    .iter()
-                    .map(|a| go(a, value, left, with, found))
-                    .collect(),
-            },
-            Expr::Prefix(op, e) => Expr::Prefix(*op, Box::new(go(e, value, left, with, found))),
-            Expr::Postfix(op, e) => Expr::Postfix(*op, Box::new(go(e, value, left, with, found))),
-            Expr::Binary(op, a, b) => {
-                let a = Box::new(go(a, value, left, with, found));
-                Expr::Binary(*op, a, Box::new(go(b, value, left, with, found)))
-            }
-            Expr::Paren(e) => Expr::Paren(Box::new(go(e, value, left, with, found))),
-            _ => expr.clone(),
-        }
-    }
+        found.set(Some(Literal { value, percent }));
+        Some(with.clone())
+    });
     let shown = Expr::Number(value).to_string();
-    let n = count(expr, value);
-    let nth = match (n, nth) {
-        (0, _) => return Err(format!("there is no {shown} in it")),
-        (1, None) => 1,
-        (_, None) => {
-            return Err(format!("{shown} occurs {n} times: say which, 1 to {n}"));
-        }
-        (_, Some(k)) if k == 0 || k > n => {
-            return Err(format!(
-                "{shown} occurs {n} times, so there is no number {k}"
-            ));
-        }
-        (_, Some(k)) => k,
-    };
-    let mut left = nth;
-    let mut found = None;
-    let out = go(expr, value, &mut left, with, &mut found);
-    Ok((out, found.expect("counted")))
+    match (seen.get(), nth, found.get()) {
+        (0, _, _) => Err(format!("there is no {shown} in it")),
+        (n @ 2.., None, _) => Err(format!("{shown} occurs {n} times: say which, 1 to {n}")),
+        (_, _, Some(found)) => Ok((out, found)),
+        (n, _, None) => Err(format!(
+            "{shown} occurs {n} times, so there is no number {wanted}"
+        )),
+    }
 }
 
 #[cfg(test)]
@@ -740,5 +595,78 @@ mod tests {
         assert_eq!(out.to_string(), "100*vat");
         assert!(lit.percent);
         assert!(replace_literal(&expr, 7.0, None, &with).is_err());
+    }
+
+    /// Removing a line and naming one reach into every kind of expression.
+    #[test]
+    fn a_change_is_carried_everywhere_an_entry_is_read() {
+        let mut l = list(&[
+            (Some("x"), "4"),
+            (Some("y"), "1"),
+            (None, "-(x)%+SUM(x;y*x)"),
+            (None, "SUM([.$B1:.$B2])"),
+            (None, "SUM([.B2:.B2])"),
+        ]);
+        l.set(0, Some("side"), "4").unwrap();
+        assert_eq!(l.entries()[2].formula, "-(side)%+SUM(side;y*side)");
+        l.insert(1, None, "0").unwrap();
+        assert_eq!(l.entries()[4].formula, "SUM([.$B1:.$B3])");
+        assert_eq!(l.entries()[5].formula, "SUM([.B3:.B3])");
+        // The first line of the range gone, it starts at the next; a range all gone is an error.
+        l.remove(0).unwrap();
+        assert_eq!(l.entries()[3].formula, "SUM([.$B1:.$B2])");
+        l.remove(1).unwrap();
+        assert_eq!(l.entries()[2].formula, "SUM([.$B1:.$B1])");
+        assert_eq!(l.entries()[3].formula, "SUM(#REF!)");
+    }
+
+    /// A line that is not there is an error wherever it is read, one line past the last included;
+    /// a range past them is empty.
+    #[test]
+    fn a_line_past_the_last_is_a_reference_error() {
+        for read in [
+            "[.B2]",
+            "[.B9]",
+            "-[.B2]",
+            "([.B2])",
+            "1+[.B2]",
+            "SUM([.B2])",
+        ] {
+            assert_eq!(numbers(&list(&[(None, read)])), ["#REF!"], "{read}");
+        }
+        assert_eq!(numbers(&list(&[(None, "SUM([.B2:.B9])")])), ["0"]);
+        assert_eq!(list(&[(None, "[.B2]")]).cycles(), Vec::<Vec<usize>>::new());
+        let mut l = list(&[(None, "1")]);
+        assert!(l.set(0, None, "1+").is_err());
+        assert!(l.insert(1, None, ")").is_err());
+        assert_eq!(l.entries()[0].formula, "1");
+    }
+
+    #[test]
+    fn a_literal_is_counted_and_replaced_wherever_it_stands() {
+        let with = Expr::Name("rate".into());
+        let replaced = |formula: &str, value: f64, nth: Option<usize>| {
+            replace_literal(&parse(formula).unwrap(), value, nth, &with)
+                .map(|(out, literal)| format!("{out} {}", literal.percent))
+        };
+        for (formula, value, nth, out) in [
+            ("-5", 5.0, None, "-rate false"),
+            ("(5)", 5.0, None, "(rate) false"),
+            ("(5)%", 5.0, None, "(rate)% false"),
+            ("5%+7%", 7.0, None, "5%+rate true"),
+            ("5%+5", 5.0, Some(1), "rate+5 true"),
+            ("5%+5", 5.0, Some(2), "5%+rate false"),
+            ("SUM(5;5)", 5.0, Some(2), "SUM(5;rate) false"),
+        ] {
+            assert_eq!(
+                replaced(formula, value, nth).as_deref(),
+                Ok(out),
+                "{formula}"
+            );
+        }
+        for nth in [Some(0), Some(3)] {
+            let refused = replaced("5%+5", 5.0, nth).unwrap_err();
+            assert!(refused.contains("occurs 2 times"), "{refused}");
+        }
     }
 }

@@ -538,8 +538,8 @@ impl Format {
                     let s = if decimals == &0 {
                         seconds.rem_euclid(60) as f64
                     } else {
-                        let exact = (n - n.floor()) * 86_400.0;
-                        exact - (exact / 60.0).floor() * 60.0
+                        // A whole day before the null date leaves -0.0.
+                        (n.rem_euclid(1.0).abs() * 86_400.0).rem_euclid(60.0)
                     };
                     let width = usize::from(*long)
                         + 1

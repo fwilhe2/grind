@@ -35,8 +35,10 @@ pub fn read(text: &str) -> Result<Document> {
             "null-date" => {
                 let (y, m, d) = ymd(node)?;
                 doc.null_date = formula::date::serial(y, m, d, 0)
-                    .ok_or_else(|| at(node, format!("{y}-{m}-{d} is not a date")))?
-                    as i64;
+                    .map(|days| days as i64)
+                    // The 41st of a month is a day of the next one, and not what anybody wrote.
+                    .filter(|days| formula::date::civil_from_days(*days) == (y, m, d))
+                    .ok_or_else(|| at(node, format!("{y}-{m}-{d} is not a date")))?;
             }
             "null-year" => doc.null_year = integer(node, 0)?,
             // The document's own locale, as the tag a person writes (`de-DE`).

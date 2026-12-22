@@ -3465,7 +3465,7 @@ fn carries(sheet: &Sheet, pos: Pos) -> bool {
 }
 
 /// Every cell a conditional-format rule is written on: its ranges, inside the rectangle the rest
-/// of the sheet spans ([`Sheet::ruled`]). In address order, each once.
+/// of the sheet spans (`doc/conditional-format.md`). In address order, each once.
 fn ruled_cells(sheet: &Sheet) -> Vec<Pos> {
     if sheet.rules().is_empty() {
         return Vec::new();

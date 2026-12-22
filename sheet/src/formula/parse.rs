@@ -43,6 +43,36 @@ pub enum Expr {
     Array(Vec<Vec<Expr>>),
 }
 
+impl Expr {
+    /// This expression with every part `with` answers for replaced by its answer, outermost first:
+    /// what is replaced is not looked into. The walk under every rewrite of a formula.
+    #[must_use]
+    pub(crate) fn replaced(&self, with: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
+        if let Some(new) = with(self) {
+            return new;
+        }
+        let again = |e: &Expr| Box::new(e.replaced(with));
+        let all = |row: &Vec<Expr>| row.iter().map(|e| e.replaced(with)).collect();
+        match self {
+            Expr::Call { name, args } => Expr::Call {
+                name: name.clone(),
+                args: all(args),
+            },
+            Expr::Array(rows) => Expr::Array(rows.iter().map(all).collect()),
+            Expr::Prefix(op, e) => Expr::Prefix(*op, again(e)),
+            Expr::Postfix(op, e) => Expr::Postfix(*op, again(e)),
+            Expr::Binary(op, l, r) => Expr::Binary(*op, again(l), again(r)),
+            Expr::Paren(e) => Expr::Paren(again(e)),
+            Expr::Number(_)
+            | Expr::Text(_)
+            | Expr::Error(_)
+            | Expr::Ref(_)
+            | Expr::Name(_)
+            | Expr::Empty => self.clone(),
+        }
+    }
+}
+
 /// Binding powers, straight off §5.5 Table 1, lowest precedence first.
 pub(crate) fn infix_bp(op: Op) -> u8 {
     match op {

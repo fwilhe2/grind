@@ -394,34 +394,16 @@ impl Names {
         self.rewrite(&Engine::new(doc), at, expr)
     }
 
-    /// The name denoting exactly this reference, resolved from `at`: by area, through
-    /// [`Engine::area`], since `[$Rates.$A$1]` and `[Rates.A1]` are different text for the same
-    /// cell.
-    #[must_use]
-    pub fn of(&self, doc: &Document, at: Address, reference: &Reference) -> Option<&str> {
-        self.resolve(&Engine::new(doc), at, reference)
-    }
-
     fn rewrite(&self, engine: &Engine, at: Address, expr: &Expr) -> Expr {
-        let recur = |e: &Expr| Box::new(self.rewrite(engine, at, e));
-        match expr {
-            Expr::Ref(reference) => match self.resolve(engine, at, reference) {
-                Some(name) => Expr::Name(name.to_owned()),
-                None => expr.clone(),
-            },
-            Expr::Call { name, args } => Expr::Call {
-                name: name.clone(),
-                args: args.iter().map(|a| self.rewrite(engine, at, a)).collect(),
-            },
-            Expr::Prefix(op, operand) => Expr::Prefix(*op, recur(operand)),
-            Expr::Postfix(op, operand) => Expr::Postfix(*op, recur(operand)),
+        expr.replaced(&|e| match e {
+            Expr::Ref(reference) => self
+                .resolve(engine, at, reference)
+                .map(|name| Expr::Name(name.to_owned())),
             // The range operator is left alone: display form keeps its operands bracketed, and a
             // bare word beside `:` would read back as a reference.
-            Expr::Binary(Op::Range, lhs, rhs) => Expr::Binary(Op::Range, lhs.clone(), rhs.clone()),
-            Expr::Binary(op, lhs, rhs) => Expr::Binary(*op, recur(lhs), recur(rhs)),
-            Expr::Paren(inner) => Expr::Paren(recur(inner)),
-            other => other.clone(),
-        }
+            Expr::Binary(Op::Range, ..) => Some(e.clone()),
+            _ => None,
+        })
     }
 
     fn resolve(&self, engine: &Engine, at: Address, reference: &Reference) -> Option<&str> {
@@ -444,43 +426,28 @@ impl Names {
     }
 }
 
-/// Whether a cell is one of a line of literals — three or more in its column or row — which is
-/// what a data table looks like and a parameter does not. Without this, a column of actuals read
-/// by two formula columns beside it was painted as unnamed constants. The scan stops two cells
-/// each way, and a formula cell breaks a run.
+/// Whether a cell is one of a line of literals — three or more alike in its column or row — which
+/// is what a data table looks like and a parameter does not. Without this, a column of actuals read
+/// by two formula columns beside it was painted as unnamed constants. A formula cell breaks a run.
 fn in_a_run(sheet: &Sheet, pos: Pos) -> bool {
-    let kind = |pos: Pos| {
-        if sheet.formula(pos).is_some() {
-            None
-        } else {
-            match sheet.get(pos) {
-                CellValue::Empty => None,
-                CellValue::Number(_) => Some(1u8),
-                CellValue::Text(_) => Some(2),
-                CellValue::Bool(_) => Some(3),
-            }
-        }
+    let kind = |pos: Pos| match sheet.get(pos) {
+        _ if sheet.formula(pos).is_some() => None,
+        CellValue::Empty => None,
+        value => Some(std::mem::discriminant(&value)),
     };
-    let Some(mine) = kind(pos) else { return false };
-    // How far the run of like literals reaches from `pos` in one direction, up to two.
-    let reach = |step: fn(Pos) -> Option<Pos>| {
-        let mut at = pos;
-        let mut n = 0;
-        while n < 2 {
-            let Some(next) = step(at) else { break };
-            if kind(next) != Some(mine) {
-                break;
-            }
-            at = next;
-            n += 1;
-        }
-        n
+    let mine = kind(pos);
+    // The three cells of a run `pos` may be the first, the second or the third of.
+    let alike = |down: u32, right: u32| {
+        (0..3).any(|before| {
+            (0..3).all(|nth: u32| {
+                let along = |at: u32, step: u32| (at + nth * step).checked_sub(before * step);
+                along(pos.row, down)
+                    .zip(along(pos.col, right))
+                    .is_some_and(|(row, col)| kind(Pos::new(row, col)) == mine)
+            })
+        })
     };
-    let up = reach(|p| p.row.checked_sub(1).map(|row| Pos::new(row, p.col)));
-    let down = reach(|p| Some(Pos::new(p.row + 1, p.col)));
-    let left = reach(|p| p.col.checked_sub(1).map(|col| Pos::new(p.row, col)));
-    let right = reach(|p| Some(Pos::new(p.row, p.col + 1)));
-    1 + up + down >= 3 || 1 + left + right >= 3
+    mine.is_some() && (alike(1, 0) || alike(0, 1))
 }
 
 /// Which overlays a read should compute (`doc/view-modes.md` §2), so a shell drawing neither pays
@@ -561,6 +528,107 @@ mod tests {
         }
         app.set_name("tax", "[$Rates.$A$1]").unwrap();
         app
+    }
+
+    #[test]
+    fn only_what_is_wrong_is_a_diagnostic() {
+        let wrong: Vec<&str> = CellRole::ALL
+            .into_iter()
+            .filter(|role| role.is_diagnostic())
+            .map(CellRole::name)
+            .collect();
+        assert_eq!(wrong, ["constant-unnamed", "error", "stale"]);
+    }
+
+    /// Three numbers in a line are data, however many formulas read one of them; two are not, nor
+    /// three with a formula, a word or a gap between.
+    #[test]
+    fn a_literal_in_a_line_of_three_is_data() {
+        let role_in = |line: [&str; 5], nth: u32, down: bool| {
+            let app = App::new();
+            let along = |n: u32| if down { Pos::new(n, 0) } else { Pos::new(0, n) };
+            for (n, text) in (0..).zip(line) {
+                app.enter(0, along(n), text, RecalcMode::No).unwrap();
+            }
+            let read = crate::a1::format(None, along(nth));
+            for col in 6..8 {
+                app.enter(
+                    0,
+                    Pos::new(7, col),
+                    &format!("=[.{read}]"),
+                    RecalcMode::Document,
+                )
+                .unwrap();
+            }
+            roles(&app, 0, &[&read])[0]
+        };
+        for down in [true, false] {
+            for nth in 0..3 {
+                assert_eq!(role_in(["1", "2", "3", "", ""], nth, down), "input-unnamed");
+                let further = role_in(["", "", "1", "2", "3"], nth + 2, down);
+                assert_eq!(further, "input-unnamed");
+            }
+            for (line, nth) in [
+                (["1", "2", "", "3", "4"], 1),
+                (["1", "2", "", "3", "4"], 3),
+                (["1", "2", "word", "3", "4"], 0),
+                (["1", "=2", "3", "=4", "5"], 2),
+            ] {
+                assert_eq!(
+                    role_in(line, nth, down),
+                    "constant-unnamed",
+                    "{line:?} {nth}"
+                );
+            }
+        }
+    }
+
+    /// An anchor touches a view when it reaches into it, from any side.
+    #[test]
+    fn a_view_carries_the_anchors_that_reach_into_it() {
+        let app = App::new();
+        app.set_name("block", "[$Sheet1.$C$3:.$D$4]").unwrap();
+        let seen = |rows, cols| {
+            app.get_viewport_with(0, rows, cols, Overlays::NAMES)
+                .unwrap()
+                .names()
+                .len()
+        };
+        assert_eq!(seen(3..5, 3..5), 1);
+        assert_eq!(seen(0..3, 0..3), 1);
+        for (rows, cols) in [(0..2, 0..9), (4..9, 0..9), (0..9, 0..2), (0..9, 4..9)] {
+            assert_eq!(seen(rows.clone(), cols.clone()), 0, "{rows:?} {cols:?}");
+        }
+    }
+
+    #[test]
+    fn a_name_covers_a_range_across_or_down() {
+        let app = App::new();
+        app.set_name("across", "[$Sheet1.$A$1:.$C$1]").unwrap();
+        app.set_name("down", "[$Sheet1.$A$2:.$A$3]").unwrap();
+        app.set_name("one", "[$Sheet1.$A$4]").unwrap();
+        let state = app.state.read().unwrap();
+        let analysis = Analysis::build(&state.doc);
+        let ranges: Vec<(&str, bool)> = analysis
+            .anchors()
+            .iter()
+            .map(|a| (a.name.as_str(), a.is_range()))
+            .collect();
+        assert_eq!(ranges, [("across", true), ("down", true), ("one", false)]);
+        assert_eq!(analysis.names().anchors(), analysis.anchors());
+    }
+
+    #[test]
+    fn the_analysis_is_wanted_for_roles_and_names_only() {
+        let any = [
+            Overlays::NONE,
+            Overlays::FINDINGS,
+            Overlays::ROLES,
+            Overlays::NAMES,
+            Overlays::ALL,
+        ]
+        .map(Overlays::any);
+        assert_eq!(any, [false, false, true, true, true]);
     }
 
     fn cell_of(cell: &str) -> Pos {

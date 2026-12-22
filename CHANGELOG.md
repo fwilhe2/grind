@@ -41,6 +41,8 @@ lands, and the release workflow publishes the section as it stands.
   `=MATCH(x;A1:A9;)` look for an exact match. They searched as if the list was sorted.
 - On the tape, a span between two named lines reads those lines whatever they are called:
   `SUM(price:tax)` was refused as cells. The sum of no numbers is 0 there, not -0.
+- Deleting the only line of the tape that a span covers makes the span an error; it read two other
+  lines instead. `SUM(#9)` on a tape of three lines is an error as `#9` is; it was 0.
 - Checking a saved spreadsheet reports a cell address without its brackets (`=S1+B7`) and Excel's
   names for sheets and functions. Only a formula being typed was told. A rate typed again as `-19%`
   is matched to the name that holds it.
@@ -50,6 +52,12 @@ lands, and the release workflow publishes the section as it stands.
   showed `.1235`. A format that is words alone has no minus sign in front of them.
 - A number format with a "not equal" condition (`[<>0]`) from LibreOffice keeps it. It was dropped, so
   every value was shown the way the exception is.
+- The formula bar shows a range that ends in a function the way it was typed: `=A1:INDEX(B1:B9;3)`
+  came back as `=[.A1]:INDEX([.B1:.B9];3.0)`.
+- While typing a formula, an arrow key inside a text such as `="yes;` no longer puts a cell address
+  into the text.
+- A `.grind` file whose null date is on no calendar, such as `1899-13-41`, is refused with its line.
+  The day it rolls over to was taken.
 - `LOG` with a base of zero, `FACT` of a number just below zero and `DB` for a year past the asset's
   life are errors, `DPRODUCT` of no records is 0, `TEXT` formats a number written as text, and
   `TEXTJOIN` takes a list of delimiters in braces.

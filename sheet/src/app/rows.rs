@@ -10,7 +10,7 @@ use crate::formula::rows::{Edit, Line, moved_in_formula, range, single};
 use crate::model::Span;
 use crate::{
     Action, App, CellValue, Document, Error, MAX_COLS, MAX_FORMATTED_CELLS, MAX_ROWS, Pos,
-    RecalcMode, Result, Sheet, State, commit_after, formula, rule, rules_rewritten,
+    RecalcMode, Result, Sheet, State, at_most, commit_after, formula, rule, rules_rewritten,
 };
 
 impl App {
@@ -48,11 +48,8 @@ impl App {
                 Line::Row => (s.used_rows(), MAX_ROWS),
                 Line::Col => (s.used_cols(), MAX_COLS),
             };
-            if used > at && u64::from(used) + u64::from(count) > u64::from(limit) {
-                return Err(Error::TooLarge {
-                    asked: u64::from(used) + u64::from(count),
-                    limit: u64::from(limit),
-                });
+            if used > at {
+                at_most(u64::from(used) + u64::from(count), limit.into())?;
             }
             let kinds = Vec::new();
             let structural = vec![match line {
@@ -92,12 +89,7 @@ impl App {
             };
             let last = at.saturating_add(count).min(used);
             let cells = u64::from(last.saturating_sub(at)) * u64::from(across);
-            if cells > MAX_FORMATTED_CELLS {
-                return Err(Error::TooLarge {
-                    asked: cells,
-                    limit: MAX_FORMATTED_CELLS,
-                });
-            }
+            at_most(cells, MAX_FORMATTED_CELLS)?;
             if count == 0 {
                 return Ok(());
             }

@@ -32,7 +32,8 @@ pub enum Step {
 
 #[derive(Clone, Debug, Default)]
 pub struct Notebook {
-    /// The blank row Enter opened among the lines, which exists while the caret is on it.
+    /// The blank row Enter opened, which exists while the caret is on it. Past the last line it is
+    /// the blank row at the end.
     opened: Option<usize>,
 }
 
@@ -101,7 +102,6 @@ impl Notebook {
     /// Commit `row` and say where the caret goes for `step`. Refused, nothing changed and the
     /// caret stays.
     pub fn step(&mut self, tape: &mut Tape, row: Row, text: &str, step: Step) -> Result<Row> {
-        let opened = self.opened;
         let done = if step == Step::Erase {
             match row {
                 Row::Line(at) => {
@@ -127,13 +127,9 @@ impl Notebook {
             (_, Some(at)) | (Row::Line(at) | Row::Blank(at), None) => at.checked_sub(1),
         };
         Ok(match step {
-            // Enter in an empty blank row has nothing to commit, and stays.
-            Step::Enter if matches!((row, done), (Row::Blank(_), Done::Nothing)) => {
-                self.opened = opened;
-                row
-            }
+            // In a blank row with nothing in it, that is the row itself.
             Step::Enter => {
-                self.opened = (below < len).then_some(below);
+                self.opened = Some(below);
                 Row::Blank(below)
             }
             Step::Down => line_or_end(below),
@@ -297,12 +293,13 @@ impl TapeEditor {
                 return;
             }
         };
-        // The rows under the click moved by the line written or deleted.
+        // The lines under the click moved by the one written or deleted; a blank row other than
+        // the caret's is the one at the end.
         let row = match (self.row, done, row) {
-            (Row::Blank(at), Done::Written, Row::Line(n)) if n >= at => Row::Line(n + 1),
-            (Row::Blank(_), Done::Written, Row::Blank(n)) => Row::Blank(n + 1),
-            (Row::Line(at), Done::Deleted, Row::Line(n)) if n > at => Row::Line(n - 1),
-            (Row::Line(_), Done::Deleted, Row::Blank(n)) => Row::Blank(n.saturating_sub(1)),
+            (Row::Blank(at), Done::Written, Row::Line(n)) if (at..).contains(&n) => {
+                Row::Line(n + 1)
+            }
+            (Row::Line(at), Done::Deleted, Row::Line(n)) if (at..).contains(&n) => Row::Line(n - 1),
             _ => row,
         };
         let end = Row::Blank(self.tape.len());
@@ -607,6 +604,118 @@ mod tests {
         ed.typed("", 0);
         ed.click(Row::Line(2));
         assert_eq!((ed.row(), ed.text()), (Row::Line(1), "3"));
+    }
+
+    /// A key the editor has nothing for is the control's, and the arrows walk the offers while
+    /// there are any.
+    #[test]
+    fn the_keys_answer_the_offers_first() {
+        let mut ed = TapeEditor::new(tape(&["foo = 3", "fob = 4"]));
+        assert!(!ed.is_offering());
+        assert!(!ed.key(Key::Tab), "nothing to take");
+        let accepted = |keys: &[Key]| {
+            let mut ed = ed.clone();
+            ed.typed("2*fo", 4);
+            for key in keys {
+                assert!(ed.key(*key));
+            }
+            assert_eq!(ed.row(), Row::Blank(2), "the caret stays");
+            ed.key(Key::Tab);
+            ed.text().to_owned()
+        };
+        let first = accepted(&[]);
+        let second = accepted(&[Key::Down]);
+        assert_eq!(accepted(&[Key::Down, Key::Up]), first);
+        let mut both = [first.as_str(), second.as_str()];
+        both.sort_unstable();
+        assert_eq!(both, ["2*fob", "2*foo"]);
+        // Escape puts the offers away and leaves the text.
+        assert_eq!(accepted(&[Key::Escape]), "2*fo");
+        // With none, the arrows leave the row.
+        ed.typed("1", 1);
+        assert!(!ed.is_offering());
+        assert!(ed.key(Key::Up));
+        assert_eq!(ed.row(), Row::Line(1));
+        assert!(ed.key(Key::Down));
+        assert_eq!(ed.row(), Row::Line(2));
+        assert_eq!(texts(&ed.into_tape()), ["foo = 3", "fob = 4", "1"]);
+    }
+
+    /// Leaving a row that adds or takes a line moves the ones under it, and the caret still lands
+    /// on the row that was clicked.
+    #[test]
+    fn a_click_lands_on_the_line_it_meant() {
+        let clicked = |at: usize, text: &str, row: Row| {
+            let mut ed = TapeEditor::new(tape(&["1", "2", "3"]));
+            ed.click(Row::Line(at));
+            // Opens a blank row under it when the text goes into one.
+            if !text.is_empty() {
+                ed.key(Key::Enter);
+            }
+            ed.typed(text, text.len());
+            ed.click(row);
+            (ed.row(), ed.text().to_owned())
+        };
+        let line = |n: usize, text: &str| (Row::Line(n), text.to_owned());
+        // `9` becomes line 1, between `1` and `2`.
+        assert_eq!(clicked(0, "9", Row::Line(0)), line(0, "1"));
+        assert_eq!(clicked(0, "9", Row::Line(1)), line(2, "2"));
+        assert_eq!(clicked(0, "9", Row::Line(2)), line(3, "3"));
+        assert_eq!(
+            clicked(0, "9", Row::Blank(3)),
+            (Row::Blank(4), String::new())
+        );
+        // `2` goes.
+        assert_eq!(clicked(1, "", Row::Line(0)), line(0, "1"));
+        assert_eq!(clicked(1, "", Row::Line(2)), line(1, "3"));
+        assert_eq!(
+            clicked(1, "", Row::Blank(3)),
+            (Row::Blank(2), String::new())
+        );
+    }
+
+    /// Undoing the line the caret is on puts the caret in the blank row at the end.
+    #[test]
+    fn undoing_the_last_line_leaves_the_caret_at_the_end() {
+        let mut ed = TapeEditor::new(tape(&["1"]));
+        ed.typed("2", 1);
+        ed.click(Row::Line(0));
+        ed.click(Row::Line(1));
+        assert_eq!(ed.text(), "2");
+        ed.undo();
+        assert_eq!(texts(ed.tape()), ["1"]);
+        assert_eq!((ed.row(), ed.text()), (Row::Blank(1), ""));
+    }
+
+    #[test]
+    fn a_tape_in_a_circle_says_so() {
+        let mut ed = TapeEditor::new(tape(&["a = 1", "b = a + 1"]));
+        assert_eq!(ed.note(), "");
+        ed.click(Row::Line(0));
+        ed.typed("a = b", 5);
+        ed.key(Key::Enter);
+        assert!(
+            ed.note().ends_with("until the circle is broken"),
+            "{}",
+            ed.note()
+        );
+        ed.undo();
+        assert_eq!(ed.note(), "");
+    }
+
+    #[test]
+    fn a_tape_is_opened_from_its_file() {
+        let path = std::env::temp_dir().join(format!("grind-tape-{}.fods", std::process::id()));
+        let app = crate::App::new();
+        app.open_document(tape(&["6 * 7"]).promote().unwrap())
+            .unwrap();
+        app.save_file(&path, grind_core::Form::Flat).unwrap();
+        let mut ed = TapeEditor::new(Tape::default());
+        assert!(ed.open_file(&path));
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(texts(ed.tape()), ["6*7"]);
+        assert!(!ed.open_file(&path), "it is gone");
+        assert_eq!(texts(ed.tape()), ["6*7"]);
     }
 
     #[test]

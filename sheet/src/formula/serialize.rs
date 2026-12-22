@@ -59,6 +59,16 @@ const DISPLAY: Form = Form {
     array: false,
 };
 
+impl Form {
+    /// The form between brackets of any kind, where nothing stands beside a range operator.
+    fn enclosed(self) -> Self {
+        Form {
+            bare: self.display,
+            ..self
+        }
+    }
+}
+
 impl fmt::Display for Expr {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         expr(f, self, CANONICAL, ALONE)
@@ -111,7 +121,7 @@ fn expr(f: &mut fmt::Formatter<'_>, e: &Expr, form: Form, between: Between) -> f
         Expr::Array(rows) => {
             let form = Form {
                 array: true,
-                ..form
+                ..form.enclosed()
             };
             f.write_str("{")?;
             for (r, row) in rows.iter().enumerate() {
@@ -133,7 +143,7 @@ fn expr(f: &mut fmt::Formatter<'_>, e: &Expr, form: Form, between: Between) -> f
                 if i > 0 {
                     f.write_str(";")?;
                 }
-                expr(f, arg, form, ALONE)?;
+                expr(f, arg, form.enclosed(), ALONE)?;
             }
             f.write_str(")")
         }
@@ -156,9 +166,10 @@ fn expr(f: &mut fmt::Formatter<'_>, e: &Expr, form: Form, between: Between) -> f
         Expr::Binary(op, lhs, rhs) => {
             // The range operator over two references (`[Sheet2.C22]:[.C33]`) keeps its brackets:
             // display form would spell it like `[Sheet2.C22:.C33]`, where the second end inherits
-            // the sheet.
+            // the sheet. A call on either side (`A1:INDEX(…)`) leaves nothing to run together.
+            let apart = *op != Op::Range || is_call(lhs) || is_call(rhs);
             let form = Form {
-                bare: form.bare && *op != Op::Range,
+                bare: form.bare && apart,
                 ..form
             };
             let bp = infix_bp(*op);
@@ -188,11 +199,15 @@ fn expr(f: &mut fmt::Formatter<'_>, e: &Expr, form: Form, between: Between) -> f
         }
         Expr::Paren(inner) => {
             f.write_str("(")?;
-            expr(f, inner, form, ALONE)?;
+            expr(f, inner, form.enclosed(), ALONE)?;
             f.write_str(")")
         }
         Expr::Empty => Ok(()),
     }
+}
+
+fn is_call(e: &Expr) -> bool {
+    matches!(e, Expr::Call { .. })
 }
 
 /// Write `e` as the child of something binding at `parent_bp`, bracketing if it would
@@ -209,7 +224,7 @@ fn child(
 ) -> fmt::Result {
     if needs_brackets(e, parent_bp, between) {
         f.write_str("(")?;
-        expr(f, e, form, ALONE)?;
+        expr(f, e, form.enclosed(), ALONE)?;
         f.write_str(")")
     } else {
         expr(f, e, form, between)
@@ -415,8 +430,8 @@ fn lines(e: &Expr, width: usize, between: Between) -> Vec<String> {
             out
         }
         Expr::Paren(inner_expr) => bracketed(lines(inner_expr, inner, ALONE)),
-        // The range operator keeps its operands' brackets in display form (see `expr`), so
-        // it is printed whole rather than taken apart.
+        // How a range's operands are spelled depends on each other (see `expr`), so it is printed
+        // whole rather than taken apart.
         Expr::Binary(op, _, rhs) if *op != Op::Range => {
             let bp = infix_bp(*op);
             let mut out = left.expect("laid out above");

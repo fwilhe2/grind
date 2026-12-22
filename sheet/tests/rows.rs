@@ -627,3 +627,53 @@ fn a_files_own_chart_keeps_its_xml_and_changes_only_its_addresses() {
         assert_eq!(back.charts(0).unwrap(), app.charts(0).unwrap(), "{name}");
     }
 }
+
+/// Nothing may be pushed off the sheet, and what moves nothing is not held to that.
+#[test]
+fn an_insertion_stops_at_the_end_of_the_sheet() {
+    let app = App::new();
+    let (rows, cols) = (grind_sheet::MAX_ROWS, grind_sheet::MAX_COLS);
+    app.set_cell(0, p(rows - 3, 0), 1.0).unwrap();
+    let error = app.insert_rows(0, 5, 3).unwrap_err().to_string();
+    assert!(error.starts_with("1048577 is more"), "{error}");
+    app.insert_rows(0, 5, 2).unwrap();
+    assert_eq!(value(&app, 0, p(rows - 1, 0)), CellValue::Number(1.0));
+    assert!(app.insert_rows(0, rows - 1, 1).is_err());
+    app.insert_rows(0, rows, 1).unwrap();
+
+    let app = App::new();
+    app.set_cell(0, p(0, cols - 1), 1.0).unwrap();
+    assert!(app.insert_cols(0, 0, 1).is_err());
+    app.delete_cols(0, 0, 1).unwrap();
+    app.insert_cols(0, 0, 1).unwrap();
+    assert_eq!(value(&app, 0, p(0, cols - 1)), CellValue::Number(1.0));
+}
+
+/// As many cells may go at once as may be formatted, and deleting no rows offers no undo.
+#[test]
+fn a_deletion_is_bounded_and_none_is_nothing() {
+    let app = App::new();
+    app.set_cell(0, p(299, 255), 1.0).unwrap();
+    let error = app.delete_rows(0, 0, 257).unwrap_err().to_string();
+    assert!(error.starts_with("65792 is more"), "{error}");
+    app.delete_rows(0, 0, 256).unwrap();
+    assert_eq!(value(&app, 0, p(43, 255)), CellValue::Number(1.0));
+    app.set_cell(0, p(0, 0), 1.0).unwrap();
+    app.delete_rows(0, 0, 0).unwrap();
+    assert_eq!(app.undo_offer(), None);
+}
+
+/// A merge left with one cell is no merge; one still wide or still tall is.
+#[test]
+fn a_merge_of_one_cell_left_is_gone() {
+    for (end, rows, left) in [
+        (p(2, 0), 2, None),
+        (p(2, 0), 1, Some((p(0, 0), p(1, 0)))),
+        (p(2, 1), 2, Some((p(0, 0), p(0, 1)))),
+    ] {
+        let app = App::new();
+        app.merge(0, p(0, 0), end).unwrap();
+        app.delete_rows(0, 1, rows).unwrap();
+        assert_eq!(app.merges(0).unwrap(), left.into_iter().collect::<Vec<_>>());
+    }
+}

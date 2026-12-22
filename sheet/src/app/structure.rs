@@ -365,8 +365,7 @@ pub struct ErrorCause {
 }
 
 fn sheet_first_row_is_header(s: &Sheet) -> bool {
-    let (rows, cols) = (s.used_rows(), s.used_cols());
-    if rows < 2 || cols == 0 {
+    if s.used_rows() < 2 {
         return false;
     }
     if s.filter()
@@ -374,11 +373,12 @@ fn sheet_first_row_is_header(s: &Sheet) -> bool {
     {
         return true;
     }
-    let Some(first_col) = (0..cols).find(|&col| !s.get(Pos::new(0, col)).is_empty()) else {
+    let Some(first_col) = (0..s.used_cols()).find(|&col| !s.get(Pos::new(0, col)).is_empty())
+    else {
         return false;
     };
     let (start, end) = chart::region(s, Pos::new(0, first_col));
-    if start.row != 0 || end.row == 0 || !sort::has_header(s, start, end) {
+    if start.row != 0 || !sort::has_header(s, start, end) {
         return false;
     }
     // A single cell in row 1 above a wider row of text headings is a title, not the headings.

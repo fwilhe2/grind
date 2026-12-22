@@ -410,3 +410,15 @@ SPDX-License-Identifier = "CC0-1.0"
 path = "sheet/tests/data/charted/**"
 SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
 SPDX-License-Identifier = "CC0-1.0"
+
+# Documents in the projection, and how each is written back (`sheet/tests/projected.rs`).
+[[annotations]]
+path = "sheet/tests/data/projected/**"
+SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
+SPDX-License-Identifier = "CC0-1.0"
+
+# Formulas, and what is read in each (`sheet/tests/spelled.rs`).
+[[annotations]]
+path = "sheet/tests/data/spelled/**"
+SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
+SPDX-License-Identifier = "CC0-1.0"

@@ -147,6 +147,14 @@ impl Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// Refuse a request for more than `limit`.
+fn at_most(asked: u64, limit: u64) -> Result<()> {
+    if asked > limit {
+        return Err(Error::TooLarge { asked, limit });
+    }
+    Ok(())
+}
+
 /// How big a sheet is: the bounds every other spreadsheet uses, and what the reader clamps a
 /// repeat count to. Not a limit on what [`formula::lex`] parses — a foreign file may name a cell
 /// past the end and must still load (R5) — but on where an address becomes a place, in
@@ -1119,12 +1127,7 @@ impl App {
                 edits.extend(typed_edits(&state.doc, hit.sheet, hit.pos, &input).1);
                 cells += 1;
             }
-            if cells as u64 > MAX_FORMATTED_CELLS {
-                return Err(Error::TooLarge {
-                    asked: cells as u64,
-                    limit: MAX_FORMATTED_CELLS,
-                });
-            }
+            at_most(cells as u64, MAX_FORMATTED_CELLS)?;
             let recalc = match cells {
                 0 => None,
                 _ => commit(state, search.sheet.unwrap_or(0), edits, recalc)?,
@@ -1314,12 +1317,7 @@ impl App {
     fn rectangle(start: Pos, end: Pos) -> Result<impl Iterator<Item = Pos> + use<>> {
         let rows = u64::from(end.row.saturating_sub(start.row)) + 1;
         let cols = u64::from(end.col.saturating_sub(start.col)) + 1;
-        if rows.saturating_mul(cols) > MAX_FORMATTED_CELLS {
-            return Err(Error::TooLarge {
-                asked: rows.saturating_mul(cols),
-                limit: MAX_FORMATTED_CELLS,
-            });
-        }
+        at_most(rows.saturating_mul(cols), MAX_FORMATTED_CELLS)?;
         Ok((start.row..=end.row)
             .flat_map(move |row| (start.col..=end.col).map(move |col| Pos::new(row, col))))
     }
@@ -1695,12 +1693,7 @@ impl App {
         let cols = cols.start..cols.end.max(cols.start);
         // Both spans fit in 32 bits, so the product cannot overflow 64.
         let asked = u64::from(rows.end - rows.start) * u64::from(cols.end - cols.start);
-        if asked > MAX_VIEWPORT_CELLS {
-            return Err(Error::TooLarge {
-                asked,
-                limit: MAX_VIEWPORT_CELLS,
-            });
-        }
+        at_most(asked, MAX_VIEWPORT_CELLS)?;
         // Not truncating: `MAX_VIEWPORT_CELLS` fits in a 32-bit `usize`.
         let size = asked as usize;
         let state = self.state.read().unwrap();
@@ -2309,7 +2302,9 @@ fn input_of(doc: &Document, sheet: usize, pos: Pos) -> Result<String> {
                 .format(pos)
                 .is_some_and(|f| f.kind == numfmt::Kind::Percentage) =>
             {
-                let hundred: f64 = format!("{:.10}", n * 100.0).parse().unwrap_or(n * 100.0);
+                let hundred: f64 = format!("{:.10}", n * 100.0)
+                    .parse()
+                    .expect("a number as Rust writes it");
                 format!("{}%", numfmt::spell_number(hundred, doc.locale.as_ref()))
             }
             // In the document's own spelling, which the typing rule reads back as the same number.
@@ -2325,14 +2320,14 @@ fn input_of(doc: &Document, sheet: usize, pos: Pos) -> Result<String> {
     })
 }
 
-/// The typing rule: what a string a user typed means (`doc/sheet-shell.md` C3). One
-/// [`Action::SetFormula`] whatever the answer, so typing `5` over `=SUM(A1:A4)` removes the formula.
-/// A formula's cached value is computed against the document as it stands.
 /// [`formula::check`] against this document's names.
 fn check_formula(doc: &Document, input: &str) -> Result<()> {
     formula::check(input, |name| doc.name(name).is_some()).map_err(Error::Formula)
 }
 
+/// The typing rule: what a string a user typed means (`doc/sheet-shell.md` C3). One
+/// [`Action::SetFormula`] whatever the answer, so typing `5` over `=SUM(A1:A4)` removes the formula.
+/// A formula's cached value is computed against the document as it stands.
 fn typed(
     doc: &Document,
     sheet: usize,
@@ -2527,19 +2522,14 @@ fn commit_after(
             Some(Recalc { changed, spoiled })
         }
     };
-    if let Some(last) = inverses.pop() {
+    if !inverses.is_empty() {
         inverses.reverse();
-        inverses.insert(0, last);
-        state.undo.push(match inverses.len() {
-            1 => inverses.pop().expect("just checked"),
-            _ => Action::Batch(inverses),
-        });
+        state.undo.push(Action::Batch(inverses));
         state.redo.clear();
     }
     Ok(recalc)
 }
 
-/// Apply a batch and record its inverse, or do nothing at all when it is empty.
 /// Refuse `edits` that change one cell of an array formula and leave the array: its cells change
 /// together or not at all, as in LibreOffice. Clearing all of one takes it away in the same step.
 fn whole_arrays(doc: &Document, edits: &[Action]) -> Result<()> {
@@ -2584,6 +2574,7 @@ fn whole_arrays(doc: &Document, edits: &[Action]) -> Result<()> {
     Ok(())
 }
 
+/// Apply a batch and record its inverse, or do nothing at all when it is empty.
 fn apply_batch(state: &mut State, sheet: usize, updates: Vec<Action>) -> Result<usize> {
     whole_arrays(&state.doc, &updates)?;
     let changed = updates.len();
@@ -2713,33 +2704,37 @@ fn differences(
     mut progress: impl FnMut(usize, usize),
 ) -> Vec<(usize, Pos, CellValue, bool)> {
     let mut out = Vec::new();
-    let total: usize = doc.sheets.iter().map(|s| s.formulas().count()).sum();
-    let mut done = 0;
     // The engine borrows the document immutably and memoises per cell, so this is one pass
     // whatever the dependency order.
     let mut engine = formula::eval::Engine::new(doc);
-    for (index, sheet) in doc.sheets.iter().enumerate() {
-        // An array formula's other cells hold its result too, and no formula of their own.
-        let elements = sheet.matrices().flat_map(|(anchor, span)| {
-            let end = span.end(anchor);
-            (anchor.row..=end.row)
-                .flat_map(move |row| (anchor.col..=end.col).map(move |col| Pos::new(row, col)))
-                .filter(move |&pos| pos != anchor)
-        });
-        for pos in sheet.formulas().map(|(pos, _)| pos).chain(elements) {
-            done += 1;
-            if done % 2048 == 0 {
-                progress(done, total);
-            }
-            let at = formula::eval::Address::new(index, pos);
-            let value = formula::eval::to_cell(engine.value(at));
-            let previous = sheet.get(pos);
-            if same_value(&value, &previous) {
-                continue;
-            }
-            let spoiled = is_error(&value) && !is_error(&previous) && !previous.is_empty();
-            out.push((index, pos, value, spoiled));
+    let cells: Vec<(usize, Pos)> = doc
+        .sheets
+        .iter()
+        .enumerate()
+        .flat_map(|(index, sheet)| {
+            // An array formula's other cells hold its result too, and no formula of their own.
+            let elements = sheet.matrices().flat_map(|(anchor, span)| {
+                let end = span.end(anchor);
+                (anchor.row..=end.row)
+                    .flat_map(move |row| (anchor.col..=end.col).map(move |col| Pos::new(row, col)))
+                    .filter(move |&pos| pos != anchor)
+            });
+            let formulas = sheet.formulas().map(|(pos, _)| pos);
+            formulas.chain(elements).map(move |pos| (index, pos))
+        })
+        .collect();
+    for (done, &(index, pos)) in (1..).zip(&cells) {
+        if done % 2048 == 0 {
+            progress(done, cells.len());
         }
+        let at = formula::eval::Address::new(index, pos);
+        let value = formula::eval::to_cell(engine.value(at));
+        let previous = doc.sheets[index].get(pos);
+        if same_value(&value, &previous) {
+            continue;
+        }
+        let spoiled = is_error(&value) && !is_error(&previous) && !previous.is_empty();
+        out.push((index, pos, value, spoiled));
     }
     out
 }
@@ -2756,9 +2751,6 @@ fn same_value(computed: &CellValue, cached: &CellValue) -> bool {
     }
 }
 
-/// Every edit a sheet rename implies besides the rename: each cell's formula, each named
-/// expression's definition, and each chart's ranges (address strings, through
-/// `chart::rename_sheet_in_range`). Takes the document rather than the lock, so it is testable.
 /// Every formula and conditional-format rule on another sheet whose range across sheets ends on
 /// sheet `gone`, narrowed to end one sheet inward (`formula::rename::narrow_in_formula`), each
 /// action addressed by the sheet's index once `gone` has gone.
@@ -2767,8 +2759,8 @@ fn ranges_narrowed(doc: &Document, gone: usize) -> Vec<Action> {
     let narrow =
         |own: usize, text: &str| formula::rename::narrow_in_formula(text, own, gone, &order);
     let mut actions = Vec::new();
-    for (index, sheet) in doc.sheets.iter().enumerate().filter(|(i, _)| *i != gone) {
-        let after = if index > gone { index - 1 } else { index };
+    let staying = doc.sheets.iter().enumerate().filter(|(i, _)| *i != gone);
+    for (after, (index, sheet)) in staying.enumerate() {
         for (pos, text) in sheet.formulas() {
             if let Some(formula) = narrow(index, text) {
                 actions.push(Action::SetFormula {
@@ -2789,6 +2781,9 @@ fn ranges_narrowed(doc: &Document, gone: usize) -> Vec<Action> {
     actions
 }
 
+/// Every edit a sheet rename implies besides the rename: each cell's formula, each named
+/// expression's definition, and each chart's ranges (address strings, through
+/// `chart::rename_sheet_in_range`). Takes the document rather than the lock, so it is testable.
 fn references_renamed(doc: &Document, from: &str, to: &str) -> Vec<Action> {
     let mut actions = Vec::new();
     for (index, sheet) in doc.sheets.iter().enumerate() {

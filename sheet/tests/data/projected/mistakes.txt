@@ -1,0 +1,47 @@
+null-date "1899-12"
+null-date "1899-12-30-1"
+null-date "1899-13-41"
+null-date yesterday
+null-year "1950"
+locale "?"
+name alone
+nonsense 1
+sheet { }
+sheet S frozen-rows=-1 { }
+sheet S frozen-cols=a { }
+sheet S { col 0 width="1cm"; }
+sheet S { col 99999999999 width="1cm"; }
+sheet S { nonsense; }
+sheet S { at A1 { column 1; }; }
+sheet S { at A1:B2 { row 1; }; }
+sheet S { at A { row 1; }; }
+sheet S { cell B2:B3 1; }
+sheet S { cell 5; }
+sheet S { style B2:A3 bold=#true; }
+sheet S { style B2:C1 bold=#true; }
+sheet S { style B2:A1 bold=#true; }
+sheet S { style B:C bold=#true; }
+sheet S { format A1; }
+sheet S { format A1 nonsense; }
+sheet S { format A1 number decimals=300; }
+sheet S { format A1 number decimals=two; }
+sheet S { format A1 number { nonsense; }; }
+sheet S { format A1 number { number display-factor=1; }; }
+sheet S { format A1 number { number display-factor=0; }; }
+sheet S { format A1 number { number display-factor=99999999999; }; }
+sheet S { format A1 number { number { nonsense; }; }; }
+sheet S { format A1 number { number { embedded 99999999999 "x"; }; }; }
+sheet S { format A1 number { map "=>" "0" number; }; }
+sheet S { format A1 number { map ">" "0"; }; }
+sheet S { checkbox A1 link="A1:B2"; }
+sheet S { checkbox A1 link="A"; }
+sheet S { rule when="1"; }
+sheet S { rule A1 bold=#true; }
+sheet S { rule A1 when="1+"; }
+sheet S { rule A1 when="1" base="A1:B2"; }
+sheet S { rule A1 when="1" base="A"; }
+sheet S { merge A1:B2; merge B2:C3; }
+sheet S { array A1:B2; array B2:C3; }
+sheet S { filter only; }
+sheet S { filter f A1:B2 { nonsense; }; }
+sheet S { filter f A1:B2 { keep -1 "x"; }; }

@@ -902,8 +902,6 @@ impl Sheet {
         (rows, cols)
     }
 
-    /// Every cell holding typed text — a text value and no formula — in reading order: what
-    /// spelling checks (`doc/spelling.md`). One step per occupied cell.
     /// Every cell holding a value or a formula.
     pub(crate) fn holding(&self) -> BTreeSet<Pos> {
         let mut out: BTreeSet<Pos> = self.formulas.keys().copied().collect();
@@ -917,6 +915,8 @@ impl Sheet {
         out
     }
 
+    /// Every cell holding typed text — a text value and no formula — in reading order: what
+    /// spelling checks (`doc/spelling.md`). One step per occupied cell.
     #[must_use]
     pub fn text_cells(&self) -> Vec<(Pos, String)> {
         let mut out = Vec::new();
@@ -982,7 +982,7 @@ impl Sheet {
                     .map(|(anchor, span)| anchor.row..span.end(anchor).row + 1),
             )
             // A blank a rule covers is written to carry it, inside the rectangle the rest of the
-            // sheet spans ([`Sheet::ruled`]).
+            // sheet spans.
             .chain(self.ruled_rows())
             .collect();
         ranges.sort_unstable_by_key(|range| range.start);
@@ -996,21 +996,12 @@ impl Sheet {
         merged
     }
 
-    /// Whether a rule covers `pos` and it lies inside the rectangle the sheet's content spans —
-    /// the cells a save spells to carry a rule (`doc/conditional-format.md`).
+    /// The rows a rule covers inside the rectangle the sheet's content spans, as ranges: the
+    /// cells a save spells to carry a rule (`doc/conditional-format.md`).
     ///
     /// ponytail: a rule drawn on blank rows below everything else does not survive a save, which
     /// keeps `A1:A1048576` from becoming a million rows. The upgrade is a rule on a column's
     /// `table:default-cell-style-name`.
-    #[must_use]
-    pub fn ruled(&self, pos: Pos) -> bool {
-        !self.rules.is_empty()
-            && pos.row < self.used_rows()
-            && pos.col < self.used_cols()
-            && self.rules.iter().any(|rule| rule.covers(pos))
-    }
-
-    /// The rows [`Sheet::ruled`] can be true on, as ranges.
     fn ruled_rows(&self) -> Vec<std::ops::Range<u32>> {
         if self.rules.is_empty() {
             return Vec::new();
@@ -1019,8 +1010,9 @@ impl Sheet {
         self.rules
             .iter()
             .flat_map(|rule| &rule.ranges)
-            .filter(|(start, _)| start.col < cols && start.row < rows)
+            .filter(|(start, _)| start.col < cols)
             .map(|(start, end)| start.row..(end.row + 1).min(rows))
+            .filter(|range| !range.is_empty())
             .collect()
     }
 

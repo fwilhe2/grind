@@ -54,25 +54,25 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [x] `sheet/src/chart_paint.rs`: 399 (6 whole)
 - [ ] `sheet/src/odf/write.rs`: 194 (10 whole)
 - [ ] `sheet/src/odf/read.rs`: 93 (2 whole)
-- [ ] `sheet/src/formula/funcs/fin.rs`: 86 (1 whole)
+- [x] `sheet/src/formula/funcs/fin.rs`: 86 (1 whole)
 - [ ] `sheet/src/calc.rs`: 69 (6 whole)
 - [ ] `sheet/src/lib.rs`: 62 (8 whole)
 - [ ] `sheet/src/model.rs`: 56 (4 whole)
 - [ ] `sheet/src/chart.rs`: 49 (3 whole)
-- [ ] `sheet/src/formula/funcs/dist.rs`: 49
+- [x] `sheet/src/formula/funcs/dist.rs`: 49
 - [x] `sheet/src/lint.rs`: 48 (2 whole)
-- [ ] `sheet/src/formula/funcs/datetime.rs`: 46
-- [ ] `sheet/src/numfmt/code.rs`: 45 (2 whole)
-- [ ] `sheet/src/formula/funcs/lookup.rs`: 43
+- [x] `sheet/src/formula/funcs/datetime.rs`: 46
+- [x] `sheet/src/numfmt/code.rs`: 45 (2 whole)
+- [x] `sheet/src/formula/funcs/lookup.rs`: 43
 - [ ] `sheet/src/formula/array.rs`: 41
 - [ ] `sheet/src/projection/read.rs`: 41 (1 whole)
 - [ ] `sheet/src/odf/settings.rs`: 39 (2 whole)
 - [ ] `sheet/src/rule.rs`: 36 (2 whole)
-- [ ] `sheet/src/formula/funcs/text.rs`: 35
+- [x] `sheet/src/formula/funcs/text.rs`: 35
 - [ ] `sheet/src/fit.rs`: 34
 - [ ] `sheet/src/view.rs`: 30 (6 whole)
 - [ ] `sheet/src/formula/parse.rs`: 29 (1 whole)
-- [ ] `sheet/src/formula/funcs/math.rs`: 28 (1 whole)
+- [x] `sheet/src/formula/funcs/math.rs`: 28 (1 whole)
 - [ ] `sheet/src/look.rs`: 27 (1 whole)
 - [ ] `sheet/src/notebook.rs`: 26 (3 whole)
 - [ ] `sheet/src/projection/write.rs`: 25
@@ -80,9 +80,9 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [ ] `sheet/src/app/formatting.rs`: 23
 - [ ] `sheet/src/app/structure.rs`: 23 (1 whole)
 - [ ] `sheet/src/formula/list.rs`: 23 (1 whole)
-- [ ] `sheet/src/numfmt/mod.rs`: 23 (1 whole)
+- [x] `sheet/src/numfmt/mod.rs`: 23 (1 whole)
 - [ ] `sheet/src/formula/display.rs`: 22
-- [ ] `sheet/src/formula/funcs/matrix.rs`: 22
+- [x] `sheet/src/formula/funcs/matrix.rs`: 22
 - [ ] `sheet/src/app/rows.rs`: 21
 - [ ] `sheet/src/verbs.rs`: 18 (1 whole)
 - [ ] `sheet/src/csv.rs`: 16
@@ -90,20 +90,20 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [ ] `sheet/src/graph.rs`: 15
 - [ ] `sheet/src/a1.rs`: 14 (2 whole)
 - [ ] `sheet/src/filter.rs`: 13 (2 whole)
-- [ ] `sheet/src/formula/funcs/convert.rs`: 13
+- [x] `sheet/src/formula/funcs/convert.rs`: 13
 - [ ] `sheet/src/formula/lex.rs`: 12
 - [ ] `sheet/src/kinds.rs`: 12
 - [ ] `sheet/src/tracks.rs`: 12 (1 whole)
 - [ ] `sheet/src/app/paste.rs`: 11
 - [ ] `sheet/src/app/sort.rs`: 11
-- [ ] `sheet/src/formula/funcs/db.rs`: 11
-- [ ] `sheet/src/formula/funcs/info.rs`: 11
+- [x] `sheet/src/formula/funcs/db.rs`: 11
+- [x] `sheet/src/formula/funcs/info.rs`: 11
 - [ ] `sheet/src/inspect.rs`: 11
 - [ ] `sheet/src/autoheight.rs`: 10
 - [ ] `sheet/src/locale_fix.rs`: 9
 - [ ] `sheet/src/formula/friendly.rs`: 8
-- [ ] `sheet/src/formula/funcs/logical.rs`: 8
-- [ ] `sheet/src/formula/funcs/stat.rs`: 8
+- [x] `sheet/src/formula/funcs/logical.rs`: 8
+- [x] `sheet/src/formula/funcs/stat.rs`: 8
 - [ ] `sheet/src/nav.rs`: 8
 - [ ] `sheet/src/sort.rs`: 8
 - [ ] `sheet/src/diff.rs`: 7 (2 whole)
@@ -114,8 +114,8 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [ ] `sheet/src/summary.rs`: 6 (1 whole)
 - [ ] `sheet/src/app/names.rs`: 5 (2 whole)
 - [ ] `sheet/src/clip.rs`: 5
-- [ ] `sheet/src/formula/funcs/catalog.rs`: 5
-- [ ] `sheet/src/formula/funcs/criterion.rs`: 5
+- [x] `sheet/src/formula/funcs/catalog.rs`: 5
+- [x] `sheet/src/formula/funcs/criterion.rs`: 5
 - [ ] `sheet/src/formula/rows.rs`: 5
 - [ ] `sheet/src/formula/serialize.rs`: 5
 - [ ] `sheet/src/app/fill.rs`: 4
@@ -125,7 +125,7 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [ ] `sheet/src/style.rs`: 4
 - [ ] `sheet/src/app/spelling.rs`: 3 (1 whole)
 - [ ] `sheet/src/format.rs`: 3
-- [ ] `sheet/src/formula/funcs/mod.rs`: 3
+- [x] `sheet/src/formula/funcs/mod.rs`: 3
 - [ ] `sheet/src/formula/value.rs`: 3
 - [ ] `sheet/src/grid.rs`: 3
 - [ ] `sheet/src/table_format.rs`: 2

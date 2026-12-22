@@ -122,11 +122,12 @@ pub fn ref_eligible(text: &str, caret: usize) -> bool {
     if !text.starts_with('=') {
         return false;
     }
-    match before(text, caret).trim_end().chars().next_back() {
-        Some(c) => "=(;+-*/^&<>:,".contains(c),
-        // Nothing but the `=` and whitespace.
-        None => false,
-    }
+    let before = before(text, caret).trim_end();
+    before.ends_with(|c| "=(;+-*/^&<>:,".contains(c))
+        // Not inside a text, a reference's brackets or an error's name.
+        && display::spans(before)
+            .last()
+            .is_none_or(|span| span.range.end < before.len())
 }
 
 /// F4: the reference the caret is in or at the end of, and its next spelling in Excel's cycle `B2`

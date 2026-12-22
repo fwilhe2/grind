@@ -1,0 +1,547 @@
+12
+    reads     12
+    shown     =12
+    coloured  Number ‹12›
+    nodes     ‹12›
+    point at  
+=1+2*3^2
+    reads     =1+2*3^2
+    coloured  Number ‹1›, Number ‹2›, Number ‹3›, Number ‹2›
+    nodes     ‹1+2*3^2›[‹1› ‹2*3^2›[‹2› ‹3^2›[‹3› ‹2›]]]
+    point at  1 3 5 7
+=(1+2)*-3%
+    reads     =(1+2)*-3%
+    coloured  Number ‹1›, Number ‹2›, Number ‹3›
+    nodes     ‹(1+2)*-3%›[‹(1+2)›[‹1+2›[‹1› ‹2›]] ‹-3%›[‹-3›[‹3›]]]
+    point at  1 2 4 7 8
+=--1
+    reads     =--1
+    coloured  Number ‹1›
+    nodes     ‹--1›[‹-1›[‹1›]]
+    point at  1 2 3
+=+A1
+    reads     =+[.A1]
+    coloured  Ref ‹A1›
+    nodes     ‹+A1›[‹A1›]
+    point at  1 2
+=1.5e-3+2E5+.5+1e+3+7.
+    reads     =0.0015+200000+0.5+1000+7
+    shown     =0.0015+200000+0.5+1000+7
+    coloured  Number ‹1.5e-3›, Number ‹2E5›, Number ‹.5›, Number ‹1e+3›, Number ‹7.›
+    nodes     ‹1.5e-3+2E5+.5+1e+3+7.›[‹1.5e-3+2E5+.5+1e+3›[‹1.5e-3+2E5+.5›[‹1.5e-3+2E5›[‹1.5e-3› ‹2E5›] ‹.5›] ‹1e+3›] ‹7.›]
+    in 12     =0.0015+200000
+              + 0.5
+              + 1000
+              + 7
+    point at  1 6 8 12 15 18 20
+=1e
+    refused   unexpected trailing input at byte 2
+    coloured  Number ‹1›, Name ‹e›
+    point at  1
+=1e+
+    refused   unexpected trailing input at byte 2
+    coloured  Number ‹1›, Name ‹e›
+    point at  1 4
+=.
+    refused   unexpected character '.' at byte 1
+    coloured  Number ‹.›
+    point at  1
+=$
+    refused   unexpected character '$' at byte 1
+    coloured  
+    point at  1
+=$x
+    refused   unexpected character '$' at byte 1
+    coloured  Name ‹x›
+    point at  1
+=$A
+    refused   unexpected character '$' at byte 1
+    coloured  Name ‹A›
+    point at  1
+=A1+$A$1-B$2/$C3
+    reads     =[.A1]+[.$A$1]-[.B$2]/[.$C3]
+    coloured  Ref ‹A1›, Ref ‹$A$1›, Ref ‹B$2›, Ref ‹$C3›
+    nodes     ‹A1+$A$1-B$2/$C3›[‹A1+$A$1›[‹A1› ‹$A$1›] ‹B$2/$C3›[‹B$2› ‹$C3›]]
+    point at  1 4 9 13
+=A1:B2
+    reads     =[.A1:.B2]
+    coloured  Ref ‹A1:B2›
+    nodes     ‹A1:B2›
+    point at  1 4
+=A:A
+    reads     =[.A:.A]
+    coloured  Ref ‹A:A›
+    nodes     ‹A:A›
+    point at  1 3
+=1:3
+    reads     =[.1:.3]
+    coloured  Ref ‹1:3›
+    nodes     ‹1:3›
+    point at  1 3
+=$2:$3
+    reads     =[.$2:.$3]
+    coloured  Ref ‹$2:$3›
+    nodes     ‹$2:$3›
+    point at  1 4
+=A1:B
+    reads     =[.A1:.B]
+    coloured  Ref ‹A1:B›
+    nodes     ‹A1:B›
+    point at  1 4
+=A1B
+    reads     =A1B
+    coloured  Name ‹A1B›
+    nodes     ‹A1B›
+    point at  1
+=A1.x
+    reads     =[A1.X]
+    shown     =A1.X
+    coloured  Ref ‹A1.x›
+    nodes     ‹A1.x›
+    point at  1
+=b2+log10(c3)+LOG10
+    reads     =[.B2]+log10([.C3])+[.LOG10]
+    shown     =B2+log10(C3)+LOG10
+    coloured  Ref ‹b2›, Func ‹log10›, Ref ‹c3›, Ref ‹LOG10›
+    nodes     ‹b2+log10(c3)+LOG10›[‹b2+log10(c3)›[‹b2› ‹log10(c3)›[‹c3›]] ‹LOG10›]
+    in 12     =B2+log10(C3)
+              + LOG10
+    in call   10: log10 0 (part 0), 13: none
+    point at  1 4 10 14
+=Data.A1
+    reads     =[Data.A1]
+    coloured  Ref ‹Data.A1›
+    nodes     ‹Data.A1›
+    point at  1
+=$Data.$A$1:C9
+    reads     =[$Data.$A$1:.C9]
+    coloured  Ref ‹$Data.$A$1:C9›
+    nodes     ‹$Data.$A$1:C9›
+    point at  1 12
+='Two words'.A1+'It''s'.B2:C3
+    reads     =['Two words'.A1]+['It''s'.B2:.C3]
+    coloured  Ref ‹'Two words'.A1›, Ref ‹'It''s'.B2:C3›
+    nodes     ‹'Two words'.A1+'It''s'.B2:C3›[‹'Two words'.A1› ‹'It''s'.B2:C3›]
+    in 12     ='Two words'.A1
+              + 'It''s'.B2:C3
+    point at  1 16 27
+='Two words'
+    refused   unexpected character '\'' at byte 1
+    coloured  
+    point at  1
+='open
+    refused   unexpected character '\'' at byte 1
+    coloured  
+    point at  1
+="a ""quoted"" text"&"b"
+    reads     ="a ""quoted"" text"&"b"
+    coloured  Text ‹"a ""quoted"" text"›, Text ‹"b"›
+    nodes     ‹"a ""quoted"" text"&"b"›[‹"a ""quoted"" text"› ‹"b"›]
+    in 12     ="a ""quoted"" text"
+              & "b"
+    point at  1 21
+="open
+    refused   unterminated string at byte 1
+    coloured  Text ‹"open›
+    point at  1
+="A1"&A1
+    reads     ="A1"&[.A1]
+    coloured  Text ‹"A1"›, Ref ‹A1›
+    nodes     ‹"A1"&A1›[‹"A1"› ‹A1›]
+    point at  1 6
+=$$'a name'+known
+    reads     =$$'a name'+known
+    coloured  Name ‹known›
+    nodes     ‹$$'a name'+known›[‹$$'a name'› ‹known›]
+    point at  1 12
+=$$known
+    reads     =known
+    shown     =known
+    coloured  Name ‹known›
+    nodes     ‹$$known›
+    point at  1
+=$$
+    refused   expected a name after `$$` at byte 1
+    coloured  
+    point at  1
+=$$'open
+    refused   unterminated quoted name at byte 3
+    coloured  
+    point at  1
+=[.A1]+['file:///x y.ods'#$Sheet1.A1]
+    reads     =[.A1]+['file:///x y.ods'#$Sheet1.A1]
+    shown     =A1+['file:///x y.ods'#$Sheet1.A1]
+    coloured  Ref ‹[.A1]›, Ref ‹['file:///x y.ods'#$Sheet1.A1]›
+    nodes     ‹[.A1]+['file:///x y.ods'#$Sheet1.A1]›[‹[.A1]› ‹['file:///x y.ods'#$Sheet1.A1]›]
+    in 12     =A1
+              + ['file:///x y.ods'#$Sheet1.A1]
+    point at  1 7
+=['It''s ] here'.A1]
+    reads     =['It''s ] here'.A1]
+    shown     ='It''s ] here'.A1
+    coloured  Ref ‹['It''s ] here'.A1]›
+    nodes     ‹['It''s ] here'.A1]›
+    point at  1
+=[.A1
+    refused   unterminated reference at byte 1
+    coloured  Ref ‹[.A1›
+    point at  1
+=#N/A
+    reads     =#N/A
+    coloured  Error ‹#N/A›
+    nodes     ‹#N/A›
+    point at  1
+=#DIV/0!+1
+    reads     =#DIV/0!+1
+    coloured  Error ‹#DIV/0!›, Number ‹1›
+    nodes     ‹#DIV/0!+1›[‹#DIV/0!› ‹1›]
+    point at  1 9
+=#REF!&#NAME?
+    reads     =#REF!&#NAME?
+    coloured  Error ‹#REF!›, Error ‹#NAME?›
+    nodes     ‹#REF!&#NAME?›[‹#REF!› ‹#NAME?›]
+    point at  1 7
+=#
+    refused   expected an error name after `#` at byte 1
+    coloured  Error ‹#›
+    point at  1
+=TRUE+false()+TRUE()
+    reads     =TRUE()+false()+TRUE()
+    shown     =TRUE()+false()+TRUE()
+    coloured  Bool ‹TRUE›, Func ‹false›, Func ‹TRUE›
+    nodes     ‹TRUE+false()+TRUE()›[‹TRUE+false()›[‹TRUE› ‹false()›] ‹TRUE()›]
+    in 12     =TRUE()+false()
+              + TRUE()
+    in call   12: false 0 (part 0), 13: none, 19: TRUE 0 (part 0), 20: none
+    point at  1 6 12 14 19
+={1;TRUE|"a";#N/A}
+    reads     ={1;TRUE|"a";#N/A}
+    coloured  Number ‹1›, Bool ‹TRUE›, Text ‹"a"›, Error ‹#N/A›
+    nodes     ‹{1;TRUE|"a";#N/A}›[‹1› ‹TRUE› ‹"a"› ‹#N/A›]
+    point at  1 4 13
+={1;2|3}
+    refused   every row of an inline array needs the same number of values at byte 8
+    coloured  Number ‹1›, Number ‹2›, Number ‹3›
+    point at  1 4
+={}
+    refused   expected a value at byte 2
+    coloured  
+    point at  1
+={1 2}
+    refused   expected `;`, `|` or `}` at byte 4
+    coloured  Number ‹1›, Number ‹2›
+    point at  1
+=SUM(A1:A3;2)
+    reads     =SUM([.A1:.A3];2)
+    coloured  Func ‹SUM›, Ref ‹A1:A3›, Number ‹2›
+    nodes     ‹SUM(A1:A3;2)›[‹A1:A3› ‹2›]
+    in call   5: SUM 0 (part 0), 11: SUM 1 (part 0), 13: none
+    point at  1 5 8 11
+=SUM()
+    reads     =SUM()
+    coloured  Func ‹SUM›
+    nodes     ‹SUM()›
+    in call   5: SUM 0 (part 0), 6: none
+    point at  1 5
+=SUM(;)
+    reads     =SUM(;)
+    coloured  Func ‹SUM›
+    nodes     ‹SUM(;)›[‹› ‹›]
+    in call   5: SUM 0 (part 0), 6: SUM 1 (part 0), 7: none
+    point at  1 5 6
+=OFFSET(A1;1;;2)
+    reads     =OFFSET([.A1];1;;2)
+    coloured  Func ‹OFFSET›, Ref ‹A1›, Number ‹1›, Number ‹2›
+    nodes     ‹OFFSET(A1;1;;2)›[‹A1› ‹1› ‹› ‹2›]
+    in call   8: OFFSET 0 (part 0), 11: OFFSET 1 (part 1), 13: OFFSET 2 (part 2), 14: OFFSET 3 (part 3), 16: none
+    point at  1 8 11 13 14
+=SUM (1)
+    refused   unexpected trailing input at byte 5
+    coloured  Name ‹SUM›, Number ‹1›
+    point at  1 6
+=SUM(1
+    refused   expected `;` or `)` at byte 6
+    coloured  Func ‹SUM›, Number ‹1›
+    in call   5: SUM 0 (part 0)
+    point at  1 5
+=SUM(1 2)
+    refused   expected `;` or `)` at byte 7
+    coloured  Func ‹SUM›, Number ‹1›, Number ‹2›
+    in call   5: SUM 0 (part 0), 9: none
+    point at  1 5
+=IF(A1>=1;"yes;(";IF(A1<=2;(1+2);A1<>3))
+    reads     =IF([.A1]>=1;"yes;(";IF([.A1]<=2;(1+2);[.A1]<>3))
+    coloured  Func ‹IF›, Ref ‹A1›, Number ‹1›, Text ‹"yes;("›, Func ‹IF›, Ref ‹A1›, Number ‹2›, Number ‹1›, Number ‹2›, Ref ‹A1›, Number ‹3›
+    nodes     ‹IF(A1>=1;"yes;(";IF(A1<=2;(1+2);A1<>3))›[‹A1>=1›[‹A1› ‹1›] ‹"yes;("› ‹IF(A1<=2;(1+2);A1<>3)›[‹A1<=2›[‹A1› ‹2›] ‹(1+2)›[‹1+2›[‹1› ‹2›]] ‹A1<>3›[‹A1› ‹3›]]]
+    in 12     =IF(
+                  A1>=1;
+                  "yes;(";
+                  IF(
+                      A1<=2;
+                      (1+2);
+                      A1<>3
+                  )
+              )
+    in call   4: IF 0 (part 0), 10: IF 1 (part 1), 11: none, 17: IF 1 (part 1), 18: IF 2 (part 2), 21: IF 0 (part 0), 27: IF 1 (part 1), 33: IF 2 (part 2), 40: none
+    point at  1 4 7 8 10 18 21 24 25 27 28 30 33 36 37
+=COUNTIFS(A1:A9;">1";B1:B9;"<2";C1:C9;"x")
+    reads     =COUNTIFS([.A1:.A9];">1";[.B1:.B9];"<2";[.C1:.C9];"x")
+    coloured  Func ‹COUNTIFS›, Ref ‹A1:A9›, Text ‹">1"›, Ref ‹B1:B9›, Text ‹"<2"›, Ref ‹C1:C9›, Text ‹"x"›
+    nodes     ‹COUNTIFS(A1:A9;">1";B1:B9;"<2";C1:C9;"x")›[‹A1:A9› ‹">1"› ‹B1:B9› ‹"<2"› ‹C1:C9› ‹"x"›]
+    in 12     =COUNTIFS(
+                  A1:A9;
+                  ">1";
+                  B1:B9;
+                  "<2";
+                  C1:C9;
+                  "x"
+              )
+    in 40     =COUNTIFS(
+                  A1:A9;
+                  ">1";
+                  B1:B9;
+                  "<2";
+                  C1:C9;
+                  "x"
+              )
+    in call   10: COUNTIFS 0 (part 0), 16: COUNTIFS 1 (part 1), 17: none, 20: COUNTIFS 1 (part 1), 21: COUNTIFS 2 (part 2), 27: COUNTIFS 3 (part 3), 28: none, 31: COUNTIFS 3 (part 3), 32: COUNTIFS 4 (part 2), 38: COUNTIFS 5 (part 3), 39: none, 41: COUNTIFS 5 (part 3), 42: none
+    point at  1 10 13 16 21 24 27 32 35 38
+=ROUND(1;2;3;4)
+    reads     =ROUND(1;2;3;4)
+    coloured  Func ‹ROUND›, Number ‹1›, Number ‹2›, Number ‹3›, Number ‹4›
+    nodes     ‹ROUND(1;2;3;4)›[‹1› ‹2› ‹3› ‹4›]
+    in call   7: ROUND 0 (part 0), 9: ROUND 1 (part 1), 11: ROUND 2 (part 1), 13: ROUND 3 (part 1), 15: none
+    point at  1 7 9 11 13
+=NOSUCH(1;2)
+    reads     =NOSUCH(1;2)
+    coloured  Func ‹NOSUCH›, Number ‹1›, Number ‹2›
+    nodes     ‹NOSUCH(1;2)›[‹1› ‹2›]
+    in call   8: NOSUCH 0 (part 0), 10: NOSUCH 1 (part 1), 12: none
+    point at  1 8 10
+=com.microsoft.xlookup(1;A1:A3;B1:B3)
+    reads     =com.microsoft.xlookup(1;[.A1:.A3];[.B1:.B3])
+    coloured  Func ‹com.microsoft.xlookup›, Number ‹1›, Ref ‹A1:A3›, Ref ‹B1:B3›
+    nodes     ‹com.microsoft.xlookup(1;A1:A3;B1:B3)›[‹1› ‹A1:A3› ‹B1:B3›]
+    in 12     =com.microsoft.xlookup(
+                  1;
+                  A1:A3;
+                  B1:B3
+              )
+    in call   23: com.microsoft.xlookup 0 (part 0), 25: com.microsoft.xlookup 1 (part 1), 31: com.microsoft.xlookup 2 (part 2), 37: none
+    point at  1 23 25 28 31 34
+=XLOOKUP(1;A1:A3;B1:B3)
+    reads     =XLOOKUP(1;[.A1:.A3];[.B1:.B3])
+    refused   XLOOKUP is Excel's name: an ODF formula writes it COM.MICROSOFT.XLOOKUP
+    coloured  Func ‹XLOOKUP›, Number ‹1›, Ref ‹A1:A3›, Ref ‹B1:B3›
+    nodes     ‹XLOOKUP(1;A1:A3;B1:B3)›[‹1› ‹A1:A3› ‹B1:B3›]
+    in 12     =XLOOKUP(
+                  1;
+                  A1:A3;
+                  B1:B3
+              )
+    in call   9: XLOOKUP 0 (part 0), 11: XLOOKUP 1 (part 1), 17: XLOOKUP 2 (part 2), 23: none
+    point at  1 9 11 14 17 20
+=A1~B2!C3
+    reads     =[.A1]~[.B2]![.C3]
+    coloured  Ref ‹A1›, Ref ‹B2›, Ref ‹C3›
+    nodes     ‹A1~B2!C3›[‹A1› ‹B2!C3›[‹B2› ‹C3›]]
+    point at  1
+=A1:OFFSET(B1;1;1)
+    reads     =[.A1]:OFFSET([.B1];1;1)
+    coloured  Ref ‹A1›, Func ‹OFFSET›, Ref ‹B1›, Number ‹1›, Number ‹1›
+    nodes     ‹A1:OFFSET(B1;1;1)›[‹A1› ‹OFFSET(B1;1;1)›[‹B1› ‹1› ‹1›]]
+    in call   11: OFFSET 0 (part 0), 14: OFFSET 1 (part 1), 16: OFFSET 2 (part 2), 18: none
+    point at  1 4 11 14 16
+=$O6:CHOOSE(1;A1)
+    reads     =[.$O6]:CHOOSE(1;[.A1])
+    coloured  Ref ‹$O6›, Func ‹CHOOSE›, Number ‹1›, Ref ‹A1›
+    nodes     ‹$O6:CHOOSE(1;A1)›[‹$O6› ‹CHOOSE(1;A1)›[‹1› ‹A1›]]
+    in call   12: CHOOSE 0 (part 0), 14: CHOOSE 1 (part 1), 17: none
+    point at  1 5 12 14
+=A1:INDEX(B1:B9;3)*2
+    reads     =[.A1]:INDEX([.B1:.B9];3)*2
+    coloured  Ref ‹A1›, Func ‹INDEX›, Ref ‹B1:B9›, Number ‹3›, Number ‹2›
+    nodes     ‹A1:INDEX(B1:B9;3)*2›[‹A1:INDEX(B1:B9;3)›[‹A1› ‹INDEX(B1:B9;3)›[‹B1:B9› ‹3›]] ‹2›]
+    in 12     =A1:INDEX(B1:B9;3)
+              * 2
+    in call   10: INDEX 0 (part 0), 16: INDEX 1 (part 1), 18: none
+    point at  1 4 10 13 16 19
+=known+unknown
+    reads     =known+unknown
+    coloured  Name ‹known›, Name ‹unknown›
+    nodes     ‹known+unknown›[‹known› ‹unknown›]
+    point at  1 7
+=-known%
+    reads     =-known%
+    coloured  Name ‹known›
+    nodes     ‹-known%›[‹-known›[‹known›]]
+    point at  1 2
+=S1
+    reads     =[.S1]
+    coloured  Ref ‹S1›
+    nodes     ‹S1›
+    point at  1
+=Sheet2!A1
+    reads     =[.SHEET2]![.A1]
+    shown     =SHEET2!A1
+    coloured  Ref ‹Sheet2›, Ref ‹A1›
+    nodes     ‹Sheet2!A1›[‹Sheet2› ‹A1›]
+    point at  1
+=Sheet2!A1:B2+1
+    reads     =[.SHEET2]![.A1:.B2]+1
+    shown     =SHEET2!A1:B2+1
+    coloured  Ref ‹Sheet2›, Ref ‹A1:B2›, Number ‹1›
+    nodes     ‹Sheet2!A1:B2+1›[‹Sheet2!A1:B2›[‹Sheet2› ‹A1:B2›] ‹1›]
+    point at  1 11 14
+=1+(Sheet2!B7)
+    reads     =1+([.SHEET2]![.B7])
+    shown     =1+(SHEET2!B7)
+    coloured  Number ‹1›, Ref ‹Sheet2›, Ref ‹B7›
+    nodes     ‹1+(Sheet2!B7)›[‹1› ‹(Sheet2!B7)›[‹Sheet2!B7›[‹Sheet2› ‹B7›]]]
+    point at  1 3 4
+=ABS(-Sheet2!B7%)
+    reads     =ABS(-[.SHEET2]![.B7]%)
+    shown     =ABS(-SHEET2!B7%)
+    coloured  Func ‹ABS›, Ref ‹Sheet2›, Ref ‹B7›
+    nodes     ‹ABS(-Sheet2!B7%)›[‹-Sheet2!B7%›[‹-Sheet2!B7›[‹Sheet2!B7›[‹Sheet2› ‹B7›]]]]
+    in call   5: ABS 0 (part 0), 17: none
+    point at  1 5 6
+=known!A1
+    reads     =known![.A1]
+    coloured  Name ‹known›, Ref ‹A1›
+    nodes     ‹known!A1›[‹known› ‹A1›]
+    point at  1
+=Data.A1!B2
+    reads     =[Data.A1]![.B2]
+    coloured  Ref ‹Data.A1›, Ref ‹B2›
+    nodes     ‹Data.A1!B2›[‹Data.A1› ‹B2›]
+    point at  1
+=1 2
+    refused   unexpected trailing input at byte 3
+    coloured  Number ‹1›, Number ‹2›
+    point at  1
+=)
+    refused   expected a value at byte 1
+    coloured  
+    point at  1
+=1+
+    refused   expected a value at byte 3
+    coloured  Number ‹1›
+    point at  1 3
+=1;2
+    refused   unexpected trailing input at byte 2
+    coloured  Number ‹1›, Number ‹2›
+    point at  1 3
+=1,5
+    refused   unexpected character ',' at byte 2
+    coloured  Number ‹1›, Number ‹5›
+    point at  1 3
+=1@2
+    refused   unexpected character '@' at byte 2
+    coloured  Number ‹1›, Number ‹2›
+    point at  1
+=ÄÖÜ+größe*2
+    reads     =ÄÖÜ+größe*2
+    coloured  Name ‹ÄÖÜ›, Name ‹größe›, Number ‹2›
+    nodes     ‹ÄÖÜ+größe*2›[‹ÄÖÜ› ‹größe*2›[‹größe› ‹2›]]
+    point at  1 8 16
+="ä"&A1&"ö"+)
+    refused   expected a value at byte 14
+    coloured  Text ‹"ä"›, Ref ‹A1›, Text ‹"ö"›
+    point at  1 6 9 14
+=1<2=3>4
+    reads     =1<2=3>4
+    coloured  Number ‹1›, Number ‹2›, Number ‹3›, Number ‹4›
+    nodes     ‹1<2=3>4›[‹1<2=3›[‹1<2›[‹1› ‹2›] ‹3›] ‹4›]
+    point at  1 3 5 7
+=1-(2-3)-(4+5)*6/(7*8)
+    reads     =1-(2-3)-(4+5)*6/(7*8)
+    coloured  Number ‹1›, Number ‹2›, Number ‹3›, Number ‹4›, Number ‹5›, Number ‹6›, Number ‹7›, Number ‹8›
+    nodes     ‹1-(2-3)-(4+5)*6/(7*8)›[‹1-(2-3)›[‹1› ‹(2-3)›[‹2-3›[‹2› ‹3›]]] ‹(4+5)*6/(7*8)›[‹(4+5)*6›[‹(4+5)›[‹4+5›[‹4› ‹5›]] ‹6›] ‹(7*8)›[‹7*8›[‹7› ‹8›]]]]
+    in 12     =1-(2-3)
+              - (4+5)*6/(7*8)
+    point at  1 3 4 6 9 10 12 15 17 18 20
+=2^(3^4)^5
+    reads     =2^(3^4)^5
+    coloured  Number ‹2›, Number ‹3›, Number ‹4›, Number ‹5›
+    nodes     ‹2^(3^4)^5›[‹2^(3^4)›[‹2› ‹(3^4)›[‹3^4›[‹3› ‹4›]]] ‹5›]
+    point at  1 3 4 6 9
+=(A1:B2)%
+    reads     =([.A1:.B2])%
+    coloured  Ref ‹A1:B2›
+    nodes     ‹(A1:B2)%›[‹(A1:B2)›[‹A1:B2›]]
+    point at  1 2 5
+=SUM(A1:A3)+SUM(B1:B3)+SUM(C1:C3)-SUM(D1:D3)
+    reads     =SUM([.A1:.A3])+SUM([.B1:.B3])+SUM([.C1:.C3])-SUM([.D1:.D3])
+    coloured  Func ‹SUM›, Ref ‹A1:A3›, Func ‹SUM›, Ref ‹B1:B3›, Func ‹SUM›, Ref ‹C1:C3›, Func ‹SUM›, Ref ‹D1:D3›
+    nodes     ‹SUM(A1:A3)+SUM(B1:B3)+SUM(C1:C3)-SUM(D1:D3)›[‹SUM(A1:A3)+SUM(B1:B3)+SUM(C1:C3)›[‹SUM(A1:A3)+SUM(B1:B3)›[‹SUM(A1:A3)›[‹A1:A3›] ‹SUM(B1:B3)›[‹B1:B3›]] ‹SUM(C1:C3)›[‹C1:C3›]] ‹SUM(D1:D3)›[‹D1:D3›]]
+    in 12     =SUM(A1:A3)
+              + SUM(B1:B3)
+              + SUM(C1:C3)
+              - SUM(D1:D3)
+    in 40     =SUM(A1:A3)+SUM(B1:B3)+SUM(C1:C3)
+              - SUM(D1:D3)
+    in call   5: SUM 0 (part 0), 11: none, 16: SUM 0 (part 0), 22: none, 27: SUM 0 (part 0), 33: none, 38: SUM 0 (part 0), 44: none
+    point at  1 5 8 12 16 19 23 27 30 34 38 41
+=IF(SUM(A1:A3)>10;PV(0.05;10;-100);"a long piece of text to break the line")
+    reads     =IF(SUM([.A1:.A3])>10;PV(0.05;10;-100);"a long piece of text to break the line")
+    coloured  Func ‹IF›, Func ‹SUM›, Ref ‹A1:A3›, Number ‹10›, Func ‹PV›, Number ‹0.05›, Number ‹10›, Number ‹100›, Text ‹"a long piece of text to break the line"›
+    nodes     ‹IF(SUM(A1:A3)>10;PV(0.05;10;-100);"a long piece of text to break the line")›[‹SUM(A1:A3)>10›[‹SUM(A1:A3)›[‹A1:A3›] ‹10›] ‹PV(0.05;10;-100)›[‹0.05› ‹10› ‹-100›[‹100›]] ‹"a long piece of text to break the line"›]
+    in 12     =IF(
+                  SUM(A1:A3)>10;
+                  PV(0.05;10;-100);
+                  "a long piece of text to break the line"
+              )
+    in 40     =IF(
+                  SUM(A1:A3)>10;
+                  PV(0.05;10;-100);
+                  "a long piece of text to break the line"
+              )
+    in call   4: IF 0 (part 0), 8: SUM 0 (part 0), 14: IF 0 (part 0), 18: IF 1 (part 1), 21: PV 0 (part 0), 26: PV 1 (part 1), 29: PV 2 (part 2), 34: IF 1 (part 1), 35: IF 2 (part 2), 36: none, 75: IF 2 (part 2), 76: none
+    point at  1 4 8 11 15 18 21 26 29 30 35
+  =1
+    reads       =1
+    shown     =1
+    coloured  Number ‹1›
+    nodes     ‹1›
+    point at  
+=Data.A1:INDEX(B1:B9;3)
+    reads     =[Data.A1]:INDEX([.B1:.B9];3)
+    coloured  Ref ‹Data.A1›, Func ‹INDEX›, Ref ‹B1:B9›, Number ‹3›
+    nodes     ‹Data.A1:INDEX(B1:B9;3)›[‹Data.A1› ‹INDEX(B1:B9;3)›[‹B1:B9› ‹3›]]
+    in call   15: INDEX 0 (part 0), 21: INDEX 1 (part 1), 23: none
+    point at  1 9 15 18 21
+=INDEX(A1:A9;1):INDEX(A1:A9;3)
+    reads     =INDEX([.A1:.A9];1):INDEX([.A1:.A9];3)
+    coloured  Func ‹INDEX›, Ref ‹A1:A9›, Number ‹1›, Func ‹INDEX›, Ref ‹A1:A9›, Number ‹3›
+    nodes     ‹INDEX(A1:A9;1):INDEX(A1:A9;3)›[‹INDEX(A1:A9;1)›[‹A1:A9› ‹1›] ‹INDEX(A1:A9;3)›[‹A1:A9› ‹3›]]
+    in call   7: INDEX 0 (part 0), 13: INDEX 1 (part 1), 15: none, 22: INDEX 0 (part 0), 28: INDEX 1 (part 1), 30: none
+    point at  1 7 10 13 16 22 25 28
+=INDEX(A1:A9;1):C3:D4
+    reads     =INDEX([.A1:.A9];1):[.C3:.D4]
+    coloured  Func ‹INDEX›, Ref ‹A1:A9›, Number ‹1›, Ref ‹C3:D4›
+    nodes     ‹INDEX(A1:A9;1):C3:D4›[‹INDEX(A1:A9;1)›[‹A1:A9› ‹1›] ‹C3:D4›]
+    in call   7: INDEX 0 (part 0), 13: INDEX 1 (part 1), 15: none
+    point at  1 7 10 13 16 19
+=INDEX(A1:A9;1):[.C3]:[.D4]
+    reads     =INDEX([.A1:.A9];1):[.C3]:[.D4]
+    coloured  Func ‹INDEX›, Ref ‹A1:A9›, Number ‹1›, Ref ‹[.C3]›, Ref ‹[.D4]›
+    nodes     ‹INDEX(A1:A9;1):[.C3]:[.D4]›[‹INDEX(A1:A9;1):[.C3]›[‹INDEX(A1:A9;1)›[‹A1:A9› ‹1›] ‹[.C3]›] ‹[.D4]›]
+    in call   7: INDEX 0 (part 0), 13: INDEX 1 (part 1), 15: none
+    point at  1 7 10 13 16 22
+=INDEX(A1:A9;1):known
+    reads     =INDEX([.A1:.A9];1):known
+    coloured  Func ‹INDEX›, Ref ‹A1:A9›, Number ‹1›, Name ‹known›
+    nodes     ‹INDEX(A1:A9;1):known›[‹INDEX(A1:A9;1)›[‹A1:A9› ‹1›] ‹known›]
+    in call   7: INDEX 0 (part 0), 13: INDEX 1 (part 1), 15: none
+    point at  1 7 10 13 16
+=(A1:B2):INDEX(A1:A9;1)
+    reads     =([.A1:.B2]):INDEX([.A1:.A9];1)
+    coloured  Ref ‹A1:B2›, Func ‹INDEX›, Ref ‹A1:A9›, Number ‹1›
+    nodes     ‹(A1:B2):INDEX(A1:A9;1)›[‹(A1:B2)›[‹A1:B2›] ‹INDEX(A1:A9;1)›[‹A1:A9› ‹1›]]
+    in call   15: INDEX 0 (part 0), 21: INDEX 1 (part 1), 23: none
+    point at  1 2 5 9 15 18 21
+="a+
+    refused   unterminated string at byte 1
+    coloured  Text ‹"a+›
+    point at  1

@@ -9,7 +9,7 @@ use std::cmp::Ordering;
 use crate::sort::{collator, compare, has_header, moved_cell, sorts_as};
 use crate::{
     Action, App, CellValue, Error, Footprint, MAX_FORMATTED_CELLS, Pos, RecalcMode, Result,
-    SortKey, SortOrder, Span, a1, chart, commit, formula,
+    SortKey, SortOrder, Span, a1, at_most, chart, commit, formula,
 };
 
 /// What [`App::sort`] sorted, for a window to select and name.
@@ -57,12 +57,7 @@ impl App {
                 )
             };
             let cells = u64::from(end.row - start.row + 1) * u64::from(end.col - start.col + 1);
-            if cells > MAX_FORMATTED_CELLS {
-                return Err(Error::TooLarge {
-                    asked: cells,
-                    limit: MAX_FORMATTED_CELLS,
-                });
-            }
+            at_most(cells, MAX_FORMATTED_CELLS)?;
             let default = [SortKey {
                 col: start.col,
                 descending: false,

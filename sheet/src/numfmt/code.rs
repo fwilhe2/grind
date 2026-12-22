@@ -124,12 +124,6 @@ pub struct Translation {
 }
 
 impl Translation {
-    /// No format, and nothing lost — `General`.
-    #[must_use]
-    pub fn nothing() -> Self {
-        Translation::default()
-    }
-
     /// No format, for the reasons in `lost`; still a date or a time when `kind` says so.
     #[must_use]
     pub fn refused(kind: Option<NumberKind>, lost: Vec<Unspellable>) -> Self {
@@ -162,7 +156,7 @@ pub fn classify(code: &str) -> Option<NumberKind> {
 /// One Excel format code, translated.
 pub fn of_code(code: &str) -> Translation {
     if code.trim().is_empty() || code.trim().eq_ignore_ascii_case("general") {
-        return Translation::nothing();
+        return Translation::default();
     }
     let mut parsed: Vec<Section> = sections(code).iter().map(|s| section(s)).collect();
     let kind = parsed.first().and_then(Section::kind);
@@ -592,7 +586,7 @@ fn colour(inner: &str) -> Option<&'static str> {
 fn number(chars: &[char], from: usize, out: &mut Section) -> usize {
     let mut i = from;
     let (mut min_int, mut decimals, mut min_decimals) = (0u8, 0u8, 0u8);
-    let (mut point, mut grouping, mut digits) = (false, false, 0u32);
+    let (mut point, mut grouping) = (false, false);
     let mut whole = 0u8;
     let mut trailing_commas = 0u32;
     while i < chars.len() {
@@ -601,7 +595,6 @@ fn number(chars: &[char], from: usize, out: &mut Section) -> usize {
                 if c == '?' {
                     out.lost.insert(Unspellable::BlankDigit);
                 }
-                digits += 1;
                 // A comma that turned out to have placeholders after it was grouping, not a
                 // scaling factor.
                 if trailing_commas > 0 {
@@ -623,7 +616,8 @@ fn number(chars: &[char], from: usize, out: &mut Section) -> usize {
                 }
                 i += 1;
             }
-            ',' if digits > 0 => {
+            // Never first: a run starts at a digit, or at a point before one.
+            ',' => {
                 trailing_commas += 1;
                 i += 1;
             }

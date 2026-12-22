@@ -112,46 +112,39 @@ pub fn project(doc: &Document) -> Projection {
 /// sheet's. A setting at its default is not written, so an ordinary document opens straight
 /// onto its first sheet.
 fn settings(out: &mut Emitter, doc: &Document) {
-    let mut wrote = false;
+    let mut first = true;
+    let mut blank_before_the_first = |out: &mut Emitter| {
+        if std::mem::take(&mut first) {
+            out.blank();
+        }
+    };
     if doc.null_date != date::DEFAULT_NULL_DATE {
         let (y, m, d) = date::civil_from_days(doc.null_date);
-        out.blank();
+        blank_before_the_first(out);
         out.begin("null-date");
         out.arg(format!("{y:04}-{m:02}-{d:02}"));
         out.end();
-        wrote = true;
     }
     if doc.null_year != date::DEFAULT_NULL_YEAR {
-        if !wrote {
-            out.blank();
-        }
+        blank_before_the_first(out);
         out.begin("null-year");
         out.arg(i128::from(doc.null_year));
         out.end();
-        wrote = true;
     }
     if let Some(locale) = &doc.locale {
-        if !wrote {
-            out.blank();
-        }
+        blank_before_the_first(out);
         out.begin("locale");
         out.arg(locale.tag());
         out.end();
-        wrote = true;
     }
     if let Some(size) = &doc.default_font_size {
-        if !wrote {
-            out.blank();
-        }
+        blank_before_the_first(out);
         out.begin("font-size");
         out.arg(size.as_str());
         out.end();
-        wrote = true;
-    }
-    if !doc.names.is_empty() && !wrote {
-        out.blank();
     }
     for (name, expression) in &doc.names {
+        blank_before_the_first(out);
         out.begin("name");
         out.arg(doc.name_spelling(name));
         out.arg(expression.as_str());
@@ -605,12 +598,11 @@ fn kind_word(kind: Kind) -> &'static str {
 
 /// `merge` — one merged range per line, written as the range it takes in.
 fn merges(out: &mut Emitter, sheet: &Sheet) {
-    let mut any = false;
+    if sheet.merges().next().is_none() {
+        return;
+    }
+    out.blank();
     for (anchor, span) in sheet.merges() {
-        if !any {
-            out.blank();
-            any = true;
-        }
         out.begin("merge");
         out.arg_word(&range(anchor, span.end(anchor)));
         out.end();
@@ -619,12 +611,11 @@ fn merges(out: &mut Emitter, sheet: &Sheet) {
 
 /// `array` — one array formula per line, written as the range its result fills.
 fn arrays(out: &mut Emitter, sheet: &Sheet) {
-    let mut any = false;
+    if sheet.matrices().next().is_none() {
+        return;
+    }
+    out.blank();
     for (anchor, span) in sheet.matrices() {
-        if !any {
-            out.blank();
-            any = true;
-        }
         out.begin("array");
         out.arg_word(&range(anchor, span.end(anchor)));
         out.end();
@@ -635,12 +626,11 @@ fn arrays(out: &mut Emitter, sheet: &Sheet) {
 /// `link=` (spelled with its sheet only when that is another one), or `checked=` for its own
 /// state when it has none.
 fn checkboxes(out: &mut Emitter, sheet: &Sheet) {
-    let mut any = false;
+    if sheet.checkboxes().next().is_none() {
+        return;
+    }
+    out.blank();
     for (pos, checkbox) in sheet.checkboxes() {
-        if !any {
-            out.blank();
-            any = true;
-        }
         out.begin("checkbox");
         out.arg_word(&a1::format(None, pos));
         match &checkbox.link {
@@ -724,7 +714,7 @@ fn value_of(value: &CellValue) -> KdlValue {
 /// being exact).
 fn number(n: f64) -> KdlValue {
     const EXACT: f64 = 9_007_199_254_740_992.0;
-    if n.is_finite() && n.fract() == 0.0 && n.abs() < EXACT {
+    if n.fract() == 0.0 && n.abs() < EXACT {
         KdlValue::Integer(n as i128)
     } else {
         KdlValue::Float(n)

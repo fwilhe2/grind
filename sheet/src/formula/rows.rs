@@ -63,29 +63,12 @@ pub(crate) fn moved_in_formula(
 
 /// [`moved_in_formula`] over a parsed formula.
 pub(crate) fn moved(expr: &Expr, own: Option<&str>, edited: &str, edit: Edit) -> Expr {
-    let again = |e: &Expr| moved(e, own, edited, edit);
-    match expr {
-        Expr::Ref(r) => match moved_reference(r, own, edited, edit) {
-            Some(r) => Expr::Ref(r),
-            None => Expr::Error(FormulaError::Ref),
-        },
-        Expr::Call { name, args } => Expr::Call {
-            name: name.clone(),
-            args: args.iter().map(again).collect(),
-        },
-        Expr::Array(rows) => Expr::Array(
-            rows.iter()
-                .map(|row| row.iter().map(again).collect())
-                .collect(),
+    expr.replaced(&|e| match e {
+        Expr::Ref(r) => Some(
+            moved_reference(r, own, edited, edit).map_or(Expr::Error(FormulaError::Ref), Expr::Ref),
         ),
-        Expr::Prefix(op, e) => Expr::Prefix(*op, Box::new(again(e))),
-        Expr::Postfix(op, e) => Expr::Postfix(*op, Box::new(again(e))),
-        Expr::Binary(op, l, r) => Expr::Binary(*op, Box::new(again(l)), Box::new(again(r))),
-        Expr::Paren(e) => Expr::Paren(Box::new(again(e))),
-        Expr::Number(_) | Expr::Text(_) | Expr::Error(_) | Expr::Name(_) | Expr::Empty => {
-            expr.clone()
-        }
-    }
+        _ => None,
+    })
 }
 
 /// One reference after `edit`; `None` when what it named is gone.

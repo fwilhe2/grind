@@ -163,9 +163,7 @@ pub(crate) fn lex_extents(src: &str) -> Result<Extents, SyntaxError> {
     let mut ends = Vec::new();
     let mut i = 0;
     while i < src.len() {
-        if ends.len() < out.len() {
-            ends.push(i);
-        }
+        ends.resize(out.len(), i);
         let c = src[i];
         at.truncate(out.len());
         at.resize(out.len() + 1, i);
@@ -281,9 +279,7 @@ pub(crate) fn lex_extents(src: &str) -> Result<Extents, SyntaxError> {
             c => return err(format!("unexpected character {c:?}"), i),
         }
     }
-    if ends.len() < out.len() {
-        ends.push(src.len());
-    }
+    ends.resize(out.len(), src.len());
     at.truncate(out.len());
     Ok((out, at, ends))
 }
@@ -444,7 +440,7 @@ fn parse_reference(inside: &str, at: usize) -> Result<Reference, SyntaxError> {
     // §5.11: a leading `'…'` is a Source if `#` follows the closing quote, and a sheet name
     // if `.` does. This is the one place the two are ambiguous.
     let source = if chars.first() == Some(&'\'') {
-        let (text, next) = single_quoted(&chars, 0).map_err(|e| shift(e, at))?;
+        let (text, next) = single_quoted(&chars, 0)?;
         if chars.get(next) == Some(&'#') {
             i = next + 1;
             Some(text)
@@ -462,7 +458,7 @@ fn parse_reference(inside: &str, at: usize) -> Result<Reference, SyntaxError> {
     while j < rest.len() {
         match rest[j] {
             '\'' => {
-                let (_, next) = single_quoted(rest, j).map_err(|e| shift(e, at + i))?;
+                let (_, next) = single_quoted(rest, j)?;
                 j = next;
             }
             ':' => {
@@ -520,7 +516,7 @@ fn parse_cell_ref(src: &[char], at: usize) -> Result<CellRef, SyntaxError> {
         i += 1;
     }
     if src.get(i) == Some(&'\'') {
-        let (name, next) = single_quoted(src, i).map_err(|e| shift(e, at))?;
+        let (name, next) = single_quoted(src, i)?;
         sheet = Some(name);
         i = next;
     } else if let Some(dot) = src[i..].iter().position(|c| *c == '.') {
@@ -621,10 +617,6 @@ pub fn column_name(mut index: u32) -> String {
     }
     out.reverse();
     String::from_utf8(out).expect("ASCII")
-}
-
-fn shift(e: SyntaxError, by: usize) -> SyntaxError {
-    SyntaxError { at: e.at + by, ..e }
 }
 
 #[cfg(test)]

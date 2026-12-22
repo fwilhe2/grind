@@ -1,0 +1,404 @@
+of:=[.A1]+1
+    intro     ‹of:=›
+    reads     [.A1]+1
+    shown     =A1+1
+    friendly  A1+1
+of:==[.A1]
+    intro     ‹of:==›
+    reads     [.A1]
+    shown     =A1
+    friendly  A1
+=[.A1]
+    intro     ‹=›
+    reads     [.A1]
+    shown     =A1
+    friendly  A1
+==[.A1]
+    intro     ‹==›
+    reads     [.A1]
+    shown     =A1
+    friendly  A1
+[.A1]
+    intro     ‹›
+    reads     [.A1]
+    shown     =A1
+    friendly  A1
+[.A1]="x"
+    intro     ‹›
+    reads     [.A1]="x"
+    shown     =A1="x"
+    friendly  A1="x"
+msoxl:=A1
+    intro     ‹msoxl:=›
+    reads     A1
+    shown     =$$'A1'
+    friendly  $$'A1'
+a-b_c.d:=1
+    intro     ‹a-b_c.d:=›
+    reads     1
+    shown     =1
+    friendly  1
+o f:=1
+    intro     ‹›
+    refused   unexpected trailing input at character 2
+:=1
+    intro     ‹›
+    refused   expected a value at character 0
+of=1
+    intro     ‹›
+    reads     of=1
+    shown     =of=1
+    friendly  of=1
+=1:=2
+    intro     ‹=›
+    refused   expected a value at character 3
+    typed     expected a value at character 3
+of:=
+    intro     ‹of:=›
+    refused   expected a value at character 4
+of:=1+
+    intro     ‹of:=›
+    refused   expected a value at character 6
+of:=1 2
+    intro     ‹of:=›
+    refused   unexpected trailing input at character 6
+of:=.
+    intro     ‹of:=›
+    refused   unexpected character '.' at character 4
+of:=$x
+    intro     ‹of:=›
+    refused   unexpected character '$' at character 4
+of:=$$
+    intro     ‹of:=›
+    refused   expected a name after `$$` at character 4
+of:=$$name+$$'a b'
+    intro     ‹of:=›
+    reads     name+$$'a b'
+    shown     =name+$$'a b'
+    friendly  name+$$'a b'
+of:=$$'open
+    intro     ‹of:=›
+    refused   unterminated quoted name at character 6
+of:="open
+    intro     ‹of:=›
+    refused   unterminated string at character 4
+of:=[.A1
+    intro     ‹of:=›
+    refused   unterminated reference at character 4
+of:=[.a1]
+    intro     ‹of:=›
+    refused   a column is written in capitals (as in [.A1]) at character 4
+of:=[A1]
+    intro     ‹of:=›
+    refused   a reference needs a `.` before its cell address (as in [.A1], or [Sheet1.A1] on another sheet) at character 4
+of:=[.A1:B2]
+    intro     ‹of:=›
+    refused   the second end of a range needs its own `.` too (as in [.A1:.B2] or [Sheet1.A1:.B2]) at character 4
+of:=[.A0]
+    intro     ‹of:=›
+    refused   rows are 1-based at character 4
+of:=[.A99999999999]
+    intro     ‹of:=›
+    refused   row out of range at character 4
+of:=[.AAAAAAAAAA1]
+    intro     ‹of:=›
+    refused   column out of range at character 4
+of:=[.]
+    intro     ‹of:=›
+    refused   not a cell address at character 4
+of:=[.A1x]
+    intro     ‹of:=›
+    refused   not a cell address at character 4
+of:=[#REF!]
+    intro     ‹of:=›
+    reads     #REF!
+    shown     =#REF!
+    friendly  #REF!
+of:=[.A1:.B2]
+    intro     ‹of:=›
+    reads     [.A1:.B2]
+    shown     =A1:B2
+    friendly  A1:B2
+of:=[Data.A1:.B2]
+    intro     ‹of:=›
+    reads     [Data.A1:.B2]
+    shown     =Data.A1:B2
+    friendly  Data.A1:B2
+of:=[$Data.$A$1:$Data.B$2]
+    intro     ‹of:=›
+    reads     [$Data.$A$1:.B$2]
+    shown     =$Data.$A$1:B$2
+    friendly  $Data.$A$1:B$2
+of:=['a''b: c'.A1:'a''b: c'.B2]
+    intro     ‹of:=›
+    reads     ['a''b: c'.A1:.B2]
+    shown     ='a''b: c'.A1:B2
+    friendly  'a''b: c'.A1:B2
+of:=['file:///a''b.ods'#$Data.A1:.B2]
+    intro     ‹of:=›
+    reads     ['file:///a''b.ods'#$Data.A1:.B2]
+    shown     =['file:///a''b.ods'#$Data.A1:.B2]
+    friendly  ['file:///a''b.ods'#$Data.A1:.B2]
+of:=[.A:.C]
+    intro     ‹of:=›
+    reads     [.A:.C]
+    shown     =A:C
+    friendly  A:C
+of:=[.1:.$3]
+    intro     ‹of:=›
+    reads     [.1:.$3]
+    shown     =1:$3
+    friendly  1:$3
+of:=[.$A1]
+    intro     ‹of:=›
+    reads     [.$A1]
+    shown     =$A1
+    friendly  $A1
+of:=1E309
+    intro     ‹of:=›
+    refused   1E309 is not a number at character 4
+of:=#getting_data
+    intro     ‹of:=›
+    reads     #NAME?
+    shown     =#NAME?
+    friendly  #NAME?
+of:=#
+    intro     ‹of:=›
+    refused   expected an error name after `#` at character 4
+of:=1+#x!
+    intro     ‹of:=›
+    reads     1+#NAME?
+    shown     =1+#NAME?
+    friendly  1+#NAME?
+of:={1;-2|"a";TRUE}
+    intro     ‹of:=›
+    reads     {1;-2|"a";TRUE}
+    shown     ={1;-2|"a";TRUE}
+    friendly  {1;-2|"a";TRUE}
+of:={1;2|3}
+    intro     ‹of:=›
+    refused   every row of an inline array needs the same number of values at character 11
+of:={1;;2}
+    intro     ‹of:=›
+    refused   expected a value at character 7
+of:={1;2
+    intro     ‹of:=›
+    refused   expected `;`, `|` or `}` at character 8
+of:=SUM(1;2
+    intro     ‹of:=›
+    refused   expected `;` or `)` at character 11
+of:=SUM(1;2 3)
+    intro     ‹of:=›
+    refused   expected `;` or `)` at character 12
+of:=SUM 1)
+    intro     ‹of:=›
+    refused   unexpected trailing input at character 8
+of:=(1+2
+    intro     ‹of:=›
+    refused   expected `)` at character 8
+of:=((1))
+    intro     ‹of:=›
+    reads     ((1))
+    shown     =((1))
+    friendly  ((1))
+of:= 1 + 2 
+    intro     ‹of:=›
+    reads     1+2
+    shown     =1+2
+    friendly  1+2
+of:=1	+2
+    intro     ‹of:=›
+    reads     1+2
+    shown     =1+2
+    friendly  1+2
+of:=PV(0.05/12;360;-1000)
+    intro     ‹of:=›
+    reads     PV(0.05/12;360;-1000)
+    shown     =PV(0.05/12;360;-1000)
+    friendly  Present Value(
+                Rate: 0.05/12,
+                Number Of Periods: 360,
+                Payment: -1000
+              )
+    in line   Present Value(Rate: 0.05/12, Number Of Periods: 360, Payment: -1000)
+of:=PV(0.05/12;360;-1000;;1)+1
+    intro     ‹of:=›
+    reads     PV(0.05/12;360;-1000;;1)+1
+    shown     =PV(0.05/12;360;-1000;;1)+1
+    friendly  PV(0.05/12;360;-1000;;1)+1
+of:=SUM([.A1])
+    intro     ‹of:=›
+    reads     SUM([.A1])
+    shown     =SUM(A1)
+    friendly  Sum(Number: A1)
+of:=SUM([.A1];[.A2];[.A3])
+    intro     ‹of:=›
+    reads     SUM([.A1];[.A2];[.A3])
+    shown     =SUM(A1;A2;A3)
+    friendly  Sum(Number 1: A1, Number 2: A2, Number 3: A3)
+of:=SUM(PV(0.05;10;-100;0;1);PV(0.06;10;-100;0;1);PV(0.07;10;-100;0;1))
+    intro     ‹of:=›
+    reads     SUM(PV(0.05;10;-100;0;1);PV(0.06;10;-100;0;1);PV(0.07;10;-100;0;1))
+    shown     =SUM(PV(0.05;10;-100;0;1);PV(0.06;10;-100;0;1);PV(0.07;10;-100;0;1))
+    friendly  Sum(
+                Number 1: Present Value(
+                  Rate: 0.05,
+                  Number Of Periods: 10,
+                  Payment: -100,
+                  Future Value: 0,
+                  Payment Type: 1
+                ),
+                Number 2: Present Value(
+                  Rate: 0.06,
+                  Number Of Periods: 10,
+                  Payment: -100,
+                  Future Value: 0,
+                  Payment Type: 1
+                ),
+                Number 3: Present Value(
+                  Rate: 0.07,
+                  Number Of Periods: 10,
+                  Payment: -100,
+                  Future Value: 0,
+                  Payment Type: 1
+                )
+              )
+    in line   Sum(Number 1: Present Value(Rate: 0.05, Number Of Periods: 10, Payment: -100, Future Value: 0, Payment Type: 1), Number 2: Present Value(Rate: 0.06, Number Of Periods: 10, Payment: -100, Future Value: 0, Payment Type: 1), Number 3: Present Value(Rate: 0.07, Number Of Periods: 10, Payment: -100, Future Value: 0, Payment Type: 1))
+of:=IF([.A1]>1;IF([.A2]>1;SUM([.B1:.B9];[.C1:.C9]);PMT(0.05;10;-100;0;1));"nothing at all to see")
+    intro     ‹of:=›
+    reads     IF([.A1]>1;IF([.A2]>1;SUM([.B1:.B9];[.C1:.C9]);PMT(0.05;10;-100;0;1));"nothing at all to see")
+    shown     =IF(A1>1;IF(A2>1;SUM(B1:B9;C1:C9);PMT(0.05;10;-100;0;1));"nothing at all to see")
+    friendly  If(
+                Condition: A1>1,
+                If True: If(
+                  Condition: A2>1,
+                  If True: Sum(Number 1: B1:B9, Number 2: C1:C9),
+                  If False: Payment(
+                    Rate: 0.05,
+                    Number Of Periods: 10,
+                    Present Value: -100,
+                    Future Value: 0,
+                    Payment Type: 1
+                  )
+                ),
+                If False: "nothing at all to see"
+              )
+    in line   If(Condition: A1>1, If True: If(Condition: A2>1, If True: Sum(Number 1: B1:B9, Number 2: C1:C9), If False: Payment(Rate: 0.05, Number Of Periods: 10, Present Value: -100, Future Value: 0, Payment Type: 1)), If False: "nothing at all to see")
+of:=COUNTIFS([.A1:.A9];">1";[.B1:.B9];"<2";[.C1:.C9];"x")
+    intro     ‹of:=›
+    reads     COUNTIFS([.A1:.A9];">1";[.B1:.B9];"<2";[.C1:.C9];"x")
+    shown     =COUNTIFS(A1:A9;">1";B1:B9;"<2";C1:C9;"x")
+    friendly  Count If All(
+                Range 1: A1:A9,
+                Criterion 1: ">1",
+                Range 2: B1:B9,
+                Criterion 2: "<2",
+                Range 3: C1:C9,
+                Criterion 3: "x"
+              )
+    in line   Count If All(Range 1: A1:A9, Criterion 1: ">1", Range 2: B1:B9, Criterion 2: "<2", Range 3: C1:C9, Criterion 3: "x")
+of:=SUMIFS([.A1:.A9];[.B1:.B9];">1")
+    intro     ‹of:=›
+    reads     SUMIFS([.A1:.A9];[.B1:.B9];">1")
+    shown     =SUMIFS(A1:A9;B1:B9;">1")
+    friendly  Sum If All(
+                Sum Range: A1:A9,
+                Range 1: B1:B9,
+                Criterion 1: ">1"
+              )
+    in line   Sum If All(Sum Range: A1:A9, Range 1: B1:B9, Criterion 1: ">1")
+of:=CHOOSE(2;"a";"b";"c")
+    intro     ‹of:=›
+    reads     CHOOSE(2;"a";"b";"c")
+    shown     =CHOOSE(2;"a";"b";"c")
+    friendly  Choose(Index: 2, Value 1: "a", Value 2: "b", Value 3: "c")
+of:=ROUND(1;2;3)
+    intro     ‹of:=›
+    reads     ROUND(1;2;3)
+    shown     =ROUND(1;2;3)
+    friendly  Round(Value: 1, Digits: 2, 3)
+of:=NOSUCH(1;2)
+    intro     ‹of:=›
+    reads     NOSUCH(1;2)
+    shown     =NOSUCH(1;2)
+    friendly  NOSUCH(1, 2)
+of:=TRUE()
+    intro     ‹of:=›
+    reads     TRUE()
+    shown     =TRUE()
+    friendly  True()
+of:=OFFSET([.A1];1;;2)
+    intro     ‹of:=›
+    reads     OFFSET([.A1];1;;2)
+    shown     =OFFSET(A1;1;;2)
+    friendly  Offset Reference(Reference: A1, Rows Down: 1, , Height: 2)
+of:=COM.MICROSOFT.XLOOKUP(1;[.A1:.A3];[.B1:.B3])
+    intro     ‹of:=›
+    reads     COM.MICROSOFT.XLOOKUP(1;[.A1:.A3];[.B1:.B3])
+    shown     =COM.MICROSOFT.XLOOKUP(1;A1:A3;B1:B3)
+    friendly  Lookup (Excel)(
+                Lookup Value: 1,
+                Lookup Range: A1:A3,
+                Return Range: B1:B3
+              )
+    in line   Lookup (Excel)(Lookup Value: 1, Lookup Range: A1:A3, Return Range: B1:B3)
+of:=XLOOKUP(1;[.A1:.A3];[.B1:.B3])
+    intro     ‹of:=›
+    reads     XLOOKUP(1;[.A1:.A3];[.B1:.B3])
+    shown     =XLOOKUP(1;A1:A3;B1:B3)
+    friendly  XLOOKUP(1, A1:A3, B1:B3)
+of:=SUM(-S1%)
+    intro     ‹of:=›
+    reads     SUM(-S1%)
+    shown     =SUM(-$$'S1'%)
+    friendly  Sum(Number: -$$'S1'%)
+of:=_x+x_1
+    intro     ‹of:=›
+    reads     _x+x_1
+    shown     =_x+x_1
+    friendly  _x+x_1
+of:=$$'_x'+$$'1x'+$$'x.y'
+    intro     ‹of:=›
+    reads     _x+$$'1x'+$$'x.y'
+    shown     =_x+$$'1x'+$$'x.y'
+    friendly  _x+$$'1x'+$$'x.y'
+of:=-(1%)
+    intro     ‹of:=›
+    reads     -(1%)
+    shown     =-(1%)
+    friendly  -(1%)
+of:=(-1)%
+    intro     ‹of:=›
+    reads     (-1)%
+    shown     =(-1)%
+    friendly  (-1)%
+of:=-1%
+    intro     ‹of:=›
+    reads     -1%
+    shown     =-1%
+    friendly  -1%
+of:=(1+2)%
+    intro     ‹of:=›
+    reads     (1+2)%
+    shown     =(1+2)%
+    friendly  (1+2)%
+of:=-(-1)
+    intro     ‹of:=›
+    reads     -(-1)
+    shown     =-(-1)
+    friendly  -(-1)
+of:=(1:2):3
+    intro     ‹of:=›
+    reads     (1:2):3
+    shown     =(1.0:2.0):3.0
+    friendly  (1.0:2.0):3.0
+of:=[.A1]:[.B2]
+    intro     ‹of:=›
+    reads     [.A1]:[.B2]
+    shown     =[.A1]:[.B2]
+    friendly  [.A1]:[.B2]
+of:=([.A1]~[.B2])![.C3]
+    intro     ‹of:=›
+    reads     ([.A1]~[.B2])![.C3]
+    shown     =(A1~B2)!C3
+    friendly  (A1~B2)!C3

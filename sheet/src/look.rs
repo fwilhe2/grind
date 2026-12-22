@@ -112,10 +112,7 @@ pub fn italic_style(style: Option<&str>) -> bool {
 /// within a point (`doc/ods-format.md` §5.4).
 pub fn needed_height(laid: &grind_core::layout::Layout, style: Option<&CellStyle>) -> f32 {
     let height = laid.height();
-    match style
-        .and_then(CellStyle::rotation_degrees)
-        .filter(|d| d % 180.0 != 0.0)
-    {
+    match style.and_then(CellStyle::rotation_degrees) {
         Some(degrees) => {
             let width = laid.lines().iter().map(|l| l.width).fold(0.0, f32::max);
             let turn = degrees.to_radians() as f32;
@@ -170,7 +167,6 @@ pub fn font_scale(font_size: Option<&str>) -> Option<f64> {
 #[must_use]
 pub fn text_style(style: Option<&CellStyle>) -> grind_core::style::TextStyle {
     grind_core::style::TextStyle {
-        font_family: None,
         font_size: style.and_then(|s| s.font_size.clone()),
         font_weight: style.and_then(|s| s.font_weight.clone()),
         font_style: style.and_then(|s| s.font_style.clone()),
@@ -290,16 +286,14 @@ pub fn trace_outline(
 /// as `(from, length)`.
 fn dashes(start: f64, end: f64, on: f64, off: f64) -> Vec<(f64, f64)> {
     let period = on + off;
-    let mut out = Vec::new();
-    let mut at = (start / period).floor() * period;
-    while at < end {
-        let (from, to) = (at.max(start), (at + on).min(end));
-        if to > from {
-            out.push((from, to - from));
-        }
-        at += period;
-    }
-    out
+    let first = (start / period).floor() as i64;
+    let past = (end / period).ceil() as i64;
+    (first..past)
+        .map(|nth| nth as f64 * period)
+        .map(|at| (at.max(start), (at + on).min(end)))
+        .filter(|(from, to)| to > from)
+        .map(|(from, to)| (from, to - from))
+        .collect()
 }
 
 #[cfg(test)]
@@ -407,6 +401,117 @@ mod tests {
         );
         assert_eq!(bottom(0.0, "1pt dash-dot #000000").len(), 2);
         assert_eq!(bottom(0.0, "1pt double-thin #000000").len(), 2);
+    }
+
+    /// Every edge where it belongs, half a hairline up and left of its grid line.
+    #[test]
+    fn each_edge_is_drawn_on_its_own_side() {
+        let round = |v: f64| (v * 1e6).round() / 1e6;
+        let drawn = |cell, border: &str, hairline| {
+            EDGES
+                .iter()
+                .enumerate()
+                .map(|(edge, name)| {
+                    let style = styled(|s| s.borders[edge] = Some(border.to_owned()));
+                    let rects: Vec<_> =
+                        border_strokes(cell, &style, (255, 255, 255), false, hairline)
+                            .into_iter()
+                            .map(|stroke| stroke.rect)
+                            .map(|(x, y, w, h)| (round(x), round(y), round(w), round(h)))
+                            .collect();
+                    (*name, rects)
+                })
+                .collect::<std::collections::BTreeMap<_, _>>()
+        };
+        let cell = (100.0, 200.0, 40.0, 20.0);
+        let solid = drawn(cell, "2pt solid #000000", 1.0);
+        assert_eq!(solid["left"], [(98.5, 200.0, 2.0, 20.0)]);
+        assert_eq!(solid["right"], [(138.5, 200.0, 2.0, 20.0)]);
+        assert_eq!(solid["top"], [(100.0, 198.5, 40.0, 2.0)]);
+        assert_eq!(solid["bottom"], [(100.0, 218.5, 40.0, 2.0)]);
+        // Two lines of a third each, and a gap as wide between them.
+        let double = drawn(cell, "6pt double #000000", 0.5);
+        assert_eq!(
+            double["top"],
+            [(100.0, 196.75, 40.0, 2.0), (100.0, 200.75, 40.0, 2.0)]
+        );
+        // Three widths on, two off, counted from the page's own edge.
+        let dashed = drawn(cell, "2pt dashed #000000", 1.0);
+        assert_eq!(
+            dashed["left"],
+            [(98.5, 200.0, 2.0, 6.0), (98.5, 210.0, 2.0, 6.0)]
+        );
+        for flat in [(0.0, 0.0, 0.0, 20.0), (0.0, 0.0, 40.0, 0.0)] {
+            let none = drawn(flat, "2pt solid #000000", 1.0);
+            assert!(none.values().all(Vec::is_empty), "{none:?}");
+        }
+    }
+
+    #[test]
+    fn a_dash_that_ends_where_the_line_starts_is_not_drawn() {
+        assert_eq!(dashes(3.0, 8.0, 3.0, 2.0), [(5.0, 3.0)]);
+        assert_eq!(dashes(101.0, 105.0, 3.0, 2.0), [(101.0, 2.0)]);
+        assert_eq!(dashes(-4.0, 1.0, 3.0, 2.0), [(-4.0, 2.0), (0.0, 1.0)]);
+    }
+
+    /// Turned text needs the height of the box it turns in.
+    #[test]
+    fn a_turned_cell_is_as_tall_as_its_text_reaches() {
+        use grind_core::layout::{Fixed, Fragment, wrap};
+        let plain = text_style(None);
+        let fragment = Fragment {
+            text: "eight ch",
+            style: &plain,
+        };
+        let laid = wrap(&[fragment], 0.0, &Fixed);
+        let (width, height) = (laid.lines()[0].width, laid.height());
+        assert_ne!(width, height);
+        let turned = |degrees: Option<&str>| {
+            let style = styled(|s| s.rotation = degrees.map(str::to_owned));
+            needed_height(&laid, Some(&style))
+        };
+        let near = |a: f32, b: f32| assert!((a - b).abs() < 1e-3, "{a} is not {b}");
+        near(needed_height(&laid, None), height);
+        near(turned(None), height);
+        near(turned(Some("90")), width);
+        near(turned(Some("180")), height);
+        near(turned(Some("30")), width * 0.5 + height * 0.866_025_4);
+        near(turned(Some("330")), width * 0.5 + height * 0.866_025_4);
+    }
+
+    #[test]
+    fn a_row_is_measured_only_for_a_cell_that_may_need_more() {
+        assert!(!grows_row(None, "one line"));
+        assert!(!grows_row(
+            Some(&styled(|s| s.color = Some("#ff0000".into()))),
+            "x"
+        ));
+        assert!(grows_row(None, "two\nlines"));
+        assert!(grows_row(
+            Some(&styled(|s| s.wrap = Some("wrap".into()))),
+            "x"
+        ));
+        assert!(grows_row(
+            Some(&styled(|s| s.font_size = Some("20pt".into()))),
+            "x"
+        ));
+        assert!(grows_row(
+            Some(&styled(|s| s.rotation = Some("45".into()))),
+            "x"
+        ));
+    }
+
+    #[test]
+    fn a_cells_text_is_measured_in_its_weight_slant_and_size() {
+        let style = styled(|s| {
+            s.font_size = Some("12pt".into());
+            s.font_weight = Some("bold".into());
+            s.font_style = Some("italic".into());
+        });
+        let text = text_style(Some(&style));
+        assert_eq!(text.font_size.as_deref(), Some("12pt"));
+        assert_eq!(text.font_weight.as_deref(), Some("bold"));
+        assert_eq!(text.font_style.as_deref(), Some("italic"));
     }
 
     #[test]

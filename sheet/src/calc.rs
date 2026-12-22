@@ -1202,7 +1202,6 @@ fn literals(expr: &Expr, out: &mut Vec<f64>) {
 /// `expr` with every span between two lines — `[.B1]:[.B3]`, or a line's name at either end — as
 /// the one range it means, `[.B1:.B3]`: shown as `#1:#3`, and promoted as it stands.
 fn spans(expr: &Expr, line_named: &dyn Fn(&str) -> Option<usize>) -> Expr {
-    let go = |e: &Expr| Box::new(spans(e, line_named));
     let row_of = |e: &Expr| match e {
         Expr::Ref(r)
             if r.end.is_none()
@@ -1218,35 +1217,24 @@ fn spans(expr: &Expr, line_named: &dyn Fn(&str) -> Option<usize>) -> Expr {
         }),
         _ => None,
     };
-    match expr {
-        Expr::Binary(Op::Range, a, b) => match (row_of(a), row_of(b)) {
-            (Some(from), Some(to)) => {
-                let end = |row| crate::formula::lex::CellRef {
-                    col: Some(crate::formula::lex::Axis {
-                        index: 1,
-                        absolute: false,
-                    }),
-                    row: Some(row),
-                    ..Default::default()
-                };
-                Expr::Ref(crate::formula::lex::Reference {
-                    source: None,
-                    start: end(from),
-                    end: Some(end(to)),
-                })
-            }
-            _ => Expr::Binary(Op::Range, go(a), go(b)),
-        },
-        Expr::Call { name, args } => Expr::Call {
-            name: name.clone(),
-            args: args.iter().map(|a| spans(a, line_named)).collect(),
-        },
-        Expr::Prefix(op, e) => Expr::Prefix(*op, go(e)),
-        Expr::Postfix(op, e) => Expr::Postfix(*op, go(e)),
-        Expr::Binary(op, a, b) => Expr::Binary(*op, go(a), go(b)),
-        Expr::Paren(e) => Expr::Paren(go(e)),
-        _ => expr.clone(),
-    }
+    expr.replaced(&|e| {
+        let Expr::Binary(Op::Range, a, b) = e else {
+            return None;
+        };
+        let end = |row| crate::formula::lex::CellRef {
+            col: Some(crate::formula::lex::Axis {
+                index: 1,
+                absolute: false,
+            }),
+            row: Some(row),
+            ..Default::default()
+        };
+        Some(Expr::Ref(crate::formula::lex::Reference {
+            source: None,
+            start: end(row_of(a)?),
+            end: Some(end(row_of(b)?)),
+        }))
+    })
 }
 
 /// The first cell `expr` reads that is not a line of a tape — anything but column B of its own
@@ -1304,24 +1292,13 @@ fn is_input(expr: &Expr) -> bool {
 
 /// `expr` with every reference to a named line spelled as the name.
 fn named_references(expr: &Expr, entries: &[Entry]) -> Expr {
-    let go = |e: &Expr| Box::new(named_references(e, entries));
-    match expr {
-        Expr::Ref(r) if r.end.is_none() && r.start.sheet.is_none() => r
-            .start
-            .row
-            .and_then(|row| entries.get(row.index as usize))
-            .and_then(|e| e.name.clone())
-            .map_or_else(|| expr.clone(), Expr::Name),
-        Expr::Call { name, args } => Expr::Call {
-            name: name.clone(),
-            args: args.iter().map(|a| named_references(a, entries)).collect(),
-        },
-        Expr::Prefix(op, e) => Expr::Prefix(*op, go(e)),
-        Expr::Postfix(op, e) => Expr::Postfix(*op, go(e)),
-        Expr::Binary(op, a, b) => Expr::Binary(*op, go(a), go(b)),
-        Expr::Paren(e) => Expr::Paren(go(e)),
-        _ => expr.clone(),
-    }
+    expr.replaced(&|e| match e {
+        Expr::Ref(r) if r.end.is_none() && r.start.sheet.is_none() => {
+            let line = entries.get(r.start.row?.index as usize)?;
+            line.name.clone().map(Expr::Name)
+        }
+        _ => None,
+    })
 }
 
 #[cfg(test)]

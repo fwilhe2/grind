@@ -2080,3 +2080,646 @@ fn a_document_is_written_where_it_is_told_and_knows_its_form() {
     assert_eq!(App::new().source_form(), None);
     std::fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn a_fill_to_the_side_shifts_columns_by_how_far_it_went() {
+    let app = App::new();
+    app.set_formula(0, p(0, 2), "=[.A1]").unwrap();
+    app.fill(0, p(0, 2), p(0, 3), p(1, 4), RecalcMode::No)
+        .unwrap();
+    assert_eq!(app.formula(0, p(0, 3)).unwrap().unwrap(), "=[.B1]");
+    assert_eq!(app.formula(0, p(1, 4)).unwrap().unwrap(), "=[.C2]");
+}
+
+#[test]
+fn a_formula_is_checked_without_being_entered() {
+    let app = App::new();
+    assert!(app.check_formula("=SUM([.A1:.A3])").is_ok());
+    assert!(app.check_formula("=SUM([.A1:.A3]").is_err());
+}
+
+/// Finding nothing is no edit, so it settles no debt of stale formulas either.
+#[test]
+fn replacing_nothing_recalculates_nothing() {
+    let app = App::new();
+    app.set_cell(0, p(0, 0), 1.0).unwrap();
+    app.set_formula(0, p(1, 0), "=[.A1]*10").unwrap();
+    app.set_cell(0, p(0, 0), 2.0).unwrap();
+    let search = grind_sheet::find::Search::new("absent");
+    let done = app.replace(&search, "x", RecalcMode::Document).unwrap();
+    assert_eq!((done.cells, done.recalc), (0, None));
+    assert_eq!(value_at(&app, 0, p(1, 0)).unwrap(), CellValue::Number(10.0));
+}
+
+/// A replacement in as many cells as one edit may touch, and refused with one more.
+#[test]
+fn a_replacement_stops_at_the_limit() {
+    let limit = grind_sheet::MAX_FORMATTED_CELLS as u32;
+    let mut document = grind_sheet::Document::default();
+    for row in 0..=limit {
+        document.sheets[0].set(p(row, 0), "a".into());
+    }
+    let bytes = grind_sheet::write_bytes(&document, grind_sheet::Form::Flat).unwrap();
+    let app = App::new();
+    app.open_bytes("long.fods", &bytes).unwrap();
+    let mut search = grind_sheet::find::Search::new("a");
+    assert!(app.replace(&search, "b", RecalcMode::No).is_err());
+    search.range = Some((p(0, 0), p(limit - 1, 0)));
+    let done = app.replace(&search, "b", RecalcMode::No).unwrap();
+    assert_eq!(done.cells, limit as usize);
+    assert_eq!(
+        value_at(&app, 0, p(limit, 0)).unwrap(),
+        CellValue::from("a")
+    );
+}
+
+#[test]
+fn the_last_sheet_shown_stays_and_a_hidden_one_may_go() {
+    let app = App::new();
+    app.add_sheet("Hidden").unwrap();
+    app.set_sheet_hidden(1, true).unwrap();
+    assert!(app.remove_sheet(0).is_err());
+    app.remove_sheet(1).unwrap();
+    assert_eq!(app.sheet_count(), 1);
+}
+
+#[test]
+fn a_window_opens_on_the_first_sheet_shown() {
+    let app = App::new();
+    assert_eq!(app.first_shown_sheet(), 0);
+    app.add_sheet("Second").unwrap();
+    app.set_sheet_hidden(0, true).unwrap();
+    assert_eq!(app.first_shown_sheet(), 1);
+}
+
+#[test]
+fn freezing_a_whole_sheet_either_way_is_refused() {
+    let app = App::new();
+    assert!(app.set_frozen(0, grind_sheet::MAX_ROWS, 0).is_err());
+    assert!(app.set_frozen(0, 0, grind_sheet::MAX_COLS).is_err());
+    app.set_frozen(0, 1, 1).unwrap();
+}
+
+/// A selection may be as large as one edit, and no larger; an edit of nothing is no step to undo.
+#[test]
+fn a_selection_stops_at_the_limit_and_clearing_blanks_is_no_step() {
+    let app = App::new();
+    let rows = (grind_sheet::MAX_FORMATTED_CELLS / 2) as u32;
+    assert_eq!(app.clear_range(0, p(0, 0), p(rows - 1, 1)).unwrap(), 0);
+    assert!(app.clear_range(0, p(0, 0), p(rows, 1)).is_err());
+    assert_eq!(app.undo_name(), None);
+}
+
+/// Turning deferral off forgets what was owed; turning it on again does not.
+#[test]
+fn what_is_owed_lasts_as_long_as_deferring_does() {
+    let app = App::new();
+    app.defer_recalc(true);
+    app.enter(0, p(0, 0), "1", RecalcMode::Document).unwrap();
+    app.defer_recalc(true);
+    assert!(app.take_recalc_owed());
+    app.enter(0, p(0, 0), "2", RecalcMode::Document).unwrap();
+    app.defer_recalc(false);
+    assert!(!app.take_recalc_owed());
+}
+
+/// Not merged, a recalculation in place is a step of its own; with nothing to change it is none;
+/// and one that would spoil a value is written only when forced.
+#[test]
+fn a_recalculation_in_place_is_written_when_it_should_be() {
+    let app = App::new();
+    let in_place = |merge, force| {
+        app.recalc_in_place(merge, force, |_, _| {})
+            .unwrap()
+            .unwrap()
+    };
+    app.set_cell(0, p(0, 0), 1.0).unwrap();
+    app.set_formula(0, p(1, 0), "=[.A1]*10").unwrap();
+    app.set_cell(0, p(0, 0), 2.0).unwrap();
+    assert_eq!(in_place(false, false).changed, 1);
+    assert_eq!(in_place(false, false).changed, 0);
+    app.undo();
+    assert_eq!(value_at(&app, 0, p(0, 0)).unwrap(), CellValue::Number(2.0));
+    assert_eq!(value_at(&app, 0, p(1, 0)).unwrap(), CellValue::Number(10.0));
+
+    app.set_formula(0, p(1, 0), "=NOSUCHFUNCTION()").unwrap();
+    app.set_cell(0, p(1, 0), 5.0).unwrap();
+    app.set_formula(0, p(2, 0), "=NOSUCHFUNCTION()").unwrap();
+    let mut document = grind_sheet::Document::default();
+    document.sheets[0].set(p(0, 0), 5.0.into());
+    document.sheets[0].set_formula(p(0, 0), "=NOSUCHFUNCTION()".to_owned());
+    let bytes = grind_sheet::write_bytes(&document, grind_sheet::Form::Flat).unwrap();
+    app.open_bytes("spoiled.fods", &bytes).unwrap();
+    assert_eq!(in_place(false, false).spoiled, 1);
+    assert_eq!(value_at(&app, 0, p(0, 0)).unwrap(), CellValue::Number(5.0));
+    in_place(false, true);
+    assert_eq!(
+        value_at(&app, 0, p(0, 0)).unwrap(),
+        CellValue::from("#NAME?")
+    );
+}
+
+/// The progress counts every cell a recalculation computes, an array formula's own among them.
+#[test]
+fn a_recalculation_says_how_far_it_is() {
+    let mut document = grind_sheet::Document::default();
+    let sheet = &mut document.sheets[0];
+    for row in 0..5_000 {
+        sheet.set_formula(p(row, 0), "=1".to_owned());
+    }
+    sheet.set_formula(p(0, 1), "=[.A1:.A3]".to_owned());
+    sheet.set_matrix(p(0, 1), Some(grind_sheet::Span { cols: 1, rows: 3 }));
+    let bytes = grind_sheet::write_bytes(&document, grind_sheet::Form::Flat).unwrap();
+    let app = App::new();
+    app.open_bytes("long.fods", &bytes).unwrap();
+    let mut said = Vec::new();
+    app.recalc_in_place(false, false, |done, total| said.push((done, total)))
+        .unwrap();
+    assert_eq!(said, [(2048, 5_003), (4096, 5_003)]);
+}
+
+/// Ten digits of a large number are as good as ten of a small one.
+#[test]
+fn a_large_cache_rounded_to_ten_digits_is_not_stale() {
+    let mut document = grind_sheet::Document::default();
+    let sheet = &mut document.sheets[0];
+    sheet.set_formula(p(0, 0), "=1000000/3".to_owned());
+    sheet.set(p(0, 0), 333_333.333_3.into());
+    let bytes = grind_sheet::write_bytes(&document, grind_sheet::Form::Flat).unwrap();
+    let app = App::new();
+    app.open_bytes("cache.fods", &bytes).unwrap();
+    assert_eq!(app.stale().changed, 0);
+}
+
+/// Saved anonymously, a file names nobody; a projection is saved as it is either way.
+#[test]
+fn an_anonymous_save_names_nobody() {
+    use grind_sheet::Form;
+    let app = App::new();
+    app.set_meta(&grind_core::odf::MetaChanges {
+        author: Some("Ada".to_owned()),
+        title: Some("Accounts".to_owned()),
+        ..Default::default()
+    })
+    .unwrap();
+    let names = |form| {
+        let bytes = app.save_bytes(form).unwrap();
+        String::from_utf8(bytes).unwrap().contains("Ada")
+    };
+    assert!(names(Form::Flat));
+    let plain = app.save_bytes(Form::Projection).unwrap();
+    app.set_anonymous(true);
+    assert!(!names(Form::Flat));
+    assert_eq!(app.save_bytes(Form::Projection).unwrap(), plain);
+    app.set_anonymous(false);
+    assert!(names(Form::Flat));
+}
+
+#[test]
+fn a_document_read_from_a_projection_knows_where_its_cells_are_written() {
+    let app = App::new();
+    app.set_cell(0, p(0, 0), 1.0).unwrap();
+    assert_eq!(app.source_anchors(), []);
+    let text = app.project().text().to_owned();
+    let read = App::new();
+    read.open_bytes("a.grind", text.as_bytes()).unwrap();
+    assert_ne!(read.source_anchors(), []);
+}
+
+/// The far corner of a sheet can be looked at, a whole column can, and a view without columns
+/// holds nothing.
+#[test]
+fn a_viewport_is_as_large_as_what_it_covers() {
+    let app = App::new();
+    let (rows, cols) = (grind_sheet::MAX_ROWS, grind_sheet::MAX_COLS);
+    let corner = app
+        .get_viewport(0, rows - 100..rows, cols - 100..cols)
+        .unwrap();
+    assert!(corner.get(rows - 1, cols - 1).is_some());
+    assert!(app.get_viewport(0, 0..rows, 0..1).is_ok());
+    app.merge(0, p(0, 0), p(1, 1)).unwrap();
+    let none = app.get_viewport(0, 0..4, 0..0).unwrap();
+    assert_eq!(none.merges(), []);
+}
+
+/// Merges and checkboxes come with the view they are in, not with its neighbour's.
+#[test]
+fn a_viewport_brings_only_what_reaches_into_it() {
+    let app = App::new();
+    app.merge(0, p(4, 0), p(5, 0)).unwrap();
+    app.merge(0, p(0, 4), p(0, 5)).unwrap();
+    app.merge(0, p(3, 3), p(9, 9)).unwrap();
+    for at in [p(1, 1), p(1, 7), p(7, 1)] {
+        app.set_checkbox(0, at, Some(grind_sheet::Checkbox::default()))
+            .unwrap();
+    }
+    let view = app.get_viewport(0, 0..4, 0..4).unwrap();
+    let merges: Vec<Pos> = view.merges().iter().map(|m| m.anchor).collect();
+    assert_eq!(merges, [p(3, 3)]);
+    assert!(view.checkbox(1, 1).is_some());
+    assert!(view.checkbox(1, 7).is_none());
+    assert!(view.checkbox(7, 1).is_none());
+}
+
+/// A shell draws a cell that names no size in its own font, so a document set in 12 points hands
+/// its sizes out against 12.
+#[test]
+fn sizes_are_handed_out_against_the_documents_own() {
+    let sized = |points: &str| {
+        let app = App::new();
+        app.set_cell(0, p(0, 0), 1.0).unwrap();
+        let style = grind_sheet::style::CellStyle {
+            font_size: Some("24pt".to_owned()),
+            ..Default::default()
+        };
+        app.set_style(0, p(0, 0), p(0, 0), Some(style)).unwrap();
+        let text = String::from_utf8(app.save_bytes(grind_sheet::Form::Flat).unwrap()).unwrap();
+        let default = format!(
+            r#"<office:styles><style:default-style style:family="table-cell"><style:text-properties fo:font-size="{points}"/></style:default-style></office:styles><office:automatic-styles>"#
+        );
+        let text = text.replacen("<office:automatic-styles>", &default, 1);
+        assert!(text.contains(&default), "{text}");
+        let read = App::new();
+        read.open_bytes("sized.fods", text.as_bytes()).unwrap();
+        let view = read.get_viewport(0, 0..1, 0..1).unwrap();
+        let size = view.style(0, 0).unwrap().font_size.clone().unwrap();
+        (read.default_font_pt(), size)
+    };
+    assert_eq!(sized("10pt"), (10.0, "24pt".to_owned()));
+    assert_eq!(sized("20pt"), (20.0, "12pt".to_owned()));
+}
+
+#[test]
+fn a_document_is_compared_with_an_earlier_one() {
+    let (before, after) = (App::new(), App::new());
+    after.set_cell(0, p(0, 0), 1.0).unwrap();
+    assert!(!after.diff(&before).is_empty());
+    assert!(after.diff(&after).is_empty());
+}
+
+#[test]
+fn every_calculated_cell_is_listed() {
+    let app = App::new();
+    app.set_cell(0, p(0, 0), 3.0).unwrap();
+    app.set_formula(0, p(1, 0), "=[.A1]/2").unwrap();
+    app.add_sheet("Second").unwrap();
+    app.set_formula(1, p(0, 1), "=SUM([Sheet1.A1:.A2])")
+        .unwrap();
+    let listed: Vec<String> = app
+        .calculations()
+        .iter()
+        .map(|c| {
+            format!(
+                "{} {} {} {:?}",
+                c.address(),
+                c.formula,
+                c.value,
+                c.functions
+            )
+        })
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            "Sheet1.A2 =A1/2 1.5 []",
+            "Second.B1 =SUM(Sheet1.A1:A2) 4.5 [\"SUM\"]"
+        ]
+    );
+}
+
+/// A number read the other way round is said once for the entry, with how many more there were.
+#[test]
+fn an_entry_says_what_it_read_another_way() {
+    let app = App::new();
+    let note = |values: &[&str]| {
+        let rows: Vec<Vec<String>> = values.iter().map(|v| vec![(*v).to_owned()]).collect();
+        app.enter_range(0, p(0, 0), &rows, RecalcMode::No)
+            .unwrap()
+            .note(None)
+    };
+    assert_eq!(note(&["1.5"]), None);
+    let one = note(&["1,5"]).unwrap();
+    assert!(one.starts_with("Read 1,5 as 1.5"), "{one}");
+    let more = |n: &str| Some(format!("{one} ({n} read the same way.)"));
+    assert_eq!(note(&["1,5", "2,5"]), more("One more cell was"));
+    assert_eq!(note(&["1,5", "2,5", "3,5"]), more("2 more cells were"));
+}
+
+#[test]
+fn a_logical_is_typed_either_way() {
+    let app = App::new();
+    for (typed, value) in [
+        ("TRUE", true),
+        ("true", true),
+        ("FALSE", false),
+        ("false", false),
+    ] {
+        app.enter(0, p(0, 0), typed, RecalcMode::No).unwrap();
+        assert_eq!(value_at(&app, 0, p(0, 0)).unwrap(), CellValue::Bool(value));
+    }
+}
+
+/// A linked checkbox shows the cell it is linked to, on whichever sheet that is.
+#[test]
+fn a_checkbox_shows_the_cell_it_is_linked_to() {
+    let app = App::new();
+    app.add_sheet("Other").unwrap();
+    app.set_cell(0, p(5, 0), false).unwrap();
+    app.set_cell(1, p(5, 0), true).unwrap();
+    for (at, sheet) in [(p(0, 0), None), (p(0, 1), Some("Other".to_owned()))] {
+        let link = Some(grind_sheet::Link {
+            sheet,
+            pos: p(5, 0),
+        });
+        let checkbox = grind_sheet::Checkbox {
+            link,
+            ..Default::default()
+        };
+        app.set_checkbox(0, at, Some(checkbox)).unwrap();
+    }
+    let view = app.get_viewport(0, 0..1, 0..2).unwrap();
+    assert_eq!(view.checkbox(0, 0), Some(false));
+    assert_eq!(view.checkbox(0, 1), Some(true));
+}
+
+#[test]
+fn a_name_with_a_space_beside_it_is_refused() {
+    let app = App::new();
+    assert!(app.set_name(" rate", "0.19").is_err());
+    assert!(app.set_name("rate ", "0.19").is_err());
+    app.set_name("rate", "0.19").unwrap();
+}
+
+#[test]
+fn a_document_with_new_properties_is_written_as_a_projection() {
+    let app = App::new();
+    let changes = grind_core::odf::MetaChanges {
+        title: Some("Accounts".to_owned()),
+        ..Default::default()
+    };
+    app.set_meta(&changes).unwrap();
+    let text = app.save_bytes(grind_sheet::Form::Projection).unwrap();
+    assert_eq!(String::from_utf8(text).unwrap(), app.project().text());
+}
+
+struct Dictionary;
+
+impl grind_sheet::Lexicon for Dictionary {
+    fn knows(&self, word: &str) -> bool {
+        word != "speling"
+    }
+    fn suggest(&self, _: &str) -> Vec<String> {
+        Vec::new()
+    }
+    fn language(&self) -> &'static str {
+        "en-GB"
+    }
+}
+
+/// A misspelt word is marked where the cell shows it, after what its number format puts in front.
+#[test]
+fn a_misspelt_word_is_marked_where_it_is_shown() {
+    use grind_core::spell::Spelled;
+    let app = App::new();
+    app.set_cell(0, p(0, 0), "my speling").unwrap();
+    let format = grind_sheet::numfmt::of_code("\"Nº: \"@").format.unwrap();
+    app.set_format(0, p(0, 0), p(0, 0), Some(format)).unwrap();
+    assert_eq!(Spelled::spelling_language(&app), None);
+    Spelled::set_lexicon(&app, Some(Arc::new(Dictionary)));
+    assert_eq!(Spelled::spelling_language(&app).as_deref(), Some("en-GB"));
+    let view = app.get_viewport(0, 0..1, 0..1).unwrap();
+    assert_eq!(view.text(0, 0).unwrap(), "Nº: my speling");
+    let [range] = view.misspelt(0, 0) else {
+        panic!("one word is misspelt");
+    };
+    assert_eq!(*range, 7..14);
+}
+
+/// Only a plain number in the General format may be shown shorter to fit its column.
+#[test]
+fn a_general_number_has_shorter_spellings() {
+    let app = App::new();
+    app.set_cell(0, p(0, 0), 1.0 / 3.0).unwrap();
+    app.set_cell(0, p(0, 1), "0.3333333333").unwrap();
+    app.enter(0, p(0, 2), "33.3333%", RecalcMode::No).unwrap();
+    let view = app.get_viewport(0, 0..1, 0..3).unwrap();
+    let shorter = [0, 1, 2].map(|col| !view.narrower(0, col).is_empty());
+    assert_eq!(shorter, [true, false, false]);
+}
+
+/// Completion offers what was typed in the column, not what a formula made or a number shows.
+#[test]
+fn completion_offers_typed_text() {
+    let app = App::new();
+    app.set_cell(0, p(0, 0), "Hardware").unwrap();
+    app.set_cell(0, p(1, 0), 12.0).unwrap();
+    app.set_formula(0, p(2, 0), "=\"Harbour\"").unwrap();
+    app.set_cell(0, p(2, 0), "Harbour").unwrap();
+    assert_eq!(
+        app.text_completion(0, p(3, 0), "har").as_deref(),
+        Some("Hardware")
+    );
+    assert_eq!(app.text_completion(0, p(3, 0), "1"), None);
+    assert_eq!(app.text_completion(0, p(3, 1), "har"), None);
+}
+
+#[test]
+fn removing_a_chart_that_is_not_there_is_an_error() {
+    assert!(App::new().remove_chart(0, 0).is_err());
+}
+
+/// A source of several rows and columns away from the corner repeats in step, and as many cells
+/// as one request may format are taken.
+#[test]
+fn clone_formatting_repeats_a_block_from_anywhere() {
+    use grind_sheet::numfmt::{Kind, preset};
+    let app = App::new();
+    let format = |row: u32, col: u32| {
+        preset(
+            Kind::Number,
+            u8::try_from(row * 2 + col).unwrap(),
+            false,
+            "",
+        )
+    };
+    for (row, col) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+        let at = p(4 + row, 3 + col);
+        app.set_format(0, at, at, Some(format(row, col))).unwrap();
+    }
+    let sheet = app.add_sheet("Data").unwrap();
+    let changed = app
+        .clone_formatting((0, p(4, 3), p(5, 4)), (sheet, p(1, 2), p(3, 5)))
+        .unwrap();
+    assert_eq!(changed, 12);
+    for row in 0..3 {
+        for col in 0..4 {
+            assert_eq!(
+                app.format_at(sheet, p(1 + row, 2 + col)).unwrap(),
+                Some(format(row % 2, col % 2)),
+                "{row},{col}"
+            );
+        }
+    }
+
+    // 256 by 256 is the limit exactly; one row more is refused, whatever its target.
+    let one = (sheet, p(9, 9), p(9, 9));
+    let most = app.clone_formatting((sheet, p(50, 50), p(305, 305)), one);
+    assert_eq!(most.unwrap(), 0);
+    let error = app
+        .clone_formatting((sheet, p(50, 50), p(306, 305)), one)
+        .unwrap_err();
+    assert!(error.to_string().starts_with("65792 is more"), "{error}");
+}
+
+/// 1024 rows or columns at once, and not one more.
+#[test]
+fn a_run_of_tracks_is_bounded() {
+    let app = App::new();
+    let size = || Some("2cm".to_owned());
+    let plan = |widths: u32, rows: u32| grind_sheet::fit::Plan {
+        widths: (0..widths).map(|col| (col, None)).collect(),
+        rows: (0..rows).collect(),
+    };
+    for (run, may) in [(1024, true), (1025, false)] {
+        assert_eq!(app.set_col_width(0, 0..run, size()).is_ok(), may);
+        assert_eq!(app.set_row_height(0, 0..run, size()).is_ok(), may);
+        assert_eq!(app.set_col_hidden(0, 0..run, true).is_ok(), may);
+        assert_eq!(app.set_row_hidden(0, 0..run, true).is_ok(), may);
+        assert_eq!(app.fit(0, plan(run, 0)).is_ok(), may);
+        assert_eq!(app.fit(0, plan(0, run)).is_ok(), may);
+    }
+    for no_size in ["0cm", "-1cm", "wide"] {
+        let refused = app.set_col_width(0, 0..1, Some(no_size.to_owned()));
+        assert!(refused.is_err(), "{no_size}");
+    }
+}
+
+/// A fit offers its undo when it changed something, and a row it gives its height back is no
+/// longer a measured one.
+#[test]
+fn a_fit_offers_its_undo_and_forgets_the_rows_it_gave_back() {
+    let xml = "<office:document xmlns:office='urn:oasis:names:tc:opendocument:xmlns:office:1.0' \
+        xmlns:table='urn:oasis:names:tc:opendocument:xmlns:table:1.0' \
+        xmlns:text='urn:oasis:names:tc:opendocument:xmlns:text:1.0' \
+        xmlns:style='urn:oasis:names:tc:opendocument:xmlns:style:1.0' \
+        xmlns:fo='urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0' \
+        office:version='1.4' office:mimetype='application/vnd.oasis.opendocument.spreadsheet'>\
+        <office:automatic-styles><style:style style:name='r' style:family='table-row'>\
+        <style:table-row-properties style:row-height='9mm' style:use-optimal-row-height='true'/>\
+        </style:style></office:automatic-styles>\
+        <office:body><office:spreadsheet><table:table table:name='S'>\
+        <table:table-row table:style-name='r' table:number-rows-repeated='2'><table:table-cell \
+        office:value-type='string'><text:p>x</text:p></table:table-cell></table:table-row>\
+        </table:table></office:spreadsheet></office:body></office:document>";
+    let app = App::new();
+    app.open_bytes("book.fods", xml.as_bytes()).unwrap();
+    let measured = |app: &App| {
+        app.measured_rows(0)
+            .unwrap()
+            .into_iter()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(measured(&app), [0, 1]);
+    let plan = || grind_sheet::fit::Plan {
+        widths: Vec::new(),
+        rows: vec![1],
+    };
+    app.show_fit(0, plan()).unwrap();
+    assert_eq!(measured(&app), [0]);
+    assert_eq!(app.fit(0, plan()).unwrap(), 1);
+    assert_eq!(
+        app.undo_offer().map(|offer| offer.said).as_deref(),
+        Some("Fitted 1 row(s) and column(s) to their content")
+    );
+    app.set_cell(0, p(5, 5), 1.0).unwrap();
+    assert_eq!(app.fit(0, plan()).unwrap(), 0);
+    assert_eq!(app.undo_offer(), None, "nothing was fitted");
+}
+
+#[test]
+fn a_merge_may_reach_the_last_row_and_column_and_no_further() {
+    let app = App::new();
+    let last = p(grind_sheet::MAX_ROWS - 1, grind_sheet::MAX_COLS - 1);
+    assert!(app.merge(0, p(last.row - 1, last.col - 1), last).unwrap());
+    for past in [p(last.row + 1, 1), p(1, last.col + 1)] {
+        assert!(app.merge(0, p(0, 0), past).is_err(), "{past:?}");
+    }
+}
+
+#[test]
+fn completion_prefers_the_closest_entry_above() {
+    let app = App::new();
+    for (row, text) in [(0, "Harbour"), (2, "Hardware"), (6, "Harvest"), (7, "Harp")] {
+        app.set_cell(0, p(row, 0), text).unwrap();
+    }
+    let offered = |row: u32, prefix: &str| app.text_completion(0, p(row, 0), prefix);
+    assert_eq!(offered(4, "har").as_deref(), Some("Hardware"));
+    assert_eq!(offered(4, "harb").as_deref(), Some("Harbour"));
+    assert_eq!(offered(4, "harp").as_deref(), None, "all of it is typed");
+    assert_eq!(offered(4, "HARV").as_deref(), Some("Harvest"));
+    assert_eq!(offered(0, "har").as_deref(), Some("Hardware"), "not itself");
+    assert_eq!(offered(4, ""), None);
+    assert_eq!(offered(4, "x"), None);
+}
+
+/// Headings are told from a title by what row 2 holds, and a filter's header row is one whatever
+/// is in it.
+#[test]
+fn a_title_a_result_and_a_filter_are_told_from_headings() {
+    let filled = |cells: &[(u32, u32, &str)]| {
+        let app = App::new();
+        for (row, col, text) in cells {
+            app.enter(0, p(*row, *col), text, RecalcMode::Document)
+                .unwrap();
+        }
+        app
+    };
+    let title = filled(&[
+        (0, 1, "Budget"),
+        (1, 0, "Item"),
+        (1, 1, "Count"),
+        (1, 2, "Price"),
+        (2, 0, "Rent"),
+        (2, 1, "1"),
+        (2, 2, "900"),
+    ]);
+    assert!(!title.first_row_is_header(0));
+    // One heading over one column of text, a result beside it: row 2 is data.
+    let one = filled(&[
+        (0, 0, "Name"),
+        (1, 0, "Ada"),
+        (1, 1, "=\"a\"&\"b\""),
+        (2, 1, "4"),
+    ]);
+    assert!(one.first_row_is_header(0));
+    // Two headings over a row of text, a number further down.
+    let text = filled(&[
+        (0, 0, "Name"),
+        (0, 1, "Age"),
+        (1, 0, "Ada"),
+        (1, 1, "unknown"),
+        (2, 0, "Alan"),
+        (2, 1, "41"),
+    ]);
+    assert!(text.first_row_is_header(0));
+
+    let filter = |row: u32, contains_header: bool| {
+        let app = filled(&[(0, 0, "1"), (1, 0, "2"), (2, 0, "3")]);
+        app.set_filter(
+            0,
+            Some(grind_sheet::Filter {
+                start: p(row, 0),
+                end: p(2, 0),
+                contains_header,
+                name: grind_sheet::filter::ANONYMOUS.to_owned(),
+                buttons: true,
+                keep: std::collections::BTreeMap::new(),
+            }),
+        )
+        .unwrap();
+        app.first_row_is_header(0)
+    };
+    assert!(filter(0, true));
+    assert!(!filter(1, true), "the filter's header is further down");
+    assert!(!filter(0, false), "the filter has no header");
+}

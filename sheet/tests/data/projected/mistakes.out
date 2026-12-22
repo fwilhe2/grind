@@ -1,0 +1,94 @@
+null-date "1899-12"
+    projection: `null-date` at offset 18: `1899-12` is not a YYYY-MM-DD date
+null-date "1899-12-30-1"
+    projection: `null-date` at offset 18: `1899-12-30-1` is not a YYYY-MM-DD date
+null-date "1899-13-41"
+    projection: `null-date` at offset 18: 1899-13-41 is not a date
+null-date yesterday
+    projection: `null-date` at offset 18: `yesterday` is not a YYYY-MM-DD date
+null-year "1950"
+    projection: `null-year` at offset 18: needs a number as argument 1
+locale "?"
+    projection: `locale` at offset 18: ? is not a locale — a language, and optionally a country: de-DE
+name alone
+    projection: `name` at offset 18: needs 2 arguments
+nonsense 1
+    projection: `nonsense` at offset 18: `nonsense` is not something a document holds
+sheet { }
+    projection: `sheet` at offset 18: needs 1 arguments
+sheet S frozen-rows=-1 { }
+    projection: `sheet` at offset 18: frozen-rows counts rows or columns from 0
+sheet S frozen-cols=a { }
+    projection: `sheet` at offset 18: frozen-cols is a number
+sheet S { col 0 width="1cm"; }
+    projection: `col` at offset 28: a row or column is numbered from 1
+sheet S { col 99999999999 width="1cm"; }
+    projection: `col` at offset 28: a row or column is numbered from 1
+sheet S { nonsense; }
+    projection: `nonsense` at offset 28: `nonsense` is not something a sheet holds
+sheet S { at A1 { column 1; }; }
+    projection: `column` at offset 36: `column` is not something an `at` block holds
+sheet S { at A1:B2 { row 1; }; }
+    projection: `at` at offset 28: needs one cell, not a range
+sheet S { at A { row 1; }; }
+    projection: `at` at offset 28: `A` has to name a row and a column
+sheet S { cell B2:B3 1; }
+    projection: `cell` at offset 28: needs one cell, not a range
+sheet S { cell 5; }
+    projection: `cell` at offset 28: needs a word as argument 1
+sheet S { style B2:A3 bold=#true; }
+    projection: `style` at offset 28: `B2:A3` runs backwards
+sheet S { style B2:C1 bold=#true; }
+    projection: `style` at offset 28: `B2:C1` runs backwards
+sheet S { style B2:A1 bold=#true; }
+    projection: `style` at offset 28: `B2:A1` runs backwards
+sheet S { style B:C bold=#true; }
+    projection: `style` at offset 28: `B:C` has to name a row and a column
+sheet S { format A1; }
+    projection: `format` at offset 28: needs a word as argument 2
+sheet S { format A1 nonsense; }
+    projection: `format` at offset 28: `nonsense` is not a number format — number, percentage, currency, date, time, boolean, text or datetime
+sheet S { format A1 number decimals=300; }
+    projection: `format` at offset 28: decimals is larger than a number format can hold
+sheet S { format A1 number decimals=two; }
+    projection: `format` at offset 28: decimals is a number
+sheet S { format A1 number { nonsense; }; }
+    projection: `nonsense` at offset 47: `nonsense` is not something a format holds
+sheet S { format A1 number { number display-factor=1; }; }
+    projection: `number` at offset 47: a display factor is a whole number above one
+sheet S { format A1 number { number display-factor=0; }; }
+    projection: `number` at offset 47: a display factor is a whole number above one
+sheet S { format A1 number { number display-factor=99999999999; }; }
+    projection: `number` at offset 47: a display factor is a whole number above one
+sheet S { format A1 number { number { nonsense; }; }; }
+    projection: `nonsense` at offset 56: `nonsense` is not part of a number
+sheet S { format A1 number { number { embedded 99999999999 "x"; }; }; }
+    projection: `embedded` at offset 56: a position too far from the decimal point
+sheet S { format A1 number { map "=>" "0" number; }; }
+    projection: `=>` is not a comparison — one of <=, >=, <>, <, >, =
+sheet S { format A1 number { map ">" "0"; }; }
+    projection: `map` at offset 47: needs a word as argument 3
+sheet S { checkbox A1 link="A1:B2"; }
+    projection: `checkbox` at offset 28: "A1:B2" is not one cell
+sheet S { checkbox A1 link="A"; }
+    projection: `checkbox` at offset 28: "A" is not one cell
+sheet S { rule when="1"; }
+    projection: `rule` at offset 28: a rule needs a range
+sheet S { rule A1 bold=#true; }
+    projection: `rule` at offset 28: a rule needs a condition: when="…"
+sheet S { rule A1 when="1+"; }
+    projection: `rule` at offset 28: "1+" is not a formula: expected a value at character 2
+sheet S { rule A1 when="1" base="A1:B2"; }
+    projection: `rule` at offset 28: "A1:B2" is not one cell
+sheet S { rule A1 when="1" base="A"; }
+    projection: `rule` at offset 28: "A" is not one cell
+sheet S { merge A1:B2; merge B2:C3; }
+    projection: `merge` at offset 41: a merge may not overlap another
+sheet S { array A1:B2; array B2:C3; }
+    projection: `array` at offset 41: an array formula may not overlap another
+sheet S { filter only; }
+    projection: `filter` at offset 28: needs a word as argument 2
+sheet S { filter f A1:B2 { nonsense; }; }
+    projection: `nonsense` at offset 45: `nonsense` is not something a filter holds
+sheet S { filter f A1:B2 { keep -1 "x"; }; }
+    projection: `keep` at offset 45: a filter field is a column number

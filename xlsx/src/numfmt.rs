@@ -89,7 +89,7 @@ fn builtin_code(id: u32) -> Option<&'static str> {
 #[must_use]
 pub fn of_builtin(id: u32) -> Translation {
     match id {
-        0 => Translation::nothing(),
+        0 => Translation::default(),
         5..=8 | 41..=44 => Translation::refused(None, once(Unspellable::LocaleCurrency)),
         _ => match builtin_code(id) {
             Some(code) => of_code(code),

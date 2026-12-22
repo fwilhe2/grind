@@ -6,7 +6,7 @@
 
 use crate::{
     Action, App, CellValue, Error, MAX_FORMATTED_CELLS, MAX_TRACK_RUN, Pos, Range, RecalcMode,
-    Result, State, apply_batch, commit, fit, locale, locale_fix, numfmt, style,
+    Result, State, apply_batch, at_most, commit, fit, locale, locale_fix, numfmt, style,
 };
 
 impl App {
@@ -156,12 +156,7 @@ impl App {
         let height = source_end.row.saturating_sub(source_start.row) + 1;
         let width = source_end.col.saturating_sub(source_start.col) + 1;
         let asked = u64::from(height) * u64::from(width);
-        if asked > MAX_FORMATTED_CELLS {
-            return Err(Error::TooLarge {
-                asked,
-                limit: MAX_FORMATTED_CELLS,
-            });
-        }
+        at_most(asked, MAX_FORMATTED_CELLS)?;
         let end = if start == end {
             Pos::new(
                 start.row.saturating_add(height - 1),
@@ -275,12 +270,7 @@ impl App {
 
     fn fit_tracks(&self, sheet: usize, plan: fit::Plan) -> Result<usize> {
         let fit::Plan { widths, rows } = plan;
-        if widths.len().max(rows.len()) as u64 > u64::from(MAX_TRACK_RUN) {
-            return Err(Error::TooLarge {
-                asked: widths.len().max(rows.len()) as u64,
-                limit: MAX_TRACK_RUN.into(),
-            });
-        }
+        at_most(widths.len().max(rows.len()) as u64, MAX_TRACK_RUN.into())?;
         let widths = widths
             .into_iter()
             .map(|(col, width)| Ok((col, Self::track_size(1, width)?)))
@@ -311,12 +301,7 @@ impl App {
     /// Hide — or with `hidden: false`, show — a run of columns by hand
     /// (`table:visibility="collapse"`), as one undo step bounded by [`MAX_TRACK_RUN`].
     pub fn set_col_hidden(&self, sheet: usize, cols: Range<u32>, hidden: bool) -> Result<usize> {
-        if cols.len() as u64 > u64::from(MAX_TRACK_RUN) {
-            return Err(Error::TooLarge {
-                asked: cols.len() as u64,
-                limit: MAX_TRACK_RUN.into(),
-            });
-        }
+        at_most(cols.len() as u64, MAX_TRACK_RUN.into())?;
         self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
                 return Err(Error::NoSuchSheet(sheet));
@@ -336,12 +321,7 @@ impl App {
 
     /// The row twin of [`App::set_col_hidden`].
     pub fn set_row_hidden(&self, sheet: usize, rows: Range<u32>, hidden: bool) -> Result<usize> {
-        if rows.len() as u64 > u64::from(MAX_TRACK_RUN) {
-            return Err(Error::TooLarge {
-                asked: rows.len() as u64,
-                limit: MAX_TRACK_RUN.into(),
-            });
-        }
+        at_most(rows.len() as u64, MAX_TRACK_RUN.into())?;
         self.mutate(|state| {
             if state.doc.sheet(sheet).is_none() {
                 return Err(Error::NoSuchSheet(sheet));
@@ -375,12 +355,7 @@ impl App {
 
     /// A track size as it will be stored: bounded, and a length something can measure.
     fn track_size(tracks: u64, size: Option<String>) -> Result<Option<String>> {
-        if tracks > u64::from(MAX_TRACK_RUN) {
-            return Err(Error::TooLarge {
-                asked: tracks,
-                limit: MAX_TRACK_RUN.into(),
-            });
-        }
+        at_most(tracks, MAX_TRACK_RUN.into())?;
         match size {
             Some(size) => match style::length_mm(&size) {
                 Some(mm) if mm > 0.0 => Ok(Some(size)),

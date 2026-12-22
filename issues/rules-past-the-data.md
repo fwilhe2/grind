@@ -13,7 +13,7 @@ rule over `A1:A10` in a sheet with three rows is `A1:A3` in the file, and over a
 gone. Someone who sets up the rules first and types the numbers later loses them, and a rule over
 a whole column stops at today's last row.
 
-`Sheet::ruled` (`sheet/src/model.rs`) says why: a rule is carried by the cells it covers, and
+`Sheet::ruled_rows` (`sheet/src/model.rs`) says why: a rule is carried by the cells it covers, and
 `A1:A1048576` must not become a million rows. Saving otherwise refuses what it cannot keep
 (`Error::WouldLose`); this one loss is silent.
 

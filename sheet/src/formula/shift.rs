@@ -53,33 +53,12 @@ fn shift_reference(r: &Reference, rows: i64, cols: i64) -> Option<Reference> {
 /// Every reference in `expr`, moved by `rows` rows and `cols` columns.
 #[must_use]
 pub fn shift(expr: &Expr, rows: i64, cols: i64) -> Expr {
-    match expr {
-        Expr::Ref(r) => match shift_reference(r, rows, cols) {
-            Some(r) => Expr::Ref(r),
-            None => Expr::Error(FormulaError::Ref),
-        },
-        Expr::Call { name, args } => Expr::Call {
-            name: name.clone(),
-            args: args.iter().map(|a| shift(a, rows, cols)).collect(),
-        },
-        Expr::Array(elements) => Expr::Array(
-            elements
-                .iter()
-                .map(|row| row.iter().map(|a| shift(a, rows, cols)).collect())
-                .collect(),
-        ),
-        Expr::Prefix(op, e) => Expr::Prefix(*op, Box::new(shift(e, rows, cols))),
-        Expr::Postfix(op, e) => Expr::Postfix(*op, Box::new(shift(e, rows, cols))),
-        Expr::Binary(op, l, r) => Expr::Binary(
-            *op,
-            Box::new(shift(l, rows, cols)),
-            Box::new(shift(r, rows, cols)),
-        ),
-        Expr::Paren(e) => Expr::Paren(Box::new(shift(e, rows, cols))),
-        Expr::Number(_) | Expr::Text(_) | Expr::Error(_) | Expr::Name(_) | Expr::Empty => {
-            expr.clone()
+    expr.replaced(&|e| match e {
+        Expr::Ref(r) => {
+            Some(shift_reference(r, rows, cols).map_or(Expr::Error(FormulaError::Ref), Expr::Ref))
         }
-    }
+        _ => None,
+    })
 }
 
 #[cfg(test)]

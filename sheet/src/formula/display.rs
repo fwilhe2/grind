@@ -339,15 +339,11 @@ pub fn spans(text: &str) -> Vec<Span> {
                         out.push(span(&chars, text, start, end, TokenKind::Ref));
                         i = end;
                     }
-                    None if c.is_ascii_digit() || c == '.' => {
+                    None if c == '$' => i += 1,
+                    None => {
                         i = number(&chars, i);
-                        if i > start {
-                            out.push(span(&chars, text, start, i, TokenKind::Number));
-                        } else {
-                            i = start + 1;
-                        }
+                        out.push(span(&chars, text, start, i, TokenKind::Number));
                     }
-                    None => i += 1,
                 }
             }
             _ => i += 1,
@@ -479,7 +475,7 @@ fn scan_end(chars: &[(usize, char)], start: usize) -> Option<(usize, bool)> {
 
     // The sheet locator is only taken when the `.` is actually there; otherwise `$A$1`'s
     // first `$` would be eaten as the sheet-absolute marker and the column would lose it.
-    let mut j = i + usize::from(matches!(chars.get(i), Some((_, '$'))));
+    let j = i + usize::from(matches!(chars.get(i), Some((_, '$'))));
     let name_end = match chars.get(j) {
         Some((_, '\'')) => Some(quoted(chars, j, '\'')),
         // An unquoted sheet name must start with a letter (see the module docs).
@@ -491,9 +487,7 @@ fn scan_end(chars: &[(usize, char)], start: usize) -> Option<(usize, bool)> {
     {
         sheet = true;
         i = name_end + 1;
-        j = i;
     }
-    let _ = j;
 
     if matches!(chars.get(i), Some((_, '$'))) {
         i += 1;

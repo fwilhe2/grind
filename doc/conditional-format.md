@@ -24,7 +24,7 @@ Three things the build settled that §2 left open, each written down where it li
 - **The file states the order only where two rules meet on a cell** (the maps' order on a cell
   style). A writer and a reader agree on that, and two rules that never share a cell come back in
   the order their first cell is met (`sheet/tests/rules.rs`).
-- **A rule is written on the cells the rest of the sheet spans**, not past them (`Sheet::ruled`,
+- **A rule is written on the cells the rest of the sheet spans**, not past them (`Sheet::ruled_rows`,
   a ponytail): `A1:A1048576` is how Excel says "this column", and a million written rows is not
   what anybody meant.
 
