@@ -131,6 +131,49 @@ mod tests {
         assert_eq!(builtin(34), None, "a time in Chinese, a date in Japanese");
     }
 
+    /// Every built-in id grind can spell, on a negative number, a date with a time and a
+    /// fraction, as its code in §18.8.30 says; the dates in ISO, for 14's reason above.
+    #[test]
+    fn every_spellable_built_in_shows_what_its_code_says() {
+        let number = CellValue::Number(-1234.5678);
+        let moment = CellValue::Number(45_368.75);
+        let fraction = CellValue::Number(0.1234);
+        for (id, shown) in [
+            (1, ["-1235", "45369", "0"]),
+            (2, ["-1234.57", "45368.75", "0.12"]),
+            (9, ["-123457%", "4536875%", "12%"]),
+            (10, ["-123456.78%", "4536875.00%", "12.34%"]),
+            (16, ["12-Aug", "17-Mar", "30-Dec"]),
+            (17, ["Aug-96", "Mar-24", "Dec-99"]),
+            (18, ["10:22 AM", "6:00 PM", "2:57 AM"]),
+            (19, ["10:22:22 AM", "6:00:00 PM", "2:57:42 AM"]),
+            (20, ["10:22", "18:00", "2:57"]),
+            (21, ["10:22:22", "18:00:00", "2:57:42"]),
+            (
+                22,
+                ["1896-08-12 10:22", "2024-03-17 18:00", "1899-12-30 02:57"],
+            ),
+            (33, ["10:22:22", "18:00:00", "2:57:42"]),
+            (37, ["(1,235)", "45,369 ", "0 "]),
+            (38, ["(1,235)", "45,369 ", "0 "]),
+            (39, ["(1,234.57)", "45,368.75", "0.12"]),
+            (40, ["(1,234.57)", "45,368.75", "0.12"]),
+            (45, ["22:22", "00:00", "57:42"]),
+            (47, ["22:22.1", "00:00.0", "57:41.8"]),
+            (48, ["-1.2E+3", "45.4E+3", "123.4E-3"]),
+            (49, ["-1234.5678", "45368.75", "0.1234"]),
+        ] {
+            let format = of_builtin(id).format.expect("a format");
+            let got = [&number, &moment, &fraction].map(|v| format.render(v, EPOCH));
+            assert_eq!(got, shown, "id {id}");
+        }
+        assert_eq!(
+            of_builtin(13).lost,
+            [Unspellable::Fraction, Unspellable::BlankDigit]
+        );
+        assert_eq!(of_builtin(46).lost, [Unspellable::Elapsed]);
+    }
+
     #[test]
     fn a_built_in_id_is_read_by_meaning() {
         assert!(of_builtin(0).format.is_none(), "General is no format");
@@ -159,9 +202,9 @@ mod tests {
             "17-Mar-24"
         );
         // The currency ids and the undocumented ones are named losses, not guesses.
-        assert_eq!(of_builtin(5).lost, once(Unspellable::LocaleCurrency));
-        assert_eq!(of_builtin(34).lost, once(Unspellable::UnknownBuiltin));
-        assert_eq!(of_builtin(23).lost, once(Unspellable::UnknownBuiltin));
+        assert_eq!(of_builtin(5).lost, [Unspellable::LocaleCurrency]);
+        assert_eq!(of_builtin(34).lost, [Unspellable::UnknownBuiltin]);
+        assert_eq!(of_builtin(23).lost, [Unspellable::UnknownBuiltin]);
         let shown = |id| {
             of_builtin(id)
                 .format

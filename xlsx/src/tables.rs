@@ -160,8 +160,6 @@ impl Scope<'_> {
                     return None;
                 }
             }
-            let head = head && table.header_rows > 0;
-            let tail = tail && table.totals_rows > 0;
             if data_first > data_last && data {
                 return None;
             }
@@ -177,9 +175,6 @@ impl Scope<'_> {
             };
             // Headers and totals with the data between them left out is not a range.
             if head && tail && !data {
-                return None;
-            }
-            if !head && !tail && !data {
                 return None;
             }
             ((first, last), false)
@@ -414,6 +409,86 @@ mod tests {
         assert!(scope.resolve("Sales", "A'[1']").is_some());
     }
 
+    fn scope_over(table: Table, row: u32, body: &str) -> Option<String> {
+        let tables = Tables { list: vec![table] };
+        let names = ["Data".to_owned()];
+        let scope = Scope {
+            tables: &tables,
+            sheet: 0,
+            sheet_names: &names,
+            row,
+        };
+        scope
+            .resolve("Sales", body)
+            .map(|r| format!("{}", grind_sheet::formula::parse::Expr::Ref(r)))
+    }
+
+    #[test]
+    fn this_row_takes_no_other_row_item_and_only_data_rows() {
+        for other in ["#Headers", "#Data", "#Totals", "#All"] {
+            assert_eq!(
+                show(&format!("[#This Row],[{other}],[Amount]"), 0, 3),
+                None,
+                "{other}"
+            );
+        }
+        assert_eq!(
+            show("@Amount", 0, 1).as_deref(),
+            Some("[.$B2]"),
+            "the first data row"
+        );
+        assert_eq!(show("@Amount", 0, 4).as_deref(), Some("[.$B5]"), "the last");
+        assert_eq!(show("@Amount", 0, 5), None, "the totals row");
+    }
+
+    #[test]
+    fn a_row_item_the_table_lacks_is_no_row() {
+        let lacking = Table {
+            header_rows: 0,
+            totals_rows: 0,
+            ..sales().list[0].clone()
+        };
+        assert_eq!(scope_over(lacking.clone(), 9, "[#Totals],[Amount]"), None);
+        assert_eq!(scope_over(lacking.clone(), 9, "[#Headers],[Amount]"), None);
+        assert_eq!(
+            scope_over(lacking, 9, "#All").as_deref(),
+            Some("[.$A$1:.$C$6]"),
+            "all is what there is"
+        );
+    }
+
+    #[test]
+    fn one_data_row_is_a_range_and_none_is_not() {
+        let rows = |last_row| Table {
+            last_row,
+            ..sales().list[0].clone()
+        };
+        assert_eq!(scope_over(rows(2), 9, "Amount").as_deref(), Some("[.$B$2]"));
+        assert_eq!(scope_over(rows(1), 9, "Amount"), None);
+    }
+
+    #[test]
+    fn items_take_spaces_brackets_and_escapes() {
+        assert_eq!(
+            show("[#Headers], [Amount]", 0, 9).as_deref(),
+            Some("[.$B$1]")
+        );
+        assert_eq!(
+            show("[#Data]:[Amount]", 0, 9),
+            None,
+            "a span of columns only"
+        );
+        assert_eq!(show("[Amount]:[#Data]", 0, 9), None);
+        assert_eq!(show("[Amount", 0, 9), None, "unclosed");
+        let mut tables = sales();
+        tables.list[0].columns[1] = "A[1]".into();
+        let table = tables.list[0].clone();
+        assert_eq!(
+            scope_over(table, 9, "[#Data],[A'[1']]").as_deref(),
+            Some("[.$B$2:.$B$5]")
+        );
+    }
+
     #[test]
     fn a_table_part_is_read() {
         let xml = format!(
@@ -427,5 +502,35 @@ mod tests {
         );
         assert_eq!(t.columns, ["a", "b"]);
         assert!(read(b"<nope/>", 0).is_none());
+        let other = |from: &str, to: &str| read(xml.replace(from, to).as_bytes(), 3);
+        assert!(other("<table ", "<tables ").is_none(), "another root");
+        assert!(
+            other(crate::names::MAIN_T, "urn:x").is_none(),
+            "another namespace"
+        );
+        assert!(other("B2:C4", "C4:B2").is_none(), "reversed");
+        assert!(other("B2:C4", "B4:C2").is_none(), "rows reversed");
+        assert!(other("B2:C4", "C2:B4").is_none(), "columns reversed");
+        assert_eq!(
+            other("B2:C4", "B2").map(|t| (t.first_row, t.last_row)),
+            Some((1, 1)),
+            "one cell"
+        );
+        let foreign = r#"<x:tableColumns xmlns:x="urn:x"><x:tableColumn name="z"/></x:tableColumns><tableColumns"#;
+        assert!(
+            other("<tableColumns", foreign).is_some_and(|t| t.columns == ["a", "b"]),
+            "columns in another namespace are not the table's"
+        );
+        assert!(
+            other(
+                r#"<tableColumn id="1" name="a"/>"#,
+                r#"<x:tableColumn xmlns:x="urn:x" name="z"/>"#
+            )
+            .is_some_and(|t| t.columns == ["b"])
+        );
+        assert!(
+            other("tableColumns", "otherColumns").is_none(),
+            "no columns, no table"
+        );
     }
 }
