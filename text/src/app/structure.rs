@@ -5,6 +5,7 @@
 //! Editing by block: inserting, deleting, moving and retyping blocks, and the tables, pictures
 //! and Markdown that arrive as blocks.
 
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use crate::{
@@ -28,8 +29,8 @@ impl App {
         self.mutate(|state| {
             let (width, height) = match (width, height) {
                 (None, None) => {
-                    let page = state.doc.page.unwrap_or_default();
-                    picture::own_size(&data, page.width - page.left - page.right).unzip()
+                    let measure = state.doc.page.unwrap_or_default().text_width();
+                    picture::own_size(&data, measure).unzip()
                 }
                 stated => stated,
             };
@@ -71,27 +72,17 @@ impl App {
     ) -> Result<()> {
         self.mutate(|state| {
             let mut block = block_at(state, at.block)?;
-            let mut start = 0;
-            let run = block.runs.iter_mut().find(|run| {
-                let here = start;
-                start += run.len();
-                here == at.offset && matches!(run, Run::Image { .. })
-            });
-            let Some(Run::Image {
+            let index = image_run(&block, at)?;
+            if let Run::Image {
                 title: old_title,
                 description: old_description,
                 ..
-            }) = run
-            else {
-                return Err(Error::Refused(format!(
-                    "{}+{} is not in front of a picture",
-                    loc::format(at.block),
-                    at.offset
-                )));
-            };
-            let empty = |s: Option<String>| s.filter(|s| !s.is_empty());
-            *old_title = empty(title);
-            *old_description = empty(description);
+            } = &mut block.runs[index]
+            {
+                let empty = |s: Option<String>| s.filter(|s| !s.is_empty());
+                *old_title = empty(title);
+                *old_description = empty(description);
+            }
             Self::commit(
                 state,
                 Action::SetBlock {
@@ -107,35 +98,24 @@ impl App {
     /// edit to a picture, a crop or a float position its frame had is not carried over.
     pub fn replace_image(&self, at: Caret, mime: String, data: Vec<u8>) -> Result<()> {
         self.mutate(|state| {
-            let page = state.doc.page.unwrap_or_default();
-            let measure = page.width - page.left - page.right;
+            let measure = state.doc.page.unwrap_or_default().text_width();
             let mut block = block_at(state, at.block)?;
-            let mut start = 0;
-            let run = block.runs.iter_mut().find(|run| {
-                let here = start;
-                start += run.len();
-                here == at.offset && matches!(run, Run::Image { .. })
-            });
-            let Some(Run::Image {
+            let index = image_run(&block, at)?;
+            if let Run::Image {
                 mime: old_mime,
                 data: old_data,
                 width,
                 height,
                 ..
-            }) = run
-            else {
-                return Err(Error::Refused(format!(
-                    "{}+{} is not in front of a picture",
-                    loc::format(at.block),
-                    at.offset
-                )));
-            };
-            let (new_width, new_height) =
-                picture::replaced_size(&data, width.as_deref(), height.as_deref(), measure);
-            *old_mime = mime;
-            *old_data = data;
-            *width = new_width;
-            *height = new_height;
+            } = &mut block.runs[index]
+            {
+                let (new_width, new_height) =
+                    picture::replaced_size(&data, width.as_deref(), height.as_deref(), measure);
+                *old_mime = mime;
+                *old_data = data;
+                *width = new_width;
+                *height = new_height;
+            }
             Self::commit(
                 state,
                 Action::SetBlock {
@@ -493,17 +473,18 @@ impl App {
         let not_a_heading = || Error::Refused("that block is not a heading".to_owned());
         let from = self.section(heading).ok_or_else(not_a_heading)?;
         let target = self.section(onto).ok_or_else(not_a_heading)?;
-        if heading == onto {
-            return Ok(from);
-        }
+        let up = match onto.cmp(&heading) {
+            Ordering::Equal => return Ok(from),
+            order => order.is_lt(),
+        };
         if from.contains(&onto) {
             return Err(Error::Refused(
                 "a section cannot be moved into itself".to_owned(),
             ));
         }
-        let to = if onto < heading { onto } else { target.end };
-        let count = self.move_blocks(from.clone(), to)?;
-        let start = if to > from.start { to - count } else { to };
+        let to = if up { onto } else { target.end };
+        let count = self.move_blocks(from, to)?;
+        let start = if up { to } else { to - count };
         Ok(start..start + count)
     }
 
@@ -517,8 +498,8 @@ impl App {
             .ok_or_else(|| Error::Refused("there is no heading above this".to_owned()))?;
         let heading = headings[at];
         let onto = if down {
-            let end = self.section(heading).map_or(heading + 1, |s| s.end);
-            headings.iter().find(|&&index| index >= end)
+            self.section(heading)
+                .and_then(|section| headings.iter().find(|&&index| index >= section.end))
         } else {
             at.checked_sub(1).and_then(|before| headings.get(before))
         };

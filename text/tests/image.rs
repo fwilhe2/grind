@@ -545,6 +545,19 @@ fn a_replacement_of_unknown_shape_keeps_the_old_size() {
     app.replace_image(at, "image/png".into(), png(200, 100))
         .unwrap();
     assert_eq!(picture(&app, 0).height.as_deref(), Some("30.000mm"));
+
+    // With no size at all, the new one's own, no wider than the text.
+    let app = App::new();
+    app.insert_image(at, "image/jpeg".into(), PIXELS.to_vec(), None, None)
+        .unwrap();
+    assert_eq!(picture(&app, 0).width, None);
+    app.replace_image(at, "image/png".into(), png(3000, 10))
+        .unwrap();
+    let measure = grind_core::page::PageGeometry::default().text_width();
+    assert_eq!(
+        picture(&app, 0).width,
+        Some(grind_core::style::mm_length(measure))
+    );
 }
 
 /// Replacing wants a picture at the caret, as alt text does.
@@ -632,6 +645,33 @@ fn moving_a_picture_along_its_own_line() {
         app.move_image(caret(0), caret(2)).is_err(),
         "no picture at p1+0"
     );
+    assert_eq!(
+        app.move_image(caret(3), caret(3)).unwrap(),
+        caret(3),
+        "onto itself"
+    );
+    assert_eq!(pictures(&app).1, ["abc\u{fffc}d"]);
+}
+
+/// Only an empty paragraph goes with the picture: words stay, and so does a heading.
+#[test]
+fn moving_a_picture_leaves_a_block_that_is_more_than_it() {
+    use grind_text::{App, BlockKind, Caret};
+    let caret = |block, offset| Caret { block, offset };
+    let app = App::new();
+    app.insert_text(caret(0, 0), "words").unwrap();
+    app.split_block(caret(0, 5)).unwrap();
+    app.split_block(caret(1, 0)).unwrap();
+    app.set_kind(1, BlockKind::Heading { level: 2 }).unwrap();
+    for at in [caret(0, 5), caret(1, 0)] {
+        app.insert_image(at, "image/png".to_owned(), b"png".to_vec(), None, None)
+            .unwrap();
+    }
+    app.move_image(caret(0, 5), caret(2, 0)).unwrap();
+    app.move_image(caret(1, 0), caret(2, 0)).unwrap();
+    let (found, texts) = pictures(&app);
+    assert_eq!(found, [(2, 0), (2, 1)]);
+    assert_eq!(texts[..2], ["words", ""]);
 }
 
 /// A new size is two lengths, written as given; anything else is refused and changes nothing.

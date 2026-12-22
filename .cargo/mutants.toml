@@ -155,4 +155,6 @@ exclude_re = [
     "text/src/lint\\.rs:[0-9]+:[0-9]+: replace > with >= in declares$",
     # The two ends differ only for an empty linked run, and the model keeps no empty text run.
     "text/src/app/formatting\\.rs:[0-9]+:[0-9]+: replace < with <= in App::link_at$",
+    # The picture's two blocks differ here: moving within one returned earlier.
+    "text/src/app/structure\\.rs:[0-9]+:[0-9]+: replace < with <= in App::move_image$",
 ]

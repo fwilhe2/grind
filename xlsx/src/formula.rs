@@ -572,11 +572,8 @@ impl Parser<'_> {
         while matches!(self.peek(), Some(c) if c.is_alphanumeric() || matches!(c, '_' | '.')) {
             self.at += 1;
         }
-        if self.at > start {
-            Some(self.src[start..self.at].iter().collect())
-        } else {
-            None
-        }
+        let word: String = self.src[start..self.at].iter().collect();
+        (!word.is_empty()).then_some(word)
     }
 
     // ---- references ----

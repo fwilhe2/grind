@@ -60,7 +60,7 @@ pub fn selection(anchor: Option<Caret>, caret: Caret) -> Option<(Caret, Caret)> 
 /// at either end, and staying put at the ends of the document.
 pub fn step(app: &App, at: Caret, delta: i32) -> Caret {
     let mut caret = at;
-    if delta > 0 {
+    if delta.is_positive() {
         if caret.offset < block_len(app, caret.block) {
             caret.offset += 1;
         } else if caret.block + 1 < app.block_count() {
@@ -98,7 +98,8 @@ pub fn erase_to(app: &App, at: Caret, other: Caret) -> crate::Result<Caret> {
 pub fn word(app: &App, at: Caret, delta: i32) -> Caret {
     let text = app.input_text(at.block).unwrap_or_default();
     let len = text.chars().count();
-    let within = if delta > 0 {
+    let forward = delta.is_positive();
+    let within = if forward {
         crate::word::next_end(&text, at.offset)
     } else {
         crate::word::previous_start(&text, at.offset)
@@ -109,8 +110,8 @@ pub fn word(app: &App, at: Caret, delta: i32) -> Caret {
     };
     match within {
         Some(offset) => here(offset),
-        None if delta > 0 && at.offset < len => here(len),
-        None if delta < 0 && at.offset > 0 => here(0),
+        None if forward && at.offset < len => here(len),
+        None if !forward && at.offset > 0 => here(0),
         None => step(app, at, delta),
     }
 }
@@ -120,7 +121,7 @@ pub fn word(app: &App, at: Caret, delta: i32) -> Caret {
 /// which is where its first word begins.
 pub fn word_start(app: &App, at: Caret, delta: i32) -> Caret {
     let text = app.input_text(at.block).unwrap_or_default();
-    let within = if delta > 0 {
+    let within = if delta.is_positive() {
         crate::word::next_start(&text, at.offset)
     } else {
         crate::word::start_before(&text, at.offset)
@@ -271,6 +272,31 @@ mod tests {
         assert_eq!(word(&app, at(0, 8), -1), at(0, 4));
         assert_eq!(word(&app, at(0, 2), -1), at(0, 0));
         assert_eq!(word(&app, START, -1), START);
+
+        let app = self::app(&["ab  ", "  cd"]);
+        assert_eq!(
+            word(&app, at(0, 2), 1),
+            at(0, 4),
+            "past the last word, the block's end"
+        );
+        assert_eq!(
+            word(&app, at(1, 2), -1),
+            at(1, 0),
+            "before the first, its start"
+        );
+        assert_eq!(step(&app, at(1, 3), -1), at(1, 2));
+    }
+
+    /// Windows' word motion: the start of the next word, or of this one, then into the neighbour.
+    #[test]
+    fn a_word_start_step_goes_to_starts_then_across() {
+        let app = app(&["one two", "three"]);
+        assert_eq!(word_start(&app, at(0, 0), 1), at(0, 4));
+        assert_eq!(word_start(&app, at(0, 4), 1), at(0, 7));
+        assert_eq!(word_start(&app, at(0, 7), 1), at(1, 0));
+        assert_eq!(word_start(&app, at(1, 0), -1), at(0, 7));
+        assert_eq!(word_start(&app, at(0, 6), -1), at(0, 4));
+        assert_eq!(word_start(&app, at(0, 4), -1), at(0, 0));
     }
 
     /// The flow's block, then the line, then the offset — and a point outside every block lands
@@ -308,5 +334,24 @@ mod tests {
         );
         let empty = Flow::default();
         assert_eq!(hit(&empty, 0.0, 0.0, layout_of), None);
+
+        // A list item's text starts further in, and so does counting its characters.
+        let app = self::app(&["item"]);
+        app.set_kind(
+            0,
+            BlockKind::ListItem {
+                depth: 1,
+                numbered: false,
+            },
+        )
+        .unwrap();
+        let spacing = crate::flow::Spacing {
+            indent: 5.0,
+            ..spacing
+        };
+        let flow = crate::flow::lay_out(&app, &faces, 20.0, &spacing, &|_, _| None);
+        let layout_of = |index| app.layout_block(index, 20.0, &Fixed).ok();
+        assert_eq!(flow.slot(0).unwrap().indent, 5.0);
+        assert_eq!(hit(&flow, 7.0, 2.0, layout_of), Some(at(0, 2)));
     }
 }

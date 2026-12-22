@@ -470,6 +470,27 @@ fn a_sections_paragraphs_are_read() {
     );
 }
 
+/// A block put between two of a section's joins it; one put at either edge stays outside.
+#[test]
+fn a_block_inserted_inside_a_section_joins_it() {
+    use grind_text::BlockKind;
+    let bytes = String::from_utf8(flat("")).unwrap().replace(
+        "<text:p>Hi</text:p>",
+        r#"<text:p>Before</text:p><text:section text:name="S1"><text:p>One</text:p><text:p>Two</text:p></text:section><text:p>After</text:p>"#,
+    ).into_bytes();
+    let inserted = |index: usize| {
+        let app = grind_text::App::new();
+        app.open_bytes("s.fodt", &bytes).unwrap();
+        app.insert(index, BlockKind::Paragraph, "New").unwrap();
+        let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+        assert_eq!(saved.matches("<text:section").count(), 1, "{saved}");
+        let start = saved.find("<text:section").unwrap();
+        let end = saved.find("</text:section>").unwrap();
+        (start..end).contains(&saved.find("New").unwrap())
+    };
+    assert_eq!([1, 2, 3].map(inserted), [false, true, false]);
+}
+
 /// A footnote: its citation shows in the paragraph where it stands, the run holding the note's
 /// own paragraphs for a printed page to put at its foot, and it is written back as it was.
 #[test]
