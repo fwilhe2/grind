@@ -417,6 +417,159 @@ mod tests {
         assert!(manifest.contains("manifest:full-path=\"Object 1/content.xml\""));
     }
 
+    /// A zip of `claims.len()` empty stored parts, each claiming its size in both headers.
+    fn claiming(claims: &[u32]) -> Vec<u8> {
+        use std::io::Write as _;
+        let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let stored = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        for i in 0..claims.len() {
+            w.start_file(format!("p{i:05}"), stored).unwrap();
+            w.write_all(b"").unwrap();
+        }
+        let mut bytes = w.finish().unwrap().into_inner();
+        let mut local = 0;
+        let mut central = 0;
+        for (i, &size) in claims.iter().enumerate() {
+            let name = format!("p{i:05}");
+            let at = |magic: &[u8], from: usize, name_at: usize, bytes: &[u8]| {
+                (from..bytes.len() - 4)
+                    .find(|&j| {
+                        &bytes[j..j + 4] == magic
+                            && bytes[j + name_at..].starts_with(name.as_bytes())
+                    })
+                    .expect("a header")
+            };
+            local = at(b"PK\x03\x04", local, 30, &bytes);
+            bytes[local + 22..local + 26].copy_from_slice(&size.to_le_bytes());
+            central = at(b"PK\x01\x02", central, 46, &bytes);
+            bytes[central + 24..central + 28].copy_from_slice(&size.to_le_bytes());
+        }
+        bytes
+    }
+
+    #[test]
+    fn a_part_may_claim_exactly_the_limit_and_no_more() {
+        let limit = u32::try_from(MAX_PART_BYTES).unwrap();
+        assert!(archive(claiming(&[limit])).is_ok());
+        let error = archive(claiming(&[limit + 1])).expect_err("refused");
+        assert!(error.to_string().contains("p00000 claims"), "{error}");
+    }
+
+    #[test]
+    fn the_parts_may_claim_exactly_the_total_and_no_more() {
+        let part = u32::try_from(MAX_PART_BYTES).unwrap();
+        assert!(archive(claiming(&[part; 4])).is_ok());
+        let error = archive(claiming(&[part, part, part, part, 1])).expect_err("refused");
+        assert!(
+            error.to_string().contains("more than any document"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_package_may_have_exactly_max_parts_and_no_more() {
+        assert_eq!(archive(claiming(&vec![0; MAX_PARTS])).unwrap().len(), MAX_PARTS);
+        let error = archive(claiming(&vec![0; MAX_PARTS + 1])).expect_err("refused");
+        assert!(error.to_string().contains("16385 parts"), "{error}");
+    }
+
+    /// Hands out `n` bytes at a time, after one interruption.
+    struct Trickle {
+        left: usize,
+        step: usize,
+        interrupted: bool,
+    }
+
+    impl Read for Trickle {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            if !self.interrupted {
+                self.interrupted = true;
+                return Err(std::io::ErrorKind::Interrupted.into());
+            }
+            let n = self.left.min(self.step).min(buf.len());
+            buf[..n].fill(b'x');
+            self.left -= n;
+            Ok(n)
+        }
+    }
+
+    #[test]
+    fn reading_holds_exactly_the_limit_and_retries_an_interruption() {
+        let trickle = |left, step| Trickle {
+            left,
+            step,
+            interrupted: false,
+        };
+        assert_eq!(
+            read_bounded(&mut trickle(10, 3), 10).unwrap(),
+            b"xxxxxxxxxx"
+        );
+        assert!(read_bounded(&mut trickle(11, 3), 10).is_err());
+        assert!(read_bounded(&mut trickle(11, 11), 10).is_err());
+        // A sum, not a product: 4 bytes then 4 more against a limit of 7.
+        assert!(read_bounded(&mut trickle(8, 4), 7).is_err());
+        assert_eq!(read_bounded(&mut trickle(2, 1), 2).unwrap(), b"xx");
+
+        assert_eq!(
+            read_bounded(&mut Broken, 10).unwrap_err().kind(),
+            std::io::ErrorKind::InvalidData
+        );
+    }
+
+    struct Broken;
+
+    impl Read for Broken {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::InvalidData.into())
+        }
+    }
+
+    #[test]
+    fn styles_and_parts_are_read_from_a_package_and_never_from_the_flat_form() {
+        let bytes = write_package(
+            "application/vnd.oasis.opendocument.text",
+            "<x/>",
+            Some("<s/>"),
+            &[],
+        )
+        .unwrap();
+        assert_eq!(styles_xml(&bytes).as_deref(), Some(&b"<s/>"[..]));
+        let mut parts = Parts::open(bytes.clone()).expect("a package");
+        assert_eq!(parts.part("content.xml").as_deref(), Some(&b"<x/>"[..]));
+        assert_eq!(parts.part("nothing.xml"), None);
+        assert!(Parts::open(b"<office:document/>".to_vec()).is_none());
+        assert_eq!(styles_xml(b"<office:document/>"), None);
+        assert!(manifest_with("m", true, &[]).contains("full-path=\"styles.xml\""));
+    }
+
+    #[test]
+    fn an_encrypted_manifest_is_reported_as_encryption() {
+        use std::io::Write as _;
+        let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        w.start_file("META-INF/manifest.xml", options).unwrap();
+        w.write_all(b"<m><manifest:encryption-data/></m>").unwrap();
+        w.start_file("content.xml", options).unwrap();
+        w.write_all(b"garbage").unwrap();
+        let bytes = w.finish().unwrap().into_inner();
+        assert_matches!(content_xml(&bytes), Err(Error::Encrypted));
+    }
+
+    #[test]
+    fn the_minimal_manifest_is_exactly_this() {
+        assert_eq!(
+            manifest("application/x"),
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+             <manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" \
+             manifest:version=\"1.4\">\n \
+             <manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.4\" \
+             manifest:media-type=\"application/x\"/>\n \
+             <manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/>\n\
+             </manifest:manifest>\n"
+        );
+    }
+
     #[test]
     fn a_written_package_reads_its_own_content_back() {
         let bytes = write_package("application/vnd.oasis.opendocument.text", "<x/>", None, &[])
