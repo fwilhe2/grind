@@ -180,11 +180,23 @@ mod tests {
         assert_eq!(changes.since(start), Some(changed(2..3, 1)));
         assert_eq!(changes.since(changes.revision()), Some(Changed::default()));
         assert_eq!(Changes::default().since(start), None);
+        changes.record(Changed::set(4));
+        assert_eq!(changes.since(start), Some(changed(2..5, 3)), "two kept");
         for _ in 0..KEPT {
             changes.record(Changed::set(0));
         }
         assert_eq!(changes.since(start), None);
         changes.forget();
         assert_eq!(changes.since(start), None);
+    }
+
+    #[test]
+    fn after_everything_changed_no_revision_before_it_is_followed() {
+        let mut changes = Changes::default();
+        changes.record(Changed::set(1));
+        let then = changes.revision();
+        changes.forget();
+        assert_eq!(changes.since(then), None);
+        assert_eq!(changes.since(changes.revision()), Some(Changed::default()));
     }
 }

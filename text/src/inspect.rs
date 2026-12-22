@@ -286,6 +286,9 @@ mod tests {
         let seen = at(&app, caret(0, 2), caret(1, 4)).unwrap();
         assert_eq!(seen.facts[0], Fact::Kind(BlockKind::Heading { level: 1 }));
         assert!(seen.facts.contains(&Fact::Blocks(2)));
+        let three = doc("One.\n\nTwo.\n\nThree.\n\nFour.\n");
+        let later = at(&three, caret(1, 0), caret(3, 2)).unwrap();
+        assert!(later.facts.contains(&Fact::Blocks(3)), "{:?}", later.facts);
         assert!(seen.facts.contains(&Fact::Counted {
             words: 2,
             characters: 7
@@ -301,6 +304,12 @@ mod tests {
                 .contains(&Fact::Link("https://example.org/guide".into()))
         );
         assert!(seen.verbs.contains(&Verb::RemoveLink));
+        let inside = at(&app, caret(0, 5), caret(0, 9)).unwrap();
+        assert!(
+            inside
+                .facts
+                .contains(&Fact::Link("https://example.org/guide".into()))
+        );
         let over = at(&app, caret(0, 0), caret(0, 8)).unwrap();
         assert!(!over.facts.iter().any(|fact| matches!(fact, Fact::Link(_))));
     }
@@ -320,6 +329,15 @@ mod tests {
         assert_eq!(seen.subject, Subject::Picture);
         assert_eq!(seen.properties, []);
         assert_eq!(seen.verbs, [Verb::Cut, Verb::Copy, Verb::DescribePicture]);
+        assert!(
+            !seen
+                .facts
+                .iter()
+                .any(|fact| matches!(fact, Fact::Description(_))),
+            "an undescribed picture says nothing about a description"
+        );
+        let more = at(&app, caret(0, 11), caret(0, 14)).unwrap();
+        assert_eq!(more.subject, Subject::Text, "a picture and words around it");
     }
 
     #[test]

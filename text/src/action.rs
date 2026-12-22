@@ -229,6 +229,22 @@ mod tests {
         doc
     }
 
+    #[test]
+    fn a_paragraph_inserted_is_named_for_what_undo_and_redo_do() {
+        let mut d = doc(&["a"]);
+        let block = Box::new(para(&mut d, "b"));
+        let insert = Action::InsertBlock { index: 1, block };
+        let remove = Action::RemoveBlock { index: 0 };
+        assert_eq!(insert.name(&d, false), "New Paragraph");
+        assert_eq!(insert.name(&d, true), "Delete Paragraph");
+        assert_eq!(remove.name(&d, false), "Delete Paragraph");
+        assert_eq!(remove.name(&d, true), "New Paragraph");
+        let mixed = Action::Batch(vec![insert.clone(), remove.clone()]);
+        assert_eq!(mixed.name(&d, false), "Typing");
+        let paged = Action::Batch(vec![insert, Action::SetPage { page: None }, remove]);
+        assert_eq!(paged.name(&d, false), "Page Setup");
+    }
+
     /// A batch whose later action does not apply leaves nothing of the earlier ones behind.
     #[test]
     fn a_batch_that_fails_partway_is_taken_back() {

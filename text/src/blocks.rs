@@ -67,7 +67,11 @@ mod tests {
         assert!(shift(&app, 0..=0, true).is_err());
         shift(&app, 0..=1, false).unwrap();
         assert_eq!(texts(&app), ["c", "b", "a"]);
-        assert!(shift(&app, 2..=2, false).is_err());
+        assert_eq!(
+            shift(&app, 2..=2, false),
+            Err("there is nowhere to move it".to_owned())
+        );
+        assert_eq!(texts(&app), ["c", "b", "a"]);
     }
 
     #[test]

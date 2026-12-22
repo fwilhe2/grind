@@ -150,4 +150,7 @@ exclude_re = [
     "delete match arm Event::Eof in flat_kind$",
     # Syncing the directory makes a rename last through a power cut; no test can cut the power.
     "replace sync_directory with \\(\\)$",
+    # A trimmed one-word name split on spaces is that name again, so trying its pieces as well
+    # asks the same question twice.
+    "text/src/lint\\.rs:[0-9]+:[0-9]+: replace > with >= in declares$",
 ]

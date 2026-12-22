@@ -96,6 +96,8 @@ mod tests {
         assert_eq!(moved(Key::Down, false), Some(Motion::Line(1)));
         assert_eq!(moved(Key::Right, false), Some(Motion::Char(1)));
         assert_eq!(moved(Key::PageUp, false), Some(Motion::Page(-1)));
+        assert_eq!(moved(Key::Up, false), Some(Motion::Line(-1)));
+        assert_eq!(moved(Key::Left, false), Some(Motion::Char(-1)));
     }
 
     #[test]

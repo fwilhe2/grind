@@ -367,6 +367,59 @@ mod tests {
     }
 
     #[test]
+    fn every_finding_is_reported_not_only_the_first() {
+        let mut doc = empty();
+        let odd = |text: &str, href: &str| Run::Text {
+            text: text.to_owned(),
+            style: None,
+            props: CharStyle {
+                color: Some("#123456".to_owned()),
+                ..CharStyle::default()
+            },
+            href: Some(href.to_owned()),
+        };
+        let image = || Run::Image {
+            mime: String::new(),
+            data: vec![0; 3],
+            width: None,
+            height: None,
+            anchor: None,
+            title: None,
+            description: None,
+        };
+        for _ in 0..2 {
+            push(&mut doc, BlockKind::Heading { level: 1 }, vec![]);
+            push(&mut doc, BlockKind::Heading { level: 3 }, vec![]);
+            push(
+                &mut doc,
+                BlockKind::Paragraph,
+                vec![odd("a", "#nowhere"), odd("b", "#gone"), image(), image()],
+            );
+        }
+        let report = lint(&doc, &loud());
+        let count = |rule: &str| ids(&report).iter().filter(|id| **id == rule).count();
+        assert_eq!(count("heading-skip"), 2);
+        assert_eq!(count("unknown-bookmark"), 4);
+        assert_eq!(count("off-palette"), 4);
+        assert_eq!(count("unspellable"), 4);
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|d| d.message.contains("(untyped)"))
+        );
+    }
+
+    #[test]
+    fn a_markdown_document_declares_no_styles_and_is_not_told_so() {
+        let mut doc = crate::commonmark::read(b"`code`\n", &crate::commonmark::nowhere).unwrap();
+        doc.blocks[0].style = Some("Nowhere".to_owned());
+        assert!(lint(&doc, &Options::default()).is_empty());
+        doc.markdown = None;
+        assert_eq!(ids(&lint(&doc, &Options::default())), ["undeclared-style"]);
+    }
+
+    #[test]
     fn a_skipped_heading_level_is_reported_and_a_first_heading_is_not() {
         let mut doc = empty();
         push(&mut doc, BlockKind::Heading { level: 2 }, vec![]);
@@ -467,6 +520,7 @@ mod tests {
         assert!(lint(&doc, &Options::default()).is_empty());
         let report = lint(&doc, &loud());
         assert_eq!(ids(&report), ["off-palette"], "transparent is not a colour");
+        assert!(report.diagnostics[0].message.starts_with("#123456"));
 
         // A palette colour is quiet however it is cased.
         doc.blocks[0].runs = vec![Run::Text {

@@ -186,6 +186,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn markdown_writes_emphasis_strikes_and_code_and_nothing_else() {
+        let written = [
+            Change::Bold(true),
+            Change::Italic(false),
+            Change::Strike(true),
+            Change::Code(true),
+            Change::Clear,
+        ];
+        assert!(written.iter().all(Change::in_markdown));
+        let unwritten = [
+            Change::Underline(true),
+            Change::Family(None),
+            Change::Size(Some("14pt".into())),
+            Change::Color(None),
+            Change::Highlight(None),
+        ];
+        assert!(!unwritten.iter().any(Change::in_markdown));
+    }
+
+    #[test]
     fn each_toggle_touches_only_its_own_property() {
         let bold = CharStyle {
             font_weight: Some("bold".to_owned()),

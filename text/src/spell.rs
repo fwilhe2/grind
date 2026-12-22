@@ -289,6 +289,14 @@ pub(crate) mod tests {
         assert_eq!(app.spelling_language().as_deref(), Some("en-US"));
         let found = app.misspellings(0..10);
         assert_eq!(found.len(), 1);
+        app.insert(0, BlockKind::Paragraph, "it").unwrap();
+        let later = app.misspellings(1..10);
+        assert_eq!(later.len(), 1);
+        assert_eq!(
+            (later[0].block, later[0].offset),
+            (1, 2),
+            "counted from the document's start"
+        );
         assert_eq!(app.suggest("recieve"), ["receive"]);
         assert_eq!(
             app.lint(&grind_core::lint::Options::default()).diagnostics[0].rule,
@@ -319,5 +327,17 @@ pub(crate) mod tests {
         app.open_bytes("a.fodt", fodt(&standard).as_bytes())
             .unwrap();
         assert_eq!(app.language().as_deref(), Some("en-GB"));
+        let stated = |language: &str, country: &str| {
+            let style = format!(
+                r#"<style:style style:name="Standard" style:family="paragraph"><style:text-properties fo:language="{language}" fo:country="{country}"/></style:style>"#
+            );
+            app.open_bytes("a.fodt", fodt(&style).as_bytes()).unwrap();
+            app.language()
+        };
+        assert_eq!(stated("en", "none").as_deref(), Some("en"));
+        assert_eq!(stated("en", "").as_deref(), Some("en"));
+        assert_eq!(stated("none", "DE"), None);
+        assert_eq!(stated("", "DE"), None);
+        assert_eq!(stated("zxx", "none").as_deref(), Some("zxx"));
     }
 }
