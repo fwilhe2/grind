@@ -123,4 +123,6 @@ exclude_re = [
     # A visitor that stops at an empty element's attributes and is shown its close anyway has
     # nothing after it to stop on: no visitor stops at a close it is shown that way.
     "core/src/odf/meta\\.rs:[0-9]+:[0-9]+: replace && with \\|\\| in walk$",
+    # Seeing the total refused takes parts holding more than 2 GiB, in memory.
+    "core/src/odf/forms\\.rs:[0-9]+:[0-9]+: replace (\\+= with \\*=|> with (==|>=)) in Archive::read$",
 ]

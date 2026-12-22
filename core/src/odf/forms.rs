@@ -267,9 +267,9 @@ fn lift_objects(flat: &[u8]) -> Result<(Vec<u8>, Vec<Part>)> {
     let mut out = Vec::with_capacity(flat.len());
     let mut at = 0;
     if declare {
-        // On the root, so every part split from it has it.
+        // On the root, so every part split from it has it. A root holding an object is not
+        // self-closed.
         let end = tree.root_start.end - 1;
-        let end = if flat[end - 1] == b'/' { end - 1 } else { end };
         out.extend_from_slice(&flat[..end]);
         out.extend_from_slice(format!(" xmlns:{xlink}=\"{XLINK}\"").as_bytes());
         at = end;
@@ -718,7 +718,11 @@ fn flat_of(
         .and_then(|name| name.split_once(':'))
         .map(|(prefix, _)| prefix.to_owned())
         .ok_or_else(|| malformed("content.xml"))?;
+    // Not self-closed: every part goes inside it.
     let mut tag = renamed(root, &format!("{prefix}:document"));
+    if let Some(open) = tag.strip_suffix("/>") {
+        tag = format!("{}>", open.trim_end());
+    }
     let extra: String = declarations
         .iter()
         .filter(|(p, _)| !tree.declarations.iter().any(|(q, _)| q == p))
@@ -727,9 +731,7 @@ fn flat_of(
             joined
         });
     tag = envelope::set_attributes(&tag, &[(&format!("{prefix}:mimetype"), Some(mimetype))]);
-    let at = tag.find('>').unwrap_or(tag.len());
-    let at = if tag[..at].ends_with('/') { at - 1 } else { at };
-    tag.insert_str(at, &extra);
+    tag.insert_str(tag.len() - 1, &extra);
 
     let mut out = if base.is_empty() {
         let prolog = &content_bytes[..tree.root_start.start];
