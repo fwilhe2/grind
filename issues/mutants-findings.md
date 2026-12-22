@@ -228,8 +228,8 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 ### `docx`: 396 missed in 8 files, 11 functions whole
 
-- [ ] `docx/src/emit.rs`: 129 (4 whole)
-- [ ] `docx/src/body.rs`: 101 (3 whole)
+- [x] `docx/src/emit.rs`: 129 (4 whole)
+- [x] `docx/src/body.rs`: 101 (3 whole)
 - [x] `docx/src/props.rs`: 94
 - [x] `docx/src/styles.rs`: 42 (1 whole)
 - [x] `docx/src/numbering.rs`: 12

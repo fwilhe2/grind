@@ -2488,6 +2488,7 @@ fn the_writer_states_what_applies_and_only_that() {
         r#"<text:outline-level-style text:level="3" style:num-format=""/>"#,
         r#"<text:outline-level-style text:level="4" style:num-format=""/>"#,
         r#"<text:list-level-style-number text:level="2" style:num-format="a" text:display-levels="2">"#,
+        r#"<text:list-level-style-number text:level="1" style:num-format="1" text:style-name="ListLabel_20_1" style:num-suffix="."><style:list-level-properties"#,
         r#"fo:margin-left="108pt" fo:margin-right="72pt" fo:margin-top="36pt""#,
         r#"<style:header-style><style:header-footer-properties fo:min-height="36pt" fo:margin-bottom="0pt"/></style:header-style>"#,
         r#"<style:header style:display="false"/>"#,
@@ -2637,5 +2638,43 @@ fn a_rows_grid_after_widens_the_table_and_a_gridless_one_has_no_width() {
     assert!(
         fodt.contains(r#"<style:style style:name="Table1" style:family="table"><style:table-properties table:align="left""#),
         "{fodt}"
+    );
+}
+
+/// A merge runs down only over the cells that continue it, and a row of nothing but grid before
+/// is filled out to the grid.
+#[test]
+fn a_merge_stops_at_a_cell_that_does_not_continue_it() {
+    let body = r#"<w:tbl><w:tblGrid><w:gridCol w:w="1000"/><w:gridCol w:w="1000"/><w:gridCol w:w="1000"/></w:tblGrid>
+        <w:tr><w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr>
+        <w:tr><w:tc><w:p><w:r><w:t>b</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr>
+        <w:tr><w:trPr><w:gridBefore w:val="1"/></w:trPr></w:tr>
+      </w:tbl>"#;
+    let fodt = String::from_utf8(grind_docx::convert(&docx(body, &[])).unwrap().0).unwrap();
+    assert!(!fodt.contains("number-rows-spanned"), "{fodt}");
+    let rows: Vec<&str> = fodt.split("<table:table-row>").skip(1).collect();
+    assert_eq!(rows.len(), 3, "{fodt}");
+    assert_eq!(rows[2].matches("<table:table-cell").count(), 3, "{fodt}");
+}
+
+/// A style that changes neither its parent's stops nor its indent restates no stops.
+#[test]
+fn a_style_inheriting_its_parents_stops_unchanged_restates_none() {
+    let s = styles(
+        r#"<w:style w:type="paragraph" w:styleId="Parent"><w:name w:val="Parent"/><w:pPr><w:tabs><w:tab w:val="left" w:pos="2000"/></w:tabs><w:ind w:left="720"/></w:pPr></w:style>
+           <w:style w:type="paragraph" w:styleId="Child"><w:name w:val="Child"/><w:basedOn w:val="Parent"/><w:rPr><w:b/></w:rPr></w:style>"#,
+    );
+    let body = r#"<w:p><w:pPr><w:pStyle w:val="Child"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>"#;
+    let fodt = String::from_utf8(grind_docx::convert(&docx(body, &[s])).unwrap().0).unwrap();
+    let child = fodt
+        .split(r#"<style:style style:name="Child""#)
+        .nth(1)
+        .map(|rest| &rest[..rest.find("</style:style>").unwrap_or(rest.len())])
+        .expect("the child style");
+    assert!(child.contains("fo:font-weight=\"bold\""), "{fodt}");
+    assert!(!child.contains("tab-stop"), "{fodt}");
+    assert!(
+        fodt.contains("<style:tab-stop "),
+        "the parent's own: {fodt}"
     );
 }
