@@ -230,12 +230,12 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 - [ ] `docx/src/emit.rs`: 129 (4 whole)
 - [ ] `docx/src/body.rs`: 101 (3 whole)
-- [ ] `docx/src/props.rs`: 94
-- [ ] `docx/src/styles.rs`: 42 (1 whole)
-- [ ] `docx/src/numbering.rs`: 12
-- [ ] `docx/src/section.rs`: 9 (2 whole)
-- [ ] `docx/src/lib.rs`: 8 (1 whole)
-- [ ] `docx/src/report.rs`: 1
+- [x] `docx/src/props.rs`: 94
+- [x] `docx/src/styles.rs`: 42 (1 whole)
+- [x] `docx/src/numbering.rs`: 12
+- [x] `docx/src/section.rs`: 9 (2 whole)
+- [x] `docx/src/lib.rs`: 8 (1 whole)
+- [x] `docx/src/report.rs`: 1
 
 ### `xlsx`: 270 missed in 14 files, 12 functions whole
 
