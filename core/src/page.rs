@@ -357,6 +357,115 @@ mod tests {
     }
 
     #[test]
+    fn a_page_is_described_in_a_line() {
+        let a5 = PageGeometry::iso_a(5).unwrap().with_margins(15.0);
+        assert_eq!(
+            a5.turned(true).describe(),
+            "A5 landscape, margins 15 15 15 15 mm (top, right, bottom, left)"
+        );
+        let odd = PageGeometry {
+            width: 100.0,
+            height: 100.0,
+            top: 1.25,
+            bottom: 2.0,
+            left: 3.0,
+            right: 4.0,
+        };
+        assert_eq!(
+            odd.describe(),
+            "100 × 100 mm portrait, margins 1.3 4 2 3 mm (top, right, bottom, left)"
+        );
+    }
+
+    #[test]
+    fn a_page_set_up_in_words() {
+        let a4 = PageGeometry::default();
+        let page = a4.set_up("a5 landscape 15mm").unwrap();
+        assert_eq!(
+            (
+                page.width,
+                page.height,
+                page.top,
+                page.bottom,
+                page.left,
+                page.right
+            ),
+            (210.0, 148.0, 15.0, 15.0, 15.0, 15.0)
+        );
+        assert_eq!(page.set_up("portrait").unwrap().width, 148.0);
+        assert_eq!(a4.set_up("0mm").unwrap().top, 0.0);
+        assert_eq!(a4.set_up("").unwrap(), a4);
+        assert_eq!(
+            a4.set_up("-1cm").unwrap_err(),
+            "-1cm: not a paper, an orientation or a length like 2cm"
+        );
+        assert!(a4.set_up("sideways").is_err());
+        assert_eq!(
+            a4.set_up("a5 80mm").unwrap_err(),
+            "the margins leave no room on the page"
+        );
+    }
+
+    #[test]
+    fn margins_that_meet_leave_no_room() {
+        let a5 = PageGeometry::iso_a(5).unwrap().with_margins(0.0);
+        let sides = PageGeometry {
+            left: 100.0,
+            right: 48.0,
+            ..a5
+        };
+        assert!(!sides.has_room());
+        let ends = PageGeometry {
+            top: 110.0,
+            bottom: 100.0,
+            ..a5
+        };
+        assert!(!ends.has_room());
+        assert!(
+            !PageGeometry {
+                left: 100.0,
+                right: 100.0,
+                ..a5
+            }
+            .has_room()
+        );
+        assert!(
+            PageGeometry {
+                left: 74.0,
+                right: 73.0,
+                top: 105.0,
+                bottom: 104.0,
+                ..a5
+            }
+            .has_room()
+        );
+    }
+
+    #[test]
+    fn a_page_of_no_size_is_a4s() {
+        let page =
+            PageGeometry::from_properties(props(&[("page-width", "0cm"), ("page-height", "0cm")]));
+        assert_eq!((page.width, page.height), (210.0, 297.0));
+    }
+
+    #[test]
+    fn an_iso_name_allows_less_than_half_a_millimetre_each_way() {
+        let near = |width, height| {
+            PageGeometry {
+                width,
+                height,
+                ..PageGeometry::a4()
+            }
+            .iso_name()
+        };
+        assert_eq!(near(148.4, 210.4).as_deref(), Some("A5"));
+        assert_eq!(near(148.5, 210.0), None);
+        assert_eq!(near(148.0, 210.5), None);
+        assert_eq!(near(148.0, 300.0), None);
+        assert_eq!(near(200.0, 210.0), None);
+    }
+
+    #[test]
     fn a_millimetre_is_about_two_point_eight_points() {
         assert!((pt(25.4) - 72.0).abs() < 1e-9);
         assert!((pt(210.0) - 595.275_590_551_181_2).abs() < 1e-9);

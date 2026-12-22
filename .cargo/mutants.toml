@@ -130,4 +130,10 @@ exclude_re = [
     "core/src/odf/context\\.rs:[0-9]+:[0-9]+: replace > with >= in parse$",
     # A side exactly at the smallest size scales by one.
     "core/src/frame\\.rs:[0-9]+:[0-9]+: replace < with <= in Frame::dragged$",
+    # Equality on a measure of bytes over 255: a contrast, a lightness of exactly one half, a
+    # luminance of one half or 0.15 above another's, a difference of one epsilon. Either side
+    # gives the same colour, or no byte triple lands on it.
+    "core/src/color\\.rs:[0-9]+:[0-9]+: replace > with >= in (contrast|hsl|automatic_ink|display_fill)$",
+    "core/src/color\\.rs:[0-9]+:(26|31|32): replace < with <= in hsl$",
+    "core/src/color\\.rs:[0-9]+:[0-9]+: replace < with <= in legible$",
 ]

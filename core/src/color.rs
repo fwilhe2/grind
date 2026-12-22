@@ -297,6 +297,60 @@ mod tests {
     }
 
     #[test]
+    fn only_six_hex_digits_are_a_colour() {
+        assert_eq!(parse("#AbCdEf"), Some((0xab, 0xcd, 0xef)));
+        for odd in ["#12345", "#1234567", "#12345g", "abcdef", "#"] {
+            assert_eq!(parse(odd), None, "{odd}");
+        }
+    }
+
+    #[test]
+    fn a_dark_channel_weighs_on_the_linear_part_of_the_curve() {
+        // 10/255 is below the knee: 10 / 255 / 12.92.
+        assert!((luminance((10, 10, 10)) - 0.003_035).abs() < 1e-6);
+        assert!((luminance((255, 0, 0)) - 0.2126).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_hue_is_measured_from_red_round_to_magenta() {
+        let hue = |c| hsl(c).0;
+        assert_eq!(hue((255, 0, 0)), 0.0);
+        assert_eq!(hue((255, 0, 128)).round(), 330.0);
+        assert_eq!(hue((0, 255, 0)), 120.0);
+        assert_eq!(hue((0, 0, 255)), 240.0);
+        assert_eq!(from_hsl(90.0, 1.0, 0.5), (128, 255, 0));
+        assert_eq!(from_hsl(30.0, 1.0, 0.5), (255, 128, 0));
+    }
+
+    #[test]
+    fn a_mix_moves_down_as_well_as_up() {
+        assert_eq!(mix(WHITE, BLACK, 0.2), (204, 204, 204));
+    }
+
+    /// Only a fill clearly lighter than a dark page is toned down; a dark window's own grey, a
+    /// light window's anything, stays.
+    #[test]
+    fn a_dark_window_tones_down_only_a_light_fill() {
+        let pale = (0xff, 0xee, 0xaa);
+        assert_eq!(display_fill(pale, DARK, true), mix(pale, DARK, 0.4));
+        assert_ne!(display_fill(pale, DARK, true), pale);
+        let grey = (90, 90, 90);
+        assert_eq!(display_fill(grey, DARK, true), grey);
+        assert_eq!(display_fill(pale, WHITE, false), pale);
+    }
+
+    /// On a light page a colour of its own is the document's, however pale; `legible` darkens
+    /// on a light ground.
+    #[test]
+    fn a_light_page_keeps_a_pale_colour_and_legible_darkens_on_it() {
+        let pale = (0x99, 0xcc, 0xff);
+        assert_eq!(document_ink(Some(pale), None, WHITE, BLACK, false), pale);
+        let darker = legible(pale, WHITE, TEXT);
+        assert!(contrast(darker, WHITE) >= TEXT, "{darker:?}");
+        assert!(luminance(darker) < luminance(pale));
+    }
+
+    #[test]
     fn a_flash_holds_then_fades_out() {
         assert_eq!(flash(0), Some(1.0));
         assert_eq!(flash(200), Some(1.0));
