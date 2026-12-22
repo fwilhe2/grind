@@ -78,15 +78,13 @@ fn roman(args: &mut Args) -> Answer {
             .take(level as usize + 1)
             .map(|(i, (_, v))| (i, *v))
         {
-            // A five (`V`, `L`, `D`) is never subtracted from the next numeral up.
-            if value - value_small != value_small {
-                steps.push((
-                    format!("{}{symbol}", NUMERALS[small].0),
-                    value - value_small,
-                ));
-            }
+            steps.push((
+                format!("{}{symbol}", NUMERALS[small].0),
+                value - value_small,
+            ));
         }
     }
+    // Stable, so a five wins over what subtracting it from the next numeral up comes to.
     steps.sort_by_key(|step| std::cmp::Reverse(step.1));
     let (mut rest, mut out) = (n, String::new());
     for (text, value) in &steps {
@@ -253,12 +251,9 @@ fn to_decimal(args: &mut Args, from: Radix) -> Answer {
 /// §6.19.7, §6.19.9, §6.19.8 `DEC2BIN`, `DEC2OCT`, `DEC2HEX( X [ ; Digits ] )`, `X` truncated.
 fn from_decimal(args: &mut Args, to: Radix) -> Answer {
     args.arity(1..=2)?;
-    let x = args.number(0)?.trunc();
-    if x.abs() > 1e12 {
-        return Err(FormulaError::Num);
-    }
+    let x = args.integer(0)?;
     let places = places(args, 1)?;
-    spelled(x as i64, to, places)
+    spelled(x, to, places)
 }
 
 /// §6.19's six conversions between Excel's bases, through the signed number.

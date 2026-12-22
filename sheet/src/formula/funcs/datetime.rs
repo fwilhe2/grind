@@ -257,17 +257,15 @@ impl Calendar {
     /// Working days from `from` to `to`, both counted, `from <= to` — in whole weeks and a
     /// remainder, then holidays on working weekdays taken off once each.
     fn count(&self, from: i64, to: i64) -> i64 {
-        let days = to - from + 1;
-        let tail = from + days / 7 * 7;
+        let weeks = (to - from) / 7;
         let plain = |day: i64| !self.off[date::weekday(day as f64, self.null_date) as usize];
-        let weekdays =
-            days / 7 * self.per_week() + (tail..=to).filter(|d| plain(*d)).count() as i64;
+        let rest = (from + weeks * 7..=to).filter(|d| plain(*d)).count() as i64;
         let holidays = self
             .holidays
             .range(from..=to)
             .filter(|d| plain(**d))
             .count() as i64;
-        weekdays - holidays
+        weeks * self.per_week() + rest - holidays
     }
 }
 
@@ -380,11 +378,7 @@ fn walk_workdays(args: &mut Args, off: [bool; 7], holidays: BTreeSet<i64>) -> An
     while owed > per_week {
         let weeks = (owed - 1) / per_week;
         let next = day + 7 * weeks * step;
-        let (low, high) = if step > 0 {
-            (day + 1, next)
-        } else {
-            (next, day - 1)
-        };
+        let (low, high) = ((day + step).min(next), (day + step).max(next));
         let skipped = calendar
             .holidays
             .range(low..=high)
@@ -438,13 +432,9 @@ fn days360(args: &mut Args) -> Answer {
     let european = !args.omitted(2) && args.logical(2)?;
     let (mut a, mut b) = (civil(start, null_date), civil(end, null_date));
     if european {
-        let sign = if start.floor() > end.floor() { -1 } else { 1 };
-        if sign < 0 {
-            std::mem::swap(&mut a, &mut b);
-        }
         a.2 = a.2.min(30);
         b.2 = b.2.min(30);
-        return Ok(Value::number((sign * thirty(a, b)) as f64));
+        return Ok(Value::number(thirty(a, b) as f64));
     }
     if a.2 == 31 || last_of_february(a.0, a.1, a.2) {
         a.2 = 30;
@@ -497,16 +487,11 @@ fn datedif(args: &mut Args) -> Answer {
 fn yearfrac(args: &mut Args) -> Answer {
     args.arity(2..=3)?;
     let null_date = args.null_date();
-    let (mut start, mut end) = (args.serial(0)?.floor(), args.serial(1)?.floor());
+    let (one, other) = (args.serial(0)?.floor(), args.serial(1)?.floor());
+    let (start, end) = (one.min(other), one.max(other));
     let basis = if args.omitted(2) { 0 } else { args.integer(2)? };
     if !(0..=4).contains(&basis) {
         return Err(FormulaError::Num);
-    }
-    if start == end {
-        return Ok(Value::Number(0.0));
-    }
-    if start > end {
-        std::mem::swap(&mut start, &mut end);
     }
     let (mut a, mut b) = (civil(start, null_date), civil(end, null_date));
     let days = match basis {

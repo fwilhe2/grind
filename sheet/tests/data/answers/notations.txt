@@ -164,3 +164,8 @@
 =HEX2BIN("200")	error
 =HEX2BIN("F";8)	"00001111"
 =HEX2OCT("F";3)	"017"
+=ROMAN(5)	"V"
+=ROMAN(50)	"L"
+=ROMAN(500)	"D"
+=DEC2HEX(1E15)	error
+=DEC2HEX(-1E15)	error

@@ -590,10 +590,9 @@ impl Args<'_, '_> {
         match self.exprs.get(i) {
             Some(expr) if self.engine.array_mode && super::array::computes(expr) => {
                 let matrix = super::array::evaluate(self.engine, expr, self.at);
-                if matrix.rows * matrix.cols == 1 {
-                    Operand::Value(matrix.get(0, 0))
-                } else {
-                    Operand::Array(std::rc::Rc::new(matrix))
+                match matrix.values() {
+                    [value] => Operand::Value(value.clone()),
+                    _ => Operand::Array(std::rc::Rc::new(matrix)),
                 }
             }
             Some(expr) => self.engine.operand(expr, self.at),

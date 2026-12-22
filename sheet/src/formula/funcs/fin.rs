@@ -51,11 +51,7 @@ pub fn call(name: &str, args: &mut Args) -> Option<Answer> {
 
 /// The annuity equation of §6.12.41, as a residual that is zero at a solution.
 fn annuity(rate: f64, nper: f64, payment: f64, pv: f64, fv: f64, pay_type: f64) -> f64 {
-    if rate == 0.0 {
-        pv + payment * nper + fv
-    } else {
-        pv * (1.0 + growth(rate, nper)) + payment * series(rate, nper, pay_type) + fv
-    }
+    pv * (1.0 + growth(rate, nper)) + payment * series(rate, nper, pay_type) + fv
 }
 
 /// `(1+Rate)^Nper − 1` without forming `1+Rate`, which loses a small rate's low digits: `ln_1p`
@@ -65,8 +61,12 @@ fn growth(rate: f64, nper: f64) -> f64 {
     (nper * rate.ln_1p()).exp_m1()
 }
 
-/// The payment's coefficient: `(1 + Rate·PayType)·((1+Rate)^Nper − 1)/Rate`.
+/// The payment's coefficient: `(1 + Rate·PayType)·((1+Rate)^Nper − 1)/Rate`, and `Nper` payments
+/// at no interest.
 fn series(rate: f64, nper: f64, pay_type: f64) -> f64 {
+    if rate == 0.0 {
+        return nper;
+    }
     (1.0 + rate * pay_type) * growth(rate, nper) / rate
 }
 
@@ -91,11 +91,9 @@ fn pv(args: &mut Args) -> Answer {
     args.arity(3..=5)?;
     let (rate, nper, payment) = (args.number(0)?, args.number(1)?, args.number(2)?);
     let (fv, pay_type) = tail(args, 3)?;
-    Ok(Value::number(if rate == 0.0 {
-        -fv - payment * nper
-    } else {
-        -(fv + payment * series(rate, nper, pay_type)) / (1.0 + growth(rate, nper))
-    }))
+    Ok(Value::number(
+        -(fv + payment * series(rate, nper, pay_type)) / (1.0 + growth(rate, nper)),
+    ))
 }
 
 /// §6.12.20 `FV( Rate ; Nper ; Payment [ ; Pv [ ; PayType ] ] )`.
@@ -108,11 +106,7 @@ fn fv(args: &mut Args) -> Answer {
 
 /// §6.12.20's closed form: what is left after `nper` payments.
 fn future(rate: f64, nper: f64, payment: f64, pv: f64, pay_type: f64) -> f64 {
-    if rate == 0.0 {
-        -pv - payment * nper
-    } else {
-        -(pv * (1.0 + growth(rate, nper)) + payment * series(rate, nper, pay_type))
-    }
+    -(pv * (1.0 + growth(rate, nper)) + payment * series(rate, nper, pay_type))
 }
 
 /// §6.12.36 `PMT( Rate ; Nper ; Pv [ ; Fv [ ; PayType ] ] )`. Constraint: `Nper > 0`.
@@ -128,11 +122,7 @@ fn pmt(args: &mut Args) -> Answer {
 
 /// §6.12.36's closed form: the payment that brings `pv` to `fv` in `nper` periods.
 fn payment(rate: f64, nper: f64, pv: f64, fv: f64, pay_type: f64) -> f64 {
-    if rate == 0.0 {
-        (-pv - fv) / nper
-    } else {
-        -(fv + pv * (1.0 + growth(rate, nper))) / series(rate, nper, pay_type)
-    }
+    -(fv + pv * (1.0 + growth(rate, nper))) / series(rate, nper, pay_type)
 }
 
 /// §6.12.23 `IPMT( Rate ; Period ; Nper ; PV [ ; FV = 0 [ ; Type = 0 ] ] )` and §6.12.37 `PPMT`,
