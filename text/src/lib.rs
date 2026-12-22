@@ -50,6 +50,8 @@ pub mod markdown;
 pub mod page;
 pub mod paint;
 pub mod picture;
+#[cfg(test)]
+mod properties;
 mod spell;
 pub mod table;
 mod typography;
@@ -1391,7 +1393,8 @@ impl App {
 
     /// Erase the characters between two carets — what Delete over a selection does. Erasing from
     /// the middle of p3 to the middle of p5 leaves one block with p3's kind and style, as one undo
-    /// step.
+    /// step. A table goes only when the span holds all of it; otherwise the cells reached are
+    /// emptied and stay, and no text crosses a cell's edge.
     ///
     /// Bookmarks inside the span survive, collapsed to the caret, as [`App::set_text`] keeps them;
     /// a block removed entirely takes its anchors with it, as [`App::delete`] does. Returns the
@@ -1402,7 +1405,7 @@ impl App {
             if to < from {
                 return Err(Error::Refused("that range runs backwards".to_owned()));
             }
-            let mut first = block_at(state, from.block)?;
+            let first = block_at(state, from.block)?;
             let last = block_at(state, to.block)?;
             let start = from.offset.min(first.len());
             let end = to.offset.min(last.len());
@@ -1410,43 +1413,62 @@ impl App {
                 return Ok(0);
             }
 
-            let anchors = |runs: Vec<Run>| {
-                runs.into_iter()
-                    .filter(|run| matches!(run, Run::Bookmark { .. }))
-            };
-            let (mut runs, rest) = model::split_runs(&first.runs, start);
-            let removed;
-            if from.block == to.block {
+            // A table goes when all of it is in the span, and text outside it is left to stand in.
+            let whole = from.block + usize::from(start > 0 || last.cell.is_some())
+                ..to.block + usize::from(end == last.len() && first.cell.is_none());
+            let mut removed = 0;
+            let mut left: Vec<Option<Block>> = Vec::new();
+            // The block that what follows a closed boundary goes on in, among `left`.
+            let mut open = 0;
+            for (index, block) in (from.block..).zip(&state.doc.blocks[from.block..=to.block]) {
+                if whole_table(&state.doc, index, &whole) {
+                    removed += block.len() + 1;
+                    left.push(None);
+                    continue;
+                }
+                let start = if index == from.block { start } else { 0 };
+                let end = if index == to.block { end } else { block.len() };
+                let (mut runs, rest) = model::split_runs(&block.runs, start);
                 let (cut, tail) = model::split_runs(&rest, end - start);
-                removed = end - start;
-                runs.extend(anchors(cut));
+                removed += end - start;
+                let into = left.get_mut(open).and_then(Option::as_mut);
+                let into = into.filter(|into| Cell::same(into.cell.as_ref(), block.cell.as_ref()));
+                if into.is_none() || index == to.block {
+                    let anchors = cut.into_iter();
+                    runs.extend(anchors.filter(|run| matches!(run, Run::Bookmark { .. })));
+                }
                 runs.extend(tail);
-            } else {
-                let (cut, tail) = model::split_runs(&last.runs, end);
-                // The first block's tail, everything between, the last block's head, and one per
-                // closed boundary.
-                removed = (first.len() - start)
-                    + state.doc.blocks[from.block + 1..to.block]
-                        .iter()
-                        .map(Block::len)
-                        .sum::<usize>()
-                    + end
-                    + (to.block - from.block);
-                runs.extend(anchors(rest));
-                runs.extend(anchors(cut));
-                runs.extend(tail);
+                if let Some(into) = into {
+                    removed += 1;
+                    into.runs.extend(runs);
+                    left.push(None);
+                } else {
+                    open = left.len();
+                    left.push(Some(Block {
+                        runs,
+                        ..block.clone()
+                    }));
+                }
             }
-            model::coalesce(&mut runs);
-            first.runs = runs;
+            if removed == 0 {
+                return Ok(0);
+            }
 
-            let mut batch = vec![Action::SetBlock {
-                index: from.block,
-                block: Box::new(first),
-            }];
-            // Each removal shifts the rest down, so the same index removes the next one.
-            batch.extend((from.block..to.block).map(|_| Action::RemoveBlock {
-                index: from.block + 1,
-            }));
+            let mut batch = Vec::new();
+            let mut index = from.block;
+            for (block, was) in left.into_iter().zip(&state.doc.blocks[from.block..]) {
+                // Each removal shifts the rest down, so the same index removes the next one.
+                let Some(mut block) = block else {
+                    batch.push(Action::RemoveBlock { index });
+                    continue;
+                };
+                model::coalesce(&mut block.runs);
+                if block != *was {
+                    let block = Box::new(block);
+                    batch.push(Action::SetBlock { index, block });
+                }
+                index += 1;
+            }
             Self::commit(state, Action::Batch(batch))?;
             Ok(removed)
         })
@@ -2389,6 +2411,12 @@ fn block_at(state: &State, index: usize) -> Result<Block> {
         )));
     }
     Ok(block.clone())
+}
+
+/// Whether the block at `index` is in a table every block of which is in `blocks`.
+fn whole_table(doc: &Document, index: usize, blocks: &Range<usize>) -> bool {
+    doc.table(index)
+        .is_some_and(|table| blocks.start <= table.start && table.end <= blocks.end)
 }
 
 /// Whether the block at `index` is an index's generated entry, which a change over a range

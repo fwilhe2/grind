@@ -180,7 +180,9 @@ that has to be given *once*, in the core, because three shells asking it separat
 disagree: what formatting does typed text take (the run at the caret, preferring the left);
 what happens to a bookmark inside an erased span (it survives, collapsed to the caret — an
 anchor is a position, not content); what does Return at the end of a heading produce (a body
-paragraph, and only at the *end*). `doc/plan.md` rule 4 then puts each on the CLI, which is
+paragraph, and only at the *end*); what an edit reaching over a table leaves (the table whole,
+with the cells it reached emptied, unless it took all of it: no text crosses a cell's edge, and
+what is inserted or moved into a table joins a cell). `doc/plan.md` rule 4 then puts each on the CLI, which is
 what stops any of them becoming a UI's private behaviour.
 
 **What is not in that set, and is not a gap:** anything requiring a *selection model*. A

@@ -83,14 +83,14 @@ pub fn step(app: &App, at: Caret, delta: i32) -> Caret {
 /// Erase between `at` and wherever a motion from it landed, in either order — Backspace and
 /// Delete by a character, a word or a line — and return where the caret goes: the earlier of
 /// the two. Across a block boundary the boundary goes too ([`App::erase`]). At the ends of the
-/// document the motion goes nowhere, nothing is erased and `at` comes back.
+/// document and at the edge of a table cell nothing is erased and `at` comes back.
 pub fn erase_to(app: &App, at: Caret, other: Caret) -> crate::Result<Caret> {
     if other == at {
         return Ok(at);
     }
     let (from, to) = (at.min(other), at.max(other));
-    app.erase(from, to)?;
-    Ok(from)
+    let erased = app.erase(from, to)?;
+    Ok(if erased == 0 { at } else { from })
 }
 
 /// One word right (`delta` positive) or left: the far edge of a word in this block — its end going

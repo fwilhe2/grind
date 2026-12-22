@@ -258,6 +258,9 @@ impl App {
                     loc::format(index)
                 )));
             }
+            if cell_at(&state.doc.blocks, index).is_some() {
+                return Err(Error::Refused("a table cannot hold a table".to_owned()));
+            }
             let name = name.unwrap_or_else(|| unused_table_name(&state.doc));
             let mut batch = Vec::with_capacity(cells.len() * columns);
             let mut at = index;
@@ -306,7 +309,7 @@ impl App {
 
     /// Insert Markdown's blocks before block `index` ([`commonmark`]), its pictures found through
     /// `resolve` ([`commonmark::beside`], [`commonmark::nowhere`]). One undo step; returns how
-    /// many blocks it added.
+    /// many blocks it added. Inside a table they join the cell of the block before them.
     pub fn import_markdown(
         &self,
         index: usize,
@@ -320,7 +323,10 @@ impl App {
                     loc::format(index)
                 )));
             }
-            let blocks = commonmark::parse(markdown, &mut state.doc, resolve);
+            let mut blocks = commonmark::parse(markdown, &mut state.doc, resolve);
+            if let Some(cell) = cell_at(&state.doc.blocks, index) {
+                into_cell(&mut blocks, &cell)?;
+            }
             let count = blocks.len();
             if count == 0 {
                 return Ok(0);
@@ -368,11 +374,13 @@ impl App {
         })
     }
 
-    /// Insert a block before `index`. `index == block_count()` appends.
+    /// Insert a block before `index`. `index == block_count()` appends. Inside a table it joins
+    /// the cell of the block before it.
     pub fn insert(&self, index: usize, kind: BlockKind, text: &str) -> Result<()> {
         self.mutate(|state| {
             let id = state.doc.next_id();
             let mut block = Block::new(id, kind);
+            block.cell = cell_at(&state.doc.blocks, index);
             if !text.is_empty() {
                 block.runs.push(Run::plain(text));
             }
@@ -393,21 +401,36 @@ impl App {
         })
     }
 
-    /// Delete a run of blocks. One [`Action::Batch`], so it is one undo step.
+    /// Delete a run of blocks. One [`Action::Batch`], so it is one undo step. A table cell losing
+    /// its last block keeps an empty one, unless the whole table goes.
     pub fn delete(&self, blocks: Range<usize>) -> Result<usize> {
         self.mutate(|state| {
             if blocks.end > state.doc.blocks.len() {
                 return Err(Error::Refused("that range runs past the end".to_owned()));
             }
-            // Removing at the same index repeatedly: each removal shifts the rest down.
-            let removed = blocks.len();
-            let batch = (0..removed)
-                .map(|_| Action::RemoveBlock {
-                    index: blocks.start,
-                })
-                .collect();
+            let mut batch = Vec::new();
+            let mut index = blocks.start;
+            for at in blocks.clone() {
+                let block = &state.doc.blocks[at];
+                let emptied = state.doc.cell_blocks(at).is_some_and(|cell| {
+                    cell.start == at
+                        && cell.end <= blocks.end
+                        && !crate::whole_table(&state.doc, at, &blocks)
+                });
+                if emptied {
+                    let block = Box::new(Block {
+                        runs: Vec::new(),
+                        ..block.clone()
+                    });
+                    batch.push(Action::SetBlock { index, block });
+                    index += 1;
+                } else {
+                    // Each removal shifts the rest down, so the same index removes the next one.
+                    batch.push(Action::RemoveBlock { index });
+                }
+            }
             Self::commit(state, Action::Batch(batch))?;
-            Ok(removed)
+            Ok(blocks.len())
         })
     }
 
@@ -517,7 +540,8 @@ impl App {
     }
 
     /// Move a run of blocks so it starts at `to`, an index in the document before the move. Moving
-    /// a range into itself is refused.
+    /// a range into itself is refused. A cell's blocks move within their cell and a table moves
+    /// whole; text moved into a table joins the cell of the block before it.
     pub fn move_blocks(&self, blocks: Range<usize>, to: usize) -> Result<usize> {
         self.mutate(|state| {
             if blocks.end > state.doc.blocks.len() || to > state.doc.blocks.len() {
@@ -528,8 +552,28 @@ impl App {
                     "a range cannot be moved into the middle of itself".to_owned(),
                 ));
             }
-            let moved: Vec<Block> = state.doc.blocks[blocks.clone()].to_vec();
+            let mut moved: Vec<Block> = state.doc.blocks[blocks.clone()].to_vec();
             let count = moved.len();
+            let within = state.doc.cell_blocks(blocks.start).is_some_and(|cell| {
+                blocks.end <= cell.end && (cell.start..=cell.end).contains(&to)
+            });
+            if to != blocks.start && to != blocks.end && !within {
+                let split = |at| {
+                    state
+                        .doc
+                        .block(at)
+                        .is_some_and(|block| block.cell.is_some())
+                        && !crate::whole_table(&state.doc, at, &blocks)
+                };
+                if blocks.clone().any(split) {
+                    return Err(Error::Refused(
+                        "a cell's text cannot leave its cell: move the whole table".to_owned(),
+                    ));
+                }
+                if let Some(cell) = cell_at(&state.doc.blocks, to) {
+                    into_cell(&mut moved, &cell)?;
+                }
+            }
             let mut batch: Vec<Action> = (0..count)
                 .map(|_| Action::RemoveBlock {
                     index: blocks.start,
@@ -547,6 +591,25 @@ impl App {
             Ok(count)
         })
     }
+}
+
+/// The cell a block put at `index` joins: that of the block before it, when both sides of `index`
+/// are in one table.
+fn cell_at(blocks: &[Block], index: usize) -> Option<Cell> {
+    let before = blocks.get(index.checked_sub(1)?)?.cell.as_ref()?;
+    let after = blocks.get(index)?.cell.as_ref()?;
+    (before.table == after.table).then(|| before.clone())
+}
+
+/// Puts `blocks` in `cell`, refusing a table among them.
+fn into_cell(blocks: &mut [Block], cell: &Cell) -> Result<()> {
+    if blocks.iter().any(|block| block.cell.is_some()) {
+        return Err(Error::Refused("a table cannot hold a table".to_owned()));
+    }
+    for block in blocks {
+        block.cell = Some(cell.clone());
+    }
+    Ok(())
 }
 
 /// Which of `block`'s runs is the picture starting at `at`'s offset.

@@ -36,7 +36,7 @@ pub enum Target {
     Block(usize),
     /// `#intro` — a bookmark by name.
     Bookmark(String),
-    /// `§2.1.3` — an outline path, each component 1-based.
+    /// `§2.1.3` — an outline path, each component 1-based; 0 is a level no heading above it has.
     Outline(Vec<u32>),
 }
 
@@ -117,11 +117,11 @@ fn parse_target(text: &str) -> Result<Target, ParseError> {
     {
         let mut path = Vec::new();
         for part in rest.split('.') {
-            let n: u32 = part.parse().map_err(|_| bad(text))?;
-            if n == 0 {
-                return Err(bad(text));
-            }
-            path.push(n);
+            path.push(part.parse().map_err(|_| bad(text))?);
+        }
+        // Headings are counted from 1; a 0 before the last is a level skipped on the way down.
+        if path.last() == Some(&0) {
+            return Err(bad(text));
         }
         return Ok(Target::Outline(path));
     }

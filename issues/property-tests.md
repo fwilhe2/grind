@@ -48,16 +48,16 @@ finding becomes a fixture.
 - [x] A generator for sheet actions on a small workbook, and the property that undo and redo give
       back every state on the way (`sheet/src/properties.rs`). Not generated yet: pasting and
       array formulas.
-- [ ] The same for text actions: inserting, deleting, splitting and joining blocks, and character
-      formatting.
+- [x] The same for text actions: inserting, deleting, splitting and joining blocks, and character
+      formatting (`text/src/properties.rs`), with tables, lists, notes, links and page breaks.
 - [x] Inserting rows and then deleting them leaves formulas and chart ranges as they were.
 - [x] A sheet written, read, edited further and written again is the same model, in both forms.
-- [ ] A text document written and read back is the same model; Markdown export and import of the
+- [x] A text document written and read back is the same model; Markdown export and import of the
       generated text is stable after one round.
-- [ ] `loc` positions convert there and back for every generated value in range. A1 notation is
+- [x] `loc` positions convert there and back for every generated value in range. A1 notation is
       `issues/formal-proofs.md`'s, proved for every input rather than sampled.
-- [ ] Each shrunk failure kept as a named test. The sheet's are in `sheet/tests/saved_again.rs` and
-      `sheet/tests/app.rs`.
-- [ ] A weekly run with many more cases (in `fuzz.yml` or a job of its own), reported, not gating.
-- [ ] After a month: did it find anything the fuzzing and the loops did not? If not, keep only the
+- [x] Each shrunk failure kept as a named test: `sheet/tests/saved_again.rs`, `sheet/tests/app.rs`
+      and `text/tests/saved_again.rs`.
+- [x] A weekly run with many more cases (`fuzz.yml`'s `properties` job), reported, not gating.
+- [ ] After a month (from 2027-01-22): did it find anything the fuzzing and the loops did not? If not, keep only the
       undo property (`doc/simplicity.md` rule 7).

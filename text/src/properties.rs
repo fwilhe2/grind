@@ -1,0 +1,348 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! What holds of every document and every edit, tried on generated ones: undo and redo give back
+//! each state, an address leads back to its place, a file holds the document it was written from,
+//! and Markdown says the same when it is read and written again. A failure is shrunk to the few steps it needs; one worth keeping
+//! becomes a test in `text/tests/saved_again.rs`.
+//!
+//! `PROPTEST_CASES=20000 cargo test -p grind-text --release properties` tries more of them.
+
+use proptest::prelude::*;
+use proptest::test_runner::TestCaseError;
+
+use crate::model::{Block, BlockKind, Document, Run};
+use crate::style::{CharStyle, Origin};
+use crate::{App, Caret, Form, commonmark, loc};
+
+/// Somewhere in the document, whatever is there: a block and an offset, each taken round the end.
+type At = (u16, u16);
+
+/// One thing a shell can do.
+#[derive(Clone, Debug)]
+enum Step {
+    Type(At, &'static str),
+    Erase(At, At),
+    Split(At),
+    Enter(At),
+    Join(u16),
+    Kind(u16, BlockKind),
+    List(u16, u16, bool),
+    Look(At, At, &'static str),
+    Link(At, At, Option<&'static str>),
+    Style(u16, Option<&'static str>),
+    BreakPage(At),
+    PageBreak(u16, bool),
+    Insert(u16, BlockKind, &'static str),
+    Delete(u16, u16),
+    Move(u16, u16, u16),
+    Table(u16),
+    Bookmark(&'static str, Option<u16>),
+    Note(At, bool, &'static str),
+    NoteText(At, &'static str),
+    Replace(&'static str, &'static str),
+    Markdown(u16, &'static str),
+}
+
+/// Text with what XML, white space and Markdown each make something of.
+const TEXTS: &[&str] = &[
+    "a",
+    " ",
+    "  two  spaces ",
+    "Grüße, <b> & \"so on\"",
+    "1. not a list",
+    "# *stars* and `ticks` [x](y)",
+    "\u{1f33b}e\u{301}",
+];
+
+const MARKDOWN: &[&str] = &[
+    "# Title\n\nOne *two* **three**.\n",
+    "- a\n- b\n  1. c\n  2. d\n",
+    "| a | b |\n|---|---|\n| 1 | 2 |\n",
+    "Text with a [link](https://example.org) and `code`.\n\n```\nlet x = 1;\n```\n",
+];
+
+fn at() -> impl Strategy<Value = At> {
+    (0u16..12, 0u16..24)
+}
+
+fn block() -> impl Strategy<Value = u16> {
+    0u16..12
+}
+
+fn text() -> impl Strategy<Value = &'static str> {
+    prop::sample::select(TEXTS)
+}
+
+fn kind() -> impl Strategy<Value = BlockKind> {
+    prop_oneof![
+        2 => Just(BlockKind::Paragraph),
+        2 => (1u32..4).prop_map(|level| BlockKind::Heading { level }),
+        3 => (1u32..4, any::<bool>())
+            .prop_map(|(depth, numbered)| BlockKind::ListItem { depth, numbered }),
+    ]
+}
+
+fn step() -> impl Strategy<Value = Step> {
+    let looks = prop::sample::select(vec!["bold", "italic", "plain", "large", "red"]);
+    prop_oneof![
+        6 => (at(), text()).prop_map(|(at, text)| Step::Type(at, text)),
+        3 => (at(), at()).prop_map(|(a, b)| Step::Erase(a, b)),
+        2 => at().prop_map(Step::Split),
+        2 => at().prop_map(Step::Enter),
+        2 => block().prop_map(Step::Join),
+        3 => (block(), kind()).prop_map(|(at, kind)| Step::Kind(at, kind)),
+        2 => (block(), 1u16..4, any::<bool>()).prop_map(|(at, n, on)| Step::List(at, n, on)),
+        4 => (at(), at(), looks).prop_map(|(a, b, look)| Step::Look(a, b, look)),
+        2 => (at(), at(), prop::option::of(Just("https://example.org/?a=1&b=2")))
+            .prop_map(|(a, b, to)| Step::Link(a, b, to)),
+        1 => (block(), prop::option::of(Just("Quotations")))
+            .prop_map(|(at, name)| Step::Style(at, name)),
+        1 => at().prop_map(Step::BreakPage),
+        1 => (block(), any::<bool>()).prop_map(|(at, on)| Step::PageBreak(at, on)),
+        2 => (block(), kind(), text()).prop_map(|(at, kind, text)| Step::Insert(at, kind, text)),
+        2 => (block(), 1u16..4).prop_map(|(at, n)| Step::Delete(at, n)),
+        2 => (block(), 1u16..4, block()).prop_map(|(from, n, to)| Step::Move(from, n, to)),
+        1 => block().prop_map(Step::Table),
+        1 => (prop::sample::select(vec!["here", "there & then"]), prop::option::of(block()))
+            .prop_map(|(name, at)| Step::Bookmark(name, at)),
+        1 => (at(), any::<bool>(), text()).prop_map(|(at, end, text)| Step::Note(at, end, text)),
+        1 => (at(), text()).prop_map(|(at, text)| Step::NoteText(at, text)),
+        1 => (text(), text()).prop_map(|(what, with)| Step::Replace(what, with)),
+        1 => (block(), prop::sample::select(MARKDOWN))
+            .prop_map(|(at, text)| Step::Markdown(at, text)),
+    ]
+}
+
+fn steps() -> impl Strategy<Value = Vec<Step>> {
+    prop::collection::vec(step(), 1..14)
+}
+
+/// Does one step, saying whether the core took it.
+fn take(app: &App, step: &Step) -> bool {
+    let count = app.block_count();
+    let block = |n: u16| usize::from(n) % count.max(1);
+    let run = |from: u16, n: u16| block(from)..(block(from) + usize::from(n)).min(count);
+    let caret = |(b, offset): At| {
+        let len = app.state.read().unwrap().doc.blocks[block(b)].len();
+        Caret {
+            block: block(b),
+            offset: usize::from(offset) % (len + 1),
+        }
+    };
+    let span = |a: At, b: At| {
+        let (a, b) = (caret(a), caret(b));
+        (a.min(b), a.max(b))
+    };
+    if count == 0 && !matches!(step, Step::Insert(..) | Step::Markdown(..)) {
+        return false;
+    }
+    match step.clone() {
+        Step::Type(at, text) => app.insert_text(caret(at), text).is_ok(),
+        Step::Erase(a, b) => app.erase(span(a, b).0, span(a, b).1).is_ok(),
+        Step::Split(at) => app.split_block(caret(at)).is_ok(),
+        Step::Enter(at) => app.enter(caret(at)).is_ok(),
+        Step::Join(at) => app.join_block(block(at)).is_ok(),
+        Step::Kind(at, kind) => app.set_kind(block(at), kind).is_ok(),
+        Step::List(at, n, numbered) => app.set_list(run(at, n), numbered).is_ok(),
+        Step::Look(a, b, look) => {
+            let (a, b) = span(a, b);
+            let mut style = CharStyle::default();
+            let set = Some(look.to_owned());
+            match look {
+                "bold" => style.font_weight = set,
+                "italic" => style.font_style = set,
+                "large" => style.font_size = Some("18pt".to_owned()),
+                "red" => style.color = Some("#ff0000".to_owned()),
+                _ => {}
+            }
+            app.set_char_style(a, b, &style).is_ok()
+        }
+        Step::Link(a, b, to) => app.set_link(span(a, b).0, span(a, b).1, to).is_ok(),
+        Step::Style(at, name) => {
+            let at = block(at);
+            app.set_style(at..at + 1, name.map(str::to_owned)).is_ok()
+        }
+        Step::BreakPage(at) => app.break_page(caret(at)).is_ok(),
+        Step::PageBreak(at, on) => app.set_page_break(block(at), on).is_ok(),
+        Step::Insert(at, kind, text) => {
+            let at = usize::from(at) % (count + 1);
+            app.insert(at, kind, text).is_ok()
+        }
+        Step::Delete(at, n) => app.delete(run(at, n)).is_ok(),
+        Step::Move(from, n, to) => {
+            let to = usize::from(to) % (count + 1);
+            app.move_blocks(run(from, n), to).is_ok()
+        }
+        Step::Table(at) => {
+            let cells = [["a", "b"], ["1", ""]].map(|row| row.map(str::to_owned).to_vec());
+            app.paste_table(caret((at, 0)), &cells).is_ok()
+        }
+        Step::Bookmark(name, at) => app.set_bookmark(name, at.map(block)).is_ok(),
+        Step::Note(at, endnote, text) => app.insert_note(caret(at), endnote, text).is_ok(),
+        Step::NoteText(at, text) => app
+            .note_near(caret(at))
+            .is_some_and(|(mark, _)| app.set_note_text(mark, text).is_ok()),
+        Step::Replace(what, with) => app.replace(what, with).is_ok(),
+        Step::Markdown(at, text) => {
+            let at = usize::from(at) % (count + 1);
+            app.import_markdown(at, text, &commonmark::nowhere).is_ok()
+        }
+    }
+}
+
+/// What a block says, without who it is: a file has no block ids.
+fn said(doc: &Document) -> Vec<String> {
+    let block = |block: &Block| {
+        let mut runs = block.runs.clone();
+        for run in &mut runs {
+            match run {
+                Run::Text { props, .. } => props.origin = Origin::default(),
+                Run::Note(note) => (note.xml, note.id) = (None, None),
+                _ => {}
+            }
+        }
+        crate::model::coalesce(&mut runs);
+        let (kind, cell) = (&block.kind, &block.cell);
+        // A break made here is written as an automatic style, and stays one when it is read.
+        let broken = block.style.as_ref().and_then(|name| {
+            let style = doc.paragraph_styles.get(name)?;
+            let breaks = style.props.break_before.as_deref() == Some("page");
+            (breaks && style.automatic).then(|| style.parent.clone())
+        });
+        let page = block.page_break || broken.is_some();
+        let style = broken.unwrap_or_else(|| block.style.clone());
+        // A file spells `Preformatted Text` as `Preformatted_20_Text`.
+        let style = style.as_deref().map(crate::style::readable_name);
+        format!("{kind:?} {style:?} {cell:?} page break {page} {runs:#?}")
+    };
+    doc.blocks.iter().map(block).collect()
+}
+
+fn now(app: &App) -> Vec<String> {
+    said(&app.state.read().unwrap().doc)
+}
+
+fn same(found: &[String], wanted: &[String], why: &str) -> Result<(), TestCaseError> {
+    for n in 0..found.len().max(wanted.len()) {
+        prop_assert_eq!(found.get(n), wanted.get(n), "{}: block {}", why, n);
+    }
+    Ok(())
+}
+
+fn entries(app: &App) -> usize {
+    app.state.read().unwrap().undo.len()
+}
+
+/// A heading, a few paragraphs, a list and a table, with nothing to undo.
+fn letter() -> App {
+    let app = App::new();
+    let text = "# Plan\n\nBuy *bread* and milk.\n\n- one\n- two\n\nThe **end** of it.\n";
+    app.import_markdown(0, text, &commonmark::nowhere).unwrap();
+    let bytes = app.save_bytes(Form::Flat).unwrap();
+    let app = App::new();
+    app.open_bytes("letter.fodt", &bytes).unwrap();
+    app
+}
+
+fn opened(bytes: &[u8]) -> App {
+    let app = App::new();
+    app.open_bytes("letter", bytes).unwrap();
+    app
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::default() })]
+
+    #[test]
+    fn undo_and_redo_give_back_every_state_on_the_way(steps in steps()) {
+        let app = letter();
+        let mut states = vec![now(&app)];
+        for step in &steps {
+            let before = entries(&app);
+            let done = take(&app, step);
+            let state = now(&app);
+            if entries(&app) == before {
+                same(&state, &states[states.len() - 1], &format!("{step:?} left no undo"))?;
+            } else {
+                prop_assert!(done, "{:?} was refused and changed something", step);
+                states.push(state);
+            }
+        }
+        for state in states.iter().rev().skip(1) {
+            prop_assert!(app.undo());
+            same(&now(&app), state, "undone")?;
+        }
+        prop_assert!(!app.can_undo());
+        for state in &states[1..] {
+            prop_assert!(app.redo());
+            same(&now(&app), state, "redone")?;
+        }
+    }
+
+    #[test]
+    fn an_address_leads_back_to_its_place(steps in steps(), block in any::<usize>(), offset in any::<usize>()) {
+        let place = loc::Loc { target: loc::Target::Block(block.min(usize::MAX - 1)), offset: Some(offset) };
+        let spelled = loc::format_offset(block.min(usize::MAX - 1), offset);
+        prop_assert_eq!(loc::parse(&spelled), Ok(place));
+
+        let app = letter();
+        for step in &steps {
+            take(&app, step);
+        }
+        let doc = &app.state.read().unwrap().doc;
+        for (index, block) in doc.blocks.iter().enumerate() {
+            prop_assert_eq!(loc::resolve(doc, &loc::parse(&loc::format(index)).unwrap()), Ok(index));
+            for offset in 0..=block.len() {
+                let spelled = loc::parse(&loc::format_offset(index, offset)).unwrap();
+                prop_assert_eq!(loc::resolve_caret(doc, &spelled), Ok(Caret { block: index, offset }));
+            }
+            if let Some(path) = loc::outline_path(doc, index) {
+                let spelled = loc::parse(&loc::format_outline(&path)).unwrap();
+                prop_assert_eq!(loc::resolve(doc, &spelled), Ok(index));
+            }
+        }
+        for (name, id) in &doc.bookmarks {
+            let found = loc::resolve(doc, &loc::parse(&format!("#{name}")).unwrap());
+            prop_assert_eq!(found.map(|index| doc.blocks[index].id), Ok(*id));
+        }
+    }
+
+    #[test]
+    fn a_file_holds_the_document_it_was_written_from(steps in steps(), more in steps()) {
+        let app = App::new();
+        for step in &steps {
+            take(&app, step);
+        }
+        for form in [Form::Flat, Form::Package] {
+            let again = opened(&app.save_bytes(form).unwrap());
+            same(&now(&again), &now(&app), "written")?;
+            for step in &more {
+                take(&again, step);
+            }
+            let bytes = again.save_bytes(form).unwrap();
+            same(&now(&opened(&bytes)), &now(&again), "edited and written again")?;
+        }
+    }
+
+    #[test]
+    fn markdown_says_the_same_after_one_round(steps in steps()) {
+        let app = letter();
+        for step in &steps {
+            take(&app, step);
+        }
+        let export = |app: &App| {
+            let all = 0..app.block_count();
+            app.export_markdown(all, &commonmark::Pictures::Inline).unwrap().markdown
+        };
+        // The first time drops what Markdown cannot say, such as a space a paragraph starts with.
+        let read = |text: &str| {
+            let app = App::new();
+            app.open_markdown("letter.md", text.as_bytes(), &commonmark::nowhere).unwrap();
+            app
+        };
+        let once = export(&read(&export(&app)));
+        prop_assert_eq!(export(&read(&once)), once);
+    }
+}

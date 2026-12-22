@@ -4,7 +4,8 @@
 name: fuzz
 
 # Every fuzz target (`fuzz/`, `doc/differential-fuzz.md` part II) for half an hour, from the corpus
-# the last run left, on the newest nightly that builds them. What crashed goes into the run's summary and its input into an artifact. A
+# the last run left, on the newest nightly that builds them, and the property tests over far more
+# generated documents than a push tries. What crashed or failed goes into the run's summary and its input into an artifact. A
 # report to read, never a failure: a finding is minimised and kept as a fixture by hand.
 
 on:
@@ -122,4 +123,39 @@ jobs:
           path: |
             fuzz/artifacts
             fuzz/logs
+          if-no-files-found: ignore
+
+  # `{sheet,text}/src/properties.rs`: generated edits, undone, saved and opened again.
+  properties:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Try the properties
+        continue-on-error: true
+        env:
+          PROPTEST_CASES: "100000"
+        run: |
+          set -o pipefail
+          timeout 60m cargo test --release --no-fail-fast -p grind-sheet -p grind-text --lib properties:: 2>&1 |
+            tee properties.log
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## What the properties found"
+            echo
+            echo '```'
+            grep -a '^test properties::.* \.\.\. \|^error' properties.log | head -c 2000
+            grep -a -A40 'minimal failing input' properties.log | head -c 6000
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: properties-log
+          path: properties.log
           if-no-files-found: ignore

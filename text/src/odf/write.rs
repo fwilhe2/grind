@@ -1894,7 +1894,15 @@ fn blocks(out: &mut String, list: &[Block], extra: u32, pool: &Pool, origin: Opt
             let around = open.last().and_then(|level| level.style.clone());
             let kept = origin
                 .filter(|_| item.as_read)
-                .and_then(|origin| origin.list(block, level, item.chain));
+                .and_then(|origin| origin.list(block, level, item.chain))
+                // An item moved out of a nested list opens with its own style, not that of the
+                // list that was around it.
+                .filter(|(attributes, _)| {
+                    !innermost
+                        || style_name(attributes).is_none_or(|name| {
+                            item.style.as_deref().map(esc).as_deref() == Some(name)
+                        })
+                });
             let (mut attributes, opens) = kept.unwrap_or((String::new(), true));
             let mut style = match (style_name(&attributes), &item.style) {
                 (Some(name), Some(wears)) if name == esc(wears) => item.style.clone(),

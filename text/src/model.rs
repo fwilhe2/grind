@@ -875,6 +875,15 @@ impl Document {
         Some(start..end)
     }
 
+    /// The blocks of the table cell the block at `index` is in, or `None` in the body.
+    pub(crate) fn cell_blocks(&self, index: usize) -> Option<std::ops::Range<usize>> {
+        let cell = self.block(index)?.cell.as_ref()?;
+        let same = |block: &&Block| block.cell.as_ref().is_some_and(|c| c.is_same(cell));
+        let before = self.blocks[..index].iter().rev().take_while(same).count();
+        let after = self.blocks[index..].iter().take_while(same).count();
+        Some(index - before..index + after)
+    }
+
     /// How many rows and columns the table occupying `blocks` has, counting a spanned cell for
     /// every position it covers; derived, not stored.
     #[must_use]

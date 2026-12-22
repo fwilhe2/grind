@@ -148,7 +148,7 @@ A PDF exported from the document carries the same title, author, subject, keywor
 
 **Anonymous saving.** To give a document away without your name in it, save it anonymously. grind then writes no name, no time and no printer, and takes out the ones the file already carries: who made, saved and printed it and when, how long it was edited, the template's path, the authors and dates of comments and tracked changes, and the printer it was last printed on. The text and its formatting are untouched, and a PDF exported anonymously has no author and a fixed date.
 
-\--anonymous does this for one command, and grind --anonymous meta letter.odt does it to a file without changing anything else. The setting identity.anonymous does it for every save and every export, in every window, until you turn it off. The browser version cannot read this setting; grind serve applies it to what the page saves.
+--anonymous does this for one command, and grind --anonymous meta letter.odt does it to a file without changing anything else. The setting identity.anonymous does it for every save and every export, in every window, until you turn it off. The browser version cannot read this setting; grind serve applies it to what the page saves.
 
 ```
 $ grind settings set identity.anonymous on

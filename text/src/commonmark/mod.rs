@@ -388,6 +388,7 @@ impl Reader<'_> {
             }
             Tag::List(first) => {
                 self.flush();
+                self.empty_item();
                 let start = first.map(|n| u32::try_from(n).unwrap_or(u32::MAX));
                 self.lists.push((start, first.is_some()));
             }
@@ -521,7 +522,11 @@ impl Reader<'_> {
 
     fn end(&mut self, tag: TagEnd, range: Range<usize>) {
         match tag {
-            TagEnd::Paragraph | TagEnd::Heading(_) | TagEnd::Item => self.flush(),
+            TagEnd::Paragraph | TagEnd::Heading(_) => self.flush(),
+            TagEnd::Item => {
+                self.flush();
+                self.empty_item();
+            }
             TagEnd::BlockQuote(_) => {
                 self.flush();
                 self.quotes = self.quotes.saturating_sub(1);
@@ -606,6 +611,17 @@ impl Reader<'_> {
             self.doc.list_marks.insert(id, mark);
         }
         self.open = Some((Block::new(id, kind), line));
+    }
+
+    /// The item just opened, when nothing of its own came before its end or a list inside it: its
+    /// marker is all it was read from.
+    fn empty_item(&mut self) {
+        if self.pending.is_some() {
+            let marker = self.marker.as_ref().map_or(0, String::len);
+            self.begin(BlockKind::Paragraph);
+            self.end = self.start + marker;
+            self.flush();
+        }
     }
 
     /// Text outside any paragraph — a tight list item's own.
@@ -744,7 +760,7 @@ impl Reader<'_> {
     }
 
     /// The blocks, and the file they came from. A stretch of the file that made no block — a
-    /// reference definition, an empty list item — is carried as source of its own.
+    /// reference definition — is carried as source of its own.
     fn finish(self) -> (Vec<Block>, Source) {
         let Reader {
             src,
@@ -1347,11 +1363,15 @@ fn fold(
                         let lines = paragraph(block, spelling, pictures, width.is_some());
                         let lines: Vec<String> = lines
                             .iter()
-                            .map(|l| wrap(l, rest.len(), width, &rest))
+                            .map(|l| wrap(&escape_start(l), rest.len(), width, &rest))
                             .collect();
                         lines.join(&format!("\\\n{rest}"))
                     };
-                    format!("{first}{body}")
+                    if body.trim().is_empty() {
+                        first.trim_end().to_owned()
+                    } else {
+                        format!("{first}{body}")
+                    }
                 }
                 BlockKind::Heading { level } => {
                     // A heading is one line; a break inside it would end it.
@@ -1414,11 +1434,15 @@ fn indented(text: &str, indent: &str) -> String {
 fn join(written: &[Written]) -> String {
     let mut out = String::new();
     let prefix = |quote: u32| "> ".repeat(quote as usize);
+    let column = |piece: &Written| piece.text.len() - piece.text.trim_start().len();
+    let empty = |piece: &Written| !piece.text.trim_start().contains(' ');
     for (n, piece) in written.iter().enumerate() {
         if n > 0 {
             let before = &written[n - 1];
             out.push('\n');
-            if !(piece.item && before.item && piece.quote == before.quote) {
+            // A marker alone right under an item's text would be more of that text, or underline it.
+            let hidden = empty(piece) && !empty(before) && column(piece) > column(before);
+            if !(piece.item && before.item && piece.quote == before.quote) || hidden {
                 out.push_str(prefix(piece.quote.min(before.quote)).trim_end());
                 out.push('\n');
             }
@@ -1966,16 +1990,27 @@ fn escape(text: &str) -> String {
     out
 }
 
-/// What only matters at the start of a line: a heading, a bullet, a quote, a numbered item.
+/// A line without the spaces it starts with, which would indent it into a list or a code block,
+/// and with what only matters at a line's start escaped: a heading, a bullet, a rule, a quote, a
+/// numbered item.
 fn escape_start(line: &str) -> String {
-    let trimmed = line.trim_start();
+    let trimmed = line.trim_start_matches([' ', '\t']);
+    let ends = |rest: &str| rest.is_empty() || rest.starts_with(char::is_whitespace);
+    let only = |c: char| trimmed.trim_end().chars().all(|t| t == c || t == ' ');
     let digits = trimmed.chars().take_while(char::is_ascii_digit).count();
-    let numbered = digits > 0 && matches!(trimmed[digits..].chars().next(), Some('.' | ')'));
-    if trimmed.starts_with(['#', '-', '+', '=', '>']) || numbered {
-        let at = line.len() - trimmed.len() + if numbered { digits } else { 0 };
-        return format!("{}\\{}", &line[..at], &line[at..]);
+    let numbered = digits > 0 && trimmed[digits..].strip_prefix(['.', ')']).is_some_and(ends);
+    let needed = match trimmed.chars().next() {
+        Some('>') => true,
+        Some('#') => ends(trimmed.trim_start_matches('#')),
+        Some(c @ ('-' | '+')) => ends(&trimmed[1..]) || only(c),
+        Some('=') => only('='),
+        _ => numbered,
+    };
+    if needed {
+        let (number, rest) = trimmed.split_at(if numbered { digits } else { 0 });
+        return format!("{number}\\{rest}");
     }
-    line.to_owned()
+    trimmed.to_owned()
 }
 
 #[cfg(test)]
@@ -2110,7 +2145,7 @@ mod tests {
             props,
             href: None,
         }];
-        assert_eq!(write(&[para(runs.to_vec())]), " **b** \n");
+        assert_eq!(write(&[para(runs.to_vec())]), "**b** \n");
         let mut out = Out {
             mode: &Pictures::Inline,
             pictures: Vec::new(),
@@ -2658,9 +2693,18 @@ mod tests {
             assert_eq!(escape(text), written, "{text}");
         }
         for (line, written) in [
-            ("  12. x", "  12\\. x"),
+            ("  12. x", "12\\. x"),
             ("1) x", "1\\) x"),
-            ("  # x", "  \\# x"),
+            ("  # x", "\\# x"),
+            ("#x", "#x"),
+            ("-5", "-5"),
+            ("--anonymous", "--anonymous"),
+            ("- x", "\\- x"),
+            ("+", "\\+"),
+            ("---", "\\---"),
+            ("===", "\\==="),
+            ("= x", "= x"),
+            ("> x", "\\> x"),
             (". x", ". x"),
             ("12 x", "12 x"),
         ] {

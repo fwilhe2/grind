@@ -26,6 +26,18 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- Backspace at the front of a table cell does nothing, and deleting a selection that reaches over
+  cells empties them and keeps the table. Both joined the cells, and the document could then not be
+  saved. A selection holding a whole table still deletes it, and a paragraph inserted, pasted or
+  moved into a table lands in a cell.
+- A numbered item moved out of a list nested in bullets stays numbered. That save was refused.
+- An item with no text of its own in a Markdown file (`-` alone, or holding only a nested list) is
+  an empty item. It was shown as its source, and the paragraph after it could become the item.
+- Markdown export writes text that looks like markup as text inside a list too (`1. not a list`),
+  leaves `-5` and `--option` at the start of a paragraph alone, and drops the spaces a paragraph
+  starts with, which could move it into the list above or turn it into code.
+- An outline address `grind text outline` prints for a heading below a skipped level (`§1.0.1`) is
+  accepted by the other commands.
 - Inserting or deleting rows or columns keeps what every other cell holds: a link and part-bold text
   in a cell further down were flattened to plain text on the next save, and a cell's validation and
   its column's default look stayed behind where the cell had been. A sheet with comments can now

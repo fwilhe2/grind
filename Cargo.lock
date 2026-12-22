@@ -1455,6 +1455,7 @@ version = "0.8.2-dev"
 dependencies = [
  "base64 0.23.1",
  "grind-core",
+ "proptest",
  "pulldown-cmark",
  "zip",
 ]
