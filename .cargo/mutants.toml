@@ -67,6 +67,10 @@ exclude_re = [
     "xlsx/src/lib\\.rs:[0-9]+:[0-9]+: replace \\|\\| with && in import_bytes$",
     # A tint of 0 has returned before the comparison.
     "xlsx/src/color\\.rs:[0-9]+:[0-9]+: replace < with <= in tint$",
+    # A part the original has is never inserted, so none inserted ranks with one the original
+    # has; and a property element is added only when missing, so none present shares its rank.
+    "core/src/odf/envelope\\.rs:[0-9]+:[0-9]+: replace < with <= in merge$",
+    "core/src/odf/envelope\\.rs:[0-9]+:[0-9]+: replace > with >= in patch_style$",
     # Binding powers are multiples of ten and a right operand asks for one above its operator's,
     # so no operator binds at exactly the minimum asked for.
     "xlsx/src/formula\\.rs:[0-9]+:[0-9]+: replace < with <= in Parser<'_>::expr$",

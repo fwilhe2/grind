@@ -1535,4 +1535,578 @@ mod tests {
         assert!(!manifest.contains("Object 1"));
         assert!(out.starts_with(b"PK\x03\x04") && out[30..38] == *b"mimetype");
     }
+
+    fn merged(original: &str, generated: &str) -> String {
+        String::from_utf8(merge(original.as_bytes(), generated.as_bytes()).unwrap()).unwrap()
+    }
+
+    fn doc(declarations: &str, inner: &str) -> String {
+        format!("<office:document xmlns:office=\"{O}\"{declarations}>{inner}</office:document>")
+    }
+
+    #[test]
+    fn a_merge_is_the_original_byte_for_byte_but_for_what_it_takes() {
+        assert_eq!(
+            merged(&original(), &generated()),
+            format!(
+                "<?xml version=\"1.0\"?>\n<office:document xmlns:office=\"{O}\" xmlns:style=\"{S}\" \
+                 xmlns:x=\"urn:x\">\n \
+                 <office:meta><m/></office:meta>\n \
+                 <office:styles><style:style style:name=\"Body\" style:family=\"p\"/></office:styles>\n \
+                 <office:automatic-styles><style:page-layout style:name=\"pm1\"/>\n  \
+                 <style:style style:name=\"T1\" style:family=\"t\"><new/></style:style>\n  \
+                 <style:style style:name=\"T9\" style:family=\"t\"/></office:automatic-styles>\n \
+                 <office:master-styles><style:master-page style:name=\"Default\"/></office:master-styles>\n \
+                 <office:body><x:new/></office:body>\n</office:document>\n"
+            )
+        );
+    }
+
+    #[test]
+    fn the_files_own_body_tags_and_indentation_stay_around_the_new_content() {
+        let original = doc(
+            &format!(" xmlns:style=\"{S}\""),
+            "\n <office:automatic-styles/>\n <office:body>\n  <office:text>\n   <p>old</p>\n  \
+             </office:text>\n </office:body>\n",
+        );
+        let generated = doc(
+            &format!(" xmlns:style=\"{S}\" xmlns:x=\"urn:x\""),
+            "<office:automatic-styles><style:style style:name=\"P1\" style:family=\"p\"/>\
+             </office:automatic-styles><office:body><office:text><x:p>new</x:p>\n</office:text>\
+             </office:body>",
+        );
+        assert_eq!(
+            merged(&original, &generated),
+            doc(
+                &format!(" xmlns:style=\"{S}\" xmlns:x=\"urn:x\""),
+                "\n <office:automatic-styles>\n  <style:style style:name=\"P1\" style:family=\"p\"/>\n \
+                 </office:automatic-styles>\n <office:body>\n  <office:text><x:p>new</x:p>\n  \
+                 </office:text>\n </office:body>\n"
+            )
+        );
+    }
+
+    #[test]
+    fn a_replaced_style_leaves_its_line_and_new_ones_take_the_files_indent() {
+        let original = doc(
+            &format!(" xmlns:style=\"{S}\""),
+            "\n <office:automatic-styles>\n    <style:style style:name=\"A\" style:family=\"p\"/>\n    \
+             <style:style style:name=\"B\" style:family=\"p\"/>\n </office:automatic-styles>\n \
+             <office:body/>\n",
+        );
+        let generated = doc(
+            &format!(" xmlns:style=\"{S}\""),
+            "<office:automatic-styles><style:style style:name=\"A\" style:family=\"p\"><n/>\
+             </style:style><style:style style:name=\"C\" style:family=\"p\"/></office:automatic-styles>\
+             <office:body><b/></office:body>",
+        );
+        assert_eq!(
+            merged(&original, &generated),
+            doc(
+                &format!(" xmlns:style=\"{S}\""),
+                "\n <office:automatic-styles>\n    <style:style style:name=\"B\" style:family=\"p\"/>\n    \
+                 <style:style style:name=\"A\" style:family=\"p\"><n/></style:style>\n    \
+                 <style:style style:name=\"C\" style:family=\"p\"/>\n </office:automatic-styles>\n \
+                 <office:body><b/></office:body>\n"
+            )
+        );
+    }
+
+    #[test]
+    fn a_prefix_bound_otherwise_is_declared_on_each_piece_taken() {
+        let original = doc(
+            " xmlns:x=\"urn:other\"",
+            "\n <office:automatic-styles>\n  <x:old/>\n </office:automatic-styles>\n <office:body>\n  \
+             <office:text>\n   <p/>\n  </office:text>\n </office:body>\n",
+        );
+        let generated = doc(
+            &format!(" xmlns:style=\"{S}\" xmlns:x=\"urn:x\""),
+            "<office:automatic-styles><style:style style:name=\"P\" x:a=\"1\"/></office:automatic-styles>\
+             <office:body><office:text><x:p/></office:text></office:body>",
+        );
+        assert_eq!(
+            merged(&original, &generated),
+            doc(
+                &format!(" xmlns:x=\"urn:other\" xmlns:style=\"{S}\""),
+                "\n <office:automatic-styles>\n  <x:old/>\n  <style:style xmlns:x=\"urn:x\" \
+                 style:name=\"P\" x:a=\"1\"/>\n </office:automatic-styles>\n <office:body>\n  \
+                 <office:text xmlns:x=\"urn:x\"><x:p/>\n  </office:text>\n </office:body>\n"
+            )
+        );
+    }
+
+    #[test]
+    fn a_body_whose_one_child_differs_is_replaced_whole() {
+        let original = doc(
+            "",
+            "\n <office:body>\n  <office:text>\n   <p/>\n  </office:text>\n </office:body>\n",
+        );
+        for body in [
+            "<office:spreadsheet><q/></office:spreadsheet>",
+            "<office:text/>",
+            "<office:text><q/></office:text><office:text/>",
+        ] {
+            assert_eq!(
+                merged(
+                    &original,
+                    &doc("", &format!("<office:body>{body}</office:body>"))
+                ),
+                doc("", &format!("\n <office:body>{body}</office:body>\n")),
+                "{body}"
+            );
+        }
+        assert_eq!(
+            merged(
+                &doc("", "\n <office:body>\n  <office:text/>\n </office:body>\n"),
+                &doc(
+                    "",
+                    "<office:body><office:text><q/></office:text></office:body>"
+                )
+            ),
+            doc(
+                "",
+                "\n <office:body><office:text><q/></office:text></office:body>\n"
+            ),
+            "the file's own text was empty"
+        );
+    }
+
+    #[test]
+    fn parts_the_original_lacks_go_before_the_first_that_follows_them() {
+        assert_eq!(
+            merged(
+                &doc("", "<office:body/>"),
+                &doc(
+                    "",
+                    "<office:scripts/><office:master-styles><m/></office:master-styles>\
+                     <office:body><q/></office:body>"
+                )
+            ),
+            doc(
+                "",
+                "\n <office:scripts/>\n <office:master-styles><m/></office:master-styles>\
+                 <office:body><q/></office:body>"
+            )
+        );
+    }
+
+    const ORDER: &[&str] = &["s:paragraph-properties", "s:text-properties"];
+
+    type Changes<'a> = &'a [(&'a str, Option<&'a str>)];
+
+    fn patched(element: &str, properties: &[(&str, Changes)]) -> Option<String> {
+        let properties: Vec<PropertyPatch> = properties
+            .iter()
+            .map(|(child, changes)| {
+                let changes = changes
+                    .iter()
+                    .map(|(n, v)| ((*n).to_owned(), v.map(str::to_owned)))
+                    .collect();
+                (*child, changes)
+            })
+            .collect();
+        patch_style(element, &[("s:name", Some("new"))], &properties, ORDER)
+    }
+
+    #[test]
+    fn a_patched_style_changes_only_what_it_was_asked_to() {
+        let style = "<s:style s:name=\"old\"><s:paragraph-properties f:m=\"1\"><s:tabs/>\
+                     </s:paragraph-properties><s:text-properties f:c=\"red\" v:x=\"1\"/>\
+                     <s:map s:c=\"x\"/></s:style>";
+        assert_eq!(
+            patched(style, &[("s:text-properties", &[("f:c", Some("blue"))])]).unwrap(),
+            "<s:style s:name=\"new\"><s:paragraph-properties f:m=\"1\"><s:tabs/>\
+             </s:paragraph-properties><s:text-properties f:c=\"blue\" v:x=\"1\"/>\
+             <s:map s:c=\"x\"/></s:style>"
+        );
+        assert_eq!(
+            patched(style, &[("s:paragraph-properties", &[("f:m", Some("2"))])]).unwrap(),
+            "<s:style s:name=\"new\"><s:paragraph-properties f:m=\"2\"><s:tabs/>\
+             </s:paragraph-properties><s:text-properties f:c=\"red\" v:x=\"1\"/>\
+             <s:map s:c=\"x\"/></s:style>",
+            "an element with children of its own keeps them"
+        );
+    }
+
+    #[test]
+    fn a_property_element_left_empty_goes() {
+        let style = "<s:style s:name=\"old\"><s:paragraph-properties f:m=\"1\"></s:paragraph-properties>\
+                     <s:text-properties f:c=\"red\"/></s:style>";
+        assert_eq!(
+            patched(
+                style,
+                &[
+                    ("s:paragraph-properties", &[("f:m", None)]),
+                    ("s:text-properties", &[("f:c", None)])
+                ]
+            )
+            .unwrap(),
+            "<s:style s:name=\"new\"></s:style>"
+        );
+    }
+
+    #[test]
+    fn a_missing_property_element_goes_where_its_order_says() {
+        let only_text =
+            "<s:style s:name=\"old\"><s:text-properties f:c=\"red\"/><s:map/></s:style>";
+        assert_eq!(
+            patched(
+                only_text,
+                &[("s:paragraph-properties", &[("f:m", Some("1"))])]
+            )
+            .unwrap(),
+            "<s:style s:name=\"new\"><s:paragraph-properties f:m=\"1\"/>\
+             <s:text-properties f:c=\"red\"/><s:map/></s:style>"
+        );
+        let only_paragraph = "<s:style s:name=\"old\"><s:paragraph-properties/><s:map/></s:style>";
+        assert_eq!(
+            patched(
+                only_paragraph,
+                &[("s:text-properties", &[("f:c", Some("a&b"))])]
+            )
+            .unwrap(),
+            "<s:style s:name=\"new\"><s:paragraph-properties/>\
+             <s:text-properties f:c=\"a&amp;b\"/><s:map/></s:style>",
+            "after its elder, before what is no property element"
+        );
+        let bare = "<s:style s:name=\"old\"><s:paragraph-properties/></s:style>";
+        assert_eq!(
+            patched(bare, &[("s:text-properties", &[("f:c", Some("x"))])]).unwrap(),
+            "<s:style s:name=\"new\"><s:paragraph-properties/><s:text-properties f:c=\"x\"/></s:style>",
+            "before the close"
+        );
+        assert_eq!(
+            patched(bare, &[("s:text-properties", &[("f:c", None)])]).unwrap(),
+            "<s:style s:name=\"new\"><s:paragraph-properties/></s:style>",
+            "nothing to set, nothing added"
+        );
+    }
+
+    #[test]
+    fn a_self_closed_style_opens_only_for_what_it_gains() {
+        let closed = "<s:style s:name=\"old\" />";
+        assert_eq!(
+            patched(closed, &[("s:text-properties", &[("f:c", Some("x"))])]).unwrap(),
+            "<s:style s:name=\"new\"><s:text-properties f:c=\"x\"/></s:style>"
+        );
+        assert_eq!(patched(closed, &[]).unwrap(), "<s:style s:name=\"new\"/>");
+        assert_eq!(
+            patched("<s:style><s:text-properties>", &[]),
+            None,
+            "unclosed"
+        );
+        assert_eq!(patched("", &[]), None);
+    }
+
+    #[test]
+    fn styles_are_found_by_their_identity() {
+        let names = automatic_style_names(original().as_bytes());
+        assert_eq!(names, HashSet::from(["T1".to_owned(), "pm1".to_owned()]));
+        assert!(automatic_style_names(b"<broken>").is_empty());
+        let document = doc(
+            &format!(" xmlns:style=\"{S}\""),
+            "<office:styles><style:style style:family=\"c\"/><style:default-style style:family=\"p\"/>\
+             <style:default-style style:family=\"c\"><a/></style:default-style></office:styles>\
+             <office:automatic-styles><style:page-layout style:name=\"A\"/>\
+             <style:style style:name=\"A\" style:family=\"p\"/><style:style style:name=\"A\" style:family=\"c\">\
+             <b/></style:style></office:automatic-styles><office:body/>",
+        );
+        let bytes = document.as_bytes();
+        let text = |r: Option<Range<usize>>| r.map(|r| &document[r]);
+        assert_eq!(
+            text(default_style_range(bytes, "c")),
+            Some("<style:default-style style:family=\"c\"><a/></style:default-style>")
+        );
+        assert_eq!(default_style_range(bytes, "x"), None);
+        assert_eq!(
+            text(automatic_style_range(bytes, "c", "A")),
+            Some("<style:style style:name=\"A\" style:family=\"c\"><b/></style:style>")
+        );
+        assert_eq!(automatic_style_range(bytes, "c", "B"), None);
+        assert_eq!(automatic_style_range(bytes, "x", "A"), None);
+        let end = automatic_styles_end(bytes).unwrap();
+        assert!(document[end..].starts_with("</office:automatic-styles>"));
+        assert_eq!(
+            automatic_styles_end(doc("", "<office:automatic-styles/><office:body/>").as_bytes()),
+            None
+        );
+        assert_eq!(
+            automatic_styles_end(doc("", "<office:body/>").as_bytes()),
+            None
+        );
+    }
+
+    #[test]
+    fn a_document_with_other_than_one_root_says_how_many() {
+        let message = |bytes: &[u8]| check(bytes).unwrap_err().to_string();
+        assert!(
+            message(b"<x/><y/>").contains("2 root elements"),
+            "{}",
+            message(b"<x/><y/>")
+        );
+        assert!(message(b"").contains("0 root elements"));
+        assert!(message(b"<x>").contains("left open"));
+    }
+
+    #[test]
+    fn the_vocabulary_counts_elements_and_attributes_by_namespace() {
+        let document = doc(
+            " xmlns:x=\"urn:x\"",
+            "<office:meta><x:m/></office:meta><office:body><x:p x:s=\"1\" xmlns:y=\"urn:y\">\
+             <x:p/><y:q y:a=\"\" b=\"\"/></x:p></office:body>",
+        );
+        let body = body_vocabulary(document.as_bytes()).unwrap();
+        let expected: BTreeMap<String, usize> = [
+            ("{urn:x}p", 2),
+            ("{urn:x}p@{urn:x}s", 1),
+            ("{urn:y}q", 1),
+            ("{urn:y}q@{urn:y}a", 1),
+            ("{urn:y}q@{}b", 1),
+        ]
+        .into_iter()
+        .map(|(k, n)| (k.to_owned(), n))
+        .collect();
+        assert_eq!(body, expected);
+        let whole = document_vocabulary(document.as_bytes()).unwrap();
+        assert_eq!(whole.get("{urn:x}m"), Some(&1));
+        assert_eq!(whole.get(&format!("{{{O}}}body")), Some(&1));
+        assert_eq!(whole.get("{urn:x}p"), Some(&2));
+        assert_eq!(body_vocabulary(b"<a><b></a>"), None);
+    }
+
+    #[test]
+    fn a_loss_is_counted_and_what_was_deleted_is_allowed_to_go() {
+        let sheet = |n: usize| format!("<x:s>{}</x:s>", "<x:note/>".repeat(n));
+        let original = doc(
+            " xmlns:x=\"urn:x\"",
+            &format!(
+                "<office:body>{}{}{}</office:body>",
+                sheet(1),
+                sheet(2),
+                sheet(3)
+            ),
+        );
+        let start = |i: usize| original.match_indices("<x:s>").nth(i).unwrap().0;
+        let end = |i: usize| original.match_indices("</x:s>").nth(i).unwrap().0 + 6;
+        let owned = |key: &str| key == "{urn:x}s";
+        let output = doc(
+            " xmlns:x=\"urn:x\"",
+            &format!("<office:body>{}</office:body>", sheet(2)),
+        );
+        let lost = |removed: &[Range<usize>]| {
+            losses_allowing(original.as_bytes(), output.as_bytes(), &owned, removed).unwrap()
+        };
+        assert_eq!(lost(&[]), ["4 × x:note"]);
+        assert_eq!(
+            lost(std::slice::from_ref(&(start(2)..end(2)))),
+            ["x:note"],
+            "the third sheet deleted"
+        );
+        assert_eq!(
+            lost(&[start(2)..end(2), start(0)..end(0)]),
+            Vec::<String>::new(),
+            "out of order"
+        );
+        assert_eq!(
+            lost(&[
+                start(0)..end(0),
+                end(0)..end(0),
+                start(2)..start(2) + 1,
+                start(2)..end(2)
+            ]),
+            Vec::<String>::new(),
+            "touching and nested"
+        );
+        assert_eq!(
+            lost(std::slice::from_ref(&(start(1)..start(1) + 1))),
+            ["4 × x:note"],
+            "only the sheet's own tag"
+        );
+        let same = doc(
+            " xmlns:x=\"urn:x\"",
+            &format!("<office:body>{}</office:body>", sheet(6)),
+        );
+        assert_eq!(
+            losses(original.as_bytes(), same.as_bytes(), &owned).unwrap(),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn a_prefix_is_found_by_what_it_binds() {
+        let document = doc(" xmlns:x=\"urn:x\" xmlns:y=\"urn:y\"", "<office:body/>");
+        assert_eq!(
+            prefix_for(document.as_bytes(), "urn:y").as_deref(),
+            Some("y")
+        );
+        assert_eq!(prefix_for(document.as_bytes(), "urn:z"), None);
+    }
+
+    #[test]
+    fn a_manifest_loses_only_dropped_entries_and_gains_only_new_ones() {
+        let manifest = "\u{feff}<m:manifest xmlns:m=\"urn:m\">\n <m:file-entry m:full-path=\"/\"/>\n \
+                        <m:file-entry m:full-path=\"a.xml\"/>\n <m:file-entry m:full-path=\"Gone/x.xml\">\
+                        <m:encryption-data/></m:file-entry>\n <m:file-entry m:full-path=\"b.xml\"/>\n\
+                        </m:manifest>\n";
+        let out = rewrite_manifest(
+            manifest.as_bytes(),
+            &|path| !path.starts_with("Gone/"),
+            &[
+                "<m:file-entry m:full-path=\"a.xml\"/>".to_owned(),
+                "<m:file-entry m:full-path=\"c.xml\"/>".to_owned(),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            out,
+            "\u{feff}<m:manifest xmlns:m=\"urn:m\">\n <m:file-entry m:full-path=\"/\"/>\n \
+             <m:file-entry m:full-path=\"a.xml\"/>\n <m:file-entry m:full-path=\"b.xml\"/>\n \
+             <m:file-entry m:full-path=\"c.xml\"/>\n</m:manifest>\n"
+        );
+        assert!(rewrite_manifest(b"", &|_| true, &[]).is_err(), "no root");
+    }
+
+    #[test]
+    fn a_mimetype_supplied_anew_is_stored() {
+        use std::io::Write as _;
+        let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        w.start_file("content.xml", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        w.write_all(b"<old/>").unwrap();
+        let original = w.finish().unwrap().into_inner();
+        let out = repackage(
+            &original,
+            b"<old/>",
+            &[
+                ("mimetype".to_owned(), b"application/x-test".to_vec()),
+                ("extra.xml".to_owned(), b"<e/>".to_vec()),
+            ],
+            &[],
+            &[],
+        )
+        .unwrap();
+        let mut archive = zip::ZipArchive::new(Cursor::new(out)).unwrap();
+        let method = |archive: &mut zip::ZipArchive<_>, name: &str| {
+            archive.by_name(name).unwrap().compression()
+        };
+        assert_eq!(
+            method(&mut archive, "mimetype"),
+            zip::CompressionMethod::Stored
+        );
+        assert_eq!(
+            method(&mut archive, "extra.xml"),
+            zip::CompressionMethod::Deflated
+        );
+    }
+
+    #[test]
+    fn a_byte_order_mark_shifts_nothing() {
+        let bom = |text: &str| format!("\u{feff}{text}");
+        let merged = merged(&bom(&original()), &generated());
+        assert!(merged.starts_with('\u{feff}'));
+        assert_eq!(merged.matches("style:name=\"T1\"").count(), 1, "{merged}");
+        assert!(merged.ends_with("<office:body><x:new/></office:body>\n</office:document>\n"));
+
+        let original = bom(&doc(
+            " xmlns:x=\"urn:x\"",
+            "<office:body><x:s><x:note/><x:note/></x:s></office:body>",
+        ));
+        let first = original.find("<x:note/>").unwrap();
+        let output = doc(" xmlns:x=\"urn:x\"", "<office:body><x:s/></office:body>");
+        let owned = |key: &str| key == "{urn:x}s";
+        assert_eq!(
+            losses_allowing(
+                original.as_bytes(),
+                output.as_bytes(),
+                &owned,
+                std::slice::from_ref(&(first..first + 1))
+            )
+            .unwrap(),
+            ["x:note"]
+        );
+    }
+
+    #[test]
+    fn only_the_prefixes_what_is_taken_spells_are_declared() {
+        let original = doc(
+            &format!(" xmlns:style=\"{S}\""),
+            "<office:styles/><office:body/>",
+        );
+        let generated = format!(
+            "<o:document xmlns:o=\"{O}\" xmlns:style=\"{S}\" xmlns:u=\"urn:unused\">\
+             <o:styles><style:style style:name=\"N\"/></o:styles></o:document>"
+        );
+        assert_eq!(
+            merged(&original, &generated),
+            doc(
+                &format!(" xmlns:style=\"{S}\""),
+                "<office:styles>\n  <style:style style:name=\"N\"/>\n </office:styles><office:body/>"
+            )
+        );
+    }
+
+    #[test]
+    fn a_foreign_name_is_no_styles_name() {
+        let document = doc(
+            &format!(" xmlns:style=\"{S}\" xmlns:x=\"urn:x\""),
+            "<office:automatic-styles><style:style x:name=\"Z\" style:name=\"A\"/>\
+             </office:automatic-styles>",
+        );
+        assert_eq!(
+            automatic_style_names(document.as_bytes()),
+            HashSet::from(["A".to_owned()])
+        );
+    }
+
+    #[test]
+    fn what_is_not_one_whole_document_is_not_merged() {
+        let whole = original();
+        for broken in ["<office:document>", "", "<a><b></a>"] {
+            assert!(
+                merge(broken.as_bytes(), whole.as_bytes()).is_none(),
+                "{broken}"
+            );
+            assert!(
+                merge(whole.as_bytes(), broken.as_bytes()).is_none(),
+                "{broken}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_body_vocabulary_ends_with_the_body() {
+        let document = doc(
+            " xmlns:x=\"urn:x\"",
+            "<office:body><x:p/></office:body><office:meta><x:m/></office:meta>",
+        );
+        let body = body_vocabulary(document.as_bytes()).unwrap();
+        assert_eq!(body.keys().collect::<Vec<_>>(), ["{urn:x}p"]);
+    }
+
+    #[test]
+    fn removed_ranges_merge_whatever_order_and_overlap_they_come_in() {
+        let sheet = |n: usize| format!("<x:s>{}</x:s>", "<x:note/>".repeat(n));
+        let original = doc(
+            " xmlns:x=\"urn:x\"",
+            &format!(
+                "<office:body>{}{}{}</office:body>",
+                sheet(1),
+                sheet(2),
+                sheet(3)
+            ),
+        );
+        let start = |i: usize| original.match_indices("<x:s>").nth(i).unwrap().0;
+        let end = |i: usize| original.match_indices("</x:s>").nth(i).unwrap().0 + 6;
+        let owned = |key: &str| key == "{urn:x}s";
+        let nothing = doc(" xmlns:x=\"urn:x\"", "<office:body/>");
+        let lost = |removed: &[Range<usize>]| {
+            losses_allowing(original.as_bytes(), nothing.as_bytes(), &owned, removed).unwrap()
+        };
+        assert_eq!(lost(&[start(0)..end(0), start(2)..end(2)]), ["2 × x:note"]);
+        assert_eq!(
+            lost(&[start(2)..end(2), start(2) + 6..start(2) + 7]),
+            ["3 × x:note"],
+            "a range inside an earlier one"
+        );
+    }
 }
