@@ -738,4 +738,201 @@ mod tests {
             assert_eq!(chart.kind, flat, "{three}");
         }
     }
+
+    fn ws_dr(inner: &str) -> String {
+        format!(
+            r#"<xdr:wsDr xmlns:xdr="{}" xmlns:c="{}" xmlns:r="{}">{inner}</xdr:wsDr>"#,
+            grind_ooxml::names::SPREADSHEET_DRAWING_T,
+            grind_ooxml::names::CHART_T,
+            grind_ooxml::names::REL_T,
+        )
+    }
+
+    fn corner_xml(tag: &str, col: u32, col_off: u32, row: u32, row_off: u32) -> String {
+        format!(
+            "<xdr:{tag}><xdr:col>{col}</xdr:col><xdr:colOff>{col_off}</xdr:colOff>\
+             <xdr:row>{row}</xdr:row><xdr:rowOff>{row_off}</xdr:rowOff></xdr:{tag}>"
+        )
+    }
+
+    /// Where each anchor puts a chart on a sheet of default tracks, in millimetres.
+    fn placed(anchor: &str) -> [f64; 4] {
+        let found = anchors(ws_dr(anchor).as_bytes());
+        assert_eq!(found.len(), 1, "{found:?}");
+        let mut chart = Chart::new(
+            ChartKind::Bar,
+            String::new(),
+            String::new(),
+            String::new(),
+            String::new(),
+        );
+        place(&mut chart, &found[0].place, &Sheet::new("S"));
+        let mm = |l: &str| grind_sheet::style::length_mm(l).unwrap();
+        [
+            mm(&chart.x),
+            mm(&chart.y),
+            mm(&chart.width),
+            mm(&chart.height),
+        ]
+    }
+
+    fn near(got: [f64; 4], want: [f64; 4]) {
+        assert!(
+            got.iter().zip(want).all(|(g, w)| (g - w).abs() < 0.01),
+            "{got:?} against {want:?}"
+        );
+    }
+
+    #[test]
+    fn each_anchor_places_its_shape() {
+        let (col, row) = (DEFAULT_COL_MM, grind_sheet::model::DEFAULT_ROW_MM);
+        assert!((col - 16.933).abs() < 0.001, "64 pixels");
+        near(
+            placed(&format!(
+                "<xdr:twoCellAnchor>{}{}<xdr:graphicFrame/></xdr:twoCellAnchor>",
+                corner_xml("from", 1, 36_000, 2, 72_000),
+                corner_xml("to", 3, 0, 5, 36_000),
+            )),
+            [col + 1.0, 2.0 * row + 2.0, 2.0 * col - 1.0, 3.0 * row - 1.0],
+        );
+        near(
+            placed(&format!(
+                r#"<xdr:oneCellAnchor>{}<xdr:ext cx="360000" cy="720000"/><xdr:sp/></xdr:oneCellAnchor>"#,
+                corner_xml("from", 2, 0, 1, 0),
+            )),
+            [2.0 * col, row, 10.0, 20.0],
+        );
+        near(
+            placed(
+                r#"<xdr:absoluteAnchor><xdr:pos x="36000" y="72000"/><xdr:ext cx="108000" cy="144000"/></xdr:absoluteAnchor>"#,
+            ),
+            [1.0, 2.0, 3.0, 4.0],
+        );
+    }
+
+    #[test]
+    fn only_anchors_are_anchors() {
+        let found = anchors(
+            ws_dr(r#"<xdr:other/><x:twoCellAnchor xmlns:x="urn:x"/><xdr:oneCellAnchor><xdr:pic/></xdr:oneCellAnchor>"#)
+                .as_bytes(),
+        );
+        assert_eq!(found.len(), 1);
+        assert!(matches!(found[0].content, Content::Other));
+        let found = anchors(
+            ws_dr(r#"<xdr:oneCellAnchor><xdr:graphicFrame><c:chart r:id="rId7"/></xdr:graphicFrame></xdr:oneCellAnchor>"#)
+                .as_bytes(),
+        );
+        assert!(matches!(&found[0].content, Content::Chart(id) if id == "rId7"));
+    }
+
+    #[test]
+    fn a_drawing_of_control_twins_counts_every_anchor() {
+        let twin = "<xdr:twoCellAnchor><a14:compatExt/></xdr:twoCellAnchor>";
+        let plain = "<xdr:oneCellAnchor><xdr:pic/></xdr:oneCellAnchor>";
+        let absolute = "<xdr:absoluteAnchor><xdr:sp/></xdr:absoluteAnchor>";
+        assert!(only_control_twins(ws_dr(&twin.repeat(2)).as_bytes()));
+        assert!(!only_control_twins(
+            ws_dr(&format!("{twin}{plain}")).as_bytes()
+        ));
+        assert!(!only_control_twins(
+            ws_dr(&format!("{twin}{absolute}")).as_bytes()
+        ));
+        assert!(!only_control_twins(
+            ws_dr(&format!("{twin}{twin}{plain}")).as_bytes()
+        ));
+        assert!(
+            !only_control_twins(ws_dr("").as_bytes()),
+            "no anchors is a drawing"
+        );
+    }
+
+    #[test]
+    fn every_scheme_name_has_its_slot() {
+        let names = [
+            "lt1", "dk1", "lt2", "dk2", "accent1", "accent2", "accent3", "accent4", "accent5",
+            "accent6", "hlink", "folHlink",
+        ];
+        for (at, name) in names.iter().enumerate() {
+            assert_eq!(slot(name), Some(at), "{name}");
+        }
+        for (alias, name) in [
+            ("bg1", "lt1"),
+            ("tx1", "dk1"),
+            ("bg2", "lt2"),
+            ("tx2", "dk2"),
+        ] {
+            assert_eq!(slot(alias), slot(name), "{alias}");
+        }
+    }
+
+    fn chart_of(plot: &str, rest: &str) -> Option<Chart> {
+        let xml = format!(
+            r#"<c:chartSpace xmlns:c="{}" xmlns:a="{}"><c:chart>{rest}<c:plotArea>{plot}</c:plotArea></c:chart></c:chartSpace>"#,
+            grind_ooxml::names::CHART_T,
+            crate::names::DRAWING_T,
+        );
+        chart(xml.as_bytes(), "Data", &[], &THEME)
+    }
+
+    const SER: &str =
+        "<c:ser><c:val><c:numRef><c:f>Data!$B$1:$B$4</c:f></c:numRef></c:val></c:ser>";
+
+    #[test]
+    fn a_chart_takes_its_title_legend_and_axes() {
+        let chart = chart_of(
+            &format!(
+                r#"<c:barChart>{SER}</c:barChart>
+                   <c:catAx><c:delete val="1"/></c:catAx>
+                   <c:valAx><c:tickLblPos val="none"/></c:valAx>"#
+            ),
+            r#"<c:title><c:tx><c:rich><a:p><a:r><a:t>Sales</a:t></a:r></a:p></c:rich></c:tx></c:title>
+               <c:legend><c:legendPos val="t"/></c:legend>"#,
+        )
+        .expect("a chart");
+        assert_eq!(chart.title.as_deref(), Some("Sales"));
+        assert_eq!(chart.legend, Some(Legend::Top));
+        assert!(!chart.x_axis.tick_labels, "deleted");
+        assert!(!chart.y_axis.tick_labels, "no labels");
+        let legend = |pos: &str| {
+            chart_of(
+                &format!("<c:barChart>{SER}</c:barChart>"),
+                &format!(r#"<c:legend><c:legendPos val="{pos}"/></c:legend>"#),
+            )
+            .unwrap()
+            .legend
+        };
+        assert_eq!(legend("l"), Some(Legend::Start));
+        assert_eq!(legend("b"), Some(Legend::Bottom));
+        assert_eq!(legend("r"), Some(Legend::End));
+        let plain = chart_of(
+            &format!(r#"<c:barChart>{SER}</c:barChart><c:catAx><c:delete val="0"/></c:catAx><c:valAx><c:tickLblPos val="nextTo"/></c:valAx>"#),
+            "",
+        )
+        .unwrap();
+        assert!(plain.x_axis.tick_labels && plain.y_axis.tick_labels);
+    }
+
+    #[test]
+    fn what_the_model_cannot_draw_is_no_chart() {
+        let bar = format!("<c:barChart>{SER}</c:barChart>");
+        for refused in [
+            format!(r#"<c:barChart><c:grouping val="percentStacked"/>{SER}</c:barChart>"#),
+            format!("{bar}<c:scatterChart>{SER}</c:scatterChart>"),
+            format!("{bar}<c:serAx/>"),
+            format!("{bar}<c:valAx/><c:valAx/>"),
+            format!("{bar}<c:pieChart>{SER}</c:pieChart>"),
+            format!(r#"{bar}<c:lineChart><c:grouping val="stacked"/>{SER}</c:lineChart>"#),
+            "<c:barChart><c:ser><c:val><c:numLit><c:f>Data!$B$1:$B$4</c:f></c:numLit></c:val></c:ser></c:barChart>".to_owned(),
+        ] {
+            assert!(chart_of(&refused, "").is_none(), "{refused}");
+        }
+        for drawn in [
+            bar.clone(),
+            format!("<c:pieChart>{SER}</c:pieChart>"),
+            format!(r#"<c:areaChart><c:grouping val="stacked"/>{SER}</c:areaChart>{bar}"#),
+            format!("{bar}<c:valAx/><c:dateAx/><x:otherChart xmlns:x=\"urn:x\"/>"),
+        ] {
+            assert!(chart_of(&drawn, "").is_some(), "{drawn}");
+        }
+    }
 }

@@ -106,6 +106,17 @@ fn chart_anchor(rel: &str, col: u32, row: u32, col_off: u64) -> String {
 /// `Plan`, the sheet the chart is on — column A 20mm wide, rows 18pt — and `Calc`, the columns it
 /// plots, with a drawing that anchors nothing.
 fn workbook(chart: &str, plan_drawing: &str) -> Vec<u8> {
+    workbook_linked(chart, plan_drawing, ("drawing", ""), "chart")
+}
+
+/// [`workbook`], with the relationship to the plan's drawing of `kind` and `mode` (an attribute
+/// spelled out), and the drawing's to its chart of `chart_kind`.
+fn workbook_linked(
+    chart: &str,
+    plan_drawing: &str,
+    (kind, mode): (&str, &str),
+    chart_kind: &str,
+) -> Vec<u8> {
     let mut calc_rows = String::from(
         r#"<row r="1"><c r="A1" t="inlineStr"><is><t>Age</t></is></c><c r="B1" t="inlineStr"><is><t>Base</t></is></c><c r="C1" t="inlineStr"><is><t>Band</t></is></c><c r="D1" t="inlineStr"><is><t>Median</t></is></c></row>"#,
     );
@@ -154,7 +165,8 @@ fn workbook(chart: &str, plan_drawing: &str) -> Vec<u8> {
         ),
         (
             "xl/worksheets/_rels/sheet1.xml.rels",
-            rels(&[("rId1", "drawing", "../drawings/drawing1.xml")]),
+            rels(&[("rId1", kind, "../drawings/drawing1.xml")])
+                .replace(" Target=", &format!("{mode} Target=")),
         ),
         (
             "xl/worksheets/sheet2.xml",
@@ -169,7 +181,7 @@ fn workbook(chart: &str, plan_drawing: &str) -> Vec<u8> {
         ("xl/drawings/drawing1.xml", plan_drawing.to_owned()),
         (
             "xl/drawings/_rels/drawing1.xml.rels",
-            rels(&[("rId1", "chart", "../charts/chart1.xml")]),
+            rels(&[("rId1", chart_kind, "../charts/chart1.xml")]),
         ),
         ("xl/drawings/drawing2.xml", drawing("")),
         ("xl/charts/chart1.xml", chart.to_owned()),
@@ -287,4 +299,57 @@ fn a_series_named_by_text_is_named_so_in_the_legend() {
     let data = app.chart_data(0, 0).unwrap();
     let names: Vec<_> = data.series.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, ["Base", "Band", "Median line"]);
+}
+
+/// A drawing is reached only by a drawing relationship inside the package, and a chart only by a
+/// chart relationship.
+#[test]
+fn only_the_right_relationships_lead_to_a_chart() {
+    let anchored = drawing(&chart_anchor("rId1", 1, 2, 0));
+    let charts = |bytes: Vec<u8>| {
+        let (document, report) = grind_xlsx::import_bytes(&bytes).unwrap();
+        (
+            document.sheets[0].charts().len(),
+            report.dropped.get(&Dropped::Chart).copied(),
+        )
+    };
+    assert_eq!(charts(workbook(&fan_chart(), &anchored)), (1, None));
+    assert_eq!(
+        charts(workbook_linked(
+            &fan_chart(),
+            &anchored,
+            ("image", ""),
+            "chart"
+        )),
+        (0, None),
+        "not a drawing"
+    );
+    assert_eq!(
+        charts(workbook_linked(
+            &fan_chart(),
+            &anchored,
+            ("drawing", r#" TargetMode="External""#),
+            "chart"
+        )),
+        (0, None),
+        "outside the package"
+    );
+    assert_eq!(
+        charts(workbook_linked(
+            &fan_chart(),
+            &anchored,
+            ("drawing", ""),
+            "image"
+        )),
+        (0, Some(1)),
+        "a frame whose relationship is not a chart's"
+    );
+    assert_eq!(
+        charts(workbook(
+            &fan_chart(),
+            &drawing(&chart_anchor("rId9", 1, 2, 0))
+        )),
+        (0, Some(1)),
+        "an id nothing has"
+    );
 }
