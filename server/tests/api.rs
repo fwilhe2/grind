@@ -86,6 +86,9 @@ fn edit(bytes: &[u8], col: u32, input: &str) -> Vec<u8> {
 fn hello_says_what_it_offers() {
     let dir = Dir::new("hello");
     let server = Server::new(&dir.0, None, &[]).unwrap();
+    // Its own files are none of the person's repository.
+    let ignored = std::fs::read_to_string(dir.0.join(".grind/.gitignore")).unwrap();
+    assert_eq!(ignored, "*\n");
     let hello = server.handle(&get("/api/v1/hello"));
     assert_eq!(hello.status, 200);
     let body = json(&hello);
@@ -93,6 +96,160 @@ fn hello_says_what_it_offers() {
     assert_eq!(body["offers"], serde_json::json!(["store"]));
     assert_eq!(body["commit"], grind_core::build_info::COMMIT);
     assert!(body["source"].as_str().unwrap().starts_with("https://"));
+}
+
+#[test]
+fn a_listed_document_says_its_size_and_when_it_was_written() {
+    let dir = Dir::new("entry");
+    let sheet = data("sheet/tests/data/kb/formula.fods");
+    let path = dir.0.join("budget.fods");
+    std::fs::write(&path, &sheet).unwrap();
+    let written = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+    let file = std::fs::File::options().write(true).open(&path).unwrap();
+    file.set_modified(written).unwrap();
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+    let listed = &docs(&server)[0];
+    assert_eq!(listed["size"], sheet.len());
+    assert_eq!(listed["modified"], 1_700_000_000);
+    // The tag is FNV-1a (`doc/server.md` §4): the same file is the same version after an update.
+    assert_eq!(grind_server::etag(b"foobar"), "\"85944171f73967e8\"");
+    let id = listed["id"].as_str().unwrap();
+    assert_eq!(id.len(), 12, "{id}");
+    assert!(id.bytes().all(|b| b.is_ascii_hexdigit()), "{id}");
+}
+
+#[test]
+fn a_store_that_is_no_directory_is_refused() {
+    let dir = Dir::new("no-directory");
+    let refused = |path: &Path| Server::new(path, None, &[]).err().unwrap();
+    assert!(refused(&dir.0.join("nowhere")).contains("nowhere"));
+    let file = dir.0.join("a.fods");
+    std::fs::write(&file, "").unwrap();
+    assert!(refused(&file).ends_with("a.fods is not a directory"));
+}
+
+#[test]
+fn every_answer_forbids_guessing_and_framing() {
+    let dir = Dir::new("headers");
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+    for (path, cached) in [("/api/v1/docs", "no-store"), ("/", "no-cache")] {
+        let answer = server.handle(&get(path));
+        assert_eq!(answer.header("Cache-Control"), Some(cached), "{path}");
+        assert_eq!(answer.header("X-Content-Type-Options"), Some("nosniff"));
+        assert_eq!(answer.header("X-Frame-Options"), Some("DENY"));
+    }
+}
+
+#[test]
+fn a_verb_or_a_field_that_is_missing_is_said() {
+    let dir = Dir::new("verbs");
+    let sheet = data("sheet/tests/data/kb/formula.fods");
+    std::fs::write(dir.0.join("a.fods"), &sheet).unwrap();
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+    let id = id_of(&server, "a.fods");
+    let one = format!("/api/v1/docs/{id}");
+    let status = |request: &Request| server.handle(request).status;
+    for path in [
+        "/api/v1/hello",
+        "/api/v1/docs",
+        &one,
+        &format!("{one}/history"),
+        &format!("{one}/restore"),
+    ] {
+        assert_eq!(status(&send("OPTIONS", path)), 405, "{path}");
+    }
+    assert_eq!(status(&get("/api/v1/nothing")), 404);
+    assert_eq!(status(&send("POST", "/api/v1/docs").with_body(sheet)), 400);
+    assert_eq!(status(&send("PATCH", &one).with_body("{}")), 400);
+    let restore = format!("{one}/restore");
+    assert_eq!(status(&send("POST", &restore)), 428);
+    let any = || send("POST", &restore).with_header("If-Match", "*");
+    assert_eq!(status(&any()), 400);
+    // No repository, so nothing to go back to.
+    let rev = "0123456789abcdef0123456789abcdef01234567";
+    let known = any().with_body(format!(r#"{{"rev":"{rev}"}}"#));
+    assert_eq!(status(&known), 404);
+    assert_eq!(status(&get(&format!("{one}/history"))), 404);
+}
+
+#[test]
+fn renaming_minds_the_version_the_directory_and_its_neighbours() {
+    let dir = Dir::new("rename-more");
+    let sheet = data("sheet/tests/data/kb/formula.fods");
+    std::fs::create_dir(dir.0.join("home")).unwrap();
+    std::fs::write(dir.0.join("home/a.fods"), &sheet).unwrap();
+    std::fs::write(dir.0.join("home/taken.fods"), &sheet).unwrap();
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+    let id = id_of(&server, "home/a.fods");
+    let neighbour = id_of(&server, "home/taken.fods");
+    let to = |name: &str, tag: &str| {
+        let request = send("PATCH", &format!("/api/v1/docs/{id}"))
+            .with_header("If-Match", tag)
+            .with_body(format!(r#"{{"name":"{name}"}}"#));
+        server.handle(&request)
+    };
+    let tag = grind_server::etag(&sheet);
+    assert_eq!(to("b.fods", "\"0\"").status, 412);
+    assert_eq!(to("taken.fods", &tag).status, 409);
+    assert_eq!(to("x/b.fods", &tag).status, 400);
+    // Its own name is no change, and a weak tag names the same version.
+    assert_eq!(to("a.fods", &format!("W/{tag}")).status, 200);
+    let moved = to("b.fods", &tag);
+    assert_eq!(moved.status, 200);
+    assert_eq!(json(&moved)["name"], "home/b.fods");
+    assert_eq!(moved.header("ETag"), Some(tag.as_str()));
+    let names: Vec<_> = docs(&server).iter().map(|d| d["name"].clone()).collect();
+    assert_eq!(names, ["home/b.fods", "home/taken.fods"]);
+    assert_eq!(id_of(&server, "home/b.fods"), id);
+    assert_eq!(id_of(&server, "home/taken.fods"), neighbour);
+}
+
+#[test]
+fn a_document_gone_from_the_directory_is_gone_from_the_library() {
+    let dir = Dir::new("gone");
+    let sheet = data("sheet/tests/data/kb/formula.fods");
+    std::fs::write(dir.0.join("a.fods"), &sheet).unwrap();
+    std::fs::write(dir.0.join("b.fods"), &sheet).unwrap();
+    std::fs::write(dir.0.join("notes.txt"), "not a document").unwrap();
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+    let index = || std::fs::read_to_string(dir.0.join(".grind/index.json")).unwrap();
+    let id = id_of(&server, "a.fods");
+    assert!(index().contains("a.fods"));
+    assert!(!index().contains("notes.txt"));
+    std::fs::remove_file(dir.0.join("a.fods")).unwrap();
+    assert_eq!(docs(&server).len(), 1);
+    assert!(!index().contains("a.fods"), "{}", index());
+    // The same name later is another document.
+    std::fs::write(dir.0.join("a.fods"), &sheet).unwrap();
+    assert_ne!(id_of(&server, "a.fods"), id);
+}
+
+#[test]
+fn a_page_file_has_the_type_of_its_extension() {
+    let dir = Dir::new("types-store");
+    let page = Dir::new("types");
+    let server = Server::new(&dir.0, Some(page.0.clone()), &[]).unwrap();
+    for (name, wanted) in [
+        ("a.html", "text/html; charset=utf-8"),
+        ("a.css", "text/css; charset=utf-8"),
+        ("a.js", "text/javascript; charset=utf-8"),
+        ("a.wasm", "application/wasm"),
+        ("a.json", "application/json"),
+        ("a.ttf", "font/ttf"),
+        ("a.svg", "image/svg+xml"),
+        ("a.png", "image/png"),
+        ("de.aff", "text/plain; charset=utf-8"),
+        ("de.dic", "text/plain; charset=utf-8"),
+        ("a.txt", "text/plain; charset=utf-8"),
+        ("a.fods", "application/vnd.oasis.opendocument.spreadsheet"),
+        ("a.fodt", "application/vnd.oasis.opendocument.text"),
+        ("a.bin", "application/octet-stream"),
+        ("LICENSE", "application/octet-stream"),
+    ] {
+        std::fs::write(page.0.join(name), "x").unwrap();
+        let answer = server.handle(&get(&format!("/{name}")));
+        assert_eq!(answer.header("Content-Type"), Some(wanted), "{name}");
+    }
 }
 
 #[test]
@@ -125,6 +282,14 @@ fn the_library_is_the_directory() {
     let opened = server.handle(&get(&format!("/api/v1/docs/{id}")));
     assert_eq!(opened.status, 200);
     assert_eq!(opened.body, data("sheet/tests/data/kb/formula.fods"));
+    let typed = |id: &str| {
+        let answer = server.handle(&get(&format!("/api/v1/docs/{id}")));
+        answer.header("Content-Type").unwrap().to_owned()
+    };
+    let odf = "application/vnd.oasis.opendocument";
+    assert_eq!(typed(&id), format!("{odf}.spreadsheet"));
+    let letter = id_of(&server, "letters/one.fodt");
+    assert_eq!(typed(&letter), format!("{odf}.text"));
     assert_eq!(
         opened.header("ETag"),
         Some(grind_server::etag(&opened.body).as_str())
@@ -248,6 +413,10 @@ fn what_is_written_must_be_the_document_the_name_says() {
         sheet
     );
     assert_eq!(create("Haushalt%202026.fods", &sheet).status, 409);
+    // The id answered is the new document's, whatever is there already.
+    for name in ["b.fods", "c.fods", "d.fods"] {
+        assert_eq!(json(&create(name, &sheet))["id"], id_of(&server, name));
+    }
 }
 
 #[test]
@@ -286,6 +455,8 @@ fn a_request_from_elsewhere_is_refused() {
     // DNS rebinding: a name this server is not.
     let rebound = Request::new("GET", "/api/v1/docs").with_header("Host", "evil.example:8080");
     assert_eq!(server.handle(&rebound).status, 421);
+    let no_port = Request::new("GET", "/api/v1/docs").with_header("Host", "localhost:evil");
+    assert_eq!(server.handle(&no_port).status, 421);
     let unnamed = Request::new("GET", "/api/v1/docs");
     assert_eq!(server.handle(&unnamed).status, 421);
     let proxied = Request::new("GET", "/api/v1/docs").with_header("Host", "grind.home.arpa");

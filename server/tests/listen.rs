@@ -6,34 +6,121 @@
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
+use std::path::PathBuf;
+use std::process::Command;
 use std::sync::mpsc;
+
+/// A server on a free port over an empty directory, and what was asked of it.
+struct Running {
+    dir: PathBuf,
+    port: u16,
+}
+
+impl Running {
+    fn start(name: &str, anonymous: bool, history: bool) -> Running {
+        let dir = std::env::temp_dir().join(format!("grind-listen-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let options = grind_server::Options {
+            dir: dir.clone(),
+            port: 0,
+            page: None,
+            hosts: Vec::new(),
+            anonymous,
+            history,
+        };
+        std::thread::spawn(move || grind_server::serve(options, |port| tx.send(port).unwrap()));
+        let port = rx.recv().unwrap();
+        Running { dir, port }
+    }
+
+    /// The whole reply to a request that says its body is `length` long and sends `body`.
+    fn ask(&self, line: &str, length: u64, body: &[u8]) -> String {
+        self.send(line, &format!("Content-Length: {length}"), body)
+    }
+
+    fn send(&self, line: &str, header: &str, body: &[u8]) -> String {
+        let port = self.port;
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        assert!(stream.local_addr().unwrap().ip().is_loopback());
+        write!(
+            stream,
+            "{line} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Grind-Request: 1\r\n{header}\r\nConnection: close\r\n\r\n"
+        )
+        .unwrap();
+        stream.write_all(body).unwrap();
+        stream.shutdown(std::net::Shutdown::Write).unwrap();
+        let mut reply = Vec::new();
+        stream.read_to_end(&mut reply).unwrap();
+        String::from_utf8_lossy(&reply).into_owned()
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
 
 #[test]
 fn it_listens_on_loopback_and_answers() {
-    let dir = std::env::temp_dir().join(format!("grind-server-listen-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let (tx, rx) = mpsc::channel();
-    let options = grind_server::Options {
-        dir: dir.clone(),
-        port: 0,
-        page: None,
-        hosts: Vec::new(),
-        anonymous: false,
-        history: false,
-    };
-    std::thread::spawn(move || grind_server::serve(options, |port| tx.send(port).unwrap()));
-    let port = rx.recv().unwrap();
-
-    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    assert!(stream.local_addr().unwrap().ip().is_loopback());
-    write!(
-        stream,
-        "GET /api/v1/hello HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
-    )
-    .unwrap();
-    let mut reply = String::new();
-    stream.read_to_string(&mut reply).unwrap();
+    let server = Running::start("answers", false, false);
+    let reply = server.ask("GET /api/v1/hello", 0, b"");
     assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
     assert!(reply.contains("\"protocol\":1"), "{reply}");
-    let _ = std::fs::remove_dir_all(&dir);
+    assert!(reply.contains("X-Frame-Options: DENY"), "{reply}");
+}
+
+#[test]
+fn a_body_past_the_largest_is_not_taken() {
+    let server = Running::start("large", false, false);
+    let largest = 64 * 1024 * 1024;
+    let line = "POST /api/v1/docs?name=a.fods";
+    let over = server.ask(line, largest + 1, b"x");
+    assert!(over.starts_with("HTTP/1.1 413"), "{over}");
+    let within = server.ask(line, largest, b"x");
+    assert!(!within.starts_with("HTTP/1.1 413"), "{within}");
+}
+
+/// A body that does not say how long it is is counted as it comes.
+#[test]
+fn a_body_of_unsaid_length_is_counted() {
+    let server = Running::start("chunked", false, false);
+    let largest = 64 * 1024 * 1024;
+    let status = |length: usize| {
+        let mut body = format!("{length:x}\r\n").into_bytes();
+        body.resize(body.len() + length, b'x');
+        body.extend(b"\r\n0\r\n\r\n");
+        let line = "POST /api/v1/docs?name=a.fods";
+        let reply = server.send(line, "Transfer-Encoding: chunked", &body);
+        reply[..12].to_owned()
+    };
+    assert_eq!(status(largest), "HTTP/1.1 422");
+    assert_eq!(status(largest + 1), "HTTP/1.1 413");
+}
+
+/// Started to save anonymously and to keep a history, it does both.
+#[test]
+fn a_save_is_scrubbed_and_kept() {
+    if Command::new("git").arg("--version").output().is_err() {
+        eprintln!("no git: skipped");
+        return;
+    }
+    let server = Running::start("options", true, true);
+    let document = r#"<?xml version="1.0"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text"><office:meta><dc:creator>Somebody</dc:creator></office:meta><office:body><office:text><text:p>Hello</text:p></office:text></office:body></office:document>"#;
+    let reply = server.ask(
+        "POST /api/v1/docs?name=a.fodt",
+        document.len() as u64,
+        document.as_bytes(),
+    );
+    assert!(reply.starts_with("HTTP/1.1 201"), "{reply}");
+    let kept = std::fs::read_to_string(server.dir.join("a.fodt")).unwrap();
+    assert!(
+        kept.contains("Hello") && !kept.contains("Somebody"),
+        "{kept}"
+    );
+    let hello = server.ask("GET /api/v1/hello", 0, b"");
+    assert!(hello.contains("\"history\""), "{hello}");
+    assert!(server.dir.join(".git").is_dir());
 }

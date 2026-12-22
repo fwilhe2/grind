@@ -44,8 +44,8 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 ## To do
 
-- [ ] The shards that tested nothing: `scripts/mutants.sh all grind-grammar grind-lsp grind-server`,
-      and text's share of shard 117; add their files below. grind-lsp done: 196 tested, its 11
+- [ ] The shards that tested nothing: text's share of shard 117. grind-server done: 198 tested, all
+      answered. grind-lsp done: 196 tested, its 11
       misses answered with the lsp files below. grind-grammar done: 317 tested, the five in
       `tokens.rs` answered.
 

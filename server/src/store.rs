@@ -7,7 +7,7 @@
 //! key; a version tag is a hash of the bytes, so a file another program changed is simply a new
 //! version.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{BuildHasher, Hasher};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
@@ -15,7 +15,7 @@ use std::time::UNIX_EPOCH;
 use grind_core::DocumentKind;
 use serde::{Deserialize, Serialize};
 
-use crate::git::{self, Git, Version};
+use crate::git::{Git, Version};
 
 /// The four extensions a document is listed under: the kind and the form are read off them.
 const EXTENSIONS: [(&str, DocumentKind, bool); 4] = [
@@ -138,17 +138,12 @@ impl Store {
             return Err(Refusal::Exists(name.to_owned()));
         }
         grind_core::atomic::write(&path, bytes)?;
-        let mut index = self.scan()?;
-        let id = if let Some((id, _)) = index.docs.iter().find(|(_, n)| *n == name) {
-            id.clone()
-        } else {
-            let id = fresh_id(&index);
-            index.docs.insert(id.clone(), name.to_owned());
-            self.save_index(&index)?;
-            id
-        };
+        let docs = self.scan()?.docs;
+        let (id, _) = (docs.iter())
+            .find(|(_, listed)| *listed == name)
+            .ok_or(Refusal::NotFound)?;
         self.commit(&[name], &format!("Add {name}"));
-        self.entry(&id, name)
+        self.entry(id, name)
     }
 
     /// A new name in the same directory, under the same extension: the form is in the bytes.
@@ -204,13 +199,13 @@ impl Store {
         git.log(&name).map_err(Refusal::Failed)
     }
 
-    /// The document's bytes at `rev`, one of its [`Store::history`]'s.
+    /// The document's bytes at `rev`, one of its [`Store::history`]'s: nothing else reaches git.
     pub fn at(&self, id: &str, rev: &str) -> Result<Vec<u8>, Refusal> {
         let git = self.git.as_ref().ok_or(Refusal::NoHistory)?;
         let version = self
             .history(id)?
             .into_iter()
-            .find(|v| git::is_rev(rev) && v.rev == rev)
+            .find(|v| v.rev == rev)
             .ok_or(Refusal::NotFound)?;
         git.show(&version.rev, &version.path)
             .map_err(Refusal::Failed)
@@ -230,23 +225,11 @@ impl Store {
 
     // --- the index ---
 
+    /// The directory is walked for it, which reaches a document through no symbolic link: a save
+    /// writes through a link, so one swapped for a document must not be written as the place it
+    /// points to.
     fn name_of(&self, id: &str) -> Result<String, Refusal> {
-        let index = self.load_index();
-        match index.docs.get(id) {
-            Some(name) if self.holds(name) => Ok(name.clone()),
-            _ => match self.scan()?.docs.get(id) {
-                Some(name) if self.holds(name) => Ok(name.clone()),
-                _ => Err(Refusal::NotFound),
-            },
-        }
-    }
-
-    /// A regular file below the root, reached through no symbolic link: a save writes through a
-    /// link, so a document swapped for one must not be written as the place it points to.
-    fn holds(&self, name: &str) -> bool {
-        let path = self.root.join(name);
-        path.symlink_metadata().is_ok_and(|meta| meta.is_file())
-            && path.canonicalize().is_ok_and(|real| real == path)
+        self.scan()?.docs.remove(id).ok_or(Refusal::NotFound)
     }
 
     fn load_index(&self) -> Index {
@@ -271,18 +254,15 @@ impl Store {
     }
 
     fn scan_from(&self, mut index: Index) -> Result<Index, Refusal> {
-        let mut found = Vec::new();
+        let mut found = BTreeSet::new();
         walk(&self.root, "", &mut found);
         let before = index.docs.len();
-        let mut changed = false;
-        index.docs.retain(|_, name| found.contains(name));
-        changed |= index.docs.len() != before;
+        // What is left in `found` is what no id names.
+        index.docs.retain(|_, name| found.remove(name));
+        let changed = index.docs.len() != before || !found.is_empty();
         for name in found {
-            if !index.docs.values().any(|n| *n == name) {
-                let id = fresh_id(&index);
-                index.docs.insert(id, name);
-                changed = true;
-            }
+            let id = fresh_id(&index);
+            index.docs.insert(id, name);
         }
         if changed {
             self.save_index(&index)?;
@@ -348,7 +328,7 @@ fn kind_key(kind: DocumentKind) -> &'static str {
 
 /// The documents below `dir`, by extension. Dot entries and symbolic links are not followed, so
 /// nothing written here lands outside the store.
-fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) {
+fn walk(dir: &Path, prefix: &str, out: &mut BTreeSet<String>) {
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let Ok(kind) = entry.file_type() else {
@@ -361,7 +341,7 @@ fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) {
         if kind.is_dir() {
             walk(&entry.path(), &format!("{relative}/"), out);
         } else if kind.is_file() && extension(&name).is_some() {
-            out.push(relative);
+            out.insert(relative);
         }
     }
 }

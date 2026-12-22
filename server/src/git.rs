@@ -140,8 +140,3 @@ impl Git {
         self.run(&["show", &format!("{rev}:{path}")])
     }
 }
-
-/// A full commit id: forty hex digits, so nothing that reaches `git` could be an option.
-pub fn is_rev(rev: &str) -> bool {
-    rev.len() == 40 && rev.bytes().all(|b| b.is_ascii_hexdigit())
-}

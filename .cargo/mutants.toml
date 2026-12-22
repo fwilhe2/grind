@@ -177,4 +177,9 @@ exclude_re = [
     "replace Fonts::system_database -> ",
     # No zoom level lies exactly at the tolerance from another.
     "replace (> with >=|< with <=) in zoom_step$",
+    # Both readers refuse a file for its package or its XML and for nothing in its cells or text,
+    # so either refuses the same uploads.
+    "server/src/store\\.rs:[0-9]+:[0-9]+: delete match arm DocumentKind::Spreadsheet in check_bytes$",
+    # Counting dashes past the end of the line is slower: each of those is cut to nothing and left out.
+    "sheet/src/look\\.rs:[0-9]+:[0-9]+: replace / with \\* in dashes$",
 ]
