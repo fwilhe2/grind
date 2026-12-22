@@ -276,6 +276,53 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_word_is_being_typed_only_with_the_caret_at_its_end() {
+        let word = Misspelling {
+            block: 2,
+            offset: 3,
+            len: 4,
+            word: "recu".into(),
+            note: None,
+        };
+        let typed = |block, offset| word.being_typed(crate::Caret { block, offset });
+        assert!(typed(2, 7));
+        assert!(!typed(2, 6));
+        assert!(!typed(1, 7));
+    }
+
+    #[test]
+    fn a_monospace_family_by_any_name_is_not_prose() {
+        let prose = |family: Option<&str>| {
+            let props = CharStyle {
+                font_family: family.map(str::to_owned),
+                ..CharStyle::default()
+            };
+            prose_run(&props, None)
+        };
+        for family in [
+            crate::markdown::MONOSPACE,
+            "Liberation Mono",
+            "Courier New",
+            "Source Code Pro",
+            "Consolas",
+        ] {
+            assert!(!prose(Some(family)), "{family}");
+        }
+        assert!(prose(Some("Liberation Serif")));
+        assert!(prose(None));
+        assert!(!prose_run(&CharStyle::default(), Some("https://x.org")));
+    }
+
+    #[test]
+    fn a_sample_is_the_words_of_the_blocks_in_order() {
+        let app = crate::App::new();
+        app.set_text(0, "Guten Morgen").unwrap();
+        app.insert(1, BlockKind::Paragraph, "allerseits").unwrap();
+        let state = app.state.read().unwrap();
+        assert_eq!(sample(&state.doc.blocks), ["Guten", "Morgen", "allerseits"]);
+    }
+
+    #[test]
     fn the_app_checks_only_once_a_lexicon_is_attached() {
         let app = crate::App::new();
         app.insert(0, BlockKind::Paragraph, "I recieve it").unwrap();

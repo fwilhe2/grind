@@ -79,11 +79,13 @@ pub fn document(markdown: &str, resolve: &Resolve<'_>) -> Document {
 }
 
 fn options() -> Options {
-    Options::ENABLE_TABLES
-        | Options::ENABLE_STRIKETHROUGH
-        | Options::ENABLE_TASKLISTS
-        | Options::ENABLE_FOOTNOTES
-        | Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
+    Options::from_iter([
+        Options::ENABLE_TABLES,
+        Options::ENABLE_STRIKETHROUGH,
+        Options::ENABLE_TASKLISTS,
+        Options::ENABLE_FOOTNOTES,
+        Options::ENABLE_YAML_STYLE_METADATA_BLOCKS,
+    ])
 }
 
 /// Markdown as blocks. `doc` mints their ids and names their tables and is otherwise untouched, so
@@ -277,7 +279,7 @@ impl Reader<'_> {
                     | Tag::Image { .. }
             )
         );
-        if self.open.is_some() && !container {
+        if !container {
             self.end = self.end.max(range.end);
         }
         let end = range.end;
@@ -293,7 +295,7 @@ impl Reader<'_> {
             self.dispatch(event, range);
         }
         // And the block this event opened, a tight list item's text.
-        if self.open.is_some() && !container {
+        if !container {
             self.end = self.end.max(end);
         }
     }
@@ -421,19 +423,19 @@ impl Reader<'_> {
                 if let CodeBlockKind::Fenced(_) = kind {
                     let text = self.src[range.clone()].trim_end();
                     let opener = text.lines().next().unwrap_or("").trim_start();
-                    let closer = text.lines().last().unwrap_or("").trim();
-                    let fence = opener.chars().next().unwrap_or('`');
-                    let closed = text.lines().count() > 1 && closer.starts_with([fence; 3]);
-                    let fence = Some((
-                        opener.to_owned(),
-                        if closed {
-                            closer.to_owned()
-                        } else {
-                            String::new()
-                        },
-                    ));
+                    // An unclosed fence ends in a line of its code, or in nothing.
+                    let mark = opener.chars().next().unwrap_or('`');
+                    let width = opener.chars().take_while(|c| *c == mark).count();
+                    let closer = text
+                        .lines()
+                        .skip(1)
+                        .last()
+                        .map(str::trim)
+                        .filter(|l| l.chars().all(|c| c == mark) && l.len() >= width)
+                        .unwrap_or_default();
                     let at = line_start(self.src, range.start);
-                    self.hints.entry(at).or_default().fence = fence;
+                    self.hints.entry(at).or_default().fence =
+                        Some((opener.to_owned(), closer.to_owned()));
                 }
             }
             Tag::HtmlBlock => self.html = Some(String::new()),
@@ -792,7 +794,7 @@ impl Reader<'_> {
             // line, which cannot be written back apart.
             let range = units[i].clone();
             let mut end = range.end;
-            let mut j = i + 1;
+            let mut j = i;
             while j < out.len() && (units[j] == range || units[j].start < end) {
                 end = end.max(units[j].end);
                 j += 1;
@@ -836,7 +838,6 @@ impl Reader<'_> {
     }
 }
 
-/// Where the line holding byte `at` starts.
 /// The width a file's paragraphs were wrapped at: nearly the longest line cut, so one
 /// unbreakable address does not set it, and none unless half the cuts are where it ran out —
 /// a file broken after each sentence has no width.
@@ -850,6 +851,7 @@ fn wrapped_at(cut: &mut [(usize, usize)]) -> Option<usize> {
     (full * 2 >= cut.len()).then_some(width)
 }
 
+/// Where the line holding byte `at` starts.
 fn line_start(src: &str, at: usize) -> usize {
     src[..at].rfind('\n').map_or(0, |n| n + 1)
 }
@@ -1345,15 +1347,7 @@ fn fold(
                         let lines = paragraph(block, spelling, pictures, width.is_some());
                         let lines: Vec<String> = lines
                             .iter()
-                            .enumerate()
-                            .map(|(n, l)| {
-                                let lead = if n == 0 {
-                                    first.chars().count()
-                                } else {
-                                    rest.len()
-                                };
-                                wrap(l, lead, width, &rest)
-                            })
+                            .map(|l| wrap(l, rest.len(), width, &rest))
                             .collect();
                         lines.join(&format!("\\\n{rest}"))
                     };
@@ -1510,7 +1504,7 @@ fn code_block(blocks: &[Block], i: usize) -> Option<usize> {
         return None;
     }
     let mut end = i + 1;
-    for (j, block) in blocks.iter().enumerate().skip(i + 1) {
+    for (j, block) in blocks.iter().enumerate().skip(end) {
         if is_code_line(block) {
             end = j + 1;
         } else if !is_blank(block) {
@@ -2011,6 +2005,11 @@ mod tests {
             None
         );
         assert_eq!(wrap("No cuts at all.\n"), None);
+        assert_eq!(
+            wrap("aaa bbb\nccc d\neee fff\n\nggg h\niiii\n"),
+            Some(7),
+            "a shorter line is cut where the next word did not fit"
+        );
     }
 
     #[test]
@@ -2404,6 +2403,368 @@ mod tests {
         let doc = document(source, &nowhere);
         assert_eq!(doc.blocks.len(), 3);
         assert_eq!(write(&doc.blocks), source);
+    }
+
+    #[test]
+    fn an_export_writes_its_pictures_beside_it_and_says_so() {
+        let dir = std::env::temp_dir().join(format!("grind-md-save-{}", std::process::id()));
+        let path = dir.join("new/notes.md");
+        let mut other = picture(None, None);
+        if let Run::Image { data, .. } = &mut other.runs[1] {
+            data.push(1);
+        }
+        let say = |blocks: &[Block]| {
+            let out = exported(blocks, &[], &Pictures::beside("notes.md"), &[]);
+            let said = out.save(&path).unwrap();
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), out.markdown);
+            for picture in &out.pictures {
+                let written = std::fs::read(dir.join("new").join(&picture.path)).unwrap();
+                assert_eq!(written, picture.data);
+            }
+            said.replace(&path.display().to_string(), "notes.md")
+        };
+        let one = picture(None, None);
+        assert_eq!(say(&[para(vec![Run::plain("a")])]), "Wrote notes.md.");
+        assert_eq!(
+            say(std::slice::from_ref(&one)),
+            "Wrote notes.md, and 1 picture in notes.images."
+        );
+        assert_eq!(
+            say(&[one, other]),
+            "Wrote notes.md, and 2 pictures in notes.images."
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_picture_file_is_named_for_its_type() {
+        for (mime, name) in [
+            ("image/png", "png"),
+            ("IMAGE/JPEG", "jpg"),
+            ("image/jpg", "jpg"),
+            ("image/gif", "gif"),
+            ("image/svg+xml", "svg"),
+            ("image/webp", "webp"),
+            ("image/bmp", "bmp"),
+            ("image/tiff", "tif"),
+            ("image/heic", "heic"),
+            ("image/x-emf", "bin"),
+        ] {
+            assert_eq!(extension(mime), name, "{mime}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_resolver_reads_no_address_and_no_rooted_path() {
+        assert_eq!(nowhere("a.png"), None);
+        let dir = std::env::temp_dir().join(format!("grind-md-odd-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let resolve = beside(&dir.join("notes.md"));
+        for name in ["c:a.png", "\\a.png"] {
+            std::fs::write(dir.join(name), PNG).unwrap();
+            assert_eq!(resolve(name), None, "{name}");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_marker_follows_its_sibling_or_the_files_bullet() {
+        let mut lists = Lists::default();
+        let mut next = |depth, numbered| lists.marker((depth, numbered), None, None, '*');
+        assert_eq!(
+            next(3, false),
+            ("*".to_owned(), 4),
+            "two levels never written"
+        );
+        assert_eq!(next(1, true), ("1.".to_owned(), 0));
+        assert_eq!(next(2, false), ("*".to_owned(), 3));
+        assert_eq!(next(2, false), ("*".to_owned(), 3), "beside it, not inside");
+        assert_eq!(next(1, true), ("2.".to_owned(), 0));
+        for (marker, after) in [
+            ("9.", "10."),
+            ("9)", "10)"),
+            ("-", "-"),
+            (".", "."),
+            (")", ")"),
+        ] {
+            assert_eq!(next_marker(marker), after);
+        }
+    }
+
+    fn item(text: &str, numbered: bool) -> Block {
+        let mut block = para(vec![Run::plain(text)]);
+        block.kind = BlockKind::ListItem { depth: 1, numbered };
+        block
+    }
+
+    #[test]
+    fn a_paragraph_between_ends_a_list() {
+        let blocks = [
+            item("a", true),
+            item("b", true),
+            para(vec![Run::plain("t")]),
+            item("c", true),
+        ];
+        assert_eq!(write(&blocks), "1. a\n2. b\n\nt\n\n1. c\n");
+    }
+
+    #[test]
+    fn carried_source_ends_where_the_next_thing_starts() {
+        let source = |text: &str| {
+            let mut block = para(vec![Run::plain(text)]);
+            block.style = Some(SOURCE.to_owned());
+            block
+        };
+        let prose = || para(vec![Run::plain("a*b")]);
+        assert_eq!(
+            write(&[prose(), source("<b>"), source("</b>"), prose()]),
+            "a\\*b\n\n<b>\n</b>\n\na\\*b\n"
+        );
+        let mut cell = source("<i>");
+        cell.cell = Some(Cell::new("T".to_owned(), 0, 0));
+        assert_eq!(write(&[source("<b>"), cell]), "<b>\n\n| \\<i> |\n| --- |\n");
+        let mut listed = source("<i>");
+        listed.kind = BlockKind::bullet(1);
+        assert_eq!(write(&[source("<b>"), listed]), "<b>\n\n- <i>\n");
+    }
+
+    #[test]
+    fn a_line_is_cut_where_the_width_runs_out() {
+        assert_eq!(wrap("aaa bbb", 0, Some(7), ""), "aaa bbb");
+        assert_eq!(wrap("aaa bbb", 0, Some(6), ""), "aaa\nbbb");
+        assert_eq!(wrap("aaa bbb", 2, Some(8), "  "), "aaa\n  bbb");
+        assert_eq!(wrap("aaa - bbb", 0, Some(3), ""), "aaa -\nbbb");
+    }
+
+    #[test]
+    fn what_starts_a_block_at_the_front_of_a_line() {
+        for word in [
+            "-", "+", "*", "===", "##", "__", ">x", "|", "<b>", "```", "~~~", "12.", "1)",
+        ] {
+            assert!(starts_block(word), "{word}");
+        }
+        for word in ["", "a", "-a", "12", "12a", ".", ")"] {
+            assert!(!starts_block(word), "{word}");
+        }
+    }
+
+    #[test]
+    fn the_width_of_a_file_is_where_most_of_its_lines_ran_out() {
+        assert_eq!(wrapped_at(&mut [(7, 3), (7, 3), (10, 3)]), Some(10));
+        assert_eq!(wrapped_at(&mut [(8, 1), (8, 1), (10, 3)]), None);
+        assert_eq!(wrapped_at(&mut []), None);
+        let quoted = "> aaa bbb\n> ccc ddd\n> eee\n";
+        let doc = document(&format!("{quoted}\n{quoted}"), &nowhere);
+        assert_eq!(doc.markdown.unwrap().spelling.wrap, Some(9));
+    }
+
+    #[test]
+    fn code_ends_at_a_table() {
+        let mut blocks = code(&["a", "b"]);
+        let mut cell = para(vec![mono("c")]);
+        cell.cell = Some(Cell::new("T".to_owned(), 0, 0));
+        blocks.push(cell);
+        assert_eq!(write(&blocks), "```\na\nb\n```\n\n| `c` |\n| --- |\n");
+    }
+
+    #[test]
+    fn a_fence_is_spelled_as_the_file_had_it_while_it_can_hold_the_code() {
+        let spelled = |open: &str, close: &str, lines: &[&str]| {
+            let hints = Hints {
+                fence: Some((open.to_owned(), close.to_owned())),
+                ..Hints::default()
+            };
+            fence(&code(lines), &hints)
+        };
+        assert_eq!(spelled("```rust", "```", &["x"]), "```rust\nx\n```");
+        assert_eq!(spelled("~~~~", "", &["~~~"]), "~~~~\n~~~\n~~~~");
+        assert_eq!(spelled("~~~~", "~~~~", &["~~~~~"]), "```\n~~~~~\n```");
+        assert_eq!(spelled("```", "```", &["a ``` b"]), "````\na ``` b\n````");
+        assert_eq!(spelled("~~~", "~~~", &["a ``` b"]), "~~~\na ``` b\n~~~");
+    }
+
+    fn inline_with(runs: &[Run], spelling: &Spelling) -> String {
+        let mut out = Out {
+            mode: &Pictures::Inline,
+            pictures: Vec::new(),
+            cited: 0,
+            labelled: 0,
+        };
+        inline(runs, spelling, &mut out, false, false)
+    }
+
+    #[test]
+    fn code_with_a_backtick_at_either_end_is_padded() {
+        let written = |text: &str| inline_with(&[mono(text)], &Spelling::default());
+        assert_eq!(written("`a"), "`` `a ``");
+        assert_eq!(written("a`"), "`` a` ``");
+        assert_eq!(written("a`b"), "``a`b``");
+    }
+
+    #[test]
+    fn what_a_link_shows_is_written_as_it_was_carried() {
+        let to = |text: &str| {
+            let run = source_run(text, Some("http://a.b".to_owned()));
+            inline_with(&[run], &Spelling::default())
+        };
+        assert_eq!(to("<kbd>"), "[<kbd>](http://a.b)");
+        assert_eq!(to("[x][y]"), "[x][y]");
+        let field = Run::Kept {
+            xml: "<text:date/>".to_owned(),
+            text: "3 * 4".to_owned(),
+        };
+        assert_eq!(inline_with(&[field], &Spelling::default()), "3 \\* 4");
+    }
+
+    #[test]
+    fn an_underscore_is_emphasis_only_between_words() {
+        let spelling = Spelling {
+            italic: '_',
+            ..Spelling::default()
+        };
+        let mut props = CharStyle::default();
+        props.set_italic(true);
+        let y = Run::Text {
+            text: "y".to_owned(),
+            style: None,
+            props,
+            href: None,
+        };
+        let written = |runs: &[Run]| inline_with(runs, &spelling);
+        assert_eq!(written(std::slice::from_ref(&y)), "_y_");
+        assert_eq!(written(&[Run::plain("x"), y.clone()]), "x*y*");
+        assert_eq!(written(&[y, Run::plain("z")]), "*y*z");
+    }
+
+    #[test]
+    fn a_character_is_escaped_only_where_it_would_be_markup() {
+        for (text, written) in [
+            ("a\\", "a\\\\"),
+            ("\\*", "\\\\\\*"),
+            ("\\a", "\\a"),
+            ("a_b", "a_b"),
+            ("_a", "\\_a"),
+            ("a_", "a\\_"),
+            ("&amp", "\\&amp"),
+            ("&#3", "\\&#3"),
+            ("a & b", "a & b"),
+            ("<a", "\\<a"),
+            ("</", "\\</"),
+            ("<!", "\\<!"),
+            ("<?", "\\<?"),
+            ("1 < 2", "1 < 2"),
+        ] {
+            assert_eq!(escape(text), written, "{text}");
+        }
+        for (line, written) in [
+            ("  12. x", "  12\\. x"),
+            ("1) x", "1\\) x"),
+            ("  # x", "  \\# x"),
+            (". x", ". x"),
+            ("12 x", "12 x"),
+        ] {
+            assert_eq!(escape_start(line), written, "{line}");
+        }
+    }
+
+    fn texts(markdown: &str) -> Vec<String> {
+        let doc = document(markdown, &nowhere);
+        doc.blocks.iter().map(Block::text).collect()
+    }
+
+    #[test]
+    fn what_has_no_block_of_its_own_is_carried_line_by_line() {
+        assert_eq!(
+            texts("A[^1].\n\n[^1]: *Note* text.\n\n    More.\n"),
+            ["A[^1].", "[^1]: *Note* text.", "", "    More."]
+        );
+        assert_eq!(
+            texts("---\ntitle: x\n---\n\n# Hi\n"),
+            ["---", "title: x", "---", "Hi"]
+        );
+        assert_eq!(
+            texts("a\n\n\n[x]: http://b\n\n[y]: http://c\n"),
+            ["a", "[x]: http://b", "", "[y]: http://c"]
+        );
+        assert_eq!(
+            texts("> a\n>\n> ---\n>\n> <b>\n> c\n> </b>\n"),
+            ["a", "---", "<b>", "c", "</b>"]
+        );
+    }
+
+    #[test]
+    fn a_table_is_named_past_the_ones_before_it() {
+        let table = "| a |\n|---|\n";
+        let doc = document(&format!("{table}\ntext\n\n{table}"), &nowhere);
+        let names: Vec<_> = doc
+            .blocks
+            .iter()
+            .filter_map(|b| b.cell.as_ref())
+            .map(|c| c.table.as_str())
+            .collect();
+        assert_eq!(names, ["Table1", "Table2"]);
+    }
+
+    #[test]
+    fn an_item_that_states_its_number_starts_its_list_there() {
+        let doc = document("3. c\n4. d\n", &nowhere);
+        let mark = &doc.list_marks[&doc.blocks[0].id];
+        assert_eq!((mark.start, mark.first), (Some(3), true));
+        assert_eq!(doc.list_marks.len(), 1);
+    }
+
+    #[test]
+    fn a_line_broken_in_a_pictures_text_is_a_space() {
+        let doc = document("![a\nb](x.png)", &|_: &str| Some(PNG.to_vec()));
+        assert_matches!(&doc.blocks[0].runs[0], Run::Image { title, .. } if title.as_deref() == Some("a b"));
+    }
+
+    #[test]
+    fn a_files_emphasis_is_the_one_it_uses_most() {
+        let spelled = |text: &str| {
+            let spelling = document(text, &nowhere).markdown.unwrap().spelling;
+            (spelling.italic, spelling.bold)
+        };
+        assert_eq!(spelled("_a_ _b_ *c*\n"), ('_', '*'));
+        assert_eq!(spelled("__a__ __b__ **c**\n"), ('*', '_'));
+        assert_eq!(spelled("_a_ *b* __c__ **d**\n"), ('*', '*'));
+    }
+
+    #[test]
+    fn what_markdown_cannot_say_is_named() {
+        let style = |set: fn(&mut CharStyle)| {
+            let mut style = CharStyle::default();
+            set(&mut style);
+            unsayable(&style)
+        };
+        assert_eq!(style(|_| {}), None);
+        assert_eq!(style(|s| s.color = Some("none".into())), None);
+        assert_eq!(
+            style(|s| s.color = Some("#ff0000".into())),
+            Some("a colour")
+        );
+        assert_eq!(
+            style(|s| s.letter_spacing = Some("1pt".into())),
+            Some("letter spacing")
+        );
+        assert_eq!(
+            style(|s| s.letter_kerning = Some("true".into())),
+            Some("letter spacing")
+        );
+        assert_eq!(style(|s| s.font_variant = Some("normal".into())), None);
+        assert_eq!(
+            style(|s| s.font_variant = Some("small-caps".into())),
+            Some("small capitals")
+        );
+    }
+
+    #[test]
+    fn a_percent_escape_needs_two_digits() {
+        assert_eq!(percent_decode("a%20b%2Fc"), "a b/c");
+        for text in ["%zz", "%2z", "%z2", "100%", "%2"] {
+            assert_eq!(percent_decode(text), text);
+        }
     }
 
     #[test]

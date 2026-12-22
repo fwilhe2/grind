@@ -444,3 +444,95 @@ fn a_heading_at_level_zero_or_none_is_at_level_one() {
         .collect();
     assert_eq!(levels, [1, 1, 3]);
 }
+
+/// What the document says about itself besides its blocks, as a page is set by.
+#[test]
+fn the_settings_and_looks_a_page_is_set_by_are_the_files() {
+    const FILE: &str = r#"
+<office:settings><config:config-item-set xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" config:name="ooo:configuration-settings">
+  <config:config-item config:name="AddParaTableSpacing" config:type="boolean">false</config:config-item>
+  <config:config-item config:name="TabOverMargin" config:type="boolean">true</config:config-item>
+</config:config-item-set></office:settings>
+<office:styles>
+  <text:outline-style style:name="Outline">
+    <text:outline-level-style text:level="1" style:num-prefix="(" style:num-suffix=")" style:num-format="1"/>
+  </text:outline-style>
+  <text:notes-configuration text:note-class="footnote" text:citation-style-name="Foot" style:num-format="1"/>
+</office:styles>"#;
+    let set = app(
+        FILE,
+        r#"<table:table xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" table:name="T"><table:table-header-rows><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell></table:table-row></table:table-header-rows></table:table>"#,
+    );
+    let plain = app("", "<text:p>a</text:p>");
+    assert!(plain.paragraph_spaces_add());
+    assert!(!set.paragraph_spaces_add());
+    assert!(!plain.tab_over_margin());
+    assert!(set.tab_over_margin());
+    assert_eq!(set.outline_affixes(1), ("(".to_owned(), ")".to_owned()));
+    assert_eq!(set.outline_affixes(2), (String::new(), String::new()));
+    assert_eq!(set.note_look().footnote.note.as_deref(), Some("Foot"));
+    assert_eq!(
+        set.table_look("T").map(|look| look.header_rows.len()),
+        Some(1)
+    );
+    assert!(set.table_look("U").is_none());
+    assert_ne!(set.styles_generation(), plain.styles_generation());
+}
+
+#[test]
+fn the_fonts_a_document_names_are_the_runs_then_the_styles_each_once() {
+    let app = app(
+        CHAIN,
+        r#"<text:p text:style-name="P1">a</text:p><text:p text:style-name="Heading">b</text:p><text:p>c</text:p>"#,
+    );
+    assert_eq!(app.font_families(), ["Liberation Sans"]);
+    let at = |block, offset| grind_text::Caret { block, offset };
+    let style = |family: &str| grind_text::CharStyle {
+        font_family: Some(family.to_owned()),
+        ..Default::default()
+    };
+    app.set_char_style(at(1, 0), at(1, 1), &style("Second"))
+        .unwrap();
+    app.set_char_style(at(0, 0), at(0, 1), &style("First"))
+        .unwrap();
+    assert_eq!(app.font_families(), ["First", "Second", "Liberation Sans"]);
+}
+
+#[test]
+fn every_picture_is_handed_over_with_its_type() {
+    let app = App::new();
+    let at = grind_text::Caret {
+        block: 0,
+        offset: 0,
+    };
+    app.insert_image(at, "image/png".into(), vec![1, 2], None, None)
+        .unwrap();
+    let mut seen = Vec::new();
+    app.visit_pictures(&mut |mime, data| seen.push((mime.to_owned(), data.to_vec())));
+    assert_eq!(seen, [("image/png".to_owned(), vec![1, 2])]);
+}
+
+/// A named style's own indents place a list item only when the style names the list style.
+#[test]
+fn an_item_is_placed_by_its_style_only_where_that_names_the_list() {
+    let margin = |list: &str| {
+        let styles = format!(
+            r#"<office:styles>
+  <style:style style:name="Item" style:family="paragraph" style:list-style-name="{list}">
+    <style:paragraph-properties fo:margin-left="3cm"/>
+  </style:style>
+  <text:list-style style:name="L"><text:list-level-style-bullet text:level="1" text:bullet-char="-">
+    <style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" fo:margin-left="1cm"/></style:list-level-properties>
+  </text:list-level-style-bullet></text:list-style>
+</office:styles>"#
+        );
+        let app = app(
+            &styles,
+            r#"<text:list text:style-name="L"><text:list-item><text:p text:style-name="Item">a</text:p></text:list-item></text:list>"#,
+        );
+        let view = app.get_viewport(0..1).get(0).unwrap().clone();
+        app.level_indent(&view).unwrap().margin_left
+    };
+    assert_eq!(margin("L").as_deref(), Some("3cm"));
+    assert_eq!(margin("").as_deref(), Some("1cm"));
+}

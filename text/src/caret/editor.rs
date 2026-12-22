@@ -212,7 +212,7 @@ impl Editor {
         page: isize,
     ) {
         if let (Motion::Char(step), false, Some((from, to))) = (motion, extend, self.selection()) {
-            self.place(if step < 0 { from } else { to }, false);
+            self.place(if step.is_negative() { from } else { to }, false);
             return;
         }
         let vertical = matches!(motion, Motion::Line(_) | Motion::Page(_));
@@ -741,6 +741,128 @@ mod tests {
             page.moved(&app, &Core(&app, &faces()), Motion::DocStart, 5),
             START
         );
+    }
+
+    #[test]
+    fn a_motion_at_an_edge_of_the_document_or_a_line_stays() {
+        let app = app(&["one", "two!", "0123 5678 abcd"]);
+        let faces = faces();
+        let moved = |from: Caret, motion| {
+            let mut page = Editor::default();
+            page.place(from, false);
+            page.moved(&app, &Core(&app, &faces), motion, 2)
+        };
+        assert_eq!(moved(START, Motion::ParagraphBack), START);
+        assert_eq!(moved(at(0, 1), Motion::ParagraphOn), at(0, 3));
+        assert_eq!(moved(at(0, 3), Motion::ParagraphOn), at(1, 4));
+        assert_eq!(moved(at(2, 14), Motion::ParagraphOn), at(2, 14));
+        assert_eq!(moved(at(2, 12), Motion::LineStart), at(2, 10));
+        assert_eq!(moved(at(2, 12), Motion::LineEnd), at(2, 14));
+        assert_eq!(moved(at(0, 1), Motion::Page(1)), at(2, 1), "two lines");
+    }
+
+    #[test]
+    fn everything_is_selected_from_the_first_character_to_the_last() {
+        let app = app(&["one", "two"]);
+        let mut page = Editor::default();
+        page.select_all(&app);
+        assert_eq!(page.selection(), Some((START, at(1, 3))));
+        assert_eq!(page.caret, at(1, 3));
+    }
+
+    /// The cells a selection spans, from the first row and column it touches.
+    #[test]
+    fn a_selection_across_cells_is_their_part_of_the_table() {
+        let app = app(&["before"]);
+        app.insert_table(1, 3, 3, None).unwrap();
+        for index in 1..10 {
+            app.set_text(index, &format!("c{index}")).unwrap();
+        }
+        app.split_block(at(9, 1)).unwrap();
+        let mut page = Editor::default();
+        page.select(at(5, 0), at(10, 1));
+        let html = page.selected_html(&app).unwrap();
+        let cells = grind_core::table_from_html(&html).unwrap();
+        assert_eq!(cells, [["", "c5", "c6"], ["c7", "c8", "c\n9"],]);
+        page.select(at(6, 0), at(6, 2));
+        assert_eq!(page.selected_html(&app), None, "one cell is text");
+        page.select(at(9, 0), at(10, 1));
+        assert_eq!(page.selected_html(&app), None, "nor two of its paragraphs");
+        page.select(at(0, 0), at(3, 1));
+        assert_eq!(page.selected_html(&app), None, "nor text and cells");
+    }
+
+    #[test]
+    fn erasing_a_line_takes_what_is_before_or_after_the_caret_then_the_break() {
+        let app = app(&["one", "two three"]);
+        let faces = faces();
+        let mut page = Editor::default();
+        page.place(at(1, 4), false);
+        let mut erase = |forward| {
+            page.erase(&app, &Core(&app, &faces), Unit::Line, forward)
+                .unwrap();
+            (texts(&app), page.caret)
+        };
+        assert_eq!(erase(false), (vec!["one".into(), "three".into()], at(1, 0)));
+        assert_eq!(erase(false), (vec!["onethree".into()], at(0, 3)));
+        assert_eq!(erase(true), (vec!["one".into()], at(0, 3)));
+        assert_eq!(erase(true), (vec!["one".into()], at(0, 3)));
+    }
+
+    #[test]
+    fn a_page_break_splits_the_block_and_goes_to_the_second() {
+        let app = app(&["zero", "onetwo"]);
+        let mut page = Editor::default();
+        page.place(at(1, 3), false);
+        page.break_page(&app).unwrap();
+        assert_eq!(texts(&app), ["zero", "one", "two"]);
+        assert_eq!(page.caret, at(2, 0));
+        assert!(app.starts_page(2));
+    }
+
+    #[test]
+    fn shift_tab_lifts_an_item_and_types_nothing_in_a_paragraph() {
+        let app = app(&["text"]);
+        let mut page = Editor::default();
+        page.place(at(0, 2), false);
+        page.tab(&app, true).unwrap();
+        assert_eq!(texts(&app), ["text"]);
+        page.tab(&app, false).unwrap();
+        assert_eq!(texts(&app), ["te\txt"]);
+        let depth = || app.get_viewport(0..1).get(0).unwrap().kind.clone();
+        app.set_kind(0, BlockKind::bullet(2)).unwrap();
+        page.tab(&app, true).unwrap();
+        assert_eq!(depth(), BlockKind::bullet(1));
+        page.tab(&app, false).unwrap();
+        assert_eq!(depth(), BlockKind::bullet(2));
+    }
+
+    #[test]
+    fn marked_text_let_go_of_stands_as_typed() {
+        let app = app(&["ab"]);
+        let mut page = Editor::default();
+        page.place(at(0, 1), false);
+        page.mark(&app, "xy", 0..2).unwrap();
+        page.unmark(&app).unwrap();
+        assert_eq!(texts(&app), ["axyb"]);
+        assert_eq!((page.caret, page.composing.is_none()), (at(0, 3), true));
+    }
+
+    #[test]
+    fn a_section_moves_past_its_neighbour_with_the_caret() {
+        let app = app(&["A", "a", "B", "b"]);
+        for index in [0, 2] {
+            app.set_kind(index, BlockKind::Heading { level: 1 })
+                .unwrap();
+        }
+        let mut page = Editor::default();
+        page.place(at(3, 1), false);
+        page.move_section(&app, true).unwrap();
+        assert_eq!(texts(&app), ["B", "b", "A", "a"]);
+        assert_eq!(page.caret, START);
+        page.move_section(&app, false).unwrap();
+        assert_eq!(texts(&app), ["A", "a", "B", "b"]);
+        assert_eq!(page.caret, at(2, 0));
     }
 
     /// `**bold**` typed a character at a time is bold, its markers gone, and what follows is

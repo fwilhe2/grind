@@ -26,6 +26,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- Editing a Markdown file whose last code block was never closed (no ``` at its end) keeps each line
+  once. A last line of code that starts with a backtick was written twice.
 - A negative number in a cell formatted as text (`@`) shows one minus sign, not two.
 - The word processor window on Linux fits a phone-sized screen. The find bar kept it at least 470
   pixels wide even when hidden, and the header bar now keeps its main buttons and moves the View

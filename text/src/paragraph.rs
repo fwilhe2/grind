@@ -93,10 +93,10 @@ impl ParagraphProps {
     /// size here.
     fn layer(&mut self, over: &ParagraphProps) {
         let size = match (over.font_size.as_deref(), self.font_size.as_deref()) {
-            (Some(child), Some(base)) if child.trim().ends_with('%') => {
+            (Some(child), Some(base)) => {
                 relative_size(child, base).or_else(|| Some(child.to_owned()))
             }
-            (Some(child), _) => Some(child.to_owned()),
+            (Some(child), None) => Some(child.to_owned()),
             (None, base) => base.map(str::to_owned),
         };
         // Space above, space below and contextual spacing are inherited as one
@@ -263,12 +263,12 @@ impl ParagraphProps {
     }
 }
 
-/// `percent` (`"130%"`) of `base` (`"14pt"` or any ODF length) as points, or `None` when either is
-/// unreadable.
+/// `percent` (`"130%"`) of `base` (`"14pt"` or any ODF length) as points, or `None` when it is no
+/// percentage or either is unreadable.
 fn relative_size(percent: &str, base: &str) -> Option<String> {
     let share = percent
         .trim()
-        .trim_end_matches('%')
+        .strip_suffix('%')?
         .trim()
         .parse::<f64>()
         .ok()?
@@ -320,15 +320,7 @@ pub(crate) fn shown(
         .split(' ')
         .filter(|n| !n.is_empty())
     {
-        let mut chain: Vec<&NamedChar> = Vec::new();
-        let mut at = Some(name);
-        while let Some(style) = at.and_then(|n| styles.get(n)) {
-            if chain.len() == MAX_DEPTH || chain.iter().any(|seen| std::ptr::eq(*seen, style)) {
-                break;
-            }
-            chain.push(style);
-            at = style.parent.as_deref();
-        }
+        let (chain, _) = chain(styles, Some(name), |style| style.parent.as_deref());
         for style in chain.iter().rev() {
             out.layer(&style.props);
         }
@@ -340,6 +332,31 @@ pub(crate) fn shown(
 /// How deep a chain is followed before it counts as a cycle — far past Writer's deepest, four.
 pub(crate) const MAX_DEPTH: usize = 32;
 
+/// The styles down `name`'s chain, itself first, and the name the chain stopped at when no style
+/// has it. A looping chain stops where it comes round, and one past [`MAX_DEPTH`] there (R5).
+fn chain<'a, T, S: std::hash::BuildHasher>(
+    styles: &'a HashMap<String, T, S>,
+    name: Option<&'a str>,
+    parent: impl Fn(&'a T) -> Option<&'a str>,
+) -> (Vec<&'a T>, Option<&'a str>) {
+    let mut chain: Vec<&T> = Vec::new();
+    let mut at = name;
+    for _ in 0..MAX_DEPTH {
+        let Some(name) = at else {
+            break;
+        };
+        let Some(style) = styles.get(name) else {
+            return (chain, Some(name));
+        };
+        if chain.iter().any(|seen| std::ptr::eq(*seen, style)) {
+            break;
+        }
+        chain.push(style);
+        at = parent(style);
+    }
+    (chain, None)
+}
+
 /// The properties of a paragraph styled `name`: the default style's, then each style from the
 /// chain's root down to `name` laid over them. An undeclared name or a looping chain stops where
 /// it stops (R5).
@@ -349,20 +366,9 @@ pub fn resolve<S: std::hash::BuildHasher>(
     default: &ParagraphProps,
     name: Option<&str>,
 ) -> ParagraphProps {
-    let mut chain: Vec<&ParagraphStyle> = Vec::new();
-    let mut at = name;
-    while let Some(style) = at.and_then(|n| styles.get(n)) {
-        if chain.len() == MAX_DEPTH || chain.iter().any(|seen| std::ptr::eq(*seen, style)) {
-            break;
-        }
-        chain.push(style);
-        at = style.parent.as_deref();
-    }
+    let (chain, missing) = chain(styles, name, |style| style.parent.as_deref());
     let mut out = default.clone();
-    if let Some(builtin) = at
-        .filter(|name| !styles.contains_key(*name))
-        .and_then(builtin)
-    {
+    if let Some(builtin) = missing.and_then(builtin) {
         out.layer(&builtin);
     }
     for style in chain.iter().rev() {
@@ -452,6 +458,86 @@ mod tests {
         assert_eq!(relative_size("130%", "14pt").as_deref(), Some("18.2pt"));
         assert_eq!(relative_size("50%", "1cm").as_deref(), Some("14.173pt"));
         assert_eq!(relative_size("lots", "14pt"), None);
+    }
+
+    #[test]
+    fn a_chain_that_loops_stops_where_it_comes_round() {
+        let styles: HashMap<String, ParagraphStyle> = [("A", "B"), ("B", "A")]
+            .map(|(name, parent)| {
+                let style = ParagraphStyle {
+                    parent: Some(parent.to_owned()),
+                    props: props(Some("200%"), None),
+                    automatic: false,
+                };
+                (name.to_owned(), style)
+            })
+            .into();
+        let size = resolve(&styles, &props(Some("10pt"), None), Some("A")).font_size;
+        assert_eq!(size.as_deref(), Some("40pt"), "each style once");
+    }
+
+    #[test]
+    fn a_box_is_drawn_for_a_border_a_fill_or_padding_alone() {
+        let nothing = ParagraphProps::default();
+        assert_eq!(nothing.look(), None);
+        let zero = ParagraphProps {
+            padding: ["0cm", "0cm", "0cm", "0cm"].map(|pad| Some(pad.to_owned())),
+            ..ParagraphProps::default()
+        };
+        assert_eq!(zero.look(), None);
+        let mut border = nothing.clone();
+        border.border[2] = Some("0.5pt solid #000000".to_owned());
+        let mut fill = nothing.clone();
+        fill.background_color = Some("#ffff00".to_owned());
+        let mut padded = nothing;
+        padded.padding[1] = Some("1cm".to_owned());
+        for drawn in [border, fill, padded] {
+            assert!(drawn.look().is_some(), "{drawn:?}");
+        }
+    }
+
+    #[test]
+    fn tab_stops_are_in_points_and_in_order() {
+        use grind_core::layout::TabAlign;
+        let stop = |position: &str, kind: Option<&str>, char: Option<&str>| TabStop {
+            position: position.to_owned(),
+            kind: kind.map(str::to_owned),
+            char: char.map(str::to_owned),
+            leader: None,
+        };
+        let props = ParagraphProps {
+            tab_stops: Some(vec![
+                stop("4in", Some("char"), Some(",")),
+                stop("1in", None, None),
+                stop("2in", Some("center"), None),
+                stop("3in", Some("right"), None),
+                stop("5in", Some("char"), None),
+                stop("wide", None, None),
+            ]),
+            tab_stop_distance: Some("0.5in".to_owned()),
+            ..ParagraphProps::default()
+        };
+        let tabs = props.tabs();
+        let seen: Vec<(f32, TabAlign)> = tabs.stops.iter().map(|s| (s.position, s.align)).collect();
+        assert_eq!(
+            seen,
+            [
+                (72.0, TabAlign::Left),
+                (144.0, TabAlign::Center),
+                (216.0, TabAlign::Right),
+                (288.0, TabAlign::Decimal(',')),
+                (360.0, TabAlign::Decimal('.')),
+            ]
+        );
+        assert!((tabs.interval - 36.0).abs() < 1e-4);
+        for unstated in [None, Some("0cm".to_owned())] {
+            let tabs = ParagraphProps {
+                tab_stop_distance: unstated,
+                ..ParagraphProps::default()
+            }
+            .tabs();
+            assert!((tabs.interval - 35.433_07).abs() < 1e-4, "1.25 cm");
+        }
     }
 
     #[test]

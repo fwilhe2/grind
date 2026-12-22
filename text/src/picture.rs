@@ -252,16 +252,11 @@ pub fn pixels(data: &[u8]) -> Option<(u32, u32)> {
     if data.starts_with(&[0xFF, 0xD8]) {
         // Walk the segments to the first start-of-frame, which carries the size.
         let mut at = 2;
-        while at + 9 < data.len() {
-            if data[at] != 0xFF {
-                return None;
-            }
-            let marker = data[at + 1];
-            let length = be16(at + 2)? as usize;
+        while let Some(&[0xFF, marker]) = data.get(at..at + 2) {
             if matches!(marker, 0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF) {
                 return Some((be16(at + 7)?, be16(at + 5)?));
             }
-            at += 2 + length;
+            at += 2 + be16(at + 2)? as usize;
         }
     }
     None
@@ -420,6 +415,21 @@ mod tests {
         emf.resize(40, 0);
         emf.extend(b" EMF");
         assert_eq!(mime(&emf), Some("image/x-emf"));
+        emf[40] = b'-';
+        assert_eq!(mime(&emf), None);
+        for (bytes, kind) in [
+            (&b"GIF87a"[..], "image/gif"),
+            (b"II*\0", "image/tiff"),
+            (b"MM\0*", "image/tiff"),
+            (b"BM..", "image/bmp"),
+            (b"\0\0\0\x18ftypheix", "image/heic"),
+            (b"\0\0\0\x18ftypmif1", "image/heic"),
+            (b"\x01\0\x09\0\0\x03", "image/x-wmf"),
+            (b"\x02\0\x09\0\0\x03", "image/x-wmf"),
+        ] {
+            assert_eq!(mime(bytes), Some(kind), "{bytes:?}");
+        }
+        assert_eq!(mime(b"RIFF\0\0\0\0WAVE"), None, "a sound");
         assert_eq!(mime(b"<html>"), None);
         assert_eq!(mime(b"PK\x03\x04"), None, "a document is not a picture");
         assert_eq!(mime(b""), None);
@@ -511,6 +521,94 @@ mod tests {
         let [top, right, bottom, left] = cut.fractions(&png(Some((3937, 1)))).unwrap();
         assert!((top - 0.25).abs() < 0.001 && (right - 0.25).abs() < 0.001);
         assert!(bottom.abs() < 0.001 && (left - 0.25).abs() < 0.001);
+    }
+
+    fn wmf(bounds: [i16; 4], inch: u16) -> Vec<u8> {
+        let mut bytes = b"\xd7\xcd\xc6\x9a\0\0".to_vec();
+        bytes.extend(bounds.iter().flat_map(|value| value.to_le_bytes()));
+        bytes.extend(inch.to_le_bytes());
+        bytes
+    }
+
+    fn emf(frame: [i32; 4]) -> Vec<u8> {
+        let mut bytes = vec![1, 0, 0, 0];
+        bytes.resize(24, 0);
+        bytes.extend(frame.iter().flat_map(|value| value.to_le_bytes()));
+        bytes.extend(b" EMF");
+        bytes
+    }
+
+    #[test]
+    fn a_metafiles_size_is_between_its_edges_and_never_nothing() {
+        assert_eq!(own_mm(&wmf([100, 50, 1100, 550], 500)), Some((50.8, 25.4)));
+        assert_eq!(own_mm(&wmf([0, 0, 1000, 500], 0)), None);
+        assert_eq!(own_mm(&wmf([7, 0, 7, 500], 500)), None);
+        assert_eq!(own_mm(&wmf([0, 7, 1000, 7], 500)), None);
+        assert_eq!(own_mm(&emf([100, 200, 1100, 2200])), Some((10.0, 20.0)));
+        assert_eq!(own_mm(&emf([5, 0, 5, 100])), None);
+        assert_eq!(own_mm(&emf([0, 5, 100, 5])), None);
+        let mut cut = emf([0, 0, 100, 100]);
+        cut[40] = 0;
+        assert_eq!(own_mm(&cut), None, "not an EMF");
+    }
+
+    #[test]
+    fn pixels_are_read_from_each_format() {
+        assert_eq!(pixels(b"GIF89a\x90\x01\xc8\0"), Some((400, 200)));
+        assert_eq!(pixels(&png(None)), Some((400, 200)));
+        assert_eq!(pixels(&jpeg(Some((1, 100)))), Some((400, 200)));
+        assert_eq!(pixels(&[0xFF, 0xD8, 0, 0xC0]), None, "no marker");
+        assert_eq!(pixels(&[0xFF, 0xD8, 0xFF, 0xE0]), None, "cut short");
+    }
+
+    #[test]
+    fn a_density_after_the_pixels_is_not_the_pictures() {
+        let mut late = png(None);
+        late.extend(b"\0\0\0\0");
+        late.extend(b"\0\0\0\x09pHYs\0\0\x0f\x61\0\0\x0f\x61\x01\0\0\0\0");
+        assert_eq!(png_density(&late), None);
+    }
+
+    #[test]
+    fn a_crop_is_a_share_of_the_height_or_the_width() {
+        let cut = Crop(["0.5in", "1in", "1in", "2in"].map(str::to_owned));
+        let shares = cut.fractions(&png(Some((3937, 1)))).unwrap();
+        for (share, expected) in shares.iter().zip([0.25, 0.25, 0.5, 0.5]) {
+            assert!((share - expected).abs() < 0.001, "{shares:?}");
+        }
+    }
+
+    #[test]
+    fn a_floating_picture_is_placed_in_millimetres() {
+        let axis = |pos: &str, offset: Option<&str>| {
+            (pos.to_owned(), "page".to_owned(), offset.map(str::to_owned))
+        };
+        let floating = Floating {
+            across: axis("from-left", Some("2cm")),
+            down: axis("top", None),
+        };
+        let (across, down) = floating.placed();
+        assert_eq!((across.pos.as_str(), across.offset), ("from-left", 20.0));
+        assert_eq!((down.pos.as_str(), down.offset), ("top", 0.0));
+        assert_eq!(down.rel, "page");
+    }
+
+    #[test]
+    fn a_replacement_with_no_shape_or_no_width_keeps_the_old_size() {
+        let kept = (Some("6cm".to_owned()), None);
+        assert_eq!(replaced_size(b"?", Some("6cm"), None, 170.0), kept);
+        let mut flat = png(None);
+        flat[16..20].fill(0);
+        assert_eq!(replaced_size(&flat, Some("6cm"), None, 170.0), kept);
+        let (width, height) = replaced_size(&png(None), Some("6cm"), None, 170.0);
+        assert_eq!(width.as_deref(), Some("60.000mm"));
+        assert_eq!(height.as_deref(), Some("30.000mm"));
+    }
+
+    #[test]
+    fn a_text_is_long_past_the_convention() {
+        assert_eq!(advice(&"a".repeat(SHORT)), None);
+        assert!(advice(&"a".repeat(SHORT + 1)).is_some());
     }
 
     #[test]

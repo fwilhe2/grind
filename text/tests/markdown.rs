@@ -696,3 +696,118 @@ fn an_item_inserted_deeper_than_any_list_above_is_indented_to_its_depth() {
     app.insert(1, BlockKind::bullet(2), "item").unwrap();
     assert_eq!(saved(&app), "Text\n\n  - item\n");
 }
+
+fn numbered(depth: u32) -> BlockKind {
+    BlockKind::ListItem {
+        depth,
+        numbered: true,
+    }
+}
+
+/// A paragraph inside an item leaves its list open; one beside the list ends it.
+#[test]
+fn an_item_numbers_on_past_a_paragraph_nested_in_its_list_and_not_past_one_beside_it() {
+    let after = |source: &str| {
+        let app = open(source);
+        app.insert(app.block_count(), numbered(1), "new").unwrap();
+        saved(&app)
+    };
+    let nested = after("1. a\n\n   more\n");
+    assert!(nested.ends_with("2. new\n"), "{nested}");
+    let beside = after("1. a\n\nmore\n");
+    assert!(beside.ends_with("1. new\n"), "{beside}");
+}
+
+#[test]
+fn items_deeper_than_any_list_above_number_on_from_each_other() {
+    let app = open("text\n");
+    app.insert(1, numbered(3), "one").unwrap();
+    app.insert(2, numbered(3), "two").unwrap();
+    let saved = saved(&app);
+    assert!(saved.contains("1. one"), "{saved}");
+    assert!(saved.contains("2. two"), "{saved}");
+}
+
+/// The blank lines around a file's text stay with the first and the last thing in it.
+#[test]
+fn the_ends_of_a_file_are_kept_until_what_stood_there_goes() {
+    const SOURCE: &str = "\n\n# Title\nwords\n\nlast\n\n\n";
+    let app = open(SOURCE);
+    app.set_text(1, "other").unwrap();
+    assert_eq!(
+        saved(&app),
+        "\n\n# Title\n\nother\n\nlast\n\n\n",
+        "a blank line where the edit touched the heading"
+    );
+    let app = open(SOURCE);
+    app.delete(2..3).unwrap();
+    assert_eq!(saved(&app), "\n\n# Title\nwords\n");
+}
+
+#[test]
+fn a_blank_file_stays_as_it_was_and_an_emptied_one_is_empty() {
+    assert_eq!(saved(&open("\n\n")), "\n\n");
+    let app = open("words\n");
+    app.set_text(0, "").unwrap();
+    assert_eq!(saved(&app), "");
+}
+
+/// Editing one block leaves the spacing and spelling of what stands beside it.
+#[test]
+fn an_edit_reaches_no_further_than_its_block() {
+    let edited = |source: &str, at: usize| {
+        let app = open(source);
+        app.set_text(at, "new").unwrap();
+        saved(&app)
+    };
+    assert_eq!(edited("a\n\n\n---\n", 0), "new\n\n\n---\n");
+    assert_eq!(
+        edited("a\n\n\n<b>\nc\n</b>\n", 0),
+        "new\n\n\n<b>\nc\n</b>\n"
+    );
+    assert_eq!(
+        edited("- a\n  - b __x__ **y**\n", 0),
+        "- new\n  - b __x__ **y**\n"
+    );
+    assert_eq!(edited("- `a\nb`\n- c\n", 0), "- new\n- c\n");
+    assert_eq!(edited("Title\n===\n\ntext\n", 0), "# new\n\ntext\n");
+}
+
+#[test]
+fn a_new_item_takes_the_files_bullet() {
+    let app = open("* a\n* b\n\ntext\n");
+    app.insert(3, BlockKind::bullet(1), "new").unwrap();
+    assert!(saved(&app).ends_with("text\n\n* new\n"));
+}
+
+/// A fence the file never closed is closed after its code, whatever its last line looks like.
+#[test]
+fn an_unclosed_fence_keeps_each_line_once() {
+    let edited = |source: &str| {
+        let app = open(source);
+        app.set_text(0, "new").unwrap();
+        saved(&app)
+    };
+    assert_eq!(edited("```sh\na\n`b`\n"), "```sh\nnew\n`b`\n```\n");
+    assert_eq!(edited("```\na\nb\n"), "```\nnew\nb\n```\n");
+    assert_eq!(edited("```\na\n`````\n"), "```\nnew\n`````\n");
+    assert_eq!(edited("````\na\n```\n"), "````\nnew\n```\n````\n");
+}
+
+#[test]
+fn a_reference_link_and_a_pictures_path_survive_an_edit() {
+    let app = App::new();
+    let png = b"\x89PNG\r\n\x1a\n-".to_vec();
+    let source = "See [Here] and [there][Here] ![p](my%20pics/a.png)\n\n[here]: http://a.b\n";
+    app.open_markdown("notes.md", source.as_bytes(), &|_: &str| Some(png.clone()))
+        .unwrap();
+    app.insert_text(
+        grind_text::Caret {
+            block: 0,
+            offset: 0,
+        },
+        "x",
+    )
+    .unwrap();
+    assert_eq!(saved(&app), format!("x{source}"));
+}
