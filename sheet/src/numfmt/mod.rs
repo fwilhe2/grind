@@ -427,8 +427,12 @@ impl Format {
         // one reached as a branch had its sign decided by its condition ([`Format::render_as`]).
         let mut out = String::new();
         let signed = !branch && self.maps.is_empty() && sign_carrying(&self.parts);
-        let minus =
-            scaled < 0.0 && signed && !matches!(self.kind, Kind::Date | Kind::Time | Kind::Boolean);
+        let minus = scaled < 0.0
+            && signed
+            && !matches!(
+                self.kind,
+                Kind::Date | Kind::Time | Kind::Boolean | Kind::Text
+            );
         if minus {
             out.push('-');
         }

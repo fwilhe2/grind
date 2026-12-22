@@ -26,6 +26,7 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A negative number in a cell formatted as text (`@`) shows one minus sign, not two.
 - The word processor window on Linux fits a phone-sized screen. The find bar kept it at least 470
   pixels wide even when hidden, and the header bar now keeps its main buttons and moves the View
   menu into the main menu.

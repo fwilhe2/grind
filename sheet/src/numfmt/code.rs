@@ -949,6 +949,7 @@ mod tests {
         // A number under a text format shows its own plain spelling, which is what the
         // oracle renders for a cell formatted `@` and what `Part::Content` now says.
         assert_eq!(shows(r#""<"@">""#, 0.0), "<0>", "literals around the text");
+        assert_eq!(shows("@", -1234.5), "-1234.5", "its own sign, once");
     }
 
     /// The text placeholder renders the *string* a cell holds, which is the one case where a
