@@ -120,4 +120,7 @@ exclude_re = [
     "text/src/projection/inline\\.rs:490:2[48]: replace (\\+ with \\*|< with <=) in lines$",
     # No operator binds at exactly a sign's strength, so nothing after a sign is as tight as it.
     "replace > with >= in needs_brackets$",
+    # A visitor that stops at an empty element's attributes and is shown its close anyway has
+    # nothing after it to stop on: no visitor stops at a close it is shown that way.
+    "core/src/odf/meta\\.rs:[0-9]+:[0-9]+: replace && with \\|\\| in walk$",
 ]

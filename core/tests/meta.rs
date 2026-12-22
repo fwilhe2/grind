@@ -278,3 +278,210 @@ fn a_window_edits_five_fields_and_changes_only_those_it_edited() {
         "the later one wins"
     );
 }
+
+#[test]
+fn every_field_is_read_from_its_own_element() {
+    let doc = flat(
+        "<office:meta><dc:subject>S</dc:subject><dc:description>D</dc:description>\
+         <dc:language>de-DE</dc:language><dc:date>2024-05-06T07:08:09</dc:date>\
+         <dc:title><![CDATA[a<b]]></dc:title><meta:generator>G</meta:generator></office:meta>",
+    );
+    let meta = Meta::read(&doc).unwrap();
+    assert_eq!(
+        meta,
+        Meta {
+            title: Some("a<b".into()),
+            subject: Some("S".into()),
+            description: Some("D".into()),
+            language: Some("de-DE".into()),
+            modified: Some("2024-05-06T07:08:09".into()),
+            generator: Some("G".into()),
+            ..Meta::default()
+        }
+    );
+    assert_eq!(
+        meta.read_only_rows(),
+        [
+            ("Language", "de-DE".to_owned()),
+            ("Modified", "2024-05-06T07:08:09".to_owned()),
+            ("Generator", "G".to_owned()),
+        ]
+    );
+}
+
+/// Only `office:meta`'s own children are fields: not an element that is also called `meta`, and
+/// not what a field holds inside it.
+#[test]
+fn fields_are_office_metas_children_only() {
+    let doc = flat(
+        "<x:meta xmlns:x=\"urn:x\"><dc:title>Wrong</dc:title></x:meta>\
+         <office:meta><dc:title>A<x:b xmlns:x=\"urn:x\"/>B</dc:title><dc:subject>S</dc:subject>\
+         </office:meta>",
+    );
+    let meta = Meta::read(&doc).unwrap();
+    assert_eq!(meta.title.as_deref(), Some("AB"));
+    assert_eq!(meta.subject.as_deref(), Some("S"));
+}
+
+#[test]
+fn one_field_is_set_by_its_label_in_any_case() {
+    let meta = Meta {
+        title: Some("Old".into()),
+        ..Meta::default()
+    };
+    let changes = MetaChanges::one(&meta, "SUBJECT", "New").unwrap();
+    assert_eq!(
+        changes,
+        MetaChanges {
+            subject: Some("New".into()),
+            ..MetaChanges::default()
+        }
+    );
+    assert!(!changes.is_empty());
+    assert_eq!(MetaChanges::one(&meta, "Generator", "x"), None);
+}
+
+#[test]
+fn every_editable_field_replaces_what_was_there() {
+    let doc = flat(
+        "<office:meta><dc:subject>s</dc:subject><dc:description>d</dc:description>\
+         <meta:keyword>k</meta:keyword><meta:initial-creator>a</meta:initial-creator>\
+         <dc:creator>a</dc:creator></office:meta>",
+    );
+    let changes = MetaChanges {
+        subject: Some("S".into()),
+        description: Some("D".into()),
+        keywords: Some(vec!["K".into()]),
+        author: Some("A".into()),
+        ..MetaChanges::default()
+    };
+    let out = text(&changes.apply(&doc).unwrap());
+    for element in [
+        "dc:subject",
+        "dc:description",
+        "meta:keyword",
+        "meta:initial-creator",
+        "dc:creator",
+    ] {
+        assert_eq!(out.matches(&format!("<{element}>")).count(), 1, "{out}");
+    }
+    assert_eq!(Meta::read(out.as_bytes()).unwrap().keywords, ["K"]);
+}
+
+/// A comment's author is not the document's.
+#[test]
+fn setting_the_author_leaves_a_comments_author_alone() {
+    let doc = text(&flat("")).replace(
+        "<text:p>Hello</text:p>",
+        "<text:p>Hello<office:annotation><dc:creator>Bob</dc:creator><text:p>Note</text:p>\
+         </office:annotation></text:p>",
+    );
+    let changes = MetaChanges {
+        author: Some("Jane".into()),
+        ..MetaChanges::default()
+    };
+    let out = text(&changes.apply(doc.as_bytes()).unwrap());
+    assert!(out.contains("<dc:creator>Bob</dc:creator>"), "{out}");
+}
+
+#[test]
+fn a_flat_file_with_a_byte_order_mark_is_set_in_place() {
+    let mut doc = b"\xEF\xBB\xBF".to_vec();
+    doc.extend(flat("<office:meta><dc:title>Old</dc:title></office:meta>"));
+    let changes = MetaChanges {
+        title: Some("New".into()),
+        ..MetaChanges::default()
+    };
+    let out = changes.apply(&doc).unwrap();
+    let expected = text(&doc).replace(
+        "<office:meta><dc:title>Old</dc:title></office:meta>",
+        "<office:meta><dc:title>New</dc:title></office:meta>",
+    );
+    assert_eq!(text(&out), expected);
+}
+
+/// A new `meta.xml` takes the version `content.xml` declares, and is declared in the manifest
+/// before its end tag; `mimetype` stays first and stored.
+#[test]
+fn a_new_meta_part_follows_the_content_and_the_manifest() {
+    let content = text(&flat("")).replace("office:version=\"1.4\"", "office:version=\"1.3\"");
+    let bytes = package::write_package(
+        "application/vnd.oasis.opendocument.text",
+        &content,
+        None,
+        &[],
+    )
+    .unwrap();
+    let out = MetaChanges {
+        title: Some("T".into()),
+        ..MetaChanges::default()
+    }
+    .apply(&bytes)
+    .unwrap();
+    let meta = text(&package::part(&out, "meta.xml").unwrap());
+    assert!(meta.contains("office:version=\"1.3\""), "{meta}");
+    let manifest = text(&package::part(&out, "META-INF/manifest.xml").unwrap());
+    assert!(
+        manifest.find("full-path=\"meta.xml\"").unwrap()
+            < manifest.find("</manifest:manifest>").unwrap(),
+        "{manifest}"
+    );
+    let mut archive = zip::ZipArchive::new(Cursor::new(&out)).unwrap();
+    let first = archive.by_index_raw(0).unwrap();
+    assert_eq!(first.name().unwrap(), "mimetype");
+    assert_eq!(first.compression(), zip::CompressionMethod::Stored);
+}
+
+#[test]
+fn the_scrub_takes_out_every_printer_and_database_setting_and_nothing_named_alike() {
+    let doc = flat(
+        "<office:settings><config:config-item-set config:name=\"s\">\
+         <config:config-item config:type=\"string\" config:name=\"PrintFaxName\">fax</config:config-item>\
+         <config:config-item config:type=\"string\" config:name=\"CurrentDatabaseDataSource\">db</config:config-item>\
+         <config:config-item config:type=\"string\" config:name=\"PrintTables\">kept</config:config-item>\
+         </config:config-item-set></office:settings>",
+    );
+    let out = text(&scrub(&doc, &Moment::fixed(|_| None)).unwrap());
+    assert!(!out.contains("fax") && !out.contains(">db<"), "{out}");
+    assert!(out.contains("kept"), "{out}");
+}
+
+/// Signatures go, from the package and its manifest; a picture whose name says so stays.
+#[test]
+fn the_scrub_drops_signatures_only() {
+    use std::io::Write as _;
+    let manifest = "<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\">\
+        <manifest:file-entry manifest:full-path=\"/\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>\
+        <manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/>\
+        <manifest:file-entry manifest:full-path=\"META-INF/documentsignatures.xml\" manifest:media-type=\"\"/>\
+        <manifest:file-entry manifest:full-path=\"Pictures/signatures.png\" manifest:media-type=\"image/png\"/>\
+        </manifest:manifest>";
+    let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for (name, bytes) in [
+        ("mimetype", &b"application/vnd.oasis.opendocument.text"[..]),
+        ("content.xml", &flat("")[..]),
+        ("META-INF/manifest.xml", manifest.as_bytes()),
+        ("META-INF/documentsignatures.xml", b"<s/>"),
+        ("Pictures/signatures.png", b"png"),
+    ] {
+        w.start_file(name, options).unwrap();
+        w.write_all(bytes).unwrap();
+    }
+    let bytes = w.finish().unwrap().into_inner();
+    let out = scrub(&bytes, &Moment::fixed(|_| None)).unwrap();
+    assert_eq!(
+        package::entry_names(&out),
+        [
+            "mimetype",
+            "content.xml",
+            "META-INF/manifest.xml",
+            "Pictures/signatures.png"
+        ]
+    );
+    let manifest = text(&package::part(&out, "META-INF/manifest.xml").unwrap());
+    assert!(!manifest.contains("documentsignatures"), "{manifest}");
+    assert!(manifest.contains("Pictures/signatures.png"), "{manifest}");
+    assert!(manifest.contains("full-path=\"content.xml\""), "{manifest}");
+}
