@@ -1102,6 +1102,9 @@ mod tests {
             refused("Sales[[#This Row],[Amount]]*0.2"),
             Refusal::StructuredReference
         );
+        // `'` escapes a bracket in a column's name, which then neither opens nor closes.
+        assert_eq!(refused("Sales[It'[s]"), Refusal::StructuredReference);
+        assert_eq!(refused("Sales[A']B]+1"), Refusal::StructuredReference);
         assert_eq!(refused("[1]Sheet1!$A$1"), Refusal::ExternalLink);
         assert_eq!(refused("SUM([1]Sheet1!$A$1:$A$3)"), Refusal::ExternalLink);
         assert_eq!(refused("[1]!ExternalName"), Refusal::ExternalLink);
