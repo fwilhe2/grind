@@ -200,12 +200,6 @@ impl Styles {
         self.xfs.get(index).and_then(|xf| xf.kind)
     }
 
-    /// The format a cell with `s="index"` displays through, where one could be spelled.
-    #[must_use]
-    pub fn format(&self, index: usize) -> Option<&Format> {
-        self.xfs.get(index).and_then(|xf| xf.format.as_ref())
-    }
-
     /// What that cell's format lost on the way — empty where nothing did.
     #[must_use]
     pub fn lost(&self, index: usize) -> &[Unspellable] {
@@ -952,8 +946,8 @@ fn border(reader: &mut Reader<'_>, attrs: &Attrs) -> crate::Result<Border> {
             Ok(Handled::No)
         })?;
         match slot {
-            Some(i) if style != "none" => out.edges[i] = Some((style, ink)),
-            Some(_) => {}
+            // `none`, like any other name [`line`] does not know, draws nothing.
+            Some(i) => out.edges[i] = Some((style, ink)),
             // The `<diagonal>` supplies the line and the two flags say which way it runs; a
             // line with neither flag is drawn nowhere.
             None => out.diagonal = style != "none" && runs_either_way,
@@ -1308,5 +1302,116 @@ mod tests {
     fn a_broken_part_is_no_formats_rather_than_no_workbook() {
         assert_eq!(read(b"not xml at all <<<", &[]).kind(0), None);
         assert_eq!(read(b"", &[]).kind(0), None);
+    }
+
+    #[test]
+    fn only_a_fill_or_a_diagonal_shows_on_an_empty_cell() {
+        for (class, shows) in [
+            (Appearance::PatternFill, true),
+            (Appearance::GradientFill, true),
+            (Appearance::Diagonal, true),
+            (Appearance::Underline, false),
+            (Appearance::Script, false),
+            (Appearance::BorderPattern, false),
+        ] {
+            assert_eq!(class.shows_when_empty(), shows, "{class:?}");
+        }
+        let styles = part(
+            r#"<fonts><font/><font><b/></font></fonts>
+               <fills><fill/><fill/><fill><patternFill patternType="solid"><fgColor rgb="FFFF0000"/></patternFill></fill>
+                 <fill><patternFill patternType="gray125"/></fill></fills>
+               <borders><border/><border><left style="thin"/></border></borders>"#,
+            r#"<xf/><xf fontId="1"/><xf fillId="2"/><xf borderId="1"/><xf fillId="3"/>"#,
+        );
+        let shows: Vec<_> = (0..5)
+            .map(|i| styles.look(i).unwrap().shows_when_empty())
+            .collect();
+        assert_eq!(shows, [false, false, true, true, true]);
+    }
+
+    #[test]
+    fn an_indexed_palette_of_the_files_own_is_used() {
+        let styles = part(
+            r#"<colors><indexedColors><rgbColor rgb="FF123456"/></indexedColors></colors>
+               <fonts><font/><font><color indexed="0"/></font></fonts>"#,
+            r#"<xf/><xf fontId="1"/>"#,
+        );
+        assert_eq!(style(&styles, 1).unwrap().color.as_deref(), Some("#123456"));
+    }
+
+    fn dxf_of(font: &str) -> Look {
+        let xml = format!(
+            r#"<styleSheet xmlns="{MAIN}"><dxfs><dxf><font>{font}</font></dxf></dxfs></styleSheet>"#
+        );
+        read(xml.as_bytes(), &[]).dxf(0).unwrap().clone()
+    }
+
+    #[test]
+    fn a_rules_font_states_each_of_its_parts() {
+        let look = dxf_of(
+            r#"<i/><strike/><vertAlign val="superscript"/><sz val="14"/><name val="Arial"/>"#,
+        );
+        let style = look.style.unwrap();
+        assert_eq!(style.font_style.as_deref(), Some("italic"));
+        assert_eq!(style.line_through.as_deref(), Some("solid"));
+        assert_eq!(style.font_size.as_deref(), Some("14pt"));
+        assert_eq!(look.lost, [Appearance::Script]);
+        assert!(look.family);
+        for size in ["0", "-2", "INF"] {
+            assert_eq!(
+                dxf_of(&format!(r#"<sz val="{size}"/>"#)).style,
+                None,
+                "{size}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_font_size_must_be_a_size_and_a_named_family_outranks_its_scheme() {
+        let styles = part(
+            r#"<fonts><font><sz val="11"/><name val="Calibri"/><scheme val="minor"/></font>
+                 <font><sz val="0"/></font><font><sz val="INF"/></font><font><sz val="-3"/></font>
+                 <font><sz val="11"/><name val="Georgia"/><scheme val="minor"/></font>
+                 <font><u val="none"/></font></fonts>"#,
+            r#"<xf/><xf fontId="1"/><xf fontId="2"/><xf fontId="3"/><xf fontId="4"/><xf fontId="5"/>"#,
+        );
+        for i in 1..=3 {
+            assert_eq!(
+                style(&styles, i).and_then(|s| s.font_size),
+                None,
+                "font {i}"
+            );
+        }
+        assert!(
+            styles.look(4).unwrap().family,
+            "Georgia, whatever its scheme"
+        );
+        assert_eq!(style(&styles, 5).and_then(|s| s.underline), None);
+    }
+
+    #[test]
+    fn every_line_has_its_width_and_style() {
+        let styles = part(
+            r#"<borders><border/>
+                 <border><left style="hair"/><right style="dotted"/><top style="dashed"/><bottom style="mediumDashed"/></border>
+                 <border><left style="none"/><diagonal style="thin"/></border>
+               </borders>"#,
+            r#"<xf/><xf borderId="1"/><xf borderId="2"/>"#,
+        );
+        assert_eq!(
+            style(&styles, 1).unwrap().borders,
+            [
+                Some("0.06pt solid #000000".into()),
+                Some("0.74pt dotted #000000".into()),
+                Some("0.74pt dashed #000000".into()),
+                Some("1.76pt dashed #000000".into()),
+            ]
+        );
+        assert_eq!(
+            style(&styles, 2),
+            None,
+            "none, and a diagonal running nowhere"
+        );
+        assert_eq!(styles.look(2).unwrap().lost, []);
     }
 }
