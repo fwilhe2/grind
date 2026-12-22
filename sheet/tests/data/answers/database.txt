@@ -1,0 +1,136 @@
+A1	"Name"
+B1	"City"
+C1	"Age"
+D1	"Paid"
+A2	"Ann"
+B2	"Oslo"
+C2	30
+D2	100
+A3	"Bob"
+B3	"Rome"
+C3	41
+D3	250
+A4	"Cid"
+B4	"Oslo"
+C4	25
+A5	"Dee"
+B5	"Bern"
+C5	41
+D5	75
+A6	"Eve"
+B6	"Rome"
+D6	"late"
+F1	"City"
+F2	"Oslo"
+G1	"City"
+G2	"Oslo"
+G3	"Rome"
+H1	"Age"
+H2	">29"
+I1	"City"
+J1	"Age"
+I2	"Rome"
+J2	">40"
+K1	"Name"
+K2	"Bob"
+L1	"City"
+L2	"Paris"
+M1	"Age"
+# each function under each criteria
+=DSUM([.A1:.D6];"Paid";[.F1:.F2])	100
+=DSUM([.A1:.D6];"Paid";[.G1:.G3])	350
+=DSUM([.A1:.D6];"Paid";[.H1:.H2])	425
+=DSUM([.A1:.D6];"Paid";[.I1:.J2])	250
+=DSUM([.A1:.D6];"Paid";[.K1:.K2])	250
+=DSUM([.A1:.D6];"Paid";[.L1:.L2])	0
+=DSUM([.A1:.D6];"Paid";[.M1:.M2])	425
+=DCOUNT([.A1:.D6];"Paid";[.F1:.F2])	1
+=DCOUNT([.A1:.D6];"Paid";[.G1:.G3])	2
+=DCOUNT([.A1:.D6];"Paid";[.H1:.H2])	3
+=DCOUNT([.A1:.D6];"Paid";[.I1:.J2])	1
+=DCOUNT([.A1:.D6];"Paid";[.K1:.K2])	1
+=DCOUNT([.A1:.D6];"Paid";[.L1:.L2])	0
+=DCOUNT([.A1:.D6];"Paid";[.M1:.M2])	3
+=DCOUNTA([.A1:.D6];"Paid";[.F1:.F2])	1
+=DCOUNTA([.A1:.D6];"Paid";[.G1:.G3])	3
+=DCOUNTA([.A1:.D6];"Paid";[.H1:.H2])	3
+=DCOUNTA([.A1:.D6];"Paid";[.I1:.J2])	1
+=DCOUNTA([.A1:.D6];"Paid";[.K1:.K2])	1
+=DCOUNTA([.A1:.D6];"Paid";[.L1:.L2])	0
+=DCOUNTA([.A1:.D6];"Paid";[.M1:.M2])	4
+=DAVERAGE([.A1:.D6];"Paid";[.F1:.F2])	100
+=DAVERAGE([.A1:.D6];"Paid";[.G1:.G3])	175
+=DAVERAGE([.A1:.D6];"Paid";[.H1:.H2])	141.666666666667
+=DAVERAGE([.A1:.D6];"Paid";[.I1:.J2])	250
+=DAVERAGE([.A1:.D6];"Paid";[.K1:.K2])	250
+=DAVERAGE([.A1:.D6];"Paid";[.L1:.L2])	#DIV/0!
+=DAVERAGE([.A1:.D6];"Paid";[.M1:.M2])	141.666666666667
+=DMAX([.A1:.D6];"Paid";[.F1:.F2])	100
+=DMAX([.A1:.D6];"Paid";[.G1:.G3])	250
+=DMAX([.A1:.D6];"Paid";[.H1:.H2])	250
+=DMAX([.A1:.D6];"Paid";[.I1:.J2])	250
+=DMAX([.A1:.D6];"Paid";[.K1:.K2])	250
+=DMAX([.A1:.D6];"Paid";[.L1:.L2])	0
+=DMAX([.A1:.D6];"Paid";[.M1:.M2])	250
+=DMIN([.A1:.D6];"Paid";[.F1:.F2])	100
+=DMIN([.A1:.D6];"Paid";[.G1:.G3])	100
+=DMIN([.A1:.D6];"Paid";[.H1:.H2])	75
+=DMIN([.A1:.D6];"Paid";[.I1:.J2])	250
+=DMIN([.A1:.D6];"Paid";[.K1:.K2])	250
+=DMIN([.A1:.D6];"Paid";[.L1:.L2])	0
+=DMIN([.A1:.D6];"Paid";[.M1:.M2])	75
+=DPRODUCT([.A1:.D6];"Paid";[.F1:.F2])	100
+=DPRODUCT([.A1:.D6];"Paid";[.G1:.G3])	25000
+=DPRODUCT([.A1:.D6];"Paid";[.H1:.H2])	1875000
+=DPRODUCT([.A1:.D6];"Paid";[.I1:.J2])	250
+=DPRODUCT([.A1:.D6];"Paid";[.K1:.K2])	250
+=DPRODUCT([.A1:.D6];"Paid";[.L1:.L2])	0
+=DPRODUCT([.A1:.D6];"Paid";[.M1:.M2])	1875000
+=DGET([.A1:.D6];"Paid";[.F1:.F2])	100 ! #NUM!
+=DGET([.A1:.D6];"Paid";[.G1:.G3])	error
+=DGET([.A1:.D6];"Paid";[.H1:.H2])	error
+=DGET([.A1:.D6];"Paid";[.I1:.J2])	250
+=DGET([.A1:.D6];"Paid";[.K1:.K2])	250
+=DGET([.A1:.D6];"Paid";[.L1:.L2])	#VALUE!
+=DGET([.A1:.D6];"Paid";[.M1:.M2])	error
+=DSTDEV([.A1:.D6];"Paid";[.F1:.F2])	#NUM! ! #DIV/0!
+=DSTDEV([.A1:.D6];"Paid";[.G1:.G3])	106.066017177982
+=DSTDEV([.A1:.D6];"Paid";[.H1:.H2])	94.6484724300046
+=DSTDEV([.A1:.D6];"Paid";[.I1:.J2])	#NUM! ! #DIV/0!
+=DSTDEV([.A1:.D6];"Paid";[.K1:.K2])	#NUM! ! #DIV/0!
+=DSTDEV([.A1:.D6];"Paid";[.L1:.L2])	-0 ! #DIV/0!
+=DSTDEV([.A1:.D6];"Paid";[.M1:.M2])	94.6484724300046
+=DSTDEVP([.A1:.D6];"Paid";[.F1:.F2])	0
+=DSTDEVP([.A1:.D6];"Paid";[.G1:.G3])	75
+=DSTDEVP([.A1:.D6];"Paid";[.H1:.H2])	77.2801541291309
+=DSTDEVP([.A1:.D6];"Paid";[.I1:.J2])	0
+=DSTDEVP([.A1:.D6];"Paid";[.K1:.K2])	0
+=DSTDEVP([.A1:.D6];"Paid";[.L1:.L2])	#NUM! ! #DIV/0!
+=DSTDEVP([.A1:.D6];"Paid";[.M1:.M2])	77.2801541291309
+=DVAR([.A1:.D6];"Paid";[.F1:.F2])	#NUM! ! #DIV/0!
+=DVAR([.A1:.D6];"Paid";[.G1:.G3])	11250
+=DVAR([.A1:.D6];"Paid";[.H1:.H2])	8958.33333333333
+=DVAR([.A1:.D6];"Paid";[.I1:.J2])	#NUM! ! #DIV/0!
+=DVAR([.A1:.D6];"Paid";[.K1:.K2])	#NUM! ! #DIV/0!
+=DVAR([.A1:.D6];"Paid";[.L1:.L2])	-0 ! #DIV/0!
+=DVAR([.A1:.D6];"Paid";[.M1:.M2])	8958.33333333333
+=DVARP([.A1:.D6];"Paid";[.F1:.F2])	0
+=DVARP([.A1:.D6];"Paid";[.G1:.G3])	5625
+=DVARP([.A1:.D6];"Paid";[.H1:.H2])	5972.22222222222
+=DVARP([.A1:.D6];"Paid";[.I1:.J2])	0
+=DVARP([.A1:.D6];"Paid";[.K1:.K2])	0
+=DVARP([.A1:.D6];"Paid";[.L1:.L2])	#NUM! ! #DIV/0!
+=DVARP([.A1:.D6];"Paid";[.M1:.M2])	5972.22222222222
+# naming the field
+=DSUM([.A1:.D6];4;[.G1:.G3])	350
+=DSUM([.A1:.D6];0;[.G1:.G3])	error
+=DSUM([.A1:.D6];5;[.G1:.G3])	#VALUE!
+=DSUM([.A1:.D6];"paid";[.G1:.G3])	350
+=DSUM([.A1:.D6];"Nope";[.G1:.G3])	error
+=DCOUNT([.A1:.D6];0;[.G1:.G3])	4
+=DCOUNT([.A1:.D6];;[.G1:.G3])	4
+=DCOUNTA([.A1:.D6];0;[.G1:.G3])	4
+=DCOUNTA([.A1:.D6];;[.G1:.G3])	4
+=DSUM([.A1:.D6];"Paid";[.F1:.F1])	425 ! #VALUE!
+=DSUM([.A1:.D1];"Paid";[.F1:.F2])	0
+=DCOUNT([.A1:.D6];"Name";[.G1:.G3])	0

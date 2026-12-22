@@ -470,7 +470,7 @@ static CATALOG: &[FuncInfo] = &[
     },
     FuncInfo {
         name: "COM.MICROSOFT.TEXTJOIN",
-        signature: "COM.MICROSOFT.TEXTJOIN( Text Delimiter ; Logical IgnoreEmpty ; { Any T } + )",
+        signature: "COM.MICROSOFT.TEXTJOIN( ForceArray Array Delimiter ; Logical IgnoreEmpty ; { Any T } + )",
         brief: "Excel's TEXTJOIN: the text of every argument joined by Delimiter, empty ones skipped when IgnoreEmpty is TRUE.",
         section: "6.20",
     },

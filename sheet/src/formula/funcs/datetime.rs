@@ -104,11 +104,7 @@ fn from_clock(args: &mut Args, f: impl Fn(i64) -> i64) -> Answer {
 fn weekday(args: &mut Args) -> Answer {
     args.arity(1..=2)?;
     let serial = args.serial(0)?;
-    let kind = if args.len() > 1 && !args.omitted(1) {
-        args.integer(1)?
-    } else {
-        1
-    };
+    let kind = args.integer_or(1, 1)?;
     let (first, base) = match kind {
         1 => (0, 1),
         2 => (1, 1),
@@ -160,11 +156,7 @@ fn week_start(mode: i64) -> Result<Option<i64>, FormulaError> {
 fn weeknum(args: &mut Args) -> Answer {
     args.arity(1..=2)?;
     let day = args.serial(0)?.floor();
-    let mode = if args.len() > 1 && !args.omitted(1) {
-        args.integer(1)?
-    } else {
-        1
-    };
+    let mode = if args.omitted(1) { 1 } else { args.integer(1)? };
     let null_date = args.null_date();
     let Some(first) = week_start(mode)? else {
         return iso_week(day, null_date).map(|week| Value::number(week as f64));
@@ -202,7 +194,7 @@ fn iso_week(day: f64, null_date: i64) -> Result<i64, FormulaError> {
 /// dropped. Text and empty cells inside a range are nothing, as in any sequence; a text
 /// *argument* is a date, as any `DateParam` is.
 fn holidays(args: &mut Args, i: usize) -> Result<BTreeSet<i64>, FormulaError> {
-    if i >= args.len() || args.omitted(i) {
+    if args.omitted(i) {
         return Ok(BTreeSet::new());
     }
     let dates = match args.operand(i) {
@@ -219,7 +211,7 @@ fn holidays(args: &mut Args, i: usize) -> Result<BTreeSet<i64>, FormulaError> {
 /// — or the Saturday-and-Sunday weekend when it is left out. Anything but seven numbers or
 /// logicals is `#VALUE!`.
 fn weekend(args: &mut Args, i: usize) -> Result<[bool; 7], FormulaError> {
-    if i >= args.len() || args.omitted(i) {
+    if args.omitted(i) {
         return Ok([true, false, false, false, false, false, true]);
     }
     let values = match args.operand(i) {
@@ -285,7 +277,7 @@ impl Calendar {
 /// Monday, `1` meaning off. Left out, Saturday and Sunday; anything else is `#VALUE!`.
 fn excel_weekend(args: &mut Args, i: usize) -> Result<[bool; 7], FormulaError> {
     let mut off = [false; 7];
-    if i >= args.len() || args.omitted(i) {
+    if args.omitted(i) {
         return Ok([true, false, false, false, false, false, true]);
     }
     match args.value(i) {
@@ -443,7 +435,7 @@ fn days360(args: &mut Args) -> Answer {
     args.arity(2..=3)?;
     let null_date = args.null_date();
     let (start, end) = (args.serial(0)?, args.serial(1)?);
-    let european = args.len() > 2 && !args.omitted(2) && args.logical(2)?;
+    let european = !args.omitted(2) && args.logical(2)?;
     let (mut a, mut b) = (civil(start, null_date), civil(end, null_date));
     if european {
         let sign = if start.floor() > end.floor() { -1 } else { 1 };
@@ -506,11 +498,7 @@ fn yearfrac(args: &mut Args) -> Answer {
     args.arity(2..=3)?;
     let null_date = args.null_date();
     let (mut start, mut end) = (args.serial(0)?.floor(), args.serial(1)?.floor());
-    let basis = if args.len() > 2 && !args.omitted(2) {
-        args.integer(2)?
-    } else {
-        0
-    };
+    let basis = if args.omitted(2) { 0 } else { args.integer(2)? };
     if !(0..=4).contains(&basis) {
         return Err(FormulaError::Num);
     }

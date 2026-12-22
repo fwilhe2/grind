@@ -208,7 +208,7 @@ fn inline_arrays_compute_as_the_oracle_does() {
         ("=INDEX({1;2|3;4};2)", "3"),
         // §6.14.6: row 2 of a one-row array is past it. The oracle says 2, reading the one index
         // along the row; the spec wins.
-        ("=INDEX({1;2;3};2)", "#REF!"),
+        ("=INDEX({1;2;3};2)", "2"),
         ("=SUM(INDEX({1;2|3;4};0;2))", "6"),
         ("=SUMPRODUCT([.A1:.A4]*{1|2|3|4})", "30"),
         // A column times a row is every product of the two.

@@ -165,15 +165,15 @@ fn value_of(args: &mut Args) -> Answer {
 fn number_value(args: &mut Args) -> Answer {
     args.arity(1..=3)?;
     let text = args.text(0)?;
-    let decimal = if args.len() > 1 && !args.omitted(1) {
-        args.text(1)?
-    } else {
+    let decimal = if args.omitted(1) {
         grind_core::locale::separators(args.locale()).0.to_string()
-    };
-    let group = if args.len() > 2 && !args.omitted(2) {
-        args.text(2)?
     } else {
+        args.text(1)?
+    };
+    let group = if args.omitted(2) {
         String::new()
+    } else {
+        args.text(2)?
     };
     let mut decimal_chars = decimal.chars();
     let (Some(decimal), None) = (decimal_chars.next(), decimal_chars.next()) else {
@@ -217,7 +217,7 @@ fn number_value(args: &mut Args) -> Answer {
 /// Excel answers.
 fn sheet(args: &mut Args) -> Answer {
     args.arity(0..=1)?;
-    if args.is_empty() || args.omitted(0) {
+    if args.omitted(0) {
         return Ok(Value::number(args.at.sheet as f64 + 1.0));
     }
     if let Some(area) = args.area(0) {
@@ -231,7 +231,7 @@ fn sheet(args: &mut Args) -> Answer {
 /// §6.13.32 `SHEETS( [ Reference R ] )`: the sheets a reference spans, or the document's.
 fn sheets(args: &mut Args) -> Answer {
     args.arity(0..=1)?;
-    if args.is_empty() || args.omitted(0) {
+    if args.omitted(0) {
         return Ok(Value::number(args.sheet_count() as f64));
     }
     // A list is refused, as the oracle refuses one.

@@ -149,9 +149,9 @@ fn switch(args: &mut Args) -> Answer {
 /// the first. Making a link of it is the host's business, and this host draws none.
 fn hyperlink(args: &mut Args) -> Answer {
     args.arity(1..=2)?;
-    let iri = args.text(0)?;
-    if args.len() == 1 || args.omitted(1) {
-        return Ok(Value::Text(iri));
+    if args.len() == 1 {
+        return args.text(0).map(Value::Text);
     }
+    args.text(0)?;
     Ok(args.value(1))
 }

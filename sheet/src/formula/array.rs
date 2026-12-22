@@ -306,8 +306,11 @@ pub(super) fn index(engine: &mut Engine, args: &[Expr], at: Address) -> Matrix {
     };
     let picked = (|| {
         let (row, col, area) = (number(1)?, number(2)?, number(3)?);
-        if row < 0 || col < 0 || area > 1 {
+        if row < 0 || col < 0 {
             return Err(FormulaError::Value);
+        }
+        if area > 1 {
+            return Err(FormulaError::Ref);
         }
         Ok((row, col))
     })();
@@ -316,6 +319,11 @@ pub(super) fn index(engine: &mut Engine, args: &[Expr], at: Address) -> Matrix {
         Err(error) => return single(error),
     };
     let source = evaluate(engine, &args[0], at);
+    let (row, col) = if args.len() == 2 && source.rows == 1 {
+        (0, row)
+    } else {
+        (row, col)
+    };
     let axis = |index: i64, len: usize| -> Result<std::ops::Range<usize>, FormulaError> {
         match index {
             0 => Ok(0..len),

@@ -1,0 +1,59 @@
+A1	=1/0
+A2	=NA()
+A3	5
+A5	"t"
+# an error and its stand-in
+=IFERROR([.A1];7)	7
+=IFERROR([.A1];)	0
+=IFERROR([.A3];7)	5
+=IFNA([.A2];7)	7
+=IFNA([.A2];)	0
+=IFNA([.A1];7)	#DIV/0!
+=IFNA([.A3];7)	5
+# one of several
+=COM.MICROSOFT.SWITCH(1;1;"a";2;"b")	"a"
+=COM.MICROSOFT.SWITCH(1;1;"a";2;"b";"z")	"a"
+=COM.MICROSOFT.SWITCH(2;1;"a";2;"b")	"b"
+=COM.MICROSOFT.SWITCH(2;1;"a";2;"b";"z")	"b"
+=COM.MICROSOFT.SWITCH(3;1;"a";2;"b")	#N/A
+=COM.MICROSOFT.SWITCH(3;1;"a";2;"b";"z")	"z"
+=COM.MICROSOFT.SWITCH(1;1;"a")	"a"
+=COM.MICROSOFT.SWITCH(2;1;"a")	#N/A
+=COM.MICROSOFT.SWITCH(3;1;"a";2;"b";3;"c")	"c"
+=COM.MICROSOFT.SWITCH(4;1;"a";2;"b";3;"c";"none")	"none"
+=COM.MICROSOFT.IFS(FALSE();1;TRUE();2)	2
+=COM.MICROSOFT.IFS(FALSE();1)	#N/A
+=HYPERLINK("http://example.org";"there")	"there"
+=HYPERLINK("http://example.org")	"http://example.org"
+=HYPERLINK("http://example.org";)	0
+# a number out of text
+=NUMBERVALUE("1.234,5";",";".")	1234.5
+=NUMBERVALUE("1,234.5")	#VALUE!
+=NUMBERVALUE("1,234.5";;)	error
+=NUMBERVALUE("1,234.5";".";)	#VALUE!
+=NUMBERVALUE("1,234.5";".";",")	1234.5
+=NUMBERVALUE("12%")	0.12
+=NUMBERVALUE("12%%")	0.0012
+=NUMBERVALUE("5e3")	5000
+=NUMBERVALUE("1 000")	1000
+=NUMBERVALUE("abc")	#VALUE!
+=NUMBERVALUE("")	#VALUE!
+=NUMBERVALUE("-3")	-3
+=NUMBERVALUE("1.2.3")	#VALUE!
+=NUMBERVALUE("1,2.3,4";".";",")	#VALUE!
+=NUMBERVALUE("inf")	#VALUE!
+=NUMBERVALUE("nan")	#VALUE!
+=NUMBERVALUE("1e999")	#VALUE!
+=NUMBERVALUE("12";".")	12
+=NUMBERVALUE("3.5";",")	#VALUE! ! 3.5
+=NUMBERVALUE("%")	0 ! #VALUE!
+# where it is
+=SHEET()	1
+=SHEETS()	1
+=SHEET([.A1])	1
+=SHEETS([.A1])	1
+=ERROR.TYPE([.A1])	2
+=ERROR.TYPE([.A2])	7
+=ERROR.TYPE([.A3])	#N/A
+=N([.A3])	5
+=N([.A5])	0

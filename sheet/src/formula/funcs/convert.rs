@@ -49,7 +49,7 @@ const NUMERALS: [(char, i64); 7] = [
 fn roman(args: &mut Args) -> Answer {
     args.arity(1..=2)?;
     let n = args.integer(0)?;
-    let level = if args.len() < 2 || args.omitted(1) {
+    let level = if args.omitted(1) {
         0
     } else {
         match args.value(1) {
@@ -104,11 +104,7 @@ fn base(args: &mut Args) -> Answer {
     args.arity(2..=3)?;
     let x = args.number(0)?.trunc();
     let radix = args.integer(1)?;
-    let length = if args.len() > 2 && !args.omitted(2) {
-        args.integer(2)?
-    } else {
-        0
-    };
+    let length = if args.omitted(2) { 0 } else { args.integer(2)? };
     if x < 0.0 || x >= 2f64.powi(53) || !(2..=36).contains(&radix) || length < 0 {
         return Err(FormulaError::Num);
     }
@@ -240,10 +236,10 @@ fn spelled(n: i64, to: Radix, places: Option<i64>) -> Answer {
 }
 
 fn places(args: &mut Args, i: usize) -> Result<Option<i64>, FormulaError> {
-    if args.len() > i && !args.omitted(i) {
-        Ok(Some(args.integer(i)?))
-    } else {
+    if args.omitted(i) {
         Ok(None)
+    } else {
+        Ok(Some(args.integer(i)?))
     }
 }
 

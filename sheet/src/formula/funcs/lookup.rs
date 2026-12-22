@@ -132,11 +132,7 @@ fn match_(args: &mut Args) -> Answer {
             region.values().to_vec()
         }
     };
-    let mode = match if args.len() > 2 && !args.omitted(2) {
-        args.integer(2)?
-    } else {
-        1
-    } {
+    let mode = match args.integer_or(2, 1)? {
         0 => Mode::Exact,
         1 => Mode::Ascending,
         -1 => Mode::Descending,
@@ -248,10 +244,10 @@ fn xsearch(
 
 /// An optional integer parameter, `default` when omitted.
 fn mode(args: &mut Args, i: usize, default: i64) -> Result<i64, FormulaError> {
-    if args.len() > i && !args.omitted(i) {
-        args.integer(i)
-    } else {
+    if args.omitted(i) {
         Ok(default)
+    } else {
+        args.integer(i)
     }
 }
 
@@ -277,7 +273,7 @@ fn xlookup(args: &mut Args) -> Answer {
         } else {
             results[i].clone()
         }),
-        Err(FormulaError::NA) if args.len() > 3 && !args.omitted(3) => Ok(args.value(3)),
+        Err(FormulaError::NA) if !args.omitted(3) => Ok(args.value(3)),
         Err(e) => Err(e),
     }
 }
@@ -313,7 +309,7 @@ fn lookup(args: &mut Args, vertical: bool) -> Answer {
         return Err(FormulaError::Value);
     }
     // The default is the sorted search, which is the surprising half of both functions.
-    let sorted = args.omitted(3) || args.logical(3)?;
+    let sorted = args.logical_or(3, true)?;
     let mode = if sorted { Mode::Ascending } else { Mode::Exact };
 
     let first = Area {
@@ -350,7 +346,7 @@ fn lookup_array(args: &mut Args, key: &Value, table: &Matrix, vertical: bool) ->
     if offset < 1 {
         return Err(FormulaError::Value);
     }
-    let sorted = args.omitted(3) || args.logical(3)?;
+    let sorted = args.logical_or(3, true)?;
     let mode = if sorted { Mode::Ascending } else { Mode::Exact };
     let (along, across) = if vertical {
         (table.rows, table.cols)
@@ -389,11 +385,7 @@ fn address(args: &mut Args) -> Answer {
     {
         return Err(FormulaError::Value);
     }
-    let abs = if args.len() > 2 && !args.omitted(2) {
-        args.integer(2)?
-    } else {
-        1
-    };
+    let abs = if args.omitted(2) { 1 } else { args.integer(2)? };
     let (row_absolute, col_absolute) = match abs {
         1 | 5 => (true, true),
         2 | 6 => (true, false),
@@ -402,10 +394,10 @@ fn address(args: &mut Args) -> Answer {
         _ => return Err(FormulaError::Value),
     };
     let a1 = args.len() <= 3 || args.omitted(3) || args.logical(3)?;
-    let sheet = if args.len() > 4 && !args.omitted(4) {
-        args.text(4)?
-    } else {
+    let sheet = if args.omitted(4) {
         String::new()
+    } else {
+        args.text(4)?
     };
 
     let mut out = String::new();

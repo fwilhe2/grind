@@ -137,7 +137,7 @@ fn aggregate(op: Op, numbers: &[f64]) -> Answer {
     let sum_squares = || numbers.iter().map(|x| (x - mean).powi(2)).sum::<f64>();
     Ok(Value::number(match op {
         Op::Sum => numbers.iter().sum(),
-        Op::Product => numbers.iter().product(),
+        Op::Product => super::math::product(numbers),
         // §6.18.45/§6.18.48: no numbers at all is 0, as for the undecorated MAX and MIN.
         Op::Max | Op::Min if numbers.is_empty() => 0.0,
         Op::Max => numbers.iter().copied().fold(f64::NEG_INFINITY, f64::max),

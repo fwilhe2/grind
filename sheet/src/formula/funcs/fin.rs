@@ -175,7 +175,7 @@ fn nper(args: &mut Args) -> Answer {
     let (fv, pay_type) = tail(args, 3)?;
     if rate == 0.0 {
         if payment == 0.0 {
-            return Err(FormulaError::DivZero);
+            return Err(FormulaError::Num);
         }
         return Ok(Value::number((-pv - fv) / payment));
     }
@@ -312,10 +312,10 @@ fn xnpv(args: &mut Args) -> Answer {
 fn xirr(args: &mut Args) -> Answer {
     args.arity(2..=3)?;
     let flows = flows(args, 0)?;
-    let guess = if args.len() > 2 && !args.omitted(2) {
-        args.number(2)?
-    } else {
+    let guess = if args.omitted(2) {
         0.1
+    } else {
+        args.number(2)?
     };
     if !(flows.iter().any(|f| f.0 > 0.0) && flows.iter().any(|f| f.0 < 0.0)) {
         return Err(FormulaError::Num);
@@ -335,17 +335,16 @@ fn db(args: &mut Args) -> Answer {
     let salvage = args.number(1)?;
     let life = args.integer(2)?;
     let period = args.number(3)?;
-    let month = if args.len() > 4 && !args.omitted(4) {
-        args.number(4)?
-    } else {
-        12.0
-    };
-    if cost <= 0.0 || salvage < 0.0 || life <= 0 || period <= 0.0 || !(month > 0.0 && month < 13.0)
+    let month = args.number_or(4, 12.0)?;
+    if cost <= 0.0
+        || !(0.0..=cost).contains(&salvage)
+        || life <= 0
+        || !(month > 0.0 && month < 13.0)
     {
         return Err(FormulaError::Num);
     }
     let period = period.trunc() as i64;
-    if period < 1 {
+    if period < 1 || period > life + 1 {
         return Err(FormulaError::Num);
     }
     if period as f64 > life as f64 + 1.0 - (month / 12.0).trunc() {
@@ -491,11 +490,7 @@ fn ddb(args: &mut Args) -> Answer {
     args.arity(4..=5)?;
     let (cost, salvage) = (args.number(0)?, args.number(1)?);
     let (life, period) = (args.number(2)?, args.number(3)?);
-    let factor = if args.omitted(4) {
-        2.0
-    } else {
-        args.number(4)?
-    };
+    let factor = args.number_or(4, 2.0)?;
     if cost < 0.0
         || salvage < 0.0
         || salvage > cost

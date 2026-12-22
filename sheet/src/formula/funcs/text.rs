@@ -78,7 +78,10 @@ fn text(args: &mut Args) -> Answer {
         Value::Error(e) => return Err(e),
         Value::Bool(b) => crate::CellValue::Number(f64::from(u8::from(b))),
         Value::Number(n) => crate::CellValue::Number(n),
-        Value::Text(t) => crate::CellValue::Text(t),
+        Value::Text(t) => match super::super::value::parse_number(&t) {
+            Some(n) => crate::CellValue::Number(n),
+            None => crate::CellValue::Text(t),
+        },
         Value::Empty => crate::CellValue::Number(0.0),
     };
     let code = args.text(1)?;
@@ -142,11 +145,7 @@ fn trim(s: &str) -> String {
 fn end(args: &mut Args, left: bool) -> Answer {
     args.arity(1..=2)?;
     let text: Vec<char> = args.text(0)?.chars().collect();
-    let count = if args.len() > 1 && !args.omitted(1) {
-        args.integer(1)?
-    } else {
-        1
-    };
+    let count = args.integer_or(1, 1)?;
     if count < 0 {
         return Err(FormulaError::Value);
     }
@@ -186,11 +185,7 @@ fn find(args: &mut Args) -> Answer {
     args.arity(2..=3)?;
     let needle = args.text(0)?;
     let haystack: Vec<char> = args.text(1)?.chars().collect();
-    let start = if args.len() > 2 && !args.omitted(2) {
-        args.integer(2)?
-    } else {
-        1
-    };
+    let start = args.integer_or(2, 1)?;
     if start < 1 {
         return Err(FormulaError::Value);
     }
@@ -244,7 +239,7 @@ fn substitute(args: &mut Args) -> Answer {
     let text = args.text(0)?;
     let old = args.text(1)?;
     let new = args.text(2)?;
-    let which = if args.len() > 3 && !args.omitted(3) {
+    let which = if args.len() > 3 {
         Some(args.integer(3)?)
     } else {
         None
@@ -332,7 +327,12 @@ fn textjoin(args: &mut Args) -> Answer {
             .into_iter()
             .map(|v| v.to_text())
             .collect::<Result<_, _>>()?,
-        None => vec![args.text(0)?],
+        None => args
+            .array(0)
+            .values()
+            .iter()
+            .map(Value::to_text)
+            .collect::<Result<_, _>>()?,
     };
     let skip_empty = args.logical(1)?;
     let mut pieces = Vec::new();
@@ -354,7 +354,7 @@ fn textjoin(args: &mut Args) -> Answer {
     }
     let mut out = String::new();
     for (i, piece) in pieces.iter().enumerate() {
-        if i > 0 && !delimiters.is_empty() {
+        if i > 0 {
             out.push_str(&delimiters[(i - 1) % delimiters.len()]);
         }
         out.push_str(piece);
@@ -369,11 +369,7 @@ fn search(args: &mut Args) -> Answer {
     args.arity(2..=3)?;
     let needle = args.text(0)?;
     let haystack = args.text(1)?;
-    let start = if args.len() > 2 && !args.omitted(2) {
-        args.integer(2)?
-    } else {
-        1
-    };
+    let start = args.integer_or(2, 1)?;
     let length = haystack.chars().count() as i64;
     if needle.is_empty() || start < 1 || start > length {
         return Err(FormulaError::Value);

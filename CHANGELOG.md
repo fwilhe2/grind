@@ -26,6 +26,15 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A number is rounded for display as it reads: 1.005 with two decimals shows 1.01, where it showed
+  1.00, and a cell with sixteen decimals or more ends in zeros instead of stray digits.
+- `INDEX` with one number counts along a single row, so `=INDEX(B1:M1;MATCH(...))` finds its cell. It
+  answered `#REF!`.
+- An argument left empty at the end is zero, as in LibreOffice and Excel: `=VLOOKUP(x;A1:B9;2;)` and
+  `=MATCH(x;A1:A9;)` look for an exact match. They searched as if the list was sorted.
+- `LOG` with a base of zero, `FACT` of a number just below zero and `DB` for a year past the asset's
+  life are errors, `DPRODUCT` of no records is 0, `TEXT` formats a number written as text, and
+  `TEXTJOIN` takes a list of delimiters in braces.
 - Editing a Markdown file whose last code block was never closed (no ``` at its end) keeps each line
   once. A last line of code that starts with a backtick was written twice.
 - A negative number in a cell formatted as text (`@`) shows one minus sign, not two.

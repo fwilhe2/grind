@@ -595,9 +595,16 @@ impl<'a> Engine<'a> {
             Some(arg) => self.value_of(arg, at).to_number().map(|n| n.trunc() as i64),
         };
         let picked = (|| {
-            let (row, col, area) = (number(1)?, number(2)?, number(3)?);
-            if row < 0 || col < 0 || (area > 1 && !many) {
+            let (mut row, mut col, area) = (number(1)?, number(2)?, number(3)?);
+            // A row of cells is counted along: the one index into it is its column.
+            if args.len() == 2 && source.rows.len() == 1 {
+                (row, col) = (0, row);
+            }
+            if row < 0 || col < 0 {
                 return Err(FormulaError::Value);
+            }
+            if area > 1 && !many {
+                return Err(FormulaError::Ref);
             }
             let axis = |index: i64, range: Range<u32>| match index {
                 0 => Ok(range),

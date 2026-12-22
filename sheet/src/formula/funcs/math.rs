@@ -94,10 +94,9 @@ fn choose(args: &mut Args, sets: bool) -> Answer {
     Ok(Value::number(result.round()))
 }
 
-/// A whole `NumberSequence` in, one number out — `SUM` and `PRODUCT` (§6.16.61, §6.16.47).
 /// §6.16.47 `PRODUCT`, and 0 for no numbers at all, as the oracle and Excel answer
 /// (`doc/ods-format.md` §4.1) rather than the empty product's 1.
-fn product(numbers: &[f64]) -> f64 {
+pub(super) fn product(numbers: &[f64]) -> f64 {
     if numbers.is_empty() {
         0.0
     } else {
@@ -362,18 +361,17 @@ fn modulo(args: &mut Args) -> Answer {
 fn log(args: &mut Args) -> Answer {
     args.arity(1..=2)?;
     let n = args.number(0)?;
-    let base = if args.len() > 1 && !args.omitted(1) {
-        args.number(1)?
-    } else {
-        10.0
-    };
+    let base = args.number_or(1, 10.0)?;
+    if n <= 0.0 || base <= 0.0 {
+        return Err(FormulaError::Num);
+    }
     Ok(Value::number(n.log(base)))
 }
 
 /// §6.16.32: `FACT(N)` for non-negative `N`, which is truncated to an integer first.
 fn fact(args: &mut Args) -> Answer {
     args.arity(1..=1)?;
-    let n = args.number(0)?.trunc();
+    let n = args.number(0)?;
     if n < 0.0 {
         return Err(FormulaError::Num);
     }
@@ -391,11 +389,7 @@ fn fact(args: &mut Args) -> Answer {
 fn scaled(args: &mut Args, f: impl Fn(f64) -> f64) -> Answer {
     args.arity(1..=2)?;
     let x = args.number(0)?;
-    let digits = if args.len() > 1 && !args.omitted(1) {
-        args.integer(1)?
-    } else {
-        0
-    };
+    let digits = if args.omitted(1) { 0 } else { args.integer(1)? };
     Ok(Value::number(at_digits(x, digits, f)))
 }
 

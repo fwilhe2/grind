@@ -618,6 +618,25 @@ impl Args<'_, '_> {
         Ok(self.number(i)?.trunc() as i64)
     }
 
+    /// [`Args::integer`], and `default` for an argument that is not there. One written but left
+    /// empty is a zero, as everywhere a number is wanted: `MATCH(x;range;)` searches unsorted.
+    pub fn integer_or(&mut self, i: usize, default: i64) -> Result<i64, FormulaError> {
+        if i < self.len() {
+            self.integer(i)
+        } else {
+            Ok(default)
+        }
+    }
+
+    /// [`Args::number`] as [`Args::integer_or`] is to [`Args::integer`].
+    pub fn number_or(&mut self, i: usize, default: f64) -> Result<f64, FormulaError> {
+        if i < self.len() {
+            self.number(i)
+        } else {
+            Ok(default)
+        }
+    }
+
     /// The document's epoch (§3.4 `HOST-NULL-DATE`) — what makes a serial number a date.
     #[must_use]
     pub fn null_date(&self) -> i64 {
@@ -674,6 +693,15 @@ impl Args<'_, '_> {
     /// §6.3.12 Conversion to Logical.
     pub fn logical(&mut self, i: usize) -> Result<bool, FormulaError> {
         self.value(i).to_logical()
+    }
+
+    /// [`Args::logical`] as [`Args::integer_or`] is to [`Args::integer`].
+    pub fn logical_or(&mut self, i: usize, default: bool) -> Result<bool, FormulaError> {
+        if i < self.len() {
+            self.logical(i)
+        } else {
+            Ok(default)
+        }
     }
 
     /// §6.3.8 Conversion to `NumberSequenceList`: every argument flattened into one list of

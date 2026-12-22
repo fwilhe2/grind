@@ -430,6 +430,7 @@ table:use-regular-expressions="false"/>` — the reading this build gives every 
 |---|---|---|---|
 | `SEARCH("";"abc")`, `SEARCH("a";"")` | `#VALUE!` | silent | error: an empty search text is found nowhere |
 | `SEARCH("a";"abc";0)`, `…;4)` | `Err:502`, `#VALUE!` | `Start ≥ 1` | error either side of the text, where `FIND` clamps |
+| `MATCH(25;[.A1:.A6];)`, `VLOOKUP(25;[.A1:.B6];2;)`, `LEFT("abcdef";)`, `LOG(8;)`, `WEEKDAY(d;)`, `DB(…;)`, `DDB(…;)`, `PERCENTRANK(…;)`, `SUBSTITUTE("a-b";"-";"+";)`, `FIND("b";"abc";)`, `NORMDIST(3;1;2;)` (measured 2026-12-22, `sheet/tests/data/answers/`) | `#N/A`, `#N/A`, `""`, an error for the next eight but the last, the density | "It is syntactically legitimate to provide empty parameters", and the meaning is open | as measured, and Excel's answers: an argument written and left empty is a zero, and only one that is not there has its default. The functions §6 gives an empty parameter a meaning (`CEILING`, `NETWORKDAYS`, …) keep it, and `FIXED`, `WEEKNUM` and `BASE` take the default, as measured |
 | `FIND("";"abc")` | `#VALUE!` | silent | **not yet decided**: this build answers 1 (an empty text is found at the start), older than §4.1 and left as it is |
 | `SEARCH("p*e";"apple")`, `SEARCH("e*";"apple")` | 2, 5 | silent on what a pattern must cover | a pattern matches a *stretch* of the text, leftmost start first — not anchored at both ends as a criterion is |
 | `CONCATENATE("a";1;TRUE())` | `a11` | §6.3.14: a true Logical is `"TRUE"` | **the spec**: `a1TRUE`, as `&` already gives |
@@ -648,7 +649,7 @@ A1:A4 = 1–4:
 | `SUM({1;2}>1)`, `SUM({TRUE;TRUE})`, `COUNT({TRUE;1})`, `AVERAGE({TRUE;1})` | 1, 2, 2, 1: a logical value in an array is a number (§4.4) | as measured |
 | `ROWS({1;2\|3;4\|5;6})`, `COLUMNS({1;2;3})`, `INDEX({1;2\|3;4};2;1)`, `SUM(INDEX({1;2\|3;4};0;2))` | 3, 3, 3, 6 | as measured |
 | `VLOOKUP(3;{1;"a"\|3;"c"};2;0)`, `HLOOKUP(2;{1;2\|3;4};2;0)`, `MATCH(3;{1;2;3};0)`, `LOOKUP(2;{1;2;3};{"a";"b";"c"})` | `c`, 4, 3, `b` | as measured |
-| `INDEX({1;2;3};2)` | 2: one index into a single row reads along it | `#REF!`: §6.14.6 makes the index a row, and the array has one |
+| `INDEX({1;2;3};2)`, `INDEX([.A10:.E10];3)`, `INDEX([.A10:.E10];3;)` | 2, the third cell, `#REF!` | as measured (2026-12-22): the one index into a single row is its column, which §6.14.6 calls past the end and every spreadsheet's `INDEX(headers;MATCH(…))` relies on. With an empty column written, `#REF!`, for an array too, where the oracle answers 3 |
 | `SUMIF({1;2;3};">1")`, `COUNTIF({1;2;3};">1")` | 5, 2 | `#VALUE!`: §6.16.62 and §6.13.9 test a Reference, which an array is not |
 | `[.A1:.A4]*{1\|2\|3\|4}` over three columns and four rows | 1, 4, 9, 16 in each column | as measured |
 | `{1;2\|3;4}` over three by four | the array, `#N/A` beyond it | as measured |
@@ -820,6 +821,11 @@ has `style:name` and is built from an ordered sequence of literal/format pieces:
   — with `-p` after `p - 1` of them: `-2` shows 1.2345 as `1.2E345`, and LibreOffice's own
   conversion of `#,##0.000" "###" "###` is decimal-places 9, min 3, texts at `-4` and `-7`,
   showing 6,543,210.12345678 as `6,543,210.123 456 78`.
+  **A number is drawn from its fifteen digits** — `MEASURED` (2026-12-22, LibreOffice 26.8.3.1,
+  `sheet/tests/data/answers/words.txt`): 1.005 under two decimals is `1.01`, though the double is
+  a little less, and 1/3 under eighteen is `0.333333333333333000`. Halves round away from zero in
+  decimal. A whole number below 2^53 is exact (`1234567890123456`); 2^53 itself is
+  `9007199254740990`.
   **A number with no format narrows to fit its column** — `MEASURED` (2026-10-06, LibreOffice
   26.8, columns of 0.55 and 0.9 inches converted to PDF): `154.719066107646` shows as `154.719`
   in the narrow one and `154.7190661` in the wide one, rounded to as many decimals as fit;

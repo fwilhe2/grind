@@ -32,7 +32,7 @@ pub(super) fn normsdist(args: &mut Args) -> Answer {
 pub(super) fn normdist(args: &mut Args, required: bool) -> Answer {
     args.arity(if required { 4..=4 } else { 3..=4 })?;
     let (x, mean, sd) = (args.number(0)?, args.number(1)?, args.number(2)?);
-    let cumulative = args.omitted(3) || args.logical(3)?;
+    let cumulative = args.logical_or(3, true)?;
     if sd <= 0.0 {
         return Err(FormulaError::Num);
     }

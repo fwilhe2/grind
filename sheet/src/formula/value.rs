@@ -187,7 +187,7 @@ impl From<FormulaError> for Value {
 
 /// Text → Number, the strict half of §6.3.5. Locale-free: `.` is the decimal separator and there
 /// are no group separators, since a formula's text does not change meaning across a border.
-fn parse_number(s: &str) -> Option<f64> {
+pub(super) fn parse_number(s: &str) -> Option<f64> {
     let s = s.trim_matches(|c: char| c.is_ascii_whitespace());
     let (s, scale) = match s.strip_suffix('%') {
         Some(rest) => (rest.trim_end(), 0.01),

@@ -654,14 +654,7 @@ fn digits(
     (decimal_point, thousands): (char, char),
 ) -> String {
     let decimals = decimals.max(min_decimals);
-    // Rounded before formatting: `{:.2}` rounds half to even, a spreadsheet half away from zero.
-    let scale = 10f64.powi(i32::from(decimals));
-    let n = if scale.is_finite() && scale > 0.0 {
-        (n * scale).round() / scale
-    } else {
-        n
-    };
-    let text = format!("{n:.*}", usize::from(decimals));
+    let text = fixed(n, usize::from(decimals));
     let (whole, fraction) = text.split_once('.').unwrap_or((text.as_str(), ""));
 
     // Trailing zeros come off only down to the minimum the style asks for.
@@ -699,11 +692,8 @@ fn scientific(
     decimal_point: char,
 ) -> String {
     let step = i32::from(step.max(1));
-    let places = i32::from(decimals.max(min_decimals));
-    let rounded = |m: f64| {
-        let scale = 10f64.powi(places);
-        (m * scale).round() / scale
-    };
+    let places = usize::from(decimals.max(min_decimals));
+    let rounded = |m: f64| fixed(m, places).parse().unwrap_or(m);
     let mut exponent = if n > 0.0 && n.is_finite() {
         (n.log10().floor() as i32).div_euclid(step) * step
     } else {
@@ -931,7 +921,7 @@ pub fn narrower(n: f64, locale: Option<&Locale>) -> Vec<String> {
             .split_once('.')
             .map_or(0, |(_, fraction)| fraction.len());
         for keep in (0..decimals).rev() {
-            let rounded = format!("{:.keep$}", round_away(n, keep));
+            let rounded = fixed(n, keep);
             // A small number rounded away to nothing is not a shorter spelling of it.
             if rounded
                 .trim_start_matches('-')
@@ -945,13 +935,12 @@ pub fn narrower(n: f64, locale: Option<&Locale>) -> Vec<String> {
     }
     for keep in (0..=5).rev() {
         let mut exponent = n.abs().log10().floor() as i32;
-        let mut mantissa = round_away(n / 10f64.powi(exponent), keep);
+        let mut mantissa = fixed(n / 10f64.powi(exponent), keep);
         // `9.999996` at five decimals is `10.00000`, which is `1E+01` and not `10E+00`.
-        if mantissa.abs() >= 10.0 {
+        if mantissa.trim_start_matches('-').starts_with("10") {
             exponent += 1;
-            mantissa = round_away(n / 10f64.powi(exponent), keep);
+            mantissa = fixed(n / 10f64.powi(exponent), keep);
         }
-        let mantissa = format!("{mantissa:.keep$}");
         let sign = if exponent < 0 { '-' } else { '+' };
         push(spell(format!(
             "{}E{sign}{:02}",
@@ -962,14 +951,47 @@ pub fn narrower(n: f64, locale: Option<&Locale>) -> Vec<String> {
     out
 }
 
-/// `n` rounded to `keep` decimals, half away from zero.
-fn round_away(n: f64, keep: usize) -> f64 {
-    let scale = 10f64.powi(keep as i32);
-    if scale.is_finite() {
-        (n * scale).round() / scale
-    } else {
-        n
+/// `n` with `decimals` decimals, rounded half away from zero at the fifteen digits a number stands
+/// for: `1.005`, a little less in binary, is `1.01`, and no digit past the fifteenth is a leftover
+/// of the conversion. A whole number below 2^53 is exact, as LibreOffice draws it
+/// (`doc/ods-format.md` §5.2).
+fn fixed(n: f64, decimals: usize) -> String {
+    if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 {
+        return format!("{n:.decimals$}");
     }
+    let spelled = format!("{:.14e}", n.abs());
+    let (mantissa, exponent) = spelled.split_once('e').unwrap_or((&spelled, "0"));
+    let mut digits: Vec<u8> = mantissa.bytes().filter(u8::is_ascii_digit).collect();
+    // How many of the digits stand before the place to round at: none, or fewer, for a number
+    // smaller than that place.
+    let places = exponent.parse::<i64>().unwrap_or(0) + 1 + decimals as i64;
+    let keep = usize::try_from(places).unwrap_or(0);
+    if places < 0 {
+        digits.clear();
+    }
+    digits.resize(keep.max(digits.len()), b'0');
+    let up = digits.get(keep).is_some_and(|&digit| digit >= b'5');
+    digits.truncate(keep);
+    if up {
+        if let Some(at) = digits.iter().rposition(|&digit| digit != b'9') {
+            digits[at] += 1;
+            digits[at + 1..].fill(b'0');
+        } else {
+            digits.fill(b'0');
+            digits.insert(0, b'1');
+        }
+    }
+    let mut text: String = digits.into_iter().map(char::from).collect();
+    if text.len() <= decimals {
+        text.insert_str(0, &"0".repeat(decimals + 1 - text.len()));
+    }
+    if decimals > 0 {
+        text.insert(text.len() - decimals, '.');
+    }
+    if n < 0.0 {
+        text.insert(0, '-');
+    }
+    text
 }
 
 /// A decimal's trailing zeros taken off, and its point with them when nothing is left after it.

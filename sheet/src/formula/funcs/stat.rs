@@ -214,7 +214,7 @@ fn rank(args: &mut Args, average: bool) -> Answer {
     args.arity(2..=3)?;
     let value = args.number(0)?;
     let data = args.numbers_range(1..2)?;
-    let ascending = args.len() > 2 && !args.omitted(2) && args.number(2)? != 0.0;
+    let ascending = !args.omitted(2) && args.number(2)? != 0.0;
     if data.is_empty() {
         return Err(FormulaError::Value);
     }
@@ -361,11 +361,7 @@ fn percent_rank(args: &mut Args, exclusive: bool) -> Answer {
     args.arity(2..=3)?;
     let data = sorted_data(args)?;
     let x = args.number(1)?;
-    let digits = if args.len() > 2 && !args.omitted(2) {
-        args.integer(2)?
-    } else {
-        3
-    };
+    let digits = args.integer_or(2, 3)?;
     if digits < 1 {
         return Err(FormulaError::Num);
     }
