@@ -39,6 +39,8 @@ lands, and the release workflow publishes the section as it stands.
   answered `#REF!`.
 - An argument left empty at the end is zero, as in LibreOffice and Excel: `=VLOOKUP(x;A1:B9;2;)` and
   `=MATCH(x;A1:A9;)` look for an exact match. They searched as if the list was sorted.
+- On the tape, a span between two named lines reads those lines whatever they are called:
+  `SUM(price:tax)` was refused as cells. The sum of no numbers is 0 there, not -0.
 - `LOG` with a base of zero, `FACT` of a number just below zero and `DB` for a year past the asset's
   life are errors, `DPRODUCT` of no records is 0, `TEXT` formats a number written as text, and
   `TEXTJOIN` takes a list of delimiters in braces.

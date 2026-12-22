@@ -98,11 +98,12 @@ pub enum Value {
 
 impl Value {
     /// A number, or `#NUM!` if it is not finite. Every operator and function returns through here,
-    /// so a NaN or an infinity never escapes into the grid (§4.3.1).
+    /// so a NaN or an infinity never escapes into the grid (§4.3.1), nor a negative zero, which is
+    /// what Rust's sum of nothing is.
     #[must_use]
     pub fn number(n: f64) -> Self {
         if n.is_finite() {
-            Value::Number(n)
+            Value::Number(n + 0.0)
         } else {
             Value::Error(FormulaError::Num)
         }

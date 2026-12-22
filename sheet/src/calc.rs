@@ -5,6 +5,7 @@
 //! The tape: a scratch calculator whose lines become a spreadsheet's rows (`doc/calc.md`). A line is `[name =] expression`, `#n` reads line n, and numbers are read in the
 //! tape's locale with the CSV import's rule.
 
+use std::fmt::Write as _;
 use std::ops::Range;
 use std::path::Path;
 
@@ -156,7 +157,7 @@ impl Tape {
                         let read = |j: usize| kind_of(tape, j, memo, visiting).ok();
                         match e {
                             Expr::Name(name) => tape.list.index_of(name).and_then(read),
-                            Expr::Ref(r) if r.start.sheet.is_none() => {
+                            Expr::Ref(r) => {
                                 let first = r.start.row?.index as usize;
                                 let last = r
                                     .end
@@ -391,9 +392,7 @@ impl Tape {
     pub fn delete(&mut self, at: usize) -> Result<()> {
         self.edit_with(|list, lines| {
             list.remove(at)?;
-            if at < lines.len() {
-                lines.remove(at);
-            }
+            lines.remove(at);
             Ok(())
         })
     }
@@ -440,8 +439,8 @@ impl Tape {
             list.set(at + 1, name.as_deref(), &rewritten.to_string())?;
             let mut rest = lines.get(at).cloned().unwrap_or_default();
             let currency = moved
-                .and_then(|i| (i < rest.len()).then(|| rest.remove(i)))
-                .flatten();
+                .filter(|&i| rest.get(i).is_some())
+                .and_then(|i| rest.remove(i));
             if let Some(line) = lines.get_mut(at) {
                 *line = rest;
             }
@@ -904,7 +903,13 @@ impl Tape {
                     }
                     continue;
                 }
-                out.push_str(&word);
+                // `net:tax` between two lines is not columns NET to TAX.
+                let ends_a_span = chars.get(end) == Some(&':') || out.ends_with(':');
+                if ends_a_span && self.list.index_of(&word).is_some() {
+                    let _ = write!(out, "$$'{word}'");
+                } else {
+                    out.push_str(&word);
+                }
                 i = end;
                 continue;
             }
@@ -1167,11 +1172,9 @@ fn strip_currency(text: &str) -> (&str, Option<Currency>) {
         - text
             .trim_end_matches(|c: char| c.is_ascii_alphabetic())
             .len();
-    if letters > 0 {
-        let (number, code) = text.split_at(text.len() - letters);
-        if let Some(c) = Currency::named(code) {
-            return (number.trim(), Some(c));
-        }
+    let (number, code) = text.split_at(text.len() - letters);
+    if let Some(c) = Currency::named(code) {
+        return (number.trim(), Some(c));
     }
     if let Some((code, number)) = text.split_once(' ')
         && let Some(c) = Currency::named(code)
