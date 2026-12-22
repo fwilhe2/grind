@@ -1,0 +1,125 @@
+== a rule taken away
+  ⏎  </loext:theme>
++ ⏎  <style:style style:name="Rulec91ea61c92c21c5b" style:family="table-cell">
++ <style:table-cell-properties fo:background-color="#00ff00"/>
++ </style:style>
+  ⏎  </style:page-layout>
++ ⏎  <style:style style:name="ce6" style:family="table-cell" style:parent-style-name="Default">
++ ⏎   <style:text-properties fo:font-weight="bold"/>
++ <style:map style:condition="is-true-formula([.$A2]&gt;0)" style:apply-style-name="Rulec91ea61c92c21c5b" style:base-cell-address="Sheet1.B2"/>
++ ⏎   ⏎  </style:style>
++ ⏎  <style:style style:name="ce7" style:family="table-cell" style:parent-style-name="Default">
++ ⏎   <style:text-properties fo:font-style="italic"/>
++ <style:map style:condition="is-true-formula([.$A2]&gt;0)" style:apply-style-name="Rulec91ea61c92c21c5b" style:base-cell-address="Sheet1.B2"/>
++ ⏎   ⏎  </style:style>
++ ⏎  <style:style style:name="ce8" style:family="table-cell" style:parent-style-name="Default">
++ <style:map style:condition="is-true-formula([.A1]&gt;1)" style:apply-style-name="Rulec91ea61c92c21c5b" style:base-cell-address="Sheet1.A1"/>
++ ⏎   ⏎   ⏎  </style:style>
+  ⏎    <table:table-row table:style-name="ro1">
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="float" office:value="5" calcext:value-type="float">
++ ⏎     <table:table-cell table:style-name="ce8" office:value-type="float" office:value="5" calcext:value-type="float">
+  ⏎     </table:table-cell>
+- ⏎     <table:table-cell office:value-type="string" calcext:value-type="string">
++ ⏎     <table:table-cell office:value-type="string" calcext:value-type="string" table:style-name="ce6">
+  ⏎     </table:table-cell>
+- ⏎     <table:table-cell office:value-type="string" calcext:value-type="string">
++ ⏎     <table:table-cell office:value-type="string" calcext:value-type="string" table:style-name="ce7">
+  ⏎     </table:table-cell>
+- ⏎     <table:table-cell office:value-type="string" calcext:value-type="string">
++ ⏎     <table:table-cell office:value-type="string" calcext:value-type="string" table:style-name="ce6">
+  ⏎     </table:table-cell>
+- ⏎     <table:table-cell office:value-type="string" calcext:value-type="string">
++ ⏎     <table:table-cell office:value-type="string" calcext:value-type="string" table:style-name="ce7">
+  ⏎    </table:table-row>
+- ⏎    <calcext:conditional-formats>
+- ⏎     <calcext:conditional-format calcext:target-range-address="Sheet1.A1:Sheet1.A1">
+- ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="formula-is([.A1]&gt;0)" calcext:base-cell-address="Sheet1.A1"/>
+- ⏎      <calcext:condition calcext:apply-style-name="Green" calcext:value="formula-is([.A1]&gt;1)" calcext:base-cell-address="Sheet1.A1"/>
+- ⏎     </calcext:conditional-format>
+- ⏎     <calcext:conditional-format calcext:target-range-address="Sheet1.B2:Sheet1.C3">
+- ⏎      <calcext:condition calcext:apply-style-name="Green" calcext:value="formula-is([.$A2]&gt;0)" calcext:base-cell-address="Sheet1.B2"/>
+- ⏎     </calcext:conditional-format>
+- ⏎    </calcext:conditional-formats>
+== a rule more
+  ⏎  </loext:theme>
++ ⏎  <style:style style:name="Rulee85de838ca81e29b" style:family="table-cell">
++ <style:table-cell-properties fo:background-color="#ff0000"/>
++ </style:style>
++ ⏎  <style:style style:name="Rulec91ea61c92c21c5b" style:family="table-cell">
++ <style:table-cell-properties fo:background-color="#00ff00"/>
++ </style:style>
++ ⏎  <style:style style:name="Rule6a1b2591822d4e41" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
+  ⏎  </style:page-layout>
++ ⏎  <style:style style:name="ce6" style:family="table-cell" style:parent-style-name="Default">
++ ⏎   <style:text-properties fo:font-weight="bold"/>
++ <style:map style:condition="is-true-formula([.$A2]&gt;0)" style:apply-style-name="Rulec91ea61c92c21c5b" style:base-cell-address="Sheet1.B2"/>
++ <style:map style:condition="is-true-formula([.B2]&gt;4)" style:apply-style-name="Rule6a1b2591822d4e41" style:base-cell-address="Sheet1.B2"/>
++ ⏎   ⏎  </style:style>
++ ⏎  <style:style style:name="ce7" style:family="table-cell" style:parent-style-name="Default">
++ ⏎   <style:text-properties fo:font-style="italic"/>
++ <style:map style:condition="is-true-formula([.$A2]&gt;0)" style:apply-style-name="Rulec91ea61c92c21c5b" style:base-cell-address="Sheet1.B2"/>
++ ⏎   ⏎  </style:style>
++ ⏎  <style:style style:name="ce8" style:family="table-cell" style:parent-style-name="Default">
++ <style:map style:condition="is-true-formula([.A1]&gt;0)" style:apply-style-name="Rulee85de838ca81e29b" style:base-cell-address="Sheet1.A1"/>
++ <style:map style:condition="is-true-formula([.A1]&gt;1)" style:apply-style-name="Rulec91ea61c92c21c5b" style:base-cell-address="Sheet1.A1"/>
++ ⏎   ⏎   ⏎  </style:style>
+  ⏎    <table:table-row table:style-name="ro1">
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="float" office:value="5" calcext:value-type="float">
++ ⏎     <table:table-cell table:style-name="ce8" office:value-type="float" office:value="5" calcext:value-type="float">
+  ⏎     </table:table-cell>
+- ⏎     <table:table-cell office:value-type="string" calcext:value-type="string">
++ ⏎     <table:table-cell office:value-type="string" calcext:value-type="string" table:style-name="ce6">
+  ⏎     </table:table-cell>
+- ⏎     <table:table-cell office:value-type="string" calcext:value-type="string">
++ ⏎     <table:table-cell office:value-type="string" calcext:value-type="string" table:style-name="ce7">
+  ⏎     </table:table-cell>
+- ⏎     <table:table-cell office:value-type="string" calcext:value-type="string">
++ ⏎     <table:table-cell office:value-type="string" calcext:value-type="string" table:style-name="ce6">
+  ⏎     </table:table-cell>
+- ⏎     <table:table-cell office:value-type="string" calcext:value-type="string">
++ ⏎     <table:table-cell office:value-type="string" calcext:value-type="string" table:style-name="ce7">
+  ⏎    </table:table-row>
+- ⏎    <calcext:conditional-formats>
+- ⏎     <calcext:conditional-format calcext:target-range-address="Sheet1.A1:Sheet1.A1">
+- ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="formula-is([.A1]&gt;0)" calcext:base-cell-address="Sheet1.A1"/>
+- ⏎      <calcext:condition calcext:apply-style-name="Green" calcext:value="formula-is([.A1]&gt;1)" calcext:base-cell-address="Sheet1.A1"/>
+- ⏎     </calcext:conditional-format>
+- ⏎     <calcext:conditional-format calcext:target-range-address="Sheet1.B2:Sheet1.C3">
+- ⏎      <calcext:condition calcext:apply-style-name="Green" calcext:value="formula-is([.$A2]&gt;0)" calcext:base-cell-address="Sheet1.B2"/>
+- ⏎     </calcext:conditional-format>
+- ⏎    </calcext:conditional-formats>
+== no rules
+  ⏎  </style:page-layout>
++ ⏎  <style:style style:name="ce6" style:family="table-cell" style:parent-style-name="Default">
++ ⏎   <style:text-properties fo:font-weight="bold"/>
++ ⏎   ⏎  </style:style>
++ ⏎  <style:style style:name="ce7" style:family="table-cell" style:parent-style-name="Default">
++ ⏎   <style:text-properties fo:font-style="italic"/>
++ ⏎   ⏎  </style:style>
+  ⏎    <table:table-row table:style-name="ro1">
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="float" office:value="5" calcext:value-type="float">
++ ⏎     <table:table-cell office:value-type="float" office:value="5" calcext:value-type="float">
+  ⏎     </table:table-cell>
+- ⏎     <table:table-cell office:value-type="string" calcext:value-type="string">
++ ⏎     <table:table-cell office:value-type="string" calcext:value-type="string" table:style-name="ce6">
+  ⏎     </table:table-cell>
+- ⏎     <table:table-cell office:value-type="string" calcext:value-type="string">
++ ⏎     <table:table-cell office:value-type="string" calcext:value-type="string" table:style-name="ce7">
+  ⏎     </table:table-cell>
+- ⏎     <table:table-cell office:value-type="string" calcext:value-type="string">
++ ⏎     <table:table-cell office:value-type="string" calcext:value-type="string" table:style-name="ce6">
+  ⏎     </table:table-cell>
+- ⏎     <table:table-cell office:value-type="string" calcext:value-type="string">
++ ⏎     <table:table-cell office:value-type="string" calcext:value-type="string" table:style-name="ce7">
+  ⏎    </table:table-row>
+- ⏎    <calcext:conditional-formats>
+- ⏎     <calcext:conditional-format calcext:target-range-address="Sheet1.A1:Sheet1.A1">
+- ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="formula-is([.A1]&gt;0)" calcext:base-cell-address="Sheet1.A1"/>
+- ⏎      <calcext:condition calcext:apply-style-name="Green" calcext:value="formula-is([.A1]&gt;1)" calcext:base-cell-address="Sheet1.A1"/>
+- ⏎     </calcext:conditional-format>
+- ⏎     <calcext:conditional-format calcext:target-range-address="Sheet1.B2:Sheet1.C3">
+- ⏎      <calcext:condition calcext:apply-style-name="Green" calcext:value="formula-is([.$A2]&gt;0)" calcext:base-cell-address="Sheet1.B2"/>
+- ⏎     </calcext:conditional-format>
+- ⏎    </calcext:conditional-formats>

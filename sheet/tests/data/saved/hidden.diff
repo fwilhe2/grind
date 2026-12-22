@@ -1,0 +1,17 @@
+== everything shown
+  ⏎  </style:page-layout>
++ ⏎  <style:style style:name="co2" style:family="table-column">
++ <style:table-column-properties style:column-width="0.889in"/>
++ </style:style>
+  ⏎   <table:table table:name="Sheet1" table:style-name="ta1">
+- ⏎    <table:table-column table:style-name="co1" table:number-columns-repeated="2" table:default-cell-style-name="Default"/>
+- ⏎    <table:table-column table:style-name="co1" table:visibility="collapse" table:default-cell-style-name="Default"/>
+- ⏎    <table:table-column table:style-name="co1" table:default-cell-style-name="Default"/>
++ ⏎    <table:table-column table:style-name="co2" table:number-columns-repeated="4" table:default-cell-style-name="Default"/>
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:style-name="ro1" table:visibility="collapse">
++ ⏎    <table:table-row table:style-name="ro1">
+== one more row hidden
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:style-name="ro1">
++ ⏎    <table:table-row table:style-name="ro1" table:visibility="collapse">

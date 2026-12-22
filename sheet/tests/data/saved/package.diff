@@ -1,0 +1,69 @@
+== a number
+@ content.xml
+  </table:table-cell>
+- <table:table-cell office:value-type="float" office:value="3" calcext:value-type="float">
+- <text:p>
+- 3
+- </text:p>
+- </table:table-cell>
++ <table:table-cell office:value-type="float" office:value="12"/>
+@ META-INF/manifest.xml
+  ⏎ <manifest:file-entry manifest:full-path="ObjectReplacements/Object 1" manifest:media-type="application/x-openoffice-gdimetafile;windows_formatname=&quot;GDIMetaFile&quot;"/>
+- ⏎ <manifest:file-entry manifest:full-path="Thumbnails/thumbnail.png" manifest:media-type="image/png"/>
+@ Thumbnails/thumbnail.png is gone
+== bold
+@ content.xml
+  </style:style>
++ ⏎  <style:style style:name="ce0" style:family="table-cell" style:parent-style-name="Default">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
+  </table:table-cell>
+- <table:table-cell office:value-type="float" office:value="3" calcext:value-type="float">
++ <table:table-cell office:value-type="float" office:value="3" calcext:value-type="float" table:style-name="ce0">
+@ META-INF/manifest.xml
+  ⏎ <manifest:file-entry manifest:full-path="ObjectReplacements/Object 1" manifest:media-type="application/x-openoffice-gdimetafile;windows_formatname=&quot;GDIMetaFile&quot;"/>
+- ⏎ <manifest:file-entry manifest:full-path="Thumbnails/thumbnail.png" manifest:media-type="image/png"/>
+@ Thumbnails/thumbnail.png is gone
+== another locale
+@ styles.xml
+  <style:paragraph-properties style:tab-stop-distance="0.5in"/>
+- <style:text-properties style:font-name="Liberation Sans" fo:font-size="10pt" fo:language="en" fo:country="US" style:font-name-asian="Noto Sans CJK SC" style:font-size-asian="10pt" style:language-asian="zh" style:country-asian="CN" style:font-name-complex="Noto Sans" style:font-size-complex="10pt" style:language-complex="hi" style:country-complex="IN"/>
++ <style:text-properties style:font-name="Liberation Sans" fo:font-size="10pt" fo:language="fr" fo:country="FR" style:font-name-asian="Noto Sans CJK SC" style:font-size-asian="10pt" style:language-asian="zh" style:country-asian="CN" style:font-name-complex="Noto Sans" style:font-size-complex="10pt" style:language-complex="hi" style:country-complex="IN"/>
+== another locale and a look
+@ styles.xml
+  <style:paragraph-properties style:tab-stop-distance="0.5in"/>
+- <style:text-properties style:font-name="Liberation Sans" fo:font-size="10pt" fo:language="en" fo:country="US" style:font-name-asian="Noto Sans CJK SC" style:font-size-asian="10pt" style:language-asian="zh" style:country-asian="CN" style:font-name-complex="Noto Sans" style:font-size-complex="10pt" style:language-complex="hi" style:country-complex="IN"/>
++ <style:text-properties style:font-name="Liberation Sans" fo:font-size="10pt" fo:language="fr" fo:country="FR" style:font-name-asian="Noto Sans CJK SC" style:font-size-asian="10pt" style:language-asian="zh" style:country-asian="CN" style:font-name-complex="Noto Sans" style:font-size-complex="10pt" style:language-complex="hi" style:country-complex="IN"/>
+@ content.xml
+  </style:style>
++ ⏎  <style:style style:name="ce0" style:family="table-cell" style:parent-style-name="Default">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
+  </table:table-cell>
+- <table:table-cell office:value-type="float" office:value="3" calcext:value-type="float">
++ <table:table-cell office:value-type="float" office:value="3" calcext:value-type="float" table:style-name="ce0">
+@ META-INF/manifest.xml
+  ⏎ <manifest:file-entry manifest:full-path="ObjectReplacements/Object 1" manifest:media-type="application/x-openoffice-gdimetafile;windows_formatname=&quot;GDIMetaFile&quot;"/>
+- ⏎ <manifest:file-entry manifest:full-path="Thumbnails/thumbnail.png" manifest:media-type="image/png"/>
+@ Thumbnails/thumbnail.png is gone
+== frozen
+@ settings.xml
+  </config:config-item>
+- </config:config-item-set>
++  <config:config-item-map-indexed config:name="Views">
++ ⏎  <config:config-item-map-entry>
++ ⏎     <config:config-item-map-named config:name="Tables">
++ ⏎      <config:config-item-map-entry config:name="Sheet1">
++ ⏎       <config:config-item config:name="VerticalSplitMode" config:type="short">
++ 2
++ </config:config-item>
++ ⏎       <config:config-item config:name="VerticalSplitPosition" config:type="int">
++ 2
++ </config:config-item>
++ ⏎      </config:config-item-map-entry>
++ ⏎     </config:config-item-map-named>
++ ⏎  </config:config-item-map-entry>
++ ⏎ </config:config-item-map-indexed>
++ ⏎</config:config-item-set>
+== a chart
+! not saved: saving over this file would drop what this build cannot carry (draw:image, draw:image@xlink:actuate, draw:image@xlink:href, draw:image@xlink:show, draw:image@xlink:type, loext:p) — undo the edit that changed it

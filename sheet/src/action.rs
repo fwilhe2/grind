@@ -907,9 +907,9 @@ impl Document {
         }
     }
 
-    /// Record what this action touches, for the splicing writer (`odf::source`). Runs whether or
-    /// not the action is addressable: a rejected batch changed nothing, and an applied one
-    /// recorded everything before its first write.
+    /// Record what this action touches, for the splicing writer (`odf::source`), just before it
+    /// applies. A batch records nothing itself: each of its actions does when its turn comes, the
+    /// ones ahead of it having moved what they move.
     fn note(&mut self, action: &Action) {
         self.touch(action);
         match action {
@@ -948,7 +948,8 @@ impl Document {
             }
             // `table:visibility="collapse"` is on the row or column element, not in a cell.
             // `table:database-ranges` is its own element, and the visibility it implies is on
-            // rows.
+            // rows. Every cell a rule covers carries it on its own style, and the default cell
+            // style and `table:shapes` are no cells either.
             Action::SetFilter { .. }
             | Action::SetMerge { .. }
             | Action::SetRules { .. }
@@ -968,24 +969,13 @@ impl Document {
             }
             // The view settings are their own part, patched by any save.
             Action::SetFrozen { .. } => self.edits.frozen = true,
-            // Applied to the file after the writer made it (`write_bytes`).
-            Action::SetMeta { .. } => {}
-            // Every cell a rule covers carries it on its own style, so restyling them is not a
-            // splice; `touch` names the cells.
-            // The default cell style is not a splice site: it lives in `office:styles`, which
-            // the regenerating writer writes fresh.
-            // Adding or removing a sheet shifts later indices, so the `(sheet, pos)` keys in
-            // `cells` would name the wrong sheet; regenerating means the splice map is not
-            // consulted again.
-            // Not a cell either: `table:shapes` is a sibling of the rows, not a splice site.
-            Action::Batch(actions) => actions.iter().for_each(|a| self.note(a)),
+            // The first is applied to the file after the writer made it (`write_bytes`).
+            Action::SetMeta { .. } | Action::Batch(_) => {}
         }
     }
 
     /// Record on the sheet itself what this action touches (`model::Provenance`), so a
-    /// regenerating save rewrites exactly that. Noted before the action applies, so inside a batch
-    /// an about-to-be-inserted sheet may be noted on whatever sheet holds its index now —
-    /// over-reporting, which is safe — and is noted correctly when it applies.
+    /// regenerating save rewrites exactly that.
     fn touch(&mut self, action: &Action) {
         fn sheet(doc: &mut Document, index: usize) -> Option<&mut crate::model::Provenance> {
             doc.sheets.get_mut(index).map(|s| &mut s.origin)
@@ -1005,8 +995,12 @@ impl Document {
                     p.looks.insert(*pos);
                 }
             }
-            Action::SetRowHeight { sheet: i, row, .. }
-            | Action::SetRowHidden { sheet: i, row, .. } => {
+            Action::SetRowHeight { sheet: i, row, .. } => {
+                if let Some(p) = sheet(self, *i) {
+                    p.heights.insert(*row);
+                }
+            }
+            Action::SetRowHidden { sheet: i, row, .. } => {
                 if let Some(p) = sheet(self, *i) {
                     p.rows.insert(*row);
                 }
@@ -1085,66 +1079,6 @@ impl Document {
                     p.charts = true;
                 }
             }
-            // Every row from the edit down holds what another row held: each is written again
-            // whole from the model, so what the file had there that the model does not own is
-            // caught by the save's loss check rather than carried to the wrong row.
-            Action::InsertRows {
-                sheet: i,
-                at,
-                count,
-                ..
-            }
-            | Action::RemoveRows {
-                sheet: i,
-                at,
-                count,
-            } => {
-                let Some(s) = self.sheets.get_mut(*i) else {
-                    return;
-                };
-                let (rows, cols) = (s.used_rows().saturating_add(*count), s.used_cols());
-                let p = &mut s.origin;
-                for row in *at..rows {
-                    p.merges.insert(row);
-                    p.rows.insert(row);
-                    for col in 0..cols {
-                        let pos = Pos::new(row, col);
-                        p.cells.insert(pos);
-                        p.looks.insert(pos);
-                        p.values.insert(pos);
-                    }
-                }
-            }
-            // Every row holds cells that moved sideways, so every row is written again whole, and
-            // the column styles with them.
-            Action::InsertCols {
-                sheet: i,
-                at,
-                count,
-                ..
-            }
-            | Action::RemoveCols {
-                sheet: i,
-                at,
-                count,
-            } => {
-                let Some(s) = self.sheets.get_mut(*i) else {
-                    return;
-                };
-                let (rows, cols) = (s.used_rows(), s.used_cols().saturating_add(*count));
-                let p = &mut s.origin;
-                p.columns = true;
-                for row in 0..rows {
-                    p.merges.insert(row);
-                    for col in *at..cols {
-                        let pos = Pos::new(row, col);
-                        p.cells.insert(pos);
-                        p.looks.insert(pos);
-                        p.values.insert(pos);
-                    }
-                }
-            }
-            Action::Batch(actions) => actions.iter().for_each(|a| self.touch(a)),
             // A checkbox's link is spelled with its own sheet's name, so a rename respells
             // every one — and another sheet's link to the renamed one is its own action.
             Action::RenameSheet { .. } => {
@@ -1165,7 +1099,12 @@ impl Document {
             | Action::SetFrozen { .. }
             | Action::InsertSheet { .. }
             | Action::RemoveSheet { .. }
-            | Action::MoveSheet { .. } => {}
+            | Action::MoveSheet { .. }
+            | Action::InsertRows { .. }
+            | Action::RemoveRows { .. }
+            | Action::InsertCols { .. }
+            | Action::RemoveCols { .. }
+            | Action::Batch(_) => {}
         }
     }
 

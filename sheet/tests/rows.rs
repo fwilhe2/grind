@@ -472,10 +472,9 @@ fn an_array_formula_moves_whole_and_an_edit_through_one_is_refused() {
     );
 }
 
-/// **Never worse.** A row moved down is written again from the model, which has no annotation,
-/// so a save that would drop one is refused, naming it; rows above the edit keep theirs.
+/// **Never worse.** The model has no annotation, and a cell with one that moved keeps it.
 #[test]
-fn a_save_that_would_drop_what_a_moved_row_held_is_refused() {
+fn a_moved_row_keeps_its_annotation() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/data/kb/minimal-libreoffice.fods");
     let original = std::fs::read_to_string(path).unwrap();
@@ -488,22 +487,19 @@ fn a_save_that_would_drop_what_a_moved_row_held_is_refused() {
         &original[..close],
         &original[close..]
     );
-    let open = || {
+    for (at, form) in [(0, Form::Flat), (5, Form::Flat), (0, Form::Package)] {
         let app = App::new();
         app.open_bytes("annotated.fods", annotated.as_bytes())
             .unwrap();
-        app
-    };
-    let app = open();
-    app.insert_rows(0, 0, 1).unwrap();
-    match app.save_bytes(Form::Flat) {
-        Err(error) => assert!(error.to_string().contains("office:annotation"), "{error}"),
-        Ok(_) => panic!("a save that drops an annotation went ahead"),
+        app.insert_rows(0, at, 1).unwrap();
+        let saved = app.save_bytes(form).unwrap();
+        let saved = match form {
+            Form::Flat => String::from_utf8(saved).unwrap(),
+            _ => String::from_utf8(grind_core::odf::package::content_xml(&saved).unwrap()).unwrap(),
+        };
+        let note = "<office:annotation><text:p>checked</text:p></office:annotation>";
+        assert_eq!(saved.matches(note).count(), 1, "{at}");
     }
-    let app = open();
-    app.insert_rows(0, 5, 1).unwrap();
-    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
-    assert!(saved.contains("<office:annotation><text:p>checked</text:p></office:annotation>"));
 }
 
 /// Columns are the same edit sideways: cells and widths move, references on every sheet follow,

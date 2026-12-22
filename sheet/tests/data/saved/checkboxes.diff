@@ -1,0 +1,43 @@
+== a tick
+  ⏎     <table:table-cell/>
+- ⏎     <table:table-cell office:value-type="float" office:value="0" calcext:value-type="float">
+- ⏎      <text:p>
+- 0
+- </text:p>
+- ⏎     </table:table-cell>
++ ⏎     <table:table-cell office:value-type="float" office:value="1"/>
+  ⏎     <table:table-cell table:number-columns-repeated="2"/>
+- ⏎     <table:table-cell table:formula="of:=COUNTIF([.E2:.E4];TRUE())" office:value-type="float" office:value="1" calcext:value-type="float">
+- ⏎      <text:p>
+- 1
+- </text:p>
+- ⏎     </table:table-cell>
++ ⏎     <table:table-cell table:formula="of:=COUNTIF([.E2:.E4];TRUE())" office:value-type="float" office:value="0"/>
+== a checkbox
+  ⏎      </form:checkbox>
+- ⏎     </form:form>
++ ⏎     <form:checkbox xml:id="grindd82bc39fd3c9c783-4-1" form:id="grindd82bc39fd3c9c783-4-1" form:name="New" form:linked-cell="Chores.E5"/>
++ </form:form>
+  ⏎    <table:table-row table:style-name="ro1">
+- ⏎     <table:table-cell table:number-columns-repeated="5"/>
++ ⏎     <table:table-cell/>
++ <table:table-cell>
++ <draw:control draw:control="grindd82bc39fd3c9c783-4-1" svg:x="0cm" svg:y="0cm" svg:width="0.5cm" svg:height="0.5cm"/>
++ </table:table-cell>
++ <table:table-cell table:number-columns-repeated="3"/>
+== a checkbox taken away
+  ⏎      </form:properties>
+- ⏎      <form:checkbox form:name="unnamed0" form:control-implementation="ooo:com.sun.star.form.component.CheckBox" xml:id="control1" form:id="control1" form:input-required="false" form:linked-cell="Chores.E2" form:current-state="checked" form:image-position="center">
+- ⏎       <form:properties>
+- ⏎        <form:property form:property-name="ControlTypeinMSO" office:value-type="float" office:value="0"/>
+- ⏎        <form:property form:property-name="DefaultControl" office:value-type="string" office:string-value="com.sun.star.form.control.CheckBox"/>
+- ⏎        <form:property form:property-name="ObjIDinMSO" office:value-type="float" office:value="65535"/>
+- ⏎        <form:property form:property-name="Referer" office:value-type="string" office:string-value="file:///tmp/checkboxes.fods"/>
+- ⏎        <form:property form:property-name="SecondaryRefValue" office:value-type="string" office:string-value=""/>
+- ⏎       </form:properties>
+- ⏎      </form:checkbox>
+  ⏎     <table:table-cell/>
+- ⏎     <table:table-cell>
+- ⏎      <draw:control draw:z-index="0" draw:name="Control 1" draw:style-name="gr1" draw:text-style-name="P1" svg:width="0.5cm" svg:height="0.5cm" svg:x="0cm" svg:y="0cm" draw:control="control1"/>
+- ⏎     </table:table-cell>
++ ⏎     <table:table-cell/>

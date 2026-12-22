@@ -116,7 +116,13 @@ pub struct Provenance {
     /// The ones whose value or formula was written. A cell only restyled keeps the file's own
     /// element (a hyperlink, rich text, an annotation) with a new style name.
     pub values: BTreeSet<Pos>,
-    /// Rows whose height or hidden flag has changed since.
+    /// The rows and columns put in and taken out since, in order.
+    #[serde(default)]
+    pub moves: Vec<Move>,
+    /// Rows whose height has changed since, which takes a style of its own.
+    #[serde(default)]
+    pub heights: BTreeSet<u32>,
+    /// Rows whose hidden flag has.
     pub rows: BTreeSet<u32>,
     /// Whether a column's width or hidden flag has changed since.
     pub columns: bool,
@@ -138,6 +144,48 @@ pub struct Provenance {
     /// Whether the sheet was hidden or shown since, which points its table at another style.
     #[serde(default)]
     pub table_style: bool,
+}
+
+/// Rows or columns put in or taken out.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct Move {
+    pub columns: bool,
+    pub at: u32,
+    pub count: u32,
+    pub inserted: bool,
+}
+
+impl Move {
+    /// Where row or column `line` is after it, or `None` for one it took out.
+    fn after(self, line: u32) -> Option<u32> {
+        match line {
+            line if line < self.at => Some(line),
+            line if self.inserted => Some(line + self.count),
+            line => line.checked_sub(self.count).filter(|l| *l >= self.at),
+        }
+    }
+}
+
+impl Provenance {
+    /// What was touched goes where its rows and columns go.
+    fn shift(&mut self, m: Move) {
+        let cell = |p: &Pos| {
+            Some(if m.columns {
+                Pos::new(p.row, m.after(p.col)?)
+            } else {
+                Pos::new(m.after(p.row)?, p.col)
+            })
+        };
+        for cells in [&mut self.cells, &mut self.looks, &mut self.values] {
+            *cells = cells.iter().filter_map(cell).collect();
+        }
+        if !m.columns {
+            for rows in [&mut self.heights, &mut self.rows, &mut self.merges] {
+                *rows = rows.iter().filter_map(|row| m.after(*row)).collect();
+            }
+        }
+        self.moves.push(m);
+    }
 }
 
 impl PartialEq for Provenance {
@@ -677,6 +725,12 @@ impl Sheet {
     /// there down moves with its row. Merges, array formulas, checkboxes and the filter are moved
     /// by the caller's own actions.
     pub fn insert_rows(&mut self, at: u32, count: u32) {
+        self.origin.shift(Move {
+            columns: false,
+            at,
+            count,
+            inserted: true,
+        });
         for column in &mut self.cols {
             column.insert_rows(at, count);
         }
@@ -695,6 +749,12 @@ impl Sheet {
     /// format of their own (`kinds`) have no edit of their own, so they come back to be restored
     /// on undo.
     pub fn remove_rows(&mut self, at: u32, count: u32) -> Vec<(Pos, NumberKind)> {
+        self.origin.shift(Move {
+            columns: false,
+            at,
+            count,
+            inserted: false,
+        });
         let after = at.saturating_add(count);
         let gone: Vec<(Pos, NumberKind)> = self
             .kinds
@@ -726,6 +786,12 @@ impl Sheet {
 
     /// `count` empty columns before column `at`: [`Sheet::insert_rows`] sideways.
     pub fn insert_cols(&mut self, at: u32, count: u32) {
+        self.origin.shift(Move {
+            columns: true,
+            at,
+            count,
+            inserted: true,
+        });
         let index = at as usize;
         if index < self.cols.len() {
             let empty = std::iter::repeat_with(Column::default).take(count as usize);
@@ -742,6 +808,12 @@ impl Sheet {
 
     /// Columns `at..at + count` taken out: [`Sheet::remove_rows`] sideways.
     pub fn remove_cols(&mut self, at: u32, count: u32) -> Vec<(Pos, NumberKind)> {
+        self.origin.shift(Move {
+            columns: true,
+            at,
+            count,
+            inserted: false,
+        });
         let after = at.saturating_add(count);
         let gone: Vec<(Pos, NumberKind)> = self
             .kinds

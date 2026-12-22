@@ -52,6 +52,11 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
     }
     // The file this document came from, when it is being saved in the same form.
     let source = doc.source.as_deref().filter(|source| source.form == form);
+    if let Some(source) = source
+        && let Some(moved) = super::moved::into_moved_file(doc, source)?
+    {
+        return write(&moved, form);
+    }
 
     // R6 first: a document that has only had cells edited goes back as its file with those cells
     // replaced. Otherwise the content regenerates and is merged into the original
@@ -954,7 +959,7 @@ fn tag_attr<'t>(tag: &'t str, name: &str) -> Option<&'t str> {
 
 /// The value of the first attribute whose qualified name ends with `suffix` (`:number-columns-
 /// repeated`), whatever prefix the file spelled it with.
-fn suffix_attr<'t>(tag: &'t str, suffix: &str) -> Option<&'t str> {
+pub(super) fn suffix_attr<'t>(tag: &'t str, suffix: &str) -> Option<&'t str> {
     let at = tag.find(&format!("{suffix}="))? + suffix.len() + 1;
     let quote = tag[at..].chars().next()?;
     let rest = &tag[at + 1..];
@@ -962,7 +967,7 @@ fn suffix_attr<'t>(tag: &'t str, suffix: &str) -> Option<&'t str> {
 }
 
 /// The prefix the file binds the table namespace to — `table` in every file LibreOffice wrote.
-fn table_prefix(source: &super::source::Source) -> String {
+pub(super) fn table_prefix(source: &super::source::Source) -> String {
     envelope::prefix_for(&source.bytes, TABLE).unwrap_or_else(|| "table".to_owned())
 }
 
@@ -1014,7 +1019,7 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                         }
                     }
                 }
-                for row in p.rows.iter().filter(|row| span.contains(row)) {
+                for row in p.heights.range(span.clone()) {
                     patches.entry(*row).or_default().height = true;
                     scope.heights.insert(*row);
                 }
@@ -1034,7 +1039,7 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                 }
                 // Visibility: whenever the filter or a hand-hidden row may have moved it, every
                 // row whose wanted value is not what this element says.
-                if p.filter || p.rows.iter().any(|row| span.contains(row)) {
+                if p.filter || p.rows.range(span.clone()).next().is_some() {
                     let said = tag_attr(tag, &format!("{tp}:visibility"));
                     let hidden_here = visibility
                         .manual
@@ -1087,7 +1092,7 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
 
 /// `bytes[range]` with `patches` (absolute ranges into `bytes`, sorted, not overlapping; an
 /// empty range is an insertion) applied.
-fn apply(
+pub(super) fn apply(
     bytes: &[u8],
     range: std::ops::Range<usize>,
     mut patches: Vec<(std::ops::Range<usize>, String)>,
@@ -1109,7 +1114,10 @@ fn apply(
 
 /// The range of an element together with the whitespace in front of it, for removing it
 /// without leaving its line behind.
-fn with_leading_space(bytes: &[u8], range: std::ops::Range<usize>) -> std::ops::Range<usize> {
+pub(super) fn with_leading_space(
+    bytes: &[u8],
+    range: std::ops::Range<usize>,
+) -> std::ops::Range<usize> {
     let start = bytes[..range.start]
         .iter()
         .rposition(|c| !c.is_ascii_whitespace())
@@ -1119,7 +1127,7 @@ fn with_leading_space(bytes: &[u8], range: std::ops::Range<usize>) -> std::ops::
 
 /// The whitespace in front of the element at `start`, back to its line's start — the file's
 /// own indentation, which a new sibling written beside it borrows.
-fn indent_of(bytes: &[u8], start: usize) -> String {
+pub(super) fn indent_of(bytes: &[u8], start: usize) -> String {
     let before = &bytes[..start];
     let blank = before
         .iter()
@@ -1974,9 +1982,9 @@ fn restyle(
 
 /// One cell element of a row, read out of its bytes: [`super::source::Cell`] plus whether it is
 /// the covered half of a merge.
-struct Scanned {
-    cell: super::source::Cell,
-    covered: bool,
+pub(super) struct Scanned {
+    pub(super) cell: super::source::Cell,
+    pub(super) covered: bool,
 }
 
 fn scan_cells(bytes: &[u8], e: &super::source::RowElement) -> (Vec<super::source::Cell>, u32) {
@@ -1992,7 +2000,7 @@ fn scan_cells(bytes: &[u8], e: &super::source::RowElement) -> (Vec<super::source
 
 /// The cell elements of a row element, read out of its own bytes — what the reader records only
 /// for a row standing for itself (`source::Source::rows`).
-fn scan_all_cells(bytes: &[u8], e: &super::source::RowElement) -> (Vec<Scanned>, u32) {
+pub(super) fn scan_all_cells(bytes: &[u8], e: &super::source::RowElement) -> (Vec<Scanned>, u32) {
     let mut cells = Vec::new();
     let end = bytes[e.range.clone()]
         .iter()

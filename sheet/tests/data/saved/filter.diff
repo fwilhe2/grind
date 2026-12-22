@@ -1,0 +1,20 @@
+== the filter taken away
+  ⏎            </table:table>
+- ⏎            <table:database-ranges>
+- ⏎                <table:database-range table:name="__Anonymous_Sheet_DB__0" table:target-range-address="Sheet1.A1:Sheet1.Z33" table:display-filter-buttons="true" />
+- ⏎            </table:database-ranges>
+== another filter
+  ⏎            <table:database-ranges>
+- ⏎                <table:database-range table:name="__Anonymous_Sheet_DB__0" table:target-range-address="Sheet1.A1:Sheet1.Z33" table:display-filter-buttons="true" />
+- ⏎            </table:database-ranges>
++ ⏎    <table:database-range table:name="__Anonymous_Sheet_DB__0" table:target-range-address="$Sheet1.A1:.Z33" table:contains-header="true" table:display-filter-buttons="true">
++ ⏎    </table:database-range>
++ ⏎   </table:database-ranges>
+== a value the filter reads
+  ⏎                <table:table-row>
+- ⏎                    <table:table-cell office:date-value="2020-01-01" table:style-name="DATE_STYLE" office:value-type="date" calcext:value-type="date" />
++ ⏎                    <table:table-cell table:style-name="DATE_STYLE" office:value-type="string">
++ <text:p>
++ changed
++ </text:p>
++ </table:table-cell>

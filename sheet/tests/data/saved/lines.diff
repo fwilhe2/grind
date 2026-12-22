@@ -1,0 +1,370 @@
+== a row above the group
+  ⏎      <table:table-row>
++ <table:table-cell/>
++ </table:table-row>
++ ⏎     <table:table-row>
+  ⏎       <table:table-cell>
+- <draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
++ <draw:frame table:end-cell-address="Lines.C5" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
+  ⏎    <table:table-row table:number-rows-repeated="1048572">
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row>
+== two rows inside it
+  ⏎       <table:table-cell>
+- <draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
++ <draw:frame table:end-cell-address="Lines.C6" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
+  ⏎     </table:table-row-group>
++ ⏎     <table:table-row table:number-rows-repeated="2">
++ <table:table-cell/>
++ </table:table-row>
+  ⏎    </table:table-row-group>
+- ⏎    <table:table-row table:number-rows-repeated="1048572">
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row>
++ ⏎    <table:table-row table:number-rows-repeated="1048571">
+== rows among the repeated
+  ⏎    </table:table-row-group>
+- ⏎    <table:table-row table:number-rows-repeated="1048572">
++ ⏎    <table:table-row table:number-rows-repeated="6">
+  ⏎    </table:table-row>
+- ⏎    <table:table-row>
++ ⏎     <table:table-row>
++ <table:table-cell/>
++ </table:table-row>
++ ⏎     <table:table-row>
++ <table:table-cell office:value-type="float" office:value="1"/>
++ </table:table-row>
++ ⏎     <table:table-row>
++ <table:table-cell/>
++ </table:table-row>
++ ⏎     <table:table-row table:number-rows-repeated="1048564">
+== a row on top
+  ⏎     <table:table-row>
++ <table:table-cell/>
++ </table:table-row>
++ ⏎     <table:table-row>
+  ⏎       <table:table-cell>
+- <draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
++ <draw:frame table:end-cell-address="Lines.C5" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
+  ⏎    <table:table-row table:number-rows-repeated="1048572">
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row>
+== the header deleted
+  ⏎    <table:table-column table:number-columns-repeated="16383"/>
+- ⏎    <table:table-header-rows>
+- ⏎     <table:table-row>
+- ⏎      <table:table-cell office:value-type="string">
+- <text:p>
+- Head
+- </text:p>
+- </table:table-cell>
+- ⏎      <table:table-cell table:number-columns-repeated="16383"/>
+- ⏎     </table:table-row>
+- ⏎    </table:table-header-rows>
+  ⏎       <table:table-cell>
+- <draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
++ <draw:frame table:end-cell-address="Lines.C3" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
+== the inner group deleted
+  ⏎    <table:table-row-group>
+- ⏎     <table:table-row-group>
+- ⏎      <table:table-row>
+- ⏎       <table:table-cell table:content-validation-name="val1" office:value-type="float" office:value="2">
+- <text:p>
+- 2
+- </text:p>
+- </table:table-cell>
+- ⏎       <table:table-cell>
+- <draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
+- <draw:text-box>
+- <text:p>
+- drawn
+- </text:p>
+- </draw:text-box>
+- </draw:frame>
+- </table:table-cell>
+- ⏎       <table:table-cell table:number-columns-repeated="16382"/>
+- ⏎      </table:table-row>
+- ⏎     </table:table-row-group>
+== the whole group deleted
+  ⏎    </table:table-header-rows>
+- ⏎    <table:table-row-group>
+- ⏎     <table:table-row-group>
+- ⏎      <table:table-row>
+- ⏎       <table:table-cell table:content-validation-name="val1" office:value-type="float" office:value="2">
+- <text:p>
+- 2
+- </text:p>
+- </table:table-cell>
+- ⏎       <table:table-cell>
+- <draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
+- <draw:text-box>
+- <text:p>
+- drawn
+- </text:p>
+- </draw:text-box>
+- </draw:frame>
+- </table:table-cell>
+- ⏎       <table:table-cell table:number-columns-repeated="16382"/>
+- ⏎      </table:table-row>
+- ⏎     </table:table-row-group>
+- ⏎     <table:table-row>
+- ⏎      <table:table-cell office:value-type="float" office:value="3">
+- <office:annotation>
+- <text:p>
+- a note
+- </text:p>
+- </office:annotation>
+- <text:p>
+- 3
+- </text:p>
+- </table:table-cell>
+- ⏎      <table:table-cell table:number-columns-repeated="16383"/>
+- ⏎     </table:table-row>
+- ⏎    </table:table-row-group>
+== a row the picture reaches into deleted
+  ⏎    </table:table-row-group>
+- ⏎    <table:table-row table:number-rows-repeated="1048572">
++ ⏎    <table:table-row table:number-rows-repeated="1048571">
+== in and out
+  ⏎      <table:table-row>
++ <table:table-cell/>
++ </table:table-row>
++ ⏎     <table:table-row>
++ <table:table-cell/>
++ </table:table-row>
++ ⏎     <table:table-row>
+  ⏎       <table:table-cell>
+- <draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
++ <draw:frame table:end-cell-address="Lines.C6" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
+  ⏎    </table:table-row-group>
+- ⏎    <table:table-row table:number-rows-repeated="1048572">
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row>
++ ⏎    <table:table-row table:number-rows-repeated="1048571">
+== every row deleted
+  ⏎     <table:table-row>
+- ⏎      <table:table-cell office:value-type="string">
+- <text:p>
+- Head
+- </text:p>
+- </table:table-cell>
+- ⏎      <table:table-cell table:number-columns-repeated="16383"/>
+- ⏎     </table:table-row>
++ <table:table-cell/>
++ </table:table-row>
+  ⏎    </table:table-header-rows>
+- ⏎    <table:table-row-group>
+- ⏎     <table:table-row-group>
+- ⏎      <table:table-row>
+- ⏎       <table:table-cell table:content-validation-name="val1" office:value-type="float" office:value="2">
+- <text:p>
+- 2
+- </text:p>
+- </table:table-cell>
+- ⏎       <table:table-cell>
+- <draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
+- <draw:text-box>
+- <text:p>
+- drawn
+- </text:p>
+- </draw:text-box>
+- </draw:frame>
+- </table:table-cell>
+- ⏎       <table:table-cell table:number-columns-repeated="16382"/>
+- ⏎      </table:table-row>
+- ⏎     </table:table-row-group>
+- ⏎     <table:table-row>
+- ⏎      <table:table-cell office:value-type="float" office:value="3">
+- <office:annotation>
+- <text:p>
+- a note
+- </text:p>
+- </office:annotation>
+- <text:p>
+- 3
+- </text:p>
+- </table:table-cell>
+- ⏎      <table:table-cell table:number-columns-repeated="16383"/>
+- ⏎     </table:table-row>
+- ⏎    </table:table-row-group>
+- ⏎    <table:table-row table:number-rows-repeated="1048572">
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row>
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
+- ⏎    </table:table-row>
+== a column in front
+  ⏎     <table:table-column/>
++ ⏎    <table:table-column/>
+  ⏎    </table:table-column-group>
+- ⏎    <table:table-column table:number-columns-repeated="16383"/>
++ ⏎    <table:table-column table:number-columns-repeated="16382"/>
+  ⏎     <table:table-row>
+- ⏎      <table:table-cell office:value-type="string">
++ ⏎      <table:table-cell/>
++ <table:table-cell office:value-type="string">
+  </table:table-cell>
+- ⏎      <table:table-cell table:number-columns-repeated="16383"/>
++ ⏎      <table:table-cell table:number-columns-repeated="16382"/>
+  ⏎      <table:table-row>
+- ⏎       <table:table-cell table:content-validation-name="val1" office:value-type="float" office:value="2">
++ ⏎       <table:table-cell/>
++ <table:table-cell table:content-validation-name="val1" office:value-type="float" office:value="2">
+  ⏎       <table:table-cell>
+- <draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
++ <draw:frame table:end-cell-address="Lines.D4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
+  </table:table-cell>
+- ⏎       <table:table-cell table:number-columns-repeated="16382"/>
++ ⏎       <table:table-cell table:number-columns-repeated="16381"/>
+  ⏎     <table:table-row>
+- ⏎      <table:table-cell office:value-type="float" office:value="3">
++ ⏎      <table:table-cell/>
++ <table:table-cell office:value-type="float" office:value="3">
+  </table:table-cell>
+- ⏎      <table:table-cell table:number-columns-repeated="16383"/>
++ ⏎      <table:table-cell table:number-columns-repeated="16382"/>
+  ⏎    <table:table-row table:number-rows-repeated="1048572">
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
++ ⏎     <table:table-cell/>
++ <table:table-cell table:number-columns-repeated="16383"/>
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
++ ⏎     <table:table-cell/>
++ <table:table-cell table:number-columns-repeated="16383"/>
+== the first column deleted
+  ⏎   <table:table table:name="Lines">
+- ⏎    <table:table-column-group>
+- ⏎     <table:table-column/>
+- ⏎    </table:table-column-group>
+  ⏎     <table:table-row>
+- ⏎      <table:table-cell office:value-type="string">
+- <text:p>
+- Head
+- </text:p>
+- </table:table-cell>
+  ⏎      <table:table-row>
+- ⏎       <table:table-cell table:content-validation-name="val1" office:value-type="float" office:value="2">
+- <text:p>
+- 2
+- </text:p>
+- </table:table-cell>
+  ⏎       <table:table-cell>
+- <draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
++ <draw:frame table:end-cell-address="Lines.B4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
+  ⏎     <table:table-row>
+- ⏎      <table:table-cell office:value-type="float" office:value="3">
+- <office:annotation>
+- <text:p>
+- a note
+- </text:p>
+- </office:annotation>
+- <text:p>
+- 3
+- </text:p>
+- </table:table-cell>
+  ⏎    <table:table-row table:number-rows-repeated="1048572">
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
++ ⏎     <table:table-cell table:number-columns-repeated="16383"/>
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
++ ⏎     <table:table-cell table:number-columns-repeated="16383"/>
+== every column deleted
+  ⏎    </table:table-column-group>
+- ⏎    <table:table-column table:number-columns-repeated="16383"/>
+  ⏎     <table:table-row>
+- ⏎      <table:table-cell office:value-type="string">
+- <text:p>
+- Head
+- </text:p>
+- </table:table-cell>
+- ⏎      <table:table-cell table:number-columns-repeated="16383"/>
+- ⏎     </table:table-row>
++ <table:table-cell/>
++ </table:table-row>
+  ⏎      <table:table-row>
+- ⏎       <table:table-cell table:content-validation-name="val1" office:value-type="float" office:value="2">
+- <text:p>
+- 2
+- </text:p>
+- </table:table-cell>
+- ⏎       <table:table-cell>
+- <draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
+- <draw:text-box>
+- <text:p>
+- drawn
+- </text:p>
+- </draw:text-box>
+- </draw:frame>
+- </table:table-cell>
+- ⏎       <table:table-cell table:number-columns-repeated="16382"/>
+- ⏎      </table:table-row>
++ <table:table-cell/>
++ </table:table-row>
+  ⏎     <table:table-row>
+- ⏎      <table:table-cell office:value-type="float" office:value="3">
+- <office:annotation>
+- <text:p>
+- a note
+- </text:p>
+- </office:annotation>
+- <text:p>
+- 3
+- </text:p>
+- </table:table-cell>
+- ⏎      <table:table-cell table:number-columns-repeated="16383"/>
+- ⏎     </table:table-row>
++ <table:table-cell/>
++ </table:table-row>
+  ⏎    <table:table-row table:number-rows-repeated="1048572">
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
+- ⏎    </table:table-row>
++ <table:table-cell/>
++ </table:table-row>
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
+- ⏎    </table:table-row>
++ <table:table-cell/>
++ </table:table-row>
+== a value typed, then a row above it
+  ⏎      <table:table-row>
+- ⏎       <table:table-cell table:content-validation-name="val1" office:value-type="float" office:value="2">
+- <text:p>
+- 2
+- </text:p>
+- </table:table-cell>
++ <table:table-cell/>
++ </table:table-row>
++ ⏎     <table:table-row>
++ ⏎       <table:table-cell table:content-validation-name="val1" office:value-type="float" office:value="20"/>
+  ⏎       <table:table-cell>
+- <draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
++ <draw:frame table:end-cell-address="Lines.C5" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
+  ⏎    <table:table-row table:number-rows-repeated="1048572">
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row>
+== a row, then a value typed below it
+  ⏎      <table:table-row>
+- ⏎       <table:table-cell table:content-validation-name="val1" office:value-type="float" office:value="2">
+- <text:p>
+- 2
+- </text:p>
+- </table:table-cell>
++ <table:table-cell/>
++ </table:table-row>
++ ⏎     <table:table-row>
++ ⏎       <table:table-cell table:content-validation-name="val1" office:value-type="float" office:value="20"/>
+  ⏎       <table:table-cell>
+- <draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
++ <draw:frame table:end-cell-address="Lines.C5" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm">
+  ⏎    <table:table-row table:number-rows-repeated="1048572">
+- ⏎     <table:table-cell table:number-columns-repeated="16384"/>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row>
+== a width beside a group of columns
+! not saved: saving over this file would drop what this build cannot carry (table:table-column-group) — undo the edit that changed it
+== undone

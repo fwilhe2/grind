@@ -374,3 +374,9 @@ SPDX-License-Identifier = "CC0-1.0"
 path = "sheet/tests/data/answers/**"
 SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
 SPDX-License-Identifier = "CC0-1.0"
+
+# Spreadsheets and what each edit changes in their XML (`sheet/tests/saved.rs`).
+[[annotations]]
+path = "sheet/tests/data/saved/**"
+SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
+SPDX-License-Identifier = "CC0-1.0"

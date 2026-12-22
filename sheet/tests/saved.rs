@@ -1,0 +1,597 @@
+// SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! What a save changes in somebody's file, tag by tag: for each edit, the tags that went (`-`) and
+//! the ones that came (`+`), in `tests/data/saved/*.diff`. A line break in the file is `⏎`, so the
+//! indentation is held too.
+//!
+//! A diff that is meant to change: read the one the failing test writes under `target/`, then copy
+//! it over the old one.
+
+use std::fmt::Write as _;
+use std::io::Read as _;
+use std::path::{Path, PathBuf};
+
+use grind_sheet::chart::Spec;
+use grind_sheet::filter::Filter;
+use grind_sheet::locale::Locale;
+use grind_sheet::model::{Checkbox, Link};
+use grind_sheet::numfmt::{Kind, preset};
+use grind_sheet::rule::Rule;
+use grind_sheet::style::CellStyle;
+use grind_sheet::{App, ChartKind, Pos, RecalcMode};
+
+type Edit = (&'static str, fn(&App));
+
+fn data(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/data")
+        .join(name)
+}
+
+/// `xml` with a piece for each tag, and for each stretch of text between two.
+fn pieces(xml: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = xml;
+    while !rest.is_empty() {
+        let blank = rest.len() - rest.trim_start().len();
+        let end = if rest[blank..].starts_with('<') {
+            rest[blank..].find('>').map(|at| blank + at + 1)
+        } else {
+            rest.find('<')
+        };
+        let (piece, after) = rest.split_at(end.unwrap_or(rest.len()));
+        out.push(piece.replace('\n', "⏎"));
+        rest = after;
+    }
+    out
+}
+
+/// The pieces of `before` that went and of `after` that came, with the last one they share ahead
+/// of each change.
+fn changes(before: &str, after: &str) -> String {
+    let (a, b) = (pieces(before), pieces(after));
+    let start = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let tail = (a.len().min(b.len())) - start;
+    let end = a
+        .iter()
+        .rev()
+        .zip(b.iter().rev())
+        .take(tail)
+        .take_while(|(x, y)| x == y)
+        .count();
+    let (a, b) = (&a[start..a.len() - end], &b[start..b.len() - end]);
+    // The longest run of pieces the two middles share, by the usual table.
+    let mut longest = vec![vec![0u32; b.len() + 1]; a.len() + 1];
+    for i in (0..a.len()).rev() {
+        for j in (0..b.len()).rev() {
+            longest[i][j] = if a[i] == b[j] {
+                longest[i + 1][j + 1] + 1
+            } else {
+                longest[i + 1][j].max(longest[i][j + 1])
+            };
+        }
+    }
+    let mut out = String::new();
+    let mut shared = before_middle(before, start);
+    let mut told = false;
+    let (mut i, mut j) = (0, 0);
+    while i < a.len() || j < b.len() {
+        if i < a.len() && j < b.len() && a[i] == b[j] {
+            shared = Some(a[i].clone());
+            told = false;
+            i += 1;
+            j += 1;
+            continue;
+        }
+        if !told && let Some(shared) = &shared {
+            writeln!(out, "  {shared}").unwrap();
+        }
+        told = true;
+        if j == b.len() || i < a.len() && longest[i + 1][j] >= longest[i][j + 1] {
+            writeln!(out, "- {}", a[i]).unwrap();
+            i += 1;
+        } else {
+            writeln!(out, "+ {}", b[j]).unwrap();
+            j += 1;
+        }
+    }
+    out
+}
+
+fn before_middle(xml: &str, start: usize) -> Option<String> {
+    pieces(xml).into_iter().take(start).next_back()
+}
+
+/// Every part of a saved document that differs from the file's.
+fn told(before: &[u8], after: &[u8]) -> String {
+    if !before.starts_with(b"PK") {
+        let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).unwrap();
+        return changes(&text(before), &text(after));
+    }
+    let parts = |bytes: &[u8]| -> Vec<(String, Vec<u8>)> {
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes.to_vec())).unwrap();
+        (0..archive.len())
+            .map(|i| {
+                let mut entry = archive.by_index(i).unwrap();
+                let mut bytes = Vec::new();
+                entry.read_to_end(&mut bytes).unwrap();
+                (entry.name().unwrap().into_owned(), bytes)
+            })
+            .collect()
+    };
+    let (old, new) = (parts(before), parts(after));
+    let mut out = String::new();
+    for (name, bytes) in &new {
+        let was = old.iter().find(|(own, _)| own == name);
+        if was.is_some_and(|(_, was)| was == bytes) {
+            continue;
+        }
+        let was = was.map_or(String::new(), |(_, was)| {
+            String::from_utf8(was.clone()).unwrap()
+        });
+        let now = String::from_utf8(bytes.clone()).unwrap();
+        write!(out, "@ {name}\n{}", changes(&was, &now)).unwrap();
+    }
+    for (name, _) in &old {
+        if !new.iter().any(|(own, _)| own == name) {
+            writeln!(out, "@ {name} is gone").unwrap();
+        }
+    }
+    out
+}
+
+/// Hold every edit of the document at `source` to `tests/data/saved/<name>.diff`.
+fn hold(name: &str, source: &str, edits: &[Edit]) {
+    let bytes = std::fs::read(data(source)).unwrap();
+    let mut diff = String::new();
+    for (what, edit) in edits {
+        let app = App::new();
+        app.open_bytes(source, &bytes).unwrap();
+        edit(&app);
+        let form = app.source_form().unwrap();
+        writeln!(diff, "== {what}").unwrap();
+        match app.save_bytes(form) {
+            Ok(saved) => diff.push_str(&told(&bytes, &saved)),
+            Err(error) => writeln!(diff, "! {error}").unwrap(),
+        }
+    }
+    held(&format!("saved/{name}.diff"), &diff);
+}
+
+fn held(name: &str, now: &str) {
+    let expected = std::fs::read_to_string(data(name)).unwrap_or_default();
+    let expected = expected.replace("\r\n", "\n");
+    if now == expected {
+        return;
+    }
+    let new = Path::new(env!("CARGO_TARGET_TMPDIR")).join(Path::new(name).file_name().unwrap());
+    std::fs::write(&new, now).unwrap();
+    let line = now
+        .lines()
+        .zip(expected.lines())
+        .position(|(new, old)| new != old)
+        .unwrap_or_else(|| now.lines().count().min(expected.lines().count()));
+    let edit = now
+        .lines()
+        .take(line + 1)
+        .filter(|line| line.starts_with("== "))
+        .last();
+    panic!(
+        "{name} differs from line {}, under {:?}: now {:?}\nread {}, and if it is meant, copy it there",
+        line + 1,
+        edit.unwrap_or_default(),
+        now.lines().nth(line).unwrap_or("(nothing)"),
+        new.display(),
+    );
+}
+
+fn at(row: u32, col: u32) -> Pos {
+    Pos::new(row, col)
+}
+
+fn bold() -> CellStyle {
+    CellStyle {
+        font_weight: Some("bold".into()),
+        ..CellStyle::default()
+    }
+}
+
+fn checkbox(link: Option<Pos>, checked: bool) -> Checkbox {
+    Checkbox {
+        link: link.map(|pos| Link { sheet: None, pos }),
+        checked,
+        name: Some("New".into()),
+        label: None,
+    }
+}
+
+#[test]
+fn an_edit_changes_the_tags_it_is_about() {
+    hold(
+        "ledger",
+        "saved/ledger.fods",
+        &[
+            ("nothing", |_| {}),
+            ("a number over a number", |a| {
+                a.set_cell(0, at(1, 1), 4.0).unwrap();
+            }),
+            ("a text over a number", |a| {
+                a.set_cell(0, at(1, 1), "four  <4>").unwrap();
+            }),
+            ("a value beside a note", |a| {
+                a.set_cell(0, at(1, 0), "Coffee").unwrap();
+            }),
+            ("a value over a link", |a| {
+                a.set_cell(0, at(2, 0), "none").unwrap();
+            }),
+            ("a formula", |a| {
+                a.set_formula(0, at(2, 1), "=[.B2]+1").unwrap();
+            }),
+            ("a value over a formula", |a| {
+                a.enter(0, at(1, 2), "1.5", RecalcMode::Document).unwrap();
+            }),
+            ("one of two repeated cells", |a| {
+                a.set_cell(0, at(2, 3), 8.0).unwrap();
+            }),
+            ("the middle of a repeated blank", |a| {
+                a.set_cell(0, at(3, 3), true).unwrap();
+            }),
+            ("the middle of repeated rows", |a| {
+                a.set_cell(0, at(7, 2), 9.0).unwrap();
+            }),
+            ("the first and last of repeated rows", |a| {
+                a.set_cell(0, at(5, 0), 1.0).unwrap();
+                a.set_cell(0, at(9, 4), 2.0).unwrap();
+            }),
+            ("a cell past the row's end", |a| {
+                a.set_cell(0, at(1, 7), 1.0).unwrap();
+            }),
+            ("a cell past the last row", |a| {
+                a.set_cell(0, at(14, 1), 1.0).unwrap();
+            }),
+            ("cleared", |a| {
+                a.clear_range(0, at(1, 0), at(2, 2)).unwrap();
+            }),
+            ("two sheets at once", |a| {
+                a.set_cell(0, at(0, 0), "Thing").unwrap();
+                a.set_cell(1, at(0, 0), "both").unwrap();
+            }),
+        ],
+    );
+}
+
+#[test]
+fn a_look_changes_the_styles_it_needs() {
+    hold(
+        "ledger-looks",
+        "saved/ledger.fods",
+        &[
+            ("bold", |a| {
+                a.set_style(0, at(1, 1), at(1, 1), Some(bold())).unwrap();
+            }),
+            ("bold over a heading", |a| {
+                a.set_style(0, at(0, 0), at(0, 1), Some(bold())).unwrap();
+            }),
+            ("a plain heading", |a| {
+                a.set_style(0, at(0, 1), at(0, 1), None).unwrap();
+            }),
+            ("bold in the middle of repeated rows", |a| {
+                a.set_style(0, at(6, 1), at(7, 2), Some(bold())).unwrap();
+            }),
+            ("a currency", |a| {
+                let euro = preset(Kind::Currency, 2, true, "€");
+                a.set_format(0, at(1, 1), at(2, 1), Some(euro)).unwrap();
+            }),
+            ("a look past the row's end", |a| {
+                a.set_style(0, at(1, 6), at(1, 7), Some(bold())).unwrap();
+            }),
+            ("a column's width", |a| {
+                a.set_col_width(0, 1..2, Some("5cm".into())).unwrap();
+            }),
+            ("a width taken away", |a| {
+                a.set_col_width(0, 0..1, None).unwrap();
+            }),
+            ("a width past the last column", |a| {
+                a.set_col_width(0, 6..7, Some("1cm".into())).unwrap();
+            }),
+            ("a hidden column", |a| {
+                a.set_col_hidden(0, 2..3, true).unwrap();
+            }),
+            ("a row's height", |a| {
+                a.set_row_height(0, 1..2, Some("1cm".into())).unwrap();
+            }),
+            ("a height among repeated rows", |a| {
+                a.set_row_height(0, 6..8, Some("1cm".into())).unwrap();
+            }),
+            ("a height taken away", |a| {
+                a.set_row_height(0, 0..1, None).unwrap();
+            }),
+            ("a hidden row", |a| {
+                a.set_row_hidden(0, 2..3, true).unwrap();
+            }),
+            ("one of two hidden rows shown", |a| {
+                a.set_row_hidden(0, 11..12, false).unwrap();
+            }),
+            ("a merge", |a| {
+                a.merge(0, at(1, 1), at(2, 2)).unwrap();
+            }),
+            ("a merge among repeated rows", |a| {
+                a.merge(0, at(6, 1), at(7, 3)).unwrap();
+            }),
+            ("a merge past the row's end", |a| {
+                a.merge(0, at(1, 4), at(1, 6)).unwrap();
+            }),
+            ("a merge taken apart", |a| {
+                a.unmerge(0, at(3, 0), at(3, 0)).unwrap();
+            }),
+            ("a value in a merge", |a| {
+                a.set_cell(0, at(3, 0), "Joined").unwrap();
+            }),
+            ("frozen", |a| {
+                a.set_frozen(0, 1, 1).unwrap();
+            }),
+            ("another locale", |a| {
+                a.set_locale(Locale::parse("de-DE")).unwrap();
+            }),
+            ("a language alone", |a| {
+                a.set_locale(Locale::parse("eo")).unwrap();
+            }),
+            ("no locale", |a| {
+                a.set_locale(None).unwrap();
+            }),
+        ],
+    );
+}
+
+#[test]
+fn a_structure_changes_the_elements_that_say_it() {
+    hold(
+        "ledger-structure",
+        "saved/ledger.fods",
+        &[
+            ("renamed", |a| {
+                a.rename_sheet(0, "Book & more").unwrap();
+            }),
+            ("added", |a| {
+                a.add_sheet("Extra").unwrap();
+            }),
+            ("added first", |a| {
+                let sheet = a.add_sheet("Extra").unwrap();
+                a.set_cell(sheet, at(1, 1), 1.0).unwrap();
+                a.move_sheet(sheet, 0).unwrap();
+            }),
+            ("removed", |a| {
+                a.remove_sheet(1).unwrap();
+            }),
+            ("the first removed", |a| {
+                a.clear_name("Costs");
+                a.remove_sheet(0).unwrap();
+            }),
+            ("moved", |a| {
+                a.move_sheet(1, 0).unwrap();
+            }),
+            ("hidden", |a| {
+                a.set_sheet_hidden(1, true).unwrap();
+            }),
+            ("the first hidden", |a| {
+                a.set_sheet_hidden(0, true).unwrap();
+            }),
+            ("a name", |a| {
+                a.set_name("Vat", "=[.B2]*0.19").unwrap();
+            }),
+            ("a name changed", |a| {
+                a.set_name("Rate", "=0.25").unwrap();
+            }),
+            ("the names taken away", |a| {
+                a.clear_name("Costs");
+                a.clear_name("Rate");
+            }),
+            ("a filter", |a| {
+                let mut filter = Filter::new("Teas", at(0, 0), at(2, 2));
+                filter.keep.insert(0, ["Tea".to_owned()].into());
+                a.set_filter(0, Some(filter)).unwrap();
+            }),
+            ("a rule", |a| {
+                let rule = Rule::over(at(1, 1), at(2, 1), "[.B2]>4", bold());
+                a.add_rule(0, rule).unwrap();
+            }),
+            ("a checkbox", |a| {
+                a.set_checkbox(0, at(3, 4), Some(checkbox(Some(at(3, 3)), false)))
+                    .unwrap();
+            }),
+            ("a checkbox on a sheet without any", |a| {
+                a.set_checkbox(1, at(0, 1), Some(checkbox(None, true)))
+                    .unwrap();
+            }),
+            ("a checkbox renamed", |a| {
+                a.set_checkbox(0, at(2, 4), Some(checkbox(None, false)))
+                    .unwrap();
+            }),
+            ("a checkbox ticked", |a| {
+                a.toggle_checkbox(0, at(1, 4)).unwrap();
+                a.toggle_checkbox(0, at(2, 4)).unwrap();
+            }),
+            ("a checkbox taken away", |a| {
+                a.set_checkbox(0, at(1, 4), None).unwrap();
+            }),
+            ("a chart", |a| {
+                let mut spec = Spec::new(ChartKind::Bar);
+                spec.series = vec![("Ledger.B2:.B3".into(), Some("Ledger.B1".into()))];
+                a.add_chart(1, &spec, "1cm", "1cm", "8cm", "6cm").unwrap();
+            }),
+            ("a row inserted", |a| {
+                a.insert_rows(0, 2, 1).unwrap();
+            }),
+            ("a row deleted", |a| {
+                a.delete_rows(0, 2, 1).unwrap();
+            }),
+            ("a column inserted", |a| {
+                a.insert_cols(0, 1, 1).unwrap();
+            }),
+        ],
+    );
+}
+
+/// The file's own rows and columns are moved, not written again: a note, a validation, a picture
+/// and the groups they are in go with them.
+#[test]
+fn moved_lines_keep_what_they_hold() {
+    hold(
+        "lines",
+        "saved/lines.fods",
+        &[
+            ("a row above the group", |a| {
+                a.insert_rows(0, 1, 1).unwrap();
+            }),
+            ("two rows inside it", |a| {
+                a.insert_rows(0, 2, 2).unwrap();
+            }),
+            ("rows among the repeated", |a| {
+                a.insert_rows(0, 9, 3).unwrap();
+                a.set_cell(0, at(10, 0), 1.0).unwrap();
+            }),
+            ("a row on top", |a| {
+                a.insert_rows(0, 0, 1).unwrap();
+            }),
+            ("the header deleted", |a| {
+                a.delete_rows(0, 0, 1).unwrap();
+            }),
+            ("the inner group deleted", |a| {
+                a.delete_rows(0, 1, 1).unwrap();
+            }),
+            ("the whole group deleted", |a| {
+                a.delete_rows(0, 1, 2).unwrap();
+            }),
+            ("a row the picture reaches into deleted", |a| {
+                a.delete_rows(0, 3, 1).unwrap();
+            }),
+            ("in and out", |a| {
+                a.insert_rows(0, 1, 5).unwrap();
+                a.delete_rows(0, 2, 3).unwrap();
+            }),
+            ("every row deleted", |a| {
+                a.delete_rows(0, 0, 1_048_576).unwrap();
+            }),
+            ("a column in front", |a| {
+                a.insert_cols(0, 0, 1).unwrap();
+            }),
+            ("the first column deleted", |a| {
+                a.delete_cols(0, 0, 1).unwrap();
+            }),
+            ("every column deleted", |a| {
+                a.delete_cols(0, 0, 16_384).unwrap();
+            }),
+            ("a value typed, then a row above it", |a| {
+                a.set_cell(0, at(1, 0), 20.0).unwrap();
+                a.insert_rows(0, 1, 1).unwrap();
+            }),
+            ("a row, then a value typed below it", |a| {
+                a.insert_rows(0, 1, 1).unwrap();
+                a.set_cell(0, at(2, 0), 20.0).unwrap();
+            }),
+            ("a width beside a group of columns", |a| {
+                a.set_col_width(0, 1..2, Some("5cm".into())).unwrap();
+            }),
+            ("undone", |a| {
+                a.insert_rows(0, 1, 5).unwrap();
+                a.insert_cols(0, 1, 5).unwrap();
+                assert!(a.undo() && a.undo());
+            }),
+        ],
+    );
+}
+
+#[test]
+fn an_edit_to_libreoffices_files_leaves_the_rest() {
+    hold(
+        "checkboxes",
+        "samples/checkboxes.fods",
+        &[
+            ("a tick", |a| {
+                a.toggle_checkbox(0, at(2, 1)).unwrap();
+            }),
+            ("a checkbox", |a| {
+                a.set_checkbox(0, at(4, 1), Some(checkbox(Some(at(4, 4)), false)))
+                    .unwrap();
+            }),
+            ("a checkbox taken away", |a| {
+                a.set_checkbox(0, at(1, 1), None).unwrap();
+            }),
+        ],
+    );
+    hold(
+        "hidden",
+        "samples/hidden-rows-cols.fods",
+        &[
+            ("everything shown", |a| {
+                a.set_row_hidden(0, 0..100, false).unwrap();
+                a.set_col_hidden(0, 0..20, false).unwrap();
+            }),
+            ("one more row hidden", |a| {
+                a.set_row_hidden(0, 1..2, true).unwrap();
+            }),
+        ],
+    );
+    hold(
+        "rules",
+        "samples/conditional-rules.fods",
+        &[
+            ("a rule taken away", |a| {
+                a.remove_rule(0, 0).unwrap();
+            }),
+            ("a rule more", |a| {
+                a.add_rule(0, Rule::over(at(1, 1), at(2, 1), "[.B2]>4", bold()))
+                    .unwrap();
+            }),
+            ("no rules", |a| {
+                a.set_rules(0, Vec::new()).unwrap();
+            }),
+        ],
+    );
+    hold(
+        "filter",
+        "kb/filter.fods",
+        &[
+            ("the filter taken away", |a| {
+                a.set_filter(0, None).unwrap();
+            }),
+            ("another filter", |a| {
+                let mut filter = a.filter(0).unwrap().unwrap();
+                filter.keep.clear();
+                a.set_filter(0, Some(filter)).unwrap();
+            }),
+            ("a value the filter reads", |a| {
+                a.set_cell(0, at(1, 0), "changed").unwrap();
+            }),
+        ],
+    );
+    hold(
+        "package",
+        "samples/spreadsheet.ods",
+        &[
+            ("a number", |a| {
+                a.set_cell(0, at(1, 1), 12.0).unwrap();
+            }),
+            ("bold", |a| {
+                a.set_style(0, at(1, 1), at(1, 1), Some(bold())).unwrap();
+            }),
+            ("another locale", |a| {
+                a.set_locale(Locale::parse("fr-FR")).unwrap();
+            }),
+            ("another locale and a look", |a| {
+                a.set_locale(Locale::parse("fr-FR")).unwrap();
+                a.set_style(0, at(1, 1), at(1, 1), Some(bold())).unwrap();
+            }),
+            ("frozen", |a| {
+                a.set_frozen(0, 2, 0).unwrap();
+            }),
+            ("a chart", |a| {
+                let mut spec = Spec::new(ChartKind::Line);
+                spec.series = vec![(format!("{}.B2:.B4", a.sheet_name(0).unwrap()), None)];
+                a.add_chart(0, &spec, "1cm", "1cm", "8cm", "6cm").unwrap();
+            }),
+        ],
+    );
+}

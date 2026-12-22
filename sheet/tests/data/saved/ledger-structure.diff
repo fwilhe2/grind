@@ -1,0 +1,406 @@
+== renamed
+  ⏎  <office:spreadsheet>
+- ⏎   <table:table table:name="Ledger" table:style-name="ta1" table:print="true">
++ ⏎   <table:table table:name="Book &amp; more" table:style-name="ta1" table:print="true">
+  ⏎     <form:form form:name="Form">
+- ⏎      <form:checkbox form:id="c1" form:name="Paid" form:label="Paid" form:linked-cell="Ledger.D2" form:visual-effect="flat"/>
++ ⏎      <form:checkbox form:id="c1" form:name="Paid" form:label="Paid" form:linked-cell="&apos;Book &amp; more&apos;.D2" form:visual-effect="flat"/>
+  ⏎   <table:named-expressions>
+- ⏎    <table:named-range table:name="Costs" table:base-cell-address="$Ledger.$A$1" table:cell-range-address="$Ledger.$B$2:.$B$3"/>
++ ⏎    <table:named-expression table:name="Costs" table:expression="[$&apos;Book &amp; more&apos;.$B$2:.$B$3]"/>
+== added
+  </table:table>
++ ⏎   <table:table table:name="Extra">
++ ⏎   <table:table-column/>
++ ⏎   <table:table-row>
++ <table:table-cell/>
++ </table:table-row>
++ ⏎   </table:table>
+== added first
+  ⏎  <office:spreadsheet>
++ ⏎      <table:table table:name="Extra">
++ ⏎   <table:table-column table:number-columns-repeated="2"/>
++ ⏎   <table:table-row>
++ <table:table-cell/>
++ </table:table-row>
++ ⏎   <table:table-row>
++ <table:table-cell/>
++ <table:table-cell office:value-type="float" office:value="1"/>
++ </table:table-row>
++ ⏎   </table:table>
+== removed
+  ⏎   </table:table>
+- ⏎   <table:table table:name="Notes">
+- <table:table-column/>
+- <table:table-row>
+- <table:table-cell office:value-type="string">
+- <text:p>
+- only
+- </text:p>
+- </table:table-cell>
+- </table:table-row>
+- </table:table>
+== the first removed
+  ⏎  <office:spreadsheet>
+- ⏎   <table:table table:name="Ledger" table:style-name="ta1" table:print="true">
+- ⏎    <office:forms form:automatic-focus="false">
+- ⏎     <form:form form:name="Form">
+- ⏎      <form:checkbox form:id="c1" form:name="Paid" form:label="Paid" form:linked-cell="Ledger.D2" form:visual-effect="flat"/>
+- ⏎      <form:checkbox form:id="c2" form:name="Seen" form:label="Seen" form:current-state="checked"/>
+- ⏎      <form:button form:id="b1" form:label="Go"/>
+- ⏎     </form:form>
+- ⏎    </office:forms>
+- ⏎    <table:table-column table:style-name="co1" table:number-columns-repeated="2"/>
+- ⏎    <table:table-column table:number-columns-repeated="3" table:default-cell-style-name="ce2"/>
+- ⏎    <table:table-row table:style-name="ro1">
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="string">
+- <text:p>
+- Item
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="string">
+- <text:p>
+- Cost
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="string">
+- <text:p>
+- Total
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell table:number-columns-repeated="2"/>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row>
+- ⏎     <table:table-cell office:value-type="string">
+- <office:annotation>
+- <dc:date>
+- 2026-01-02
+- </dc:date>
+- <text:p>
+- a note
+- </text:p>
+- </office:annotation>
+- <text:p>
+- Tea
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="3">
+- <text:p>
+- 3
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell table:formula="of:=[.B2]*2" office:value-type="float" office:value="6">
+- <text:p>
+- 6.00
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell office:value-type="boolean" office:boolean-value="true">
+- <text:p>
+- TRUE
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell>
+- <draw:control draw:control="c1" svg:width="1cm" svg:height="0.5cm" svg:x="0cm" svg:y="0cm"/>
+- </table:table-cell>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row>
+- ⏎     <table:table-cell office:value-type="string">
+- <text:p>
+- See 
+- <text:a xlink:href="https://example.org/">
+- the list
+- </text:a>
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="5">
+- <text:p>
+- 5
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="7" table:number-columns-repeated="2">
+- <text:p>
+- 7.00
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell>
+- <draw:control draw:control="c2" svg:width="1cm" svg:height="0.5cm" svg:x="0cm" svg:y="0cm"/>
+- </table:table-cell>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row>
+- ⏎     <table:table-cell table:number-columns-spanned="2" table:number-rows-spanned="2" office:value-type="string">
+- <text:p>
+- Merged
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:covered-table-cell/>
+- ⏎     <table:table-cell table:number-columns-repeated="3"/>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row>
+- ⏎     <table:covered-table-cell table:number-columns-repeated="2"/>
+- ⏎     <table:table-cell table:number-columns-repeated="3"/>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row table:number-rows-repeated="5">
+- ⏎     <table:table-cell table:number-columns-repeated="5"/>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row table:visibility="collapse" table:number-rows-repeated="2">
+- ⏎     <table:table-cell office:value-type="float" office:value="1">
+- <text:p>
+- 1
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell table:number-columns-repeated="4"/>
+- ⏎    </table:table-row>
+- ⏎   </table:table>
+  ⏎   <table:named-expressions>
+- ⏎    <table:named-range table:name="Costs" table:base-cell-address="$Ledger.$A$1" table:cell-range-address="$Ledger.$B$2:.$B$3"/>
+== moved
+  ⏎  <office:spreadsheet>
++ ⏎   <table:table table:name="Notes">
++ <table:table-column/>
++ <table:table-row>
++ <table:table-cell office:value-type="string">
++ <text:p>
++ only
++ </text:p>
++ </table:table-cell>
++ </table:table-row>
++ </table:table>
+  ⏎   </table:table>
+- ⏎   <table:table table:name="Notes">
+- <table:table-column/>
+- <table:table-row>
+- <table:table-cell office:value-type="string">
+- <text:p>
+- only
+- </text:p>
+- </table:table-cell>
+- </table:table-row>
+- </table:table>
+== hidden
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="ta3" style:family="table">
++ <style:table-properties table:display="false"/>
++ </style:style>
+  ⏎   </table:table>
+- ⏎   <table:table table:name="Notes">
++ ⏎   <table:table table:name="Notes" table:style-name="ta3">
+== the first hidden
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="ta3" style:family="table" style:master-page-name="Default">
++ ⏎   <style:table-properties table:display="false"/>
++ ⏎  </style:style>
+  ⏎  <office:spreadsheet>
+- ⏎   <table:table table:name="Ledger" table:style-name="ta1" table:print="true">
++ ⏎   <table:table table:name="Ledger" table:style-name="ta3" table:print="true">
+== a name
+  ⏎   <table:named-expressions>
+- ⏎    <table:named-range table:name="Costs" table:base-cell-address="$Ledger.$A$1" table:cell-range-address="$Ledger.$B$2:.$B$3"/>
++ ⏎    <table:named-expression table:name="Costs" table:expression="[$Ledger.$B$2:.$B$3]"/>
+  ⏎    <table:named-expression table:name="Rate" table:expression="0.2"/>
++ ⏎    <table:named-expression table:name="Vat" table:expression="=[.B2]*0.19"/>
+== a name changed
+  ⏎   <table:named-expressions>
+- ⏎    <table:named-range table:name="Costs" table:base-cell-address="$Ledger.$A$1" table:cell-range-address="$Ledger.$B$2:.$B$3"/>
+- ⏎    <table:named-expression table:name="Rate" table:expression="0.2"/>
++ ⏎    <table:named-expression table:name="Costs" table:expression="[$Ledger.$B$2:.$B$3]"/>
++ ⏎    <table:named-expression table:name="Rate" table:expression="=0.25"/>
+== the names taken away
+  </table:table>
+- ⏎   <table:named-expressions>
+- ⏎    <table:named-range table:name="Costs" table:base-cell-address="$Ledger.$A$1" table:cell-range-address="$Ledger.$B$2:.$B$3"/>
+- ⏎    <table:named-expression table:name="Rate" table:expression="0.2"/>
+- ⏎   </table:named-expressions>
+== a filter
+  ⏎    </table:table-row>
+- ⏎    <table:table-row>
++ ⏎    <table:table-row table:visibility="filter">
+  ⏎   </table:named-expressions>
++ ⏎   <table:database-ranges>
++ ⏎   <table:database-range table:name="Teas" table:target-range-address="$Ledger.A1:.C3" table:contains-header="true" table:display-filter-buttons="true">
++ ⏎   <table:filter>
++ ⏎   <table:filter-and>
++ ⏎   <table:filter-condition table:field-number="0" table:operator="=" table:value="Tea">
++ ⏎   <table:filter-set-item table:value="Tea"/>
++ ⏎   </table:filter-condition>
++ ⏎   </table:filter-and>
++ ⏎   </table:filter>
++ ⏎   </table:database-range>
++ ⏎   </table:database-ranges>
+== a rule
+  ⏎  </style:style>
++ ⏎  <style:style style:name="Rule6a1b2591822d4e41" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="ce3" style:family="table-cell">
++ <style:map style:condition="is-true-formula([.B2]&gt;4)" style:apply-style-name="Rule6a1b2591822d4e41" style:base-cell-address="Ledger.B2"/>
++ </style:style>
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="3">
++ ⏎     <table:table-cell office:value-type="float" office:value="3" table:style-name="ce3">
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="5">
++ ⏎     <table:table-cell office:value-type="float" office:value="5" table:style-name="ce3">
+== a checkbox
+  ⏎      <form:button form:id="b1" form:label="Go"/>
+- ⏎     </form:form>
++ ⏎     <form:checkbox xml:id="grind8391e42915680d4c-3-4" form:id="grind8391e42915680d4c-3-4" form:name="New" form:linked-cell="Ledger.D4"/>
++ </form:form>
+  ⏎     <table:covered-table-cell/>
+- ⏎     <table:table-cell table:number-columns-repeated="3"/>
++ ⏎     <table:table-cell table:number-columns-repeated="2"/>
++ <table:table-cell>
++ <draw:control draw:control="grind8391e42915680d4c-3-4" svg:x="0cm" svg:y="0cm" svg:width="0.5cm" svg:height="0.5cm"/>
++ </table:table-cell>
+== a checkbox on a sheet without any
+  ⏎   <table:table table:name="Notes">
++ ⏎<office:forms form:automatic-focus="false" form:apply-design-mode="false">
++ <form:form form:name="Form">
++ <form:checkbox xml:id="grind5053d82b712e0a-0-1" form:id="grind5053d82b712e0a-0-1" form:name="New" form:current-state="checked"/>
++ </form:form>
++ </office:forms>
+  </text:p>
++ </table:table-cell>
++ <table:table-cell>
++ <draw:control draw:control="grind5053d82b712e0a-0-1" svg:x="0cm" svg:y="0cm" svg:width="0.5cm" svg:height="0.5cm"/>
+== a checkbox renamed
+! not saved: saving over this file would drop what this build cannot carry (form:checkbox@form:label) — undo the edit that changed it
+== a checkbox ticked
+  ⏎      <form:checkbox form:id="c1" form:name="Paid" form:label="Paid" form:linked-cell="Ledger.D2" form:visual-effect="flat"/>
+- ⏎      <form:checkbox form:id="c2" form:name="Seen" form:label="Seen" form:current-state="checked"/>
++ ⏎      <form:checkbox form:id="c2" form:name="Seen" form:label="Seen" form:current-state="unchecked"/>
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="boolean" office:boolean-value="true">
++ ⏎     <table:table-cell office:value-type="boolean" office:boolean-value="false">
+  <text:p>
+- TRUE
++ FALSE
+== a checkbox taken away
+  ⏎     <form:form form:name="Form">
+- ⏎      <form:checkbox form:id="c1" form:name="Paid" form:label="Paid" form:linked-cell="Ledger.D2" form:visual-effect="flat"/>
+  </table:table-cell>
+- ⏎     <table:table-cell>
+- <draw:control draw:control="c1" svg:width="1cm" svg:height="0.5cm" svg:x="0cm" svg:y="0cm"/>
+- </table:table-cell>
++ ⏎     <table:table-cell/>
+== a chart
+  <?xml version="1.0" encoding="UTF-8"?>
+- ⏎<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
++ ⏎<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet" xmlns:chart="urn:oasis:names:tc:opendocument:xmlns:chart:1.0">
+  ⏎   <table:table table:name="Notes">
++ ⏎<table:shapes>
++ ⏎<draw:frame svg:x="1cm" svg:y="1cm" svg:width="8cm" svg:height="6cm">
++ ⏎<draw:object>
++ ⏎<office:document office:mimetype="application/vnd.oasis.opendocument.chart" office:version="1.4">
++ ⏎<office:automatic-styles>
++ ⏎<style:style style:name="gch0" style:family="chart">
++ <style:graphic-properties svg:stroke-color="#0074d9" draw:fill-color="#0074d9"/>
++ </style:style>
++ ⏎<style:style style:name="gchx" style:family="chart">
++ <style:chart-properties chart:display-label="true"/>
++ </style:style>
++ ⏎<style:style style:name="gchy" style:family="chart">
++ <style:chart-properties chart:display-label="true"/>
++ </style:style>
++ ⏎</office:automatic-styles>
++ ⏎<office:body>
++ <office:chart>
++ ⏎<chart:chart svg:width="8cm" svg:height="6cm" chart:class="chart:bar">
++ ⏎<chart:plot-area>
++ ⏎<chart:axis chart:dimension="x" chart:style-name="gchx"/>
++ ⏎<chart:axis chart:dimension="y" chart:style-name="gchy"/>
++ ⏎<chart:series chart:class="chart:bar" chart:values-cell-range-address="Ledger.B2:Ledger.B3" chart:label-cell-address="Ledger.B1:Ledger.B1" chart:style-name="gch0">
++ ⏎<chart:data-point chart:repeated="2"/>
++ ⏎</chart:series>
++ ⏎</chart:plot-area>
++ ⏎</chart:chart>
++ ⏎</office:chart>
++ </office:body>
++ ⏎</office:document>
++ ⏎</draw:object>
++ ⏎</draw:frame>
++ ⏎</table:shapes>
+== a row inserted
+  ⏎    <table:table-row>
++ <table:table-cell/>
++ </table:table-row>
++ ⏎    <table:table-row>
+  ⏎   <table:named-expressions>
+- ⏎    <table:named-range table:name="Costs" table:base-cell-address="$Ledger.$A$1" table:cell-range-address="$Ledger.$B$2:.$B$3"/>
++ ⏎    <table:named-expression table:name="Costs" table:expression="[$Ledger.$B$2:.$B$4]"/>
+== a row deleted
+  ⏎      <form:checkbox form:id="c1" form:name="Paid" form:label="Paid" form:linked-cell="Ledger.D2" form:visual-effect="flat"/>
+- ⏎      <form:checkbox form:id="c2" form:name="Seen" form:label="Seen" form:current-state="checked"/>
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell office:value-type="string">
+- <text:p>
+- See 
+- <text:a xlink:href="https://example.org/">
+- the list
+- </text:a>
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="5">
+- <text:p>
+- 5
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="7" table:number-columns-repeated="2">
+- <text:p>
+- 7.00
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell>
+- <draw:control draw:control="c2" svg:width="1cm" svg:height="0.5cm" svg:x="0cm" svg:y="0cm"/>
+- </table:table-cell>
+- ⏎    </table:table-row>
+- ⏎    <table:table-row>
+  ⏎   <table:named-expressions>
+- ⏎    <table:named-range table:name="Costs" table:base-cell-address="$Ledger.$A$1" table:cell-range-address="$Ledger.$B$2:.$B$3"/>
++ ⏎    <table:named-expression table:name="Costs" table:expression="[$Ledger.$B$2:.$B$2]"/>
+== a column inserted
+  ⏎     <form:form form:name="Form">
+- ⏎      <form:checkbox form:id="c1" form:name="Paid" form:label="Paid" form:linked-cell="Ledger.D2" form:visual-effect="flat"/>
++ ⏎      <form:checkbox form:id="c1" form:name="Paid" form:label="Paid" form:linked-cell="Ledger.E2" form:visual-effect="flat"/>
+  ⏎    </office:forms>
+- ⏎    <table:table-column table:style-name="co1" table:number-columns-repeated="2"/>
++ ⏎    <table:table-column table:style-name="co1"/>
++ ⏎    <table:table-column/>
++ ⏎    <table:table-column table:style-name="co1"/>
+  </table:table-cell>
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="string">
++ ⏎     <table:table-cell/>
++ <table:table-cell table:style-name="ce1" office:value-type="string">
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="3">
++ ⏎     <table:table-cell/>
++ <table:table-cell office:value-type="float" office:value="3">
+  </table:table-cell>
+- ⏎     <table:table-cell table:formula="of:=[.B2]*2" office:value-type="float" office:value="6">
++ ⏎     <table:table-cell table:formula="of:=[.C2]*2" office:value-type="float" office:value="6">
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="5">
++ ⏎     <table:table-cell/>
++ <table:table-cell office:value-type="float" office:value="5">
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell table:number-columns-spanned="2" table:number-rows-spanned="2" office:value-type="string">
++ ⏎     <table:table-cell table:number-columns-spanned="3" table:number-rows-spanned="2" office:value-type="string">
+  ⏎     <table:covered-table-cell/>
++ <table:covered-table-cell/>
+  ⏎    <table:table-row>
+- ⏎     <table:covered-table-cell table:number-columns-repeated="2"/>
++ ⏎     <table:covered-table-cell/>
++ <table:covered-table-cell/>
++ <table:covered-table-cell/>
+  ⏎    <table:table-row table:number-rows-repeated="5">
+- ⏎     <table:table-cell table:number-columns-repeated="5"/>
++ ⏎     <table:table-cell/>
++ <table:table-cell/>
++ <table:table-cell table:number-columns-repeated="4"/>
+  </table:table-cell>
+- ⏎     <table:table-cell table:number-columns-repeated="4"/>
++ ⏎     <table:table-cell/>
++ <table:table-cell table:number-columns-repeated="4"/>
+  ⏎   <table:named-expressions>
+- ⏎    <table:named-range table:name="Costs" table:base-cell-address="$Ledger.$A$1" table:cell-range-address="$Ledger.$B$2:.$B$3"/>
++ ⏎    <table:named-expression table:name="Costs" table:expression="[$Ledger.$C$2:.$C$3]"/>

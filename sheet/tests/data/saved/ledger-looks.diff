@@ -1,0 +1,277 @@
+== bold
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="ce3" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="3">
++ ⏎     <table:table-cell office:value-type="float" office:value="3" table:style-name="ce3">
+== bold over a heading
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="ce3" style:family="table-cell" style:parent-style-name="Heading">
++ ⏎   ⏎  <style:text-properties fo:font-weight="bold"/>
++ </style:style>
+  ⏎    <table:table-row table:style-name="ro1">
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="string">
++ ⏎     <table:table-cell table:style-name="ce3" office:value-type="string">
+  </table:table-cell>
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="string">
++ ⏎     <table:table-cell table:style-name="ce3" office:value-type="string">
+== a plain heading
+  </table:table-cell>
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="string">
++ ⏎     <table:table-cell office:value-type="string">
+== bold in the middle of repeated rows
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="ce3" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
++ ⏎  <style:style style:name="ce4" style:family="table-cell" style:parent-style-name="Default">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:number-rows-repeated="5">
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell table:number-columns-repeated="5"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell/>
++ <table:table-cell table:style-name="ce3"/>
++ <table:table-cell table:style-name="ce4"/>
++ <table:table-cell table:number-columns-repeated="2"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell/>
++ <table:table-cell table:style-name="ce3"/>
++ <table:table-cell table:style-name="ce4"/>
++ <table:table-cell table:number-columns-repeated="2"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row table:number-rows-repeated="2">
+== a currency
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <number:currency-style style:name="N2">
++ <number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1" number:grouping="true"/>
++ <number:text>
++  </number:text>
++ <number:currency-symbol>
++ €
++ </number:currency-symbol>
++ </number:currency-style>
++ ⏎  <style:style style:name="ce3" style:family="table-cell" style:data-style-name="N2"/>
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="3">
++ ⏎     <table:table-cell office:value-type="float" office:value="3" table:style-name="ce3">
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="5">
++ ⏎     <table:table-cell office:value-type="float" office:value="5" table:style-name="ce3">
+== a look past the row's end
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="ce3" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
+  </table:table-cell>
+- ⏎    </table:table-row>
++ ⏎    <table:table-cell/>
++ <table:table-cell table:style-name="ce3"/>
++ <table:table-cell table:style-name="ce3"/>
++ </table:table-row>
+== a column's width
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="co2" style:family="table-column">
++ <style:table-column-properties style:column-width="3cm"/>
++ </style:style>
++ ⏎  <style:style style:name="co3" style:family="table-column">
++ <style:table-column-properties style:column-width="5cm"/>
++ </style:style>
+  ⏎    </office:forms>
+- ⏎    <table:table-column table:style-name="co1" table:number-columns-repeated="2"/>
++ ⏎    <table:table-column table:style-name="co2"/>
++ ⏎    <table:table-column table:style-name="co3"/>
+== a width taken away
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="co2" style:family="table-column">
++ <style:table-column-properties style:column-width="3cm"/>
++ </style:style>
+  ⏎    </office:forms>
+- ⏎    <table:table-column table:style-name="co1" table:number-columns-repeated="2"/>
++ ⏎    <table:table-column/>
++ ⏎    <table:table-column table:style-name="co2"/>
+== a width past the last column
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="co2" style:family="table-column">
++ <style:table-column-properties style:column-width="3cm"/>
++ </style:style>
++ ⏎  <style:style style:name="co3" style:family="table-column">
++ <style:table-column-properties style:column-width="1cm"/>
++ </style:style>
+  ⏎    </office:forms>
+- ⏎    <table:table-column table:style-name="co1" table:number-columns-repeated="2"/>
++ ⏎    <table:table-column table:style-name="co2" table:number-columns-repeated="2"/>
+  ⏎    <table:table-column table:number-columns-repeated="3" table:default-cell-style-name="ce2"/>
++ ⏎    <table:table-column/>
++ ⏎    <table:table-column table:style-name="co3"/>
+== a hidden column
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="co2" style:family="table-column">
++ <style:table-column-properties style:column-width="3cm"/>
++ </style:style>
+  ⏎    </office:forms>
+- ⏎    <table:table-column table:style-name="co1" table:number-columns-repeated="2"/>
+- ⏎    <table:table-column table:number-columns-repeated="3" table:default-cell-style-name="ce2"/>
++ ⏎    <table:table-column table:style-name="co2" table:number-columns-repeated="2"/>
++ ⏎    <table:table-column table:visibility="collapse" table:default-cell-style-name="ce2"/>
++ ⏎    <table:table-column table:number-columns-repeated="2" table:default-cell-style-name="ce2"/>
+== a row's height
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="ro2" style:family="table-row">
++ <style:table-row-properties style:row-height="1cm"/>
++ </style:style>
+  ⏎    </table:table-row>
+- ⏎    <table:table-row>
++ ⏎    <table:table-row table:style-name="ro2">
+== a height among repeated rows
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="ro2" style:family="table-row">
++ <style:table-row-properties style:row-height="1cm"/>
++ </style:style>
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:number-rows-repeated="5">
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell table:number-columns-repeated="5"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row table:style-name="ro2">
++ ⏎     <table:table-cell table:number-columns-repeated="5"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row table:style-name="ro2">
++ ⏎     <table:table-cell table:number-columns-repeated="5"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row table:number-rows-repeated="2">
+== a height taken away
+  ⏎    <table:table-column table:number-columns-repeated="3" table:default-cell-style-name="ce2"/>
+- ⏎    <table:table-row table:style-name="ro1">
++ ⏎    <table:table-row>
+== a hidden row
+  ⏎    </table:table-row>
+- ⏎    <table:table-row>
++ ⏎    <table:table-row table:visibility="collapse">
+== one of two hidden rows shown
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:visibility="collapse" table:number-rows-repeated="2">
++ ⏎    <table:table-row table:visibility="collapse">
++ ⏎     <table:table-cell office:value-type="float" office:value="1">
++ <text:p>
++ 1
++ </text:p>
++ </table:table-cell>
++ ⏎     <table:table-cell table:number-columns-repeated="4"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
+== a merge
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <number:number-style style:name="N2">
++ <number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1"/>
++ </number:number-style>
++ ⏎  <style:style style:name="ce3" style:family="table-cell" style:data-style-name="N2"/>
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="3">
++ ⏎     <table:table-cell office:value-type="float" office:value="3" table:number-columns-spanned="2" table:number-rows-spanned="2">
+  </table:table-cell>
+- ⏎     <table:table-cell table:formula="of:=[.B2]*2" office:value-type="float" office:value="6">
++ ⏎     <table:covered-table-cell table:formula="of:=[.B2]*2" office:value-type="float" office:value="6">
+  </text:p>
+- </table:table-cell>
++ </table:covered-table-cell>
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="5">
++ ⏎     <table:covered-table-cell office:value-type="float" office:value="5">
+  </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="7" table:number-columns-repeated="2">
++ </table:covered-table-cell>
++ ⏎     <table:covered-table-cell office:value-type="float" office:value="7">
++ <text:p>
++ 7.00
++ </text:p>
++ </table:covered-table-cell>
++ <table:table-cell office:value-type="float" office:value="7">
+== a merge among repeated rows
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:number-rows-repeated="5">
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell table:number-columns-repeated="5"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell/>
++ <table:table-cell table:number-columns-spanned="3" table:number-rows-spanned="2"/>
++ <table:covered-table-cell table:number-columns-repeated="2"/>
++ <table:table-cell/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell/>
++ <table:covered-table-cell table:number-columns-repeated="3"/>
++ <table:table-cell/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row table:number-rows-repeated="2">
+== a merge past the row's end
+  </table:table-cell>
+- ⏎     <table:table-cell>
++ ⏎     <table:table-cell table:number-columns-spanned="3">
+  </table:table-cell>
+- ⏎    </table:table-row>
++ ⏎    <table:covered-table-cell/>
++ <table:covered-table-cell/>
++ </table:table-row>
+== a merge taken apart
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell table:number-columns-spanned="2" table:number-rows-spanned="2" office:value-type="string">
++ ⏎     <table:table-cell office:value-type="string">
+  </table:table-cell>
+- ⏎     <table:covered-table-cell/>
++ ⏎     <table:table-cell/>
+  ⏎    <table:table-row>
+- ⏎     <table:covered-table-cell table:number-columns-repeated="2"/>
++ ⏎     <table:table-cell table:number-columns-repeated="2"/>
+== a value in a merge
+  <text:p>
+- Merged
++ Joined
+== frozen
+  <?xml version="1.0" encoding="UTF-8"?>
+- ⏎<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
++ ⏎<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" xmlns:ooo="http://openoffice.org/2004/office">
++ ⏎ <office:settings>
++ ⏎  <config:config-item-set config:name="ooo:view-settings">
++ ⏎   <config:config-item-map-indexed config:name="Views">
++ ⏎    <config:config-item-map-entry>
++ ⏎     <config:config-item-map-named config:name="Tables">
++ ⏎      <config:config-item-map-entry config:name="Ledger">
++ ⏎       <config:config-item config:name="HorizontalSplitMode" config:type="short">
++ 2
++ </config:config-item>
++ ⏎       <config:config-item config:name="VerticalSplitMode" config:type="short">
++ 2
++ </config:config-item>
++ ⏎       <config:config-item config:name="HorizontalSplitPosition" config:type="int">
++ 1
++ </config:config-item>
++ ⏎       <config:config-item config:name="VerticalSplitPosition" config:type="int">
++ 1
++ </config:config-item>
++ ⏎      </config:config-item-map-entry>
++ ⏎     </config:config-item-map-named>
++ ⏎    </config:config-item-map-entry>
++ ⏎   </config:config-item-map-indexed>
++ ⏎  </config:config-item-set>
++ ⏎ </office:settings>
+== another locale
+  ⏎  <style:default-style style:family="table-cell">
+- ⏎   <style:text-properties fo:language="en" fo:country="GB" fo:font-size="10pt"/>
++ ⏎   <style:text-properties fo:language="de" fo:country="DE" fo:font-size="10pt"/>
+== a language alone
+  ⏎  <style:default-style style:family="table-cell">
+- ⏎   <style:text-properties fo:language="en" fo:country="GB" fo:font-size="10pt"/>
++ ⏎   <style:text-properties fo:language="eo" fo:font-size="10pt"/>
+== no locale
+  ⏎  <style:default-style style:family="table-cell">
+- ⏎   <style:text-properties fo:language="en" fo:country="GB" fo:font-size="10pt"/>
++ ⏎   <style:text-properties fo:font-size="10pt"/>

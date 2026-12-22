@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
+ <office:body>
+  <office:spreadsheet>
+   <table:content-validations>
+    <table:content-validation table:name="val1" table:condition="of:cell-content-is-whole-number()" table:base-cell-address="Lines.A2"/>
+   </table:content-validations>
+   <table:table table:name="Lines">
+    <table:table-column-group>
+     <table:table-column/>
+    </table:table-column-group>
+    <table:table-column table:number-columns-repeated="16383"/>
+    <table:table-header-rows>
+     <table:table-row>
+      <table:table-cell office:value-type="string"><text:p>Head</text:p></table:table-cell>
+      <table:table-cell table:number-columns-repeated="16383"/>
+     </table:table-row>
+    </table:table-header-rows>
+    <table:table-row-group>
+     <table:table-row-group>
+      <table:table-row>
+       <table:table-cell table:content-validation-name="val1" office:value-type="float" office:value="2"><text:p>2</text:p></table:table-cell>
+       <table:table-cell><draw:frame table:end-cell-address="Lines.C4" table:end-x="1cm" table:end-y="0.2cm" svg:x="0cm" svg:y="0cm" svg:width="3cm" svg:height="1cm"><draw:text-box><text:p>drawn</text:p></draw:text-box></draw:frame></table:table-cell>
+       <table:table-cell table:number-columns-repeated="16382"/>
+      </table:table-row>
+     </table:table-row-group>
+     <table:table-row>
+      <table:table-cell office:value-type="float" office:value="3"><office:annotation><text:p>a note</text:p></office:annotation><text:p>3</text:p></table:table-cell>
+      <table:table-cell table:number-columns-repeated="16383"/>
+     </table:table-row>
+    </table:table-row-group>
+    <table:table-row table:number-rows-repeated="1048572">
+     <table:table-cell table:number-columns-repeated="16384"/>
+    </table:table-row>
+    <table:table-row>
+     <table:table-cell table:number-columns-repeated="16384"/>
+    </table:table-row>
+   </table:table>
+  </office:spreadsheet>
+ </office:body>
+</office:document>

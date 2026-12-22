@@ -20,6 +20,9 @@
 //! * A package splices its `content.xml` ([`Source::bytes`]) and rebuilds the archive from its own
 //!   entries ([`Source::package`]).
 //!
+//! Rows and columns put in or taken out are put into or taken out of the file first
+//! (`super::moved`), so these ranges are always where the model's cells are.
+//!
 //! Everything outside `office:body` is the file's own (`grind_core::odf::envelope::merge`). What a
 //! save still cannot carry is an `Error::WouldLose`, and every save is read back and compared
 //! before it replaces anything.

@@ -1,0 +1,107 @@
+== nothing
+== a number over a number
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="3">
+- <text:p>
+- 3
+- </text:p>
+- </table:table-cell>
++ ⏎     <table:table-cell office:value-type="float" office:value="4"/>
+== a text over a number
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="3">
++ ⏎     <table:table-cell office:value-type="string">
+  <text:p>
+- 3
++ four
++ <text:s text:c="2"/>
++ &lt;4&gt;
+== a value beside a note
+! not saved: saving over this file would drop what this build cannot carry (dc:date, office:annotation) — undo the edit that changed it
+== a value over a link
+  <text:p>
+- See 
+- <text:a xlink:href="https://example.org/">
+- the list
+- </text:a>
++ none
+== a formula
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="5">
+- <text:p>
+- 5
+- </text:p>
+- </table:table-cell>
++ ⏎     <table:table-cell table:formula="=[.B2]+1" office:value-type="float" office:value="4"/>
+== a value over a formula
+  </table:table-cell>
+- ⏎     <table:table-cell table:formula="of:=[.B2]*2" office:value-type="float" office:value="6">
++ ⏎     <table:table-cell office:value-type="float" office:value="1.5">
+  <text:p>
+- 6.00
++ 1.50
+== one of two repeated cells
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="7" table:number-columns-repeated="2">
++ ⏎     <table:table-cell office:value-type="float" office:value="7">
+  7.00
++ </text:p>
++ </table:table-cell>
++ <table:table-cell office:value-type="float" office:value="8">
++ <text:p>
++ 8.00
+== the middle of a repeated blank
+  ⏎     <table:covered-table-cell/>
+- ⏎     <table:table-cell table:number-columns-repeated="3"/>
++ ⏎     <table:table-cell/>
++ <table:table-cell office:value-type="boolean" office:boolean-value="true"/>
++ <table:table-cell/>
+== the middle of repeated rows
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:number-rows-repeated="5">
++ ⏎    <table:table-row table:number-rows-repeated="2">
++ ⏎     <table:table-cell table:number-columns-repeated="5"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell table:number-columns-repeated="2"/>
++ <table:table-cell office:value-type="float" office:value="9"/>
++ <table:table-cell table:number-columns-repeated="2"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row table:number-rows-repeated="2">
+== the first and last of repeated rows
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:number-rows-repeated="5">
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell office:value-type="float" office:value="1"/>
++ <table:table-cell table:number-columns-repeated="4"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row table:number-rows-repeated="3">
+  ⏎     <table:table-cell table:number-columns-repeated="5"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell table:number-columns-repeated="4"/>
++ <table:table-cell office:value-type="float" office:value="2"/>
+== a cell past the row's end
+  </table:table-cell>
+- ⏎    </table:table-row>
++ ⏎    <table:table-cell table:number-columns-repeated="2"/>
++ <table:table-cell office:value-type="float" office:value="1"/>
++ </table:table-row>
+== a cell past the last row
+  ⏎    </table:table-row>
++ ⏎    <table:table-row table:number-rows-repeated="2">
++ <table:table-cell/>
++ </table:table-row>
++ ⏎    <table:table-row>
++ <table:table-cell/>
++ <table:table-cell office:value-type="float" office:value="1"/>
++ </table:table-row>
+== cleared
+! not saved: saving over this file would drop what this build cannot carry (dc:date, office:annotation) — undo the edit that changed it
+== two sheets at once
+  <text:p>
+- Item
++ Thing
+  <text:p>
+- only
++ both
