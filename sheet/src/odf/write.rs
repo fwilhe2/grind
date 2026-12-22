@@ -241,10 +241,19 @@ fn freeze_refused() -> crate::Error {
     .into()
 }
 
+/// Whether the file's view settings freeze anything else than the model does.
+fn frozen_differs(doc: &Document) -> bool {
+    let said = |sheet: &Sheet| {
+        let source = doc.source.as_deref();
+        source.and_then(|source| source.frozen.get(&sheet.name).copied())
+    };
+    (doc.sheets.iter()).any(|sheet| said(sheet).unwrap_or_default() != sheet.frozen())
+}
+
 /// A flat document from a file, with its view settings saying what the model freezes — untouched
-/// when no freeze changed (`doc/ods-format.md` §3.7).
+/// when they already do (`doc/ods-format.md` §3.7).
 fn frozen_into(xml: Vec<u8>, doc: &Document) -> Result<Vec<u8>> {
-    if !doc.edits.frozen {
+    if !frozen_differs(doc) {
         return Ok(xml);
     }
     let text = String::from_utf8(xml).map_err(|_| freeze_refused())?;
@@ -259,9 +268,9 @@ fn frozen_into(xml: Vec<u8>, doc: &Document) -> Result<Vec<u8>> {
 }
 
 /// A package's `settings.xml` saying what the model freezes, to replace or add, and its manifest
-/// entry when it is new; nothing when no freeze changed.
+/// entry when it is new; nothing when the file's already does.
 fn settings_part(original: &[u8], doc: &Document) -> Result<SettingsPart> {
-    if !doc.edits.frozen {
+    if !frozen_differs(doc) {
         return Ok((Vec::new(), Vec::new()));
     }
     if let Some(own) = package::part(original, "settings.xml") {
@@ -309,12 +318,13 @@ fn overwritten(doc: &Document, source: &super::source::Source) -> Vec<std::ops::
             let Some(e) = t.rows.get(i).filter(|e| e.first <= pos.row) else {
                 continue;
             };
-            let cells = source
-                .rows
-                .get(&(ti, e.first))
-                .cloned()
-                .unwrap_or_else(|| scan_cells(bytes, e).0);
-            let Some(cell) = cells.iter().find(|c| c.cols.contains(&pos.col)) else {
+            // The reader's cells first, which are quicker, but hold none under a merge.
+            let mut read = source.rows.get(&(ti, e.first)).into_iter().flatten();
+            let read = read.find(|c| c.cols.contains(&pos.col));
+            let Some(cell) = read.cloned().or_else(|| {
+                let scanned = scan_all_cells(bytes, e).0.into_iter();
+                scanned.map(|s| s.cell).find(|c| c.cols.contains(&pos.col))
+            }) else {
                 continue;
             };
             out.extend(paragraphs(bytes, cell.range.clone()));
@@ -322,10 +332,11 @@ fn overwritten(doc: &Document, source: &super::source::Source) -> Vec<std::ops::
             // a checkbox taken away (`patched_forms`).
             out.extend(children_named(bytes, cell.range.clone(), ":control"));
         }
-        // The checkboxes a save takes away.
+        // The checkboxes a save takes away, or unlinks.
         if sheet.origin.checkboxes {
-            for (pos, (id, _)) in &t.checkboxes {
-                if sheet.checkbox(*pos).is_none()
+            for (pos, (id, was)) in &t.checkboxes {
+                let is = sheet.checkbox(*pos);
+                if is.is_none_or(|is| is.link.is_none() && was.link.is_some())
                     && let Some(range) = t.checkbox_elements.get(id)
                 {
                     out.push(range.clone());
@@ -700,6 +711,7 @@ fn content(
         .as_ref()
         .map(|plans| plans.iter().map(|plan| plan.scope.clone_scope()).collect());
     let mut pool = Pool::scoped(doc, scopes.as_deref());
+    pool.checkbox_ids = origin.map_or_else(|| "grind".to_owned(), checkbox_ids);
     if let Some(source) = origin {
         pool.avoid(&envelope::automatic_style_names(&source.bytes));
         pool.adopt_bases(&source.bytes);
@@ -998,6 +1010,34 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                         }
                     }
                 }
+                // Visibility: whenever the filter or a hand-hidden row may have moved it, every
+                // row whose wanted value is not what this element says.
+                let mut shown = BTreeMap::new();
+                if p.filter || p.rows.range(span.clone()).next().is_some() {
+                    let said = tag_attr(tag, &format!("{tp}:visibility"));
+                    let candidates: BTreeSet<u32> = match said {
+                        // Visible as written: only the rows now hidden can differ.
+                        None => (visibility.manual.range(span.clone()))
+                            .chain(visibility.filtered.range(span.clone()))
+                            .copied()
+                            .collect(),
+                        // Hidden as written: every row of it may differ, which for a long run
+                        // is more copies than the element is worth.
+                        Some(_) if span.len() <= 10_000 => span.clone().collect(),
+                        Some(_) => {
+                            rows.push(RowFix::Rewrite);
+                            scope
+                                .rows
+                                .push(span.start..span.end.min(extent.max(span.start + 1)));
+                            continue;
+                        }
+                    };
+                    shown.extend(
+                        (candidates.into_iter())
+                            .map(|row| (row, visibility.value(row)))
+                            .filter(|(_, wanted)| *wanted != said),
+                    );
+                }
                 if blanks.iter().any(|b| overlap(&b.rows, &span).is_some()) {
                     // A row changed on its own is not one of a run.
                     let alone: BTreeSet<u32> = touched
@@ -1005,7 +1045,7 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                         .map(|pos| pos.row)
                         .chain(p.heights.range(span.clone()).copied())
                         .chain(p.merges.range(span.clone()).copied())
-                        .chain(p.rows.range(span.clone()).copied())
+                        .chain(shown.keys().copied())
                         .collect();
                     let (cells, width) = scan_cells(&source.bytes, e);
                     for (first, more, ruled) in blank_rows(&blanks, &span, &alone, sheet) {
@@ -1043,36 +1083,8 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                         }
                     }
                 }
-                // Visibility: whenever the filter or a hand-hidden row may have moved it, every
-                // row whose wanted value is not what this element says.
-                if p.filter || p.rows.range(span.clone()).next().is_some() {
-                    let said = tag_attr(tag, &format!("{tp}:visibility"));
-                    let hidden_here = visibility
-                        .manual
-                        .range(span.clone())
-                        .chain(visibility.filtered.range(span.clone()))
-                        .copied()
-                        .collect::<BTreeSet<u32>>();
-                    let candidates: Vec<u32> = match said {
-                        // Visible as written: only the rows now hidden can differ.
-                        None => hidden_here.into_iter().collect(),
-                        // Hidden as written: every row of it may differ, which for a long run
-                        // is more copies than the element is worth.
-                        Some(_) if span.len() <= 10_000 => span.collect(),
-                        Some(_) => {
-                            rows.push(RowFix::Rewrite);
-                            scope
-                                .rows
-                                .push(span.start..span.end.min(extent.max(span.start + 1)));
-                            continue;
-                        }
-                    };
-                    for row in candidates {
-                        let wanted = visibility.value(row);
-                        if wanted != said {
-                            patches.entry(row).or_default().visibility = Some(wanted);
-                        }
-                    }
+                for (row, wanted) in shown {
+                    patches.entry(row).or_default().visibility = Some(wanted);
                 }
                 // A cell past what the file's row spells is written from the model, so the
                 // pool needs its look whatever touched it.
@@ -1204,8 +1216,11 @@ fn origin_body(
         .iter()
         .find(|part| part.after_tables)
         .map(|part| part.range.start);
-    let mut cursor = first_table.or(epilogue).unwrap_or(inner.end);
-    let mut cursor_is_end = false;
+    // Where the first table goes with the space in front of it, a new sheet goes before both.
+    let gone = (source.tables.first().filter(|_| !kept.contains(&0)))
+        .map(|t| with_leading_space(bytes, t.range.clone()).start);
+    let mut cursor = gone.or(first_table).or(epilogue).unwrap_or(inner.end);
+    let mut cursor_is_end = gone.is_some();
     let anchor = source.tables.first().map_or(cursor, |t| t.range.start);
     // A sheet moved among the others takes the place its new position has in the file: the
     // kept tables' places, in file order, filled in the model's order.
@@ -1285,10 +1300,86 @@ fn origin_body(
             }
             None => {}
         }
+    } else if let Some(existing) = part(PartKind::DatabaseRanges) {
+        patches.extend(database_ranges_renamed(doc, source, &existing.range));
     }
 
     let text = apply(bytes, inner, patches);
     text.trim_end().to_owned()
+}
+
+/// A bracketless address with one sheet's name in it changed; `None` when it does not name that
+/// sheet.
+fn address_renamed(address: &str, from: &str, to: &str) -> Option<String> {
+    let old = crate::a1::parse_bracketed(&format!("[{address}]")).ok()?;
+    let new = crate::formula::rename::rename_in_reference(&old, from, to);
+    // Each end on its own: a formula leaves the second sheet out where it is the first's.
+    (new != old).then(|| match &new.end {
+        Some(end) => format!("{}:{end}", new.start),
+        None => new.start.to_string(),
+    })
+}
+
+/// The addresses in a list of them: apart at each space outside a quoted sheet name.
+fn addresses(list: &str) -> impl Iterator<Item = &str> {
+    let mut quoted = false;
+    list.split(move |c: char| {
+        quoted ^= c == '\'';
+        !quoted && c.is_whitespace()
+    })
+    .filter(|one| !one.is_empty())
+}
+
+/// The file's own `table:database-ranges` where only its sheets changed: a range on a renamed
+/// sheet names it as it is called now, and one whose sheet is gone goes with it.
+fn database_ranges_renamed(
+    doc: &Document,
+    source: &super::source::Source,
+    block: &std::ops::Range<usize>,
+) -> Vec<(std::ops::Range<usize>, String)> {
+    let Ok(text) = std::str::from_utf8(&source.bytes[block.clone()]) else {
+        return Vec::new();
+    };
+    let tp = table_prefix(source);
+    let address = format!("{tp}:target-range-address");
+    let open = format!("<{tp}:database-range ");
+    let close = format!("</{tp}:database-range>");
+    let mut patches = Vec::new();
+    for (at, _) in text.match_indices(&open) {
+        let rest = &text[at..];
+        let Some(end) = xml::tag_end(rest.as_bytes(), 0) else {
+            continue;
+        };
+        let tag = &rest[..end];
+        let Some(old) = tag_attr(tag, &address).map(unescape) else {
+            continue;
+        };
+        for (ti, table) in source.tables.iter().enumerate() {
+            let sheet = doc.sheets.iter().find(|s| s.origin.table == Some(ti));
+            let now = sheet.map_or("", |s| &s.name);
+            if now == table.name {
+                continue;
+            }
+            let Some(new) = address_renamed(&old, &table.name, now) else {
+                continue;
+            };
+            let start = block.start + at;
+            if sheet.is_some() {
+                let tag = envelope::set_attributes(tag, &[(&address, Some(&new))]);
+                patches.push((start..start + end, tag));
+            } else {
+                let end = if tag.ends_with("/>") {
+                    end
+                } else {
+                    rest.find(&close).map_or(end, |to| to + close.len())
+                };
+                let gone = with_leading_space(&source.bytes, start..start + end);
+                patches.push((gone, String::new()));
+            }
+            break;
+        }
+    }
+    patches
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1322,10 +1413,20 @@ fn patched_table(
             ),
             None => t.keep.clone(),
         };
-        patches.push((
-            t.start.clone(),
-            format!("<{qname} {tp}:name=\"{}\"{keep}>", esc(&sheet.name)),
-        ));
+        let mut start = format!("<{qname} {tp}:name=\"{}\"{keep}>", esc(&sheet.name));
+        let printed = format!("{tp}:print-ranges");
+        if t.name != sheet.name
+            && let Some(ranges) = tag_attr(tag, &printed).map(unescape)
+        {
+            let ranges = addresses(&ranges)
+                .map(|one| {
+                    address_renamed(one, &t.name, &sheet.name).unwrap_or_else(|| one.to_owned())
+                })
+                .collect::<Vec<_>>()
+                .join(" ");
+            start = envelope::set_attributes(&start, &[(&printed, Some(&ranges))]);
+        }
+        patches.push((t.start.clone(), start));
     }
 
     // Charts: the file's own unless one changed, and only their addresses when nothing else did.
@@ -1352,7 +1453,7 @@ fn patched_table(
 
     // Checkboxes: the file's own `office:forms`, with only what changed in it changed.
     if sheet.origin.checkboxes {
-        patches.extend(patched_forms(sheet, t, bytes));
+        patches.extend(patched_forms(sheet, t, bytes, &pool.checkbox_ids));
     }
 
     // Conditional formats: LibreOffice's own copy, without what the maps now say instead.
@@ -1467,17 +1568,18 @@ fn patched_forms(
     sheet: &Sheet,
     t: &super::source::Table,
     bytes: &[u8],
+    ids: &str,
 ) -> Vec<(std::ops::Range<usize>, String)> {
     let fresh: String = sheet
         .checkboxes()
         .filter(|(pos, _)| !t.checkboxes.contains_key(pos))
-        .map(|(pos, checkbox)| checkbox_element(sheet, checkbox, &checkbox_id(sheet, pos)))
+        .map(|(pos, checkbox)| checkbox_element(sheet, checkbox, &checkbox_id(ids, sheet, pos)))
         .collect();
     let mut patches = Vec::new();
     let Some(forms) = &t.forms else {
         // No forms in the file: a fresh element, first in the table as the schema has it.
         let mut ours = String::new();
-        write_forms(&mut ours, sheet);
+        write_forms(&mut ours, sheet, ids);
         if !ours.is_empty() {
             let at = t.start.end;
             let next = t
@@ -1530,7 +1632,7 @@ fn patched_forms(
         let element = &bytes[forms.clone()];
         if element.ends_with(b"/>") {
             let mut ours = String::new();
-            write_forms(&mut ours, sheet);
+            write_forms(&mut ours, sheet, ids);
             patches.push((forms.clone(), ours.trim().to_owned()));
         } else {
             let close = element
@@ -1575,7 +1677,6 @@ fn split_row(
     // element's own bytes otherwise.
     let (cells, width) = scan_all_cells(bytes, e);
     let span_end = e.first.saturating_add(e.repeat);
-    let visibility = Visibility::of(sheet, doc.null_date, doc.locale.as_ref());
 
     let mut pieces: Vec<String> = Vec::new();
     let mut cursor = e.first;
@@ -1595,23 +1696,11 @@ fn split_row(
         let patched = patched_row(
             sheet, doc, e, *row, patch, &tag, &cells, width, source, pool, tp,
         );
-        pieces.push(if let Some(text) = patched {
-            let count = (rows > 1).then(|| rows.to_string());
-            envelope::set_attributes(&text, &[(repeated.as_str(), count.as_deref())])
-        } else {
-            // A written column the file's row cannot place — inside a merge's covered half —
-            // and so the row from the model, whose losses the guard then names.
-            let mut ours = String::new();
-            write_rows(
-                &mut ours,
-                sheet,
-                *row..row + rows,
-                doc.null_date,
-                pool,
-                &visibility,
-            );
-            ours.trim().to_owned()
-        });
+        let count = (rows > 1).then(|| rows.to_string());
+        pieces.push(envelope::set_attributes(
+            &patched,
+            &[(repeated.as_str(), count.as_deref())],
+        ));
         cursor = row + rows;
     }
     if cursor < span_end {
@@ -1634,7 +1723,7 @@ fn patched_row(
     source: &super::source::Source,
     pool: &Pool,
     tp: &str,
-) -> Option<String> {
+) -> String {
     let bytes = &source.bytes;
     let repeated = format!("{tp}:number-rows-repeated");
     let mut changes: Vec<(String, Option<String>)> = vec![(repeated, None)];
@@ -1659,19 +1748,20 @@ fn patched_row(
     let mut inside: Vec<(std::ops::Range<usize>, String)> = Vec::new();
     if patch.merges {
         for scanned in cells {
-            let text = remerge(sheet, doc, row, scanned, &patch.cells, bytes, pool, tp);
+            let text = remerge(sheet, doc, row, scanned, patch, bytes, pool, tp);
             inside.push((scanned.cell.range.clone(), text));
         }
     }
     // The touched columns, by the element holding them.
     let mut by_element: BTreeMap<usize, (Vec<u32>, Vec<std::ops::Range<u32>>)> = BTreeMap::new();
     if !patch.merges {
-        let holding = |col: u32| cells.iter().position(|s| s.cell.cols.contains(&col));
+        // The row's elements follow one another up to `width`.
+        let holding = |col: u32| cells.partition_point(|s| s.cell.cols.end <= col);
         for col in patch.cells.iter().filter(|col| **col < width) {
-            by_element.entry(holding(*col)?).or_default().0.push(*col);
+            by_element.entry(holding(*col)).or_default().0.push(*col);
         }
         for run in patch.blanks.iter().filter(|run| run.start < width) {
-            let index = holding(run.start)?;
+            let index = holding(run.start);
             by_element.entry(index).or_default().1.push(run.clone());
         }
     }
@@ -1682,12 +1772,12 @@ fn patched_row(
         // the pool's style name on each — whatever it holds stays, a merge's covered half
         // included — and written from the model where a value did.
         let mut text = String::new();
-        let mut part = |cols_here: std::ops::Range<u32>, ruled: bool| -> Option<()> {
+        let mut part = |cols_here: std::ops::Range<u32>, ruled: bool| {
             let mut element = element.clone();
             element.cols = cols_here.clone();
             if ruled {
                 text += &restyle(sheet, row, &element, &[cols_here], bytes, pool, tp);
-                return Some(());
+                return;
             }
             let cols: Vec<u32> = cols
                 .iter()
@@ -1700,26 +1790,29 @@ fn patched_row(
             {
                 let runs: Vec<_> = cols.iter().map(|col| *col..col + 1).collect();
                 text += &restyle(sheet, row, &element, &runs, bytes, pool, tp);
-                return Some(());
+                return;
             }
-            // A value in the covered half of a merge has nowhere to go but out of the merge: the
-            // row from the model, whose losses the guard then names.
-            if scanned.covered {
-                return None;
-            }
-            text += &rewrite_cells(sheet, row, &element, doc.null_date, pool, source);
-            Some(())
+            // A value under a merge stays in a covered cell.
+            text += &if scanned.covered {
+                let covered = Scanned {
+                    cell: element,
+                    covered: true,
+                };
+                remerge(sheet, doc, row, &covered, patch, bytes, pool, tp)
+            } else {
+                rewrite_cells(sheet, row, &element, doc.null_date, pool, source)
+            };
         };
         let mut cursor = element.cols.start;
         for run in blanks {
             if cursor < run.start {
-                part(cursor..run.start, false)?;
+                part(cursor..run.start, false);
             }
             cursor = run.end;
-            part(run, true)?;
+            part(run, true);
         }
         if cursor < element.cols.end {
-            part(cursor..element.cols.end, false)?;
+            part(cursor..element.cols.end, false);
         }
         inside.push((element.range.clone(), text));
     }
@@ -1753,9 +1846,13 @@ fn patched_row(
             let pos = Pos::new(row, col);
             let look = pool.look(sheet, pos);
             let blank = patch.blanks.iter().find(|run| run.contains(&col));
-            if let Some(run) = blank.filter(|_| !patch.merges) {
-                ours += &blank_cells(run.end - col, &pool.attr(look));
-                col = run.end;
+            if let Some(run) = blank.filter(|_| sheet.merge_at(pos).is_none()) {
+                let look = pool.look(sheet, Pos::new(row, run.start));
+                let run = (col..run.end)
+                    .take_while(|c| sheet.merge_at(Pos::new(row, *c)).is_none())
+                    .count() as u32;
+                ours += &blank_cells(run, &pool.attr(look));
+                col += run;
                 continue;
             }
             if !carries(sheet, pos) {
@@ -1786,7 +1883,7 @@ fn patched_row(
                 1,
                 &format!("{attr}{}", matrix_spanned(sheet, pos)),
             );
-            let one = with_control(one, sheet, pos);
+            let one = with_control(one, sheet, pos, &pool.checkbox_ids);
             if sheet.covered(pos) {
                 ours.push_str(&covered_element(&one));
             } else {
@@ -1801,7 +1898,7 @@ fn patched_row(
         inside.push((close..close, ours));
     }
     let body = apply(bytes, e.start.end..e.range.end, inside);
-    Some(format!("{new_tag}{body}"))
+    format!("{new_tag}{body}")
 }
 
 /// What one column of a row is to be, as far as merging goes.
@@ -1822,7 +1919,7 @@ fn remerge(
     doc: &Document,
     row: u32,
     scanned: &Scanned,
-    patched: &[u32],
+    patch: &RowPatch,
     bytes: &[u8],
     pool: &Pool,
     tp: &str,
@@ -1853,11 +1950,13 @@ fn remerge(
         (false, false) => Merging::Anchor(span_now),
     };
     let is_now = |m: Merging| m == now;
+    let patched = &patch.cells;
+    let ruled = |col: u32| patch.blanks.iter().find(|run| run.contains(&col));
     // Nothing about this element changes: its own bytes.
     if element
         .cols
         .clone()
-        .all(|c| is_now(wanted(c)) && !patched.contains(&c))
+        .all(|c| is_now(wanted(c)) && !patched.contains(&c) && ruled(c).is_none())
     {
         return String::from_utf8_lossy(&bytes[element.range.clone()]).into_owned();
     }
@@ -1958,10 +2057,21 @@ fn remerge(
             col += 1;
             continue;
         }
+        // Two merges alike and side by side are two all the same, so no top-left is repeated.
+        let longest = if matches!(m, Merging::Anchor(_)) {
+            1
+        } else {
+            element.cols.len()
+        };
         let run = (col..element.cols.end)
-            .take_while(|c| wanted(*c) == m && !patched.contains(c))
+            .take(longest)
+            .take_while(|c| wanted(*c) == m && !patched.contains(c) && ruled(*c) == ruled(col))
             .count() as u32;
-        out.push_str(&copy(run, m, None));
+        let style = ruled(col).map(|run| {
+            let attr = pool.attr(pool.look(sheet, Pos::new(row, run.start)));
+            tag_attr(&attr, "table:style-name").map(str::to_owned)
+        });
+        out.push_str(&copy(run, m, style));
         col += run;
     }
     out
@@ -2311,6 +2421,8 @@ struct Pool<'a> {
     /// Where each family's numbering starts (`ce`, `co`, `ro`, `N`, `ta`), so a pool written into
     /// a file that declares `ce1`…`ce9` starts at `ce10`.
     offsets: [usize; 5],
+    /// What the identifier of every checkbox this save adds starts with ([`checkbox_ids`]).
+    checkbox_ids: String,
 }
 
 /// What a regenerating save writes of one sheet, when it is spliced back into the file's own
@@ -2361,6 +2473,7 @@ impl<'a> Pool<'a> {
             hidden_table: false,
             table_styles: Vec::new(),
             offsets: [0; 5],
+            checkbox_ids: String::new(),
         };
         for (i, sheet) in doc.sheets.iter().enumerate() {
             let scope = scopes.and_then(|scopes| scopes.get(i));
@@ -3453,7 +3566,7 @@ fn table(
         esc(&sheet.name)
     );
     // Form controls (rng:15958), then shapes, both before the columns (rng:15961).
-    write_forms(out, sheet);
+    write_forms(out, sheet, &pool.checkbox_ids);
     write_shapes(out, sheet, objects);
     write_columns(out, sheet, pool, None);
 
@@ -4069,11 +4182,11 @@ fn write_row(
         if let Some((anchor, span)) = merge.filter(|(anchor, _)| *anchor != pos) {
             let end = span.end(anchor).col.min(last);
             let empty = |p: Pos| sheet.get(p).is_empty() && sheet.formula(p).is_none();
-            let repeat = if empty(pos) {
+            let repeat = if empty(pos) && sheet.checkbox(pos).is_none() {
                 (col..=end)
                     .take_while(|c| {
                         let p = Pos::new(row, *c);
-                        empty(p) && pool.look(sheet, p) == look
+                        empty(p) && sheet.checkbox(p).is_none() && pool.look(sheet, p) == look
                     })
                     .count() as u32
             } else {
@@ -4090,7 +4203,12 @@ fn write_row(
                 repeat,
                 &pool.attr(look),
             );
-            out.push_str(&covered_element(&one));
+            out.push_str(&covered_element(&with_control(
+                one,
+                sheet,
+                pos,
+                &pool.checkbox_ids,
+            )));
             col += repeat;
             continue;
         }
@@ -4126,7 +4244,7 @@ fn write_row(
             repeat,
             &format!("{}{spanned}{}", pool.attr(look), matrix_spanned(sheet, pos)),
         );
-        out.push_str(&with_control(one, sheet, pos));
+        out.push_str(&with_control(one, sheet, pos, &pool.checkbox_ids));
         col += repeat;
     }
     last + 1
@@ -4232,16 +4350,35 @@ fn covered_element(cell: &str) -> String {
     }
 }
 
+/// What the identifiers of new checkboxes start with, so that none is one the file has: a checkbox
+/// that moved, or whose sheet was renamed, keeps the identifier of the place it was in.
+fn checkbox_ids(source: &super::source::Source) -> String {
+    let taken = |start: &String| {
+        let mut ids = source
+            .tables
+            .iter()
+            .flat_map(|t| t.checkbox_elements.keys());
+        ids.any(|id| id.starts_with(start))
+    };
+    let mut start = "grind".to_owned();
+    let mut n = 1;
+    while taken(&start) {
+        n += 1;
+        start = format!("g{n}-grind");
+    }
+    start
+}
+
 /// The identifier this writer gives the checkbox drawn in `pos`: stable across saves, and unique
 /// across sheets since an `xml:id` is document-wide. A checkbox copied from the file keeps the
 /// file's identifier.
-fn checkbox_id(sheet: &Sheet, pos: Pos) -> String {
+fn checkbox_id(ids: &str, sheet: &Sheet, pos: Pos) -> String {
     // FNV-1a over the sheet's name: a name is unique in a document, and a short stable hash of
     // it is an NCName fragment where the name itself may not be.
     let hash = sheet.name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
         (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
     });
-    format!("grind{hash:x}-{}-{}", pos.row, pos.col)
+    format!("{ids}{hash:x}-{}-{}", pos.row, pos.col)
 }
 
 /// One `form:checkbox` (`doc/ods-format.md` §3.5): its identifier twice, as LibreOffice
@@ -4279,24 +4416,28 @@ fn control_element(id: &str) -> String {
 }
 
 /// `office:forms` for a sheet that has checkboxes, and nothing for one that has none (R3).
-fn write_forms(out: &mut String, sheet: &Sheet) {
+fn write_forms(out: &mut String, sheet: &Sheet, ids: &str) {
     let mut boxes = sheet.checkboxes().peekable();
     if boxes.peek().is_none() {
         return;
     }
     out.push_str("    <office:forms form:automatic-focus=\"false\" form:apply-design-mode=\"false\"><form:form form:name=\"Form\">");
     for (pos, checkbox) in boxes {
-        out.push_str(&checkbox_element(sheet, checkbox, &checkbox_id(sheet, pos)));
+        out.push_str(&checkbox_element(
+            sheet,
+            checkbox,
+            &checkbox_id(ids, sheet, pos),
+        ));
     }
     out.push_str("</form:form></office:forms>\n");
 }
 
 /// A cell element written by [`cell`] with the `draw:control` of the checkbox drawn in it, when
 /// there is one — first among its children, where LibreOffice puts it.
-fn with_control(cell: String, sheet: &Sheet, pos: Pos) -> String {
+fn with_control(cell: String, sheet: &Sheet, pos: Pos, ids: &str) -> String {
     let control = sheet
         .checkbox(pos)
-        .map(|_| control_element(&checkbox_id(sheet, pos)));
+        .map(|_| control_element(&checkbox_id(ids, sheet, pos)));
     with_rest(cell, control)
 }
 
@@ -4333,7 +4474,11 @@ fn file_rest(
         rest.push_str(&control);
     }
     if is && !was {
-        rest.push_str(&control_element(&checkbox_id(sheet, pos)));
+        rest.push_str(&control_element(&checkbox_id(
+            &checkbox_ids(source),
+            sheet,
+            pos,
+        )));
     }
     (!rest.is_empty()).then_some(rest)
 }

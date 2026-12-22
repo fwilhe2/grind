@@ -41,7 +41,24 @@ lands, and the release workflow publishes the section as it stands.
   `=MATCH(x;A1:A9;)` look for an exact match. They searched as if the list was sorted.
 - On the tape, a span between two named lines reads those lines whatever they are called:
   `SUM(price:tax)` was refused as cells. The sum of no numbers is 0 there, not -0.
+- Typing something that makes another cell an error, such as 0 into a divisor, recalculates the
+  sheet and shows the error. Nothing was recalculated, and a banner blamed a missing function.
+- Renaming a sheet of a saved spreadsheet keeps its filter, conditional formats, frozen rows and print
+  ranges. They were lost on the next save, or the save was refused.
+- A chart on a sheet with an apostrophe or a dot in its name follows the sheet when it is renamed
+  and when rows are inserted, and other programs can read its ranges.
+- Editing a cell in a row with merged cells keeps how the row's other cells look, and a checkbox under
+  a merge is kept.
+- Two merges of the same size side by side, made in a saved spreadsheet, are both saved. One was lost.
+- Several saves that were refused, or never finished, go through: after freezing rows and letting
+  them go, replacing a file's only sheet, taking a checkbox or its link away, clearing a filter
+  under a new conditional format, and merging cells beside one.
+- Inserting or deleting rows keeps the values of functions grind does not have. They became
+  `#NAME?`.
+- A filter that keeps no value is refused in every window: it hid every row, and a saved one came
+  back as something else.
 - The list of licences names what is in the program: some seventy libraries it never contained are gone.
+- Undoing and redoing a change to a name keeps its capitals: `Rate` came back as `rate`.
 - Deleting the only line of the tape that a span covers makes the span an error; it read two other
   lines instead. `SUM(#9)` on a tape of three lines is an error as `#9` is; it was 0.
 - A chart made from a table with years across its top (`Region 2024 2025 2026`) takes them as names.

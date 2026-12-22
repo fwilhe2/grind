@@ -51,9 +51,11 @@ pub(crate) fn fresh_part(doc: &Document) -> Option<String> {
 }
 
 /// A flat document from a file that has no `office:settings`, given one saying which sheets are
-/// frozen — where the schema puts it, after `office:meta` — or nothing when none is.
+/// frozen — where the schema puts it, after `office:meta` — or as it is when none is.
 pub(crate) fn insert_flat(xml: &str, doc: &Document) -> Option<String> {
-    let set = view_settings(doc)?;
+    let Some(set) = view_settings(doc) else {
+        return Some(xml.to_owned());
+    };
     let at = if let Some(end) = xml.find("</office:meta>") {
         end + "</office:meta>".len()
     } else {
@@ -152,7 +154,9 @@ pub(crate) fn patch(xml: &str, doc: &Document) -> Option<String> {
             return None;
         }
         // No view settings at all: ours go first inside `office:settings`.
-        let set = view_settings(doc)?;
+        let Some(set) = view_settings(doc) else {
+            return Some(xml);
+        };
         let open = xml.find("<office:settings")?;
         let after = open + xml[open..].find('>')? + 1;
         xml.insert_str(after, &format!("\n{set}"));
@@ -164,7 +168,9 @@ pub(crate) fn patch(xml: &str, doc: &Document) -> Option<String> {
     if !xml[set_start..set_end].contains(TABLES) {
         // View settings with no sheets in them — what a headless conversion writes: the
         // `Tables` map goes into the first view, or a view holding it at the set's end.
-        let tables = tables_map(doc)?;
+        let Some(tables) = tables_map(doc) else {
+            return Some(xml);
+        };
         const VIEWS: &str = "<config:config-item-map-indexed config:name=\"Views\">";
         if let Some(views) = xml[set_start..set_end].find(VIEWS) {
             let views = set_start + views + VIEWS.len();
@@ -186,6 +192,10 @@ pub(crate) fn patch(xml: &str, doc: &Document) -> Option<String> {
         return Some(declare(xml));
     }
     const ENTRY_CLOSE: &str = "</config:config-item-map-entry>";
+    let tables = set_start + xml[set_start..].find(TABLES)? + TABLES.len();
+    let tables_end = tables + xml[tables..].find(CLOSE)?;
+    let renamed = entries_renamed(&xml[tables..tables_end], doc);
+    xml.replace_range(tables..tables_end, &renamed);
     for sheet in &doc.sheets {
         let tables = set_start + xml[set_start..].find(TABLES)? + TABLES.len();
         let tables_end = tables + xml[tables..].find(CLOSE)?;
@@ -223,6 +233,31 @@ pub(crate) fn patch(xml: &str, doc: &Document) -> Option<String> {
         xml.replace_range(body..end, &replaced);
     }
     Some(declare(xml))
+}
+
+/// The entries of a `Tables` map with each sheet's filed under the name it has now, and without
+/// one a renamed sheet's takes the place of.
+fn entries_renamed(entries: &str, doc: &Document) -> String {
+    let tables = doc.source.as_deref().map_or(&[][..], |s| &s.tables);
+    let names: Vec<(String, String)> = (doc.sheets.iter())
+        .filter_map(|sheet| {
+            let was = &tables.get(sheet.origin.table?)?.name;
+            (*was != sheet.name).then(|| (esc(was), esc(&sheet.name)))
+        })
+        .collect();
+    const OPEN: &str = "<config:config-item-map-entry config:name=\"";
+    let mut pieces = entries.split(OPEN);
+    let mut out = pieces.next().unwrap_or_default().to_owned();
+    for piece in pieces {
+        let (name, rest) = piece.split_once('"').unwrap_or((piece, ""));
+        let now = names.iter().find(|(was, _)| was == name);
+        if now.is_none() && names.iter().any(|(_, now)| now == name) {
+            continue;
+        }
+        let name = now.map_or(name, |(_, now)| now);
+        let _ = write!(out, "{OPEN}{name}\"{rest}");
+    }
+    out
 }
 
 /// What an entry's items freeze, as `(rows, cols)` — the reader's rule (§3.7).

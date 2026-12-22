@@ -29,6 +29,8 @@ pub mod graph;
 mod grid;
 pub mod model;
 pub mod numfmt;
+#[cfg(test)]
+mod properties;
 pub mod rule;
 mod sort;
 pub mod style;
@@ -666,7 +668,8 @@ impl App {
     /// text. One [`Action`], so typing a number over a formula removes the formula.
     ///
     /// With [`RecalcMode::Document`] the dependents are recalculated in the same undo entry —
-    /// unless that would spoil a cell (a cached value this build cannot reproduce): then the edit
+    /// unless that would spoil a cell (a cached value this build cannot reproduce, not an error the
+    /// edit itself brings): then the edit
     /// commits, the recalculation is skipped, and [`EnterOutcome::recalc`] says so.
     pub fn enter(
         &self,
@@ -1331,8 +1334,8 @@ impl App {
     pub fn recalc(&self) -> Result<Recalc> {
         self.mutate(|state| {
             state.recalc_owed = false;
-            let (updates, spoiled) = recalculated(&state.doc);
-            let changed = updates.len();
+            let (updates, errors) = recalculated(&state.doc);
+            let (changed, spoiled) = (updates.len(), errors.len());
             if changed > 0 {
                 let inverse = state
                     .doc
@@ -1368,7 +1371,8 @@ impl App {
     /// formulas in all)`.
     ///
     /// `merge` adds the result to the top undo entry, so a deferred recalculation belongs to the
-    /// edit that owed it; `force` writes even when it would spoil cached values. `Ok(None)` means
+    /// edit that owed it; `force` writes even when it would spoil cached values, which an error the
+    /// last edit itself brought does not. `Ok(None)` means
     /// the document changed meanwhile and nothing was written. The caller must not write to the
     /// document while this runs.
     pub fn recalc_in_place(
@@ -1377,9 +1381,11 @@ impl App {
         force: bool,
         progress: impl FnMut(usize, usize),
     ) -> Result<Option<Recalc>> {
-        let (version, (updates, spoiled)) = {
+        let (version, updates, spoiled) = {
             let state = self.state.read().unwrap();
-            (state.version, recalculated_with(&state.doc, progress))
+            let (updates, errors) = recalculated_with(&state.doc, progress);
+            let spoiled = beyond_this_build(&state.doc, state.undo.last(), &errors);
+            (state.version, updates, spoiled)
         };
         let written = self.mutate(|state| {
             if state.version != version {
@@ -1413,10 +1419,10 @@ impl App {
     /// does, without writing; it costs a full recalculation. `spoiled` is as on [`Recalc`].
     pub fn stale(&self) -> Recalc {
         let state = self.state.read().unwrap();
-        let (updates, spoiled) = recalculated(&state.doc);
+        let (updates, errors) = recalculated(&state.doc);
         Recalc {
             changed: updates.len(),
-            spoiled,
+            spoiled: errors.len(),
         }
     }
 
@@ -2508,8 +2514,9 @@ fn commit_after(
             None
         }
         RecalcMode::Document => {
-            let (updates, spoiled) = recalculated(&state.doc);
+            let (updates, errors) = recalculated(&state.doc);
             let changed = updates.len();
+            let spoiled = beyond_this_build(&state.doc, inverses.iter().rev(), &errors);
             // Spoiling is the one case where the edit outlives its own recalculation.
             if spoiled == 0 && changed > 0 {
                 inverses.push(
@@ -2681,21 +2688,69 @@ pub(crate) fn validate_name(name: &str) -> Result<()> {
 }
 
 /// Every formula cell whose stored value disagrees with a fresh evaluation, as the actions that
-/// fix them, and how many would replace a good value with an error — one walk for [`App::recalc`]
+/// fix them, and which would replace a good value with an error — one walk for [`App::recalc`]
 /// and [`App::stale`].
-fn recalculated(doc: &Document) -> (Vec<Action>, usize) {
+fn recalculated(doc: &Document) -> (Vec<Action>, Vec<(usize, Pos)>) {
     recalculated_with(doc, |_, _| {})
 }
 
 /// [`recalculated`], reporting `(done, total)` formulas as it walks them.
-fn recalculated_with(doc: &Document, progress: impl FnMut(usize, usize)) -> (Vec<Action>, usize) {
+fn recalculated_with(
+    doc: &Document,
+    progress: impl FnMut(usize, usize),
+) -> (Vec<Action>, Vec<(usize, Pos)>) {
     let differences = differences(doc, progress);
-    let spoiled = differences.iter().filter(|(.., spoiled)| *spoiled).count();
+    let errors = (differences.iter())
+        .filter(|(.., error)| *error)
+        .map(|(sheet, pos, ..)| (*sheet, *pos))
+        .collect();
     let updates = differences
         .into_iter()
         .map(|(sheet, pos, value, _)| Action::SetCell { sheet, pos, value })
         .collect();
-    (updates, spoiled)
+    (updates, errors)
+}
+
+/// How many of `errors`, cells whose good value would become an error, hold a value from a program
+/// that knows more: before the edit `undone` takes back they had one too, and this build made an
+/// error of it. The rest are the edit's own doing, as `=1/[.A1]` is once 0 is typed into A1.
+fn beyond_this_build<'a>(
+    doc: &Document,
+    undone: impl IntoIterator<Item = &'a Action>,
+    errors: &[(usize, Pos)],
+) -> usize {
+    if errors.is_empty() {
+        return 0;
+    }
+    let mut before = Document {
+        sheets: doc.sheets.clone(),
+        names: doc.names.clone(),
+        null_date: doc.null_date,
+        null_year: doc.null_year,
+        locale: doc.locale.clone(),
+        ..Document::default()
+    };
+    let mut cells: Vec<(usize, Option<Pos>)> = (errors.iter())
+        .map(|(sheet, pos)| (*sheet, Some(*pos)))
+        .collect();
+    for action in undone {
+        if before.apply(action.clone()).is_none() {
+            return errors.len();
+        }
+        for (sheet, pos) in &mut cells {
+            *pos = pos.and_then(|pos| action.carries(*sheet, pos));
+        }
+    }
+    let mut engine = formula::eval::Engine::new(&before);
+    let mut fails = |sheet: usize, pos: Pos| {
+        let at = formula::eval::Address::new(sheet, pos);
+        let held = before.sheets.get(sheet).map(|s| s.get(pos));
+        held.is_some_and(|value| !is_error(&value))
+            && is_error(&formula::eval::to_cell(engine.value(at)))
+    };
+    (cells.into_iter())
+        .filter(|(sheet, pos)| pos.is_some_and(|pos| fails(*sheet, pos)))
+        .count()
 }
 
 /// Every formula cell whose computed value differs from its cached one: where, what it computes,

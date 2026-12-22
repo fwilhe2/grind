@@ -30,5 +30,7 @@ icu_locale_core = "2"
 [dev-dependencies]
 # Only to prove `Session` survives a round trip through a file; the core never writes JSON.
 serde_json = "1"
+# Generated edits, and the shortest that breaks a property (`src/properties.rs`).
+proptest = { version = "1.12", default-features = false, features = ["std"] }
 # Taking a written package apart in tests; reading and writing it is `grind-core`'s.
 zip = { version = "9", default-features = false, features = ["deflate", "unreserved"] }

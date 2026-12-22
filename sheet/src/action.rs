@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::chart::Chart;
-use crate::model::{CellValue, Document, Pos, Sheet};
+use crate::model::{CellValue, Document, Move, Pos, Sheet};
 use crate::numfmt::Format;
 use crate::style::CellStyle;
 
@@ -187,6 +187,38 @@ pub enum Action {
     RemoveCols { sheet: usize, at: u32, count: u32 },
     /// Many changes, one undo step — a whole recalculation, a paste.
     Batch(Vec<Action>),
+}
+
+impl Action {
+    /// Where the cell at `pos` of `sheet` is after it, or `None` for one it takes out with its row
+    /// or column.
+    pub(crate) fn carries(&self, sheet: usize, pos: Pos) -> Option<Pos> {
+        let (on, columns, at, count, inserted) = match *self {
+            Action::InsertRows {
+                sheet, at, count, ..
+            } => (sheet, false, at, count, true),
+            Action::RemoveRows { sheet, at, count } => (sheet, false, at, count, false),
+            Action::InsertCols {
+                sheet, at, count, ..
+            } => (sheet, true, at, count, true),
+            Action::RemoveCols { sheet, at, count } => (sheet, true, at, count, false),
+            Action::Batch(ref actions) => {
+                return (actions.iter()).try_fold(pos, |pos, action| action.carries(sheet, pos));
+            }
+            _ => return Some(pos),
+        };
+        let moved = Move {
+            columns,
+            at,
+            count,
+            inserted,
+        };
+        if on == sheet {
+            moved.carries(pos)
+        } else {
+            Some(pos)
+        }
+    }
 }
 
 /// The cells an action changes, as one rectangle on one sheet — what a shell lights up after an
@@ -715,15 +747,16 @@ impl Document {
             }
             Action::SetName { name, expression } => {
                 let key = name.to_lowercase();
+                let spelled = self.name_spelling(&key).to_owned();
                 let previous = match expression {
                     Some(e) => {
                         self.name_spell(&name);
-                        self.names.insert(key.clone(), e)
+                        self.names.insert(key, e)
                     }
                     None => self.names.remove(&key),
                 };
                 Some(Action::SetName {
-                    name: key,
+                    name: spelled,
                     expression: previous,
                 })
             }
@@ -965,10 +998,9 @@ impl Document {
                 self.edits.only_values = false;
                 self.edits.names = true;
             }
-            // The view settings are their own part, patched by any save.
-            Action::SetFrozen { .. } => self.edits.frozen = true,
-            // The first is applied to the file after the writer made it (`write_bytes`).
-            Action::SetMeta { .. } | Action::Batch(_) => {}
+            // The view settings are their own part, patched by any save that finds them different,
+            // and the properties are applied to the file after the writer made it (`write_bytes`).
+            Action::SetFrozen { .. } | Action::SetMeta { .. } | Action::Batch(_) => {}
         }
     }
 
@@ -1017,13 +1049,9 @@ impl Document {
             // rules that cover it. Which cells those are is asked when saving, since the sheet
             // may have grown by then.
             Action::SetRules { sheet: i, .. } => {
-                let Some(s) = self.sheets.get_mut(*i) else {
-                    return;
-                };
-                let old = s.rules().iter().flat_map(|r| r.ranges.clone());
-                let old: Vec<_> = old.filter(|r| !s.origin.ruled.contains(r)).collect();
-                s.origin.ruled.extend(old);
-                s.origin.rules = true;
+                if let Some(s) = self.sheets.get_mut(*i) {
+                    s.touch_rules();
+                }
             }
             // The spans are attributes of the cell holding the formula.
             Action::SetMatrix {
@@ -1069,9 +1097,17 @@ impl Document {
                     p.charts = true;
                 }
             }
-            // A checkbox's link is spelled with its own sheet's name, so a rename respells
-            // every one — and another sheet's link to the renamed one is its own action.
-            Action::RenameSheet { .. } => {
+            // A rule's base and a checkbox's link are spelled with their own sheet's name, so a
+            // rename respells every one — and another sheet's link to the renamed one is its own
+            // action.
+            Action::RenameSheet { index, .. } => {
+                if let Some(s) = self
+                    .sheets
+                    .get_mut(*index)
+                    .filter(|s| !s.rules().is_empty())
+                {
+                    s.touch_rules();
+                }
                 for s in &mut self.sheets {
                     if s.checkboxes().next().is_some() {
                         s.origin.checkboxes = true;

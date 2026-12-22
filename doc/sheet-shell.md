@@ -18,9 +18,9 @@ Three decisions taken up front:
   `of:=SUM([.B2:.B4])` in the file, converted losslessly by the same lexer trick
   `sheet/src/a1.rs` uses for addresses. The argument separator stays `;`.
 - **Recalculation is automatic when safe**: an edit recalculates its dependents in the
-  same undo step, unless doing so would spoil a cell (a function this build lacks) — then
-  the edit lands, the recalc is skipped, and a banner says why. The CLI's honesty with a
-  GUI's liveness.
+  same undo step, unless doing so would spoil a cell (a value from a function this build
+  lacks) — then the edit lands, the recalc is skipped, and a banner says why. The CLI's
+  honesty with a GUI's liveness.
 - **Column widths and row heights are in scope** — the model carries neither today, and a
   spreadsheet that renders every real document at uniform widths is not showing the
   document.
@@ -120,7 +120,10 @@ on purpose — the same characters are two different days in two countries.
 apply the updates and push **one** undo entry `Batch([recalc⁻¹, edit⁻¹])`, so Ctrl+Z
 undoes the edit and its ripple together. `spoiled > 0`: **the edit still commits**, the
 recalc is skipped, the report comes back in `EnterOutcome` — refusing would make a
-document using unimplemented functions read-only, which is worse than stale.
+document using unimplemented functions read-only, which is worse than stale. A cell counts as
+spoiled only when it held a value this build could not have calculated before the edit either:
+an error the edit itself brings, such as a divisor typed as 0, is the answer, and everything
+else is calculated with it.
 
 CLI: `sheet set` gains `--recalc`; `--text` maps to the `'` rule.
 

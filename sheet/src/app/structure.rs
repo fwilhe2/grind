@@ -59,8 +59,17 @@ impl App {
 
     /// Set — or with `None`, remove — a sheet's autofilter (§9.4), one per sheet, replaced rather
     /// than merged. The hidden rows are derived, not stored ([`crate::filter`]), so a value edit
-    /// changes them at once.
+    /// changes them at once. A field that keeps no value is refused: it would hide every row, and
+    /// a file has no way to say it.
     pub fn set_filter(&self, sheet: usize, filter: Option<Filter>) -> Result<()> {
+        if filter
+            .as_ref()
+            .is_some_and(|f| f.keep.values().any(std::collections::BTreeSet::is_empty))
+        {
+            return Err(Error::BadSheet(
+                "Keep at least one value, or clear the filter to show every row".to_owned(),
+            ));
+        }
         self.mutate(|state| {
             let inverse = state
                 .doc

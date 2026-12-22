@@ -358,7 +358,7 @@ fn autofilter(
             })?;
             Ok(Handled::Yes)
         })?;
-        if carried && !other {
+        if carried && !other && !values.is_empty() {
             keep.insert(field, values);
         } else if carried || other {
             lost += 1;

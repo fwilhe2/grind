@@ -168,6 +168,11 @@ even an all-empty sheet needs at least one `<table:table-column/>` and one
 the visible tab name); avoid `/`, `\`, `[`, `]`, `*`, `?`, `:`, `'` in names for maximum
 compatibility with other consumers even though ODF itself doesn't restrict this.
 
+`table:print-ranges` names its own sheet (`Sheet1.A1:Sheet1.B2`, several apart by spaces), and so
+does a filter's `table:target-range-address`. `MEASURED` (2026-12-22, LibreOffice 26.8): a print
+range naming a sheet the file does not have is ignored, and the whole sheet is printed. A rename
+therefore changes both.
+
 ### 3.3 Columns and rows
 
 `table:table-column` is empty (no children), attributes only:
@@ -286,6 +291,9 @@ reading the output, then by loop C's `checkboxes` case:
   its cell with no `table:end-cell-address` — comes back from LibreOffice in the same cell with
   the same link, in both forms (loop C's `checkboxes` case, which includes a link to another
   sheet).
+- **A checkbox in a cell a merge covers stays there** (2026-12-22, LibreOffice 26.8): its
+  `draw:control` is a child of the `table:covered-table-cell`, and LibreOffice reads and saves it
+  so.
 
 The model reads exactly that and nothing else of `office:forms`: a checkbox, the cell it sits
 in, the cell it is linked to, its name and label, and its own state when unlinked. Any other

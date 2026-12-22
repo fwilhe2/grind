@@ -45,16 +45,19 @@ finding becomes a fixture.
 
 ## To do
 
-- [ ] A generator for sheet actions (set a cell, style it, insert or delete rows and columns,
-      merge, sort) on a small sheet, and the property that each action's inverse undoes it.
+- [x] A generator for sheet actions on a small workbook, and the property that undo and redo give
+      back every state on the way (`sheet/src/properties.rs`). Not generated yet: pasting and
+      array formulas.
 - [ ] The same for text actions: inserting, deleting, splitting and joining blocks, and character
       formatting.
-- [ ] Inserting rows and then deleting them leaves formulas and chart ranges as they were.
-- [ ] A sheet and a text document written and read back are the same model; Markdown export and
-      import of the generated text is stable after one round.
+- [x] Inserting rows and then deleting them leaves formulas and chart ranges as they were.
+- [x] A sheet written, read, edited further and written again is the same model, in both forms.
+- [ ] A text document written and read back is the same model; Markdown export and import of the
+      generated text is stable after one round.
 - [ ] `loc` positions convert there and back for every generated value in range. A1 notation is
       `issues/formal-proofs.md`'s, proved for every input rather than sampled.
-- [ ] Each shrunk failure kept as a named test next to the code it found a bug in.
+- [ ] Each shrunk failure kept as a named test. The sheet's are in `sheet/tests/saved_again.rs` and
+      `sheet/tests/app.rs`.
 - [ ] A weekly run with many more cases (in `fuzz.yml` or a job of its own), reported, not gating.
 - [ ] After a month: did it find anything the fuzzing and the loops did not? If not, keep only the
       undo property (`doc/simplicity.md` rule 7).

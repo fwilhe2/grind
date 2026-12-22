@@ -167,18 +167,21 @@ impl Move {
             line => line.checked_sub(self.count).filter(|l| *l >= self.at),
         }
     }
+
+    /// [`Move::after`] of a cell.
+    pub(crate) fn carries(self, p: Pos) -> Option<Pos> {
+        Some(if self.columns {
+            Pos::new(p.row, self.after(p.col)?)
+        } else {
+            Pos::new(self.after(p.row)?, p.col)
+        })
+    }
 }
 
 impl Provenance {
     /// What was touched goes where its rows and columns go.
     fn shift(&mut self, m: Move) {
-        let cell = |p: &Pos| {
-            Some(if m.columns {
-                Pos::new(p.row, m.after(p.col)?)
-            } else {
-                Pos::new(m.after(p.row)?, p.col)
-            })
-        };
+        let cell = |p: &Pos| m.carries(*p);
         for cells in [&mut self.cells, &mut self.looks, &mut self.values] {
             *cells = cells.iter().filter_map(cell).collect();
         }
@@ -374,6 +377,16 @@ impl Sheet {
     /// ([`crate::Action::SetRules`]).
     pub fn set_rules(&mut self, rules: Vec<crate::rule::Rule>) {
         self.rules = rules;
+    }
+
+    /// Note that the rules are written again, on every cell they cover now.
+    pub(crate) fn touch_rules(&mut self) {
+        for range in self.rules.iter().flat_map(|rule| &rule.ranges) {
+            if !self.origin.ruled.contains(range) {
+                self.origin.ruled.push(*range);
+            }
+        }
+        self.origin.rules = true;
     }
 
     /// Every checkbox, by the cell it is drawn in, in address order.
@@ -1267,9 +1280,6 @@ pub struct Edits {
     /// Whether a named expression was added, changed or removed, so a regenerating save writes
     /// `table:named-expressions`.
     pub names: bool,
-    /// Whether a sheet's frozen rows or columns changed, so a save patches the file's view
-    /// settings (`doc/ods-format.md` §3.7).
-    pub frozen: bool,
     /// Bumped by every change to a sheet's columns, rows or the sheets themselves: a shown fit
     /// ([`crate::App::show_fit`]) lasts until the next.
     pub tracks: u64,
@@ -1281,7 +1291,6 @@ impl Default for Edits {
             cells: BTreeSet::default(),
             only_values: true,
             names: false,
-            frozen: false,
             tracks: 0,
         }
     }

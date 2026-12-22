@@ -659,8 +659,8 @@ pub fn parse_range(app: &App, sheet: usize, addr: &str) -> Result<String> {
     let resolved_name = app.sheet_name(resolved)?;
     Ok(format!(
         "{}:{}",
-        a1::format(Some(&resolved_name), start),
-        a1::format(Some(&resolved_name), stop)
+        a1::address(&resolved_name, start),
+        a1::address(&resolved_name, stop)
     ))
 }
 
@@ -703,7 +703,10 @@ fn respelled(
     let end = renamed.end.clone().unwrap_or_else(|| renamed.start.clone());
     let spell = |cell: &crate::formula::lex::CellRef| {
         let pos = crate::Pos::new(cell.row?.index, cell.col?.index);
-        Some(a1::format(cell.sheet.as_deref(), pos))
+        Some(match cell.sheet.as_deref() {
+            Some(sheet) => a1::address(sheet, pos),
+            None => a1::format(None, pos),
+        })
     };
     let (start, stop) = (spell(&renamed.start)?, spell(&end)?);
     // A one-cell label address stays one cell.

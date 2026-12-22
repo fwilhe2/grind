@@ -148,6 +148,13 @@ pub fn format(sheet: Option<&str>, pos: Pos) -> String {
     }
 }
 
+/// One cell as a file spells an address outside a formula: `Sheet1.B2`, `'My Sheet'.B2`.
+pub(crate) fn address(sheet: &str, pos: Pos) -> String {
+    let mut cell = reference(Some(sheet), pos, pos).start;
+    cell.sheet_absolute = false;
+    cell.to_string()
+}
+
 /// An area as a user reads it, its sheet named: `Data.B2`, `Data.B2:C9`.
 pub fn area(app: &App, area: &crate::formula::eval::Area) -> Result<String> {
     let start = Pos::new(area.rows.start, area.cols.start);

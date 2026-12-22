@@ -1026,6 +1026,94 @@ fn an_edit_that_would_spoil_a_cell_still_commits_without_recalculating() {
     );
 }
 
+/// An error the edit itself brings is its answer, and everything else is calculated with it. Only
+/// a value this build could not work out before the edit either holds a recalculation back.
+#[test]
+fn an_error_of_the_edits_own_making_is_calculated() {
+    for deferred in [false, true] {
+        let app = App::new();
+        app.set_cell(0, p(0, 0), 2.0).unwrap();
+        app.set_formula(0, p(0, 1), "=1/[.A1]").unwrap();
+        app.set_formula(0, p(0, 2), "=[.A1]*3").unwrap();
+        app.defer_recalc(deferred);
+        let mut recalc = app
+            .enter(0, p(0, 0), "0", RecalcMode::Document)
+            .unwrap()
+            .recalc;
+        if deferred {
+            recalc = app.recalc_in_place(true, false, |_, _| {}).unwrap();
+        }
+        let wanted = Recalc {
+            changed: 2,
+            spoiled: 0,
+        };
+        assert_eq!(recalc, Some(wanted));
+        assert_eq!(
+            value_at(&app, 0, p(0, 1)).unwrap(),
+            CellValue::from("#DIV/0!")
+        );
+        assert_eq!(value_at(&app, 0, p(0, 2)).unwrap(), CellValue::Number(0.0));
+        assert!(app.undo());
+        assert_eq!(value_at(&app, 0, p(0, 1)).unwrap(), CellValue::Number(0.5));
+    }
+}
+
+/// Typed twice, a formula that reads itself is still a circle, not a value to keep.
+#[test]
+fn a_circle_typed_again_stays_an_error() {
+    let app = App::new();
+    app.set_cell(0, p(0, 0), 3.0).unwrap();
+    for _ in 0..2 {
+        let outcome = app
+            .enter(0, p(0, 0), "=[.A1]+1", RecalcMode::Document)
+            .unwrap();
+        assert_eq!(outcome.recalc.map(|r| r.spoiled), Some(0));
+        assert!(
+            matches!(value_at(&app, 0, p(0, 0)).unwrap(), CellValue::Text(e) if e.starts_with('#'))
+        );
+    }
+}
+
+/// A value from a program that knows more is known by its cell, wherever rows and columns put in
+/// or taken out carry it.
+#[test]
+fn a_value_beyond_this_build_is_kept_when_its_cell_moves() {
+    let app = App::new();
+    app.set_cell(0, p(4, 4), 1.0).unwrap();
+    app.set_formula(0, p(5, 5), "=BESSELJ([.E5];1)").unwrap();
+    app.set_cell(0, p(5, 5), 0.44).unwrap();
+    let at = |row, col| value_at(&app, 0, p(row, col)).unwrap();
+    app.insert_rows(0, 0, 2).unwrap();
+    assert_eq!(at(7, 5), CellValue::Number(0.44));
+    app.insert_cols(0, 1, 1).unwrap();
+    assert_eq!(at(7, 6), CellValue::Number(0.44));
+    app.delete_rows(0, 1, 3).unwrap();
+    assert_eq!(at(4, 6), CellValue::Number(0.44));
+    app.delete_cols(0, 0, 2).unwrap();
+    assert_eq!(at(4, 4), CellValue::Number(0.44));
+}
+
+#[test]
+fn a_name_brought_back_is_spelled_as_it_was() {
+    let app = App::new();
+    let names = || {
+        app.names()
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect::<Vec<_>>()
+    };
+    app.set_name("TaxRate", "0.19").unwrap();
+    app.undo();
+    app.redo();
+    assert_eq!(names(), ["TaxRate"]);
+    app.set_name("TAXRATE", "0.2").unwrap();
+    app.undo();
+    assert_eq!(names(), ["TaxRate"]);
+    app.clear_name("taxrate");
+    app.undo();
+    assert_eq!(names(), ["TaxRate"]);
+}
+
 /// `preview` is called while someone is typing, from a worker thread. All three properties
 /// are what makes that safe, and none of them is visible from the value it returns.
 #[test]

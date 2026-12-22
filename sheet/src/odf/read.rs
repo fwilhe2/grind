@@ -493,7 +493,10 @@ impl Builder {
                         .iter()
                         .map(|[r0, r1, c0, c1]| (Pos::new(*r0, *c0), Pos::new(*r1 - 1, *c1 - 1))),
                 );
-                chain.push(at);
+                // Said twice, it counts where it stands first.
+                if !chain.contains(&at) {
+                    chain.push(at);
+                }
             }
             before.extend(chain.array_windows().map(|&[prev, next]| (prev, next)));
         }
@@ -904,7 +907,7 @@ impl Context<Builder> for Spreadsheet {
             return None;
         }
         let sheet_name = attrs.get(Ns::Table, "name").unwrap_or("Sheet").to_owned();
-        b.start_sheet(sheet_name);
+        b.start_sheet(sheet_name.clone());
         if attrs
             .get(Ns::Table, "style-name")
             .is_some_and(|style| b.hidden_tables.contains(style))
@@ -929,7 +932,11 @@ impl Context<Builder> for Spreadsheet {
                 grind_core::odf::envelope::attributes_except(tag, &["table:name"])
             });
             let index = source.tables.len();
+            if index == 0 {
+                source.frozen.clone_from(&b.frozen);
+            }
             source.tables.push(source::Table {
+                name: sheet_name,
                 range,
                 start: attrs.span(),
                 keep,

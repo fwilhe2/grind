@@ -63,11 +63,16 @@ pub struct Source {
     pub parts: Vec<Part>,
     /// The content of `office:spreadsheet` — between its start tag and its end tag.
     pub body: Option<Range<usize>>,
+    /// The rows and columns the file's view settings freeze, by the sheet name they are filed
+    /// under (`doc/ods-format.md` §3.7).
+    pub frozen: HashMap<String, (u32, u32)>,
 }
 
 /// One `table:table` of the file, and where everything a save may replace sits inside it.
 #[derive(Clone, Debug, Default)]
 pub struct Table {
+    /// `table:name`, as the file has it.
+    pub name: String,
     /// The whole element.
     pub range: Range<usize>,
     /// Its start tag.
@@ -208,6 +213,7 @@ impl Source {
             tables: Vec::new(),
             parts: Vec::new(),
             body: None,
+            frozen: HashMap::new(),
         }
     }
 

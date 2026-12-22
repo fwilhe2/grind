@@ -364,12 +364,16 @@ fn moved(state: &mut State, sheet: usize, mut structural: Vec<Action>, edit: Edi
     for (index, s) in doc.sheets.iter().enumerate() {
         for (pos, text) in s.formulas() {
             if let Some(formula) = moved_in_formula(text, Some(&s.name), &edited, edit) {
-                // Evaluated now, so a reference deleted to `#REF!` is the cell's value rather than
-                // an error the recalculation below would refuse to write.
-                let value = formula::eval::to_cell(
-                    formula::eval::Engine::new(doc)
-                        .eval(&formula, formula::eval::Address::new(index, pos)),
-                );
+                // A reference that moved reads what it read. One that was deleted is the cell's new
+                // value now, since the recalculation below may be held back.
+                let value = if formula.contains("#REF!") && !text.contains("#REF!") {
+                    formula::eval::to_cell(
+                        formula::eval::Engine::new(doc)
+                            .eval(&formula, formula::eval::Address::new(index, pos)),
+                    )
+                } else {
+                    s.get(pos)
+                };
                 rewrites.push(Action::SetFormula {
                     sheet: index,
                     pos,
