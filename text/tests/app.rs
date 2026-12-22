@@ -589,6 +589,38 @@ fn down_carries_into_the_next_block_and_stops_at_the_document_edge() {
     );
 }
 
+#[test]
+fn up_carries_onto_the_last_line_of_the_block_above() {
+    let app = app(&["the cat sat on the mat", "end"]);
+    let start = caret(&app, "p2+1");
+    let goal = app.caret_x(start, &plain(10.0)).expect("measures");
+    let up = app
+        .caret_line(start, -1, goal, &plain(10.0))
+        .expect("moves");
+    let (home, _) = app
+        .caret_line_bounds(caret(&app, "p1+22"), &plain(10.0))
+        .expect("bounds");
+    assert_eq!(
+        up,
+        grind_text::Caret {
+            block: 0,
+            offset: home.offset + 1
+        },
+        "the last line, not the first"
+    );
+    assert_eq!(app.caret_line(up, 1, goal, &plain(10.0)).unwrap(), start);
+
+    let app = self::app(&["end", "the cat sat on the mat"]);
+    let down = app
+        .caret_line(caret(&app, "p1+1"), 1, goal, &plain(10.0))
+        .expect("moves");
+    assert_eq!(
+        down,
+        caret(&app, "p2+1"),
+        "and Down onto the first line below"
+    );
+}
+
 /// A motion that crosses a block boundary measures the block it *arrives* in: Down-arrow out of a
 /// heading must measure the paragraph below in the paragraph's face, so the provider is looked up
 /// per block ([`grind_text::Faces`]) rather than one for the whole motion. `Scaled` makes it
@@ -1746,6 +1778,16 @@ fn a_span_is_linked_and_unlinked_in_one_step_each() {
         None,
         "half linked is not linked"
     );
+    assert_eq!(
+        app.link(at(9), at(15)).unwrap(),
+        None,
+        "nor linked then not"
+    );
+    assert_eq!(
+        app.link(at(13), at(13)).unwrap().as_deref(),
+        Some("https://x.org"),
+        "a caret at a link's end is on it"
+    );
 
     // A bare caret anywhere on it — its first letter, its last, or just past it — finds the
     // whole link, which is what "edit this link" needs.
@@ -1766,6 +1808,18 @@ fn a_span_is_linked_and_unlinked_in_one_step_each() {
         app.set_link(at(9), at(13), None).unwrap(),
         0,
         "nothing to unlink"
+    );
+    let depth = undo_all_depth(&app);
+    assert_eq!(
+        app.set_char_style(at(14), at(14), &grind_text::CharStyle::default())
+            .unwrap(),
+        0
+    );
+    assert_eq!(app.set_style(0..1, None).unwrap(), 0);
+    assert_eq!(
+        undo_all_depth(&app),
+        depth,
+        "nothing changed, no step to undo"
     );
     assert!(app.undo() && app.undo());
     assert_eq!(undo_all_depth(&app), before, "two edits, two undo steps");

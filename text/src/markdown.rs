@@ -137,11 +137,13 @@ pub fn emphasised(text: &str, caret: usize) -> Option<Emphasised> {
         let width = markers.chars().count();
         let marker = markers.chars().next()?;
         // The closing marker must be what was just typed, right behind the caret.
-        if caret < width * 2 || chars[caret - width..caret].iter().any(|c| *c != marker) {
+        let Some(end) = caret.checked_sub(width) else {
+            continue;
+        };
+        if chars[end..caret].iter().any(|c| *c != marker) {
             continue;
         }
         // The opening one is the nearest run of the same markers before it.
-        let end = caret - width;
         let Some(open) = opening(&chars, end, marker, width) else {
             continue;
         };
@@ -321,6 +323,20 @@ mod tests {
         }
         // Not until the `)` lands.
         assert_eq!(linked("[a](b", 5), None);
+        assert_eq!(linked("[a](b", 0), None);
+        assert_eq!(linked("[a](b)c)", 8), None, "a target holds no parenthesis");
+        assert_eq!(linked("(x)", 3), None);
+        assert_eq!(linked("[a](b)", 9), None);
+        let first = linked("[a](b)", 6).expect("a link at the block's start");
+        assert_eq!((first.open, first.href.as_str()), (0, "b"));
+    }
+
+    #[test]
+    fn carried_source_is_known_by_either_spelling() {
+        assert!(is_source(Some(SOURCE)));
+        assert!(is_source(Some("Markdown_20_Source")));
+        assert!(!is_source(Some("Source")));
+        assert!(!is_source(None));
     }
 
     /// Type `text` one character at a time, reporting what the last one completed.
@@ -380,6 +396,9 @@ mod tests {
         assert_eq!(typing("** **"), None, "empty content");
         assert_eq!(typing("* x *"), None, "content padded with spaces");
         assert_eq!(typing("*a*b*"), None, "a marker inside the content");
+        assert_eq!(typing("**a*b**"), None, "a marker inside the content");
+        assert_eq!(typing("* x*"), None, "content starting with a space");
+        assert_eq!(typing("*x *"), None, "content ending in one");
     }
 
     /// `_x_` is deliberately nothing — the divergence the module docs name.
@@ -416,6 +435,8 @@ mod tests {
     fn a_marker_typed_anywhere_but_the_end_completes_nothing() {
         // The caret is inside the text rather than past the closing marker.
         assert_eq!(emphasised("**bold** and more", 4), None);
+        assert_eq!(emphasised("**bold** and more", 8).unwrap().end, 6);
+        assert_eq!(emphasised("**bold**", 9), None, "past the end");
     }
 
     #[test]

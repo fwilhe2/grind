@@ -121,7 +121,8 @@ impl App {
             &self.layouts,
         );
         let mut offset = at.offset.min(layout.len());
-        let step = if delta < 0 { -1 } else { 1 };
+        let up = delta.is_negative();
+        let step = if up { -1 } else { 1 };
 
         for _ in 0..delta.unsigned_abs() {
             if let Some(next) = layout.step(offset, step, goal_x) {
@@ -129,9 +130,9 @@ impl App {
                 continue;
             }
             // Off this block's lines: carry into the neighbour, on the line nearest the one left.
-            let next = match step > 0 {
-                true if block + 1 < blocks => block + 1,
-                false if block > 0 => block - 1,
+            let next = match up {
+                false if block + 1 < blocks => block + 1,
+                true if block > 0 => block - 1,
                 // The document's own top or bottom. Stay put.
                 _ => break,
             };
@@ -143,10 +144,10 @@ impl App {
                 &state.doc,
                 &self.layouts,
             );
-            let line = if step > 0 {
-                0
-            } else {
+            let line = if up {
                 layout.lines().len().saturating_sub(1)
+            } else {
+                0
             };
             offset = layout.offset_at(line, goal_x);
         }
