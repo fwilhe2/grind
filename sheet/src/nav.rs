@@ -346,7 +346,7 @@ pub fn fill_down_to(
         .into_iter()
         .flatten()
         .find(|col| occupied(Pos::new(below, *col)))?;
-    let last = (below..rows.max(below + 1))
+    let last = (below..rows)
         .take_while(|row| occupied(Pos::new(*row, col)))
         .last()?;
     Some(Pos::new(last, end.col))
@@ -612,11 +612,8 @@ pub fn through_merges(
                 Dir::Left => Pos::new(from.row, anchor.col),
                 Dir::Up => Pos::new(anchor.row, from.col),
             };
+            // At the sheet's edge this stays on the merge, whose top-left cell is found below.
             active = step(edge, dir, 1);
-            // At the sheet's edge there is nowhere to go: stay on the merge.
-            if merge_at(active).is_some_and(|(a, _)| a == anchor) {
-                active = anchor;
-            }
         }
     }
     onto_merge(Selection::at(active), merge_at)

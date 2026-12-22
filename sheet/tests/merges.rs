@@ -242,6 +242,34 @@ fn a_value_typed_under_a_files_merge_is_saved_and_the_merge_kept() {
     assert_eq!(back.merge_at(0, p("C3")).unwrap(), Some((p("A3"), p("C3"))));
 }
 
+/// Unmerging a tall merge of the file's leaves none of its rows spelled as covered.
+#[test]
+fn an_unmerged_block_of_a_file_is_saved_as_plain_cells() {
+    let app = App::new();
+    let original = std::fs::read(quarterly()).unwrap();
+    app.open_bytes("q.fods", &original).unwrap();
+    let covered = |bytes: &[u8]| {
+        String::from_utf8_lossy(bytes)
+            .matches("<table:covered-table-cell")
+            .count()
+    };
+    let tall = app.merge_at(0, p("B6")).unwrap();
+    assert_eq!(tall, Some((p("A5"), p("B6"))));
+    app.unmerge(0, p("A5"), p("B6")).unwrap();
+    let saved = app.save_bytes(Form::Flat).unwrap();
+
+    let back = App::new();
+    back.open_bytes("q.fods", &saved).unwrap();
+    for cell in ["A5", "B5", "A6", "B6"] {
+        assert_eq!(back.merge_at(0, p(cell)).unwrap(), None, "{cell}");
+    }
+    assert_eq!(
+        covered(&saved),
+        covered(&original) - 2,
+        "neither row of the block holds a covered cell"
+    );
+}
+
 /// A lookup reads only the rows the tallest merge could reach down from, so a tall merge far above
 /// must still be found below a run of short ones, and a sheet read back from a session must know
 /// its tallest again.

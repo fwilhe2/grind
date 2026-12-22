@@ -767,6 +767,8 @@ mod tests {
         );
         let pound = numfmt::preset(Kind::Currency, 2, true, "£");
         assert_eq!(Preset::face(Some(&pound)), "£");
+        let bare = numfmt::preset(Kind::Currency, 2, true, "");
+        assert_eq!(Preset::face(Some(&bare)), numfmt::DEFAULT_CURRENCY);
         let unnamed = numfmt::Format {
             parts: vec![pound.parts[1].clone()],
             ..pound

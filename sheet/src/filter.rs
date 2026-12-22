@@ -306,4 +306,33 @@ mod tests {
         filter.keep = [(0, BTreeSet::from(["Desk".to_owned()]))].into();
         assert_eq!(filter.hidden_rows(&sheet(), 0, None), [0, 1, 3]);
     }
+
+    /// Each value once, the empty cell first, numbers by value whatever their text, then words in
+    /// their language's order; the heading and what stands past the range are not among them.
+    #[test]
+    fn values_are_offered_in_the_order_people_look_for_them() {
+        let app = crate::App::new();
+        let column: [crate::CellValue; 10] = [
+            "Heading".into(),
+            "b".into(),
+            10.0.into(),
+            "ä".into(),
+            CellValue::Empty,
+            9.0.into(),
+            "a".into(),
+            (-1.0).into(),
+            "b".into(),
+            "outside".into(),
+        ];
+        for (row, value) in column.into_iter().enumerate() {
+            app.set_cell(0, Pos::new(row as u32, 1), value).unwrap();
+        }
+        let cells = app.get_viewport(0, 0..10, 0..3).unwrap();
+        let mut filter = Filter::new("f", Pos::new(0, 1), Pos::new(8, 1));
+        let offer = |filter: &Filter, limit| offered(&cells, filter, 0, limit, None);
+        assert_eq!(offer(&filter, 100), ["", "-1", "9", "10", "a", "ä", "b"]);
+        assert_eq!(offer(&filter, 2), ["", "-1"]);
+        filter.contains_header = false;
+        assert_eq!(offer(&filter, 100).last().unwrap(), "Heading");
+    }
 }
