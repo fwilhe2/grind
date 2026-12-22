@@ -256,7 +256,7 @@ impl Canonical {
 
 /// Whether a bare word in display form would be read back as a reference rather than the name it
 /// is — the `LOG10` collision from the other side. A foreign document may declare a cell-shaped
-/// name (`date1`), so anything substituting a name into display form must ask this first, as
+/// name (`tax1`), so anything substituting a name into display form must ask this first, as
 /// `view::Names` does.
 #[must_use]
 pub(crate) fn reads_as_reference(word: &str) -> bool {
@@ -314,7 +314,9 @@ pub fn spans(text: &str) -> Vec<Span> {
                 if matches!(chars.get(ident), Some((_, '('))) {
                     out.push(span(&chars, text, start, ident, TokenKind::Func));
                     i = ident;
-                } else if let Some(end) = scan_ref(&chars, i) {
+                } else if let Some(end) =
+                    scan_ref(&chars, i).filter(|end| !past_the_sheet(&chars[start..*end]))
+                {
                     out.push(span(&chars, text, start, end, TokenKind::Ref));
                     i = end;
                 } else {
@@ -350,6 +352,17 @@ pub fn spans(text: &str) -> Vec<Span> {
         }
     }
     out
+}
+
+/// Whether a word is spelled like a cell but past the last column or row, which makes it a name
+/// (`doc/ods-format.md` §4.8): `RATE2026`. Row 0 is no name but a slip, left to the parser's error.
+fn past_the_sheet(word: &[(usize, char)]) -> bool {
+    let word: String = word.iter().map(|(_, c)| *c).collect();
+    word.chars().all(char::is_alphanumeric)
+        && a1::parse(&word).map_or_else(
+            |_| word.contains(|c: char| matches!(c, '1'..='9')),
+            |reference| !reference.start.on_a_sheet(),
+        )
 }
 
 fn span(chars: &[(usize, char)], text: &str, from: usize, to: usize, kind: TokenKind) -> Span {
@@ -405,7 +418,6 @@ fn quoted(chars: &[(usize, char)], mut i: usize, quote: char) -> usize {
 
 /// Past the `]` closing a bracketed reference, quoted names and IRIs skipped whole.
 fn bracketed(chars: &[(usize, char)], mut i: usize) -> usize {
-    i += 1;
     while i < chars.len() {
         match chars[i].1 {
             ']' => return i + 1,
@@ -528,6 +540,34 @@ mod tests {
         assert_eq!(to_display("=SUM(S2:S3)").unwrap(), "=SUM($$'S2':$$'S3')");
         assert_eq!(from_display("=$$'S2'").unwrap(), "=S2");
         assert_eq!(to_display("=Total").unwrap(), "=Total");
+    }
+
+    /// No sheet has the column `RATE` or the row 1048577, so a word that names one is a name.
+    #[test]
+    fn a_word_past_the_sheets_end_is_a_name() {
+        for name in [
+            "RATE2026",
+            "XFE1",
+            "A1048577",
+            "abcd12",
+            "Quarterly2",
+            "A99999999999",
+        ] {
+            assert_eq!(
+                from_display(&format!("={name}*2")).unwrap(),
+                format!("={name}*2")
+            );
+            assert_eq!(there_and_back(&format!("={name}")), format!("={name}"));
+        }
+        assert_eq!(to_display("=RATE2026").unwrap(), "=RATE2026");
+        for (cell, canonical) in [("XFD1", "=[.XFD1]"), ("A1048576", "=[.A1048576]")] {
+            assert_eq!(from_display(&format!("={cell}")).unwrap(), canonical);
+        }
+        assert!(from_display("=A0").is_err());
+        // A reference a file has past the end stays one.
+        for reference in ["=[.XFE1]", "=[.A1048577]", "=[.$XFE$1]", "=[Data.XFE1]"] {
+            assert_eq!(there_and_back(reference), reference);
+        }
     }
 
     #[test]

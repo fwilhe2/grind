@@ -180,7 +180,7 @@ impl Sizes {
         while from > 0 && self.is_hidden(from - 1) {
             from -= 1;
         }
-        let mut to = index + 1;
+        let mut to = index;
         while to < self.count && self.is_hidden(to) {
             to += 1;
         }
@@ -491,6 +491,7 @@ mod tests {
         assert_eq!(sizes.hidden_run(4), Some((4, 6)));
         assert_eq!(sizes.hidden_run(5), Some((4, 6)));
         assert_eq!(sizes.hidden_run(2), None);
+        assert_eq!(Sizes::new(0.0, 3, Vec::new()).hidden_run(1), Some((0, 3)));
     }
 
     #[test]

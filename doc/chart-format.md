@@ -401,7 +401,8 @@ Adwaita rows say the rest:
   `ChartShape`'s answers, turned into ranges by `App::suggest_chart` (the core's
   `chart::guess`, the same reading `chart-add --from` makes). Opening *Insert Chart* on any cell
   of a table reads the whole table; a table with months across its top charts them along the x
-  axis without being told. The ranges themselves — `RANGE=LABEL`, `chart-add --series`'s own
+  axis without being told. Years across the top are headings too, and so are numbers counting up beside
+  an empty corner; other numbers there are figures. The ranges themselves — `RANGE=LABEL`, `chart-add --series`'s own
   vocabulary — are folded away under *Ranges*, for anybody who wants a series the table's shape
   does not give. A range that does not parse turns its row red and the preview says why.
 - **Reverse Order**, under *Series in*: which end of the table is drawn on the left, said in the

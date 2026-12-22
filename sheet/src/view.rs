@@ -418,8 +418,8 @@ impl Names {
                 a.sheet == sheet
                     && a.rows == rows
                     && a.cols == cols
-                    // A cell-shaped name is never substituted: `date1` printed bare reads back as
-                    // cell DATE1. The grid hint still draws it, since nothing re-parses a hint.
+                    // A cell-shaped name is never substituted: `tax1` printed bare reads back as
+                    // cell TAX1. The grid hint still draws it, since nothing re-parses a hint.
                     && !crate::formula::display::reads_as_reference(&a.name)
             })
             .map(|a| a.name.as_str())
@@ -934,12 +934,12 @@ mod tests {
         // written elsewhere can and does.
         let mut doc = Document::default();
         doc.names
-            .insert("date1".to_owned(), "[$Sheet1.$G$1]".to_owned());
+            .insert("tax1".to_owned(), "[$Sheet1.$G$1]".to_owned());
         let names = Names::build(&doc);
         let at = Address::new(0, Pos::new(4, 0));
         // The anchor exists, so the grid draws the hint: nothing re-parses a hint.
-        assert_eq!(names.at(Address::new(0, Pos::new(0, 6))), Some("date1"));
-        // The formula reading does not, because `DATE1` reads back as a cell address.
+        assert_eq!(names.at(Address::new(0, Pos::new(0, 6))), Some("tax1"));
+        // The formula reading does not, because `TAX1` reads back as a cell address.
         assert_eq!(
             names
                 .display(&doc, at, "of:=DAYS360([.G$1];[.G$2])")

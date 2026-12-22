@@ -94,8 +94,8 @@ pub fn implemented() -> Vec<&'static str> {
     NAMES.to_vec()
 }
 
-pub(crate) use catalog::takes_one_value;
 pub use catalog::{FuncInfo, catalog, category, parameters};
+pub(crate) use catalog::{parameter_of, takes_one_value};
 
 /// Every function a formula calls, outermost first, each named once and upper-cased — including
 /// ones this build does not implement. `None` when the formula will not parse.

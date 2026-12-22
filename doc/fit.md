@@ -31,6 +31,8 @@ A column holds:
    on a coloured row, widens the band's fitted columns evenly until the band holds it. Text run
    off its backdrop is often unreadable.
 
+A cell's indent is part of what each of these measures.
+
 A merge and turned text ask for no width. A column that shows nothing keeps its width: a spacer
 column stays a spacer. A column whose text may all run on goes back to the default.
 

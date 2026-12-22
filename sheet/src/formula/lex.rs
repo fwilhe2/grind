@@ -129,6 +129,15 @@ pub struct CellRef {
     pub row: Option<Axis>,
 }
 
+impl CellRef {
+    /// Whether the sheet has this column and this row: `RATE2026` names a cell of none.
+    #[must_use]
+    pub(crate) fn on_a_sheet(&self) -> bool {
+        self.col.is_none_or(|col| col.index < crate::MAX_COLS)
+            && self.row.is_none_or(|row| row.index < crate::MAX_ROWS)
+    }
+}
+
 /// A constant reference: one cell, or a range when `end` is present (§5.8). `source` is the
 /// optional external-document IRI, never evaluated but kept so a re-serialised formula names the
 /// same thing.

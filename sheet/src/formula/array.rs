@@ -411,12 +411,8 @@ fn plain_inside(expr: &Expr) -> bool {
             };
             let (params, group) = funcs::parameters(info.signature);
             args.iter().enumerate().all(|(i, arg)| {
-                let at = match i.checked_sub(params.len()) {
-                    None => Some(i),
-                    Some(_) if group == 0 => None,
-                    Some(past) => Some(params.len() - group + past % group),
-                };
-                let force_array = at.is_some_and(|at| params[at].0 == "ForceArray");
+                let force_array = funcs::parameter_of(i, params.len(), group)
+                    .is_some_and(|at| params[at].0 == "ForceArray");
                 force_array
                     || if funcs::takes_one_value(&name, i) {
                         one_cell_array_is_plain(arg)
@@ -500,5 +496,24 @@ mod tests {
         // A name may be a range, and a function this build does not know may take one value.
         assert!(!plain("=Prices*2"));
         assert!(!plain("=NOSUCH([.A1:.A3])"));
+        // Parentheses change nothing.
+        assert!(!plain("=([.A1:.A3])*2"));
+        // Either end of a range may compute, and is looked into.
+        assert!(!plain("=SUM([.A1]:OFFSET([.A1];[.B1:.B3];0))"));
+        assert!(plain("=SUM([.A1]:OFFSET([.A1];[.B1];0))"));
+    }
+
+    #[test]
+    fn an_inline_array_of_one_element_is_one_value() {
+        assert!(plain("={1}*2"));
+        assert!(!plain("={1;2}*2"));
+        assert!(!plain("={1|2}*2"));
+    }
+
+    /// An argument the function has no parameter for is an error either way.
+    #[test]
+    fn an_argument_too_many_does_not_decide() {
+        assert!(plain("=ABS(1;[.A1:.A3])"));
+        assert!(!plain("=ABS([.A1:.A3];1)"));
     }
 }

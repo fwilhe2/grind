@@ -2643,7 +2643,8 @@ fn check_sheet_name(doc: &Document, name: &str, except: Option<usize>) -> Result
 ///
 /// * it must lex as one [`formula::lex::Token::Name`], which rules out spaces, punctuation, a
 ///   leading digit and the empty string, and admits any Unicode letter;
-/// * it must not also read as a cell address (`A1`, `$B$7`, `Q1`), as LibreOffice refuses.
+/// * it must not also read as a cell address (`A1`, `$B$7`, `Q1`), as LibreOffice refuses;
+///   past the last column or row (`RATE2026`) it cannot.
 ///
 /// A column or row alone (`SALES` lexes as a whole column) is allowed: OpenFormula brackets every
 /// reference, so `SUM(SALES)` is unambiguous.
@@ -2672,6 +2673,7 @@ pub(crate) fn validate_name(name: &str) -> Result<()> {
         && let [formula::lex::Token::Ref(r)] = tokens.as_slice()
         && r.start.row.is_some()
         && r.start.col.is_some()
+        && r.start.on_a_sheet()
     {
         return refused("it is also a cell address, and everything reads that first");
     }

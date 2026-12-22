@@ -725,6 +725,14 @@ parentheses added:
 
 ---
 
+### 4.8 A word spelled like a cell past the sheet's end — `MEASURED` (2026-12-22, LibreOffice 26.8)
+
+Documents defining `RATE2026`, `XFE1`, `date1` and `A1048577` as names for `$Sheet1.$A$1` (19), each
+read by a formula `of:=…*2`: 38 every time. Typed in LibreOffice's own notation with no such name,
+`=RATE2026*2`, `=XFE1` and `=A1048577` are stored as names (`of:=rate2026*2`) and are errors;
+`=XFD1` is stored as `of:=[.XFD1]`. So letters and digits are a cell only up to column XFD and row
+1048576, and a name past either.
+
 ## 5. Styles and number formats **[ODS]**
 
 ### 5.1 Style elements

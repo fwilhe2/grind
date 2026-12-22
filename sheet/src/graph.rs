@@ -1371,6 +1371,34 @@ mod tests {
         }
     }
 
+    /// B1 is in the rectangle and is neither end of it.
+    #[test]
+    fn a_range_between_names_reads_what_lies_between() {
+        let d = doc(
+            &[("Sheet1", &[(4, 0, "=SUM(top:end)")])],
+            &[("top", "[.A1]"), ("end", "[.B2]")],
+        );
+        assert!(RefIndex::build(&d).is_referenced(at(0, "B1")));
+
+        for (last, reads) in [(MAX_NAME_DEPTH - 1, true), (MAX_NAME_DEPTH, false)] {
+            let names: Vec<(String, String)> = (0..=last)
+                .map(|k| {
+                    let next = format!("n{}", k + 1);
+                    (
+                        format!("n{k}"),
+                        if k == last { "[.A1]".into() } else { next },
+                    )
+                })
+                .collect();
+            let names: Vec<(&str, &str)> = (names.iter())
+                .map(|(name, body)| (name.as_str(), body.as_str()))
+                .collect();
+            let d = doc(&[("Sheet1", &[(4, 0, "=SUM(n0:[.B2])")])], &names);
+            let index = RefIndex::build(&d);
+            assert_eq!(index.is_referenced(at(0, "B1")), reads, "{last} deep");
+        }
+    }
+
     /// A formula's cells, a wide area, a rule's cells and a chart's each count towards the limit.
     #[test]
     fn whatever_reads_a_cell_counts_to_the_limit() {

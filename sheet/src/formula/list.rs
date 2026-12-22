@@ -484,6 +484,7 @@ mod tests {
         let mut l = list(&[(Some("vat"), "0.19")]);
         assert!(l.insert(1, Some("VAT"), "1").is_err());
         assert!(l.insert(1, Some("B2"), "1").is_err());
+        assert!(l.insert(1, Some("rate2026"), "1").is_ok());
     }
 
     #[test]

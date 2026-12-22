@@ -169,8 +169,8 @@ the substituted form must round-trip through the same assertion.
   evaluator itself calls, which also makes the substitution *anchored*: `[.B2]` in one row and
   `[.B2]` in another are different cells and only one of them can be `tax_rate`.
 * **A cell-shaped name is never substituted, though it is still hinted.** Loop B found 167 of
-  them at once: a document declaring `date1` printed `=DAYS360(date1;date2)`, which reads back as
-  cells DATE1 and DATE2 — the `LOG10` collision this module documents, from the other side.
+  them at once: a document declaring `tax1` prints `=DAYS360(tax1;tax2)`, which reads back as
+  cells TAX1 and TAX2 — the `LOG10` collision this module documents, from the other side.
   `App::set_name` refuses to create such a name for exactly this reason, so the case is confined
   to documents written elsewhere, and `display::reads_as_reference` asks the one scanner rather
   than inventing a second rule about what a cell looks like. The *grid* hint still draws it:

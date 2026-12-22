@@ -188,10 +188,9 @@ Same A1
     "" Bar [7.0, 7.0, 7.0]
     "" Bar [5.0, 6.0, 7.0]
 YearsAcross A1
-  A1:D2, rows, labels
-  title None, legend Some(End), categories None, series [("B1:D1", Some("A1")), ("B2:D2", Some("A2"))]
-  Bar over []
-    "Item" Bar [2021.0, 2022.0, 2023.0]
+  A1:D2, rows, header, labels
+  title Some("Sales"), legend None, categories Some("B1:D1"), series [("B2:D2", Some("A2"))]
+  Bar over ["2021", "2022", "2023"]
     "Sales" Bar [5.0, 6.0, 7.0]
 TextYears A1
   A1:E2, rows, header, labels

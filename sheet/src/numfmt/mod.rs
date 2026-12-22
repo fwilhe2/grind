@@ -435,8 +435,9 @@ impl Format {
         // one reached as a branch had its sign decided by its condition ([`Format::render_as`]).
         let mut out = String::new();
         let signed = !branch && self.maps.is_empty() && sign_carrying(&self.parts);
-        let minus =
-            scaled < 0.0 && signed && !matches!(self.kind, Kind::Date | Kind::Time | Kind::Text);
+        let minus = scaled.is_sign_negative()
+            && signed
+            && !matches!(self.kind, Kind::Date | Kind::Time | Kind::Text);
         if minus {
             out.push('-');
         }
@@ -668,7 +669,7 @@ fn digits(
     let fraction = &fraction[..keep.min(fraction.len())];
 
     let mut whole = match whole {
-        "0" if min_int == 0 => String::new(),
+        "0" => String::new(),
         whole => whole.to_owned(),
     };
     while whole.len() < usize::from(min_int) {
@@ -994,7 +995,7 @@ fn fixed(n: f64, decimals: usize) -> String {
     if decimals > 0 {
         text.insert(text.len() - decimals, '.');
     }
-    if n < 0.0 {
+    if n.is_sign_negative() {
         text.insert(0, '-');
     }
     text
@@ -1187,6 +1188,31 @@ mod tests {
         9.999,
         0.000_999_999,
     ];
+
+    #[test]
+    fn a_number_is_rounded_at_the_place_asked_for() {
+        for (n, decimals, text) in [
+            (0.6, 0, "1"),
+            (0.4, 0, "0"),
+            (5.4, 0, "5"),
+            (9.96, 1, "10.0"),
+            (-0.25, 1, "-0.3"),
+            (0.04, 1, "0.0"),
+            (0.0, 2, "0.00"),
+        ] {
+            assert_eq!(fixed(n, decimals), text, "{n}");
+        }
+        let mut f = Format::new(Kind::Number);
+        f.push(Part::Number {
+            decimals: 1,
+            min_decimals: 1,
+            min_int: 1,
+            grouping: false,
+            display_factor: None,
+            embedded: Vec::new(),
+        });
+        assert_eq!(f.render(&CellValue::Number(-0.0), EPOCH), "0.0");
+    }
 
     /// The mantissa's decimal separator is the format's locale's; the `E` is every locale's.
     #[test]

@@ -55,6 +55,13 @@ impl Room {
     fn units(self, mm: f64) -> f64 {
         mm / self.mm_per_unit
     }
+
+    /// What a cell's indent takes of its width.
+    fn indent(self, style: Option<&CellStyle>) -> f64 {
+        style
+            .and_then(CellStyle::indent_mm)
+            .map_or(0.0, |mm| self.units(mm))
+    }
 }
 
 /// What a fit writes, as [`App::fit`] takes it: each column's width (`None` for the default) and
@@ -110,7 +117,7 @@ pub fn need(
     };
     let (mut shown, mut numbers, mut words) = (false, 0.0_f64, 0.0_f64);
     let mut labels = Vec::new();
-    let chunk = u32::try_from(crate::MAX_VIEWPORT_CELLS / 3).unwrap_or(u32::MAX);
+    let chunk = rows_at_once(3);
     for first in (0..rows).step_by(chunk as usize) {
         let last = rows.min(first.saturating_add(chunk));
         let viewport = app
@@ -138,21 +145,22 @@ pub fn need(
                 continue;
             }
             let face = style(cell_style);
+            let indent = room.indent(cell_style);
             if !matches!(value, crate::CellValue::Text(_)) {
-                numbers = numbers.max(measure(text, &face));
+                numbers = numbers.max(measure(text, &face) + indent);
             } else if look::wraps(cell_style) {
                 let longest = text
                     .split_whitespace()
                     .map(|word| measure(word, &face))
                     .fold(0.0, f64::max);
-                words = words.max(longest.min(cap));
-                labels.push((measure(text, &face), true));
+                words = words.max((longest + indent).min(cap));
+                labels.push((measure(text, &face) + indent, true));
             } else if match look::align(value, cell_style) {
                 look::Align::Left => taken(row, Some(col + 1)),
                 look::Align::Right => taken(row, col.checked_sub(1)),
                 look::Align::Center => taken(row, col.checked_sub(1)) || taken(row, Some(col + 1)),
             } {
-                labels.push((measure(text, &face), false));
+                labels.push((measure(text, &face) + indent, false));
             }
         }
     }
@@ -178,6 +186,11 @@ fn labels_need(labels: &[(f64, bool)], cap: f64, room: Room) -> f64 {
         .into_iter()
         .map(|label| label.min(allowed))
         .fold(header, f64::max)
+}
+
+/// How many rows, `cols` wide, one viewport holds.
+fn rows_at_once(cols: usize) -> u32 {
+    crate::MAX_ROWS / u32::try_from(cols).map_or(crate::MAX_ROWS, |cols| cols.max(1))
 }
 
 /// Each of `cols` with the width that holds what it [`need`]s, as a stored length; `None`, the
@@ -220,11 +233,9 @@ pub fn plan(
         let fitted: Vec<usize> = (0..widths.len())
             .filter(|&i| band.contains(&widths[i].0))
             .collect();
-        if short > 0.0 && !fitted.is_empty() {
-            let each = short / fitted.len() as f64;
-            for i in fitted {
-                widths[i].1 += each;
-            }
+        let each = (short / fitted.len() as f64).max(0.0);
+        for i in fitted {
+            widths[i].1 += each;
         }
     }
     let rows = loose_or_cut(
@@ -236,15 +247,13 @@ pub fn plan(
         style,
         room,
     );
+    let unstated = crate::style::mm_length(DEFAULT_COL_MM);
     Plan {
         widths: widths
             .into_iter()
             .map(|(col, width)| {
-                let at_default = (width - default).abs() < 1e-9;
-                (
-                    col,
-                    (!at_default).then(|| crate::style::mm_length(width * room.mm_per_unit)),
-                )
+                let width = crate::style::mm_length(width * room.mm_per_unit);
+                (col, (width != unstated).then_some(width))
             })
             .collect(),
         rows,
@@ -294,7 +303,8 @@ fn loose_or_cut(
                     let face = style(cell_style);
                     let fragment = Fragment { text, style: &face };
                     let across = if wraps {
-                        ((width(col) - room.pad) / room.stretch).max(1.0) as f32
+                        let inside = width(col) - room.pad - room.indent(cell_style);
+                        (inside / room.stretch).max(1.0) as f32
                     } else {
                         0.0
                     };
@@ -321,8 +331,7 @@ fn bands(
 ) -> Vec<(Range<u32>, f64)> {
     let (rows, used) = app.used_extent(sheet).unwrap_or((0, 0));
     let across = cols.start..used.max(cols.end);
-    let chunk = (crate::MAX_VIEWPORT_CELLS / u64::from((across.end - across.start).max(1))).max(1);
-    let chunk = u32::try_from(chunk).unwrap_or(u32::MAX);
+    let chunk = rows_at_once(across.len());
     let mut advances = Vec::new();
     let mut found = Vec::new();
     for first in (0..rows).step_by(chunk as usize) {
@@ -360,7 +369,7 @@ fn bands(
                     advances.clear();
                     metrics.advances(text, &style(cell_style), &mut advances);
                     let width = advances.last().copied().map_or(0.0, f64::from) * room.stretch;
-                    found.push((col..end, width));
+                    found.push((col..end, width + room.indent(cell_style)));
                 }
             }
         }
@@ -454,6 +463,31 @@ mod tests {
             .unwrap();
     }
 
+    /// An indent is room the text does not have, whether it is a number, a label or may wrap.
+    #[test]
+    fn an_indent_is_made_room_for() {
+        let app = App::new();
+        enter(&app, 0, 0, "1234567");
+        enter(&app, 0, 2, "label");
+        enter(&app, 0, 3, "x");
+        enter(&app, 0, 5, "one longest");
+        let mut indented = CellStyle {
+            indent: Some("4mm".to_owned()),
+            ..Default::default()
+        };
+        app.set_style(0, Pos::new(0, 0), Pos::new(0, 2), Some(indented.clone()))
+            .unwrap();
+        assert_eq!(need_of(&app, 0), Some(7.0 + 4.0));
+        assert_eq!(need_of(&app, 2), Some(5.0 + 4.0));
+        indented.wrap = Some("wrap".to_owned());
+        app.set_style(0, Pos::new(0, 5), Pos::new(0, 5), Some(indented))
+            .unwrap();
+        assert_eq!(need_of(&app, 5), Some(11.0 + 4.0));
+        // A word past what a label may ask for still fits, and its indent with it.
+        enter(&app, 0, 5, &"l".repeat(60));
+        assert_eq!(need_of(&app, 5), Some(60.0 + 4.0));
+    }
+
     #[test]
     fn a_column_holds_its_numbers_and_the_text_that_cannot_run_on() {
         let app = App::new();
@@ -544,17 +578,23 @@ mod tests {
             background: Some("#008670".into()),
             ..Default::default()
         };
-        app.set_style(0, Pos::new(0, 0), Pos::new(0, 2), Some(band))
-            .unwrap();
-        let plan = plan_drawn(&app, 0, (0..3, 0..0), &Fixed, ROOM).widths;
-        let total: f64 = plan
-            .iter()
-            .map(|(_, w)| grind_core::style::length_mm(w.as_deref().unwrap()).unwrap())
-            .sum();
-        assert!(
-            (total - (title.len() as f64 + ROOM.pad)).abs() < 0.01,
-            "{plan:?}"
-        );
+        for (indent, taken) in [(None, 0.0), (Some("4mm".to_owned()), 4.0)] {
+            let band = CellStyle {
+                indent,
+                ..band.clone()
+            };
+            app.set_style(0, Pos::new(0, 0), Pos::new(0, 2), Some(band))
+                .unwrap();
+            let plan = plan_drawn(&app, 0, (0..3, 0..0), &Fixed, ROOM).widths;
+            let total: f64 = plan
+                .iter()
+                .map(|(_, w)| grind_core::style::length_mm(w.as_deref().unwrap()).unwrap())
+                .sum();
+            assert!(
+                (total - (title.len() as f64 + taken + ROOM.pad)).abs() < 0.01,
+                "{plan:?}"
+            );
+        }
         app.set_style(0, Pos::new(0, 1), Pos::new(0, 2), None)
             .unwrap();
         assert_eq!(
@@ -564,6 +604,73 @@ mod tests {
             Some("7.000mm"),
             "with no band beside it the title runs on as it likes"
         );
+    }
+
+    /// Only a label running on over its band widens it: one that wraps, starts elsewhere or is
+    /// merged across it does not run on.
+    #[test]
+    fn a_band_is_widened_only_by_text_that_runs_on() {
+        let app = App::new();
+        enter(&app, 0, 0, "a title as wide as thirty units");
+        for col in 0..3 {
+            enter(&app, 1, col, "12345");
+        }
+        let band = CellStyle {
+            background: Some("#008670".into()),
+            ..Default::default()
+        };
+        let (first, last) = (Pos::new(0, 0), Pos::new(0, 2));
+        let width = |style: CellStyle| {
+            app.set_style(0, first, last, Some(style)).unwrap();
+            let plan = plan_drawn(&app, 0, (1..3, 0..0), &Fixed, ROOM);
+            plan_drawn(&app, 0, (0..3, 0..0), &Fixed, ROOM).widths[1..] == plan.widths[..]
+        };
+        assert!(!width(band.clone()), "it runs on");
+        assert!(width(CellStyle {
+            wrap: Some("wrap".into()),
+            ..band.clone()
+        }));
+        assert!(width(CellStyle {
+            align: Some("end".into()),
+            ..band.clone()
+        }));
+        app.merge(0, first, last).unwrap();
+        assert!(width(band));
+    }
+
+    #[test]
+    fn centred_text_runs_on_until_a_cell_either_side_is_in_its_way() {
+        let need = |beside: Option<u32>| {
+            let app = App::new();
+            enter(&app, 0, 1, "centred");
+            let centred = CellStyle {
+                align: Some("center".into()),
+                ..Default::default()
+            };
+            app.set_style(0, Pos::new(0, 1), Pos::new(0, 1), Some(centred))
+                .unwrap();
+            if let Some(col) = beside {
+                enter(&app, 0, col, "x");
+            }
+            need_of(&app, 1)
+        };
+        assert_eq!(need(None), Some(0.0));
+        assert_eq!(need(Some(0)), Some(7.0));
+        assert_eq!(need(Some(2)), Some(7.0));
+    }
+
+    /// As many rows as a viewport takes, and not one more.
+    #[test]
+    fn a_long_sheet_is_read_a_viewport_at_a_time() {
+        for cols in [1, 3, 7, 16_384] {
+            let cells = |rows: u32| u64::from(rows) * cols as u64;
+            assert!(cells(rows_at_once(cols)) <= crate::MAX_VIEWPORT_CELLS);
+            assert!(cells(rows_at_once(cols) + 1) > crate::MAX_VIEWPORT_CELLS);
+        }
+        assert_eq!(rows_at_once(0), crate::MAX_ROWS);
+        let app = App::new();
+        enter(&app, crate::MAX_ROWS - 1, 0, "1234567");
+        assert_eq!(need_of(&app, 0), Some(7.0));
     }
 
     #[test]
@@ -586,7 +693,7 @@ mod tests {
             enter(&app, row, 0, "one two three four five six");
         }
         enter(&app, 4, 0, "plain");
-        app.set_style(0, Pos::new(0, 0), Pos::new(3, 0), Some(wrap))
+        app.set_style(0, Pos::new(0, 0), Pos::new(3, 0), Some(wrap.clone()))
             .unwrap();
         app.set_col_width(0, 0..1, Some("14mm".into())).unwrap();
         // 12 units of text a line: three lines each.
@@ -600,6 +707,22 @@ mod tests {
             vec![0, 2, 3],
             "0 cuts its lines and 2 and 3 waste two; 1 holds them, and one line may sit in a tall row"
         );
+        // Indented by half the room, a word a line: only the tallest holds them.
+        let indented = CellStyle {
+            indent: Some("6mm".into()),
+            ..wrap
+        };
+        app.set_style(0, Pos::new(0, 0), Pos::new(3, 0), Some(indented))
+            .unwrap();
+        let plan = plan_drawn(&app, 0, (1..1, 0..u32::MAX), &Fixed, ROOM);
+        assert_eq!(plan.rows, vec![0, 1, 2]);
+        // A unit down of half a millimetre is twice the lines: only the shortest cuts them now.
+        let half = Room {
+            mm_per_unit_down: 0.5,
+            ..ROOM
+        };
+        let plan = plan_drawn(&app, 0, (1..1, 0..u32::MAX), &Fixed, half);
+        assert_eq!(plan.rows, vec![0, 2, 3]);
     }
 
     #[test]

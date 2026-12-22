@@ -293,11 +293,12 @@ impl fmt::Display for Reference {
 
 fn reference(f: &mut fmt::Formatter<'_>, r: &Reference, bare: bool) -> fmt::Result {
     // An external reference keeps its brackets in display form: the `'…'#` part has no unbracketed
-    // spelling. So does a lone row or column with no sheet, which would read as a number or a name.
-    let half = r.end.is_none()
+    // spelling. So does a lone row or column with no sheet, which would read as a number or a name,
+    // and a cell past the sheet's end, which would read as a name.
+    let misread = r.end.is_none()
         && r.start.sheet.is_none()
-        && (r.start.col.is_none() || r.start.row.is_none());
-    let bare = bare && r.source.is_none() && !half;
+        && (r.start.col.is_none() || r.start.row.is_none() || !r.start.on_a_sheet());
+    let bare = bare && r.source.is_none() && !misread;
     if !bare {
         f.write_str("[")?;
         if let Some(source) = &r.source {

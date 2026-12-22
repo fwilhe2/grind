@@ -43,6 +43,14 @@ lands, and the release workflow publishes the section as it stands.
   `SUM(price:tax)` was refused as cells. The sum of no numbers is 0 there, not -0.
 - Deleting the only line of the tape that a span covers makes the span an error; it read two other
   lines instead. `SUM(#9)` on a tape of three lines is an error as `#9` is; it was 0.
+- A chart made from a table with years across its top (`Region 2024 2025 2026`) takes them as names.
+  They were drawn as values, two thousand high beside the figures.
+- Fitting a column leaves room for the indent of its cells. An indented number was `###` after it.
+- A name may look like a cell past the sheet's last column or row, as in Excel and LibreOffice:
+  `RATE2026` was refused as a cell address, and a formula typed with it in a workbook that has the
+  name read an empty cell and was 0.
+- `=Sheet2!A1`, typed as in Excel, is answered with how to write it. It was taken as cells and came to
+  an error; other sheet names were told already.
 - Checking a saved spreadsheet reports a cell address without its brackets (`=S1+B7`) and Excel's
   names for sheets and functions. Only a formula being typed was told. A rate typed again as `-19%`
   is matched to the name that holds it.

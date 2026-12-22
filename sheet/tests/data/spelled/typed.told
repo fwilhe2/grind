@@ -382,27 +382,27 @@
     nodes     ‹S1›
     point at  1
 =Sheet2!A1
-    reads     =[.SHEET2]![.A1]
-    shown     =SHEET2!A1
-    coloured  Ref ‹Sheet2›, Ref ‹A1›
+    reads     =Sheet2![.A1]
+    refused   Sheet2!A1 is Excel's way to name a sheet; an ODF formula writes [Sheet2.A1]
+    coloured  Name ‹Sheet2›, Ref ‹A1›
     nodes     ‹Sheet2!A1›[‹Sheet2› ‹A1›]
     point at  1
 =Sheet2!A1:B2+1
-    reads     =[.SHEET2]![.A1:.B2]+1
-    shown     =SHEET2!A1:B2+1
-    coloured  Ref ‹Sheet2›, Ref ‹A1:B2›, Number ‹1›
+    reads     =Sheet2![.A1:.B2]+1
+    refused   Sheet2!A1:B2 is Excel's way to name a sheet; an ODF formula writes [Sheet2.A1:.B2]
+    coloured  Name ‹Sheet2›, Ref ‹A1:B2›, Number ‹1›
     nodes     ‹Sheet2!A1:B2+1›[‹Sheet2!A1:B2›[‹Sheet2› ‹A1:B2›] ‹1›]
     point at  1 11 14
 =1+(Sheet2!B7)
-    reads     =1+([.SHEET2]![.B7])
-    shown     =1+(SHEET2!B7)
-    coloured  Number ‹1›, Ref ‹Sheet2›, Ref ‹B7›
+    reads     =1+(Sheet2![.B7])
+    refused   Sheet2!B7 is Excel's way to name a sheet; an ODF formula writes [Sheet2.B7]
+    coloured  Number ‹1›, Name ‹Sheet2›, Ref ‹B7›
     nodes     ‹1+(Sheet2!B7)›[‹1› ‹(Sheet2!B7)›[‹Sheet2!B7›[‹Sheet2› ‹B7›]]]
     point at  1 3 4
 =ABS(-Sheet2!B7%)
-    reads     =ABS(-[.SHEET2]![.B7]%)
-    shown     =ABS(-SHEET2!B7%)
-    coloured  Func ‹ABS›, Ref ‹Sheet2›, Ref ‹B7›
+    reads     =ABS(-Sheet2![.B7]%)
+    refused   Sheet2!B7 is Excel's way to name a sheet; an ODF formula writes [Sheet2.B7]
+    coloured  Func ‹ABS›, Name ‹Sheet2›, Ref ‹B7›
     nodes     ‹ABS(-Sheet2!B7%)›[‹-Sheet2!B7%›[‹-Sheet2!B7›[‹Sheet2!B7›[‹Sheet2› ‹B7›]]]]
     in call   5: ABS 0 (part 0), 17: none
     point at  1 5 6

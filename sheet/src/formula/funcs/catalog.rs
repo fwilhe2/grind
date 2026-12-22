@@ -68,6 +68,15 @@ pub fn parameters(signature: &str) -> (Vec<(String, String)>, usize) {
     (params, group)
 }
 
+/// Which of `params` parameters, the last `group` of them repeating, the `index`th argument is
+/// for; `None` for one argument too many.
+pub(crate) fn parameter_of(index: usize, params: usize, group: usize) -> Option<usize> {
+    match index.checked_sub(params) {
+        None => Some(index),
+        Some(past) => Some(params - group + past.checked_rem(group)?),
+    }
+}
+
 /// One parameter's type and name out of its declaration, e.g. `" [ Number Fv = 0 ] [ "` →
 /// `("Number", "Fv")`: the first and last identifiers before an `=` default (if any), with
 /// the optionality brackets, repetition braces and the `...` of a repeated group stripped.
@@ -102,10 +111,8 @@ pub(crate) fn takes_one_value(name: &str, index: usize) -> bool {
         return false;
     };
     let (params, group) = parameters(info.signature);
-    let index = match index.checked_sub(params.len()) {
-        None => index,
-        Some(_) if group == 0 => return false,
-        Some(past) => params.len() - group + past % group,
+    let Some(index) = parameter_of(index, params.len(), group) else {
+        return false;
     };
     let repeated = index >= params.len() - group;
     if repeated && params[index].0 == "Any" && name != "CHOOSE" {
@@ -1670,7 +1677,15 @@ static CATALOG: &[FuncInfo] = &[
 
 #[cfg(test)]
 mod tests {
-    use super::takes_one_value;
+    use super::{parameter_of, takes_one_value};
+
+    #[test]
+    fn an_argument_past_the_last_goes_round_the_repeating_group() {
+        let places = |params, group| (0..6).map(move |i| parameter_of(i, params, group));
+        assert!(places(3, 2).eq([0, 1, 2, 1, 2, 1].map(Some)));
+        assert!(places(2, 1).eq([0, 1, 1, 1, 1, 1].map(Some)));
+        assert!(places(2, 0).eq([Some(0), Some(1), None, None, None, None]));
+    }
 
     #[test]
     fn a_repeated_group_goes_on_as_it_began() {

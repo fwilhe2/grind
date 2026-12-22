@@ -741,23 +741,26 @@ impl Sheet {
     /// there down moves with its row. Merges, array formulas, checkboxes and the filter are moved
     /// by the caller's own actions.
     pub fn insert_rows(&mut self, at: u32, count: u32) {
-        self.origin.shift(Move {
+        let moved = Move {
             columns: false,
             at,
             count,
             inserted: true,
-        });
+        };
+        self.origin.shift(moved);
         for column in &mut self.cols {
             column.insert_rows(at, count);
         }
-        let down = |row: u32| if row >= at { row + count } else { row };
-        shift_keys(&mut self.formulas, |p| Some(Pos::new(down(p.row), p.col)));
-        shift_keys(&mut self.kinds, |p| Some(Pos::new(down(p.row), p.col)));
-        shift_keys(&mut self.formats, |p| Some(Pos::new(down(p.row), p.col)));
-        shift_keys(&mut self.styles, |p| Some(Pos::new(down(p.row), p.col)));
-        shift_keys(&mut self.row_heights, |r| Some(down(r)));
-        self.measured_rows = self.measured_rows.iter().map(|r| down(*r)).collect();
-        self.manually_hidden_rows = self.manually_hidden_rows.iter().map(|r| down(*r)).collect();
+        let down = |row: u32| moved.after(row);
+        shift_keys(&mut self.formulas, |p| Some(Pos::new(down(p.row)?, p.col)));
+        shift_keys(&mut self.kinds, |p| Some(Pos::new(down(p.row)?, p.col)));
+        shift_keys(&mut self.formats, |p| Some(Pos::new(down(p.row)?, p.col)));
+        shift_keys(&mut self.styles, |p| Some(Pos::new(down(p.row)?, p.col)));
+        shift_keys(&mut self.row_heights, down);
+        self.measured_rows = self.measured_rows.iter().filter_map(|r| down(*r)).collect();
+        self.manually_hidden_rows = (self.manually_hidden_rows.iter())
+            .filter_map(|r| down(*r))
+            .collect();
     }
 
     /// Rows `at..at + count` taken out, everything after them moved up. What the rows held is
@@ -765,12 +768,13 @@ impl Sheet {
     /// format of their own (`kinds`) have no edit of their own, so they come back to be restored
     /// on undo.
     pub fn remove_rows(&mut self, at: u32, count: u32) -> Vec<(Pos, NumberKind)> {
-        self.origin.shift(Move {
+        let moved = Move {
             columns: false,
             at,
             count,
             inserted: false,
-        });
+        };
+        self.origin.shift(moved);
         let after = at.saturating_add(count);
         let gone: Vec<(Pos, NumberKind)> = self
             .kinds
@@ -781,11 +785,7 @@ impl Sheet {
         for column in &mut self.cols {
             column.remove_rows(at, count);
         }
-        let up = |row: u32| match row {
-            row if row < at => Some(row),
-            row if row < after => None,
-            row => Some(row - count),
-        };
+        let up = |row: u32| moved.after(row);
         shift_keys(&mut self.formulas, |p| Some(Pos::new(up(p.row)?, p.col)));
         shift_keys(&mut self.kinds, |p| Some(Pos::new(up(p.row)?, p.col)));
         shift_keys(&mut self.formats, |p| Some(Pos::new(up(p.row)?, p.col)));
@@ -802,34 +802,36 @@ impl Sheet {
 
     /// `count` empty columns before column `at`: [`Sheet::insert_rows`] sideways.
     pub fn insert_cols(&mut self, at: u32, count: u32) {
-        self.origin.shift(Move {
+        let moved = Move {
             columns: true,
             at,
             count,
             inserted: true,
-        });
+        };
+        self.origin.shift(moved);
         let index = at as usize;
         if index < self.cols.len() {
             let empty = std::iter::repeat_with(Column::default).take(count as usize);
             self.cols.splice(index..index, empty);
         }
-        let right = |col: u32| if col >= at { col + count } else { col };
-        shift_keys(&mut self.formulas, |p| Some(Pos::new(p.row, right(p.col))));
-        shift_keys(&mut self.kinds, |p| Some(Pos::new(p.row, right(p.col))));
-        shift_keys(&mut self.formats, |p| Some(Pos::new(p.row, right(p.col))));
-        shift_keys(&mut self.styles, |p| Some(Pos::new(p.row, right(p.col))));
-        shift_keys(&mut self.col_widths, |c| Some(right(c)));
-        self.hidden_cols = self.hidden_cols.iter().map(|c| right(*c)).collect();
+        let right = |col: u32| moved.after(col);
+        shift_keys(&mut self.formulas, |p| Some(Pos::new(p.row, right(p.col)?)));
+        shift_keys(&mut self.kinds, |p| Some(Pos::new(p.row, right(p.col)?)));
+        shift_keys(&mut self.formats, |p| Some(Pos::new(p.row, right(p.col)?)));
+        shift_keys(&mut self.styles, |p| Some(Pos::new(p.row, right(p.col)?)));
+        shift_keys(&mut self.col_widths, right);
+        self.hidden_cols = self.hidden_cols.iter().filter_map(|c| right(*c)).collect();
     }
 
     /// Columns `at..at + count` taken out: [`Sheet::remove_rows`] sideways.
     pub fn remove_cols(&mut self, at: u32, count: u32) -> Vec<(Pos, NumberKind)> {
-        self.origin.shift(Move {
+        let moved = Move {
             columns: true,
             at,
             count,
             inserted: false,
-        });
+        };
+        self.origin.shift(moved);
         let after = at.saturating_add(count);
         let gone: Vec<(Pos, NumberKind)> = self
             .kinds
@@ -840,11 +842,7 @@ impl Sheet {
         let len = self.cols.len();
         self.cols
             .drain((at as usize).min(len)..(after as usize).min(len));
-        let left = |col: u32| match col {
-            col if col < at => Some(col),
-            col if col < after => None,
-            col => Some(col - count),
-        };
+        let left = |col: u32| moved.after(col);
         shift_keys(&mut self.formulas, |p| Some(Pos::new(p.row, left(p.col)?)));
         shift_keys(&mut self.kinds, |p| Some(Pos::new(p.row, left(p.col)?)));
         shift_keys(&mut self.formats, |p| Some(Pos::new(p.row, left(p.col)?)));

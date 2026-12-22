@@ -109,7 +109,7 @@ fn weekday(args: &mut Args) -> Answer {
         1 => (0, 1),
         2 => (1, 1),
         3 => (1, 0),
-        11..=17 => ((kind - 10) % 7, 1),
+        11..=17 => (kind - 10, 1),
         _ => return Err(FormulaError::Num),
     };
     let day = date::weekday(serial, args.null_date());
@@ -377,7 +377,7 @@ fn walk_workdays(args: &mut Args, off: [bool; 7], holidays: BTreeSet<i64>) -> An
     let (mut day, mut owed) = (start, offset.abs());
     while owed > per_week {
         let weeks = (owed - 1) / per_week;
-        let next = day + 7 * weeks * step;
+        let next = day + step * 7 * weeks;
         let (low, high) = ((day + step).min(next), (day + step).max(next));
         let skipped = calendar
             .holidays
@@ -386,7 +386,7 @@ fn walk_workdays(args: &mut Args, off: [bool; 7], holidays: BTreeSet<i64>) -> An
         owed -= weeks * per_week - skipped.count() as i64;
         day = next;
         // Past year 9999 is not a date this calendar can name.
-        if day.abs() > 3_000_000 {
+        if !(-3_000_000..=3_000_000).contains(&day) {
             return Err(FormulaError::Num);
         }
     }
@@ -564,6 +564,45 @@ mod tests {
     fn eval(formula: &str) -> Value {
         let document = Document::default();
         Engine::new(&document).eval(formula, Address::new(0, Pos::new(0, 0)))
+    }
+
+    /// A holiday the count starts on is not one it passes, however far it goes.
+    #[test]
+    fn the_day_a_count_starts_on_is_no_holiday_passed() {
+        // 2026-01-05 is a Monday.
+        for days in [3, 5, 6, 10, 11, 23, -3, -5, -6, -11] {
+            let from = format!("WORKDAY(DATE(2026;1;5);{days}");
+            assert_eq!(
+                eval(&format!("={from};DATE(2026;1;5))")),
+                eval(&format!("={from})")),
+                "{days}"
+            );
+        }
+        assert_eq!(
+            eval("=WORKDAY(DATE(2026;1;5);10)"),
+            eval("=DATE(2026;1;19)")
+        );
+        assert_eq!(
+            eval("=WORKDAY(DATE(2026;1;5);-10)"),
+            eval("=DATE(2025;12;22)")
+        );
+        assert_eq!(
+            eval("=WORKDAY(0;100000000)"),
+            Value::Error(FormulaError::Num)
+        );
+    }
+
+    /// The two methods part at the end of February.
+    #[test]
+    fn days360_is_european_only_when_told_so() {
+        let days = |method: &str| {
+            eval(&format!(
+                "=DAYS360(DATE(2026;2;28);DATE(2026;3;31){method})"
+            ))
+        };
+        assert_eq!(days(""), Value::Number(30.0));
+        assert_eq!(days(";FALSE()"), Value::Number(30.0));
+        assert_eq!(days(";TRUE()"), Value::Number(32.0));
     }
 
     #[test]

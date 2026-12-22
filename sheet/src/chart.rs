@@ -506,10 +506,20 @@ fn read_shape(sheet: &crate::Sheet, start: Pos, end: Pos) -> Shape {
         rows.any(|row| cols.clone().any(|col| is_number(Pos::new(row, col))))
     };
 
-    // A first row of text (nothing in it a number), over rows that hold numbers.
-    let header_row = cols.clone().any(|col| is_text(Pos::new(start.row, col)))
-        && !cols.clone().any(|col| is_number(Pos::new(start.row, col)))
-        && any_number_in(start.row + 1..=end.row, cols);
+    // A first row of text, over rows that hold numbers. What numbers it has are headings too when
+    // they are years, or count up beside an empty corner: `a 1 2 3` is a row of figures.
+    let numbers: Vec<CellValue> = (cols.clone())
+        .map(|col| Pos::new(start.row, col))
+        .filter(|pos| is_number(*pos))
+        .map(value)
+        .collect();
+    let headings = if numbers.is_empty() {
+        cols.clone().any(|col| is_text(Pos::new(start.row, col)))
+    } else {
+        !is_number(start)
+            && (years(&numbers) || value(start) == CellValue::Empty && counts(&numbers))
+    };
+    let header_row = headings && any_number_in(start.row + 1..=end.row, cols);
     let first_body_row = start.row + u32::from(header_row);
 
     // A first column of names: text or dates, or a counting sequence — beside columns that hold
@@ -568,24 +578,29 @@ fn newest_first(sheet: &crate::Sheet, cells: &[Pos]) -> bool {
 /// Whether a run of cells is a counting sequence — at least three whole numbers with one constant
 /// step (`2021, 2022, 2023`) — which labels rows rather than measuring anything.
 fn counts(cells: &[CellValue]) -> bool {
-    let numbers: Option<Vec<f64>> = cells
-        .iter()
-        .map(|cell| match cell {
-            CellValue::Number(n) if n.fract() == 0.0 => Some(*n),
-            _ => None,
-        })
-        .collect();
-    let Some(numbers) = numbers else {
+    cells.len() >= 3 && evenly_apart(cells)
+}
+
+/// Whether a run of cells is years: two of them are enough, where two other numbers are not.
+fn years(cells: &[CellValue]) -> bool {
+    let year =
+        |cell: &CellValue| matches!(cell, CellValue::Number(n) if (1900.0..=2100.0).contains(n));
+    cells.len() >= 2 && cells.iter().all(year) && evenly_apart(cells)
+}
+
+/// Whole numbers, each as far from the one before as the first two are.
+fn evenly_apart(cells: &[CellValue]) -> bool {
+    let whole = |cell: &CellValue| match cell {
+        CellValue::Number(n) if n.fract() == 0.0 => Some(*n),
+        _ => None,
+    };
+    let Some(numbers) = cells.iter().map(whole).collect::<Option<Vec<f64>>>() else {
         return false;
     };
-    if numbers.len() < 3 {
-        return false;
-    }
-    let step = numbers[1] - numbers[0];
-    step != 0.0
-        && numbers
-            .array_windows()
-            .all(|[prev, next]| next - prev == step)
+    let mut steps = numbers.array_windows().map(|[prev, next]| next - prev);
+    steps
+        .next()
+        .is_some_and(|step| step != 0.0 && steps.all(|other| other == step))
 }
 
 /// The colour a mark gets — the one place the writer and every shell's painter resolve it. A bar
@@ -1156,6 +1171,34 @@ mod tests {
         // Two series are told apart by a legend, and no one of them is the title.
         assert_eq!(guessed.spec.legend, Some(Legend::End));
         assert_eq!(guessed.spec.title, None);
+    }
+
+    /// Years across the top are headings, a total beside them included; numbers that only count
+    /// are when the corner is empty, and otherwise the row is one of figures.
+    #[test]
+    fn years_in_the_first_row_are_headings() {
+        let header = |first: &[&str]| {
+            let second = ["North", "10", "20", "30", "60"];
+            let rows = [first, &second[..first.len()]];
+            let end = Pos::new(1, u32::try_from(first.len()).unwrap() - 1);
+            guess(&table(&rows), Pos::new(0, 0), end, None, 0)
+                .shape
+                .header_row
+        };
+        assert!(header(&["Region", "2024", "2025", "2026"]));
+        assert!(header(&["Region", "2024", "2025", "2026", "Total"]));
+        assert!(header(&["Region", "2025", "2024"]));
+        assert!(header(&["", "1900", "2100"]));
+        assert!(header(&["", "1", "2", "3"]));
+        assert!(!header(&["", "1", "2"]));
+        assert!(!header(&["a", "1", "2", "3"]));
+        assert!(!header(&["Region", "1899", "1900"]));
+        assert!(!header(&["Region", "2100", "2101"]));
+        assert!(!header(&["Region", "2024", "2024"]));
+        assert!(!header(&["Region", "2024", "2025", "2027"]));
+        assert!(!header(&["Region", "2024", "2024.5"]));
+        assert!(!header(&["Region", "2024"]));
+        assert!(!header(&["2023", "2024", "2025"]));
     }
 
     /// Months across the top are the categories, and each row of figures is a series.
