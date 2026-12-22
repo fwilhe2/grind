@@ -46,7 +46,8 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 - [ ] The shards that tested nothing: `scripts/mutants.sh all grind-grammar grind-lsp grind-server`,
       and text's share of shard 117; add their files below. grind-lsp done: 196 tested, its 11
-      misses answered with the lsp files below.
+      misses answered with the lsp files below. grind-grammar done: 317 tested, the five in
+      `tokens.rs` answered.
 
 ### `sheet`: 2177 missed in 82 files, 82 functions whole
 
@@ -283,9 +284,9 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 ### `grammar`: 23 missed in 3 files, 1 function whole
 
-- [ ] `grammar/src/neutral.rs`: 14 (1 whole)
-- [ ] `grammar/src/english.rs`: 8
-- [ ] `grammar/src/german.rs`: 1
+- [x] `grammar/src/neutral.rs`: 14 (1 whole)
+- [x] `grammar/src/english.rs`: 8
+- [x] `grammar/src/german.rs`: 1
 
 ### `open`: 1 missed in 1 file, 1 function whole
 

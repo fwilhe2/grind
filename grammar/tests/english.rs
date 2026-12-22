@@ -6,7 +6,7 @@
 //! only looks like it.
 
 mod common;
-use common::{found, nothing};
+use common::{found, nothing, offered};
 
 const EN: Option<&str> = Some("en-GB");
 
@@ -16,6 +16,18 @@ fn a_or_an_goes_by_the_sound_of_the_next_word() {
     assert_eq!(found("It is an test.", EN), ["a-an:an"]);
     assert_eq!(found("A apple a day is the rule.", EN), ["a-an:A"]);
     assert_eq!(found("Wait an minute for the bus.", EN), ["a-an:an"]);
+    assert_eq!(offered("A apple a day is the rule.", EN), [["An"]]);
+    assert_eq!(offered("It is an test.", EN), [["a"]]);
+}
+
+/// An opening quote or bracket does not stop a capital from starting its sentence.
+#[test]
+fn a_capital_article_after_an_opening_mark_still_starts_a_sentence() {
+    assert_eq!(
+        found("It rained. \u{201c}A apple a day,\u{201d} he said.", EN),
+        ["a-an:A"]
+    );
+    assert_eq!(found("It rained. (A apple a day.)", EN), ["a-an:A"]);
 }
 
 #[test]
@@ -88,6 +100,9 @@ fn a_lone_lowercase_i_is_a_capital() {
     );
     nothing("It rained.i went home with the dog.", EN);
     nothing("It rained, i went home with the dog.", EN);
+    nothing("See part i (the first) above.", EN);
+    let wide = found("Then i   went home with the dog.", EN);
+    assert!(!wide.contains(&"lowercase-i:i".to_owned()), "{wide:?}");
 }
 
 /// A word of one letter is said as its letter, and its spelling does not say how that starts.

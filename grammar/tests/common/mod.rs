@@ -64,3 +64,16 @@ pub fn nothing(text: &str, language: Option<&str>) {
     let found = found(text, language);
     assert!(found.is_empty(), "{text:?} drew {found:?}");
 }
+
+/// What each finding in `text` offers in its place, in order.
+#[allow(dead_code)]
+pub fn offered(text: &str, language: Option<&str>) -> Vec<Vec<String>> {
+    let paragraph = Paragraph {
+        text,
+        skip: &[],
+        language,
+    };
+    let mut findings = Builtin::default().check(&paragraph);
+    findings.sort_by_key(|f| f.range.start);
+    findings.into_iter().map(|f| f.replacements).collect()
+}
