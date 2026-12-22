@@ -1213,6 +1213,19 @@ mod tests {
         assert_eq!(flow.at(2.0, 20.0), Some(1), "the edge of both, the first");
     }
 
+    /// Two cells side by side, 50 wide each, starting 30 in: a click between them goes to the
+    /// nearer, measured from the first one's right edge.
+    #[test]
+    fn a_click_beside_cells_finds_the_nearer_edge() {
+        let mut flow = Flow::new(0.0, 200.0);
+        flow.place(0, 0.0, 10.0, 30.0, 50.0);
+        flow.place(1, 0.0, 10.0, 100.0, 50.0);
+        let at: Vec<_> = [0.0, 79.0, 89.0, 91.0, 199.0]
+            .map(|x| flow.at(x, 5.0))
+            .into();
+        assert_eq!(at, [Some(0), Some(0), Some(0), Some(1), Some(1)]);
+    }
+
     /// A printed page's table: each block with its own space, uneven padding, text halfway down.
     struct Paper;
 
@@ -1271,6 +1284,21 @@ p "after"
             ]
         );
         assert_eq!(flow.height(), 39.0);
+
+        // A row whose only cell reaches into the next is as tall as that cell's padding.
+        let source = r#"grind text
+table "T" {
+    row { cell rows=2 { p "a" } }
+    row {}
+}
+"#;
+        app.open_bytes("t.grind", source.as_bytes()).unwrap();
+        let spacing = Spacing {
+            cell_pad: 50.0,
+            ..spacing
+        };
+        let flow = lay_out(&app, &Paper, 100.0, &spacing, &no_pictures);
+        assert_eq!(flow.cells()[0].height, 4.0 + 100.0);
     }
 
     /// A list item in a cell keeps its indent inside the cell.

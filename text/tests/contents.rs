@@ -28,6 +28,21 @@ fn texts(app: &App) -> Vec<String> {
         .collect()
 }
 
+/// A tab or a line break in a heading separates its words in the entry too.
+#[test]
+fn a_broken_headings_words_stay_apart() {
+    let app = App::new();
+    let source = r#"<office:document
+        xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+        xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+        office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text>
+        <text:h text:outline-level="1">One<text:tab/>two<text:line-break/>three</text:h>
+        </office:text></office:body></office:document>"#;
+    app.open_bytes("a.fodt", source.as_bytes()).unwrap();
+    app.insert_contents(0, 1, "Contents").unwrap();
+    assert_eq!(texts(&app)[1], "One two three\t");
+}
+
 #[test]
 fn a_table_lists_the_headings_to_its_depth_and_links_each_to_its_heading() {
     let app = outline();

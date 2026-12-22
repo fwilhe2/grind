@@ -197,6 +197,11 @@ mod tests {
             Some(0),
             "from inside a word, its start"
         );
+        assert_eq!(
+            start_before("so 'tis", 7),
+            Some(4),
+            "an apostrophe before a word is not in it"
+        );
         assert_eq!(previous_start(text, 0), None);
         assert_eq!(previous_start("  ", 2), None);
         assert_eq!(next_end("ab", 0), Some(2), "a word that ends the text");

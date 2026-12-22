@@ -1883,6 +1883,7 @@ fn a_link_spans_runs_of_different_formatting() {
     app.set_link(at(0), at(13), Some("#top")).unwrap();
     let link = app.link_at(at(5)).unwrap().expect("a link");
     assert_eq!((link.from, link.to), (at(0), at(13)));
+    assert_eq!(app.link(at(0), at(13)).unwrap().as_deref(), Some("#top"));
     let view = app.get_viewport(0..1);
     let runs = &view.get(0).unwrap().runs;
     assert_eq!(runs.len(), 3, "the bold run is still its own");

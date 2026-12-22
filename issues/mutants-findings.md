@@ -160,42 +160,42 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [x] `text/src/commonmark/mod.rs`: 122 (3 whole)
 - [x] `text/src/page.rs`: 102
 - [x] `text/src/lib.rs`: 99 (22 whole)
-- [ ] `text/src/odf/read.rs`: 75 (2 whole)
-- [ ] `text/src/flow.rs`: 72 (2 whole)
-- [ ] `text/src/diff.rs`: 60 (2 whole)
-- [ ] `text/src/app/contents.rs`: 42 (4 whole)
-- [ ] `text/src/projection/inline.rs`: 40
-- [ ] `text/src/marginal.rs`: 38 (3 whole)
-- [ ] `text/src/projection/write.rs`: 38 (1 whole)
-- [ ] `text/src/odf/write.rs`: 36 (1 whole)
-- [ ] `text/src/picture.rs`: 32 (1 whole)
-- [ ] `text/src/caret/editor.rs`: 28 (3 whole)
-- [ ] `text/src/app/styles.rs`: 22 (7 whole)
-- [ ] `text/src/paragraph.rs`: 21 (1 whole)
-- [ ] `text/src/app/structure.rs`: 17
-- [ ] `text/src/caret.rs`: 17
+- [x] `text/src/odf/read.rs`: 75 (2 whole)
+- [x] `text/src/flow.rs`: 72 (2 whole)
+- [x] `text/src/diff.rs`: 60 (2 whole)
+- [x] `text/src/app/contents.rs`: 42 (4 whole)
+- [x] `text/src/projection/inline.rs`: 40
+- [x] `text/src/marginal.rs`: 38 (3 whole)
+- [x] `text/src/projection/write.rs`: 38 (1 whole)
+- [x] `text/src/odf/write.rs`: 36 (1 whole)
+- [x] `text/src/picture.rs`: 32 (1 whole)
+- [x] `text/src/caret/editor.rs`: 28 (3 whole)
+- [x] `text/src/app/styles.rs`: 22 (7 whole)
+- [x] `text/src/paragraph.rs`: 21 (1 whole)
+- [x] `text/src/app/structure.rs`: 17
+- [x] `text/src/caret.rs`: 17
 - [x] `text/src/commonmark/source.rs`: 15
 - [x] `text/src/spell.rs`: 15 (2 whole)
-- [ ] `text/src/markdown.rs`: 11
-- [ ] `text/src/app/layout.rs`: 9
-- [ ] `text/src/app/formatting.rs`: 8
-- [ ] `text/src/lint.rs`: 7
-- [ ] `text/src/projection/read.rs`: 6
-- [ ] `text/src/table_look.rs`: 5
-- [ ] `text/src/word.rs`: 5
-- [ ] `text/src/action.rs`: 4
-- [ ] `text/src/inspect.rs`: 4
-- [ ] `text/src/typography.rs`: 4
-- [ ] `text/src/app/spelling.rs`: 3
-- [ ] `text/src/blocks.rs`: 3
-- [ ] `text/src/model.rs`: 3 (1 whole)
-- [ ] `text/src/caret/keys.rs`: 2
-- [ ] `text/src/changes.rs`: 2
-- [ ] `text/src/format.rs`: 2 (1 whole)
-- [ ] `text/src/style.rs`: 2
-- [ ] `text/src/table.rs`: 2
-- [ ] `text/src/numbering.rs`: 1
-- [ ] `text/src/odf/source.rs`: 1
+- [x] `text/src/markdown.rs`: 11
+- [x] `text/src/app/layout.rs`: 9
+- [x] `text/src/app/formatting.rs`: 8
+- [x] `text/src/lint.rs`: 7
+- [x] `text/src/projection/read.rs`: 6
+- [x] `text/src/table_look.rs`: 5
+- [x] `text/src/word.rs`: 5
+- [x] `text/src/action.rs`: 4
+- [x] `text/src/inspect.rs`: 4
+- [x] `text/src/typography.rs`: 4
+- [x] `text/src/app/spelling.rs`: 3
+- [x] `text/src/blocks.rs`: 3
+- [x] `text/src/model.rs`: 3 (1 whole)
+- [x] `text/src/caret/keys.rs`: 2
+- [x] `text/src/changes.rs`: 2
+- [x] `text/src/format.rs`: 2 (1 whole)
+- [x] `text/src/style.rs`: 2
+- [x] `text/src/table.rs`: 2
+- [x] `text/src/numbering.rs`: 1
+- [x] `text/src/odf/source.rs`: 1
 
 ### `core`: 560 missed in 27 files, 61 functions whole
 

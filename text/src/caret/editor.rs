@@ -976,6 +976,26 @@ mod tests {
         page.place(at(1, 0), false);
         page.place(at(3, 1), true);
         let html = page.selected_html(&app).expect("three cells");
+        let mut lower = Editor::default();
+        lower.place(at(2, 0), false);
+        lower.place(at(4, 1), true);
+        assert_eq!(
+            grind_core::table_from_html(&lower.selected_html(&app).unwrap()),
+            Some(vec![
+                vec![String::new(), "b".into()],
+                vec!["c".into(), "d".into()]
+            ]),
+            "b, c and d: two rows and two columns"
+        );
+        let words = ["a", "b", "c"].map(str::to_owned).to_vec();
+        app.insert_table_with(5, &[words], None).unwrap();
+        lower.place(at(6, 0), false);
+        lower.place(at(7, 1), true);
+        assert_eq!(
+            grind_core::table_from_html(&lower.selected_html(&app).unwrap()),
+            Some(vec![vec!["b".into(), "c".into()]]),
+            "the end of a row, without what is left of it"
+        );
         assert_eq!(
             grind_core::table_from_html(&html),
             Some(vec![

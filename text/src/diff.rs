@@ -345,15 +345,13 @@ fn middle<T: PartialEq + std::hash::Hash + Eq>(a: &[T], b: &[T]) -> Vec<(usize, 
     let mut out = Vec::new();
     let (mut i, mut j) = (0, 0);
     for &(x, y) in anchors.iter().chain(std::iter::once(&(a.len(), b.len()))) {
+        // From the anchor before, which is the first common item of the gap after it.
         out.extend(
             common(&a[i..x], &b[j..y])
                 .into_iter()
                 .map(|(p, q)| (p + i, q + j)),
         );
-        if x < a.len() {
-            out.push((x, y));
-        }
-        (i, j) = (x + 1, y + 1);
+        (i, j) = (x, y);
     }
     out
 }
@@ -400,7 +398,7 @@ fn table<T: PartialEq>(a: &[T], b: &[T]) -> Vec<(usize, usize)> {
         if a[i] == b[j] {
             out.push((i, j));
             (i, j) = (i + 1, j + 1);
-        } else if lengths[(i + 1) * width + j] >= lengths[i * width + j + 1] {
+        } else if lengths[(i + 1) * width + j] == lengths[i * width + j] {
             i += 1;
         } else {
             j += 1;

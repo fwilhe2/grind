@@ -236,7 +236,7 @@ impl App {
             }
             let mut styles = vec![None];
             for block in &state.doc.blocks {
-                if block.style.is_some() && !styles.contains(&block.style) {
+                if !styles.contains(&block.style) {
                     styles.push(block.style.clone());
                 }
             }

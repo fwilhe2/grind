@@ -557,6 +557,9 @@ mod tests {
         assert_eq!(pixels(b"GIF89a\x90\x01\xc8\0"), Some((400, 200)));
         assert_eq!(pixels(&png(None)), Some((400, 200)));
         assert_eq!(pixels(&jpeg(Some((1, 100)))), Some((400, 200)));
+        let mut commented = jpeg(Some((1, 100)));
+        commented.splice(2..2, [0xFF, 0xFE, 0, 5, b'a', b'b', b'c']);
+        assert_eq!(pixels(&commented), Some((400, 200)));
         assert_eq!(pixels(&[0xFF, 0xD8, 0, 0xC0]), None, "no marker");
         assert_eq!(pixels(&[0xFF, 0xD8, 0xFF, 0xE0]), None, "cut short");
     }
