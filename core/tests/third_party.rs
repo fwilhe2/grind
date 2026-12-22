@@ -12,7 +12,8 @@
 //! 1. `cargo metadata`, walked from **every workspace member that builds a binary or a wasm
 //!    module** along *normal* dependency edges, on every platform at once — so a new shell is
 //!    covered without being named, and the list is the union of what all of them link. Build
-//!    and dev dependencies are left out: they are never in an artifact.
+//!    and dev dependencies are left out, and what `cargo tree` says no build links: they are
+//!    never in an artifact.
 //! 2. Each crate's own licence files, verbatim, out of the crate as Cargo unpacked it. A crate
 //!    that ships none gets the standard text of a licence it states, from `LICENSES/`, and
 //!    says so.
@@ -490,19 +491,39 @@ struct Row {
     notices: Vec<String>,
 }
 
-fn collect(root: &Path) -> Vec<Row> {
+/// What `cargo` prints for `args`, run on the workspace.
+fn cargo(root: &Path, args: &[&str]) -> Vec<u8> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let output = Command::new(cargo)
-        .args(["metadata", "--format-version", "1", "--locked"])
+        .args(args)
         .current_dir(root)
         .output()
         .expect("cargo runs");
     assert!(
         output.status.success(),
-        "cargo metadata: {}",
+        "cargo {}: {}",
+        args[0],
         String::from_utf8_lossy(&output.stderr)
     );
-    let metadata: Value = serde_json::from_slice(&output.stdout).unwrap();
+    output.stdout
+}
+
+/// Every `name v1.2.3` a build links. `cargo metadata` has each crate's features as the tests ask
+/// for them, and so crates that only a test's features bring in.
+fn linked(root: &Path) -> BTreeSet<String> {
+    let tree = "tree --workspace --target all -e normal --prefix none --format {p} --locked";
+    let args: Vec<&str> = tree.split(' ').collect();
+    let printed = String::from_utf8(cargo(root, &args)).unwrap();
+    printed
+        .lines()
+        .map(|line| line.split(' ').take(2).collect::<Vec<_>>().join(" "))
+        .collect()
+}
+
+fn collect(root: &Path) -> Vec<Row> {
+    let linked = linked(root);
+    let args = ["metadata", "--format-version", "1", "--locked"];
+    let metadata: Value = serde_json::from_slice(&cargo(root, &args)).unwrap();
     let packages: BTreeMap<&str, &Value> = metadata["packages"]
         .as_array()
         .unwrap()
@@ -556,6 +577,9 @@ fn collect(root: &Path) -> Vec<Row> {
     for id in reached.iter().filter(|id| !members.contains(*id)) {
         let package = packages[id];
         let name = package["name"].as_str().unwrap();
+        if !linked.contains(&format!("{name} v{}", package["version"].as_str().unwrap())) {
+            continue;
+        }
         let licence = package["license"].as_str().unwrap_or("").to_owned();
         if !satisfiable(&licence, ALLOWED) {
             refused.push(format!("{name}: {licence:?}"));

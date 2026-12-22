@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 **Normative for `core/src/third_party/`, `core/tests/third_party.rs` and every shell's About.**
 
-Grind's programs are built from other people's work — about 350 Rust crates, the Liberation fonts
+Grind's programs are built from other people's work — about 330 Rust crates, the Liberation fonts
 the PDF falls back on, the Rust standard library, and the OpenFormula function summaries taken
 from the OASIS specification — and nearly every one of those licences asks for the same thing in
 return: pass the copyright notice and the licence text on with every copy. This document is how
@@ -33,7 +33,9 @@ the suite does that and how it is kept from going stale.
    - `cargo metadata`, walked from **every workspace member that builds a binary or a wasm
      module** along *normal* dependency edges, on every platform at once. A new shell is covered
      without being named. Build and dev dependencies are left out, since neither ends up in an
-     artifact. Proc-macro crates stay in: what they generate does.
+     artifact, and so is every crate `cargo tree` says no build links: `cargo metadata` also has
+     those only a test's features, or an option nobody turns on, would bring in. Proc-macro
+     crates stay in: what they generate does.
    - Each crate's own licence files (`LICENSE*`, `COPYING*`, `NOTICE*`, `COPYRIGHT*`, and
      `package.license-file`) out of the crate as Cargo unpacked it, verbatim apart from line
      endings and trailing blanks. Identical texts are stored once.

@@ -41,6 +41,7 @@ lands, and the release workflow publishes the section as it stands.
   `=MATCH(x;A1:A9;)` look for an exact match. They searched as if the list was sorted.
 - On the tape, a span between two named lines reads those lines whatever they are called:
   `SUM(price:tax)` was refused as cells. The sum of no numbers is 0 there, not -0.
+- The list of licences names what is in the program: some seventy libraries it never contained are gone.
 - Deleting the only line of the tape that a span covers makes the span an error; it read two other
   lines instead. `SUM(#9)` on a tape of three lines is an error as `#9` is; it was 0.
 - A chart made from a table with years across its top (`Region 2024 2025 2026`) takes them as names.
