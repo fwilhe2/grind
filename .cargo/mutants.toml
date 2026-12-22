@@ -140,10 +140,14 @@ exclude_re = [
     # read and write is held through the path they are given.
     "replace Lately::(recall|remember) -> ",
     "replace (recall|remember)_window -> ",
+    # This machine's own settings and environment; `from_environment_or` is held with others.
+    "replace from_environment -> Option<Locale> with None$",
     # Looking back for the space before a word from the word's own first letter stops at the
     # same space, and a chunk with a space in front of it is the same chunk.
     "core/src/spell\\.rs:[0-9]+:[0-9]+: replace - with / in candidates$",
     # Past the end the reader answers the end again, so looking on to the event limit ends in
     # the same nothing.
     "delete match arm Event::Eof in flat_kind$",
+    # Syncing the directory makes a rename last through a power cut; no test can cut the power.
+    "replace sync_directory with \\(\\)$",
 ]

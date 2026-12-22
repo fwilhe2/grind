@@ -190,6 +190,24 @@ mod tests {
     };
 
     #[test]
+    fn a_report_locates_each_finding_in_the_file_it_was_read_from() {
+        let mut source = Source::new("grind sheet\ncell B5 1\n");
+        source.record("B5", 12..21, crate::projection::Shape::Node);
+        let mut report = Report::default();
+        assert!(report.is_empty());
+        report.push(Diagnostic::new(&RULE, "B5", "reads an empty cell"));
+        report.push(Diagnostic::new(&RULE, "C9", "reads an empty cell"));
+        assert!(!report.is_empty());
+        report.locate_in(&source);
+        let lines: Vec<Option<usize>> = report
+            .diagnostics
+            .iter()
+            .map(|d| d.location.as_ref().map(|l| l.line))
+            .collect();
+        assert_eq!(lines, [Some(2), None]);
+    }
+
+    #[test]
     fn a_hint_runs_only_when_it_is_asked_for() {
         let quiet = Options::default();
         assert!(quiet.wants(&RULE));

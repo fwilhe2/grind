@@ -252,6 +252,20 @@ mod tests {
     }
 
     #[test]
+    fn patches_may_meet_without_overlapping() {
+        let source = source();
+        assert_eq!(source.text(), "one two three\n");
+        assert_eq!((source.len(), source.is_empty()), (3, false));
+        assert!(Source::new("").is_empty());
+        assert_eq!(
+            source
+                .splice(vec![(0..3, "1".to_owned()), (3..4, "_".to_owned())])
+                .as_deref(),
+            Some("1_two three\n")
+        );
+    }
+
+    #[test]
     fn nothing_spliced_is_the_file_that_came_in() {
         assert_eq!(
             source().splice(Vec::new()).expect("nothing"),

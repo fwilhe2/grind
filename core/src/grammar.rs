@@ -94,5 +94,24 @@ mod tests {
         // An empty finding (a missing space) at a skipped range's edge is outside it.
         let edge = outside(vec![at(9..9)], &skip);
         assert_eq!(edge.len(), 1);
+        assert_eq!(
+            outside(vec![at(3..5)], &skip).len(),
+            1,
+            "ends where the skip starts"
+        );
+    }
+
+    #[test]
+    fn a_kind_is_named_as_a_setting_names_it() {
+        assert_eq!(
+            [
+                Kind::Grammar,
+                Kind::Punctuation,
+                Kind::Typography,
+                Kind::Style
+            ]
+            .map(Kind::as_str),
+            ["grammar", "punctuation", "typography", "style"]
+        );
     }
 }

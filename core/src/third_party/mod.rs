@@ -139,6 +139,27 @@ mod tests {
         assert!(kinds.contains(&Kind::Crate));
     }
 
+    /// One component's text is its notices, verbatim, then its source; its title its name and
+    /// the version where it has one.
+    #[test]
+    fn a_component_shows_its_notices_and_its_source() {
+        let quick_xml = components().iter().find(|c| c.name == "quick-xml").unwrap();
+        assert_eq!(
+            quick_xml.title(),
+            format!("quick-xml {}", quick_xml.version)
+        );
+        let notices: Vec<&str> = quick_xml.notices().collect();
+        assert!(!notices.is_empty() && notices.iter().all(|n| n.len() > 100));
+        let text = quick_xml.text();
+        assert!(text.starts_with(notices[0]), "{text}");
+        assert!(
+            text.ends_with(&format!("\n\n{}", quick_xml.source)),
+            "{text}"
+        );
+        let std = components().iter().find(|c| c.version.is_empty()).unwrap();
+        assert_eq!(std.title(), std.name);
+    }
+
     #[test]
     fn the_text_names_every_component() {
         let text = notices();

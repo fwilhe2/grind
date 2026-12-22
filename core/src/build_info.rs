@@ -34,3 +34,21 @@ pub fn describe_version(version: &str) -> String {
 pub fn describe(name: &str, version: &str) -> String {
     format!("{name} v{}", describe_version(version))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_version_says_its_build_commit_and_date() {
+        let text = describe("grind", "1.2.3");
+        let lines: Vec<&str> = text.lines().collect();
+        assert!(
+            lines[0] == "grind v1.2.3 (debug build)" || lines[0] == "grind v1.2.3 (release build)",
+            "{text}"
+        );
+        assert_eq!(lines[1], format!("commit: {COMMIT} ({TREE} git tree)"));
+        assert_eq!(lines[2], format!("built:  {DATE}"));
+        assert_eq!(text, format!("grind v{}", describe_version("1.2.3")));
+    }
+}

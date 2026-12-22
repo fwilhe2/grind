@@ -193,6 +193,50 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
+    /// A regular file is replaced, not rewritten: a new file under the old name.
+    #[cfg(unix)]
+    #[test]
+    fn a_regular_file_is_replaced_by_a_new_one() {
+        use std::os::unix::fs::MetadataExt;
+        let dir = scratch("inode");
+        let file = dir.join("book.fods");
+        fs::write(&file, b"old").unwrap();
+        let before = fs::metadata(&file).unwrap().ino();
+        write(&file, b"new").unwrap();
+        assert_ne!(fs::metadata(&file).unwrap().ino(), before);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Only a directory that refuses the temporary sends the write in place; any other failure
+    /// is the caller's to hear about.
+    #[cfg(unix)]
+    #[test]
+    fn only_a_refusing_directory_falls_back_to_writing_in_place() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("readonly");
+        let long = dir.join("n".repeat(250));
+        fs::write(&long, b"old").unwrap();
+        assert!(
+            write(&long, b"new").is_err(),
+            "no room for the temporary's name"
+        );
+        assert_eq!(fs::read(&long).unwrap(), b"old");
+
+        let file = dir.join("book.fods");
+        fs::write(&file, b"old").unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
+        // Somebody the directory cannot refuse (root) has nothing to fall back from.
+        let refused = File::create(dir.join("probe")).is_err();
+        let written = write(&file, b"new");
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+        written.unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"new");
+        if refused {
+            assert_eq!(leftovers(&dir), ["book.fods", "n".repeat(250).as_str()]);
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[cfg(unix)]
     #[test]
     fn something_that_is_not_a_regular_file_is_written_in_place() {

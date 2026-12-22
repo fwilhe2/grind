@@ -335,6 +335,24 @@ mod tests {
         out.finish()
     }
 
+    #[test]
+    fn a_blank_line_is_never_first_nor_doubled_and_an_absent_property_is_not_written() {
+        let mut out = Emitter::new();
+        out.blank();
+        out.header(DocumentKind::Text);
+        out.blank();
+        out.blank();
+        out.begin("row");
+        out.arg(1.0);
+        out.anchor_last("A1");
+        out.prop_some("bold", Some(true));
+        out.prop_some("italic", None::<bool>);
+        out.end();
+        let projection = out.finish();
+        assert_eq!(projection.text(), "grind text\n\nrow 1.0 bold=#true\n");
+        assert_eq!(projection.span_of("A1"), Some(16..19));
+    }
+
     /// Every code point KDL will not take raw, in each place a document's text reaches.
     #[test]
     fn what_kdl_will_not_take_raw_is_escaped_and_reads_back() {

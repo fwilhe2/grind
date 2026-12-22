@@ -392,6 +392,10 @@ mod tests {
         assert_eq!(sample(Some(&Locale::new("fr", "FR"))), "1\u{a0}234,5");
         assert_eq!(separator_name(','), "comma");
         assert_eq!(separator_name('\u{a0}'), "space");
+        assert_eq!(separator_name('.'), "point");
+        assert_eq!(separator_name('\''), "apostrophe");
+        assert_eq!(separator_name('\u{2019}'), "apostrophe");
+        assert_eq!(separator_name('_'), "sign");
     }
 
     #[test]
