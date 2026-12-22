@@ -1,5 +1,16 @@
 outline 1 "Alpha" page 1 (i) y 70.49
 outline 1 "Beta" page 3 (iii) y 88.87
+Paragraph { block: 0 }
+Heading { block: 1, level: 1, title: "Alpha" }
+Paragraph { block: 2 }
+Paragraph { block: 3 }
+Heading { block: 4, level: 1, title: "Beta" }
+Paragraph { block: 5 }
+Paragraph { block: 6 }
+Paragraph { block: 7 }
+Paragraph { block: 8 }
+Paragraph { block: 9 }
+Paragraph { block: 10 }
 
 page 1 340.16x283.46 0:0..1:5
   text 45.35..113.32 67.39 Liberation Serif 12 #000000 in 0 "no chapter yet"

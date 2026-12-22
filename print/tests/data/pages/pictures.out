@@ -1,3 +1,12 @@
+Figure { block: 0, alt: None }
+Figure { block: 1, alt: Some("A caption that is long enough to need a second line under its picture") }
+Figure { block: 2, alt: Some("cut") }
+Figure { block: 3, alt: None }
+Paragraph { block: 4 }
+Paragraph { block: 5 }
+Cell { block: 6, table: "T", row: 0, column: 0 }
+Cell { block: 7, table: "T", row: 0, column: 1 }
+Paragraph { block: 8 }
 
 page 1 340.16x283.46 0:0..3:1
   image 133.23 31.18 85.04x42.52 image/png cut 0 0 0 0 in 0 at 0:0

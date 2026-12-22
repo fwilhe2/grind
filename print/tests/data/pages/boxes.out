@@ -1,3 +1,17 @@
+Paragraph { block: 0 }
+Paragraph { block: 1 }
+Paragraph { block: 2 }
+Paragraph { block: 3 }
+Paragraph { block: 4 }
+Paragraph { block: 5 }
+Paragraph { block: 6 }
+Paragraph { block: 7 }
+Paragraph { block: 8 }
+Paragraph { block: 9 }
+Paragraph { block: 10 }
+Paragraph { block: 11 }
+Paragraph { block: 12 }
+Paragraph { block: 13 }
 
 page 1 340.16x283.46 0:0..6:12
   line 45.35,28.85 306.14,28.85 1 #aa0000

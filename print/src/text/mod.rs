@@ -159,13 +159,13 @@ pub fn typeset_after(
         if after.is_some()
             && let Some(key) = keys.last_mut()
         {
-            *key ^= 0x636f_6e74_696e_7565;
+            *key = page_key(last, *key);
         }
         for (at, page) in endnote_pages(app, setter, &endnotes, sheet.geometry, after)
             .into_iter()
             .enumerate()
         {
-            keys.push(page_key(last, at as u64 ^ 0x656e_646e_6f74_6573));
+            keys.push(page_key(last, at as u64));
             drawn.push(Arc::new(page));
         }
     }
@@ -190,6 +190,8 @@ pub fn typeset_after(
             endnotes: !endnotes.is_empty(),
             #[cfg(test)]
             fresh: relative.len(),
+            #[cfg(test)]
+            read: viewport.len(),
             relative: relative.into(),
         })),
     }
@@ -216,6 +218,9 @@ pub(crate) struct Cut {
     /// How many pages this setting cut itself rather than taking them over.
     #[cfg(test)]
     fresh: usize,
+    /// How many blocks it read for that.
+    #[cfg(test)]
+    read: usize,
 }
 
 /// What of a block the cut reads, hashed: its kind, style, label and breaks, and apart from
@@ -377,18 +382,16 @@ fn recut(
             (moved, start)
         })
         .collect();
-    let mut reach = 64;
-    while reach <= 4096 {
+    for reach in [64, 256, 1024, 4096] {
         let mut end = (changed.blocks.end + reach).min(count);
         if let Some(table) = app.table(end.saturating_sub(1)) {
             end = end.max(table.blocks.end);
         }
-        reach *= 4;
         let flowing = app.get_viewport(first..end);
         if flowing.get(first).is_some_and(|view| view.cell.is_some()) {
             return None;
         }
-        let read = app.get_viewport(first.saturating_sub(1)..(end + 1).min(count));
+        let read = app.get_viewport(first.saturating_sub(1)..end);
         let maps = Maps::over(app, setter, &read, &paper.widths);
         let columns = maps.columns();
         let column = &columns[0];
@@ -438,12 +441,15 @@ fn recut(
             }
             let then = index.checked_add_signed(-by)?;
             let old = (from..cut.pages.len()).find(|&n| opening(&cut.pages[n]) == Some(then))?;
-            let was = &cut.pages[old];
-            (was.slot == page.slot
-                && was.number == page.number
-                && was.restart == page.restart
-                && drawn(was.pieces[0].top) == drawn(page.pieces[0].top))
-            .then_some((at, old))
+            let opens = |page: &grind_text::page::Page| {
+                (
+                    page.slot,
+                    page.number,
+                    page.restart,
+                    drawn(page.pieces[0].top),
+                )
+            };
+            (opens(&cut.pages[old]) == opens(page)).then_some((at, old))
         });
         let (new, old) = match met {
             Some(met) => met,
@@ -490,11 +496,14 @@ fn recut(
                 set.keys[number] = page_key(&cut_pages[number], relative[number]);
             }
         }
-        let (early, late): (Vec<Heading>, Vec<Heading>) = (previous.outline.iter())
-            .filter(|&heading| heading.page < from || heading.page >= old)
-            .cloned()
-            .partition(|heading| heading.page < from);
-        set.outline = early.into_iter().chain(outline).chain(late).collect();
+        let on = |pages: std::ops::Range<usize>| {
+            let headings = previous.outline.iter();
+            headings.filter(move |heading| pages.contains(&heading.page))
+        };
+        set.outline = (on(0..from).cloned())
+            .chain(outline)
+            .chain(on(old..cut.pages.len()).cloned())
+            .collect();
         let span = structure(&read)
             .into_iter()
             .filter(|element| changed.blocks.contains(&element.block()));
@@ -519,6 +528,8 @@ fn recut(
             relative: relative.into(),
             #[cfg(test)]
             fresh: new,
+            #[cfg(test)]
+            read: read.len(),
             ..cut.clone()
         }));
         return Some(set);
@@ -985,9 +996,7 @@ impl<'a> Maps<'a> {
         Some(Shape {
             look: look.finish(),
             lines: lines.finish(),
-            counted: view.label.is_some()
-                || matches!(view.kind, BlockKind::ListItem { .. })
-                || opens,
+            counted: view.label.is_some() || opens,
         })
     }
 
@@ -2072,7 +2081,7 @@ fn level_labels(
             BlockKind::Heading { .. } if view.number().is_some() || view.unnumbered() => {
                 view.number()
             }
-            BlockKind::ListItem { .. } if view.label.is_some() => view.mark(),
+            BlockKind::ListItem { .. } => view.mark(),
             _ => continue,
         };
         let Some(level) = app.level_indent(view) else {
@@ -2379,9 +2388,9 @@ fn styled_cell(
     // Where the second line of a double starts, from its band's outside edge: an inner line
     // meets the inner lines across it, an outer one runs out to the outer ones, so a double
     // border is two closed frames as Writer draws it rather than lines crossing at a corner.
-    let inner_from = |side: usize| match &edges[side] {
-        Some(edge) if edge.lines.len() > 1 => edge.lines[1].0,
-        _ => 0.0,
+    let inner_from = |side: usize| {
+        let inner = edges[side].as_ref().and_then(|edge| edge.lines.get(1));
+        inner.map_or(0.0, |line| line.0)
     };
     // The bottom band is inside the cell on the table's last row and the next row's otherwise.
     let bottom = if last_row { y1 } else { y1 + thickness(BOTTOM) };
@@ -2697,14 +2706,12 @@ fn lines(
                 #[cfg(test)]
                 {
                     let end = start + text.chars().count();
-                    if end < visible_end {
-                        let caret = left as f32 + layout.x_on(at, end);
-                        assert!(
-                            (x + run - caret).abs() < 0.01,
-                            "{text:?} drawn to {} with its caret at {caret}",
-                            x + run
-                        );
-                    }
+                    let caret = left as f32 + layout.x_on(at, end);
+                    assert!(
+                        end >= visible_end || (x + run - caret).abs() < 0.01,
+                        "{text:?} drawn to {} with its caret at {caret}",
+                        x + run
+                    );
                 }
                 // A link naming no character style is drawn as Writer draws an unstyled one,
                 // navy and underlined (`doc/odt-format.md` §5c, fact 12); one naming a style, even
@@ -3071,6 +3078,52 @@ mod tests {
         assert_eq!(split.cut, fresh.cut);
     }
 
+    /// An edit taken back leaves every page, and the pages count as set from the document as it is
+    /// now, so the edit after it is measured from there.
+    #[test]
+    fn an_edit_taken_back_keeps_the_pages() {
+        let app = doc(&[(BlockKind::Paragraph, "one"), (BlockKind::Paragraph, "two")]);
+        let (setter, options) = (setter(), Options::default());
+        let before = typeset(&app, &setter, &options);
+        app.insert(1, BlockKind::Paragraph, "taken back").unwrap();
+        app.undo();
+        assert_ne!(app.revision(), before.cut.as_ref().unwrap().revision);
+        let after = touch_up(&app, &setter, &options, &before).expect("nothing to cut again");
+        assert_eq!(after.pages, before.pages);
+        assert_eq!(after.cut.as_ref().unwrap().revision, app.revision());
+    }
+
+    /// Paragraphs that share a border share it over a page break too, so a page is drawn from the
+    /// block after its last one as well.
+    #[test]
+    fn a_page_drawn_again_knows_the_block_that_opens_the_next() {
+        let text = "All work and no play makes a dull document. ".repeat(50);
+        let bytes = format!(
+            r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+            <office:automatic-styles>
+              <style:style style:name="B" style:family="paragraph"><style:paragraph-properties fo:border="1pt solid #000000" fo:padding="0.1cm" fo:keep-together="always" fo:margin-bottom="0.5cm"/></style:style>
+            </office:automatic-styles>
+            <office:body><office:text>{}</office:text></office:body></office:document>"#,
+            format!(r#"<text:p text:style-name="B">{text}</text:p>"#).repeat(5)
+        );
+        let app = App::new();
+        app.open_bytes("b.fodt", bytes.as_bytes()).unwrap();
+        let (setter, options) = (setter(), Options::default());
+        let before = typeset(&app, &setter, &options);
+        let last = blocks_of(&before.cut.as_ref().unwrap().pages[0]).max();
+        assert_eq!(last, Some(1), "two on the first page");
+        app.insert_text(
+            Caret {
+                block: 0,
+                offset: 0,
+            },
+            "x",
+        )
+        .unwrap();
+        let after = touch_up(&app, &setter, &options, &before).expect("the same lines");
+        assert_eq!(after.pages, typeset(&app, &setter, &options).pages);
+    }
+
     /// Every text op on a page as `(x, y, text)`.
     fn texts(page: &crate::ops::Page) -> Vec<(f32, f32, String)> {
         page.ops
@@ -3319,6 +3372,30 @@ mod tests {
         let page = &typeset(&app, &setter(), &Options::default()).pages[0];
         let lines = texts(page).len();
         assert_eq!(lines, 1, "{:?}", texts(page));
+    }
+
+    /// The bullet of a list with no style ends a little before its text, however large the type.
+    #[test]
+    fn a_large_bullet_stands_clear_of_its_text() {
+        let app = styled(
+            r#"<style:style style:name="Big" style:family="paragraph"><style:text-properties fo:font-size="60pt"/></style:style>"#,
+            r#"<text:list><text:list-item><text:p text:style-name="Big">x</text:p></text:list-item></text:list>"#,
+        );
+        let doc = typeset(&app, &setter(), &Options::default());
+        let ends: Vec<(f32, f32)> = doc.pages[0]
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                Op::Text { x, glyphs, .. } => {
+                    Some((*x, x + glyphs.iter().map(|g| g.x_advance).sum::<f32>()))
+                }
+                _ => None,
+            })
+            .collect();
+        let [bullet, text] = ends[..] else {
+            panic!("{ends:?}")
+        };
+        near(text.0 - bullet.1, 60.0 * 0.3, "the gap");
     }
 
     /// `doc/odt-format.md` §5c fact 41: a picture bullet is drawn at its stated size where the
@@ -4865,6 +4942,25 @@ mod tests {
             rule.1 / cm
         );
         assert!(cited < rule.0 && rule.0 < note, "{cited} {rule:?} {note}");
+
+        // More of them than the page has room for go on to the next, above its foot.
+        let note = r#"<text:note text:id="e1" text:note-class="endnote"><text:note-citation>i</text:note-citation><text:note-body><text:p>Endnotetext</text:p></text:note-body></text:note>"#;
+        app.open_bytes("end.fodt", bytes.replace(note, &note.repeat(90)).as_bytes())
+            .unwrap();
+        let doc = typeset(&app, &setter(), &Options::default());
+        let notes = |page: &crate::ops::Page| -> Vec<f32> {
+            let texts = texts(page).into_iter();
+            texts
+                .filter(|(_, _, text)| text.contains("Endnotetext"))
+                .map(|(_, y, _)| y)
+                .collect()
+        };
+        let pages: Vec<Vec<f32>> = doc.pages.iter().map(|page| notes(page)).collect();
+        assert_eq!(pages.len(), 2);
+        assert_eq!(pages.iter().map(Vec::len).sum::<usize>(), 90);
+        let foot = doc.pages[0].height - 2.0 * cm;
+        assert!(pages.iter().flatten().all(|y| *y < foot), "{pages:?}");
+        assert!(pages[0].last().unwrap() + cm > foot, "{pages:?}");
     }
 
     /// §5c fact 66: a picture set as a character among words is drawn in its line, its foot on
@@ -5474,17 +5570,42 @@ mod tests {
         );
     }
 
+    /// The larger space is between paragraphs of the body: one in a cell keeps its own, and so
+    /// does the one before a table.
+    #[test]
+    fn a_table_s_neighbours_and_cells_keep_their_spaces() {
+        let gaps = |setting: &str| {
+            let bytes = format!(
+                r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
+                <office:settings><config:config-item-set config:name="ooo:configuration-settings"><config:config-item config:name="AddParaTableSpacing" config:type="boolean">{setting}</config:config-item></config:config-item-set></office:settings>
+                <office:styles>
+                  <style:style style:name="A" style:family="paragraph"><style:paragraph-properties fo:margin-top="0.5cm" fo:margin-bottom="1cm"/></style:style>
+                </office:styles>
+                <office:body><office:text><text:p text:style-name="A">before</text:p>
+                <table:table table:name="T"><table:table-column/><table:table-row><table:table-cell><text:p text:style-name="A">one</text:p><text:p text:style-name="A">two</text:p></table:table-cell></table:table-row></table:table>
+                <text:p text:style-name="A">after</text:p></office:text></office:body></office:document>"#
+            );
+            let app = App::new();
+            app.open_bytes("s.fodt", bytes.as_bytes()).unwrap();
+            let at: Vec<f32> = baselines(&app).into_iter().map(|(_, y)| y).collect();
+            at.array_windows().map(|[a, b]| b - a).collect::<Vec<f32>>()
+        };
+        assert_eq!(gaps("true"), gaps("false"));
+    }
+
     /// `doc/odt-format.md` §5c fact 32: a stop 1 cm past the right margin stands at the margin
     /// unless `TabOverMargin` keeps it, and a left one past it sends its text to the next line.
     #[test]
     fn a_stop_past_the_margin_is_kept_only_with_tab_over_margin() {
+        let margin = std::cell::Cell::new("");
         let set = |setting: &str, kind: &str, text: &str| {
+            let own = margin.get();
             let bytes = format!(
                 r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" office:mimetype="application/vnd.oasis.opendocument.text">
                 <office:settings><config:config-item-set config:name="ooo:configuration-settings"><config:config-item config:name="TabOverMargin" config:type="boolean">{setting}</config:config-item></config:config-item-set></office:settings>
                 <office:automatic-styles>
                   <style:page-layout style:name="pm"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:margin-top="2cm" fo:margin-bottom="2cm" fo:margin-left="2cm" fo:margin-right="2cm"/></style:page-layout>
-                  <style:style style:name="P" style:family="paragraph"><style:paragraph-properties><style:tab-stops><style:tab-stop style:position="18cm" style:type="{kind}"/></style:tab-stops></style:paragraph-properties></style:style>
+                  <style:style style:name="P" style:family="paragraph"><style:paragraph-properties{own}><style:tab-stops><style:tab-stop style:position="18cm" style:type="{kind}"/></style:tab-stops></style:paragraph-properties></style:style>
                 </office:automatic-styles>
                 <office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm"/></office:master-styles>
                 <office:body><office:text><text:p text:style-name="P">{text}</text:p></office:text></office:body></office:document>"#
@@ -5507,6 +5628,12 @@ mod tests {
         );
         let (kept, edge) = (at(&kept, "2").0, at(&edge, "2").0);
         assert!((kept - edge - cm).abs() < 0.05, "{kept} and {edge}");
+
+        // Past a paragraph's own right margin as well.
+        margin.set(r#" fo:margin-right="3cm""#);
+        let own = set("true", "right", "Guidance<text:tab/>2");
+        assert!((at(&own, "2").0 - kept).abs() < 0.05, "{own:?}");
+        margin.set("");
 
         let kept = set("true", "left", "AAA<text:tab/>short");
         assert!((at(&kept, "short").0 - 20.0 * cm).abs() < 0.05, "{kept:?}");
@@ -5705,7 +5832,7 @@ let _ = write!(joined, r#"<table:table-row><table:table-cell table:style-name="B
 
     /// The flat document every test below builds on: `styles` in `office:styles`, `body` in
     /// `office:text`, Liberation Serif 12 pt throughout.
-    fn styled(styles: &str, body: &str) -> App {
+    pub(super) fn styled(styles: &str, body: &str) -> App {
         styled_with(styles, "", body)
     }
 

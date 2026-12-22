@@ -132,7 +132,7 @@ fn op(op: &Op, fonts: &Fonts) -> String {
     }
 }
 
-/// The document as text: its outline, then each page's operations and the lines a caret can be on.
+/// The document as text: its outline and structure, then each page's operations and the lines a caret can be on.
 fn written(doc: &Document, fonts: &Fonts) -> String {
     let mut out = String::new();
     for heading in &doc.outline {
@@ -145,6 +145,9 @@ fn written(doc: &Document, fonts: &Fonts) -> String {
             heading.shown,
             n(heading.y)
         );
+    }
+    for element in &doc.structure {
+        let _ = writeln!(out, "{element:?}");
     }
     for (number, page) in doc.pages.iter().enumerate() {
         let ends = [page.start, page.end].map(|caret| {
@@ -276,14 +279,27 @@ fn edit(app: &App, dice: &mut Dice) -> Option<String> {
 /// set from nothing. Answers how many edits needed only pages drawn again, how many a stretch of
 /// pages cut again and how long those were together, how many the whole document, and how many
 /// pages were drawn.
-fn edited(name: &str, seed: u64, rounds: usize) -> [usize; 5] {
+fn edited(name: &str, seed: u64, rounds: usize) -> [usize; 6] {
     let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let setter = Typesetter::new(Fonts::bundled());
     let options = Options::default();
-    let [mut touched, mut stretch, mut cut, mut whole, mut drawn] = [0; 5];
-    let app = App::new();
-    app.open_file(&here.join(format!("tests/data/pages/{name}.fodt")))
-        .unwrap();
+    let [
+        mut touched,
+        mut stretch,
+        mut cut,
+        mut read,
+        mut whole,
+        mut drawn,
+    ] = [0; 6];
+    let app = match name {
+        "long" => long(),
+        "numbered" => numbered(),
+        _ => App::new(),
+    };
+    if app.block_count() == 1 {
+        app.open_file(&here.join(format!("tests/data/pages/{name}.fodt")))
+            .unwrap();
+    }
     let mut dice = Dice(0x9e37_79b9_7f4a_7c15 ^ seed);
     let mut before = typeset(&app, &setter, &options);
     for _ in 0..rounds {
@@ -308,6 +324,7 @@ fn edited(name: &str, seed: u64, rounds: usize) -> [usize; 5] {
         } else if Arc::ptr_eq(&old.numbering, &new.numbering) {
             stretch += 1;
             cut += new.fresh;
+            read += new.read;
         } else {
             whole += 1;
         }
@@ -316,7 +333,47 @@ fn edited(name: &str, seed: u64, rounds: usize) -> [usize; 5] {
             .count();
         before = set;
     }
-    [touched, stretch, cut, whole, drawn]
+    [touched, stretch, cut, read, whole, drawn]
+}
+
+/// Short paragraphs, page after page, so that a line more is felt a long way on: some pages open
+/// again where they did within a few blocks, some only at the end.
+fn long() -> App {
+    let app = App::new();
+    for at in 0..420 {
+        let text = format!("Paragraph {at}");
+        app.insert(at, BlockKind::Paragraph, &text).unwrap();
+    }
+    for at in (30..420).step_by(90) {
+        app.insert_table(at, 3, 2, None).unwrap();
+    }
+    app
+}
+
+/// Headings, one list that counts on through the whole document and items of no list style, all
+/// over many pages: an edit to one can renumber what stands pages on.
+fn numbered() -> App {
+    let level = |name: &str, prefix: &str| {
+        format!(
+            r#"<text:{name} text:level="1" style:num-format="1" style:num-suffix="{prefix}"><style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="space" fo:margin-left="1cm" fo:text-indent="-1cm"/></style:list-level-properties></text:{name}>"#
+        )
+    };
+    let styles = format!(
+        r#"<text:outline-style style:name="Outline">{}</text:outline-style><text:list-style style:name="Num">{}</text:list-style>"#,
+        level("outline-level-style", "."),
+        level("list-level-style-number", ")"),
+    );
+    let body: String = (0..300)
+        .map(|at| match at % 6 {
+            0 if at % 30 == 0 => format!(r#"<text:h text:outline-level="1">Part {at}</text:h>"#),
+            1 | 4 => format!(
+                r#"<text:list text:style-name="Num" text:continue-numbering="true"><text:list-item><text:p>Item {at}</text:p></text:list-item></text:list>"#
+            ),
+            3 => format!("<text:list><text:list-item><text:p>Point {at}</text:p></text:list-item></text:list>"),
+            _ => format!("<text:p>Paragraph {at}</text:p>"),
+        })
+        .collect();
+    super::tests::styled(&styles, &body)
 }
 
 /// However a document was edited, it is set as if it were new, and with no more work than it
@@ -324,7 +381,14 @@ fn edited(name: &str, seed: u64, rounds: usize) -> [usize; 5] {
 /// nowhere else.
 #[test]
 fn a_document_edited_is_set_as_if_it_were_new() {
-    let documents = [("flow", 50), ("tables", 10), ("boxes", 10), ("notes", 10)];
+    let documents = [
+        ("flow", 50),
+        ("tables", 10),
+        ("boxes", 10),
+        ("notes", 10),
+        ("long", 25),
+        ("numbered", 25),
+    ];
     let mut out = String::new();
     std::thread::scope(|scope| {
         let runs = documents.map(|(name, rounds)| {
@@ -332,11 +396,11 @@ fn a_document_edited_is_set_as_if_it_were_new() {
         });
         for ((name, _), runs) in documents.into_iter().zip(runs) {
             let runs = runs.map(|run| run.join().expect("the pages agree"));
-            let [touched, stretch, cut, whole, drawn] =
+            let [touched, stretch, cut, read, whole, drawn] =
                 std::array::from_fn(|at| runs.iter().map(|run| run[at]).sum::<usize>());
             let _ = writeln!(
                 out,
-                "{name}: {touched} touched up, {stretch} cut again in part ({cut} pages), {whole} set whole; {drawn} pages drawn"
+                "{name}: {touched} touched up, {stretch} cut again in part ({cut} pages, {read} blocks read), {whole} set whole; {drawn} pages drawn"
             );
         }
     });

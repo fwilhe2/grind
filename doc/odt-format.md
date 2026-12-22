@@ -969,7 +969,8 @@ oracle turned out to be unable to answer the font questions (fact 4).
    `fo:margin-bottom` and the second's `fo:margin-top`, not their sum (fact 5): 6 pt below and
    11.9 pt above left 11.9 pt; a paragraph's border and padding still take their room besides.
    With `true` — and with the setting absent, as fact 5 measured — they add. Between a paragraph
-   and a table, either way, they add.
+   and a table, and between two paragraphs of one cell (`MEASURED`, 2026-12-22), either way,
+   they add.
 47. **A header's or footer's `fo:min-height` counts its spacing** — `MEASURED` (2026-11-08, 26.8,
    2 cm margins, one 12 pt line in a footer with `fo:min-height="2cm" fo:margin-top="0.5cm"`, and
    the same as a header with `fo:margin-bottom`). The footer and its spacing together took the

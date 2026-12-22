@@ -1,6 +1,40 @@
 outline 1 "In a heading" page 1 (1) y 116.81
 outline 1 "Free to end a page" page 4 (4) y 109.68
 outline 1 "A heading of several lines, which begins at the foot of one page and goes on at the head of the next one, as a long title may do when nothing keeps it whole" page 7 (7) y 28.35
+Paragraph { block: 0 }
+Paragraph { block: 1 }
+Paragraph { block: 2 }
+Paragraph { block: 3 }
+Paragraph { block: 4 }
+Heading { block: 5, level: 1, title: "In a heading" }
+ListItem { block: 6, depth: 1, numbered: true }
+ListItem { block: 7, depth: 1, numbered: true }
+ListItem { block: 8, depth: 1, numbered: true }
+ListItem { block: 9, depth: 1, numbered: false }
+ListItem { block: 10, depth: 1, numbered: false }
+Paragraph { block: 11 }
+Cell { block: 12, table: "A", row: 0, column: 0 }
+Cell { block: 13, table: "A", row: 0, column: 1 }
+Paragraph { block: 14 }
+Cell { block: 15, table: "B", row: 0, column: 0 }
+Cell { block: 16, table: "B", row: 0, column: 1 }
+Cell { block: 17, table: "B", row: 1, column: 0 }
+Cell { block: 18, table: "B", row: 1, column: 1 }
+Cell { block: 19, table: "B", row: 2, column: 0 }
+Cell { block: 20, table: "B", row: 2, column: 1 }
+Heading { block: 21, level: 1, title: "Free to end a page" }
+Paragraph { block: 22 }
+Paragraph { block: 23 }
+Paragraph { block: 24 }
+Paragraph { block: 25 }
+Paragraph { block: 26 }
+Paragraph { block: 27 }
+Paragraph { block: 28 }
+Paragraph { block: 29 }
+Paragraph { block: 30 }
+Paragraph { block: 31 }
+Heading { block: 32, level: 1, title: "A heading of several lines, which begins at the foot of one page and goes on at the head of the next one, as a long title may do when nothing keeps it whole" }
+Paragraph { block: 33 }
 
 page 1 340.16x283.46 0:0..9:14
   text 152.09..199.4 39.04 Liberation Serif 12 #000000 in 0 "centred    "

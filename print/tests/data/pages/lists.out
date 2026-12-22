@@ -1,6 +1,28 @@
 outline 1 "First" page 1 (1) y 28.35
 outline 2 "Under it" page 1 (1) y 52.41
 outline 2 "No number" page 1 (1) y 74.18
+Heading { block: 0, level: 1, title: "First" }
+Heading { block: 1, level: 2, title: "Under it" }
+Heading { block: 2, level: 2, title: "No number" }
+ListItem { block: 3, depth: 1, numbered: true }
+ListItem { block: 4, depth: 1, numbered: true }
+ListItem { block: 5, depth: 1, numbered: true }
+ListItem { block: 6, depth: 2, numbered: true }
+ListItem { block: 7, depth: 1, numbered: true }
+ListItem { block: 8, depth: 1, numbered: true }
+ListItem { block: 9, depth: 1, numbered: true }
+ListItem { block: 10, depth: 1, numbered: true }
+ListItem { block: 11, depth: 1, numbered: true }
+ListItem { block: 12, depth: 1, numbered: true }
+ListItem { block: 13, depth: 1, numbered: true }
+ListItem { block: 14, depth: 2, numbered: true }
+ListItem { block: 15, depth: 1, numbered: true }
+ListItem { block: 16, depth: 1, numbered: true }
+ListItem { block: 17, depth: 1, numbered: true }
+ListItem { block: 18, depth: 1, numbered: false }
+ListItem { block: 19, depth: 1, numbered: false }
+ListItem { block: 20, depth: 1, numbered: false }
+Paragraph { block: 21 }
 
 page 1 340.16x425.2 0:0..19:9
   text 45.35..55.58 42.6 Liberation Serif bold 16 #006600 in 0 "I."

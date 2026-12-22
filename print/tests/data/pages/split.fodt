@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com> -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<!-- What goes on over a page: a heading, a list item, a table with a list in the row it repeats. -->
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:styles>
+  <style:default-style style:family="paragraph"><style:text-properties fo:font-family="'Liberation Serif'" fo:font-size="12pt" fo:language="en" fo:country="US"/></style:default-style>
+  <style:style style:name="Standard" style:family="paragraph"/>
+  <style:style style:name="Heading_20_1" style:family="paragraph" style:parent-style-name="Standard" style:display-name="Heading 1" style:default-outline-level="1"><style:paragraph-properties fo:margin-top="0.2cm" fo:keep-with-next="auto"/><style:text-properties fo:font-size="16pt" fo:font-weight="bold"/></style:style>
+ </office:styles>
+ <office:automatic-styles>
+  <style:page-layout style:name="pl">
+   <style:page-layout-properties fo:page-width="12cm" fo:page-height="10cm" style:print-orientation="landscape" fo:margin-top="1cm" fo:margin-right="1.2cm" fo:margin-bottom="1.4cm" fo:margin-left="1.6cm"/>
+  </style:page-layout>
+<style:style style:name="T" style:family="table"><style:table-properties style:width="8cm" table:align="left"/></style:style>
+<style:style style:name="T.A" style:family="table-column"><style:table-column-properties style:column-width="4cm"/></style:style>
+  <style:style style:name="Thin" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #000000" fo:padding="0.1cm"/></style:style>
+  <text:list-style style:name="Num"><text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix="."><style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="0.8cm" fo:text-indent="-0.8cm" fo:margin-left="0.8cm"/></style:list-level-properties></text:list-level-style-number></text:list-style>
+ </office:automatic-styles>
+ <office:master-styles>
+  <style:master-page style:name="Standard" style:page-layout-name="pl"/>
+ </office:master-styles>
+ <office:body><office:text>
+  <text:p text:style-name="Standard">line 0</text:p>
+  <text:p text:style-name="Standard">line 1</text:p>
+  <text:p text:style-name="Standard">line 2</text:p>
+  <text:p text:style-name="Standard">line 3</text:p>
+  <text:p text:style-name="Standard">line 4</text:p>
+  <text:p text:style-name="Standard">line 5</text:p>
+  <text:p text:style-name="Standard">line 6</text:p>
+  <text:p text:style-name="Standard">line 7</text:p>
+  <text:p text:style-name="Standard">line 8</text:p>
+  <text:p text:style-name="Standard">line 9</text:p>
+  <text:h text:style-name="Heading_20_1" text:outline-level="1">Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain.</text:h>
+  <text:p text:style-name="Standard">line 0</text:p>
+  <text:p text:style-name="Standard">line 1</text:p>
+  <text:list text:style-name="Num"><text:list-item><text:p text:style-name="Standard">one</text:p></text:list-item><text:list-item><text:p text:style-name="Standard">Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain.</text:p></text:list-item><text:list-item><text:p text:style-name="Standard">three</text:p></text:list-item></text:list>
+  <text:p text:style-name="Standard">line 0</text:p>
+  <text:p text:style-name="Standard">line 1</text:p>
+  <table:table table:name="A" table:style-name="T"><table:table-column table:style-name="T.A" table:number-columns-repeated="2"/><table:table-header-rows><table:table-row><table:table-cell table:style-name="Thin">  <text:list text:style-name="Num"><text:list-item><text:p text:style-name="Standard">in the heading row</text:p></text:list-item></text:list></table:table-cell><table:table-cell table:style-name="Thin"><text:p text:style-name="Standard">what</text:p></table:table-cell></table:table-row></table:table-header-rows><table:table-row><table:table-cell table:style-name="Thin"><text:p text:style-name="Standard">0</text:p></table:table-cell><table:table-cell table:style-name="Thin"><text:p text:style-name="Standard">Seven wise men went down to the river to look at the old wooden bridge and to talk of rain.</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:style-name="Thin"><text:p text:style-name="Standard">1</text:p></table:table-cell><table:table-cell table:style-name="Thin"><text:p text:style-name="Standard">Seven wise men went down to the river to look at the old wooden bridge and to talk of rain.</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:style-name="Thin"><text:p text:style-name="Standard">2</text:p></table:table-cell><table:table-cell table:style-name="Thin"><text:p text:style-name="Standard">Seven wise men went down to the river to look at the old wooden bridge and to talk of rain.</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:style-name="Thin"><text:p text:style-name="Standard">3</text:p></table:table-cell><table:table-cell table:style-name="Thin"><text:p text:style-name="Standard">Seven wise men went down to the river to look at the old wooden bridge and to talk of rain.</text:p></table:table-cell></table:table-row></table:table>
+  <text:p text:style-name="Standard">the end</text:p>
+ </office:text></office:body>
+</office:document>

@@ -1,3 +1,8 @@
+Paragraph { block: 0 }
+Paragraph { block: 1 }
+Paragraph { block: 2 }
+Paragraph { block: 3 }
+Paragraph { block: 4 }
 
 page 1 340.16x283.46 0:0..2:183
   text 45.35..71.35 39.04 Liberation Serif 12 #000000 in 0 "Cited"
