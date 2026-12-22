@@ -65,6 +65,9 @@ exclude_re = [
     "xlsx/src/lib\\.rs:[0-9]+:[0-9]+: replace \\|\\| with && in import_bytes$",
     # A tint of 0 has returned before the comparison.
     "xlsx/src/color\\.rs:[0-9]+:[0-9]+: replace < with <= in tint$",
+    # Binding powers are multiples of ten and a right operand asks for one above its operator's,
+    # so no operator binds at exactly the minimum asked for.
+    "xlsx/src/formula\\.rs:[0-9]+:[0-9]+: replace < with <= in Parser<'_>::expr$",
     # No stops written as `<style:tab-stops/>` or as an open and a close tag is the same XML.
     "replace match guard tabs.is_empty\\(\\) with false in write_props$",
     # The process's own stdin and stdout; `run`, the same loop on any connection, is what the

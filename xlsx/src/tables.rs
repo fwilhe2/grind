@@ -442,6 +442,29 @@ mod tests {
     }
 
     #[test]
+    fn an_escaped_bracket_in_a_formula_stays_in_the_name() {
+        let mut tables = sales();
+        tables.list[0].columns[1] = "A[1]".into();
+        let names = ["Data".to_owned()];
+        let scope = Scope {
+            tables: &tables,
+            sheet: 0,
+            sheet_names: &names,
+            row: 0,
+        };
+        let odf =
+            |src: &str| crate::formula::translate_in(src, Some(&scope)).map(|e| e.to_string());
+        assert_eq!(
+            odf("SUM(Sales[A'[1']])").as_deref(),
+            Ok("SUM([.$B$2:.$B$5])")
+        );
+        assert_eq!(
+            odf("SUM(Sales[A'[1'])"),
+            Err(crate::formula::Refusal::Syntax)
+        );
+    }
+
+    #[test]
     fn a_row_item_the_table_lacks_is_no_row() {
         let lacking = Table {
             header_rows: 0,

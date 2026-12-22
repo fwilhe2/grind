@@ -452,9 +452,6 @@ impl Parser<'_> {
                 }
                 _ => self.at += 1,
             }
-            if self.at > self.src.len() {
-                return Err(Refusal::Syntax);
-            }
         }
         let body: String = self.src[open + 1..self.at - 1].iter().collect();
         match self.scope.and_then(|scope| scope.resolve(table, &body)) {
@@ -755,7 +752,8 @@ fn column_index(letters: &str) -> Option<u32> {
     for c in letters.bytes() {
         col = col * 26 + u32::from(c.to_ascii_uppercase() - b'A' + 1);
     }
-    (col > 0 && col <= MAX_COLS).then(|| col - 1)
+    // Never zero: `letters` is never empty, and each one counts at least one.
+    (col <= MAX_COLS).then(|| col - 1)
 }
 
 fn row_index(digits: &str) -> Option<u32> {
@@ -763,7 +761,8 @@ fn row_index(digits: &str) -> Option<u32> {
         return None;
     }
     let row: u32 = digits.parse().ok()?;
-    (row > 0 && row <= MAX_ROWS).then(|| row - 1)
+    // Never zero: no leading `0`, and digits are never empty.
+    (row <= MAX_ROWS).then(|| row - 1)
 }
 
 /// The name a formula carries in ODF: Excel's name without its markers, uppercased, then renamed
@@ -1222,5 +1221,80 @@ mod tests {
             grind_sheet::formula::funcs::used(&ours),
             Some(vec!["SUM".to_owned(), "ABS".to_owned(), "MAX".to_owned()])
         );
+    }
+
+    #[test]
+    fn every_refusal_has_its_own_label() {
+        let all = [
+            Refusal::Array,
+            Refusal::InlineArray,
+            Refusal::StructuredReference,
+            Refusal::ExternalLink,
+            Refusal::Syntax,
+            Refusal::SheetLocalName,
+        ];
+        let labels: std::collections::BTreeSet<_> = all.iter().map(|r| r.label()).collect();
+        assert_eq!(labels.len(), all.len());
+        assert!(
+            labels.iter().all(|l| l.contains(' ') || l.len() > 5),
+            "{labels:?}"
+        );
+        assert_eq!(Refusal::Syntax.label(), "unreadable expression");
+    }
+
+    #[test]
+    fn a_range_joins_two_ends_of_one_shape() {
+        for mixed in ["A1:B", "A:B1", "1:B", "A:1", "1:A1", "A1:1"] {
+            assert!(
+                !matches!(translate(mixed), Ok(Expr::Ref(_))),
+                "{mixed} is no one reference"
+            );
+        }
+        assert!(matches!(translate("A1:B2"), Ok(Expr::Ref(_))));
+    }
+
+    #[test]
+    fn only_space_between_operands_intersects() {
+        assert_eq!(refused(r#""a"B1"#), Refusal::Syntax);
+        assert_eq!(odf("A1:B2 B1:C3"), "[.A1:.B2]![.B1:.C3]");
+    }
+
+    #[test]
+    fn nesting_is_counted_down_again() {
+        let args = vec!["(1)"; MAX_NESTING * 2].join(",");
+        assert!(translate(&format!("SUM({args})")).is_ok());
+        let nested = |n| format!("{}1{}", "(".repeat(n), ")".repeat(n));
+        assert!(translate(&nested(MAX_NESTING)).is_ok());
+        assert_eq!(refused(&nested(MAX_NESTING + 1)), Refusal::Syntax);
+    }
+
+    /// An operand's depth counts toward the depth a chain of operators may reach.
+    #[test]
+    fn every_operand_brings_its_depth_to_a_chain() {
+        for lhs in ["-1", "(1)", "SUM(1)", "(A1,B1)", "1%"] {
+            let chain = |n: usize| format!("{lhs}{}", "+1".repeat(n));
+            assert!(translate(&chain(MAX_DEPTH - 2)).is_ok(), "{lhs}");
+            assert_eq!(refused(&chain(MAX_DEPTH - 1)), Refusal::Syntax, "{lhs}");
+        }
+    }
+
+    #[test]
+    fn what_no_operand_starts_with_is_refused() {
+        assert_eq!(refused("²"), Refusal::Syntax);
+        assert_eq!(refused("!A1"), Refusal::Syntax);
+        assert_eq!(refused("1e999"), Refusal::Syntax);
+        assert_eq!(odf("XFE1"), "XFE1", "past the last column is a name");
+        assert_eq!(odf("XFD1"), "[.XFD1]");
+        assert_eq!(odf("A1048576"), "[.A1048576]");
+        assert_ne!(
+            translate("A1048577").map(|e| e.to_string()),
+            Ok("[.A1048577]".into())
+        );
+    }
+
+    #[test]
+    fn a_doubled_quote_anywhere_in_a_sheet_name_is_one() {
+        assert_eq!(odf("'Mr O''Brien'!A3"), "['Mr O''Brien'.A3]");
+        assert_eq!(odf("'It''s'!A1"), "['It''s'.A1]");
     }
 }
