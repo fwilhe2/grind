@@ -78,6 +78,15 @@ else
     passes=("--in-diff $diff ${others[*]}" "${passes[@]}")
 fi
 
+# A change can turn a loop into one that allocates without end, faster than the timeout fires:
+# one test reached 7 GB of a 16 GB laptop, and the kernel chose what to kill. Where a user
+# systemd session can give the run a scope of its own, the run gets 8 GB and no swap, and the
+# kernel stops the largest process in it, that test, which counts the change as caught.
+limit=()
+if systemd-run --user --scope --quiet --collect true >/dev/null 2>&1; then
+    limit=(systemd-run --user --scope --quiet --collect -p MemoryMax=8G -p MemorySwapMax=0)
+fi
+
 # Each pass reports into a directory of its own; target/mutants.out is all of them together.
 rm -rf target/mutants.out target/mutants.pass-*
 mkdir -p target/mutants.out
@@ -87,7 +96,7 @@ for i in "${!passes[@]}"; do
     # cargo mutants as a glob of its own.
     set -f
     # shellcheck disable=SC2086
-    cargo mutants ${passes[$i]} --output "target/mutants.pass-$i" "$@" || status=$?
+    "${limit[@]}" cargo mutants ${passes[$i]} --output "target/mutants.pass-$i" "$@" || status=$?
     set +f
     # 2: some changes were missed; 3: some timed out. Both are the report.
     case "$status" in
