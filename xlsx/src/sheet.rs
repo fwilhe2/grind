@@ -132,7 +132,10 @@ pub fn read(
                 tracks.default_height =
                     number("defaultRowHeight").filter(|_| attrs.flag("customHeight"));
                 tracks.sheet_width |= tracks.default_width.is_none()
-                    && number("baseColWidth").is_some_and(|base| (base - 8.0).abs() > 1e-9);
+                    && attrs
+                        .plain("baseColWidth")
+                        .and_then(|v| v.trim().parse::<u32>().ok())
+                        .is_some_and(|base| base != 8);
             } else if name.is("sheetViews") {
                 tracks.pane |= panes(reader, sheet)?;
             } else if name.is("mergeCells") {
@@ -298,12 +301,8 @@ fn merges(reader: &mut Reader<'_>, sheet: &mut Sheet, report: &mut Report) -> cr
 fn frame(sheet: &mut Sheet, anchor: Pos, end: Pos) {
     let edge = |pos: Pos, side: usize| sheet.style(pos).and_then(|s| s.borders[side].clone());
     let mut style = sheet.style(anchor).cloned().unwrap_or_default();
-    if end.col > anchor.col {
-        style.borders[RIGHT] = edge(Pos::new(anchor.row, end.col), RIGHT);
-    }
-    if end.row > anchor.row {
-        style.borders[BOTTOM] = edge(Pos::new(end.row, anchor.col), BOTTOM);
-    }
+    style.borders[RIGHT] = edge(Pos::new(anchor.row, end.col), RIGHT);
+    style.borders[BOTTOM] = edge(Pos::new(end.row, anchor.col), BOTTOM);
     sheet.set_style(anchor, style);
 }
 
@@ -1788,6 +1787,314 @@ mod tests {
         assert_eq!(
             sheet.get(Pos::new(1_048_575, 16_383)),
             CellValue::Number(6.0)
+        );
+    }
+
+    fn lost(report: &Report, what: Appearance) -> usize {
+        report.appearance_lost.get(&what).copied().unwrap_or(0)
+    }
+
+    fn page_setup(inner: &str) -> usize {
+        let (_, report) = worksheet(&format!("{inner}<sheetData/>"), &Styles::default());
+        report
+            .dropped
+            .get(&Dropped::PageSetup)
+            .copied()
+            .unwrap_or(0)
+    }
+
+    #[test]
+    fn what_prints_differently_is_counted_once() {
+        for printed in [
+            r#"<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>"#,
+            r#"<pageSetup orientation="landscape"/>"#,
+            r#"<pageSetup orientation="landscape" scale="100"/>"#,
+            r#"<pageSetup scale="50"/>"#,
+            "<headerFooter><oddHeader>&amp;LDraft</oddHeader></headerFooter>",
+            r#"<rowBreaks count="1"><brk id="4"/></rowBreaks>"#,
+            r#"<colBreaks count="1"><brk id="2"/></colBreaks>"#,
+        ] {
+            assert_eq!(page_setup(printed), 1, "{printed}");
+        }
+        for not in [
+            r#"<sheetPr><pageSetUpPr fitToPage="0"/></sheetPr>"#,
+            r#"<sheetPr><pageSetUpPr autoPageBreaks="0"/></sheetPr>"#,
+            r#"<pageSetup orientation="portrait" scale="100"/>"#,
+            "<headerFooter><oddHeader>&amp;C&amp;A</oddHeader></headerFooter>",
+            "<rowBreaks/><colBreaks/>",
+        ] {
+            assert_eq!(page_setup(not), 0, "{not}");
+        }
+        assert_eq!(
+            page_setup(
+                r#"<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><pageSetup orientation="portrait"/>"#
+            ),
+            1,
+            "a later default does not take it back"
+        );
+    }
+
+    #[test]
+    fn a_default_width_must_be_a_width() {
+        for bad in ["0", "-3", "INF", "NaN"] {
+            let (sheet, _) = worksheet(
+                &format!(
+                    r#"<sheetFormatPr defaultColWidth="{bad}"/><sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>"#
+                ),
+                &Styles::default(),
+            );
+            assert_eq!(sheet.col_width(0), None, "{bad}");
+        }
+        for (format, counted) in [
+            (r#"<sheetFormatPr baseColWidth="8"/>"#, 0),
+            (
+                r#"<sheetFormatPr baseColWidth="10" defaultColWidth="12"/>"#,
+                0,
+            ),
+            (r#"<sheetFormatPr baseColWidth="10"/>"#, 1),
+        ] {
+            let (_, report) = worksheet(&format!("{format}<sheetData/>"), &Styles::default());
+            assert_eq!(
+                lost(&report, Appearance::SheetDefaultWidth),
+                counted,
+                "{format}"
+            );
+        }
+    }
+
+    #[test]
+    fn tracks_take_only_sizes_and_levels_that_mean_something() {
+        let (sheet, report) = worksheet(
+            r#"<cols>
+                 <col min="1" max="1" width="INF"/>
+                 <col min="2" max="2" width="9" outlineLevel="0"/>
+                 <col min="1000" max="1000" width="9"/>
+               </cols>
+               <sheetData>
+                 <row r="1" ht="INF"><c r="A1"><v>1</v></c></row>
+                 <row r="2" ht="0"><c r="A2"><v>1</v></c></row>
+                 <row r="3" ht="0" customHeight="1" hidden="1"/>
+               </sheetData>"#,
+            &Styles::default(),
+        );
+        assert_eq!(sheet.col_width(0), None);
+        assert!(sheet.col_width(1).is_some());
+        assert!(
+            sheet.col_width(999).is_some(),
+            "a short run far out is its own"
+        );
+        assert_eq!(sheet.row_height(0), None);
+        assert!(
+            !sheet.row_manually_hidden(1),
+            "a zero Excel measured hides nothing"
+        );
+        assert!(sheet.row_manually_hidden(2));
+        assert_eq!(
+            lost(&report, Appearance::ZeroSize),
+            0,
+            "hidden says it already"
+        );
+        assert_eq!(lost(&report, Appearance::Outline), 0);
+
+        let (_, report) = worksheet(
+            r#"<cols><col min="2" max="2" outlineLevel="1"/></cols><sheetData/>"#,
+            &Styles::default(),
+        );
+        assert_eq!(lost(&report, Appearance::Outline), 1);
+    }
+
+    #[test]
+    fn a_fixed_default_height_skips_a_row_that_states_zero() {
+        let (sheet, _) = worksheet(
+            r#"<sheetFormatPr customHeight="1" defaultRowHeight="20"/>
+               <sheetData>
+                 <row r="1" ht="0"><c r="A1"><v>1</v></c></row>
+                 <row r="2"><c r="A2"><v>1</v></c></row>
+               </sheetData>"#,
+            &Styles::default(),
+        );
+        assert_eq!(sheet.row_height(0), None);
+        assert_eq!(sheet.row_height(1), Some("20pt"));
+    }
+
+    #[test]
+    fn only_a_real_split_is_counted() {
+        for (pane, counted) in [
+            (r#"<pane xSplit="0" ySplit="0"/>"#, 0),
+            (r#"<pane xSplit="INF"/>"#, 0),
+            (r#"<pane ySplit="1200"/>"#, 1),
+            (r#"<pane xSplit="1200"/>"#, 1),
+        ] {
+            let (_, report) = worksheet(
+                &format!("<sheetViews><sheetView>{pane}</sheetView></sheetViews><sheetData/>"),
+                &Styles::default(),
+            );
+            assert_eq!(lost(&report, Appearance::Pane), counted, "{pane}");
+        }
+    }
+
+    #[test]
+    fn a_date_group_is_not_a_set_of_values() {
+        let (sheet, report) = worksheet(
+            r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>
+               <autoFilter ref="A1:B9">
+                 <filterColumn colId="0"><filters><filter val="1"/><dateGroupItem year="2024" dateTimeGrouping="year"/></filters></filterColumn>
+                 <filterColumn colId="1"><filters><filter val="x"/></filters></filterColumn>
+               </autoFilter>"#,
+            &Styles::default(),
+        );
+        assert_eq!(lost(&report, Appearance::FilterCriterion), 1);
+        let keep = &sheet.filter().expect("a filter").keep;
+        assert_eq!(keep.keys().copied().collect::<Vec<_>>(), [1]);
+    }
+
+    #[test]
+    fn rows_and_cells_without_addresses_follow_on() {
+        let (sheet, _) = worksheet(
+            r#"<sheetData>
+                 <row><c><v>1</v></c></row>
+                 <row><c><v>2</v></c></row>
+                 <row r="5"/>
+                 <row><c><v>6</v></c></row>
+                 <row r="9"><c r="B9"><v>9</v></c></row>
+                 <row><c><v>10</v></c></row>
+               </sheetData>"#,
+            &Styles::default(),
+        );
+        for (addr, n) in [
+            ("A1", 1.0),
+            ("A2", 2.0),
+            ("A6", 6.0),
+            ("B9", 9.0),
+            ("A10", 10.0),
+        ] {
+            assert_eq!(sheet.get(at(addr)), CellValue::Number(n), "{addr}");
+        }
+    }
+
+    #[test]
+    fn text_fills_the_budget_to_the_byte() {
+        let cell = |r: u32, len: usize| {
+            format!(
+                r#"<row r="{r}"><c r="A{r}" t="inlineStr"><is><t>{}</t></is></c></row>"#,
+                "x".repeat(len)
+            )
+        };
+        let (sheet, report) = worksheet(
+            &format!(
+                "<sheetData>{}{}</sheetData>",
+                cell(1, MAX_TEXT_BYTES - 1),
+                cell(2, 1)
+            ),
+            &Styles::default(),
+        );
+        assert_eq!(report.text_bytes, MAX_TEXT_BYTES);
+        assert_eq!(report.over_budget, 0);
+        assert_eq!(sheet.get(at("A2")), CellValue::Text("x".into()));
+        let (_, report) = worksheet(
+            &format!(
+                "<sheetData>{}{}</sheetData>",
+                cell(1, MAX_TEXT_BYTES),
+                cell(2, 1)
+            ),
+            &Styles::default(),
+        );
+        assert_eq!(report.over_budget, 1);
+    }
+
+    #[test]
+    fn formats_are_counted_per_cell() {
+        let styles = crate::styles::read(
+            format!(
+                r#"<styleSheet xmlns="{MAIN}"><numFmts><numFmt numFmtId="164" formatCode="0.00"/>
+                   <numFmt numFmtId="165" formatCode="[$-F800]dddd"/></numFmts>
+                   <fonts><font/></fonts><cellXfs><xf/><xf numFmtId="164"/><xf numFmtId="165"/></cellXfs></styleSheet>"#
+            )
+            .as_bytes(),
+            &[],
+        );
+        let (_, report) = worksheet(
+            r#"<sheetData><row r="1">
+                 <c r="A1" s="1"><v>1</v></c><c r="B1" s="1"><v>2</v></c><c r="C1" s="1"><v>3</v></c>
+                 <c r="D1" s="2"><v>1</v></c><c r="E1" s="2"><v>2</v></c>
+               </row></sheetData>"#,
+            &styles,
+        );
+        assert_eq!(
+            report.formatted, 5,
+            "the long date is carried as far as it can be"
+        );
+        assert!(
+            report.formats_lost.values().all(|n| *n == 2),
+            "{:?}",
+            report.formats_lost
+        );
+        assert!(
+            !report.formats_lost.is_empty(),
+            "a locale's long date is one this cannot say"
+        );
+    }
+
+    #[test]
+    fn the_flavour_seen_is_the_sheets() {
+        for (ns, transitional, strict) in [
+            (crate::names::MAIN_T, true, false),
+            (crate::names::MAIN_S, false, true),
+        ] {
+            let xml = format!(r#"<worksheet xmlns="{ns}"><sheetData/></worksheet>"#);
+            let mut seen = crate::names::Seen::default();
+            let context = Context {
+                strings: &[],
+                styles: &Styles::default(),
+                date_1904: false,
+                null_date: date::DEFAULT_NULL_DATE,
+                names: &crate::workbook::Names::default(),
+                renames: &[],
+                tables: &crate::tables::Tables::default(),
+                sheet_names: &[],
+            };
+            read(
+                xml.as_bytes(),
+                &context,
+                0,
+                &mut Sheet::new("S"),
+                &mut Report::default(),
+                &mut seen,
+            );
+            assert_eq!(
+                (seen.transitional, seen.strict),
+                (transitional, strict),
+                "{ns}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_measured_digit_is_a_digit_and_twins_agree() {
+        let em = |family: &str| DIGIT_EM.iter().find(|(f, _)| *f == family).unwrap().1;
+        for (_, advance) in DIGIT_EM {
+            assert!((0.4..0.65).contains(advance), "{advance}");
+        }
+        for twins in [
+            ["Calibri", "Carlito"],
+            ["Arial", "Liberation Sans"],
+            ["Helvetica", "Liberation Sans"],
+            ["Times New Roman", "Liberation Serif"],
+            ["Cambria", "Caladea"],
+            ["Arial Narrow", "Liberation Sans Narrow"],
+            ["Courier New", "Liberation Mono"],
+        ] {
+            assert_eq!(em(twins[0]), em(twins[1]), "{twins:?}");
+        }
+        assert!(em("Arial Narrow") < em("Arial") && em("Arial") < em("Courier New"));
+    }
+
+    #[test]
+    fn names_are_found_in_every_position() {
+        let expr = crate::formula::translate("SUM(-(alpha),beta%+gamma)").expect("a formula");
+        assert_eq!(
+            names_in(&expr).collect::<Vec<_>>(),
+            ["alpha", "beta", "gamma"]
         );
     }
 }
