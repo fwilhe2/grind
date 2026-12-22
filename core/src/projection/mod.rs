@@ -398,9 +398,58 @@ mod tests {
         assert!(format!("{error}").contains("ledger"), "{error}");
     }
 
+    fn projection(text: &str, anchors: &[(&str, Range<usize>)]) -> Projection {
+        Projection {
+            text: text.to_owned(),
+            tokens: Vec::new(),
+            anchors: anchors
+                .iter()
+                .map(|(address, span)| Anchor {
+                    address: (*address).to_owned(),
+                    span: span.clone(),
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn the_narrowest_anchor_answers() {
+        let p = projection(
+            "0123456789012345678901234567890\n",
+            &[("a", 2..20), ("a", 15..17), ("b", 10..30), ("b", 1..3)],
+        );
+        assert_eq!(p.anchors().len(), 4);
+        assert_eq!(p.span_of("a"), Some(15..17));
+        assert_eq!(p.span_of("b"), Some(1..3));
+        let nested = projection(
+            "0123456789012345678901\n",
+            &[("block", 10..19), ("cell", 15..18)],
+        );
+        assert_eq!(nested.address_at(16), Some("cell"));
+        assert_eq!(nested.into_text(), "0123456789012345678901\n");
+    }
+
+    /// A line's own anchors, leftmost first; else the narrowest that overlaps it, and an anchor
+    /// that only touches the line's ends does not.
+    #[test]
+    fn a_line_belongs_to_what_fits_in_it_or_else_what_it_is_in() {
+        let p = projection(
+            "x\na b\n",
+            &[("block", 0..6), ("wide", 0..5), ("c2", 4..5), ("c1", 2..3)],
+        );
+        assert_eq!(p.address_on_line(1), Some("c1"));
+        let touching = projection(
+            "ab\ncd\n",
+            &[("block", 0..6), ("prev", 0..3), ("after", 5..6)],
+        );
+        assert_eq!(touching.address_on_line(1), Some("block"));
+        assert_eq!(touching.byte_at(1, 1), Some(4));
+        assert_eq!(touching.byte_at(1, 9), Some(5));
+    }
+
     #[test]
     fn a_syntax_error_says_where() {
         let error = parse("grind spreadsheet\nblock \"unterminated\n").expect_err("bad syntax");
-        assert!(format!("{error}").contains("line 2"), "{error}");
+        assert!(format!("{error}").contains("line 2, column 7:"), "{error}");
     }
 }
