@@ -208,7 +208,7 @@ spec:
           # Pinned by digest, as grind's image should be for a rollback: this is the request
           # path, and the build whose binary carries `cap_net_bind_service` as permitted only,
           # which is what lets it start with every capability dropped.
-          image: docker.io/library/caddy:2.11.9@sha256:0c2243efcf437ab7f7a978f1027fcf0d4f9be8a75df27b1b3fbc5dbe0ffa8cf0
+          image: docker.io/library/caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
           args: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
           env:
             - name: GRIND_USER

@@ -3,6 +3,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 version: 2
+multi-ecosystem-groups:
+  proxy:
+    schedule:
+      interval: 'weekly'
+      time: '01:00'
 updates:
   - package-ecosystem: "cargo"
     directory: '/'
@@ -110,15 +115,19 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
-  # Base images: the Containerfiles at the root and deploy/'s, and the proxy image the server
-  # sample's Compose file pins by digest.
+  # Base images: the Containerfiles at the root and deploy/'s.
   - package-ecosystem: "docker"
     directories: ['/', '/deploy']
     schedule:
       interval: 'weekly'
       time: '01:00'
+  # The proxy image, which the server's Compose and Kubernetes samples pin by the same digest:
+  # one pull request for both, or `cli/tests/deploy.rs` refuses it.
   - package-ecosystem: "docker-compose"
     directory: '/deploy/server'
-    schedule:
-      interval: 'weekly'
-      time: '01:00'
+    patterns: ['*caddy']
+    multi-ecosystem-group: 'proxy'
+  - package-ecosystem: "docker"
+    directory: '/deploy/server'
+    patterns: ['*caddy']
+    multi-ecosystem-group: 'proxy'
