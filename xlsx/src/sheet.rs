@@ -1958,6 +1958,8 @@ mod tests {
                  <row><c><v>6</v></c></row>
                  <row r="9"><c r="B9"><v>9</v></c></row>
                  <row><c><v>10</v></c></row>
+                 <row><c r="A20"><v>20</v></c></row>
+                 <row><c><v>21</v></c></row>
                </sheetData>"#,
             &Styles::default(),
         );
@@ -1967,6 +1969,7 @@ mod tests {
             ("A6", 6.0),
             ("B9", 9.0),
             ("A10", 10.0),
+            ("A21", 21.0),
         ] {
             assert_eq!(sheet.get(at(addr)), CellValue::Number(n), "{addr}");
         }

@@ -145,11 +145,10 @@ pub fn diff(before: &Document, after: &Document) -> Diff {
     }
     for a in removed {
         // Listed where it was, among the blocks that are still there.
-        let at = matched
-            .iter()
-            .take_while(|&&(x, _)| x < a)
-            .last()
-            .map_or(0, |&(_, y)| y + 1);
+        let before_it = matched
+            .binary_search_by_key(&a, |&(x, _)| x)
+            .unwrap_or_else(|n| n);
+        let at = before_it.checked_sub(1).map_or(0, |n| matched[n].1 + 1);
         changes.push((
             a,
             at,
@@ -316,9 +315,6 @@ fn common<T: PartialEq + std::hash::Hash + Eq>(a: &[T], b: &[T]) -> Vec<(usize, 
 }
 
 fn middle<T: PartialEq + std::hash::Hash + Eq>(a: &[T], b: &[T]) -> Vec<(usize, usize)> {
-    if a.is_empty() || b.is_empty() {
-        return Vec::new();
-    }
     if a.len().saturating_mul(b.len()) <= MAX_TABLE {
         return table(a, b);
     }
@@ -367,7 +363,9 @@ fn increasing(pairs: &[(usize, usize)]) -> Vec<(usize, usize)> {
     let mut tails: Vec<usize> = Vec::new();
     let mut back: Vec<Option<usize>> = vec![None; pairs.len()];
     for (k, &(i, _)) in pairs.iter().enumerate() {
-        let at = tails.partition_point(|&t| pairs[t].0 < i);
+        let at = tails
+            .binary_search_by_key(&i, |&t| pairs[t].0)
+            .unwrap_or_else(|at| at);
         back[k] = at.checked_sub(1).map(|p| tails[p]);
         match tails.get_mut(at) {
             Some(slot) => *slot = k,
@@ -495,6 +493,135 @@ mod tests {
         let found = diff(&before, &after);
         assert_eq!(summary(&found), ["changed p1"]);
         assert_eq!(found.blocks[0].before.as_ref().unwrap().kind, "heading 2");
+    }
+
+    #[test]
+    fn a_block_whose_look_alone_differs_was_reformatted() {
+        let before = paragraphs(&["One.", "Two."]);
+        let mut runs = paragraphs(&["One.", "Two."]);
+        let Run::Text { props, .. } = &mut runs.blocks[1].runs[0] else {
+            unreachable!()
+        };
+        props.set_bold(true);
+        let mut style = paragraphs(&["One.", "Two."]);
+        style.blocks[1].style = Some("Quote".into());
+        for after in [runs, style] {
+            let found = diff(&before, &after);
+            assert!(!found.is_empty());
+            assert_eq!(summary(&found), ["reformatted p2"]);
+        }
+    }
+
+    #[test]
+    fn a_line_moved_twice_is_two_moves() {
+        let before = paragraphs(&["Same.", "Same.", "A.", "B.", "C."]);
+        let after = paragraphs(&["A.", "B.", "C.", "Same.", "Same."]);
+        assert_eq!(summary(&diff(&before, &after)), ["moved p4", "moved p5"]);
+    }
+
+    #[test]
+    fn what_changed_is_listed_in_the_order_it_stood() {
+        let before = paragraphs(&["Intro.", "The quick brown fox.", "Apples.", "End."]);
+        let after = paragraphs(&["Intro.", "The slow brown fox.", "End."]);
+        assert_eq!(
+            summary(&diff(&before, &after)),
+            ["changed p2", "removed p3"]
+        );
+    }
+
+    #[test]
+    fn each_changed_block_is_paired_past_the_ones_added_before_it() {
+        let before = paragraphs(&["The quick brown fox.", "A lazy dog sleeps here."]);
+        let after = paragraphs(&[
+            "New one.",
+            "Something else.",
+            "The slow brown fox.",
+            "Between.",
+            "A lazy dog sleeps there.",
+            "Last.",
+        ]);
+        assert_eq!(
+            summary(&diff(&before, &after)),
+            [
+                "added p1",
+                "added p2",
+                "changed p3",
+                "added p4",
+                "changed p5",
+                "added p6"
+            ]
+        );
+    }
+
+    #[test]
+    fn likeness_is_the_share_of_words_in_common() {
+        let alike = |a: &str, b: &str| similarity(&words(a), &words(b));
+        assert_eq!(alike("", " "), 1.0);
+        assert_eq!(alike("", "word"), 0.0);
+        assert_eq!(alike("a b c", "a x y z w"), 0.25);
+        assert_eq!(words(""), Vec::<&str>::new());
+        assert_eq!(words(" a  b"), [" ", "a", "  ", "b"]);
+    }
+
+    /// Pairs in order, each of equal items.
+    fn assert_common(a: &[usize], b: &[usize], pairs: &[(usize, usize)]) {
+        assert!(pairs.iter().all(|&(i, j)| a[i] == b[j]), "{a:?} {b:?}");
+        assert!(
+            pairs.windows(2).all(|w| w[0].0 < w[1].0 && w[0].1 < w[1].1),
+            "{pairs:?}"
+        );
+    }
+
+    #[test]
+    fn what_two_sequences_have_in_common_is_the_longest_there_is() {
+        fn longest(a: &[usize], b: &[usize]) -> usize {
+            match (a, b) {
+                ([x, a @ ..], [y, b @ ..]) if x == y => 1 + longest(a, b),
+                ([_, rest_a @ ..], [_, rest_b @ ..]) => longest(rest_a, b).max(longest(a, rest_b)),
+                _ => 0,
+            }
+        }
+        let mut state = 1usize;
+        let mut next = |below: usize| {
+            state = (state * 1_103_515_245 + 12345) % (1 << 31);
+            (state >> 16) % below
+        };
+        for _ in 0..500 {
+            let (n, m) = (next(8), next(8));
+            let a: Vec<usize> = (0..n).map(|_| next(3)).collect();
+            let b: Vec<usize> = (0..m).map(|_| next(3)).collect();
+            let pairs = common(&a, &b);
+            assert_common(&a, &b, &pairs);
+            assert_eq!(pairs.len(), longest(&a, &b), "{a:?} {b:?}");
+        }
+    }
+
+    #[test]
+    fn long_sequences_match_between_what_occurs_once_on_each_side() {
+        // 0 stands for a blank line, which is on both sides many times.
+        let mut a: Vec<usize> = (1..=3000).collect();
+        let mut b = a.clone();
+        a.splice(100..100, [0, 0]);
+        b.splice(100..100, [0]);
+        a.insert(0, 5000);
+        b.insert(0, 5001);
+        a.push(5002);
+        b.push(5003);
+        // Two neighbours swapped: one of them is matched.
+        b.swap(2000, 2001);
+        let pairs = common(&a, &b);
+        assert_common(&a, &b, &pairs);
+        assert_eq!(pairs.len(), 3000);
+    }
+
+    #[test]
+    fn the_longest_increasing_run_is_kept() {
+        assert_eq!(
+            increasing(&[(3, 0), (0, 1), (4, 2), (1, 3), (2, 4)]),
+            [(0, 1), (1, 3), (2, 4)]
+        );
+        assert_eq!(increasing(&[(2, 0), (1, 1)]).len(), 1);
+        assert_eq!(increasing(&[]).len(), 0);
     }
 
     #[test]

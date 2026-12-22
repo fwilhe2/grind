@@ -176,3 +176,136 @@ fn a_made_entry_wears_its_templates_link_style() {
         "{xml}"
     );
 }
+
+fn xml(app: &App) -> String {
+    String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap()
+}
+
+/// Each level's entries stand further in than the one above, their numbers at the text's edge.
+#[test]
+fn the_styles_a_table_wears_are_declared_level_by_level() {
+    let app = outline();
+    app.insert_contents(0, 2, "Contents").unwrap();
+    let xml = xml(&app);
+    let style = |name: &str| {
+        let from = xml.find(&format!("<style:style style:name=\"{name}\""));
+        let rest = &xml[from.unwrap()..];
+        rest[..rest.find("</style:style>").unwrap()].to_owned()
+    };
+    assert_eq!(
+        style("Cgrind0"),
+        "<style:style style:name=\"Cgrind0\" style:family=\"paragraph\">\
+         <style:paragraph-properties fo:margin-top=\"0.42cm\" fo:margin-bottom=\"0.21cm\" \
+         fo:keep-with-next=\"always\"/>\
+         <style:text-properties fo:font-size=\"16pt\" fo:font-weight=\"bold\"/>"
+    );
+    let stop = |position: &str| {
+        format!(
+            "<style:tab-stops><style:tab-stop style:position=\"{position}\" style:type=\"right\" \
+             style:leader-style=\"dotted\" style:leader-text=\".\"/></style:tab-stops>\
+             </style:paragraph-properties>"
+        )
+    };
+    assert_eq!(
+        style("Cgrind1"),
+        "<style:style style:name=\"Cgrind1\" style:family=\"paragraph\">\
+         <style:paragraph-properties fo:margin-left=\"0.00cm\" fo:margin-top=\"0.21cm\" \
+         fo:margin-bottom=\"0.05cm\">"
+            .to_owned()
+            + &stop("17.00cm")
+            + "<style:text-properties fo:font-weight=\"bold\"/>"
+    );
+    assert_eq!(
+        style("Cgrind2"),
+        "<style:style style:name=\"Cgrind2\" style:family=\"paragraph\">\
+         <style:paragraph-properties fo:margin-left=\"0.50cm\" fo:margin-top=\"0cm\" \
+         fo:margin-bottom=\"0.05cm\">"
+            .to_owned()
+            + &stop("16.50cm")
+    );
+    for (style, text) in [("1", "Introduction"), ("2", "Background"), ("1", "Results")] {
+        let entry = xml
+            .split("<text:p ")
+            .find(|p| p.contains(&format!("\">{text}</text:a>")));
+        let named = format!("text:style-name=\"Cgrind{style}\"");
+        assert!(entry.unwrap().starts_with(&named), "{text}: {xml}");
+    }
+}
+
+#[test]
+fn two_tables_side_by_side_stay_two() {
+    let app = outline();
+    app.insert_contents(0, 1, "First").unwrap();
+    app.insert_contents(3, 2, "Second").unwrap();
+    assert!(app.update_contents(&|_| Some("1".to_owned())).unwrap());
+    assert_eq!(
+        texts(&app)[..7],
+        [
+            "First",
+            "Introduction\t1",
+            "Results\t1",
+            "Second",
+            "Introduction\t1",
+            "Background\t1",
+            "Results\t1"
+        ]
+    );
+    let saved = xml(&app);
+    assert_eq!(saved.matches("<text:table-of-content ").count(), 2);
+}
+
+#[test]
+fn a_heading_over_two_lines_is_one_entry_and_its_bookmark_is_not_listed() {
+    let app = outline();
+    app.set_text(0, "Intro\nand\tmore").unwrap();
+    app.insert_contents(0, 1, "").unwrap();
+    assert_eq!(texts(&app)[0], "Intro and more\t");
+    assert_eq!(app.bookmarks().len(), 0);
+}
+
+#[test]
+fn a_read_only_document_refuses_an_update() {
+    let app = outline();
+    app.insert_contents(0, 1, "Contents").unwrap();
+    let shown = App::new();
+    shown
+        .open_read_only("toc.fodt", &app.save_bytes(Form::Flat).unwrap())
+        .unwrap();
+    assert!(matches!(
+        shown.update_contents(&|_| Some("1".to_owned())),
+        Err(grind_text::Error::ReadOnly)
+    ));
+}
+
+/// A file's entries may wear styles its templates do not name: the ones they wore are kept.
+#[test]
+fn an_entry_made_again_wears_what_its_level_wore() {
+    let fodt = r##"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:mimetype="application/vnd.oasis.opendocument.text">
+    <office:body><office:text>
+    <text:table-of-content text:name="T"><text:table-of-content-source text:outline-level="2"><text:index-title-template>Inside</text:index-title-template></text:table-of-content-source><text:index-body>
+    <text:index-title text:name="T_Head"><text:p text:style-name="Top">Inside</text:p></text:index-title>
+    <text:p text:style-name="Outer">1 <text:a xlink:type="simple" xlink:href="#one">Old</text:a></text:p>
+    <text:p text:style-name="Inner"><text:a xlink:type="simple" xlink:href="#two">Old</text:a></text:p>
+    </text:index-body></text:table-of-content>
+    <text:h text:outline-level="1"><text:bookmark text:name="one"/>One</text:h>
+    <text:h text:outline-level="2"><text:bookmark text:name="two"/>Two</text:h>
+    <text:h text:outline-level="1">Three</text:h>
+    </office:text></office:body></office:document>"##;
+    let app = App::new();
+    app.open_bytes("toc.fodt", fodt.as_bytes()).unwrap();
+    assert!(app.update_contents(&|_| Some("5".to_owned())).unwrap());
+    let view = app.get_viewport(0..4);
+    let worn: Vec<_> = view
+        .iter()
+        .map(|b| (b.text.as_str(), b.style.as_deref()))
+        .collect();
+    assert_eq!(
+        worn,
+        [
+            ("Inside", Some("Top")),
+            ("One\t5", Some("Outer")),
+            ("Two\t5", Some("Inner")),
+            ("Three\t5", Some("Outer")),
+        ]
+    );
+}

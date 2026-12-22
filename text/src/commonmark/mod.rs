@@ -795,7 +795,7 @@ impl Reader<'_> {
             let range = units[i].clone();
             let mut end = range.end;
             let mut j = i;
-            while j < out.len() && (units[j] == range || units[j].start < end) {
+            while j < out.len() && (units[j] == range || (..end).contains(&units[j].start)) {
                 end = end.max(units[j].end);
                 j += 1;
             }

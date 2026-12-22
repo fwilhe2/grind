@@ -54,18 +54,17 @@ impl ChapterDisplay {
     /// The field's text for `chapter`; a number with no name or a name with no number alone.
     #[must_use]
     pub fn show(self, chapter: &Chapter) -> String {
-        let (number, with_name) = match self {
+        let number = match self {
             Self::Name => return chapter.name.clone(),
             Self::Number => return chapter.number.clone(),
             Self::PlainNumber => return chapter.plain.clone(),
-            Self::NumberAndName => (&chapter.number, true),
-            Self::PlainNumberAndName => (&chapter.plain, true),
+            Self::NumberAndName => &chapter.number,
+            Self::PlainNumberAndName => &chapter.plain,
         };
-        match (number.is_empty(), with_name) {
-            (true, _) => chapter.name.clone(),
-            (false, _) if chapter.name.is_empty() => number.clone(),
-            _ => format!("{number} {}", chapter.name),
+        if number.is_empty() || chapter.name.is_empty() {
+            return format!("{number}{}", chapter.name);
         }
+        format!("{number} {}", chapter.name)
     }
 }
 
@@ -347,6 +346,55 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(paragraph.text(2, 11), "Page 2 of 11");
+    }
+
+    #[test]
+    fn a_chapter_field_shows_what_its_display_says() {
+        let chapter = Chapter::new("Scope", Some("§2."), ("§", "."));
+        for (display, shown) in [
+            (Some("name"), "Scope"),
+            (Some("number"), "§2."),
+            (Some("plain-number"), "2"),
+            (Some("plain-number-and-name"), "2 Scope"),
+            (Some("number-and-name"), "§2. Scope"),
+            (None, "§2. Scope"),
+        ] {
+            assert_eq!(ChapterDisplay::parse(display).show(&chapter), shown);
+        }
+        let both = ChapterDisplay::NumberAndName;
+        assert_eq!(both.show(&Chapter::new("Scope", None, ("", ""))), "Scope");
+        assert_eq!(both.show(&Chapter::new("", Some("2"), ("", ""))), "2");
+    }
+
+    #[test]
+    fn a_picture_stands_in_the_box_its_style_names() {
+        let start = |pos: &str, rel: &str| {
+            Placed {
+                pos: pos.into(),
+                rel: rel.into(),
+                offset: 3.0,
+            }
+            .start(2.0, 20.0, (5.0, 100.0), (10.0, 80.0), (15.0, 60.0))
+        };
+        assert_eq!(start("left", "page"), 5.0);
+        assert_eq!(start("top", "paragraph"), 15.0);
+        assert_eq!(start("left", "page-content"), 10.0);
+        assert_eq!(start("right", "page"), 85.0);
+        assert_eq!(start("bottom", "paragraph"), 55.0);
+        assert_eq!(start("center", "page"), 45.0);
+        assert_eq!(start("middle", "page-content"), 40.0);
+        assert_eq!(start("from-left", "page"), 11.0);
+    }
+
+    #[test]
+    fn a_rules_room_is_its_thickness_and_the_space_around_it() {
+        let rule = Rule {
+            width: 0.5,
+            before: 1.0,
+            after: 3.0,
+            ..Rule::default()
+        };
+        assert_eq!(rule.room(), 4.5);
     }
 
     #[test]

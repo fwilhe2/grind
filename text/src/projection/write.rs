@@ -20,20 +20,17 @@ pub fn project(doc: &Document) -> Projection {
     out.blank();
     let mut index = 0;
     while index < doc.blocks.len() {
-        match doc.blocks[index].cell {
-            // An index's generated entries are left out, a named gap (`doc/projection-text.md`).
-            None if doc.blocks[index].generated.is_some() => index += 1,
-            None => {
-                write_block(&mut out, doc, index, &doc.blocks[index]);
-                index += 1;
-            }
-            // A table folds the same run `odf::write` does — `Document::table`.
-            Some(_) => {
-                let range = doc.table(index).unwrap_or(index..index + 1);
-                write_table(&mut out, doc, range.clone());
-                index = range.end;
-            }
+        // A table folds the same run `odf::write` does.
+        if let Some(range) = doc.table(index) {
+            write_table(&mut out, doc, range.clone());
+            index = range.end;
+            continue;
         }
+        // An index's generated entries are left out, a named gap (`doc/projection-text.md`).
+        if doc.blocks[index].generated.is_none() {
+            write_block(&mut out, doc, index, &doc.blocks[index]);
+        }
+        index += 1;
     }
     out.finish()
 }
@@ -91,15 +88,11 @@ fn write_table(out: &mut Emitter, doc: &Document, range: std::ops::Range<usize>)
                         .is_some_and(|c| c.is_same(&cell))
                 })
                 .collect();
-            if content.is_empty() {
-                out.end();
-            } else {
-                out.open();
-                for index in content {
-                    write_block(out, doc, index, &doc.blocks[index]);
-                }
-                out.close();
+            out.open();
+            for index in content {
+                write_block(out, doc, index, &doc.blocks[index]);
             }
+            out.close();
             column += cell.columns_spanned.max(1);
         }
         out.close();
@@ -107,18 +100,14 @@ fn write_table(out: &mut Emitter, doc: &Document, range: std::ops::Range<usize>)
     out.close();
 }
 
-/// Whether a cell's span reaches over this position, which then gets no node.
+/// Whether a cell's span reaches over this position, which no block names and then gets no node.
 fn covered(doc: &Document, range: std::ops::Range<usize>, row: u32, column: u32) -> bool {
     doc.blocks[range]
         .iter()
         .filter_map(|b| b.cell.as_ref())
         .any(|cell| {
-            (cell.columns_spanned > 1 || cell.rows_spanned > 1)
-                && row >= cell.row
-                && row < cell.row + cell.rows_spanned.max(1)
-                && column >= cell.column
-                && column < cell.column + cell.columns_spanned.max(1)
-                && !(row == cell.row && column == cell.column)
+            (cell.row..cell.row + cell.rows_spanned.max(1)).contains(&row)
+                && (cell.column..cell.column + cell.columns_spanned.max(1)).contains(&column)
         })
 }
 
@@ -202,4 +191,85 @@ fn write_block(out: &mut Emitter, doc: &Document, index: usize, block: &Block) {
         }
     }
     out.end();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn projected(doc: &Document) -> String {
+        project(doc).into_text()
+    }
+
+    #[test]
+    fn a_position_under_a_merged_cell_gets_no_node_and_a_hole_gets_an_empty_one() {
+        let source = r#"grind text
+
+table "T" {
+    row {
+        cell { p "a" }
+        cell span=2 rows=2 { p "b" }
+        cell { p "c" }
+    }
+    row {
+        cell { p "d" }
+        cell { p "e" }
+    }
+    row {
+        cell { p "f" }
+        cell { p "g" }
+        cell { p "h" }
+        cell { p "i" }
+    }
+}
+p "after"
+"#;
+        let mut doc = crate::projection::read(source).unwrap();
+        let shape = |doc: &Document| -> Vec<String> {
+            projected(doc)
+                .split("row {")
+                .skip(1)
+                .map(|row| {
+                    row.lines()
+                        .map(str::trim)
+                        .filter_map(|line| line.strip_prefix("cell").or(line.strip_prefix("p ")))
+                        .map(|line| line.trim_end_matches('{').trim().to_owned())
+                        .collect::<Vec<_>>()
+                        .join("|")
+                })
+                .collect()
+        };
+        assert_eq!(
+            shape(&doc),
+            [
+                r#"|"a"|span=2 rows=2|"b"||"c""#,
+                r#"|"d"||"e""#,
+                r#"|"f"||"g"||"h"||"i"|"after""#
+            ],
+            "{}",
+            projected(&doc)
+        );
+        // No block says anything about the cells of "d" and "h".
+        doc.blocks
+            .retain(|block| !["d", "h"].contains(&block.text().as_str()));
+        assert_eq!(
+            shape(&doc)[1..],
+            [r#"||"e""#, r#"|"f"||"g"|||"i"|"after""#],
+            "{}",
+            projected(&doc)
+        );
+    }
+
+    #[test]
+    fn an_indexs_entries_are_left_out_and_what_is_beside_them_is_not() {
+        let mut doc = crate::projection::read("grind text\np \"a\"\np \"b\"\np \"c\"\n").unwrap();
+        doc.blocks[1].generated = Some(Box::new(crate::model::Generated {
+            index: 1,
+            contents: None,
+            carried: true,
+        }));
+        let text = projected(&doc);
+        assert!(text.contains("\"a\"") && text.contains("\"c\""), "{text}");
+        assert!(!text.contains("\"b\""), "{text}");
+    }
 }

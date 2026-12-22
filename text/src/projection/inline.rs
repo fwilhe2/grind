@@ -480,21 +480,27 @@ fn note(chars: &[char], at: usize) -> Option<(Run, usize)> {
     Some((Run::Note(Box::new(note)), next))
 }
 
+/// The first character, whether a backslash escapes it, and what follows.
+fn next(chars: &[char]) -> Option<(bool, char, &[char])> {
+    match chars {
+        ['\\', c, rest @ ..] => Some((true, *c, rest)),
+        [c, rest @ ..] => Some((false, *c, rest)),
+        [] => None,
+    }
+}
+
 /// A note's body cut at each newline no backslash escapes.
 fn lines(body: &[char]) -> Vec<Vec<char>> {
     let mut lines = Vec::new();
     let mut line = Vec::new();
-    let mut at = 0;
-    while at < body.len() {
-        match body[at] {
-            '\\' if at + 1 < body.len() => {
-                line.extend(&body[at..at + 2]);
-                at += 1;
-            }
+    let mut rest = body;
+    while let Some((escaped, c, after)) = next(rest) {
+        match c {
+            c if escaped => line.extend(['\\', c]),
             '\n' => lines.push(std::mem::take(&mut line)),
             c => line.push(c),
         }
-        at += 1;
+        rest = after;
     }
     lines.push(line);
     lines
@@ -504,20 +510,13 @@ fn lines(body: &[char]) -> Vec<Vec<char>> {
 fn marked(chars: &[char], at: usize) -> Option<(Run, usize)> {
     for emphasis in BY_LENGTH {
         let markers: Vec<char> = emphasis.markers().chars().collect();
-        let width = markers.len();
-        if chars.get(at..at + width) != Some(&markers[..]) {
+        let Some(mut rest) = chars[at..].strip_prefix(&markers[..]) else {
             continue;
-        }
+        };
         // The closing run of the same markers, skipping escapes exactly as the scanner does.
-        let mut scan = at + width;
         let mut content = String::new();
-        while scan < chars.len() {
-            if chars[scan] == '\\' && scan + 1 < chars.len() {
-                content.push(chars[scan + 1]);
-                scan += 2;
-                continue;
-            }
-            if chars.get(scan..scan + width) == Some(&markers[..]) {
+        while let Some((_, c, after)) = next(rest) {
+            if let Some(beyond) = rest.strip_prefix(&markers[..]) {
                 // An empty pair is two markers somebody typed, not an empty emphasis.
                 return (!content.is_empty()).then(|| {
                     (
@@ -527,12 +526,12 @@ fn marked(chars: &[char], at: usize) -> Option<(Run, usize)> {
                             props: emphasis.style(),
                             href: None,
                         },
-                        scan + width,
+                        chars.len() - beyond.len(),
                     )
                 });
             }
-            content.push(chars[scan]);
-            scan += 1;
+            content.push(c);
+            rest = after;
         }
     }
     None
@@ -543,20 +542,15 @@ fn marked(chars: &[char], at: usize) -> Option<(Run, usize)> {
 /// [`unescape`] a body, [`pairs`] a list.
 fn until(chars: &[char], from: usize, end: char) -> Option<(String, usize)> {
     let mut out = String::new();
-    let mut at = from;
-    while at < chars.len() {
-        match chars[at] {
-            '\\' if at + 1 < chars.len() => {
-                out.push('\\');
-                out.push(chars[at + 1]);
-                at += 2;
-            }
-            c if c == end => return Some((out, at)),
-            c => {
-                out.push(c);
-                at += 1;
-            }
+    let mut rest = chars.get(from..)?;
+    while let Some((escaped, c, after)) = next(rest) {
+        if escaped {
+            out.push('\\');
+        } else if c == end {
+            return Some((out, chars.len() - rest.len()));
         }
+        out.push(c);
+        rest = after;
     }
     None
 }
@@ -616,43 +610,38 @@ fn parse_attributes(list: &str) -> (Option<String>, CharStyle, Option<String>) {
 fn pairs(list: &str) -> Vec<(String, String)> {
     let chars: Vec<char> = list.chars().collect();
     let mut out = Vec::new();
-    let mut at = 0;
-    while at < chars.len() {
-        if chars[at].is_whitespace() {
-            at += 1;
+    let mut rest = &chars[..];
+    while let [first, after @ ..] = rest {
+        if first.is_whitespace() {
+            rest = after;
             continue;
         }
-        let Some(eq) = (at..chars.len()).find(|i| chars[*i] == '=' || chars[*i].is_whitespace())
-        else {
+        let Some(end) = rest.iter().position(|c| *c == '=' || c.is_whitespace()) else {
             break;
         };
-        if chars[eq] != '=' {
-            at = eq;
+        let (name, after) = rest.split_at(end);
+        rest = after;
+        let Some(bare) = after.strip_prefix(&['=']) else {
             continue;
-        }
-        let name: String = chars[at..eq].iter().collect();
+        };
+        let quoted = bare.strip_prefix(&['"']);
+        rest = quoted.unwrap_or(bare);
         let mut value = String::new();
-        at = eq + 1;
-        if chars.get(at) == Some(&'"') {
-            at += 1;
-            while at < chars.len() && chars[at] != '"' {
-                if chars[at] == '\\' && at + 1 < chars.len() {
-                    at += 1;
-                }
-                value.push(chars[at]);
-                at += 1;
+        while let Some((escaped, c, after)) = next(rest) {
+            let ends = match quoted {
+                Some(_) => c == '"',
+                None => c.is_whitespace(),
+            };
+            if ends && !escaped {
+                break;
             }
-            at += 1;
-        } else {
-            while at < chars.len() && !chars[at].is_whitespace() {
-                if chars[at] == '\\' && at + 1 < chars.len() {
-                    at += 1;
-                }
-                value.push(chars[at]);
-                at += 1;
-            }
+            value.push(c);
+            rest = after;
         }
-        out.push((name, value));
+        if quoted.is_some() {
+            rest = rest.get(1..).unwrap_or_default();
+        }
+        out.push((name.iter().collect(), value));
     }
     out
 }
@@ -665,11 +654,8 @@ fn quote(value: &str) -> String {
     }
     let mut out = String::from("\"");
     for c in value.chars() {
-        if c == '"' || c == '\\' {
-            out.push('\\');
-        }
-        if c == '}' {
-            // Consumed by `until`, so `pairs` sees a plain `}` inside the quotes.
+        // `}` is consumed by `until`, so `pairs` sees a plain one inside the quotes.
+        if matches!(c, '"' | '\\' | '}') {
             out.push('\\');
         }
         out.push(c);
@@ -1014,5 +1000,66 @@ mod tests {
     #[test]
     fn a_backslash_at_the_end_escapes_nothing_and_stays() {
         assert_eq!(read("a\\", false), [Run::plain("a\\")]);
+    }
+
+    #[test]
+    fn a_marker_pair_ends_at_its_own_unescaped_closer() {
+        let marked = |text: &str| {
+            let chars: Vec<char> = text.chars().collect();
+            marked(&chars, 1).map(|(run, end)| (run.text().to_owned(), end))
+        };
+        assert_eq!(marked("x**bold**y"), Some(("bold".to_owned(), 9)));
+        assert_eq!(marked(r"x*a\*b*"), Some(("a*b".to_owned(), 7)));
+        assert_eq!(marked("x****y"), None, "an empty pair");
+        assert_eq!(marked("x**open"), None);
+        assert_eq!(marked(r"x*a\"), None);
+    }
+
+    #[test]
+    fn what_is_enclosed_ends_at_the_first_unescaped_end() {
+        let until = |text: &str| {
+            let chars: Vec<char> = text.chars().collect();
+            until(&chars, 1, ']')
+        };
+        assert_eq!(until("[ab]c]"), Some(("ab".to_owned(), 3)));
+        assert_eq!(until(r"[a\]b]"), Some((r"a\]b".to_owned(), 5)));
+        assert_eq!(until("[ab"), None);
+        assert_eq!(until(r"[a\"), None);
+    }
+
+    #[test]
+    fn an_attribute_list_is_split_into_its_pairs() {
+        let split = |list: &str| -> Vec<String> {
+            pairs(list)
+                .into_iter()
+                .map(|(name, value)| format!("{name}:{value}"))
+                .collect()
+        };
+        assert_eq!(split(r"a=b  c=d\ e f=g"), ["a:b", "c:d e", "f:g"]);
+        assert_eq!(
+            split(r#"a="b c" d="\"e\\" f=g"#),
+            ["a:b c", r#"d:"e\"#, "f:g"]
+        );
+        assert_eq!(split(r#"word a="open"#), ["a:open"]);
+        assert_eq!(split(r"a=b\"), [r"a:b\"]);
+        assert_eq!(split("a= b=c word"), ["a:", "b:c"]);
+        for value in ["", "a b", "a\"b", r"a\b", "a}b", "a=b", "plain"] {
+            let list = quote(value).replace("\\}", "}");
+            assert_eq!(
+                split(&format!("x={list} y=z")),
+                [format!("x:{value}"), "y:z".into()]
+            );
+        }
+        assert_eq!(quote("plain"), "plain");
+        assert_eq!(quote(r#"a"\}"#), r#""a\"\\\}""#);
+    }
+
+    #[test]
+    fn only_what_would_open_something_is_escaped() {
+        assert_eq!(
+            escape("a_b __c ~d ~~e {f {#g ^h ^[i *j )", &[]),
+            r"a_b \__c ~d \~~e {f \{#g ^h \^\[i \*j )"
+        );
+        assert_eq!(escape("a)", &[')']), r"a\)");
     }
 }

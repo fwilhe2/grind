@@ -263,9 +263,6 @@ fn items(body: &str) -> Option<Vec<Item>> {
             at += 1;
             skip(&mut at);
             let second = group(&chars, &mut at)?;
-            if first.starts_with('#') || second.starts_with('#') {
-                return None;
-            }
             out.push(Item::Columns(first, second));
         } else if first.starts_with('#') {
             out.push(Item::Special(first));
@@ -393,6 +390,7 @@ mod tests {
     fn what_the_table_lacks_is_refused() {
         assert_eq!(show("Nope", 0, 9), None);
         assert_eq!(show("[#Bogus]", 0, 9), None);
+        assert_eq!(show("[#Headers]:[Amount]", 0, 9), None);
     }
 
     #[test]

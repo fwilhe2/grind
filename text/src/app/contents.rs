@@ -513,3 +513,43 @@ pub(crate) fn source_element(contents: &Contents) -> String {
     out.push_str("</text:table-of-content-source>");
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_numbered_styles_are_ours() {
+        assert!(is_ours("Cgrind0") && is_ours("Cgrind10"));
+        assert!(!is_ours("Cgrind") && !is_ours("Cgrindx") && !is_ours("Heading1"));
+    }
+
+    #[test]
+    fn a_source_names_each_levels_own_styles() {
+        let named = |names: [&str; 2]| names.map(|name| Some(name.to_owned())).to_vec();
+        let xml = source_element(&Contents {
+            levels: 3,
+            title: "A & B".into(),
+            title_style: Some("Top".into()),
+            styles: named(["One", "Two"]),
+            links: named(["L1", "L2"]),
+            origin: None,
+        });
+        assert!(xml.contains(
+            "<text:index-title-template text:style-name=\"Top\">A &amp; B</text:index-title-template>"
+        ));
+        let entries: Vec<&str> = xml
+            .split("entry-template text:outline-level=")
+            .skip(1)
+            .map(|entry| &entry[..entry.find("/>").unwrap()])
+            .collect();
+        assert_eq!(
+            entries,
+            [
+                "\"1\" text:style-name=\"One\"><text:index-entry-link-start text:style-name=\"L1\"",
+                "\"2\" text:style-name=\"Two\"><text:index-entry-link-start text:style-name=\"L2\"",
+                "\"3\" text:style-name=\"Cgrind3\"><text:index-entry-link-start",
+            ]
+        );
+    }
+}
