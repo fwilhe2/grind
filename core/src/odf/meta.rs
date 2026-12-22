@@ -884,3 +884,59 @@ fn declared(manifest: &[u8], paths: &[&str]) -> Vec<u8> {
     out.splice(at..at, entries.into_bytes());
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn package(parts: &[(&str, &str)]) -> Vec<u8> {
+        let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, body) in parts {
+            w.start_file(*name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            w.write_all(body.as_bytes()).unwrap();
+        }
+        w.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn a_mimetype_out_of_place_is_put_first_and_the_rest_keep_their_order() {
+        let original = package(&[
+            ("content.xml", "<c/>"),
+            ("mimetype", "m"),
+            ("a.xml", "<a/>"),
+        ]);
+        let out = rezip(&original, &[("a.xml", b"<b/>".to_vec())], &[], None).unwrap();
+        let mut archive = package::archive(&out).unwrap();
+        let names: Vec<String> = (0..archive.len())
+            .map(|i| archive.by_index(i).unwrap().name().unwrap().into_owned())
+            .collect();
+        assert_eq!(names, ["mimetype", "content.xml", "a.xml"]);
+        assert_eq!(package::part(&out, "a.xml").as_deref(), Some(&b"<b/>"[..]));
+    }
+
+    #[test]
+    fn an_attribute_is_found_by_both_its_namespace_and_its_name() {
+        let root = format!(
+            "<o:x xmlns:o=\"{OFFICE}\" xmlns:v=\"urn:v\" o:mimetype=\"m\" v:version=\"9\" \
+             o:version=\"1.3\"/>"
+        );
+        assert_eq!(
+            root_attribute(root.as_bytes(), OFFICE, "version").as_deref(),
+            Some("1.3")
+        );
+    }
+
+    #[test]
+    fn only_what_is_inside_the_metadata_is_a_field_of_it() {
+        let document = format!(
+            "<o:d xmlns:o=\"{OFFICE}\"><o:other>x</o:other><o:meta><o:a>1</o:a><o:b/></o:meta></o:d>"
+        );
+        let mut seen = Vec::new();
+        each_meta_field(document.as_bytes(), &mut |_, local, text| {
+            seen.push(format!("{local}={text}"));
+        })
+        .unwrap();
+        assert_eq!(seen, ["a=1", "b="]);
+    }
+}
