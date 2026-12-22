@@ -256,10 +256,10 @@ impl Flow {
     pub fn visible(&self, top: f64, bottom: f64) -> &[Slot] {
         let first = self.slots.iter().position(|slot| slot.bottom() >= top);
         let last = self.slots.iter().rposition(|slot| slot.top < bottom);
-        match (first, last) {
-            (Some(first), Some(last)) if first <= last => &self.slots[first..=last],
-            _ => &[],
-        }
+        first
+            .zip(last)
+            .and_then(|(first, last)| self.slots.get(first..=last))
+            .unwrap_or_default()
     }
 
     /// Which block a click at `(x, y)` landed in, `x` from the column's left edge — the nearest,
@@ -269,18 +269,11 @@ impl Flow {
     pub fn at(&self, x: f64, y: f64) -> Option<usize> {
         let mut best: Option<(&Slot, (f64, f64))> = None;
         for slot in &self.slots {
-            let vertical = match y {
-                y if y < slot.top => slot.top - y,
-                y if y > slot.bottom() => y - slot.bottom(),
-                _ => 0.0,
-            };
-            let right = slot.indent + slot.width;
-            let horizontal = match x {
-                x if x < slot.indent => slot.indent - x,
-                x if x > right => x - right,
-                _ => 0.0,
-            };
-            let distance = (vertical, horizontal);
+            let outside = |at: f64, from: f64, to: f64| (from - at).max(at - to).max(0.0);
+            let distance = (
+                outside(y, slot.top, slot.bottom()),
+                outside(x, slot.indent, slot.indent + slot.width),
+            );
             if best.is_none_or(|(_, d)| distance < d) {
                 best = Some((slot, distance));
             }
@@ -293,12 +286,10 @@ impl Flow {
     #[must_use]
     pub fn follow(&self, scroll: f64, page: f64, target: (f64, f64)) -> f64 {
         let (top, height) = target;
-        let scroll = match scroll {
-            _ if top < scroll => top,
-            s if top + height > s + page => top + height - page,
-            s => s,
-        };
-        scroll.clamp(0.0, self.limit(page))
+        scroll
+            .max(top + height - page)
+            .min(top)
+            .clamp(0.0, self.limit(page))
     }
 
     /// The furthest down the document the view may be scrolled, for a view `page` tall.
@@ -416,15 +407,10 @@ pub fn across_with(
     spacing: &Spacing,
     looks: &dyn Faces,
 ) -> HashMap<usize, Across> {
-    let count = app.block_count();
     let mut out = HashMap::new();
     let mut index = 0;
-    while index < count {
-        let Some(table) = viewport
-            .get(index)
-            .filter(|view| view.cell.is_some())
-            .and_then(|_| app.table(index))
-        else {
+    while let Some(view) = viewport.get(index) {
+        let Some(table) = view.cell.as_ref().and_then(|_| app.table(index)) else {
             index += 1;
             continue;
         };
@@ -439,7 +425,7 @@ pub fn across_with(
             let pad = padding(looks, cell, spacing);
             out.insert(at, in_cell(&view.kind, left, width, spacing, pad));
         }
-        index = table.blocks.end.max(index + 1);
+        index = table.blocks.end;
     }
     out
 }
@@ -473,9 +459,8 @@ pub(crate) fn lay_out_over(
     spacing: &Spacing,
     picture: &dyn Fn(&BlockView, f64) -> Option<f64>,
 ) -> (Flow, Vec<Option<grind_core::layout::Layout>>) {
-    let count = app.block_count();
     let mut flow = Flow::new(spacing.top, column);
-    let layouts = std::cell::RefCell::new(vec![None; count]);
+    let layouts = std::cell::RefCell::new(vec![None; app.block_count()]);
     let height_of = |index: usize, view: &BlockView| -> (f64, f64) {
         let (width, metrics) = faces.of(index, &view.kind, view.style.as_deref());
         let height = match picture(view, f64::from(width)) {
@@ -493,11 +478,7 @@ pub(crate) fn lay_out_over(
         (height, f64::from(width))
     };
     let mut index = 0;
-    while index < count {
-        let Some(view) = viewport.get(index) else {
-            index += 1;
-            continue;
-        };
+    while let Some(view) = viewport.get(index) {
         // A table is laid out as a grid, its blocks placed rather than pushed, using
         // `App::table`'s fold.
         if view.cell.is_some()
@@ -507,7 +488,7 @@ pub(crate) fn lay_out_over(
             lay_out_table(
                 &mut flow, viewport, &table, column, spacing, faces, &height_of,
             );
-            index = table.blocks.end.max(index + 1);
+            index = table.blocks.end;
             continue;
         }
         let (height, width) = height_of(index, view);
@@ -626,25 +607,16 @@ fn lay_out_table(
     }
     // Each row as tall as its own cells; then a cell spanning rows, shorter spans first, adds
     // what it still needs to the last of them (`doc/odt-format.md` §5c fact 71).
-    for run in cells.iter().filter(|run| run.cell.rows_spanned <= 1) {
-        if let Some(height) = heights.get_mut(run.cell.row as usize) {
-            *height = height.max(content(run));
-        }
-    }
-    let mut spanning: Vec<&CellRun> = cells
-        .iter()
-        .filter(|run| run.cell.rows_spanned > 1)
-        .collect();
-    spanning.sort_by_key(|run| run.cell.rows_spanned);
-    for run in spanning {
+    let mut by_span: Vec<&CellRun> = cells.iter().collect();
+    by_span.sort_by_key(|run| run.cell.rows_spanned);
+    for run in by_span {
         let first = run.cell.row as usize;
-        let last = (first + run.cell.rows_spanned as usize).min(rows) - 1;
-        let Some(spanned) = heights.get(first..=last) else {
-            continue;
-        };
-        let short = content(run) - spanned.iter().sum::<f64>();
-        if short > 0.0 {
-            heights[last] += short;
+        let end = (first + run.cell.rows_spanned.max(1) as usize).min(rows);
+        if let Some((last, above)) = heights
+            .get_mut(first..end)
+            .and_then(<[f64]>::split_last_mut)
+        {
+            *last = last.max(content(run) - above.iter().sum::<f64>());
         }
     }
     let tops: Vec<f64> = heights
@@ -768,6 +740,8 @@ mod tests {
             flow.visible(500.0, 600.0)
         );
         assert_eq!(flow.visible(5.0, 6.0)[0].index, 0, "half on screen is on");
+        let edge: Vec<usize> = flow.visible(10.0, 20.0).iter().map(|s| s.index).collect();
+        assert_eq!(edge, [0], "one starting where the screen ends is off it");
     }
 
     /// A click has to land somewhere: the gaps between blocks belong to the nearest one.
@@ -777,6 +751,7 @@ mod tests {
         assert_eq!(flow.at(0.0, 5.0), Some(0));
         assert_eq!(flow.at(0.0, 12.0), Some(0), "just under the first");
         assert_eq!(flow.at(0.0, 18.0), Some(1), "just over the second");
+        assert_eq!(flow.at(0.0, 15.0), Some(0), "halfway, the first");
         assert_eq!(flow.at(0.0, -40.0), Some(0), "above the document");
         assert_eq!(flow.at(0.0, 4000.0), Some(2), "below it");
         assert_eq!(
@@ -792,6 +767,12 @@ mod tests {
         assert_eq!(flow.follow(0.0, 30.0, (20.0, 10.0)), 0.0, "already in view");
         assert_eq!(flow.follow(0.0, 25.0, (40.0, 10.0)), 25.0, "below the fold");
         assert_eq!(flow.follow(30.0, 25.0, (0.0, 10.0)), 0.0, "above it");
+        assert_eq!(flow.follow(5.0, 25.0, (30.0, 10.0)), 15.0);
+        assert_eq!(
+            flow.follow(0.0, 5.0, (20.0, 10.0)),
+            20.0,
+            "a line taller than the view from its top"
+        );
         assert_eq!(
             flow.follow(0.0, 500.0, (40.0, 10.0)),
             0.0,
@@ -1193,6 +1174,98 @@ mod tests {
         assert_eq!(cell_x(&merged, 4, 400.0), (100.0, 200.0));
         let plain = Cell::new("T", 0, 0);
         assert_eq!(cell_x(&plain, 0, 400.0), (0.0, 400.0), "never / 0");
+    }
+
+    #[test]
+    fn stated_widths_are_scaled_to_the_table_and_the_rest_share_what_is_left() {
+        let cell = |column, spanned| {
+            let mut cell = Cell::new("T", 0, column);
+            cell.columns_spanned = spanned;
+            cell
+        };
+        let left = [Some(100.0), None, None];
+        assert_eq!(cell_x_with(&cell(0, 1), 3, 300.0, &left), (0.0, 100.0));
+        assert_eq!(cell_x_with(&cell(1, 2), 3, 300.0, &left), (100.0, 200.0));
+        let scaled = [Some(50.0), Some(100.0)];
+        assert_eq!(cell_x_with(&cell(1, 1), 2, 300.0, &scaled), (100.0, 200.0));
+        assert_eq!(cell_x_with(&cell(0, 1), 1, 300.0, &[Some(0.0)]), (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_block_is_found_when_a_cells_blocks_put_the_list_out_of_order() {
+        let mut flow = Flow::new(0.0, 100.0);
+        assert!(flow.is_empty());
+        for index in [1, 2, 0] {
+            flow.place(index, 10.0 * index as f64, 10.0, 5.0, 50.0);
+        }
+        assert!(!flow.is_empty());
+        assert_eq!(flow.measure(), 100.0);
+        for index in 0..3 {
+            assert_eq!(flow.slot(index).unwrap().index, index);
+        }
+        assert_eq!(flow.slot(3), None);
+        assert_eq!(flow.at(7.0, 15.0), Some(1));
+        assert_eq!(flow.at(2.0, 20.0), Some(1), "the edge of both, the first");
+    }
+
+    /// A printed page's table: each block with its own space, uneven padding, text halfway down.
+    struct Paper;
+
+    impl Faces for Paper {
+        fn of(&self, _: usize, _: &BlockKind, _: Option<&str>) -> (f32, &dyn Metrics) {
+            (50.0, &Fixed)
+        }
+        fn spacing(&self, _: usize) -> Option<Space> {
+            Some(Space {
+                above: 2.0,
+                below: 3.0,
+                left: 4.0,
+            })
+        }
+        fn cell_pad(&self, _: &str, _: u32, _: u32) -> Option<[f64; 4]> {
+            Some([1.0, 2.0, 3.0, 4.0])
+        }
+        fn cell_drop(&self, _: &str, _: u32, _: u32) -> f64 {
+            0.5
+        }
+    }
+
+    #[test]
+    fn a_printed_tables_text_stands_in_its_padding_and_its_rows_make_room_for_a_tall_cell() {
+        let app = App::new();
+        let source = r#"grind text
+table "T" {
+    row { cell rows=2 { p "a"; p "b"; p "c"; p "d" }; cell { p "x" } }
+    row { cell { p "y" } }
+}
+p "after"
+"#;
+        app.open_bytes("t.grind", source.as_bytes()).unwrap();
+        let spacing = Spacing {
+            top: 5.0,
+            gap: 7.0,
+            heading: 0.0,
+            indent: 0.0,
+            cell_pad: 0.0,
+        };
+        let flow = lay_out(&app, &Paper, 100.0, &spacing, &no_pictures);
+        // A line and its space is 6, the padding 4: the tall cell needs 28 of its two rows' 20.
+        let boxes: Vec<_> = flow.cells().iter().map(|c| (c.top, c.height)).collect();
+        assert_eq!(boxes, [(5.0, 28.0), (5.0, 10.0), (15.0, 18.0)]);
+        let slots: Vec<_> = flow.slots().iter().map(|s| (s.top, s.indent)).collect();
+        assert_eq!(
+            slots,
+            [
+                (8.0, 8.0),
+                (14.0, 8.0),
+                (20.0, 8.0),
+                (26.0, 8.0),
+                (8.0, 58.0),
+                (22.0, 58.0),
+                (35.0, 4.0),
+            ]
+        );
+        assert_eq!(flow.height(), 39.0);
     }
 
     /// A list item in a cell keeps its indent inside the cell.

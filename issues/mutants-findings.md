@@ -240,20 +240,20 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 ### `xlsx`: 270 missed in 14 files, 12 functions whole
 
-- [ ] `xlsx/src/sheet.rs`: 63 (1 whole)
-- [ ] `xlsx/src/drawing.rs`: 59 (1 whole)
-- [ ] `xlsx/src/formula.rs`: 29 (2 whole)
-- [ ] `xlsx/src/styles.rs`: 28 (5 whole)
-- [ ] `xlsx/src/tables.rs`: 24
-- [ ] `xlsx/src/numfmt.rs`: 23 (1 whole)
-- [ ] `xlsx/src/color.rs`: 19 (1 whole)
-- [ ] `xlsx/src/controls.rs`: 6
-- [ ] `xlsx/src/report.rs`: 6
-- [ ] `xlsx/src/rules.rs`: 6
-- [ ] `xlsx/src/lib.rs`: 4 (1 whole)
-- [ ] `xlsx/src/strings.rs`: 1
-- [ ] `xlsx/src/theme.rs`: 1
-- [ ] `xlsx/src/workbook.rs`: 1
+- [x] `xlsx/src/sheet.rs`: 63 (1 whole)
+- [x] `xlsx/src/drawing.rs`: 59 (1 whole)
+- [x] `xlsx/src/formula.rs`: 29 (2 whole)
+- [x] `xlsx/src/styles.rs`: 28 (5 whole)
+- [x] `xlsx/src/tables.rs`: 24
+- [x] `xlsx/src/numfmt.rs`: 23 (1 whole)
+- [x] `xlsx/src/color.rs`: 19 (1 whole)
+- [x] `xlsx/src/controls.rs`: 6
+- [x] `xlsx/src/report.rs`: 6
+- [x] `xlsx/src/rules.rs`: 6
+- [x] `xlsx/src/lib.rs`: 4 (1 whole)
+- [x] `xlsx/src/strings.rs`: 1
+- [x] `xlsx/src/theme.rs`: 1
+- [x] `xlsx/src/workbook.rs`: 1
 
 ### `build`: 73 missed in 7 files, 12 functions whole
 
