@@ -1,0 +1,114 @@
+
+page 1 340.16x283.46 0:0..6:12
+  line 45.35,28.85 306.14,28.85 1 #aa0000
+  line 305.14,28.35 305.14,243.78 2 #00aa00
+  line 45.35,242.28 306.14,242.28 3 #0000aa
+  line 45.86,28.35 45.86,243.78 1.02 #aa00aa
+  line 48.08,28.35 48.08,243.78 0.57 #aa00aa
+  text 52.61..76.61 42.87 Liberation Serif 12 #000000 in 0 "plain"
+  rect 66.78 48.81 203.34x23.47 #ffeecc
+  line 66.78,49.31 270.13,49.31 1 #110000
+  line 269.13,48.81 269.13,72.28 2 #220000
+  line 66.78,70.78 270.13,70.78 3 #330000
+  line 68.78,48.81 68.78,72.28 4 #440000
+  text 76.45..123.45 61.93 Liberation Serif 12 #000000 in 1 "four sides"
+  text 52.61..74.59 88.65 Liberation Serif 12 #000000 in 2 "after"
+  rect 52.61 94.59 245.86x30.39 #ddffdd
+  line 52.61,95.09 298.47,95.09 1 #005500
+  line 297.97,94.59 297.97,124.97 1 #005500
+  line 53.11,94.59 53.11,124.97 1 #005500
+  text 56.45..106.77 109.11 Liberation Serif 12 #000000 in 3 "joined one"
+  rect 52.61 124.97 245.86x20.47 #ddffdd
+  line 297.97,124.97 297.97,145.44 1 #005500
+  line 52.61,144.94 298.47,144.94 1 #005500
+  line 53.11,124.97 53.11,145.44 1 #005500
+  text 56.45..107.44 138.5 Liberation Serif 12 #000000 in 4 "joined two"
+  rect 63.95 161.03 234.52x21.47 #ddffdd
+  line 63.95,161.53 298.47,161.53 1 #005500
+  line 297.97,161.03 297.97,182.5 1 #005500
+  line 63.95,182 298.47,182 1 #005500
+  line 64.45,161.03 64.45,182.5 1 #005500
+  text 67.78..93.45 175.56 Liberation Serif 12 #000000 in 5 "set in"
+  rect 52.61 198.09 234.52x21.47 #ddffdd
+  line 52.61,198.59 287.13,198.59 1 #005500
+  line 286.63,198.09 286.63,219.56 1 #005500
+  line 52.61,219.06 287.13,219.06 1 #005500
+  line 53.11,198.09 53.11,219.56 1 #005500
+  text 56.45..107.77 212.62 Liberation Serif 12 #000000 in 6 "set in right"
+  caret 0:0..5 x 52.61..76.61 top 32.18 height 13.8 baseline 42.87 last
+  caret 1:0..10 x 76.45..123.45 top 51.23 height 13.8 baseline 61.93 last
+  caret 2:0..5 x 52.61..74.59 top 77.95 height 13.8 baseline 88.65 last
+  caret 3:0..10 x 56.45..106.77 top 98.42 height 13.8 baseline 109.11 last
+  caret 4:0..10 x 56.45..107.44 top 127.81 height 13.8 baseline 138.5 last
+  caret 5:0..6 x 67.78..93.45 top 164.87 height 13.8 baseline 175.56 last
+  caret 6:0..12 x 56.45..107.77 top 201.93 height 13.8 baseline 212.62 last
+
+page 2 340.16x283.46 7:0..11:237
+  line 45.35,28.85 306.14,28.85 1 #aa0000
+  line 305.14,28.35 305.14,243.78 2 #00aa00
+  line 45.35,242.28 306.14,242.28 3 #0000aa
+  line 45.86,28.35 45.86,243.78 1.02 #aa00aa
+  line 48.08,28.35 48.08,243.78 0.57 #aa00aa
+  rect 52.61 32.18 245.86x23.47 #ddffdd
+  line 52.61,33.18 298.47,33.18 2 #005500
+  line 297.47,32.18 297.47,55.65 2 #005500
+  line 52.61,54.65 298.47,54.65 2 #005500
+  line 53.61,32.18 53.61,55.65 2 #005500
+  text 57.45..81.44 47.71 Liberation Serif 12 #000000 in 7 "thick"
+  rect 52.61 71.24 245.86x27.14 #ddffdd
+  line 52.61,71.74 298.47,71.74 1 #005500
+  line 297.97,71.24 297.97,98.38 1 #005500
+  line 52.61,97.88 298.47,97.88 1 #005500
+  line 53.11,71.24 53.11,98.38 1 #005500
+  text 59.28..82.61 88.6 Liberation Serif 12 #000000 in 8 "wide"
+  rect 61.11 111.13 237.36x13.8 #ccccff
+  text 61.11..75.11 121.83 Liberation Serif 12 #000000 in 9 "fill"
+  line 52.61,125.64 298.47,125.64 1.42 #550055
+  line 55.16,127.91 295.92,127.91 0.85 #550055
+  line 297.76,124.93 297.76,151.2 1.42 #550055
+  line 295.5,127.48 295.5,148.65 0.85 #550055
+  line 52.61,150.49 298.47,150.49 1.42 #550055
+  line 55.16,148.23 295.92,148.23 0.85 #550055
+  line 53.32,124.93 53.32,151.2 1.42 #550055
+  line 55.59,127.48 55.59,148.65 0.85 #550055
+  text 58.85..91.51 141.86 Liberation Serif 12 #000000 in 10 "double"
+  rect 52.61 154.04 245.86x76.66 #ddffdd
+  line 52.61,154.54 298.47,154.54 1 #005500
+  line 297.97,154.04 297.97,230.7 1 #005500
+  line 52.61,230.2 298.47,230.2 1 #005500
+  line 53.11,154.04 53.11,230.7 1 #005500
+  text 56.45..297.39 168.57 Liberation Serif 12 #000000 in 11 "Seven wise men went down to the river to look at "
+  text 56.45..290.72 182.36 Liberation Serif 12 #000000 in 11 "the old wooden bridge and to talk of rain. Seven "
+  text 56.45..282.73 196.16 Liberation Serif 12 #000000 in 11 "wise men went down to the river to look at the "
+  text 56.45..273.06 209.96 Liberation Serif 12 #000000 in 11 "old wooden bridge and to talk of rain. Seven "
+  text 56.45..282.73 223.76 Liberation Serif 12 #000000 in 11 "wise men went down to the river to look at the "
+  caret 7:0..5 x 57.45..81.44 top 37.02 height 13.8 baseline 47.71 last
+  caret 8:0..4 x 59.28..82.61 top 77.91 height 13.8 baseline 88.6 last
+  caret 9:0..4 x 61.11..75.11 top 111.13 height 13.8 baseline 121.83 last
+  caret 10:0..6 x 58.85..91.51 top 131.17 height 13.8 baseline 141.86 last
+  caret 11:0..49 x 56.45..297.39 top 157.87 height 13.8 baseline 168.57
+  caret 11:49..98 x 56.45..290.72 top 171.67 height 13.8 baseline 182.36
+  caret 11:98..145 x 56.45..282.73 top 185.47 height 13.8 baseline 196.16
+  caret 11:145..190 x 56.45..273.06 top 199.27 height 13.8 baseline 209.96
+  caret 11:190..237 x 56.45..282.73 top 213.07 height 13.8 baseline 223.76
+
+page 3 340.16x283.46 11:237..13:11
+  line 45.35,28.85 306.14,28.85 1 #aa0000
+  line 305.14,28.35 305.14,243.78 2 #00aa00
+  line 45.35,242.28 306.14,242.28 3 #0000aa
+  line 45.86,28.35 45.86,243.78 1.02 #aa00aa
+  line 48.08,28.35 48.08,243.78 0.57 #aa00aa
+  rect 52.61 32.18 245.86x30.39 #ddffdd
+  line 52.61,32.68 298.47,32.68 1 #005500
+  line 297.97,32.18 297.97,62.57 1 #005500
+  line 53.11,32.18 53.11,62.57 1 #005500
+  text 56.45..237.73 46.71 Liberation Serif 12 #000000 in 11 "old wooden bridge and to talk of rain."
+  rect 52.61 62.57 245.86x20.47 #ddffdd
+  line 297.97,62.57 297.97,83.04 1 #005500
+  line 52.61,82.54 298.47,82.54 1 #005500
+  line 53.11,62.57 53.11,83.04 1 #005500
+  text 56.45..202.73 76.1 Liberation Serif 12 #000000 in 12 "its neighbour on the page after"
+  text 52.61..107.92 106.49 Liberation Serif 12 #000000 in 13 "and the end"
+  caret 11:237..275 x 56.45..237.73 top 36.02 height 13.8 baseline 46.71 last
+  caret 12:0..31 x 56.45..202.73 top 65.41 height 13.8 baseline 76.1 last
+  caret 13:0..11 x 52.61..107.92 top 95.79 height 13.8 baseline 106.49 last

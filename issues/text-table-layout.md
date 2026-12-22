@@ -17,10 +17,8 @@ shape can only be kept, never changed:
   a width. A table made in grind has equal columns for life.
 - **Merged cells.** A merge read from a file is kept, projected and drawn, but no client merges or
   splits cells (`doc/feature-matrix.md` §7 ᵗ, gap 3).
-- **Header rows.** `table:table-header-rows` is read (`text/src/odf/read.rs`, `header_rows`) and
-  styles those rows (`print/src/faces.rs`, `header_row`), but a table that runs onto a second
-  page does not repeat them at the top of it. Writer does, so the same document prints
-  differently.
+- **Header rows.** `table:table-header-rows` is read and repeated at the top of every page the
+  table goes on over (`print/tests/data/pages/tables.fodt`), but no client marks a row as one.
 
 A table people write by hand (a price list, a schedule, a comparison) needs all three: a narrow
 first column, a heading cell across two columns, a header that stays on every page.
@@ -29,9 +27,7 @@ first column, a heading cell across two columns, a header that stays on every pa
 
 Three parts, each landing whole (core, ODT, CLI, clients) before the next:
 
-1. **Header rows repeat** on each page a table continues onto. This is reading the file correctly,
-   not a new feature, so it goes first. Marking a row as a header row (and unmarking it) follows,
-   in the CLI and every client.
+1. **Header rows**: marking a row as one, and unmarking it, in the CLI and every client.
 2. **Column widths**: set by dragging a column edge in every window that has a pointer, by a
    width in the CLI (`grind text table-width ADDR COL WIDTH`), and *equal widths* as a verb.
    Written as `style:column-width` / `style:rel-column-width` on the table's column styles,
@@ -53,8 +49,7 @@ Decisions:
 
 - [ ] Facts: header-row repetition, column widths, merges, in `doc/odt-format.md`, measured
       against the pinned LibreOffice.
-- [ ] Print: repeat header rows across pages; `print/tests/screen_is_paper.rs` and a vendored
-      document with a long table.
+- [x] Print: repeat header rows across pages (`print/tests/data/pages/tables.fodt`).
 - [ ] Header rows: mark and unmark, core, CLI, clients.
 - [ ] Widths: core action, splice into the table's style, CLI, drag in GNOME, Windows, Mac and the
       browser; the terminal by a command.

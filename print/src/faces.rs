@@ -364,15 +364,17 @@ pub struct Column<'a> {
     /// What each block's paragraph style says about page breaks around it
     /// ([`grind_text::Faces::breaks`]); a block with nothing to say keeps the paginator's rules.
     pub breaks: &'a HashMap<usize, grind_text::page::Breaks>,
-    /// The border and padding above each boxed block, in points: what stays of its space above
-    /// at the top of a page ([`grind_text::Faces::kept_above`]).
-    pub insets: &'a HashMap<usize, f64>,
+    /// What each spaced block keeps at the top and the foot of a page
+    /// ([`grind_text::Faces::kept`]).
+    pub kept: &'a HashMap<usize, grind_text::page::Kept>,
     /// Each block's first-line indent in points, where its paragraph style states one.
     pub indents: &'a HashMap<usize, f32>,
     /// Each block's tab stops in points, where its paragraph style places any.
     pub tabs: &'a HashMap<usize, grind_core::layout::Tabs>,
     /// Each block's alignment, where its paragraph style states one other than the start.
     pub aligns: &'a HashMap<usize, Aligned>,
+    /// Each block's least line height, in points.
+    pub leasts: &'a HashMap<usize, f32>,
     /// Each block's hyphenation, where its paragraph style asks for it.
     pub hyphenations: &'a HashMap<usize, grind_core::layout::Hyphenate>,
     /// Each block's pictures set as characters, by character offset.
@@ -418,12 +420,8 @@ impl grind_text::Faces for Column<'_> {
         self.breaks.get(&index).copied()
     }
 
-    fn kept_above(&self, index: usize) -> (f64, f64) {
-        let above = self
-            .spacing
-            .get(&index)
-            .map_or(0.0, |room| room.space.above);
-        (self.insets.get(&index).copied().unwrap_or(0.0), above)
+    fn kept(&self, index: usize) -> grind_text::page::Kept {
+        self.kept.get(&index).copied().unwrap_or_default()
     }
 
     fn setting(&self, index: usize) -> grind_core::layout::Setting {
@@ -436,6 +434,7 @@ impl grind_text::Faces for Column<'_> {
             hyphenate: self.hyphenations.get(&index).cloned(),
             objects: self.objects.get(&index).cloned().unwrap_or_default(),
             label: self.labels.get(&index).copied().unwrap_or_default(),
+            least: self.leasts.get(&index).copied().unwrap_or(0.0),
         }
     }
 
@@ -641,17 +640,19 @@ mod tests {
         let indents = HashMap::new();
         let tabs = HashMap::new();
         let aligns = HashMap::new();
+        let leasts = HashMap::new();
         let hyphenations = HashMap::new();
         let objects = HashMap::new();
         let labels = HashMap::new();
         let notes = HashMap::new();
         let looks = HashMap::new();
-        let insets = HashMap::new();
+        let kept = HashMap::new();
         let column = Column {
-            insets: &insets,
+            kept: &kept,
             indents: &indents,
             tabs: &tabs,
             aligns: &aligns,
+            leasts: &leasts,
             hyphenations: &hyphenations,
             objects: &objects,
             labels: &labels,

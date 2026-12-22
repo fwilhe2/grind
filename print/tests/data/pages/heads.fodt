@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com> -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<!-- Running heads: tabs, looks, tables, pictures and boxes in them, first, left and restarted pages, chapters, a page background. -->
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:styles>
+  <style:default-style style:family="paragraph"><style:text-properties fo:font-family="'Liberation Serif'" fo:font-size="12pt" fo:language="en" fo:country="US"/></style:default-style>
+  <style:style style:name="Standard" style:family="paragraph"/>
+  <style:style style:name="Heading_20_1" style:display-name="Heading 1" style:family="paragraph" style:parent-style-name="Standard" style:default-outline-level="1"><style:text-properties fo:font-size="16pt" fo:font-weight="bold"/></style:style>
+  <text:outline-style style:name="Outline"><text:outline-level-style text:level="1" style:num-format="1" style:num-suffix="."><style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="1cm" fo:text-indent="-1cm" fo:margin-left="1cm"/></style:list-level-properties></text:outline-level-style></text:outline-style>
+ </office:styles>
+ <office:automatic-styles>
+  <style:page-layout style:name="pl" style:page-usage="mirrored">
+   <style:page-layout-properties fo:page-width="12cm" fo:page-height="10cm" style:print-orientation="landscape" fo:margin-top="1cm" fo:margin-right="1.2cm" fo:margin-bottom="1.4cm" fo:margin-left="1.6cm" style:num-format="i"/>
+   <style:header-style><style:header-footer-properties fo:min-height="1cm" fo:margin-bottom="0.3cm"/></style:header-style><style:footer-style><style:header-footer-properties fo:min-height="0.5cm" fo:margin-top="0.2cm"/></style:footer-style>
+  </style:page-layout>
+  <style:page-layout style:name="other">
+   <style:page-layout-properties fo:page-width="12cm" fo:page-height="10cm" style:print-orientation="landscape" fo:margin-top="1cm" fo:margin-right="1.2cm" fo:margin-bottom="1.4cm" fo:margin-left="3cm"/>
+   <style:header-style><style:header-footer-properties svg:height="1.3cm" fo:margin-bottom="0.4cm"/></style:header-style>
+  </style:page-layout>
+  <style:style style:name="Head" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-top="0.05cm" fo:margin-bottom="0.1cm" fo:margin-left="0.2cm" fo:margin-right="0.3cm" fo:text-indent="0.1cm"><style:tab-stops><style:tab-stop style:position="4cm" style:type="center"/><style:tab-stop style:position="8.7cm" style:type="right"/></style:tab-stops></style:paragraph-properties><style:text-properties fo:font-size="10pt" fo:color="#444444"/></style:style>
+  <style:style style:name="Ruled" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:border-top="1pt solid #aa0000" fo:border-bottom="2pt solid #0000aa" fo:border-left="none" fo:border-right="none" fo:padding="0.1cm" fo:text-align="center" fo:line-height="120%"/></style:style>
+  <style:style style:name="Ends" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-align="end"/></style:style>
+  <style:style style:name="Other" style:family="paragraph" style:parent-style-name="Standard" style:master-page-name="Other"><style:paragraph-properties fo:break-before="auto"/></style:style>
+  <style:style style:name="Again" style:family="paragraph" style:parent-style-name="Standard" style:master-page-name="Standard"><style:paragraph-properties style:page-number="5"/></style:style>
+  <style:style style:name="Break" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:break-before="page"/></style:style>
+  <style:style style:name="Red" style:family="text"><style:text-properties fo:color="#cc0000" fo:font-weight="bold"/></style:style>
+  <style:style style:name="HL" style:family="table-cell"><style:table-cell-properties fo:border-bottom="1pt solid #000000" fo:padding="0.1cm" fo:background-color="#eeeeff"/></style:style>
+  <style:style style:name="HT" style:family="table"><style:table-properties style:width="7cm" table:align="center"/></style:style>
+  <style:style style:name="HT.A" style:family="table-column"><style:table-column-properties style:column-width="3cm"/></style:style>
+  <style:style style:name="HT.B" style:family="table-column"><style:table-column-properties style:column-width="4cm"/></style:style>
+  <style:style style:name="Right" style:family="graphic"><style:graphic-properties style:wrap="run-through" style:run-through="background" style:horizontal-pos="right" style:horizontal-rel="paragraph" style:vertical-pos="top" style:vertical-rel="paragraph"/></style:style>
+  <style:style style:name="Char" style:family="graphic"><style:graphic-properties style:vertical-pos="top" style:vertical-rel="baseline"/></style:style>
+ </office:automatic-styles>
+ <office:master-styles>
+  <style:master-page style:name="Standard" style:page-layout-name="pl">
+   <style:header><text:p text:style-name="Head">left<text:tab/>m<text:span text:style-name="Red">id</text:span>dle<text:tab/><text:page-number text:select-page="current">1</text:page-number> of <text:page-count>1</text:page-count></text:p><text:p text:style-name="Ruled"><text:chapter text:display="number-and-name" text:outline-level="1">x</text:chapter></text:p></style:header>
+   <style:header-left><text:p text:style-name="Ends">even <text:page-number text:select-page="current">1</text:page-number></text:p></style:header-left>
+   <style:header-first><text:p text:style-name="Standard"><draw:frame draw:style-name="Right" draw:name="Right1.5" text:anchor-type="char" svg:width="1.5cm" svg:height="0.8cm" svg:x="0cm" svg:y="0cm" draw:z-index="0"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4oaGBFTEMLQkAgl1GAWqNFmsAAAAASUVORK5CYII=</office:binary-data></draw:image></draw:frame>opens</text:p></style:header-first>
+   <style:footer><text:p text:style-name="Ends"><text:chapter text:display="number-and-name" text:outline-level="1">x</text:chapter></text:p><text:p text:style-name="Head"><text:page-number text:select-page="current">1</text:page-number></text:p></style:footer>
+  </style:master-page>
+  <style:master-page style:name="Other" style:page-layout-name="other">
+   <style:header><table:table table:name="H" table:style-name="HT"><table:table-column table:style-name="HT.A"/><table:table-column table:style-name="HT.B"/><table:table-row><table:table-cell table:style-name="HL"><text:p text:style-name="Standard">a</text:p><text:p text:style-name="Standard">b</text:p></table:table-cell><table:table-cell table:style-name="HL"><text:p text:style-name="Ends">c</text:p></table:table-cell></table:table-row></table:table><text:p text:style-name="Standard">below</text:p></style:header>
+   <style:footer><text:p text:style-name="Ends"><draw:frame draw:style-name="Char" draw:name="Char1" text:anchor-type="as-char" svg:width="1cm" svg:height="0.5cm" draw:z-index="0"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4oaGBFTEMLQkAgl1GAWqNFmsAAAAASUVORK5CYII=</office:binary-data></draw:image></draw:frame><draw:frame draw:style-name="Char" draw:name="Char0.6" text:anchor-type="as-char" svg:width="0.6cm" svg:height="0.9cm" draw:z-index="0"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4oaGBFTEMLQkAgl1GAWqNFmsAAAAASUVORK5CYII=</office:binary-data></draw:image></draw:frame></text:p></style:footer>
+  </style:master-page>
+ </office:master-styles>
+ <office:body><office:text>
+  <text:p text:style-name="Standard">no chapter yet</text:p>
+  <text:h text:style-name="Heading_20_1" text:outline-level="1">Alpha</text:h>
+  <text:p text:style-name="Break">page two</text:p>
+  <text:p text:style-name="Break">page three</text:p>
+  <text:h text:style-name="Heading_20_1" text:outline-level="1">Beta</text:h>
+  <text:p text:style-name="Standard">under it</text:p>
+  <text:p text:style-name="Break">four</text:p>
+  <text:p text:style-name="Other">another master</text:p>
+  <text:p text:style-name="Break">its second</text:p>
+  <text:p text:style-name="Again">from five</text:p>
+  <text:p text:style-name="Break">six</text:p>
+ </office:text></office:body>
+</office:document>

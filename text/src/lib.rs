@@ -551,10 +551,9 @@ pub trait Faces {
         0.0
     }
 
-    /// How much of the block's space above stays when it starts a page — one the text flowed
-    /// onto, and one after a page break (`doc/odt-format.md` §5c fact 34); none on screen.
-    fn kept_above(&self, _index: usize) -> (f64, f64) {
-        (0.0, 0.0)
+    /// The room the block keeps at the top and the foot of a page. None on screen.
+    fn kept(&self, _index: usize) -> page::Kept {
+        page::Kept::default()
     }
 
     /// The footnotes cited in the block: the character each is cited at, and the room it takes
@@ -2493,7 +2492,7 @@ mod tests {
         let faces = Uniform::new(10.0, &Fixed);
         assert_eq!(faces.breaks(0), None);
         assert_eq!(faces.columns("t"), None);
-        assert_eq!(faces.kept_above(0), (0.0, 0.0));
+        assert_eq!(faces.kept(0), page::Kept::default());
         assert_eq!(faces.footnotes(0), []);
         assert!(faces.footnote_rule().abs() < f64::EPSILON);
         assert_eq!(faces.row_height("t", 0), None);

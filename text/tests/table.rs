@@ -340,7 +340,7 @@ fn a_written_table_declares_its_columns() {
 fn a_cells_content_is_written_like_any_other_block() {
     let doc = odf::read(&fodt(
         r#"<table:table table:name="T"><table:table-column/>
-         <table:table-row><table:table-cell><text:p>a<text:tab/>b  c</text:p></table:table-cell></table:table-row>
+         <table:table-row><table:table-cell><text:p>a<text:tab/>b <text:s/>c</text:p></table:table-cell></table:table-row>
         </table:table>"#,
     ))
     .expect("parses");

@@ -5,8 +5,8 @@
 //! Headers and footers: their paragraphs laid out once for every page and drawn on each.
 
 use super::{
-    Align, App, Fragment, Frame, Mark, Op, Piece, Rgb, RoleFace, TextStyle, Typesetter,
-    aligned_width, cut, length_mm, pt, styled_cell,
+    Align, App, Fragment, Frame, Mark, Op, Rgb, RoleFace, TextStyle, Typesetter, aligned_width,
+    cut, length_mm, pt, styled_cell,
 };
 
 /// A header or footer laid out once for every page: each paragraph in the face and alignment its
@@ -47,6 +47,7 @@ impl<'a> Marginal<'a> {
                     .and_then(Rgb::parse)
                     .unwrap_or(Rgb::BLACK);
                 let tabs = props.tabs();
+                let least = props.least_line();
                 let stated = TextStyle {
                     font_family: props.font_family,
                     font_size: props.font_size,
@@ -88,6 +89,7 @@ impl<'a> Marginal<'a> {
                     align,
                     ink,
                     tabs,
+                    least,
                     first: props
                         .text_indent
                         .as_deref()
@@ -192,6 +194,7 @@ impl<'a> Marginal<'a> {
             &grind_core::layout::Setting {
                 tabs: paragraph.tabs.clone(),
                 first: paragraph.first,
+                least: paragraph.least,
                 ..Default::default()
             },
         );
@@ -309,21 +312,12 @@ impl<'a> Marginal<'a> {
             let measure = (width - indent - right).max(1.0) as f32;
             let tall = paragraph.tall(&layout);
             if let Some(frame) = &paragraph.frame {
-                let piece = Piece {
-                    index: 0,
-                    lines: 0..layout.lines().len(),
-                    top: 0.0,
-                    left: 0.0,
-                    width: f64::from(measure),
-                    repeat: false,
-                };
                 frame.draw(
                     ops,
-                    &piece,
                     (left + indent, f64::from(y)),
-                    (f64::from(tall), true),
+                    (f64::from(measure), f64::from(tall)),
                     crate::faces::Room::default(),
-                    (f64::from(y), f64::from(y + tall)),
+                    (false, false),
                 );
             }
             // Its pictures first, behind any text (`doc/odt-format.md` §5c fact 27).
@@ -551,6 +545,7 @@ pub(super) struct MarginalParagraph<'a> {
     pub(super) align: Align,
     pub(super) ink: Rgb,
     pub(super) tabs: grind_core::layout::Tabs,
+    pub(super) least: f32,
     /// Its first line's indent from the others (`fo:text-indent`); negative hangs.
     pub(super) first: f32,
     /// Its margins — top, right, bottom, left — with its box's border and padding, in points.

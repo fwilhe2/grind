@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com> -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<!-- Borders and backgrounds of a page, of paragraphs alone, joined and split over a page. -->
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:styles>
+  <style:default-style style:family="paragraph"><style:text-properties fo:font-family="'Liberation Serif'" fo:font-size="12pt" fo:language="en" fo:country="US"/></style:default-style>
+  <style:style style:name="Standard" style:family="paragraph"/>
+  <style:style style:name="Join" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:border="1pt solid #005500" fo:padding="0.1cm" fo:margin-top="0.1cm" fo:margin-bottom="0.45cm" fo:background-color="#ddffdd"/></style:style>
+  <style:style style:name="JoinIn" style:family="paragraph" style:parent-style-name="Join"><style:paragraph-properties fo:margin-left="0.4cm"/></style:style>
+  <style:style style:name="JoinRight" style:family="paragraph" style:parent-style-name="Join"><style:paragraph-properties fo:margin-right="0.4cm"/></style:style>
+  <style:style style:name="JoinThick" style:family="paragraph" style:parent-style-name="Join"><style:paragraph-properties fo:border="2pt solid #005500"/></style:style>
+  <style:style style:name="JoinWide" style:family="paragraph" style:parent-style-name="Join"><style:paragraph-properties fo:padding="0.2cm"/></style:style>
+ </office:styles>
+ <office:automatic-styles>
+  <style:page-layout style:name="pl">
+   <style:page-layout-properties fo:page-width="12cm" fo:page-height="10cm" style:print-orientation="landscape" fo:margin-top="1cm" fo:margin-right="1.2cm" fo:margin-bottom="1.4cm" fo:margin-left="1.6cm" fo:border-top="1pt solid #aa0000" fo:border-right="2pt solid #00aa00" fo:border-bottom="3pt solid #0000aa" fo:border-left="3pt double #aa00aa" style:border-line-width-left="0.02cm 0.05cm 0.036cm" fo:padding-top="0.1cm" fo:padding-right="0.2cm" fo:padding-bottom="0.3cm" fo:padding-left="0.15cm"/>
+  </style:page-layout>
+  <style:style style:name="Four" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:border-top="1pt solid #110000" fo:border-right="2pt solid #220000" fo:border-bottom="3pt solid #330000" fo:border-left="4pt solid #440000" fo:padding-top="0.05cm" fo:padding-right="0.1cm" fo:padding-bottom="0.15cm" fo:padding-left="0.2cm" fo:margin-left="0.5cm" fo:margin-right="1cm" fo:margin-top="0.1cm" fo:margin-bottom="0.2cm" fo:background-color="#ffeecc"/></style:style>
+  <style:style style:name="Fill" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:background-color="#ccccff" fo:margin-left="0.3cm"/></style:style>
+  <style:style style:name="Double" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:border="2pt double #550055" style:border-line-width="0.03cm 0.04cm 0.05cm" fo:padding="0.1cm"/></style:style>
+ </office:automatic-styles>
+ <office:master-styles>
+  <style:master-page style:name="Standard" style:page-layout-name="pl"/>
+ </office:master-styles>
+ <office:body><office:text>
+  <text:p text:style-name="Standard">plain</text:p>
+  <text:p text:style-name="Four">four sides</text:p>
+  <text:p text:style-name="Standard">after</text:p>
+  <text:p text:style-name="Join">joined one</text:p>
+  <text:p text:style-name="Join">joined two</text:p>
+  <text:p text:style-name="JoinIn">set in</text:p>
+  <text:p text:style-name="JoinRight">set in right</text:p>
+  <text:p text:style-name="JoinThick">thick</text:p>
+  <text:p text:style-name="JoinWide">wide</text:p>
+  <text:p text:style-name="Fill">fill</text:p>
+  <text:p text:style-name="Double">double</text:p>
+  <text:p text:style-name="Join">Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain.</text:p>
+  <text:p text:style-name="Join">its neighbour on the page after</text:p>
+  <text:p text:style-name="Standard">and the end</text:p>
+ </office:text></office:body>
+</office:document>

@@ -89,7 +89,7 @@ pub const BOTTOM: usize = 2;
 pub const LEFT: usize = 3;
 
 /// One side of a cell's border as Writer draws it, in points: the band it occupies and its lines,
-/// each `(offset, width)` from the band's outside edge.
+/// each `(offset, width)` from the band's outside edge, the outer line first.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Edge {
     pub color: String,
@@ -97,11 +97,22 @@ pub struct Edge {
     pub lines: Vec<(f64, f64)>,
 }
 
+impl Edge {
+    /// This border with its lines the other way round, as Writer draws a cell's down its sides
+    /// (§5c fact 18).
+    #[must_use]
+    pub fn turned(mut self) -> Edge {
+        self.lines = (self.lines.iter().rev())
+            .map(|&(offset, width)| (self.thickness - offset - width, width))
+            .collect();
+        self
+    }
+}
+
 impl CellLook {
     /// `side`'s border, or `None` where nothing is drawn (`none`, zero width, or not ODF's three
-    /// parts). A `double` border is as thick as its three widths together; across the top and
-    /// bottom the outer width is outermost, down the sides the inner one is (§5c fact 18,
-    /// measured). A `double` with no widths is three equal thirds.
+    /// parts). A `double` border is as thick as its three widths together, three equal thirds
+    /// where it states none.
     #[must_use]
     pub fn edge(&self, side: usize) -> Option<Edge> {
         let border = self.border.get(side)?.as_deref()?;
@@ -113,13 +124,9 @@ impl CellLook {
         let (thickness, lines) = match (style, self.line_widths.get(side).copied().flatten()) {
             ("double", Some([inner, gap, outer])) => {
                 let (inner, gap, outer) = (pt(inner), pt(gap), pt(outer));
-                let (first, second) = match side {
-                    TOP | BOTTOM => (outer, inner),
-                    _ => (inner, outer),
-                };
                 (
-                    first + gap + second,
-                    vec![(0.0, first), (first + gap, second)],
+                    outer + gap + inner,
+                    vec![(0.0, outer), (outer + gap, inner)],
                 )
             }
             ("double", None) => (
@@ -173,7 +180,7 @@ impl TableLook {
 
 #[cfg(test)]
 mod tests {
-    use super::{BOTTOM, CellLook, Edge, LEFT, Placement, RIGHT, TOP};
+    use super::{CellLook, Edge, LEFT, Placement, RIGHT, TOP};
 
     /// §5c fact 26's tables, on its 17 cm text area: each one's left edge and width in cm.
     #[test]
@@ -247,8 +254,12 @@ mod tests {
         };
         let double = cell("3pt double #000000", Some([1.0 * mm, 2.0 * mm, 3.0 * mm]));
         assert_eq!(lines(&double, TOP), [(0.0, 3.0), (5.0, 1.0)]);
-        assert_eq!(lines(&double, BOTTOM), [(0.0, 3.0), (5.0, 1.0)]);
-        assert_eq!(lines(&double, RIGHT), [(0.0, 1.0), (3.0, 3.0)]);
+        assert_eq!(lines(&double, RIGHT), [(0.0, 3.0), (5.0, 1.0)]);
+        let turned = double.edge(LEFT).unwrap().turned();
+        assert_eq!(turned.lines.len(), 2);
+        for ((at, width), wanted) in turned.lines.iter().zip([(0.0, 1.0), (3.0, 3.0)]) {
+            assert!((at - wanted.0).abs() < 1e-6 && (width - wanted.1).abs() < 1e-6);
+        }
         let thirds = cell("3pt double #000000", None);
         assert_eq!(lines(&thirds, TOP), [(0.0, 1.0), (2.0, 1.0)]);
     }

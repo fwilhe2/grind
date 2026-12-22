@@ -15,7 +15,7 @@
 //! * a heading is kept with what follows it.
 //!
 //! Space above a block at the top of a page is dropped, but for what its face keeps
-//! ([`Faces::kept_above`]).
+//! ([`Faces::kept`]).
 //!
 //! A table row that does not fit splits between lines, each part drawn as a closed row
 //! (`doc/odt-format.md` §5c fact 25) — unless it keeps together or is a heading row, which move
@@ -289,9 +289,9 @@ pub fn paginate_slots(
                         cut.origin + cut.page_height(),
                     )
                 {
-                    cut.turn(lines[0].top - kept.0);
+                    cut.turn(lines[0].top - kept.flowed);
                 }
-                cut.block(slot, lines, rules, notes, kept.0);
+                cut.block(slot, lines, rules, notes, *kept);
             }
             Unit::Row {
                 slots,
@@ -488,8 +488,8 @@ impl Faces for Mixed<'_> {
     fn cell_drop(&self, table: &str, row: u32, column: u32) -> f64 {
         self.table(table).cell_drop(table, row, column)
     }
-    fn kept_above(&self, index: usize) -> (f64, f64) {
-        self.at(index).0.kept_above(index)
+    fn kept(&self, index: usize) -> Kept {
+        self.at(index).0.kept(index)
     }
     fn footnotes(&self, index: usize) -> Vec<(usize, f64)> {
         self.at(index).0.footnotes(index)
@@ -521,6 +521,17 @@ fn fits(bottom: f64, limit: f64) -> bool {
     bottom <= limit + EPS
 }
 
+/// The room a block keeps where a page cuts it off (`doc/odt-format.md` §5c facts 34 and 98).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Kept {
+    /// Above it at the top of a page the text flowed onto: its box's border and padding.
+    pub flowed: f64,
+    /// Above it at the top of a page after a break: its whole space above.
+    pub broken: f64,
+    /// Below its last line on a page: its box's border and padding.
+    pub foot: f64,
+}
+
 /// One line of a block, in the flow's coordinates.
 #[derive(Clone, Copy, Debug)]
 struct Line {
@@ -548,8 +559,7 @@ enum Unit {
         /// Whether a page may not end on it: a heading, unless its style says otherwise.
         keep: bool,
         breaks: Breaks,
-        /// What stays of its space above when it starts a page: flowed onto one, after a break.
-        kept: (f64, f64),
+        kept: Kept,
     },
     Row {
         /// Each block in the row and its lines.
@@ -590,7 +600,7 @@ impl Unit {
     /// space above stays.
     fn broken_top(&self) -> f64 {
         match self {
-            Unit::Block { kept, .. } => self.top() - kept.1,
+            Unit::Block { kept, .. } => self.top() - kept.broken,
             Unit::Row { .. } => self.top(),
         }
     }
@@ -599,7 +609,9 @@ impl Unit {
     /// lines, a row's first line in each cell, or the whole of a row that does not split.
     fn lead(&self, orphans: usize) -> f64 {
         match self {
-            Unit::Block { lines, .. } => lines[orphans.clamp(1, lines.len()) - 1].bottom(),
+            Unit::Block { lines, kept, .. } => {
+                lines[orphans.clamp(1, lines.len()) - 1].bottom() + kept.foot
+            }
             Unit::Row {
                 bottom,
                 header: false,
@@ -657,7 +669,7 @@ fn units(
                 let breaks = faces.breaks(slot.index).unwrap_or_default();
                 let heading = matches!(view.kind, crate::BlockKind::Heading { .. });
                 out.push(Unit::Block {
-                    kept: faces.kept_above(slot.index),
+                    kept: faces.kept(slot.index),
                     notes: faces.footnotes(slot.index),
                     slot: *slot,
                     keep: breaks.keep_with_next.unwrap_or(heading),
@@ -842,7 +854,7 @@ impl Cut<'_> {
         lines: &[Line],
         rules: Rules,
         notes: &[(usize, f64)],
-        kept: f64,
+        kept: Kept,
     ) {
         // What the notes cited on a line take of a page whose notes have `reserved` so far: their
         // room, and the rule over the first of them.
@@ -870,7 +882,7 @@ impl Cut<'_> {
             for line in &lines[start..] {
                 let before = reserved[fitting];
                 reserved.push(before + needs(before, line));
-                if !fits(line.bottom() + reserved[fitting + 1], end) {
+                if !fits(line.bottom() + kept.foot + reserved[fitting + 1], end) {
                     break;
                 }
                 fitting += 1;
@@ -899,7 +911,7 @@ impl Cut<'_> {
                 start += take;
             }
             if start < lines.len() {
-                self.turn(lines[start].top - if start == 0 { kept } else { 0.0 });
+                self.turn(lines[start].top - kept.flowed);
             }
         }
     }
@@ -1118,9 +1130,9 @@ mod tests {
     }
 
     /// A face whose every table row keeps together.
-    struct Kept;
+    struct WholeRows;
 
-    impl Faces for Kept {
+    impl Faces for WholeRows {
         fn of(&self, _: usize, _: &BlockKind, _: Option<&str>) -> (f32, &dyn crate::Metrics) {
             (10.0, &Fixed)
         }
@@ -1133,7 +1145,7 @@ mod tests {
     fn a_row_that_keeps_together_moves_whole() {
         let pages = paginate(
             &tall_row(3),
-            &Kept,
+            &WholeRows,
             10.0,
             5.0,
             &TIGHT,
@@ -1519,7 +1531,7 @@ mod tests {
         breaks: HashMap<usize, Breaks>,
         notes: HashMap<usize, Vec<(usize, f64)>>,
         rule: f64,
-        kept: (f64, f64),
+        kept: Kept,
         /// How many of a table's rows are heading rows.
         headings: u32,
         /// The rows that keep together.
@@ -1539,7 +1551,7 @@ mod tests {
         fn footnote_rule(&self) -> f64 {
             self.rule
         }
-        fn kept_above(&self, _: usize) -> (f64, f64) {
+        fn kept(&self, _: usize) -> Kept {
             self.kept
         }
         fn header_row(&self, _: &str, row: u32) -> bool {
@@ -1750,7 +1762,11 @@ mod tests {
             ..Breaks::default()
         };
         let faces = Stated {
-            kept: (0.25, 0.5),
+            kept: Kept {
+                flowed: 0.25,
+                broken: 0.5,
+                foot: 0.0,
+            },
             breaks: HashMap::from([(2, page_before)]),
             ..Stated::default()
         };
@@ -1765,17 +1781,40 @@ mod tests {
             tops(&stated(&app, &faces_kept(0.25), 5.0, &TIGHT)),
             [vec![0.0], vec![0.25, 1.25]]
         );
-        // The rest of a split paragraph starts at the very top.
-        let app = doc(&[para(7)]);
+        // The rest of a split paragraph starts below its box's border again, and leaves room for
+        // the one at the foot.
+        let app = doc(&[para(2), para(9)]);
+        let faces = Stated {
+            kept: Kept {
+                flowed: 0.25,
+                broken: 9.0,
+                foot: 0.75,
+            },
+            ..Stated::default()
+        };
+        let pages = stated(&app, &faces, 5.0, &TIGHT);
+        assert_eq!(tops(&pages), [vec![0.0, 2.0], vec![0.25], vec![0.25]]);
         assert_eq!(
-            tops(&stated(&app, &faces_kept(0.25), 5.0, &TIGHT)),
-            [[0.0], [0.0]]
+            shape(&pages),
+            [vec![(0, 0..2), (1, 0..2)], vec![(1, 2..6)], vec![(1, 6..9)]]
+        );
+        // A heading does not stay above a box whose first lines fit only without their border.
+        let heading = (BlockKind::Heading { level: 1 }, "Title".to_owned());
+        let app = doc(&[para(2), heading, para(4)]);
+        let pages = stated(&app, &faces, 5.0, &TIGHT);
+        assert_eq!(
+            shape(&pages),
+            [vec![(0, 0..2)], vec![(1, 0..1), (2, 0..2)], vec![(2, 2..4)]]
         );
     }
 
     fn faces_kept(flowed: f64) -> Stated {
         Stated {
-            kept: (flowed, 9.0),
+            kept: Kept {
+                flowed,
+                broken: 9.0,
+                foot: 0.0,
+            },
             ..Stated::default()
         }
     }

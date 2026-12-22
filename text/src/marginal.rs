@@ -21,8 +21,9 @@ pub enum Part {
     /// `text:page-number`: the number of the page it is printed on, from 1, in its own
     /// `style:num-format` when it states one and else its page's.
     PageNumber(Option<String>),
-    /// `text:page-count`: how many pages the document prints on.
-    PageCount,
+    /// `text:page-count`: how many pages its numbering run has, in the format `PageNumber` would
+    /// be in.
+    PageCount(Option<String>),
     /// `text:chapter` (rng:8596): the heading of this outline level or above the page shows,
     /// as `display` says (`doc/odt-format.md` §5c facts 43 and 83).
     Chapter(u32, ChapterDisplay),
@@ -205,7 +206,10 @@ impl Paragraph {
                     u32::try_from(page).unwrap_or(u32::MAX),
                     own.as_deref().unwrap_or(format),
                 ),
-                Part::PageCount => pages.to_string(),
+                Part::PageCount(own) => crate::numbering::number(
+                    u32::try_from(pages).unwrap_or(u32::MAX),
+                    own.as_deref().unwrap_or(format),
+                ),
                 Part::Chapter(level, display) => chapters
                     .get((*level as usize).saturating_sub(1))
                     .map_or_default(|chapter| display.show(chapter)),
@@ -341,7 +345,7 @@ mod tests {
                 Part::Text("Page ".into()),
                 Part::PageNumber(None),
                 Part::Text(" of ".into()),
-                Part::PageCount,
+                Part::PageCount(None),
             ],
             ..Default::default()
         };

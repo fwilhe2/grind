@@ -1,0 +1,102 @@
+
+page 1 340.16x283.46 0:0..11:48
+  text 73.7..303.47 39.04 Liberation Serif 12 #000000 in 0 "Seven wise men went down to the river to look "
+  text 56.69..267.3 52.84 Liberation Serif 12 #000000 in 0 "at the old wooden bridge and to talk of rain."
+  text 45.35..306.14 66.64 Liberation Serif 12 #000000 in 1 "Seven wise men went"
+  text 45.35..306.14 80.44 Liberation Serif 12 #000000 in 2 "spread"
+  text 45.35..309.14 94.24 Liberation Serif 12 #000000 in 3 "Seven wise men went down to the river to look at the "
+  text 156.25..195.25 108.03 Liberation Serif 12 #000000 in 3 "old woo"
+  text 157.58..193.91 121.83 Liberation Serif 12 #336699 in 4 "middle "
+  text 250.48..306.14 135.63 Liberation Serif 12 #000000 in 5 "to the right "
+  text 224.17..249.83 149.43 Liberation Serif 12 #000000 in 6 "right "
+  rect 249.83 138.74 35.98x13.8 #ffff00
+  text 249.83..285.82 149.43 Liberation Serif 12 #cc0000 in 6 "marked"
+  text 285.82..306.14 149.43 Liberation Serif 12 #000000 in 6 " end"
+  text 85.36..135.57 163.23 Liberation Serif 12 #663300 decoration "................"
+  text 153.57..282.16 163.23 Liberation Serif 12 #663300 decoration "______________________"
+  text 68.03..85.36 163.23 Liberation Serif 12 #663300 in 7 "one"
+  text 135.57..153.57 163.23 Liberation Serif 12 #663300 in 7 "two"
+  text 282.16..306.14 163.23 Liberation Serif 12 #663300 in 7 "three"
+  text 73.36..141.57 177.03 Liberation Serif 12 #663300 decoration "......................"
+  text 147.57..297.64 177.03 Liberation Serif 12 #663300 decoration "__________________________"
+  text 68.03..73.36 177.03 Liberation Serif 12 #663300 in 8 "a"
+  text 141.57..147.57 177.03 Liberation Serif 12 #663300 in 8 "b"
+  text 45.35..73.68 190.83 Liberation Serif 12 #000000 in 9 "a stop"
+  text 80.79..129.1 190.83 Liberation Serif 12 #000000 in 9 "by default"
+  text 45.35..137.32 204.63 Liberation Serif 12 #000000 in 10 "An extra\u{ad}ordi\u{ad}narily "
+  rect 137.32 193.93 143.59x13.8 #ffff00
+  text 137.32..280.91 204.63 Liberation Serif 12 #cc0000 in 10 "charac\u{ad}teris\u{ad}tically complic\u{ad}ated"
+  text 280.91..283.91 204.63 Liberation Serif 12 #000000 in 10 " "
+  text 45.35..181.33 218.42 Liberation Serif 12 #000000 in 10 "word\u{ad}iness of docu\u{ad}mentation"
+  text 45.35..283.61 232.22 Liberation Serif 12 #000000 in 11 "Representatives considered understanding interna"
+  text 283.61..287.6 232.22 Liberation Serif 12 #000000 decoration "-"
+  caret 0:0..46 x 73.7..303.47 top 28.35 height 13.8 baseline 39.04
+  caret 0:46..91 x 56.69..267.3 top 42.15 height 13.8 baseline 52.84 last
+  caret 1:0..19 x 45.35..306.14 top 55.94 height 13.8 baseline 66.64 last
+  caret 2:0..6 x 45.35..306.14 top 69.74 height 13.8 baseline 80.44 last
+  caret 3:0..53 x 45.35..309.14 top 83.54 height 13.8 baseline 94.24
+  caret 3:53..60 x 156.25..195.25 top 97.34 height 13.8 baseline 108.03 last
+  caret 4:0..7 x 157.58..193.91 top 111.14 height 13.8 baseline 121.83 last
+  caret 5:0..13 x 250.48..306.14 top 124.94 height 13.8 baseline 135.63 last
+  caret 6:0..16 x 224.17..306.14 top 138.74 height 13.8 baseline 149.43 last
+  caret 7:0..13 x 68.03..306.14 top 152.54 height 13.8 baseline 163.23 last
+  caret 8:0..4 x 68.03..306.14 top 166.33 height 13.8 baseline 177.03 last
+  caret 9:0..17 x 45.35..129.1 top 180.13 height 13.8 baseline 190.83 last
+  caret 10:0..55 x 45.35..283.91 top 193.93 height 13.8 baseline 204.63
+  caret 10:55..83 x 45.35..181.33 top 207.73 height 13.8 baseline 218.42 last
+  caret 11:0..48 x 45.35..283.61 top 221.53 height 13.8 baseline 232.22
+
+page 2 340.16x283.46 11:48..17:70
+  text 45.35..246.62 39.04 Liberation Serif 12 #000000 in 11 "tional telecommunications extraordinarily"
+  text 45.35..54.02 52.84 Liberation Serif 12 #000000 in 12 "H"
+  text 54.02..57.5 53.93 Liberation Serif 6.96 #000000 in 12 "2"
+  text 57.5..78.5 52.84 Liberation Serif 12 #000000 in 12 "O m"
+  text 78.5..81.98 48.13 Liberation Serif 6.96 #000000 in 12 "2"
+  text 81.98..84.98 52.84 Liberation Serif 12 #000000 in 12 " "
+  text 84.98..138.29 52.84 Liberation Serif 12 #000000 in 12 "underneath"
+  line 84.98,54.28 138.29,54.28 0.72 #000000
+  text 138.29..141.29 52.84 Liberation Serif 12 #000000 in 12 " "
+  text 141.29..170.62 52.84 Liberation Serif 12 #000000 in 12 "struck"
+  line 141.29,49.24 170.62,49.24 0.72 #000000
+  text 170.62..173.62 52.84 Liberation Serif 12 #000000 in 12 " "
+  text 173.62..236.1 52.84 Liberation Serif 12 #000000 in 12 "Small Caps"
+  text 236.1..239.1 52.84 Liberation Serif 12 #000000 in 12 " "
+  text 239.1..268.1 52.84 Liberation Serif 12 #000000 in 12 "wide"
+  text 45.35..74.35 71.98 Liberation Serif 12 #000000 in 13 "small "
+  text 74.35..98.36 71.98 Liberation Serif bold 18 #000000 in 13 "big"
+  rect 98.36 55.94 38.98x20.7 #ffff00
+  text 98.36..137.35 71.98 Liberation Serif 12 #cc0000 in 13 " marked"
+  text 137.35..140.35 71.98 Liberation Serif 12 #000000 in 13 " "
+  text 140.35..167.34 71.98 Liberation Serif 12 #000080 in 13 "a link"
+  link 140.35 55.94 26.99x20.7 https://example.invalid/
+  line 140.35,73.42 167.34,73.42 0.72 #000080
+  text 167.34..190.67 71.98 Liberation Serif 12 #000000 in 13 " and "
+  text 190.67..226.65 71.98 Liberation Serif 12 #000000 in 13 "another"
+  link 190.67 55.94 35.98x20.7 #x
+  line 190.67,68.38 226.65,68.38 0.72 #000000
+  text 158.26..193.24 87.34 Liberation Serif 12 #336699 in 14 "a break"
+  text 156.42..195.08 101.13 Liberation Serif 12 #336699 in 14 "in a line"
+  text 45.35..303.96 114.93 Liberation Serif 12 #000000 in 15 "Seven wise men went down to the river to look at the "
+  text 45.35..135.34 135.63 Liberation Serif 12 #000000 in 15 "old wooden bridge"
+  text 45.35..303.96 163.21 Liberation Serif 12 #000000 in 16 "Seven wise men went down to the river to look at the "
+  text 45.35..135.34 185.89 Liberation Serif 12 #000000 in 16 "old wooden bridge"
+  text 45.35..303.96 213.4 Liberation Serif 12 #000000 in 17 "Seven wise men went down to the river to look at the "
+  text 45.35..135.34 238.91 Liberation Serif 12 #000000 in 17 "old wooden bridge"
+  caret 11:48..89 x 45.35..246.62 top 28.35 height 13.8 baseline 39.04 last
+  caret 12:0..40 x 45.35..268.1 top 42.15 height 13.8 baseline 52.84 last
+  caret 13:0..35 x 45.35..226.65 top 55.94 height 20.7 baseline 71.98 last
+  caret 14:0..8 x 158.26..202.57 top 76.64 height 13.8 baseline 87.34
+  caret 14:8..17 x 156.42..195.08 top 90.44 height 13.8 baseline 101.13 last
+  caret 15:0..53 x 45.35..303.96 top 104.24 height 20.7 baseline 114.93
+  caret 15:53..70 x 45.35..135.34 top 124.94 height 20.7 baseline 135.63 last
+  caret 16:0..53 x 45.35..303.96 top 145.64 height 22.68 baseline 163.21
+  caret 16:53..70 x 45.35..135.34 top 168.31 height 22.68 baseline 185.89 last
+  caret 17:0..53 x 45.35..303.96 top 190.99 height 25.51 baseline 213.4
+  caret 17:53..70 x 45.35..135.34 top 216.5 height 25.51 baseline 238.91 last
+
+page 3 340.16x283.46 18:0..19:0
+  text 45.35..303.96 39.04 Liberation Serif 12 #000000 in 18 "Seven wise men went down to the river to look at the "
+  text 45.35..135.34 52.84 Liberation Serif 12 #000000 in 18 "old wooden bridge"
+  caret 18:0..53 x 45.35..303.96 top 28.35 height 13.8 baseline 39.04
+  caret 18:53..70 x 45.35..135.34 top 42.15 height 13.8 baseline 52.84 last
+  caret 19:0..0 x 45.35..45.35 top 55.94 height 13.8 baseline 66.64 last

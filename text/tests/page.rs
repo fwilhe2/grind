@@ -174,7 +174,7 @@ fn the_master_pages_header_and_footer_are_read() {
             Part::Text("pg ".into()),
             Part::PageNumber(None),
             Part::Text(" of ".into()),
-            Part::PageCount,
+            Part::PageCount(None),
         ]
     );
     assert!((footer.spacing - 4.0).abs() < 1e-9 && footer.min_height == 0.0);

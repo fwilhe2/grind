@@ -320,7 +320,8 @@ to one space, so the user's tab was silently gone.
 
 This is §3.3's trap, and the point is that the reasoning behind `text:s` had been done and then
 *not carried across the other two characters it applies to* — which is exactly the kind of gap
-that survives a self-consistent round trip, because our own reader was collapsing nothing.
+that survives a self-consistent round trip, because our own reader was collapsing nothing (it
+follows §5c fact 97 since).
 `odf::write::characters` re-encodes all three now.
 
 `\r` and `\r\n` are both written as one `text:line-break` and therefore read back as `\n`. That
@@ -637,6 +638,10 @@ oracle turned out to be unable to answer the font questions (fact 4).
    held 52. Their paragraphs take their own paragraph styles (a centred footer is centred), and
    `text:page-number` is the page it is printed on and `text:page-count` the document's pages
    (`pg 1 of 3`, `pg 2 of 3`). The text written inside either field is only its cached value.
+   Both are written in the page's `style:num-format` (`iii`) unless the field states its own
+   (`MEASURED` 2026-12-22, 26.8). Where page numbers restart, Writer still counts the whole
+   document, the blank pages it leaves out of a PDF included (three letters each starting at 1
+   say `No 1 of 5`); grind counts the numbering run, so that each letter says `1 of 1`.
 10. **Line height** (26.8.1.1, Liberation Serif 12 pt, natural line 13.8 pt). A proportional
    `fo:line-height="200%"` makes every line 27.6 pt — the natural line times the share — with
    **all** the extra *below* the text: the first line's glyphs sit exactly where a single-spaced
@@ -682,6 +687,10 @@ oracle turned out to be unable to answer the font questions (fact 4).
    between the heading's text and its page number with dots. Each entry is a `text:a` styled
    `Index Link`, a character style declaring nothing, and is drawn in the paragraph's own black
    with no underline — not fact 12's navy.
+   How many (2026-12-22, 26.8, five words and four leaders at a left and a right stop): as many
+   as fit in the gap, starting where the text before ends and spread evenly to where the text
+   after starts — 54 dots of 3 pt in a 164.75 pt gap, the pitch 3.04 pt. Of an underscore there
+   is one more than fits, 28 of 6 pt in the same gap, so the line has no break.
 17. **A first page of its own** — `MEASURED` (2026-10-06, 26.8.1.1). A document whose first
    paragraph's style names `style:master-page-name="First_20_Page"`, a master page with no
    header whose `style:next-style-name` is `Standard`, prints page 1 with no header and its text
@@ -1447,6 +1456,36 @@ oracle turned out to be unable to answer the font questions (fact 4).
    `fo:margin-top="0in"` and `fo:margin-bottom="0in"`, and the system's fixed-pitch face
    (`style:font-family-generic="modern"`, `style:font-pitch="fixed"`) at `fo:font-size="10pt"`.
    So a document wearing the style has to declare it to keep it, in look and in name.
+96. **A line at least so tall** — `MEASURED` (2026-12-22, 26.8, Liberation Serif 12 pt, a 13.8 pt
+   line). `style:line-height-at-least="0.9cm"` makes every line of the paragraph 25.5 pt, an empty
+   paragraph's too, the extra **above** the text: the next paragraph's line follows 13.8 pt below.
+   A line naturally taller (a 30 pt word) stays as it is. It and `fo:line-height` are one
+   property to inheritance: a child stating either replaces its parent's, whichever that was,
+   and `0cm`, `normal` or `100%` gives the natural line back. In one style that states both, the
+   attribute written last wins; LibreOffice and Word's documents state one, and grind takes
+   `fo:line-height`. `style:line-spacing="0.3cm"` adds 8.5 pt above and below every paragraph
+   and between its lines; six of 7,000 collected documents use it, and grind does not read it.
+97. **White space among a paragraph's words** — `SPEC` (Part 3 §6.1.2), `MEASURED` (2026-12-22,
+   26.8, thirty generated paragraphs converted to text and to `.fodt`). A run of spaces, tabs
+   and line ends in character data is one space, and none at the start of a paragraph, whether or
+   not a `text:span`, `text:a` or bookmark stands inside the run; a paragraph wrapped over
+   several lines of the file is one line of words. A field, a note, a picture, a comment, a
+   `text:s`, `text:tab` or `text:line-break` ends the run: a space on either side of one is two
+   spaces. The specification drops the space at a paragraph's end; LibreOffice keeps one, and
+   writes it so, and grind keeps it. A field's cached value is taken as it is. No-break and
+   ideographic spaces are characters like any other. A spreadsheet **cell's** text is taken as
+   written, line ends and all: Calc collapses nothing.
+98. **A box cut by a page break is closed on both pages** — `MEASURED` (2026-12-22, 26.8, sixteen
+   generated cases on a page ten 13.8 pt lines tall, 2 pt borders and 8 pt padding). The last
+   line on a page leaves room below it for the bottom padding and border, and the first line of
+   the next page stands below the top ones: every boxed line starts 10 pt lower than a plain one
+   would. That holds between two joined paragraphs as well — the box they share is closed at
+   the foot of the page and opened again at the top of the next — and for a box that would
+   otherwise fit whole but for its bottom border. The background of joined paragraphs runs
+   through the space between them. A `double` border of a paragraph or a page has its outer
+   line (the third width of `style:border-line-width`) outermost on all four sides, unlike a
+   table cell's (fact 18), and its inner line stops at the inner lines across it. Not followed:
+   a style stating only a border, or only padding, loses its parent's other half in Writer.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

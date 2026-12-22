@@ -272,6 +272,32 @@ pub fn parse<R: BufRead, S>(mut input: R, root: Box<dyn Context<S>>, sink: &mut 
     Ok(())
 }
 
+/// Character data as ODF reads it (Part 3 §6.1.2): a run of white space is one space, none where
+/// `spaced` says one came before or a paragraph opens. `spaced` is left for the data after it.
+#[must_use]
+pub fn white_space<'a>(text: &'a str, spaced: &mut bool) -> std::borrow::Cow<'a, str> {
+    let blank = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
+    let opened = *spaced;
+    if let Some(last) = text.chars().next_back() {
+        *spaced = blank(last);
+    }
+    let plain = !text.contains(['\t', '\r', '\n']) && !text.contains("  ");
+    if plain && !(opened && text.starts_with(' ')) {
+        return text.into();
+    }
+    let mut before = opened;
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if !blank(c) {
+            out.push(c);
+        } else if !before {
+            out.push(' ');
+        }
+        before = blank(c);
+    }
+    out.into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -304,6 +330,25 @@ mod tests {
 
     /// An entity reference is a character of the document, and arrives from the parser as its
     /// own event: the run it sits between must not lose it.
+    #[test]
+    fn white_space_is_one_space_and_none_after_another() {
+        let read = |pieces: &[&str], opened: bool| -> Vec<String> {
+            let mut spaced = opened;
+            (pieces.iter())
+                .map(|piece| white_space(piece, &mut spaced).into_owned())
+                .collect()
+        };
+        assert_eq!(read(&["  a \n\t b\r\n"], true), ["a b "]);
+        assert_eq!(read(&["  a"], false), [" a"]);
+        assert_eq!(read(&[" a"], true), ["a"]);
+        assert_eq!(read(&["a ", " b", "", " c"], true), ["a ", "b", "", " c"]);
+        assert_eq!(read(&["a ", "", " b"], true), ["a ", "", "b"]);
+        assert_eq!(
+            read(&["a\u{a0} \u{a0}\u{3000}"], true),
+            ["a\u{a0} \u{a0}\u{3000}"]
+        );
+    }
+
     #[test]
     fn an_entity_reference_is_content_and_not_markup() {
         assert_eq!(text_of("<x:p>a&amp;b</x:p>"), "a&b");

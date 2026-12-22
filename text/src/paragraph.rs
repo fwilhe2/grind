@@ -20,7 +20,7 @@ use crate::style::CharStyle;
 
 /// The properties of a paragraph style that decide how its text is laid out on a page, ODF values
 /// verbatim.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ParagraphProps {
     // `style:paragraph-properties`
     pub margin_top: Option<String>,
@@ -29,6 +29,8 @@ pub struct ParagraphProps {
     pub margin_right: Option<String>,
     pub text_indent: Option<String>,
     pub line_height: Option<String>,
+    /// `style:line-height-at-least`, ignored beside a `fo:line-height`.
+    pub line_height_at_least: Option<String>,
     pub text_align: Option<String>,
     /// `fo:text-align-last` and `style:justify-single-word`: how a justified paragraph sets its
     /// last line, and a line with one word (`doc/odt-format.md` §5c fact 53).
@@ -55,6 +57,8 @@ pub struct ParagraphProps {
     pub tab_stops: Option<Vec<TabStop>>,
     /// `fo:border-top`, `-right`, `-bottom`, `-left`, each from `fo:border` where unstated.
     pub border: [Option<String>; 4],
+    /// A `double` border's widths by side ([`crate::table_look::CellLook::line_widths`]).
+    pub border_widths: [Option<[f64; 3]>; 4],
     /// `fo:padding-top` and the rest, in the same order, each from `fo:padding` where unstated.
     pub padding: [Option<String>; 4],
     pub background_color: Option<String>,
@@ -109,13 +113,22 @@ impl ParagraphProps {
             self.margin_bottom.clone_from(&over.margin_bottom);
             self.contextual_spacing.clone_from(&over.contextual_spacing);
         }
+        // How tall a line is, stated either way, replaces both (§5c fact 96).
+        if over.line_height.is_some() || over.line_height_at_least.is_some() {
+            self.line_height.clone_from(&over.line_height);
+            self.line_height_at_least
+                .clone_from(&over.line_height_at_least);
+        }
         let sides = self.border.iter_mut().zip(&over.border);
         for (mine, theirs) in sides.chain(self.padding.iter_mut().zip(&over.padding)) {
             if theirs.is_some() {
                 mine.clone_from(theirs);
             }
         }
-        let fields: [(&mut Option<String>, &Option<String>); 27] = [
+        for (mine, theirs) in self.border_widths.iter_mut().zip(over.border_widths) {
+            *mine = theirs.or(*mine);
+        }
+        let fields: [(&mut Option<String>, &Option<String>); 26] = [
             (&mut self.font_variant, &over.font_variant),
             (&mut self.text_transform, &over.text_transform),
             (&mut self.hyphenate, &over.hyphenate),
@@ -131,7 +144,6 @@ impl ParagraphProps {
             (&mut self.margin_left, &over.margin_left),
             (&mut self.margin_right, &over.margin_right),
             (&mut self.text_indent, &over.text_indent),
-            (&mut self.line_height, &over.line_height),
             (&mut self.text_align, &over.text_align),
             (&mut self.text_align_last, &over.text_align_last),
             (&mut self.justify_single_word, &over.justify_single_word),
@@ -169,6 +181,16 @@ impl ParagraphProps {
 }
 
 impl ParagraphProps {
+    /// The least height of its lines in points, 0 when nothing asks for one.
+    #[must_use]
+    pub fn least_line(&self) -> f32 {
+        self.line_height_at_least
+            .as_deref()
+            .filter(|_| self.line_height.is_none())
+            .and_then(grind_core::style::length_mm)
+            .map_or(0.0, |mm| (mm * 72.0 / 25.4) as f32)
+    }
+
     /// The paragraph's box as a cell's look (`doc/odt-format.md` §5c fact 30): its borders,
     /// padding and fill. `None` when it draws nothing and takes no room.
     #[must_use]
@@ -180,6 +202,7 @@ impl ParagraphProps {
         let look = crate::table_look::CellLook {
             background,
             border: self.border.clone(),
+            line_widths: self.border_widths,
             padding: self
                 .padding
                 .each_ref()
@@ -280,7 +303,7 @@ fn relative_size(percent: &str, base: &str) -> Option<String> {
 
 /// A block's paragraph style, resolved, and whether the document declares the style it names: a
 /// page sets a block in a declared style by that style, and otherwise by the screen's faces.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Resolved {
     pub props: ParagraphProps,
     pub declared: bool,
@@ -289,7 +312,7 @@ pub struct Resolved {
 }
 
 /// One `style:style` of family `paragraph`, as the document declared it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ParagraphStyle {
     pub parent: Option<String>,
     pub props: ParagraphProps,

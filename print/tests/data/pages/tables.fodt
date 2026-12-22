@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com> -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<!-- Tables: a cell with four different sides, double borders, spans, heights, a heading row repeated and one with no style. -->
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:styles>
+  <style:default-style style:family="paragraph"><style:text-properties fo:font-family="'Liberation Serif'" fo:font-size="12pt" fo:language="en" fo:country="US"/></style:default-style>
+  <style:style style:name="Standard" style:family="paragraph"/>
+ </office:styles>
+ <office:automatic-styles>
+  <style:page-layout style:name="pl">
+   <style:page-layout-properties fo:page-width="12cm" fo:page-height="10cm" style:print-orientation="landscape" fo:margin-top="1cm" fo:margin-right="1.2cm" fo:margin-bottom="1.4cm" fo:margin-left="1.6cm"/>
+  </style:page-layout>
+  <style:style style:name="T" style:family="table"><style:table-properties style:width="7cm" fo:margin-left="0.5cm" table:align="left"/></style:style>
+  <style:style style:name="T.A" style:family="table-column"><style:table-column-properties style:column-width="2cm"/></style:style>
+  <style:style style:name="T.B" style:family="table-column"><style:table-column-properties style:column-width="5cm"/></style:style>
+  <style:style style:name="Tall" style:family="table-row"><style:table-row-properties style:min-row-height="1.2cm"/></style:style>
+  <style:style style:name="Sides" style:family="table-cell"><style:table-cell-properties fo:border-top="1pt solid #aa0000" fo:border-right="2pt solid #00aa00" fo:border-bottom="3pt solid #0000aa" fo:border-left="4pt solid #aa00aa" fo:padding-top="0.05cm" fo:padding-right="0.1cm" fo:padding-bottom="0.15cm" fo:padding-left="0.2cm" fo:background-color="#eeeeee"/></style:style>
+  <style:style style:name="Double" style:family="table-cell"><style:table-cell-properties fo:border="4pt double #000000" style:border-line-width-top="0.02cm 0.03cm 0.04cm" style:border-line-width-right="0.03cm 0.05cm 0.02cm" style:border-line-width-bottom="0.05cm 0.02cm 0.03cm" style:border-line-width-left="0.04cm 0.06cm 0.05cm" fo:padding="0.1cm"/></style:style>
+  <style:style style:name="Plain" style:family="table-cell"><style:table-cell-properties fo:border="none" fo:padding="0.1cm"/></style:style>
+  <style:style style:name="Middle" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #000000" fo:padding="0.1cm" style:vertical-align="middle"/></style:style>
+  <style:style style:name="Bottom" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #000000" fo:padding="0.1cm" style:vertical-align="bottom"/></style:style>
+  <style:style style:name="Item" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-left="0.5cm" fo:text-indent="-0.2cm" fo:margin-right="0.3cm" fo:margin-top="0.1cm" fo:margin-bottom="0.05cm"/></style:style>
+  <style:style style:name="Boxed" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:border="1pt solid #005500" fo:padding="0.05cm"/></style:style>
+ </office:automatic-styles>
+ <office:master-styles>
+  <style:master-page style:name="Standard" style:page-layout-name="pl"/>
+ </office:master-styles>
+ <office:body><office:text>
+  <text:p text:style-name="Standard">before</text:p>
+  <table:table table:name="One" table:style-name="T"><table:table-column table:style-name="T.A"/><table:table-column table:style-name="T.B"/>
+   <table:table-header-rows><table:table-row><table:table-cell table:style-name="Sides"><text:p text:style-name="Standard">head</text:p></table:table-cell><table:table-cell table:style-name="Sides"><text:p text:style-name="Standard">repeated</text:p></table:table-cell></table:table-row></table:table-header-rows>
+   <table:table-row><table:table-cell table:style-name="Double"><text:p text:style-name="Standard">double</text:p></table:table-cell><table:table-cell table:style-name="Double"><text:p text:style-name="Item">one</text:p><text:p text:style-name="Item">two</text:p></table:table-cell></table:table-row>
+   <table:table-row table:style-name="Tall"><table:table-cell table:style-name="Middle"><text:p text:style-name="Standard">mid</text:p></table:table-cell><table:table-cell table:style-name="Bottom"><text:p text:style-name="Standard">low</text:p></table:table-cell></table:table-row>
+   <table:table-row><table:table-cell table:style-name="Sides" table:number-columns-spanned="2"><text:p text:style-name="Standard">over both</text:p></table:table-cell><table:covered-table-cell/></table:table-row>
+   <table:table-row><table:table-cell table:style-name="Double" table:number-rows-spanned="2"><text:p text:style-name="Standard">two rows</text:p></table:table-cell><table:table-cell table:style-name="Plain"><text:p text:style-name="Boxed">a box</text:p><text:p text:style-name="Boxed">a box</text:p></table:table-cell></table:table-row>
+   <table:table-row><table:covered-table-cell/><table:table-cell table:style-name="Sides"><text:p text:style-name="Standard">Seven wise men went down to the river to look at the old wooden bridge and to talk of rain.</text:p></table:table-cell></table:table-row>
+   <table:table-row><table:table-cell table:style-name="Sides"><text:p text:style-name="Standard">last</text:p></table:table-cell><table:table-cell table:style-name="Double"><text:p text:style-name="Standard">row</text:p></table:table-cell></table:table-row>
+  </table:table>
+  <text:p text:style-name="Standard">between</text:p>
+  <table:table table:name="Two"><table:table-column table:number-columns-repeated="3"/>
+   <table:table-row><table:table-cell><text:p text:style-name="Standard">no</text:p></table:table-cell><table:table-cell><text:p text:style-name="Standard">style</text:p></table:table-cell><table:table-cell><text:p text:style-name="Standard">at all</text:p></table:table-cell></table:table-row>
+   <table:table-row><table:table-cell><text:p text:style-name="Standard">1</text:p></table:table-cell><table:table-cell><text:p text:style-name="Standard">2</text:p></table:table-cell><table:table-cell><text:p text:style-name="Standard">3</text:p></table:table-cell></table:table-row>
+  </table:table>
+  <text:p text:style-name="Standard">after</text:p>
+ </office:text></office:body>
+</office:document>

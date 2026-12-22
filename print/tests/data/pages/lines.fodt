@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com> -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<!-- How lines are set: justified, spread, aligned, tabbed, hyphenated, and what is drawn with their words. -->
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:styles>
+  <style:default-style style:family="paragraph"><style:text-properties fo:font-family="'Liberation Serif'" fo:font-size="12pt" fo:language="en" fo:country="US"/></style:default-style>
+  <style:style style:name="Standard" style:family="paragraph"/>
+  <style:style style:name="Struck" style:family="text"><style:text-properties style:text-line-through-style="solid" style:text-line-through-type="single"/></style:style>
+ </office:styles>
+ <office:automatic-styles>
+  <style:page-layout style:name="pl">
+   <style:page-layout-properties fo:page-width="12cm" fo:page-height="10cm" style:print-orientation="landscape" fo:margin-top="1cm" fo:margin-right="1.2cm" fo:margin-bottom="1.4cm" fo:margin-left="1.6cm"/>
+  </style:page-layout>
+  <style:style style:name="Just" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-align="justify" fo:text-indent="0.6cm" fo:margin-left="0.4cm" fo:margin-right="0.2cm"/></style:style>
+  <style:style style:name="JustAll" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-align="justify" fo:text-align-last="justify"/></style:style>
+  <style:style style:name="Spread" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-align="justify" fo:text-align-last="justify" style:justify-single-word="true"/></style:style>
+  <style:style style:name="JustCenter" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-align="justify" fo:text-align-last="center"/></style:style>
+  <style:style style:name="Center" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-align="center"/><style:text-properties fo:color="#336699"/></style:style>
+  <style:style style:name="Right" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-align="end"/></style:style>
+  <style:style style:name="Tabs" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-left="0.5cm" fo:text-indent="0.3cm" style:tab-stop-distance="1.5cm"><style:tab-stops><style:tab-stop style:position="3cm" style:type="center" style:leader-style="dotted" style:leader-text="."/><style:tab-stop style:position="8.7cm" style:type="right" style:leader-style="solid" style:leader-text="_"/></style:tab-stops></style:paragraph-properties><style:text-properties fo:color="#663300"/></style:style>
+  <style:style style:name="Hyph" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:hyphenation-ladder-count="no-limit"/><style:text-properties fo:hyphenate="true" fo:hyphenation-remain-char-count="2" fo:hyphenation-push-char-count="2"/></style:style>
+  <style:style style:name="Loose" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:line-height="150%"/></style:style>
+  <style:style style:name="Fixed" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:line-height="0.8cm"/></style:style>
+  <style:style style:name="Least" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties style:line-height-at-least="0.9cm"/></style:style>
+  <style:style style:name="Lead" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties style:line-spacing="0.2cm"/></style:style>
+  <style:style style:name="Mark" style:family="text"><style:text-properties fo:background-color="#ffff00" fo:color="#cc0000"/></style:style>
+  <style:style style:name="Under" style:family="text"><style:text-properties style:text-underline-style="solid" style:text-underline-width="auto" style:text-underline-color="font-color"/></style:style>
+  <style:style style:name="StruckA" style:family="text"><style:text-properties style:text-line-through-style="solid" style:text-line-through-type="single"/></style:style>
+  <style:style style:name="Big" style:family="text"><style:text-properties fo:font-size="18pt" fo:font-weight="bold"/></style:style>
+  <style:style style:name="Super" style:family="text"><style:text-properties style:text-position="super 58%"/></style:style>
+  <style:style style:name="Sub" style:family="text"><style:text-properties style:text-position="sub 58%"/></style:style>
+  <style:style style:name="Caps" style:family="text"><style:text-properties fo:font-variant="small-caps"/></style:style>
+  <style:style style:name="Wide" style:family="text"><style:text-properties fo:letter-spacing="0.05cm"/></style:style>
+ </office:automatic-styles>
+ <office:master-styles>
+  <style:master-page style:name="Standard" style:page-layout-name="pl"/>
+ </office:master-styles>
+ <office:body><office:text>
+  <text:p text:style-name="Just">Seven wise men went down to the river to look at the old wooden bridge and to talk of rain.</text:p>
+  <text:p text:style-name="JustAll">Seven wise men went</text:p>
+  <text:p text:style-name="Spread">spread</text:p>
+  <text:p text:style-name="JustCenter">Seven wise men went down to the river to look at the old woo</text:p>
+  <text:p text:style-name="Center">middle </text:p>
+  <text:p text:style-name="Right">to the right  </text:p>
+  <text:p text:style-name="Right">right <text:span text:style-name="Mark">marked</text:span> end</text:p>
+  <text:p text:style-name="Tabs">one<text:tab/>two<text:tab/>three</text:p>
+  <text:p text:style-name="Tabs">a<text:tab/>b<text:tab/></text:p>
+  <text:p text:style-name="Standard">a stop<text:tab/>by default</text:p>
+  <text:p text:style-name="Standard">An extra­ordi­narily <text:span text:style-name="Mark">charac­teris­tically complic­ated</text:span> word­iness of docu­mentation</text:p>
+  <text:p text:style-name="Hyph">Representatives considered understanding international telecommunications extraordinarily</text:p>
+  <text:p text:style-name="Standard">H<text:span text:style-name="Sub">2</text:span>O m<text:span text:style-name="Super">2</text:span> <text:span text:style-name="Under">under</text:span><text:span text:style-name="Under">neath</text:span> <text:span text:style-name="StruckA">struck</text:span> <text:span text:style-name="Caps">Small Caps</text:span> <text:span text:style-name="Wide">wide</text:span></text:p>
+  <text:p text:style-name="Standard">small <text:span text:style-name="Big">big</text:span><text:span text:style-name="Mark"> marked</text:span> <text:a xlink:type="simple" xlink:href="https://example.invalid/">a link</text:a> and <text:a xlink:type="simple" xlink:href="#x" text:style-name="Struck">another</text:a></text:p>
+  <text:p text:style-name="Center">a break<text:line-break/>in a line</text:p>
+  <text:p text:style-name="Loose">Seven wise men went down to the river to look at the old wooden bridge</text:p>
+  <text:p text:style-name="Fixed">Seven wise men went down to the river to look at the old wooden bridge</text:p>
+  <text:p text:style-name="Least">Seven wise men went down to the river to look at the old wooden bridge</text:p>
+  <text:p text:style-name="Lead">Seven wise men went down to the river to look at the old wooden bridge</text:p>
+  <text:p text:style-name="Standard"></text:p>
+ </office:text></office:body>
+</office:document>

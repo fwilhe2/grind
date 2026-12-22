@@ -1,0 +1,74 @@
+outline 1 "First" page 1 (1) y 28.35
+outline 2 "Under it" page 1 (1) y 52.41
+outline 2 "No number" page 1 (1) y 74.18
+
+page 1 340.16x425.2 0:0..19:9
+  text 45.35..55.58 42.6 Liberation Serif bold 16 #006600 in 0 "I."
+  text 73.7..106.58 42.6 Liberation Serif bold 16 #006600 in 0 "First"
+  text 56.69..71.86 64.89 Liberation Serif italic 14 #000000 in 1 "I.1"
+  text 75.36..122.41 64.89 Liberation Serif italic 14 #000000 in 1 "Under it"
+  text 56.69..119.3 86.66 Liberation Serif italic 14 #000000 in 2 "No number"
+  text 68.03..77.03 100.97 Liberation Serif 12 #000000 label 3 "1."
+  text 130.39..180.39 100.97 Liberation Serif 12 #000000 in 3 "to the stop"
+  text 102.05..194.67 114.77 Liberation Serif 12 #000000 in 4 "a second paragraph"
+  text 68.03..77.03 128.57 Liberation Serif 12 #000000 label 5 "2."
+  text 130.39..148.39 128.57 Liberation Serif 12 #000000 in 5 "two"
+  text 116.22..125.22 142.37 Liberation Serif 12 #000000 label 6 "1."
+  text 130.39..162.37 142.37 Liberation Serif 12 #000000 in 6 "deeper"
+  text 51.02..96.67 156.17 Liberation Serif 12 #000000 label 7 "Article 1:"
+  text 130.39..265.15 156.17 Liberation Serif 12 #000000 in 7 "past the stop and the margin"
+  text 56.69..65.69 169.97 Liberation Serif 12 #000000 label 8 "1."
+  text 68.69..128.65 169.97 Liberation Serif 12 #000000 in 8 "after a space"
+  text 56.69..65.69 183.77 Liberation Serif 12 #000000 label 9 "2."
+  text 68.69..293.97 183.77 Liberation Serif 12 #000000 in 9 "and Seven wise men went down to the river to "
+  text 73.7..286.99 197.57 Liberation Serif 12 #000000 in 9 "look at the old wooden bridge and to talk of "
+  text 73.7..95.36 211.36 Liberation Serif 12 #000000 in 9 "rain."
+  text 56.69..65.69 225.16 Liberation Serif 12 #000000 label 10 "1."
+  text 65.69..126.67 225.16 Liberation Serif 12 #000000 in 10 "straight after"
+  text 78.87..87.87 238.96 Liberation Serif 12 #000000 label 11 "1."
+  text 102.05..151.03 238.96 Liberation Serif 12 #000000 in 11 "ends there"
+  text 83.37..92.37 252.76 Liberation Serif 12 #000000 label 12 "1."
+  text 102.05..155.69 252.76 Liberation Serif 12 #000000 in 12 "about there"
+  text 85.04..94.04 266.56 Liberation Serif 12 #000000 label 13 "1."
+  text 107.72..132.37 266.56 Liberation Serif 12 #000000 in 13 "older"
+  text 99.21..108.21 280.36 Liberation Serif 12 #000000 label 14 "1."
+  text 116.72..250.7 280.36 Liberation Serif 12 #000000 in 14 "older still, its label too wide"
+  text 59.53..68.53 294.16 Liberation Serif 12 #000000 label 15 "2."
+  text 82.2..181.98 294.16 Liberation Serif 12 #000000 in 15 "no margin of its own"
+  text 45.35..66.46 315.09 Liberation Serif 20 #0000cc label 16 "A)"
+  text 87.87..169.95 315.09 Liberation Serif 12 #000000 in 16 "a large blue label"
+  text 45.35..65.35 338.08 Liberation Serif 20 #0000cc label 17 "B)"
+  text 87.87..115.53 338.08 Liberation Serif 12 #cc0000 in 17 "in red"
+  text 59.53..63.73 353.95 Liberation Serif 12 #cc0000 label 18 "•"
+  text 73.7..97.36 353.95 Liberation Serif 12 #cc0000 in 18 "a dot"
+  image 53.86 357.06 22.68x17.01 image/png cut 0 0 0 0 label 19
+  text 87.87..129.52 369.36 Liberation Serif 12 #000000 in 19 "a picture"
+  caret 0:0..5 x 73.7..106.58 top 28.35 height 18.4 baseline 42.6 last
+  caret 1:0..8 x 75.36..122.41 top 52.41 height 16.1 baseline 64.89 last
+  caret 2:0..9 x 56.69..119.3 top 74.18 height 16.1 baseline 86.66 last
+  caret 3:0..11 x 130.39..180.39 top 90.28 height 13.8 baseline 100.97 last
+  caret 4:0..18 x 102.05..194.67 top 104.08 height 13.8 baseline 114.77 last
+  caret 5:0..3 x 130.39..148.39 top 117.88 height 13.8 baseline 128.57 last
+  caret 6:0..6 x 130.39..162.37 top 131.68 height 13.8 baseline 142.37 last
+  caret 7:0..28 x 130.39..265.15 top 145.48 height 13.8 baseline 156.17 last
+  caret 8:0..13 x 68.69..128.65 top 159.27 height 13.8 baseline 169.97 last
+  caret 9:0..45 x 68.69..293.97 top 173.07 height 13.8 baseline 183.77
+  caret 9:45..90 x 73.7..286.99 top 186.87 height 13.8 baseline 197.57
+  caret 9:90..95 x 73.7..95.36 top 200.67 height 13.8 baseline 211.36 last
+  caret 10:0..14 x 65.69..126.67 top 214.47 height 13.8 baseline 225.16 last
+  caret 11:0..10 x 102.05..151.03 top 228.27 height 13.8 baseline 238.96 last
+  caret 12:0..11 x 102.05..155.69 top 242.07 height 13.8 baseline 252.76 last
+  caret 13:0..5 x 107.72..132.37 top 255.87 height 13.8 baseline 266.56 last
+  caret 14:0..31 x 116.72..250.7 top 269.67 height 13.8 baseline 280.36 last
+  caret 15:0..20 x 82.2..181.98 top 283.46 height 13.8 baseline 294.16 last
+  caret 16:0..18 x 87.87..169.95 top 297.26 height 23 baseline 315.09 last
+  caret 17:0..6 x 87.87..115.53 top 320.26 height 23 baseline 338.08 last
+  caret 18:0..5 x 73.7..97.36 top 343.26 height 13.8 baseline 353.95 last
+  caret 19:0..9 x 87.87..129.52 top 358.66 height 13.8 baseline 369.36 last
+
+page 2 340.16x425.2 20:0..21:7
+  text 51.35..55.56 39.04 Liberation Serif 12 #000000 label 20 "•"
+  text 63.35..118.69 39.04 Liberation Serif 12 #000000 in 20 "no list style"
+  text 45.35..80.34 52.84 Liberation Serif 12 #000000 in 21 "the end"
+  caret 20:0..13 x 63.35..118.69 top 28.35 height 13.8 baseline 39.04 last
+  caret 21:0..7 x 45.35..80.34 top 42.15 height 13.8 baseline 52.84 last

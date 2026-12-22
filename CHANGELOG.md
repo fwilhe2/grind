@@ -74,6 +74,16 @@ lands, and the release workflow publishes the section as it stands.
   menu into the main menu.
 - In a PDF, an accent the font places over a letter (x́) sits on the letter. It floated above it.
 - A WebP picture shows on the pages on screen, as it did in the PDF.
+- A paragraph's least line spacing ("at least" in Word) is kept. Its lines were set as close
+  together as without it, so pages broke in other places than in LibreOffice.
+- A bordered paragraph cut by a page break has its border closed on both pages and leaves room
+  for it, and the background of joined paragraphs has no gap between them.
+- A double border around a paragraph or a page is drawn with the widths the document states.
+- The dots before a tab, as in a table of contents, fill the whole gap.
+- The number of pages in a header or footer is written like the page number beside it: `iii of vi`,
+  where it was `iii of 6`.
+- Line breaks and repeated spaces between the words of a hand-written `.fodt` show as one space,
+  as in LibreOffice, and the words under a reading aid (furigana) are shown.
 - A picture shown at its own size is sharp on the pages on screen; it was slightly blurred. A PNG
   that cannot be read is a grey box there, as in the PDF.
 - In a Windows picture (EMF or WMF), a line drawn after a curve starts where the line before the

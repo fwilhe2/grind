@@ -135,6 +135,13 @@ pub struct Builder {
     marginal_picture: Option<crate::marginal::Picture>,
     /// The citation of the note being read.
     citation: String,
+    /// The words a `text:ruby` stands over, as its base is read.
+    ruby: String,
+    /// Whether a space here would follow another or open its paragraph, for
+    /// [`white_space`](super::context::white_space). Anything standing among the words — a
+    /// field, a note, a picture, a `text:s` — ends a run of spaces; a span or a bookmark does
+    /// not (`doc/odt-format.md` §5c fact 97).
+    spaced: bool,
     /// Whether the document has an `office:master-styles`, without which Writer counts notes by
     /// default whatever `text:notes-configuration` says (`doc/odt-format.md` §5c fact 92).
     master_styles: bool,
@@ -311,6 +318,8 @@ impl Builder {
             graphic_places: HashMap::new(),
             marginal_picture: None,
             citation: String::new(),
+            ruby: String::new(),
+            spaced: true,
             master_styles: false,
             note_plain: None,
             generating: None,
@@ -691,6 +700,7 @@ impl Builder {
 
     /// Start a block and make it current, returning its id for recording where it sat (R6).
     fn open(&mut self, kind: BlockKind, style: Option<String>) -> BlockId {
+        self.spaced = true;
         let id = self.doc.next_id();
         let mut block = Block::new(id, kind);
         block.style = style;
@@ -885,9 +895,18 @@ impl Builder {
         Some(source.siblings.len() - 1)
     }
 
+    /// Append a paragraph's character data.
+    fn push_data(&mut self, text: &str) {
+        let text = super::context::white_space(text, &mut self.spaced);
+        let spaced = self.spaced;
+        self.push_text(&text);
+        self.spaced = spaced;
+    }
+
     /// Append text to the block being read with the open styling, merging into the previous run
     /// when the styling matches, so text split by an entity reference is one run.
     fn push_text(&mut self, text: &str) {
+        self.spaced = false;
         if text.is_empty() {
             return;
         }
@@ -944,6 +963,12 @@ impl Builder {
     }
 
     fn push_run(&mut self, run: Run) {
+        // A mark shows nothing, and leaves a run of spaces going.
+        self.spaced &= match &run {
+            Run::Bookmark { .. } => true,
+            Run::Kept { text, .. } => text.is_empty(),
+            _ => false,
+        };
         if let Some(block) = self.doc.blocks.last_mut() {
             block.runs.push(run);
         }
@@ -1252,6 +1277,7 @@ impl Context<Builder> for MarginalText {
         if !matches!((name.ns, name.local.as_str()), (Ns::Text, "p" | "h")) {
             return None;
         }
+        b.spaced = true;
         b.marginal = Some(crate::marginal::Paragraph {
             style: attrs.get(Ns::Text, "style-name").map(str::to_owned),
             cell: b.marginal_cell.clone(),
@@ -1325,6 +1351,7 @@ impl MarginalInline {
 
 impl Context<Builder> for MarginalInline {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
+        b.spaced &= !ends_spaces(name);
         use crate::marginal::{ChapterDisplay, Part};
         // In a note, anything but these is more than a block holds.
         if let Some(plain) = &mut b.note_plain
@@ -1400,13 +1427,16 @@ impl Context<Builder> for MarginalInline {
                     });
                 }
             }
-            (Ns::Text, "page-number") => {
-                let own = attrs
-                    .get(Ns::Style, "num-format")
-                    .filter(|format| !format.is_empty());
-                paragraph.push(Part::PageNumber(own.map(str::to_owned)), &self.look);
+            (Ns::Text, local @ ("page-number" | "page-count")) => {
+                let own = (attrs.get(Ns::Style, "num-format"))
+                    .filter(|format| !format.is_empty())
+                    .map(str::to_owned);
+                let part = match local {
+                    "page-number" => Part::PageNumber(own),
+                    _ => Part::PageCount(own),
+                };
+                paragraph.push(part, &self.look);
             }
-            (Ns::Text, "page-count") => paragraph.push(Part::PageCount, &self.look),
             (Ns::Text, "tab") => paragraph.push_text("\t", &self.look),
             (Ns::Text, "line-break") => paragraph.push_text("\n", &self.look),
             (Ns::Text, "s") => {
@@ -1426,7 +1456,8 @@ impl Context<Builder> for MarginalInline {
 
     fn text(&mut self, text: &str, b: &mut Builder) {
         if let Some(paragraph) = b.marginal.as_mut() {
-            paragraph.push_text(text, &self.look);
+            let text = super::context::white_space(text, &mut b.spaced);
+            paragraph.push_text(&text, &self.look);
         }
     }
     fn end(&mut self, b: &mut Builder) {
@@ -1656,6 +1687,20 @@ impl Context<Builder> for TableStyleDef {
     }
 }
 
+/// The widths of a `double` border's inner line, gap and outer line in millimetres, by side:
+/// `style:border-line-width-top` and the rest, each from `style:border-line-width` where
+/// unstated.
+fn line_widths(attrs: &Attrs) -> [Option<[f64; 3]>; 4] {
+    ["top", "right", "bottom", "left"].map(|side| {
+        let spelled = attrs
+            .get(Ns::Style, &format!("border-line-width-{side}"))
+            .or_else(|| attrs.get(Ns::Style, "border-line-width"))?;
+        let mut parts = spelled.split_whitespace().map(grind_core::style::length_mm);
+        let three = [parts.next()??, parts.next()??, parts.next()??];
+        parts.next().is_none().then_some(three)
+    })
+}
+
 /// The borders, padding and fill a set of properties draws round a box: a table cell's
 /// (`style:table-cell-properties`) or a page's (`style:page-layout-properties`).
 fn boxed(attrs: &Attrs) -> crate::table_look::CellLook {
@@ -1673,15 +1718,6 @@ fn boxed(attrs: &Attrs) -> crate::table_look::CellLook {
     };
     let pad = mm("padding").unwrap_or(0.0);
     let padding = |local: &str| mm(local).unwrap_or(pad);
-    // `"0.002cm 0.088cm 0.002cm"`: the inner line, the gap, the outer line.
-    let widths = |local: &str| {
-        let spelled = attrs
-            .get(Ns::Style, local)
-            .or_else(|| attrs.get(Ns::Style, "border-line-width"))?;
-        let mut parts = spelled.split_whitespace().map(grind_core::style::length_mm);
-        let three = [parts.next()??, parts.next()??, parts.next()??];
-        parts.next().is_none().then_some(three)
-    };
     crate::table_look::CellLook {
         background: attrs
             .get(Ns::Fo, "background-color")
@@ -1693,12 +1729,7 @@ fn boxed(attrs: &Attrs) -> crate::table_look::CellLook {
             side("border-bottom"),
             side("border-left"),
         ],
-        line_widths: [
-            widths("border-line-width-top"),
-            widths("border-line-width-right"),
-            widths("border-line-width-bottom"),
-            widths("border-line-width-left"),
-        ],
+        line_widths: line_widths(attrs),
         padding: [
             padding("padding-top"),
             padding("padding-right"),
@@ -1738,6 +1769,9 @@ impl Context<Builder> for ParagraphStyleDef {
             props.margin_right = get("margin-right").or_else(|| get("margin"));
             props.text_indent = get("text-indent");
             props.line_height = get("line-height");
+            props.line_height_at_least = attrs
+                .get(Ns::Style, "line-height-at-least")
+                .map(str::to_owned);
             props.text_align = get("text-align");
             props.text_align_last = get("text-align-last");
             props.justify_single_word = attrs
@@ -1755,6 +1789,7 @@ impl Context<Builder> for ParagraphStyleDef {
                     .map(|side| get(&format!("{all}-{side}")).or_else(|| get(all)))
             };
             props.border = sides("border");
+            props.border_widths = line_widths(attrs);
             props.padding = sides("padding");
             props.background_color = get("background-color");
             props.join_border = attrs.get(Ns::Style, "join-border").map(str::to_owned);
@@ -3177,12 +3212,23 @@ impl Context<Builder> for Paragraph {
     }
 
     fn text(&mut self, text: &str, b: &mut Builder) {
-        b.push_text(text);
+        b.push_data(text);
     }
+}
+
+/// Whether an element among a paragraph's words ends a run of spaces: one that shows something of
+/// its own does, one that marks or wraps the words does not (`doc/odt-format.md` §5c fact 97).
+fn ends_spaces(name: &Name) -> bool {
+    let marks = ["span", "a", "meta", "ruby"].contains(&&*name.local)
+        || ["bookmark", "reference-mark", "change"]
+            .iter()
+            .any(|start| name.local.starts_with(start));
+    name.ns != Ns::Text || !marks
 }
 
 /// `paragraph-content` (rng:8405) — the inline model shared by paragraphs, spans and hyperlinks.
 fn inline_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
+    b.spaced &= !ends_spaces(name);
     match (name.ns, name.local.as_str()) {
         (Ns::Text, "span") => {
             // The style stack, not the innermost name: spans nest and the model is flat.
@@ -3235,6 +3281,13 @@ fn inline_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
             text: String::new(),
             silent: false,
         })),
+        // Words with their reading above them (rng:8486): the words shown, the element kept.
+        (Ns::Text, "ruby") => {
+            b.ruby.clear();
+            Some(Box::new(Ruby {
+                start: attrs.span(),
+            }))
+        }
         // A footnote or endnote: a run showing its citation, holding its paragraphs and the
         // element, so an edit beside it writes it back.
         (Ns::Text, "note") => {
@@ -3393,6 +3446,7 @@ impl Context<Builder> for NoteBody {
         if !matches!((name.ns, name.local.as_str()), (Ns::Text, "p" | "h")) {
             return None;
         }
+        b.spaced = true;
         b.marginal = Some(crate::marginal::Paragraph {
             style: attrs.get(Ns::Text, "style-name").map(str::to_owned),
             ..Default::default()
@@ -3419,6 +3473,39 @@ impl Context<Builder> for FieldText {
 
     fn end(&mut self, b: &mut Builder) {
         b.keep(self.start.clone(), &self.text);
+    }
+}
+
+/// `text:ruby`: its base's words, not the reading over them.
+struct Ruby {
+    start: std::ops::Range<usize>,
+}
+
+impl Context<Builder> for Ruby {
+    fn start_child(&mut self, name: &Name, _attrs: &Attrs, _b: &mut Builder) -> Option<Ctx> {
+        name.is(Ns::Text, "ruby-base")
+            .then(|| Box::new(RubyBase) as Ctx)
+    }
+
+    fn end(&mut self, b: &mut Builder) {
+        let words = std::mem::take(&mut b.ruby);
+        let spaced = b.spaced;
+        b.keep(self.start.clone(), &words);
+        b.spaced = spaced;
+    }
+}
+
+/// `text:ruby-base`, and every span in it.
+struct RubyBase;
+
+impl Context<Builder> for RubyBase {
+    fn start_child(&mut self, name: &Name, _attrs: &Attrs, _b: &mut Builder) -> Option<Ctx> {
+        (name.ns == Ns::Text).then(|| Box::new(RubyBase) as Ctx)
+    }
+
+    fn text(&mut self, text: &str, b: &mut Builder) {
+        let text = super::context::white_space(text, &mut b.spaced);
+        b.ruby.push_str(&text);
     }
 }
 
@@ -3592,6 +3679,7 @@ impl Context<Builder> for TextBoxSearch {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
         match (name.ns, name.local.as_str()) {
             (Ns::Text, "p" | "h" | "sequence" | "span") => {
+                b.spaced |= name.local == "p";
                 Some(Box::new(TextBoxSearch { in_paragraph: true }))
             }
             // A picture made a link is wrapped in `draw:a` (rng:4299); the link is not kept.
@@ -3608,7 +3696,8 @@ impl Context<Builder> for TextBoxSearch {
             return;
         }
         if let Some(pending) = &mut b.image {
-            pending.caption.push_str(text);
+            let text = super::context::white_space(text, &mut b.spaced);
+            pending.caption.push_str(&text);
         }
     }
 }
@@ -3662,7 +3751,7 @@ impl Context<Builder> for Span {
     }
 
     fn text(&mut self, text: &str, b: &mut Builder) {
-        b.push_text(text);
+        b.push_data(text);
     }
 
     fn end(&mut self, b: &mut Builder) {
@@ -3679,7 +3768,7 @@ impl Context<Builder> for Hyperlink {
     }
 
     fn text(&mut self, text: &str, b: &mut Builder) {
-        b.push_text(text);
+        b.push_data(text);
     }
 
     fn end(&mut self, b: &mut Builder) {

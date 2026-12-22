@@ -1,0 +1,43 @@
+
+page 1 340.16x283.46 0:0..3:1
+  image 133.23 31.18 85.04x42.52 image/png cut 0 0 0 0 in 0 at 0:0
+  image 147.4 82.2 56.69x28.35 image/png cut 0 0 0 0 in 1 at 1:0
+  text 54.47..297.03 127.97 Liberation Serif italic 10 #880000 in 1 "A caption that is long enough to need a second line under its"
+  text 161.77..189.73 139.47 Liberation Serif italic 10 #880000 in 1 "picture"
+  image 235.28 147.72 70.87x34.02 image/png cut 0.09 0.19 0.28 0.05 in 2 at 2:0
+  text 291.48..306.14 192.43 Liberation Serif 12 #000000 in 2 "cut"
+  image 45.35 195.54 260.79x37.26 image/png cut 0 0 0 0 in 3 at 3:0
+  caret 0:0..1 x 133.23..218.27 top 31.18 height 42.52 baseline 73.7 last
+  caret 1:0..70 x 147.4..204.09 top 82.2 height 28.35 baseline 110.55 last
+  caret 2:0..4 x 235.28..306.14 top 147.72 height 34.02 baseline 181.74 last
+  caret 3:0..1 x 45.35..306.14 top 195.54 height 37.26 baseline 232.79 last
+
+page 2 340.16x283.46 4:0..8:3
+  image 77.69 28.35 28.35x22.68 image/png cut 0 0 0 0 in 4 at 4:6
+  image 165.69 34.47 34.02x25.51 image/png cut 0 0 0 0 in 4 at 4:21
+  image 286.03 35.43 19.84x31.18 image/png cut 0 0 0 0 in 4 at 4:41
+  text 45.35..77.69 51.02 Liberation Serif 12 #000000 in 4 "words "
+  text 106.03..165.69 51.02 Liberation Serif 12 #000000 in 4 " on the line, "
+  text 199.7..286.03 51.02 Liberation Serif 12 #000000 in 4 " about its middle, "
+  text 305.87..308.87 51.02 Liberation Serif 12 #000000 in 4 " "
+  image 155.32 66.61 25.51x17.01 image/png cut 0.09 0.19 0.28 0.05 in 4 at 4:66
+  text 45.35..155.32 83.62 Liberation Serif 12 #000000 in 4 "about the baseline and "
+  text 180.83..198.49 83.62 Liberation Serif 12 #000000 in 4 " cut"
+  text 62.36..162.01 111.59 Liberation Serif 12 #000000 in 5 "the text runs through"
+  text 51.02..67.01 131.06 Liberation Serif 12 #000000 in 6 "left"
+  text 198.43..236.41 145.24 Liberation Serif 12 #000000 in 7 "in a cell"
+  text 45.35..62.68 164.7 Liberation Serif 12 #000000 in 8 "end"
+  image 59.53 95.23 31.18x19.84 image/png cut 0 0 0 0 in 5 at 5:0
+  image 272.13 28.35 34.02x19.84 image/png cut 0 0 0 0 in 5 at 5:1
+  image 151.65 263.62 36.85x19.84 image/png cut 0 0 0 0 in 5 at 5:2
+  image 0 126.14 39.69x19.84 image/png cut 0 0 0 0 in 5 at 5:3
+  image 25.51 19.84 42.52x19.84 image/png cut 0 0 0 0 in 5 at 5:4
+  image 153.07 223.94 45.35x19.84 image/png cut 0 0 0 0 in 5 at 5:5
+  image 192.76 123.2 42.52x17.01 image/png cut 0 0 0 0 in 7 at 7:0
+  image 277.8 28.35 22.68x11.34 image/png cut 0 0 0 0 in 7 at 7:1
+  caret 4:0..43 x 45.35..308.87 top 28.35 height 38.27 baseline 51.02
+  caret 4:43..71 x 45.35..198.49 top 66.61 height 20.11 baseline 83.62 last
+  caret 5:0..27 x 62.36..162.01 top 100.9 height 13.8 baseline 111.59 last
+  caret 6:0..4 x 51.02..67.01 top 120.37 height 13.8 baseline 131.06 last
+  caret 7:0..11 x 198.43..236.41 top 134.54 height 13.8 baseline 145.24 last
+  caret 8:0..3 x 45.35..62.68 top 154.01 height 13.8 baseline 164.7 last

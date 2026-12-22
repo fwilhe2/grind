@@ -1,0 +1,83 @@
+outline 1 "Alpha" page 1 (i) y 70.49
+outline 1 "Beta" page 3 (iii) y 88.87
+
+page 1 340.16x283.46 0:0..1:5
+  text 45.35..113.32 67.39 Liberation Serif 12 #000000 in 0 "no chapter yet"
+  text 45.35..57.35 84.75 Liberation Serif bold 16 #000000 in 1 "1."
+  text 73.7..115.5 84.75 Liberation Serif bold 16 #000000 in 1 "Alpha"
+  image 263.62 28.35 42.52x22.68 image/png cut 0 0 0 0 decoration
+  text 45.35..73.35 39.04 Liberation Serif 12 #000000 decoration "opens"
+  caret 0:0..14 x 45.35..113.32 top 56.69 height 13.8 baseline 67.39 last
+  caret 1:0..5 x 73.7..115.5 top 70.49 height 18.4 baseline 84.75 last
+
+page 2 340.16x283.46 2:0..2:8
+  text 34.02..77.67 67.39 Liberation Serif 12 #000000 in 2 "page two"
+  text 262.48..294.8 39.04 Liberation Serif 12 #000000 decoration "even ii"
+  text 254.14..294.8 227.76 Liberation Serif 12 #000000 decoration "1. Alpha"
+  text 42.52..48.08 241.19 Liberation Serif 10 #444444 decoration "ii"
+  caret 2:0..8 x 34.02..77.67 top 56.69 height 13.8 baseline 67.39 last
+
+page 3 340.16x283.46 3:0..5:8
+  text 45.35..94.99 85.76 Liberation Serif 12 #000000 in 3 "page three"
+  text 45.35..57.35 103.13 Liberation Serif bold 16 #000000 in 4 "2."
+  text 73.7..104.8 103.13 Liberation Serif bold 16 #000000 in 4 "Beta"
+  text 45.35..82.34 117.96 Liberation Serif 12 #000000 in 5 "under it"
+  text 53.86..67.18 38.67 Liberation Serif 10 #444444 decoration "left"
+  text 150.24..158.02 38.67 Liberation Serif 10 #444444 decoration "m"
+  text 158.02..166.36 38.67 Liberation Serif bold 10 #cc0000 decoration "id"
+  text 166.36..178.58 38.67 Liberation Serif 10 #444444 decoration "dle"
+  text 268.19..297.64 38.67 Liberation Serif 10 #444444 decoration "iii of vi"
+  line 45.35,44.6 306.14,44.6 1 #aa0000
+  line 45.35,68.33 306.14,68.33 2 #0000aa
+  text 155.42..196.08 58.63 Liberation Serif 12 #000000 decoration "1. Alpha"
+  text 272.15..306.14 227.76 Liberation Serif 12 #000000 decoration "2. Beta"
+  text 53.86..62.19 241.19 Liberation Serif 10 #444444 decoration "iii"
+  caret 3:0..10 x 45.35..94.99 top 75.07 height 13.8 baseline 85.76 last
+  caret 4:0..4 x 73.7..104.8 top 88.87 height 18.4 baseline 103.13 last
+  caret 5:0..8 x 45.35..82.34 top 107.27 height 13.8 baseline 117.96 last
+
+page 4 340.16x283.46 6:0..6:4
+  text 34.02..54.01 67.39 Liberation Serif 12 #000000 in 6 "four"
+  text 259.82..294.8 39.04 Liberation Serif 12 #000000 decoration "even iv"
+  text 260.81..294.8 227.76 Liberation Serif 12 #000000 decoration "2. Beta"
+  text 42.52..50.3 241.19 Liberation Serif 10 #444444 decoration "iv"
+  caret 6:0..4 x 34.02..54.01 top 56.69 height 13.8 baseline 67.39 last
+
+page 5 340.16x283.46 7:0..7:14
+  text 85.04..156.01 75.89 Liberation Serif 12 #000000 in 7 "another master"
+  rect 96.38 28.35 85.04x33.27 #eeeeff
+  line 96.38,61.11 181.42,61.11 1 #000000
+  rect 181.42 28.35 113.39x33.27 #eeeeff
+  line 181.42,61.11 294.8,61.11 1 #000000
+  text 99.21..104.54 41.87 Liberation Serif 12 #000000 decoration "a"
+  text 99.21..105.21 55.67 Liberation Serif 12 #000000 decoration "b"
+  text 286.64..291.97 41.87 Liberation Serif 12 #000000 decoration "c"
+  image 260.79 229.61 28.35x14.17 image/png cut 0 0 0 0 decoration
+  image 289.13 218.27 17.01x25.51 image/png cut 0 0 0 0 decoration
+  caret 7:0..14 x 85.04..156.01 top 65.2 height 13.8 baseline 75.89 last
+
+page 6 340.16x283.46 8:0..8:10
+  text 85.04..132.7 75.89 Liberation Serif 12 #000000 in 8 "its second"
+  rect 96.38 28.35 85.04x33.27 #eeeeff
+  line 96.38,61.11 181.42,61.11 1 #000000
+  rect 181.42 28.35 113.39x33.27 #eeeeff
+  line 181.42,61.11 294.8,61.11 1 #000000
+  text 99.21..104.54 41.87 Liberation Serif 12 #000000 decoration "a"
+  text 99.21..105.21 55.67 Liberation Serif 12 #000000 decoration "b"
+  text 286.64..291.97 41.87 Liberation Serif 12 #000000 decoration "c"
+  image 260.79 229.61 28.35x14.17 image/png cut 0 0 0 0 decoration
+  image 289.13 218.27 17.01x25.51 image/png cut 0 0 0 0 decoration
+  caret 8:0..10 x 85.04..132.7 top 65.2 height 13.8 baseline 75.89 last
+
+page 7 340.16x283.46 9:0..9:9
+  text 45.35..90.34 67.39 Liberation Serif 12 #000000 in 9 "from five"
+  image 263.62 28.35 42.52x22.68 image/png cut 0 0 0 0 decoration
+  text 45.35..73.35 39.04 Liberation Serif 12 #000000 decoration "opens"
+  caret 9:0..9 x 45.35..90.34 top 56.69 height 13.8 baseline 67.39 last
+
+page 8 340.16x283.46 10:0..10:3
+  text 34.02..48.02 67.39 Liberation Serif 12 #000000 in 10 "six"
+  text 259.82..294.8 39.04 Liberation Serif 12 #000000 decoration "even vi"
+  text 260.81..294.8 227.76 Liberation Serif 12 #000000 decoration "2. Beta"
+  text 42.52..50.3 241.19 Liberation Serif 10 #444444 decoration "vi"
+  caret 10:0..3 x 34.02..48.02 top 56.69 height 13.8 baseline 67.39 last

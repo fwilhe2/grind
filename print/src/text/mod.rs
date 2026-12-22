@@ -27,6 +27,8 @@ use grind_core::layout::Align;
 
 use crate::place::LineBox;
 
+#[cfg(test)]
+mod golden;
 mod marginal;
 mod notes;
 
@@ -639,10 +641,11 @@ struct Maps<'a> {
     blocks: HashMap<usize, RoleFace<'a>>,
     spacing: HashMap<usize, crate::faces::Room>,
     breaks: HashMap<usize, grind_text::page::Breaks>,
-    insets: HashMap<usize, f64>,
+    kept: HashMap<usize, grind_text::page::Kept>,
     indents: HashMap<usize, f32>,
     tabs: HashMap<usize, grind_core::layout::Tabs>,
     aligns: HashMap<usize, crate::faces::Aligned>,
+    leasts: HashMap<usize, f32>,
     hyphenations: HashMap<usize, grind_core::layout::Hyphenate>,
     objects: HashMap<usize, Vec<(usize, grind_core::layout::Object)>>,
     /// How far each block's label reaches above and below its baseline ([`level_labels`]).
@@ -728,6 +731,13 @@ impl<'a> Maps<'a> {
                 (align != Align::Start).then_some((view.index, (align, last, single)))
             })
             .collect();
+        let leasts: HashMap<usize, f32> = viewport
+            .iter()
+            .filter_map(|view| {
+                let least = app.paragraph_shared(view.index)?.props.least_line();
+                (least > 0.0).then_some((view.index, least))
+            })
+            .collect();
         // Where the paragraph style asks for hyphenation, in its language (fact 55).
         let hyphenations: HashMap<usize, grind_core::layout::Hyphenate> = viewport
             .iter()
@@ -803,10 +813,22 @@ impl<'a> Maps<'a> {
             .filter_map(|(&index, label)| Some((index, label.reach?)))
             .collect();
         let frames = paragraph_frames(app, viewport, &mut spacing);
-        let insets: HashMap<usize, f64> = frames
+        // What a paragraph keeps where a page cuts it off: its box closed at the top and the
+        // foot, joined or not, and after a break its space above (§5c facts 34 and 98).
+        let kept = spacing
             .iter()
-            .filter(|(_, frame)| !frame.open_above)
-            .map(|(&index, frame)| (index, frame.inset(grind_text::table_look::TOP)))
+            .map(|(&index, room)| {
+                let frame = frames.get(&index);
+                let inset = |side| frame.map_or(0.0, |frame| frame.inset(side));
+                let flowed = inset(grind_text::table_look::TOP);
+                let open = frame.is_some_and(|frame| frame.open_above);
+                let kept = grind_text::page::Kept {
+                    flowed,
+                    broken: room.space.above + if open { flowed } else { 0.0 },
+                    foot: inset(grind_text::table_look::BOTTOM),
+                };
+                (index, kept)
+            })
             .collect();
         let across = widths
             .iter()
@@ -832,10 +854,11 @@ impl<'a> Maps<'a> {
             blocks,
             spacing,
             breaks,
-            insets,
+            kept,
             indents,
             tabs,
             aligns,
+            leasts,
             hyphenations,
             objects,
             reaches,
@@ -858,10 +881,11 @@ impl<'a> Maps<'a> {
             .iter()
             .zip(&self.across)
             .map(|(&width, across)| Column {
-                insets: &self.insets,
+                kept: &self.kept,
                 indents: &self.indents,
                 tabs: &self.tabs,
                 aligns: &self.aligns,
+                leasts: &self.leasts,
                 hyphenations: &self.hyphenations,
                 objects: &self.objects,
                 labels: &self.reaches,
@@ -1090,7 +1114,11 @@ impl<'a> Maps<'a> {
                 .and_then(|background| background_op(background, geometry)),
         );
         if let Some((frame, outer)) = &sheet.frame {
-            frame_ops(&mut ops, frame, *outer);
+            // Just inside the margins (`doc/odt-format.md` §5c fact 89).
+            let across = (pt(outer.left), pt(outer.width - outer.right));
+            let down = (pt(outer.top), pt(outer.height - outer.bottom));
+            let edges = (across.0, down.0, across.1, down.1);
+            box_lines(&mut ops, frame, edges, [true; 4]);
         }
         // Pictures the text runs through, with the top of the paragraph each floats from and, in
         // a table cell, the cell's box across: drawn over everything once the page's text is.
@@ -1124,7 +1152,7 @@ impl<'a> Maps<'a> {
                 _ => rules(&mut ops, cell, left, top),
             }
         }
-        for piece in &page.pieces {
+        for (at, piece) in page.pieces.iter().enumerate() {
             let Some(view) = viewport.get(piece.index) else {
                 continue;
             };
@@ -1157,16 +1185,12 @@ impl<'a> Maps<'a> {
             );
             if let (Some(frame), Some(drawn)) = (self.frames.get(&view.index), &drawn) {
                 let room = self.spacing.get(&view.index).copied().unwrap_or_default();
-                let body = (top, top + sheet.height);
-                let mut boxed = Vec::new();
-                frame.draw(
-                    &mut boxed,
-                    piece,
-                    origin,
-                    (drawn.height, drawn.last),
-                    room,
-                    body,
+                let open = (
+                    frame.open_above && piece.lines.start == 0 && at > 0,
+                    frame.open_below && drawn.last && at + 1 < page.pieces.len(),
                 );
+                let mut boxed = Vec::new();
+                frame.draw(&mut boxed, origin, (piece.width, drawn.height), room, open);
                 ops.splice(under..under, boxed);
             }
             if piece.lines.start == 0 && !piece.repeat {
@@ -1455,24 +1479,35 @@ fn background_op(
     })
 }
 
-/// A page's frame: each side's border just inside the margins, its lines running the box's
-/// whole length (`doc/odt-format.md` §5c fact 89).
-fn frame_ops(ops: &mut Vec<Op>, frame: &grind_text::table_look::CellLook, page: PageGeometry) {
+/// The borders of the box from `(x0, y0)` to `(x1, y1)`, each inside its edge and drawn where
+/// `closed` says, by [`TOP`](grind_text::table_look::TOP) and the rest. The inner line of a
+/// `double` border ends at the inner lines across it, so that it is two frames, one in the other.
+fn box_lines(
+    ops: &mut Vec<Op>,
+    look: &grind_text::table_look::CellLook,
+    (x0, y0, x1, y1): (f64, f64, f64, f64),
+    closed: [bool; 4],
+) {
     use grind_text::table_look::{BOTTOM, LEFT, RIGHT, TOP};
-    let (x0, y0) = (pt(page.left), pt(page.top));
-    let (x1, y1) = (pt(page.width - page.right), pt(page.height - page.bottom));
-    for side in [TOP, RIGHT, BOTTOM, LEFT] {
-        let Some(edge) = frame.edge(side) else {
+    let edges = [TOP, RIGHT, BOTTOM, LEFT].map(|side| look.edge(side).filter(|_| closed[side]));
+    // How far in from the edge a side's inner line starts.
+    let inner =
+        |side: usize| (edges[side].as_ref()).map_or(0.0, |edge| edge.lines[edge.lines.len() - 1].0);
+    for (side, edge) in [TOP, RIGHT, BOTTOM, LEFT].into_iter().zip(&edges) {
+        let Some(edge) = edge else {
             continue;
         };
         let color = Rgb::parse(&edge.color).unwrap_or(Rgb::BLACK);
-        for &(offset, width) in &edge.lines {
+        for (k, &(offset, width)) in edge.lines.iter().enumerate() {
             let at = offset + width / 2.0;
+            let ends = |side: usize| if k == 0 { 0.0 } else { inner(side) };
+            let (left, right) = (x0 + ends(LEFT), x1 - ends(RIGHT));
+            let (top, bottom) = (y0 + ends(TOP), y1 - ends(BOTTOM));
             let (from, to) = match side {
-                TOP => ((x0, y0 + at), (x1, y0 + at)),
-                BOTTOM => ((x0, y1 - at), (x1, y1 - at)),
-                LEFT => ((x0 + at, y0), (x0 + at, y1)),
-                _ => ((x1 - at, y0), (x1 - at, y1)),
+                TOP => ((left, y0 + at), (right, y0 + at)),
+                BOTTOM => ((left, y1 - at), (right, y1 - at)),
+                LEFT => ((x0 + at, top), (x0 + at, bottom)),
+                _ => ((x1 - at, top), (x1 - at, bottom)),
             };
             ops.push(Op::Line {
                 from: (from.0 as f32, from.1 as f32),
@@ -1965,76 +2000,45 @@ impl Frame {
     }
 
     /// Draw the box round one piece of its paragraph, whose lines start at `(x, y)` and are
-    /// `height` tall: the fill over the paragraph's own box, then each closed side's border
-    /// inside its outer edge. A side open to a joined neighbour runs through the margins between
-    /// them, and stops at the body's edge.
-    // ponytail: a box split by a page break is left open at the break; how Writer draws a box
-    // there was not measured.
+    /// `width` wide and `height` tall: its fill, and its borders inside its edges. A side `open`
+    /// to a joined neighbour on the same page, above or below, runs through the space between
+    /// them instead (`doc/odt-format.md` §5c facts 30 and 98).
     fn draw(
         &self,
         ops: &mut Vec<Op>,
-        piece: &Piece,
         (x, y): (f64, f64),
-        (height, last): (f64, bool),
+        (width, height): (f64, f64),
         room: crate::faces::Room,
-        (body_top, body_bottom): (f64, f64),
+        open: (bool, bool),
     ) {
         use grind_text::table_look::{BOTTOM, LEFT, RIGHT, TOP};
-        let first = piece.lines.start == 0;
-        let (x0, x1) = (x - self.inset(LEFT), x + piece.width + self.inset(RIGHT));
-        let closed_top = first && !self.open_above;
-        let closed_bottom = last && !self.open_below;
-        let y0 = match (first, self.open_above) {
-            (false, _) => y,
-            (true, false) => y - self.inset(TOP),
-            (true, true) => (y - room.space.above).max(body_top),
+        let (x0, x1) = (x - self.inset(LEFT), x + width + self.inset(RIGHT));
+        let above = if open.0 {
+            room.space.above
+        } else {
+            self.inset(TOP)
         };
-        let y1 = match (last, self.open_below) {
-            (false, _) => y + height,
-            (true, false) => y + height + self.inset(BOTTOM),
-            (true, true) => (y + height + room.space.below).min(body_bottom),
+        let below = if open.1 {
+            room.space.below
+        } else {
+            self.inset(BOTTOM)
         };
+        let (y0, y1) = (y - above, y + height + below);
         if let Some(fill) = self.look.background.as_deref().and_then(Rgb::parse) {
-            let top = if first { y - self.inset(TOP) } else { y };
-            let bottom = if last {
-                y + height + self.inset(BOTTOM)
-            } else {
-                y + height
-            };
             ops.push(Op::Rect {
                 x: x0 as f32,
-                y: top as f32,
+                y: y0 as f32,
                 width: (x1 - x0) as f32,
-                height: (bottom - top) as f32,
+                height: (y1 - y0) as f32,
                 color: fill,
             });
         }
-        for (side, closed) in [
-            (TOP, closed_top),
-            (RIGHT, true),
-            (BOTTOM, closed_bottom),
-            (LEFT, true),
-        ] {
-            let Some(edge) = self.look.edge(side).filter(|_| closed) else {
-                continue;
-            };
-            let color = Rgb::parse(&edge.color).unwrap_or(Rgb::BLACK);
-            for &(offset, width) in &edge.lines {
-                let at = offset + width / 2.0;
-                let (from, to) = match side {
-                    TOP => ((x0, y0 + at), (x1, y0 + at)),
-                    BOTTOM => ((x0, y1 - at), (x1, y1 - at)),
-                    LEFT => ((x0 + at, y0), (x0 + at, y1)),
-                    _ => ((x1 - at, y0), (x1 - at, y1)),
-                };
-                ops.push(Op::Line {
-                    from: (from.0 as f32, from.1 as f32),
-                    to: (to.0 as f32, to.1 as f32),
-                    width: width as f32,
-                    color,
-                });
-            }
-        }
+        box_lines(
+            ops,
+            &self.look,
+            (x0, y0, x1, y1),
+            [!open.0, true, !open.1, true],
+        );
     }
 }
 
@@ -2305,7 +2309,7 @@ fn styled_cell(
     left: f64,
     top: f64,
 ) {
-    use grind_text::table_look::{BOTTOM, LEFT, RIGHT, TOP};
+    use grind_text::table_look::{BOTTOM, Edge, LEFT, RIGHT, TOP};
     let (x0, y0) = (left + cell.left, top + cell.top);
     let (x1, y1) = (x0 + cell.width, y0 + cell.height);
     if let Some(fill) = look.background.as_deref().and_then(Rgb::parse) {
@@ -2317,7 +2321,12 @@ fn styled_cell(
             color: fill,
         });
     }
-    let edges = [TOP, RIGHT, BOTTOM, LEFT].map(|side| look.edge(side));
+    let edges = [
+        look.edge(TOP),
+        look.edge(RIGHT).map(Edge::turned),
+        look.edge(BOTTOM),
+        look.edge(LEFT).map(Edge::turned),
+    ];
     let thickness = |side: usize| edges[side].as_ref().map_or(0.0, |edge| edge.thickness);
     // Where the second line of a double starts, from its band's outside edge: an inner line
     // meets the inner lines across it, an outer one runs out to the outer ones, so a double
@@ -2562,35 +2571,38 @@ fn lines(
                 },
             });
         }
-        // Each tab's gap filled with its stop's leader — a table of contents' dots — from just
-        // after the text before it to just before the text after it (fact 16).
+        // Each tab's gap filled with its stop's leader — a table of contents' dots — from the end
+        // of the text before it to the start of the text after it (§5c fact 16).
         for i in (line.start..line.end).filter(|&i| chars.get(i) == Some(&'\t')) {
             // Measured from the paragraph's indent, the first line's own indent included.
-            let (from, to) = (layout.x_at(i), layout.x_at(i + 1));
+            let from = layout.x_at(i);
             let to = if i + 1 == line.end {
                 line.shift + line.width
             } else {
-                to
+                layout.x_at(i + 1)
             };
             let Some(leader) = tabs.next(from).and_then(|stop| stop.leader) else {
                 continue;
             };
             let style = face.style(&TextStyle::default());
-            let mark = leader.to_string();
-            let one = setter.shape(&mark, &style);
+            let one = setter.shape(&leader.to_string(), &style);
             let step: f32 = one.glyphs.iter().map(|g| g.x_advance).sum();
-            let room = to - from - step;
-            if step <= 0.0 || room < step {
+            // As many as fit, spread over the gap; one more underscore, so that they touch.
+            let count = ((to - from) / step.max(0.1)) as usize + usize::from(leader == '_');
+            if count == 0 {
                 continue;
             }
-            let count = (room / step).floor() as usize;
-            let dots = mark.repeat(count);
+            let dots = leader.to_string().repeat(count);
+            let mut glyphs = setter.shape(&dots, &style).glyphs;
+            for glyph in &mut glyphs {
+                glyph.x_advance = (to - from) / count as f32;
+            }
             ops.push(Op::Text {
-                x: left as f32 + to - step * (count as f32 + 0.5),
+                x: left as f32 + from,
                 y: baseline,
                 face: one.face,
                 size: one.size,
-                glyphs: setter.shape(&dots, &style).glyphs,
+                glyphs,
                 text: dots,
                 color: ink,
                 mark: Mark::Decoration,
@@ -6548,16 +6560,20 @@ let _ = write!(joined, r#"<text:list text:style-name="{n}"><text:list-item><text
             2.0 * LINE + 0.3 * CM + 2.0 * inset - 2.0,
             "one box round both",
         );
-        // The second's fill covers the box it would have on its own, reaching into the first's.
+        // The second's fill goes on where the first's ends, through the space between them.
         assert_eq!(fills.len(), 1, "{fills:?}");
         near(fills[0][2], 17.0 * CM, "across the box");
         let ascent = at("First").1 - (2.0 * CM + LINE + inset);
         near(
             fills[0][1],
-            at("Second").1 - ascent - inset,
-            "its own top inset above its line",
+            at("First").1 - ascent + LINE,
+            "from the first's line",
         );
-        near(fills[0][3], LINE + 2.0 * inset, "its line and both insets");
+        near(
+            fills[0][3],
+            0.3 * CM + LINE + inset,
+            "the space, its line and the bottom inset",
+        );
 
         let apart =
             |body: &str| horizontal(&typeset(&boxed(body), &setter(), &Options::default())).0;

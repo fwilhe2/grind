@@ -1,0 +1,84 @@
+
+page 1 340.16x283.46 0:0..2:183
+  text 45.35..71.35 39.04 Liberation Serif 12 #000000 in 0 "Cited"
+  text 71.35..74.83 34.33 Liberation Serif 6.96 #000000 in 0 "1"
+  text 74.83..124.14 39.04 Liberation Serif 12 #000000 in 0 " and again"
+  text 124.14..127.62 34.33 Liberation Serif 6.96 #000000 in 0 "2"
+  text 127.62..130.62 39.04 Liberation Serif 12 #000000 in 0 "."
+  text 45.35..303.96 52.84 Liberation Serif 12 #000000 in 1 "Seven wise men went down to the river to look at the "
+  text 45.35..286.97 66.64 Liberation Serif 12 #000000 in 1 "old wooden bridge and to talk of rain. Seven wise "
+  text 45.35..305.97 80.44 Liberation Serif 12 #000000 in 1 "men went down to the river to look at the old wooden "
+  text 45.35..167.32 94.24 Liberation Serif 12 #000000 in 1 "bridge and to talk of rain."
+  text 45.35..303.96 108.03 Liberation Serif 12 #000000 in 2 "Seven wise men went down to the river to look at the "
+  text 45.35..286.97 121.83 Liberation Serif 12 #000000 in 2 "old wooden bridge and to talk of rain. Seven wise "
+  text 45.35..305.97 135.63 Liberation Serif 12 #000000 in 2 "men went down to the river to look at the old wooden "
+  text 45.35..167.32 149.43 Liberation Serif 12 #000000 in 2 "bridge and to talk of rain."
+  rect 201.83 165.56 104.31x1.42 #aa0000
+  text 45.35..50.35 181.56 Liberation Serif 10 #000000 decoration "1"
+  text 62.36..109.86 181.56 Liberation Serif 10 #000000 decoration "A first note."
+  text 45.35..130.6 195.89 Liberation Serif 10 #000000 decoration "Its second paragraph."
+  text 45.35..50.35 210.22 Liberation Serif 10 #000000 decoration "2"
+  text 62.36..124.02 210.22 Liberation Serif 10 #000000 decoration "A second note, "
+  text 124.02..142.92 210.22 Liberation Serif bold 10 #000000 decoration "bold"
+  text 142.92..291.5 210.22 Liberation Serif 10 #000000 decoration ", long enough that it goes on over the"
+  text 62.36..119.57 221.72 Liberation Serif 10 #000000 decoration "end of its line."
+  text 45.35..64.68 240.67 Liberation Serif 12 #000000 decoration "foot"
+  caret 0:0..18 x 45.35..130.62 top 28.35 height 13.8 baseline 39.04 last
+  caret 1:0..53 x 45.35..303.96 top 42.15 height 13.8 baseline 52.84
+  caret 1:53..103 x 45.35..286.97 top 55.94 height 13.8 baseline 66.64
+  caret 1:103..156 x 45.35..305.97 top 69.74 height 13.8 baseline 80.44
+  caret 1:156..183 x 45.35..167.32 top 83.54 height 13.8 baseline 94.24 last
+  caret 2:0..53 x 45.35..303.96 top 97.34 height 13.8 baseline 108.03
+  caret 2:53..103 x 45.35..286.97 top 111.14 height 13.8 baseline 121.83
+  caret 2:103..156 x 45.35..305.97 top 124.94 height 13.8 baseline 135.63
+  caret 2:156..183 x 45.35..167.32 top 138.74 height 13.8 baseline 149.43 last
+
+page 2 340.16x283.46 3:0..4:48
+  text 45.35..113.32 39.04 Liberation Serif 12 #000000 in 3 "The next page"
+  text 113.32..116.8 34.33 Liberation Serif 6.96 #000000 in 3 "3"
+  text 116.8..171.78 39.04 Liberation Serif 12 #000000 in 3 " and an end"
+  text 171.78..173.72 34.33 Liberation Serif 6.96 #000000 in 3 "i"
+  text 173.72..176.72 39.04 Liberation Serif 12 #000000 in 3 "."
+  text 45.35..71.35 52.84 Liberation Serif 12 #000000 in 4 "More"
+  text 71.35..75.21 48.13 Liberation Serif 6.96 #000000 in 4 "ii"
+  text 75.21..81.02 48.13 Liberation Serif 6.96 #000000 in 4 "iii"
+  text 81.02..88.75 48.13 Liberation Serif 6.96 #000000 in 4 "iiii"
+  text 88.75..98.42 48.13 Liberation Serif 6.96 #000000 in 4 "iiiii"
+  text 98.42..110.02 48.13 Liberation Serif 6.96 #000000 in 4 "iiiiii"
+  text 110.02..123.56 48.13 Liberation Serif 6.96 #000000 in 4 "iiiiiii"
+  text 123.56..139.03 48.13 Liberation Serif 6.96 #000000 in 4 "iiiiiiii"
+  text 139.03..156.43 48.13 Liberation Serif 6.96 #000000 in 4 "iiiiiiiii"
+  rect 201.83 205.73 104.31x1.42 #aa0000
+  text 45.35..50.35 221.72 Liberation Serif 10 #000000 decoration "3"
+  text 62.36..94.58 221.72 Liberation Serif 10 #000000 decoration "Its own."
+  text 45.35..64.68 240.67 Liberation Serif 12 #000000 decoration "foot"
+  caret 3:0..27 x 45.35..176.72 top 28.35 height 13.8 baseline 39.04 last
+  caret 4:0..48 x 45.35..156.43 top 42.15 height 13.8 baseline 52.84 last
+
+page 3 340.16x283.46 -..-
+  text 45.35..48.41 38.15 Liberation Serif 11 #000000 decoration "i"
+  text 56.69..105.26 38.15 Liberation Serif 11 #000000 decoration "At the end."
+  text 45.35..51.47 50.8 Liberation Serif 11 #000000 decoration "ii"
+  text 56.69..291 50.8 Liberation Serif 11 #000000 decoration "Seven wise men went down to the river to look at the"
+  text 56.69..222.87 63.45 Liberation Serif 11 #000000 decoration "old wooden bridge and to talk of rain."
+  text 45.35..54.52 76.1 Liberation Serif 11 #000000 decoration "iii"
+  text 56.69..291 76.1 Liberation Serif 11 #000000 decoration "Seven wise men went down to the river to look at the"
+  text 56.69..222.87 88.74 Liberation Serif 11 #000000 decoration "old wooden bridge and to talk of rain."
+  text 45.35..57.58 101.39 Liberation Serif 11 #000000 decoration "iiii"
+  text 92.13..299.56 101.39 Liberation Serif 11 #000000 decoration "Seven wise men went down to the river to look"
+  text 56.69..249.75 114.04 Liberation Serif 11 #000000 decoration "at the old wooden bridge and to talk of rain."
+  text 45.35..60.64 126.69 Liberation Serif 11 #000000 decoration "iiiii"
+  text 92.13..299.56 126.69 Liberation Serif 11 #000000 decoration "Seven wise men went down to the river to look"
+  text 56.69..249.75 139.34 Liberation Serif 11 #000000 decoration "at the old wooden bridge and to talk of rain."
+  text 45.35..63.69 151.99 Liberation Serif 11 #000000 decoration "iiiiii"
+  text 92.13..299.56 151.99 Liberation Serif 11 #000000 decoration "Seven wise men went down to the river to look"
+  text 56.69..249.75 164.64 Liberation Serif 11 #000000 decoration "at the old wooden bridge and to talk of rain."
+  text 45.35..66.75 177.29 Liberation Serif 11 #000000 decoration "iiiiiii"
+  text 92.13..299.56 177.29 Liberation Serif 11 #000000 decoration "Seven wise men went down to the river to look"
+  text 56.69..249.75 189.94 Liberation Serif 11 #000000 decoration "at the old wooden bridge and to talk of rain."
+  text 45.35..69.8 202.58 Liberation Serif 11 #000000 decoration "iiiiiiii"
+  text 92.13..299.56 202.58 Liberation Serif 11 #000000 decoration "Seven wise men went down to the river to look"
+  text 56.69..249.75 215.23 Liberation Serif 11 #000000 decoration "at the old wooden bridge and to talk of rain."
+  text 45.35..72.86 227.88 Liberation Serif 11 #000000 decoration "iiiiiiiii"
+  text 92.13..299.56 227.88 Liberation Serif 11 #000000 decoration "Seven wise men went down to the river to look"
+  text 56.69..249.75 240.53 Liberation Serif 11 #000000 decoration "at the old wooden bridge and to talk of rain."

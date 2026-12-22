@@ -1,0 +1,42 @@
+
+page 1 340.16x283.46 0:0..3:27
+  text 45.35..71.35 39.04 Liberation Serif 12 #000000 in 0 "Cited"
+  text 71.35..74.83 34.33 Liberation Serif 6.96 #000000 in 0 "1"
+  text 74.83..124.14 39.04 Liberation Serif 12 #000000 in 0 " and again"
+  text 124.14..127.62 34.33 Liberation Serif 6.96 #000000 in 0 "2"
+  text 127.62..130.62 39.04 Liberation Serif 12 #000000 in 0 "."
+  text 45.35..303.96 52.84 Liberation Serif 12 #000000 in 1 "Seven wise men went down to the river to look at the "
+  text 45.35..286.97 66.64 Liberation Serif 12 #000000 in 1 "old wooden bridge and to talk of rain. Seven wise "
+  text 45.35..305.97 80.44 Liberation Serif 12 #000000 in 1 "men went down to the river to look at the old wooden "
+  text 45.35..167.32 94.24 Liberation Serif 12 #000000 in 1 "bridge and to talk of rain."
+  text 45.35..303.96 108.03 Liberation Serif 12 #000000 in 2 "Seven wise men went down to the river to look at the "
+  text 45.35..286.97 121.83 Liberation Serif 12 #000000 in 2 "old wooden bridge and to talk of rain. Seven wise "
+  text 45.35..305.97 135.63 Liberation Serif 12 #000000 in 2 "men went down to the river to look at the old wooden "
+  text 45.35..167.32 149.43 Liberation Serif 12 #000000 in 2 "bridge and to talk of rain."
+  text 45.35..113.32 163.23 Liberation Serif 12 #000000 in 3 "The next page"
+  text 113.32..116.8 158.52 Liberation Serif 6.96 #000000 in 3 "3"
+  text 116.8..171.78 163.23 Liberation Serif 12 #000000 in 3 " and an end"
+  text 171.78..173.72 158.52 Liberation Serif 6.96 #000000 in 3 "i"
+  text 173.72..176.72 163.23 Liberation Serif 12 #000000 in 3 "."
+  rect 45.35 179.2 86.06x1.42 #aa0000
+  text 45.35..97.85 195.2 Liberation Serif 10 #000000 decoration "1A first note."
+  text 45.35..130.6 206.69 Liberation Serif 10 #000000 decoration "Its second paragraph."
+  text 45.35..112.01 218.19 Liberation Serif 10 #000000 decoration "2A second note, "
+  text 112.01..130.91 218.19 Liberation Serif bold 10 #000000 decoration "bold"
+  text 130.91..296.43 218.19 Liberation Serif 10 #000000 decoration ", long enough that it goes on over the end"
+  text 45.35..85.63 229.69 Liberation Serif 10 #000000 decoration "of its line."
+  text 45.35..82.58 241.19 Liberation Serif 10 #000000 decoration "3Its own."
+  caret 0:0..18 x 45.35..130.62 top 28.35 height 13.8 baseline 39.04 last
+  caret 1:0..53 x 45.35..303.96 top 42.15 height 13.8 baseline 52.84
+  caret 1:53..103 x 45.35..286.97 top 55.94 height 13.8 baseline 66.64
+  caret 1:103..156 x 45.35..305.97 top 69.74 height 13.8 baseline 80.44
+  caret 1:156..183 x 45.35..167.32 top 83.54 height 13.8 baseline 94.24 last
+  caret 2:0..53 x 45.35..303.96 top 97.34 height 13.8 baseline 108.03
+  caret 2:53..103 x 45.35..286.97 top 111.14 height 13.8 baseline 121.83
+  caret 2:103..156 x 45.35..305.97 top 124.94 height 13.8 baseline 135.63
+  caret 2:156..183 x 45.35..167.32 top 138.74 height 13.8 baseline 149.43 last
+  caret 3:0..27 x 45.35..176.72 top 152.54 height 13.8 baseline 163.23 last
+
+page 2 340.16x283.46 -..-
+  text 45.35..48.41 38.15 Liberation Serif 11 #000000 decoration "i"
+  text 56.69..105.26 38.15 Liberation Serif 11 #000000 decoration "At the end."

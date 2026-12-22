@@ -343,6 +343,9 @@ pub struct Setting {
     /// What stands in front of the first line, outside its text — a list label in a face of its
     /// own: the first line grows to hold it as it would an object.
     pub label: Object,
+    /// The least height of every line (`style:line-height-at-least`), what it adds above the
+    /// text (`doc/odt-format.md` §5c fact 96).
+    pub least: f32,
 }
 
 /// Something set as a character of its line: as wide as it is, reaching `above` the baseline
@@ -456,8 +459,10 @@ impl std::hash::Hash for Setting {
             hyphenate,
             objects,
             label,
+            least,
         } = self;
         first.to_bits().hash(state);
+        least.to_bits().hash(state);
         [label.width, label.above, label.below]
             .map(f32::to_bits)
             .hash(state);
@@ -751,7 +756,9 @@ pub fn wrap_set(
                     down.max(object.below - descent),
                 )
             });
-        let height = (ascent + descent + up + down).max(1.0);
+        let natural = ascent + descent + up + down;
+        let up = up + (setting.least - natural).max(0.0);
+        let height = natural.max(setting.least).max(1.0);
         lines.push(Line {
             start,
             end,
@@ -2386,6 +2393,26 @@ mod tests {
         };
         let layout = mixed(&[("ab", false)], 9.0, &setting);
         assert_eq!((layout.x_at(1), layout.x_at(2)), (2.0, 4.0));
+    }
+
+    #[test]
+    fn a_least_height_is_added_above_the_text_of_every_line_shorter_than_it() {
+        let setting = Setting {
+            least: 15.0,
+            ..Setting::default()
+        };
+        let layout = mixed(&[("aaa bbb ", false), ("ccc", true)], 4.0, &setting);
+        assert_eq!(heights(&layout), [15.0, 15.0, 20.0]);
+        let natural = mixed(
+            &[("aaa bbb ", false), ("ccc", true)],
+            4.0,
+            &Setting::default(),
+        );
+        let raised = layout.lines().iter().zip(natural.lines());
+        let raised: Vec<f32> = raised.map(|(set, line)| set.raise - line.raise).collect();
+        assert_eq!(raised, [5.0, 5.0, 0.0]);
+        let empty = mixed(&[("", false)], 4.0, &setting);
+        assert_eq!(heights(&empty), [15.0]);
     }
 
     #[test]

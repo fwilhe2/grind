@@ -487,3 +487,65 @@ fn a_styles_parts_automatic_styles_stay_in_it() {
     assert_eq!(run(1), (Some("NamedText"), true));
     assert!(run(4).1, "no formatting from the other part");
 }
+
+/// `doc/odt-format.md` §5c fact 97, in a body, a header and a caption.
+#[test]
+fn white_space_between_words_is_one_space() {
+    let body = |content: &str| {
+        let content = content.replace("<s/>", "<text:s/>");
+        read("", &format!("<text:p>{content}</text:p>")).blocks[0].text()
+    };
+    for (content, shown) in [
+        ("a  b", "a b"),
+        (
+            "  wrapped over\n    two lines\t of the file ",
+            "wrapped over two lines of the file ",
+        ),
+        ("a <text:span> b</text:span>", "a b"),
+        (r#"a <text:a xlink:href="x"> b</text:a>"#, "a b"),
+        (r#"a <text:bookmark text:name="k"/> b"#, "a b"),
+        (r#"a <text:change text:change-id="k"/> b"#, "a b"),
+        ("a <s/> b", "a   b"),
+        ("<s/> b", "  b"),
+        ("a <text:tab/> b", "a \t b"),
+        ("a <text:line-break/> b", "a \n b"),
+        ("a <text:page-number>1</text:page-number> b", "a 1 b"),
+        ("a <text:author-name>x  y</text:author-name> b", "a x  y b"),
+        (
+            "a <office:annotation><text:p>n </text:p></office:annotation> b",
+            "a  b",
+        ),
+        (
+            "a <text:ruby><text:ruby-base> <text:span>x</text:span> </text:ruby-base><text:ruby-text>y</text:ruby-text></text:ruby> b",
+            "a x b",
+        ),
+        ("a\u{a0} \u{a0}b", "a\u{a0} \u{a0}b"),
+    ] {
+        assert_eq!(body(content), shown, "{content}");
+    }
+    let note = r#"a <text:note text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>
+        one  note </text:p></text:note-body></text:note> b"#;
+    let doc = read("", &format!("<text:p>{note}</text:p>"));
+    let grind_text::Run::Note(held) = &doc.blocks[0].runs[1] else {
+        panic!("{:?}", doc.blocks[0].runs);
+    };
+    assert_eq!(held.paragraphs[0].text(1, 1), "one note ");
+    assert_eq!(doc.blocks[0].runs.len(), 3);
+    std::assert_matches!(&doc.blocks[0].runs[2], grind_text::Run::Text { text, .. } if text == " b");
+
+    let header = "<style:header><text:p>\n  the  <text:span> head</text:span> <text:tab/> x</text:p></style:header>";
+    let doc = read(&page("", "", header), "<text:p/>");
+    assert_eq!(
+        doc.header.unwrap().paragraphs[0].text(1, 1),
+        "the head \t x"
+    );
+
+    let boxed = r"<draw:frame><draw:text-box><text:p>
+        A  <text:span> cat</text:span> </text:p></draw:text-box></draw:frame>";
+    let png = "<draw:image><office:binary-data>iVBORw0KGgo=</office:binary-data></draw:image>";
+    let boxed = boxed.replace(
+        "<text:p>",
+        &format!("<text:p><draw:frame>{png}</draw:frame>"),
+    );
+    assert_eq!(body(&boxed).trim_start_matches('\u{fffc}'), "A cat ");
+}

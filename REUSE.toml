@@ -417,10 +417,10 @@ path = "sheet/tests/data/projected/**"
 SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
 SPDX-License-Identifier = "CC0-1.0"
 
-# Metafiles spelled record by record, a JPEG, and what is drawn (`print/src/metafile/mod.rs`,
-# `print/src/raster.rs`).
+# Metafiles spelled record by record, a JPEG, documents, and what is drawn of each
+# (`print/src/metafile/mod.rs`, `print/src/raster.rs`, `print/src/text/golden.rs`).
 [[annotations]]
-path = ["print/tests/data/metafile/**", "print/tests/data/metrics/**", "print/tests/data/raster/**"]
+path = ["print/tests/data/metafile/**", "print/tests/data/metrics/**", "print/tests/data/pages/**", "print/tests/data/raster/**"]
 SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
 SPDX-License-Identifier = "CC0-1.0"
 
