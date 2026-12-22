@@ -494,9 +494,7 @@ impl Writer<'_, '_> {
                         if open.first().is_some_and(|first| *first != num) {
                             close_lists(out, &mut open, 0, depth);
                         }
-                        if open.len() > want {
-                            close_lists(out, &mut open, want, depth);
-                        }
+                        close_lists(out, &mut open, want, depth);
                         if open.len() == want {
                             let at = depth + 2 * want - 1;
                             let _ = writeln!(out, "{}</text:list-item>", pad(at));
@@ -1221,13 +1219,9 @@ impl Writer<'_, '_> {
         let mut look = style_id
             .as_deref()
             .map_or_default(|id| self.styles().table_look(id));
-        let base = style_id.as_deref().map_or_default(|id| {
-            let resolved = styles::resolved(self.styles(), id);
-            ParaProps {
-                tabs: None,
-                ..resolved
-            }
-        });
+        let base = style_id
+            .as_deref()
+            .map_or_default(|id| styles::resolved(self.styles(), id));
         let on = table.conditions.unwrap_or_default();
         let outer = std::mem::take(&mut self.table_layer);
         for (k, v) in &table.look.borders {

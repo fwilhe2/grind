@@ -2589,3 +2589,53 @@ fn an_object_is_counted_and_a_comment_without_a_range_kept_at_its_mark() {
         "{fodt}"
     );
 }
+
+/// A style that names a list but no level is at the level that names the style back.
+#[test]
+fn a_styles_level_is_the_one_that_names_the_style() {
+    let s = styles(
+        r#"<w:style w:type="paragraph" w:styleId="Sub"><w:name w:val="Sub"/><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr></w:style>"#,
+    );
+    let numbering = (
+        "word/numbering.xml",
+        "numbering",
+        format!(
+            r#"<w:numbering xmlns:w="{W}"><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="decimal"/><w:lvlText w:val="%2."/><w:pStyle w:val="Sub"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>"#
+        )
+        .into_bytes(),
+    );
+    let body = [
+        item(1, 0, "top"),
+        r#"<w:p><w:pPr><w:pStyle w:val="Sub"/></w:pPr><w:r><w:t>under</w:t></w:r></w:p>"#
+            .to_owned(),
+    ]
+    .concat();
+    let fodt = String::from_utf8(
+        grind_docx::convert(&docx(&body, &[s, numbering]))
+            .unwrap()
+            .0,
+    )
+    .unwrap();
+    let flat: String = fodt.lines().map(str::trim).collect();
+    assert!(
+        flat.contains(r#"<text:p>top</text:p><text:list><text:list-item><text:p text:style-name="Sub">under</text:p>"#),
+        "{fodt}"
+    );
+}
+
+/// The grid widens for the cells a row leaves empty after its own, and a table with no grid
+/// states no width.
+#[test]
+fn a_rows_grid_after_widens_the_table_and_a_gridless_one_has_no_width() {
+    let s = styles(r#"<w:style w:type="table" w:styleId="T"><w:name w:val="T"/></w:style>"#);
+    let body = r#"<w:tbl><w:tblPr><w:tblStyle w:val="T"/></w:tblPr><w:tr><w:trPr><w:gridAfter w:val="2"/></w:trPr><w:tc><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+    let fodt = String::from_utf8(grind_docx::convert(&docx(body, &[s])).unwrap().0).unwrap();
+    assert!(
+        fodt.contains(r#"<table:table-column table:number-columns-repeated="3"/>"#),
+        "{fodt}"
+    );
+    assert!(
+        fodt.contains(r#"<style:style style:name="Table1" style:family="table"><style:table-properties table:align="left""#),
+        "{fodt}"
+    );
+}
