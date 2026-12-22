@@ -8,6 +8,7 @@
 //! digit any pattern puts there, and an odd one is a place to break.
 
 use std::collections::HashMap;
+use std::sync::LazyLock;
 
 /// One language's patterns.
 #[derive(Debug)]
@@ -117,32 +118,29 @@ impl Patterns {
     }
 }
 
-/// The bundled patterns for a language, by its ODF code (`fo:language`, `en`), whatever the
-/// country; `None` for a language there are none for, and always in a build without them.
+/// Every language's patterns, by its ODF code, read when first asked for.
+#[cfg(feature = "bundled-hyphenation")]
+static BUNDLED: [(&str, LazyLock<Patterns>); 2] = [
+    (
+        "en",
+        LazyLock::new(|| Patterns::parse(include_bytes!("../hyphenation/hyph_en_US.dic"))),
+    ),
+    (
+        "de",
+        LazyLock::new(|| Patterns::parse(include_bytes!("../hyphenation/hyph_de_DE.dic"))),
+    ),
+];
 #[cfg(not(feature = "bundled-hyphenation"))]
-#[must_use]
-pub fn bundled(_language: &str) -> Option<&'static Patterns> {
-    None
-}
+static BUNDLED: [(&str, LazyLock<Patterns>); 0] = [];
 
 /// The bundled patterns for a language, by its ODF code (`fo:language`, `en`), whatever the
-/// country; `None` for a language there are none for.
-#[cfg(feature = "bundled-hyphenation")]
+/// country; `None` for a language there are none for, and always in a build without them.
 #[must_use]
 pub fn bundled(language: &str) -> Option<&'static Patterns> {
-    use std::sync::OnceLock;
-    static EN: OnceLock<Patterns> = OnceLock::new();
-    static DE: OnceLock<Patterns> = OnceLock::new();
-    let language = language.split(['-', '_']).next()?.to_ascii_lowercase();
-    match language.as_str() {
-        "en" => Some(
-            EN.get_or_init(|| Patterns::parse(include_bytes!("../hyphenation/hyph_en_US.dic"))),
-        ),
-        "de" => Some(
-            DE.get_or_init(|| Patterns::parse(include_bytes!("../hyphenation/hyph_de_DE.dic"))),
-        ),
-        _ => None,
-    }
+    let language = language.split(['-', '_']).next()?;
+    let known = BUNDLED.iter();
+    let mut known = known.filter(|(code, _)| code.eq_ignore_ascii_case(language));
+    known.next().map(|(_, patterns)| &**patterns)
 }
 
 #[cfg(all(test, feature = "bundled-hyphenation"))]
@@ -204,5 +202,33 @@ mod tests {
             "umlauts read"
         );
         assert!(bundled("fr").is_none());
+        assert!(bundled("DE_at").is_some());
+    }
+
+    /// What of a `.dic` file is a pattern: neither a comment, a setting, a change of letters nor
+    /// anything of the level for compound words.
+    #[test]
+    fn a_file_is_its_first_levels_plain_patterns() {
+        let read = |bytes: &[u8]| {
+            let read = Patterns::parse(bytes);
+            let mut values: Vec<(String, Vec<u8>)> = (read.values.iter())
+                .map(|(letters, digits)| (letters.to_string(), digits.to_vec()))
+                .collect();
+            values.sort();
+            (values, read.left, read.right, read.longest)
+        };
+        let rules = "\nLEFTHYPHENMIN 1\nRIGHTHYPHENMIN 4\nCOMPOUNDLEFTHYPHENMIN 5\n\n% a comment\n %3x\n\
+            1ä2b\nc1k/k=k,1,1\n .de1f \nNEXTLEVEL\nx1y\n";
+        let held = vec![
+            (".def".to_owned(), vec![0, 0, 0, 1, 0]),
+            ("äb".to_owned(), vec![1, 2, 0]),
+        ];
+        let utf8 = format!("UTF-8{rules}");
+        assert_eq!(read(utf8.as_bytes()), (held.clone(), 1, 4, 4));
+        let latin: Vec<u8> = (format!("ISO8859-1{rules}").chars())
+            .map(|c| u8::try_from(u32::from(c)).unwrap())
+            .collect();
+        assert_eq!(read(&latin), (held, 1, 4, 4));
+        assert_eq!(read(b"UTF-8"), (vec![], 2, 2, 0));
     }
 }

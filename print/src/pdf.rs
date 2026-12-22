@@ -243,7 +243,7 @@ fn draw(surface: &mut Surface<'_>, op: &Op, fonts: &Fonts, faces: &mut HashMap<F
                                 GlyphId::new(glyph.id),
                                 glyph.x_advance / em,
                                 glyph.x_offset / em,
-                                -glyph.y_offset / em,
+                                glyph.y_offset / em,
                                 0.0,
                                 glyph.text.clone(),
                                 None,
@@ -693,6 +693,341 @@ mod tests {
         assert_eq!(count(b"(https://example.invalid/)"), 1);
         // `/Dest ` with its space: PDF/A's output intent has a `/DestOutputProfile`.
         assert_eq!(count(b"/Dest "), 1);
+    }
+
+    /// Each kind of thing drawn, on a page of its own: a PDF renderer's picture of our PDF and our
+    /// own raster of the page agree on the mean colour of every square of two points. Every colour
+    /// and size here is one krilla does not start from.
+    #[test]
+    fn a_page_is_drawn_in_the_pdf_as_on_screen() {
+        use crate::metrics::Glyph;
+        let setter = Typesetter::new(Fonts::bundled());
+        let red = Rgb(230, 30, 30);
+        let style = |size: &str| grind_core::style::TextStyle {
+            font_size: Some(size.into()),
+            ..Default::default()
+        };
+        let text = |text: &str, change: &dyn Fn(&mut [Glyph])| {
+            let mut shaped = setter.shape(text, &style("40pt"));
+            change(&mut shaped.glyphs);
+            Op::Text {
+                x: 6.0,
+                y: 60.0,
+                face: shaped.face,
+                size: shaped.size,
+                glyphs: shaped.glyphs,
+                text: text.into(),
+                color: red,
+                mark: Mark::Decoration,
+            }
+        };
+        let picture = |mime: &str, data: Vec<u8>, crop| Op::Image {
+            x: 10.0,
+            y: 20.0,
+            width: 80.0,
+            height: 60.0,
+            mime: mime.into(),
+            data: std::sync::Arc::new(data),
+            crop,
+            mark: Mark::Decoration,
+            at: None,
+        };
+        // Sixteen squares by twelve of forty pixels, each its own colour.
+        let mut squares = tiny_skia::Pixmap::new(64, 48).unwrap();
+        for (at, pixel) in squares.pixels_mut().iter_mut().enumerate() {
+            let (column, row) = ((at % 64 / 16) as u8, (at / 64 / 12) as u8);
+            *pixel = tiny_skia::ColorU8::from_rgba(column * 80, row * 80, 120, 255).premultiply();
+        }
+        let squares = squares.encode_png().unwrap();
+        let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/raster");
+        let read = |name: &str| std::fs::read(data.join(name)).unwrap();
+        // The left half red, then a green pixel over a quarter of what is left.
+        let wmf = crate::metafile::tests::wmf(&[
+            (0x02FC, vec![0, 0x00FF, 0x0000, 0]),
+            (0x012D, vec![0]),
+            (0x02FA, vec![5, 0, 0, 0, 0]),
+            (0x012D, vec![1]),
+            (0x041B, vec![1000, 500, 0, 0]),
+            (0x0F43, {
+                let mut words = vec![0x0020, 0x00CC, 0, 1, 1, 0, 0, 500, 250, 250, 600];
+                words.extend([40, 0, 1, 0, 1, 0, 1, 24]);
+                words.extend([0; 12]);
+                words.extend([0xC800, 0]);
+                words
+            }),
+        ]);
+        let mut gif = Vec::new();
+        let mut pixels = [200, 0, 0, 255, 0, 0, 200, 255];
+        let frame = gif::Frame::from_rgba(2, 1, &mut pixels);
+        gif::Encoder::new(&mut gif, 2, 1, &[])
+            .and_then(|mut encoder| encoder.write_frame(&frame))
+            .unwrap();
+        let whole = [0.0; 4];
+        let scenes = [
+            ("text", text("Ab gx\u{301}", &|_| {})),
+            (
+                "moved glyphs",
+                text("ab", &|glyphs| {
+                    (glyphs[0].x_offset, glyphs[0].y_offset) = (8.0, 24.0);
+                }),
+            ),
+            (
+                "sizes of their own",
+                text("abc", &|glyphs| {
+                    glyphs[1].size = Some(80.0);
+                }),
+            ),
+            ("a character no face has", text("a\u{E000}b", &|_| {})),
+            (
+                "a rectangle",
+                Op::Rect {
+                    x: 20.0,
+                    y: 30.0,
+                    width: 50.0,
+                    height: 20.0,
+                    color: red,
+                },
+            ),
+            (
+                "a line",
+                Op::Line {
+                    from: (10.0, 20.0),
+                    to: (90.0, 70.0),
+                    width: 8.0,
+                    color: red,
+                },
+            ),
+            ("a PNG", picture("image/png", squares.clone(), whole)),
+            (
+                "a PNG cut",
+                picture("image/png", squares.clone(), [0.25, 0.25, 0.125, 0.0]),
+            ),
+            (
+                "a PNG with room round it",
+                picture("image/png", squares, [-0.25, 0.0, 0.25, -0.5]),
+            ),
+            (
+                "a JPEG",
+                picture("image/jpeg", read("four-by-two.jpg"), whole),
+            ),
+            (
+                "a JPG",
+                picture("image/jpg", read("four-by-two.jpg"), whole),
+            ),
+            ("a WebP", picture("image/webp", read("opaque.webp"), whole)),
+            ("a GIF", picture("image/gif", gif, whole)),
+            ("a metafile", picture("image/x-wmf", wmf, whole)),
+            ("no picture", picture("image/png", b"no".to_vec(), whole)),
+        ];
+        let doc = Document {
+            pages: scenes
+                .iter()
+                .map(|(_, op)| {
+                    std::sync::Arc::new(crate::ops::Page {
+                        width: 100.0,
+                        height: 100.0,
+                        ops: vec![op.clone()],
+                        lines: vec![],
+                        start: None,
+                        end: None,
+                    })
+                })
+                .collect(),
+            ..Document::default()
+        };
+        let bytes = write(&doc, setter.fonts(), &Metadata::default()).unwrap();
+        let pdf = hayro::hayro_syntax::Pdf::new(bytes).unwrap();
+        for (number, (name, _)) in scenes.iter().enumerate() {
+            let ours = crate::raster::render(&doc.pages[number], setter.fonts(), 4.0);
+            let theirs = hayro::render(
+                &pdf.pages()[number],
+                &hayro::RenderCache::new(),
+                &hayro::hayro_interpret::InterpreterSettings::default(),
+                &hayro::RenderSettings::default(),
+                &hayro::PixmapSettings {
+                    x_scale: 4.0,
+                    y_scale: 4.0,
+                    bg_color: hayro::vello_cpu::color::palette::css::WHITE,
+                },
+            );
+            assert_eq!((ours.width, theirs.width()), (400, 400));
+            // The sum of each channel over each square, eight pixels a side.
+            let squares = |rgba: &[u8]| {
+                let mut sums = vec![[0_u32; 3]; 50 * 50];
+                for (at, pixel) in rgba.as_chunks::<4>().0.iter().enumerate() {
+                    let sum = &mut sums[at / 400 / 8 * 50 + at % 400 / 8];
+                    for (sum, channel) in sum.iter_mut().zip(pixel) {
+                        *sum += u32::from(*channel);
+                    }
+                }
+                sums
+            };
+            let (ours, theirs) = (squares(&ours.rgba), squares(theirs.data_as_u8_slice()));
+            let inked = ours.iter().filter(|sum| **sum != [255 * 64; 3]).count();
+            assert!(inked > 20, "{name}: something is drawn");
+            // A picture of a few pixels is smoothed by one renderer and not the other, which
+            // leaves the middle of each of its pixels nearly alone.
+            let pixels = match *name {
+                "a JPEG" | "a JPG" | "a WebP" => Some((4, 2)),
+                "a GIF" => Some((2, 1)),
+                _ => None,
+            };
+            let middle = |(x, y): (usize, usize)| {
+                pixels.is_none_or(|(columns, rows)| {
+                    let (width, height) = (80 / columns, 60 / rows);
+                    (10..90).contains(&x)
+                        && (20..80).contains(&y)
+                        && ((x - 10) % width).abs_diff(width / 2) < 2
+                        && ((y - 20) % height).abs_diff(height / 2) < 2
+                })
+            };
+            let most = if pixels.is_some() { 80 } else { 40 };
+            let mut compared = 0;
+            for (at, (a, b)) in ours.iter().zip(&theirs).enumerate() {
+                let place = (at % 50 * 2, at / 50 * 2);
+                if !middle(place) {
+                    continue;
+                }
+                compared += 1;
+                let apart = (0..3).map(|c| a[c].abs_diff(b[c]) / 64).max().unwrap();
+                assert!(apart < most, "{name}: {apart} apart at {place:?}");
+            }
+            assert!(compared >= 2, "{name}: something is compared");
+        }
+    }
+
+    /// What a reader hears: each group, what is said of it, and the groups in it.
+    #[test]
+    fn the_structure_is_tagged_group_by_group() {
+        use crate::ops::Element;
+        fn told(nodes: &[krilla::tagging::Node], out: &mut String, depth: usize) {
+            use std::fmt::Write as _;
+            for node in nodes {
+                let krilla::tagging::Node::Group(group) = node else {
+                    continue;
+                };
+                // `L(Tag { …items: [List(Numbering(Disc))] …` as `L List(Numbering(Disc))`.
+                let tag = format!("{:?}", group.tag);
+                let (name, rest) = tag.split_once('(').unwrap();
+                let (_, items) = rest.split_once("items: [").unwrap();
+                let (items, _) = items.split_once("] }").unwrap();
+                let _ = writeln!(out, "{:1$}{name} {items}", "", depth);
+                told(&group.children, out, depth + 1);
+            }
+        }
+        let item = |depth, numbered| Element::ListItem {
+            block: 0,
+            depth,
+            numbered,
+        };
+        let cell = |table: &str, row, column| Element::Cell {
+            block: 0,
+            table: table.into(),
+            row,
+            column,
+        };
+        let heading = |level| Element::Heading {
+            block: 0,
+            level,
+            title: format!("Level {level}"),
+        };
+        let of = |structure: &[Element]| {
+            let mut out = String::new();
+            told(&tags(structure, &Leaves::default()).children, &mut out, 0);
+            out
+        };
+        let out = of(&[
+            heading(1),
+            heading(9),
+            Element::Paragraph { block: 0 },
+            Element::Figure {
+                block: 0,
+                alt: Some("A cat".into()),
+            },
+            item(2, false),
+            item(3, true),
+            item(3, true),
+            item(2, false),
+            item(2, true),
+            item(3, false),
+            cell("A", 0, 0),
+            cell("A", 0, 0),
+            cell("A", 0, 1),
+            cell("A", 1, 0),
+            cell("B", 0, 0),
+        ]);
+        let out: Vec<&str> = out.lines().map(str::trim_end).collect();
+        assert_eq!(
+            out,
+            [
+                r#"Hn Struct(Title("Level 1")), Struct(HeadingLevel(1))"#,
+                r#"Hn Struct(Title("Level 9")), Struct(HeadingLevel(6))"#,
+                "P",
+                r#"Figure Struct(AltText("A cat"))"#,
+                "L List(Numbering(Disc))",
+                " LI",
+                "  Lbl",
+                "  LBody",
+                "   L List(Numbering(Decimal))",
+                "    LI",
+                "     Lbl",
+                "     LBody",
+                "    LI",
+                "     Lbl",
+                "     LBody",
+                " LI",
+                "  Lbl",
+                "  LBody",
+                "L List(Numbering(Decimal))",
+                " LI",
+                "  Lbl",
+                "  LBody",
+                "   L List(Numbering(Disc))",
+                "    LI",
+                "     Lbl",
+                "     LBody",
+                "Table",
+                " TR",
+                "  TD",
+                "  TD",
+                " TR",
+                "  TD",
+                "Table",
+                " TR",
+                "  TD",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_heading_is_under_the_shallower_one_before_it() {
+        let id = App::new().get_viewport(0..1).get(0).unwrap().id;
+        let headings: Vec<Heading> = [(1, "a"), (2, "b"), (3, "c"), (2, "d"), (1, "e"), (3, "f")]
+            .map(|(level, title)| Heading {
+                level,
+                title: title.into(),
+                block: id,
+                shown: "1".into(),
+                page: level as usize,
+                y: 10.0,
+            })
+            .to_vec();
+        let told = format!("{:?}", outline(&headings));
+        let told = [
+            ("OutlineNode { children: ", ""),
+            (", text: ", " "),
+            (
+                ", destination: XyzDestination(XyzDestRepr { page_index: ",
+                " ",
+            ),
+            (", point: Point { x: 0.0, y: 10.0 } }), open: false }", ""),
+        ]
+        .into_iter()
+        .fold(told, |told, (from, to)| told.replace(from, to));
+        assert_eq!(
+            told,
+            r#"Outline { children: [[[[] "c" 3] "b" 2, [] "d" 2] "a" 1, [[] "f" 3] "e" 1] }"#
+        );
     }
 
     #[test]

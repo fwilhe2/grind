@@ -79,6 +79,11 @@ star is 400 of them), `SelectClipPath`, `ExtSelectClipRgn`'s rectangles, applied
 text and to bitmaps as a mask. The output keeps the drawing order: a bitmap between two shapes
 is a layer between two SVGs.
 
+`MEASURED`: `PolyBezier` leaves the current position where it was, so a `LineTo` after it starts at
+the last `MoveTo` or `LineTo`; `PolyBezierTo` moves it to the curve's end. LibreOffice drew an EMF
+of the two records that way. A bitmap with `BI_BITFIELDS` has its masks at byte 40 of the header
+whatever the header's length: after a 40-byte one, and inside the longer V4 and V5 ones (`SPEC`).
+
 Not read: EMF+ (the comments 12 corpus EMFs carry; only the plain EMF records beside them are
 drawn, which for those 12 was enough to score with the rest),
 other raster operations, pattern and hatched brushes (drawn solid), regions made by hand, arcs,

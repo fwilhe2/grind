@@ -16,6 +16,7 @@ use skrifa::raw::TableProvider;
 use tiny_skia::{FillRule, Mask, Paint, PathBuilder, Pixmap, PixmapPaint, Stroke, Transform};
 
 use crate::fonts::{FaceId, Fonts};
+use crate::kept::Held;
 use crate::ops::{Op, Page, Rgb};
 
 /// A page as pixels: RGBA, eight bits a channel, **premultiplied**, rows top to bottom.
@@ -68,10 +69,10 @@ pub struct Rasteriser {
     /// Each picture as drawn, by its bytes' hash and its size in pixels.
     pictures: HashMap<(u64, u32, u32), Option<Pixmap>>,
     /// Bytes of coverage held, which past [`Rasteriser::CEILING`] are dropped.
-    held: usize,
+    held: Held,
     /// Bytes of pictures held, which past [`Rasteriser::PICTURES`] are dropped: on their own,
     /// since a few large pictures would otherwise push every glyph out with them.
-    pictured: usize,
+    pictured: Held,
 }
 
 /// A glyph of a face, at a size in pixels per em (as bits), at a quarter-pixel phase across and
@@ -96,21 +97,17 @@ impl Rasteriser {
         // Whole pixels, rounding down, as a PDF renderer sizes the same page.
         let width = ((page.width * scale) as u32).max(1);
         let height = ((page.height * scale) as u32).max(1);
-        let Some(mut pixmap) = Pixmap::new(width, height) else {
-            return Raster {
-                width,
-                height,
-                rgba: vec![255; (width * height * 4) as usize],
-            };
-        };
+        // A page no memory holds is one white pixel.
+        let mut pixmap = Pixmap::new(width, height)
+            .unwrap_or_else(|| Pixmap::new(1, 1).expect("one pixel is no empty page"));
         pixmap.fill(tiny_skia::Color::WHITE);
         let scaled = Transform::from_scale(scale, scale);
         for op in &page.ops {
             self.draw(&mut pixmap, op, fonts, scaled);
         }
         Raster {
-            width,
-            height,
+            width: pixmap.width(),
+            height: pixmap.height(),
             rgba: pixmap.take(),
         }
     }
@@ -133,109 +130,17 @@ impl Rasteriser {
             (hasher.finish(), width, height)
         };
         if !self.pictures.contains_key(&key) {
-            let made = Pixmap::new(width, height).map(|mut out| {
-                // The whole picture, so much bigger and so far up and left that what is left
-                // of it fills the box.
-                let [top, right, bottom, left] = crop;
-                let w = width as f32 / (1.0 - left - right).max(0.01);
-                let h = height as f32 / (1.0 - top - bottom).max(0.01);
-                let (dx, dy) = (-left * w, -top * h);
-                let whole = ((w.round() as u32).max(1), (h.round() as u32).max(1));
-                let fit =
-                    |iw: f32, ih: f32| Transform::from_scale(w / iw, h / ih).post_translate(dx, dy);
-                match mime {
-                    "image/svg+xml" => {
-                        if let Some(tree) = crate::svg::tree(data, fonts) {
-                            let size = tree.size();
-                            let at = fit(size.width(), size.height());
-                            resvg::render(&tree, at, &mut out.as_mut());
-                        }
-                    }
-                    "image/png" => {
-                        if let Ok(image) = Pixmap::decode_png(data) {
-                            resample(&mut out, &shrunk(image, whole), (w, h), (dx, dy));
-                        }
-                    }
-                    mime if crate::metafile::is_metafile(mime) => {
-                        match crate::metafile::read(data, fonts) {
-                            Some(metafile) => {
-                                let (sx, sy) =
-                                    (w / metafile.width as f32, h / metafile.height as f32);
-                                for layer in &metafile.layers {
-                                    match layer {
-                                        crate::metafile::Layer::Svg(svg) => {
-                                            if let Some(tree) = crate::svg::tree(svg, fonts) {
-                                                let size = tree.size();
-                                                let at = fit(size.width(), size.height());
-                                                resvg::render(&tree, at, &mut out.as_mut());
-                                            }
-                                        }
-                                        crate::metafile::Layer::Bitmap(bitmap) => {
-                                            let image = match bitmap.mime {
-                                                "image/png" => {
-                                                    Pixmap::decode_png(&bitmap.data).ok()
-                                                }
-                                                mime => decoded(mime, &bitmap.data),
-                                            };
-                                            let Some(image) = image else {
-                                                continue;
-                                            };
-                                            let (bw, bh) = (
-                                                bitmap.width as f32 * sx,
-                                                bitmap.height as f32 * sy,
-                                            );
-                                            let at = Transform::from_scale(
-                                                bw / image.width() as f32,
-                                                bh / image.height() as f32,
-                                            )
-                                            .post_translate(
-                                                dx + bitmap.x as f32 * sx,
-                                                dy + bitmap.y as f32 * sy,
-                                            );
-                                            out.draw_pixmap(
-                                                0,
-                                                0,
-                                                image.as_ref(),
-                                                &smooth(),
-                                                at,
-                                                None,
-                                            );
-                                        }
-                                    }
-                                }
-                            }
-                            None => out.fill(placeholder()),
-                        }
-                    }
-                    "image/jpeg" | "image/jpg" | "image/gif" => match decoded(mime, data) {
-                        Some(image) => {
-                            resample(&mut out, &shrunk(image, whole), (w, h), (dx, dy));
-                        }
-                        None => out.fill(placeholder()),
-                    },
-                    // A picture nothing here reads is its box, in the grey a viewer uses for a
-                    // picture still loading; the PDF carries it as it is.
-                    _ => out.fill(placeholder()),
-                }
-                out
-            });
-            if self.pictured > Self::PICTURES {
-                self.pictures.clear();
-                self.pictured = 0;
+            let mut made = Pixmap::new(width, height);
+            if let Some(out) = &mut made {
+                draw_picture(out, data, mime, crop, fonts);
             }
-            self.pictured += made.as_ref().map_or(0, |made| made.data().len()) + 32;
+            let bytes = made.as_ref().map_or(0, |made| made.data().len());
+            if self.pictured.add(bytes, Self::PICTURES) {
+                self.pictures.clear();
+            }
             self.pictures.insert(key, made);
         }
         self.pictures.get(&key)?.as_ref()
-    }
-
-    /// Count `bytes` more coverage held, dropping all of it first when that is past the ceiling.
-    fn keep(&mut self, bytes: usize) {
-        if self.held > Self::CEILING {
-            self.masks.clear();
-            self.held = 0;
-        }
-        self.held += bytes + 32;
     }
 
     /// The coverage of `glyph` at `ppem` pixels per em with its origin a phase of quarters
@@ -260,12 +165,9 @@ impl Rasteriser {
             );
             let made = self.glyphs.outline(fonts, face, glyph).and_then(|path| {
                 let bounds = path.clone().transform(at)?.bounds();
-                let (left, top) = (
-                    bounds.left().floor() as i32 - 1,
-                    bounds.top().floor() as i32 - 1,
-                );
-                let width = u32::try_from(bounds.right().ceil() as i32 + 1 - left).ok()?;
-                let height = u32::try_from(bounds.bottom().ceil() as i32 + 1 - top).ok()?;
+                let (left, top) = (bounds.left().floor() as i32, bounds.top().floor() as i32);
+                let width = u32::try_from(bounds.right().ceil() as i32 - left).ok()?;
+                let height = u32::try_from(bounds.bottom().ceil() as i32 - top).ok()?;
                 let mut mask = Mask::new(width, height)?;
                 let shift = at.post_translate(-left as f32, -top as f32);
                 mask.fill_path(path, FillRule::Winding, true, shift);
@@ -277,10 +179,67 @@ impl Rasteriser {
                     alpha: mask.data().iter().map(|&a| curve[usize::from(a)]).collect(),
                 })
             });
-            self.keep(made.as_ref().map_or(0, |made| made.alpha.len()));
+            let bytes = made.as_ref().map_or(0, |made| made.alpha.len());
+            if self.held.add(bytes, Self::CEILING) {
+                self.masks.clear();
+            }
             self.masks.insert(key, made);
         }
         self.masks.get(&key)?.as_ref()
+    }
+}
+
+/// Draw a picture over all of `out`, which is transparent, less what `crop` cuts ([`Op::Image`]).
+fn draw_picture(out: &mut Pixmap, data: &[u8], mime: &str, crop: [f32; 4], fonts: &Fonts) {
+    use crate::metafile::{self, Layer};
+    // The whole picture, so much bigger and so far up and left that what is left of it fills
+    // the box.
+    let [top, right, bottom, left] = crop;
+    let w = out.width() as f32 / (1.0 - left - right).max(0.01);
+    let h = out.height() as f32 / (1.0 - top - bottom).max(0.01);
+    let (dx, dy) = (-left * w, -top * h);
+    let vectors = |out: &mut Pixmap, svg: &[u8]| {
+        if let Some(tree) = crate::svg::tree(svg, fonts) {
+            let size = tree.size();
+            let fit = Transform::from_scale(w / size.width(), h / size.height());
+            resvg::render(&tree, fit.post_translate(dx, dy), &mut out.as_mut());
+        }
+    };
+    if mime == "image/svg+xml" {
+        vectors(out, data);
+    } else if metafile::is_metafile(mime)
+        && let Some(picture) = metafile::read(data, fonts)
+    {
+        let (sx, sy) = (w / picture.width as f32, h / picture.height as f32);
+        for layer in &picture.layers {
+            match layer {
+                Layer::Svg(svg) => vectors(out, svg),
+                Layer::Bitmap(bitmap) => {
+                    let Some(image) = decoded(bitmap.mime, &bitmap.data) else {
+                        continue;
+                    };
+                    let fit = Transform::from_scale(
+                        bitmap.width as f32 * sx / image.width() as f32,
+                        bitmap.height as f32 * sy / image.height() as f32,
+                    );
+                    let at =
+                        fit.post_translate(dx + bitmap.x as f32 * sx, dy + bitmap.y as f32 * sy);
+                    out.draw_pixmap(0, 0, image.as_ref(), &smooth(), at, None);
+                }
+            }
+        }
+    } else if let Some(image) = decoded(mime, data) {
+        if crop == [0.0; 4] && (image.width(), image.height()) == (out.width(), out.height()) {
+            // Pixel for pixel: a filter would only blur it.
+            *out = image;
+            return;
+        }
+        let whole = ((w.round() as u32).max(1), (h.round() as u32).max(1));
+        resample(out, &shrunk(image, whole), (w, h), (dx, dy));
+    } else {
+        // A picture nothing here reads is its box, in the grey a viewer uses for a picture still
+        // loading.
+        out.fill(placeholder());
     }
 }
 
@@ -526,10 +485,8 @@ fn taps(size: usize, out: usize, length: f32, offset: f32) -> Vec<(usize, Vec<f3
                 .map(|i| mitchell((i as f32 - u) / widen))
                 .collect();
             let total: f32 = weights.iter().sum();
-            if total.abs() > f32::EPSILON {
-                for weight in &mut weights {
-                    *weight /= total;
-                }
+            for weight in &mut weights {
+                *weight /= total;
             }
             (first, weights)
         })
@@ -538,13 +495,10 @@ fn taps(size: usize, out: usize, length: f32, offset: f32) -> Vec<(usize, Vec<f3
 
 /// The Mitchell–Netravali cubic with B = C = 1/3, zero from 2 out.
 fn mitchell(x: f32) -> f32 {
-    let x = x.abs();
-    if x < 1.0 {
-        (7.0 * x * x * x - 12.0 * x * x + 16.0 / 3.0) / 6.0
-    } else if x < 2.0 {
-        (-7.0 / 3.0 * x * x * x + 12.0 * x * x - 20.0 * x + 32.0 / 3.0) / 6.0
-    } else {
-        0.0
+    match x.abs() {
+        x @ ..1.0 => (7.0 * x * x * x - 12.0 * x * x + 16.0 / 3.0) / 6.0,
+        x @ 1.0..2.0 => (-7.0 / 3.0 * x * x * x + 12.0 * x * x - 20.0 * x + 32.0 / 3.0) / 6.0,
+        _ => 0.0,
     }
 }
 
@@ -589,13 +543,38 @@ fn placeholder() -> tiny_skia::Color {
     tiny_skia::Color::from_rgba8(PLACEHOLDER.0, PLACEHOLDER.1, PLACEHOLDER.2, 0xff)
 }
 
-/// A JPEG's or a GIF's pixels, or `None` for bytes that do not decode as one.
+/// A PNG's, a JPEG's, a GIF's or a WebP's pixels, or `None` for any other picture and for bytes that do not
+/// decode as one.
 fn decoded(mime: &str, data: &[u8]) -> Option<Pixmap> {
-    if mime == "image/gif" {
-        gif(data)
-    } else {
-        jpeg(data)
+    match mime {
+        "image/png" => Pixmap::decode_png(data).ok(),
+        "image/jpeg" | "image/jpg" => jpeg(data),
+        "image/gif" => gif(data),
+        "image/webp" => webp(data),
+        _ => None,
     }
+}
+
+/// A pixel of straight alpha as a pixmap holds it, premultiplied.
+fn premultiplied([r, g, b, a]: [u8; 4]) -> [u8; 4] {
+    let scaled = |c: u8| ((u32::from(c) * u32::from(a) + 127) / 255) as u8;
+    [scaled(r), scaled(g), scaled(b), a]
+}
+
+/// A WebP's pixels, or its first picture's when it is an animation.
+fn webp(data: &[u8]) -> Option<Pixmap> {
+    let mut decoder = image_webp::WebPDecoder::new(std::io::Cursor::new(data)).ok()?;
+    let (width, height) = decoder.dimensions();
+    let mut pixels = vec![0; decoder.output_buffer_size()?];
+    decoder.read_image(&mut pixels).ok()?;
+    let rgba = if decoder.has_alpha() {
+        let pixels = pixels.as_chunks::<4>().0.iter();
+        pixels.flat_map(|&pixel| premultiplied(pixel)).collect()
+    } else {
+        let pixels = pixels.as_chunks::<3>().0.iter();
+        pixels.flat_map(|&[r, g, b]| [r, g, b, 255]).collect()
+    };
+    Pixmap::from_vec(rgba, tiny_skia::IntSize::from_wh(width, height)?)
 }
 
 /// A GIF's first frame, on its own canvas: what a document shows of an animation.
@@ -617,12 +596,7 @@ fn gif(data: &[u8]) -> Option<Pixmap> {
             continue;
         }
         let at = (y * width + x) as usize * 4;
-        // Straight alpha, which a pixmap holds premultiplied.
-        let alpha = u32::from(pixel[3]);
-        for c in 0..3 {
-            canvas[at + c] = ((u32::from(pixel[c]) * alpha + 127) / 255) as u8;
-        }
-        canvas[at + 3] = pixel[3];
+        canvas[at..at + 4].copy_from_slice(&premultiplied(*pixel));
     }
     Some(out)
 }
@@ -701,12 +675,8 @@ struct Glyphs {
 impl Glyphs {
     fn units_per_em(&mut self, fonts: &Fonts, face: FaceId) -> f32 {
         *self.units.entry(face).or_insert_with(|| {
-            let face = fonts.face(face);
-            skrifa::FontRef::from_index(face.bytes(), face.index)
-                .ok()
-                .map_or(1000.0, |font| {
-                    f32::from(font.head().map_or(1000, |h| h.units_per_em()))
-                })
+            let head = fonts.face(face).font().head();
+            f32::from(head.map_or(1000, |head| head.units_per_em()))
         })
     }
 
@@ -714,9 +684,7 @@ impl Glyphs {
         self.paths
             .entry((face, glyph))
             .or_insert_with(|| {
-                let face = fonts.face(face);
-                let font = skrifa::FontRef::from_index(face.bytes(), face.index).ok()?;
-                let outlines = font.outline_glyphs();
+                let outlines = fonts.face(face).font().outline_glyphs();
                 let outline = outlines.get(skrifa::GlyphId::new(glyph))?;
                 let mut pen = Pen(PathBuilder::new());
                 outline
@@ -754,6 +722,8 @@ impl OutlinePen for Pen {
 
 #[cfg(test)]
 mod tests {
+    use std::fmt::Write as _;
+
     #[test]
     fn small_text_is_darkened_and_large_text_is_not() {
         let large = contrast(CONTRAST_TO);
@@ -790,6 +760,454 @@ mod tests {
 
     fn dark(raster: &Raster, x: u32, y: u32) -> bool {
         raster.pixel(x, y)[0] < 128
+    }
+
+    /// Every pixel, a row to a line: `--` paper, two digits a grey, six a colour.
+    fn shown(raster: &Raster) -> String {
+        let mut out = String::new();
+        for row in raster.rgba.chunks(raster.width as usize * 4) {
+            for (at, pixel) in row.as_chunks::<4>().0.iter().enumerate() {
+                let &[r, g, b, a] = pixel;
+                assert_eq!(a, 255, "paper is opaque");
+                out += if at == 0 { " " } else { "" };
+                let _ = match (r, g, b) {
+                    (255, 255, 255) => write!(out, " --"),
+                    _ if r == g && g == b => write!(out, " {r:02x}"),
+                    _ => write!(out, " {r:02x}{g:02x}{b:02x}"),
+                };
+            }
+            out.push('\n');
+        }
+        out
+    }
+
+    /// A PNG of `width` columns, each pixel its colour and alpha as `0xRRGGBBAA`.
+    fn png(width: u32, pixels: &[u32]) -> Vec<u8> {
+        let mut image = Pixmap::new(width, pixels.len() as u32 / width).unwrap();
+        for (to, from) in image.pixels_mut().iter_mut().zip(pixels) {
+            let [r, g, b, a] = from.to_be_bytes();
+            *to = tiny_skia::ColorU8::from_rgba(r, g, b, a).premultiply();
+        }
+        image.encode_png().unwrap()
+    }
+
+    /// A GIF whose canvas is `canvas` and whose first frame is at `(left, top)`, `width` wide,
+    /// each pixel `0xRRGGBBAA`.
+    fn animation(canvas: (u16, u16), at: (u16, u16), width: u16, pixels: &[u32]) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut bytes: Vec<u8> = pixels.iter().flat_map(|p| p.to_be_bytes()).collect();
+        let height = pixels.len() as u16 / width;
+        let mut frame = gif::Frame::from_rgba(width, height, &mut bytes);
+        (frame.left, frame.top) = at;
+        let mut encoder = gif::Encoder::new(&mut out, canvas.0, canvas.1, &[]).unwrap();
+        encoder.write_frame(&frame).unwrap();
+        let mut second = gif::Frame::from_rgba(1, 1, &mut [9, 9, 9, 255]);
+        second.left = 0;
+        encoder.write_frame(&second).unwrap();
+        drop(encoder);
+        out
+    }
+
+    /// Small pages of each thing drawn, and in `tests/data/raster/drawn.out` every pixel of them.
+    /// A failing test writes what it is now under `target/`: read it, then copy it over.
+    #[test]
+    fn everything_is_drawn_to_the_pixel() {
+        use crate::metrics::Glyph;
+        const RED: u32 = 0xFF00_00FF;
+        const BLUE: u32 = 0x0000_FFFF;
+        const GREEN: u32 = 0x00FF_00FF;
+        let fonts = Fonts::bundled();
+        let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/raster");
+        let mut out = String::new();
+        let mut page = |title: &str, (width, height): (f32, f32), scale: f32, ops: Vec<Op>| {
+            let page = Page {
+                width,
+                height,
+                ops,
+                ..blank()
+            };
+            let _ = write!(out, "### {title}\n{}", shown(&render(&page, &fonts, scale)));
+        };
+        let image =
+            |(x, y, width, height): (f32, f32, f32, f32), mime: &str, data: &[u8]| Op::Image {
+                x,
+                y,
+                width,
+                height,
+                mime: mime.into(),
+                data: std::sync::Arc::new(data.to_vec()),
+                crop: [0.0; 4],
+                mark: crate::ops::Mark::Decoration,
+                at: None,
+            };
+        let cut = |op: Op, to: [f32; 4]| match op {
+            Op::Image {
+                x,
+                y,
+                width,
+                height,
+                mime,
+                data,
+                mark,
+                at,
+                ..
+            } => Op::Image {
+                x,
+                y,
+                width,
+                height,
+                mime,
+                data,
+                mark,
+                at,
+                crop: to,
+            },
+            op => op,
+        };
+        let line = |y: f32, width: f32| Op::Line {
+            from: (1.0, y),
+            to: (3.0, y),
+            width,
+            color: Rgb::BLACK,
+        };
+
+        page(
+            "lines thinner than a pixel, as wide as one, and wider",
+            (4.0, 8.0),
+            1.0,
+            vec![line(1.5, 0.1), line(3.5, 1.0), line(6.0, 2.0)],
+        );
+        page(
+            "the same at twice the size: half a point is a pixel",
+            (4.0, 4.0),
+            2.0,
+            vec![line(0.75, 0.4), line(1.75, 0.5), line(3.0, 0.75)],
+        );
+
+        // Pictures at their own size, over a red rectangle, half through, off each edge.
+        let four = png(2, &[RED, GREEN, BLUE, 0x8080_80FF]);
+        let faint = png(
+            3,
+            &[0xFF00_0080, 0, 0x0000_FF80, 0x0000_0040, 0xFFFF_FFC0, RED],
+        );
+        let under = Op::Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 2.0,
+            height: 4.0,
+            color: Rgb(0, 200, 100),
+        };
+        page(
+            "a picture over paper and a colour, some of it transparent",
+            (5.0, 4.0),
+            1.0,
+            vec![under, image((1.0, 1.0, 3.0, 2.0), "image/png", &faint)],
+        );
+        for (title, x, y) in [
+            ("off the left and the top", -1.0, -1.0),
+            ("off the right and the bottom", 4.0, 2.0),
+            ("wholly off the left", -2.0, 0.0),
+            ("wholly off the right", 5.0, 0.0),
+            ("wholly off the top", 1.0, -2.0),
+            ("wholly off the bottom", 1.0, 3.0),
+            ("between pixels", 1.4, 0.6),
+        ] {
+            let at = (x, y, 2.0, 2.0);
+            page(
+                &format!("a picture {title}"),
+                (5.0, 3.0),
+                1.0,
+                vec![image(at, "image/png", &four)],
+            );
+        }
+        page(
+            "a picture at the scale of the page",
+            (5.0, 3.0),
+            2.0,
+            vec![image((1.0, 0.5, 1.0, 2.0), "image/png", &four)],
+        );
+        page(
+            "a picture thinner than a pixel",
+            (3.0, 3.0),
+            1.0,
+            vec![image((1.0, 0.0, 0.1, 3.0), "image/png", &four)],
+        );
+
+        // Bigger and smaller than its pixels.
+        page(
+            "a picture drawn larger",
+            (8.0, 8.0),
+            1.0,
+            vec![image((1.0, 1.0, 6.0, 7.0), "image/png", &four)],
+        );
+        let ramp: Vec<u32> = (0..12 * 6u32)
+            .map(|i| ((i % 12 * 20) << 24) | ((i / 12 * 40) << 16) | 0xFF)
+            .collect();
+        let ramp = png(12, &ramp);
+        for (width, height) in [(6.0, 3.0), (4.0, 3.0), (7.0, 4.0), (3.0, 6.0), (5.0, 1.0)] {
+            page(
+                &format!("12 by 6 pixels drawn {width} by {height}"),
+                (8.0, 6.0),
+                1.0,
+                vec![image((0.0, 0.0, width, height), "image/png", &ramp)],
+            );
+        }
+        // One dark pixel in white, and a checked board: what averaging keeps of each.
+        let mut dot = [0xFFFF_FFFF; 7 * 7];
+        dot[3 * 7 + 2] = 0xFF;
+        page(
+            "a dark pixel in seven by seven, drawn two by three",
+            (3.0, 4.0),
+            1.0,
+            vec![image((0.0, 0.0, 2.0, 3.0), "image/png", &png(7, &dot))],
+        );
+
+        // Cut, and with room left.
+        let rows = png(4, &{
+            let mut rows = [0; 16];
+            for (at, pixel) in rows.iter_mut().enumerate() {
+                *pixel = (at as u32 * 16) << 24 | (at as u32 % 4 * 80) << 8 | 0xFF;
+            }
+            rows
+        });
+        let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="4" height="8"><rect width="1" height="8" fill="#f00"/><rect x="1" y="2" width="3" height="4" fill="#00f"/><rect x="3" y="6" width="1" height="2" fill="#0a0"/></svg>"##;
+        for crop in [
+            [0.25, 0.0, 0.0, 0.0],
+            [0.0, 0.25, 0.0, 0.0],
+            [0.0, 0.0, 0.25, 0.0],
+            [0.0, 0.0, 0.0, 0.25],
+            [0.25, 0.25, 0.5, 0.5],
+            [-0.5, -0.25, -0.25, -0.5],
+        ] {
+            let at = (1.0, 1.0, 6.0, 4.0);
+            page(
+                &format!("a picture cut {crop:?}"),
+                (8.0, 6.0),
+                1.0,
+                vec![cut(image(at, "image/png", &rows), crop)],
+            );
+            page(
+                &format!("a drawing cut {crop:?}"),
+                (8.0, 6.0),
+                1.0,
+                vec![cut(image(at, "image/svg+xml", svg), crop)],
+            );
+        }
+
+        // Every format, and what is not one.
+        let jpeg = std::fs::read(data.join("four-by-two.jpg")).unwrap();
+        let webp = std::fs::read(data.join("four-by-two.webp")).unwrap();
+        let opaque = std::fs::read(data.join("opaque.webp")).unwrap();
+        let gif = animation((4, 3), (1, 1), 2, &[RED, 0, BLUE, GREEN]);
+        let wide = animation((3, 2), (2, 1), 2, &[RED, GREEN, BLUE, 0xFF]);
+        for (mime, data) in [
+            ("image/jpeg", &jpeg),
+            ("image/jpg", &jpeg),
+            ("image/gif", &gif),
+            ("image/gif", &wide),
+            ("image/png", &jpeg),
+            ("image/jpeg", &gif),
+            ("image/gif", &four),
+            ("image/svg+xml", &four),
+            ("image/webp", &webp),
+            ("image/webp", &opaque),
+            ("image/webp", &four),
+            ("image/x-wmf", &four),
+        ] {
+            page(
+                &format!("{mime}, {} bytes", data.len()),
+                (5.0, 4.0),
+                1.0,
+                vec![image((0.0, 0.0, 4.0, 3.0), mime, data)],
+            );
+        }
+
+        // Glyphs: at each quarter of a pixel, moved from the pen, in a size of their own.
+        let setter = Typesetter::new(Fonts::bundled());
+        let shaped = setter.shape("i", &grind_core::style::TextStyle::default());
+        let glyph = |glyph: Glyph| Op::Text {
+            x: 1.0,
+            y: 8.0,
+            face: shaped.face,
+            size: 9.0,
+            glyphs: vec![glyph.clone(), glyph],
+            text: "ii".into(),
+            color: Rgb(200, 0, 100),
+            mark: crate::ops::Mark::Decoration,
+        };
+        let plain = Glyph {
+            x_advance: 4.25,
+            ..shaped.glyphs[0].clone()
+        };
+        for (title, given) in [
+            ("a glyph, and again a quarter of a pixel on", plain.clone()),
+            (
+                "glyphs moved from their pen",
+                Glyph {
+                    x_offset: 1.5,
+                    y_offset: 1.75,
+                    ..plain.clone()
+                },
+            ),
+            (
+                "glyphs of a size of their own",
+                Glyph {
+                    size: Some(5.0),
+                    ..plain.clone()
+                },
+            ),
+            (
+                "characters no face has",
+                Glyph {
+                    id: 0,
+                    x_advance: 5.0,
+                    ..plain.clone()
+                },
+            ),
+            (
+                "glyphs over every edge",
+                Glyph {
+                    size: Some(30.0),
+                    x_offset: -4.0,
+                    y_offset: -8.0,
+                    ..plain.clone()
+                },
+            ),
+        ] {
+            page(title, (10.0, 10.0), 1.0, vec![glyph(given.clone())]);
+            page(
+                &format!("{title}, larger"),
+                (10.0, 10.0),
+                1.5,
+                vec![glyph(given)],
+            );
+        }
+
+        let table: Vec<String> = [10.0, 20.0, 25.0, 30.0, 39.0, 40.0, 60.0]
+            .iter()
+            .map(|ppem| {
+                let table = contrast(*ppem);
+                let some: Vec<u8> = (0..256).step_by(15).map(|at| table[at]).collect();
+                format!("  {ppem}: {some:?}\n")
+            })
+            .collect();
+        let _ = write!(
+            out,
+            "### coverage darkened, by pixels per em\n{}",
+            table.concat()
+        );
+
+        if std::fs::read_to_string(data.join("drawn.out")).unwrap_or_default() != out {
+            let now = data.join("../../../../target/raster-drawn.out");
+            std::fs::write(&now, out).unwrap();
+            panic!("something else is drawn: {}", now.display());
+        }
+    }
+
+    /// A picture only scaled is drawn as tiny-skia's own bicubic draws it: the same filter, by a
+    /// shorter way.
+    #[test]
+    fn a_picture_drawn_larger_is_what_tiny_skia_makes_of_it() {
+        let pixels: Vec<u32> = (0..35u32)
+            .map(|i| {
+                (i * 7919 % 256) << 24 | (i * 104_729 % 256) << 16 | (i * 31 % 256) << 8 | 0xFF
+            })
+            .collect();
+        let image = Pixmap::decode_png(&png(7, &pixels)).unwrap();
+        let (width, height) = (23, 17);
+        let mut ours = Pixmap::new(width, height).unwrap();
+        let (w, h) = (width as f32, height as f32);
+        resample(&mut ours, &image, (w, h), (0.0, 0.0));
+        let mut theirs = Pixmap::new(width, height).unwrap();
+        let scale = Transform::from_scale(w / 7.0, h / 5.0);
+        theirs.draw_pixmap(0, 0, image.as_ref(), &smooth(), scale, None);
+        // Two source pixels in from the edge, beyond which each repeats the edge its own way.
+        for y in 7..height - 7 {
+            for x in 7..width - 7 {
+                let (a, b) = (ours.pixel(x, y).unwrap(), theirs.pixel(x, y).unwrap());
+                for (a, b) in [
+                    (a.red(), b.red()),
+                    (a.green(), b.green()),
+                    (a.blue(), b.blue()),
+                ] {
+                    assert!(a.abs_diff(b) <= 2, "{a} and {b} at {x}, {y}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn what_was_drawn_is_kept_until_it_is_too_much() {
+        let mut page = blank();
+        let setter = Typesetter::new(Fonts::bundled());
+        let shaped = setter.shape("abc", &grind_core::style::TextStyle::default());
+        page.ops.push(Op::Text {
+            x: 10.0,
+            y: 30.0,
+            face: shaped.face,
+            size: shaped.size,
+            glyphs: shaped.glyphs,
+            text: "abc".into(),
+            color: Rgb::BLACK,
+            mark: crate::ops::Mark::Decoration,
+        });
+        page.ops.push(Op::Image {
+            x: 0.0,
+            y: 0.0,
+            width: 2.0,
+            height: 2.0,
+            mime: "image/png".into(),
+            data: std::sync::Arc::new(png(1, &[0xFF])),
+            crop: [0.0; 4],
+            mark: crate::ops::Mark::Decoration,
+            at: None,
+        });
+        let mut raster = Rasteriser::default();
+        let first = raster.render(&page, setter.fonts(), 1.0);
+        let made = (raster.masks.len(), raster.pictures.len());
+        let bytes: usize = raster
+            .masks
+            .values()
+            .flatten()
+            .map(|m| m.alpha.len() + 32)
+            .sum();
+        assert_eq!(
+            (made, raster.held.bytes(), raster.pictured.bytes()),
+            ((3, 1), bytes, 48)
+        );
+        assert_eq!(first, raster.render(&page, setter.fonts(), 1.0));
+        assert_eq!(
+            (raster.masks.len(), raster.pictures.len()),
+            made,
+            "drawn from what is kept"
+        );
+        raster.held = Held::of(33 << 20);
+        raster.pictured = Held::of(129 << 20);
+        let _ = raster.render(&page, setter.fonts(), 2.0);
+        assert_eq!(
+            (raster.masks.len(), raster.pictures.len()),
+            made,
+            "the larger ones alone"
+        );
+        raster.held = Held::of(31 << 20);
+        raster.pictured = Held::of(127 << 20);
+        let _ = raster.render(&page, setter.fonts(), 1.0);
+        assert_eq!(
+            (raster.masks.len(), raster.pictures.len()),
+            (6, 2),
+            "both sizes fit"
+        );
+    }
+
+    #[test]
+    fn a_page_too_large_for_memory_is_one_pixel() {
+        let page = Page {
+            width: 1e9,
+            height: 1e9,
+            ..blank()
+        };
+        let raster = render(&page, &Fonts::bundled(), 1.0);
+        assert_eq!((raster.width, raster.height, raster.rgba.len()), (1, 1, 4));
     }
 
     #[test]

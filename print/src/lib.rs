@@ -9,6 +9,7 @@
 mod faces;
 pub mod fonts;
 mod hyphen;
+mod kept;
 mod metafile;
 mod metrics;
 pub mod ops;
@@ -157,38 +158,41 @@ pub fn families(app: &App) -> Vec<String> {
 /// The fonts to set this document in: the bundled faces, and — where the build can look —
 /// every installed face of a family the document names or of its metric-compatible twin.
 pub fn fonts_for(app: &App) -> Fonts {
-    #[cfg(feature = "system-fonts")]
-    return fonts_using(app, &characters(app));
-    #[cfg(not(feature = "system-fonts"))]
-    {
-        let _ = app;
-        Fonts::bundled()
-    }
+    fonts_using(app, &characters(app))
+}
+
+/// [`fonts_for`], given the characters the document uses ([`characters`]).
+#[cfg(not(feature = "system-fonts"))]
+pub(crate) fn fonts_using(_: &App, _: &[char]) -> Fonts {
+    Fonts::bundled()
 }
 
 /// [`fonts_for`], given the characters the document uses ([`characters`]).
 #[cfg(feature = "system-fonts")]
 pub(crate) fn fonts_using(app: &App, used: &[char]) -> Fonts {
+    fonts_from(app, used, Fonts::system_database)
+}
+
+/// [`fonts_using`], of a machine whose fonts are `installed`: asked once, and only when the
+/// document names a family or uses a character the bundled faces have not.
+#[cfg(feature = "system-fonts")]
+pub(crate) fn fonts_from(app: &App, used: &[char], installed: fn() -> fontdb::Database) -> Fonts {
     let mut fonts = Fonts::bundled();
     let named = families(app);
     let wanted = fonts::wanted(named.iter().map(String::as_str));
     let db = std::cell::OnceCell::new();
-    let db = || db.get_or_init(Fonts::system_database);
+    let db = || db.get_or_init(installed);
     if !wanted.is_empty() {
         fonts.add_families(db(), &wanted);
     }
     // Then a face for each character none of those has, when the machine has one.
-    if used
-        .iter()
-        .any(|&c| !(0..fonts.len()).any(|face| fonts.covers(fonts::FaceId(face), c)))
-    {
-        fonts.add_fallbacks(db(), used);
+    if used.iter().any(|&c| !fonts.has(c)) {
+        fonts.add_fallbacks(db(), &fonts::FALLBACK, used);
     }
     fonts
 }
 
 /// Every character the document's text and list labels use, once each, in order.
-#[cfg(feature = "system-fonts")]
 pub(crate) fn characters(app: &App) -> Vec<char> {
     let mut used: std::collections::HashSet<char, foldhash::fast::FixedState> =
         std::collections::HashSet::default();
@@ -198,7 +202,7 @@ pub(crate) fn characters(app: &App) -> Vec<char> {
     }
     app.visit_pictures(&mut |mime, data| {
         if metafile::is_metafile(mime) {
-            used.extend(metafile::wants(data).1);
+            used.extend(metafile::wants(data).1.chars());
         }
     });
     let mut used: Vec<char> = used
@@ -486,6 +490,166 @@ mod tests {
         )
         .unwrap();
         assert_eq!(families(&app), vec!["Calibri", "Cambria"]);
+    }
+
+    fn paragraph(text: &str) -> App {
+        let app = App::new();
+        app.set_text(0, text).unwrap();
+        app
+    }
+
+    #[test]
+    fn the_characters_a_document_uses_are_its_texts_and_its_labels() {
+        let app = paragraph("b a\tb\u{a0}\n");
+        app.insert(1, BlockKind::bullet(1), "c").unwrap();
+        assert_eq!(characters(&app), ['a', 'b', 'c', '•']);
+    }
+
+    /// A machine is asked for its fonts only for a family or a character the bundled ones lack,
+    /// and gives only what was missing.
+    #[cfg(feature = "system-fonts")]
+    #[test]
+    fn a_machines_fonts_are_added_where_the_document_needs_them() {
+        use fonts::made;
+        fn installed() -> fontdb::Database {
+            made::installed(
+                "machine",
+                &[
+                    made::font("Carlito", 'C'),
+                    made::font("DejaVu Sans", '\u{E00D}'),
+                    made::font("Noto Sans", '\u{E00E}'),
+                ],
+            )
+        }
+        let added = |app: &App, machine| {
+            let fonts = fonts_from(app, &characters(app), machine);
+            let names = fonts
+                .faces()
+                .iter()
+                .skip(12)
+                .map(|face| face.family.clone());
+            names.collect::<Vec<_>>()
+        };
+        let plain = paragraph("plain");
+        assert_eq!(
+            added(&plain, || panic!("nothing is missing")),
+            Vec::<String>::new()
+        );
+        assert_eq!(added(&paragraph("a\u{E00E}"), installed), ["Noto Sans"]);
+        let at = |offset| Caret { block: 0, offset };
+        let calibri = CharStyle {
+            font_family: Some("Calibri".into()),
+            ..CharStyle::default()
+        };
+        plain.set_char_style(at(0), at(5), &calibri).unwrap();
+        assert_eq!(added(&plain, installed), ["Carlito"]);
+        assert!(fonts_for(&plain).has('a'), "whatever this machine has");
+    }
+
+    /// What the PDF says about the document, by what it was asked to say.
+    #[test]
+    fn a_pdf_says_of_its_document_what_it_is_asked_to() {
+        let app = App::new();
+        app.open_bytes(
+            "a.fodt",
+            br#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:mimetype="application/vnd.oasis.opendocument.text">
+            <office:meta><dc:title>A title</dc:title><meta:initial-creator>Somebody</meta:initial-creator><meta:keyword>one</meta:keyword><meta:keyword>two</meta:keyword><meta:creation-date>2024-05-06T07:08:09</meta:creation-date></office:meta>
+            <office:body><office:text><text:p>text</text:p></office:text></office:body></office:document>"#,
+        )
+        .unwrap();
+        let says = |properties: Properties| {
+            let options = Options {
+                properties,
+                title: Some("The file's name".into()),
+                ..Options::default()
+            };
+            let (bytes, _) = export(&app, Fonts::bundled(), &options).unwrap();
+            let pdf = String::from_utf8_lossy(&bytes).into_owned();
+            [
+                "A title",
+                "The file's name",
+                "Somebody",
+                "two",
+                "2024-05-06",
+            ]
+            .map(|said| pdf.contains(said))
+        };
+        assert_eq!(says(Properties::All), [true, false, true, true, true]);
+        assert_eq!(
+            says(Properties::Anonymous),
+            [true, false, false, true, false]
+        );
+        assert_eq!(says(Properties::Without), [false; 5]);
+        let labels: Vec<&str> = Properties::CHOICES.map(Properties::label).to_vec();
+        assert_eq!(
+            labels,
+            [
+                "Every property: title, author, date and the rest",
+                "Anonymous: no author, and a fixed date",
+                "No properties, and a fixed date"
+            ]
+        );
+    }
+
+    /// A table of contents gets the pages its headings are on, and is told when they are right.
+    #[test]
+    fn contents_are_brought_up_to_date_once() {
+        let app = paragraph("no contents");
+        let update = |app: &App| update_contents(app, Fonts::bundled(), &Options::default());
+        assert_eq!(update(&app), Ok(false));
+        app.insert_contents(0, 1, "Contents").unwrap();
+        for at in 0..60 {
+            let kind = match at {
+                59 => BlockKind::Heading { level: 1 },
+                _ => BlockKind::Paragraph,
+            };
+            let end = app.block_count();
+            app.insert(end, kind, "Far down").unwrap();
+        }
+        assert_eq!(update(&app), Ok(true));
+        let shown = app.get_viewport(0..app.block_count());
+        assert!(shown.iter().any(|view| view.text == "Far down\t2"));
+        assert_eq!(update(&app), Ok(false));
+    }
+
+    #[test]
+    fn a_page_is_where_its_text_begins_and_ends() {
+        let app = paragraph("one");
+        app.insert(1, BlockKind::Paragraph, "four").unwrap();
+        let at = |block, offset| Some(Caret { block, offset });
+        assert_eq!(
+            pages(&app, Fonts::bundled(), &Options::default()),
+            [(at(0, 0), at(1, 4))]
+        );
+    }
+
+    /// A link to a bookmark goes to the line it is on, each place looked up once.
+    #[test]
+    fn an_anchor_is_the_page_and_the_line_of_its_bookmark() {
+        let app = paragraph("to the end, to nowhere and to the web");
+        for at in 1..=60 {
+            app.insert(at, BlockKind::Paragraph, "a line").unwrap();
+        }
+        app.set_bookmark("end", Some(60)).unwrap();
+        let at = |offset| Caret { block: 0, offset };
+        for (from, to, href) in [
+            (3, 6, "#end"),
+            (12, 14, "#nowhere"),
+            (27, 29, "https://example.invalid/"),
+        ] {
+            app.set_link(at(from), at(to), Some(href)).unwrap();
+        }
+        let (doc, _) = typeset(&app, Fonts::bundled(), &Options::default());
+        let line = doc.pages[1]
+            .lines
+            .iter()
+            .find(|line| line.block == 60)
+            .unwrap();
+        assert!(line.top > 100.0, "not the first of its page: {}", line.top);
+        assert_eq!(
+            anchors(&app, &doc),
+            std::collections::HashMap::from([("#end".to_owned(), (1, line.top))])
+        );
     }
 
     #[test]

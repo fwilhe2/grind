@@ -59,16 +59,9 @@ impl LineRule {
     #[must_use]
     pub fn parse(value: Option<&str>) -> Option<LineRule> {
         let value = value?.trim();
-        match value.strip_suffix('%') {
-            Some(share) => share
-                .trim()
-                .parse::<f32>()
-                .ok()
-                .filter(|share| *share > 0.0)
-                .map(|share| LineRule::Proportional(share / 100.0)),
-            None => grind_core::style::length_mm(value)
-                .filter(|mm| *mm > 0.0)
-                .map(|mm| LineRule::Fixed((mm * 72.0 / 25.4) as f32)),
+        match share(value) {
+            Some(share) => Some(LineRule::Proportional(share as f32)),
+            None => length(value).map(|points| LineRule::Fixed(points as f32)),
         }
     }
 }
@@ -86,8 +79,9 @@ impl<'a> RoleFace<'a> {
     #[must_use]
     pub(crate) fn extra_below(&self) -> f32 {
         match self.line {
-            Some(LineRule::Proportional(share)) if share > 1.0 => {
-                self.setter.line_height(&self.style(&TextStyle::default())) * (share - 1.0)
+            Some(LineRule::Proportional(share)) => {
+                let natural = self.setter.line_height(&self.style(&TextStyle::default()));
+                natural * (share - 1.0).max(0.0)
             }
             _ => 0.0,
         }
@@ -116,21 +110,12 @@ impl<'a> RoleFace<'a> {
     /// run leaves unsaid filled in from the role, and a percentage size made absolute.
     pub fn style(&self, run: &TextStyle) -> TextStyle {
         let role = BODY_PT * self.role.scale();
-        let base = match self.stated.font_size.as_deref().map(str::trim) {
-            Some(value) if value.ends_with('%') => percent_of(value, role),
-            Some(value) => grind_core::style::length_mm(value)
-                .filter(|mm| *mm > 0.0)
-                .map_or(role, |mm| mm * 72.0 / 25.4),
-            None => role,
+        let of = |style: &TextStyle, base: f64| {
+            let size = style.font_size.as_deref()?;
+            share(size).map(|share| share * base).or(length(size))
         };
-        let size = match run.font_size.as_deref().map(str::trim) {
-            Some(value) if value.ends_with('%') => percent_of(value, base),
-            Some(value) if grind_core::style::length_mm(value).is_some_and(|mm| mm > 0.0) => {
-                return self.with_role(run, value.to_owned());
-            }
-            _ => base,
-        };
-        self.with_role(run, points(size))
+        let base = of(&self.stated, role).unwrap_or(role);
+        self.with_role(run, points(of(run, base).unwrap_or(base)))
     }
 
     /// `run` with the role's family, weight and slant wherever it states none, at `size`.
@@ -232,16 +217,16 @@ impl Metrics for RoleFace<'_> {
     }
 }
 
-/// `value` (`"130%"`) of `base` points, or `base` itself when it is not a positive percentage.
-fn percent_of(value: &str, base: f64) -> f64 {
-    value
-        .trim()
-        .trim_end_matches('%')
-        .trim()
-        .parse::<f64>()
-        .ok()
-        .filter(|percent| *percent > 0.0)
-        .map_or(base, |percent| base * percent / 100.0)
+/// `"130%"` as 1.3, when it is a percentage above zero.
+fn share(value: &str) -> Option<f64> {
+    let percent: f64 = value.trim().strip_suffix('%')?.trim().parse().ok()?;
+    (percent > 0.0).then_some(percent / 100.0)
+}
+
+/// A length above zero, in points.
+fn length(value: &str) -> Option<f64> {
+    let mm = grind_core::style::length_mm(value.trim())?;
+    (mm > 0.0).then_some(mm * 72.0 / 25.4)
 }
 
 /// A size in points as an ODF length, without the float noise a scale leaves (`21.6pt`, not
@@ -543,6 +528,56 @@ mod tests {
         assert_eq!(set.font_size.as_deref(), Some("10.8pt"));
     }
 
+    /// A run's size, else its paragraph style's, else its role's: a percentage is of the next.
+    #[test]
+    fn a_size_is_the_runs_then_the_styles_then_the_roles() {
+        let setter = Typesetter::new(Fonts::bundled());
+        let size = |stated: Option<&str>, own: Option<&str>| {
+            let stated = run(None, stated, false);
+            let face = RoleFace::stating(&setter, Role::Body, stated);
+            face.style(&run(None, own, false)).font_size.unwrap()
+        };
+        for (stated, own, set) in [
+            (None, None, "12pt"),
+            (Some("20pt"), None, "20pt"),
+            (Some("150%"), None, "18pt"),
+            (Some("150%"), Some("50%"), "9pt"),
+            (Some("20pt"), Some("1in"), "72pt"),
+            (Some("20pt"), Some("0.5cm"), "14.173pt"),
+            (Some("20pt"), Some("0%"), "20pt"),
+            (Some("20pt"), Some("0pt"), "20pt"),
+            (Some("20pt"), Some("large"), "20pt"),
+            (Some("0%"), None, "12pt"),
+            (Some("0pt"), None, "12pt"),
+        ] {
+            assert_eq!(size(stated, own), set, "{stated:?} {own:?}");
+        }
+    }
+
+    /// What a face measures is kept under its identity: another where anything of it differs.
+    #[test]
+    fn a_face_is_told_from_every_other() {
+        let setters = [(); 2].map(|()| Typesetter::new(Fonts::bundled()));
+        let of = |setter, role, size, line| {
+            let face = RoleFace::stating(setter, role, run(None, size, false));
+            face.with_line(LineRule::parse(line)).identity().unwrap()
+        };
+        let one = || of(&setters[0], Role::Body, None, None);
+        assert_eq!(one(), one());
+        let mut all = vec![
+            one(),
+            of(&setters[1], Role::Body, None, None),
+            of(&setters[0], Role::Heading(1), None, None),
+            of(&setters[0], Role::Body, Some("9pt"), None),
+            of(&setters[0], Role::Body, None, Some("100%")),
+            of(&setters[0], Role::Body, None, Some("200%")),
+            of(&setters[0], Role::Body, None, Some("1pt")),
+        ];
+        all.sort_unstable();
+        all.dedup();
+        assert_eq!(all.len(), 7);
+    }
+
     #[test]
     fn a_heading_measures_wider_than_a_paragraph_of_the_same_text() {
         let setter = Typesetter::new(Fonts::bundled());
@@ -575,7 +610,17 @@ mod tests {
             Some(LineRule::Proportional(2.0))
         );
         assert_eq!(LineRule::parse(Some("1in")), Some(LineRule::Fixed(72.0)));
-        assert_eq!(LineRule::parse(Some("normal")), None);
+        assert_eq!(
+            LineRule::parse(Some(" 90 % ")),
+            Some(LineRule::Proportional(0.9))
+        );
+        for none in ["normal", "0%", "-10%", "0cm", "-1cm", "%"] {
+            assert_eq!(LineRule::parse(Some(none)), None, "{none}");
+        }
+        assert_eq!(doubled.extra_below(), natural.line_height(&plain));
+        let tight = LineRule::parse(Some("90%"));
+        let tight = RoleFace::new(&setter, Role::Body).with_line(tight);
+        assert_eq!((tight.extra_below(), fixed.extra_below()), (0.0, 0.0));
         assert_eq!(LineRule::parse(None), None);
     }
 

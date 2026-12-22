@@ -6,12 +6,14 @@
 
 use super::{Bytes, Canvas, Font, Fonts, Metafile, Object, Source, brush, latin1, pen};
 
+/// How a placeable header starts.
+const PLACEABLE: [u8; 4] = [0xD7, 0xCD, 0xC6, 0x9A];
+
 /// A Windows metafile, with or without the placeable header that gives its bounds: records
 /// of a size in 16-bit words, a function and parameters, many of them in reverse order.
 pub(super) fn wmf(data: &[u8], fonts: &Fonts) -> Option<Metafile> {
     let b = Bytes(data);
-    let placeable = b.u32(0)? == 0x9AC6_CDD7;
-    let bounds = if placeable {
+    let bounds = if data.starts_with(&PLACEABLE) {
         Some((
             f64::from(b.i16(6)?),
             f64::from(b.i16(8)?),
@@ -21,51 +23,93 @@ pub(super) fn wmf(data: &[u8], fonts: &Fonts) -> Option<Metafile> {
     } else {
         None
     };
-    let start = if placeable { 22 } else { 0 };
-    let header = Bytes(data.get(start..)?);
-    if !matches!(header.u16(0)?, 1 | 2) || header.u16(2)? != 9 {
-        return None;
-    }
     let mut canvas = Canvas::new(fonts);
-    let (width, height) = match bounds {
-        Some((left, top, right, bottom)) => {
-            canvas.state.map.window = ((left, top), (right - left, bottom - top));
-            ((right - left).abs(), (bottom - top).abs())
-        }
-        None => (0.0, 0.0),
-    };
-    canvas.state.map.wmf = Some((width, height));
-    // The window as the records leave it, for a metafile with no bounds of its own.
-    let mut at = start + usize::from(header.u16(2)?) * 2;
-    let mut count = 0usize;
-    let mut window_ext = None;
-    while at + 6 <= data.len() && count < 1 << 20 {
-        count += 1;
-        let size = b.u32(at)? as usize * 2;
-        let function = b.u16(at + 4)?;
-        if size < 6 || at + size > data.len() || function == 0 {
-            break;
-        }
-        let record = Bytes(&data[at + 6..at + size]);
-        if function == 0x020C {
-            window_ext = Some((f64::from(record.i16(2)?), f64::from(record.i16(0)?)));
-        }
-        if bounds.is_none()
-            && let Some((x, y)) = window_ext
-        {
-            canvas.state.map.wmf = Some((x.abs(), y.abs()));
-        }
-        wmf_record(&mut canvas, function, &record);
-        at += size;
+    // The window's size, as the records leave it, for a metafile with no bounds of its own.
+    let mut size = (0.0, 0.0);
+    if let Some((left, top, right, bottom)) = bounds {
+        canvas.state.map.window = ((left, top), (right - left, bottom - top));
+        size = ((right - left).abs(), (bottom - top).abs());
     }
-    let (width, height) = canvas.state.map.wmf.unwrap_or((width, height));
-    canvas.finish(width, height)
+    for (function, record) in records(data) {
+        canvas.state.map.wmf = Some(size);
+        wmf_record(&mut canvas, function, &record);
+        if bounds.is_none() && function == 0x020C {
+            let (width, height) = canvas.state.map.window.1;
+            size = (width.abs(), height.abs());
+        }
+    }
+    canvas.finish(size.0, size.1)
+}
+
+/// The records after the header, each its function and its parameters, up to the end record or
+/// the first that is cut off; none for bytes with no metafile header.
+pub(super) fn records(data: &[u8]) -> impl Iterator<Item = (u16, Bytes<'_>)> {
+    let placeable = data.starts_with(&PLACEABLE);
+    let header = data.get(if placeable { 22 } else { 0 }..).unwrap_or(&[]);
+    let mut rest = match header.split_at_checked(18) {
+        // A type of 1 or 2, and a header of nine words.
+        Some(([1 | 2, 0, 9, 0, ..], rest)) => rest,
+        _ => &[],
+    };
+    std::iter::from_fn(move || {
+        let (size, function) = (Bytes(rest).u32(0)? as usize * 2, Bytes(rest).u16(4)?);
+        if function == 0 {
+            return None;
+        }
+        let (record, after) = rest.split_at_checked(size)?;
+        rest = after;
+        Some((function, Bytes(record.get(6..)?)))
+    })
+}
+
+/// The face a record makes a font of and the text it draws, empty for any other record.
+pub(super) fn names(function: u16, r: &Bytes<'_>) -> (String, String) {
+    let names = match function {
+        0x02FB => font(r).map(|font| (font.face, String::new())),
+        0x0521 => text_out(r).map(|(text, _)| (String::new(), text)),
+        0x0A32 => ext_text_out(r).map(|(text, _)| (String::new(), text)),
+        _ => None,
+    };
+    names.unwrap_or_default()
+}
+
+/// `META_CREATEFONTINDIRECT`'s font.
+fn font(r: &Bytes<'_>) -> Option<Font> {
+    Some(Font {
+        height: f64::from(r.i16(0)?),
+        escapement: f64::from(r.i16(4)?),
+        weight: i32::from(r.i16(8)?),
+        italic: *r.0.get(10)? != 0,
+        underline: *r.0.get(11)? != 0,
+        family: *r.0.get(17)?,
+        face: latin1(r.0.get(18..)?),
+    })
+}
+
+/// `META_TEXTOUT`'s string, and the word after it.
+fn text_out(r: &Bytes<'_>) -> Option<(String, usize)> {
+    let count = usize::from(r.u16(0)?);
+    let text = latin1(r.0.get(2..2 + count)?);
+    Some((text, 1 + count.div_ceil(2)))
+}
+
+/// `META_EXTTEXTOUT`'s string, and its advances when it has them: after the rectangle there is
+/// with `ETO_OPAQUE` or `ETO_CLIPPED`.
+fn ext_text_out(r: &Bytes<'_>) -> Option<(String, Option<Vec<f64>>)> {
+    let count = usize::from(r.u16(4)?);
+    let at = if r.u16(6)? & 0x6 != 0 { 16 } else { 8 };
+    let text = latin1(r.0.get(at..at + count)?);
+    let advances = at + count.next_multiple_of(2);
+    let advances = (0..count)
+        .map(|i| r.i16(advances + i * 2).map(f64::from))
+        .collect();
+    Some((text, advances))
 }
 
 fn wmf_record(canvas: &mut Canvas, function: u16, r: &Bytes<'_>) -> Option<()> {
     let w = |i: usize| r.i16(i * 2).map(f64::from);
     let points = |count: usize, at: usize| -> Option<Vec<(f64, f64)>> {
-        (0..count.min(1 << 16))
+        (0..count)
             .map(|i| Some((w(at + i * 2)?, w(at + i * 2 + 1)?)))
             .collect()
     };
@@ -73,7 +117,6 @@ fn wmf_record(canvas: &mut Canvas, function: u16, r: &Bytes<'_>) -> Option<()> {
     match function {
         0x001E => canvas.save(),
         0x0127 => canvas.restore(i32::from(r.i16(0)?)),
-        0x0102 => state.opaque = r.u16(0)? == 2,
         0x0106 => state.evenodd = r.u16(0)? != 2,
         0x012E => state.align = u32::from(r.u16(0)?),
         0x0209 => state.text = r.color(0)?,
@@ -102,23 +145,7 @@ fn wmf_record(canvas: &mut Canvas, function: u16, r: &Bytes<'_>) -> Option<()> {
             wmf_create(&mut canvas.objects, Object::Brush(brush));
         }
         0x02FB => {
-            let face: String =
-                r.0.get(18..)
-                    .unwrap_or_default()
-                    .iter()
-                    .take_while(|b| **b != 0)
-                    .map(|b| char::from(*b))
-                    .collect();
-            let font = Font {
-                height: w(0)?,
-                escapement: w(2)?,
-                weight: i32::from(r.i16(8)?),
-                italic: r.0.get(10).is_some_and(|b| *b != 0),
-                underline: r.0.get(11).is_some_and(|b| *b != 0),
-                family: *r.0.get(17).unwrap_or(&0),
-                face,
-            };
-            wmf_create(&mut canvas.objects, Object::Font(font));
+            wmf_create(&mut canvas.objects, Object::Font(font(r)?));
         }
         // CreatePalette, CreatePatternBrush, CreateRegion, DIBCreatePatternBrush: a slot each.
         0x00F7 | 0x01F9 | 0x06FF | 0x0142 => wmf_create(&mut canvas.objects, Object::Other),
@@ -148,31 +175,16 @@ fn wmf_record(canvas: &mut Canvas, function: u16, r: &Bytes<'_>) -> Option<()> {
         0x012C => canvas.state.clip = None,
         0x0418 => canvas.ellipse((w(3)?, w(2)?), (w(1)?, w(0)?)),
         0x0521 => {
-            let count = usize::from(r.u16(0)?);
-            let text = latin1(r.0.get(2..2 + count)?);
-            let after = 1 + count.div_ceil(2);
+            let (text, after) = text_out(r)?;
             canvas.text((w(after + 1)?, w(after)?), &text, None);
         }
         0x0A32 => {
-            let at = (w(1)?, w(0)?);
-            let count = usize::from(r.u16(4)?);
-            let options = r.u16(6)?;
-            let mut offset = 8;
-            if options & 0x6 != 0 {
-                if options & 0x2 != 0 {
-                    let rect = |i: usize| r.i16(offset + i * 2).map(f64::from);
-                    let (left, top, right, bottom) = (rect(0)?, rect(1)?, rect(2)?, rect(3)?);
-                    let background = canvas.state.background;
-                    canvas.block((left, top), (right, bottom), background);
-                }
-                offset += 8;
+            let (text, dx) = ext_text_out(r)?;
+            if r.u16(6)? & 0x2 != 0 {
+                let background = canvas.state.background;
+                canvas.block((w(4)?, w(5)?), (w(6)?, w(7)?), background);
             }
-            let text = latin1(r.0.get(offset..offset + count)?);
-            let dx_at = offset + count + count % 2;
-            let dx: Option<Vec<f64>> = (0..count)
-                .map(|i| r.i16(dx_at + i * 2).map(f64::from))
-                .collect();
-            canvas.text(at, &text, dx.as_deref());
+            canvas.text((w(1)?, w(0)?), &text, dx.as_deref());
         }
         0x061D => {
             let rop = r.u32(0)?;

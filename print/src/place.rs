@@ -81,55 +81,17 @@ pub struct Rect {
     pub height: f32,
 }
 
-/// Whether `page` can hold `at`, going by the text it starts and ends with. A page of table
-/// cells may hold blocks out of order, so a miss here is checked again without it.
-fn may_hold(page: &Page, at: Caret) -> bool {
-    matches!((page.start, page.end), (Some(start), Some(end)) if start <= at && at <= end)
-}
-
 /// Where `at` is. At a soft break it is the start of the later line, as
 /// [`grind_core::layout::Layout::line_at`] has it; `None` for a caret in text that is on no page.
 #[must_use]
 pub fn locate(doc: &Document, at: Caret) -> Option<Spot> {
-    let on = |number: usize, page: &Page| {
-        let mut holding = page.lines.iter().filter(|line| line.holds(at));
-        let first = holding.next()?;
-        // The line the offset is inside, else the last that ends on it.
-        let line = if first.end == at.offset && !first.last {
-            holding.next().unwrap_or(first)
-        } else {
-            first
-        };
-        Some((
-            Spot {
-                page: number,
-                x: line.x(at.offset),
-                top: line.top,
-                height: line.height,
-            },
-            line.end == at.offset && !line.last,
-        ))
-    };
-    let pages = || doc.pages.iter().enumerate();
-    let mut found = pages()
-        .filter(|(_, page)| may_hold(page, at))
-        .filter_map(|(number, page)| on(number, page));
-    let mut fallback = pages().filter_map(|(number, page)| on(number, page));
-    let (spot, shared) = found.next().or_else(|| fallback.next())?;
-    if !shared {
-        return Some(spot);
-    }
-    // The line ended a page on the shared offset: the caret is at the top of the next.
-    let next = doc.pages.get(spot.page + 1).and_then(|page| {
-        let line = page.lines.iter().find(|line| line.holds(at))?;
-        Some(Spot {
-            page: spot.page + 1,
-            x: line.x(at.offset),
-            top: line.top,
-            height: line.height,
-        })
-    });
-    Some(next.unwrap_or(spot))
+    let (page, line) = lines(doc).rev().find(|(_, line)| line.holds(at))?;
+    Some(Spot {
+        page,
+        x: line.x(at.offset),
+        top: line.top,
+        height: line.height,
+    })
 }
 
 /// The caret a point on `page` means: on the nearest line, nearest first down and then across —
@@ -148,7 +110,7 @@ pub fn hit(doc: &Document, page: usize, x: f32, y: f32) -> Option<Caret> {
 }
 
 /// Every line of the document in reading order, with its page.
-fn lines(doc: &Document) -> impl Iterator<Item = (usize, &LineBox)> {
+fn lines(doc: &Document) -> impl DoubleEndedIterator<Item = (usize, &LineBox)> {
     doc.pages
         .iter()
         .enumerate()
@@ -157,17 +119,11 @@ fn lines(doc: &Document) -> impl Iterator<Item = (usize, &LineBox)> {
 
 /// Which line of [`lines`] a caret is on — at a soft break the later one, as [`locate`] has it.
 fn line_of(doc: &Document, at: Caret) -> Option<usize> {
-    let mut found = None;
-    for (index, (_, line)) in lines(doc).enumerate() {
-        if !line.holds(at) {
-            continue;
-        }
-        found = Some(index);
-        if at.offset < line.end || line.last {
-            break;
-        }
-    }
-    found
+    lines(doc)
+        .enumerate()
+        .filter(|(_, (_, line))| line.holds(at))
+        .last()
+        .map(|(index, _)| index)
 }
 
 /// Move a caret `delta` lines — Down and Up, and a screenful with a bigger number — keeping as
@@ -180,13 +136,11 @@ pub fn step(doc: &Document, at: Caret, delta: isize, goal_x: f32) -> Caret {
         return at;
     };
     let to = from.saturating_add_signed(delta);
-    match lines(doc).nth(to).or_else(|| lines(doc).last()) {
-        Some((_, line)) if to != from => Caret {
-            block: line.block,
-            offset: line.offset_at(goal_x),
-        },
-        _ => at,
-    }
+    let to = lines(doc).nth(to).or_else(|| lines(doc).next_back());
+    to.map_or(at, |(_, line)| Caret {
+        block: line.block,
+        offset: line.offset_at(goal_x),
+    })
 }
 
 /// The picture of the text drawn under `(x, y)` on `page`, topmost first: its caret and its box.
@@ -318,7 +272,7 @@ impl grind_text::caret::Lines for Document {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::{Fonts, Typesetter, text};
     use grind_text::App;
@@ -358,6 +312,152 @@ mod tests {
             r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell><text:p>left cell</text:p></table:table-cell><table:table-cell><text:p>right cell</text:p></table:table-cell></table:table-row></table:table><text:p>after</text:p>"#,
         );
         fodt(STYLES, &body)
+    }
+
+    /// Two pages of 100 by 100: block 1's two lines, the second half of it on the next page with
+    /// block 2, and two pictures there, one over the other.
+    pub(crate) fn drawn_by_hand() -> Document {
+        let line = |block, start: usize, xs: &[f32], top: f32, last| LineBox {
+            block,
+            start,
+            end: start + xs.len() - 1,
+            top,
+            height: 10.0,
+            baseline: top + 8.0,
+            xs: xs.to_vec(),
+            last,
+        };
+        let picture = |x: f32, offset| crate::ops::Op::Image {
+            x,
+            y: 50.0,
+            width: 20.0,
+            height: 10.0,
+            mime: "image/png".into(),
+            data: std::sync::Arc::default(),
+            crop: [0.0; 4],
+            mark: crate::ops::Mark::Decoration,
+            at: Some(Caret { block: 2, offset }),
+        };
+        let page = |ops, lines| {
+            std::sync::Arc::new(Page {
+                width: 100.0,
+                height: 100.0,
+                ops,
+                lines,
+                start: None,
+                end: None,
+            })
+        };
+        Document {
+            pages: vec![
+                page(
+                    vec![],
+                    vec![
+                        line(1, 0, &[10.0, 20.0, 30.0], 10.0, false),
+                        line(1, 2, &[12.0, 22.0], 20.0, false),
+                    ],
+                ),
+                page(
+                    vec![picture(10.0, 0), picture(20.0, 1)],
+                    vec![
+                        line(1, 3, &[14.0, 24.0], 10.0, true),
+                        line(2, 0, &[40.0, 50.0, 60.0], 50.0, true),
+                    ],
+                ),
+            ],
+            ..Document::default()
+        }
+    }
+
+    fn at(block: usize, offset: usize) -> Caret {
+        Caret { block, offset }
+    }
+
+    #[test]
+    fn a_caret_is_on_the_last_line_holding_it() {
+        let doc = drawn_by_hand();
+        let spot =
+            |block, offset| locate(&doc, at(block, offset)).map(|s| (s.page, s.x, s.top, s.height));
+        assert_eq!(spot(1, 0), Some((0, 10.0, 10.0, 10.0)));
+        assert_eq!(spot(1, 1), Some((0, 20.0, 10.0, 10.0)));
+        assert_eq!(spot(1, 2), Some((0, 12.0, 20.0, 10.0)), "a soft break");
+        assert_eq!(spot(1, 3), Some((1, 14.0, 10.0, 10.0)), "over a page");
+        assert_eq!(spot(1, 4), Some((1, 24.0, 10.0, 10.0)));
+        assert_eq!(spot(2, 2), Some((1, 60.0, 50.0, 10.0)));
+        assert_eq!((spot(1, 5), spot(0, 0)), (None, None));
+
+        use grind_text::caret::Lines;
+        assert_eq!(doc.x(at(1, 3)), Some(14.0));
+        assert_eq!(doc.bounds(at(1, 3)), Some((at(1, 3), at(1, 4))));
+        assert_eq!(doc.bounds(at(1, 1)), Some((at(1, 0), at(1, 2))));
+        assert_eq!(Lines::step(&doc, at(1, 1), 1, 20.0), at(1, 3));
+    }
+
+    /// A point between lines is on the nearest; beside one, at its nearer end.
+    #[test]
+    fn a_point_is_on_the_nearest_line_then_the_nearest_character() {
+        let doc = drawn_by_hand();
+        for ((page, x, y), meant) in [
+            ((0, 16.0, 12.0), (1, 1)),
+            ((0, 14.0, 12.0), (1, 0)),
+            ((0, 14.0, 24.0), (1, 2)),
+            ((0, 90.0, 0.0), (1, 2)),
+            ((0, 0.0, 99.0), (1, 2)),
+            ((1, 0.0, 34.0), (1, 3)),
+            ((1, 0.0, 36.0), (2, 0)),
+            ((1, 99.0, 55.0), (2, 2)),
+        ] {
+            let meant = Some(at(meant.0, meant.1));
+            assert_eq!(hit(&doc, page, x, y), meant, "{page} {x} {y}");
+        }
+        // Two cells' lines at one height: the nearer across.
+        let beside = |x: f32| {
+            let mut doc = drawn_by_hand();
+            std::sync::Arc::make_mut(&mut doc.pages[1]).lines[0].top = 50.0;
+            hit(&doc, 1, x, 55.0).map(|caret| caret.block)
+        };
+        assert_eq!((beside(30.0), beside(34.0)), (Some(1), Some(2)));
+        assert_eq!((beside(20.0), beside(45.0)), (Some(1), Some(2)));
+    }
+
+    #[test]
+    fn a_selection_and_its_blocks_are_the_ones_on_the_pages_asked_about() {
+        let doc = drawn_by_hand();
+        let rect = |x, y, width| Rect {
+            x,
+            y,
+            width,
+            height: 10.0,
+        };
+        let all = [
+            (0, rect(20.0, 10.0, 10.0)),
+            (0, rect(12.0, 20.0, 10.0)),
+            (1, rect(14.0, 10.0, 10.0)),
+            (1, rect(40.0, 50.0, 10.0)),
+        ];
+        assert_eq!(selection(&doc, at(2, 1), at(1, 1)), all);
+        assert_eq!(selection_on(&doc, 1..2, at(1, 1), at(2, 1)), all[2..]);
+        assert_eq!(selection_on(&doc, 0..1, at(1, 1), at(2, 1)), all[..2]);
+        assert_eq!(blocks_on(&doc, 0..1), Some(1..2));
+        assert_eq!(blocks_on(&doc, 0..2), Some(1..3));
+        assert_eq!(blocks_on(&Document::default(), 0..0), None);
+    }
+
+    #[test]
+    fn a_picture_is_found_under_a_point_the_topmost_first() {
+        let doc = drawn_by_hand();
+        let under = |x, y| picture_at(&doc, 1, x, y).map(|(caret, rect)| (caret.offset, rect.x));
+        assert_eq!(under(10.0, 50.0), Some((0, 10.0)));
+        assert_eq!(under(25.0, 55.0), Some((1, 20.0)), "over the first");
+        assert_eq!(under(39.0, 59.0), Some((1, 20.0)));
+        for (x, y) in [(9.0, 55.0), (40.0, 55.0), (25.0, 49.0), (25.0, 60.0)] {
+            assert_eq!(under(x, y), None, "{x} {y}");
+        }
+        assert_eq!(picture_at(&doc, 0, 25.0, 55.0), None);
+        assert_eq!(picture_at(&doc, 7, 25.0, 55.0), None);
+        let place = picture_box(&doc, at(2, 1)).map(|(page, rect)| (page, rect.x));
+        assert_eq!(place, Some((1, 20.0)));
+        assert_eq!(picture_box(&doc, at(2, 2)), None);
     }
 
     #[test]

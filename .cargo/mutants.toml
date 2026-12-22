@@ -172,4 +172,9 @@ exclude_re = [
     # The series and the continued fraction agree where one takes over from the other, and one
     # more term of the series is below the last digit.
     "sheet/src/formula/funcs/dist\\.rs:[0-9]+:[0-9]+: replace (< with <=|> with >=) in lower_regularized_gamma$",
+    # The person's own setting, and the fonts this machine has.
+    "replace Properties::remembered -> ",
+    "replace Fonts::system_database -> ",
+    # No zoom level lies exactly at the tolerance from another.
+    "replace (> with >=|< with <=) in zoom_step$",
 ]

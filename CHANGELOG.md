@@ -72,7 +72,13 @@ lands, and the release workflow publishes the section as it stands.
 - The word processor window on Linux fits a phone-sized screen. The find bar kept it at least 470
   pixels wide even when hidden, and the header bar now keeps its main buttons and moves the View
   menu into the main menu.
-
+- In a PDF, an accent the font places over a letter (x́) sits on the letter. It floated above it.
+- A WebP picture shows on the pages on screen, as it did in the PDF.
+- A picture shown at its own size is sharp on the pages on screen; it was slightly blurred. A PNG
+  that cannot be read is a grey box there, as in the PDF.
+- In a Windows picture (EMF or WMF), a line drawn after a curve starts where the line before the
+  curve ended, as in LibreOffice, and a bitmap that states its colour masks in a longer header
+  keeps its colours.
 - A sum, average, count or other statistic over a long range such as `B2:B1048576` takes as long as
   the data it covers. Each one took about a second on an empty sheet, and a tape line naming a
   range past its last line, as `#2:#99999999`, was as slow.

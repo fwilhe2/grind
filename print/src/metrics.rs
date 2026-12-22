@@ -18,6 +18,7 @@ use grind_core::layout::Metrics;
 use grind_core::style::{TextStyle, length_mm};
 
 use crate::fonts::{Data, FaceId, Fonts, Match, Resolved};
+use crate::kept::Held;
 
 /// The size a run gets when it states none: Writer's default body text.
 pub const DEFAULT_SIZE: f32 = 12.0;
@@ -107,18 +108,17 @@ pub struct Typesetter {
     /// language and whether it is kerned — the same for every run that shares them.
     plans: RefCell<HashMap<Plan, Rc<harfrust::ShapePlan>>>,
     resolved: RefCell<BTreeMap<Asked, Resolved>>,
-    measured: RefCell<Measured>,
+    /// The advances of text already shaped, each the sum of those before it. A document is
+    /// measured several times over — to stack its blocks, to cut its pages, to draw them.
+    measured: RefCell<Kept<f32>>,
     /// What [`Typesetter::shape`] returned, by face, size and text: a page drawn again after
     /// an edit is all but one paragraph the glyphs it was.
-    shaped: RefCell<Shapes>,
+    shaped: RefCell<Kept<Glyph>>,
     /// The face each character a run's face lacks is drawn from, by weight and slant.
     fallbacks: RefCell<HashMap<(char, bool, bool), Option<FaceId>>>,
     /// Which typesetter this is, of all the process has made ([`Typesetter::id`]).
     id: u64,
 }
-
-/// Cumulative advances by the text they are of.
-type Advances = HashMap<Box<str>, Rc<[f32]>>;
 
 static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
@@ -224,56 +224,40 @@ impl Case {
     }
 }
 
-/// The advances of text already shaped, by face and size. A document is measured several times
-/// over — to stack its blocks, to cut its pages, to draw them — and again after every edit,
-/// when all but one paragraph is the text it was.
-#[derive(Default)]
-struct Measured {
-    by_face: HashMap<(FaceId, Set), Advances>,
-    /// How many advances are held, across every face.
-    held: usize,
+/// What was made of each text.
+type Made<T> = HashMap<Box<str>, Rc<[T]>>;
+
+/// What was made of texts, by their face, their size and how their letters are set.
+struct Kept<T> {
+    by_face: HashMap<(FaceId, Set), Made<T>>,
+    held: Held,
 }
 
-impl Measured {
-    // ponytail: past the ceiling everything is dropped and measured again as it is asked for,
-    // a stall of one layout on a document of several million characters. Evict the least
-    // recently used when one is edited at that size.
-    const CEILING: usize = 8_000_000;
+impl<T> Default for Kept<T> {
+    fn default() -> Self {
+        Kept {
+            by_face: HashMap::new(),
+            held: Held::default(),
+        }
+    }
+}
 
-    fn get(&self, face: FaceId, set: Set, text: &str) -> Option<Rc<[f32]>> {
+impl<T: Clone> Kept<T> {
+    /// How many bytes may be held.
+    const MOST: usize = 256 << 20;
+
+    fn get(&self, face: FaceId, set: Set, text: &str) -> Option<Rc<[T]>> {
         self.by_face.get(&(face, set))?.get(text).cloned()
     }
 
-    fn keep(&mut self, face: FaceId, set: Set, text: &str, advances: Rc<[f32]>) {
-        if self.held > Self::CEILING {
+    fn keep(&mut self, face: FaceId, set: Set, text: &str, made: &[T]) {
+        if self.held.add(size_of_val(made), Self::MOST) {
             self.by_face.clear();
-            self.held = 0;
         }
-        self.held += advances.len();
         self.by_face
             .entry((face, set))
             .or_default()
-            .insert(text.into(), advances);
-    }
-}
-
-/// Shaped glyphs by face, size (as bits) and text, bounded as [`Measured`] is.
-#[derive(Default)]
-struct Shapes {
-    by_text: HashMap<(FaceId, Set, Box<str>), Rc<[Glyph]>>,
-    held: usize,
-}
-
-impl Shapes {
-    const CEILING: usize = 4_000_000;
-
-    fn keep(&mut self, key: (FaceId, Set, Box<str>), glyphs: Rc<[Glyph]>) {
-        if self.held > Self::CEILING {
-            self.by_text.clear();
-            self.held = 0;
-        }
-        self.held += glyphs.len() + 1;
-        self.by_text.insert(key, glyphs);
+            .insert(text.into(), made.into());
     }
 }
 
@@ -334,8 +318,8 @@ impl Typesetter {
     pub fn shape(&self, text: &str, style: &TextStyle) -> Shaped {
         let (face, size) = self.face_of(style);
         let letters = Letters::of(style);
-        let key = (face, letters.set(size), Box::<str>::from(text));
-        if let Some(glyphs) = self.shaped.borrow().by_text.get(&key) {
+        let set = letters.set(size);
+        if let Some(glyphs) = self.shaped.borrow().get(face, set, text) {
             return Shaped {
                 face,
                 size,
@@ -372,7 +356,7 @@ impl Typesetter {
         }
         self.shaped
             .borrow_mut()
-            .keep(key, Rc::from(shaped.glyphs.as_slice()));
+            .keep(face, set, text, &shaped.glyphs);
         shaped
     }
 
@@ -497,16 +481,10 @@ impl Typesetter {
                 }
                 let piece = &missing[from..end];
                 let offset = stretch.start + from;
-                let (drawn, set) = match here {
-                    Some(other) if other != face => (
-                        Some(other),
-                        self.shape_once(other, size, kern, piece).glyphs,
-                    ),
-                    _ => (None, self.shape_once(face, size, kern, piece).glyphs),
-                };
-                out.extend(set.into_iter().map(|mut glyph| {
+                let set = self.shape_once(here.unwrap_or(face), size, kern, piece);
+                out.extend(set.glyphs.into_iter().map(|mut glyph| {
                     glyph.text = glyph.text.start + offset..glyph.text.end + offset;
-                    glyph.face = drawn;
+                    glyph.face = here;
                     glyph
                 }));
                 from = end;
@@ -630,17 +608,11 @@ impl Typesetter {
     fn extents(&self, style: &TextStyle) -> (f32, f32, f32) {
         use skrifa::MetadataProvider;
         let (face, size) = self.face_of(style);
-        let face = self.fonts.face(face);
-        match skrifa::FontRef::from_index(face.bytes(), face.index) {
-            Ok(font) => {
-                let m = font.metrics(
-                    skrifa::instance::Size::new(size),
-                    skrifa::instance::LocationRef::default(),
-                );
-                (m.ascent, -m.descent, m.leading)
-            }
-            Err(_) => (size * 0.8, size * 0.2, size * 0.15),
-        }
+        let m = self.fonts.face(face).font().metrics(
+            skrifa::instance::Size::new(size),
+            skrifa::instance::LocationRef::default(),
+        );
+        (m.ascent, -m.descent, m.leading)
     }
 
     /// How far above the line's baseline text set in `style` sits: its `style:text-position`
@@ -781,7 +753,7 @@ impl Metrics for Typesetter {
         }
         self.measured
             .borrow_mut()
-            .keep(face, set, text, out[from..].into());
+            .keep(face, set, text, &out[from..]);
     }
 
     fn line_height(&self, style: &TextStyle) -> f32 {
@@ -1053,6 +1025,139 @@ mod tests {
         let ascent = t.ascent(&serif());
         assert!((13.0..15.0).contains(&height), "{height}");
         assert!(ascent > 0.0 && ascent < height, "{ascent}");
+    }
+
+    /// Every glyph of texts set every way a style says, with its face, its place and its size.
+    #[test]
+    fn text_is_shaped_glyph_by_glyph() {
+        use std::fmt::Write as _;
+        let t = setter();
+        t.hint(HashMap::from([("Nowhere".into(), "modern".into())]));
+        let n = |v: f32| (f64::from(v) * 1000.0).round() / 1000.0 + 0.0;
+        let named = |face: FaceId| {
+            let face = t.fonts().face(face);
+            let set = |on: bool, name: &'static str| if on { name } else { "" };
+            format!(
+                "{}{}{}",
+                face.family,
+                set(face.bold, " bold"),
+                set(face.italic, " italic")
+            )
+        };
+        let mut out = String::new();
+        for scene in include_str!("../tests/data/metrics/shaped.txt").lines() {
+            let Some((says, text)) = scene.split_once(" | ") else {
+                continue;
+            };
+            // `\\u{…}` for what a file would not show.
+            let mut parts = text.split("\\u{");
+            let mut text = parts.next().unwrap().to_owned();
+            for part in parts {
+                let (code, rest) = part.split_once('}').unwrap();
+                text.push(char::from_u32(u32::from_str_radix(code, 16).unwrap()).unwrap());
+                text.push_str(rest);
+            }
+            let mut style = serif();
+            for word in says.split("; ") {
+                let (key, value) = word.split_once(' ').unwrap_or((word, ""));
+                let value = Some(value.to_owned());
+                match key {
+                    "plain" => {}
+                    "family" => style.font_family = value,
+                    "size" => style.font_size = value,
+                    "weight" => style.font_weight = value,
+                    "style" => style.font_style = value,
+                    "spacing" => style.letter_spacing = value,
+                    "kerning" => style.letter_kerning = value,
+                    "position" => style.text_position = value,
+                    "variant" => style.font_variant = value,
+                    "transform" => style.text_transform = value,
+                    "mid-word" => style.mid_word = true,
+                    _ => panic!("{key}?"),
+                }
+            }
+            let shaped = t.shape(&text, &style);
+            let mut advances = Vec::new();
+            t.advances(&text, &style, &mut advances);
+            let _ = writeln!(out, "### {scene}");
+            let _ = writeln!(
+                out,
+                "{} {}, line {} on {}, raised {}",
+                named(shaped.face),
+                n(shaped.size),
+                n(t.line_height(&style)),
+                n(t.ascent(&style)),
+                n(t.rise(&style)),
+            );
+            let _ = writeln!(
+                out,
+                "carets {:?}",
+                advances.iter().map(|&a| n(a)).collect::<Vec<_>>()
+            );
+            for glyph in &shaped.glyphs {
+                let of = &text[glyph.text.clone()];
+                let _ = write!(out, "  {:?} {of:?} {}", glyph.text, n(glyph.x_advance));
+                if (glyph.x_offset, glyph.y_offset) != (0.0, 0.0) {
+                    let _ = write!(out, " off {} {}", n(glyph.x_offset), n(glyph.y_offset));
+                }
+                if let Some(size) = glyph.size {
+                    let _ = write!(out, " at {}", n(size));
+                }
+                if let Some(face) = glyph.face {
+                    let _ = write!(out, " in {}", named(face));
+                }
+                if glyph.id == 0 {
+                    let b = glyph.missing_box(100.0, 50.0, glyph.size.unwrap_or(shaped.size));
+                    let place = [b.left, b.top, b.width, b.height, b.outline].map(n);
+                    let _ = write!(out, " missing {place:?}");
+                }
+                out.push('\n');
+            }
+        }
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/metrics/shaped.out");
+        if std::fs::read_to_string(path).unwrap_or_default() != out {
+            let new = concat!(env!("CARGO_MANIFEST_DIR"), "/../target/shaped.out");
+            std::fs::write(new, &out).unwrap();
+            panic!("not shaped as {path} says: {new} is what it is now");
+        }
+    }
+
+    /// What was shaped and measured is kept, until that is too much.
+    #[test]
+    fn what_was_shaped_is_kept_until_it_is_too_much() {
+        let t = setter();
+        let get = |text: &str| {
+            let (face, size) = t.face_of(&serif());
+            let set = Letters::of(&serif()).set(size);
+            (
+                t.shaped
+                    .borrow()
+                    .get(face, set, text)
+                    .map(|made| made.len()),
+                t.measured
+                    .borrow()
+                    .get(face, set, text)
+                    .map(|made| made.len()),
+            )
+        };
+        assert_eq!(get("abc"), (None, None));
+        width(&t, "abc", &serif());
+        assert_eq!(get("abc"), (Some(3), Some(3)));
+        assert_eq!(t.measured.borrow().held.bytes(), 3 * 4 + 32);
+        t.measured.borrow_mut().held = Held::of(255 << 20);
+        t.shaped.borrow_mut().held = Held::of(257 << 20);
+        width(&t, "de", &serif());
+        assert_eq!(
+            (get("abc"), get("de")),
+            ((None, Some(3)), (Some(2), Some(2)))
+        );
+    }
+
+    #[test]
+    fn no_two_typesetters_are_one() {
+        let (one, other) = (setter(), setter());
+        assert_eq!(one.id(), one.id());
+        assert_ne!(one.id(), other.id());
     }
 
     #[test]

@@ -1,0 +1,196 @@
+### plain | AVATAR
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [7.119, 14.238, 21.574, 27.943, 36.609, 44.613]
+  0..1 "A" 7.119
+  1..2 "V" 7.119
+  2..3 "A" 7.336
+  3..4 "T" 6.369
+  4..5 "A" 8.666
+  5..6 "R" 8.004
+### plain | office
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [6.0, 9.779, 13.775, 17.109, 22.436, 27.762]
+  0..1 "o" 6
+  1..2 "f" 3.779
+  2..3 "f" 3.996
+  3..4 "i" 3.334
+  4..5 "c" 5.326
+  5..6 "e" 5.326
+### kerning false | AV
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [8.666, 17.332]
+  0..1 "A" 8.666
+  1..2 "V" 8.666
+### plain | x\u{301}a\u{308}\u{301}b
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [3.0, 6.0, 7.775, 9.551, 11.326, 17.326]
+  0..3 "x\u{301}" 6
+  0..3 "x\u{301}" 0 off -0.516 -2.344
+  3..8 "a\u{308}\u{301}" 5.326
+  3..8 "a\u{308}\u{301}" 0
+  8..9 "b" 6
+### plain | a☿b
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [5.326, 14.326, 20.326]
+  0..1 "a" 5.326
+  1..4 "☿" 9 in Liberation Sans
+  4..5 "b" 6
+### plain | ☿
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [9.0]
+  0..3 "☿" 9 in Liberation Sans
+### plain | a☿☽ひ\u{E000}b
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [5.326, 14.326, 23.66, 32.994, 42.328, 48.328]
+  0..1 "a" 5.326
+  1..4 "☿" 9 in Liberation Sans
+  4..7 "☽" 9.334 missing [100.933, 41.6, 7.467, 8.4, 0.6]
+  7..10 "ひ" 9.334 missing [100.933, 41.6, 7.467, 8.4, 0.6]
+  10..13 "\u{e000}" 9.334 missing [100.933, 41.6, 7.467, 8.4, 0.6]
+  13..14 "b" 6
+### plain | \u{E000}\u{E000}
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [9.334, 18.668]
+  0..3 "\u{e000}" 9.334 missing [100.933, 41.6, 7.467, 8.4, 0.6]
+  3..6 "\u{e000}" 9.334 missing [100.933, 41.6, 7.467, 8.4, 0.6]
+### size 10pt; style italic; weight bold | ☿
+Liberation Serif bold italic 10, line 11.499 on 8.911, raised 0
+carets [7.5]
+  0..3 "☿" 7.5 in Liberation Sans
+### spacing 0.1cm | fi x\u{301}
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [6.831, 12.999, 18.834, 24.669, 30.503]
+  0..1 "f" 6.831
+  1..2 "i" 6.169
+  2..3 " " 5.835
+  3..6 "x\u{301}" 6
+  3..6 "x\u{301}" 5.669 off -0.516 -2.344
+### spacing 0.1cm | a☿\u{E000}
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [8.161, 19.995, 32.164]
+  0..1 "a" 8.161
+  1..4 "☿" 11.835 in Liberation Sans
+  4..7 "\u{e000}" 12.169 missing [101.217, 41.6, 9.735, 8.4, 0.6]
+### family Arial; weight bold | Ab
+Liberation Sans bold 12, line 13.799 on 10.863, raised 0
+carets [8.666, 15.996]
+  0..1 "A" 8.666
+  1..2 "b" 7.33
+### family Liberation Mono; weight 600 | Ab
+Liberation Mono bold 12, line 13.594 on 9.99, raised 0
+carets [7.201, 14.402]
+  0..1 "A" 7.201
+  1..2 "b" 7.201
+### family Liberation Mono; weight 599 | Ab
+Liberation Mono 12, line 13.594 on 9.99, raised 0
+carets [7.201, 14.402]
+  0..1 "A" 7.201
+  1..2 "b" 7.201
+### family Liberation Mono; weight normal; style oblique | Ab
+Liberation Mono italic 12, line 13.594 on 9.99, raised 0
+carets [7.201, 14.402]
+  0..1 "A" 7.201
+  1..2 "b" 7.201
+### family Nowhere | Ab
+Liberation Mono 12, line 13.594 on 9.99, raised 0
+carets [7.201, 14.402]
+  0..1 "A" 7.201
+  1..2 "b" 7.201
+### family Elsewhere | Ab
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [8.666, 14.666]
+  0..1 "A" 8.666
+  1..2 "b" 6
+### size 0pt | Ab
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [8.666, 14.666]
+  0..1 "A" 8.666
+  1..2 "b" 6
+### size 80% | Ab
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [8.666, 14.666]
+  0..1 "A" 8.666
+  1..2 "b" 6
+### size 0.5cm | Ab
+Liberation Serif 14.173, line 16.298 on 12.63, raised 0
+carets [10.235, 17.322]
+  0..1 "A" 10.235
+  1..2 "b" 7.087
+### position super | 2
+Liberation Serif 6.96, line 8.003 on 6.202, raised 4.705
+carets [3.48]
+  0..1 "2" 3.48
+### position sub 50% | 2
+Liberation Serif 6, line 6.899 on 5.347, raised -1.298
+carets [3.0]
+  0..1 "2" 3
+### position 33% 58% | 2
+Liberation Serif 6.96, line 8.003 on 6.202, raised 4.554
+carets [3.48]
+  0..1 "2" 3.48
+### variant small-caps | Ab ßcD\u{E000}é fi
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [8.666, 15.069, 18.069, 24.069, 30.472, 39.138, 48.472, 54.336, 57.336, 62.675, 65.872]
+  0..1 "A" 8.666
+  1..2 "b" 6.403 at 9.6
+  2..3 " " 3
+  3..5 "ß" 6
+  5..6 "c" 6.403 at 9.6
+  6..7 "D" 8.666
+  7..10 "\u{e000}" 9.334 missing [100.933, 41.6, 7.467, 8.4, 0.6]
+  10..12 "é" 5.864 at 9.6
+  12..13 " " 3
+  13..14 "f" 5.339 at 9.6
+  14..15 "i" 3.197 at 9.6
+### variant small-caps; size 20pt | x\u{301}Y
+Liberation Serif 20, line 22.998 on 17.822, raised 0
+carets [11.555, 11.555, 25.998]
+  0..1 "x" 11.555 at 16
+  1..3 "\u{301}" 0
+  3..4 "Y" 14.443
+### transform uppercase | aßﬁ b
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [8.666, 17.227, 27.896, 30.896, 38.9]
+  0..1 "a" 8.666
+  1..3 "ß" 8.561
+  3..6 "ﬁ" 6.674
+  3..6 "ﬁ" 3.996
+  6..7 " " 3
+  7..8 "b" 8.004
+### transform lowercase | X\u{301}FI ΟΔΟΣ
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [3.0, 6.0, 9.996, 13.33, 16.33, 22.33, 27.984, 33.984, 38.736]
+  0..3 "X\u{301}" 6
+  0..3 "X\u{301}" 0 off -0.516 -2.344
+  3..4 "F" 3.996
+  4..5 "I" 3.334
+  5..6 " " 3
+  6..8 "Ο" 6
+  8..10 "Δ" 5.654
+  10..12 "Ο" 6
+  12..14 "Σ" 4.752
+### transform capitalize | one two
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [8.666, 14.666, 19.992, 22.775, 29.268, 37.934, 43.934]
+  0..1 "o" 8.666
+  1..2 "n" 6
+  2..3 "e" 5.326
+  3..4 " " 2.783
+  4..5 "t" 6.492
+  5..6 "w" 8.666
+  6..7 "o" 6
+### transform capitalize; mid-word | one two
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [6.0, 12.0, 17.326, 20.109, 26.602, 35.268, 41.268]
+  0..1 "o" 6
+  1..2 "n" 6
+  2..3 "e" 5.326
+  3..4 " " 2.783
+  4..5 "t" 6.492
+  5..6 "w" 8.666
+  6..7 "o" 6
+### transform uppercase; variant small-caps | aB
+Liberation Serif 12, line 13.799 on 10.693, raised 0
+carets [6.933, 14.937]
+  0..1 "a" 6.933 at 9.6
+  1..2 "B" 8.004

@@ -69,83 +69,28 @@ fn is_emf(data: &[u8]) -> bool {
     data.get(..4) == Some(&[1, 0, 0, 0]) && data.get(40..44) == Some(b" EMF")
 }
 
-/// The font faces a metafile's text names and the characters it shows, for the fonts a document
+/// The font faces a metafile names, once each, and the text it shows, for the fonts a document
 /// is set in to include.
 #[must_use]
-pub fn wants(data: &[u8]) -> (Vec<String>, Vec<char>) {
-    let b = Bytes(data);
-    let mut faces: Vec<String> = Vec::new();
-    let mut chars: Vec<char> = Vec::new();
-    let mut face = |face: String| {
-        if !face.is_empty() && !faces.contains(&face) && faces.len() < 64 {
-            faces.push(face);
-        }
-    };
-    let mut text = |text: String| {
-        for c in text.chars() {
-            if !c.is_whitespace() && !chars.contains(&c) && chars.len() < 4096 {
-                chars.push(c);
-            }
-        }
-    };
-    if is_emf(data) {
-        let mut at = 0usize;
-        while let (Some(kind), Some(size)) = (b.u32(at), b.u32(at + 4)) {
-            let size = size as usize;
-            if size < 8 || kind == 14 || at + size > data.len() {
-                break;
-            }
-            let r = Bytes(&data[at..at + size]);
-            match kind {
-                82 => face(utf16(r.0.get(40..104).unwrap_or_default())),
-                83 | 84 => {
-                    let (count, off) = (
-                        r.u32(44).unwrap_or(0) as usize,
-                        r.u32(48).unwrap_or(0) as usize,
-                    );
-                    let width = if kind == 84 { 2 } else { 1 };
-                    if let Some(bytes) = r.0.get(off..off + count.min(1 << 16) * width) {
-                        text(if kind == 84 {
-                            utf16(bytes)
-                        } else {
-                            latin1(bytes)
-                        });
-                    }
-                }
-                _ => {}
-            }
-            at += size;
-        }
+pub fn wants(data: &[u8]) -> (Vec<String>, String) {
+    /// More faces than any picture is set in: each is looked for among the installed ones.
+    const FACES: usize = 64;
+    let (faces, texts): (Vec<String>, Vec<String>) = if is_emf(data) {
+        emf::records(data)
+            .map(|(kind, r)| emf::names(kind, &r))
+            .unzip()
     } else {
-        let mut at = if b.u32(0) == Some(0x9AC6_CDD7) { 22 } else { 0 };
-        at += usize::from(b.u16(at + 2).unwrap_or(9)) * 2;
-        while let (Some(size), Some(function)) = (b.u32(at), b.u16(at + 4)) {
-            let size = size as usize * 2;
-            if size < 6 || function == 0 || at + size > data.len() {
-                break;
-            }
-            let r = Bytes(&data[at + 6..at + size]);
-            match function {
-                0x02FB => face(latin1(r.0.get(18..50).unwrap_or_default())),
-                0x0521 => {
-                    let count = usize::from(r.u16(0).unwrap_or(0));
-                    text(latin1(r.0.get(2..2 + count).unwrap_or_default()));
-                }
-                0x0A32 => {
-                    let count = usize::from(r.u16(4).unwrap_or(0));
-                    let offset = if r.u16(6).unwrap_or(0) & 0x6 != 0 {
-                        16
-                    } else {
-                        8
-                    };
-                    text(latin1(r.0.get(offset..offset + count).unwrap_or_default()));
-                }
-                _ => {}
-            }
-            at += size;
-        }
-    }
-    (faces, chars)
+        wmf::records(data)
+            .map(|(function, r)| wmf::names(function, &r))
+            .unzip()
+    };
+    let mut seen = std::collections::HashSet::from([String::new()]);
+    let faces = faces
+        .into_iter()
+        .filter(|face| seen.insert(face.clone()))
+        .take(FACES)
+        .collect();
+    (faces, texts.concat())
 }
 
 /// Little-endian readers that answer `None` past the end.
@@ -244,7 +189,6 @@ struct State {
     font: Font,
     text: Rgb,
     background: Rgb,
-    opaque: bool,
     evenodd: bool,
     align: u32,
     at: (f64, f64),
@@ -265,7 +209,6 @@ impl Default for State {
             font: Font::default(),
             text: Rgb::BLACK,
             background: Rgb::WHITE,
-            opaque: true,
             evenodd: true,
             align: 0,
             at: (0.0, 0.0),
@@ -576,8 +519,8 @@ impl<'f> Canvas<'f> {
                 let _ = write!(d, "{} {} ", num(x), num(y));
             }
         }
-        if let Some(&last) = all.last() {
-            self.state.at = last;
+        if from_current {
+            self.state.at = all[all.len() - 1];
         }
         self.shape(&d, false);
     }
@@ -814,19 +757,12 @@ impl<'f> Canvas<'f> {
     /// The clip in force and those it is within, innermost first, each with whether it is
     /// filled even-odd.
     fn clip_chain(&self) -> Vec<(&str, bool)> {
-        let mut out = Vec::new();
-        let mut at = self.state.clip;
-        while let Some(index) = at {
-            let Some((d, parent, evenodd)) = self.clips.get(index) else {
-                break;
-            };
-            out.push((d.as_str(), *evenodd));
-            at = *parent;
-            if out.len() > 64 {
-                break;
-            }
-        }
-        out
+        /// Each costs a pass over the bitmap.
+        const DEEPEST: usize = 64;
+        std::iter::successors(self.state.clip, |index| self.clips[*index].1)
+            .take(DEEPEST)
+            .map(|index| (self.clips[index].0.as_str(), self.clips[index].2))
+            .collect()
     }
 
     /// A DIB copied into a logical rectangle by the raster operation `rop`: `SRCCOPY` draws it;
@@ -923,9 +859,7 @@ impl<'f> Canvas<'f> {
             let body = std::mem::take(&mut self.svg);
             self.layers.push(Layer::Svg(body.into_bytes()));
         }
-        if self.layers.is_empty()
-            || !(width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0)
-        {
+        if self.layers.is_empty() || width <= 0.0 || height <= 0.0 {
             return None;
         }
         // Each SVG layer a document of its own, every clip declared in each.
@@ -979,18 +913,18 @@ fn face_of(fonts: &Fonts, font: &Font) -> (String, f64, f64) {
     let name = Some(font.face.as_str()).filter(|face| !face.is_empty());
     let resolved = fonts.resolve_hinted(name, font.weight >= 600, font.italic, Some(generic));
     let face = fonts.face(resolved.face);
-    let metrics = skrifa::FontRef::from_index(face.bytes(), face.index)
-        .ok()
-        .and_then(|font| {
-            let hhea = font.hhea().ok()?;
-            let em = f64::from(font.head().ok()?.units_per_em().max(1));
-            Some((
+    let read = face.font();
+    let (ascent, descent) = match (read.head(), read.hhea()) {
+        (Ok(head), Ok(hhea)) => {
+            let em = f64::from(head.units_per_em().max(1));
+            (
                 f64::from(hhea.ascender().to_i16()) / em,
                 -f64::from(hhea.descender().to_i16()) / em,
-            ))
-        })
-        .unwrap_or((0.905, 0.212));
-    (face.family.clone(), metrics.0, metrics.1)
+            )
+        }
+        _ => (0.905, 0.212),
+    };
+    (face.family.clone(), ascent, descent)
 }
 
 fn escape(text: &str) -> String {
@@ -1062,12 +996,14 @@ fn latin1(bytes: &[u8]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
+    use std::collections::HashMap;
+
     use super::*;
 
     /// A placeable WMF of `records` (each its function and parameter words) over a 0..1000
     /// square at 1000 units to the inch.
-    fn wmf(records: &[(u16, Vec<u16>)]) -> Vec<u8> {
+    pub(crate) fn wmf(records: &[(u16, Vec<u16>)]) -> Vec<u8> {
         let mut out = Vec::new();
         out.extend(0x9AC6_CDD7u32.to_le_bytes());
         out.extend([0, 0]);
@@ -1096,267 +1032,173 @@ mod tests {
         out
     }
 
-    /// Every SVG layer's text, in order.
-    fn svg_of(picture: &Metafile) -> String {
-        picture
-            .layers
-            .iter()
-            .filter_map(|layer| match layer {
-                Layer::Svg(svg) => Some(String::from_utf8_lossy(svg).into_owned()),
-                Layer::Bitmap(_) => None,
-            })
-            .collect()
-    }
-
-    /// A white fill, a bitmap, then a line: three layers in that order, the line clipped to the
-    /// rectangle `IntersectClipRect` set, and the bitmap transparent outside it.
-    #[test]
-    fn layers_keep_the_drawing_order_and_the_clip() {
-        // A 2 × 2 DIB at 24 bits, all red.
-        let mut dib: Vec<u16> = vec![
-            40, 0, 2, 0, 2, 0, 1, 24, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        ];
-        // Each row two pixels of blue, green, red bytes 0, 0, 255, padded to eight bytes.
-        dib.extend([0x0000, 0x00FF, 0xFF00, 0x0000].repeat(2));
-        // META_DIBSTRETCHBLT: the operation, the source's size and corner, the destination's.
-        let mut blit = vec![0x0020, 0x00CC, 2, 2, 0, 0, 1000, 1000, 0, 0];
-        blit.extend(&dib);
-        let data = wmf(&[
-            (0x0416, vec![500, 500, 0, 0]),
-            (0x02FC, vec![0, 0xFFFF, 0x00FF, 0]),
-            (0x012D, vec![0]),
-            (0x061D, vec![0x0021, 0x00F0, 1000, 1000, 0, 0]),
-            (0x0B41, blit),
-            (0x0214, vec![0, 0]),
-            (0x0213, vec![1000, 1000]),
-        ]);
-        let picture = read(&data, &Fonts::bundled()).expect("a picture");
-        let kinds: Vec<&str> = picture
-            .layers
-            .iter()
-            .map(|layer| match layer {
-                Layer::Svg(_) => "svg",
-                Layer::Bitmap(_) => "bitmap",
-            })
-            .collect();
-        assert_eq!(kinds, ["svg", "bitmap", "svg"]);
-        let svg = svg_of(&picture);
-        assert!(
-            svg.contains("<clipPath id=\"c0\"><path d=\"M0 0 L500 0 L500 500 L0 500 Z\"/>"),
-            "{svg}"
-        );
-        assert!(
-            svg.contains("<g clip-path=\"url(#c0)\"><path d=\"M0 0 L1000 1000"),
-            "{svg}"
-        );
-        let Layer::Bitmap(bitmap) = &picture.layers[1] else {
-            unreachable!()
-        };
-        let pixels = tiny_skia::Pixmap::decode_png(&bitmap.data).unwrap();
-        assert_eq!(pixels.pixel(0, 0).unwrap().alpha(), 255, "inside the clip");
-        assert_eq!(pixels.pixel(1, 1).unwrap().alpha(), 0, "outside it");
-    }
-
-    /// An EMF of `records` (each its type and body after the type and size) on a device 1000
-    /// pixels and 100 mm square, its frame the whole of it.
-    fn emf(records: &[(u32, Vec<u8>)]) -> Vec<u8> {
-        let mut header = Vec::new();
-        for value in [0i32, 0, 1000, 1000] {
-            header.extend(value.to_le_bytes());
-        }
-        for value in [0i32, 0, 10_000, 10_000] {
-            header.extend(value.to_le_bytes());
-        }
-        header.extend(b" EMF");
-        header.resize(64, 0);
-        for value in [1000i32, 1000, 100, 100] {
-            header.extend(value.to_le_bytes());
-        }
+    /// The bytes of a line's words: whole numbers of `wide` bytes, `w7` of two, `d7` of four,
+    /// `f1.5` a float, `x00ff` bytes, `'text'` 8-bit and `"text"` UTF-16 characters with `_` for
+    /// a space, `@40` zeros up to that byte, and `$name` a line kept earlier.
+    fn bytes(words: &str, wide: usize, kept: &HashMap<&str, Vec<u8>>) -> Vec<u8> {
         let mut out = Vec::new();
-        let all = std::iter::once((1u32, header))
-            .chain(records.iter().cloned())
-            .chain(std::iter::once((14u32, vec![0; 12])));
-        for (kind, body) in all {
-            out.extend(kind.to_le_bytes());
-            out.extend((8 + body.len() as u32).to_le_bytes());
-            out.extend(body);
+        for word in words.split_whitespace() {
+            let whole = |text: &str| -> i64 {
+                text.strip_prefix('#').map_or_else(
+                    || text.parse().unwrap_or_else(|_| panic!("{word}")),
+                    |hex| i64::from_str_radix(hex, 16).unwrap(),
+                )
+            };
+            let (first, rest) = word.split_at(1);
+            match first {
+                "w" => out.extend(&whole(rest).to_le_bytes()[..2]),
+                "d" => out.extend(&whole(rest).to_le_bytes()[..4]),
+                "f" => out.extend(rest.parse::<f32>().unwrap().to_le_bytes()),
+                "x" => out.extend(
+                    rest.as_bytes()
+                        .chunks(2)
+                        .map(|two| u8::from_str_radix(str::from_utf8(two).unwrap(), 16).unwrap()),
+                ),
+                "'" => out.extend(rest.trim_end_matches('\'').chars().map(|c| match c {
+                    '_' => b' ',
+                    c => u8::try_from(c).unwrap(),
+                })),
+                "\"" => {
+                    let text = rest.trim_end_matches('"').replace('_', " ");
+                    out.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+                }
+                "@" => out.resize(rest.parse().unwrap(), 0),
+                "$" => out.extend(&kept[rest]),
+                _ => out.extend(&whole(word).to_le_bytes()[..wide]),
+            }
         }
         out
     }
 
-    fn le(values: &[i32]) -> Vec<u8> {
-        values.iter().flat_map(|v| v.to_le_bytes()).collect()
-    }
-
-    #[test]
-    fn an_emf_polygon_is_drawn_in_device_units_with_its_brush_and_pen() {
-        let mut polygon = le(&[0, 0, 0, 0, 3]);
-        for (x, y) in [(100i16, 100i16), (900, 100), (500, 800)] {
-            polygon.extend(x.to_le_bytes());
-            polygon.extend(y.to_le_bytes());
+    /// The metafiles of `drawn.txt`, each its title and its bytes.
+    fn metafiles(text: &str) -> Vec<(&str, Vec<u8>)> {
+        let mut kept: HashMap<&str, Vec<u8>> = HashMap::new();
+        let mut files: Vec<(&str, Vec<u8>)> = Vec::new();
+        for line in text.lines().filter(|line| !line.starts_with("//")) {
+            let line = line.trim();
+            if let Some(title) = line.strip_prefix("### ") {
+                files.push((title, Vec::new()));
+                continue;
+            }
+            let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
+            if word.is_empty() {
+                continue;
+            }
+            if word == "let" {
+                let (name, words) = rest.split_once(" = ").unwrap();
+                let made = bytes(words, 4, &kept);
+                kept.insert(name, made);
+                continue;
+            }
+            let (title, out) = files.last_mut().unwrap();
+            if word == "bytes" {
+                out.extend(bytes(rest, 4, &kept));
+                continue;
+            }
+            let (times, line) = match word.strip_prefix('*') {
+                Some(times) => (times.parse().unwrap(), rest),
+                None => (1, line),
+            };
+            // A record's name, for the reader, is what follows its number after a colon.
+            let (kind, words) = line.split_once(' ').unwrap_or((line, ""));
+            let kind = kind.split(':').next().unwrap();
+            let record = if title.starts_with("emf") {
+                let mut record = bytes(&format!("{kind} 0 {words}"), 4, &kept);
+                let size = record.len() as u32;
+                record[4..8].copy_from_slice(&size.to_le_bytes());
+                record
+            } else {
+                let mut record = bytes(words, 2, &kept);
+                let words = (3 + record.len().div_ceil(2)) as u32;
+                record.resize(words as usize * 2 - 6, 0);
+                let kind = u16::from_str_radix(kind, 16).unwrap();
+                [&words.to_le_bytes()[..], &kind.to_le_bytes(), &record].concat()
+            };
+            for _ in 0..times {
+                out.extend(&record);
+            }
         }
-        let data = emf(&[
-            // EMR_CREATEBRUSHINDIRECT: slot 1, solid blue.
-            (39, le(&[1, 0, 0x00FF_0000, 0])),
-            (37, le(&[1])),
-            // EMR_CREATEPEN: slot 2, dashed, 10 units, red.
-            (38, le(&[2, 1, 10, 0, 0x0000_00FF])),
-            (37, le(&[2])),
-            (86, polygon),
-        ]);
-        let picture = read(&data, &Fonts::bundled()).expect("a picture");
-        assert_eq!((picture.width, picture.height), (1000.0, 1000.0));
-        let svg = svg_of(&picture);
-        assert!(svg.contains("d=\"M100 100 L900 100 L500 800 Z\""), "{svg}");
-        assert!(svg.contains("fill=\"#0000ff\""), "{svg}");
-        assert!(
-            svg.contains("stroke=\"#ff0000\" stroke-width=\"10\""),
-            "{svg}"
-        );
-        assert!(svg.contains("stroke-dasharray"), "{svg}");
+        files
     }
 
-    #[test]
-    fn an_emf_world_transform_moves_what_follows() {
-        let mut transform: Vec<u8> = [2.0f32, 0.0, 0.0, 2.0, 100.0, 50.0]
-            .iter()
-            .flat_map(|v| v.to_le_bytes())
-            .collect();
-        transform.extend(4u32.to_le_bytes());
-        let data = emf(&[(36, transform), (27, le(&[10, 10])), (54, le(&[20, 30]))]);
-        let svg = svg_of(&read(&data, &Fonts::bundled()).unwrap());
-        assert!(svg.contains("M120 70 L140 110"), "{svg}");
+    /// What is drawn of a metafile: its size, then each layer, an SVG as its text and a bitmap as
+    /// its place and its pixels.
+    fn told(picture: &Metafile) -> String {
+        let mut out = format!("{} x {}\n", picture.width, picture.height);
+        for layer in &picture.layers {
+            match layer {
+                Layer::Svg(svg) => {
+                    let svg = str::from_utf8(svg).unwrap();
+                    let (head, body) = svg.split_once("<defs>").unwrap();
+                    let size = format!(
+                        "width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\"",
+                        w = num(picture.width),
+                        h = num(picture.height)
+                    );
+                    assert!(head.contains(&size), "{head}");
+                    let (defs, body) = body.split_once("</defs>\n").unwrap();
+                    let defs: Vec<&str> = defs.lines().collect();
+                    out += "svg\n";
+                    for (at, line) in defs.iter().enumerate() {
+                        match defs.len() - at {
+                            9 if at > 9 => out += "...\n",
+                            left if at < 9 || left < 9 => {
+                                let _ = writeln!(out, "{line}");
+                            }
+                            _ => {}
+                        }
+                    }
+                    out += body.strip_suffix("</svg>\n").unwrap();
+                }
+                Layer::Bitmap(b) => {
+                    let place = [b.x, b.y, b.width, b.height].map(num).join(" ");
+                    let _ = writeln!(out, "{} {place}", b.mime);
+                    let Ok(pixels) = tiny_skia::Pixmap::decode_png(&b.data) else {
+                        let _ = writeln!(out, "{:02x?}", b.data);
+                        continue;
+                    };
+                    for row in pixels.pixels().chunks(pixels.width() as usize) {
+                        let row: Vec<String> = row
+                            .iter()
+                            .map(|p| match p.alpha() {
+                                0 => ".".to_owned(),
+                                255 => format!("{:02x}{:02x}{:02x}", p.red(), p.green(), p.blue()),
+                                a => {
+                                    format!("{:02x}{:02x}{:02x}/{a}", p.red(), p.green(), p.blue())
+                                }
+                            })
+                            .collect();
+                        let _ = writeln!(out, "  {}", row.join(" "));
+                    }
+                }
+            }
+        }
+        out
     }
 
+    /// Every metafile of `tests/data/metafile/drawn.txt`, and in `drawn.out` the faces and text it
+    /// wants fonts for and what is drawn of it. A failing test writes what it is now under
+    /// `target/`: read it, then copy it over.
     #[test]
-    fn emf_text_is_placed_by_its_advances_and_its_align() {
-        // EMR_EXTCREATEFONTINDIRECTW: slot 1, an em of 100, Arial.
-        let mut font = le(&[1, -100, 0, 0, 0, 400]);
-        font.extend([0u8; 8]);
-        font.extend("Arial".encode_utf16().flat_map(u16::to_le_bytes));
-        font.resize(4 + 92, 0);
-        // EMR_EXTTEXTOUTW: bounds, mode, scales, at (200, 300), two characters, their advances.
-        let mut text = le(&[0, 0, 0, 0, 1, 0, 0, 200, 300, 2, 76, 0, 0, 0, 0, 0, 80]);
-        text.extend("Hi".encode_utf16().flat_map(u16::to_le_bytes));
-        text.extend(le(&[60, 30]));
-        let data = emf(&[(82, font), (37, le(&[1])), (22, le(&[24])), (84, text)]);
-        let svg = svg_of(&read(&data, &Fonts::bundled()).unwrap());
-        assert!(
-            svg.contains("<text x=\"200 260\" y=\"300\""),
-            "on its baseline, each at its advance: {svg}"
-        );
-        assert!(svg.contains("font-size=\"100\""), "{svg}");
-        assert!(svg.contains(">Hi</text>"), "{svg}");
-    }
-
-    /// A WMF on a page, its left half red: red in the left of its box and white in the right,
-    /// in the preview and in the PDF a renderer reads back.
-    #[test]
-    fn a_metafile_is_drawn_in_its_box_in_the_preview_and_the_pdf() {
-        let data = wmf(&[
-            (0x02FC, vec![0, 0x00FF, 0x0000, 0]),
-            (0x012D, vec![0]),
-            (0x02FA, vec![5, 0, 0, 0, 0]),
-            (0x012D, vec![1]),
-            (0x041B, vec![1000, 500, 0, 0]),
-        ]);
-        let page = crate::ops::Page {
-            width: 100.0,
-            height: 50.0,
-            ops: vec![crate::ops::Op::Image {
-                x: 10.0,
-                y: 10.0,
-                width: 40.0,
-                height: 30.0,
-                mime: "image/x-wmf".into(),
-                data: std::sync::Arc::new(data),
-                crop: [0.0; 4],
-                mark: crate::ops::Mark::Decoration,
-                at: None,
-            }],
-            lines: Vec::new(),
-            start: None,
-            end: None,
-        };
+    fn metafiles_are_drawn_record_by_record() {
+        let crate_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let data = crate_dir.join("tests/data/metafile");
+        let text = std::fs::read_to_string(data.join("drawn.txt")).unwrap();
         let fonts = Fonts::bundled();
-        let raster = crate::raster::render(&page, &fonts, 1.0);
-        assert_eq!(raster.pixel(20, 25), [255, 0, 0, 255]);
-        assert_eq!(raster.pixel(45, 25), [255, 255, 255, 255]);
-        let doc = crate::ops::Document {
-            pages: vec![page.into()],
-            outline: vec![],
-            structure: vec![],
-            keys: vec![],
-            cut: None,
-        };
-        let bytes = crate::pdf::write(&doc, &fonts, &crate::pdf::Metadata::default()).unwrap();
-        let pdf = hayro::hayro_syntax::Pdf::new(bytes).unwrap();
-        let theirs = hayro::render(
-            &pdf.pages()[0],
-            &hayro::RenderCache::new(),
-            &hayro::hayro_interpret::InterpreterSettings::default(),
-            &hayro::RenderSettings::default(),
-            &hayro::PixmapSettings {
-                bg_color: hayro::vello_cpu::color::palette::css::WHITE,
-                ..hayro::PixmapSettings::default()
-            },
-        );
-        let at = |x: usize, y: usize| {
-            let i = (y * theirs.width() as usize + x) * 4;
-            theirs.data_as_u8_slice()[i..i + 3].to_vec()
-        };
-        assert_eq!(at(20, 25), vec![255, 0, 0]);
-        assert_eq!(at(45, 25), vec![255, 255, 255]);
-    }
-
-    #[test]
-    fn a_wmf_rectangle_is_filled_with_its_brush_in_the_bounds_units() {
-        let data = wmf(&[
-            (0x02FC, vec![0, 0x00FF, 0x0000, 0]),
-            (0x012D, vec![0]),
-            (0x041B, vec![600, 900, 100, 200]),
-        ]);
-        let picture = read(&data, &Fonts::bundled()).expect("a picture");
-        assert_eq!((picture.width, picture.height), (1000.0, 1000.0));
-        let svg = svg_of(&picture);
-        assert!(
-            svg.contains("M200 100 L900 100 L900 600 L200 600 Z"),
-            "{svg}"
-        );
-        assert!(svg.contains("fill=\"#ff0000\""), "{svg}");
-    }
-
-    #[test]
-    fn a_wmf_window_scales_its_records_to_the_bounds() {
-        let data = wmf(&[
-            (0x020B, vec![0, 0]),
-            (0x020C, vec![100, 100]),
-            (0x0214, vec![0, 0]),
-            (0x0213, vec![100, 50]),
-        ]);
-        let svg = svg_of(&read(&data, &Fonts::bundled()).unwrap());
-        assert!(svg.contains("M0 0 L500 1000"), "{svg}");
-    }
-
-    #[test]
-    fn a_dib_reads_bottom_up_with_its_palette() {
-        // 2 × 2 at one bit: palette black, white; the bottom row first.
-        let mut dib = Vec::new();
-        dib.extend(40u32.to_le_bytes());
-        dib.extend(2i32.to_le_bytes());
-        dib.extend(2i32.to_le_bytes());
-        dib.extend(1u16.to_le_bytes());
-        dib.extend(1u16.to_le_bytes());
-        dib.extend([0u8; 24]);
-        dib.extend([0, 0, 0, 0, 255, 255, 255, 0]);
-        dib.extend([0b0100_0000, 0, 0, 0, 0b1000_0000, 0, 0, 0]);
-        let (mime, png) = super::dib(&dib, None)
-            .and_then(Dib::encoded)
-            .expect("a picture");
-        assert_eq!(mime, "image/png");
-        let pixmap = tiny_skia::Pixmap::decode_png(&png).unwrap();
-        let at = |x: u32, y: u32| pixmap.pixel(x, y).unwrap().red();
-        assert_eq!((at(0, 0), at(1, 0), at(0, 1), at(1, 1)), (255, 0, 0, 255));
+        let mut out = String::new();
+        for (title, bytes) in metafiles(&text) {
+            let _ = writeln!(out, "### {title}");
+            let (faces, chars) = wants(&bytes);
+            if !faces.is_empty() || !chars.is_empty() {
+                let _ = writeln!(out, "wants {faces:?} {chars:?}");
+            }
+            out += &read(&bytes, &fonts).map_or("nothing\n".to_owned(), |picture| told(&picture));
+        }
+        if std::fs::read_to_string(data.join("drawn.out")).unwrap_or_default() != out {
+            let now = crate_dir.join("../target/metafile-drawn.out");
+            std::fs::write(&now, out).unwrap();
+            panic!("something else is drawn: {}", now.display());
+        }
     }
 
     #[test]

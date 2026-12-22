@@ -1363,6 +1363,7 @@ dependencies = [
  "harfrust",
  "hayro",
  "hayro-syntax",
+ "image-webp",
  "krilla",
  "krilla-svg",
  "resvg",

@@ -121,6 +121,34 @@ mod tests {
         Shown::new(session.document(&app), 96.0 / 72.0, 900.0)
     }
 
+    /// Two pages of 100 points at two pixels a point, in a window 300 pixels wide: the first
+    /// 50 pixels across and 24 down, the second 216 below it.
+    #[test]
+    fn what_is_on_a_page_is_shown_at_the_zoom() {
+        let set = Rc::new(place::tests::drawn_by_hand());
+        let shown = Shown::new(set, 2.0, 300.0);
+        assert_eq!(shown.sheet(0), Some([50.0, 24.0, 200.0, 200.0]));
+        assert_eq!(shown.sheet(1), Some([50.0, 240.0, 200.0, 200.0]));
+        assert_eq!(shown.sheet(2), None);
+        let at = |block, offset| Caret { block, offset };
+        assert_eq!(
+            shown.stroke(at(2, 1)),
+            Some(Stroke {
+                page: 1,
+                x: 150.0,
+                y: 340.0,
+                height: 20.0,
+                page_x: 50.0
+            })
+        );
+        assert_eq!(
+            shown.bands(at(1, 3), at(2, 1), 0..2),
+            [[78.0, 260.0, 20.0, 20.0], [130.0, 340.0, 20.0, 20.0]]
+        );
+        assert_eq!(shown.visible(0.0, 230.0), 0..1);
+        assert_eq!(shown.blocks(1..2), Some(1..3));
+    }
+
     #[test]
     fn a_click_where_a_caret_is_drawn_is_that_caret() {
         let shown = shown();

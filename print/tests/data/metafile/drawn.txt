@@ -1,0 +1,1180 @@
+// Metafiles, a record to a line: its number (a WMF's in hexadecimal), a name for whoever reads
+// this, and its words, spelled as `bytes` in `print/src/metafile/mod.rs` says. `drawn.out` is what
+// is drawn of each.
+
+// The header of an EMF: its bounds, its frame in hundredths of a millimetre, its signature, and
+// its device's size in pixels and in millimetres. A thousand pixels to a hundred millimetres:
+let head = 1 88 0 0 1000 1000 0 0 10000 10000 @40 '_EMF @72 1000 1000 100 100
+// 4 pixels to a millimetre across and 2 down, the frame starting 40 and 10 pixels in:
+let offset = 1 88 0 0 0 0 1000 500 9000 4500 @40 '_EMF @72 800 600 200 300
+// The end of either.
+let end = 14 20 0 0 0
+let wend = 3 w0
+// A WMF's placeable header, 1000 units square, and the header after it.
+let bounds = #9AC6CDD7 w0 w0 w0 w1000 w1000 w1000 @22
+let whead = w1 w9 w768 @18
+
+// Bitmaps: a header with its colours, and its rows, the bottom one first.
+// 2 x 2, one bit: white and black over black and white.
+let mono = 40 2 2 w1 w1 @40 x00000000 xffffff00
+let mono_rows = x40000000 x80000000
+// 4 x 3 at 24 bits, each pixel its column and row (from the top) as RRCC00.
+let grid = 40 4 3 w1 w24 @40
+let grid_rows = x000102 x010102 x020102 x030102 x000101 x010101 x020101 x030101 x000100 x010100 x020100 x030100
+
+### emf: a line in the frame
+bytes $head
+27:move 50 20
+54:line 60 30
+bytes $end
+
+### emf: a frame that starts in from the corner of its device
+bytes $offset
+27:move 50 20
+54:line 60 30
+bytes $end
+
+### emf: a device of no millimetres
+bytes 1 88 @24 0 0 1000 2000 @40 '_EMF @72 800 600 0 0
+27:move 50 20
+54:line 60 30
+bytes $end
+
+### emf: a frame of no width
+bytes 1 88 @24 100 0 100 2000 @40 '_EMF @72 800 600 100 100
+27:move 50 20
+54:line 60 30
+bytes $end
+
+### emf: a frame of no height
+bytes 1 88 @24 0 200 100 200 @40 '_EMF @72 800 600 100 100
+27:move 50 20
+54:line 60 30
+bytes $end
+
+### emf: a frame from end to end of a number
+bytes 1 88 @24 -2147483648 -2147483648 2147483647 2147483647 @40 '_EMF @72 100 100 100 100
+27:move 50 20
+54:line 60 30
+bytes $end
+
+### emf: nothing drawn
+bytes $head
+27:move 5 5
+bytes $end
+
+### emf: records after the end are not read
+bytes $head
+27:move 1 1
+14:end 0 0 0
+27:move 50 20
+54:line 60 30
+bytes $end
+
+### emf: no end record: what there is
+bytes $head
+27:move 50 20
+54:line 60 30
+
+### emf: a record cut off, and what was before it
+bytes $head
+27:move 50 20
+54:line 60 30
+bytes 54 1000 9 9
+bytes $end
+
+### emf: a record too short to say its size
+bytes $head
+27:move 50 20
+54:line 60 30
+bytes 54 4 54 16 70 70
+bytes $end
+
+### emf: a header cut off
+bytes 1 88 @40 '_EMF @84
+
+### emf without its signature
+bytes 1 88 0 0 1000 1000 0 0 10000 10000 @40 '_FME @72 1000 1000 100 100
+54:line 9 9
+bytes $end
+
+### emf whose first record is not a header
+bytes 2 88 0 0 1000 1000 0 0 10000 10000 @40 '_EMF @72 1000 1000 100 100
+54:line 9 9
+bytes $end
+
+### emf: shapes of long points
+bytes $head
+27:move 50 60
+2:beziers 0 0 0 0 7 1 2 3 4 5 6 7 8 9 10 11 12 13 14
+54:line 51 61
+3:polygon 0 0 0 0 3 100 110 900 120 500 800
+4:polyline 0 0 0 0 3 100 110 900 120 500 800
+54:line 52 62
+5:beziers-to 0 0 0 0 3 1 2 3 4 5 6
+6:lines-to 0 0 0 0 3 1 2 3 4 5 6
+54:line 53 63
+bytes $end
+
+### emf: shapes of short points
+bytes $head
+27:move 50 60
+85:beziers 0 0 0 0 7 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w-14
+54:line 51 61
+86:polygon 0 0 0 0 3 w100 w110 w900 w120 w500 w-800
+87:polyline 0 0 0 0 3 w100 w110 w900 w120 w500 w-800
+54:line 52 62
+88:beziers-to 0 0 0 0 3 w1 w2 w3 w4 w5 w-6
+89:lines-to 0 0 0 0 3 w1 w2 w3 w4 w5 w-6
+54:line 53 63
+bytes $end
+
+### emf: shapes of many parts
+bytes $head
+7:polylines 0 0 0 0 2 5 2 3 1 2 3 4 5 6 7 8 9 10
+8:polygons 0 0 0 0 2 5 2 3 1 2 3 4 5 6 7 8 9 10
+90:polylines 0 0 0 0 2 5 2 3 w1 w2 w3 w4 w5 w6 w7 w8 w9 w-10
+91:polygons 0 0 0 0 2 5 2 3 w1 w2 w3 w4 w5 w6 w7 w8 w9 w-10
+bytes $end
+
+### emf: points that are not there draw nothing
+bytes $head
+3:polygon 0 0 0 0 4 100 110 900 120 500 800
+86:polygon 0 0 0 0 4 w100 w110 w900 w120 w500 w800
+8:polygons 0 0 0 0 2 6 2 4 1 2 3 4 5 6 7 8 9 10
+91:polygons 0 0 0 0 2 6 2 4 w1 w2 w3 w4 w5 w6 w7 w8 w9 w10
+2:beziers 0 0 0 0 0
+3:polygon 0 0 0 0 0
+42:ellipse 0 0 9
+bytes $end
+
+### emf: boxes
+bytes $head
+43:rectangle 10 20 110 220
+44:round 11 21 111 221 5 5
+42:ellipse 100 200 300 600
+42:ellipse 300 600 100 200
+bytes $end
+
+### emf: pens and brushes
+bytes $head
+38:pen 1 0 7 0 #030201
+39:brush 2 0 #0c0b0a 0
+39:brush 3 1 #ffffff 0
+38:pen 4 5 7 0 0
+95:pen 5 0 0 0 0 #10002 3 0 #060504 0
+95:pen 6 0 0 0 0 0 3 1 #060504 0
+37:select 1
+43:rectangle 1 1 9 9
+37:select 2
+43:rectangle 1 1 9 9
+37:select 3
+43:rectangle 1 1 9 9
+37:select 4
+43:rectangle 1 1 9 9
+37:select 5
+43:rectangle 1 1 9 9
+37:select 6
+43:rectangle 1 1 9 9
+40:delete 5
+37:select 1
+37:select 5
+43:rectangle 1 1 9 9
+40:delete 77
+37:select 77
+43:rectangle 2 2 9 9
+bytes $end
+
+### emf: dashes
+bytes $head
+38:pen 1 0 9 0 255
+37:select 1
+54:line 9 9
+38:pen 1 1 9 0 255
+37:select 1
+54:line 9 9
+38:pen 1 2 9 0 255
+37:select 1
+54:line 9 9
+38:pen 1 3 9 0 255
+37:select 1
+54:line 9 9
+38:pen 1 4 9 0 255
+37:select 1
+54:line 9 9
+38:pen 1 6 9 0 255
+37:select 1
+54:line 9 9
+38:pen 1 17 9 0 255
+37:select 1
+54:line 9 9
+38:pen 1 1 0 0 255
+37:select 1
+54:line 9 9
+38:pen 1 2 0 0 255
+37:select 1
+54:line 9 9
+38:pen 1 3 0 0 255
+37:select 1
+54:line 9 9
+38:pen 1 4 0 0 255
+37:select 1
+54:line 9 9
+bytes $end
+
+### emf: stock objects
+bytes $head
+37:select #80000000
+43:rectangle 1 1 9 9
+37:select #80000001
+43:rectangle 1 1 9 9
+37:select #80000002
+43:rectangle 1 1 9 9
+37:select #80000003
+43:rectangle 1 1 9 9
+37:select #80000004
+43:rectangle 1 1 9 9
+37:select #80000005
+43:rectangle 1 1 9 9
+37:select #80000006
+43:rectangle 1 1 9 9
+37:select #80000007
+43:rectangle 1 1 9 9
+37:select #80000008
+43:rectangle 1 1 9 9
+37:select #80000009
+43:rectangle 1 1 9 9
+37:select #8000000a
+43:rectangle 1 1 9 9
+37:select #80000011
+43:rectangle 1 1 9 9
+37:select #80000012
+43:rectangle 1 1 9 9
+bytes $end
+
+### emf: the last slot there is, and one past it
+bytes $head
+38:pen 65535 0 7 0 255
+37:select 65535
+54:line 9 9
+38:pen 65536 0 7 0 65280
+37:select 65536
+54:line 9 9
+bytes $end
+
+### emf: even-odd and winding
+bytes $head
+43:rectangle 1 1 9 9
+19:fill-mode 2
+43:rectangle 1 1 9 9
+19:fill-mode 1
+43:rectangle 1 1 9 9
+bytes $end
+
+### emf: mapping modes
+bytes $offset
+9:window-size 200 100
+10:window-at 10 20
+11:viewport-size 400 -300
+12:viewport-at 30 40
+17:mode 1
+27:move 100 200
+54:line 300 500
+9:window-size 200 100
+10:window-at 10 20
+11:viewport-size 400 -300
+12:viewport-at 30 40
+17:mode 2
+27:move 100 200
+54:line 300 500
+9:window-size 200 100
+10:window-at 10 20
+11:viewport-size 400 -300
+12:viewport-at 30 40
+17:mode 3
+27:move 100 200
+54:line 300 500
+9:window-size 200 100
+10:window-at 10 20
+11:viewport-size 400 -300
+12:viewport-at 30 40
+17:mode 4
+27:move 100 200
+54:line 300 500
+9:window-size 200 100
+10:window-at 10 20
+11:viewport-size 400 -300
+12:viewport-at 30 40
+17:mode 5
+27:move 100 200
+54:line 300 500
+9:window-size 200 100
+10:window-at 10 20
+11:viewport-size 400 -300
+12:viewport-at 30 40
+17:mode 6
+27:move 100 200
+54:line 300 500
+9:window-size 200 100
+10:window-at 10 20
+11:viewport-size 400 -300
+12:viewport-at 30 40
+17:mode 7
+27:move 100 200
+54:line 300 500
+9:window-size 200 100
+10:window-at 10 20
+11:viewport-size 400 -300
+12:viewport-at 30 40
+17:mode 8
+27:move 100 200
+54:line 300 500
+9:window-size 200 100
+10:window-at 10 20
+11:viewport-size 400 -300
+12:viewport-at 30 40
+17:mode 9
+27:move 100 200
+54:line 300 500
+bytes $end
+
+### emf: one scale both ways, the smaller, each its own sign
+bytes $head
+17:mode 7
+9:window-size 100 100
+11:viewport-size -300 200
+27:move 100 200
+54:line 300 500
+11:viewport-size 200 300
+27:move 100 200
+54:line 300 500
+38:pen 1 0 10 0 0
+37:select 1
+17:mode 8
+27:move 100 200
+54:line 300 500
+11:viewport-size 0 0
+9:window-size 0 0
+27:move 100 200
+54:line 300 500
+bytes $end
+
+### emf: world transforms
+bytes $head
+35:set f2 f3 f5 f7 f11 f13
+27:move 100 200
+54:line 300 500
+36:modify f1 f2 f3 f4 f5 f6 2
+27:move 100 200
+54:line 300 500
+36:modify f1 f2 f3 f4 f5 f6 3
+27:move 100 200
+54:line 300 500
+36:modify f1 f0 f0 f1 f50 f0 4
+27:move 100 200
+54:line 300 500
+36:modify f1 f2 f3 f4 f5 f6 9
+27:move 100 200
+54:line 300 500
+36:modify f1 f2 f3 f4 f5 f6 1
+27:move 100 200
+54:line 300 500
+bytes $end
+
+### emf: a pen as wide as the transform makes it
+bytes $head
+35:set f3 f4 f0 f2 f0 f0
+38:pen 1 1 10 0 0
+37:select 1
+54:line 9 9
+bytes $end
+
+### emf: a transform that is no number
+bytes $head
+35:set fNaN f0 f0 f1 f0 f0
+54:line 9 9
+bytes $end
+
+### emf: saved and restored
+bytes $head
+38:pen 1 0 7 0 255
+33:save
+37:select 1
+33:save
+17:mode 2
+10:window-at 5 5
+24:colour 255
+34:restore -1
+54:line 9 9
+34:restore -1
+54:line 9 9
+33:save
+37:select 1
+33:save
+33:save
+34:restore -3
+54:line 9 9
+34:restore -1
+54:line 8 8
+bytes $end
+
+### emf: no more saves than are kept
+bytes $head
+38:pen 1 0 7 0 255
+*256 33:save
+37:select 1
+33:save
+37:select #80000007
+34:restore -1
+54:line 9 9
+bytes $end
+
+### emf: paths
+bytes $head
+59:begin
+27:move 1 2
+54:line 3 4
+89:lines-to 0 0 0 0 1 w5 w6
+88:beziers-to 0 0 0 0 3 w1 w2 w3 w4 w5 w-6
+61:close
+43:rectangle 1 1 9 9
+60:end
+62:fill
+59:begin
+43:rectangle 1 1 8 8
+63:fill-and-stroke
+59:begin
+43:rectangle 1 1 7 7
+64:stroke
+59:begin
+43:rectangle 1 1 6 6
+68:abort
+62:fill
+61:close
+27:move 1 1
+54:line 2 2
+bytes $end
+
+### emf: text in a path is left out
+bytes $head
+59:begin
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+62:fill
+bytes $end
+
+### emf: clips
+bytes $head
+30:clip 10 20 110 120
+54:line 9 9
+33:save
+30:clip 50 60 70 80
+54:line 8 8
+34:restore -1
+54:line 7 7
+59:begin
+43:rectangle 1 1 6 6
+67:select-path 5
+54:line 6 6
+59:begin
+43:rectangle 1 1 5 5
+67:select-path 1
+54:line 5 5
+67:select-path 5
+54:line 4 4
+bytes $end
+
+### emf: rectangles cut out of a clip
+bytes $head
+29:cut-out 10 20 30 40
+29:cut-out 50 60 70 80
+54:line 9 9
+30:clip 0 0 90 90
+29:cut-out 11 21 31 41
+54:line 8 8
+bytes $end
+
+### emf: clip regions
+bytes $offset
+75:region 64 5 32 1 2 32 0 0 0 0 50 60 70 80 90 100 110 120
+54:line 9 9
+75:region 48 1 32 1 1 16 0 0 0 0 51 61 71 81
+54:line 8 8
+75:region 0 1
+54:line 7 7
+75:region 0 5
+54:line 6 6
+75:region 32 1 32 1 0 0 0 0 0 0
+54:line 5 5
+75:region 48 5 32 1 1 16 0 0 0 0 51 61 71
+54:line 4 4
+bytes $end
+
+### emf: no more clips than are kept
+bytes $head
+*4095 75:region 32 5 32 1 0 0 0 0 0 0
+30:clip 1 1 2 2
+54:line 9 9
+30:clip 3 3 4 4
+29:cut-out 5 5 6 6
+54:line 8 8
+bytes $end
+
+### emf: text where its alignment puts it
+bytes $head
+82:font 1 -100 0 0 0 400 x00000000 x00000020 "Arial" @104
+37:select 1
+22:align 0
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 "Hi" @80 60 30
+22:align 2
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 "Hi" @80 60 30
+22:align 6
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 "Hi" @80 60 30
+22:align 8
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 "Hi" @80 60 30
+22:align 10
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 "Hi" @80 60 30
+22:align 14
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 "Hi" @80 60 30
+22:align 24
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 "Hi" @80 60 30
+22:align 26
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 "Hi" @80 60 30
+22:align 30
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 "Hi" @80 60 30
+22:align 0
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+22:align 2
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+22:align 6
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+22:align 24
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+27:move 11 12
+22:align 25
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+bytes $end
+
+### emf: text by its own advances
+bytes $head
+22:align 24
+84:text 0 0 0 0 1 0 0 200 300 6 76 0 0 0 0 0 88 "Hi_you" @88 1 2 3 4 5 6
+83:text 0 0 0 0 1 0 0 200 300 3 76 0 0 0 0 0 80 'abc' @80 7 8 9
+84:text 0 0 0 0 1 0 0 200 300 2 76 #2000 0 0 0 0 80 "ab" @80 7 1000 8 1000
+84:text 0 0 0 0 1 0 0 200 300 3 76 0 0 0 0 0 84 "abc" @84 7 8
+84:text 0 0 0 0 1 0 0 200 300 2 76 16 0 0 0 0 80 "ab" @80 7 8
+84:text 0 0 0 0 1 0 0 200 300 4 76 0 0 0 0 0 0 ""<&>"
+84:text 0 0 0 0 1 0 0 5 6 9 76 0 0 0 0 0 0 "abc"
+83:text 0 0 0 0 1 0 0 5 6 9 76 0 0 0 0 0 0 'abc'
+84:text 0 0 0 0 1 0 0 5 6 3 76 0 0 0 0 0 0 "ab" x01d8 w99
+84:text 0 0 0 0 1 0 0 5 6 5 76 0 0 0 0 0 0 "ab" w0 "cd"
+84:text 0 0 0 0 1 0 0 5 6 3 76 0 0 0 0 0 0 "a" w9 "b"
+84:text 0 0 0 0 1 0 0 200 300 3 76 0 0 0 0 0 0 "___"
+bytes $end
+
+### emf: text right to left is placed only where it starts
+bytes $head
+22:align 24
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 w#58f w65 60 30
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 w#590 w65 60 30
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 w#8ff w65 60 30
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 w#900 w65 60 30
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 w#fb1c w65 60 30
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 w#fb1d w65 60 30
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 w#fdff w65 60 30
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 w#fe00 w65 60 30
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 w#fe6f w65 60 30
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 w#fe70 w65 60 30
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 w#feff w65 60 30
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 w#ff00 w65 60 30
+bytes $end
+
+### emf: fonts
+bytes $head
+82:font 1 -20 0 0 0 599 x00000000 x00000020 "Arial" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+82:font 1 -20 0 0 0 600 x01000000 x00000020 "Arial" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+82:font 1 -20 0 0 0 400 x00010000 x00000020 "Arial" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+82:font 1 20 0 0 0 400 x00000000 x00000020 "Arial" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+82:font 1 0 0 0 0 400 x00000000 x00000020 "Arial" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+82:font 1 20 0 0 0 400 x00000000 x00000010 "Times_New_Roman" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+82:font 1 -20 0 0 0 400 x00000000 x00000012 "" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+82:font 1 -20 0 0 0 400 x00000000 x00000031 "" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+82:font 1 -20 0 0 0 400 x00000000 x00000000 "" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+82:font 1 -20 0 0 0 400 x00000000 x00000010 "Nobody's" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Nobody" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+82:font 1 -20 0 0 0 400 x00000000 x00000031 "Nobody" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+82:font 1 -20 0 0 0 400 x00000000 x00000042 "Nobody" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+bytes $end
+
+### emf: turned text
+bytes $head
+82:font 1 -20 0 900 0 400 x00000000 x00000020 "Arial" @104
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 "Hi" @80 10 20
+22:align 2
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 "Hi" @80 10 20
+82:font 1 -20 0 300 0 400 x00000000 x00000020 "Arial" @104
+37:select 1
+22:align 6
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 "Hi" @80 10 20
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+bytes $end
+
+### emf: text in a mapped space
+bytes $offset
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Arial" @104
+37:select 1
+17:mode 8
+9:window-size 100 100
+11:viewport-size 300 200
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 80 "Hi" @80 10 20
+bytes $end
+
+### emf: text on its background
+bytes $head
+24:colour #030201
+25:background #060504
+84:text 0 0 0 0 1 0 0 200 300 2 76 2 10 20 110 120 0 "Hi"
+84:text 0 0 0 0 1 0 0 200 300 2 76 2 0 0 0 0 0 "Hi"
+84:text 0 0 0 0 1 0 0 200 300 2 76 4 10 20 110 120 0 "Hi"
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 10 20 110 120 0 "Hi"
+bytes $end
+
+### emf: no more faces than are looked for
+bytes $head
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face0" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face0" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face1" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face2" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face3" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face4" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face5" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face6" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face7" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face8" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face9" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face10" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face11" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face12" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face13" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face14" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face15" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face16" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face17" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face18" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face19" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face20" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face21" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face22" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face23" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face24" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face25" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face26" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face27" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face28" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face29" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face30" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face31" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face32" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face33" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face34" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face35" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face36" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face37" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face38" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face39" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face40" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face41" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face42" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face43" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face44" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face45" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face46" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face47" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face48" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face49" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face50" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face51" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face52" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face53" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face54" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face55" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face56" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face57" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face58" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face59" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face60" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face61" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face62" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face63" @104
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Face64" @104
+bytes $end
+
+### emf: a font cut off
+bytes $head
+82:font 1 -20 0 0 0 400 x00000000 x00000020 "Arial"
+37:select 1
+84:text 0 0 0 0 1 0 0 200 300 2 76 0 0 0 0 0 0 "Hi"
+bytes $end
+
+### emf: blits, and the part of the bitmap each copies
+bytes $head
+76:blit 0 0 0 0 100 200 4 3 #cc0020 0 0 @84 100 40 140 36 $grid $grid_rows
+76:blit 0 0 0 0 100 200 2 1 #cc0020 1 2 @84 100 40 140 36 $grid $grid_rows
+77:blit 0 0 0 0 100 200 50 60 #cc0020 1 0 @84 108 40 148 36 2 2 $grid $grid_rows
+114:blit 0 0 0 0 100 200 50 60 0 1 1 @84 108 40 148 36 3 2 $grid $grid_rows
+81:stretch 0 0 0 0 100 200 1 0 2 1 80 40 120 36 0 #cc0020 50 60 $grid $grid_rows
+81:stretch 0 0 0 0 100 200 0 0 4 3 80 40 120 36 0 #cc0020 50 60 $grid $grid_rows
+76:blit 0 0 0 0 104 203 -4 -3 #cc0020 0 0 @84 100 40 140 36 $grid $grid_rows
+bytes $end
+
+### emf: parts that reach past the bitmap copy all of it
+bytes $head
+77:blit 0 0 0 0 0 0 9 9 #cc0020 -1 0 @84 108 40 148 36 2 2 $grid $grid_rows
+77:blit 0 0 0 0 0 0 9 9 #cc0020 0 -1 @84 108 40 148 36 2 2 $grid $grid_rows
+77:blit 0 0 0 0 0 0 9 9 #cc0020 3 0 @84 108 40 148 36 2 2 $grid $grid_rows
+77:blit 0 0 0 0 0 0 9 9 #cc0020 0 2 @84 108 40 148 36 2 2 $grid $grid_rows
+77:blit 0 0 0 0 0 0 9 9 #cc0020 0 0 @84 108 40 148 36 0 2 $grid $grid_rows
+77:blit 0 0 0 0 0 0 9 9 #cc0020 0 0 @84 108 40 148 36 2 0 $grid $grid_rows
+77:blit 0 0 0 0 0 0 9 9 #cc0020 0 0 @84 108 40 148 36 -2 2 $grid $grid_rows
+77:blit 0 0 0 0 0 0 9 9 #cc0020 2147483647 0 @84 108 40 148 36 2 2 $grid $grid_rows
+81:stretch 0 0 0 0 0 0 0 2147483647 2 2 80 40 120 36 0 #cc0020 9 9 $grid $grid_rows
+81:stretch 0 0 0 0 0 0 0 -2147483647 2 -2 80 40 120 36 0 #cc0020 9 9 $grid $grid_rows
+81:stretch 0 0 0 0 0 0 0 2 2 2 80 40 120 36 0 #cc0020 9 9 $grid $grid_rows
+bytes $end
+
+### emf: a blit of no size
+bytes $head
+76:blit 0 0 0 0 1 1 0 3 #cc0020 0 0 @84 100 40 140 36 $grid $grid_rows
+76:blit 0 0 0 0 1 1 3 0 #cc0020 0 0 @84 100 40 140 36 $grid $grid_rows
+54:line 9 9
+bytes $end
+
+### emf: a blit cut off
+bytes $head
+76:blit 0 0 0 0 1 1 3 3 #cc0020 0 0 @84 100 40 140 37 $grid $grid_rows
+77:blit 0 0 0 0 1 1 3 3 #cc0020 0 0 @84 108 400 508 36 0 0 $grid $grid_rows
+81:stretch 0 0 0 0 1 1 0 0 4 3 80 40 120 37 0 #cc0020 3 3 $grid $grid_rows
+114:blit 0 0 0 0 1 1 3 3 0 0 0 @84 108 40 148 37 0 0 $grid $grid_rows
+76:blit 0 0 0 0 1 1 3 3 #cc0020 0 0 @84 100 40 140 35 $grid $grid_rows
+54:line 9 9
+bytes $end
+
+### emf: a layer for each side of a bitmap
+bytes $head
+54:line 9 9
+76:blit 0 0 0 0 0 0 2 2 #cc0020 0 0 @84 100 48 148 8 $mono $mono_rows
+54:line 8 8
+54:line 7 7
+76:blit 0 0 0 0 0 0 2 2 #cc0020 0 0 @84 100 48 148 8 $mono $mono_rows
+76:blit 0 0 0 0 0 0 2 2 #cc0020 0 0 @84 100 48 148 8 $mono $mono_rows
+bytes $end
+
+### emf: a mask, and what is drawn where it is black
+bytes $head
+77:blit 0 0 0 0 10 10 40 30 #8800c6 0 0 @84 108 48 156 8 2 2 $mono $mono_rows
+77:blit 0 0 0 0 10 10 40 30 #660046 0 0 @84 108 40 148 36 4 3 $grid $grid_rows
+77:blit 0 0 0 0 10 10 40 30 #8800c6 0 0 @84 108 48 156 8 2 2 $mono $mono_rows
+77:blit 0 0 0 0 10 10 40 30 #ee0086 0 0 @84 108 40 148 36 4 3 $grid $grid_rows
+bytes $end
+
+### emf: a mask of another place
+bytes $head
+77:blit 0 0 0 0 10 10 40 30 #8800c6 0 0 @84 108 48 156 8 2 2 $mono $mono_rows
+77:blit 0 0 0 0 10 10 41 30 #ee0086 0 0 @84 108 40 148 36 4 3 $grid $grid_rows
+77:blit 0 0 0 0 10 10 40 30 #ee0086 0 0 @84 108 40 148 36 4 3 $grid $grid_rows
+77:blit 0 0 0 0 10 10 40 30 #8800c6 0 0 @84 108 48 156 8 2 2 $mono $mono_rows
+77:blit 0 0 0 0 11 10 40 30 #ee0086 0 0 @84 108 40 148 36 4 3 $grid $grid_rows
+77:blit 0 0 0 0 10 10 40 30 #ee0086 0 0 @84 108 40 148 36 4 3 $grid $grid_rows
+77:blit 0 0 0 0 10 10 40 30 #8800c6 0 0 @84 108 48 156 8 2 2 $mono $mono_rows
+77:blit 0 0 0 0 10 11 40 30 #ee0086 0 0 @84 108 40 148 36 4 3 $grid $grid_rows
+77:blit 0 0 0 0 10 10 40 30 #ee0086 0 0 @84 108 40 148 36 4 3 $grid $grid_rows
+77:blit 0 0 0 0 10 10 40 30 #8800c6 0 0 @84 108 48 156 8 2 2 $mono $mono_rows
+77:blit 0 0 0 0 10 10 40 31 #ee0086 0 0 @84 108 40 148 36 4 3 $grid $grid_rows
+77:blit 0 0 0 0 10 10 40 30 #ee0086 0 0 @84 108 40 148 36 4 3 $grid $grid_rows
+77:blit 0 0 0 0 10 10 40 30 #660046 0 0 @84 108 40 148 36 4 3 $grid $grid_rows
+bytes $end
+
+### emf: a mask half a pixel away is not its
+bytes $head
+17:mode 8
+9:window-size 2 2
+11:viewport-size 1 1
+77:blit 0 0 0 0 10 10 40 30 #8800c6 0 0 @84 108 48 156 8 2 2 $mono $mono_rows
+77:blit 0 0 0 0 11 10 40 30 #660046 0 0 @84 108 40 148 36 4 3 $grid $grid_rows
+bytes $end
+
+### emf: how light a mask has to be
+bytes $head
+let info1 = 40 2 1 w1 w24 @40
+76:blit 0 0 0 0 0 0 2 1 #8800c6 0 0 @84 100 40 140 8 $info1 x7f7f7f x7f7f80 w0
+76:blit 0 0 0 0 0 0 2 1 #660046 0 0 @84 100 40 140 8 $info1 x010203 x040506 w0
+bytes $end
+
+### emf: operations with no bitmap
+bytes $head
+39:brush 1 0 #030201 0
+37:select 1
+76:blit 0 0 0 0 10 20 100 200 #f00021 @100
+76:blit 0 0 0 0 10 20 100 200 #42 @100
+76:blit 0 0 0 0 10 20 100 200 #ff0062 @100
+76:blit 0 0 0 0 10 20 100 200 #5a0049 @100
+37:select #80000005
+76:blit 0 0 0 0 10 20 100 200 #f00021 @100
+bytes $end
+
+### emf: an operation that is not read
+bytes $head
+76:blit 0 0 0 0 0 0 4 3 #5a0049 0 0 @84 100 40 140 36 $grid $grid_rows
+54:line 9 9
+bytes $end
+
+### emf: a bitmap inside clips
+bytes $head
+30:clip 1 1 4 3
+76:blit 0 0 0 0 0 0 4 3 #cc0020 0 0 @84 100 40 140 36 $grid $grid_rows
+33:save
+30:clip 0 0 2 3
+76:blit 0 0 0 0 0 0 4 3 #cc0020 0 0 @84 100 40 140 36 $grid $grid_rows
+34:restore -1
+29:cut-out 1 1 2 2
+76:blit 0 0 0 0 0 0 4 3 #cc0020 0 0 @84 100 40 140 36 $grid $grid_rows
+76:blit 0 0 0 0 10 20 40 30 #cc0020 0 0 @84 100 40 140 36 $grid $grid_rows
+bytes $end
+
+### emf: a bitmap half inside a clip, and one half cut out
+bytes $head
+17:mode 8
+9:window-size 2 2
+11:viewport-size 1 1
+33:save
+30:clip 0 0 3 6
+76:blit 0 0 0 0 0 0 8 6 #cc0020 0 0 @84 100 40 140 36 $grid $grid_rows
+34:restore -1
+29:cut-out 0 0 3 6
+76:blit 0 0 0 0 0 0 8 6 #cc0020 0 0 @84 100 40 140 36 $grid $grid_rows
+bytes $end
+
+### emf: a bitmap in a round clip
+bytes $head
+59:begin
+42:ellipse 0 0 8 6
+67:select-path 5
+let info2 = 40 8 6 w1 w1 @40 x0000ff00 x00ff0000
+77:blit 0 0 0 0 0 0 8 6 #cc0020 0 0 @84 108 48 156 24 8 6 $info2 x000000000000000000000000 x000000000000000000000000
+bytes $end
+
+### emf: bitmaps of every depth
+bytes $head
+let info3 = 40 10 1 w1 w1 @40 x01020300 x04050600
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 48 156 4 10 1 $info3 xaa800000
+let info4 = 40 3 1 w1 w4 @40 x00000000 x01000000 x02000000 x03000000 x04000000 x05000000 x06000000 x07000000 x08000000 x09000000 x0a000000 x0b000000 x0c000000 x0d000000 x0e000000 x0f000000
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 104 212 4 3 1 $info4 x1f700000
+let info5 = 40 2 1 w1 w8 @32 3 0 x01020300 x04050600 x07080900
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 52 160 4 2 1 $info5 x02030000
+let info6 = 40 2 1 w1 w16 @40
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 40 148 4 2 1 $info6 x007ce003
+let info7 = 40 3 1 w1 w16 @40
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 40 148 8 3 1 $info7 x1f00108200000000
+let info8 = 40 2 1 w1 w16 3 @40 #f800 #7e0 #1f
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 52 160 4 2 1 $info8 x00f8e007
+let info9 = 40 2 1 w1 w32 @40
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 40 148 8 2 1 $info9 x0102030405060708
+let info10 = 40 2 1 w1 w32 3 @40 #ff #ff00 #ff0000
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 52 160 8 2 1 $info10 x0102030405060708
+let info11 = 40 2 1 w1 w32 3 @40 #ff #ff00 0
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 52 160 8 2 1 $info11 x0102030405060708
+let info12 = 40 2 1 w1 w32 3 @40
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 40 148 8 2 1 $info12 x0102030405060708
+let info13 = 108 2 1 w1 w32 3 @40 #ff #ff00 #ff0000 @108
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 108 216 8 2 1 $info13 x0102030405060708
+let info14 = 12 w2 w1 w1 w24 @12
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 12 120 8 2 1 $info14 x0102030405060000
+let info15 = 12 w9 w1 w1 w1 @12 x010203 x040506
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 18 126 4 9 1 $info15 x40800000
+let info16 = 40 2 -2 w1 w8 @32 2 0 x01020300 x04050600
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 48 156 8 2 2 $info16 x0001000001010000
+let info17 = 40 1 1 w1 w2 @40
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 40 148 4 1 1 $info17 x00000000
+bytes $end
+
+### emf: bitmaps that are not read
+bytes $head
+let info18 = 40 2 1 w1 w8 1 @40
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 40 148 4 2 1 $info18 x00000000
+let info19 = 40 0 1 w1 w24 @40
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 40 148 4 2 1 $info19 x00000000
+let info20 = 40 1 0 w1 w24 @40
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 40 148 4 2 1 $info20 x00000000
+let info21 = 40 8193 8192 w1 w1 @40
+let rows = @8421376
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 40 148 8421376 2 1 $info21 $rows
+54:line 9 9
+bytes $end
+
+### emf: a JPEG and a PNG carried whole
+bytes $head
+let info22 = 40 2 1 w1 w0 4 @40
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 40 148 4 2 1 $info22 xffd8ff00
+30:clip 0 0 1 1
+let info23 = 40 2 1 w1 w0 5 @40
+77:blit 0 0 0 0 0 0 8 8 #cc0020 0 0 @84 108 40 148 4 2 1 $info23 x89504e47
+bytes $end
+
+### wmf: a line in its bounds
+bytes $bounds $whead
+0214:move 20 50
+0213:line 30 60
+bytes $wend
+
+### wmf: bounds away from the corner
+bytes #9AC6CDD7 w0 w10 w5 w110 w205 w1000 @22 $whead
+0214:move 20 50
+0213:line 30 60
+bytes $wend
+
+### wmf: bounds the wrong way round
+bytes #9AC6CDD7 w0 w110 w205 w10 w5 w1000 @22 $whead
+0214:move 20 50
+0213:line 30 60
+bytes $wend
+
+### wmf: no bounds: the window is
+bytes $whead
+0214:move 20 50
+0213:line 30 60
+020C:window-size 200 -400
+020B:window-at 1 2
+0214:move 20 50
+0213:line 30 60
+020C:window-size 300 500
+0214:move 20 50
+0213:line 30 60
+bytes $wend
+
+### wmf: no bounds and no window
+bytes $whead
+0214:move 20 50
+0213:line 30 60
+bytes $wend
+
+### wmf: bounds, and a window scaled to them
+bytes $bounds $whead
+020C:window-size 100 200
+020B:window-at 10 20
+0214:move 20 50
+0213:line 30 60
+020C:window-size 0 0
+0214:move 20 50
+0213:line 30 60
+bytes $wend
+
+### wmf: a type of 2
+bytes $bounds w2 w9 @40
+0214:move 20 50
+0213:line 30 60
+bytes $wend
+
+### wmf: a type of 3
+bytes $bounds w3 w9 @40
+0214:move 20 50
+0213:line 30 60
+bytes $wend
+
+### wmf: a header of 8 words
+bytes $bounds w1 w8 @40
+0214:move 20 50
+0213:line 30 60
+bytes $wend
+
+### wmf: a header cut off
+bytes w1 w9 w0
+bytes $wend
+
+### wmf: a record cut off, and what was before it
+bytes $bounds $whead
+0214:move 20 50
+0213:line 30 60
+bytes 1000 w531 w1 w1
+bytes $wend
+
+### wmf: a record shorter than its own size
+bytes $bounds $whead
+0214:move 20 50
+0213:line 30 60
+bytes 2 w531 5 w531 w1 w1
+bytes $wend
+
+### wmf: records after the end are not read
+bytes $bounds $whead
+0214:move 20 50
+0213:line 30 60
+0000:end
+0213:line 1 1
+bytes $wend
+
+### wmf: shapes
+bytes $bounds $whead
+0324:polygon 3 1 2 3 4 5 6
+0325:polyline 3 1 2 3 4 5 6
+0538:polygons 2 2 3 1 2 3 4 5 6 7 8 9 10
+041B:rectangle 40 30 20 10
+061C:round 5 5 40 30 20 10
+0418:ellipse 40 30 20 10
+0324:polygon 4 1 2 3 4 5 6
+0538:polygons 2 2 4 1 2 3 4 5 6 7 8 9 10
+bytes $wend
+
+### wmf: objects take the lowest free slot
+bytes $bounds $whead
+02FA:pen 0 7 0 d#030201
+02FC:brush 0 d#060504 0
+02FA:pen 1 9 0 d255
+02FC:brush 1 0 0 0
+012D:select 0
+041B:rectangle 9 8 2 1
+012D:select 1
+041B:rectangle 9 8 2 1
+012D:select 2
+041B:rectangle 9 8 2 1
+012D:select 3
+041B:rectangle 9 8 2 1
+01F0:delete 1
+01F0:delete 0
+02FC:brush 0 d#090807 0
+012D:select 0
+041B:rectangle 9 8 2 1
+012D:select 1
+041B:rectangle 9 8 2 1
+01F0:delete 99
+012D:select 99
+041B:rectangle 9 8 2 1
+bytes $wend
+
+### wmf: objects that are not drawn with take a slot too
+bytes $bounds $whead
+00F7:palette 0
+01F9:pattern 0
+06FF:region 0
+0142:dib-pattern 0
+02FC:brush 0 d#060504 0
+012D:select 3
+041B:rectangle 9 8 2 1
+012D:select 4
+041B:rectangle 9 8 2 1
+bytes $wend
+
+### wmf: saved and restored
+bytes $bounds $whead
+001E:save
+0106:fill-mode 2
+041B:rectangle 9 8 2 1
+001E:save
+0106:fill-mode 1
+041B:rectangle 9 8 2 1
+0127:restore -2
+041B:rectangle 9 8 2 1
+0106:fill-mode 2
+041B:rectangle 9 8 2 1
+0106:fill-mode 1
+041B:rectangle 9 8 2 1
+bytes $wend
+
+### wmf: clips
+bytes $bounds $whead
+0416:clip 40 30 20 10
+0213:line 9 9
+0415:cut-out 41 31 21 11
+0213:line 8 8
+012C:region 0
+0213:line 7 7
+bytes $wend
+
+### wmf: text
+bytes $bounds $whead
+02FB:font -100 0 300 0 700 x0101 x0000 x0000 x0010 'Times_New_Roman' x00 'zz'
+012D:select 0
+012E:align 24
+0209:colour d#030201
+0521:text 2 'Hi' 300 200
+0521:text 3 'Hey' x00 301 201
+02FB:font -50 0 0 0 400 x0000 x0000 x0000 x0020 'Arial' x00 'zz'
+012D:select 1
+0A32:text 300 200 2 0 'Hi' 60 30
+0A32:text 300 200 3 0 'Hey' x00 60 30 20
+0A32:text 300 200 3 0 'Hey' x00 60 30
+0A32:text 300 200 2 0 'Hi'
+bytes $wend
+
+### wmf: text on its background
+bytes $bounds $whead
+0201:background d#060504
+0A32:text 300 200 2 2 10 20 110 120 'Hi' 60 30
+0A32:text 300 200 2 4 10 20 110 120 'Hi' 60 30
+0521:text 9 'Hi' 300 200
+0A32:text 300 200 9 0 'Hi'
+bytes $wend
+
+### wmf: a font cut off
+bytes $bounds $whead
+02FB:font -100 0 0 0 400 0 0
+012D:select 0
+0521:text 2 'Hi' 300 200
+bytes $wend
+
+### wmf: bitmaps
+bytes $bounds $whead
+0F43:stretch d#cc0020 0 1 2 0 1 60 50 200 100 $grid $grid_rows
+0B41:stretch d#cc0020 2 3 1 0 60 50 200 100 $grid $grid_rows
+0940:blit d#cc0020 1 1 1 3 200 100 $grid $grid_rows
+0940:blit d#cc0020 0 0 3 4 200 100 $mono $mono_rows
+bytes $wend
+
+### wmf: a palette before the rows
+bytes $bounds $whead
+0940:blit d#cc0020 0 0 2 2 200 100 $mono $mono_rows
+0940:blit d#cc0020 0 0 1 2 200 100 d40 d2 d1 w1 w8 @48 d3 @56 x01020300 x04050600 x07080900 x02010000
+0940:blit d#cc0020 0 0 1 2 200 100 d40 d2 d1 w1 w16 d3 @56 d#f800 d#7e0 d#1f x00f8e007
+0940:blit d#cc0020 0 0 1 2 200 100 d108 d2 d1 w1 w32 d3 @56 d#ff d#ff00 d#ff0000 @124 x0102030405060708
+0940:blit d#cc0020 0 0 1 2 200 100 d12 w2 w1 w1 w1 x010203 x040506 x40000000
+bytes $wend
+
+### wmf: fills by raster operation
+bytes $bounds $whead
+02FC:brush 0 d#030201 0
+012D:select 0
+061D:pattern d#f00021 40 30 20 10
+061D:pattern d#42 40 30 20 10
+0940:blit d#f00021 0 0 40 30 20 10
+0B41:stretch d#ff0062 0 0 0 0 40 30 20 10
+0F43:stretch d#42 0 0 0 0 0 40 30 20 10
+0940:blit d#f00021 0 0 40 30 20 10 x000000000000000000000000
+bytes $wend
+
+### neither
+bytes x0102

@@ -64,6 +64,12 @@ impl Face {
     pub fn bytes(&self) -> &[u8] {
         self.data.bytes()
     }
+
+    /// The font as skrifa reads it.
+    pub(crate) fn font(&self) -> skrifa::FontRef<'_> {
+        skrifa::FontRef::from_index(self.bytes(), self.index)
+            .expect("a face is read before it is added")
+    }
 }
 
 /// A face, by its position in a [`Fonts`].
@@ -323,9 +329,7 @@ impl Fonts {
     #[must_use]
     pub fn covers(&self, face: FaceId, c: char) -> bool {
         use skrifa::MetadataProvider;
-        let face = self.face(face);
-        skrifa::FontRef::from_index(face.bytes(), face.index)
-            .is_ok_and(|font| font.charmap().map(c).is_some())
+        self.face(face).font().charmap().map(c).is_some()
     }
 
     /// The face to draw `c` from when the face it is set in has no glyph for it: the first of
@@ -350,16 +354,6 @@ impl Fonts {
     #[must_use]
     pub fn face(&self, id: FaceId) -> &Face {
         &self.faces[id.0]
-    }
-
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.faces.len()
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.faces.is_empty()
     }
 
     /// The face to set `family` in, at this weight and slant.
@@ -477,6 +471,11 @@ impl Fonts {
         db
     }
 
+    /// Whether any face has a glyph for `c`.
+    pub(crate) fn has(&self, c: char) -> bool {
+        (0..self.faces.len()).any(|face| self.covers(FaceId(face), c))
+    }
+
     /// Read every face of these families that `db` knows of and add it, unless a face of that
     /// family is already here (the bundled Liberation is not replaced by an installed copy).
     /// Answers how many faces were added.
@@ -524,40 +523,100 @@ impl Fonts {
         self.faces.len() - before
     }
 
-    /// Add the [`FALLBACK`] families `db` has that hold a glyph for one of `wanted` no face here
-    /// has, each only if it does. Answers how many faces were added.
-    pub(crate) fn add_fallbacks(&mut self, db: &fontdb::Database, wanted: &[char]) -> usize {
-        let covered = |fonts: &Fonts, c: char| {
-            (0..fonts.faces.len()).any(|face| fonts.covers(FaceId(face), c))
-        };
-        let mut missing: Vec<char> = wanted
-            .iter()
-            .copied()
-            .filter(|&c| !c.is_whitespace() && !c.is_control() && !covered(self, c))
-            .collect();
-        missing.sort_unstable();
-        missing.dedup();
-        let before = self.faces.len();
-        for family in FALLBACK {
+    /// Add those of `families` that `db` has and that hold a glyph for one of `wanted` no face here
+    /// has, each only if it does ([`FALLBACK`]).
+    pub(crate) fn add_fallbacks(
+        &mut self,
+        db: &fontdb::Database,
+        families: &[&str],
+        wanted: &[char],
+    ) {
+        let mut missing: Vec<char> = wanted.iter().copied().filter(|&c| !self.has(c)).collect();
+        for family in families {
             if missing.is_empty() {
                 break;
             }
             let start = self.faces.len();
-            if self.add_families(db, &[family.to_owned()]) == 0 {
-                continue;
-            }
-            let found: Vec<char> = missing
-                .iter()
-                .copied()
-                .filter(|&c| (start..self.faces.len()).any(|face| self.covers(FaceId(face), c)))
-                .collect();
-            if found.is_empty() {
+            self.add_families(db, &[(*family).to_owned()]);
+            let left: Vec<char> = missing.iter().copied().filter(|&c| !self.has(c)).collect();
+            if left.len() == missing.len() {
                 self.faces.truncate(start);
-            } else {
-                missing.retain(|c| !found.contains(c));
             }
+            missing = left;
         }
-        self.faces.len() - before
+    }
+}
+
+/// Fonts made up for a test, and a machine that has them installed.
+#[cfg(all(test, feature = "system-fonts"))]
+pub(crate) mod made {
+    /// A font calling itself `family`, with one character: `c`, drawn as the bundled sans's `A`.
+    pub(crate) fn font(family: &str, c: char) -> Vec<u8> {
+        let mut font = include_bytes!("../fonts/LiberationSans-Regular.ttf").to_vec();
+        let name: Vec<u8> = family.encode_utf16().flat_map(u16::to_be_bytes).collect();
+        let mut names = [0, 2, 6 + 2 * 12].map(u16::to_be_bytes).concat();
+        for id in [1, 6] {
+            let record = [3, 1, 0x409, id, name.len() as u16, 0];
+            names.extend(record.iter().flat_map(|n| n.to_be_bytes()));
+        }
+        names.extend(name);
+        let mut map = [0_u16, 1, 3, 10].map(u16::to_be_bytes).concat();
+        let c = u32::from(c);
+        // Format 12: its length, its language, one group and that group.
+        for n in [12, 12 << 16, 28, 0, 1, c, c, 36] {
+            map.extend(u32::to_be_bytes(n));
+        }
+        for (tag, table) in [(b"name", names), (b"cmap", map)] {
+            let at = record(&font, *tag);
+            let place = [font.len() as u32, table.len() as u32];
+            font[at + 8..at + 16].copy_from_slice(&place.map(u32::to_be_bytes).concat());
+            font.extend(table);
+            font.resize(font.len().next_multiple_of(4), 0);
+        }
+        font
+    }
+
+    /// Where `tag`'s record is in a font's table directory.
+    fn record(font: &[u8], tag: [u8; 4]) -> usize {
+        let records = font[12..].chunks(16);
+        12 + 16 * records.take_while(|record| record[..4] != tag).count()
+    }
+
+    /// The fonts in one file.
+    pub(crate) fn collection(fonts: &[Vec<u8>]) -> Vec<u8> {
+        let start = 12 + 4 * fonts.len();
+        let mut head = b"ttcf\0\x01\0\0".to_vec();
+        head.extend((fonts.len() as u32).to_be_bytes());
+        let mut body = Vec::new();
+        for font in fonts {
+            let at = (start + body.len()) as u32;
+            head.extend(at.to_be_bytes());
+            let mut font = font.clone();
+            let tables = usize::from(u16::from_be_bytes([font[4], font[5]]));
+            for record in font[12..12 + 16 * tables].chunks_mut(16) {
+                let offset = u32::from_be_bytes(record[8..12].try_into().unwrap());
+                record[8..12].copy_from_slice(&(offset + at).to_be_bytes());
+            }
+            body.extend(font);
+        }
+        head.extend(body);
+        head
+    }
+
+    /// A machine with these font files, under a name of the test's own.
+    pub(crate) fn installed(test: &str, files: &[Vec<u8>]) -> fontdb::Database {
+        let target = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../target");
+        let dir = target.join("made-fonts").join(test);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = fontdb::Database::new();
+        for (at, file) in files.iter().enumerate() {
+            let path = dir.join(format!("{at}.ttf"));
+            if std::fs::read(&path).ok().as_ref() != Some(file) {
+                std::fs::write(&path, file).unwrap();
+            }
+            db.load_font_file(path).unwrap();
+        }
+        db
     }
 }
 
@@ -573,7 +632,7 @@ mod tests {
     #[test]
     fn the_bundled_set_is_three_families_in_four_styles() {
         let fonts = Fonts::bundled();
-        assert_eq!(fonts.len(), 12);
+        assert_eq!(fonts.faces().len(), 12);
         for family in ["Liberation Serif", "Liberation Sans", "Liberation Mono"] {
             for bold in [false, true] {
                 for italic in [false, true] {
@@ -750,7 +809,11 @@ mod tests {
         for name in BUNDLED_NAMES {
             fonts.add(std::fs::read(dir.join(name)).unwrap());
         }
-        assert_eq!(fonts.len(), 12, "the same twelve faces Fonts::bundled has");
+        assert_eq!(
+            fonts.faces().len(),
+            12,
+            "the same twelve faces Fonts::bundled has"
+        );
     }
 
     #[test]
@@ -770,6 +833,79 @@ mod tests {
             ],
             "each family of a list"
         );
+    }
+
+    /// A slant is kept before a weight, and of two as near the one nearest the weight asked for.
+    #[test]
+    fn the_nearest_face_keeps_the_slant_then_the_weight() {
+        let face = |italic: bool, weight: f32| Face {
+            family: "Test".into(),
+            bold: weight >= 600.0,
+            italic,
+            weight,
+            ..Fonts::bundled().faces()[0].clone()
+        };
+        let of = |faces: &[(bool, f32)], bold: bool, italic: bool| {
+            let fonts = Fonts {
+                faces: faces.iter().map(|&(i, w)| face(i, w)).collect(),
+            };
+            fonts.nearest("test", bold, italic).unwrap().0
+        };
+        assert_eq!(of(&[(false, 700.0), (true, 400.0)], true, true), 1);
+        assert_eq!(of(&[(false, 700.0), (true, 400.0)], false, false), 0);
+        assert_eq!(of(&[(false, 200.0), (false, 400.0)], false, false), 1);
+        assert_eq!(of(&[(false, 500.0), (false, 400.0)], false, false), 1);
+        assert_eq!(of(&[(false, 900.0), (false, 700.0)], true, false), 1);
+        assert_eq!(of(&[(false, 600.0), (false, 700.0)], true, false), 1);
+    }
+
+    #[test]
+    fn a_faces_bytes_are_only_counted_when_it_is_printed() {
+        assert_eq!(format!("{:?}", Data::Static(b"abc")), "Data(3 bytes)");
+    }
+
+    #[cfg(feature = "system-fonts")]
+    #[test]
+    fn a_collection_gives_only_the_families_asked_for() {
+        let of = |family: &str, c: char| made::font(family, c);
+        let db = made::installed(
+            "collection",
+            &[made::collection(&[
+                of("One", 'a'),
+                of("Two", 'b'),
+                of("Three", 'c'),
+            ])],
+        );
+        let mut fonts = Fonts::default();
+        assert_eq!(fonts.add_families(&db, &["Two".into(), "Three".into()]), 2);
+        let got: Vec<(&str, u32)> = (fonts.faces().iter())
+            .map(|face| (face.family.as_str(), face.index))
+            .collect();
+        assert_eq!(got, [("Two", 1), ("Three", 2)]);
+        assert!(fonts.has('b') && fonts.has('c') && !fonts.has('a'));
+    }
+
+    #[cfg(feature = "system-fonts")]
+    #[test]
+    fn a_fallback_is_added_only_for_a_character_nothing_has() {
+        let db = made::installed(
+            "fallbacks",
+            &[
+                made::font("One", '\u{E001}'),
+                made::font("Two", '\u{E002}'),
+                made::font("Three", '\u{E003}'),
+                made::font("Four", '\u{E002}'),
+            ],
+        );
+        let after = |wanted: &[char]| {
+            let mut fonts = Fonts::bundled();
+            fonts.add_fallbacks(&db, &["Nowhere", "One", "Two", "Four", "Three"], wanted);
+            let added = fonts.faces().iter().skip(12).map(|f| f.family.clone());
+            added.collect::<Vec<_>>()
+        };
+        assert_eq!(after(&['a', '\u{E002}', '\u{E003}']), ["Two", "Three"]);
+        assert_eq!(after(&['a', '\u{E009}']), Vec::<String>::new());
+        assert_eq!(after(&[]), Vec::<String>::new());
     }
 
     #[cfg(feature = "system-fonts")]
@@ -807,6 +943,6 @@ mod tests {
     fn bytes_that_are_not_a_font_add_nothing() {
         let mut fonts = Fonts::default();
         assert_eq!(fonts.add(b"not a font".to_vec()), 0);
-        assert!(fonts.is_empty());
+        assert_eq!(fonts.faces().len(), 0);
     }
 }

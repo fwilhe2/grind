@@ -32,3 +32,28 @@ pub fn tree(data: &[u8], fonts: &Fonts) -> Option<usvg::Tree> {
     };
     usvg::Tree::from_data(data, &options).ok()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Text naming no family, one nothing here has or a generic one is in a bundled face, on any
+    /// machine.
+    #[test]
+    fn text_is_set_in_the_bundled_faces() {
+        let wide = |family: &str| {
+            let svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="99" height="20"><text y="15"{family}>Wide</text></svg>"#
+            );
+            let tree = tree(svg.as_bytes(), &Fonts::bundled()).unwrap();
+            tree.root().bounding_box().width()
+        };
+        let named = |family: &str| wide(&format!(r#" font-family="{family}""#));
+        let sans = named("Liberation Sans");
+        assert!(sans > 10.0);
+        assert_eq!((wide(""), named("sans-serif")), (sans, sans));
+        let (serif, mono) = (named("Liberation Serif"), named("Liberation Mono"));
+        assert_eq!((named("serif"), named("monospace")), (serif, mono));
+        assert!(serif != sans && mono != sans && serif != mono);
+    }
+}

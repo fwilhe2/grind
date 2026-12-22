@@ -19,42 +19,77 @@ pub(super) fn emf(data: &[u8], fonts: &Fonts) -> Option<Metafile> {
     // The frame, in hundredths of a millimetre, is the picture; in device units here.
     let left = f64::from(frame.0) / 100.0 * per_mm.0;
     let top = f64::from(frame.1) / 100.0 * per_mm.1;
-    let width = f64::from(frame.2 - frame.0) / 100.0 * per_mm.0;
-    let height = f64::from(frame.3 - frame.1) / 100.0 * per_mm.1;
+    let width = (f64::from(frame.2) - f64::from(frame.0)) / 100.0 * per_mm.0;
+    let height = (f64::from(frame.3) - f64::from(frame.1)) / 100.0 * per_mm.1;
     let mut canvas = Canvas::new(fonts);
     canvas.state.map.per_mm = per_mm;
     canvas.state.map.origin = (left, top);
-    let mut at = 0usize;
-    let mut count = 0usize;
-    while at + 8 <= data.len() && count < 1 << 20 {
-        count += 1;
-        let kind = b.u32(at)?;
-        let size = b.u32(at + 4)? as usize;
-        if size < 8 || at + size > data.len() {
-            break;
-        }
-        let record = Bytes(&data[at..at + size]);
-        if kind == 14 {
-            break;
-        }
+    for (kind, record) in records(data) {
         emf_record(&mut canvas, kind, &record);
-        at += size;
     }
     canvas.finish(width, height)
+}
+
+/// The records before `EMR_EOF`, each its type and all its bytes, up to the first that is cut
+/// off or shorter than a type and a size.
+pub(super) fn records(data: &[u8]) -> impl Iterator<Item = (u32, Bytes<'_>)> {
+    let mut rest = data;
+    std::iter::from_fn(move || {
+        let (kind, size) = (Bytes(rest).u32(0)?, Bytes(rest).u32(4)? as usize);
+        if kind == 14 || size < 8 {
+            return None;
+        }
+        let (record, after) = rest.split_at_checked(size)?;
+        rest = after;
+        Some((kind, Bytes(record)))
+    })
+}
+
+/// The face a record makes a font of and the text it draws, empty for any other record.
+pub(super) fn names(kind: u32, r: &Bytes<'_>) -> (String, String) {
+    let names = match kind {
+        82 => font(r).map(|font| (font.face, String::new())),
+        83 | 84 => string(r, kind == 84).map(|text| (String::new(), text)),
+        _ => None,
+    };
+    names.unwrap_or_default()
+}
+
+/// `EMR_EXTCREATEFONTINDIRECTW`'s font.
+fn font(r: &Bytes<'_>) -> Option<Font> {
+    Some(Font {
+        height: f64::from(r.i32(12)?),
+        escapement: f64::from(r.i32(20)?),
+        weight: r.i32(28)?,
+        italic: *r.0.get(32)? != 0,
+        underline: *r.0.get(33)? != 0,
+        family: *r.0.get(39)?,
+        face: utf16(r.0.get(40..104)?),
+    })
+}
+
+/// The string of an `EMR_EXTTEXTOUT`: nothing with `ETO_GLYPH_INDEX`, whose string is glyph
+/// numbers in a font this does not have.
+fn string(r: &Bytes<'_>, wide: bool) -> Option<String> {
+    let (count, at) = (r.u32(44)? as usize, r.u32(48)? as usize);
+    if r.u32(52)? & 0x10 != 0 {
+        return None;
+    }
+    Some(if wide {
+        utf16(r.0.get(at..at + count * 2)?)
+    } else {
+        latin1(r.0.get(at..at + count)?)
+    })
 }
 
 fn emf_record(canvas: &mut Canvas, kind: u32, r: &Bytes<'_>) -> Option<()> {
     let point32 = |at: usize| Some((f64::from(r.i32(at)?), f64::from(r.i32(at + 4)?)));
     let point16 = |at: usize| Some((f64::from(r.i16(at)?), f64::from(r.i16(at + 2)?)));
     let points16 = |count: usize, at: usize| -> Option<Vec<(f64, f64)>> {
-        (0..count.min(1 << 20))
-            .map(|i| point16(at + i * 4))
-            .collect()
+        (0..count).map(|i| point16(at + i * 4)).collect()
     };
     let points32 = |count: usize, at: usize| -> Option<Vec<(f64, f64)>> {
-        (0..count.min(1 << 20))
-            .map(|i| point32(at + i * 8))
-            .collect()
+        (0..count).map(|i| point32(at + i * 8)).collect()
     };
     let state = &mut canvas.state;
     match kind {
@@ -70,7 +105,6 @@ fn emf_record(canvas: &mut Canvas, kind: u32, r: &Bytes<'_>) -> Option<()> {
         11 => state.map.viewport.1 = point32(8)?,
         12 => state.map.viewport.0 = point32(8)?,
         17 => state.map.mode = r.u32(8)?,
-        18 => state.opaque = r.u32(8)? == 2,
         19 => state.evenodd = r.u32(8)? != 2,
         22 => state.align = r.u32(8)?,
         24 => state.text = r.color(8)?,
@@ -161,16 +195,7 @@ fn emf_record(canvas: &mut Canvas, kind: u32, r: &Bytes<'_>) -> Option<()> {
             );
         }
         82 => {
-            let font = Font {
-                height: f64::from(r.i32(12)?),
-                escapement: f64::from(r.i32(20)?),
-                weight: r.i32(28)?,
-                italic: r.0.get(32).is_some_and(|b| *b != 0),
-                underline: r.0.get(33).is_some_and(|b| *b != 0),
-                family: *r.0.get(39)?,
-                face: utf16(r.0.get(40..104)?),
-            };
-            put(&mut canvas.objects, r.u32(8)?, Object::Font(font));
+            put(&mut canvas.objects, r.u32(8)?, Object::Font(font(r)?));
         }
         83 => emf_text(canvas, r, false)?,
         84 => emf_text(canvas, r, true)?,
@@ -187,7 +212,7 @@ fn emf_record(canvas: &mut Canvas, kind: u32, r: &Bytes<'_>) -> Option<()> {
             let pen = if r.u32(36)? == 1 {
                 Pen::None
             } else {
-                pen(style & 0x0F, width, r.color(40)?)
+                pen(style, width, r.color(40)?)
             };
             put(&mut canvas.objects, r.u32(8)?, Object::Pen(pen));
         }
@@ -236,11 +261,11 @@ fn emf_poly(canvas: &mut Canvas, kind: u32, points: &[(f64, f64)]) {
 
 fn emf_polypoly(canvas: &mut Canvas, closed: bool, r: &Bytes<'_>, short: bool) -> Option<()> {
     let polys = r.u32(24)? as usize;
-    let mut at = 32 + polys.min(1 << 16) * 4;
+    let mut at = 32 + polys * 4;
     let mut d = String::new();
-    for i in 0..polys.min(1 << 16) {
+    for i in 0..polys {
         let count = r.u32(32 + i * 4)? as usize;
-        let points: Vec<(f64, f64)> = (0..count.min(1 << 20))
+        let points: Vec<(f64, f64)> = (0..count)
             .map(|j| {
                 if short {
                     Some((
@@ -296,18 +321,8 @@ fn emf_blt(canvas: &mut Canvas, kind: u32, r: &Bytes<'_>) -> Option<()> {
 /// its advances.
 fn emf_text(canvas: &mut Canvas, r: &Bytes<'_>, wide: bool) -> Option<()> {
     let at = (f64::from(r.i32(36)?), f64::from(r.i32(40)?));
-    let count = r.u32(44)? as usize;
-    let off_string = r.u32(48)? as usize;
-    let options = r.u32(52)?;
-    // ETO_GLYPH_INDEX: glyph numbers in a font this does not have, not characters.
-    if options & 0x10 != 0 || count > 1 << 16 {
-        return Some(());
-    }
-    let text = if wide {
-        utf16(r.0.get(off_string..off_string + count * 2)?)
-    } else {
-        latin1(r.0.get(off_string..off_string + count)?)
-    };
+    let text = string(r, wide)?;
+    let (count, options) = (r.u32(44)? as usize, r.u32(52)?);
     let off_dx = r.u32(72)? as usize;
     let pairs = options & 0x2000 != 0;
     let dx: Option<Vec<f64>> = (off_dx > 0)
@@ -344,8 +359,10 @@ fn compose(a: [f64; 6], b: [f64; 6]) -> [f64; 6] {
 }
 
 fn put(objects: &mut Vec<Option<Object>>, index: u32, object: Object) {
+    /// More than any picture makes: every slot up to the one named is made with it.
+    const MOST: usize = 1 << 16;
     let index = index as usize;
-    if index > 1 << 16 {
+    if index >= MOST {
         return;
     }
     if objects.len() <= index {
@@ -368,7 +385,7 @@ fn emf_clip_region(canvas: &mut Canvas, r: &Bytes<'_>) -> Option<()> {
     let count = r.u32(16 + 8)? as usize;
     let origin = canvas.state.map.origin;
     let mut d = String::new();
-    for i in 0..count.min(1 << 14) {
+    for i in 0..count {
         let at = 16 + 32 + i * 16;
         let corner = |o: usize| -> Option<(f64, f64)> {
             Some((

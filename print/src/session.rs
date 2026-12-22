@@ -14,11 +14,14 @@ use grind_text::App;
 use crate::ops::Document;
 use crate::{Fonts, Typesetter, text};
 
+/// How a document's fonts are found, given the characters it uses.
+type Look = fn(&App, &[char]) -> Fonts;
+
 /// One open document's pages and the typesetter that set them. A shell tells it of every
 /// change ([`Session::changed`], from its observer) and asks for the pages when it draws.
 pub struct Session {
-    /// Only the faces built into grind, never the machine's: the same pages anywhere.
-    bundled: bool,
+    /// `None` for only the faces built into grind, never the machine's: the same pages anywhere.
+    look: Option<Look>,
     /// The typesetter, and the families the document named when its fonts were looked up.
     setter: RefCell<Option<(Vec<String>, Rc<Typesetter>)>>,
     /// The families the document names, read again after a change: reading them walks every
@@ -37,7 +40,7 @@ impl Session {
     #[must_use]
     pub fn new(bundled: bool) -> Self {
         Session {
-            bundled,
+            look: (!bundled).then_some(crate::fonts_using),
             setter: RefCell::new(None),
             named: RefCell::new(None),
             set: RefCell::new(None),
@@ -67,11 +70,9 @@ impl Session {
         {
             return setter.clone();
         }
-        let fonts = if self.bundled {
-            Fonts::bundled()
-        } else {
-            self.looked_up(app)
-        };
+        let fonts = self
+            .look
+            .map_or_else(Fonts::bundled, |look| self.looked_up(app, look));
         let setter = Rc::new(Typesetter::new(fonts));
         self.setter.replace(Some((named.to_vec(), setter.clone())));
         self.set.replace(None);
@@ -81,7 +82,7 @@ impl Session {
     }
 
     fn named(&self, app: &App) -> Rc<[String]> {
-        if self.bundled {
+        if self.look.is_none() {
             return Rc::new([]);
         }
         self.named
@@ -91,22 +92,10 @@ impl Session {
     }
 
     /// The fonts for `app` on this machine, every character it uses marked as looked for.
-    #[cfg_attr(
-        not(feature = "system-fonts"),
-        allow(
-            clippy::unused_self,
-            reason = "with no system fonts there is nothing to mark as looked for"
-        )
-    )]
-    fn looked_up(&self, app: &App) -> Fonts {
-        #[cfg(feature = "system-fonts")]
-        {
-            let used = crate::characters(app);
-            self.sought.borrow_mut().extend(used.iter().copied());
-            crate::fonts_using(app, &used)
-        }
-        #[cfg(not(feature = "system-fonts"))]
-        crate::fonts_for(app)
+    fn looked_up(&self, app: &App, look: Look) -> Fonts {
+        let used = crate::characters(app);
+        self.sought.borrow_mut().extend(used.iter().copied());
+        look(app, &used)
     }
 
     /// The document's pages as they are now.
@@ -134,8 +123,10 @@ impl Session {
             .into_iter()
             .filter(|&c| self.sought.borrow_mut().insert(c))
             .collect();
-        if !self.bundled && !new.is_empty() {
-            let setter = Rc::new(Typesetter::new(self.looked_up(app)));
+        if let Some(look) = self.look
+            && !new.is_empty()
+        {
+            let setter = Rc::new(Typesetter::new(self.looked_up(app, look)));
             self.setter
                 .replace(Some((self.named(app).to_vec(), setter.clone())));
             set = text::typeset(app, &setter, &text::Options::default());
@@ -181,6 +172,50 @@ mod tests {
             ['\u{E000}'],
             "☿ has a fallback"
         );
+    }
+
+    /// A character typed that no face has is looked for on the machine once, and only once.
+    #[cfg(feature = "system-fonts")]
+    #[test]
+    fn a_character_typed_later_is_looked_for_once() {
+        use crate::fonts::made;
+        use std::cell::RefCell;
+        thread_local!(static LOOKED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) });
+        fn look(app: &App, used: &[char]) -> Fonts {
+            LOOKED.with_borrow_mut(|looked| looked.push(used.iter().collect()));
+            crate::fonts_from(app, used, || {
+                made::installed("typed", &[made::font("Symbola", '\u{E00F}')])
+            })
+        }
+        let session = Session {
+            look: Some(look),
+            ..Session::new(true)
+        };
+        let app = App::new();
+        app.set_text(0, "a\u{E001}").unwrap();
+        let typed = |text: &str| {
+            app.insert_text(
+                Caret {
+                    block: 0,
+                    offset: 0,
+                },
+                text,
+            )
+            .unwrap();
+            session.changed();
+            let set = session.document(&app);
+            missing(set.pages.iter().map(|page| &**page))
+        };
+        assert_eq!(typed("b"), ['\u{E001}']);
+        assert_eq!(LOOKED.take(), ["ab\u{E001}"], "as the document opens");
+        assert_eq!(typed("c"), ['\u{E001}']);
+        assert_eq!(LOOKED.take(), [""; 0], "looked for already");
+        assert_eq!(typed("\u{E00F}"), ['\u{E001}'], "found");
+        assert_eq!(LOOKED.take(), ["abc\u{E001}\u{E00F}"]);
+        assert_eq!(typed("\u{E002}"), ['\u{E002}', '\u{E001}']);
+        assert_eq!(LOOKED.take().len(), 1);
+        assert_eq!(typed("d"), ['\u{E002}', '\u{E001}']);
+        assert_eq!(LOOKED.take(), [""; 0]);
     }
 
     #[test]

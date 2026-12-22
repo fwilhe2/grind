@@ -1,0 +1,697 @@
+### emf: a line in the frame
+1000 x 1000
+svg
+<path d="M50 20 L60 30 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: a frame that starts in from the corner of its device
+320 x 80
+svg
+<path d="M10 10 L20 20 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: a device of no millimetres
+8000 x 12000
+svg
+<path d="M50 20 L60 30 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: a frame of no width
+nothing
+### emf: a frame of no height
+nothing
+### emf: a frame from end to end of a number
+42949672.95 x 42949672.95
+svg
+<path d="M21474886.48 21474856.48 L21474896.48 21474866.48 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: nothing drawn
+nothing
+### emf: records after the end are not read
+nothing
+### emf: no end record: what there is
+1000 x 1000
+svg
+<path d="M50 20 L60 30 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: a record cut off, and what was before it
+1000 x 1000
+svg
+<path d="M50 20 L60 30 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: a record too short to say its size
+1000 x 1000
+svg
+<path d="M50 20 L60 30 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: a header cut off
+nothing
+### emf without its signature
+nothing
+### emf whose first record is not a header
+nothing
+### emf: shapes of long points
+1000 x 1000
+svg
+<path d="M1 2 C3 4 5 6 7 8 C9 10 11 12 13 14 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M50 60 L51 61 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M100 110 L900 120 L500 800 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M100 110 L900 120 L500 800 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M51 61 L52 62 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M52 62 C1 2 3 4 5 6 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M5 6 L1 2 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L3 4 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M3 4 L5 6 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M5 6 L53 63 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: shapes of short points
+1000 x 1000
+svg
+<path d="M1 2 C3 4 5 6 7 8 C9 10 11 12 13 -14 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M50 60 L51 61 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M100 110 L900 120 L500 -800 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M100 110 L900 120 L500 -800 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M51 61 L52 62 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M52 62 C1 2 3 4 5 -6 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M5 -6 L1 2 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L3 4 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M3 4 L5 -6 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M5 -6 L53 63 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: shapes of many parts
+1000 x 1000
+svg
+<path d="M1 2 L3 4 M5 6 L7 8 L9 10 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L3 4 ZM5 6 L7 8 L9 10 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L3 4 M5 6 L7 8 L9 -10 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L3 4 ZM5 6 L7 8 L9 -10 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: points that are not there draw nothing
+nothing
+### emf: boxes
+1000 x 1000
+svg
+<path d="M10 20 L110 20 L110 220 L10 220 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M11 21 L111 21 L111 221 L11 221 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M300 400 C300 510.457 255.228 600 200 600 C144.772 600 100 510.457 100 400 C100 289.543 144.772 200 200 200 C255.228 200 300 289.543 300 400 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M300 400 C300 510.457 255.228 600 200 600 C144.772 600 100 510.457 100 400 C100 289.543 144.772 200 200 200 C255.228 200 300 289.543 300 400 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: pens and brushes
+1000 x 1000
+svg
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="#ffffff" fill-rule="evenodd" stroke="#010203" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="#0a0b0c" fill-rule="evenodd" stroke="#010203" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="#010203" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="none"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="#040506" stroke-width="3" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="3 3"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="none"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="#010203" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M2 2 L9 2 L9 9 L2 9 Z" fill="none" stroke="#010203" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: dashes
+1000 x 1000
+svg
+<path d="M0 0 L9 9 " fill="none" stroke="#ff0000" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M9 9 L9 9 " fill="none" stroke="#ff0000" stroke-width="9" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="54 18"/>
+<path d="M9 9 L9 9 " fill="none" stroke="#ff0000" stroke-width="9" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="9 9"/>
+<path d="M9 9 L9 9 " fill="none" stroke="#ff0000" stroke-width="9" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="27 18 9 18"/>
+<path d="M9 9 L9 9 " fill="none" stroke="#ff0000" stroke-width="9" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="27 9 9 9 9 9"/>
+<path d="M9 9 L9 9 " fill="none" stroke="#ff0000" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M9 9 L9 9 " fill="none" stroke="#ff0000" stroke-width="9" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="54 18"/>
+<path d="M9 9 L9 9 " fill="none" stroke="#ff0000" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="18 6"/>
+<path d="M9 9 L9 9 " fill="none" stroke="#ff0000" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="3 3"/>
+<path d="M9 9 L9 9 " fill="none" stroke="#ff0000" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="9 6 3 6"/>
+<path d="M9 9 L9 9 " fill="none" stroke="#ff0000" stroke-width="1" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="9 3 3 3 3 3"/>
+### emf: stock objects
+1000 x 1000
+svg
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="#c0c0c0" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="#808080" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="#404040" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="#000000" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="#ffffff" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="none"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="none"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="none"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="none"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="none"/>
+### emf: the last slot there is, and one past it
+1000 x 1000
+svg
+<path d="M0 0 L9 9 " fill="none" stroke="#ff0000" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M9 9 L9 9 " fill="none" stroke="#ff0000" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: even-odd and winding
+1000 x 1000
+svg
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="#ffffff" fill-rule="nonzero" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: mapping modes
+320 x 80
+svg
+<path d="M80 210 L280 510 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26 -6 L106 -66 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-6.4 26.4 L1.6 20.4 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M81.44 -61.44 L284.64 -213.84 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-0.856 20.856 L19.464 5.616 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-3.65 23.65 L10.461 13.067 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M170 -330 L570 -930 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M170 -510 L570 -1410 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M80 210 L280 510 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: one scale both ways, the smaller, each its own sign
+1000 x 1000
+svg
+<path d="M-200 400 L-600 1000 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M200 400 L600 1000 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M200 600 L600 1500 " fill="none" stroke="#000000" stroke-width="25" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M0 0 L0 0 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: world transforms
+1000 x 1000
+svg
+<path d="M1211 1713 L3111 4413 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M6451 9170 L16651 23670 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M33966 49588 L87666 127988 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M150 200 L350 500 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M150 200 L350 500 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M100 200 L300 500 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: a pen as wide as the transform makes it
+1000 x 1000
+svg
+<path d="M0 0 L27 54 " fill="none" stroke="#000000" stroke-width="35" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="210 70"/>
+### emf: a transform that is no number
+1000 x 1000
+svg
+<path d="M0 0 L0 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: saved and restored
+1000 x 1000
+svg
+<path d="M0 0 L9 9 " fill="none" stroke="#ff0000" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M0 0 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M9 9 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M9 9 L8 8 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: no more saves than are kept
+1000 x 1000
+svg
+<path d="M0 0 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: paths
+1000 x 1000
+svg
+<path d="M1 2 L3 4 L5 6 C1 2 3 4 5 -6 ZM1 1 L9 1 L9 9 L1 9 Z" fill="#ffffff" fill-rule="evenodd" stroke="none"/>
+<path d="M1 1 L8 1 L8 8 L1 8 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L7 1 L7 7 L1 7 Z" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L2 2 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: text in a path is left out
+wants [] "Hi"
+1000 x 1000
+svg
+<path d="" fill="#ffffff" fill-rule="evenodd" stroke="none"/>
+### emf: clips
+1000 x 1000
+svg
+<clipPath id="c0"><path d="M10 20 L110 20 L110 120 L10 120 Z"/></clipPath>
+<clipPath id="c1" clip-path="url(#c0)"><path d="M50 60 L70 60 L70 80 L50 80 Z"/></clipPath>
+<clipPath id="c2"><path d="M1 1 L6 1 L6 6 L1 6 Z"/></clipPath>
+<clipPath id="c3" clip-path="url(#c2)"><path d="M1 1 L5 1 L5 5 L1 5 Z"/></clipPath>
+<g clip-path="url(#c0)"><path d="M0 0 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g clip-path="url(#c1)"><path d="M9 9 L8 8 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g clip-path="url(#c0)"><path d="M9 9 L7 7 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g clip-path="url(#c2)"><path d="M7 7 L6 6 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g clip-path="url(#c3)"><path d="M6 6 L5 5 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g clip-path="url(#c3)"><path d="M5 5 L4 4 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+### emf: rectangles cut out of a clip
+1000 x 1000
+svg
+<clipPath id="c0"><path d="M-10000000 -10000000 L10000000 -10000000 L10000000 10000000 L-10000000 10000000 Z M10 20 L30 20 L30 40 L10 40 ZM50 60 L70 60 L70 80 L50 80 Z" clip-rule="evenodd"/></clipPath>
+<clipPath id="c1" clip-path="url(#c0)"><path d="M0 0 L90 0 L90 90 L0 90 Z"/></clipPath>
+<clipPath id="c2" clip-path="url(#c1)"><path d="M-10000000 -10000000 L10000000 -10000000 L10000000 10000000 L-10000000 10000000 Z M11 21 L31 21 L31 41 L11 41 Z" clip-rule="evenodd"/></clipPath>
+<g clip-path="url(#c0)"><path d="M0 0 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g clip-path="url(#c2)"><path d="M9 9 L8 8 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+### emf: clip regions
+320 x 80
+svg
+<clipPath id="c0"><path d="M10 50 L30 50 L30 70 L10 70 Z M50 90 L70 90 L70 110 L50 110 Z "/></clipPath>
+<clipPath id="c1" clip-path="url(#c0)"><path d="M11 51 L31 51 L31 71 L11 71 Z "/></clipPath>
+<clipPath id="c2"><path d=""/></clipPath>
+<g clip-path="url(#c0)"><path d="M-40 -10 L-31 -1 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g clip-path="url(#c1)"><path d="M-31 -1 L-32 -2 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g clip-path="url(#c1)"><path d="M-32 -2 L-33 -3 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+<path d="M-33 -3 L-34 -4 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<g clip-path="url(#c2)"><path d="M-34 -4 L-35 -5 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g clip-path="url(#c2)"><path d="M-35 -5 L-36 -6 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+### emf: no more clips than are kept
+1000 x 1000
+svg
+<clipPath id="c0"><path d=""/></clipPath>
+<clipPath id="c1"><path d=""/></clipPath>
+<clipPath id="c2"><path d=""/></clipPath>
+<clipPath id="c3"><path d=""/></clipPath>
+<clipPath id="c4"><path d=""/></clipPath>
+<clipPath id="c5"><path d=""/></clipPath>
+<clipPath id="c6"><path d=""/></clipPath>
+<clipPath id="c7"><path d=""/></clipPath>
+<clipPath id="c8"><path d=""/></clipPath>
+...
+<clipPath id="c4088"><path d=""/></clipPath>
+<clipPath id="c4089"><path d=""/></clipPath>
+<clipPath id="c4090"><path d=""/></clipPath>
+<clipPath id="c4091"><path d=""/></clipPath>
+<clipPath id="c4092"><path d=""/></clipPath>
+<clipPath id="c4093"><path d=""/></clipPath>
+<clipPath id="c4094"><path d=""/></clipPath>
+<clipPath id="c4095" clip-path="url(#c4094)"><path d="M1 1 L2 1 L2 2 L1 2 Z"/></clipPath>
+<g clip-path="url(#c4095)"><path d="M0 0 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g clip-path="url(#c4095)"><path d="M9 9 L8 8 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+### emf: text where its alignment puts it
+wants ["Arial"] "HiHiHiHiHiHiHiHiHiHiHiHiHiHi"
+1000 x 1000
+svg
+<text x="200 260" y="390.527" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="110 170" y="390.527" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="155 215" y="390.527" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200 260" y="278.809" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="110 170" y="278.809" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="155 215" y="278.809" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200 260" y="300" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="110 170" y="300" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="155 215" y="300" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200" y="390.527" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200" y="390.527" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" text-anchor="end" xml:space="preserve">Hi</text>
+<text x="200" y="390.527" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" text-anchor="middle" xml:space="preserve">Hi</text>
+<text x="200" y="300" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="11" y="12" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+### emf: text by its own advances
+wants [] "Hi youabcababc\"<&>ababa\tb   "
+1000 x 1000
+svg
+<text x="200 201 203 206 210 215" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi you</text>
+<text x="200 207 215" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">abc</text>
+<text x="200 207" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">ab</text>
+<text x="200" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">abc</text>
+<text x="200" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">&quot;&lt;&amp;&gt;</text>
+<text x="5" y="6" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">ab</text>
+<text x="5" y="6" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">ab</text>
+<text x="5" y="6" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">ab</text>
+### emf: text right to left is placed only where it starts
+wants [] "֏A\u{590}A\u{8ff}A\u{900}A\u{fb1c}AיִA﷿A\u{fe00}A\u{fe6f}AﹰA\u{feff}A\u{ff00}A"
+1000 x 1000
+svg
+<text x="200 260" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">֏A</text>
+<text x="200" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">֐A</text>
+<text x="200" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">ࣿA</text>
+<text x="200 260" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">ऀA</text>
+<text x="200 260" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">﬜A</text>
+<text x="200" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">יִA</text>
+<text x="200" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">﷿A</text>
+<text x="200 260" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">︀A</text>
+<text x="200 260" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">﹯A</text>
+<text x="200" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">ﹰA</text>
+<text x="200" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">﻿A</text>
+<text x="200 260" y="300" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">＀A</text>
+### emf: fonts
+wants ["Arial", "Times New Roman", "Nobody's", "Nobody"] "HiHiHiHiHiHiHiHiHiHiHiHiHi"
+1000 x 1000
+svg
+<text x="200" y="318.105" font-family="'Liberation Sans'" font-size="20" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200" y="318.105" font-family="'Liberation Sans'" font-size="20" font-weight="bold" font-style="italic" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200" y="318.105" font-family="'Liberation Sans'" font-size="20" font-weight="normal" font-style="normal" fill="#000000" text-decoration="underline" xml:space="preserve">Hi</text>
+<text x="200" y="316.206" font-family="'Liberation Sans'" font-size="17.902" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200" y="310.863" font-family="'Liberation Sans'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200" y="316.093" font-family="'Liberation Serif'" font-size="18.06" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200" y="317.822" font-family="'Liberation Serif'" font-size="20" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200" y="317.822" font-family="'Liberation Serif'" font-size="20" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200" y="317.822" font-family="'Liberation Serif'" font-size="20" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200" y="317.822" font-family="'Liberation Serif'" font-size="20" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200" y="318.105" font-family="'Liberation Sans'" font-size="20" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200" y="316.65" font-family="'Liberation Mono'" font-size="20" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200" y="318.105" font-family="'Liberation Sans'" font-size="20" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+### emf: turned text
+wants ["Arial"] "HiHiHiHi"
+1000 x 1000
+svg
+<text x="218.105 228.105" y="300" font-family="'Liberation Sans'" font-size="20" font-weight="normal" font-style="normal" fill="#000000" transform="rotate(-90 218.105 300)" xml:space="preserve">Hi</text>
+<text x="218.105 228.105" y="330" font-family="'Liberation Sans'" font-size="20" font-weight="normal" font-style="normal" fill="#000000" transform="rotate(-90 218.105 330)" xml:space="preserve">Hi</text>
+<text x="196.062 206.062" y="323.18" font-family="'Liberation Sans'" font-size="20" font-weight="normal" font-style="normal" fill="#000000" transform="rotate(-30 196.062 323.18)" xml:space="preserve">Hi</text>
+<text x="209.053" y="315.68" font-family="'Liberation Sans'" font-size="20" font-weight="normal" font-style="normal" fill="#000000" text-anchor="middle" transform="rotate(-30 209.053 315.68)" xml:space="preserve">Hi</text>
+### emf: text in a mapped space
+wants ["Arial"] "Hi"
+320 x 80
+svg
+<text x="560 590" y="626.211" font-family="'Liberation Sans'" font-size="40" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+### emf: text on its background
+wants [] "HiHiHiHi"
+1000 x 1000
+svg
+<path d="M10 20 L110 20 L110 120 L10 120 Z" fill="#040506"/>
+<text x="200" y="310.693" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#010203" xml:space="preserve">Hi</text>
+<text x="200" y="310.693" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#010203" xml:space="preserve">Hi</text>
+<text x="200" y="310.693" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#010203" xml:space="preserve">Hi</text>
+<text x="200" y="310.693" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#010203" xml:space="preserve">Hi</text>
+### emf: no more faces than are looked for
+wants ["Face0", "Face1", "Face2", "Face3", "Face4", "Face5", "Face6", "Face7", "Face8", "Face9", "Face10", "Face11", "Face12", "Face13", "Face14", "Face15", "Face16", "Face17", "Face18", "Face19", "Face20", "Face21", "Face22", "Face23", "Face24", "Face25", "Face26", "Face27", "Face28", "Face29", "Face30", "Face31", "Face32", "Face33", "Face34", "Face35", "Face36", "Face37", "Face38", "Face39", "Face40", "Face41", "Face42", "Face43", "Face44", "Face45", "Face46", "Face47", "Face48", "Face49", "Face50", "Face51", "Face52", "Face53", "Face54", "Face55", "Face56", "Face57", "Face58", "Face59", "Face60", "Face61", "Face62", "Face63"] ""
+nothing
+### emf: a font cut off
+wants [] "Hi"
+1000 x 1000
+svg
+<text x="200" y="310.693" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+### emf: blits, and the part of the bitmap each copies
+1000 x 1000
+image/png 100 200 4 3
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+image/png 100 200 2 1
+  020101 020102
+image/png 100 200 50 60
+  000101 000102
+  010101 010102
+image/png 100 200 50 60
+  010101 010102 010103
+  020101 020102 020103
+image/png 100 200 50 60
+  020101 020102
+image/png 100 200 50 60
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+image/png 100 200 4 3
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+### emf: parts that reach past the bitmap copy all of it
+1000 x 1000
+image/png 0 0 9 9
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+image/png 0 0 9 9
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+image/png 0 0 9 9
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+image/png 0 0 9 9
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+image/png 0 0 9 9
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+image/png 0 0 9 9
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+image/png 0 0 9 9
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+image/png 0 0 9 9
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+image/png 0 0 9 9
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+image/png 0 0 9 9
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+image/png 0 0 9 9
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+### emf: a blit of no size
+1000 x 1000
+svg
+<path d="M0 0 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: a blit cut off
+1000 x 1000
+svg
+<path d="M0 0 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: a layer for each side of a bitmap
+1000 x 1000
+svg
+<path d="M0 0 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+image/png 0 0 2 2
+  ffffff 000000
+  000000 ffffff
+svg
+<path d="M9 9 L8 8 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M8 8 L7 7 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+image/png 0 0 2 2
+  ffffff 000000
+  000000 ffffff
+image/png 0 0 2 2
+  ffffff 000000
+  000000 ffffff
+### emf: a mask, and what is drawn where it is black
+1000 x 1000
+image/png 10 10 40 30
+  . . 000102 000103
+  . . 010102 010103
+  020100 020101 . .
+image/png 10 10 40 30
+  . . 000102 000103
+  . . 010102 010103
+  020100 020101 . .
+### emf: a mask of another place
+1000 x 1000
+image/png 10 10 40 30
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+### emf: a mask half a pixel away is not its
+1000 x 1000
+image/png 5.5 5 20 15
+  000100 000101 000102 000103
+  010100 010101 010102 010103
+  020100 020101 020102 020103
+### emf: how light a mask has to be
+1000 x 1000
+image/png 0 0 2 1
+  030201 .
+### emf: operations with no bitmap
+1000 x 1000
+svg
+<path d="M10 20 L110 20 L110 220 L10 220 Z" fill="#010203"/>
+<path d="M10 20 L110 20 L110 220 L10 220 Z" fill="#000000"/>
+<path d="M10 20 L110 20 L110 220 L10 220 Z" fill="#ffffff"/>
+### emf: an operation that is not read
+1000 x 1000
+svg
+<path d="M0 0 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: a bitmap inside clips
+1000 x 1000
+image/png 0 0 4 3
+  . . . .
+  . 010101 010102 010103
+  . 020101 020102 020103
+image/png 0 0 4 3
+  . . . .
+  . 010101 . .
+  . 020101 . .
+image/png 0 0 4 3
+  . . . .
+  . . 010102 010103
+  . 020101 020102 020103
+image/png 10 20 40 30
+  . . . .
+  . . . .
+  . . . .
+### emf: a bitmap half inside a clip, and one half cut out
+1000 x 1000
+image/png 0 0 4 3
+  000100 000101/128 . .
+  010100 010101/128 . .
+  020100 010101/128 . .
+image/png 0 0 4 3
+  . . 000102 000103
+  . . 010102 010103
+  . . 020102 020103
+### emf: a bitmap in a round clip
+1000 x 1000
+image/png 0 0 8 6
+  . 400000/64 af0000/175 ef0000/239 ef0000/239 af0000/175 400000/64 .
+  600000/96 ff0000 ff0000 ff0000 ff0000 ff0000 ff0000 600000/96
+  df0000/223 ff0000 ff0000 ff0000 ff0000 ff0000 ff0000 df0000/223
+  e00000/224 ff0000 ff0000 ff0000 ff0000 ff0000 ff0000 e00000/224
+  600000/96 ff0000 ff0000 ff0000 ff0000 ff0000 ff0000 600000/96
+  . 400000/64 b00000/176 f00000/240 f00000/240 b00000/176 400000/64 .
+### emf: bitmaps of every depth
+1000 x 1000
+image/png 0 0 8 8
+  060504 030201 060504 030201 060504 030201 060504 030201 060504 030201
+image/png 0 0 8 8
+  000001 00000f 000007
+image/png 0 0 8 8
+  090807 000000
+image/png 0 0 8 8
+  ff0000 00ff00
+image/png 0 0 8 8
+  0000ff 008383 000000
+image/png 0 0 8 8
+  ff0000 00ff00
+image/png 0 0 8 8
+  030201 070605
+image/png 0 0 8 8
+  010203 050607
+image/png 0 0 8 8
+  010200 050600
+image/png 0 0 8 8
+  030201 070605
+image/png 0 0 8 8
+  010203 050607
+image/png 0 0 8 8
+  030201 060504
+image/png 0 0 8 8
+  030201 060504 030201 030201 030201 030201 030201 030201 060504
+image/png 0 0 8 8
+  030201 060504
+  060504 060504
+### emf: bitmaps that are not read
+1000 x 1000
+svg
+<path d="M0 0 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### emf: a JPEG and a PNG carried whole
+1000 x 1000
+image/jpeg 0 0 8 8
+[ff, d8, ff, 00]
+image/png 0 0 8 8
+[89, 50, 4e, 47]
+### wmf: a line in its bounds
+1000 x 1000
+svg
+<path d="M50 20 L60 30 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: bounds away from the corner
+100 x 200
+svg
+<path d="M40 15 L50 25 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: bounds the wrong way round
+100 x 200
+svg
+<path d="M60 185 L50 175 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: no bounds: the window is
+500 x 300
+svg
+<path d="M0 0 L0 0 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-48 19 L-58 29 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M48 19 L58 29 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: no bounds and no window
+nothing
+### wmf: bounds, and a window scaled to them
+1000 x 1000
+svg
+<path d="M150 100 L200 200 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M30000 10000 L40000 20000 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: a type of 2
+1000 x 1000
+svg
+<path d="M50 20 L60 30 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: a type of 3
+nothing
+### wmf: a header of 8 words
+nothing
+### wmf: a header cut off
+nothing
+### wmf: a record cut off, and what was before it
+1000 x 1000
+svg
+<path d="M50 20 L60 30 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: a record shorter than its own size
+1000 x 1000
+svg
+<path d="M50 20 L60 30 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: records after the end are not read
+1000 x 1000
+svg
+<path d="M50 20 L60 30 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: shapes
+1000 x 1000
+svg
+<path d="M1 2 L3 4 L5 6 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L3 4 L5 6 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L3 4 ZM5 6 L7 8 L9 10 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M10 20 L30 20 L30 40 L10 40 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M30 40 L5 40 L5 5 L30 5 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M30 30 C30 35.523 25.523 40 20 40 C14.477 40 10 35.523 10 30 C10 24.477 14.477 20 20 20 C25.523 20 30 24.477 30 30 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: objects take the lowest free slot
+1000 x 1000
+svg
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#ffffff" fill-rule="evenodd" stroke="#010203" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#040506" fill-rule="evenodd" stroke="#010203" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#040506" fill-rule="evenodd" stroke="#ff0000" stroke-width="9" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="54 18"/>
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="none" stroke="#ff0000" stroke-width="9" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="54 18"/>
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#070809" fill-rule="evenodd" stroke="#ff0000" stroke-width="9" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="54 18"/>
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#070809" fill-rule="evenodd" stroke="#ff0000" stroke-width="9" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="54 18"/>
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#070809" fill-rule="evenodd" stroke="#ff0000" stroke-width="9" stroke-linejoin="round" stroke-linecap="butt" stroke-dasharray="54 18"/>
+### wmf: objects that are not drawn with take a slot too
+1000 x 1000
+svg
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#040506" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: saved and restored
+1000 x 1000
+svg
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#ffffff" fill-rule="nonzero" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#ffffff" fill-rule="nonzero" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: clips
+1000 x 1000
+svg
+<clipPath id="c0"><path d="M10 20 L30 20 L30 40 L10 40 Z"/></clipPath>
+<clipPath id="c1" clip-path="url(#c0)"><path d="M-10000000 -10000000 L10000000 -10000000 L10000000 10000000 L-10000000 10000000 Z M11 21 L31 21 L31 41 L11 41 Z" clip-rule="evenodd"/></clipPath>
+<g clip-path="url(#c0)"><path d="M0 0 L9 9 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+<g clip-path="url(#c1)"><path d="M9 9 L8 8 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></g>
+<path d="M8 8 L7 7 " fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: text
+wants ["Times New Roman", "Arial"] "HiHeyHiHeyHeyHi"
+1000 x 1000
+svg
+<text x="200" y="300" font-family="'Liberation Serif'" font-size="100" font-weight="bold" font-style="italic" fill="#010203" text-decoration="underline" transform="rotate(-30 200 300)" xml:space="preserve">Hi</text>
+<text x="201" y="301" font-family="'Liberation Serif'" font-size="100" font-weight="bold" font-style="italic" fill="#010203" text-decoration="underline" transform="rotate(-30 201 301)" xml:space="preserve">Hey</text>
+<text x="200 260" y="300" font-family="'Liberation Sans'" font-size="50" font-weight="normal" font-style="normal" fill="#010203" xml:space="preserve">Hi</text>
+<text x="200 260 290" y="300" font-family="'Liberation Sans'" font-size="50" font-weight="normal" font-style="normal" fill="#010203" xml:space="preserve">Hey</text>
+<text x="200" y="300" font-family="'Liberation Sans'" font-size="50" font-weight="normal" font-style="normal" fill="#010203" xml:space="preserve">Hey</text>
+<text x="200" y="300" font-family="'Liberation Sans'" font-size="50" font-weight="normal" font-style="normal" fill="#010203" xml:space="preserve">Hi</text>
+### wmf: text on its background
+wants [] "HiHi"
+1000 x 1000
+svg
+<path d="M10 20 L110 20 L110 120 L10 120 Z" fill="#040506"/>
+<text x="200 260" y="310.693" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="200 260" y="310.693" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+### wmf: a font cut off
+wants [] "Hi"
+1000 x 1000
+svg
+<text x="200" y="310.693" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+### wmf: bitmaps
+1000 x 1000
+image/png 100 200 50 60
+  020101 020102
+image/png 100 200 50 60
+  010100 010101 010102
+  020100 020101 020102
+image/png 100 200 3 1
+  010101 010102 010103
+image/png 100 200 4 3
+  ffffff 000000
+  000000 ffffff
+### wmf: a palette before the rows
+1000 x 1000
+image/png 100 200 2 2
+  ffffff 000000
+  000000 ffffff
+image/png 100 200 2 1
+  090807 060504
+image/png 100 200 2 1
+  ff0000 00ff00
+image/png 100 200 2 1
+  010203 050607
+image/png 100 200 2 1
+  030201 060504
+### wmf: fills by raster operation
+1000 x 1000
+svg
+<path d="M10 20 L40 20 L40 60 L10 60 Z" fill="#010203"/>
+<path d="M10 20 L40 20 L40 60 L10 60 Z" fill="#000000"/>
+<path d="M10 20 L40 20 L40 60 L10 60 Z" fill="#010203"/>
+<path d="M10 20 L40 20 L40 60 L10 60 Z" fill="#ffffff"/>
+<path d="M10 20 L40 20 L40 60 L10 60 Z" fill="#000000"/>
+<path d="M10 20 L40 20 L40 60 L10 60 Z" fill="#010203"/>
+### neither
+nothing

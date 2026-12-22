@@ -1,0 +1,32 @@
+Styles over Liberation Serif at 12 points, each before the text it sets.
+
+plain | AVATAR
+plain | office
+kerning false | AV
+plain | x\u{301}a\u{308}\u{301}b
+plain | a☿b
+plain | ☿
+plain | a☿☽ひ\u{E000}b
+plain | \u{E000}\u{E000}
+size 10pt; style italic; weight bold | ☿
+spacing 0.1cm | fi x\u{301}
+spacing 0.1cm | a☿\u{E000}
+family Arial; weight bold | Ab
+family Liberation Mono; weight 600 | Ab
+family Liberation Mono; weight 599 | Ab
+family Liberation Mono; weight normal; style oblique | Ab
+family Nowhere | Ab
+family Elsewhere | Ab
+size 0pt | Ab
+size 80% | Ab
+size 0.5cm | Ab
+position super | 2
+position sub 50% | 2
+position 33% 58% | 2
+variant small-caps | Ab ßcD\u{E000}é fi
+variant small-caps; size 20pt | x\u{301}Y
+transform uppercase | aßﬁ b
+transform lowercase | X\u{301}FI ΟΔΟΣ
+transform capitalize | one two
+transform capitalize; mid-word | one two
+transform uppercase; variant small-caps | aB

@@ -30,25 +30,25 @@ impl Dib {
         let (Dib::Pixels(pixels), Some(source)) = (&self, source) else {
             return self;
         };
-        let (width, height) = (pixels.width() as i32, pixels.height() as i32);
         let y = if source.from_top {
-            source.y
+            Some(source.y)
         } else {
-            height - source.y - source.height
+            source
+                .y
+                .checked_add(source.height)
+                .and_then(|top| (pixels.height() as i32).checked_sub(top))
         };
-        let whole = source.x == 0 && y == 0 && source.width == width && source.height == height;
-        let inside = source.x >= 0
-            && y >= 0
-            && source.width > 0
-            && source.height > 0
-            && source.x + source.width <= width
-            && y + source.height <= height;
-        if whole || !inside {
-            return self;
-        }
-        tiny_skia::IntRect::from_xywh(source.x, y, source.width as u32, source.height as u32)
-            .and_then(|rect| pixels.clone_rect(rect))
-            .map_or(self, Dib::Pixels)
+        y.and_then(|y| {
+            let (width, height) = (
+                source.width.try_into().ok()?,
+                source.height.try_into().ok()?,
+            );
+            let part = tiny_skia::IntRect::from_xywh(source.x, y, width, height)?;
+            let all = tiny_skia::IntRect::from_xywh(0, 0, pixels.width(), pixels.height())?;
+            // `clone_rect` would copy what there is of a part that reaches past the bitmap.
+            all.contains(&part).then(|| pixels.clone_rect(part))?
+        })
+        .map_or(self, Dib::Pixels)
     }
 
     /// As a picture's MIME type and bytes.
@@ -73,7 +73,9 @@ pub(super) fn masked(pixels: &mut tiny_skia::Pixmap, mask: &tiny_skia::Pixmap) {
         .enumerate()
     {
         let (x, y) = (index as u32 % width, index as u32 / width);
-        let at = ((y * mh / height) * mw + x * mw / width) as usize * 4;
+        let along =
+            |at: u32, of: u32, to: u32| (u64::from(at) * u64::from(to) / u64::from(of)) as usize;
+        let at = (along(y, height, mh) * mw as usize + along(x, width, mw)) * 4;
         let light = source
             .get(at..at + 3)
             .is_some_and(|rgb| rgb.iter().map(|c| u32::from(*c)).sum::<u32>() > 3 * 127);
@@ -113,21 +115,11 @@ pub(super) fn path_of(d: &str) -> Option<tiny_skia::Path> {
     let mut builder = tiny_skia::PathBuilder::new();
     let mut numbers: Vec<f32> = Vec::new();
     let mut command = ' ';
-    let flush = |command: char, numbers: &mut Vec<f32>, builder: &mut tiny_skia::PathBuilder| {
-        match (command, numbers.as_slice()) {
-            ('M', [x, y]) => builder.move_to(*x, *y),
-            ('L', [x, y]) => builder.line_to(*x, *y),
-            ('C', [a, b, c, d, e, f]) => builder.cubic_to(*a, *b, *c, *d, *e, *f),
-            _ => {}
-        }
-        numbers.clear();
-    };
     for token in d.split_whitespace() {
         let mut rest = token;
         while let Some(first) = rest.chars().next()
             && first.is_ascii_alphabetic()
         {
-            flush(command, &mut numbers, &mut builder);
             command = first;
             if first == 'Z' {
                 builder.close();
@@ -136,10 +128,13 @@ pub(super) fn path_of(d: &str) -> Option<tiny_skia::Path> {
         }
         if let Ok(value) = rest.parse::<f32>() {
             numbers.push(value);
-            let wanted = if command == 'C' { 6 } else { 2 };
-            if numbers.len() == wanted {
-                flush(command, &mut numbers, &mut builder);
+            match (command, numbers.as_slice()) {
+                ('M', [x, y]) => builder.move_to(*x, *y),
+                ('L', [x, y]) => builder.line_to(*x, *y),
+                ('C', [a, b, c, d, e, f]) => builder.cubic_to(*a, *b, *c, *d, *e, *f),
+                _ => continue,
             }
+            numbers.clear();
         }
     }
     builder.finish()
@@ -149,6 +144,8 @@ pub(super) fn path_of(d: &str) -> Option<tiny_skia::Path> {
 /// and its rows, the bits after the table unless given apart — or the JPEG or PNG it carries
 /// whole. `None` for compression this does not read (RLE).
 pub(super) fn dib(info: &[u8], bits: Option<&[u8]>) -> Option<Dib> {
+    /// More pixels than this are not worth their memory.
+    const MOST: u64 = 64 << 20;
     let b = Bytes(info);
     let size = b.u32(0)? as usize;
     let (width, height, depth, compression, colors, table) = if size == 12 {
@@ -179,8 +176,8 @@ pub(super) fn dib(info: &[u8], bits: Option<&[u8]>) -> Option<Dib> {
     } else {
         0
     };
-    let table_at = size;
-    let bits_at = table_at + masks + colors * table;
+    let table_at = size + masks;
+    let bits_at = table_at + colors * table;
     let bits = match bits {
         Some(bits) => bits,
         None => info.get(bits_at..)?,
@@ -192,82 +189,63 @@ pub(super) fn dib(info: &[u8], bits: Option<&[u8]>) -> Option<Dib> {
         _ => return None,
     }
     let (w, h) = (width.unsigned_abs(), height.unsigned_abs());
-    if w == 0 || h == 0 || u64::from(w) * u64::from(h) > 64 << 20 {
+    if !(1..=MOST).contains(&(u64::from(w) * u64::from(h))) {
         return None;
     }
     let palette: Vec<Rgb> = (0..colors)
-        .map(|i| {
-            let at = table_at + masks + i * table;
-            Rgb(
-                *info.get(at + 2).unwrap_or(&0),
-                *info.get(at + 1).unwrap_or(&0),
-                *info.get(at).unwrap_or(&0),
-            )
-        })
+        .map_while(|i| rgb_at(info, table_at + i * table))
         .collect();
-    let mask = |i: usize| b.u32(size + i * 4);
-    let fields = if compression == 3 {
-        match (mask(0), mask(1), mask(2)) {
-            (Some(r), Some(g), Some(b)) => Some([r, g, b]),
-            _ => Some(if depth == 16 {
-                [0x7C00, 0x03E0, 0x001F]
-            } else {
-                [0xFF_0000, 0xFF00, 0xFF]
-            }),
-        }
-    } else if depth == 16 {
-        Some([0x7C00, 0x03E0, 0x001F])
-    } else {
-        None
+    // `BI_BITFIELDS`' masks follow the first 40 bytes, whether the header says it is longer or not.
+    let fields = match (compression, b.u32(40), b.u32(44), b.u32(48)) {
+        (3, Some(red), Some(green), Some(blue)) => [red, green, blue],
+        _ if depth == 16 => [0x7C00, 0x03E0, 0x001F],
+        _ => [0xFF_0000, 0xFF00, 0xFF],
+    };
+    let channel = |value: u32, mask: u32| {
+        let all = u64::from(mask);
+        (u64::from(value & mask) * 255)
+            .checked_div(all)
+            .unwrap_or(0) as u8
+    };
+    let of_value = |value: u32| {
+        let [red, green, blue] = fields.map(|mask| channel(value, mask));
+        Rgb(red, green, blue)
     };
     let stride = (w as usize * usize::from(depth)).div_ceil(32) * 4;
-    let mut pixmap = tiny_skia::Pixmap::new(w, h)?;
-    let out = pixmap.data_mut();
-    let channel = |value: u32, mask: u32| -> u8 {
-        if mask == 0 {
-            return 0;
-        }
-        let shift = mask.trailing_zeros();
-        let max = mask >> shift;
-        (((value & mask) >> shift) * 255 / max.max(1)) as u8
-    };
-    for row in 0..h as usize {
-        // Bottom-up unless the height is negative.
-        let source = if height > 0 {
-            h as usize - 1 - row
-        } else {
-            row
-        };
-        let line = bits.get(source * stride..source * stride + stride)?;
+    let mut rows: Vec<&[u8]> = (0..h as usize)
+        .map(|row| bits.get(row * stride..(row + 1) * stride))
+        .collect::<Option<_>>()?;
+    // Bottom-up unless the height is negative.
+    if height > 0 {
+        rows.reverse();
+    }
+    let mut out = Vec::with_capacity(w as usize * h as usize * 4);
+    for row in rows {
         for x in 0..w as usize {
-            let rgb = match depth {
+            let Rgb(red, green, blue) = match depth {
                 1 | 4 | 8 => {
-                    let bit = x * usize::from(depth);
-                    let byte = line[bit / 8];
-                    let index =
-                        (byte >> (8 - usize::from(depth) - bit % 8)) & ((1u16 << depth) - 1) as u8;
-                    *palette.get(usize::from(index)).unwrap_or(&Rgb::BLACK)
+                    let depth = usize::from(depth);
+                    let from_left = x % (8 / depth) + 1;
+                    let index = usize::from(row[x * depth / 8]) >> (8 - depth * from_left);
+                    let index = index % (1 << depth);
+                    *palette.get(index).unwrap_or(&Rgb::BLACK)
                 }
-                16 => {
-                    let value = u32::from(u16::from_le_bytes([line[x * 2], line[x * 2 + 1]]));
-                    let [r, g, bl] = fields.unwrap_or_default();
-                    Rgb(channel(value, r), channel(value, g), channel(value, bl))
-                }
-                24 => Rgb(line[x * 3 + 2], line[x * 3 + 1], line[x * 3]),
-                32 => {
-                    let value = u32::from_le_bytes(line[x * 4..x * 4 + 4].try_into().ok()?);
-                    match fields {
-                        Some([r, g, bl]) => {
-                            Rgb(channel(value, r), channel(value, g), channel(value, bl))
-                        }
-                        None => Rgb(line[x * 4 + 2], line[x * 4 + 1], line[x * 4]),
-                    }
-                }
+                16 => of_value(u32::from(Bytes(row).u16(x * 2)?)),
+                24 => rgb_at(row, x * 3)?,
+                32 => of_value(Bytes(row).u32(x * 4)?),
                 _ => return None,
             };
-            let at = (row * w as usize + x) * 4;
-            out[at..at + 4].copy_from_slice(&[rgb.0, rgb.1, rgb.2, 255]);
+            out.extend([red, green, blue, 255]);
         }
     }
-    Some(Dib::Pixels(pixmap))
+    let size = tiny_skia::IntSize::from_wh(w, h)?;
+    tiny_skia::Pixmap::from_vec(out, size).map(Dib::Pixels)
+}
+
+/// Blue, green and red bytes, as a DIB orders them.
+fn rgb_at(bytes: &[u8], at: usize) -> Option<Rgb> {
+    let &[blue, green, red] = bytes.get(at..at + 3)? else {
+        return None;
+    };
+    Some(Rgb(red, green, blue))
 }

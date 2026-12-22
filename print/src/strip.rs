@@ -102,16 +102,9 @@ impl Strip {
     /// The page at a height in the strip — between two, the nearer; `None` with no pages.
     #[must_use]
     pub fn page_at(&self, y: f64) -> Option<usize> {
-        let below = self
-            .sheets
-            .partition_point(|sheet| sheet.y + sheet.height < y);
-        let Some(next) = self.sheets.get(below) else {
-            return self.sheets.len().checked_sub(1);
-        };
-        match below.checked_sub(1).and_then(|at| self.sheets.get(at)) {
-            Some(prev) if y < next.y && y - (prev.y + prev.height) < next.y - y => Some(below - 1),
-            _ => Some(below),
-        }
+        let away = |sheet: &Sheet| (sheet.y - y).max(y - (sheet.y + sheet.height)).max(0.0);
+        let sheets = self.sheets.iter().map(away).enumerate();
+        sheets.min_by(|a, b| a.1.total_cmp(&b.1)).map(|(at, _)| at)
     }
 
     /// A point of the strip, in points on `page` — outside the sheet when the point is.
@@ -171,14 +164,10 @@ pub fn fit_page(page: (f64, f64), window: (f64, f64), scale: f64) -> f64 {
 }
 
 /// Where a scroll must be for a stretch `from..from + length` to be in a view `view` long over
-/// content `content` long, moving as little as possible.
+/// content `content` long, moving as little as possible; the start of one longer than the view.
 #[must_use]
 pub fn follow(scroll: f64, view: f64, content: f64, from: f64, length: f64) -> f64 {
-    let scroll = match scroll {
-        _ if from < scroll => from,
-        s if from + length > s + view => from + length - view,
-        s => s,
-    };
+    let scroll = scroll.max(from + length - view).min(from);
     scroll.clamp(0.0, (content - view).max(0.0))
 }
 
@@ -221,6 +210,8 @@ mod tests {
         let second = strip.sheet(1).unwrap();
         assert_eq!(strip.visible(second.y + 10.0, second.y + 20.0), 1..2);
         assert_eq!(strip.visible(9000.0, 9100.0), 3..3);
+        assert_eq!(strip.visible(866.0, 867.0), 0..1, "its last pixel's edge");
+        assert_eq!(strip.visible(866.5, 867.0), 1..1);
         // Only the desk between two pages is in view.
         let gap = strip.sheet(0).unwrap().y + 842.0 + 2.0;
         assert_eq!(strip.visible(gap, gap + 4.0), 1..1);
@@ -241,6 +232,7 @@ mod tests {
     #[test]
     fn points_and_pixels_convert_both_ways_at_a_zoom() {
         let strip = Strip::new([A4, A4], 1.5, 1200.0);
+        assert_eq!(strip.scale(), 1.5);
         let sheet = strip.sheet(1).unwrap();
         let (x, y) = strip.in_strip(1, 100.0, 200.0).unwrap();
         assert_eq!((x, y), (sheet.x + 150.0, sheet.y + 300.0));
@@ -269,6 +261,8 @@ mod tests {
     fn fitting_the_width_leaves_the_desk_either_side() {
         let zoom = fit_width(595.0, 595.0 + 2.0 * PAD, 1.0);
         assert!((zoom - 1.0).abs() < 1e-9);
+        let zoom = fit_width(500.0, 500.0 + 2.0 * PAD, 2.0);
+        assert!((zoom - 0.5).abs() < 1e-9, "two pixels a point");
         assert_eq!(
             fit_width(595.0, 100.0, 1.0),
             ZOOMS[0],
@@ -287,6 +281,10 @@ mod tests {
         assert!(
             (fit_page((595.0, 842.0), window, 1.0) - 0.5).abs() < 1e-9,
             "the height"
+        );
+        assert!(
+            (fit_page((595.0, 842.0), window, 2.0) - 0.25).abs() < 1e-9,
+            "two pixels a point"
         );
         let window = (595.0 / 2.0 + 2.0 * PAD, 5000.0);
         assert!(
@@ -309,6 +307,11 @@ mod tests {
             follow(0.0, 400.0, 300.0, 250.0, 20.0),
             0.0,
             "nothing to scroll"
+        );
+        assert_eq!(
+            follow(0.0, 400.0, 2000.0, 700.0, 500.0),
+            700.0,
+            "taller than the view: its start"
         );
     }
 }
