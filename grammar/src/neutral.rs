@@ -152,12 +152,12 @@ pub fn repeated_punctuation(tokens: &[Token], out: &mut Vec<Finding>) {
     }
 }
 
-/// The whitespace-delimited chunk around `tokens[at]`, as text.
+/// The whitespace-delimited chunk around `tokens[at]`, as text, with the space before it.
 fn chunk(tokens: &[Token], at: usize) -> String {
     let from = tokens[..at]
         .iter()
         .rposition(|t| t.sort == Sort::Space || t.text == "\n")
-        .map_or(0, |i| i + 1);
+        .unwrap_or(0);
     let to = tokens[at..]
         .iter()
         .position(|t| t.sort == Sort::Space || t.text == "\n")
@@ -186,7 +186,7 @@ pub fn missing_space_after(tokens: &[Token], out: &mut Vec<Finding>) {
         {
             continue;
         }
-        let around = chunk(tokens, at + 1);
+        let around = chunk(tokens, at);
         if around.contains('/') || around.contains('@') || around.contains('=') {
             continue;
         }

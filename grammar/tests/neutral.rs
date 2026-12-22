@@ -280,3 +280,91 @@ fn an_ignored_rule_finds_nothing() {
     };
     assert!(grind_grammar::checker(&off).is_none());
 }
+
+#[test]
+fn a_path_reaches_the_whole_chunk_around_the_mark() {
+    nothing("Open x/red,green here.", None);
+    nothing("Open red,green/x here.", None);
+    nothing("Open a/x.red,green here.", None);
+}
+
+#[test]
+fn words_with_apostrophes_and_hyphens_are_still_words() {
+    for text in [
+        "I don't,stop.",
+        "It’s,fine.",
+        "A well-known,fine thing.",
+        "Go,stop.",
+        "Stop,go.",
+    ] {
+        assert_eq!(found(text, None), ["missing-space-after:,"], "{text}");
+    }
+}
+
+#[test]
+fn a_side_that_is_not_a_word_of_letters_is_left_alone() {
+    nothing("Then ab2,cd came.", None);
+    nothing("Then cd,ab2 came.", None);
+    nothing("Then red,55 came.", None);
+    nothing("Then 12,ab came.", None);
+    nothing("Wait --,ab came.", None);
+    nothing("Write to J.Smith now.", None);
+}
+
+#[test]
+fn each_language_has_its_own_abbreviations_and_last_words() {
+    assert_eq!(
+        found("Visit the bearb. version here.", Some("en-US")),
+        ["sentence-start-lowercase:version"]
+    );
+    assert_eq!(
+        found("Es dauert approx. lange hier.", Some("de-DE")),
+        ["sentence-start-lowercase:lange"]
+    );
+    nothing("Visit the bearb. version here.", None);
+    nothing("It was the war. then it ended.", Some("en-US"));
+    nothing("Komm her. dann gehen wir.", Some("de-DE"));
+    assert_eq!(
+        found("Zork her. blip qqq.", None),
+        ["sentence-start-lowercase:blip"]
+    );
+    assert_eq!(
+        found("Er sagte es. dann ging er.", None),
+        ["sentence-start-lowercase:dann"]
+    );
+}
+
+#[test]
+fn a_long_number_or_numeral_before_a_stop_ends_no_sentence() {
+    nothing("It was 12345. then more.", None);
+    nothing("King XVIII. then ruled.", None);
+}
+
+#[test]
+fn a_domain_after_a_stop_is_not_a_sentence_start() {
+    nothing("We finished. forum.de was down.", None);
+}
+
+#[test]
+fn only_a_plain_space_after_a_stop_starts_a_sentence() {
+    nothing("It ended.\tthen it went on.", None);
+}
+
+#[test]
+fn a_smiley_closes_or_opens_nothing_and_a_label_stands_alone() {
+    let none = |text: &str| assert_eq!(found_picky(text, None), Vec::<String>::new(), "{text}");
+    none("Thanks :) see you");
+    none("So sad :( today");
+    none("a) the first point");
+    none("iv) the fourth point");
+    none("First line\nd) the next");
+    assert_eq!(found_picky("Read xyz) now.", None), ["unpaired-bracket:)"]);
+    assert_eq!(found_picky("Read it,a) now.", None), ["unpaired-bracket:)"]);
+    assert_eq!(found_picky("Read (a) now.", None), Vec::<String>::new());
+}
+
+#[test]
+fn a_skipped_range_reaches_only_the_words_it_touches() {
+    assert_eq!(found_skipping("x the the", 0..2), ["repeated-word: the"]);
+    assert_eq!(found_skipping("the the x", 7..9), ["repeated-word: the"]);
+}

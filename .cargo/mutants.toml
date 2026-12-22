@@ -38,6 +38,8 @@ exclude_re = [
     # The person's own word list and spelling setting.
     "replace personal::(path|load|words|add|remove) -> ",
     "replace preference::(load|save) -> ",
+    # The person's own grammar setting.
+    "replace Setting::(load|change) -> ",
     # A build that carries the dictionaries has every language at hand: providing one, and asking
     # whether it has arrived, are for the browser, which fetches them.
     "replace Language::available -> bool with true$",

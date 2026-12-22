@@ -81,10 +81,12 @@ fi
 # A change can turn a loop into one that allocates without end, faster than the timeout fires:
 # one test reached 7 GB of a 16 GB laptop, and the kernel chose what to kill. Where a user
 # systemd session can give the run a scope of its own, the run gets 8 GB and no swap, and the
-# kernel stops the largest process in it, that test, which counts the change as caught.
+# kernel stops the largest process in it, that test, which counts the change as caught. The
+# scope itself goes on: systemd would otherwise stop the whole run after the first such kill.
 limit=()
 if systemd-run --user --scope --quiet --collect true >/dev/null 2>&1; then
-    limit=(systemd-run --user --scope --quiet --collect -p MemoryMax=8G -p MemorySwapMax=0)
+    limit=(systemd-run --user --scope --quiet --collect -p MemoryMax=8G -p MemorySwapMax=0
+        -p OOMPolicy=continue)
 fi
 
 # Each pass reports into a directory of its own; target/mutants.out is all of them together.

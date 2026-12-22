@@ -136,3 +136,9 @@ fn a_word_said_as_letters_or_a_uni_word_takes_its_sound() {
 fn a_particle_before_its_preposition_is_not_a_repeated_word() {
     nothing("It is how the palette was looked at at all.", EN);
 }
+
+#[test]
+fn a_word_with_a_digit_in_it_says_nothing_about_its_sound() {
+    nothing("It took an 8-hour shift.", EN);
+    nothing("It took an 8a shift.", EN);
+}
