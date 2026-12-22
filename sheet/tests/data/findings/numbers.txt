@@ -1,0 +1,20 @@
+Among.A12: warning: holds "3 abcdef" as text, so arithmetic over the column skips it; write 3 and put abcdef in the heading or the number format [number-with-unit]
+Among.A3: warning: holds "3kg" as text, so arithmetic over the column skips it; write 3 and put kg in the heading or the number format [number-with-unit]
+Among.A4: warning: holds "500 USD" as text, so arithmetic over the column skips it; write 500 and put USD in the heading or the number format [number-with-unit]
+Among.A7: warning: holds "€12" as text, so arithmetic over the column skips it; write 12 and put € in the heading or the number format [number-with-unit]
+Among.A8: warning: holds "12 €" as text, so arithmetic over the column skips it; write 12 and put € in the heading or the number format [number-with-unit]
+Edges.A1: warning: holds "3 kg" as text, so arithmetic over the column skips it; write 3 and put kg in the heading or the number format [number-with-unit]
+Edges.B3: warning: holds "3 kg" as text, so arithmetic over the column skips it; write 3 and put kg in the heading or the number format [number-with-unit]
+Edges.C2: warning: holds "3 kg" as text, so arithmetic over the column skips it; write 3 and put kg in the heading or the number format [number-with-unit]
+Edges.D2: warning: holds "3 kg" as text, so arithmetic over the column skips it; write 3 and put kg in the heading or the number format [number-with-unit]
+Edges.I1: warning: holds "3 kg" as text, so arithmetic over the column skips it; write 3 and put kg in the heading or the number format [number-with-unit]
+marked Among.A3: number-with-unit
+marked Among.A4: number-with-unit
+marked Among.A7: number-with-unit
+marked Among.A8: number-with-unit
+marked Among.A12: number-with-unit
+marked Edges.A1: number-with-unit
+marked Edges.I1: number-with-unit
+marked Edges.C2: number-with-unit
+marked Edges.D2: number-with-unit
+marked Edges.B3: number-with-unit

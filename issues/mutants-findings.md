@@ -60,7 +60,7 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [ ] `sheet/src/model.rs`: 56 (4 whole)
 - [ ] `sheet/src/chart.rs`: 49 (3 whole)
 - [ ] `sheet/src/formula/funcs/dist.rs`: 49
-- [ ] `sheet/src/lint.rs`: 48 (2 whole)
+- [x] `sheet/src/lint.rs`: 48 (2 whole)
 - [ ] `sheet/src/formula/funcs/datetime.rs`: 46
 - [ ] `sheet/src/numfmt/code.rs`: 45 (2 whole)
 - [ ] `sheet/src/formula/funcs/lookup.rs`: 43

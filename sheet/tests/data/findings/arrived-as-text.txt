@@ -1,0 +1,24 @@
+S.C3: warning: holds "1.200" as text: 1200 in this document's spelling, 1,2 in the other, which this column also uses; type the one meant [ambiguous-number]
+S.C5: warning: holds "1.300" as text: 1300 in this document's spelling, 1,3 in the other, which this column also uses; type the one meant [ambiguous-number]
+Formats.A1: warning: 2 cells from here format numbers in en-US (1,234.57) where the document writes 1.234,5; `grind sheet normalize-locale` makes them follow the document [mixed-locale]
+Formats.A3: warning: this cell formats numbers in fr-FR (1 234,57) where the document writes 1.234,5; `grind sheet normalize-locale` makes it follow the document [mixed-locale]
+S.A3: warning: holds "1.5" as text, a number spelled in another locale, as do 2 more cells in A3:C4; this document writes it 1,5 [number-as-text]
+S.B3: warning: holds "1,5" as text among numbers, as do 2 more cells in B3:D4; arithmetic skips them [number-as-text]
+T.A1: warning: holds "1.5" as text, a number spelled in another locale, as does 1 more cell in A1:B1; this document writes it 1,5 [number-as-text]
+T.A2: warning: holds "1,5" as text among numbers, as do 2 more cells in A2:A4; arithmetic skips them [number-as-text]
+marked S.A3: number-as-text
+marked S.B3: number-as-text
+marked S.C3: ambiguous-number
+marked S.D3: number-as-text
+marked S.A4: number-as-text
+marked S.C4: number-as-text
+marked S.D4: number-as-text
+marked S.C5: ambiguous-number
+marked T.A1: number-as-text
+marked T.B1: number-as-text
+marked T.A2: number-as-text
+marked T.A3: number-as-text
+marked T.A4: number-as-text
+marked Formats.A1: mixed-locale
+marked Formats.A2: mixed-locale
+marked Formats.A3: mixed-locale

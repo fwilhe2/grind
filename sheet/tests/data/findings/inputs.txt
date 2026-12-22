@@ -1,0 +1,30 @@
+S.B1: warning: writes 0.19 where the name vat (S.A1) holds it [hard-coded-input]
+S.B10: warning: writes 0.19 where the name vat (S.A1) holds it [hard-coded-input]
+S.B11: warning: writes 0.19 where the name vat (S.A1) holds it [hard-coded-input]
+S.B12: warning: writes 0.19 where the name vat (S.A1) holds it [hard-coded-input]
+S.B13: warning: writes -0.19 where the name fall (S.A8) holds it [hard-coded-input]
+S.B14: warning: writes 0.19 where the name vat (S.A1) holds it [hard-coded-input]
+S.B15: warning: writes 0.19 where the name vat (S.A1) holds it [hard-coded-input]
+S.B2: warning: writes 0.19 where the name vat (S.A1) holds it [hard-coded-input]
+S.B3: warning: writes -0.5 where the name minus (S.A2) holds it [hard-coded-input]
+S.B6: warning: writes 0.0019 where the name tiny (S.A4) holds it [hard-coded-input]
+S.B9: warning: writes 0.19 where the name vat (S.A1) holds it [hard-coded-input]
+Unread.C1: hint: nothing reads it, though Unread.D1 beside it reads the same cells and computes on [unread-result]
+Unread.C20: hint: nothing reads it, though Unread.D20 beside it reads the same cells and computes on [unread-result]
+Unread.C28: hint: nothing reads it, though Unread.D28 beside it reads the same cells and computes on [unread-result]
+Unread.C5: hint: nothing reads it, though Unread.D5 beside it reads the same cells and computes on [unread-result]
+marked S.B1: hard-coded-input
+marked S.B2: hard-coded-input
+marked S.B3: hard-coded-input
+marked S.B6: hard-coded-input
+marked S.B9: hard-coded-input
+marked S.B10: hard-coded-input
+marked S.B11: hard-coded-input
+marked S.B12: hard-coded-input
+marked S.B13: hard-coded-input
+marked S.B14: hard-coded-input
+marked S.B15: hard-coded-input
+marked Unread.C1: unread-result
+marked Unread.C5: unread-result
+marked Unread.C20: unread-result
+marked Unread.C28: unread-result

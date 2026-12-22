@@ -1,0 +1,47 @@
+grind spreadsheet
+
+// What `sheet/tests/findings.rs` lints; the report is the .txt beside this.
+locale "de-DE"
+
+// numbers that arrived as text
+sheet S {
+    cell A1 1
+    cell A2 2
+    cell A3 "1.5"
+    cell A4 "2.5"
+    cell A5 3
+    cell B1 1
+    cell B2 2
+    cell B3 "1,5"
+    cell C1 1
+    cell C2 2
+    cell C3 "1.200"
+    cell C4 "3.4"
+    cell C5 "1.300"
+    cell D1 1
+    cell D2 2
+    cell D3 "1.200"
+    cell D4 "2,5"
+    cell E1 "1.200"
+    cell F1 "1.234,5"
+    cell F2 "x"
+}
+
+sheet T {
+    cell A1 "1.5"
+    cell A2 "1,5"
+    cell A3 "2,5"
+    cell A4 "3,5"
+    cell B1 "1,234.5"
+}
+
+// numbers in another locale's format
+sheet Formats {
+    cell A1 1
+    cell A2 2
+    cell A3 3
+    cell A4 4
+    format A1:A2 number decimals=2 grouping=#true locale="en-US"
+    format A3 number decimals=2 grouping=#true locale="fr-FR"
+    format A4 number decimals=2 grouping=#true locale="de-DE"
+}

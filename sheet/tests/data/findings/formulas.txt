@@ -1,0 +1,32 @@
+Reads.A10: error: names the sheet "Neg", which this document does not have [missing-sheet]
+Reads.A11: error: names the sheet "Par", which this document does not have [missing-sheet]
+Reads.A7: error: names the sheet "Gone", which this document does not have [missing-sheet]
+Reads.A7: error: names the sheet "Lost", which this document does not have [missing-sheet]
+Reads.A8: error: names the sheet "Gone", which this document does not have [missing-sheet]
+Reads.A8: error: names the sheet "Away", which this document does not have [missing-sheet]
+Rules.A1: error: names the sheet "Gone", which this document does not have [missing-sheet]
+Reads.A3: warning: reads Reads.B1, which is empty [empty-reference]
+Reads.A4: warning: reads Reads.B2, which is empty [empty-reference]
+ColumnsAlike.D2: warning: holds the number 1 where ColumnsAlike.D1 and ColumnsAlike.D3 either side fill =[.H1]; here that would be =[.H2] [inconsistent-formula]
+Follows.B4: warning: holds the number 7 where Follows.B3 and Follows.B5 either side fill =[.A3]*2; here that would be =[.A4]*2 [inconsistent-formula]
+RowsAlike.B4: warning: holds the number 1 where RowsAlike.A4 and RowsAlike.C4 either side fill =[.A8]; here that would be =[.B8] [inconsistent-formula]
+Reads.A1: warning: of:=1+ does not parse: expected a value at character 6 [unreadable-formula]
+Reads.A14: warning: of:=S1+B7: S1 is not a reference in an ODF formula, which brackets every reference: write [.S1] [unreadable-formula]
+Reads.A2: warning: of:=SUM( does not parse: expected a value at character 8 [unreadable-formula]
+Turns.D2: warning: of:=1+ does not parse: expected a value at character 6 [unreadable-formula]
+Rules.B1: hint: #ffdc01 is not one of the palette's colours [off-palette]
+marked Reads.A1: unreadable-formula
+marked Reads.A2: unreadable-formula
+marked Reads.A3: empty-reference
+marked Reads.A4: empty-reference
+marked Reads.A7: missing-sheet, missing-sheet
+marked Reads.A8: missing-sheet, missing-sheet
+marked Reads.A10: missing-sheet
+marked Reads.A11: missing-sheet
+marked Reads.A14: unreadable-formula
+marked Follows.B4: inconsistent-formula
+marked ColumnsAlike.D2: inconsistent-formula
+marked RowsAlike.B4: inconsistent-formula
+marked Turns.D2: unreadable-formula
+marked Rules.A1: missing-sheet
+marked Rules.B1: off-palette

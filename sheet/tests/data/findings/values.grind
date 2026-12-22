@@ -1,0 +1,27 @@
+grind spreadsheet
+
+// What `sheet/tests/findings.rs` lints; the report is the .txt beside this.
+
+// what a formula was, and what it comes to
+sheet Stale {
+    cell A1 3 formula="=1+1"
+    cell A2 3 formula="=1+2"
+    cell A3 "b" formula="=\"a\""
+    cell A4 5 formula="=TRUE()"
+    cell A5 5 formula="=1/0"
+    cell A6 "=2"
+}
+
+// colours that are not the palette's
+sheet Colours {
+    cell A1 1
+    cell A2 2
+    cell A3 3
+    cell A4 4
+    cell A5 5
+    style A1 color="#123456"
+    style A2 background="#654321"
+    style A3 background="transparent"
+    style A4 color="#FF4136"
+    style A5 color="#0074d9"
+}

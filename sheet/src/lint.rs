@@ -455,8 +455,7 @@ fn numbers_as_text(doc: &Document, options: &Options, out: &mut Sink<'_>) {
     use crate::locale_fix::Spelled;
     let locale = doc.locale.as_ref();
     for (index, sheet) in doc.sheets.iter().enumerate() {
-        // Per spelling (other first): the first cell, every cell, and the corners they span.
-        let mut groups: BTreeMap<bool, (Misplaced, Vec<Address>, Pos, Pos)> = BTreeMap::new();
+        let (mut other_way, mut own_way) = (Vec::new(), Vec::new());
         for found in misplaced(sheet, locale) {
             match found.spelled {
                 Spelled::Ambiguous(other) if options.wants(&AMBIGUOUS_NUMBER) => {
@@ -475,34 +474,34 @@ fn numbers_as_text(doc: &Document, options: &Options, out: &mut Sink<'_>) {
                     }
                 }
                 Spelled::Ambiguous(_) => {}
-                spelled => {
-                    let pos = found.pos;
-                    let group = groups.entry(spelled != Spelled::Other).or_insert((
-                        found,
-                        Vec::new(),
-                        pos,
-                        pos,
-                    ));
-                    group.1.push(Address::new(index, pos));
-                    group.2 = Pos::new(group.2.row.min(pos.row), group.2.col.min(pos.col));
-                    group.3 = Pos::new(group.3.row.max(pos.row), group.3.col.max(pos.col));
-                }
+                Spelled::Other => other_way.push(found),
+                Spelled::Own => own_way.push(found),
             }
         }
         if !options.wants(&NUMBER_AS_TEXT) {
             continue;
         }
-        for (first, cells, top, bottom) in groups.into_values() {
+        for group in [other_way, own_way] {
+            let Some((first, others)) = group.split_first() else {
+                continue;
+            };
             let text = &first.text;
-            let more = match cells.len() - 1 {
+            let more = match others.len() {
                 0 => String::new(),
-                n => format!(
-                    ", as {} {n} more {} in {}:{}",
-                    if n == 1 { "does" } else { "do" },
-                    if n == 1 { "cell" } else { "cells" },
-                    a1::format(None, top),
-                    a1::format(None, bottom)
-                ),
+                n => {
+                    let rows = || group.iter().map(|found| found.pos.row);
+                    let cols = || group.iter().map(|found| found.pos.col);
+                    let corner = |row: Option<u32>, col: Option<u32>| {
+                        a1::format(None, Pos::new(row.unwrap_or(0), col.unwrap_or(0)))
+                    };
+                    format!(
+                        ", as {} {n} more {} in {}:{}",
+                        if n == 1 { "does" } else { "do" },
+                        if n == 1 { "cell" } else { "cells" },
+                        corner(rows().min(), cols().min()),
+                        corner(rows().max(), cols().max())
+                    )
+                }
             };
             let message = if first.spelled == Spelled::Other {
                 format!(
@@ -513,7 +512,13 @@ fn numbers_as_text(doc: &Document, options: &Options, out: &mut Sink<'_>) {
             } else {
                 format!("holds {text:?} as text among numbers{more}; arithmetic skips them")
             };
-            if !out.push_over(&NUMBER_AS_TEXT, cells[0], &cells[1..], message) {
+            let more: Vec<_> = others.iter().map(|c| Address::new(index, c.pos)).collect();
+            if !out.push_over(
+                &NUMBER_AS_TEXT,
+                Address::new(index, first.pos),
+                &more,
+                message,
+            ) {
                 return;
             }
         }
@@ -644,7 +649,9 @@ fn unreadable_formulas(doc: &Document, out: &mut Sink<'_>) {
         for (pos, formula) in sheet.formulas() {
             let message = match parse(formula) {
                 Err(e) => format!("{formula} does not parse: {e}"),
-                Ok(_) => match crate::formula::check(formula, |name| doc.name(name).is_some()) {
+                Ok(_) => match crate::formula::check(formula.trim_prefix("of:"), |name| {
+                    doc.name(name).is_some()
+                }) {
                     Err(e) => format!("{formula}: {e}"),
                     Ok(()) => continue,
                 },
@@ -809,10 +816,10 @@ fn inconsistent_formulas(doc: &Document, out: &mut Sink<'_>) {
                 // meant to differ — a percentage between two totals.
                 if reported.contains(&middle)
                     || !ordinary(sheet, [first, middle, last], line)
-                    || [-1, 1].into_iter().any(|side| {
-                        across(first, line, side)
-                            .is_some_and(|other| breach(sheet, &formulas, other, line).is_some())
-                    })
+                    || beside(first, line)
+                        .into_iter()
+                        .flatten()
+                        .any(|other| breach(sheet, &formulas, other, line).is_some())
                 {
                     continue;
                 }
@@ -884,23 +891,19 @@ fn breach(
     differs.then_some((middle, last, expected))
 }
 
-/// `pos` moved one cell across `line`, to `side`.
-fn across(pos: Pos, (rows, cols): (u32, u32), side: i64) -> Option<Pos> {
-    let row = i64::from(pos.row) + side * i64::from(cols);
-    let col = i64::from(pos.col) + side * i64::from(rows);
-    Some(Pos::new(u32::try_from(row).ok()?, u32::try_from(col).ok()?))
+/// The cells before and after `pos` across `line`.
+fn beside(pos: Pos, (rows, cols): (u32, u32)) -> [Option<Pos>; 2] {
+    let before = pos.row.checked_sub(cols).zip(pos.col.checked_sub(rows));
+    let after = pos.row.checked_add(cols).zip(pos.col.checked_add(rows));
+    [before, after].map(|at| at.map(|(row, col)| Pos::new(row, col)))
 }
 
 /// Whether the cells beside `middle`, across the line, are the kind their own neighbours along
 /// the line are — false for a subtotal row, whose label and blanks break every column at once.
-fn ordinary(sheet: &Sheet, [first, middle, last]: [Pos; 3], line: (u32, u32)) -> bool {
-    let beside = |pos: Pos, side: i64| across(pos, line, side);
-    [-1, 1].into_iter().all(|side| {
-        let (Some(a), Some(m), Some(b)) = (
-            beside(first, side),
-            beside(middle, side),
-            beside(last, side),
-        ) else {
+fn ordinary(sheet: &Sheet, cells: [Pos; 3], line: (u32, u32)) -> bool {
+    let [first, middle, last] = cells.map(|pos| beside(pos, line));
+    (0..2).all(|side| {
+        let (Some(a), Some(m), Some(b)) = (first[side], middle[side], last[side]) else {
             return true;
         };
         let (a, m, b) = (kind(sheet, a), kind(sheet, m), kind(sheet, b));
@@ -966,8 +969,7 @@ fn short_ranges(doc: &Document, out: &mut Sink<'_>) {
     }
 }
 
-/// Every plain range an [`AGGREGATES`] call takes as an argument. A whole column or row is
-/// bounded by what the sheet uses, so it cannot stop short.
+/// Every reference an [`AGGREGATES`] call takes as an argument.
 fn aggregated<'e>(expr: &'e Expr, out: &mut Vec<&'e crate::formula::lex::Reference>) {
     match expr {
         Expr::Call { name, args } => {
@@ -978,16 +980,7 @@ fn aggregated<'e>(expr: &'e Expr, out: &mut Vec<&'e crate::formula::lex::Referen
                     arg = inner;
                 }
                 match arg {
-                    Expr::Ref(reference)
-                        if summarises
-                            && reference.end.as_ref().is_some_and(|end| {
-                                [&reference.start, end]
-                                    .iter()
-                                    .all(|c| c.row.is_some() && c.col.is_some())
-                            }) =>
-                    {
-                        out.push(reference);
-                    }
+                    Expr::Ref(reference) if summarises => out.push(reference),
                     _ => aggregated(arg, out),
                 }
             }
@@ -1095,21 +1088,24 @@ fn hard_coded_inputs(doc: &Document, out: &mut Sink<'_>) {
     }
 }
 
-/// Every number typed into a formula, with a leading `-` and a trailing `%` applied, since `-19%`
-/// is the literal somebody wrote.
-fn numbers(expr: &Expr, out: &mut Vec<f64>) {
+/// The number `expr` is, with a leading `-` and a trailing `%` applied: `-19%` is the literal
+/// somebody wrote.
+fn literal(expr: &Expr) -> Option<f64> {
     match expr {
-        Expr::Number(n) => out.push(*n),
-        Expr::Prefix(Op::Sub, inner) if matches!(**inner, Expr::Number(_)) => {
-            let mut one = Vec::new();
-            numbers(inner, &mut one);
-            out.extend(one.into_iter().map(|n| -n));
-        }
-        Expr::Postfix(Op::Percent, inner) if matches!(**inner, Expr::Number(_)) => {
-            if let Expr::Number(n) = **inner {
-                out.push(n / 100.0);
-            }
-        }
+        Expr::Number(n) => Some(*n),
+        Expr::Prefix(Op::Sub, inner) => Some(-literal(inner)?),
+        Expr::Postfix(Op::Percent, inner) => Some(literal(inner)? / 100.0),
+        _ => None,
+    }
+}
+
+/// Every number typed into a formula.
+fn numbers(expr: &Expr, out: &mut Vec<f64>) {
+    if let Some(n) = literal(expr) {
+        out.push(n);
+        return;
+    }
+    match expr {
         Expr::Prefix(_, inner) | Expr::Postfix(_, inner) | Expr::Paren(inner) => {
             numbers(inner, out);
         }
@@ -1119,7 +1115,12 @@ fn numbers(expr: &Expr, out: &mut Vec<f64>) {
         }
         Expr::Call { args, .. } => args.iter().for_each(|arg| numbers(arg, out)),
         Expr::Array(rows) => rows.iter().flatten().for_each(|arg| numbers(arg, out)),
-        Expr::Text(_) | Expr::Error(_) | Expr::Ref(_) | Expr::Name(_) | Expr::Empty => {}
+        Expr::Number(_)
+        | Expr::Text(_)
+        | Expr::Error(_)
+        | Expr::Ref(_)
+        | Expr::Name(_)
+        | Expr::Empty => {}
     }
 }
 

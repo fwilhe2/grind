@@ -1,0 +1,10 @@
+Stale.A1: warning: holds 3 and its formula computes 2 [stale-value]
+Stale.A3: warning: holds "b" and its formula computes "a" [stale-value]
+Stale.A4: warning: holds 5 and its formula computes true [stale-value]
+Colours.A1: hint: #123456 is not one of the palette's colours [off-palette]
+Colours.A2: hint: #654321 is not one of the palette's colours [off-palette]
+marked Stale.A1: stale-value
+marked Stale.A3: stale-value
+marked Stale.A4: stale-value
+marked Colours.A1: off-palette
+marked Colours.A2: off-palette

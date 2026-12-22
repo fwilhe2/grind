@@ -1,0 +1,65 @@
+grind spreadsheet
+
+// What `sheet/tests/findings.rs` lints; the report is the .txt beside this.
+
+// a number and its unit, among numbers
+sheet Among {
+    cell A1 1
+    cell A2 2
+    cell A3 "3kg"
+    cell A4 "500 USD"
+    cell A5 3
+    cell A6 4
+    cell A7 "€12"
+    cell A8 "12 €"
+    cell A9 5
+    cell A10 6
+    cell A11 "2nd"
+    cell A12 "3 abcdef"
+    cell A13 7
+    cell A14 8
+    cell A15 "3 abcdefg"
+    cell A16 "12 €€"
+    cell A17 9
+    cell A18 10
+    cell A19 "€ x"
+    cell A20 "x 3"
+    cell A21 11
+    cell A22 12
+    cell A23 "€"
+    cell A24 "3 k9"
+    cell A25 13
+    cell A26 14
+    cell A27 "4%b"
+    cell A28 "3 12"
+}
+
+// at the top, at the foot and alone
+sheet Edges {
+    cell A1 "3 kg"
+    cell A2 2
+    cell A3 3
+    cell B1 1
+    cell B2 2
+    cell B3 "3 kg"
+    cell C1 1
+    cell C2 "3 kg"
+    cell C3 "words"
+    cell C4 2
+    cell D1 1
+    cell D2 "3 kg"
+    cell D3 2
+    cell E1 "3 kg"
+    cell F1 1
+    cell F2 2
+    cell F53 "3 kg"
+    cell G1 "3 kg"
+    cell G50 2
+    cell G51 3
+    cell H1 1
+    cell H2 2
+    cell H52 "3 kg"
+    cell I1 "3 kg"
+    cell I49 2
+    cell I50 3
+}

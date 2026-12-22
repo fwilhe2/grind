@@ -1,0 +1,92 @@
+grind spreadsheet
+
+// What `sheet/tests/findings.rs` lints; the report is the .txt beside this.
+name vat "[$S.$A$1]"
+name minus "[$S.$A$2]"
+name year "[$S.$A$3]"
+name tiny "[$S.$A$4]"
+name made "[$S.$A$5]"
+name fall "[$S.$A$8]"
+name both "[$S.$A$6:.$A$7]"
+name kept "[$Unread.$C$12]"
+
+// a rate somebody named, typed again
+sheet S {
+    cell A1 0.19
+    cell A2 -0.5
+    cell A3 12
+    cell A4 0.0019
+    cell A5 "=0.7"
+    cell A6 0.25
+    cell A7 0.75
+    cell A8 -0.19
+    cell B1 "=0.19*2"
+    cell B2 "=19%*2"
+    cell B3 "=-0.5*2"
+    cell B4 "=0.5*2"
+    cell B5 "=12*2"
+    cell B6 "=0.19%"
+    cell B7 "=0.7*2"
+    cell B8 "=0.25*2"
+    cell B9 "=MAX(0.19;0.19)+0.19"
+    cell B10 "=(1+0.19)%"
+    cell B11 "=-(0.19)"
+    cell B12 "=-SUM(0.19)"
+    cell B13 "=-19%"
+    cell B14 "=+0.19"
+    cell B15 "=SUM({0.19;1})"
+    cell B16 "=\"0.19\""
+}
+
+// worked out, and nothing reads it
+sheet Unread {
+    cell A1 1
+    cell B1 2
+    cell C1 "=[.A1]+[.B1]"
+    cell D1 "=[.A1]*[.B1]*2"
+    cell A3 1
+    cell B3 2
+    cell C3 "=[.A3]+[.B3]"
+    cell D3 "=[.A3]*2"
+    cell A5 1
+    cell B5 2
+    cell C5 "=[.A5]+[.B5]"
+    cell D5 "=SUM([.A5:.B5])*3"
+    cell A7 1
+    cell B7 2
+    cell C7 "=SUM([.A7:.B7])"
+    cell C8 "=[.A7]*[.B7]"
+    cell A10 1
+    cell B10 2
+    cell C10 "=[.A10]+[.B10]"
+    cell D10 "=[.A10]*[.B10]*2"
+    cell E10 "=[.C10]"
+    cell A12 1
+    cell B12 2
+    cell C12 "=[.A12]+[.B12]"
+    cell D12 "=[.A12]*[.B12]*2"
+    cell C14 "=3+4"
+    cell D14 "=[.A12]"
+    cell C16 "=[.A12]"
+    cell D16 "=[.B12]"
+    cell A18 1
+    cell C18 "=[.A18]"
+    cell D18 "=[Other.A18]"
+    cell C20 "=SUM([.F20:.G21])"
+    cell D20 "=SUM([.F20:.G22])*2"
+    cell C22 "=SUM([.F20:.G21])*4"
+    cell D22 "=SUM([.F21:.G22])*2"
+    cell C24 "=SUM([.F20:.G21])*5"
+    cell D24 "=SUM([.G20:.H21])*2"
+    cell C26 "=SUM([.F20:.G21])*6"
+    cell D26 "=SUM([.F20:.F21])*2"
+    cell C28 "=SUM([.F20:.G21])*7"
+    cell D28 "=SUM([.E19:.H22])*2"
+    cell C30 "=SUM([.F20:.G21])*8"
+    cell D30 "=SUM([.F20:.G20])*2"
+    cell F20 1
+}
+
+sheet Other {
+    cell A18 1
+}

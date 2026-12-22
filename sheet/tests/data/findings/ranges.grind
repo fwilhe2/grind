@@ -1,0 +1,87 @@
+grind spreadsheet
+
+// What `sheet/tests/findings.rs` lints; the report is the .txt beside this.
+
+// a number just before or after a range
+sheet Down {
+    cell A1 1
+    cell A2 2
+    cell A3 3
+    cell A5 "=SUM([.A2:.A3])"
+    cell B1 1
+    cell B2 2
+    cell B3 3
+    cell B5 "=SUM([.B1:.B2])"
+    cell C1 1
+    cell C2 2
+    cell C3 3
+    cell C4 4
+    cell C6 "=SUM([.C1:.C2])"
+    cell D1 1
+    cell D2 2
+    cell D3 3
+    cell D4 4
+    cell D6 "=SUM([.D3:.D4])"
+    cell E2 2
+    cell E3 3
+    cell E4 4
+    cell E6 "=SUM([.E3:.E4])"
+    cell F1 1
+    cell F2 2
+    cell F3 3
+    cell F5 "=SUM([.F1:.F2])"
+    cell G1 1
+    cell G2 2
+    cell G3 "words"
+    cell G5 "=SUM([.G1:.G2])"
+    style F3 bold=#true
+}
+
+// along a row
+sheet Along {
+    cell A1 1
+    cell B1 2
+    cell C1 3
+    cell E1 "=SUM([.A1:.B1])"
+    cell F1 "=SUM([.B1:.C1])"
+    cell A2 1
+    cell B2 2
+    cell C2 3
+    cell D2 "=average(([.A2:.B2]))"
+    cell A3 1
+    cell B3 2
+    cell C3 3
+    cell D3 4
+    cell F3 "=1+MAX([.A3:.B3])%"
+    cell A4 1
+    cell B4 2
+    cell C4 3
+    cell F4 "=-SUM([.A4:.B4])"
+}
+
+// not a range that stops short
+sheet Meant {
+    cell A1 1
+    cell A2 2
+    cell A3 3
+    cell A4 4
+    cell B1 1
+    cell B2 2
+    cell B3 3
+    cell C5 "=ROWS([.A2:.A3])"
+    cell D5 "=SUM([.A2])"
+    cell E5 "=SUM([.A:.A])"
+    cell F5 "=SUM([.A1:.B2])"
+    cell G5 "=SUM(ROWS([.B1:.B2]);[.A1:.A3])"
+    cell A7 1
+    cell B7 "=SUM([.A7:.A7])"
+}
+
+// running totals leave the rest out on purpose
+sheet Running {
+    cell A1 1
+    cell A2 2
+    cell A3 3
+    cell B2 "=SUM([.A1:.A2])"
+    cell C2 "=SUM([.A1:.A2])"
+}

@@ -41,6 +41,9 @@ lands, and the release workflow publishes the section as it stands.
   `=MATCH(x;A1:A9;)` look for an exact match. They searched as if the list was sorted.
 - On the tape, a span between two named lines reads those lines whatever they are called:
   `SUM(price:tax)` was refused as cells. The sum of no numbers is 0 there, not -0.
+- Checking a saved spreadsheet reports a cell address without its brackets (`=S1+B7`) and Excel's
+  names for sheets and functions. Only a formula being typed was told. A rate typed again as `-19%`
+  is matched to the name that holds it.
 - `LOG` with a base of zero, `FACT` of a number just below zero and `DB` for a year past the asset's
   life are errors, `DPRODUCT` of no records is 0, `TEXT` formats a number written as text, and
   `TEXTJOIN` takes a list of delimiters in braces.

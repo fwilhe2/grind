@@ -1,0 +1,20 @@
+Along.D2: warning: reads Along.A2:B2 and leaves out Along.C2, the number just after it [short-range]
+Along.E1: warning: reads Along.A1:B1 and leaves out Along.C1, the number just after it [short-range]
+Along.F1: warning: reads Along.B1:C1 and leaves out Along.A1, the number just before it [short-range]
+Along.F4: warning: reads Along.A4:B4 and leaves out Along.C4, the number just after it [short-range]
+Down.A5: warning: reads Down.A2:A3 and leaves out Down.A1, the number just before it [short-range]
+Down.B5: warning: reads Down.B1:B2 and leaves out Down.B3, the number just after it [short-range]
+Down.E6: warning: reads Down.E3:E4 and leaves out Down.E2, the number just before it [short-range]
+Meant.G5: warning: reads Meant.A1:A3 and leaves out Meant.A4, the number just after it [short-range]
+Meant.D5: hint: nothing reads it, though Meant.E5 beside it reads the same cells and computes on [unread-result]
+Running.B2: hint: nothing reads it, though Running.C2 beside it reads the same cells and computes on [unread-result]
+marked Down.A5: short-range
+marked Down.B5: short-range
+marked Down.E6: short-range
+marked Along.E1: short-range
+marked Along.F1: short-range
+marked Along.D2: short-range
+marked Along.F4: short-range
+marked Meant.D5: unread-result
+marked Meant.G5: short-range
+marked Running.B2: unread-result
