@@ -469,7 +469,10 @@ mod tests {
 
     #[test]
     fn a_package_may_have_exactly_max_parts_and_no_more() {
-        assert_eq!(archive(claiming(&vec![0; MAX_PARTS])).unwrap().len(), MAX_PARTS);
+        assert_eq!(
+            archive(claiming(&vec![0; MAX_PARTS])).unwrap().len(),
+            MAX_PARTS
+        );
         let error = archive(claiming(&vec![0; MAX_PARTS + 1])).expect_err("refused");
         assert!(error.to_string().contains("16385 parts"), "{error}");
     }
