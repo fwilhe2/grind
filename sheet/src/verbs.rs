@@ -186,6 +186,7 @@ pub fn restyle_chart(
             "y-labels" | "no-y-labels" => spec.y_axis.tick_labels = !word.starts_with("no-"),
             "x-grid" | "no-x-grid" => spec.x_axis.gridlines = !word.starts_with("no-"),
             "y-grid" | "no-y-grid" => spec.y_axis.gridlines = !word.starts_with("no-"),
+            "y-log" | "no-y-log" => spec.y_axis.scale.log = !word.starts_with("no-"),
             "clockwise" => spec.clockwise = true,
             "anticlockwise" => spec.clockwise = false,
             "reversed" | "no-reversed" => spec.reversed = !word.starts_with("no-"),
@@ -201,6 +202,13 @@ pub fn restyle_chart(
                 match which {
                     "width" => width = Some(length.to_owned()),
                     _ => height = Some(length.to_owned()),
+                }
+            }
+            _ if let Some((which @ ("y-min" | "y-max"), end)) = word.split_once('=') => {
+                let end = crate::ChartScale::parse(end)?;
+                match which {
+                    "y-min" => spec.y_axis.scale.min = end,
+                    _ => spec.y_axis.scale.max = end,
                 }
             }
             _ if let Some(text) = word.strip_prefix("range=") => {
@@ -358,7 +366,8 @@ pub const CHART_HINT: &str =
 
 /// Every word [`restyle_chart`] takes.
 pub const CHART_WORDS: &str = "bar, line, pie, area, title=…, no-title, x-title=…, y-title=…, \
-     legend=top|bottom|start|end|none, x-grid, y-grid, no-x-labels, color1=red|#0074d9|auto, \
+     legend=top|bottom|start|end|none, x-grid, y-grid, no-x-labels, y-min=90, y-max=auto, \
+     y-log, no-y-log, color1=red|#0074d9|auto, \
      clockwise, anticlockwise, reversed, no-reversed, width=12cm, height=8cm, range=A1:C9";
 
 /// Move the chart at `index` so its top-left corner is at the active cell's, keeping its size, one
@@ -603,6 +612,16 @@ mod tests {
             assert_eq!(app.charts(0).unwrap()[0].kind, kind);
         }
         restyle_chart(&app, 0, 0, "line").unwrap();
+
+        // The value axis' scale, each end cleared by itself.
+        restyle_chart(&app, 0, 0, "y-min=-1.5 y-max=90 y-log").unwrap();
+        let scale = || app.charts(0).unwrap()[0].y_axis.scale;
+        assert_eq!(scale().summary(), "from -1.5 to 90, logarithmic");
+        restyle_chart(&app, 0, 0, "y-min=auto no-y-log").unwrap();
+        assert_eq!(scale().summary(), "to 90");
+        restyle_chart(&app, 0, 0, "y-max=").unwrap();
+        assert_eq!(scale(), crate::ChartScale::default());
+        assert!(restyle_chart(&app, 0, 0, "y-min=low").is_err());
 
         // A size is words too, the look untouched by it.
         restyle_chart(&app, 0, 0, "width=12cm height=8cm").unwrap();

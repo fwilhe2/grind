@@ -2510,6 +2510,15 @@ pub(crate) enum Command {
         /// Rule gridlines across from the y axis (default false)
         #[arg(long, value_name = "BOOL")]
         y_gridlines: Option<bool>,
+        /// Start the y axis at this value; `auto` leaves it to the data
+        #[arg(long, value_name = "NUMBER", value_parser = scale_end, allow_hyphen_values = true)]
+        y_min: Option<ScaleEnd>,
+        /// End the y axis at this value; `auto` leaves it to the data
+        #[arg(long, value_name = "NUMBER", value_parser = scale_end, allow_hyphen_values = true)]
+        y_max: Option<ScaleEnd>,
+        /// Count the y axis in powers of ten (default false)
+        #[arg(long, value_name = "BOOL")]
+        y_log: Option<bool>,
     },
 
     /// Change what a chart is: its type, its ranges and its axes
@@ -2566,6 +2575,15 @@ pub(crate) enum Command {
         /// Rule gridlines across from the y axis
         #[arg(long, value_name = "BOOL")]
         y_gridlines: Option<bool>,
+        /// Start the y axis at this value; `auto` leaves it to the data
+        #[arg(long, value_name = "NUMBER", value_parser = scale_end, allow_hyphen_values = true)]
+        y_min: Option<ScaleEnd>,
+        /// End the y axis at this value; `auto` leaves it to the data
+        #[arg(long, value_name = "NUMBER", value_parser = scale_end, allow_hyphen_values = true)]
+        y_max: Option<ScaleEnd>,
+        /// Count the y axis in powers of ten
+        #[arg(long, value_name = "BOOL")]
+        y_log: Option<bool>,
     },
 
     /// List a sheet's charts
@@ -2667,6 +2685,15 @@ pub(crate) enum Command {
         /// Rule gridlines across from the y axis
         #[arg(long, value_name = "BOOL")]
         y_gridlines: Option<bool>,
+        /// Start the y axis at this value; `auto` leaves it to the data
+        #[arg(long, value_name = "NUMBER", value_parser = scale_end, allow_hyphen_values = true)]
+        y_min: Option<ScaleEnd>,
+        /// End the y axis at this value; `auto` leaves it to the data
+        #[arg(long, value_name = "NUMBER", value_parser = scale_end, allow_hyphen_values = true)]
+        y_max: Option<ScaleEnd>,
+        /// Count the y axis in powers of ten
+        #[arg(long, value_name = "BOOL")]
+        y_log: Option<bool>,
         /// A bar or line series' whole colour, as `SERIES=COLOR` (a palette name or
         /// `#rrggbb`) — `SERIES=` clears it. Repeat for more than one series.
         #[arg(long = "series-color", value_name = "SERIES=COLOR")]
@@ -2676,6 +2703,14 @@ pub(crate) enum Command {
         #[arg(long = "point-color", value_name = "SERIES.POINT=COLOR")]
         point_color: Vec<String>,
     },
+}
+
+/// One end of a chart's value axis: a number, or `None` for the data's own.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ScaleEnd(pub Option<f64>);
+
+fn scale_end(text: &str) -> Result<ScaleEnd, String> {
+    grind_sheet::ChartScale::parse(text).map(ScaleEnd)
 }
 
 /// The shapes `sheet chart-add --type` takes (`doc/chart-format.md`).

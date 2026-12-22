@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" font-family="monospace" font-size="10">
+<rect x="20" y="10" width="260" height="160" fill="#ffffff"/>
+<rect x="20" y="10" width="260" height="1" fill="#c8c8c8"/>
+<rect x="20" y="169" width="260" height="1" fill="#c8c8c8"/>
+<rect x="20" y="10" width="1" height="160" fill="#c8c8c8"/>
+<rect x="279" y="10" width="1" height="160" fill="#c8c8c8"/>
+<rect x="48" y="116" width="226" height="1" fill="#c8c8c8"/>
+<polygon fill="#0074d9" points="70.6,62.95 115.8,40.9 161,116.5 206.2,141.7 251.4,55.39 251.4,116.5 206.2,116.5 161,116.5 115.8,116.5 70.6,116.5"/>
+<text x="26" y="142" dy="10" textLength="18" fill="#000000">-50</text>
+<text x="38" y="110.5" dy="10" textLength="6" fill="#000000">0</text>
+<text x="32" y="79" dy="10" textLength="12" fill="#000000">50</text>
+<text x="26" y="47.5" dy="10" textLength="18" fill="#000000">100</text>
+<text x="26" y="16" dy="10" textLength="18" fill="#000000">150</text>
+<text x="61.6" y="152" dy="10" textLength="18" fill="#000000">Jan</text>
+<text x="106.8" y="152" dy="10" textLength="18" fill="#000000">Feb</text>
+<text x="152" y="152" dy="10" textLength="18" fill="#000000">Mar</text>
+<text x="197.2" y="152" dy="10" textLength="18" fill="#000000">Apr</text>
+<text x="242.4" y="152" dy="10" textLength="18" fill="#000000">May</text>
+<rect x="48" y="22" width="226" height="126" fill="none"/>
+<!--
+
+
+
+
+
+
+
+................AAAA
+..............BAAAAAA
+............BBBAAAAAA
+..........BBBBBAAAAAAA
+..........BBBBBAAAAAAA.......................C
+..........BBBBBAAAAAAAA.....................CC
+..........BBBBBAAAAAAAAA....................CC
+..........BBBBBAAAAAAAAA...................CCC
+..........BBBBBAAAAAAAAAD..................CCC
+..........BBBBBAAAAAAAAAD.................CCCC
+..........BBBBBAAAAAAAAADD................CCCC
+..........BBBBBAAAAAAAAADDD..............ECCCC
+..........BBBBBAAAAAAAAADDD..............ECCCC
+..........BBBBBAAAAAAAAADDDD............EECCCC
+.............................DDDDEEEEEEE
+..............................DDDEEEEEE
+................................DEEEEEE
+..................................EEEE
+....................................EE
+
+
+
+
+
+
+A Area { series: 0 } Load · Feb: 120
+B Area { series: 0 } Load · Jan: 85
+C Area { series: 0 } Load · May: 97
+D Area { series: 0 } Load · Mar: 0
+E Area { series: 0 } Load · Apr: -40
+-->
+</svg>

@@ -18,7 +18,7 @@ use grind_core::layout::Metrics;
 use grind_core::style::TextStyle;
 use grind_sheet::chart::Series;
 use grind_sheet::chart_paint::{self, Colours, Mark, Picture, Rect, Target};
-use grind_sheet::{Chart, ChartAxis, ChartData, ChartKind, ChartLegend};
+use grind_sheet::{Chart, ChartAxis, ChartData, ChartKind, ChartLegend, ChartScale};
 
 /// Six units a letter, seven in bold, and twelve or fourteen a line.
 struct Letters;
@@ -92,6 +92,7 @@ fn titled(label: &str, tick_labels: bool, gridlines: bool) -> ChartAxis {
         label: Some(label.to_owned()),
         tick_labels,
         gridlines,
+        ..ChartAxis::default()
     }
 }
 
@@ -256,6 +257,56 @@ fn grouped_bars_with_everything_a_chart_can_wear() {
     it.0.y_axis = titled("Euros", true, true);
     it.0.series[0].point_colors = vec![None, Some("#aa0000".into())];
     hold("bars", &it, &LIGHT, 360.0, 240.0);
+}
+
+/// A chart whose value axis says `scale`.
+fn scaled(mut it: (Chart, ChartData), scale: ChartScale) -> (Chart, ChartData) {
+    it.0.y_axis = titled("", true, true);
+    it.0.y_axis.scale = scale;
+    it
+}
+
+const JUMPY: [(&str, &[f64]); 1] = [("Load", &[85.0, 120.0, 0.0, -40.0, 97.0])];
+
+fn ends(min: Option<f64>, max: Option<f64>, log: bool) -> ChartScale {
+    ChartScale { min, max, log }
+}
+
+#[test]
+fn bars_a_line_and_an_area_are_cut_at_the_stated_ends() {
+    let between = ends(Some(90.0), Some(112.0), false);
+    for (name, kind) in [
+        ("bars-cut", ChartKind::Bar),
+        ("line-cut", ChartKind::Line),
+        ("area-cut", ChartKind::Area),
+    ] {
+        let it = scaled(chart(kind, &MONTHS, &JUMPY), between);
+        hold(name, &it, &LIGHT, 260.0, 160.0);
+    }
+}
+
+#[test]
+fn an_area_and_a_line_go_below_zero() {
+    for (name, kind) in [
+        ("area-below-zero", ChartKind::Area),
+        ("line-below-zero", ChartKind::Line),
+    ] {
+        let it = chart(kind, &MONTHS, &JUMPY);
+        hold(name, &it, &LIGHT, 260.0, 160.0);
+    }
+}
+
+#[test]
+fn a_logarithmic_axis_leaves_out_what_it_has_no_place_for() {
+    let series: [(&str, &[f64]); 1] = [("Requests", &[3.0, 40.0, 0.0, 25_000.0, 900.0])];
+    for (name, kind) in [
+        ("bars-log", ChartKind::Bar),
+        ("line-log", ChartKind::Line),
+        ("area-log", ChartKind::Area),
+    ] {
+        let it = scaled(chart(kind, &MONTHS, &series), ends(None, None, true));
+        hold(name, &it, &LIGHT, 260.0, 160.0);
+    }
 }
 
 #[test]

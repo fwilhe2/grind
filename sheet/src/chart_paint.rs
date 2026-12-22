@@ -13,8 +13,8 @@ use grind_core::layout::Metrics;
 use grind_core::style::TextStyle;
 
 use crate::{
-    Chart, ChartAxis, ChartData, ChartKind, ChartLegend, Ticks, axis_ticks, effective_color,
-    pie_slice_at, pie_slices,
+    Chart, ChartAxis, ChartData, ChartKind, ChartLegend, ChartScale as Scale, Ticks, axis_ticks,
+    effective_color, pie_slice_at, pie_slices,
 };
 
 /// A rectangle in the caller's unit.
@@ -600,8 +600,9 @@ impl Painter<'_> {
 
     /// The plot inside `frame`, once the axes have taken their room, and everything in it.
     fn plot(&mut self, frame: Rect) {
-        let ticks = axis_ticks(max_value(self.data));
         let (x_axis, y_axis) = axes(self.chart, self.data);
+        let (lowest, highest) = extent(self.data, &y_axis.scale);
+        let ticks = axis_ticks(lowest, highest, y_axis.scale);
         let style = TextStyle::default();
         let tick_h = self.line_h(&style);
         let widest = ticks
@@ -684,7 +685,7 @@ impl Painter<'_> {
                 } else {
                     plot.x - TICK_GAP - self.text_w(&label, &style)
                 };
-                let y = value_y(*value, &ticks, plot) - tick_h / 2.0;
+                let y = tick_y(*value, &ticks, plot) - tick_h / 2.0;
                 self.text(x, y, &label, style.clone(), ink);
             }
         }
@@ -739,9 +740,13 @@ impl Painter<'_> {
         let rule = self.palette.grid;
         if y_axis.gridlines {
             for value in &ticks.values {
-                let y = value_y(*value, ticks, plot);
+                let y = tick_y(*value, ticks, plot);
                 self.fill(Rect::new(plot.x, y - 0.5, plot.w, 1.0), rule);
             }
+        } else if ticks.crosses_zero() {
+            // What bars hang from and stand on.
+            let y = tick_y(0.0, ticks, plot);
+            self.fill(Rect::new(plot.x, y - 0.5, plot.w, 1.0), rule);
         }
         if x_axis.gridlines {
             for x in self.out.categories.clone() {
@@ -750,8 +755,9 @@ impl Painter<'_> {
         }
     }
 
-    /// Each bar grows from the baseline, square there and rounded at its data end; a group's bars
-    /// are at most [`BAR_MAX`] wide and [`BAR_GAP`] apart, centred in the group's band.
+    /// Each bar grows from the baseline, up or down, square there and rounded at its data end —
+    /// unless that is past the axis' end, where it is cut. A group's bars are at most [`BAR_MAX`]
+    /// wide and [`BAR_GAP`] apart, centred in the group's band.
     fn bars(&mut self, ticks: &Ticks, plot: Rect) {
         let count = category_count(self.data);
         let ours = self.of_kind(ChartKind::Bar);
@@ -772,16 +778,22 @@ impl Painter<'_> {
                 };
                 let (slot, floor, value) = if self.data.stacked {
                     let top = self.data.top(s, cat);
-                    (0, top - value.max(0.0), top)
+                    (0, Some(top - value.max(0.0)), top)
                 } else {
-                    (slot, 0.0, value)
+                    (slot, None, value)
                 };
-                let y = value_y(value, ticks, plot);
+                let base = floor
+                    .and_then(|floor| ticks.place(floor))
+                    .map_or(ticks.base(), |floor| floor.clamp(0.0, 1.0));
+                let end = ticks.place(value).unwrap_or(base);
+                let cut = !(0.0..=1.0).contains(&end);
+                let end = end.clamp(0.0, 1.0);
+                let y = plot.bottom() - end.max(base) * plot.h;
                 let x = plot.x
                     + place(self.data, cat, count) as f64 * group
                     + lead
                     + slot as f64 * (w + BAR_GAP);
-                let bar = Rect::new(x, y, w, value_y(floor, ticks, plot) - y);
+                let bar = Rect::new(x, y, w, plot.bottom() - end.min(base) * plot.h - y);
                 self.out.hits.push((
                     Region::Rect(bar),
                     Target::Bar {
@@ -793,8 +805,13 @@ impl Painter<'_> {
                     let color = self.mark(s, Some(cat));
                     // Only the top of a stack is rounded: segments meet square.
                     let last = !self.data.stacked || Some(&s) == ours.last();
-                    let rounding = if last { BAR_ROUNDING } else { 0.0 };
-                    self.shape(rounded(bar, rounding, 0.0), color);
+                    let rounding = if last && !cut { BAR_ROUNDING } else { 0.0 };
+                    let (top, bottom) = if end < base {
+                        (0.0, rounding)
+                    } else {
+                        (rounding, 0.0)
+                    };
+                    self.shape(rounded(bar, top, bottom), color);
                 }
             }
         }
@@ -813,24 +830,22 @@ impl Painter<'_> {
             }
             // Stacked, a line runs through its running totals ([`ChartData::top`]).
             let points: Vec<(f64, f64)> = (0..values.len())
-                .map(|i| {
-                    let value = if self.data.stacked {
-                        self.data.top(s, i)
-                    } else {
-                        values[i]
-                    };
-                    (xs[i], value_y(value, ticks, plot))
+                .filter_map(|i| {
+                    let place = ticks.place(self.data.top(s, i))?;
+                    Some((xs[i], plot.bottom() - place * plot.h))
                 })
                 .collect();
             let color = self.mark(s, None);
-            self.out
-                .hits
-                .push((Region::Line(points.clone()), Target::Line { series: s }));
-            self.out.marks.push(Mark::Path {
-                points,
-                fill: None,
-                stroke: Some((color, LINE_W)),
-            });
+            for points in within(&points, plot) {
+                self.out
+                    .hits
+                    .push((Region::Line(points.clone()), Target::Line { series: s }));
+                self.out.marks.push(Mark::Path {
+                    points,
+                    fill: None,
+                    stroke: Some((color, LINE_W)),
+                });
+            }
         }
     }
 
@@ -844,24 +859,22 @@ impl Painter<'_> {
         for s in self.of_kind(ChartKind::Area) {
             let values = &self.data.series[s].1;
             let top = |i: usize| self.data.top(s, i);
+            let y = |place: f64| plot.bottom() - place * plot.h;
             let floor = |i: usize| {
-                if self.data.stacked {
-                    top(i) - values.get(i).map_or(0.0, |v| v.max(0.0))
-                } else {
-                    0.0
-                }
+                let floor = top(i) - values.get(i).map_or(0.0, |v| v.max(0.0));
+                let stacked = self.data.stacked.then(|| ticks.place(floor)).flatten();
+                stacked.unwrap_or(ticks.base())
             };
-            let mut points: Vec<(f64, f64)> = xs
-                .iter()
-                .enumerate()
-                .map(|(i, x)| (*x, value_y(top(i), ticks, plot)))
+            // A value the axis has no place for is left out, and the edge runs on past it.
+            let edge: Vec<(usize, f64)> = (0..xs.len())
+                .filter_map(|i| Some((i, y(ticks.place(top(i))?))))
                 .collect();
-            points.extend(
-                xs.iter()
-                    .enumerate()
-                    .rev()
-                    .map(|(i, x)| (*x, value_y(floor(i), ticks, plot))),
-            );
+            let mut points: Vec<(f64, f64)> = edge.iter().map(|&(i, y)| (xs[i], y)).collect();
+            points.extend(edge.iter().rev().map(|&(i, _)| (xs[i], y(floor(i)))));
+            let points = cut(&cut(&points, plot.y, false), plot.bottom(), true);
+            if points.len() < 3 {
+                continue;
+            }
             let color = self.mark(s, None);
             self.out
                 .hits
@@ -1003,14 +1016,22 @@ fn axes(chart: &Chart, data: &ChartData) -> (ChartAxis, ChartAxis) {
     }
 }
 
-/// The highest any mark reaches — a stacked chart's tallest stack.
-fn max_value(data: &ChartData) -> f64 {
-    data.series
-        .iter()
-        .enumerate()
+/// The lowest and the highest any mark reaches, a stacked chart's tallest stack among them: what
+/// the data asks of the axis. A chart whose scale nobody set reaches at least one.
+fn extent(data: &ChartData, scale: &Scale) -> (f64, f64) {
+    let ends = (data.series.iter().enumerate())
         .flat_map(|(s, (_, values))| (0..values.len()).map(move |i| data.top(s, i)))
-        .fold(0.0_f64, f64::max)
-        .max(1.0)
+        .filter(|value| value.is_finite() && (!scale.log || *value > 0.0));
+    let (lowest, highest) = ends
+        .fold(None, |ends: Option<(f64, f64)>, value| {
+            let (low, high) = ends.unwrap_or((value, value));
+            Some((low.min(value), high.max(value)))
+        })
+        .unwrap_or((0.0, 0.0));
+    if *scale == Scale::default() && lowest >= 0.0 {
+        return (lowest, highest.max(1.0));
+    }
+    (lowest, highest)
 }
 
 /// The longer of the categories and any series' values: a chart tolerates the two disagreeing.
@@ -1024,10 +1045,73 @@ fn category_count(data: &ChartData) -> usize {
     )
 }
 
-/// Where a value sits vertically — the one place the scale is applied. Negative values are
-/// floored to zero.
-fn value_y(value: f64, ticks: &Ticks, plot: Rect) -> f64 {
-    plot.bottom() - (value.max(0.0) / ticks.max()) * plot.h
+/// Where a tick of the value axis sits vertically.
+fn tick_y(tick: f64, ticks: &Ticks, plot: Rect) -> f64 {
+    plot.bottom() - ticks.place(tick).unwrap_or(0.0) * plot.h
+}
+
+/// Where the segment from `a` to `b` crosses the height `y`.
+fn crossing(a: (f64, f64), b: (f64, f64), y: f64) -> (f64, f64) {
+    (a.0 + (b.0 - a.0) * (y - a.1) / (b.1 - a.1), y)
+}
+
+/// The parts of a line inside `plot`'s top and bottom, each a line of its own.
+fn within(points: &[(f64, f64)], plot: Rect) -> Vec<Vec<(f64, f64)>> {
+    let (top, bottom) = (plot.y, plot.bottom());
+    let outside = |p: (f64, f64)| p.1 < top - 1e-6 || p.1 > bottom + 1e-6;
+    let mut parts: Vec<Vec<(f64, f64)>> = Vec::new();
+    let mut part: Vec<(f64, f64)> = Vec::new();
+    for &[a, b] in points.array_windows() {
+        // Where it comes in and where it goes out, in the order it is drawn.
+        let mut stops = vec![a];
+        let mut crossed: Vec<(f64, f64)> = [top, bottom]
+            .into_iter()
+            .filter(|y| (a.1 - y) * (b.1 - y) < 0.0 && (outside(a) || outside(b)))
+            .map(|y| crossing(a, b, y))
+            .collect();
+        crossed.sort_by(|p, q| p.0.total_cmp(&q.0));
+        if b.0 < a.0 {
+            crossed.reverse();
+        }
+        stops.extend(crossed);
+        stops.push(b);
+        for &[from, to] in stops.array_windows() {
+            let middle = (0.0, f64::midpoint(from.1, to.1));
+            if outside(middle) {
+                parts.extend((part.len() > 1).then(|| std::mem::take(&mut part)));
+                part.clear();
+                continue;
+            }
+            if part.is_empty() {
+                part.push(from);
+            }
+            part.push(to);
+        }
+    }
+    parts.extend((part.len() > 1).then_some(part));
+    parts
+}
+
+/// A closed shape without what lies past the height `y`: below it, or above it.
+fn cut(points: &[(f64, f64)], y: f64, below: bool) -> Vec<(f64, f64)> {
+    let past = |p: (f64, f64)| {
+        if below {
+            p.1 > y + 1e-6
+        } else {
+            p.1 < y - 1e-6
+        }
+    };
+    let mut kept = Vec::with_capacity(points.len());
+    for (i, &p) in points.iter().enumerate() {
+        let before = points[(i + points.len() - 1) % points.len()];
+        if past(before) != past(p) {
+            kept.push(crossing(before, p, y));
+        }
+        if !past(p) {
+            kept.push(p);
+        }
+    }
+    kept
 }
 
 /// Each category's tick, at the middle of its band, so the first name stays off the value axis.

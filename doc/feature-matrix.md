@@ -382,6 +382,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 | A chart **read from a table** — orientation, labels, kind (`App::suggest_chart`) | ● ⁿ | ● | ● ᶜʰ | ● ᶜʰ | ● ᶜʰ | ● ⁵ |
 | A chart's own title and legend | ● | ● | ● ᵗᶜ | ● ᶜʰ | ● ᶜʰ | ● ⁵ |
 | A chart's **kind chosen** — inserted as bar, line, pie or area rather than the one the cells want, and a chart turned into another | ● ⁿ | ● | ● ᵏᵈ | ● ᵏᵈ | ● ᵏᵈ | ● ᵏᵈ |
+| A chart's **value scale** — where it starts and ends, and logarithmic | ● | ● | ● ᵏˢ | ● ᵏˢ | ● ᵏˢ | ● ᵏˢ |
 | A **preview** of a chart before it is inserted | — | ● ᵒ | ● ᵗᵖ | ● ʷᵖ | ● ʷᵛ | ● ᵐᵖ |
 | **Draws** a chart | — | ● | ◐ ᵗᶜ | ● | ● ᶜʰ | ● |
 | **Draws** its title and legend | — | ● | ◐ ᵗᶜ | ● | ● ᶜʰ | ● |
@@ -411,6 +412,7 @@ grown to hold them, as the GNOME window grows one. ² The toolbar's two steps an
 ᵐᶠ Format ▸ Column ▸ Fit Width to Content, Format ▸ Row ▸ Fit Height to Content and Format ▸ Fit Content to Cells, beside the double-click on a header edge that already did the first two.
 ᶜᶦ `grind sheet fit [tracks]` — columns measured in the bundled Liberation faces (`grind_print::Typesetter`), rows given back to their content; with no tracks every sheet whole. Every client's fit is `grind_sheet::fit` + `App::fit`: the shell supplies only the measuring.
 ᵍᶠ The double-click on an edge, Ctrl+K ▸ *Fit Column Width* / *Fit Row Height* over the selection, and View ▸ *Fit Content to Cells* — one undo step, one per column before.
+ᵏˢ In words, `y-min=90 y-max=auto y-log`, where a chart is changed in words (`verbs::restyle_chart`); every client draws the scale a file states.
 ᵍʳ `grind_sheet::chart_frame` is the one behaviour — hit-testing, drag arithmetic, minimum size, the keys and the deletion sentence — and each client is its own thin half (`doc/chart-handling.md`'s table). The CLI's column is `chart-list`/`chart-reshape`/`chart-remove` by index. The terminal's ◐ is a list rather than a pointer: `:charts` selects one, and its keys delete, nudge, scale, move and change it. The browser's is smoke-checked in jsdom, Windows' selected frame seen in a Wine render, the Mac's type-checked only; none of the three has been dragged by a hand yet.
 ᵗᶜ `:charts` — every chart of the sheet drawn **in characters** (`sheet/chartview.rs`): the title, the legend where it asked for one, then a block bar per value, a sparkline per series or each slice's share. A picture of what the chart says, not of its page geometry, so ◐.
 ᵗᵖ `:chart preview` draws the chart `:chart` would insert for the selection into the same pane (`verbs::preview_insert_chart`, which `insert_chart` shares its spec with) and writes nothing.

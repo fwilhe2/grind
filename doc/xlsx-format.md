@@ -824,6 +824,10 @@ LibreOffice 26.8.3.1's conversion of it to `.fods`:
   `c:majorGridlines` is the axis' `chart:grid chart:class="major"`; a `c:title` whose text is
   empty is no title at all, and one reading `pro Monat` is that axis' title. `c:delete val="0"`
   with `c:tickLblPos val="nextTo"` shows the tick labels.
+- **The value axis' scale.** `c:scaling`'s `c:min` and `c:max` are `chart:minimum` and
+  `chart:maximum`, and `c:logBase` is `chart:logarithmic="true"` whatever its base: ODF has one kind
+  of logarithmic axis. Measured with LibreOffice 26.2.5.2 in both directions, bases 2 and 10.
+  `c:orientation val="maxMin"` is `chart:reverse-direction`, not read on a value axis.
 - **The other kinds and anchors**, measured the same day by converting hand-built workbooks (one
   chart each, two series of `Data!A1:C4`, no theme part): `c:barChart` with `c:barDir val="col"`
   is `chart:bar`, and with `val="bar"` the same plus `chart:vertical="true"`, bars lying down;

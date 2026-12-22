@@ -73,8 +73,8 @@ pub use app::{ErrorCause, Sorted};
 pub use calc::{Tape, TapeInk, TapeLine, TapeSpan};
 pub use chart::{
     Axis as ChartAxis, Chart, ChartData, ChartKind, Guess as ChartGuess, Legend as ChartLegend,
-    Series as ChartSeries, Shape as ChartShape, Slice, Spec as ChartSpec, Ticks, effective_color,
-    series_color,
+    Scale as ChartScale, Series as ChartSeries, Shape as ChartShape, Slice, Spec as ChartSpec,
+    Ticks, effective_color, series_color,
 };
 pub(crate) use chart::{axis_ticks, pie_slice_at, pie_slices};
 pub use filter::Filter;

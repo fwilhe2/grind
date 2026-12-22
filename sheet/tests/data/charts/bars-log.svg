@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" font-family="monospace" font-size="10">
+<rect x="20" y="10" width="260" height="160" fill="#ffffff"/>
+<rect x="20" y="10" width="260" height="1" fill="#c8c8c8"/>
+<rect x="20" y="169" width="260" height="1" fill="#c8c8c8"/>
+<rect x="20" y="10" width="1" height="160" fill="#c8c8c8"/>
+<rect x="279" y="10" width="1" height="160" fill="#c8c8c8"/>
+<rect x="88" y="147.5" width="186" height="1" fill="#c8c8c8"/>
+<rect x="88" y="122.3" width="186" height="1" fill="#c8c8c8"/>
+<rect x="88" y="97.1" width="186" height="1" fill="#c8c8c8"/>
+<rect x="88" y="71.9" width="186" height="1" fill="#c8c8c8"/>
+<rect x="88" y="46.7" width="186" height="1" fill="#c8c8c8"/>
+<rect x="88" y="21.5" width="186" height="1" fill="#c8c8c8"/>
+<polygon fill="#0074d9" points="94.6,139.98 94.9,138.45 95.77,137.15 97.07,136.28 98.6,135.98 114.6,135.98 116.13,136.28 117.43,137.15 118.3,138.45 118.6,139.98 118.6,148 94.6,148"/>
+<polygon fill="#0074d9" points="131.8,111.63 132.1,110.1 132.97,108.8 134.27,107.93 135.8,107.63 151.8,107.63 153.33,107.93 154.63,108.8 155.5,110.1 155.8,111.63 155.8,148 131.8,148"/>
+<polygon fill="#0074d9" points="206.2,41.17 206.5,39.64 207.37,38.34 208.67,37.48 210.2,37.17 226.2,37.17 227.73,37.48 229.03,38.34 229.9,39.64 230.2,41.17 230.2,148 206.2,148"/>
+<polygon fill="#0074d9" points="243.4,77.55 243.7,76.02 244.57,74.72 245.87,73.86 247.4,73.55 263.4,73.55 264.93,73.86 266.23,74.72 267.1,76.02 267.4,77.55 267.4,148 243.4,148"/>
+<text x="78" y="142" dy="10" textLength="6" fill="#000000">1</text>
+<text x="72" y="116.8" dy="10" textLength="12" fill="#000000">10</text>
+<text x="66" y="91.6" dy="10" textLength="18" fill="#000000">100</text>
+<text x="60" y="66.4" dy="10" textLength="24" fill="#000000">1000</text>
+<text x="54" y="41.2" dy="10" textLength="30" fill="#000000">10000</text>
+<text x="48" y="16" dy="10" textLength="36" fill="#000000">100000</text>
+<text x="97.6" y="152" dy="10" textLength="18" fill="#000000">Jan</text>
+<text x="134.8" y="152" dy="10" textLength="18" fill="#000000">Feb</text>
+<text x="172" y="152" dy="10" textLength="18" fill="#000000">Mar</text>
+<text x="209.2" y="152" dy="10" textLength="18" fill="#000000">Apr</text>
+<text x="246.4" y="152" dy="10" textLength="18" fill="#000000">May</text>
+<text x="23" y="90" dy="10" textLength="0" fill="#000000" transform="rotate(-90 23 90)"></text>
+<rect x="88" y="22" width="186" height="126" fill="none"/>
+<!--
+
+
+
+
+
+.....................................AAAAA
+.....................................AAAAA
+.....................................AAAAA
+.....................................AAAAA
+.....................................AAAAA
+.....................................AAAAA
+.....................................AAAAA
+.....................................AAAAA
+.....................................AAAAA...BBBB
+.....................................AAAAA...BBBB
+.....................................AAAAA...BBBB
+.....................................AAAAA...BBBB
+.....................................AAAAA...BBBB
+.....................................AAAAA...BBBB
+.....................................AAAAA...BBBB
+......................CCCCC..........AAAAA...BBBB
+......................CCCCC..........AAAAA...BBBB
+......................CCCCC..........AAAAA...BBBB
+......................CCCCC..........AAAAA...BBBB
+......................CCCCC..........AAAAA...BBBB
+...............DDDDD..CCCCC..........AAAAA...BBBB
+...............DDDDD..CCCCC..........AAAAA...BBBB
+...............DDDDD..CCCCC..........AAAAA...BBBB
+
+
+
+
+A Bar { series: 0, point: 3 } Requests · Apr: 25000
+B Bar { series: 0, point: 4 } Requests · May: 900
+C Bar { series: 0, point: 1 } Requests · Feb: 40
+D Bar { series: 0, point: 0 } Requests · Jan: 3
+-->
+</svg>

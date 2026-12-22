@@ -273,6 +273,12 @@ run chart-reshape "$book" 0 --x 1cm --y 30cm --width 14cm --height 9cm
 say "chart: edit what one is after the fact, and switch an axis' own labels off"
 run chart-edit "$book" 0 --x-tick-labels false --x-axis-label ""
 
+# The value axis starts at zero and ends above the largest value unless told otherwise. `auto`
+# hands an end back to the data; `--y-log true` counts in powers of ten.
+say "chart: where the value axis starts and ends"
+run chart-edit "$book" 0 --y-min 50 --y-max 1000
+run chart-edit "$book" 0 --y-min auto --y-max auto
+
 # Spelled out in full, which is how to say anything `--from` would read differently: a pie
 # runs clockwise from twelve o'clock unless told `--clockwise false`, and says so in the file,
 # and its legend names each slice — at the bottom here, rather than a new chart's end.

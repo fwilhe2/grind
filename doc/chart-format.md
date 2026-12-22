@@ -344,10 +344,49 @@ an axis a file says nothing about reads as [`grind_sheet::chart::Axis::bare`] �
 made, not a claim about a file.
 
 Everything else an axis could carry is out, and out the same way the rest of the scope line is:
-no secondary axis, no manual minimum or maximum (the scale is computed from the data —
-[`grind_sheet::axis_ticks`], a step of 1, 2 or 5 times a power of ten, aiming for five
-intervals), no logarithmic axis, no tick marks, no number format of its own, no label
-rotation, no minor grid of its own.
+no secondary axis, no tick marks, no number format of its own, no label rotation, no minor grid
+of its own.
+
+#### The value axis' scale
+
+`chart:minimum`, `chart:maximum` (rng:10007-10016) and `chart:logarithmic` (rng:10002), on the
+style the y axis names. Measured (LibreOffice 26.2.5.2, 52 charts exported to PDF, the attribute
+patched into a chart this build wrote):
+
+1. **Nothing stated, values below zero**: the axis goes below zero, to the tick at or below the
+   smallest value. A bar hangs from the zero line and an area fills towards it. With every value
+   below zero the axis ends at 0 (−20 to −80: −90…0).
+2. **A minimum**: the axis starts exactly there and its ticks count from it: 90, 95, … 125; 91.5,
+   96.5, …; −50, −30, −10, 10. The end left open is the first such tick at or above the largest
+   value.
+3. **Both ends**: the axis ends exactly at the maximum, which has a tick only where one falls on it
+   (7 to 93: 7, 17, … 87).
+4. **A bar's or area's base** is zero where the axis has it, and otherwise the axis' lower end.
+5. **What is outside** is cut at the plot's edges: a bar over the maximum is as tall as the plot, a
+   bar under the minimum is not there, and a line leaves through the edge and comes back where it
+   crosses it, at its own slope.
+6. **A maximum that is not above the minimum** is ignored, on a logarithmic axis too.
+7. **Logarithmic**: ticks at powers of ten only, and with a minimum at ten times each (5, 50, 500).
+   More than ten decades take a tick every second one, more than twenty every third. A bar or area
+   stands on the axis' lower end.
+8. **Its open ends** are the decades around the data: 2,000 to 80,000 is 1,000 to 100,000. Data
+   inside one decade gets the one below as well (200 to 500: 10 to 1,000). A minimum of zero or
+   less is ignored.
+9. **Zero and negative values** have no place on a logarithmic axis: no bar, and a line or an area
+   goes straight from the point before to the one after.
+
+Departures, on purpose:
+
+- With only a maximum, LibreOffice picks a lower end near the data (75 for values of 85 to 120).
+  This build keeps zero, as it does with nothing stated: a chart starts elsewhere when somebody
+  says so.
+- With a zero or a negative value among them, LibreOffice starts a logarithmic axis at 1 and draws
+  nothing for a value under it: 0, 0.01, 0.5 is an empty chart. This build takes the smallest value
+  above zero.
+- LibreOffice writes the categories' names at the zero line, over the bars that hang from it. This
+  build keeps them under the plot, and rules a line at zero.
+- The step is this build's own (`axis_ticks`: 1, 2 or 5 times a power of ten, aiming for five
+  intervals), so the ticks of a bounded axis are fewer than LibreOffice's.
 
 **Where the scale lives.** `axis_ticks` is in `grind-sheet`, not in the shell that draws the
 picture — the same call `doc/text-layout.md` made for line breaking, for the same reason: two
@@ -411,7 +450,9 @@ Adwaita rows say the rest:
 - **Labels**: the chart's title, its legend (None, Right, Bottom, Top, Left — ODF's
   start/end, in the words of a left-to-right window), and for a pie whether it runs clockwise.
   A title and a legend follow the table until the person picks their own.
-- **Axes**: one expander per axis — title, labels, gridlines — hidden for a pie.
+- **Axes**: one expander per axis — title, labels, gridlines, and on the vertical one where it
+  starts and ends and whether it is logarithmic — hidden for a pie. An end that is not a number
+  turns its row red and the preview says so.
 
 Insert and Apply sit in the header bar, Cancel opposite, Enter in any text row inserts, and the
 write is one undo step. **A new chart goes beside the block it was made from** — a column's gap

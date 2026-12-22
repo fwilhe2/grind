@@ -35,7 +35,7 @@ fn locale(tag: &str) -> Res<Locale> {
     })
 }
 
-fn number_of(value: &Dynamic) -> Res<f64> {
+pub(crate) fn number_of(value: &Dynamic) -> Res<f64> {
     value
         .as_float()
         .ok()

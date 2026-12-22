@@ -3272,10 +3272,19 @@ fn write_chart(out: &mut String, chart: &crate::chart::Chart, objects: &mut Obje
     // absent one as `false` (`doc/chart-format.md`). A pie's y axis also states
     // `chart:reverse-direction`, since LibreOffice draws a pie that says nothing
     // counter-clockwise; a category axis states it only when it runs from the right.
-    let direction = match chart.kind {
+    let mut value_axis = match chart.kind {
         ChartKind::Pie => format!(" chart:reverse-direction=\"{}\"", chart.clockwise),
         ChartKind::Bar | ChartKind::Line | ChartKind::Area => String::new(),
     };
+    let scale = chart.y_axis.scale;
+    for (name, end) in [("minimum", scale.min), ("maximum", scale.max)] {
+        if let Some(end) = end {
+            let _ = write!(value_axis, " chart:{name}=\"{end}\"");
+        }
+    }
+    if scale.log {
+        value_axis.push_str(" chart:logarithmic=\"true\"");
+    }
     let categories = if chart.reversed && chart.kind != ChartKind::Pie {
         " chart:reverse-direction=\"true\""
     } else {
@@ -3283,7 +3292,7 @@ fn write_chart(out: &mut String, chart: &crate::chart::Chart, objects: &mut Obje
     };
     let axis_styles: [(&str, &Axis, &str); 2] = [
         ("gchx", &chart.x_axis, categories),
-        ("gchy", &chart.y_axis, &direction),
+        ("gchy", &chart.y_axis, &value_axis),
     ];
 
     let _ = writeln!(

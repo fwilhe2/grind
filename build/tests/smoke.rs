@@ -413,7 +413,8 @@ fn a_chart_reads_its_own_sheet_or_another() {
             .gridlines()
             .colors(["navy", "#ff8800"])
             .position("1cm", "2cm")
-            .size("12cm", "6cm"));
+            .size("12cm", "6cm")
+            .y_min(-1).y_max(2.5).logarithmic());
         let data = sheet("Data");
         data.push([3]);
         data.push([4]);
@@ -440,6 +441,12 @@ fn a_chart_reads_its_own_sheet_or_another() {
     assert_eq!(line.x_axis.label.as_deref(), Some("Month"));
     assert_eq!(line.y_axis.label.as_deref(), Some("EUR"));
     assert!(line.y_axis.gridlines);
+    let scale = grind_sheet::ChartScale {
+        min: Some(-1.0),
+        max: Some(2.5),
+        log: true,
+    };
+    assert_eq!(line.y_axis.scale, scale);
     assert_eq!(
         (
             line.x.as_str(),

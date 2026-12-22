@@ -12,6 +12,7 @@ use super::{
 };
 use std::fmt::Write as _;
 
+use crate::args::ScaleEnd;
 use grind_sheet::clip::Operation;
 
 /// [`load`], with spelling checked the way the person has said spreadsheets should be
@@ -1461,6 +1462,9 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             y_tick_labels,
             x_gridlines,
             y_gridlines,
+            y_min,
+            y_max,
+            y_log,
         } => {
             let app = load(file, cli)?;
             let sheet_index = chart_sheet(&app, sheet.as_deref())?;
@@ -1510,11 +1514,16 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
                 *x_tick_labels,
                 *x_gridlines,
             );
-            spec.y_axis = axis(
-                Some(&spec.y_axis),
-                y_axis_label.as_deref(),
-                *y_tick_labels,
-                *y_gridlines,
+            spec.y_axis = scaled(
+                axis(
+                    Some(&spec.y_axis),
+                    y_axis_label.as_deref(),
+                    *y_tick_labels,
+                    *y_gridlines,
+                ),
+                *y_min,
+                *y_max,
+                *y_log,
             );
             app.add_chart(sheet_index, &spec, x, y, width, height)
                 .say()?;
@@ -1538,6 +1547,9 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             y_tick_labels,
             x_gridlines,
             y_gridlines,
+            y_min,
+            y_max,
+            y_log,
         } => {
             let app = load(file, cli)?;
             let sheet_index = chart_sheet(&app, sheet.as_deref())?;
@@ -1578,11 +1590,16 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
                 *x_tick_labels,
                 *x_gridlines,
             );
-            spec.y_axis = axis(
-                Some(&chart.y_axis),
-                y_axis_label.as_deref(),
-                *y_tick_labels,
-                *y_gridlines,
+            spec.y_axis = scaled(
+                axis(
+                    Some(&chart.y_axis),
+                    y_axis_label.as_deref(),
+                    *y_tick_labels,
+                    *y_gridlines,
+                ),
+                *y_min,
+                *y_max,
+                *y_log,
             );
             app.edit_chart(sheet_index, *index, &spec).say()?;
             finish(&app, cli, file, true)
@@ -1692,6 +1709,9 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             y_tick_labels,
             x_gridlines,
             y_gridlines,
+            y_min,
+            y_max,
+            y_log,
             series_color,
             point_color,
         } => {
@@ -1754,11 +1774,16 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
                     *x_tick_labels,
                     *x_gridlines,
                 ),
-                axis(
-                    Some(&chart.y_axis),
-                    y_axis_label.as_deref(),
-                    *y_tick_labels,
-                    *y_gridlines,
+                scaled(
+                    axis(
+                        Some(&chart.y_axis),
+                        y_axis_label.as_deref(),
+                        *y_tick_labels,
+                        *y_gridlines,
+                    ),
+                    *y_min,
+                    *y_max,
+                    *y_log,
                 ),
                 series,
             )
@@ -1798,8 +1823,25 @@ fn axis(
     axis
 }
 
-/// A chart's two axes, for one column of `chart-list` — the title if it has one, then a letter
-/// per thing switched on, so a chart that carries nothing prints `-` rather than a blank.
+/// The value axis with what `--y-min`, `--y-max` and `--y-log` say about its scale.
+fn scaled(
+    mut axis: grind_sheet::ChartAxis,
+    min: Option<ScaleEnd>,
+    max: Option<ScaleEnd>,
+    log: Option<bool>,
+) -> grind_sheet::ChartAxis {
+    if let Some(ScaleEnd(min)) = min {
+        axis.scale.min = min;
+    }
+    if let Some(ScaleEnd(max)) = max {
+        axis.scale.max = max;
+    }
+    if let Some(log) = log {
+        axis.scale.log = log;
+    }
+    axis
+}
+
 /// `chart-list`'s last column: the chart's own title, its legend's position and its direction —
 /// `title:Q1 legend:end reversed`, or `-` for a chart with none of them.
 fn dress(chart: &grind_sheet::Chart) -> String {
@@ -1823,6 +1865,10 @@ fn dress(chart: &grind_sheet::Chart) -> String {
     if chart.reversed && chart.kind != grind_sheet::ChartKind::Pie {
         parts.push("reversed".to_owned());
     }
+    let scale = chart.y_axis.scale.summary();
+    if !scale.is_empty() && chart.kind != grind_sheet::ChartKind::Pie {
+        parts.push(scale);
+    }
     if parts.is_empty() {
         "-".to_owned()
     } else {
@@ -1830,6 +1876,8 @@ fn dress(chart: &grind_sheet::Chart) -> String {
     }
 }
 
+/// A chart's two axes, for one column of `chart-list` — the title if it has one, then a letter
+/// per thing switched on, so a chart that carries nothing prints `-` rather than a blank.
 fn axes(chart: &grind_sheet::Chart) -> String {
     let one = |name: &str, axis: &grind_sheet::ChartAxis| {
         let mut flags = String::new();

@@ -6,7 +6,7 @@
 //! `app.rs` exercises everything else. No ODF here; `sheet/src/odf/chart.rs` and
 //! `text/tests/image.rs`'s sibling test in this crate cover the file format.
 
-use grind_sheet::{App, ChartAxis, ChartKind, Form};
+use grind_sheet::{App, ChartAxis, ChartKind, ChartScale, ChartSpec, Form};
 use std::fmt::Write as _;
 
 /// The old positional vocabulary, as the [`grind_sheet::ChartSpec`] `add_chart` and `edit_chart`
@@ -399,11 +399,13 @@ fn axis_tick_labels_and_gridlines_survive_a_save_and_reopen_in_both_forms() {
                     label: None,
                     tick_labels: false,
                     gridlines: false,
+                    ..ChartAxis::default()
                 },
                 ChartAxis {
                     label: Some("Votes".to_owned()),
                     tick_labels: true,
                     gridlines: true,
+                    ..ChartAxis::default()
                 },
             ),
             "1cm",
@@ -422,6 +424,36 @@ fn axis_tick_labels_and_gridlines_survive_a_save_and_reopen_in_both_forms() {
         assert!(chart.y_axis.tick_labels, "{form:?}");
         assert!(chart.y_axis.gridlines, "{form:?}");
         assert_eq!(chart.y_axis.label.as_deref(), Some("Votes"));
+    }
+}
+
+#[test]
+fn a_value_axis_scale_survives_a_save_and_an_edit_clears_it() {
+    let scale = ChartScale {
+        min: Some(-2.5),
+        max: Some(1000.0),
+        log: true,
+    };
+    for form in [Form::Flat, Form::Package] {
+        let app = App::new();
+        filled(&app);
+        add(&app, ChartKind::Bar, &[("B2:B4", None)]);
+        let plain = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+        assert!(!plain.contains("chart:minimum") && !plain.contains("chart:logarithmic"));
+
+        let mut spec = ChartSpec::of(&app.charts(0).unwrap()[0]);
+        spec.y_axis.scale = scale;
+        app.edit_chart(0, 0, &spec).unwrap();
+        let app = reopened(&app, form);
+        let chart = &app.charts(0).unwrap()[0];
+        assert_eq!(chart.y_axis.scale, scale, "{form:?}");
+        assert_eq!(chart.x_axis.scale, ChartScale::default(), "{form:?}");
+
+        let mut spec = ChartSpec::of(chart);
+        spec.y_axis.scale = ChartScale::default();
+        app.edit_chart(0, 0, &spec).unwrap();
+        let chart = &reopened(&app, form).charts(0).unwrap()[0];
+        assert_eq!(chart.y_axis.scale, ChartScale::default(), "{form:?}");
     }
 }
 

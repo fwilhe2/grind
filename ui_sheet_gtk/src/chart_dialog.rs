@@ -28,7 +28,9 @@ use libadwaita::subclass::prelude::*;
 
 use gtk::glib;
 
-use grind_sheet::{App, Chart, ChartData, ChartKind, ChartLegend, ChartShape, ChartSpec, Pos, a1};
+use grind_sheet::{
+    App, Chart, ChartData, ChartKind, ChartLegend, ChartScale, ChartShape, ChartSpec, Pos, a1,
+};
 
 use crate::geom::Rect;
 use crate::grid::Grid;
@@ -81,16 +83,77 @@ pub fn present(
     this.window.present(Some(window));
 }
 
-/// One axis' worth of rows: its title, and a switch each for its labels and its gridlines.
+/// One axis' worth of rows: its title, a switch each for its labels and its gridlines, and the
+/// value axis' scale.
 struct AxisRows {
     expander: adw::ExpanderRow,
     title: adw::EntryRow,
     labels: adw::SwitchRow,
     gridlines: adw::SwitchRow,
+    scale: Option<ScaleRows>,
+}
+
+/// The value axis' scale: where it starts and ends, empty for what the data says, and whether it
+/// counts in powers of ten.
+struct ScaleRows {
+    min: adw::EntryRow,
+    max: adw::EntryRow,
+    log: adw::SwitchRow,
+}
+
+impl ScaleRows {
+    fn new() -> Self {
+        let end = |title| {
+            adw::EntryRow::builder()
+                .title(title)
+                .input_purpose(gtk::InputPurpose::Number)
+                .build()
+        };
+        ScaleRows {
+            min: end("Starts at (empty: from the data)"),
+            max: end("Ends at (empty: from the data)"),
+            log: adw::SwitchRow::builder()
+                .title("Logarithmic")
+                .subtitle("Count in powers of ten")
+                .build(),
+        }
+    }
+
+    /// What is wrong with an end that is not a number.
+    fn error(&self) -> Option<String> {
+        [&self.min, &self.max]
+            .into_iter()
+            .find_map(|row| ChartScale::parse(&row.text()).err())
+    }
+
+    /// A row that is not a number turns red.
+    fn read(&self) -> ChartScale {
+        let end = |row: &adw::EntryRow| {
+            let end = ChartScale::parse(&row.text());
+            if end.is_err() {
+                row.add_css_class("error");
+            } else {
+                row.remove_css_class("error");
+            }
+            end.ok().flatten()
+        };
+        ChartScale {
+            min: end(&self.min),
+            max: end(&self.max),
+            log: self.log.is_active(),
+        }
+    }
+
+    fn show(&self, scale: ChartScale) {
+        let text = |end: Option<f64>| end.map_or_default(|end| end.to_string());
+        self.min.set_text(&text(scale.min));
+        self.max.set_text(&text(scale.max));
+        self.log.set_active(scale.log);
+    }
 }
 
 impl AxisRows {
-    fn new(name: &str) -> Self {
+    fn new(name: &str, scale: Option<ScaleRows>) -> Self {
         let expander = adw::ExpanderRow::builder().title(name).build();
         let title = adw::EntryRow::builder().title("Title").build();
         let labels = adw::SwitchRow::builder()
@@ -101,11 +164,17 @@ impl AxisRows {
         expander.add_row(&title);
         expander.add_row(&labels);
         expander.add_row(&gridlines);
+        if let Some(scale) = &scale {
+            expander.add_row(&scale.min);
+            expander.add_row(&scale.max);
+            expander.add_row(&scale.log);
+        }
         AxisRows {
             expander,
             title,
             labels,
             gridlines,
+            scale,
         }
     }
 
@@ -115,6 +184,7 @@ impl AxisRows {
             label: (!title.trim().is_empty()).then(|| title.trim().to_owned()),
             tick_labels: self.labels.is_active(),
             gridlines: self.gridlines.is_active(),
+            scale: self.scale.as_ref().map_or_default(ScaleRows::read),
         }
     }
 
@@ -123,9 +193,16 @@ impl AxisRows {
             .set_text(axis.label.as_deref().unwrap_or_default());
         self.labels.set_active(axis.tick_labels);
         self.gridlines.set_active(axis.gridlines);
+        if let Some(scale) = &self.scale {
+            scale.show(axis.scale);
+        }
         // An axis somebody has already said something about opens showing it.
-        self.expander
-            .set_expanded(axis.label.is_some() || axis.gridlines || !axis.tick_labels);
+        self.expander.set_expanded(
+            axis.label.is_some()
+                || axis.gridlines
+                || !axis.tick_labels
+                || axis.scale != ChartScale::default(),
+        );
         self.expander.set_subtitle(&axis_summary(axis));
     }
 }
@@ -261,8 +338,8 @@ impl Dialog {
         labels.add(&legend);
         labels.add(&clockwise);
 
-        let x = AxisRows::new("Horizontal Axis");
-        let y = AxisRows::new("Vertical Axis");
+        let x = AxisRows::new("Horizontal Axis", None);
+        let y = AxisRows::new("Vertical Axis", Some(ScaleRows::new()));
         let axes = adw::PreferencesGroup::builder().title("Axes").build();
         axes.add(&x.expander);
         axes.add(&y.expander);
@@ -407,6 +484,16 @@ impl Dialog {
             axis.labels.connect_active_notify(move |_| changed());
             let changed = on(|this| this.refresh());
             axis.gridlines.connect_active_notify(move |_| changed());
+            if let Some(scale) = &axis.scale {
+                for row in [&scale.min, &scale.max] {
+                    let changed = on(|this| this.refresh());
+                    row.connect_changed(move |_| changed());
+                    let commit = on(|this| this.commit());
+                    row.connect_entry_activated(move |_| commit());
+                }
+                let changed = on(|this| this.refresh());
+                scale.log.connect_active_notify(move |_| changed());
+            }
         }
 
         let commit = on(|this| this.commit());
@@ -694,6 +781,13 @@ impl Dialog {
         if spec.series.is_empty() {
             self.preview
                 .say("Nothing here is a number to chart — select a table, or type a range");
+            self.insert.set_sensitive(false);
+            return;
+        }
+        if let Some(error) = self.y.scale.as_ref().and_then(ScaleRows::error)
+            && !pie
+        {
+            self.preview.say(&error);
             self.insert.set_sensitive(false);
             return;
         }
@@ -1016,6 +1110,10 @@ fn axis_summary(axis: &grind_sheet::ChartAxis) -> String {
     if axis.gridlines {
         parts.push("gridlines".to_owned());
     }
+    let scale = axis.scale.summary();
+    if !scale.is_empty() {
+        parts.push(scale);
+    }
     let mut text = parts.join(", ");
     if let Some(first) = text.get(..1) {
         let upper = first.to_uppercase();
@@ -1072,5 +1170,8 @@ mod tests {
         };
         assert_eq!(axis_summary(&axis), "“Votes”, labels, gridlines");
         assert_eq!(axis_summary(&grind_sheet::ChartAxis::bare()), "No labels");
+        let mut scaled = grind_sheet::ChartAxis::default();
+        scaled.scale.min = Some(90.0);
+        assert_eq!(axis_summary(&scaled), "Labels, from 90");
     }
 }

@@ -391,6 +391,14 @@
     "prefix": "locale",
     "scope": "rhai"
   },
+  "logarithmic(chart: Chart) -> Chart": {
+    "body": [
+      "logarithmic()"
+    ],
+    "description": "Count the value axis in powers of ten.",
+    "prefix": "logarithmic",
+    "scope": "rhai"
+  },
   "name(sheet: Sheet, name: string, target: string) -> Sheet": {
     "body": [
       "name(${1:name}, ${2:target})"
@@ -669,6 +677,22 @@
     ],
     "description": "A title for the value axis.",
     "prefix": "y_label",
+    "scope": "rhai"
+  },
+  "y_max(chart: Chart, value: ?) -> Chart": {
+    "body": [
+      "y_max(${1:value})"
+    ],
+    "description": "End the value axis here rather than where the data puts it.",
+    "prefix": "y_max",
+    "scope": "rhai"
+  },
+  "y_min(chart: Chart, value: ?) -> Chart": {
+    "body": [
+      "y_min(${1:value})"
+    ],
+    "description": "Start the value axis here rather than where the data puts it.",
+    "prefix": "y_min",
     "scope": "rhai"
   }
 }

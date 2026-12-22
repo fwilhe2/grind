@@ -276,6 +276,11 @@ fn every_chart_we_write_is_valid_odf() {
     let axis = ChartAxis {
         label: Some("Amount".into()),
         gridlines: true,
+        scale: grind_sheet::ChartScale {
+            min: Some(-1.5),
+            max: Some(1e3),
+            log: true,
+        },
         ..ChartAxis::default()
     };
     for kind in [ChartKind::Bar, ChartKind::Line, ChartKind::Pie] {

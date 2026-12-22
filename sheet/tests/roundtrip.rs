@@ -1130,6 +1130,15 @@ fn charts() -> (String, Document) {
         gridlines: true,
         ..grind_sheet::ChartAxis::default()
     };
+    let ends = grind_sheet::ChartScale {
+        min: Some(2.5),
+        max: Some(35.0),
+        log: false,
+    };
+    let log = grind_sheet::ChartScale {
+        log: true,
+        ..Default::default()
+    };
     let series = [("B2:B4", Some("B1")), ("C2:C4", Some("C1"))];
     // A title and a legend at each of three edges, and none on the pie's — a chart without
     // either is what every chart was until they were in scope, and must stay one.
@@ -1163,7 +1172,14 @@ fn charts() -> (String, Document) {
                     Some("A2:A4"),
                     series,
                     titled("Month"),
-                    titled("Amount"),
+                    grind_sheet::ChartAxis {
+                        scale: match kind {
+                            grind_sheet::ChartKind::Bar => ends,
+                            grind_sheet::ChartKind::Line => log,
+                            _ => grind_sheet::ChartScale::default(),
+                        },
+                        ..titled("Amount")
+                    },
                 )
             },
             at,

@@ -390,6 +390,9 @@ range is an address (§3.3) — unqualified, the sheet the chart is put on; `Dat
 | `c.x_label(text)` | a title for the category axis |
 | `c.y_label(text)` | a title for the value axis |
 | `c.gridlines()` | gridlines across the plot from the value axis |
+| `c.y_min(value)` | where the value axis starts, rather than where the data puts it |
+| `c.y_max(value)` | where it ends |
+| `c.logarithmic()` | count the value axis in powers of ten |
 | `c.position(x, y)` | the frame's top-left corner, two ODF lengths from the sheet's own; `0cm 0cm` unsaid |
 | `c.size(width, height)` | the frame, two ODF lengths; `10cm × 8cm` unsaid |
 | `c.colors(colours)` | an array of §3.4 colours, one per series — or one per slice, for a pie. Fewer is fine: the rest take the default cycle |

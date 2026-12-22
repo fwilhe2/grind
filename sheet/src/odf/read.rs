@@ -171,6 +171,8 @@ struct PendingChart {
     /// separate table because it lives on `style:chart-properties`, not
     /// `style:graphic-properties`.
     display_labels: HashMap<String, bool>,
+    /// Name → the scale its style states, for a value axis.
+    scales: HashMap<String, crate::chart::Scale>,
     /// Name → `chart:reverse-direction` (rng:10064): a pie's direction, or which way the
     /// categories run (`doc/chart-format.md`, Direction).
     reverse_directions: HashMap<String, bool>,
@@ -208,6 +210,7 @@ impl Default for PendingChart {
             y_axis: crate::chart::Axis::bare(),
             styles: HashMap::new(),
             display_labels: HashMap::new(),
+            scales: HashMap::new(),
             reverse_directions: HashMap::new(),
             y_reversed: None,
             x_reversed: false,
@@ -1115,6 +1118,7 @@ impl Context<Builder> for Frame {
                         main.y_axis = found.y_axis;
                         main.styles = found.styles;
                         main.display_labels = found.display_labels;
+                        main.scales = found.scales;
                         main.reverse_directions = found.reverse_directions;
                         main.y_reversed = found.y_reversed;
                         main.x_reversed = found.x_reversed;
@@ -1237,8 +1241,8 @@ impl Context<Builder> for ChartAutomaticStyles {
 }
 
 /// One `style:style style:family="chart"`: a mark's `draw:fill-color` (rng:10941), seen through
-/// its `draw:opacity` (rng:11039), an axis' `chart:display-label` (rng:10069) and a plot area's
-/// `chart:stacked` (rng:9978) are read; the rest is read past.
+/// its `draw:opacity` (rng:11039), an axis' `chart:display-label` (rng:10069) and scale
+/// (rng:10002-10016) and a plot area's `chart:stacked` (rng:9978) are read; the rest is read past.
 struct ChartStyleStyle {
     name: String,
 }
@@ -1264,6 +1268,18 @@ impl Context<Builder> for ChartStyleStyle {
                 pending
                     .display_labels
                     .insert(self.name.clone(), display == "true");
+            }
+            let number = |name| {
+                let value: f64 = attrs.get(Ns::Chart, name)?.trim().parse().ok()?;
+                value.is_finite().then_some(value)
+            };
+            let scale = crate::chart::Scale {
+                min: number("minimum"),
+                max: number("maximum"),
+                log: attrs.get(Ns::Chart, "logarithmic") == Some("true"),
+            };
+            if scale != crate::chart::Scale::default() {
+                pending.scales.insert(self.name.clone(), scale);
             }
             if let Some(reverse) = attrs.get(Ns::Chart, "reverse-direction") {
                 pending
@@ -1395,6 +1411,12 @@ impl Context<Builder> for ChartPlotArea {
                     let reversed = attrs
                         .get(Ns::Chart, "style-name")
                         .and_then(|name| pending.reverse_directions.get(name).copied());
+                    let scale = attrs
+                        .get(Ns::Chart, "style-name")
+                        .and_then(|name| pending.scales.get(name).copied());
+                    if let (AxisDim::Y, Some(scale)) = (dim, scale) {
+                        pending.y_axis.scale = scale;
+                    }
                     match dim {
                         AxisDim::X => pending.x_reversed = reversed == Some(true),
                         AxisDim::Y => pending.y_reversed = reversed,

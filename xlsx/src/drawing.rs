@@ -10,7 +10,7 @@
 
 use grind_sheet::chart::{Axis, Chart, ChartKind, Legend, Series};
 use grind_sheet::formula::parse::Expr;
-use grind_sheet::{Pos, Sheet};
+use grind_sheet::{ChartScale, Pos, Sheet};
 
 use crate::names::{Ns, RelType, Seen};
 use crate::package::Package;
@@ -519,7 +519,7 @@ fn solid(reader: &mut Reader<'_>, theme: &[[u8; 3]]) -> grind_ooxml::Result<Opti
 }
 
 /// A category or value axis: hidden by `c:delete`, its labels by `c:tickLblPos val="none"`, its
-/// gridlines by `c:majorGridlines`, and its title's text.
+/// gridlines by `c:majorGridlines`, its scale by `c:scaling`, and its title's text.
 fn axis(reader: &mut Reader<'_>) -> grind_ooxml::Result<Axis> {
     let mut axis = Axis {
         tick_labels: true,
@@ -538,6 +538,10 @@ fn axis(reader: &mut Reader<'_>) -> grind_ooxml::Result<Axis> {
                 }
             }
             (Ns::Chart, "majorGridlines") => axis.gridlines = true,
+            (Ns::Chart, "scaling") => {
+                axis.scale = scaling(reader)?;
+                return Ok(Handled::Yes);
+            }
             (Ns::Chart, "title") => {
                 axis.label = rich_text(reader)?;
                 return Ok(Handled::Yes);
@@ -547,6 +551,24 @@ fn axis(reader: &mut Reader<'_>) -> grind_ooxml::Result<Axis> {
         Ok(Handled::No)
     })?;
     Ok(axis)
+}
+
+/// `c:scaling`: its ends, and a logarithm of any base as ODF's one kind (`doc/xlsx-format.md`).
+fn scaling(reader: &mut Reader<'_>) -> grind_ooxml::Result<ChartScale> {
+    let mut scale = ChartScale::default();
+    reader.children(|_, name, attrs| {
+        if name.ns == Ns::Chart {
+            let end = || ChartScale::parse(attrs.plain("val").unwrap_or_default()).ok()?;
+            match name.local.as_str() {
+                "min" => scale.min = end(),
+                "max" => scale.max = end(),
+                "logBase" => scale.log = true,
+                _ => {}
+            }
+        }
+        Ok(Handled::No)
+    })?;
+    Ok(scale)
 }
 
 /// A title's text: every `a:t` below it, joined; nothing at all is no title.
@@ -593,6 +615,8 @@ fn build(found: Found, own: &str, renames: &[(String, String)]) -> Option<Chart>
     chart.title = found.title;
     chart.legend = found.legend;
     chart.x_axis = found.x_axis.unwrap_or_else(Axis::bare);
+    // Categories have no scale, whatever a date axis says.
+    chart.x_axis.scale = ChartScale::default();
     chart.y_axis = found.y_axis.unwrap_or_else(Axis::bare);
     for group in &found.groups {
         for raw in &group.series {

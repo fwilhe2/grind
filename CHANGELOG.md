@@ -24,8 +24,15 @@ lands, and the release workflow publishes the section as it stands.
   and F9 alone shows and hides the outline. Ctrl+Shift+P opens Find a Command, in the spreadsheet
   too.
 
+- A chart's value axis can start and end where you say, and can be logarithmic: in the chart dialog
+  on Linux, in words elsewhere (`y-min=90 y-max=auto y-log`), with `--y-min`, `--y-max` and
+  `--y-log` on the command line, and `.y_min(90)` in a script. Charts in OpenDocument and Excel files
+  that say so are drawn that way.
+
 ### Fixes
 
+- A chart shows values below zero: bars hang from the zero line and areas and lines go under it. They
+  were left out.
 - Backspace at the front of a table cell does nothing, and deleting a selection that reaches over
   cells empties them and keeps the table. Both joined the cells, and the document could then not be
   saved. A selection holding a whole table still deletes it, and a paragraph inserted, pasted or

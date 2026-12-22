@@ -21,10 +21,11 @@
 //! colour, which a spec does not carry, go through the calls a shell makes for them.
 
 use grind_core::style;
-use grind_sheet::{App, ChartAxis, ChartKind, ChartLegend, ChartSpec};
-use rhai::{Array, Engine, EvalAltResult};
+use grind_sheet::{App, ChartAxis, ChartKind, ChartLegend, ChartScale, ChartSpec};
+use rhai::{Array, Dynamic, Engine, EvalAltResult};
 
 use crate::hint::hint;
+use crate::numbers::number_of;
 use crate::sheet::Sheet;
 
 type Res<T> = Result<T, Box<EvalAltResult>>;
@@ -47,6 +48,7 @@ struct Request {
     x_label: Option<String>,
     y_label: Option<String>,
     gridlines: bool,
+    scale: ChartScale,
     x: String,
     y: String,
     width: String,
@@ -75,6 +77,7 @@ impl Chart {
             x_label: None,
             y_label: None,
             gridlines: false,
+            scale: ChartScale::default(),
             // `App::add_chart`'s own defaults for a chart nobody placed.
             x: "0cm".to_owned(),
             y: "0cm".to_owned(),
@@ -119,6 +122,7 @@ impl Chart {
         spec.y_axis = ChartAxis {
             label: request.y_label.clone(),
             gridlines: request.gridlines,
+            scale: request.scale,
             ..ChartAxis::default()
         };
         let say = |e: grind_sheet::Error| e.to_string();
@@ -274,6 +278,33 @@ pub fn register(engine: &mut Engine) {
         ["chart: Chart", "Chart"],
         ["/// Rule gridlines across the plot from the value axis."],
         |c: &mut Chart| c.with(|r| r.gridlines = true),
+    );
+    hint(
+        engine,
+        "y_min",
+        ["chart: Chart", "value: ?", "Chart"],
+        ["/// Start the value axis here rather than where the data puts it."],
+        |c: &mut Chart, value: Dynamic| -> Res<Chart> {
+            let value = number_of(&value)?;
+            Ok(c.with(|r| r.scale.min = Some(value)))
+        },
+    );
+    hint(
+        engine,
+        "y_max",
+        ["chart: Chart", "value: ?", "Chart"],
+        ["/// End the value axis here rather than where the data puts it."],
+        |c: &mut Chart, value: Dynamic| -> Res<Chart> {
+            let value = number_of(&value)?;
+            Ok(c.with(|r| r.scale.max = Some(value)))
+        },
+    );
+    hint(
+        engine,
+        "logarithmic",
+        ["chart: Chart", "Chart"],
+        ["/// Count the value axis in powers of ten."],
+        |c: &mut Chart| c.with(|r| r.scale.log = true),
     );
     hint(
         engine,

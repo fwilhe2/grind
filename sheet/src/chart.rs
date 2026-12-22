@@ -92,7 +92,7 @@ pub struct Series {
 
 /// One axis of a chart: its title, whether its tick labels are drawn, and whether it rules
 /// gridlines. The chart's own title and legend are [`Chart::title`] and [`Chart::legend`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Axis {
     /// This axis' own `chart:title` (rng:422-434), plain text.
     pub label: Option<String>,
@@ -101,6 +101,51 @@ pub struct Axis {
     pub tick_labels: bool,
     /// Whether this axis rules major gridlines: `chart:grid chart:class="major"` (rng:672-693).
     pub gridlines: bool,
+    /// The value axis' scale; a category axis has none.
+    #[serde(default)]
+    pub scale: Scale,
+}
+
+/// What a chart says about its value axis' scale (`doc/chart-format.md`, The value axis' scale);
+/// what it leaves unsaid comes from the data.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Scale {
+    /// `chart:minimum` (rng:10012): where the axis starts.
+    pub min: Option<f64>,
+    /// `chart:maximum` (rng:10007): where it ends. Not above the minimum, it is ignored.
+    pub max: Option<f64>,
+    /// `chart:logarithmic` (rng:10002).
+    pub log: bool,
+}
+
+impl Scale {
+    /// One end of the scale as a person types it; nothing is `None`, an end the data decides.
+    pub fn parse(text: &str) -> std::result::Result<Option<f64>, String> {
+        let text = text.trim();
+        if text.is_empty() || text == "auto" {
+            return Ok(None);
+        }
+        match text.parse::<f64>() {
+            Ok(value) if value.is_finite() => Ok(Some(value)),
+            _ => Err(format!("“{text}” is not a number")),
+        }
+    }
+
+    /// What it says, in a phrase: `from 90 to 100, logarithmic`. Empty when it says nothing.
+    #[must_use]
+    pub fn summary(&self) -> String {
+        let ends = match (self.min, self.max) {
+            (Some(min), Some(max)) => format!("from {min} to {max}"),
+            (Some(min), None) => format!("from {min}"),
+            (None, Some(max)) => format!("to {max}"),
+            (None, None) => String::new(),
+        };
+        match (self.log, ends.is_empty()) {
+            (false, _) => ends,
+            (true, true) => "logarithmic".to_owned(),
+            (true, false) => format!("{ends}, logarithmic"),
+        }
+    }
 }
 
 impl Default for Axis {
@@ -111,6 +156,7 @@ impl Default for Axis {
             label: None,
             tick_labels: true,
             gridlines: false,
+            scale: Scale::default(),
         }
     }
 }
@@ -126,6 +172,7 @@ impl Axis {
             label: None,
             tick_labels: false,
             gridlines: false,
+            scale: Scale::default(),
         }
     }
 }
@@ -170,7 +217,7 @@ impl Legend {
 
 /// A chart, as modelled: no subtitle or footer, one categories range and one values range per
 /// series (`doc/chart-format.md`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Chart {
     pub kind: ChartKind,
     /// `chart:categories`' own range (rng:454) — the axis labels, shared by every series.
@@ -253,7 +300,7 @@ impl Chart {
 /// `Data.A2:A5`) resolved by [`parse_range`] against the chart's sheet; a stored range is one too,
 /// so [`Spec::of`] can hand an existing chart to a dialog. A series is `RANGE[=LABEL]`. Position
 /// is not here ([`crate::App::reshape_chart`]).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Spec {
     pub kind: ChartKind,
     pub categories: Option<String>,
@@ -333,7 +380,7 @@ pub struct Shape {
 
 /// What [`guess`] read: the block (one cell grows into its table), the [`Shape`] it read it as,
 /// and the chart that makes.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Guess {
     pub start: Pos,
     pub end: Pos,
@@ -732,57 +779,162 @@ pub fn series_color(n: usize) -> &'static str {
     crate::style::palette(name).expect("every name in SERIES_COLORS is in PALETTE")
 }
 
-/// The value axis' scale: where its ticks sit and how to spell one, computed from the data here so
-/// every shell draws the same axis.
+/// The value axis as it is drawn: where it starts and ends, where its ticks sit and how to spell
+/// one, computed here so every shell draws the same axis.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ticks {
-    /// The distance between two ticks — 1, 2 or 5 times a power of ten.
+    /// The distance between two ticks — 1, 2 or 5 times a power of ten. On a logarithmic axis
+    /// each tick is ten, or a power of ten, times the one before, and this is 1.
     pub step: f64,
-    /// Every tick from `0.0` up to and including [`Ticks::max`], in order.
+    /// Every tick, in order.
     pub values: Vec<f64>,
+    low: f64,
+    high: f64,
+    log: bool,
 }
 
 impl Ticks {
-    /// The top of the axis: the last tick, at or above the largest value. A plot is scaled against
-    /// this, so the top gridline meets the top of the plot.
-    #[must_use]
-    pub fn max(&self) -> f64 {
-        self.values.last().copied().unwrap_or(1.0)
+    /// How far up the axis `value` stands: 0 at its lower end, 1 at its upper, outside those
+    /// beyond an end. `None` for a value a logarithmic axis has no place for.
+    pub(crate) fn place(&self, value: f64) -> Option<f64> {
+        if !self.log {
+            return Some((value - self.low) / (self.high - self.low));
+        }
+        (value > 0.0)
+            .then(|| (value.log10() - self.low.log10()) / (self.high.log10() - self.low.log10()))
     }
 
-    /// One tick spelled for an axis, rounded to the decimals [`Ticks::step`] needs (`0.3`, not
+    /// Where a bar or an area stands: zero, or the axis' end nearest to it.
+    pub(crate) fn base(&self) -> f64 {
+        self.place(0.0).unwrap_or(0.0).clamp(0.0, 1.0)
+    }
+
+    /// Whether the axis runs through zero, with room below it.
+    pub(crate) fn crosses_zero(&self) -> bool {
+        self.low < 0.0 && self.high > 0.0
+    }
+
+    /// One tick spelled for an axis, rounded to the decimals the ticks need (`0.3`, not
     /// `0.30000000000000004`).
     #[must_use]
     pub fn label(&self, value: f64) -> String {
-        let decimals = (-self.step.log10().floor()).clamp(0.0, 6.0) as usize;
+        if self.log && value >= 1e15 {
+            return format!("{value:e}");
+        }
+        let needed = |value: f64| {
+            let decimals = |n: &i32| {
+                let scaled = value * 10f64.powi(*n);
+                (scaled - scaled.round()).abs() <= 1e-9 * scaled.abs()
+            };
+            (0..=6).find(decimals).unwrap_or(6) as usize
+        };
+        let decimals = if self.log {
+            // Rounded, a tick under a millionth would be zero.
+            match needed(value) {
+                6 if value < 1e-5 => return format!("{value:e}"),
+                decimals => decimals,
+            }
+        } else {
+            needed(self.step).max(needed(self.low))
+        };
         format!("{value:.decimals$}")
     }
 }
 
-/// The ticks of a value axis from zero to `max`: a step of 1, 2 or 5 times a power of ten, the
-/// smallest keeping the count near `TICK_TARGET`.
+/// The value axis for data running from `lowest` to `highest`, as `scale` says or the data does
+/// (`doc/chart-format.md`, The value axis' scale). `lowest` is the smallest value above zero on a
+/// logarithmic axis.
 #[must_use]
-pub(crate) fn axis_ticks(max: f64) -> Ticks {
-    if !max.is_finite() || max <= 0.0 {
-        return Ticks {
-            step: 1.0,
-            values: vec![0.0, 1.0],
-        };
+pub(crate) fn axis_ticks(lowest: f64, highest: f64, scale: Scale) -> Ticks {
+    let finite = |value: f64| if value.is_finite() { value } else { 0.0 };
+    let (lowest, highest) = (finite(lowest), finite(highest));
+    if scale.log {
+        return log_ticks(lowest, highest, scale);
     }
-    let rough = max / TICK_TARGET;
+    let (lowest, highest) = (lowest.min(0.0), highest.max(0.0));
+    // The end nobody set: at least one past the other, whatever the data.
+    let low = scale
+        .min
+        .or(scale.max.filter(|max| *max <= lowest).map(|max| max - 1.0));
+    let start = low.unwrap_or(lowest);
+    let max = scale.max.filter(|max| *max > start);
+    let end = max.unwrap_or(if highest > start {
+        highest
+    } else {
+        start + 1.0_f64.max(start.abs() * 1e-9)
+    });
+    let rough = (end - start) / TICK_TARGET;
     let magnitude = 10f64.powf(rough.log10().floor());
     let step = [1.0, 2.0, 5.0]
         .into_iter()
         .map(|multiple| multiple * magnitude)
         .find(|step| *step >= rough)
         .unwrap_or(magnitude * 10.0);
-    let count = (max / step).ceil().max(1.0) as usize;
+    let low = low.unwrap_or_else(|| (start / step).floor() * step);
+    let count = (end - low) / step;
+    // Multiplied rather than accumulated: adding `step` to itself `count` times drifts.
+    let count = match max {
+        Some(_) => (count + 1e-9).floor(),
+        None => count.ceil().max(1.0),
+    } as usize;
+    let tick = |i: usize| {
+        let value = low + i as f64 * step;
+        // Counted up from below zero, zero itself comes out a hair beside it.
+        if value.abs() < step * 1e-9 {
+            0.0
+        } else {
+            value
+        }
+    };
+    let values: Vec<f64> = (0..=count).map(tick).collect();
     Ticks {
         step,
-        // Multiplied rather than accumulated: adding `step` to itself `count` times drifts.
-        values: (0..=count).map(|i| i as f64 * step).collect(),
+        low,
+        high: max.unwrap_or_else(|| tick(count)),
+        values,
+        log: false,
     }
 }
+
+/// [`axis_ticks`] on a logarithmic axis: powers of ten, or ten times and ten times again what the
+/// axis starts at.
+fn log_ticks(lowest: f64, highest: f64, scale: Scale) -> Ticks {
+    // The decade a value is in, and for a power of ten that decade itself.
+    let decade = |value: f64| value.log10() + 1e-9;
+    let any = lowest > 0.0 && highest > 0.0;
+    let min = scale.min.filter(|min| *min > 0.0);
+    let max = scale.max.filter(|max| *max > min.unwrap_or(0.0));
+    let low = min.unwrap_or_else(|| {
+        let mut bottom = if any { decade(lowest).floor() } else { 0.0 };
+        if any && max.is_none() && (highest.log10() - 1e-9).ceil() - bottom <= 1.0 {
+            bottom -= 1.0;
+        }
+        if let Some(max) = max
+            && 10f64.powf(bottom) >= max
+        {
+            bottom = (max.log10() - 1e-9).ceil() - 1.0;
+        }
+        10f64.powf(bottom)
+    });
+    let decades = match max {
+        Some(max) => max.log10() - low.log10(),
+        None if any => (highest.log10() - low.log10() - 1e-9).ceil().max(1.0),
+        None => 1.0,
+    };
+    let every = (decades / LOG_TICKS).ceil().max(1.0);
+    let ticks = (decades / every + 1e-9).floor() as usize;
+    let tick = |i: usize| low * 10f64.powf(i as f64 * every);
+    Ticks {
+        step: 1.0,
+        values: (0..=ticks).map(tick).collect(),
+        low,
+        high: max.unwrap_or_else(|| low * 10f64.powf(decades)),
+        log: true,
+    }
+}
+
+/// The most decades a logarithmic axis gives a tick each, as LibreOffice does.
+const LOG_TICKS: f64 = 10.0;
 
 /// The most intervals [`axis_ticks`] aims for. Six rather than five: at five, 100,679 needs a
 /// step of 50,000 and an axis to 150,000, a third of the plot empty; at six it is 20,000s to
@@ -934,21 +1086,23 @@ impl ChartData {
     }
 
     /// The value at which series `n`'s mark at `point` ends: its own, or on a stacked chart the
-    /// total of it and every series of the chart's kind before it.
+    /// total of it and every series of the chart's kind before it, where a value below zero adds
+    /// nothing.
     #[must_use]
     pub(crate) fn top(&self, n: usize, point: usize) -> f64 {
         let own = |s: usize| {
             self.series
                 .get(s)
                 .and_then(|(_, values)| values.get(point))
-                .map_or(0.0, |v| v.max(0.0))
+                .copied()
+                .unwrap_or(0.0)
         };
         if !self.stacked || self.series_kind(n) != self.kind {
             return own(n);
         }
         (0..=n)
             .filter(|&s| self.series_kind(s) == self.kind)
-            .map(own)
+            .map(|s| own(s).max(0.0))
             .sum()
     }
 
@@ -1351,14 +1505,17 @@ mod tests {
             value_format: Some((format, None)),
             ..pie_of(&[1.0])
         };
-        let ticks = axis_ticks(150_000.0);
+        let ticks = axis_ticks(0.0, 150_000.0, Scale::default());
         assert_eq!(pie_of(&[1.0]).tick_label(&ticks, 150_000.0), "150000");
         let grouped = with(preset(Kind::Number, 0, true, ""));
         assert_eq!(grouped.tick_label(&ticks, 150_000.0), "150,000");
         let share = with(preset(Kind::Percentage, 0, false, ""));
-        assert_eq!(share.tick_label(&axis_ticks(0.5), 0.2), "20%");
+        assert_eq!(
+            share.tick_label(&axis_ticks(0.0, 0.5, Scale::default()), 0.2),
+            "20%"
+        );
         // Halves in a format with no decimals would read 0, 1, 1, 2.
-        let halves = axis_ticks(2.0);
+        let halves = axis_ticks(0.0, 2.0, Scale::default());
         assert_eq!(halves.step, 0.5);
         assert_eq!(grouped.tick_label(&halves, 1.5), "1.5");
     }
@@ -1460,16 +1617,16 @@ mod tests {
 
     #[test]
     fn an_axis_does_not_waste_a_third_of_its_plot() {
-        let ticks = axis_ticks(100_679.0);
-        assert_eq!((ticks.step, ticks.max()), (20_000.0, 120_000.0));
+        let ticks = axis_ticks(0.0, 100_679.0, Scale::default());
+        assert_eq!((ticks.step, ticks.high), (20_000.0, 120_000.0));
     }
 
     #[test]
     fn ticks_run_from_zero_to_at_least_the_largest_value() {
         for max in [1.0, 7.0, 99.0, 100.0, 1234.0, 0.37] {
-            let ticks = axis_ticks(max);
+            let ticks = axis_ticks(0.0, max, Scale::default());
             assert_eq!(ticks.values.first(), Some(&0.0), "max {max}");
-            assert!(ticks.max() >= max, "max {max} ticked to {}", ticks.max());
+            assert!(ticks.high >= max, "max {max} ticked to {}", ticks.high);
             // Near enough to the target that the axis reads as a scale rather than a ladder
             // or a pair of endpoints.
             assert!(
@@ -1482,16 +1639,101 @@ mod tests {
 
     #[test]
     fn a_tick_is_spelled_with_the_decimals_its_own_step_needs() {
-        assert_eq!(axis_ticks(1000.0).label(400.0), "400");
-        let tenths = axis_ticks(0.5);
+        assert_eq!(
+            axis_ticks(0.0, 1000.0, Scale::default()).label(400.0),
+            "400"
+        );
+        let tenths = axis_ticks(0.0, 0.5, Scale::default());
         assert_eq!(tenths.label(tenths.values[3]), "0.3");
     }
 
     #[test]
     fn an_axis_of_nothing_still_has_a_scale_rather_than_dividing_by_zero() {
-        let ticks = axis_ticks(0.0);
-        assert!(ticks.max() > 0.0);
-        assert_eq!(axis_ticks(f64::NAN).max(), 1.0);
+        let ticks = axis_ticks(0.0, 0.0, Scale::default());
+        assert!(ticks.high > 0.0);
+        assert_eq!(axis_ticks(0.0, f64::NAN, Scale::default()).high, 1.0);
+    }
+
+    fn scale(min: Option<f64>, max: Option<f64>, log: bool) -> Scale {
+        Scale { min, max, log }
+    }
+
+    #[test]
+    fn a_stated_end_is_where_the_axis_ends_and_its_ticks_count_from_the_lower_one() {
+        let ticks = axis_ticks(85.0, 120.0, scale(Some(90.0), None, false));
+        assert_eq!(
+            ticks.values,
+            [90.0, 95.0, 100.0, 105.0, 110.0, 115.0, 120.0]
+        );
+        assert_eq!((ticks.low, ticks.high), (90.0, 120.0));
+        let ticks = axis_ticks(85.0, 120.0, scale(Some(91.5), None, false));
+        assert_eq!(ticks.values[..2], [91.5, 96.5]);
+        assert_eq!(ticks.label(ticks.values[1]), "96.5");
+        // A maximum no tick falls on is still the end.
+        let ticks = axis_ticks(10.0, 80.0, scale(Some(7.0), Some(93.0), false));
+        assert_eq!(ticks.high, 93.0);
+        assert_eq!(ticks.values.last(), Some(&87.0));
+        // With only a maximum the axis still starts at zero, and one below the data still has room.
+        assert_eq!(
+            axis_ticks(85.0, 120.0, scale(None, Some(125.0), false)).low,
+            0.0
+        );
+        let below = axis_ticks(5.0, 20.0, scale(None, Some(-5.0), false));
+        assert_eq!((below.low, below.high), (-6.0, -5.0));
+        // Not above the minimum, a maximum is ignored.
+        let crossed = axis_ticks(10.0, 80.0, scale(Some(50.0), Some(20.0), false));
+        assert_eq!((crossed.low, crossed.high), (50.0, 80.0));
+    }
+
+    #[test]
+    fn an_axis_reaches_below_zero_for_values_that_do() {
+        let ticks = axis_ticks(-35.0, 50.0, Scale::default());
+        assert_eq!(ticks.values, [-40.0, -20.0, 0.0, 20.0, 40.0, 60.0]);
+        assert!(ticks.crosses_zero());
+        assert_eq!(ticks.base(), 0.4);
+        let all = axis_ticks(-80.0, -20.0, Scale::default());
+        assert_eq!((all.low, all.high, all.base()), (-80.0, 0.0, 1.0));
+        assert!(!all.crosses_zero());
+    }
+
+    #[test]
+    fn a_logarithmic_axis_ticks_at_tenfolds_around_its_data() {
+        let log = |lowest, highest, min, max| axis_ticks(lowest, highest, scale(min, max, true));
+        let ticks = log(2_000.0, 80_000.0, None, None);
+        assert_eq!(ticks.values, [1_000.0, 10_000.0, 100_000.0]);
+        assert!((ticks.place(10_000.0).unwrap() - 0.5).abs() < 1e-9);
+        assert_eq!(ticks.place(0.0), None);
+        assert_eq!(ticks.place(-3.0), None);
+        assert_eq!(ticks.base(), 0.0);
+        // Data inside one decade gets the one below as well.
+        assert_eq!(log(200.0, 500.0, None, None).values, [10.0, 100.0, 1_000.0]);
+        assert_eq!(log(20.0, 400.0, Some(5.0), None).values, [5.0, 50.0, 500.0]);
+        // A minimum it has no place for is ignored.
+        assert_eq!(log(200.0, 500.0, Some(0.0), None).low, 10.0);
+        // More than ten decades take a tick every second one.
+        let wide = log(1.0, 1e12, None, None);
+        assert_eq!(wide.values.len(), 7);
+        assert!((wide.values[1] - 100.0).abs() < 1e-9);
+        assert_eq!(wide.label(100.0), "100");
+        // Nothing it could show still is a scale.
+        assert_eq!(log(0.0, 0.0, None, None).values, [1.0, 10.0]);
+    }
+
+    #[test]
+    fn a_scale_says_what_it_carries() {
+        assert_eq!(scale(None, None, false).summary(), "");
+        assert_eq!(scale(Some(90.0), None, false).summary(), "from 90");
+        assert_eq!(scale(None, Some(1.5), false).summary(), "to 1.5");
+        assert_eq!(scale(None, None, true).summary(), "logarithmic");
+        assert_eq!(
+            scale(Some(1.0), Some(100.0), true).summary(),
+            "from 1 to 100, logarithmic"
+        );
+        assert_eq!(Scale::parse(" 90 "), Ok(Some(90.0)));
+        assert_eq!(Scale::parse("auto"), Ok(None));
+        assert_eq!(Scale::parse(""), Ok(None));
+        assert!(Scale::parse("inf").is_err());
+        assert!(Scale::parse("ninety").unwrap_err().contains("ninety"));
     }
 
     #[test]

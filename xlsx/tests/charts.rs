@@ -68,10 +68,12 @@ fn fan_chart() -> String {
              <c:layout><c:manualLayout><c:x val="0.18"/></c:manualLayout></c:layout>
              <c:areaChart><c:grouping val="stacked"/>{}{}<c:axId val="7"/><c:axId val="8"/></c:areaChart>
              <c:lineChart>{}<c:axId val="7"/><c:axId val="8"/></c:lineChart>
-             <c:catAx><c:axId val="7"/><c:delete val="0"/><c:axPos val="b"/>
+             <c:catAx><c:axId val="7"/><c:scaling><c:max val="3"/></c:scaling><c:delete val="0"/><c:axPos val="b"/>
                <c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:t></a:t></a:r></a:p></c:rich></c:tx></c:title>
                <c:crossAx val="8"/></c:catAx>
-             <c:valAx><c:axId val="8"/><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/>
+             <c:valAx><c:axId val="8"/>
+               <c:scaling><c:logBase val="2"/><c:orientation val="minMax"/><c:max val="1E3"/><c:min val="0.5"/></c:scaling>
+               <c:delete val="0"/><c:axPos val="l"/><c:majorGridlines/>
                <c:title><c:tx><c:rich><a:bodyPr/><a:p><a:r><a:t>per month</a:t></a:r></a:p></c:rich></c:tx></c:title>
                <c:tickLblPos val="nextTo"/><c:crossAx val="7"/></c:valAx>
            </c:plotArea><c:legend><c:legendPos val="b"/></c:legend></c:chart></c:chartSpace>"#,
@@ -215,6 +217,13 @@ fn a_fan_chart_is_read_where_it_is_anchored() {
     assert_eq!(chart.legend, Some(ChartLegend::Bottom));
     assert!(chart.y_axis.gridlines && chart.y_axis.tick_labels);
     assert_eq!(chart.y_axis.label.as_deref(), Some("per month"));
+    let scale = grind_sheet::ChartScale {
+        min: Some(0.5),
+        max: Some(1000.0),
+        log: true,
+    };
+    assert_eq!(chart.y_axis.scale, scale);
+    assert_eq!(chart.x_axis.scale, grind_sheet::ChartScale::default());
     // An empty title is no title.
     assert_eq!(chart.x_axis.label, None);
     // Column A is 10.79 characters of 7 pixels, plus a 10mm offset into B; two 18pt rows down.

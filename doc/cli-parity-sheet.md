@@ -161,7 +161,8 @@ stops ratcheting.
   <range>] [--series <range>[=<label-range>]]… [--clockwise <bool>] [--reversed <bool>] [--title
   <text>] [--legend none|end|bottom|top|start] [--x-axis-label <text>]
   [--y-axis-label <text>] [--x-tick-labels <bool>] [--y-tick-labels <bool>] [--x-gridlines
-  <bool>] [--y-gridlines <bool>]` (`doc/chart-format.md`) — one `chart::Spec`, with every flag
+  <bool>] [--y-gridlines <bool>] [--y-min <number>|auto] [--y-max <number>|auto] [--y-log <bool>]`
+  (`doc/chart-format.md`) — one `chart::Spec`, with every flag
   given overriding what `--from` read
 - `suggest_chart` — `grind sheet chart-add --from <range>`: the same `chart::guess` the
   window's Insert Chart opens on, inserted as it stands unless a flag overrides a piece of it.
@@ -179,7 +180,8 @@ stops ratcheting.
 - `reshape_chart` — `grind sheet chart-reshape <index> --x --y --width --height`
 - `set_chart_style` — `grind sheet chart-style <index> [--x-axis-label <text>]
   [--y-axis-label <text>] [--x-tick-labels <bool>] [--y-tick-labels <bool>]
-  [--x-gridlines <bool>] [--y-gridlines <bool>] [--series-color <series>=<color>]…
+  [--x-gridlines <bool>] [--y-gridlines <bool>] [--y-min <number>|auto] [--y-max <number>|auto]
+  [--y-log <bool>] [--series-color <series>=<color>]…
   [--point-color <series>.<point>=<color>]…` — everything an axis carries, and the colour a
   bar or line series, one bar, or one pie slice gets, overriding `series_color`'s default
   cycle

@@ -192,6 +192,9 @@ fn lint(document: Built) -> array;
 /// The locale whose separators the format uses — `"de-DE"`.
 fn locale(format: Format, tag: string) -> Format;
 
+/// Count the value axis in powers of ten.
+fn logarithmic(chart: Chart) -> Chart;
+
 /// A named range (`"B2:B7"`) or a named expression (`"=MAX(budgeted)"`).
 ///
 /// Written out qualified with this sheet, so the name means the same range read
@@ -343,5 +346,11 @@ fn x_label(chart: Chart, text: string) -> Chart;
 
 /// A title for the value axis.
 fn y_label(chart: Chart, text: string) -> Chart;
+
+/// End the value axis here rather than where the data puts it.
+fn y_max(chart: Chart, value: ?) -> Chart;
+
+/// Start the value axis here rather than where the data puts it.
+fn y_min(chart: Chart, value: ?) -> Chart;
 
 
