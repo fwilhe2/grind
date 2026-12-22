@@ -2106,4 +2106,160 @@ mod tests {
             [(0, 3, 0.0), (3, 13, 0.0), (13, 14, 0.0)]
         );
     }
+
+    #[test]
+    fn a_provider_says_nothing_of_identity_and_never_hyphenates_unless_it_knows_how() {
+        assert_eq!(Fixed.identity(), None);
+        assert_eq!(
+            Fixed.hyphens("en", "hyphenation", 2, 2),
+            Vec::<usize>::new()
+        );
+    }
+
+    #[test]
+    fn a_line_holds_its_ends_and_nothing_outside_them() {
+        let line = Line {
+            start: 2,
+            end: 5,
+            width: 3.0,
+            height: 1.0,
+            top: 0.0,
+            shift: 0.0,
+            stretch: 0.0,
+            letters: 0.0,
+            hyphen: 0.0,
+            raise: 0.0,
+        };
+        assert!(!line.is_empty());
+        assert!(Line { end: 2, ..line }.is_empty());
+        assert!(line.holds(2) && line.holds(5));
+        assert!(!line.holds(1) && !line.holds(6));
+    }
+
+    #[test]
+    fn a_layout_is_as_long_and_as_tall_as_its_text() {
+        assert!(plain("").is_empty());
+        assert!(!plain("a").is_empty());
+        assert_eq!(plain("a\nb\nc").height(), 3.0);
+        let two = plain("a\nb");
+        assert_eq!(two.line_at_y(0.99), 0);
+        assert_eq!(two.line_at_y(1.0), 1, "the next line starts where one ends");
+    }
+
+    #[test]
+    fn a_lines_end_is_where_its_indent_and_alignment_put_it() {
+        let layout = aligned("ab", 10.0, Align::Center, 2.0);
+        // The indent, then half of what is left of ten after the indent and two letters.
+        assert_eq!(layout.x_on(0, 0), 5.0);
+        assert_eq!(layout.x_on(0, 2), 7.0);
+        assert_eq!(layout.x_on(9, 0), 0.0, "no such line");
+    }
+
+    #[test]
+    fn a_step_reaches_the_first_line_and_no_further() {
+        let layout = plain("ab\ncd");
+        assert_eq!(layout.step(4, -1, 1.0), Some(1));
+        assert_eq!(layout.step(1, -1, 1.0), None);
+        assert_eq!(layout.step(1, 0, 2.0), Some(2));
+    }
+
+    #[test]
+    fn tabs_place_nothing_without_stops_or_an_interval() {
+        assert!(Tabs::default().is_empty());
+        assert!(
+            !Tabs {
+                interval: 1.0,
+                ..Tabs::default()
+            }
+            .is_empty()
+        );
+        assert!(
+            !Tabs {
+                stops: vec![stop(1.0, TabAlign::Left)],
+                ..Tabs::default()
+            }
+            .is_empty()
+        );
+        let layout = tabbed("\tx", 20.0, -2.0, &Tabs::default());
+        assert_eq!(
+            layout.x_at(2) - layout.x_at(1),
+            1.0,
+            "a hanging line's tab is the provider's width too"
+        );
+    }
+
+    #[test]
+    fn the_next_stop_is_strictly_past_where_the_text_is() {
+        let tabs = Tabs {
+            stops: vec![stop(1.0, TabAlign::Left), stop(3.0, TabAlign::Left)],
+            ..Tabs::default()
+        };
+        assert_eq!(tabs.next(1.0).map(|s| s.position), Some(3.0));
+        assert_eq!(
+            tabs.next(-1e-3).map(|s| s.position),
+            Some(1.0),
+            "not past the edge"
+        );
+        assert_eq!(
+            tabs.next(-1.0).map(|s| s.position),
+            Some(0.0),
+            "the edge first"
+        );
+        let at_the_edge = Tabs {
+            stops: vec![stop(1e-3, TabAlign::Left)],
+            ..Tabs::default()
+        };
+        assert_eq!(
+            at_the_edge.next(-1.0).map(|s| s.position),
+            Some(1e-3),
+            "a stop at the edge is the edge"
+        );
+    }
+
+    #[test]
+    fn every_part_of_a_setting_tells_two_apart() {
+        use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+        let hash =
+            |setting: &Setting| BuildHasherDefault::<DefaultHasher>::default().hash_one(setting);
+        let plain = Setting::default();
+        for other in [
+            indent(1.0),
+            Setting {
+                align: Align::Center,
+                ..Setting::default()
+            },
+            Setting {
+                tabs: Tabs {
+                    interval: 2.0,
+                    ..Tabs::default()
+                },
+                ..Setting::default()
+            },
+        ] {
+            assert_ne!(hash(&plain), hash(&other), "{other:?}");
+        }
+        assert_eq!(hash(&plain), hash(&Setting::default()));
+    }
+
+    #[test]
+    fn a_hyphen_between_digits_breaks_only_before_a_digit() {
+        let at = |text: &str| {
+            breaks(text)
+                .into_iter()
+                .map(|(at, _)| at)
+                .collect::<Vec<_>>()
+        };
+        assert!(at("12-34").contains(&3));
+        assert!(!at("1-.5").contains(&2), "{:?}", at("1-.5"));
+    }
+
+    #[test]
+    fn a_last_word_ending_in_a_solidus_is_still_broken_to_fit() {
+        let layout = at("abcdef/", 3.0);
+        assert!(
+            layout.lines().iter().all(|line| line.width <= 3.0),
+            "{:?}",
+            layout.lines()
+        );
+    }
 }
