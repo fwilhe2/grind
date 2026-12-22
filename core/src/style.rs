@@ -166,6 +166,32 @@ mod tests {
         assert_eq!(palette("#001f3f"), None, "a hex is kept, not looked up");
         assert_eq!(palette("chartreuse"), None);
     }
+
+    #[test]
+    fn a_chosen_colour_is_a_palette_name_a_hex_or_transparent() {
+        assert_eq!(color("Navy").as_deref(), Ok("#001f3f"));
+        assert_eq!(color("#A0b1C2").as_deref(), Ok("#A0b1C2"));
+        assert_eq!(color("transparent").as_deref(), Ok("transparent"));
+        for wrong in ["#12345", "#1234567", "#12345g", "123456", "none"] {
+            let error = color(wrong).unwrap_err();
+            assert!(
+                error.starts_with(&format!("{wrong}: expected #rrggbb")),
+                "{error}"
+            );
+            assert!(error.ends_with("silver, white)"), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_typed_border_has_its_colour_resolved_and_its_width_kept() {
+        assert_eq!(
+            border("0.5pt solid navy").as_deref(),
+            Ok("0.5pt solid #001f3f")
+        );
+        assert!(border("0.5pt solid").is_err());
+        assert!(border("0.5pt solid chartreuse").is_err());
+        assert!(border("wide solid navy").is_err());
+    }
 }
 
 /// The text properties that decide how wide a piece of text is — no colour, underline or

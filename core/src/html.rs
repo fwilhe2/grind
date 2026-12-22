@@ -309,6 +309,30 @@ mod tests {
         );
     }
 
+    /// What comes before the first table — a cell of layout, a tag that only starts like
+    /// `table` — is not read.
+    #[test]
+    fn reading_starts_at_the_first_table() {
+        let html = "<td>before</td><tablet><td>no</td></tablet>\
+            <table><tr><td>x</td></tr></table>";
+        assert_eq!(table_from_html(html), Some(rows(&[&["x"]])));
+    }
+
+    /// Between and inside cells: a comment, text after a cell's end and a script are not a
+    /// cell's text; `&apos;` is.
+    #[test]
+    fn only_a_cells_own_text_is_read() {
+        let html = "<table><tr><td>a<!-- zz -->b</td>stray<td>c<script>x<y</script>d&apos;</td>\
+            </tr></table>";
+        assert_eq!(table_from_html(html), Some(rows(&[&["ab", "c\nd'"]])));
+    }
+
+    #[test]
+    fn a_line_break_goes_between_lines_only() {
+        let html = table_to_html(&rows(&[&["a\nb"]]));
+        assert!(html.contains("<td>a<br>b</td>"), "{html}");
+    }
+
     #[test]
     fn a_written_table_reads_back() {
         let cells = rows(&[&["Region", "a < b & \"c\""], &["two\nlines", ""]]);

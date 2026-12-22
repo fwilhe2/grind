@@ -26,8 +26,7 @@ pub struct Remembered {
 /// What a window last showed `document` as, if it was ever closed on it.
 #[must_use]
 pub fn recall_window(document: &Path) -> Option<Remembered> {
-    let text = std::fs::read_to_string(store(|name| std::env::var_os(name))?).ok()?;
-    find(&text, &key(document))
+    recall_at(&store(|name| std::env::var_os(name))?, document)
 }
 
 /// Remember how a window showed `document`, for the next window that opens it.
@@ -37,11 +36,19 @@ pub fn recall_window(document: &Path) -> Option<Remembered> {
 pub fn remember_window(document: &Path, seen: Remembered) -> io::Result<()> {
     let path = store(|name| std::env::var_os(name))
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no state directory"))?;
-    let old = std::fs::read_to_string(&path).unwrap_or_default();
-    if let Some(dir) = path.parent() {
+    remember_at(&path, document, seen)
+}
+
+fn recall_at(store: &Path, document: &Path) -> Option<Remembered> {
+    find(&std::fs::read_to_string(store).ok()?, &key(document))
+}
+
+fn remember_at(store: &Path, document: &Path, seen: Remembered) -> io::Result<()> {
+    let old = std::fs::read_to_string(store).unwrap_or_default();
+    if let Some(dir) = store.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    crate::atomic::write(&path, updated(&old, &key(document), seen))
+    crate::atomic::write(store, updated(&old, &key(document), seen))
 }
 
 /// The file it is kept in.
@@ -163,6 +170,39 @@ mod tests {
         assert_eq!(text.lines().count(), KEPT);
         assert_eq!(find(&text, "/0.ods"), None);
         assert!(!text.contains("garbage") && !text.contains("zero"));
+    }
+
+    #[test]
+    fn a_window_is_recalled_for_the_same_document_however_it_was_named() {
+        let dir = std::env::temp_dir().join(format!("grind-window-{}", std::process::id()));
+        let store = dir.join("state").join("windows");
+        std::fs::create_dir_all(&dir).unwrap();
+        let document = dir.join("book.ods");
+        std::fs::write(&document, "").unwrap();
+        assert_eq!(recall_at(&store, &document), None);
+        remember_at(&store, &document, SEEN).unwrap();
+        let roundabout = dir.join("state").join("..").join("book.ods");
+        assert_eq!(recall_at(&store, &roundabout), Some(SEEN));
+        assert_eq!(key(&roundabout), key(&document));
+        assert!(key(&document).ends_with("book.ods"));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(key(Path::new("/no/such/book.ods")), "/no/such/book.ods");
+    }
+
+    /// A line with no size, or a zoom that is not a positive number, is nonsense.
+    #[test]
+    fn only_a_window_with_a_size_and_a_zoom_is_remembered() {
+        assert!(parse("1\t1\t0\t0\t0.5\t/a").is_some());
+        for nonsense in [
+            "0\t1\t0\t0\t1\t/a",
+            "1\t0\t0\t0\t1\t/a",
+            "1\t1\t0\t0\t0\t/a",
+            "1\t1\t0\t0\tinf\t/a",
+            "1\t1\t0\t0\tNaN\t/a",
+            "-1\t-1\t0\t0\t1\t/a",
+        ] {
+            assert_eq!(parse(nonsense), None, "{nonsense:?}");
+        }
     }
 
     #[test]

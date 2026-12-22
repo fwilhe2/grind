@@ -216,5 +216,23 @@ mod tests {
         assert_eq!(read("2024-05-06").as_deref(), Some("2024-05-06T00:00:00"));
         assert_eq!(read("2024-13-06"), None);
         assert_eq!(read("May 6"), None);
+        assert_eq!(read("2024-05x06"), None);
+    }
+
+    /// Across months, centuries and the leap day of a 400th year, against the civil calendar.
+    #[test]
+    fn seconds_since_1970_are_the_civil_date() {
+        for (seconds, iso) in [
+            (1_714_558_830, "2024-05-01T10:20:30"),
+            (1_705_276_800, "2024-01-15T00:00:00"),
+            (328_708_800, "1980-06-01T12:00:00"),
+            (4_107_542_400, "2100-03-01T00:00:00"),
+            (4_133_980_800, "2101-01-01T00:00:00"),
+            (13_569_379_200, "2399-12-31T00:00:00"),
+            (13_574_563_200, "2400-02-29T00:00:00"),
+            (253_402_214_400, "9999-12-31T00:00:00"),
+        ] {
+            assert_eq!(Moment::from_unix(seconds).iso(), iso, "{seconds}");
+        }
     }
 }

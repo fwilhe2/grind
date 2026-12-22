@@ -309,6 +309,48 @@ mod tests {
     }
 
     #[test]
+    fn the_root_mimetype_outranks_the_body() {
+        assert_eq!(
+            kind(flat(PRESENTATION, "text").as_bytes()),
+            Some(DocumentKind::Presentation)
+        );
+    }
+
+    /// Without a media type every body element names its kind; text inside the document on the
+    /// way there is no reason to stop, prose before it is.
+    #[test]
+    fn every_body_element_names_its_kind() {
+        let content = |body: &str| {
+            format!(
+                r#"<office:document-content xmlns:office="{OFFICE_NS}"><office:meta>A title</office:meta>
+  <office:body><office:{body}/></office:body></office:document-content>"#
+            )
+        };
+        for (body, expected) in [
+            ("spreadsheet", DocumentKind::Spreadsheet),
+            ("text", DocumentKind::Text),
+            ("presentation", DocumentKind::Presentation),
+        ] {
+            assert_eq!(kind(content(body).as_bytes()), Some(expected), "{body}");
+        }
+        assert_eq!(kind(format!("Notes\n{}", content("text")).as_bytes()), None);
+    }
+
+    #[test]
+    fn a_package_says_its_kind_in_its_mimetype_or_else_its_content() {
+        let package = crate::odf::package::write_package(SPREADSHEET, "<x/>", None, &[]).unwrap();
+        assert_eq!(kind(&package), Some(DocumentKind::Spreadsheet));
+        let unnamed = crate::odf::package::write_package(
+            "application/x-unknown",
+            &format!(r#"<office:document-content xmlns:office="{OFFICE_NS}"><office:body><office:text/></office:body></office:document-content>"#),
+            None,
+            &[],
+        )
+        .unwrap();
+        assert_eq!(kind(&unnamed), Some(DocumentKind::Text));
+    }
+
+    #[test]
     fn a_kind_knows_the_command_that_opens_it() {
         assert_eq!(DocumentKind::Spreadsheet.command(), Some("sheet"));
         assert_eq!(DocumentKind::Text.command(), Some("text"));

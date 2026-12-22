@@ -94,7 +94,8 @@ pub fn element_extent(bytes: &[u8], start_tag: Range<usize>) -> Option<Range<usi
             if bytes.get(tag_end - 1) != Some(&b'/') {
                 depth += 1;
             }
-            at = tag_end + 1;
+            // The search for the next `<` steps over the `>`.
+            at = tag_end;
             continue;
         }
         at += 1;
@@ -166,6 +167,20 @@ mod tests {
         // Malformed enough that there is no matching close: the caller regenerates instead of
         // splicing tangled bytes.
         assert_eq!(extent("<x:one>never closed"), None);
+    }
+
+    #[test]
+    fn a_self_closed_element_of_the_same_name_inside_opens_nothing() {
+        let xml = "<x:one>a<x:one/>b</x:one>tail";
+        let (a, b) = extent(xml).expect("found");
+        assert_eq!(&xml[a..b], "<x:one>a<x:one/>b</x:one>");
+    }
+
+    #[test]
+    fn a_tag_without_a_name_has_no_extent() {
+        assert_eq!(extent("<>a</b>"), None);
+        assert_eq!(bom_len(b"\xEF\xBB\xBF<x/>"), 3);
+        assert_eq!(bom_len(b"<x/>"), 0);
     }
 
     #[test]
