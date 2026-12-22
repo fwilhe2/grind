@@ -125,10 +125,10 @@ pub fn insert_below(
 /// `rows` and `cols` are one past the last used track; an empty sheet gives zero for both.
 #[must_use]
 pub fn clamp(start: Pos, end: Pos, rows: u32, cols: u32) -> Option<(Pos, Pos)> {
-    if rows == 0 || cols == 0 || start.row >= rows || start.col >= cols {
-        return None;
-    }
-    let end = Pos::new(end.row.min(rows - 1), end.col.min(cols - 1));
+    let end = Pos::new(
+        end.row.min(rows.checked_sub(1)?),
+        end.col.min(cols.checked_sub(1)?),
+    );
     (end.row >= start.row && end.col >= start.col).then_some((start, end))
 }
 
@@ -241,7 +241,20 @@ mod tests {
             clamp(Pos::new(0, 0), Pos::new(9, 9), 4, 2),
             Some((Pos::new(0, 0), Pos::new(3, 1)))
         );
-        assert_eq!(clamp(Pos::new(5, 0), Pos::new(9, 9), 4, 2), None);
+        assert_eq!(clamp(Pos::new(4, 0), Pos::new(9, 9), 4, 2), None);
+        assert_eq!(clamp(Pos::new(0, 2), Pos::new(9, 9), 4, 2), None);
         assert_eq!(clamp(Pos::new(0, 0), Pos::new(9, 9), 0, 0), None);
+    }
+
+    #[test]
+    fn each_total_is_named_by_what_it_writes() {
+        assert_eq!(
+            Total::ALL.map(Total::label),
+            [
+                "Insert Sum Below",
+                "Insert Count Below",
+                "Insert Average Below"
+            ]
+        );
     }
 }

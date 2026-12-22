@@ -561,4 +561,43 @@ mod tests {
         .unwrap_err();
         assert_eq!(e.at, 7);
     }
+
+    #[test]
+    fn each_level_is_one_deeper_and_parentheses_are_a_node() {
+        let t = traced("=((1+2))*3");
+        let rows: Vec<(usize, Kind)> = t.rows().iter().map(|(depth, n)| (*depth, n.kind)).collect();
+        assert_eq!(
+            rows,
+            [
+                (0, Kind::Operator),
+                (1, Kind::Paren),
+                (2, Kind::Paren),
+                (3, Kind::Operator),
+                (4, Kind::Leaf),
+                (4, Kind::Leaf),
+                (1, Kind::Leaf),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_range_across_sheets_is_spelled_from_corner_to_corner() {
+        let sheets = ["Jan", "Feb", "Mar"].map(str::to_owned);
+        let across = CameTo::Sheets(Cuboid {
+            sheets: 0..=2,
+            rows: 1..4,
+            cols: 1..3,
+        });
+        assert_eq!(across.spelled(&sheets, 0), "Jan.B2:Mar.C4 (18 cells)");
+    }
+
+    #[test]
+    fn an_overlay_is_empty_until_a_cell_is_held_and_again_after() {
+        let mut overlay = Overlay::default();
+        assert!(overlay.is_empty());
+        overlay.set(0, Pos::new(1, 1), Value::Empty);
+        assert!(!overlay.is_empty(), "an empty value is held too");
+        overlay.clear(0, Pos::new(1, 1));
+        assert!(overlay.is_empty());
+    }
 }

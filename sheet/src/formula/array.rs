@@ -268,7 +268,7 @@ fn call(engine: &mut Engine, name: &str, args: &[Expr], at: Address) -> Matrix {
     for (i, arg) in args.iter().enumerate() {
         if funcs::takes_one_value(&upper, i) && !matches!(arg, Expr::Empty) {
             let matrix = evaluate(engine, arg, at);
-            if matrix.rows * matrix.cols != 1 {
+            if matrix.values().len() != 1 {
                 arrays.push((i, matrix));
             }
         }

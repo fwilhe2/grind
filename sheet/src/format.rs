@@ -674,6 +674,14 @@ mod tests {
         assert_eq!(stepped(Some(&date), 1, 0, None), None);
         let text = numfmt::preset(Kind::Text, 0, false, "");
         assert_eq!(stepped(Some(&text), -1, 0, None), None);
+        // Two decimals, one of them only when it is not zero: a step would lose that.
+        let mut foreign = numfmt::preset(Kind::Number, 2, false, "");
+        let Some(numfmt::Part::Number { min_decimals, .. }) = foreign.parts.first_mut() else {
+            panic!("a number's first part");
+        };
+        *min_decimals = 1;
+        assert_eq!(stepped(Some(&foreign), 1, 0, None), None);
+        assert_eq!(grouped(Some(&foreign), 0, None), None);
     }
 
     /// A step keeps the cell in the locale its format already states.
@@ -759,6 +767,11 @@ mod tests {
         );
         let pound = numfmt::preset(Kind::Currency, 2, true, "£");
         assert_eq!(Preset::face(Some(&pound)), "£");
+        let unnamed = numfmt::Format {
+            parts: vec![pound.parts[1].clone()],
+            ..pound
+        };
+        assert_eq!(Preset::face(Some(&unnamed)), "Custom");
     }
 
     #[test]

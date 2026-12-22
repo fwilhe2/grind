@@ -789,6 +789,8 @@ mod tests {
         let a1 = Pos::new(0, 0);
         let right = |pos: Pos| pos.col == 1 && pos.row < 3;
         assert_eq!(fill_down_to(a1, a1, rows, right), Some(Pos::new(2, 0)));
+        // One cell below, on the sheet's last used row.
+        assert_eq!(fill_down_to(a1, a1, 2, right), Some(Pos::new(1, 0)));
     }
 
     /// The handle drag: one axis, the furthest one, and nothing while still inside.
@@ -851,6 +853,29 @@ mod tests {
         assert_eq!(go(Pos::new(3, 1), Dir::Down), Pos::new(5, 1));
         assert_eq!(go(Pos::new(1, 1), Dir::Left), Pos::new(1, 0));
         assert_eq!(go(Pos::new(3, 1), Dir::Up), Pos::new(2, 1));
+        // A merge that reaches the sheet's edge keeps the cursor.
+        let last = MAX_COLS - 1;
+        let at_edge = |pos: Pos| {
+            (pos.row == 0 && pos.col + 1 >= last)
+                .then_some((Pos::new(0, last - 1), Pos::new(0, last)))
+        };
+        let on = Selection::at(Pos::new(0, last - 1));
+        let pressed = Selection::at(Pos::new(0, last));
+        assert_eq!(
+            through_merges(on, pressed, Motion::By(Dir::Right), &at_edge),
+            on
+        );
+        // A step that already left the merge goes where it went.
+        let far = Selection::at(Pos::new(1, 7));
+        assert_eq!(
+            through_merges(
+                Selection::at(Pos::new(1, 1)),
+                far,
+                Motion::By(Dir::Right),
+                &merge_at
+            ),
+            far
+        );
         // A plain step between plain cells is untouched.
         assert_eq!(go(Pos::new(7, 7), Dir::Right), Pos::new(7, 8));
 
@@ -887,6 +912,10 @@ mod tests {
         assert!(
             fills(sel((0, 0), (0, 4)), true).is_empty(),
             "nothing below to fill"
+        );
+        assert!(
+            fills(sel((0, 0), (4, 0)), false).is_empty(),
+            "nothing beside to fill"
         );
     }
 
@@ -1178,6 +1207,14 @@ mod tests {
         assert_eq!(
             motion_for(Key::Home, true, false),
             Some((Motion::SheetStart, false))
+        );
+        assert_eq!(
+            motion_for(Key::Home, false, false),
+            Some((Motion::RowStart, false))
+        );
+        assert_eq!(
+            motion_for(Key::End, true, false),
+            Some((Motion::SheetEnd, false))
         );
         assert_eq!(
             motion_for(Key::End, false, true),

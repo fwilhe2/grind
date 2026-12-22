@@ -23,7 +23,7 @@ pub fn parse(addr: &str) -> Result<Reference> {
     }
     let bracketed: Vec<String> = split_range(addr)
         .into_iter()
-        .map(|part| match sheet_dot(&part) {
+        .map(|part| match part.rfind('.') {
             // A sheet name is kept as typed; only the cell is case-folded.
             Some(dot) => format!("{}{}", &part[..=dot], part[dot + 1..].to_uppercase()),
             None => format!(".{}", part.to_uppercase()),
@@ -62,21 +62,6 @@ fn split_range(addr: &str) -> Vec<String> {
         }
     }
     parts
-}
-
-/// Where the sheet name of this end stops: the last `.` outside quotes. Only the cell after it is
-/// case-folded (§5.8 spells a column `[A-Z]+`); a sheet called `data` is not `DATA`.
-fn sheet_dot(part: &str) -> Option<usize> {
-    let mut quoted = false;
-    let mut last = None;
-    for (i, c) in part.char_indices() {
-        match c {
-            '\'' => quoted = !quoted,
-            '.' if !quoted => last = Some(i),
-            _ => {}
-        }
-    }
-    last
 }
 
 /// The sheet a reference names, and the inclusive cell range it covers. A missing axis is a whole
@@ -390,5 +375,46 @@ mod tests {
             "[$Sheet1.$B$2:.$B$4]"
         );
         assert!(definition(&app, "not an address").is_err());
+    }
+
+    #[test]
+    fn a_place_past_the_sheet_is_refused_by_its_name() {
+        let app = App::new();
+        app.add_sheet("Second").unwrap();
+        assert_eq!(sheet(&app, "second").unwrap(), 1);
+        assert_eq!(sheet(&app, "Sheet1").unwrap(), 0);
+        assert!(sheet(&app, "Third").is_err());
+        let refused = |text: &str| resolve(&app, &at(text)).unwrap_err().to_string();
+        assert_eq!(
+            refused("XFD1048577"),
+            "XFD1048577 is past the end of the sheet"
+        );
+        assert_eq!(refused("XFE1"), "column 16385 is past the end of the sheet");
+        assert_eq!(
+            resolve(&app, &at("XFD1048576")).unwrap().1,
+            Pos::new(crate::MAX_ROWS - 1, crate::MAX_COLS - 1)
+        );
+    }
+
+    #[test]
+    fn a_footprint_is_named_as_it_would_be_said() {
+        let last = (crate::MAX_ROWS - 1, crate::MAX_COLS - 1);
+        for (start, end, name) in [
+            ((3, 1), (3, 1), "B4"),
+            ((0, 0), (2, 2), "A1:C3"),
+            ((3, 0), (5, last.1), "rows 4–6"),
+            ((3, 0), (3, last.1), "row 4"),
+            ((0, 2), (last.0, 2), "column C"),
+            ((0, 2), (last.0, 3), "columns C–D"),
+            ((1, 2), (last.0, 2), "C2:C1048576"),
+            ((3, 1), (3, last.1), "B4:XFD4"),
+        ] {
+            let footprint = crate::Footprint {
+                sheet: 0,
+                start: Pos::new(start.0, start.1),
+                end: Pos::new(end.0, end.1),
+            };
+            assert_eq!(place(&footprint), name);
+        }
     }
 }

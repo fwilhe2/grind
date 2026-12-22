@@ -168,10 +168,7 @@ impl Column {
             if value.is_empty() {
                 return;
             }
-            let pad = row - self.len();
-            if pad > 0 {
-                self.push(Block::Empty(pad));
-            }
+            self.push(Block::Empty(row - self.len()));
             self.push(Block::one(value));
             return;
         };
@@ -210,7 +207,6 @@ impl Column {
                 let next = self.blocks.remove(i + 1);
                 self.blocks[i].append(next);
                 self.ends.remove(i);
-                at -= 1;
             } else {
                 i += 1;
             }

@@ -272,4 +272,17 @@ mod tests {
     fn what_will_not_parse_stays_text() {
         assert_eq!(parse_rows("=(\tplain"), vec![vec!["'=(", "plain"]]);
     }
+
+    #[test]
+    fn an_operation_is_the_cell_and_then_what_is_pasted() {
+        use Operation::{Add, Divide, Multiply, Subtract};
+        let all = [Add, Subtract, Multiply, Divide];
+        assert_eq!(all.map(|o| o.of(7.0, 2.0)), [9.0, 5.0, 14.0, 3.5]);
+        assert_eq!(all.map(|o| o.applied(2.0)), ["+2", "-2", "*2", "/2"]);
+        assert_eq!(
+            all.map(|o| o.applied(-2.0)),
+            ["+(-2)", "-(-2)", "*(-2)", "/(-2)"]
+        );
+        assert_eq!(Add.applied(0.0), "+0");
+    }
 }

@@ -113,24 +113,18 @@ fn param_labels(name: &str, count: usize) -> Vec<Option<String>> {
     let fixed = names.len() - group;
     (0..count)
         .map(|i| {
-            if i < fixed {
-                Some(param_alias(name, &names[i]))
-            } else if group == 1 {
-                let base = param_alias(name, names.last().expect("a group has a last name"));
-                let k = i - fixed + 1;
-                Some(if count - fixed == 1 {
-                    base
-                } else {
-                    format!("{base} {k}")
-                })
-            } else if group > 1 {
-                // A repeated *group* — `[ ; Reference R2 ; Criterion C2 ]...` — numbers its
-                // members by pass: the second time round, `R2` labels the third range.
-                let (j, pass) = ((i - fixed) % group, (i - fixed) / group);
-                Some(renumber(&param_alias(name, &names[fixed + j]), pass))
-            } else {
-                None
-            }
+            let Some(past) = i.checked_sub(fixed) else {
+                return Some(param_alias(name, &names[i]));
+            };
+            // A repeated *group* — `[ ; Reference R2 ; Criterion C2 ]...` — numbers its members
+            // by pass: the second time round, `R2` labels the third range.
+            let pass = past.checked_div(group)?;
+            let label = param_alias(name, &names[fixed + past % group]);
+            Some(match group {
+                1 if count == names.len() => label,
+                1 => format!("{label} {}", pass + 1),
+                _ => renumber(&label, pass),
+            })
         })
         .collect()
 }
@@ -138,9 +132,9 @@ fn param_labels(name: &str, count: usize) -> Vec<Option<String>> {
 /// `Range 2` on its `pass`th repetition past the first: `Range 2`, `Range 3`, … A label
 /// with no number of its own is left as it is.
 fn renumber(label: &str, pass: usize) -> String {
-    let digits = label.len() - label.trim_end_matches(|c: char| c.is_ascii_digit()).len();
-    match label[label.len() - digits..].parse::<usize>() {
-        Ok(first) => format!("{}{}", &label[..label.len() - digits], first + pass),
+    let stem = label.trim_end_matches(|c: char| c.is_ascii_digit());
+    match label[stem.len()..].parse::<usize>() {
+        Ok(first) => format!("{stem}{}", first + pass),
         Err(_) => label.to_owned(),
     }
 }
@@ -785,5 +779,30 @@ mod tests {
             explain("of:=COM.MICROSOFT.X(1;2)").unwrap(),
             "COM.MICROSOFT.X(1, 2)"
         );
+    }
+
+    #[test]
+    fn a_call_two_deep_is_indented_twice() {
+        assert_eq!(
+            explain(
+                "of:=IF([.A1]>0;RATE(12;-100;1000;0;IF([.A1]>1000;[.B1];[.B2]+[.B3]+[.B4]);0.05);0)"
+            )
+            .unwrap(),
+            "If(\n  Condition: A1>0,\n  If True: Interest Rate(\n    Number Of Periods: 12,\n    \
+             Payment: -100,\n    Present Value: 1000,\n    Future Value: 0,\n    \
+             Payment Type: If(Condition: A1>1000, If True: B1, If False: B2+B3+B4),\n    \
+             Guess: 0.05\n  ),\n  If False: 0\n)"
+        );
+    }
+
+    /// More arguments than the signature has names for: the rest go without.
+    #[test]
+    fn an_argument_too_many_has_no_label_and_a_fixed_signature_no_ellipsis() {
+        assert_eq!(
+            explain("of:=ROUND(1;2;3)").unwrap(),
+            "Round(Value: 1, Digits: 2, 3)"
+        );
+        assert_eq!(signature("ROUND").unwrap().1, ["Value", "Digits"]);
+        assert_eq!(signature("SUM").unwrap().1, ["Number…"]);
     }
 }

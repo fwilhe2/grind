@@ -43,7 +43,7 @@ pub(crate) fn text_number(text: &str, locale: Option<&Locale>) -> Option<(f64, S
     let separated = text.contains(['.', ',', ' ', '\u{a0}', '\u{202f}']);
     if crate::reading::ambiguous(text) {
         let joined: f64 = text.replace(['.', ','], "").parse().ok()?;
-        let other = if (joined - value).abs() < f64::EPSILON * joined.abs().max(1.0) {
+        let other = if value.abs() >= joined.abs() {
             joined / 1000.0
         } else {
             joined
@@ -151,11 +151,25 @@ mod tests {
             text_number("1,234", None),
             Some((1234.0, Spelled::Ambiguous(1.234)))
         );
+        // Fifteen digits still; a point three digits from the end could be a separator, not after 0.
+        assert_eq!(
+            text_number("123456789012.345", None),
+            Some((123_456_789_012.345, Spelled::Own))
+        );
+        assert_eq!(
+            text_number("-1.234", None),
+            Some((-1.234, Spelled::Ambiguous(-1234.0)))
+        );
+        assert_eq!(text_number("0.123", None), Some((0.123, Spelled::Own)));
         // Identifiers, headings, scientific notation and words are not.
         for not in [
             "007",
             "2024",
             "1e5",
+            "1.5e3",
+            "1234567890.123456",
+            "00.5",
+            "-01,5",
             "12345678901234567",
             "abc",
             "1.2.3",
@@ -219,6 +233,15 @@ mod tests {
         assert_eq!(
             Normalized::default().sentence(None),
             "Every number is already spelled one way."
+        );
+        let left = Normalized {
+            ambiguous: vec!["A1".to_owned(), "A2".to_owned()],
+            ..Normalized::default()
+        };
+        assert_eq!(
+            left.sentence(None),
+            "0 cells now format numbers with no locale; 0 cells of text are numbers now. \
+             2 cells such as A1 are left as text: only you can say which number they mean."
         );
     }
 

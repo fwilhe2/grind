@@ -61,11 +61,11 @@ impl Dialect {
         // line boundary so the sample cannot end inside a quoted field and unbalance it.
         const SAMPLE: usize = 8192;
         let sample = match text.char_indices().nth(SAMPLE) {
-            Some((at, _)) => &text[..text[..at].rfind('\n').map_or(at, |nl| nl + 1)],
+            Some((at, _)) => &text[..text[..at].rfind('\n').unwrap_or(at)],
             None => text,
         };
 
-        let mut best = (0_u32, Dialect::COMMA);
+        let mut best = (1, Dialect::COMMA);
         for delimiter in CANDIDATES {
             let dialect = Dialect::new(delimiter);
             let rows = parse(sample, &dialect);
@@ -73,13 +73,8 @@ impl Dialect {
                 continue;
             };
             let consistent = rows.iter().all(|row| row.len() == first);
-            let score = if consistent && first > 1 {
-                1000 + first.min(999) as u32
-            } else {
-                0
-            };
-            if score > best.0 {
-                best = (score, dialect);
+            if consistent && first > best.0 {
+                best = (first, dialect);
             }
         }
         best.1
@@ -498,7 +493,7 @@ pub(crate) fn lasting(field: &str, options: &Import) -> Option<f64> {
 pub(crate) fn number(field: &str, decimal: char, group: char) -> Option<String> {
     // A no-break space groups in French and Russian; a plain one means the same.
     let owned;
-    let field = if group == '\u{a0}' && field.contains([' ', '\u{202f}']) {
+    let field = if group == '\u{a0}' {
         owned = field.replace([' ', '\u{202f}'], "\u{a0}");
         owned.as_str()
     } else {
@@ -538,7 +533,7 @@ pub(crate) fn number(field: &str, decimal: char, group: char) -> Option<String> 
         whole.to_owned()
     };
 
-    if !digits(&whole) || !fraction.is_none_or(digits) {
+    if !digits(&whole) {
         return None;
     }
     // `.` on its own, or a sign with nothing after it.
@@ -549,13 +544,6 @@ pub(crate) fn number(field: &str, decimal: char, group: char) -> Option<String> 
     if whole.len() > 1 && whole.starts_with('0') {
         return None;
     }
-    if let Some(exponent) = exponent {
-        let digits_of = exponent.trim_prefix(['+', '-']);
-        if digits_of.is_empty() || !digits(digits_of) {
-            return None;
-        }
-    }
-
     let mut out = String::from(sign);
     out.push_str(if whole.is_empty() { "0" } else { &whole });
     if let Some(fraction) = fraction.filter(|f| !f.is_empty()) {
@@ -969,5 +957,82 @@ mod tests {
         assert!(base.clone().amended("delimiter=ab").is_err());
         assert!(base.clone().amended("locale=nowhere-at-all").is_err());
         assert!(base.amended("shout").unwrap_err().contains("shout"));
+    }
+
+    /// The delimiter that cuts every line alike wins, the comma when none does.
+    #[test]
+    fn a_delimiter_has_to_cut_every_line_alike() {
+        for (text, delimiter) in [
+            ("a;b,c\nd;e\n", ';'),
+            ("a,b\nc\n", ','),
+            ("a,b;c;d\n1,2;3;4\n", ';'),
+            ("a|b\n", '|'),
+            ("one\ntwo\n", ','),
+            ("", ','),
+        ] {
+            assert_eq!(Dialect::sniff(text).delimiter, delimiter, "{text:?}");
+        }
+        // A long file is judged by whole lines: the cut one would not match.
+        let long = "aaaa;bbbb;cccc\n".repeat(1000);
+        assert_eq!(Dialect::sniff(&long).delimiter, ';');
+    }
+
+    #[test]
+    fn import_options_are_said_in_words() {
+        for (word, delimiter) in [
+            ("comma", ','),
+            ("semicolon", ';'),
+            ("tab", '\t'),
+            ("\\t", '\t'),
+            ("pipe", '|'),
+            ("space", ' '),
+            ("#", '#'),
+        ] {
+            let words = format!("delimiter={word}");
+            let read = Import::sniffed("").amended(&words).unwrap();
+            assert_eq!(read.dialect.delimiter, delimiter, "{word}");
+        }
+        assert!(Import::default().amended("delimiter=ab").is_err());
+        let all = Import::default()
+            .amended("text formulas dates trim")
+            .unwrap();
+        assert!(all.text && all.formulas && all.dates && all.trim);
+        assert!(!all.amended("no-dates").unwrap().dates);
+        assert!(Import::default().amended("date").is_err());
+    }
+
+    #[test]
+    fn a_field_is_a_number_only_when_all_of_it_is() {
+        for (field, number_of) in [
+            ("1.5", Some("1.5")),
+            (".5", Some("0.5")),
+            ("5.", Some("5")),
+            ("-1,234.5e-3", Some("-1234.5e-3")),
+            ("1e+5", Some("1e+5")),
+            ("1.5x", None),
+            ("1e", None),
+            ("1e+", None),
+            ("1e5x", None),
+            ("1e5e5", None),
+            ("inf", None),
+            ("nan", None),
+            (".", None),
+            ("-", None),
+            ("1e999", None),
+            ("1 234", None),
+        ] {
+            assert_eq!(number(field, '.', ',').as_deref(), number_of, "{field}");
+        }
+        assert_eq!(
+            number("1 234\u{202f}567", ',', '\u{a0}').as_deref(),
+            Some("1234567")
+        );
+    }
+
+    #[test]
+    fn a_field_with_a_space_at_either_end_is_quoted() {
+        for (field, quoted) in [(" a", true), ("a ", true), ("a b", false), ("a", false)] {
+            assert_eq!(needs_quoting(field, Dialect::COMMA), quoted, "{field:?}");
+        }
     }
 }

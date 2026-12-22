@@ -195,12 +195,6 @@ pub(super) fn parse_number(s: &str) -> Option<f64> {
         None => (s, 1.0),
     };
     // Rust's parser accepts `inf` and `nan`, which are not Numbers (§4.3.1).
-    if s.is_empty()
-        || s.chars()
-            .any(|c| c.is_ascii_alphabetic() && c != 'e' && c != 'E')
-    {
-        return None;
-    }
     s.parse::<f64>()
         .ok()
         .filter(|n| n.is_finite())
@@ -226,8 +220,7 @@ pub fn format_number(n: f64) -> String {
         let scientific = format!("{n:.14E}");
         let (mantissa, exponent) = scientific.split_once('E').unwrap_or((&scientific, "0"));
         let exponent: i32 = exponent.parse().unwrap_or(0);
-        let sign = if exponent < 0 { '-' } else { '+' };
-        return format!("{}E{sign}{}", trim_zeros(mantissa), exponent.abs());
+        return format!("{}E{exponent:+}", trim_zeros(mantissa));
     }
     // Round to 15 significant digits, then let Rust print the shortest text that reads back
     // as that same double.

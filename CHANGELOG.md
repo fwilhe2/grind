@@ -54,6 +54,11 @@ lands, and the release workflow publishes the section as it stands.
   every value was shown the way the exception is.
 - The formula bar shows a range that ends in a function the way it was typed: `=A1:INDEX(B1:B9;3)`
   came back as `=[.A1]:INDEX([.B1:.B9];3.0)`.
+- A spreadsheet whose names are each built from the next one used twice is checked and traced at
+  once. `grind lint`, Trace and *Unused Cells* never finished on it, and a list of cells made that
+  way (`~`) filled the memory; a list holds up to 1,024 references now.
+- What a cell reads says that the answer is incomplete when a name it goes through is built with
+  `OFFSET` or `INDIRECT`, as it does for a formula that calls them itself.
 - While typing a formula, an arrow key inside a text such as `="yes;` no longer puts a cell address
   into the text.
 - A `.grind` file whose null date is on no calendar, such as `1899-13-41`, is refused with its line.

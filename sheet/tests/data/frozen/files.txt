@@ -1,0 +1,76 @@
+### no settings and no meta: One 2 0, Two 0 1
+### no settings, after the meta: One 2 0, Two 0 1, A&B 3 4
+ <office:meta><meta:generator>somebody/1.0</meta:generator></office:meta>
+### nothing frozen after all: One 0 0
+ <office:meta/>
+### settings with no view: One 1 0
+ <office:settings>
+  <config:config-item-set config:name="ooo:configuration-settings">
+   <config:config-item config:name="AutoCalculate" config:type="boolean">true</config:config-item>
+  </config:config-item-set>
+ </office:settings>
+### a view with no sheets: Two 1 0
+ <office:settings>
+  <config:config-item-set config:name="ooo:view-settings">
+   <config:config-item-map-indexed config:name="Views">
+    <config:config-item-map-entry>
+     <config:config-item config:name="ViewId" config:type="string">view1</config:config-item>
+    </config:config-item-map-entry>
+   </config:config-item-map-indexed>
+  </config:config-item-set>
+ </office:settings>
+### no view at all: Two 1 0
+ <office:settings>
+  <config:config-item-set config:name="ooo:view-settings">
+   <config:config-item config:name="VisibleAreaTop" config:type="int">0</config:config-item>
+  </config:config-item-set>
+ </office:settings>
+### entries of every kind, among other sets: One 1 2, Two 0 0, A&B 5 0
+ <office:settings>
+  <config:config-item-set config:name="ooo:configuration-settings">
+   <config:config-item-map-named config:name="Tables">
+    <config:config-item-map-entry config:name="One"/>
+   </config:config-item-map-named>
+  </config:config-item-set>
+  <config:config-item-set config:name="ooo:view-settings">
+   <config:config-item-map-indexed config:name="Views">
+    <config:config-item-map-entry>
+     <config:config-item-map-named config:name="Tables">
+      <config:config-item-map-entry config:name="One">
+         <config:config-item config:name="HorizontalSplitMode" config:type="short"/>
+         <config:config-item config:name="CursorPositionX" config:type="int">8</config:config-item>
+         <config:config-item config:name="PositionBottom" config:type="int"/>
+         <config:config-item config:name="ShowGrid" config:type="boolean"/>
+      </config:config-item-map-entry>
+      <config:config-item-map-entry config:name="Two">
+       <config:config-item config:name="HorizontalSplitMode" config:type="short">2</config:config-item>
+       <config:config-item config:name="VerticalSplitMode" config:type="short">2</config:config-item>
+       <config:config-item config:name="HorizontalSplitPosition" config:type="int">1</config:config-item>
+       <config:config-item config:name="VerticalSplitPosition" config:type="int">3</config:config-item>
+       <config:config-item config:name="PositionRight" config:type="int">1</config:config-item>
+       <config:config-item config:name="ZoomValue" config:type="int">100</config:config-item>
+      </config:config-item-map-entry>
+     </config:config-item-map-named>
+    </config:config-item-map-entry>
+   </config:config-item-map-indexed>
+  </config:config-item-set>
+  <config:config-item-set config:name="ooo:more"/>
+ </office:settings>
+### all on one line: One 1 0, Two 4 4, A&B 0 1
+<office:settings><config:config-item-set config:name="ooo:view-settings"><config:config-item-map-indexed config:name="Views"><config:config-item-map-entry><config:config-item-map-named config:name="Tables"><config:config-item-map-entry config:name="One"><config:config-item config:name="ZoomValue" config:type="int">100</config:config-item></config:config-item-map-entry><config:config-item-map-entry config:name="Two"></config:config-item-map-entry></config:config-item-map-named></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set></office:settings>
+### only the sheet that changed: Two 1 0
+ <office:settings>
+  <config:config-item-set config:name="ooo:view-settings">
+   <config:config-item-map-indexed config:name="Views">
+    <config:config-item-map-entry>
+     <config:config-item-map-named config:name="Tables">
+      <config:config-item-map-entry config:name="One">
+       <config:config-item config:name="VerticalSplitMode" config:type="short"> 2 </config:config-item>
+       <config:config-item config:name="VerticalSplitPosition" config:type="int">9</config:config-item>
+       <config:config-item config:name="PositionBottom" config:type="int">40</config:config-item>
+      </config:config-item-map-entry>
+     </config:config-item-map-named>
+    </config:config-item-map-entry>
+   </config:config-item-map-indexed>
+  </config:config-item-set>
+ </office:settings>

@@ -482,4 +482,36 @@ mod tests {
         assert_eq!(s.last_start(5.0), 99);
         assert_eq!(Sizes::new(20.0, 3, vec![]).last_start(1000.0), 0);
     }
+
+    #[test]
+    fn a_hidden_run_reaches_either_end_of_the_axis() {
+        let sizes = Sizes::new(10.0, 6, vec![(0, 0.0), (1, 0.0), (4, 0.0), (5, 0.0)]);
+        assert_eq!(sizes.count(), 6);
+        assert_eq!(sizes.hidden_run(1), Some((0, 2)));
+        assert_eq!(sizes.hidden_run(4), Some((4, 6)));
+        assert_eq!(sizes.hidden_run(5), Some((4, 6)));
+        assert_eq!(sizes.hidden_run(2), None);
+    }
+
+    #[test]
+    fn an_axis_of_nothing_or_all_hidden_has_no_edge() {
+        assert_eq!(Sizes::new(10.0, 0, Vec::new()).edge_near(10.0, 3.0), None);
+        let hidden = Sizes::new(10.0, 1, vec![(0, 0.0)]);
+        assert_eq!(hidden.edge_near(0.0, 3.0), None);
+    }
+
+    /// Walking back from a track, each step is the size of the track stepped onto.
+    #[test]
+    fn a_view_starts_where_its_last_track_still_fits() {
+        // 10, 10, 10, 40, 10, 10.
+        let sizes = Sizes::new(10.0, 6, vec![(3, 40.0)]);
+        assert_eq!(sizes.start_showing(5, 55.0), 4);
+        assert_eq!(sizes.start_showing(5, 60.0), 3);
+        assert_eq!(sizes.start_showing(5, 500.0), 0);
+        assert_eq!(sizes.last_start(55.0), 4);
+        assert_eq!(sizes.last_start(60.0), 3);
+        // A track longer than the view is shown all the same, with the hidden ones after it.
+        let long = Sizes::new(10.0, 5, vec![(3, 100.0), (4, 0.0)]);
+        assert_eq!(long.last_start(50.0), 3);
+    }
 }

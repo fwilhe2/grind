@@ -312,6 +312,40 @@ mod tests {
     }
 
     #[test]
+    fn a_header_click_and_a_corner_click_say_what_they_select() {
+        let app = book();
+        let (last_row, last_col) = (MAX_ROWS - 1, MAX_COLS - 1);
+        for (a, b, subject) in [
+            ((0, 1), (last_row, 2), Subject::Columns),
+            ((1, 0), (2, last_col), Subject::Rows),
+            ((0, 0), (last_row, last_col), Subject::Sheet),
+        ] {
+            let seen = cells(&app, 0, range(Pos::new(a.0, a.1), Pos::new(b.0, b.1)));
+            assert_eq!(seen.subject, subject);
+            let (cols, rows) = (b.1 - a.1 + 1, b.0 - a.0 + 1);
+            assert_eq!(seen.facts[0], Fact::Size { cols, rows });
+        }
+    }
+
+    /// As many cells as are read one by one, away from A1; then a row more, and a column more.
+    #[test]
+    fn formulas_are_counted_up_to_a_number_of_cells() {
+        let app = App::new();
+        let recalc = crate::RecalcMode::No;
+        app.enter(0, Pos::new(5, 5), "=1", recalc).unwrap();
+        app.enter(0, Pos::new(300, 300), "end", recalc).unwrap();
+        let counted = |rows: u32, cols: u32| {
+            let last = Pos::new(1 + rows, 1 + cols);
+            cells(&app, 0, range(last, Pos::new(2, 2)))
+                .facts
+                .contains(&Fact::Formulas(1))
+        };
+        assert!(counted(100, 100));
+        assert!(!counted(101, 100));
+        assert!(!counted(100, 101));
+    }
+
+    #[test]
     fn one_cell_is_not_sorted_merged_or_charted() {
         let app = book();
         let seen = cells(&app, 0, Selection::at(Pos::new(0, 0)));

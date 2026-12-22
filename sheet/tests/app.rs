@@ -2723,3 +2723,85 @@ fn a_title_a_result_and_a_filter_are_told_from_headings() {
     assert!(!filter(1, true), "the filter's header is further down");
     assert!(!filter(0, false), "the filter has no header");
 }
+
+/// Away from A1, a block repeated over a selection and a block pasted from one cell.
+#[test]
+fn a_paste_operation_lines_up_with_the_selections_first_cell() {
+    use grind_sheet::clip::Operation;
+    let app = App::new();
+    for row in 0..8 {
+        for col in 0..8 {
+            app.set_cell(0, p(row, col), 0.0).unwrap();
+        }
+    }
+    let block = [["1", "2"], ["3", "4"]].map(|row| row.map(str::to_owned).to_vec());
+    let paste = |start, end, rows: &[Vec<String>]| {
+        app.paste_operation(0, start, end, rows, Operation::Add, RecalcMode::No)
+            .unwrap()
+    };
+    assert_eq!(paste(p(1, 1), p(3, 4), &block).cells, 12);
+    let row = |row| {
+        let shown: Vec<String> = (0..8)
+            .map(|col| app.value_text(0, p(row, col)).unwrap())
+            .collect();
+        shown.join(" ")
+    };
+    assert_eq!(row(0), "0 0 0 0 0 0 0 0");
+    assert_eq!(row(1), "0 1 2 1 2 0 0 0");
+    assert_eq!(row(2), "0 3 4 3 4 0 0 0");
+    assert_eq!(row(3), "0 1 2 1 2 0 0 0");
+    assert_eq!(paste(p(5, 5), p(5, 5), &block).cells, 4);
+    assert_eq!(
+        (row(5), row(6)),
+        ("0 0 0 0 0 1 2 0".into(), "0 0 0 0 0 3 4 0".into())
+    );
+
+    let nothing = paste(p(2, 2), p(2, 2), &[vec![]]);
+    assert_eq!((nothing.kind, nothing.cells), (Entered::Cleared, 0));
+    let words = paste(p(2, 2), p(2, 2), &[vec!["words".into()]]);
+    assert_eq!((words.kind, words.cells), (Entered::Cleared, 0));
+    let number = paste(p(2, 2), p(2, 2), &[vec!["1".into()]]);
+    assert_eq!((number.kind, number.cells), (Entered::Number, 1));
+}
+
+#[test]
+fn a_rename_counts_every_formula_and_name_it_rewrote() {
+    let app = App::new();
+    app.set_name("rate", "0.2").unwrap();
+    app.set_name("taxed", "1+rate").unwrap();
+    for row in 0..4 {
+        app.set_formula(0, p(row, 0), "=rate").unwrap();
+    }
+    assert_eq!(app.rename_name("rate", "vat").unwrap(), 5);
+    assert!(app.clear_name("VAT"));
+    assert!(!app.clear_name("vat"));
+}
+
+/// A drag to the right from a cell away from A1: the formula's references move by how far it
+/// went, and the format and style go with it.
+#[test]
+fn a_fill_handle_carries_format_and_style_to_each_cell() {
+    let app = App::new();
+    let bold = grind_sheet::style::CellStyle {
+        font_weight: Some("bold".into()),
+        ..Default::default()
+    };
+    app.set_formula(0, p(2, 2), "=[.A1]").unwrap();
+    app.set_style(0, p(2, 2), p(2, 2), Some(bold.clone()))
+        .unwrap();
+    let done = app
+        .extend(0, p(2, 2), p(2, 2), p(2, 4), RecalcMode::No)
+        .unwrap();
+    assert_eq!((done.kind, done.cells), (Entered::Formula, 2));
+    assert_eq!(app.formula(0, p(2, 3)).unwrap().unwrap(), "=[.B1]");
+    assert_eq!(app.formula(0, p(2, 4)).unwrap().unwrap(), "=[.C1]");
+    let seen = app.get_viewport(0, 0..4, 0..6).unwrap();
+    assert_eq!(seen.style(2, 4), Some(&bold));
+    assert_eq!(seen.style(2, 5), None);
+    drop(seen);
+    let done = app
+        .extend(0, p(2, 2), p(2, 4), p(4, 3), RecalcMode::No)
+        .unwrap();
+    assert_eq!(done.cells, 6);
+    assert_eq!(app.formula(0, p(4, 3)).unwrap().unwrap(), "=[.B3]");
+}

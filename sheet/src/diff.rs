@@ -426,4 +426,31 @@ mod tests {
         assert_eq!(found.names.len(), 1);
         assert_eq!(found.names[0].before, None);
     }
+
+    #[test]
+    fn a_name_alone_a_format_alone_and_another_formula_are_changes() {
+        let before = book(&[("Sheet1", &[(0, 0, "1"), (1, 0, "=[.A1]*2")])]);
+        let mut named = before.clone();
+        named.names.insert("total".into(), "[$Sheet1.$A$2]".into());
+        assert!(!diff(&before, &named).is_empty());
+
+        let mut formatted = before.clone();
+        let percent = crate::numfmt::preset(crate::numfmt::Kind::Percentage, 0, false, "");
+        formatted.sheets[0].set_format(Pos::new(0, 0), percent);
+        assert_eq!(diff(&before, &formatted).sheets[0].restyled, ["A1"]);
+
+        let after = book(&[("Sheet1", &[(0, 0, "1"), (1, 0, "=[.A1]*3")])]);
+        let found = diff(&before, &after);
+        assert_eq!(found.sheets[0].edited[0].at, "A2");
+        assert_eq!(found.sheets[0].recomputed, []);
+    }
+
+    #[test]
+    fn cells_are_ranges_only_where_they_touch_down_a_column() {
+        let cells = [(0, 0), (1, 0), (3, 0), (4, 1), (5, 1), (6, 2)];
+        assert_eq!(
+            ranges(cells.map(|(row, col)| Pos::new(row, col)).to_vec()),
+            ["A1:A2", "A4", "B5:B6", "C7"]
+        );
+    }
 }

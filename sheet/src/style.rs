@@ -161,4 +161,28 @@ mod tests {
         style.borders[1] = None;
         assert_eq!(style.uniform_border(), None);
     }
+
+    #[test]
+    fn an_angle_is_read_in_its_unit_and_no_indent_is_none() {
+        let turned = |angle: &str| {
+            CellStyle {
+                rotation: Some(angle.into()),
+                ..Default::default()
+            }
+            .rotation_degrees()
+            .map(|degrees| (degrees * 1e6).round() / 1e6)
+        };
+        assert_eq!(turned("100grad"), Some(90.0));
+        assert_eq!(turned("0.5rad"), Some(28.647_89));
+        assert_eq!(turned("-45deg"), Some(315.0));
+        assert_eq!(turned("360"), None);
+        let indented = |indent: &str| {
+            CellStyle {
+                indent: Some(indent.into()),
+                ..Default::default()
+            }
+            .indent_mm()
+        };
+        assert_eq!((indented("0cm"), indented("1cm")), (None, Some(10.0)));
+    }
 }

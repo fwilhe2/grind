@@ -499,6 +499,10 @@ mod tests {
         .unwrap();
         assert_eq!(index, 0);
         assert_eq!(app.charts(0).unwrap().len(), 1);
+        // Right of column B, six millimetres clear of it.
+        let chart = &app.charts(0).unwrap()[0];
+        let mm = |length: &str| grind_core::style::length_mm(length).unwrap();
+        assert_eq!((mm(&chart.x), mm(&chart.y)), (46.0, 0.0));
         assert!(
             insert_chart(&app, 0, Pos::new(0, 0), Pos::new(2, 1), None, |_, _| (
                 0.0, 0.0
@@ -660,6 +664,33 @@ mod tests {
             restyle_chart(&app, 0, 0, "color3=red").is_err(),
             "a pie of one slice"
         );
+
+        // Every word on and off, and each place a legend has.
+        let after = |words: &str| {
+            restyle_chart(&app, 0, 0, words).unwrap();
+            app.charts(0).unwrap()[0].clone()
+        };
+        assert!(after("clockwise").clockwise);
+        assert!(after("line x-grid").x_axis.gridlines);
+        assert!(!after("no-x-grid").x_axis.gridlines);
+        assert!(!after("no-y-grid").y_axis.gridlines);
+        assert!(!after("no-y-labels").y_axis.tick_labels);
+        assert!(after("y-labels x-title=Month").y_axis.tick_labels);
+        assert_eq!(after("no-x-title").x_axis.label, None);
+        for (place, legend) in [
+            ("bottom", crate::ChartLegend::Bottom),
+            ("start", crate::ChartLegend::Start),
+            ("end", crate::ChartLegend::End),
+        ] {
+            let chart = after(&format!("legend={place}"));
+            assert_eq!(chart.legend, Some(legend));
+        }
+        assert_eq!(after("height=9cm").height, "9cm");
+        assert_eq!(after("height=8cm").width, "12cm");
+        assert!(restyle_chart(&app, 0, 0, "height=0cm").is_err());
+        let missing = |words: &str| restyle_chart(&app, 0, 0, words).unwrap_err();
+        assert_eq!(missing("color2=red"), "the chart has no series 2");
+        assert_eq!(missing("pie color9=red"), "the chart has no slice 9");
 
         // Moved: the corner at the cell, the size kept, one undo step.
         let said = move_chart(&app, 0, 0, Pos::new(4, 2), |col, row| {

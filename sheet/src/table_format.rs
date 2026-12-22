@@ -670,4 +670,14 @@ mod tests {
         };
         assert!(plan(0, Pos::new(0, 0), Pos::new(3, 1), &options, s, &doc.names).is_err());
     }
+
+    #[test]
+    fn a_function_is_shown_as_it_is_typed_and_a_sample_form_needs_two_numbers() {
+        for function in TotalsFunction::ALL {
+            assert_eq!(function.to_string().parse().as_ref(), Ok(function));
+        }
+        let doc = document();
+        let var = |last| summarise(TotalsFunction::Var, doc.sheet(0).unwrap(), 1, 1, last);
+        assert_eq!((var(1), var(2)), (None, Some(2.0)));
+    }
 }

@@ -66,9 +66,9 @@ fn walk(tokens: &[Token], text: &[char]) -> bool {
     while t < text.len() {
         match tokens.get(p) {
             Some(Token::Star) => {
+                p += 1;
                 star = Some(p);
                 eaten = t;
-                p += 1;
             }
             Some(Token::Any) => {
                 p += 1;
@@ -79,8 +79,8 @@ fn walk(tokens: &[Token], text: &[char]) -> bool {
                 t += 1;
             }
             _ => match star {
-                Some(s) => {
-                    p = s + 1;
+                Some(after) => {
+                    p = after;
                     eaten += 1;
                     t = eaten;
                 }

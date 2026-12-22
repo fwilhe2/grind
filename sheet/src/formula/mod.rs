@@ -112,3 +112,62 @@ fn bracketed(written: &str) -> String {
     let ends: Vec<String> = written.split(':').map(end).collect();
     format!("[{}]", ends.join(":"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What [`check`] says to write instead, `ok` when it refuses nothing. `Costs` and `Q1` are
+    /// names here.
+    fn instead(input: &str) -> String {
+        let defined = |name: &str| ["Costs", "Q1"].contains(&name);
+        match check(input, defined) {
+            Ok(()) => "ok".to_owned(),
+            Err(said) => said.rsplit(' ').next().unwrap_or_default().to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_reference_without_its_brackets_is_found_wherever_it_stands() {
+        for (input, written) in [
+            ("S2", "ok"),
+            ("=S2", "[.S2]"),
+            ("=s2:s3", "[.S2:.S3]"),
+            ("=Data.s2", "[Data.S2]"),
+            ("=1+S2", "[.S2]"),
+            ("=S2*2", "[.S2]"),
+            ("=-S2", "[.S2]"),
+            ("=S2%", "[.S2]"),
+            ("=(S2)", "[.S2]"),
+            ("=ABS(SUM(1;S2))", "[.S2]"),
+            ("=S2:[.S3]", "[.S2]"),
+            ("=[.S2]:S3", "[.S3]"),
+            ("=Costs+Q1+total", "ok"),
+            ("=[.S2]", "ok"),
+        ] {
+            assert_eq!(instead(input), written, "{input}");
+        }
+    }
+
+    #[test]
+    fn excels_way_to_name_a_sheet_is_found_wherever_it_stands() {
+        for (input, written) in [
+            ("=Data!s2", "[Data.S2]"),
+            ("=Data![.S2]", "[Data.S2]"),
+            ("=Data![.S2:.S3]", "[Data.S2:.S3]"),
+            ("=1+Data!S2", "[Data.S2]"),
+            ("=Data!S2+1", "[Data.S2]"),
+            ("=-Data!S2", "[Data.S2]"),
+            ("=(Data!S2)", "[Data.S2]"),
+            ("=SUM(1;Data!S2)", "[Data.S2]"),
+            // An intersection of names, or with a cell of a sheet named already.
+            ("=Costs![.S2]", "ok"),
+            ("=Costs!Q1", "ok"),
+            ("=Costs!total", "ok"),
+            ("=Data!total", "ok"),
+            ("=Data![Other.S2]", "ok"),
+        ] {
+            assert_eq!(instead(input), written, "{input}");
+        }
+    }
+}

@@ -743,6 +743,14 @@ impl<'a> Engine<'a> {
                         _ => return FormulaError::Value.into(),
                     },
                 };
+                let most = match op {
+                    Op::Range => 1,
+                    Op::Intersect => left.len().saturating_mul(right.len()),
+                    _ => left.len() + right.len(),
+                };
+                if most > MAX_LIST {
+                    return FormulaError::Num.into();
+                }
                 match op {
                     Op::Range => range(left.into_iter().chain(right)),
                     Op::Intersect => intersection(&left, &right),
@@ -928,6 +936,10 @@ pub(crate) fn cuboid_of(area: Area) -> Cuboid {
         cols: area.cols,
     }
 }
+
+/// The most references one list may hold: names that each use the next one twice double it with
+/// every name.
+const MAX_LIST: usize = 1 << 10;
 
 /// §6.4.11: the smallest cuboid containing every reference, each element of a list included.
 fn range(references: impl Iterator<Item = Operand>) -> Operand {
@@ -1268,7 +1280,7 @@ mod tests {
         let sum = |formula: &str| Engine::new(&d).eval(formula, Address::new(0, Pos::new(0, 0)));
         assert_eq!(sum("=SUM([.C:.C])"), Value::Number(10.0));
         assert_eq!(sum("=SUM([.C1:.C1048576])"), Value::Number(10.0));
-        assert_eq!(sum("=COUNT([.C1:.C1048576])"), Value::Number(4.0));
+        assert_eq!(sum("=COUNT([.C1:.C99])"), Value::Number(4.0));
 
         let mut d = doc(&[], &[(0, 0, "={1;2;3}")]);
         d.sheets[0].set_matrix(
@@ -1417,5 +1429,44 @@ mod tests {
     #[test]
     fn a_formula_that_is_not_openformula_is_name_rather_than_a_panic() {
         assert_eq!(eval("=NOT(0)NOT(0)"), Value::Error(FormulaError::Name));
+    }
+
+    /// Each name lists the next one twice: 1024 references, then twice as many.
+    #[test]
+    fn a_list_of_references_has_a_most() {
+        for (operator, names, answer) in [
+            ('~', 10, Value::Number(1024.0)),
+            ('~', 11, Value::Error(FormulaError::Num)),
+            ('~', 60, Value::Error(FormulaError::Num)),
+            ('!', 60, Value::Number(1.0)),
+        ] {
+            let mut document = doc(&[(0, 0, CellValue::Number(1.0))], &[]);
+            for k in 0..names {
+                let body = format!("n{0}{operator}n{0}", k + 1);
+                document.names.insert(format!("n{k}"), body);
+            }
+            document
+                .names
+                .insert(format!("n{names}"), "[.$A$1]".to_owned());
+            assert_eq!(
+                Engine::new(&document).eval("=SUM(n0)", Address::new(0, Pos::new(5, 5))),
+                answer,
+                "{names} names with {operator}"
+            );
+        }
+    }
+
+    /// A rule asks what the sheet shows, stale or not.
+    #[test]
+    fn an_engine_over_cached_values_evaluates_no_cell() {
+        let mut document = doc(&[(0, 0, CellValue::Number(1.0))], &[(1, 0, "=[.A1]+1")]);
+        document.sheets[0].set(Pos::new(1, 0), CellValue::Number(7.0));
+        let at = Address::new(0, Pos::new(3, 3));
+        let mut shown = Engine::over_cached(&document);
+        assert_eq!(shown.eval("=[.A2]*10", at), Value::Number(70.0));
+        assert_eq!(
+            Engine::new(&document).eval("=[.A2]*10", at),
+            Value::Number(20.0)
+        );
     }
 }

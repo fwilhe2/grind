@@ -116,8 +116,12 @@ pub(crate) fn ambiguous(input: &str) -> bool {
     let (Some(whole), Some(rest), None) = (parts.next(), parts.next(), parts.next()) else {
         return false;
     };
-    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
-    digits(whole) && whole.len() <= 3 && whole != "0" && digits(rest) && rest.len() == 3
+    let digits = |s: &str| s.chars().all(|c| c.is_ascii_digit());
+    (1..=3).contains(&whole.len())
+        && digits(whole)
+        && whole != "0"
+        && rest.len() == 3
+        && digits(rest)
 }
 
 #[cfg(test)]
@@ -222,5 +226,26 @@ mod tests {
             "Read 1,234 as 1,234, a decimal: this document writes decimals with a comma. For a \
              thousand and more, type 1234."
         );
+    }
+
+    #[test]
+    fn one_separator_and_three_digits_could_be_either() {
+        for either in ["1.234", "-12,500", "+999.999"] {
+            assert!(ambiguous(either), "{either}");
+        }
+        for one in [
+            "0.123",
+            ".123",
+            "1234.567",
+            "1.23",
+            "1.2345",
+            "1.234.567",
+            "x.234",
+            "1.23x",
+            "123",
+            "",
+        ] {
+            assert!(!ambiguous(one), "{one}");
+        }
     }
 }

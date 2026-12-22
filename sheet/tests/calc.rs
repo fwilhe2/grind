@@ -53,6 +53,12 @@ fn a_constant_becomes_a_named_input_cell_in_one_undo_step() {
 fn extraction_never_overwrites_and_never_reuses_a_name() {
     let app = book();
     let at = Pos::new(0, 1);
+    // A formula answering an empty text looks empty, and is not.
+    app.set_formula(0, Pos::new(0, 4), "=\"\"").unwrap();
+    assert!(
+        app.extract_constant(0, at, "0.19", Some(1), Pos::new(0, 4), "rate")
+            .is_err()
+    );
     assert!(
         app.extract_constant(0, at, "0.19", Some(1), Pos::new(0, 0), "vat")
             .is_err()
@@ -93,7 +99,10 @@ fn an_extraction_that_would_change_the_answer_is_refused() {
         .extract_constant(0, Pos::new(0, 0), "3", None, Pos::new(1, 0), "three")
         .unwrap_err()
         .to_string();
-    assert!(refused.contains("would change"), "{refused}");
+    assert_eq!(
+        refused.split(": ").last(),
+        Some("A1 would change from FALSE to TRUE, so the number stays")
+    );
     assert_eq!(
         app.formula(0, Pos::new(0, 0)).unwrap().as_deref(),
         Some("of:=ISREF(3)")

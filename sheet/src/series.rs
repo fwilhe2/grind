@@ -119,9 +119,9 @@ fn step(numbers: &[f64]) -> Option<Series> {
 
 fn months(serials: &[f64], null_date: i64) -> Option<Series> {
     let days: Vec<(i64, i64, i64)> = serials.iter().map(|s| date::ymd(*s, null_date)).collect();
-    let index = |(y, m, _): (i64, i64, i64)| y * 12 + m - 1;
+    let index = |(y, m, _): (i64, i64, i64)| y * 12 + m;
     let step = index(days[1]) - index(days[0]);
-    if step == 0 || days.windows(2).any(|p| index(p[1]) - index(p[0]) != step) {
+    if days.windows(2).any(|p| index(p[1]) - index(p[0]) != step) {
         return None;
     }
     let (year, month, day) = days[0];
@@ -271,5 +271,19 @@ mod tests {
             ymd(run(&[day(2026, 1, 5), day(2026, 1, 12)], [2, 4])),
             [(2026, 1, 19), (2026, 2, 2)]
         );
+    }
+
+    #[test]
+    fn the_same_date_twice_is_that_date_again() {
+        assert_eq!(
+            ymd(run(&[day(2026, 1, 15), day(2026, 1, 15)], [2, 9])),
+            [(2026, 1, 15), (2026, 1, 15)]
+        );
+    }
+
+    #[test]
+    fn a_number_only_an_exponent_writes_keeps_its_own_digits() {
+        assert_eq!([5.0, 0.25, -1.5].map(decimals), [Some(0), Some(2), Some(1)]);
+        assert_eq!(decimals(1e-17), None);
     }
 }

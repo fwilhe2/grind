@@ -271,6 +271,7 @@ fn an_already_sorted_range_changes_nothing_and_leaves_no_undo_step() {
         app.sort(0, p(0, 0), p(2, 1), &by(0, false)).unwrap().moved,
         0
     );
+    assert_eq!(app.undo_offer(), None);
     // Undo takes back the last cell set, not a sort.
     assert!(app.undo());
     assert_eq!(value(&app, p(2, 1)), CellValue::Empty);
@@ -348,4 +349,28 @@ fn a_windows_sort_keys_on_the_cursors_column_and_selects_what_it_sorted() {
     assert_eq!(selection.rect(), (p(2, 1), p(5, 2)));
     assert_eq!(selection.active, p(2, 1));
     assert_eq!(column(&app, 2, 6)[3..], ["3", "2", "1"]);
+}
+
+/// As many cells as one edit may touch, away from A1; then a row more, and a column more.
+#[test]
+fn a_sort_stops_at_the_limit() {
+    let app = App::new();
+    let sorted = |rows: u32, cols: u32| app.sort(0, p(3, 3), p(2 + rows, 2 + cols), &by(3, false));
+    assert!(sorted(256, 256).is_ok());
+    assert!(sorted(257, 256).is_err());
+    assert!(sorted(256, 257).is_err());
+}
+
+/// A checkbox beside or below the range is not in it.
+#[test]
+fn a_checkbox_outside_the_range_does_not_stop_a_sort() {
+    for at in [p(1, 5), p(9, 0)] {
+        let app = numbered(&[3.0, 1.0, 2.0].map(CellValue::Number));
+        app.set_checkbox(0, at, Some(grind_sheet::Checkbox::default()))
+            .unwrap();
+        assert_eq!(
+            app.sort(0, p(0, 0), p(2, 1), &by(0, false)).unwrap().moved,
+            3
+        );
+    }
 }

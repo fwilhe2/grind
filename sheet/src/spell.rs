@@ -166,6 +166,20 @@ mod tests {
                 ("Sheet1.B1".to_owned(), 3, "recieve".to_owned()),
             ]
         );
+        let within = |sheet, a: (u32, u32), b: (u32, u32)| {
+            let area = (Pos::new(a.0, a.1), Pos::new(b.0, b.1));
+            app.misspellings(sheet, Some(area)).unwrap().len()
+        };
+        assert_eq!(within(None, (0, 1), (3, 1)), 1, "column B alone");
+        assert_eq!(within(Some(0), (0, 0), (0, 0)), 2);
+        assert_eq!(within(Some(0), (1, 0), (3, 5)), 0);
+        app.add_sheet("Other").unwrap();
+        app.enter(1, Pos::new(0, 0), "Totl", RecalcMode::Document)
+            .unwrap();
+        assert_eq!(app.misspellings(Some(0), None).unwrap().len(), 3);
+        assert_eq!(app.misspellings(Some(1), None).unwrap().len(), 1);
+        app.remove_sheet(1).unwrap();
+        assert_eq!(app.spelling_language().as_deref(), Some("en-US"));
         assert_eq!(app.suggest("recieve"), ["receive"]);
         let report = app.lint(&grind_core::lint::Options::default());
         let misspelt: Vec<&str> = report

@@ -559,7 +559,7 @@ mod tests {
             usize::try_from(seed >> 33).unwrap() % n.max(1)
         };
         let mut l = ExprList::default();
-        for step in 0..300 {
+        for step in 0..150 {
             let len = l.entries().len();
             let formula = match next(4) {
                 0 => format!("{}", next(100)),

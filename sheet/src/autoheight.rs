@@ -31,7 +31,7 @@ pub fn grown_rows(
     let Ok((rows, cols)) = app.used_extent(sheet) else {
         return Vec::new();
     };
-    if rows == 0 || cols == 0 || u64::from(rows) * u64::from(cols) > MAX_CELLS {
+    if u64::from(rows) * u64::from(cols) > MAX_CELLS {
         return Vec::new();
     }
     let Ok(viewport) = app.get_viewport_to_measure(sheet, 0..rows, 0..cols) else {
@@ -213,5 +213,40 @@ mod tests {
         // Four columns of 12 hold the line that one column of 12 would wrap.
         let wide = grown_rows(&app, 0, &|_| 12.0, 1.0, 0.0, 1.0, &Fixed);
         assert_eq!(wide, [], "laid out across the merge's columns");
+    }
+
+    /// The text's own width is the column's less the padding on both sides: 15 of `aaaa bbbb cccc`
+    /// is one line, 13 is two.
+    #[test]
+    fn a_cell_wraps_at_its_own_column_less_the_padding() {
+        let app = App::new();
+        let at = Pos::new(0, 1);
+        app.enter(0, at, "aaaa bbbb cccc", RecalcMode::Document)
+            .unwrap();
+        let style = crate::style::CellStyle {
+            wrap: Some("wrap".into()),
+            ..Default::default()
+        };
+        app.set_style(0, at, at, Some(style)).unwrap();
+        let grown = |width: f64| {
+            let columns = move |col| if col == 1 { width } else { 1.0 };
+            grown_rows(&app, 0, &columns, 2.0, 0.0, 0.5, &Fixed)
+        };
+        assert_eq!(grown(19.0), [(0, 1.0)]);
+        assert_eq!(grown(17.0), [(0, 2.0)]);
+    }
+
+    /// Past [`MAX_CELLS`] every row keeps its height, and up to it none does.
+    #[test]
+    fn a_sheet_is_measured_up_to_a_number_of_cells() {
+        for (last_row, measured) in [(99_999, true), (100_000, false)] {
+            let app = App::new();
+            app.enter(0, Pos::new(0, 0), "one\ntwo", RecalcMode::No)
+                .unwrap();
+            app.enter(0, Pos::new(last_row, 1), "end", RecalcMode::No)
+                .unwrap();
+            let grown = grown_rows(&app, 0, &|_| 30.0, 0.0, 0.0, 1.0, &Fixed);
+            assert_eq!(!grown.is_empty(), measured, "{last_row}");
+        }
     }
 }

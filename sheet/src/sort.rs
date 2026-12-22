@@ -41,8 +41,7 @@ pub(crate) fn has_header(s: &Sheet, start: Pos, end: Pos) -> bool {
     }
     let text = |pos: Pos| matches!(s.get(pos), CellValue::Text(_)) && s.formula(pos).is_none();
     let cols = start.col..=end.col;
-    end.row > start.row
-        && cols.clone().any(|col| text(Pos::new(start.row, col)))
+    cols.clone().any(|col| text(Pos::new(start.row, col)))
         && cols
             .clone()
             .all(|col| s.get(Pos::new(start.row, col)).is_empty() || text(Pos::new(start.row, col)))

@@ -222,7 +222,7 @@ pub(crate) fn patch(xml: &str, doc: &Document) -> Option<String> {
         let replaced = format!("{kept}\n{}{indent}", items(rows, cols, &inner));
         xml.replace_range(body..end, &replaced);
     }
-    Some(xml)
+    Some(declare(xml))
 }
 
 /// What an entry's items freeze, as `(rows, cols)` — the reader's rule (§3.7).

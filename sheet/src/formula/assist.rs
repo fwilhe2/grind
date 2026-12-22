@@ -198,7 +198,12 @@ pub fn part_for(name: &str, argument: usize) -> usize {
     }
     match group {
         0 => len - 1,
-        _ => len - group + (argument - (len - group)) % group,
+        // One pass of the group back at a time.
+        _ => (0..=argument)
+            .rev()
+            .step_by(group)
+            .find(|at| *at < len)
+            .unwrap_or(0),
     }
 }
 
@@ -791,5 +796,55 @@ mod tests {
     fn f4_does_nothing_where_there_is_no_reference() {
         assert!(cycle_absolute("=SUM(1;2)", 6).is_none());
         assert!(cycle_absolute("hello", 2).is_none());
+    }
+
+    /// Text with no `=` in front, as a tape's line is: the name may start it.
+    #[test]
+    fn a_call_at_the_very_start_is_a_call() {
+        assert_eq!(call_at("SUM(1;", 6), Some(("SUM".into(), 1)));
+        assert_eq!(call_at("(1;", 3), None);
+    }
+
+    /// The band run by run, and nothing left once the edit has ended.
+    #[test]
+    fn the_band_is_separated_and_a_clear_empties_it() {
+        let runs = |assist: &Assist| -> Vec<(String, Ink)> {
+            band(assist, false)
+                .into_iter()
+                .map(|piece| (piece.text, piece.ink))
+                .collect()
+        };
+        let run = |text: &str, ink| (text.to_owned(), ink);
+        let mut assist = read("=ROUND(1;2", 10);
+        let seen = runs(&assist);
+        assert_eq!(
+            seen[..6],
+            [
+                run("ROUND", Ink::Plain),
+                run("(", Ink::Muted),
+                run("Number X [", Ink::Plain),
+                run("; ", Ink::Muted),
+                run("Number Digits = 0 ]", Ink::Strong),
+                run(")", Ink::Muted),
+            ]
+        );
+        assist.clear();
+        assert_eq!(assist, Assist::default());
+
+        let two = Assist {
+            offers: read("=S", 2).offers[..2].to_vec(),
+            ..Assist::default()
+        };
+        let (first, second) = (&two.offers[0], &two.offers[1]);
+        assert_eq!(
+            runs(&two),
+            [
+                run(&first.name, Ink::Strong),
+                run("   ", Ink::Muted),
+                run(&second.name, Ink::Muted),
+                run("   \u{00b7}   ", Ink::Muted),
+                run(&first.detail, Ink::Plain),
+            ]
+        );
     }
 }

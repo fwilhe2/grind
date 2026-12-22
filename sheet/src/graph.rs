@@ -15,16 +15,17 @@
 //! ponytail: built on demand and discarded, so asking per keystroke re-walks every formula.
 //! Invalidating only what is downstream of an edit needs an owner with a lifetime.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use crate::formula::eval::{Address, Area, Engine, Operand, bounding, cuboid_of, intersect};
+use crate::formula::eval::{
+    Address, Area, Cuboid, Engine, Operand, bounding, cuboid_of, intersect,
+};
 use crate::formula::lex::Op;
 use crate::formula::parse::{Expr, parse};
 use crate::formula::value::FormulaError;
 use crate::model::{Document, Pos};
 
-/// How deep a chain of named expressions may nest before the walk gives up — for a name defined in
-/// terms of itself.
+/// How deep a chain of named expressions may nest before the walk gives up.
 const MAX_NAME_DEPTH: usize = 64;
 
 /// How many `(cell, formula reading it)` pairs the reverse index holds. `=SUM([.A:.A])` in a
@@ -59,7 +60,7 @@ pub struct RefIndex {
     /// Every cell a chart's series, labels or categories read.
     read_by_charts: BTreeMap<Address, Vec<Reader>>,
     /// Every formula cell calling `OFFSET` or `INDIRECT`, which read cells only evaluation knows.
-    evaluated: std::collections::BTreeSet<Address>,
+    evaluated: BTreeSet<Address>,
     /// Every formula cell → what it names that resolves to nothing, as a formula bar shows it.
     broken: BTreeMap<Address, Vec<String>>,
     truncated: bool,
@@ -67,7 +68,13 @@ pub struct RefIndex {
 
 impl RefIndex {
     /// Walk every formula in the document and index what it reads.
+    #[must_use]
     pub fn build(doc: &Document) -> Self {
+        Self::up_to(doc, MAX_EDGES)
+    }
+
+    /// [`RefIndex::build`], stopping at `limit` rather than [`MAX_EDGES`].
+    fn up_to(doc: &Document, limit: usize) -> Self {
         let engine = Engine::new(doc);
         let mut index = RefIndex::default();
         let mut edges = 0usize;
@@ -79,12 +86,17 @@ impl RefIndex {
                     // `#NAME?` for it.
                     continue;
                 };
-                if builds_references(&expr) {
+                let mut walk = Reads::new(doc, &engine, at);
+                walk.collect(&expr, 0);
+                let Reads {
+                    areas,
+                    broken,
+                    evaluated,
+                    ..
+                } = walk;
+                if evaluated {
                     index.evaluated.insert(at);
                 }
-                let mut areas = Vec::new();
-                let mut broken = Vec::new();
-                collect(doc, &engine, &expr, at, 0, &mut areas, &mut broken);
                 if !broken.is_empty() {
                     index.broken.insert(at, broken);
                 }
@@ -108,7 +120,7 @@ impl RefIndex {
                         continue;
                     }
                     for cell in area.cells() {
-                        if edges >= MAX_EDGES {
+                        if edges >= limit {
                             index.truncated = true;
                             break;
                         }
@@ -136,7 +148,7 @@ impl RefIndex {
                 for (start, end) in &rule.ranges {
                     for row in start.row..=end.row {
                         for col in start.col..=end.col {
-                            if edges >= MAX_EDGES {
+                            if edges >= limit {
                                 index.truncated = true;
                                 return index;
                             }
@@ -146,17 +158,9 @@ impl RefIndex {
                                 i64::from(row) - i64::from(rule.base.row),
                                 i64::from(col) - i64::from(rule.base.col),
                             );
-                            let mut areas = Vec::new();
-                            collect(
-                                doc,
-                                &engine,
-                                &moved,
-                                Address::new(sheet, pos),
-                                0,
-                                &mut areas,
-                                &mut Vec::new(),
-                            );
-                            for cell in areas.iter().flat_map(Area::cells) {
+                            let mut walk = Reads::new(doc, &engine, Address::new(sheet, pos));
+                            walk.collect(&moved, 0);
+                            for cell in walk.areas.iter().flat_map(Area::cells) {
                                 let rules = index.read_by_rules.entry(cell).or_default();
                                 if !rules.contains(&reader) {
                                     rules.push(reader);
@@ -178,9 +182,10 @@ impl RefIndex {
                         continue;
                     };
                     let origin = Address::new(sheet, Pos::new(0, 0));
-                    for area in area_of(doc, &engine, &expr, origin, 0).unwrap_or_default() {
+                    let places = Reads::new(doc, &engine, origin).area_of(&expr, 0);
+                    for area in places.unwrap_or_default() {
                         for cell in area.cells() {
-                            if edges >= MAX_EDGES {
+                            if edges >= limit {
                                 index.truncated = true;
                                 return index;
                             }
@@ -607,135 +612,147 @@ impl Walk<'_> {
     }
 }
 
-/// Whether an expression calls a function that builds its reference while evaluating.
-fn builds_references(expr: &Expr) -> bool {
-    match expr {
-        Expr::Call { name, args } => {
-            name.eq_ignore_ascii_case("OFFSET")
-                || name.eq_ignore_ascii_case("INDIRECT")
-                || args.iter().any(builds_references)
-        }
-        Expr::Array(rows) => rows.iter().flatten().any(builds_references),
-        Expr::Prefix(_, inner) | Expr::Postfix(_, inner) | Expr::Paren(inner) => {
-            builds_references(inner)
-        }
-        Expr::Binary(_, lhs, rhs) => builds_references(lhs) || builds_references(rhs),
-        Expr::Number(_)
-        | Expr::Text(_)
-        | Expr::Error(_)
-        | Expr::Empty
-        | Expr::Ref(_)
-        | Expr::Name(_) => false,
-    }
+/// One walk over what is read at one cell: a formula's expression, a rule's condition or a chart's
+/// range, and the names they go through, each name once.
+struct Reads<'w, 'd> {
+    doc: &'d Document,
+    engine: &'w Engine<'d>,
+    at: Address,
+    /// The areas read, deduplicated.
+    areas: Vec<Area>,
+    /// What resolves to nothing, as a formula bar shows it.
+    broken: Vec<String>,
+    /// Whether it calls a function that builds its reference while evaluating.
+    evaluated: bool,
+    /// The names whose bodies were read.
+    read: BTreeSet<String>,
+    /// The areas each name denotes, `None` when it denotes none or is still being read.
+    places: BTreeMap<String, Option<Vec<Area>>>,
 }
 
-/// Collect the areas an expression reads into `out`, deduplicated. A reference subtree is taken
-/// whole ([`area_of`]), so `[.A1]:[.B2]` is the rectangle it denotes.
-fn collect(
-    doc: &Document,
-    engine: &Engine<'_>,
-    expr: &Expr,
-    at: Address,
-    depth: usize,
-    out: &mut Vec<Area>,
-    broken: &mut Vec<String>,
-) {
-    if let Some(areas) = area_of(doc, engine, expr, at, depth) {
-        for area in areas {
-            if !out.contains(&area) {
-                out.push(area);
-            }
+impl<'w, 'd> Reads<'w, 'd> {
+    fn new(doc: &'d Document, engine: &'w Engine<'d>, at: Address) -> Self {
+        Reads {
+            doc,
+            engine,
+            at,
+            areas: Vec::new(),
+            broken: Vec::new(),
+            evaluated: false,
+            read: BTreeSet::new(),
+            places: BTreeMap::new(),
         }
-        return;
     }
-    match expr {
-        Expr::Call { args, .. } => {
-            for arg in args {
-                collect(doc, engine, arg, at, depth, out, broken);
-            }
+
+    /// Collect what `expr` reads, `depth` names in. A reference subtree is taken whole
+    /// ([`Reads::area_of`]), so `[.A1]:[.B2]` is the rectangle it denotes.
+    fn collect(&mut self, expr: &Expr, depth: usize) {
+        if let Some(areas) = self.area_of(expr, depth) {
+            add(&mut self.areas, areas);
+            return;
         }
-        Expr::Array(rows) => {
-            for element in rows.iter().flatten() {
-                collect(doc, engine, element, at, depth, out, broken);
-            }
-        }
-        Expr::Prefix(_, inner) | Expr::Postfix(_, inner) | Expr::Paren(inner) => {
-            collect(doc, engine, inner, at, depth, out, broken);
-        }
-        Expr::Binary(_, lhs, rhs) => {
-            collect(doc, engine, lhs, at, depth, out, broken);
-            collect(doc, engine, rhs, at, depth, out, broken);
-        }
-        // A name that is not a plain reference denotes no place; its body reads the cells,
-        // evaluated at the using cell (§5.11), so `at` is passed on.
-        Expr::Name(name) if depth < MAX_NAME_DEPTH => match doc.name(name).map(str::to_owned) {
-            Some(expression) => {
-                if let Ok(parsed) = parse(&expression) {
-                    collect(doc, engine, &parsed, at, depth + 1, out, broken);
+        match expr {
+            Expr::Call { name, args } => {
+                self.evaluated |=
+                    name.eq_ignore_ascii_case("OFFSET") || name.eq_ignore_ascii_case("INDIRECT");
+                for arg in args {
+                    self.collect(arg, depth);
                 }
             }
-            None => note(broken, name.clone()),
-        },
-        Expr::Ref(reference) => {
-            note(broken, crate::formula::display::reference_text(reference));
+            Expr::Array(rows) => {
+                for element in rows.iter().flatten() {
+                    self.collect(element, depth);
+                }
+            }
+            Expr::Prefix(_, inner) | Expr::Postfix(_, inner) | Expr::Paren(inner) => {
+                self.collect(inner, depth);
+            }
+            Expr::Binary(_, lhs, rhs) => {
+                self.collect(lhs, depth);
+                self.collect(rhs, depth);
+            }
+            // A name that is not a plain reference denotes no place; its body reads the cells,
+            // evaluated at the using cell (§5.11).
+            Expr::Name(name) if depth < MAX_NAME_DEPTH => match self.doc.name(name) {
+                Some(expression) => {
+                    if self.read.insert(name.to_lowercase())
+                        && let Ok(parsed) = parse(expression)
+                    {
+                        self.collect(&parsed, depth + 1);
+                    }
+                }
+                None => add(&mut self.broken, [name.clone()]),
+            },
+            Expr::Ref(reference) => {
+                let text = crate::formula::display::reference_text(reference);
+                add(&mut self.broken, [text]);
+            }
+            Expr::Error(FormulaError::Ref) => {
+                add(&mut self.broken, [FormulaError::Ref.to_string()]);
+            }
+            Expr::Number(_) | Expr::Text(_) | Expr::Error(_) | Expr::Empty | Expr::Name(_) => {}
         }
-        Expr::Error(FormulaError::Ref) => note(broken, FormulaError::Ref.to_string()),
-        Expr::Number(_) | Expr::Text(_) | Expr::Error(_) | Expr::Empty | Expr::Name(_) => {}
+    }
+
+    /// The areas a reference-valued expression denotes, when it is one — one per sheet a cuboid
+    /// spans. The reference operators do not read their operands: §6.4.11's `[.A1]:[.B2]` reads
+    /// the whole rectangle, B1 and A2 included, and §6.4.12's `!` only the overlap.
+    fn area_of(&mut self, expr: &Expr, depth: usize) -> Option<Vec<Area>> {
+        match expr {
+            Expr::Ref(reference) => self.engine.reference(reference, self.at)?.layers(),
+            Expr::Paren(inner) => self.area_of(inner, depth),
+            Expr::Name(name) if depth < MAX_NAME_DEPTH => {
+                let key = name.to_lowercase();
+                if let Some(places) = self.places.get(&key) {
+                    return places.clone();
+                }
+                let body = parse(self.doc.name(name)?).ok()?;
+                self.places.insert(key.clone(), None);
+                let places = self.area_of(&body, depth + 1);
+                self.places.insert(key, places.clone());
+                places
+            }
+            Expr::Binary(Op::Range, lhs, rhs) => {
+                let (from, to) = (self.hull(lhs, depth)?, self.hull(rhs, depth)?);
+                bounding(&from, &to).layers()
+            }
+            Expr::Binary(Op::Intersect, lhs, rhs) => {
+                let a = self.area_of(lhs, depth)?;
+                let b = self.area_of(rhs, depth)?;
+                let both: Vec<Area> = a
+                    .iter()
+                    .flat_map(|a| b.iter().filter_map(|b| intersect(a, b)))
+                    .collect();
+                (!both.is_empty()).then_some(both)
+            }
+            Expr::Binary(Op::Union, lhs, rhs) => {
+                let mut areas = self.area_of(lhs, depth)?;
+                add(&mut areas, self.area_of(rhs, depth)?);
+                Some(areas)
+            }
+            _ => None,
+        }
+    }
+
+    /// The smallest cuboid around the areas `expr` denotes: one end of the `:` operator.
+    fn hull(&mut self, expr: &Expr, depth: usize) -> Option<Cuboid> {
+        self.area_of(expr, depth)?
+            .into_iter()
+            .map(cuboid_of)
+            .reduce(|a, b| match bounding(&a, &b) {
+                Operand::Area(area) => cuboid_of(area),
+                Operand::Cuboid(cuboid) => cuboid,
+                Operand::Value(_) | Operand::Array(_) | Operand::List(_) => a,
+            })
     }
 }
 
-fn note(broken: &mut Vec<String>, what: String) {
-    if !broken.contains(&what) {
-        broken.push(what);
-    }
-}
-
-/// The areas a reference-valued expression denotes, when it is one — one per sheet a cuboid spans. The reference operators do not
-/// read their operands: §6.4.11's `[.A1]:[.B2]` reads the whole rectangle, B1 and A2 included, and
-/// §6.4.12's `!` only the overlap.
-fn area_of(
-    doc: &Document,
-    engine: &Engine<'_>,
-    expr: &Expr,
-    at: Address,
-    depth: usize,
-) -> Option<Vec<Area>> {
-    match expr {
-        Expr::Ref(reference) => engine.reference(reference, at)?.layers(),
-        Expr::Paren(inner) => area_of(doc, engine, inner, at, depth),
-        Expr::Name(name) if depth < MAX_NAME_DEPTH => {
-            let expression = doc.name(name)?.to_owned();
-            area_of(doc, engine, &parse(&expression).ok()?, at, depth + 1)
+/// Append each of `more` that `to` does not hold yet.
+fn add<T: PartialEq>(to: &mut Vec<T>, more: impl IntoIterator<Item = T>) {
+    for item in more {
+        if !to.contains(&item) {
+            to.push(item);
         }
-        Expr::Binary(Op::Range, lhs, rhs) => {
-            let ends = |expr| {
-                let areas = area_of(doc, engine, expr, at, depth)?;
-                areas
-                    .into_iter()
-                    .map(cuboid_of)
-                    .reduce(|a, b| match bounding(&a, &b) {
-                        Operand::Area(area) => cuboid_of(area),
-                        Operand::Cuboid(cuboid) => cuboid,
-                        Operand::Value(_) | Operand::Array(_) | Operand::List(_) => a,
-                    })
-            };
-            bounding(&ends(lhs)?, &ends(rhs)?).layers()
-        }
-        Expr::Binary(Op::Intersect, lhs, rhs) => {
-            let a = area_of(doc, engine, lhs, at, depth)?;
-            let b = area_of(doc, engine, rhs, at, depth)?;
-            let both: Vec<Area> = a
-                .iter()
-                .flat_map(|a| b.iter().filter_map(|b| intersect(a, b)))
-                .collect();
-            (!both.is_empty()).then_some(both)
-        }
-        Expr::Binary(Op::Union, lhs, rhs) => {
-            let mut areas = area_of(doc, engine, lhs, at, depth)?;
-            areas.extend(area_of(doc, engine, rhs, at, depth)?);
-            Some(areas)
-        }
-        _ => None,
     }
 }
 
@@ -1133,13 +1150,9 @@ mod tests {
 
     #[test]
     fn past_the_index_limit_a_trace_says_it_is_incomplete() {
-        // Each formula's area is just narrow enough to be indexed cell by cell.
-        let formulas = u32::try_from(MAX_EDGES as u64 / WIDE + 1).unwrap();
-        let sum = format!("=SUM([.A1:.A{WIDE}])");
-        let cells: Vec<(u32, u32, &str)> =
-            (0..formulas).map(|row| (row, 1, sum.as_str())).collect();
-        let d = doc(&[("Sheet1", &cells)], &[]);
-        let index = RefIndex::build(&d);
+        let d = doc(&[("Sheet1", &[(0, 1, "=SUM([.A1:.A9])")])], &[]);
+        assert!(!RefIndex::up_to(&d, 9).truncated());
+        let index = RefIndex::up_to(&d, 8);
         assert!(index.truncated());
         let trace = index.dependencies(at(0, "A1"), 1);
         assert_eq!(trace.incomplete, [Incomplete::IndexFull]);
@@ -1147,8 +1160,8 @@ mod tests {
 
     #[test]
     fn an_area_of_up_to_wide_cells_is_indexed_cell_by_cell() {
-        let square = format!("=SUM([.A1:.D{}])", WIDE / 4);
-        let taller = format!("=SUM([.A1:.D{}])", WIDE / 4 + 1);
+        let square = format!("=SUM([.G9:.J{}])", WIDE / 4 + 8);
+        let taller = format!("=SUM([.G9:.J{}])", WIDE / 4 + 9);
         let d = doc(
             &[(
                 "Sheet1",
@@ -1242,8 +1255,12 @@ mod tests {
             "=INDIRECT(\"A1\")",
             "=1+OFFSET([.A1];0;0)",
             "=OFFSET([.A1];0;0)+1",
+            "=SUM(lately)",
         ] {
-            let d = doc(&[("Sheet1", &[(0, 0, "1"), (1, 0, formula)])], &[]);
+            let d = doc(
+                &[("Sheet1", &[(0, 0, "1"), (1, 0, formula)])],
+                &[("lately", "OFFSET([.$A$1];0;0;1;1)")],
+            );
             let trace = RefIndex::build(&d).dependencies(at(0, "A2"), 1);
             assert_eq!(
                 trace.incomplete,
@@ -1295,7 +1312,7 @@ mod tests {
 
         app.add_chart(
             0,
-            &spec("Sheet1.A1:Sheet1.A1048576", &["Sheet1.B1:Sheet1.B2"]),
+            &spec("Sheet1.A1:Sheet1.A100", &["Sheet1.B1:Sheet1.B2"]),
             "0cm",
             "0cm",
             "8cm",
@@ -1303,7 +1320,7 @@ mod tests {
         )
         .unwrap();
         let state = app.state.read().unwrap();
-        assert!(RefIndex::build(&state.doc).truncated());
+        assert!(RefIndex::up_to(&state.doc, 100).truncated());
     }
 
     #[test]
@@ -1351,6 +1368,114 @@ mod tests {
             let d = doc(&[("Sheet1", &[(0, 0, "1"), (1, 0, "=n0")])], &names);
             let index = RefIndex::build(&d);
             assert_eq!(index.is_referenced(at(0, "A1")), reads, "{last} deep");
+        }
+    }
+
+    /// A formula's cells, a wide area, a rule's cells and a chart's each count towards the limit.
+    #[test]
+    fn whatever_reads_a_cell_counts_to_the_limit() {
+        use crate::{Chart, ChartKind, ChartSeries};
+        let full_at = |d: &Document| {
+            (0..100)
+                .find(|limit| !RefIndex::up_to(d, *limit).truncated())
+                .unwrap()
+        };
+        let mut d = doc(
+            &[(
+                "Sheet1",
+                &[
+                    (0, 5, "=SUM([.A1:.A3])+[.A2]"),
+                    (1, 5, "=SUM([.A1:.A99999])"),
+                    (2, 5, "=[.A1]"),
+                ],
+            )],
+            &[],
+        );
+        assert_eq!(full_at(&d), 5, "three cells, an area and a cell");
+        let index = RefIndex::build(&d);
+        assert_eq!(
+            ["A1", "A2", "A3"].map(|cell| index.singled_out_by(at(0, cell))),
+            [1, 1, 0]
+        );
+
+        let rule = crate::rule::Rule::over(
+            Pos::new(0, 7),
+            Pos::new(1, 7),
+            "[.A1]>[.B1]",
+            crate::style::CellStyle::default(),
+        );
+        d.sheets[0].set_rules(vec![rule]);
+        // A1, B1, A2 and B2, and the two cells covered, the second only looked at when there is
+        // room left.
+        assert_eq!(full_at(&d), 5 + 4);
+        let index = RefIndex::build(&d);
+        assert!(index.read_by_a_rule(at(0, "B2")));
+        assert!(!index.read_by_a_rule(at(0, "C1")));
+
+        let mut chart = Chart::new(
+            ChartKind::Bar,
+            "0cm".into(),
+            "0cm".into(),
+            "8cm".into(),
+            "6cm".into(),
+        );
+        chart.series.push(ChartSeries {
+            values: "Sheet1.A1:Sheet1.A4".into(),
+            label: None,
+            color: None,
+            point_colors: Vec::new(),
+            name: None,
+            kind: None,
+        });
+        d.sheets[0].insert_chart(0, chart);
+        assert_eq!(full_at(&d), 10 + 5);
+    }
+
+    /// What an operand of `:` and `!` denotes: through parentheses, names and `~`.
+    #[test]
+    fn a_reference_operator_looks_through_its_operands() {
+        let d = doc(
+            &[(
+                "Sheet1",
+                &[
+                    (9, 0, "=SUM(([.A1]):[.B2])"),
+                    (9, 1, "=SUM(first:[.B1])"),
+                    (9, 2, "=([.A1:.A3]~[.C1:.C3])![.A2:.C2]"),
+                    (9, 3, "=same"),
+                ],
+            )],
+            &[("first", "[.$A$1]"), ("same", "same")],
+        );
+        let index = RefIndex::build(&d);
+        assert_eq!(
+            reads(&index, at(0, "A10")),
+            ["0!A1", "0!A2", "0!B1", "0!B2"]
+        );
+        assert_eq!(reads(&index, at(0, "B10")), ["0!A1", "0!B1"]);
+        assert_eq!(reads(&index, at(0, "C10")), ["0!A2", "0!C2"]);
+        assert_eq!(reads(&index, at(0, "D10")), Vec::<String>::new());
+    }
+
+    /// Sixty names, each using the next one twice, are sixty names to read and not 2^60.
+    #[test]
+    fn a_name_used_twice_is_read_once() {
+        for operator in ['+', ':', '~', '!'] {
+            let names: Vec<(String, String)> = (0..60)
+                .map(|k| match k {
+                    59 => ("n59".to_owned(), "[.$A$1]".to_owned()),
+                    _ => (format!("n{k}"), format!("n{0}{operator}n{0}", k + 1)),
+                })
+                .collect();
+            let names: Vec<(&str, &str)> = names
+                .iter()
+                .map(|(name, body)| (name.as_str(), body.as_str()))
+                .collect();
+            let d = doc(&[("Sheet1", &[(0, 0, "1"), (1, 0, "=SUM(n0)")])], &names);
+            assert_eq!(
+                reads(&RefIndex::build(&d), at(0, "A2")),
+                ["0!A1"],
+                "{operator}"
+            );
         }
     }
 }

@@ -194,3 +194,42 @@ fn a_freeze_goes_into_view_settings_that_name_no_sheet() {
     );
     assert_eq!(frozen(&back), [(0, 0), (2, 0)]);
 }
+
+/// Every shape of settings in `tests/data/frozen/files.txt`, each with the sheets to freeze in
+/// its title, and in `files.out` all a save writes ahead of the body. A failing test writes what
+/// it is now under `target/`: read it, then copy it over.
+#[test]
+fn a_freeze_is_written_into_whatever_settings_a_file_has() {
+    use std::fmt::Write as _;
+    const ROOT: &str = r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">"#;
+    const BODY: &str = r#" <office:body><office:spreadsheet><table:table table:name="One"/><table:table table:name="Two"/><table:table table:name="A&amp;B"/></office:spreadsheet></office:body>"#;
+    let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/frozen");
+    let files = std::fs::read_to_string(data.join("files.txt")).unwrap();
+    let mut out = String::new();
+    for file in files.split("### ").skip(1) {
+        let (title, head) = file.split_once('\n').unwrap();
+        let app = grind_sheet::App::new();
+        let xml = format!("{ROOT}\n{head}{BODY}\n</office:document>\n");
+        app.open_bytes("file.fods", xml.as_bytes()).unwrap();
+        let (_, freezes) = title.split_once(": ").unwrap();
+        for freeze in freezes.split(", ") {
+            let mut words = freeze.split(' ');
+            let name = words.next().unwrap();
+            let sheet = ["One", "Two", "A&B"].iter().position(|n| *n == name);
+            let mut count = || words.next().unwrap().parse().unwrap();
+            app.set_frozen(sheet.unwrap(), count(), count()).unwrap();
+        }
+        let saved = app.save_bytes(Form::Flat).unwrap();
+        let asked: Vec<(u32, u32)> = (0..3).map(|sheet| app.frozen(sheet).unwrap()).collect();
+        let back = grind_sheet::read_bytes("saved.fods", &saved).unwrap();
+        assert_eq!(frozen(&back), asked, "{title}");
+        let saved = String::from_utf8(saved).unwrap();
+        let head = saved.split(BODY).next().unwrap();
+        writeln!(out, "### {title}\n{}", head.trim_end()).unwrap();
+    }
+    if std::fs::read_to_string(data.join("files.out")).unwrap_or_default() != out {
+        let now = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("files.out");
+        std::fs::write(&now, out).unwrap();
+        panic!("a save writes something else: {}", now.display());
+    }
+}

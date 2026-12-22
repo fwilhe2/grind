@@ -434,4 +434,33 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn a_date_is_written_with_its_year_in_four_digits_and_a_time_only_when_it_has_one() {
+        let written = |y, m, d, time: f64| {
+            let day = serial(y, m, d, DEFAULT_NULL_DATE).unwrap();
+            format_date(day + time, DEFAULT_NULL_DATE)
+        };
+        assert_eq!(written(2026, 12, 22, 0.0), "2026-12-22");
+        assert_eq!(written(2026, 12, 22, 0.75), "2026-12-22T18:00:00");
+        let year_zero = (days_from_civil(0, 3, 1) - DEFAULT_NULL_DATE) as f64;
+        assert_eq!(format_date(year_zero, DEFAULT_NULL_DATE), "0000-03-01");
+        let before = (days_from_civil(-44, 3, 15) - DEFAULT_NULL_DATE) as f64;
+        assert_eq!(format_date(before, DEFAULT_NULL_DATE), "-0044-03-15");
+    }
+
+    #[test]
+    fn a_time_has_a_sign_only_before_midnight_and_a_clock_counts_its_seconds() {
+        assert_eq!(format_time(0.0), "PT00H00M00S");
+        assert_eq!(format_time(-0.5), "-PT12H00M00S");
+        assert_eq!(parse_time("01:02:03"), Some(3723.0 / 86400.0));
+    }
+
+    /// Between this test's writing and the century's end.
+    #[test]
+    fn now_is_a_serial_of_this_century() {
+        let now = now(DEFAULT_NULL_DATE);
+        assert!((46_377.0..73_051.0).contains(&now), "{now}");
+        assert!((now - super::now(0) - DEFAULT_NULL_DATE.abs() as f64).abs() < 0.01);
+    }
 }

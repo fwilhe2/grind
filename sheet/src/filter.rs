@@ -276,4 +276,34 @@ mod tests {
             "a lone heading"
         );
     }
+
+    /// The rows a filter reaches are the ones it may hide, and the columns the ones it keeps
+    /// values of.
+    #[test]
+    fn a_write_affects_a_filter_where_it_judges() {
+        let mut filter = filter(&["Desk"]);
+        filter.start.col = 0;
+        filter.keep = [(1, BTreeSet::from(["Desk".to_owned()]))].into();
+        let affects = |filter: &Filter, row, col| filter.affects(Pos::new(row, col));
+        for (row, col, does) in [
+            (0, 1, false),
+            (1, 1, true),
+            (3, 1, true),
+            (4, 1, false),
+            (2, 0, false),
+            (2, 2, false),
+        ] {
+            assert_eq!(affects(&filter, row, col), does, "row {row}, column {col}");
+        }
+        filter.start.col = 1;
+        assert!(affects(&filter, 1, 2) && !affects(&filter, 1, 1) && !affects(&filter, 1, 0));
+
+        // With no heading the first row is judged as any other.
+        assert_eq!(filter.first_data_row(), 1);
+        filter.contains_header = false;
+        assert_eq!(filter.first_data_row(), 0);
+        assert!(affects(&filter, 0, 2));
+        filter.keep = [(0, BTreeSet::from(["Desk".to_owned()]))].into();
+        assert_eq!(filter.hidden_rows(&sheet(), 0, None), [0, 1, 3]);
+    }
 }
