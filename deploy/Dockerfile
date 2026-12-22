@@ -35,7 +35,7 @@ RUN version="$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock \
 COPY . .
 RUN ./ui_web/build.sh release
 
-FROM docker.io/joseluisq/static-web-server:2.44.3 AS static
+FROM docker.io/joseluisq/static-web-server:2.44.4 AS static
 
 COPY --from=page /src/ui_web/dist /public
 COPY deploy/static/static-web-server.toml /etc/static-web-server.toml
