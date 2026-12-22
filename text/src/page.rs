@@ -1503,6 +1503,41 @@ mod tests {
         );
     }
 
+    /// The pages cut again from the one `at` on, over only the blocks from there.
+    #[test]
+    fn a_cut_taken_up_again_gives_the_same_pages() {
+        let app = doc(&[para(3), para(4), para(7), para(2)]);
+        app.insert_table(3, 3, 2, Some("T".into())).unwrap();
+        let spacing = Spacing { gap: 0.5, ..TIGHT };
+        let faces = Uniform::new(10.0, &Fixed);
+        let slots = [Slot::single(0, 5.0, 0, 0)];
+        let cut = |from: usize, after: Option<(&Page, f64)>| {
+            let viewport = app.get_viewport(from..app.block_count());
+            paginate_slots(
+                (&app, &viewport),
+                &[(&faces, 10.0)],
+                &slots,
+                (0, &Starts::new()),
+                after,
+                &spacing,
+                Rules::default(),
+                &|_, _| None,
+            )
+            .pages
+        };
+        let whole = cut(0, None);
+        let mut tried = 0;
+        for at in 1..whole.len() {
+            let first = &whole[at].pieces[0];
+            if first.lines.start == 0 {
+                tried += 1;
+                let again = cut(first.index, Some((&whole[at - 1], first.top)));
+                assert_eq!(again, whole[at..], "from page {}", at + 1);
+            }
+        }
+        assert!(tried > 1, "{:?}", shape(&whole));
+    }
+
     #[test]
     fn a_picture_is_one_unit_that_moves_whole() {
         let app = doc(&[para(4), para(1)]);

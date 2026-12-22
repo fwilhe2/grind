@@ -398,6 +398,11 @@ pub fn across(app: &App, column: f64, spacing: &Spacing) -> HashMap<usize, Acros
     across_with(app, &viewport, column, spacing, &Plain)
 }
 
+/// Where a viewport starts: a window over a document need not start at its first block.
+fn first_of(viewport: &Viewport) -> usize {
+    viewport.iter().next().map_or(0, |view| view.index)
+}
+
 /// [`across`] with a table's own column widths and cell padding ([`Faces::columns`],
 /// [`Faces::cell_pad`]), for a printed page, over the whole document's `viewport`.
 pub fn across_with(
@@ -408,7 +413,7 @@ pub fn across_with(
     looks: &dyn Faces,
 ) -> HashMap<usize, Across> {
     let mut out = HashMap::new();
-    let mut index = 0;
+    let mut index = first_of(viewport);
     while let Some(view) = viewport.get(index) {
         let Some(table) = view.cell.as_ref().and_then(|_| app.table(index)) else {
             index += 1;
@@ -477,7 +482,7 @@ pub(crate) fn lay_out_over(
         };
         (height, f64::from(width))
     };
-    let mut index = 0;
+    let mut index = first_of(viewport);
     while let Some(view) = viewport.get(index) {
         // A table is laid out as a grid, its blocks placed rather than pushed, using
         // `App::table`'s fold.
