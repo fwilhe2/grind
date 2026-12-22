@@ -61,10 +61,10 @@ pub fn call(name: &str, args: &mut Args) -> Option<Answer> {
             }
             Ok(n.len() as f64 / n.iter().map(|x| 1.0 / x).sum::<f64>())
         }),
-        "CORREL" | "PEARSON" => paired(args, 0, Pairs::correlation),
-        "RSQ" => paired(args, 0, |p| p.correlation().map(|r| r * r)),
-        "SLOPE" => paired(args, 0, Pairs::slope),
-        "INTERCEPT" => paired(args, 0, Pairs::intercept),
+        "CORREL" | "PEARSON" => paired(args, Pairs::correlation),
+        "RSQ" => paired(args, |p| p.correlation().map(|r| r * r)),
+        "SLOPE" => paired(args, Pairs::slope),
+        "INTERCEPT" => paired(args, Pairs::intercept),
         "FORECAST" | "COM.MICROSOFT.FORECAST.LINEAR" => forecast(args),
         "LEGACY.NORMSINV" | "COM.MICROSOFT.NORM.S.INV" => super::dist::normsinv(args),
         "LEGACY.NORMSDIST" => super::dist::normsdist(args),
@@ -294,7 +294,7 @@ fn percentile_exc(args: &mut Args) -> Answer {
 /// [`percentile_exc`] over sorted numbers already in hand.
 pub(super) fn exclusive(data: &[f64], x: f64) -> Answer {
     let r = super::math::shown(x * (data.len() + 1) as f64);
-    if !(x > 0.0 && x < 1.0) || r < 1.0 || r > data.len() as f64 {
+    if !(1.0..=data.len() as f64).contains(&r) {
         return Err(FormulaError::Num);
     }
     Ok(Value::number(interpolate(
@@ -479,14 +479,10 @@ fn pairs(args: &mut Args, first: usize) -> Result<Pairs, FormulaError> {
     Ok(pairs)
 }
 
-/// A paired statistic of arguments `first` and `first + 1`.
-fn paired(
-    args: &mut Args,
-    first: usize,
-    f: impl Fn(&Pairs) -> Result<f64, FormulaError>,
-) -> Answer {
-    args.arity(first + 2..=first + 2)?;
-    Ok(Value::number(f(&pairs(args, first)?)?))
+/// A statistic of two paired sequences.
+fn paired(args: &mut Args, f: impl Fn(&Pairs) -> Result<f64, FormulaError>) -> Answer {
+    args.arity(2..=2)?;
+    Ok(Value::number(f(&pairs(args, 0)?)?))
 }
 
 /// §6.18.28 `FORECAST( Value ; Data_Y ; Data_X )`: the regression line at `Value`.

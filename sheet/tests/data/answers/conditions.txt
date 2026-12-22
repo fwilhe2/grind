@@ -67,3 +67,14 @@ A5	"t"
 =NOT(0)	TRUE
 =OR(0;"x")	#VALUE!
 =AND(1;[.A4])	TRUE
+=AND({1;2})	TRUE
+=AND({1;0})	FALSE
+=OR({0;0})	FALSE
+=OR({0;3})	TRUE
+=IFERROR(1/0;)&"x"	"x" ! "0x"
+=IFNA(NA();)&"x"	"x" ! "0x"
+=SWITCH(0;1;2)	#NAME?
+=SWITCH("";1;2)	#NAME?
+=SWITCH(5;1;2;5)	#NAME?
+=SWITCH(5;1;2;4;3)	#NAME?
+=SWITCH(5;1;2;4;3;9)	#NAME?

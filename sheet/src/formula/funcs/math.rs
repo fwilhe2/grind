@@ -80,7 +80,7 @@ pub fn call(name: &str, args: &mut Args) -> Option<Answer> {
 fn choose(args: &mut Args, sets: bool) -> Answer {
     args.arity(2..=2)?;
     let (n, r) = (args.number(0)?.trunc(), args.number(1)?.trunc());
-    if n < 0.0 || r < 0.0 || r > n {
+    if !(0.0..=n).contains(&r) {
         return Err(FormulaError::Num);
     }
     let r = if sets { r.min(n - r) } else { r };
@@ -133,7 +133,7 @@ fn random_between(args: &mut Args) -> Answer {
     }
     let span = (b - a + 1) as f64;
     Ok(Value::number(
-        a as f64 + (random() * span).floor().min(span - 1.0),
+        (a as f64 + (random() * span).floor()).min(b as f64),
     ))
 }
 
@@ -407,7 +407,7 @@ pub(super) fn at_digits(x: f64, digits: i64, f: impl Fn(f64) -> f64) -> f64 {
 /// its own binary steps, and a 16-digit integer such as `2^52+1` must not become its 15-digit
 /// neighbour.
 pub fn shown(x: f64) -> f64 {
-    if x == 0.0 || !x.is_finite() || x.abs() >= 1e11 {
+    if x.abs() >= 1e11 {
         return x;
     }
     format!("{x:.14e}").parse().unwrap_or(x)
@@ -443,7 +443,7 @@ fn multiple(args: &mut Args, step: fn(f64) -> f64) -> Answer {
     args.arity(1..=3)?;
     let n = args.number(0)?;
     let significance = if args.omitted(1) {
-        if n < 0.0 { -1.0 } else { 1.0 }
+        1f64.copysign(n)
     } else {
         args.number(1)?
     };
@@ -451,7 +451,7 @@ fn multiple(args: &mut Args, step: fn(f64) -> f64) -> Answer {
     if n == 0.0 || significance == 0.0 {
         return Ok(Value::Number(0.0));
     }
-    if (n < 0.0) != (significance < 0.0) {
+    if n.signum() != significance.signum() {
         return Err(FormulaError::Num);
     }
     let q = shown(n / significance);
@@ -478,7 +478,7 @@ fn excel_multiple(args: &mut Args, step: fn(f64) -> f64, by_zero: Option<Formula
     if significance == 0.0 {
         return by_zero.map_or(Ok(Value::Number(0.0)), Err);
     }
-    if n > 0.0 && significance < 0.0 {
+    if n.signum() > significance.signum() {
         return Err(FormulaError::Num);
     }
     Ok(Value::number(shown(

@@ -716,39 +716,29 @@ fn the_default_palette_is_the_one_the_sample_document_uses() {
     );
 }
 
-/// **The guard.** A cell holding an annotation is rewritten from the model when its value
-/// changes, and the model has no annotation — so the save is refused, naming it, and the file is
-/// left as it was. An edit to any other cell keeps the annotation, because its row is the file's.
+/// A cell's annotation stays with it whatever is typed there, though the model has none. A row
+/// that can only be written from the model — a value put into a merge's covered half — would
+/// lose the one beside it: that save is refused, naming it.
 #[test]
-fn a_save_that_would_drop_an_annotation_is_refused() {
-    let original = std::fs::read_to_string(data("kb", "minimal-libreoffice.fods")).unwrap();
-    // The annotation goes into A1's own element, wherever the file wrote it.
-    let a1 = original
-        .find("<table:table-cell office:value-type")
-        .expect("a valued cell");
-    let close = a1 + original[a1..].find("</table:table-cell>").expect("closed");
+fn an_annotation_is_kept_or_the_save_refused() {
+    let note = "<office:annotation><text:p>checked</text:p></office:annotation>";
     let annotated = format!(
-        "{}<office:annotation><text:p>checked</text:p></office:annotation>{}",
-        &original[..close],
-        &original[close..]
+        r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="T"><table:table-column table:number-columns-repeated="3"/><table:table-row><table:table-cell office:value-type="float" office:value="1">{note}<text:p>1</text:p></table:table-cell><table:table-cell table:number-columns-spanned="2"/><table:covered-table-cell/></table:table-row></table:table></office:spreadsheet></office:body></office:document>"#
     );
-    let open = || {
+    let saved_with = |col| {
         let app = grind_sheet::App::new();
         app.open_bytes("annotated.fods", annotated.as_bytes())
             .unwrap();
-        app
+        app.set_cell(0, Pos::new(0, col), 42.0).unwrap();
+        app.save_bytes(Form::Flat)
+            .map(|saved| String::from_utf8(saved).unwrap())
     };
-    let app = open();
-    app.set_cell(0, Pos::new(0, 0), 42.0).unwrap();
-    match app.save_bytes(Form::Flat) {
-        Err(error) => assert!(error.to_string().contains("office:annotation"), "{error}"),
-        Ok(_) => panic!("a save that drops an annotation went ahead"),
+    for col in [0, 1] {
+        let saved = saved_with(col).unwrap();
+        assert!(saved.contains(note) && saved.contains("office:value=\"42\""));
     }
-
-    let app = open();
-    app.set_cell(0, Pos::new(1, 0), 42.0).unwrap();
-    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
-    assert!(saved.contains("<office:annotation><text:p>checked</text:p></office:annotation>"));
+    let refused = saved_with(2).unwrap_err().to_string();
+    assert!(refused.contains("office:annotation"), "{refused}");
 }
 
 /// One cell's value, read as everything outside the core reads cells: a 1×1 viewport.

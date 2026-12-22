@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Raw XML, at the two places a document type cannot avoid it: escaping ([`esc`]) and finding
-//! where an element ends ([`element_extent`]). **\[GENERIC\]**
+//! Raw XML, where a document type cannot avoid it: escaping ([`esc`]) and finding where a tag
+//! ([`tag_end`]) and an element ([`element_extent`], [`children`]) end. **\[GENERIC\]**
 
 use std::ops::Range;
 
@@ -57,6 +57,43 @@ pub(crate) fn bom_len(bytes: &[u8]) -> usize {
     }
 }
 
+/// One past the `>` that ends the tag at `start`: the first outside a quoted value, which may hold
+/// one as it is. **\[GENERIC\]**
+#[must_use]
+pub fn tag_end(bytes: &[u8], start: usize) -> Option<usize> {
+    let mut quote = None;
+    for (i, c) in bytes.get(start..)?.iter().enumerate() {
+        match (quote, c) {
+            (Some(open), c) if c == open => quote = None,
+            (None, b'"' | b'\'') => quote = Some(c),
+            (None, b'>') => return Some(start + i + 1),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The children of `element`, each as the span of its start tag and its full extent, up to the
+/// first that does not end. **\[GENERIC\]**
+#[must_use]
+pub fn children(bytes: &[u8], element: Range<usize>) -> Vec<(Range<usize>, Range<usize>)> {
+    let mut out = Vec::new();
+    let mut at = tag_end(bytes, element.start).unwrap_or(element.end);
+    while let Some(next) = bytes[at..element.end].iter().position(|c| *c == b'<') {
+        let start = at + next;
+        let Some(tag) = tag_end(bytes, start).map(|end| start..end) else {
+            break;
+        };
+        // The element's own end tag names nothing, and ends this.
+        let Some(extent) = element_extent(bytes, tag.clone()) else {
+            break;
+        };
+        at = extent.end;
+        out.push((tag, extent));
+    }
+    out
+}
+
 /// The full extent of an element in the bytes it was parsed from, given the span of its start tag.
 /// **\[GENERIC\]**
 ///
@@ -90,12 +127,11 @@ pub fn element_extent(bytes: &[u8], start_tag: Range<usize>) -> Option<Range<usi
         }
         if tag_at(bytes, at, &open) {
             // A self-closed nested element opens and closes at once.
-            let tag_end = bytes[at..].iter().position(|c| *c == b'>')? + at;
-            if bytes.get(tag_end - 1) != Some(&b'/') {
+            let end = tag_end(bytes, at)?;
+            if !bytes[at..end].ends_with(b"/>") {
                 depth += 1;
             }
-            // The search for the next `<` steps over the `>`.
-            at = tag_end;
+            at = end;
             continue;
         }
         at += 1;
@@ -138,6 +174,44 @@ mod tests {
     }
 
     // The fixtures use a made-up `x:` vocabulary: this function knows no document type (R8).
+
+    #[test]
+    fn a_tag_ends_outside_its_quotes() {
+        for (xml, end) in [
+            ("<x:one>", Some(7)),
+            (r#"<x:one a="1>0">2</x:one>"#, Some(15)),
+            (r#"<x:one a='">' b="'>"/>"#, Some(22)),
+            (r#"<x:one a=">"#, None),
+        ] {
+            assert_eq!(tag_end(xml.as_bytes(), 0), end, "{xml}");
+        }
+        assert_eq!(tag_end(b"<a><b>", 3), Some(6));
+        let xml = r#"<x:one><x:one a="/>">b</x:one></x:one>tail"#;
+        assert_eq!(extent(xml), Some((0, xml.len() - 4)));
+    }
+
+    #[test]
+    fn children_are_found_with_their_extents() {
+        let told = |xml: &str| -> Vec<(String, String)> {
+            children(xml.as_bytes(), 1..xml.len() - 1)
+                .into_iter()
+                .map(|(tag, all)| (xml[tag].to_owned(), xml[all].to_owned()))
+                .collect()
+        };
+        let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+        assert_eq!(
+            told(r#"-<x:p a=">">t<x:c/> <x:c b="1"><x:p/></x:c></x:p>-"#),
+            [
+                pair("<x:c/>", "<x:c/>"),
+                pair(r#"<x:c b="1">"#, r#"<x:c b="1"><x:p/></x:c>"#)
+            ]
+        );
+        assert_eq!(told("-<x:p/>-"), []);
+        assert_eq!(told("-<x:p>text</x:p>-"), []);
+        assert_eq!(told("-<x:p><x:c></x:p>-"), [], "one that does not end");
+        assert_eq!(told("-<x:p>-"), []);
+        assert_eq!(told("-<x:p"), []);
+    }
 
     #[test]
     fn a_self_closed_element_is_its_own_extent() {

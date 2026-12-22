@@ -1,0 +1,13 @@
+== a name come and gone
+== a filter come and gone
+== a checkbox come and gone
+== a chart come and gone
+== a name and a filter
+  </table:table>
++ ⏎   <table:named-expressions>
++ ⏎   <table:named-expression table:name="Rate" table:expression="0.2"/>
++ ⏎   </table:named-expressions>
++ ⏎   <table:database-ranges>
++ ⏎   <table:database-range table:name="Ones" table:target-range-address="$Plain.A1:.A2" table:contains-header="true" table:display-filter-buttons="true">
++ ⏎   </table:database-range>
++ ⏎   </table:database-ranges>

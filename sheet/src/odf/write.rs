@@ -19,15 +19,15 @@ use super::names::{
     XLINK,
 };
 use super::settings::OOO;
+use crate::Result;
 use crate::chart::Axis;
 use crate::formula::date;
 use crate::model::{CellValue, Document, NumberKind, Pos, Sheet};
 use crate::numfmt::{self, Format, Kind, Part};
 use crate::style::{CellStyle, EDGES};
-use crate::{MAX_ROWS, Result};
 use grind_core::odf::envelope;
 use grind_core::odf::package::{self, SubDocument, VERSION, write_package};
-use grind_core::odf::xml::esc;
+use grind_core::odf::xml::{self, esc};
 
 /// The media type, byte for byte; readers sniff it at a fixed offset in the package (§1.1).
 pub const MIMETYPE: &str = "application/vnd.oasis.opendocument.spreadsheet";
@@ -84,8 +84,7 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
                     &added,
                 )?)
             }
-            None if source.is_some() => frozen_into(spliced, doc),
-            None => Ok(spliced),
+            None => frozen_into(spliced, doc),
         };
     }
 
@@ -124,9 +123,8 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
     let (generated, objects) = content(doc, form, &taken, origin);
     let content =
         match source.and_then(|source| envelope::merge(&source.bytes, generated.as_bytes())) {
-            Some(merged) if original.is_none() => patch_locale(merged, doc, source),
-            Some(merged) => merged,
-            None => generated.into_bytes(),
+            Some(merged) => patch_locale(merged, doc, source),
+            None => generated.clone().into_bytes(),
         };
 
     // Check whatever touched somebody's file before it replaces it: unreadable output, or output
@@ -156,7 +154,7 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
             // generated one merged into it where the file has no default cell style of its own.
             let mut replace: Vec<(String, Vec<u8>)> = Vec::new();
             let original_styles = package::styles_xml(original);
-            let generated_styles = common_styles_part(doc);
+            let generated_styles = common_styles_part(doc, &generated);
             match (&original_styles, &generated_styles) {
                 (Some(own), Some(ours)) => {
                     let merged =
@@ -210,7 +208,7 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
             )?)
         }
         (Form::Package, _, _) => {
-            let styles = common_styles_part(doc);
+            let styles = common_styles_part(doc, &generated);
             let package = write_package(
                 MIMETYPE,
                 &String::from_utf8_lossy(&content),
@@ -291,8 +289,7 @@ const SETTINGS_ENTRY: &str =
 type SettingsPart = (Vec<(String, Vec<u8>)>, Vec<String>);
 
 /// The paragraphs of every cell that got a new value: the text it replaced, a hyperlink or bold
-/// run included, is the edit, not a loss — as typing over a cell in LibreOffice replaces it. An
-/// annotation beside the paragraphs is not included.
+/// run included, is the edit, not a loss — as typing over a cell in LibreOffice replaces it.
 fn overwritten(doc: &Document, source: &super::source::Source) -> Vec<std::ops::Range<usize>> {
     let bytes = &source.bytes;
     let mut out = Vec::new();
@@ -323,7 +320,7 @@ fn overwritten(doc: &Document, source: &super::source::Source) -> Vec<std::ops::
             out.extend(paragraphs(bytes, cell.range.clone()));
             // And the checkbox shape the cell held: written again with the cell, or gone with
             // a checkbox taken away (`patched_forms`).
-            out.extend(children_named(bytes, cell.range.clone(), b":control"));
+            out.extend(children_named(bytes, cell.range.clone(), ":control"));
         }
         // The checkboxes a save takes away.
         if sheet.origin.checkboxes {
@@ -341,7 +338,7 @@ fn overwritten(doc: &Document, source: &super::source::Source) -> Vec<std::ops::
 
 /// The `text:p` children of an element, by their extents.
 fn paragraphs(bytes: &[u8], element: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {
-    children_named(bytes, element, b":p")
+    children_named(bytes, element, ":p")
 }
 
 /// The children of an element whose qualified name ends in `suffix` (`:p`, `:control`), by
@@ -349,40 +346,28 @@ fn paragraphs(bytes: &[u8], element: std::ops::Range<usize>) -> Vec<std::ops::Ra
 fn children_named(
     bytes: &[u8],
     element: std::ops::Range<usize>,
-    suffix: &[u8],
+    suffix: &str,
 ) -> Vec<std::ops::Range<usize>> {
-    let mut out = Vec::new();
-    let Some(open_end) = bytes[element.clone()].iter().position(|c| *c == b'>') else {
-        return out;
-    };
-    let mut at = element.start + open_end + 1;
-    let end = element.end;
-    while at < end {
-        let Some(lt) = bytes[at..end].iter().position(|c| *c == b'<') else {
-            break;
-        };
-        let start = at + lt;
-        if bytes.get(start + 1) == Some(&b'/') {
-            break;
-        }
-        let Some(tag_end) = bytes[start..end].iter().position(|c| *c == b'>') else {
-            break;
-        };
-        let Some(range) = grind_core::odf::xml::element_extent(bytes, start..start + tag_end + 1)
-        else {
-            break;
-        };
-        let tag = &bytes[start..=(start + tag_end)];
-        let name_end = tag
-            .iter()
-            .position(|c| c.is_ascii_whitespace() || *c == b'>' || *c == b'/')
-            .unwrap_or(tag.len());
-        if tag[..name_end].ends_with(suffix) {
-            out.push(range.clone());
-        }
-        at = range.end;
-    }
-    out
+    xml::children(bytes, element)
+        .into_iter()
+        .filter(|(tag, _)| qname(&String::from_utf8_lossy(&bytes[tag.clone()])).ends_with(suffix))
+        .map(|(_, extent)| extent)
+        .collect()
+}
+
+/// An element's start tag, and the rest of the element.
+fn split_tag(bytes: &[u8], element: std::ops::Range<usize>) -> (String, String) {
+    let tag_end = xml::tag_end(bytes, element.start).unwrap_or(element.end);
+    let text = |range| String::from_utf8_lossy(&bytes[range]).into_owned();
+    (text(element.start..tag_end), text(tag_end..element.end))
+}
+
+/// The name a start tag is spelled with, prefix and all.
+fn qname(tag: &str) -> &str {
+    tag.trim_start_matches('<')
+        .split([' ', '\t', '\r', '\n', '/', '>'])
+        .next()
+        .unwrap_or_default()
 }
 
 /// What is about to replace somebody's file, read back, with every sheet's name and every cell's
@@ -415,14 +400,7 @@ fn verify(doc: &Document, content: &[u8]) -> Result<()> {
             ));
         }
         if !mine.formulas().eq(theirs.formulas()) {
-            let at = mine
-                .formulas()
-                .zip(theirs.formulas())
-                .find(|(a, b)| a != b)
-                .map_or(String::new(), |((pos, _), _)| {
-                    crate::a1::format(Some(&mine.name), pos)
-                });
-            return refuse(format!("a formula at {at}"));
+            return refuse(format!("a formula in {:?}", mine.name));
         }
         if mine.checkboxes().ne(theirs.checkboxes()) {
             return refuse(format!("{}'s checkboxes", mine.name));
@@ -453,122 +431,96 @@ fn verify(doc: &Document, content: &[u8]) -> Result<()> {
 /// the filters. A count of anything else going down — an annotation, rich text, a validation, a
 /// header-row group — refuses the save.
 fn owned(key: &str) -> bool {
+    let name = |key| -> (&str, &str) {
+        let key: &str = key;
+        key.strip_prefix('{')
+            .and_then(|key| key.split_once('}'))
+            .unwrap_or(("", key))
+    };
     let (element, attribute) = match key.split_once('@') {
-        Some((element, attribute)) => (element, Some(attribute)),
+        Some((element, attribute)) => (element, Some(name(attribute))),
         None => (key, None),
     };
-    let in_ns = |uri: &str, k: &str| k.starts_with(&format!("{{{uri}}}"));
-    let is = |uri: &str, locals: &[&str]| {
-        locals
-            .iter()
-            .any(|local| element == format!("{{{uri}}}{local}"))
-    };
-    // A chart is the model's, all of it: its frame, its own document (inline in the flat form)
-    // and that document's styles — nothing else in a spreadsheet's body is in these namespaces.
-    let chart = in_ns(CHART, element)
-        || in_ns(STYLE, element)
-        || is(DRAW, &["frame", "object"])
-        || is(
-            OFFICE,
-            &[
-                "document",
-                "document-content",
-                "automatic-styles",
-                "body",
-                "chart",
-            ],
-        )
-        || is(TABLE, &["shapes"]);
-    if chart {
+    // LibreOffice's mirror of the value type (R4), restated on every cell it writes.
+    if attribute == Some((CALCEXT, "value-type")) {
         return true;
     }
-    let modelled = is(OFFICE, &["spreadsheet"])
-        || is(TABLE, &["table", "table-column", "table-row", "table-cell"])
-        // A merge is the model's too: an unmerge takes covered cells away, and `verify` holds
-        // the read-back to the same merges as the document.
-        || is(TABLE, &["covered-table-cell"])
-        || is(TEXT, &["p", "s", "tab", "line-break"])
-        || is(
+    // The attributes of an element the model reads: these, and no others.
+    let only = |uri: &str, locals: &[&str]| {
+        attribute.is_none_or(|(ns, local)| ns == uri && locals.contains(&local))
+    };
+    match name(element) {
+        // A chart is the model's, all of it: its frame, its own document (inline in the flat
+        // form) and that document's styles — nothing else in a spreadsheet's body is in these
+        // namespaces.
+        (CHART | STYLE, _)
+        | (DRAW, "frame" | "object")
+        | (OFFICE, "document" | "document-content" | "automatic-styles" | "body" | "chart")
+        // The rest of a table's start tag is kept whatever happens to its name, and a filter the
+        // model could not read is replaced only when the filter is changed.
+        | (
             TABLE,
-            &["named-expressions", "named-expression", "named-range"],
+            "shapes"
+            | "table"
+            | "named-expression"
+            | "named-range"
+            | "null-date"
+            | "database-range"
+            | "filter"
+            | "filter-condition"
+            | "filter-set-item",
         )
-        // `filter-or` is how LibreOffice saves a one-column filter. A filter the model could not
-        // read is replaced only when the filter is changed; an untouched one is spliced.
-        || is(
-            TABLE,
-            &["database-ranges", "database-range", "filter", "filter-and", "filter-or"],
-        )
-        || is(TABLE, &["filter-condition", "filter-set-item"])
-        || is(TABLE, &["calculation-settings", "null-date"])
         // LibreOffice's copy of the conditional formats the model reads — taken out, where a
         // save changes the rules, only for the kinds the `style:map`s now spell
         // (`patched_conditional_formats`).
-        || is(
-            CALCEXT,
-            &["conditional-formats", "conditional-format", "condition"],
-        );
-    let Some(attribute) = attribute else {
-        return modelled;
-    };
-    let attr = |uri: &str, local: &str| attribute == format!("{{{uri}}}{local}");
-    // LibreOffice's mirror of the value type (R4), restated on every cell it writes.
-    if attr(CALCEXT, "value-type") {
-        return true;
-    }
-    match () {
-        () if is(TABLE, &["table-cell", "covered-table-cell"]) => {
-            attr(TABLE, "number-columns-spanned")
-                || attr(TABLE, "number-rows-spanned")
-                || attr(TABLE, "number-matrix-columns-spanned")
-                || attr(TABLE, "number-matrix-rows-spanned")
-                || attr(OFFICE, "value-type")
-                || attr(OFFICE, "value")
-                || attr(OFFICE, "date-value")
-                || attr(OFFICE, "time-value")
-                || attr(OFFICE, "boolean-value")
-                || attr(OFFICE, "string-value")
-                || attr(OFFICE, "currency")
-                || attr(TABLE, "formula")
-                || attr(TABLE, "number-columns-repeated")
-                || attr(TABLE, "style-name")
-        }
-        () if is(TABLE, &["table-row"]) => {
-            attr(TABLE, "style-name")
-                || attr(TABLE, "number-rows-repeated")
-                || attr(TABLE, "visibility")
-        }
-        () if is(TABLE, &["table-column"]) => {
-            attr(TABLE, "style-name")
-                || attr(TABLE, "number-columns-repeated")
-                || attr(TABLE, "visibility")
-                || attr(TABLE, "default-cell-style-name")
-        }
-        // The rest of a table's start tag is kept whatever happens to its name.
-        () if is(TABLE, &["table"]) => true,
-        () if is(TABLE, &["named-expression", "named-range"]) => true,
-        () if is(
+        | (CALCEXT, "conditional-formats" | "conditional-format" | "condition") => true,
+        // A merge is the model's too: an unmerge takes covered cells away, and `verify` holds
+        // the read-back to the same merges as the document.
+        (TABLE, "table-cell" | "covered-table-cell") => match attribute {
+            Some((OFFICE, _)) => only(
+                OFFICE,
+                &[
+                    "value-type",
+                    "value",
+                    "date-value",
+                    "time-value",
+                    "boolean-value",
+                    "string-value",
+                    "currency",
+                ],
+            ),
+            _ => only(
+                TABLE,
+                &[
+                    "number-columns-spanned",
+                    "number-rows-spanned",
+                    "number-matrix-columns-spanned",
+                    "number-matrix-rows-spanned",
+                    "formula",
+                    "number-columns-repeated",
+                    "style-name",
+                ],
+            ),
+        },
+        (TABLE, "table-row") => only(TABLE, &["style-name", "number-rows-repeated", "visibility"]),
+        (TABLE, "table-column") => only(
             TABLE,
             &[
-                "database-range",
-                "filter",
-                "filter-condition",
-                "filter-set-item",
+                "style-name",
+                "number-columns-repeated",
+                "visibility",
+                "default-cell-style-name",
             ],
-        ) =>
-        {
-            true
+        ),
+        (TABLE, "calculation-settings") => only(TABLE, &["null-year"]),
+        (TEXT, "s") => only(TEXT, &["c"]),
+        // `filter-or` is how LibreOffice saves a one-column filter.
+        (OFFICE, "spreadsheet")
+        | (TEXT, "p" | "tab" | "line-break")
+        | (TABLE, "named-expressions" | "database-ranges" | "filter-and" | "filter-or") => {
+            attribute.is_none()
         }
-        () if is(
-            CALCEXT,
-            &["conditional-formats", "conditional-format", "condition"],
-        ) =>
-        {
-            true
-        }
-        () if is(TABLE, &["calculation-settings"]) => attr(TABLE, "null-year"),
-        () if is(TABLE, &["null-date"]) => true,
-        () if is(TEXT, &["s"]) => attr(TEXT, "c"),
-        () => false,
+        _ => false,
     }
 }
 
@@ -656,8 +608,7 @@ fn splice(doc: &Document, form: Form) -> Option<Vec<u8>> {
         targets.insert(at.range.start, (*i, pos.row, at));
     }
 
-    // In file order. Siblings never overlap, but a corrupt span would tangle bytes, so it is
-    // refused rather than trusted.
+    // In file order.
     let mut patches = Vec::with_capacity(targets.len());
     for (i, row, at) in targets.into_values() {
         let sheet = doc.sheet(i)?;
@@ -666,16 +617,10 @@ fn splice(doc: &Document, form: Form) -> Option<Vec<u8>> {
             rewrite(sheet, row, at, doc.null_date, source),
         ));
     }
-    if patches
-        .array_windows()
-        .any(|[prev, next]| prev.0.end > next.0.start)
-    {
-        return None;
-    }
-
     let mut out = Vec::with_capacity(source.bytes.len());
     let mut at = 0usize;
     for (range, text) in patches {
+        // Siblings never overlap, and a corrupt span that does is refused here.
         out.extend_from_slice(source.bytes.get(at..range.start)?);
         out.extend_from_slice(text.as_bytes());
         at = range.end;
@@ -700,19 +645,17 @@ fn rewrite(
     while col < at.cols.end {
         let pos = Pos::new(row, col);
         let (value, formula, kind) = (sheet.get(pos), sheet.formula(pos), sheet.kind(pos));
-        let repeat = if formula.is_some() || sheet.checkbox(pos).is_some() {
-            1
-        } else {
-            (col..at.cols.end)
-                .take_while(|c| {
-                    let p = Pos::new(row, *c);
-                    sheet.get(p) == value
-                        && sheet.formula(p).is_none()
-                        && sheet.kind(p) == kind
-                        && sheet.checkbox(p).is_none()
-                })
-                .count() as u32
-        };
+        // Not even itself when it holds a formula or a checkbox, which stand alone.
+        let repeat = (col..at.cols.end)
+            .take_while(|c| {
+                let p = Pos::new(row, *c);
+                sheet.get(p) == value
+                    && sheet.formula(p).is_none()
+                    && sheet.kind(p) == kind
+                    && sheet.checkbox(p).is_none()
+            })
+            .count()
+            .max(1) as u32;
         let mut one = String::new();
         cell(
             &mut one,
@@ -726,11 +669,11 @@ fn rewrite(
             // column it covered, so every piece keeps them.
             &format!("{}{}", at.keep, matrix_spanned(sheet, pos)),
         );
-        out.push_str(&with_control_text(
+        out.push_str(&with_rest(
             one,
-            file_control(sheet, pos, source, at.range.clone()),
+            file_rest(sheet, pos, source, at.range.clone()),
         ));
-        col += repeat.max(1);
+        col += repeat;
     }
     out
 }
@@ -779,7 +722,9 @@ fn content(
     // The style namespaces only in a document that has styles (§1.4), and the cell-only ones only
     // when a cell uses one. A chart's `style:family="chart"` styles need `style:` regardless, and
     // the flat form's locale on the default cell style needs `style:` and `fo:`.
-    let common = (form == Form::Flat).then(|| common_styles(doc)).flatten();
+    let common = (form == Form::Flat)
+        .then(|| common_styles(doc, &pool.maps.concat()))
+        .flatten();
     if !pool.is_empty() || doc.sheets.iter().any(|s| !s.charts().is_empty()) || common.is_some() {
         let _ = write!(out, " xmlns:style=\"{STYLE}\"");
     }
@@ -913,7 +858,7 @@ enum RowFix {
 }
 
 /// One changed row of a row element.
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 struct RowPatch {
     /// Columns whose cells were written.
     cells: Vec<u32>,
@@ -923,6 +868,12 @@ struct RowPatch {
     visibility: Option<Option<&'static str>>,
     /// Whether a merge was added to it or taken from it.
     merges: bool,
+}
+
+impl RowPatch {
+    fn touches_cells(&self) -> bool {
+        self.merges || !self.cells.is_empty()
+    }
 }
 
 /// What a save writes of one sheet.
@@ -1135,7 +1086,7 @@ pub(super) fn indent_of(bytes: &[u8], start: usize) -> String {
         .take_while(|c| c.is_ascii_whitespace() && **c != b'\n')
         .count();
     let line = start - blank;
-    if line == 0 || before[line - 1] == b'\n' {
+    if before[..line].last().is_none_or(|c| *c == b'\n') {
         String::from_utf8_lossy(&before[line..]).into_owned()
     } else {
         String::new()
@@ -1232,13 +1183,11 @@ fn origin_body(
     use super::source::PartKind;
     if (doc.null_date, doc.null_year) != source.epoch {
         let ours = calculation_settings(doc);
-        match part(PartKind::CalculationSettings) {
-            Some(existing) => patches.push((existing.range.clone(), ours.trim().to_owned())),
-            None if !ours.is_empty() => {
-                let at = first_table.unwrap_or(inner.end);
-                patches.push((at..at, format!("{}\n{}", ours.trim(), indent_of(bytes, at))));
-            }
-            None => {}
+        if let Some(existing) = part(PartKind::CalculationSettings) {
+            patches.push((existing.range.clone(), ours.trim().to_owned()));
+        } else {
+            let at = first_table.unwrap_or(inner.end);
+            patches.push((at..at, format!("{}\n{}", ours.trim(), indent_of(bytes, at))));
         }
     }
 
@@ -1303,10 +1252,7 @@ fn patched_table(
     if tag_attr(tag, &format!("{tp}:name")).map(unescape) != Some(sheet.name.clone())
         || restyled.is_some()
     {
-        let qname = tag[1..]
-            .split(|c: char| c.is_whitespace() || c == '>' || c == '/')
-            .next()
-            .unwrap_or("table:table");
+        let qname = qname(tag);
         let keep = match restyled {
             Some(style) => format!(
                 " {tp}:style-name=\"{style}\"{}",
@@ -1392,7 +1338,7 @@ fn patched_table(
                     &visibility,
                 );
                 // What the element covered past the model's last row stays covered — empty.
-                if span.end > written.end && written.end < MAX_ROWS {
+                if span.end > written.end {
                     let _ = writeln!(
                         ours,
                         "    <table:table-row{}><table:table-cell/></table:table-row>",
@@ -1455,7 +1401,7 @@ fn patched_table(
 
 /// The patches to a sheet's `office:forms` when its checkboxes changed (`doc/ods-format.md` §3.5).
 /// A checkbox the file has keeps its element and identifier, with only the model's attributes set
-/// where they differ, and its cell keeps the `draw:control` pointing at it (`file_control`). A
+/// where they differ, and its cell keeps the `draw:control` pointing at it (`file_rest`). A
 /// removed checkbox loses its element; a new one goes into the file's first `form:form`. Other
 /// controls stay where they are.
 fn patched_forms(
@@ -1496,7 +1442,7 @@ fn patched_forms(
             continue;
         };
         let element = String::from_utf8_lossy(&bytes[range.clone()]).into_owned();
-        let tag_end = element.find('>').map_or(element.len(), |at| at + 1);
+        let tag_end = xml::tag_end(element.as_bytes(), 0).unwrap_or(element.len());
         let link = checkbox.link.as_ref().map(|l| l.address(&sheet.name));
         let state = (checkbox.link.is_none() && checkbox.checked).then_some("checked");
         let mut changes: Vec<(&str, Option<&str>)> = vec![
@@ -1542,7 +1488,8 @@ fn patched_forms(
 }
 
 /// One row element of the file, split around its changed rows: copies for the untouched runs
-/// (`table:number-rows-repeated` set to each run's length) and one patched copy per changed row.
+/// (`table:number-rows-repeated` set to each run's length) and a patched copy for each changed
+/// row, or for a run of them changed alike.
 #[allow(clippy::too_many_arguments)]
 fn split_row(
     sheet: &Sheet,
@@ -1573,7 +1520,15 @@ fn split_row(
 
     let mut pieces: Vec<String> = Vec::new();
     let mut cursor = e.first;
-    for (row, patch) in changed {
+    // Neighbours changed alike in nothing but height and visibility stay one element.
+    let changed: Vec<(&u32, &RowPatch)> = changed.iter().collect();
+    for run in changed.chunk_by(|(row, patch), (next, after)| {
+        *row + 1 == **next
+            && !patch.touches_cells()
+            && patch == after
+            && sheet.row_size(**row) == sheet.row_size(**next)
+    }) {
+        let (row, patch) = run[0];
         if *row > cursor {
             pieces.push(copy(row - cursor));
         }
@@ -1581,7 +1536,8 @@ fn split_row(
             sheet, doc, e, *row, patch, &tag, &cells, width, source, pool, tp,
         );
         pieces.push(if let Some(text) = patched {
-            text
+            let count = (run.len() > 1).then(|| run.len().to_string());
+            envelope::set_attributes(&text, &[(repeated.as_str(), count.as_deref())])
         } else {
             // A written column the file's row cannot place — inside a merge's covered half —
             // and so the row from the model, whose losses the guard then names.
@@ -1596,7 +1552,7 @@ fn split_row(
             );
             ours.trim().to_owned()
         });
-        cursor = row + 1;
+        cursor = row + run.len() as u32;
     }
     if cursor < span_end {
         pieces.push(copy(span_end - cursor));
@@ -1812,17 +1768,8 @@ fn remerge(
         return String::from_utf8_lossy(&bytes[element.range.clone()]).into_owned();
     }
 
-    let tag_end = bytes[element.range.clone()]
-        .iter()
-        .position(|c| *c == b'>')
-        .map_or(element.range.end, |p| element.range.start + p + 1);
-    let tag = String::from_utf8_lossy(&bytes[element.range.start..tag_end]).into_owned();
-    let rest = String::from_utf8_lossy(&bytes[tag_end..element.range.end]).into_owned();
-    let qname = tag[1..]
-        .split(|c: char| c.is_whitespace() || c == '>' || c == '/')
-        .next()
-        .unwrap_or("")
-        .to_owned();
+    let (tag, rest) = split_tag(bytes, element.range.clone());
+    let qname = qname(&tag);
     let (repeated, cols_spanned, rows_spanned, styled) = (
         format!("{tp}:number-columns-repeated"),
         format!("{tp}:number-columns-spanned"),
@@ -1900,8 +1847,8 @@ fn remerge(
                 let control = doc
                     .source
                     .as_deref()
-                    .and_then(|source| file_control(sheet, pos, source, element.range.clone()));
-                let one = with_control_text(one, control);
+                    .and_then(|source| file_rest(sheet, pos, source, element.range.clone()));
+                let one = with_rest(one, control);
                 match m {
                     Merging::Covered => out.push_str(&covered_element(&one)),
                     _ => out.push_str(&one),
@@ -1917,12 +1864,9 @@ fn remerge(
             col += 1;
             continue;
         }
-        let run = match m {
-            Merging::Anchor(_) => 1,
-            _ => (col..element.cols.end)
-                .take_while(|c| wanted(*c) == m && !patched.contains(c))
-                .count() as u32,
-        };
+        let run = (col..element.cols.end)
+            .take_while(|c| wanted(*c) == m && !patched.contains(c))
+            .count() as u32;
         out.push_str(&copy(run, m, None));
         col += run;
     }
@@ -1941,12 +1885,7 @@ fn restyle(
     pool: &Pool,
     tp: &str,
 ) -> String {
-    let tag_end = bytes[element.range.clone()]
-        .iter()
-        .position(|c| *c == b'>')
-        .map_or(element.range.end, |p| element.range.start + p + 1);
-    let tag = String::from_utf8_lossy(&bytes[element.range.start..tag_end]).into_owned();
-    let rest = String::from_utf8_lossy(&bytes[tag_end..element.range.end]).into_owned();
+    let (tag, rest) = split_tag(bytes, element.range.clone());
     let repeated = format!("{tp}:number-columns-repeated");
     let styled = format!("{tp}:style-name");
     let copy = |n: u32, style: Option<Option<String>>| {
@@ -2002,40 +1941,10 @@ fn scan_cells(bytes: &[u8], e: &super::source::RowElement) -> (Vec<super::source
 /// for a row standing for itself (`source::Source::rows`).
 pub(super) fn scan_all_cells(bytes: &[u8], e: &super::source::RowElement) -> (Vec<Scanned>, u32) {
     let mut cells = Vec::new();
-    let end = bytes[e.range.clone()]
-        .iter()
-        .rposition(|c| *c == b'<')
-        .map_or(e.range.end, |p| e.range.start + p);
-    let mut at = e.start.end;
     let mut col = 0u32;
-    while at < end {
-        let Some(lt) = bytes[at..end].iter().position(|c| *c == b'<') else {
-            break;
-        };
-        let start = at + lt;
-        // The start tag, to its `>` outside any quoted value.
-        let mut quote = None;
-        let mut close = None;
-        for (i, c) in bytes[start..end].iter().enumerate() {
-            match (quote, *c) {
-                (None, b'"' | b'\'') => quote = Some(*c),
-                (Some(q), c) if c == q => quote = None,
-                (None, b'>') => {
-                    close = Some(start + i + 1);
-                    break;
-                }
-                _ => {}
-            }
-        }
-        let Some(tag_end) = close else { break };
-        let tag = String::from_utf8_lossy(&bytes[start..tag_end]).into_owned();
-        let qname = tag[1..]
-            .split(|c: char| c.is_whitespace() || c == '>' || c == '/')
-            .next()
-            .unwrap_or("");
-        let Some(range) = grind_core::odf::xml::element_extent(bytes, start..tag_end) else {
-            break;
-        };
+    for (tag, range) in xml::children(bytes, e.range.clone()) {
+        let tag = String::from_utf8_lossy(&bytes[tag]);
+        let qname = qname(&tag);
         if qname.ends_with(":table-cell") || qname.ends_with(":covered-table-cell") {
             let repeat = suffix_attr(&tag, ":number-columns-repeated")
                 .and_then(|n| n.trim().parse::<u32>().ok())
@@ -2043,7 +1952,7 @@ pub(super) fn scan_all_cells(bytes: &[u8], e: &super::source::RowElement) -> (Ve
                 .max(1);
             cells.push(Scanned {
                 cell: super::source::Cell {
-                    range: range.clone(),
+                    range,
                     cols: col..col.saturating_add(repeat),
                     keep: super::source::kept_attributes(tag.as_bytes()),
                 },
@@ -2051,7 +1960,6 @@ pub(super) fn scan_all_cells(bytes: &[u8], e: &super::source::RowElement) -> (Ve
             });
             col = col.saturating_add(repeat);
         }
-        at = range.end;
     }
     (cells, col)
 }
@@ -2088,21 +1996,19 @@ fn rewrite_cells(
         let (value, formula, kind) = (sheet.get(pos), sheet.formula(pos), sheet.kind(pos));
         let restyled = looks.contains(&pos);
         let look = pool.look(sheet, pos);
-        let repeat = if formula.is_some() || sheet.checkbox(pos).is_some() {
-            1
-        } else {
-            (col..at.cols.end)
-                .take_while(|c| {
-                    let p = Pos::new(row, *c);
-                    sheet.get(p) == value
-                        && sheet.formula(p).is_none()
-                        && sheet.kind(p) == kind
-                        && looks.contains(&p) == restyled
-                        && (!restyled || pool.look(sheet, p) == look)
-                        && sheet.checkbox(p).is_none()
-                })
-                .count() as u32
-        };
+        // Not even itself when it holds a formula or a checkbox, which stand alone.
+        let repeat = (col..at.cols.end)
+            .take_while(|c| {
+                let p = Pos::new(row, *c);
+                sheet.get(p) == value
+                    && sheet.formula(p).is_none()
+                    && sheet.kind(p) == kind
+                    && looks.contains(&p) == restyled
+                    && (!restyled || pool.look(sheet, p) == look)
+                    && sheet.checkbox(p).is_none()
+            })
+            .count()
+            .max(1) as u32;
         let attrs = if restyled {
             format!("{restyled_keep}{}", pool.attr(look))
         } else {
@@ -2113,18 +2019,18 @@ fn rewrite_cells(
         cell(
             &mut one, &value, formula, kind, look, null_date, repeat, &attrs,
         );
-        out.push_str(&with_control_text(
+        out.push_str(&with_rest(
             one,
-            file_control(sheet, pos, source, at.range.clone()),
+            file_rest(sheet, pos, source, at.range.clone()),
         ));
-        col += repeat.max(1);
+        col += repeat;
     }
     out
 }
 
 /// `office:styles`, holding the document's locale and font size on the default cell style
 /// (`doc/ods-format.md` §5.2). `None` when the document states neither (R3).
-fn common_styles(doc: &Document) -> Option<String> {
+fn common_styles(doc: &Document, maps: &str) -> Option<String> {
     let mut inner = String::new();
     let mut defaults = String::new();
     if let Some(locale) = doc.locale.as_ref() {
@@ -2143,7 +2049,8 @@ fn common_styles(doc: &Document) -> Option<String> {
              <style:text-properties{defaults}/></style:default-style>"
         );
     }
-    // Each conditional-format rule's style, once by name (`rule_style_name`).
+    // The style of each conditional-format rule `maps` applies, once by name
+    // (`rule_style_name`).
     let mut declared = HashSet::new();
     for rule in doc
         .sheets
@@ -2151,7 +2058,7 @@ fn common_styles(doc: &Document) -> Option<String> {
         .flat_map(super::super::model::Sheet::rules)
     {
         let name = rule_style_name(&rule.style);
-        if declared.insert(name.clone()) {
+        if maps.contains(&name) && declared.insert(name.clone()) {
             let _ = write!(
                 inner,
                 "<style:style style:name=\"{name}\" style:family=\"table-cell\">{}</style:style>",
@@ -2167,8 +2074,8 @@ fn common_styles(doc: &Document) -> Option<String> {
 
 /// The package form's `styles.xml`: [`common_styles`] in the part `office:styles` lives in, since
 /// `content.xml`'s root does not allow one. `None` when there is nothing for it to hold.
-fn common_styles_part(doc: &Document) -> Option<String> {
-    let common = common_styles(doc)?;
+fn common_styles_part(doc: &Document, maps: &str) -> Option<String> {
+    let common = common_styles(doc, maps)?;
     Some(format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-styles \
          xmlns:office=\"{OFFICE}\" xmlns:style=\"{STYLE}\" xmlns:fo=\"{FO}\" \
@@ -3290,21 +3197,14 @@ enum PointRun {
 /// a single element however long it is.
 fn bar_points(series: &crate::chart::Series, count: usize) -> Vec<PointRun> {
     let mut runs = Vec::new();
-    let mut plain = 0;
     for point in 0..count {
-        match series.point_colors.get(point) {
-            Some(Some(_)) => {
-                if plain > 0 {
-                    runs.push(PointRun::Plain(plain));
-                    plain = 0;
-                }
-                runs.push(PointRun::Own(point));
-            }
-            _ => plain += 1,
+        if let Some(Some(_)) = series.point_colors.get(point) {
+            runs.push(PointRun::Own(point));
+        } else if let Some(PointRun::Plain(plain)) = runs.last_mut() {
+            *plain += 1;
+        } else {
+            runs.push(PointRun::Plain(1));
         }
-    }
-    if plain > 0 {
-        runs.push(PointRun::Plain(plain));
     }
     runs
 }
@@ -3737,10 +3637,17 @@ fn patched_conditional_formats(
 /// LibreOffice gives the standard map's three kinds (`doc/ods-format.md` §3.6, measured).
 fn modelled_calcext(value: &str) -> bool {
     let v = value.trim();
-    v.starts_with("formula-is(")
-        || v.starts_with("between(")
-        || v.starts_with("not-between(")
-        || v.starts_with(['<', '>', '=', '!'])
+    [
+        "formula-is(",
+        "between(",
+        "not-between(",
+        "<",
+        ">",
+        "=",
+        "!",
+    ]
+    .iter()
+    .any(|start| v.starts_with(start))
 }
 
 /// `table:visibility="collapse"` for a column hidden by hand — a column has no filter, so
@@ -4015,53 +3922,60 @@ fn with_control(cell: String, sheet: &Sheet, pos: Pos) -> String {
     let control = sheet
         .checkbox(pos)
         .map(|_| control_element(&checkbox_id(sheet, pos)));
-    with_control_text(cell, control)
+    with_rest(cell, control)
 }
 
-/// The `draw:control` a cell from the file is written with when a save rewrites it: an existing
-/// checkbox keeps the file's shape verbatim, matching the identifier `patched_forms` kept; only a
-/// new one gets this writer's (`checkbox_id`).
-fn file_control(
+/// What a cell of the file holds besides its text, for a save that writes the cell again: its
+/// note, its pictures and its checkbox. A checkbox of the file keeps the shape it has there, whose
+/// identifier `patched_forms` kept; only a new one gets this writer's (`checkbox_id`). A chart
+/// goes when the sheet's are written again, all in `table:shapes`.
+fn file_rest(
     sheet: &Sheet,
     pos: Pos,
     source: &super::source::Source,
     element: std::ops::Range<usize>,
 ) -> Option<String> {
-    sheet.checkbox(pos)?;
-    let in_file = sheet
-        .origin
-        .table
-        .and_then(|ti| source.tables.get(ti))
-        .is_some_and(|t| t.checkboxes.contains_key(&pos));
-    if in_file {
-        let own: String = children_named(&source.bytes, element, b":control")
-            .into_iter()
-            .map(|r| String::from_utf8_lossy(&source.bytes[r]).into_owned())
-            .collect();
-        if !own.is_empty() {
-            return Some(own);
+    let bytes = &source.bytes;
+    let table = sheet.origin.table.and_then(|ti| source.tables.get(ti));
+    let (mut rest, mut control) = (String::new(), String::new());
+    for (tag, extent) in xml::children(bytes, element) {
+        let tag = String::from_utf8_lossy(&bytes[tag]);
+        let own = String::from_utf8_lossy(&bytes[extent.clone()]);
+        if qname(&tag).ends_with(":control") {
+            control.push_str(&own);
+        } else if !(qname(&tag).starts_with("text:")
+            || sheet.origin.charts && table.is_some_and(|t| t.cell_charts.contains(&extent)))
+        {
+            rest.push_str(&own);
         }
     }
-    Some(control_element(&checkbox_id(sheet, pos)))
+    let (was, is) = (
+        table.is_some_and(|t| t.checkboxes.contains_key(&pos)),
+        sheet.checkbox(pos).is_some(),
+    );
+    // A button is no checkbox, and stays.
+    if is || !was {
+        rest.push_str(&control);
+    }
+    if is && !was {
+        rest.push_str(&control_element(&checkbox_id(sheet, pos)));
+    }
+    (!rest.is_empty()).then_some(rest)
 }
 
-/// [`with_control`] with the control already decided.
-fn with_control_text(cell: String, control: Option<String>) -> String {
-    let Some(control) = control else {
+/// A cell element with `rest` ahead of its text.
+fn with_rest(cell: String, rest: Option<String>) -> String {
+    let Some(rest) = rest else {
         return cell;
     };
-    let Some(close) = cell.find('>') else {
+    let Some(close) = xml::tag_end(cell.as_bytes(), 0).map(|end| end - 1) else {
         return cell;
     };
     if cell[..close].ends_with('/') {
-        let name = cell[1..]
-            .split(|c: char| c.is_whitespace() || c == '/' || c == '>')
-            .next()
-            .unwrap_or("table:table-cell")
-            .to_owned();
-        return format!("{}>{control}</{name}>", &cell[..close - 1]);
+        let name = qname(&cell);
+        return format!("{}>{rest}</{name}>", &cell[..close - 1]);
     }
-    format!("{}{control}{}", &cell[..=close], &cell[close + 1..])
+    format!("{}{rest}{}", &cell[..=close], &cell[close + 1..])
 }
 
 /// ` table:number-matrix-columns-spanned="c" table:number-matrix-rows-spanned="r"` on the cell
@@ -4232,7 +4146,7 @@ mod tests {
         // Excel's spelling of "column B": a million rows, of which five are written.
         sheet.set_rules(vec![crate::rule::Rule::over(
             Pos::new(0, 1),
-            Pos::new(MAX_ROWS - 1, 1),
+            Pos::new(crate::MAX_ROWS - 1, 1),
             "[.A1]>0",
             green,
         )]);

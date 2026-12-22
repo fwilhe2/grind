@@ -17,7 +17,28 @@
 + <text:s text:c="2"/>
 + &lt;4&gt;
 == a value beside a note
-! not saved: saving over this file would drop what this build cannot carry (dc:date, office:annotation) — undo the edit that changed it
+  <text:p>
+- Tea
++ Coffee
+== a value and a look beside a note
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="ce3" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell office:value-type="string">
++ ⏎     <table:table-cell table:style-name="ce3" office:value-type="string">
+  <text:p>
+- Tea
++ Coffee
+== nothing beside a note
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell office:value-type="string">
++ ⏎     <table:table-cell>
+  </office:annotation>
+- <text:p>
+- Tea
+- </text:p>
 == a value over a link
   <text:p>
 - See 
@@ -87,6 +108,11 @@
 + ⏎    <table:table-cell table:number-columns-repeated="2"/>
 + <table:table-cell office:value-type="float" office:value="1"/>
 + </table:table-row>
+== a cell right past the row's end
+  </table:table-cell>
+- ⏎    </table:table-row>
++ ⏎    <table:table-cell office:value-type="float" office:value="1"/>
++ </table:table-row>
 == a cell past the last row
   ⏎    </table:table-row>
 + ⏎    <table:table-row table:number-rows-repeated="2">
@@ -97,7 +123,45 @@
 + <table:table-cell office:value-type="float" office:value="1"/>
 + </table:table-row>
 == cleared
-! not saved: saving over this file would drop what this build cannot carry (dc:date, office:annotation) — undo the edit that changed it
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell office:value-type="string">
++ ⏎     <table:table-cell>
+  </office:annotation>
+- <text:p>
+- Tea
+- </text:p>
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="3">
+- <text:p>
+- 3
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell table:formula="of:=[.B2]*2" office:value-type="float" office:value="6">
+- <text:p>
+- 6.00
+- </text:p>
+- </table:table-cell>
++ ⏎     <table:table-cell/>
++ ⏎     <table:table-cell/>
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell office:value-type="string">
+- <text:p>
+- See 
+- <text:a xlink:href="https://example.org/">
+- the list
+- </text:a>
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="5">
+- <text:p>
+- 5
+- </text:p>
+- </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="7" table:number-columns-repeated="2">
++ ⏎     <table:table-cell/>
++ ⏎     <table:table-cell/>
++ ⏎     <table:table-cell/>
++ <table:table-cell office:value-type="float" office:value="7">
 == two sheets at once
   <text:p>
 - Item

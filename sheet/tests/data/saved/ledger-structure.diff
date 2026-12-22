@@ -16,6 +16,30 @@
 + <table:table-cell/>
 + </table:table-row>
 + ⏎   </table:table>
+== added, and bold
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="ce3" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
+  </table:table>
++ ⏎   <table:table table:name="Extra">
++ ⏎   <table:table-column/>
++ ⏎   <table:table-row>
++ <table:table-cell table:style-name="ce3" office:value-type="float" office:value="1"/>
++ </table:table-row>
++ ⏎   </table:table>
+== added, and hidden
+  ⏎  <style:style style:name="ce2" style:family="table-cell" style:parent-style-name="Default" style:data-style-name="N1"/>
++ ⏎  <style:style style:name="ta2" style:family="table">
++ <style:table-properties table:display="false"/>
++ </style:style>
+  </table:table>
++ ⏎   <table:table table:name="Extra" table:style-name="ta2">
++ ⏎   <table:table-column/>
++ ⏎   <table:table-row>
++ <table:table-cell/>
++ </table:table-row>
++ ⏎   </table:table>
 == added first
   ⏎  <office:spreadsheet>
 + ⏎      <table:table table:name="Extra">
@@ -197,13 +221,13 @@
 - ⏎    <table:named-range table:name="Costs" table:base-cell-address="$Ledger.$A$1" table:cell-range-address="$Ledger.$B$2:.$B$3"/>
 + ⏎    <table:named-expression table:name="Costs" table:expression="[$Ledger.$B$2:.$B$3]"/>
   ⏎    <table:named-expression table:name="Rate" table:expression="0.2"/>
-+ ⏎    <table:named-expression table:name="Vat" table:expression="=[.B2]*0.19"/>
++ ⏎    <table:named-expression table:name="Vat" table:expression="[.B2]*0.19"/>
 == a name changed
   ⏎   <table:named-expressions>
 - ⏎    <table:named-range table:name="Costs" table:base-cell-address="$Ledger.$A$1" table:cell-range-address="$Ledger.$B$2:.$B$3"/>
 - ⏎    <table:named-expression table:name="Rate" table:expression="0.2"/>
 + ⏎    <table:named-expression table:name="Costs" table:expression="[$Ledger.$B$2:.$B$3]"/>
-+ ⏎    <table:named-expression table:name="Rate" table:expression="=0.25"/>
++ ⏎    <table:named-expression table:name="Rate" table:expression="0.25"/>
 == the names taken away
   </table:table>
 - ⏎   <table:named-expressions>

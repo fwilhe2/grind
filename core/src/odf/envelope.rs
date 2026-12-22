@@ -1050,7 +1050,7 @@ pub fn attributes_except(start_tag: &[u8], drop: &[&str]) -> String {
 /// Every other byte of the tag is kept. Names are qualified as the document spells them.
 #[must_use]
 pub fn set_attributes(element: &str, changes: &[(&str, Option<&str>)]) -> String {
-    let end = element.find('>').unwrap_or(element.len());
+    let end = super::xml::tag_end(element.as_bytes(), 0).map_or(element.len(), |end| end - 1);
     let self_closed = element[..end].ends_with('/');
     let body_end = if self_closed { end - 1 } else { end };
     let mut tag = element[..body_end].to_owned();

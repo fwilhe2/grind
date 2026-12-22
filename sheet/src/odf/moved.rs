@@ -9,7 +9,7 @@
 
 use std::ops::Range;
 
-use grind_core::odf::envelope;
+use grind_core::odf::{envelope, xml};
 
 use super::source::{RowElement, Source, Table};
 use super::write::{
@@ -167,7 +167,7 @@ impl Elements<'_> {
             return Some((with_leading_space(self.bytes, range.clone()), String::new()));
         }
         let element = String::from_utf8_lossy(&self.bytes[range.clone()]);
-        let tag_end = element.find('>').map_or(element.len(), |at| at + 1);
+        let tag_end = xml::tag_end(element.as_bytes(), 0).unwrap_or(element.len());
         let (tag, own) = element.split_at(tag_end);
         let pieces: Vec<String> = pieces
             .iter()
@@ -359,17 +359,14 @@ fn columns(bytes: &[u8], range: &Range<usize>) -> Vec<Range<usize>> {
     let mut at = 0;
     while let Some(open) = text[at..].iter().position(|c| *c == b'<') {
         let start = at + open;
-        let end = text[start..]
-            .iter()
-            .position(|c| *c == b'>')
-            .map_or(text.len(), |close| start + close + 1);
+        let end = xml::tag_end(text, start).unwrap_or(text.len());
         let name = text[start + 1..end]
             .split(|c| c.is_ascii_whitespace() || matches!(c, b'/' | b'>'))
             .next()
             .unwrap_or_default();
         if name.ends_with(b":table-column") && text[start + 1] != b'/' {
             let tag = range.start + start..range.start + end;
-            out.push(grind_core::odf::xml::element_extent(bytes, tag.clone()).unwrap_or(tag));
+            out.push(xml::element_extent(bytes, tag.clone()).unwrap_or(tag));
         }
         at = end;
     }

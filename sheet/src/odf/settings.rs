@@ -143,9 +143,14 @@ fn items(rows: u32, cols: u32, indent: &str) -> String {
 /// `office:settings` to patch, or it is not spelled with the prefixes LibreOffice writes.
 pub(crate) fn patch(xml: &str, doc: &Document) -> Option<String> {
     let mut xml = xml.to_owned();
-    let settings_end = xml.find("</office:settings>")?;
+    if !xml.contains("</office:settings>") {
+        return None;
+    }
     let Some(set_start) = xml.find("<config:config-item-set config:name=\"ooo:view-settings\"")
     else {
+        if xml.contains(":view-settings\"") {
+            return None;
+        }
         // No view settings at all: ours go first inside `office:settings`.
         let set = view_settings(doc)?;
         let open = xml.find("<office:settings")?;
@@ -153,9 +158,6 @@ pub(crate) fn patch(xml: &str, doc: &Document) -> Option<String> {
         xml.insert_str(after, &format!("\n{set}"));
         return Some(declare(xml));
     };
-    if set_start > settings_end {
-        return None;
-    }
     const TABLES: &str = "<config:config-item-map-named config:name=\"Tables\">";
     const CLOSE: &str = "</config:config-item-map-named>";
     let set_end = set_start + xml[set_start..].find("</config:config-item-set>")?;
@@ -195,7 +197,7 @@ pub(crate) fn patch(xml: &str, doc: &Document) -> Option<String> {
         let Some(start) = found else {
             let indent = indent_before(&xml, tables_end);
             if let Some(entry) = entry(sheet, &format!("{indent} ")) {
-                xml.insert_str(tables_end, &format!("{}{indent}", entry.trim_start()));
+                xml.insert_str(tables_end, &format!(" {}{indent}", entry.trim_start()));
             }
             continue;
         };

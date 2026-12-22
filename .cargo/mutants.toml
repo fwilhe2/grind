@@ -164,4 +164,10 @@ exclude_re = [
     "replace Metrics::hyphens -> Vec<usize> with vec!\\[\\]$",
     # Placing tabs where there are none, or none to place, gives the widths there were, slower.
     "core/src/layout\\.rs:773:[0-9]+: replace && with \\|\\| in wrap_set$",
+    # Where the secant's second point starts, and when it stops, decide how many steps it takes to
+    # the same root; a root it misses is found by the sweep.
+    "sheet/src/formula/funcs/fin\\.rs:[0-9]+:[0-9]+: replace .* in secant$",
+    # The series and the continued fraction agree where one takes over from the other, and one
+    # more term of the series is below the last digit.
+    "sheet/src/formula/funcs/dist\\.rs:[0-9]+:[0-9]+: replace (< with <=|> with >=) in lower_regularized_gamma$",
 ]

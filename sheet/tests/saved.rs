@@ -145,19 +145,23 @@ fn told(before: &[u8], after: &[u8]) -> String {
 /// Hold every edit of the document at `source` to `tests/data/saved/<name>.diff`.
 fn hold(name: &str, source: &str, edits: &[Edit]) {
     let bytes = std::fs::read(data(source)).unwrap();
-    let mut diff = String::new();
-    for (what, edit) in edits {
-        let app = App::new();
-        app.open_bytes(source, &bytes).unwrap();
-        edit(&app);
-        let form = app.source_form().unwrap();
-        writeln!(diff, "== {what}").unwrap();
-        match app.save_bytes(form) {
-            Ok(saved) => diff.push_str(&told(&bytes, &saved)),
-            Err(error) => writeln!(diff, "! {error}").unwrap(),
-        }
-    }
+    let diff: String = edits
+        .iter()
+        .map(|edit| edited(source, &bytes, edit))
+        .collect();
     held(&format!("saved/{name}.diff"), &diff);
+}
+
+/// What one edit of the document in `bytes` changes, under its heading.
+fn edited(source: &str, bytes: &[u8], (what, edit): &Edit) -> String {
+    let app = App::new();
+    app.open_bytes(source, bytes).unwrap();
+    edit(&app);
+    let changed = match app.save_bytes(app.source_form().unwrap()) {
+        Ok(saved) => told(bytes, &saved),
+        Err(error) => format!("! {error}\n"),
+    };
+    format!("== {what}\n{changed}")
 }
 
 fn held(name: &str, now: &str) {
@@ -223,6 +227,13 @@ fn an_edit_changes_the_tags_it_is_about() {
             ("a value beside a note", |a| {
                 a.set_cell(0, at(1, 0), "Coffee").unwrap();
             }),
+            ("a value and a look beside a note", |a| {
+                a.set_cell(0, at(1, 0), "Coffee").unwrap();
+                a.set_style(0, at(1, 0), at(1, 0), Some(bold())).unwrap();
+            }),
+            ("nothing beside a note", |a| {
+                a.clear_range(0, at(1, 0), at(1, 0)).unwrap();
+            }),
             ("a value over a link", |a| {
                 a.set_cell(0, at(2, 0), "none").unwrap();
             }),
@@ -247,6 +258,9 @@ fn an_edit_changes_the_tags_it_is_about() {
             }),
             ("a cell past the row's end", |a| {
                 a.set_cell(0, at(1, 7), 1.0).unwrap();
+            }),
+            ("a cell right past the row's end", |a| {
+                a.set_cell(0, at(1, 5), 1.0).unwrap();
             }),
             ("a cell past the last row", |a| {
                 a.set_cell(0, at(14, 1), 1.0).unwrap();
@@ -287,6 +301,15 @@ fn a_look_changes_the_styles_it_needs() {
             ("a look past the row's end", |a| {
                 a.set_style(0, at(1, 6), at(1, 7), Some(bold())).unwrap();
             }),
+            ("a value and a look in one repeated cell", |a| {
+                a.set_cell(0, at(3, 3), 1.0).unwrap();
+                a.set_style(0, at(3, 3), at(3, 4), Some(bold())).unwrap();
+            }),
+            ("a look in the last two of a repeat", |a| {
+                a.set_style(0, at(3, 3), at(3, 3), Some(bold())).unwrap();
+                a.set_style(0, at(3, 4), at(3, 4), Some(CellStyle::default()))
+                    .unwrap();
+            }),
             ("a column's width", |a| {
                 a.set_col_width(0, 1..2, Some("5cm".into())).unwrap();
             }),
@@ -323,6 +346,21 @@ fn a_look_changes_the_styles_it_needs() {
             ("a merge past the row's end", |a| {
                 a.merge(0, at(1, 4), at(1, 6)).unwrap();
             }),
+            ("a merge all of it past the row's end", |a| {
+                a.merge(0, at(1, 6), at(1, 7)).unwrap();
+            }),
+            ("a merge down one column", |a| {
+                a.merge(0, at(5, 2), at(6, 2)).unwrap();
+            }),
+            ("a merge and a value beside it", |a| {
+                a.merge(0, at(1, 1), at(1, 2)).unwrap();
+                a.set_cell(0, at(1, 0), "Coffee").unwrap();
+                a.set_style(0, at(1, 0), at(1, 0), Some(bold())).unwrap();
+            }),
+            ("a merge over a look", |a| {
+                a.set_style(0, at(6, 1), at(6, 1), Some(bold())).unwrap();
+                a.merge(0, at(6, 2), at(6, 3)).unwrap();
+            }),
             ("a merge taken apart", |a| {
                 a.unmerge(0, at(3, 0), at(3, 0)).unwrap();
             }),
@@ -331,6 +369,10 @@ fn a_look_changes_the_styles_it_needs() {
             }),
             ("frozen", |a| {
                 a.set_frozen(0, 1, 1).unwrap();
+            }),
+            ("frozen, and bold", |a| {
+                a.set_frozen(0, 1, 0).unwrap();
+                a.set_style(0, at(1, 1), at(1, 1), Some(bold())).unwrap();
             }),
             ("another locale", |a| {
                 a.set_locale(Locale::parse("de-DE")).unwrap();
@@ -357,6 +399,16 @@ fn a_structure_changes_the_elements_that_say_it() {
             ("added", |a| {
                 a.add_sheet("Extra").unwrap();
             }),
+            ("added, and bold", |a| {
+                let sheet = a.add_sheet("Extra").unwrap();
+                a.set_cell(sheet, at(0, 0), 1.0).unwrap();
+                a.set_style(sheet, at(0, 0), at(0, 0), Some(bold()))
+                    .unwrap();
+            }),
+            ("added, and hidden", |a| {
+                let sheet = a.add_sheet("Extra").unwrap();
+                a.set_sheet_hidden(sheet, true).unwrap();
+            }),
             ("added first", |a| {
                 let sheet = a.add_sheet("Extra").unwrap();
                 a.set_cell(sheet, at(1, 1), 1.0).unwrap();
@@ -379,10 +431,10 @@ fn a_structure_changes_the_elements_that_say_it() {
                 a.set_sheet_hidden(0, true).unwrap();
             }),
             ("a name", |a| {
-                a.set_name("Vat", "=[.B2]*0.19").unwrap();
+                a.set_name("Vat", "[.B2]*0.19").unwrap();
             }),
             ("a name changed", |a| {
-                a.set_name("Rate", "=0.25").unwrap();
+                a.set_name("Rate", "0.25").unwrap();
             }),
             ("the names taken away", |a| {
                 a.clear_name("Costs");
@@ -591,6 +643,192 @@ fn an_edit_to_libreoffices_files_leaves_the_rest() {
                 let mut spec = Spec::new(ChartKind::Line);
                 spec.series = vec![(format!("{}.B2:.B4", a.sheet_name(0).unwrap()), None)];
                 a.add_chart(0, &spec, "1cm", "1cm", "8cm", "6cm").unwrap();
+            }),
+        ],
+    );
+}
+
+/// `xml` without what lies from `from` up to `to`.
+fn without(xml: &str, from: &str, to: &str) -> String {
+    let start = xml.find(from).unwrap();
+    let end = start + xml[start..].find(to).unwrap();
+    format!("{}{}", &xml[..start], &xml[end..])
+}
+
+/// Where a freeze goes in view settings that hold more or less of what LibreOffice writes.
+#[test]
+fn a_freeze_goes_where_the_view_settings_have_a_place_for_it() {
+    let whole = std::fs::read_to_string(data("saved/views.fods")).unwrap();
+    let freeze: fn(&App) = |a| {
+        a.set_frozen(0, 2, 0).unwrap();
+        a.set_frozen(3, 0, 4).unwrap();
+    };
+    let mut diff: String = [
+        ("frozen, and one the settings do not list", freeze),
+        ("a freeze changed", |a| a.set_frozen(1, 1, 0).unwrap()),
+        ("a freeze taken away", |a| a.set_frozen(1, 0, 0).unwrap()),
+        ("an entry on one line", |a| a.set_frozen(2, 0, 1).unwrap()),
+        ("frozen and thawed", |a| {
+            a.set_frozen(0, 2, 0).unwrap();
+            a.set_frozen(0, 0, 0).unwrap();
+        }),
+    ]
+    .iter()
+    .map(|edit| edited("views.fods", whole.as_bytes(), edit))
+    .collect();
+    let no_sheets = without(
+        &whole,
+        "     <config:config-item-map-named",
+        "     <config:config-item config:name=\"ActiveTable",
+    );
+    let no_views = without(
+        &whole,
+        "   <config:config-item-map-indexed",
+        "  </config:config-item-set>",
+    );
+    let no_view_settings = without(
+        &whole,
+        "  <config:config-item-set config:name=\"ooo:view",
+        "  <config:config-item-set config:name=\"ooo:conf",
+    );
+    let undeclared =
+        no_view_settings.replacen(" xmlns:ooo=\"http://openoffice.org/2004/office\"", "", 1);
+    let no_settings = without(&whole, " <office:settings>", " <office:body>");
+    let no_meta = without(&no_settings, " <office:meta>", " <office:body>");
+    let elsewhere = whole
+        .replace("<config:", "<c:")
+        .replace("</config:", "</c:")
+        .replace(" config:", " c:")
+        .replace(" xmlns:config=", " xmlns:c=");
+    for (what, xml) in [
+        ("a view with no sheets", no_sheets),
+        ("view settings with no view", no_views),
+        ("settings with no view settings", no_view_settings),
+        ("settings that do not declare ooo", undeclared),
+        ("no settings", no_settings),
+        ("no settings and no meta", no_meta),
+        ("settings under another prefix", elsewhere),
+    ] {
+        diff += &edited("views.fods", xml.as_bytes(), &(what, freeze));
+    }
+    held("saved/views.diff", &diff);
+}
+
+#[test]
+fn what_other_writers_spell_differently_is_carried() {
+    hold(
+        "edges",
+        "saved/edges.fods",
+        &[
+            ("bold where the tag holds a >", |a| {
+                a.set_style(0, at(0, 1), at(1, 1), Some(bold())).unwrap();
+                a.set_style(0, at(2, 0), at(2, 0), Some(bold())).unwrap();
+            }),
+            ("a value where the tag holds a >", |a| {
+                a.set_cell(0, at(2, 0), 1.0).unwrap();
+                a.set_cell(0, at(0, 0), 7.0).unwrap();
+                a.set_style(0, at(0, 0), at(0, 0), None).unwrap();
+            }),
+            ("a merge where the tag holds a >", |a| {
+                a.merge(0, at(1, 1), at(1, 2)).unwrap();
+                a.merge(0, at(0, 1), at(0, 2)).unwrap();
+            }),
+            ("one of many hidden rows shown", |a| {
+                a.set_row_hidden(0, 10..11, false).unwrap();
+            }),
+            ("many hidden rows shown", |a| {
+                a.set_row_hidden(0, 4..1004, false).unwrap();
+            }),
+            ("a rule more", |a| {
+                a.add_rule(0, Rule::over(at(2, 1), at(2, 1), "[.B3]>2", bold()))
+                    .unwrap();
+            }),
+            ("no rules", |a| {
+                a.set_rules(0, Vec::new()).unwrap();
+            }),
+            ("a checkbox in forms written self-closed", |a| {
+                a.set_checkbox(0, at(1, 1), Some(checkbox(None, false)))
+                    .unwrap();
+            }),
+            ("a checkbox in empty forms", |a| {
+                a.set_checkbox(1, at(1, 1), Some(checkbox(None, true)))
+                    .unwrap();
+            }),
+            ("a value beside a chart in a cell", |a| {
+                a.set_cell(1, at(0, 0), 3.0).unwrap();
+            }),
+            ("a value over a button, and a checkbox", |a| {
+                a.set_cell(1, at(1, 0), 3.0).unwrap();
+                a.set_checkbox(1, at(1, 0), Some(checkbox(None, true)))
+                    .unwrap();
+            }),
+            ("a value under a chart", |a| {
+                a.set_cell(1, at(0, 1), 3.0).unwrap();
+            }),
+            ("a value under a chart changed", |a| {
+                a.set_cell(1, at(0, 1), 3.0).unwrap();
+                a.reshape_chart(1, 0, "2cm", "2cm", "9cm", "7cm").unwrap();
+            }),
+            ("a chart in a cell changed", |a| {
+                a.reshape_chart(1, 0, "2cm", "2cm", "9cm", "7cm").unwrap();
+            }),
+            ("a chart in a cell changed, and a value beside it", |a| {
+                a.reshape_chart(1, 0, "2cm", "2cm", "9cm", "7cm").unwrap();
+                a.set_cell(1, at(0, 0), 3.0).unwrap();
+            }),
+            ("a row above a chart in a cell", |a| {
+                a.insert_rows(1, 0, 1).unwrap();
+            }),
+            ("the names taken away before the filters", |a| {
+                a.clear_name("Rate");
+            }),
+            ("a filter", |a| {
+                a.set_filter(1, Some(Filter::new("Ones", at(0, 0), at(1, 0))))
+                    .unwrap();
+            }),
+            ("many filtered rows shown", |a| {
+                a.set_filter(2, None).unwrap();
+            }),
+            ("many filtered rows shown, and one kept", |a| {
+                let mut filter = a.filter(2).unwrap().unwrap();
+                filter.keep.insert(0, ["b".to_owned()].into());
+                a.set_filter(2, Some(filter)).unwrap();
+            }),
+            ("a filter come and gone", |a| {
+                a.set_filter(1, Some(Filter::new("Ones", at(0, 0), at(1, 0))))
+                    .unwrap();
+                a.set_filter(1, None).unwrap();
+            }),
+        ],
+    );
+    hold(
+        "bare",
+        "saved/views.fods",
+        &[
+            ("a name come and gone", |a| {
+                a.set_name("Rate", "0.2").unwrap();
+                a.clear_name("Rate");
+            }),
+            ("a filter come and gone", |a| {
+                a.set_filter(0, Some(Filter::new("Ones", at(0, 0), at(1, 0))))
+                    .unwrap();
+                a.set_filter(0, None).unwrap();
+            }),
+            ("a checkbox come and gone", |a| {
+                a.set_checkbox(0, at(0, 0), Some(checkbox(None, true)))
+                    .unwrap();
+                a.set_checkbox(0, at(0, 0), None).unwrap();
+            }),
+            ("a chart come and gone", |a| {
+                let mut spec = Spec::new(ChartKind::Bar);
+                spec.series = vec![("Plain.A1:.A1".into(), None)];
+                a.add_chart(0, &spec, "1cm", "1cm", "8cm", "6cm").unwrap();
+                a.remove_chart(0, 0).unwrap();
+            }),
+            ("a name and a filter", |a| {
+                a.set_filter(0, Some(Filter::new("Ones", at(0, 0), at(1, 0))))
+                    .unwrap();
+                a.set_name("Rate", "0.2").unwrap();
             }),
         ],
     );

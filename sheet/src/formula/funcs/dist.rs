@@ -13,11 +13,7 @@ type Answer = Result<Value, FormulaError>;
 /// §6.18.55 `LEGACY.NORMSINV(P)`, `0 < P < 1`.
 pub(super) fn normsinv(args: &mut Args) -> Answer {
     args.arity(1..=1)?;
-    let p = args.number(0)?;
-    if !(p > 0.0 && p < 1.0) {
-        return Err(FormulaError::Num);
-    }
-    Ok(Value::number(inverse_normal(p)))
+    Ok(Value::number(inverse_normal(args.number(0)?)))
 }
 
 /// §6.18.54 `LEGACY.NORMSDIST(X)`: Φ(X).
@@ -48,7 +44,7 @@ pub(super) fn normdist(args: &mut Args, required: bool) -> Answer {
 pub(super) fn norminv(args: &mut Args) -> Answer {
     args.arity(3..=3)?;
     let (p, mean, sd) = (args.number(0)?, args.number(1)?, args.number(2)?);
-    if !(p > 0.0 && p < 1.0) || sd <= 0.0 {
+    if sd <= 0.0 {
         return Err(FormulaError::Num);
     }
     Ok(Value::number(mean + sd * inverse_normal(p)))
@@ -59,11 +55,11 @@ pub(super) fn norminv(args: &mut Args) -> Answer {
 pub(super) fn standardize(args: &mut Args) -> Answer {
     args.arity(3..=3)?;
     let (x, mean, sd) = (args.number(0)?, args.number(1)?, args.number(2)?);
-    if sd == 0.0 {
-        return Err(FormulaError::DivZero);
-    }
     if sd < 0.0 {
         return Err(FormulaError::Num);
+    }
+    if sd == 0.0 {
+        return Err(FormulaError::DivZero);
     }
     Ok(Value::number((x - mean) / sd))
 }
@@ -116,7 +112,7 @@ fn normal_cdf(x: f64) -> f64 {
 /// Φ⁻¹(p) for `0 < p < 1`, by Halley's method on Φ, which triples the correct digits each step:
 /// from `-√(-2·ln p)`, the tail's leading term, six steps settle every `p` a double can hold.
 /// Solved in the lower half, where Φ keeps its precision, and mirrored; `1 - p` is exact for
-/// `p ≥ 0.5`.
+/// `p ≥ 0.5`. Not a finite number for any other `p`, which `Value::number` makes `#NUM!`.
 fn inverse_normal(p: f64) -> f64 {
     if p > 0.5 {
         return -inverse_normal(1.0 - p);

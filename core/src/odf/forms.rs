@@ -390,10 +390,7 @@ fn embedded(flat: &[u8]) -> Result<(Vec<Embedded>, Vec<Part>)> {
 /// `element` with each of `declarations` it does not make itself added to its start tag.
 fn declared_on(element: &[u8], declarations: &[(String, String)]) -> Vec<u8> {
     let at = 1 + envelope::qname(element).len();
-    let tag_end = element
-        .iter()
-        .position(|c| *c == b'>')
-        .unwrap_or(element.len());
+    let tag_end = super::xml::tag_end(element, 0).unwrap_or(element.len());
     let tag = &element[..tag_end];
     let extra: String = declarations
         .iter()

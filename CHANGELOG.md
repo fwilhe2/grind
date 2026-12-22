@@ -31,6 +31,7 @@ lands, and the release workflow publishes the section as it stands.
   its column's default look stayed behind where the cell had been. A sheet with comments can now
   be saved after inserting a row above them, which was refused, and a picture in a cell moves
   along. A large sheet saves in seconds afterwards rather than minutes.
+- Typing over a cell that has a comment, a picture or a button keeps them. That save was refused.
 - Hiding or showing a row keeps its page break and whatever else its style says.
 - A number is rounded for display as it reads: 1.005 with two decimals shows 1.01, where it showed
   1.00, and a cell with sixteen decimals or more ends in zeros instead of stray digits.

@@ -1,0 +1,516 @@
+== bold where the tag holds a >
+  </style:style>
++ ⏎  <style:style style:name="ce2" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
+  ⏎     <table:table-cell table:formula='of:=IF([.A1]>
+- 2;"a>b";"no")' office:value-type="string" office:string-value="no">
++ 2;"a>b";"no")' office:value-type="string" office:string-value="no" table:style-name="ce2">
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:number-rows-repeated="3">
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell office:value-type="string" office:string-value="it's >
++  all">
++ <text:p>
++ it's > all
++ </text:p>
++ </table:table-cell>
++ ⏎     <table:table-cell table:style-name="ce2"/>
++ <table:table-cell/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell office:value-type="string" office:string-value="it's >
++  all" table:style-name="ce2">
++ <text:p>
++ it's > all
++ </text:p>
++ </table:table-cell>
++ ⏎     <table:table-cell table:number-columns-repeated="2"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
+== a value where the tag holds a >
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="float" office:value="1">
+- <text:p>
+- 1
+- </text:p>
+- </table:table-cell>
++ ⏎     <table:table-cell table:style-name="ce1" office:value-type="float" office:value="7"/>
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:number-rows-repeated="3">
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell office:value-type="string" office:string-value="it's >
++  all">
++ <text:p>
++ it's > all
++ </text:p>
++ </table:table-cell>
++ ⏎     <table:table-cell table:number-columns-repeated="2"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell office:value-type="float" office:value="1"/>
++ ⏎     <table:table-cell table:number-columns-repeated="2"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
+== a merge where the tag holds a >
+  ⏎     <table:table-cell table:formula='of:=IF([.A1]>
+- 2;"a>b";"no")' office:value-type="string" office:string-value="no">
++ 2;"a>b";"no")' office:value-type="string" office:string-value="no" table:number-columns-spanned="2">
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="5">
++ ⏎     <table:covered-table-cell office:value-type="float" office:value="5">
+  </text:p>
++ </table:covered-table-cell>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell office:value-type="string" office:string-value="it's >
++  all">
++ <text:p>
++ it's > all
++ </text:p>
+  </table:table-cell>
++ ⏎     <table:table-cell table:number-columns-spanned="2"/>
++ <table:covered-table-cell/>
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:number-rows-repeated="3">
++ ⏎    <table:table-row table:number-rows-repeated="2">
+== one of many hidden rows shown
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:visibility="collapse" table:number-rows-repeated="1000">
++ ⏎    <table:table-row table:visibility="collapse" table:number-rows-repeated="6">
++ ⏎     <table:table-cell table:number-columns-repeated="3"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell table:number-columns-repeated="3"/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row table:visibility="collapse" table:number-rows-repeated="993">
+== many hidden rows shown
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:visibility="collapse" table:number-rows-repeated="1000">
++ ⏎    <table:table-row table:number-rows-repeated="1000">
+== a rule more
+  </style:style>
++ ⏎  <style:style style:name="Rule1b5c560ac4149f16" style:family="table-cell">
++ <style:text-properties fo:color="#ff0000"/>
++ </style:style>
++ ⏎  <style:style style:name="Rule6a1b2591822d4e41" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
+  </style:style>
++ ⏎  <style:style style:name="ce2" style:family="table-cell">
++ <style:map style:condition="is-true-formula([.A1]&gt;3)" style:apply-style-name="Rule1b5c560ac4149f16" style:base-cell-address="Long.A1"/>
++ </style:style>
++ ⏎  <style:style style:name="ce3" style:family="table-cell">
++ <style:map style:condition="is-true-formula([.B3]&gt;2)" style:apply-style-name="Rule6a1b2591822d4e41" style:base-cell-address="Long.B3"/>
++ </style:style>
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="float" office:value="1">
++ ⏎     <table:table-cell table:style-name="ce2" office:value-type="float" office:value="1">
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:number-rows-repeated="3">
++ ⏎    <table:table-row>
+  ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell office:value-type="string" office:string-value="it's >
++  all">
++ <text:p>
++ it's > all
++ </text:p>
++ </table:table-cell>
++ ⏎     <table:table-cell table:style-name="ce3"/>
++ <table:table-cell/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell office:value-type="string" office:string-value="it's >
++  all">
++ <text:p>
++ it's > all
++ </text:p>
++ </table:table-cell>
++ ⏎     <table:table-cell table:number-columns-repeated="2"/>
++ ⏎    </table:table-row>
+  ⏎    <calcext:conditional-formats>
+- ⏎     <calcext:conditional-format calcext:target-range-address="Long.A1:Long.A1">
+- ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="&gt;3" calcext:base-cell-address="Long.A1"/>
+- ⏎     </calcext:conditional-format>
+  ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="duplicate" calcext:base-cell-address="Long.B1"/>
+- ⏎     </calcext:conditional-format>
+- ⏎     <calcext:conditional-format calcext:target-range-address="Long.A2:Long.A4">
+- ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="between(1,3)" calcext:base-cell-address="Long.A2"/>
+== no rules
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell table:style-name="ce1" office:value-type="float" office:value="1">
++ ⏎     <table:table-cell office:value-type="float" office:value="1">
+  ⏎    <calcext:conditional-formats>
+- ⏎     <calcext:conditional-format calcext:target-range-address="Long.A1:Long.A1">
+- ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="&gt;3" calcext:base-cell-address="Long.A1"/>
+- ⏎     </calcext:conditional-format>
+  ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="duplicate" calcext:base-cell-address="Long.B1"/>
+- ⏎     </calcext:conditional-format>
+- ⏎     <calcext:conditional-format calcext:target-range-address="Long.A2:Long.A4">
+- ⏎      <calcext:condition calcext:apply-style-name="Red" calcext:value="between(1,3)" calcext:base-cell-address="Long.A2"/>
+== a checkbox in forms written self-closed
+  ⏎   <table:table table:name="Long">
+- ⏎    <office:forms form:automatic-focus="false"/>
++ ⏎    <office:forms form:automatic-focus="false" form:apply-design-mode="false">
++ <form:form form:name="Form">
++ <form:checkbox xml:id="grind4efbcab48a433013-1-1" form:id="grind4efbcab48a433013-1-1" form:name="New"/>
++ </form:form>
++ </office:forms>
+  ⏎    </table:table-row>
+- ⏎    <table:table-row table:number-rows-repeated="3">
++ ⏎    <table:table-row>
++ ⏎     <table:table-cell office:value-type="string" office:string-value="it's >
++  all">
++ <text:p>
++ it's > all
++ </text:p>
++ </table:table-cell>
++ ⏎     <table:table-cell>
++ <draw:control draw:control="grind4efbcab48a433013-1-1" svg:x="0cm" svg:y="0cm" svg:width="0.5cm" svg:height="0.5cm"/>
++ </table:table-cell>
++ <table:table-cell/>
++ ⏎    </table:table-row>
++ ⏎    <table:table-row table:number-rows-repeated="2">
+== a checkbox in empty forms
+  ⏎    <office:forms form:automatic-focus="false">
++ <form:form form:name="Form">
++ <form:checkbox xml:id="grind66f26fdcbe2101eb-1-1" form:id="grind66f26fdcbe2101eb-1-1" form:name="New" form:current-state="checked"/>
++ </form:form>
+  </table:table-cell>
+- ⏎     <table:table-cell/>
++ ⏎     <table:table-cell>
++ <draw:control draw:control="grind66f26fdcbe2101eb-1-1" svg:x="0cm" svg:y="0cm" svg:width="0.5cm" svg:height="0.5cm"/>
++ </table:table-cell>
+== a value beside a chart in a cell
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell office:value-type="float" office:value="1">
+- <text:p>
+- 1
+- </text:p>
+- </table:table-cell>
++ ⏎     <table:table-cell office:value-type="float" office:value="3"/>
+== a value over a button, and a checkbox
+  ⏎    <office:forms form:automatic-focus="false">
++ <form:form form:name="Form">
++ <form:checkbox xml:id="grind66f26fdcbe2101eb-1-0" form:id="grind66f26fdcbe2101eb-1-0" form:name="New" form:current-state="checked"/>
++ </form:form>
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell office:value-type="float" office:value="2">
++ ⏎     <table:table-cell office:value-type="float" office:value="3">
+  <draw:control draw:control="b1" svg:width="1cm" svg:height="0.5cm" svg:x="0cm" svg:y="0cm"/>
+- <text:p>
+- 2
+- </text:p>
++ <draw:control draw:control="grind66f26fdcbe2101eb-1-0" svg:x="0cm" svg:y="0cm" svg:width="0.5cm" svg:height="0.5cm"/>
+== a value under a chart
+  </table:table-cell>
+- ⏎     <table:table-cell>
++ ⏎     <table:table-cell office:value-type="float" office:value="3">
+== a value under a chart changed
+  ⏎   <table:table table:name="Chart">
++ ⏎    <table:shapes>
++ ⏎    <draw:frame svg:x="2cm" svg:y="2cm" svg:width="9cm" svg:height="7cm">
++ ⏎    <draw:object>
++ ⏎    <office:document office:mimetype="application/vnd.oasis.opendocument.chart" office:version="1.4">
++ ⏎    <office:automatic-styles>
++ ⏎    <style:style style:name="gch0" style:family="chart">
++ <style:graphic-properties svg:stroke-color="#0074d9" draw:fill-color="#0074d9"/>
++ </style:style>
++ ⏎    <style:style style:name="gchx" style:family="chart">
++ <style:chart-properties chart:display-label="false"/>
++ </style:style>
++ ⏎    <style:style style:name="gchy" style:family="chart">
++ <style:chart-properties chart:display-label="false"/>
++ </style:style>
++ ⏎    </office:automatic-styles>
++ ⏎    <office:body>
++ <office:chart>
++ ⏎    <chart:chart svg:width="9cm" svg:height="7cm" chart:class="chart:bar">
++ ⏎    <chart:plot-area>
++ ⏎    <chart:axis chart:dimension="x" chart:style-name="gchx"/>
++ ⏎    <chart:axis chart:dimension="y" chart:style-name="gchy"/>
++ ⏎    <chart:series chart:class="chart:bar" chart:values-cell-range-address="Chart.A1:Chart.A2" chart:style-name="gch0">
++ ⏎    <chart:data-point chart:repeated="2"/>
++ ⏎    </chart:series>
++ ⏎    </chart:plot-area>
++ ⏎    </chart:chart>
++ ⏎    </office:chart>
++ </office:body>
++ ⏎    </office:document>
++ ⏎    </draw:object>
++ ⏎    </draw:frame>
++ ⏎    </table:shapes>
+  </table:table-cell>
+- ⏎     <table:table-cell>
+- <draw:frame draw:name="In a cell" svg:x="1cm" svg:y="1cm" svg:width="8cm" svg:height="6cm">
+- <draw:object>
+- <office:document office:mimetype="application/vnd.oasis.opendocument.chart" office:version="1.3">
+- <office:body>
+- <office:chart>
+- <chart:chart svg:width="8cm" svg:height="6cm" chart:class="chart:bar">
+- <chart:plot-area>
+- <chart:axis chart:dimension="x"/>
+- <chart:axis chart:dimension="y"/>
+- <chart:series chart:class="chart:bar" chart:values-cell-range-address="Chart.A1:Chart.A2"/>
+- </chart:plot-area>
+- </chart:chart>
+- </office:chart>
+- </office:body>
+- </office:document>
+- </draw:object>
+- </draw:frame>
+- </table:table-cell>
++ ⏎     <table:table-cell office:value-type="float" office:value="3"/>
+== a chart in a cell changed
+  ⏎   <table:table table:name="Chart">
++ ⏎    <table:shapes>
++ ⏎    <draw:frame svg:x="2cm" svg:y="2cm" svg:width="9cm" svg:height="7cm">
++ ⏎    <draw:object>
++ ⏎    <office:document office:mimetype="application/vnd.oasis.opendocument.chart" office:version="1.4">
++ ⏎    <office:automatic-styles>
++ ⏎    <style:style style:name="gch0" style:family="chart">
++ <style:graphic-properties svg:stroke-color="#0074d9" draw:fill-color="#0074d9"/>
++ </style:style>
++ ⏎    <style:style style:name="gchx" style:family="chart">
++ <style:chart-properties chart:display-label="false"/>
++ </style:style>
++ ⏎    <style:style style:name="gchy" style:family="chart">
++ <style:chart-properties chart:display-label="false"/>
++ </style:style>
++ ⏎    </office:automatic-styles>
++ ⏎    <office:body>
++ <office:chart>
++ ⏎    <chart:chart svg:width="9cm" svg:height="7cm" chart:class="chart:bar">
++ ⏎    <chart:plot-area>
++ ⏎    <chart:axis chart:dimension="x" chart:style-name="gchx"/>
++ ⏎    <chart:axis chart:dimension="y" chart:style-name="gchy"/>
++ ⏎    <chart:series chart:class="chart:bar" chart:values-cell-range-address="Chart.A1:Chart.A2" chart:style-name="gch0">
++ ⏎    <chart:data-point chart:repeated="2"/>
++ ⏎    </chart:series>
++ ⏎    </chart:plot-area>
++ ⏎    </chart:chart>
++ ⏎    </office:chart>
++ </office:body>
++ ⏎    </office:document>
++ ⏎    </draw:object>
++ ⏎    </draw:frame>
++ ⏎    </table:shapes>
+  ⏎     <table:table-cell>
+- <draw:frame draw:name="In a cell" svg:x="1cm" svg:y="1cm" svg:width="8cm" svg:height="6cm">
+- <draw:object>
+- <office:document office:mimetype="application/vnd.oasis.opendocument.chart" office:version="1.3">
+- <office:body>
+- <office:chart>
+- <chart:chart svg:width="8cm" svg:height="6cm" chart:class="chart:bar">
+- <chart:plot-area>
+- <chart:axis chart:dimension="x"/>
+- <chart:axis chart:dimension="y"/>
+- <chart:series chart:class="chart:bar" chart:values-cell-range-address="Chart.A1:Chart.A2"/>
+- </chart:plot-area>
+- </chart:chart>
+- </office:chart>
+- </office:body>
+- </office:document>
+- </draw:object>
+- </draw:frame>
+== a chart in a cell changed, and a value beside it
+  ⏎   <table:table table:name="Chart">
++ ⏎    <table:shapes>
++ ⏎    <draw:frame svg:x="2cm" svg:y="2cm" svg:width="9cm" svg:height="7cm">
++ ⏎    <draw:object>
++ ⏎    <office:document office:mimetype="application/vnd.oasis.opendocument.chart" office:version="1.4">
++ ⏎    <office:automatic-styles>
++ ⏎    <style:style style:name="gch0" style:family="chart">
++ <style:graphic-properties svg:stroke-color="#0074d9" draw:fill-color="#0074d9"/>
++ </style:style>
++ ⏎    <style:style style:name="gchx" style:family="chart">
++ <style:chart-properties chart:display-label="false"/>
++ </style:style>
++ ⏎    <style:style style:name="gchy" style:family="chart">
++ <style:chart-properties chart:display-label="false"/>
++ </style:style>
++ ⏎    </office:automatic-styles>
++ ⏎    <office:body>
++ <office:chart>
++ ⏎    <chart:chart svg:width="9cm" svg:height="7cm" chart:class="chart:bar">
++ ⏎    <chart:plot-area>
++ ⏎    <chart:axis chart:dimension="x" chart:style-name="gchx"/>
++ ⏎    <chart:axis chart:dimension="y" chart:style-name="gchy"/>
++ ⏎    <chart:series chart:class="chart:bar" chart:values-cell-range-address="Chart.A1:Chart.A2" chart:style-name="gch0">
++ ⏎    <chart:data-point chart:repeated="2"/>
++ ⏎    </chart:series>
++ ⏎    </chart:plot-area>
++ ⏎    </chart:chart>
++ ⏎    </office:chart>
++ </office:body>
++ ⏎    </office:document>
++ ⏎    </draw:object>
++ ⏎    </draw:frame>
++ ⏎    </table:shapes>
+  ⏎    <table:table-row>
+- ⏎     <table:table-cell office:value-type="float" office:value="1">
+- <text:p>
+- 1
+- </text:p>
+- </table:table-cell>
++ ⏎     <table:table-cell office:value-type="float" office:value="3"/>
+== a row above a chart in a cell
+  ⏎   <table:table table:name="Chart">
++ ⏎    <table:shapes>
++ ⏎    <draw:frame svg:x="32.580mm" svg:y="10.000mm" svg:width="8cm" svg:height="6cm">
++ ⏎    <draw:object>
++ ⏎    <office:document office:mimetype="application/vnd.oasis.opendocument.chart" office:version="1.4">
++ ⏎    <office:automatic-styles>
++ ⏎    <style:style style:name="gch0" style:family="chart">
++ <style:graphic-properties svg:stroke-color="#0074d9" draw:fill-color="#0074d9"/>
++ </style:style>
++ ⏎    <style:style style:name="gchx" style:family="chart">
++ <style:chart-properties chart:display-label="false"/>
++ </style:style>
++ ⏎    <style:style style:name="gchy" style:family="chart">
++ <style:chart-properties chart:display-label="false"/>
++ </style:style>
++ ⏎    </office:automatic-styles>
++ ⏎    <office:body>
++ <office:chart>
++ ⏎    <chart:chart svg:width="8cm" svg:height="6cm" chart:class="chart:bar">
++ ⏎    <chart:plot-area>
++ ⏎    <chart:axis chart:dimension="x" chart:style-name="gchx"/>
++ ⏎    <chart:axis chart:dimension="y" chart:style-name="gchy"/>
++ ⏎    <chart:series chart:class="chart:bar" chart:values-cell-range-address="Chart.A2:Chart.A3" chart:style-name="gch0">
++ ⏎    <chart:data-point chart:repeated="2"/>
++ ⏎    </chart:series>
++ ⏎    </chart:plot-area>
++ ⏎    </chart:chart>
++ ⏎    </office:chart>
++ </office:body>
++ ⏎    </office:document>
++ ⏎    </draw:object>
++ ⏎    </draw:frame>
++ ⏎    </table:shapes>
+  ⏎    <table:table-row>
++ <table:table-cell/>
++ </table:table-row>
++ ⏎    <table:table-row>
+  ⏎     <table:table-cell>
+- <draw:frame draw:name="In a cell" svg:x="1cm" svg:y="1cm" svg:width="8cm" svg:height="6cm">
+- <draw:object>
+- <office:document office:mimetype="application/vnd.oasis.opendocument.chart" office:version="1.3">
+- <office:body>
+- <office:chart>
+- <chart:chart svg:width="8cm" svg:height="6cm" chart:class="chart:bar">
+- <chart:plot-area>
+- <chart:axis chart:dimension="x"/>
+- <chart:axis chart:dimension="y"/>
+- <chart:series chart:class="chart:bar" chart:values-cell-range-address="Chart.A1:Chart.A2"/>
+- </chart:plot-area>
+- </chart:chart>
+- </office:chart>
+- </office:body>
+- </office:document>
+- </draw:object>
+- </draw:frame>
+  ⏎   <table:database-ranges>
+- ⏎    <table:database-range table:name="Kept" table:target-range-address="Chart.A1:Chart.A2" table:display-filter-buttons="true"/>
+- ⏎    <table:database-range table:name="Kinds" table:target-range-address="Filtered.A1:Filtered.A12003" table:display-filter-buttons="true">
+- <table:filter>
+- <table:filter-condition table:field-number="0" table:operator="=" table:value="a"/>
+- </table:filter>
+- </table:database-range>
++ ⏎    <table:database-range table:name="Kept" table:target-range-address="$Chart.A2:.A3" table:contains-header="true" table:display-filter-buttons="true">
++ ⏎    </table:database-range>
++ ⏎    <table:database-range table:name="Kinds" table:target-range-address="$Filtered.A1:.A12003" table:contains-header="true" table:display-filter-buttons="true">
++ ⏎     <table:filter>
++ ⏎      <table:filter-and>
++ ⏎       <table:filter-condition table:field-number="0" table:operator="=" table:value="a">
++ ⏎        <table:filter-set-item table:value="a"/>
++ ⏎       </table:filter-condition>
++ ⏎      </table:filter-and>
++ ⏎     </table:filter>
++ ⏎    </table:database-range>
+== the names taken away before the filters
+  ⏎   </table:table>
+- ⏎   <table:named-expressions>
+- ⏎    <table:named-expression table:name="Rate" table:expression="0.2"/>
+- ⏎   </table:named-expressions>
+== a filter
+  ⏎   <table:database-ranges>
+- ⏎    <table:database-range table:name="Kept" table:target-range-address="Chart.A1:Chart.A2" table:display-filter-buttons="true"/>
+- ⏎    <table:database-range table:name="Kinds" table:target-range-address="Filtered.A1:Filtered.A12003" table:display-filter-buttons="true">
+- <table:filter>
+- <table:filter-condition table:field-number="0" table:operator="=" table:value="a"/>
+- </table:filter>
+- </table:database-range>
++ ⏎    <table:database-range table:name="Ones" table:target-range-address="$Chart.A1:.A2" table:contains-header="true" table:display-filter-buttons="true">
++ ⏎    </table:database-range>
++ ⏎    <table:database-range table:name="Kinds" table:target-range-address="$Filtered.A1:.A12003" table:contains-header="true" table:display-filter-buttons="true">
++ ⏎     <table:filter>
++ ⏎      <table:filter-and>
++ ⏎       <table:filter-condition table:field-number="0" table:operator="=" table:value="a">
++ ⏎        <table:filter-set-item table:value="a"/>
++ ⏎       </table:filter-condition>
++ ⏎      </table:filter-and>
++ ⏎     </table:filter>
++ ⏎    </table:database-range>
+== many filtered rows shown
+  </table:table-row>
+- ⏎    <table:table-row table:visibility="filter" table:number-rows-repeated="12000">
++ ⏎    <table:table-row table:number-rows-repeated="12000">
+  </table:table-row>
+- ⏎    <table:table-row table:visibility="filter" table:number-rows-repeated="12000">
++ ⏎    <table:table-row table:number-rows-repeated="12000">
+  ⏎   <table:database-ranges>
+- ⏎    <table:database-range table:name="Kept" table:target-range-address="Chart.A1:Chart.A2" table:display-filter-buttons="true"/>
+- ⏎    <table:database-range table:name="Kinds" table:target-range-address="Filtered.A1:Filtered.A12003" table:display-filter-buttons="true">
+- <table:filter>
+- <table:filter-condition table:field-number="0" table:operator="=" table:value="a"/>
+- </table:filter>
+- </table:database-range>
++ ⏎    <table:database-range table:name="Kept" table:target-range-address="$Chart.A1:.A2" table:contains-header="true" table:display-filter-buttons="true">
++ ⏎    </table:database-range>
+== many filtered rows shown, and one kept
+  </table:table-row>
+- ⏎    <table:table-row>
++ ⏎    <table:table-row table:visibility="filter">
+  </table:table-row>
+- ⏎    <table:table-row>
++ ⏎    <table:table-row table:visibility="filter">
+  </table:table-row>
+- ⏎    <table:table-row table:visibility="filter" table:number-rows-repeated="12000">
++ ⏎    <table:table-row table:number-rows-repeated="12000">
+  ⏎   <table:database-ranges>
+- ⏎    <table:database-range table:name="Kept" table:target-range-address="Chart.A1:Chart.A2" table:display-filter-buttons="true"/>
+- ⏎    <table:database-range table:name="Kinds" table:target-range-address="Filtered.A1:Filtered.A12003" table:display-filter-buttons="true">
+- <table:filter>
+- <table:filter-condition table:field-number="0" table:operator="=" table:value="a"/>
+- </table:filter>
+- </table:database-range>
++ ⏎    <table:database-range table:name="Kept" table:target-range-address="$Chart.A1:.A2" table:contains-header="true" table:display-filter-buttons="true">
++ ⏎    </table:database-range>
++ ⏎    <table:database-range table:name="Kinds" table:target-range-address="$Filtered.A1:.A12003" table:contains-header="true" table:display-filter-buttons="true">
++ ⏎     <table:filter>
++ ⏎      <table:filter-and>
++ ⏎       <table:filter-condition table:field-number="0" table:operator="=" table:value="b">
++ ⏎        <table:filter-set-item table:value="b"/>
++ ⏎       </table:filter-condition>
++ ⏎      </table:filter-and>
++ ⏎     </table:filter>
++ ⏎    </table:database-range>
+== a filter come and gone
+  ⏎   <table:database-ranges>
+- ⏎    <table:database-range table:name="Kept" table:target-range-address="Chart.A1:Chart.A2" table:display-filter-buttons="true"/>
+- ⏎    <table:database-range table:name="Kinds" table:target-range-address="Filtered.A1:Filtered.A12003" table:display-filter-buttons="true">
+- <table:filter>
+- <table:filter-condition table:field-number="0" table:operator="=" table:value="a"/>
+- </table:filter>
+- </table:database-range>
++ ⏎    <table:database-range table:name="Kinds" table:target-range-address="$Filtered.A1:.A12003" table:contains-header="true" table:display-filter-buttons="true">
++ ⏎     <table:filter>
++ ⏎      <table:filter-and>
++ ⏎       <table:filter-condition table:field-number="0" table:operator="=" table:value="a">
++ ⏎        <table:filter-set-item table:value="a"/>
++ ⏎       </table:filter-condition>
++ ⏎      </table:filter-and>
++ ⏎     </table:filter>
++ ⏎    </table:database-range>

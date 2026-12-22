@@ -139,7 +139,7 @@ fn switch(args: &mut Args) -> Answer {
             return Ok(args.value(2 + 2 * pair));
         }
     }
-    if (args.len() - 1) % 2 == 1 {
+    if args.len().is_multiple_of(2) {
         return Ok(args.value(args.len() - 1));
     }
     Err(FormulaError::NA)

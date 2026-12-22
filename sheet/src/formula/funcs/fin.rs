@@ -198,7 +198,7 @@ fn rate(args: &mut Args) -> Answer {
     if nper <= 0.0 {
         return Err(FormulaError::Num);
     }
-    let scale = pv.abs() + fv.abs() + payment.abs() * nper;
+    let scale = pv.abs().max(fv.abs()).max(payment.abs());
     let rate = solve(guess, scale, |r| {
         annuity(r, nper, payment, pv, fv, pay_type)
     })?;
@@ -325,11 +325,11 @@ fn db(args: &mut Args) -> Answer {
     let salvage = args.number(1)?;
     let life = args.integer(2)?;
     let period = args.number(3)?;
-    let month = args.number_or(4, 12.0)?;
+    let month = args.number_or(4, 12.0)?.trunc();
     if cost <= 0.0
         || !(0.0..=cost).contains(&salvage)
         || life <= 0
-        || !(month > 0.0 && month < 13.0)
+        || !(1.0..=12.0).contains(&month)
     {
         return Err(FormulaError::Num);
     }
@@ -337,7 +337,8 @@ fn db(args: &mut Args) -> Answer {
     if period < 1 || period > life + 1 {
         return Err(FormulaError::Num);
     }
-    if period as f64 > life as f64 + 1.0 - (month / 12.0).trunc() {
+    // Nothing is left for a last year that a full first one leaves no months of.
+    if period > life && month == 12.0 {
         return Ok(Value::Number(0.0));
     }
     let rate = ((1.0 - (salvage / cost).powf(1.0 / life as f64)) * 1000.0).round() / 1000.0;
@@ -365,15 +366,11 @@ fn solve(guess: f64, scale: f64, f: impl Fn(f64) -> f64) -> Result<f64, FormulaE
     // Half a ULP of the flows themselves is what the arithmetic can distinguish; the margin
     // above it is for the cancellation inside the equation, not for a sloppy answer.
     let tolerance = 1e-7 * scale.max(1.0);
-    let solved = |x: f64| f(x).abs() <= tolerance;
     let from_guess = secant(guess, &f);
-    if solved(from_guess) {
+    if f(from_guess).abs() <= tolerance {
         return Ok(from_guess);
     }
-    match scan(&f) {
-        Some(x) if solved(x) => Ok(x),
-        _ => Err(FormulaError::Num),
-    }
+    scan(&f).ok_or(FormulaError::Num)
 }
 
 /// The secant method from `guess`, returning the closest it came to a root. It stops when the step
@@ -383,8 +380,7 @@ fn solve(guess: f64, scale: f64, f: impl Fn(f64) -> f64) -> Result<f64, FormulaE
 /// ponytail: secant rather than Newton, to avoid writing the annuity equation's derivative; it
 /// converges as well here.
 fn secant(guess: f64, f: &impl Fn(f64) -> f64) -> f64 {
-    let nudge = if guess == 0.0 { 1e-6 } else { guess * 1e-6 };
-    let (mut x0, mut x1) = (guess, guess + nudge);
+    let (mut x0, mut x1) = (guess, guess + 1e-6);
     let (mut y0, mut y1) = (f(x0), f(x1));
     let mut best = (y1.abs(), x1);
     for _ in 0..100 {
@@ -497,12 +493,7 @@ fn ddb(args: &mut Args) -> Answer {
         (rate, cost * (1.0 - rate).powf(period - 1.0))
     };
     let new = cost * (1.0 - rate).powf(period);
-    let depreciation = if new < salvage {
-        old - salvage
-    } else {
-        old - new
-    };
-    Ok(Value::number(depreciation.max(0.0)))
+    Ok(Value::number((old - new.max(salvage)).max(0.0)))
 }
 
 #[cfg(test)]

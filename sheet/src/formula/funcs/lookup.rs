@@ -87,7 +87,7 @@ fn search(key: &Value, values: &[Value], mode: Mode) -> Result<usize, FormulaErr
     }
     let found = found.ok_or(FormulaError::NA)?;
     // §6.14.9: a sorted search that lands on a value of another type is #N/A, not a match.
-    if mode != Mode::Exact && order(&values[found], key) != Some(Ordering::Equal) {
+    if order(&values[found], key) != Some(Ordering::Equal) {
         let same_kind = matches!(
             (&values[found], key),
             (Value::Number(_), Value::Number(_))
@@ -197,7 +197,7 @@ fn xsearch(
     if *key == Value::Empty {
         return Err(FormulaError::NA);
     }
-    let visit: Vec<usize> = if search_mode < 0 {
+    let visit: Vec<usize> = if search_mode.is_negative() {
         (0..values.len()).rev().collect()
     } else {
         (0..values.len()).collect()
@@ -223,15 +223,12 @@ fn xsearch(
         if equal {
             return Ok(i);
         }
-        if match_mode == 0 || match_mode == 2 || !same_kind(value, key) {
-            continue;
-        }
-        let wanted = if match_mode < 0 {
-            Ordering::Less
-        } else {
-            Ordering::Greater
+        let wanted = match match_mode {
+            -1 => Ordering::Less,
+            1 => Ordering::Greater,
+            _ => continue,
         };
-        if order(value, key) != Some(wanted) {
+        if !same_kind(value, key) || order(value, key) != Some(wanted) {
             continue;
         }
         let closer = best.is_none_or(|b| order(value, &values[b]) == Some(wanted.reverse()));
