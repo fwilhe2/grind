@@ -80,6 +80,9 @@ lands, and the release workflow publishes the section as it stands.
   for it, and the background of joined paragraphs has no gap between them.
 - A double border around a paragraph or a page is drawn with the widths the document states.
 - The dots before a tab, as in a table of contents, fill the whole gap.
+- A picture used as a list's bullet stands where the document puts it, and a large one no longer
+  pushes the text beside it down. A list item's second paragraph lines up with the first in
+  documents from Word and older LibreOffice.
 - The number of pages in a header or footer is written like the page number beside it: `iii of vi`,
   where it was `iii of 6`.
 - Line breaks and repeated spaces between the words of a hand-written `.fodt` show as one space,

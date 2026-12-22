@@ -259,7 +259,7 @@ fn edit(app: &App, dice: &mut Dice) -> Option<String> {
                 .ok(),
         ),
         10 => {
-            let styles = ["Standard", "Kept", "Break", "Join", "Close"];
+            let styles = ["Standard", "Kept", "Break", "Join", "Again"];
             let style = styles[dice.roll(styles.len())].to_owned();
             (
                 "another style",
@@ -272,62 +272,76 @@ fn edit(app: &App, dice: &mut Dice) -> Option<String> {
     done.map(|()| format!("{what} at {block}:{}", at.offset))
 }
 
-/// After every one of many edits, the pages set from the pages before are the pages set from
-/// nothing. How many edits needed only a page, a stretch of them or the whole document is held
-/// too: a setting that gives up too soon is slow and shows nowhere else.
-#[test]
-fn a_document_edited_is_set_as_if_it_were_new() {
+/// `rounds` edits to a document, the pages set from the pages before held after each to the pages
+/// set from nothing. Answers how many edits needed only pages drawn again, how many a stretch of
+/// pages cut again and how long those were together, how many the whole document, and how many
+/// pages were drawn.
+fn edited(name: &str, seed: u64, rounds: usize) -> [usize; 5] {
     let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let setter = Typesetter::new(Fonts::bundled());
     let options = Options::default();
-    let mut out = String::new();
-    for (name, rounds) in [("flow", 200), ("tables", 40), ("boxes", 40), ("notes", 40)] {
-        let path = here.join(format!("tests/data/pages/{name}.fodt"));
-        let (mut touched, mut stretch, mut whole, mut drawn) = (0, 0, 0, 0);
-        for seed in 1..=4 {
-            let app = App::new();
-            app.open_file(&path).unwrap();
-            let mut dice = Dice(0x9e37_79b9_7f4a_7c15 ^ seed);
-            let mut before = typeset(&app, &setter, &options);
-            for _ in 0..rounds / 4 {
-                let Some(what) = edit(&app, &mut dice) else {
-                    continue;
-                };
-                let set = typeset_after(&app, &setter, &options, Some(&before));
-                let fresh = typeset(&app, &setter, &options);
-                assert_eq!(set.pages.len(), fresh.pages.len(), "{name} {seed}: {what}");
-                for (page, (one, other)) in set.pages.iter().zip(&fresh.pages).enumerate() {
-                    assert!(
-                        one == other,
-                        "{name} {seed}: page {} after {what}",
-                        page + 1
-                    );
-                }
-                assert_eq!(set.outline, fresh.outline, "{name} {seed}: {what}");
-                assert_eq!(set.structure, fresh.structure, "{name} {seed}: {what}");
-                assert_eq!(set.keys, fresh.keys, "{name} {seed}: {what}");
-                // What a setting took over from the one before it is still the same allocation.
-                let (old, new) = (before.cut.as_ref().unwrap(), set.cut.as_ref().unwrap());
-                if Arc::ptr_eq(&old.pages, &new.pages) {
-                    touched += 1;
-                } else if Arc::ptr_eq(&old.numbering, &new.numbering) {
-                    stretch += 1;
-                } else {
-                    whole += 1;
-                }
-                drawn += (set.pages.iter())
-                    .filter(|page| !before.pages.iter().any(|old| Arc::ptr_eq(old, page)))
-                    .count();
-                before = set;
-            }
+    let [mut touched, mut stretch, mut cut, mut whole, mut drawn] = [0; 5];
+    let app = App::new();
+    app.open_file(&here.join(format!("tests/data/pages/{name}.fodt")))
+        .unwrap();
+    let mut dice = Dice(0x9e37_79b9_7f4a_7c15 ^ seed);
+    let mut before = typeset(&app, &setter, &options);
+    for _ in 0..rounds {
+        let Some(what) = edit(&app, &mut dice) else {
+            continue;
+        };
+        let set = typeset_after(&app, &setter, &options, Some(&before));
+        let fresh = typeset(&app, &setter, &options);
+        assert_eq!(set.pages.len(), fresh.pages.len(), "{name} {seed}: {what}");
+        for (page, (one, other)) in set.pages.iter().zip(&fresh.pages).enumerate() {
+            let page = page + 1;
+            assert!(one == other, "{name} {seed}: page {page} after {what}");
         }
-        let _ = writeln!(
-            out,
-            "{name}: {touched} touched up, {stretch} cut again in part, {whole} set whole; {drawn} pages drawn"
-        );
+        assert_eq!(set.outline, fresh.outline, "{name} {seed}: {what}");
+        assert_eq!(set.structure, fresh.structure, "{name} {seed}: {what}");
+        assert_eq!(set.keys, fresh.keys, "{name} {seed}: {what}");
+        // What a setting took over from the one before it is still the same allocation.
+        let (old, new) = (before.cut.as_ref().unwrap(), set.cut.as_ref().unwrap());
+        assert_eq!(new.revision, app.revision(), "{name} {seed}: {what}");
+        if Arc::ptr_eq(&old.pages, &new.pages) {
+            touched += 1;
+        } else if Arc::ptr_eq(&old.numbering, &new.numbering) {
+            stretch += 1;
+            cut += new.fresh;
+        } else {
+            whole += 1;
+        }
+        drawn += (set.pages.iter())
+            .filter(|page| !before.pages.iter().any(|old| Arc::ptr_eq(old, page)))
+            .count();
+        before = set;
     }
-    let stored = here.join("tests/data/pages/edits.txt");
-    let new = here.join("../target/edits.txt");
-    std::fs::write(&new, &out).unwrap();
-    assert_eq!(out, std::fs::read_to_string(stored).unwrap_or_default());
+    [touched, stretch, cut, whole, drawn]
+}
+
+/// However a document was edited, it is set as if it were new, and with no more work than it
+/// took when `edits.txt` was written: a setting that gives up too soon is slow and shows
+/// nowhere else.
+#[test]
+fn a_document_edited_is_set_as_if_it_were_new() {
+    let documents = [("flow", 50), ("tables", 10), ("boxes", 10), ("notes", 10)];
+    let mut out = String::new();
+    std::thread::scope(|scope| {
+        let runs = documents.map(|(name, rounds)| {
+            [1, 2, 3, 4].map(|seed| scope.spawn(move || edited(name, seed, rounds)))
+        });
+        for ((name, _), runs) in documents.into_iter().zip(runs) {
+            let runs = runs.map(|run| run.join().expect("the pages agree"));
+            let [touched, stretch, cut, whole, drawn] =
+                std::array::from_fn(|at| runs.iter().map(|run| run[at]).sum::<usize>());
+            let _ = writeln!(
+                out,
+                "{name}: {touched} touched up, {stretch} cut again in part ({cut} pages), {whole} set whole; {drawn} pages drawn"
+            );
+        }
+    });
+    let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    std::fs::write(here.join("../target/edits.txt"), &out).unwrap();
+    let stored = std::fs::read_to_string(here.join("tests/data/pages/edits.txt"));
+    assert_eq!(out, stored.unwrap_or_default());
 }

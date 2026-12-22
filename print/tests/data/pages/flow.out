@@ -1,10 +1,11 @@
 outline 1 "Part 1" page 1 (1) y 59.15
 outline 1 "Part 2" page 3 (3) y 72.95
-outline 1 "Part 3" page 8 (1) y 72.95
-outline 1 "Part 4" page 12 (5) y 53.48
+outline 1 "Part 3" page 10 (1) y 72.95
+outline 1 "Part 4" page 14 (5) y 53.48
 
 page 1 340.16x283.46 0:0..3:275
-  text 45.35..83.13 73.41 Liberation Serif 16 #000000 in 0 "Part 1"
+  text 45.35..57.35 73.41 Liberation Serif 16 #000000 in 0 "1."
+  text 73.7..111.47 73.41 Liberation Serif 16 #000000 in 0 "Part 1"
   text 45.35..298.3 93.91 Liberation Serif 12 #000000 in 1 "1. Seven wise men went down to the river to look at "
   text 45.35..304.63 107.71 Liberation Serif 12 #000000 in 1 "the old wooden bridge and to talk of rain. Seven wise "
   text 45.35..305.97 121.51 Liberation Serif 12 #000000 in 1 "men went down to the river to look at the old wooden "
@@ -17,7 +18,7 @@ page 1 340.16x283.46 0:0..3:275
   text 45.35..292.63 223.77 Liberation Serif 12 #000000 in 3 "to the river to look at the old wooden bridge and to "
   text 45.35..101 237.57 Liberation Serif 12 #000000 in 3 "talk of rain."
   text 45.35..82.68 39.04 Liberation Serif 12 #000000 decoration "Part 1 1"
-  caret 0:0..6 x 45.35..83.13 top 59.15 height 18.4 baseline 73.41 last
+  caret 0:0..6 x 73.7..111.47 top 59.15 height 18.4 baseline 73.41 last
   caret 1:0..52 x 45.35..298.3 top 83.22 height 13.8 baseline 93.91
   caret 1:52..106 x 45.35..304.63 top 97.02 height 13.8 baseline 107.71
   caret 1:106..159 x 45.35..305.97 top 110.82 height 13.8 baseline 121.51
@@ -66,7 +67,8 @@ page 2 340.16x283.46 4:0..10:13
 
 page 3 340.16x283.46 11:0..15:262
   text 45.35..114.33 58.51 Liberation Serif 12 #000000 in 11 "on a new page"
-  text 45.35..83.13 87.21 Liberation Serif 16 #000000 in 12 "Part 2"
+  text 45.35..57.35 87.21 Liberation Serif 16 #000000 in 12 "2."
+  text 73.7..111.47 87.21 Liberation Serif 16 #000000 in 12 "Part 2"
   text 45.35..298.3 107.71 Liberation Serif 12 #000000 in 13 "2. Seven wise men went down to the river to look at "
   text 45.35..304.63 121.51 Liberation Serif 12 #000000 in 13 "the old wooden bridge and to talk of rain. Seven wise "
   text 45.35..305.97 135.31 Liberation Serif 12 #000000 in 13 "men went down to the river to look at the old wooden "
@@ -79,7 +81,7 @@ page 3 340.16x283.46 11:0..15:262
   text 45.35..292.63 237.57 Liberation Serif 12 #000000 in 15 "to the river to look at the old wooden bridge and to "
   text 45.35..82.68 39.04 Liberation Serif 12 #000000 decoration "Part 1 3"
   caret 11:0..13 x 45.35..114.33 top 47.81 height 13.8 baseline 58.51 last
-  caret 12:0..6 x 45.35..83.13 top 72.95 height 18.4 baseline 87.21 last
+  caret 12:0..6 x 73.7..111.47 top 72.95 height 18.4 baseline 87.21 last
   caret 13:0..52 x 45.35..298.3 top 97.02 height 13.8 baseline 107.71
   caret 13:52..106 x 45.35..304.63 top 110.82 height 13.8 baseline 121.51
   caret 13:106..159 x 45.35..305.97 top 124.62 height 13.8 baseline 135.31
@@ -255,7 +257,7 @@ page 6 340.16x283.46 28:0..32:103
   caret 32:0..53 x 45.35..303.96 top 174.21 height 13.8 baseline 184.9
   caret 32:53..103 x 45.35..286.97 top 188 height 13.8 baseline 198.7
 
-page 7 340.16x283.46 32:103..36:4
+page 7 340.16x283.46 32:103..35:104
   text 45.35..305.97 58.51 Liberation Serif 12 #000000 in 32 "men went down to the river to look at the old wooden "
   text 45.35..167.32 72.31 Liberation Serif 12 #000000 in 32 "bridge and to talk of rain."
   text 45.35..303.96 86.11 Liberation Serif 12 #000000 in 33 "Seven wise men went down to the river to look at the "
@@ -266,10 +268,12 @@ page 7 340.16x283.46 32:103..36:4
   text 45.35..286.97 155.1 Liberation Serif 12 #000000 in 34 "old wooden bridge and to talk of rain. Seven wise "
   text 45.35..305.97 168.9 Liberation Serif 12 #000000 in 34 "men went down to the river to look at the old wooden "
   text 45.35..167.32 182.7 Liberation Serif 12 #000000 in 34 "bridge and to talk of rain."
-  text 56.69..65.69 196.5 Liberation Serif 12 #000000 label 35 "1."
-  text 73.7..183.85 196.5 Liberation Serif 12 #000000 in 35 "four, counted from one"
-  text 56.69..65.69 210.3 Liberation Serif 12 #000000 label 36 "2."
-  text 73.7..92.36 210.3 Liberation Serif 12 #000000 in 36 "five"
+  text 45.35..303.96 196.5 Liberation Serif 12 #000000 in 35 "Seven wise men went down to the river to look at the "
+  text 45.35..226.64 210.3 Liberation Serif 12 #000000 in 35 "old wooden bridge and to talk of rain."
+  text 226.64..230.12 205.59 Liberation Serif 6.96 #000000 in 35 "3"
+  text 230.12..290.45 210.3 Liberation Serif 12 #000000 in 35 " Seven wise "
+  rect 45.35 228.91 65.2x0.51 #000000
+  text 45.35..96.36 241.19 Liberation Serif 10 #000000 decoration "3Cited early."
   text 45.35..82.68 39.04 Liberation Serif 12 #000000 decoration "Part 2 7"
   caret 32:103..156 x 45.35..305.97 top 47.81 height 13.8 baseline 58.51
   caret 32:156..183 x 45.35..167.32 top 61.61 height 13.8 baseline 72.31 last
@@ -281,193 +285,234 @@ page 7 340.16x283.46 32:103..36:4
   caret 34:53..103 x 45.35..286.97 top 144.41 height 13.8 baseline 155.1
   caret 34:103..156 x 45.35..305.97 top 158.21 height 13.8 baseline 168.9
   caret 34:156..183 x 45.35..167.32 top 172 height 13.8 baseline 182.7 last
-  caret 35:0..22 x 73.7..183.85 top 185.8 height 13.8 baseline 196.5 last
-  caret 36:0..4 x 73.7..92.36 top 199.6 height 13.8 baseline 210.3 last
+  caret 35:0..53 x 45.35..303.96 top 185.8 height 13.8 baseline 196.5
+  caret 35:53..104 x 45.35..290.45 top 199.6 height 13.8 baseline 210.3
 
-page 8 340.16x283.46 37:0..41:262
-  text 45.35..120.68 58.51 Liberation Serif 12 #000000 in 37 "a run of its own"
-  text 45.35..83.13 87.21 Liberation Serif 16 #000000 in 38 "Part 3"
-  text 45.35..298.3 107.71 Liberation Serif 12 #000000 in 39 "3. Seven wise men went down to the river to look at "
-  text 45.35..304.63 121.51 Liberation Serif 12 #000000 in 39 "the old wooden bridge and to talk of rain. Seven wise "
-  text 45.35..305.97 135.31 Liberation Serif 12 #000000 in 39 "men went down to the river to look at the old wooden "
-  text 45.35..167.32 149.11 Liberation Serif 12 #000000 in 39 "bridge and to talk of rain."
-  text 45.35..155.67 168.58 Liberation Serif 12 #000000 in 40 "kept with what follows"
-  text 45.35..303.96 182.38 Liberation Serif 12 #000000 in 41 "Seven wise men went down to the river to look at the "
-  text 45.35..286.97 196.18 Liberation Serif 12 #000000 in 41 "old wooden bridge and to talk of rain. Seven wise "
-  text 45.35..305.97 209.97 Liberation Serif 12 #000000 in 41 "men went down to the river to look at the old wooden "
-  text 45.35..307.29 223.77 Liberation Serif 12 #000000 in 41 "bridge and to talk of rain. Seven wise men went down "
-  text 45.35..292.63 237.57 Liberation Serif 12 #000000 in 41 "to the river to look at the old wooden bridge and to "
+page 8 340.16x283.46 35:104..35:737
+  text 45.35..305.97 58.51 Liberation Serif 12 #000000 in 35 "men went down to the river to look at the old wooden "
+  text 45.35..307.29 72.31 Liberation Serif 12 #000000 in 35 "bridge and to talk of rain. Seven wise men went down "
+  text 45.35..292.63 86.11 Liberation Serif 12 #000000 in 35 "to the river to look at the old wooden bridge and to "
+  text 45.35..308.96 99.9 Liberation Serif 12 #000000 in 35 "talk of rain. Seven wise men went down to the river to "
+  text 45.35..283.3 113.7 Liberation Serif 12 #000000 in 35 "look at the old wooden bridge and to talk of rain. "
+  text 45.35..303.96 127.5 Liberation Serif 12 #000000 in 35 "Seven wise men went down to the river to look at the "
+  text 45.35..286.97 141.3 Liberation Serif 12 #000000 in 35 "old wooden bridge and to talk of rain. Seven wise "
+  text 45.35..305.97 155.1 Liberation Serif 12 #000000 in 35 "men went down to the river to look at the old wooden "
+  text 45.35..307.29 168.9 Liberation Serif 12 #000000 in 35 "bridge and to talk of rain. Seven wise men went down "
+  text 45.35..292.63 182.7 Liberation Serif 12 #000000 in 35 "to the river to look at the old wooden bridge and to "
+  text 45.35..308.96 196.5 Liberation Serif 12 #000000 in 35 "talk of rain. Seven wise men went down to the river to "
+  text 45.35..280.3 210.3 Liberation Serif 12 #000000 in 35 "look at the old wooden bridge and to talk of rain."
+  text 280.3..283.78 205.59 Liberation Serif 6.96 #000000 in 35 "4"
+  rect 45.35 228.91 65.2x0.51 #000000
+  text 45.35..91.45 241.19 Liberation Serif 10 #000000 decoration "4Cited late."
+  text 45.35..82.68 39.04 Liberation Serif 12 #000000 decoration "Part 2 8"
+  caret 35:104..157 x 45.35..305.97 top 47.81 height 13.8 baseline 58.51
+  caret 35:157..210 x 45.35..307.29 top 61.61 height 13.8 baseline 72.31
+  caret 35:210..263 x 45.35..292.63 top 75.41 height 13.8 baseline 86.11
+  caret 35:263..318 x 45.35..308.96 top 89.21 height 13.8 baseline 99.9
+  caret 35:318..369 x 45.35..283.3 top 103.01 height 13.8 baseline 113.7
+  caret 35:369..422 x 45.35..303.96 top 116.81 height 13.8 baseline 127.5
+  caret 35:422..472 x 45.35..286.97 top 130.61 height 13.8 baseline 141.3
+  caret 35:472..525 x 45.35..305.97 top 144.41 height 13.8 baseline 155.1
+  caret 35:525..578 x 45.35..307.29 top 158.21 height 13.8 baseline 168.9
+  caret 35:578..631 x 45.35..292.63 top 172 height 13.8 baseline 182.7
+  caret 35:631..686 x 45.35..308.96 top 185.8 height 13.8 baseline 196.5
+  caret 35:686..737 x 45.35..283.78 top 199.6 height 13.8 baseline 210.3 last
+
+page 9 340.16x283.46 36:0..37:4
+  text 56.69..65.69 58.51 Liberation Serif 12 #000000 label 36 "1."
+  text 73.7..183.85 58.51 Liberation Serif 12 #000000 in 36 "four, counted from one"
+  text 56.69..65.69 72.31 Liberation Serif 12 #000000 label 37 "2."
+  text 73.7..92.36 72.31 Liberation Serif 12 #000000 in 37 "five"
+  text 45.35..82.68 39.04 Liberation Serif 12 #000000 decoration "Part 2 9"
+  caret 36:0..22 x 73.7..183.85 top 47.81 height 13.8 baseline 58.51 last
+  caret 37:0..4 x 73.7..92.36 top 61.61 height 13.8 baseline 72.31 last
+
+page 10 340.16x283.46 38:0..42:262
+  text 45.35..120.68 58.51 Liberation Serif 12 #000000 in 38 "a run of its own"
+  text 45.35..57.35 87.21 Liberation Serif 16 #000000 in 39 "3."
+  text 73.7..111.47 87.21 Liberation Serif 16 #000000 in 39 "Part 3"
+  text 45.35..298.3 107.71 Liberation Serif 12 #000000 in 40 "3. Seven wise men went down to the river to look at "
+  text 45.35..304.63 121.51 Liberation Serif 12 #000000 in 40 "the old wooden bridge and to talk of rain. Seven wise "
+  text 45.35..305.97 135.31 Liberation Serif 12 #000000 in 40 "men went down to the river to look at the old wooden "
+  text 45.35..167.32 149.11 Liberation Serif 12 #000000 in 40 "bridge and to talk of rain."
+  text 45.35..155.67 168.58 Liberation Serif 12 #000000 in 41 "kept with what follows"
+  text 45.35..303.96 182.38 Liberation Serif 12 #000000 in 42 "Seven wise men went down to the river to look at the "
+  text 45.35..286.97 196.18 Liberation Serif 12 #000000 in 42 "old wooden bridge and to talk of rain. Seven wise "
+  text 45.35..305.97 209.97 Liberation Serif 12 #000000 in 42 "men went down to the river to look at the old wooden "
+  text 45.35..307.29 223.77 Liberation Serif 12 #000000 in 42 "bridge and to talk of rain. Seven wise men went down "
+  text 45.35..292.63 237.57 Liberation Serif 12 #000000 in 42 "to the river to look at the old wooden bridge and to "
   text 45.35..82.68 39.04 Liberation Serif 12 #000000 decoration "Part 2 1"
-  caret 37:0..16 x 45.35..120.68 top 47.81 height 13.8 baseline 58.51 last
-  caret 38:0..6 x 45.35..83.13 top 72.95 height 18.4 baseline 87.21 last
-  caret 39:0..52 x 45.35..298.3 top 97.02 height 13.8 baseline 107.71
-  caret 39:52..106 x 45.35..304.63 top 110.82 height 13.8 baseline 121.51
-  caret 39:106..159 x 45.35..305.97 top 124.62 height 13.8 baseline 135.31
-  caret 39:159..186 x 45.35..167.32 top 138.42 height 13.8 baseline 149.11 last
-  caret 40:0..22 x 45.35..155.67 top 157.88 height 13.8 baseline 168.58 last
-  caret 41:0..53 x 45.35..303.96 top 171.68 height 13.8 baseline 182.38
-  caret 41:53..103 x 45.35..286.97 top 185.48 height 13.8 baseline 196.18
-  caret 41:103..156 x 45.35..305.97 top 199.28 height 13.8 baseline 209.97
-  caret 41:156..209 x 45.35..307.29 top 213.08 height 13.8 baseline 223.77
-  caret 41:209..262 x 45.35..292.63 top 226.88 height 13.8 baseline 237.57
+  caret 38:0..16 x 45.35..120.68 top 47.81 height 13.8 baseline 58.51 last
+  caret 39:0..6 x 73.7..111.47 top 72.95 height 18.4 baseline 87.21 last
+  caret 40:0..52 x 45.35..298.3 top 97.02 height 13.8 baseline 107.71
+  caret 40:52..106 x 45.35..304.63 top 110.82 height 13.8 baseline 121.51
+  caret 40:106..159 x 45.35..305.97 top 124.62 height 13.8 baseline 135.31
+  caret 40:159..186 x 45.35..167.32 top 138.42 height 13.8 baseline 149.11 last
+  caret 41:0..22 x 45.35..155.67 top 157.88 height 13.8 baseline 168.58 last
+  caret 42:0..53 x 45.35..303.96 top 171.68 height 13.8 baseline 182.38
+  caret 42:53..103 x 45.35..286.97 top 185.48 height 13.8 baseline 196.18
+  caret 42:103..156 x 45.35..305.97 top 199.28 height 13.8 baseline 209.97
+  caret 42:156..209 x 45.35..307.29 top 213.08 height 13.8 baseline 223.77
+  caret 42:209..262 x 45.35..292.63 top 226.88 height 13.8 baseline 237.57
 
-page 9 340.16x283.46 41:262..45:158
-  text 45.35..101 58.51 Liberation Serif 12 #000000 in 41 "talk of rain."
-  text 45.35..186.3 80.81 Liberation Serif 12 #000000 in 42 "same style, no space between"
-  text 45.35..299.62 94.61 Liberation Serif 12 #000000 in 43 "and again Seven wise men went down to the river to "
-  text 45.35..280.3 108.41 Liberation Serif 12 #000000 in 43 "look at the old wooden bridge and to talk of rain."
-  text 45.35..295.3 122.21 Liberation Serif 12 #000000 in 44 "0 Seven wise men went down to the river to look at "
-  text 45.35..304.63 136.01 Liberation Serif 12 #000000 in 44 "the old wooden bridge and to talk of rain. Seven wise "
-  text 45.35..305.97 149.8 Liberation Serif 12 #000000 in 44 "men went down to the river to look at the old wooden "
-  text 45.35..307.29 163.6 Liberation Serif 12 #000000 in 44 "bridge and to talk of rain. Seven wise men went down "
-  text 45.35..292.63 177.4 Liberation Serif 12 #000000 in 44 "to the river to look at the old wooden bridge and to "
-  text 45.35..101 191.2 Liberation Serif 12 #000000 in 44 "talk of rain."
-  text 45.35..295.3 205 Liberation Serif 12 #000000 in 45 "1 Seven wise men went down to the river to look at "
-  text 45.35..304.63 218.8 Liberation Serif 12 #000000 in 45 "the old wooden bridge and to talk of rain. Seven wise "
-  text 45.35..305.97 232.6 Liberation Serif 12 #000000 in 45 "men went down to the river to look at the old wooden "
+page 11 340.16x283.46 42:262..46:158
+  text 45.35..101 58.51 Liberation Serif 12 #000000 in 42 "talk of rain."
+  text 45.35..186.3 80.81 Liberation Serif 12 #000000 in 43 "same style, no space between"
+  text 45.35..299.62 94.61 Liberation Serif 12 #000000 in 44 "and again Seven wise men went down to the river to "
+  text 45.35..280.3 108.41 Liberation Serif 12 #000000 in 44 "look at the old wooden bridge and to talk of rain."
+  text 45.35..295.3 122.21 Liberation Serif 12 #000000 in 45 "0 Seven wise men went down to the river to look at "
+  text 45.35..304.63 136.01 Liberation Serif 12 #000000 in 45 "the old wooden bridge and to talk of rain. Seven wise "
+  text 45.35..305.97 149.8 Liberation Serif 12 #000000 in 45 "men went down to the river to look at the old wooden "
+  text 45.35..307.29 163.6 Liberation Serif 12 #000000 in 45 "bridge and to talk of rain. Seven wise men went down "
+  text 45.35..292.63 177.4 Liberation Serif 12 #000000 in 45 "to the river to look at the old wooden bridge and to "
+  text 45.35..101 191.2 Liberation Serif 12 #000000 in 45 "talk of rain."
+  text 45.35..295.3 205 Liberation Serif 12 #000000 in 46 "1 Seven wise men went down to the river to look at "
+  text 45.35..304.63 218.8 Liberation Serif 12 #000000 in 46 "the old wooden bridge and to talk of rain. Seven wise "
+  text 45.35..305.97 232.6 Liberation Serif 12 #000000 in 46 "men went down to the river to look at the old wooden "
   text 45.35..82.68 39.04 Liberation Serif 12 #000000 decoration "Part 3 2"
-  caret 41:262..275 x 45.35..101 top 47.81 height 13.8 baseline 58.51 last
-  caret 42:0..28 x 45.35..186.3 top 70.12 height 13.8 baseline 80.81 last
-  caret 43:0..51 x 45.35..299.62 top 83.92 height 13.8 baseline 94.61
-  caret 43:51..101 x 45.35..280.3 top 97.71 height 13.8 baseline 108.41 last
-  caret 44:0..51 x 45.35..295.3 top 111.51 height 13.8 baseline 122.21
-  caret 44:51..105 x 45.35..304.63 top 125.31 height 13.8 baseline 136.01
-  caret 44:105..158 x 45.35..305.97 top 139.11 height 13.8 baseline 149.8
-  caret 44:158..211 x 45.35..307.29 top 152.91 height 13.8 baseline 163.6
-  caret 44:211..264 x 45.35..292.63 top 166.71 height 13.8 baseline 177.4
-  caret 44:264..277 x 45.35..101 top 180.51 height 13.8 baseline 191.2 last
-  caret 45:0..51 x 45.35..295.3 top 194.31 height 13.8 baseline 205
-  caret 45:51..105 x 45.35..304.63 top 208.11 height 13.8 baseline 218.8
-  caret 45:105..158 x 45.35..305.97 top 221.9 height 13.8 baseline 232.6
+  caret 42:262..275 x 45.35..101 top 47.81 height 13.8 baseline 58.51 last
+  caret 43:0..28 x 45.35..186.3 top 70.12 height 13.8 baseline 80.81 last
+  caret 44:0..51 x 45.35..299.62 top 83.92 height 13.8 baseline 94.61
+  caret 44:51..101 x 45.35..280.3 top 97.71 height 13.8 baseline 108.41 last
+  caret 45:0..51 x 45.35..295.3 top 111.51 height 13.8 baseline 122.21
+  caret 45:51..105 x 45.35..304.63 top 125.31 height 13.8 baseline 136.01
+  caret 45:105..158 x 45.35..305.97 top 139.11 height 13.8 baseline 149.8
+  caret 45:158..211 x 45.35..307.29 top 152.91 height 13.8 baseline 163.6
+  caret 45:211..264 x 45.35..292.63 top 166.71 height 13.8 baseline 177.4
+  caret 45:264..277 x 45.35..101 top 180.51 height 13.8 baseline 191.2 last
+  caret 46:0..51 x 45.35..295.3 top 194.31 height 13.8 baseline 205
+  caret 46:51..105 x 45.35..304.63 top 208.11 height 13.8 baseline 218.8
+  caret 46:105..158 x 45.35..305.97 top 221.9 height 13.8 baseline 232.6
 
-page 10 340.16x283.46 45:158..47:264
-  text 45.35..307.29 58.51 Liberation Serif 12 #000000 in 45 "bridge and to talk of rain. Seven wise men went down "
-  text 45.35..292.63 72.31 Liberation Serif 12 #000000 in 45 "to the river to look at the old wooden bridge and to "
-  text 45.35..101 86.11 Liberation Serif 12 #000000 in 45 "talk of rain."
-  text 45.35..295.3 99.9 Liberation Serif 12 #000000 in 46 "2 Seven wise men went down to the river to look at "
-  text 45.35..304.63 113.7 Liberation Serif 12 #000000 in 46 "the old wooden bridge and to talk of rain. Seven wise "
-  text 45.35..305.97 127.5 Liberation Serif 12 #000000 in 46 "men went down to the river to look at the old wooden "
-  text 45.35..307.29 141.3 Liberation Serif 12 #000000 in 46 "bridge and to talk of rain. Seven wise men went down "
-  text 45.35..292.63 155.1 Liberation Serif 12 #000000 in 46 "to the river to look at the old wooden bridge and to "
-  text 45.35..101 168.9 Liberation Serif 12 #000000 in 46 "talk of rain."
-  text 45.35..295.3 182.7 Liberation Serif 12 #000000 in 47 "3 Seven wise men went down to the river to look at "
-  text 45.35..304.63 196.5 Liberation Serif 12 #000000 in 47 "the old wooden bridge and to talk of rain. Seven wise "
-  text 45.35..305.97 210.3 Liberation Serif 12 #000000 in 47 "men went down to the river to look at the old wooden "
-  text 45.35..307.29 224.09 Liberation Serif 12 #000000 in 47 "bridge and to talk of rain. Seven wise men went down "
-  text 45.35..292.63 237.89 Liberation Serif 12 #000000 in 47 "to the river to look at the old wooden bridge and to "
+page 12 340.16x283.46 46:158..48:264
+  text 45.35..307.29 58.51 Liberation Serif 12 #000000 in 46 "bridge and to talk of rain. Seven wise men went down "
+  text 45.35..292.63 72.31 Liberation Serif 12 #000000 in 46 "to the river to look at the old wooden bridge and to "
+  text 45.35..101 86.11 Liberation Serif 12 #000000 in 46 "talk of rain."
+  text 45.35..295.3 99.9 Liberation Serif 12 #000000 in 47 "2 Seven wise men went down to the river to look at "
+  text 45.35..304.63 113.7 Liberation Serif 12 #000000 in 47 "the old wooden bridge and to talk of rain. Seven wise "
+  text 45.35..305.97 127.5 Liberation Serif 12 #000000 in 47 "men went down to the river to look at the old wooden "
+  text 45.35..307.29 141.3 Liberation Serif 12 #000000 in 47 "bridge and to talk of rain. Seven wise men went down "
+  text 45.35..292.63 155.1 Liberation Serif 12 #000000 in 47 "to the river to look at the old wooden bridge and to "
+  text 45.35..101 168.9 Liberation Serif 12 #000000 in 47 "talk of rain."
+  text 45.35..295.3 182.7 Liberation Serif 12 #000000 in 48 "3 Seven wise men went down to the river to look at "
+  text 45.35..304.63 196.5 Liberation Serif 12 #000000 in 48 "the old wooden bridge and to talk of rain. Seven wise "
+  text 45.35..305.97 210.3 Liberation Serif 12 #000000 in 48 "men went down to the river to look at the old wooden "
+  text 45.35..307.29 224.09 Liberation Serif 12 #000000 in 48 "bridge and to talk of rain. Seven wise men went down "
+  text 45.35..292.63 237.89 Liberation Serif 12 #000000 in 48 "to the river to look at the old wooden bridge and to "
   text 45.35..82.68 39.04 Liberation Serif 12 #000000 decoration "Part 3 3"
-  caret 45:158..211 x 45.35..307.29 top 47.81 height 13.8 baseline 58.51
-  caret 45:211..264 x 45.35..292.63 top 61.61 height 13.8 baseline 72.31
-  caret 45:264..277 x 45.35..101 top 75.41 height 13.8 baseline 86.11 last
-  caret 46:0..51 x 45.35..295.3 top 89.21 height 13.8 baseline 99.9
-  caret 46:51..105 x 45.35..304.63 top 103.01 height 13.8 baseline 113.7
-  caret 46:105..158 x 45.35..305.97 top 116.81 height 13.8 baseline 127.5
-  caret 46:158..211 x 45.35..307.29 top 130.61 height 13.8 baseline 141.3
-  caret 46:211..264 x 45.35..292.63 top 144.41 height 13.8 baseline 155.1
-  caret 46:264..277 x 45.35..101 top 158.21 height 13.8 baseline 168.9 last
-  caret 47:0..51 x 45.35..295.3 top 172 height 13.8 baseline 182.7
-  caret 47:51..105 x 45.35..304.63 top 185.8 height 13.8 baseline 196.5
-  caret 47:105..158 x 45.35..305.97 top 199.6 height 13.8 baseline 210.3
-  caret 47:158..211 x 45.35..307.29 top 213.4 height 13.8 baseline 224.09
-  caret 47:211..264 x 45.35..292.63 top 227.2 height 13.8 baseline 237.89
+  caret 46:158..211 x 45.35..307.29 top 47.81 height 13.8 baseline 58.51
+  caret 46:211..264 x 45.35..292.63 top 61.61 height 13.8 baseline 72.31
+  caret 46:264..277 x 45.35..101 top 75.41 height 13.8 baseline 86.11 last
+  caret 47:0..51 x 45.35..295.3 top 89.21 height 13.8 baseline 99.9
+  caret 47:51..105 x 45.35..304.63 top 103.01 height 13.8 baseline 113.7
+  caret 47:105..158 x 45.35..305.97 top 116.81 height 13.8 baseline 127.5
+  caret 47:158..211 x 45.35..307.29 top 130.61 height 13.8 baseline 141.3
+  caret 47:211..264 x 45.35..292.63 top 144.41 height 13.8 baseline 155.1
+  caret 47:264..277 x 45.35..101 top 158.21 height 13.8 baseline 168.9 last
+  caret 48:0..51 x 45.35..295.3 top 172 height 13.8 baseline 182.7
+  caret 48:51..105 x 45.35..304.63 top 185.8 height 13.8 baseline 196.5
+  caret 48:105..158 x 45.35..305.97 top 199.6 height 13.8 baseline 210.3
+  caret 48:158..211 x 45.35..307.29 top 213.4 height 13.8 baseline 224.09
+  caret 48:211..264 x 45.35..292.63 top 227.2 height 13.8 baseline 237.89
 
-page 11 340.16x283.46 47:264..49:277
-  text 45.35..101 58.51 Liberation Serif 12 #000000 in 47 "talk of rain."
-  text 45.35..295.3 72.31 Liberation Serif 12 #000000 in 48 "4 Seven wise men went down to the river to look at "
-  text 45.35..304.63 86.11 Liberation Serif 12 #000000 in 48 "the old wooden bridge and to talk of rain. Seven wise "
-  text 45.35..305.97 99.9 Liberation Serif 12 #000000 in 48 "men went down to the river to look at the old wooden "
-  text 45.35..307.29 113.7 Liberation Serif 12 #000000 in 48 "bridge and to talk of rain. Seven wise men went down "
-  text 45.35..292.63 127.5 Liberation Serif 12 #000000 in 48 "to the river to look at the old wooden bridge and to "
-  text 45.35..101 141.3 Liberation Serif 12 #000000 in 48 "talk of rain."
-  text 45.35..295.3 155.1 Liberation Serif 12 #000000 in 49 "5 Seven wise men went down to the river to look at "
-  text 45.35..304.63 168.9 Liberation Serif 12 #000000 in 49 "the old wooden bridge and to talk of rain. Seven wise "
-  text 45.35..305.97 182.7 Liberation Serif 12 #000000 in 49 "men went down to the river to look at the old wooden "
-  text 45.35..307.29 196.5 Liberation Serif 12 #000000 in 49 "bridge and to talk of rain. Seven wise men went down "
-  text 45.35..292.63 210.3 Liberation Serif 12 #000000 in 49 "to the river to look at the old wooden bridge and to "
-  text 45.35..101 224.09 Liberation Serif 12 #000000 in 49 "talk of rain."
+page 13 340.16x283.46 48:264..50:277
+  text 45.35..101 58.51 Liberation Serif 12 #000000 in 48 "talk of rain."
+  text 45.35..295.3 72.31 Liberation Serif 12 #000000 in 49 "4 Seven wise men went down to the river to look at "
+  text 45.35..304.63 86.11 Liberation Serif 12 #000000 in 49 "the old wooden bridge and to talk of rain. Seven wise "
+  text 45.35..305.97 99.9 Liberation Serif 12 #000000 in 49 "men went down to the river to look at the old wooden "
+  text 45.35..307.29 113.7 Liberation Serif 12 #000000 in 49 "bridge and to talk of rain. Seven wise men went down "
+  text 45.35..292.63 127.5 Liberation Serif 12 #000000 in 49 "to the river to look at the old wooden bridge and to "
+  text 45.35..101 141.3 Liberation Serif 12 #000000 in 49 "talk of rain."
+  text 45.35..295.3 155.1 Liberation Serif 12 #000000 in 50 "5 Seven wise men went down to the river to look at "
+  text 45.35..304.63 168.9 Liberation Serif 12 #000000 in 50 "the old wooden bridge and to talk of rain. Seven wise "
+  text 45.35..305.97 182.7 Liberation Serif 12 #000000 in 50 "men went down to the river to look at the old wooden "
+  text 45.35..307.29 196.5 Liberation Serif 12 #000000 in 50 "bridge and to talk of rain. Seven wise men went down "
+  text 45.35..292.63 210.3 Liberation Serif 12 #000000 in 50 "to the river to look at the old wooden bridge and to "
+  text 45.35..101 224.09 Liberation Serif 12 #000000 in 50 "talk of rain."
   text 45.35..82.68 39.04 Liberation Serif 12 #000000 decoration "Part 3 4"
-  caret 47:264..277 x 45.35..101 top 47.81 height 13.8 baseline 58.51 last
-  caret 48:0..51 x 45.35..295.3 top 61.61 height 13.8 baseline 72.31
-  caret 48:51..105 x 45.35..304.63 top 75.41 height 13.8 baseline 86.11
-  caret 48:105..158 x 45.35..305.97 top 89.21 height 13.8 baseline 99.9
-  caret 48:158..211 x 45.35..307.29 top 103.01 height 13.8 baseline 113.7
-  caret 48:211..264 x 45.35..292.63 top 116.81 height 13.8 baseline 127.5
-  caret 48:264..277 x 45.35..101 top 130.61 height 13.8 baseline 141.3 last
-  caret 49:0..51 x 45.35..295.3 top 144.41 height 13.8 baseline 155.1
-  caret 49:51..105 x 45.35..304.63 top 158.21 height 13.8 baseline 168.9
-  caret 49:105..158 x 45.35..305.97 top 172 height 13.8 baseline 182.7
-  caret 49:158..211 x 45.35..307.29 top 185.8 height 13.8 baseline 196.5
-  caret 49:211..264 x 45.35..292.63 top 199.6 height 13.8 baseline 210.3
-  caret 49:264..277 x 45.35..101 top 213.4 height 13.8 baseline 224.09 last
+  caret 48:264..277 x 45.35..101 top 47.81 height 13.8 baseline 58.51 last
+  caret 49:0..51 x 45.35..295.3 top 61.61 height 13.8 baseline 72.31
+  caret 49:51..105 x 45.35..304.63 top 75.41 height 13.8 baseline 86.11
+  caret 49:105..158 x 45.35..305.97 top 89.21 height 13.8 baseline 99.9
+  caret 49:158..211 x 45.35..307.29 top 103.01 height 13.8 baseline 113.7
+  caret 49:211..264 x 45.35..292.63 top 116.81 height 13.8 baseline 127.5
+  caret 49:264..277 x 45.35..101 top 130.61 height 13.8 baseline 141.3 last
+  caret 50:0..51 x 45.35..295.3 top 144.41 height 13.8 baseline 155.1
+  caret 50:51..105 x 45.35..304.63 top 158.21 height 13.8 baseline 168.9
+  caret 50:105..158 x 45.35..305.97 top 172 height 13.8 baseline 182.7
+  caret 50:158..211 x 45.35..307.29 top 185.8 height 13.8 baseline 196.5
+  caret 50:211..264 x 45.35..292.63 top 199.6 height 13.8 baseline 210.3
+  caret 50:264..277 x 45.35..101 top 213.4 height 13.8 baseline 224.09 last
 
-page 12 453.54x255.12 50:0..55:28
-  text 28.35..85.99 39.04 Liberation Serif 12 #000000 in 50 "wider pages"
-  text 28.35..66.12 67.74 Liberation Serif 16 #000000 in 51 "Part 4"
-  text 28.35..424.6 88.24 Liberation Serif 12 #000000 in 52 "4. Seven wise men went down to the river to look at the old wooden bridge and to "
-  text 28.35..404.93 102.04 Liberation Serif 12 #000000 in 52 "talk of rain. Seven wise men went down to the river to look at the old wooden "
-  text 28.35..150.31 115.84 Liberation Serif 12 #000000 in 52 "bridge and to talk of rain."
-  text 28.35..138.67 135.31 Liberation Serif 12 #000000 in 53 "kept with what follows"
-  text 28.35..412.6 149.11 Liberation Serif 12 #000000 in 54 "Seven wise men went down to the river to look at the old wooden bridge and to "
-  text 28.35..404.93 162.91 Liberation Serif 12 #000000 in 54 "talk of rain. Seven wise men went down to the river to look at the old wooden "
-  text 28.35..411.92 176.71 Liberation Serif 12 #000000 in 54 "bridge and to talk of rain. Seven wise men went down to the river to look at the "
-  text 28.35..209.64 190.51 Liberation Serif 12 #000000 in 54 "old wooden bridge and to talk of rain."
-  text 28.35..169.29 212.81 Liberation Serif 12 #000000 in 55 "same style, no space between"
-  caret 50:0..11 x 28.35..85.99 top 28.35 height 13.8 baseline 39.04 last
-  caret 51:0..6 x 28.35..66.12 top 53.48 height 18.4 baseline 67.74 last
-  caret 52:0..81 x 28.35..424.6 top 77.55 height 13.8 baseline 88.24
-  caret 52:81..159 x 28.35..404.93 top 91.35 height 13.8 baseline 102.04
-  caret 52:159..186 x 28.35..150.31 top 105.15 height 13.8 baseline 115.84 last
-  caret 53:0..22 x 28.35..138.67 top 124.62 height 13.8 baseline 135.31 last
-  caret 54:0..78 x 28.35..412.6 top 138.42 height 13.8 baseline 149.11
-  caret 54:78..156 x 28.35..404.93 top 152.22 height 13.8 baseline 162.91
-  caret 54:156..237 x 28.35..411.92 top 166.01 height 13.8 baseline 176.71
-  caret 54:237..275 x 28.35..209.64 top 179.81 height 13.8 baseline 190.51 last
-  caret 55:0..28 x 28.35..169.29 top 202.12 height 13.8 baseline 212.81 last
+page 14 453.54x255.12 51:0..56:28
+  text 28.35..85.99 39.04 Liberation Serif 12 #000000 in 51 "wider pages"
+  text 28.35..40.35 67.74 Liberation Serif 16 #000000 in 52 "4."
+  text 56.69..94.47 67.74 Liberation Serif 16 #000000 in 52 "Part 4"
+  text 28.35..424.6 88.24 Liberation Serif 12 #000000 in 53 "4. Seven wise men went down to the river to look at the old wooden bridge and to "
+  text 28.35..404.93 102.04 Liberation Serif 12 #000000 in 53 "talk of rain. Seven wise men went down to the river to look at the old wooden "
+  text 28.35..150.31 115.84 Liberation Serif 12 #000000 in 53 "bridge and to talk of rain."
+  text 28.35..138.67 135.31 Liberation Serif 12 #000000 in 54 "kept with what follows"
+  text 28.35..412.6 149.11 Liberation Serif 12 #000000 in 55 "Seven wise men went down to the river to look at the old wooden bridge and to "
+  text 28.35..404.93 162.91 Liberation Serif 12 #000000 in 55 "talk of rain. Seven wise men went down to the river to look at the old wooden "
+  text 28.35..411.92 176.71 Liberation Serif 12 #000000 in 55 "bridge and to talk of rain. Seven wise men went down to the river to look at the "
+  text 28.35..209.64 190.51 Liberation Serif 12 #000000 in 55 "old wooden bridge and to talk of rain."
+  text 28.35..169.29 212.81 Liberation Serif 12 #000000 in 56 "same style, no space between"
+  caret 51:0..11 x 28.35..85.99 top 28.35 height 13.8 baseline 39.04 last
+  caret 52:0..6 x 56.69..94.47 top 53.48 height 18.4 baseline 67.74 last
+  caret 53:0..81 x 28.35..424.6 top 77.55 height 13.8 baseline 88.24
+  caret 53:81..159 x 28.35..404.93 top 91.35 height 13.8 baseline 102.04
+  caret 53:159..186 x 28.35..150.31 top 105.15 height 13.8 baseline 115.84 last
+  caret 54:0..22 x 28.35..138.67 top 124.62 height 13.8 baseline 135.31 last
+  caret 55:0..78 x 28.35..412.6 top 138.42 height 13.8 baseline 149.11
+  caret 55:78..156 x 28.35..404.93 top 152.22 height 13.8 baseline 162.91
+  caret 55:156..237 x 28.35..411.92 top 166.01 height 13.8 baseline 176.71
+  caret 55:237..275 x 28.35..209.64 top 179.81 height 13.8 baseline 190.51 last
+  caret 56:0..28 x 28.35..169.29 top 202.12 height 13.8 baseline 212.81 last
 
-page 13 453.54x255.12 56:0..59:277
-  text 28.35..395.59 39.04 Liberation Serif 12 #000000 in 56 "and again Seven wise men went down to the river to look at the old wooden "
-  text 28.35..150.31 52.84 Liberation Serif 12 #000000 in 56 "bridge and to talk of rain."
-  text 28.35..421.6 66.64 Liberation Serif 12 #000000 in 57 "0 Seven wise men went down to the river to look at the old wooden bridge and to "
-  text 28.35..404.93 80.44 Liberation Serif 12 #000000 in 57 "talk of rain. Seven wise men went down to the river to look at the old wooden "
-  text 28.35..411.92 94.24 Liberation Serif 12 #000000 in 57 "bridge and to talk of rain. Seven wise men went down to the river to look at the "
-  text 28.35..209.64 108.03 Liberation Serif 12 #000000 in 57 "old wooden bridge and to talk of rain."
-  text 28.35..421.6 121.83 Liberation Serif 12 #000000 in 58 "1 Seven wise men went down to the river to look at the old wooden bridge and to "
-  text 28.35..404.93 135.63 Liberation Serif 12 #000000 in 58 "talk of rain. Seven wise men went down to the river to look at the old wooden "
-  text 28.35..411.92 149.43 Liberation Serif 12 #000000 in 58 "bridge and to talk of rain. Seven wise men went down to the river to look at the "
-  text 28.35..209.64 163.23 Liberation Serif 12 #000000 in 58 "old wooden bridge and to talk of rain."
-  text 28.35..421.6 177.03 Liberation Serif 12 #000000 in 59 "2 Seven wise men went down to the river to look at the old wooden bridge and to "
-  text 28.35..404.93 190.83 Liberation Serif 12 #000000 in 59 "talk of rain. Seven wise men went down to the river to look at the old wooden "
-  text 28.35..411.92 204.63 Liberation Serif 12 #000000 in 59 "bridge and to talk of rain. Seven wise men went down to the river to look at the "
-  text 28.35..209.64 218.42 Liberation Serif 12 #000000 in 59 "old wooden bridge and to talk of rain."
-  caret 56:0..74 x 28.35..395.59 top 28.35 height 13.8 baseline 39.04
-  caret 56:74..101 x 28.35..150.31 top 42.15 height 13.8 baseline 52.84 last
-  caret 57:0..80 x 28.35..421.6 top 55.94 height 13.8 baseline 66.64
-  caret 57:80..158 x 28.35..404.93 top 69.74 height 13.8 baseline 80.44
-  caret 57:158..239 x 28.35..411.92 top 83.54 height 13.8 baseline 94.24
-  caret 57:239..277 x 28.35..209.64 top 97.34 height 13.8 baseline 108.03 last
-  caret 58:0..80 x 28.35..421.6 top 111.14 height 13.8 baseline 121.83
-  caret 58:80..158 x 28.35..404.93 top 124.94 height 13.8 baseline 135.63
-  caret 58:158..239 x 28.35..411.92 top 138.74 height 13.8 baseline 149.43
-  caret 58:239..277 x 28.35..209.64 top 152.54 height 13.8 baseline 163.23 last
-  caret 59:0..80 x 28.35..421.6 top 166.33 height 13.8 baseline 177.03
-  caret 59:80..158 x 28.35..404.93 top 180.13 height 13.8 baseline 190.83
-  caret 59:158..239 x 28.35..411.92 top 193.93 height 13.8 baseline 204.63
-  caret 59:239..277 x 28.35..209.64 top 207.73 height 13.8 baseline 218.42 last
+page 15 453.54x255.12 57:0..60:277
+  text 28.35..395.59 39.04 Liberation Serif 12 #000000 in 57 "and again Seven wise men went down to the river to look at the old wooden "
+  text 28.35..150.31 52.84 Liberation Serif 12 #000000 in 57 "bridge and to talk of rain."
+  text 28.35..421.6 66.64 Liberation Serif 12 #000000 in 58 "0 Seven wise men went down to the river to look at the old wooden bridge and to "
+  text 28.35..404.93 80.44 Liberation Serif 12 #000000 in 58 "talk of rain. Seven wise men went down to the river to look at the old wooden "
+  text 28.35..411.92 94.24 Liberation Serif 12 #000000 in 58 "bridge and to talk of rain. Seven wise men went down to the river to look at the "
+  text 28.35..209.64 108.03 Liberation Serif 12 #000000 in 58 "old wooden bridge and to talk of rain."
+  text 28.35..421.6 121.83 Liberation Serif 12 #000000 in 59 "1 Seven wise men went down to the river to look at the old wooden bridge and to "
+  text 28.35..404.93 135.63 Liberation Serif 12 #000000 in 59 "talk of rain. Seven wise men went down to the river to look at the old wooden "
+  text 28.35..411.92 149.43 Liberation Serif 12 #000000 in 59 "bridge and to talk of rain. Seven wise men went down to the river to look at the "
+  text 28.35..209.64 163.23 Liberation Serif 12 #000000 in 59 "old wooden bridge and to talk of rain."
+  text 28.35..421.6 177.03 Liberation Serif 12 #000000 in 60 "2 Seven wise men went down to the river to look at the old wooden bridge and to "
+  text 28.35..404.93 190.83 Liberation Serif 12 #000000 in 60 "talk of rain. Seven wise men went down to the river to look at the old wooden "
+  text 28.35..411.92 204.63 Liberation Serif 12 #000000 in 60 "bridge and to talk of rain. Seven wise men went down to the river to look at the "
+  text 28.35..209.64 218.42 Liberation Serif 12 #000000 in 60 "old wooden bridge and to talk of rain."
+  caret 57:0..74 x 28.35..395.59 top 28.35 height 13.8 baseline 39.04
+  caret 57:74..101 x 28.35..150.31 top 42.15 height 13.8 baseline 52.84 last
+  caret 58:0..80 x 28.35..421.6 top 55.94 height 13.8 baseline 66.64
+  caret 58:80..158 x 28.35..404.93 top 69.74 height 13.8 baseline 80.44
+  caret 58:158..239 x 28.35..411.92 top 83.54 height 13.8 baseline 94.24
+  caret 58:239..277 x 28.35..209.64 top 97.34 height 13.8 baseline 108.03 last
+  caret 59:0..80 x 28.35..421.6 top 111.14 height 13.8 baseline 121.83
+  caret 59:80..158 x 28.35..404.93 top 124.94 height 13.8 baseline 135.63
+  caret 59:158..239 x 28.35..411.92 top 138.74 height 13.8 baseline 149.43
+  caret 59:239..277 x 28.35..209.64 top 152.54 height 13.8 baseline 163.23 last
+  caret 60:0..80 x 28.35..421.6 top 166.33 height 13.8 baseline 177.03
+  caret 60:80..158 x 28.35..404.93 top 180.13 height 13.8 baseline 190.83
+  caret 60:158..239 x 28.35..411.92 top 193.93 height 13.8 baseline 204.63
+  caret 60:239..277 x 28.35..209.64 top 207.73 height 13.8 baseline 218.42 last
 
-page 14 453.54x255.12 60:0..61:277
-  text 28.35..421.6 39.04 Liberation Serif 12 #000000 in 60 "3 Seven wise men went down to the river to look at the old wooden bridge and to "
-  text 28.35..404.93 52.84 Liberation Serif 12 #000000 in 60 "talk of rain. Seven wise men went down to the river to look at the old wooden "
-  text 28.35..411.92 66.64 Liberation Serif 12 #000000 in 60 "bridge and to talk of rain. Seven wise men went down to the river to look at the "
-  text 28.35..209.64 80.44 Liberation Serif 12 #000000 in 60 "old wooden bridge and to talk of rain."
-  text 28.35..421.6 94.24 Liberation Serif 12 #000000 in 61 "4 Seven wise men went down to the river to look at the old wooden bridge and to "
-  text 28.35..404.93 108.03 Liberation Serif 12 #000000 in 61 "talk of rain. Seven wise men went down to the river to look at the old wooden "
-  text 28.35..411.92 121.83 Liberation Serif 12 #000000 in 61 "bridge and to talk of rain. Seven wise men went down to the river to look at the "
-  text 28.35..209.64 135.63 Liberation Serif 12 #000000 in 61 "old wooden bridge and to talk of rain."
-  caret 60:0..80 x 28.35..421.6 top 28.35 height 13.8 baseline 39.04
-  caret 60:80..158 x 28.35..404.93 top 42.15 height 13.8 baseline 52.84
-  caret 60:158..239 x 28.35..411.92 top 55.94 height 13.8 baseline 66.64
-  caret 60:239..277 x 28.35..209.64 top 69.74 height 13.8 baseline 80.44 last
-  caret 61:0..80 x 28.35..421.6 top 83.54 height 13.8 baseline 94.24
-  caret 61:80..158 x 28.35..404.93 top 97.34 height 13.8 baseline 108.03
-  caret 61:158..239 x 28.35..411.92 top 111.14 height 13.8 baseline 121.83
-  caret 61:239..277 x 28.35..209.64 top 124.94 height 13.8 baseline 135.63 last
+page 16 453.54x255.12 61:0..62:277
+  text 28.35..421.6 39.04 Liberation Serif 12 #000000 in 61 "3 Seven wise men went down to the river to look at the old wooden bridge and to "
+  text 28.35..404.93 52.84 Liberation Serif 12 #000000 in 61 "talk of rain. Seven wise men went down to the river to look at the old wooden "
+  text 28.35..411.92 66.64 Liberation Serif 12 #000000 in 61 "bridge and to talk of rain. Seven wise men went down to the river to look at the "
+  text 28.35..209.64 80.44 Liberation Serif 12 #000000 in 61 "old wooden bridge and to talk of rain."
+  text 28.35..421.6 94.24 Liberation Serif 12 #000000 in 62 "4 Seven wise men went down to the river to look at the old wooden bridge and to "
+  text 28.35..404.93 108.03 Liberation Serif 12 #000000 in 62 "talk of rain. Seven wise men went down to the river to look at the old wooden "
+  text 28.35..411.92 121.83 Liberation Serif 12 #000000 in 62 "bridge and to talk of rain. Seven wise men went down to the river to look at the "
+  text 28.35..209.64 135.63 Liberation Serif 12 #000000 in 62 "old wooden bridge and to talk of rain."
+  caret 61:0..80 x 28.35..421.6 top 28.35 height 13.8 baseline 39.04
+  caret 61:80..158 x 28.35..404.93 top 42.15 height 13.8 baseline 52.84
+  caret 61:158..239 x 28.35..411.92 top 55.94 height 13.8 baseline 66.64
+  caret 61:239..277 x 28.35..209.64 top 69.74 height 13.8 baseline 80.44 last
+  caret 62:0..80 x 28.35..421.6 top 83.54 height 13.8 baseline 94.24
+  caret 62:80..158 x 28.35..404.93 top 97.34 height 13.8 baseline 108.03
+  caret 62:158..239 x 28.35..411.92 top 111.14 height 13.8 baseline 121.83
+  caret 62:239..277 x 28.35..209.64 top 124.94 height 13.8 baseline 135.63 last

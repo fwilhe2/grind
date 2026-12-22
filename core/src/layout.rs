@@ -115,6 +115,23 @@ pub struct Line {
 }
 
 impl Line {
+    /// One past the last visible character of the line, and one past what counts when it is
+    /// aligned. A space the line was broken at hangs past the measure; on a paragraph's last
+    /// line, and before a line break, Writer counts them (`doc/odt-format.md` §5c fact 19).
+    #[must_use]
+    pub fn ends(&self, chars: &[char], last: bool) -> (usize, usize) {
+        let held = &chars[self.start..self.end];
+        let visible = (held.iter().rposition(|c| !c.is_whitespace())).map_or(0, |i| i + 1);
+        let spaces = if last || held.last() == Some(&'\n') {
+            held[visible..].iter().take_while(|c| **c == ' ').count()
+        } else {
+            0
+        };
+        (self.start + visible, self.start + visible + spaces)
+    }
+}
+
+impl Line {
     #[must_use]
     pub fn len(&self) -> usize {
         self.end - self.start
@@ -994,10 +1011,8 @@ pub fn wrap_set(
 }
 
 impl Layout {
-    /// Place every line across a measure `width` wide. What is aligned is the line up to its
-    /// last visible character — a space a line was broken at hangs past the measure — except on
-    /// the paragraph's last line, whose trailing spaces Writer counts (`doc/odt-format.md` §5c
-    /// fact 19). The first line's indent is part of what is aligned.
+    /// Place every line across a measure `width` wide. What is aligned is the line up to what
+    /// [`Line::ends`] counts, its first line's indent included.
     fn align(&mut self, setting: &Setting, width: f32, chars: &[char]) {
         let natural = self.xs.to_vec();
         let mut xs = natural.clone();
@@ -1009,18 +1024,7 @@ impl Layout {
             let line = *slot;
             let last = at + 1 == count;
             let indent = self.indent_of(line.start);
-            let visible_end = (line.start..line.end)
-                .rev()
-                .find(|&i| !chars[i].is_whitespace())
-                .map_or(line.start, |i| i + 1);
-            let end = if last {
-                (visible_end..line.end)
-                    .take_while(|&i| chars[i] == ' ')
-                    .last()
-                    .map_or(visible_end, |i| i + 1)
-            } else {
-                visible_end
-            };
+            let (visible_end, end) = line.ends(chars, last);
             let content = (natural[end] - natural[line.start] + indent + line.hyphen).min(width);
             let spaces = (line.start..visible_end)
                 .filter(|&i| chars[i] == ' ')

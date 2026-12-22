@@ -18,13 +18,13 @@ page 1 340.16x283.46 0:0..3:27
   text 116.8..171.78 163.23 Liberation Serif 12 #000000 in 3 " and an end"
   text 171.78..173.72 158.52 Liberation Serif 6.96 #000000 in 3 "i"
   text 173.72..176.72 163.23 Liberation Serif 12 #000000 in 3 "."
-  rect 45.35 179.2 86.06x1.42 #aa0000
-  text 45.35..97.85 195.2 Liberation Serif 10 #000000 decoration "1A first note."
-  text 45.35..130.6 206.69 Liberation Serif 10 #000000 decoration "Its second paragraph."
-  text 45.35..112.01 218.19 Liberation Serif 10 #000000 decoration "2A second note, "
-  text 112.01..130.91 218.19 Liberation Serif bold 10 #000000 decoration "bold"
-  text 130.91..296.43 218.19 Liberation Serif 10 #000000 decoration ", long enough that it goes on over the end"
-  text 45.35..85.63 229.69 Liberation Serif 10 #000000 decoration "of its line."
+  rect 45.35 174.95 86.06x1.42 #aa0000
+  text 45.35..97.85 190.94 Liberation Serif 10 #000000 decoration "1A first note."
+  text 45.35..130.6 203.86 Liberation Serif 10 #000000 decoration "Its second paragraph."
+  text 45.35..112.01 216.78 Liberation Serif 10 #000000 decoration "2A second note, "
+  text 112.01..130.91 216.78 Liberation Serif bold 10 #000000 decoration "bold"
+  text 130.91..296.43 216.78 Liberation Serif 10 #000000 decoration ", long enough that it goes on over the end"
+  text 45.35..85.63 228.28 Liberation Serif 10 #000000 decoration "of its line."
   text 45.35..82.58 241.19 Liberation Serif 10 #000000 decoration "3Its own."
   caret 0:0..18 x 45.35..130.62 top 28.35 height 13.8 baseline 39.04 last
   caret 1:0..53 x 45.35..303.96 top 42.15 height 13.8 baseline 52.84

@@ -715,8 +715,8 @@ oracle turned out to be unable to answer the font questions (fact 4).
    26.8.1.1, Liberation Serif 12 pt, whose space is 3 pt). A centred `X ` starts 1.5 pt left of a
    centred `X`, and with three spaces 4.5 pt; a right-aligned `X ` ends 3 pt short of the margin,
    and with three spaces 9 pt. `rhbz739252-3.odt`'s table headings (`Directory or File `) are
-   that case. Only a paragraph's last line was measured; a space a line *breaks* at still hangs
-   (fact 14).
+   that case. A line ended by a `text:line-break` counts them as well (2026-12-22: three spaces
+   before one put a centred line 4.5 pt further left); a space a line *breaks* at hangs (fact 14).
 20. **Numbered headings** — `MEASURED` (2026-10-09, 26.8.1.1, a generated document whose
    `text:outline-style` numbers five levels, read back with `pdftotext -bbox`). Every `text:h`
    is numbered by the document's outline style at its `text:outline-level`, counted through
@@ -924,6 +924,13 @@ oracle turned out to be unable to answer the font questions (fact 4).
    middle of the text: its centre 4.2–4.5 pt above the baseline. A picture taller than the line
    makes it taller: the 0.688 cm one made a 20.5 pt line where the others were 13.8 pt, the
    text 3.4 pt lower in it; the 0.2 cm one changed nothing.
+   How it stands in its line depends on `style:vertical-rel` (2026-12-22, pictures 0.2, 0.6 and
+   1.2 cm tall beside 12 pt text whose line is 13.8 pt). With `line`, as most files say, or
+   nothing at all, a picture taller than the line starts at the line's top beside the text, and
+   the line is 1 pt taller than the picture; a smaller one is at the line's top, middle (the
+   default) or bottom as `style:vertical-pos` says. With `char` the text moves instead, so that
+   the picture is at its top, middle or bottom. With `baseline`, `bottom` stands the picture on
+   the baseline and `middle` centres it there. Only the item's first line is made taller.
 42. **A paragraph style naming the list style** — `MEASURED` (2026-11-08, 26.8, fact 22's
    sample). Where a named paragraph style states `style:list-style-name` itself, its
    `fo:margin-left` and `fo:text-indent` win over the list level's, as an automatic style's do in
@@ -1097,7 +1104,8 @@ oracle turned out to be unable to answer the font questions (fact 4).
    `text:min-label-distance` past its end where that is further (`Article 1.` from 1 cm, ending
    at 2.6 cm, with a 0.3 cm distance: 2.9 cm). Every later line starts at the margin plus
    `text:space-before` plus `text:min-label-width` (1.8, 2.8 and 2.8 cm), the first-line indent
-   not applying to it. Word documents converted by LibreOffice and older Writer files are in
+   not applying to it. An item's second paragraph has no label and starts there too, whatever its
+   own indent (2026-12-22: −0.5, 0, 0.2 and 0.6 cm alike). Word documents converted by LibreOffice and older Writer files are in
    this mode.
 61. **A word wider than the line** — `MEASURED` (2026-11-15, 26.8.2.2, Liberation Serif 12 pt
    on a 3 cm measure, hyphenation off). A word that does not fit on a line of its own is broken

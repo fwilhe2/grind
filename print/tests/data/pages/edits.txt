@@ -1,4 +1,4 @@
-flow: 67 touched up, 50 cut again in part, 76 set whole; 816 pages drawn
-tables: 1 touched up, 0 cut again in part, 31 set whole; 45 pages drawn
-boxes: 19 touched up, 15 cut again in part, 6 set whole; 61 pages drawn
-notes: 0 touched up, 0 cut again in part, 38 set whole; 84 pages drawn
+flow: 71 touched up, 47 cut again in part (204 pages), 75 set whole; 948 pages drawn
+tables: 1 touched up, 0 cut again in part (0 pages), 31 set whole; 45 pages drawn
+boxes: 19 touched up, 15 cut again in part (34 pages), 6 set whole; 61 pages drawn
+notes: 0 touched up, 0 cut again in part (0 pages), 38 set whole; 84 pages drawn

@@ -6,7 +6,7 @@
  <office:styles>
   <style:default-style style:family="paragraph"><style:text-properties fo:font-family="'Liberation Serif'" fo:font-size="12pt" fo:language="en" fo:country="US"/></style:default-style>
   <style:style style:name="Standard" style:family="paragraph"/>
-  <style:style style:name="Footnote" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-bottom="0cm"/><style:text-properties fo:font-size="10pt"/></style:style>
+  <style:style style:name="Footnote" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-bottom="0.05cm"/><style:text-properties fo:font-size="10pt"/></style:style>
   <style:style style:name="Endnote" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-left="0.4cm" fo:text-indent="-0.4cm"/><style:text-properties fo:font-size="11pt"/></style:style>
   <style:style style:name="B" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
   <style:style style:name="Cite" style:family="text"><style:text-properties style:text-position="super 58%"/></style:style>

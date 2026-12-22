@@ -2321,8 +2321,11 @@ impl Context<Builder> for LevelProps {
         }
         if name.is(Ns::Style, "list-level-properties") {
             if let Some(picture) = &mut b.level_picture {
-                picture.width = attrs.get(Ns::Fo, "width").map(str::to_owned);
-                picture.height = attrs.get(Ns::Fo, "height").map(str::to_owned);
+                let get = |ns, local| attrs.get(ns, local).map(str::to_owned);
+                picture.width = get(Ns::Fo, "width");
+                picture.height = get(Ns::Fo, "height");
+                picture.vertical_pos = get(Ns::Style, "vertical-pos");
+                picture.vertical_rel = get(Ns::Style, "vertical-rel");
             }
             // The older mode, ODF's default; a `style:list-level-label-alignment` replaces it.
             if attrs.get(Ns::Text, "list-level-position-and-space-mode") != Some("label-alignment")

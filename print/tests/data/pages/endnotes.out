@@ -1,0 +1,17 @@
+
+page 1 340.16x283.46 0:0..1:18
+  text 45.35..303.96 39.04 Liberation Serif 12 #000000 in 0 "Seven wise men went down to the river to look at the "
+  text 45.35..226.64 52.84 Liberation Serif 12 #000000 in 0 "old wooden bridge and to talk of rain."
+  text 45.35..68.67 66.64 Liberation Serif 12 #000000 in 1 "cited"
+  text 68.67..70.61 61.93 Liberation Serif 6.96 #000000 in 1 "i"
+  text 70.61..119.92 66.64 Liberation Serif 12 #000000 in 1 " and again"
+  text 119.92..123.79 61.93 Liberation Serif 6.96 #000000 in 1 "ii"
+  rect 45.35 77.94 144x0.51 #000000
+  text 45.35..48.13 92.46 Liberation Serif 10 #000000 decoration "i"
+  text 56.69..105.57 92.46 Liberation Serif 10 #000000 decoration "An endnote."
+  text 45.35..50.91 112.46 Liberation Serif 10 #000000 decoration "ii"
+  text 56.69..284.98 112.46 Liberation Serif 10 #000000 decoration "Seven wise men went down to the river to look at the old"
+  text 56.69..192.49 123.96 Liberation Serif 10 #000000 decoration "wooden bridge and to talk of rain."
+  caret 0:0..53 x 45.35..303.96 top 28.35 height 13.8 baseline 39.04
+  caret 0:53..91 x 45.35..226.64 top 42.15 height 13.8 baseline 52.84 last
+  caret 1:0..18 x 45.35..123.79 top 55.94 height 13.8 baseline 66.64 last

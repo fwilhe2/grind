@@ -42,7 +42,7 @@ page 1 340.16x425.2 0:0..19:9
   text 59.53..63.73 353.95 Liberation Serif 12 #cc0000 label 18 "•"
   text 73.7..97.36 353.95 Liberation Serif 12 #cc0000 in 18 "a dot"
   image 53.86 357.06 22.68x17.01 image/png cut 0 0 0 0 label 19
-  text 87.87..129.52 369.36 Liberation Serif 12 #000000 in 19 "a picture"
+  text 87.87..129.52 367.75 Liberation Serif 12 #000000 in 19 "a picture"
   caret 0:0..5 x 73.7..106.58 top 28.35 height 18.4 baseline 42.6 last
   caret 1:0..8 x 75.36..122.41 top 52.41 height 16.1 baseline 64.89 last
   caret 2:0..9 x 56.69..119.3 top 74.18 height 16.1 baseline 86.66 last
@@ -64,7 +64,7 @@ page 1 340.16x425.2 0:0..19:9
   caret 16:0..18 x 87.87..169.95 top 297.26 height 23 baseline 315.09 last
   caret 17:0..6 x 87.87..115.53 top 320.26 height 23 baseline 338.08 last
   caret 18:0..5 x 73.7..97.36 top 343.26 height 13.8 baseline 353.95 last
-  caret 19:0..9 x 87.87..129.52 top 358.66 height 13.8 baseline 369.36 last
+  caret 19:0..9 x 87.87..129.52 top 357.06 height 18.01 baseline 367.75 last
 
 page 2 340.16x425.2 20:0..21:7
   text 51.35..55.56 39.04 Liberation Serif 12 #000000 label 20 "•"

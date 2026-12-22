@@ -166,13 +166,16 @@ pub struct WidthAndPosition {
 }
 
 /// A picture bullet (`text:list-level-style-image`, rng:17675): its bytes, sniffed type, and
-/// `fo:width` and `fo:height` from its `style:list-level-properties`, verbatim.
+/// `fo:width`, `fo:height`, `style:vertical-pos` and `style:vertical-rel` from its
+/// `style:list-level-properties`, verbatim.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LevelPicture {
     pub mime: String,
     pub data: std::sync::Arc<Vec<u8>>,
     pub width: Option<String>,
     pub height: Option<String>,
+    pub vertical_pos: Option<String>,
+    pub vertical_rel: Option<String>,
 }
 
 /// One `text:list-level-style-*`.

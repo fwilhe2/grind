@@ -5,8 +5,8 @@
 //! Headers and footers: their paragraphs laid out once for every page and drawn on each.
 
 use super::{
-    Align, App, Fragment, Frame, Mark, Op, Rgb, RoleFace, TextStyle, Typesetter, aligned_width,
-    cut, length_mm, pt, styled_cell,
+    Align, App, Fragment, Frame, Mark, Op, Rgb, RoleFace, TextStyle, Typesetter, cut, length_mm,
+    pt, styled_cell,
 };
 
 /// A header or footer laid out once for every page: each paragraph in the face and alignment its
@@ -112,8 +112,7 @@ impl<'a> Marginal<'a> {
             .into_iter()
             .map(|band| out.band_height(band, Folio::MEASURING))
             .sum();
-        // `fo:min-height` counts the spacing (`doc/odt-format.md` §5c fact 47).
-        out.height = content.max(pt(marginal.min_height) - out.spacing);
+        out.height = content;
         out
     }
 
@@ -397,13 +396,10 @@ impl<'a> Marginal<'a> {
             let text: Vec<char> = chars.iter().map(|(c, _)| *c).collect();
             let setter = paragraph.face.setter();
             let look = |at: usize| paragraph.looks.get(chars[at].1);
-            for line in layout.lines() {
-                let visible_end = (line.start..line.end)
-                    .rev()
-                    .find(|&i| !text[i].is_whitespace())
-                    .map_or(line.start, |i| i + 1);
-                let last = std::ptr::eq(line, layout.lines().last().unwrap_or(line));
-                let content = aligned_width(&layout, line, &text, visible_end, last).min(measure);
+            for (number, line) in layout.lines().iter().enumerate() {
+                let last = number + 1 == layout.lines().len();
+                let (visible_end, end) = line.ends(&text, last);
+                let content = layout.x_on(number, end).min(measure);
                 let (offset, _) = paragraph.align.fit(measure, content, 0, true);
                 // Each stretch between tabs, and between pieces that look different, is drawn
                 // where the layout put it: a footer's `Seite 1 / 2` at the right-hand stop

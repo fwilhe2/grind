@@ -187,8 +187,10 @@ pub fn typeset_after(
             numbering: numbering.into(),
             chapters: chapters.into(),
             shapes,
-            relative: relative.into(),
             endnotes: !endnotes.is_empty(),
+            #[cfg(test)]
+            fresh: relative.len(),
+            relative: relative.into(),
         })),
     }
 }
@@ -211,6 +213,9 @@ pub(crate) struct Cut {
     relative: Arc<[u64]>,
     /// Whether endnotes were set after the pages.
     endnotes: bool,
+    /// How many pages this setting cut itself rather than taking them over.
+    #[cfg(test)]
+    fresh: usize,
 }
 
 /// What of a block the cut reads, hashed: its kind, style, label and breaks, and apart from
@@ -512,6 +517,8 @@ fn recut(
             chapters,
             shapes,
             relative: relative.into(),
+            #[cfg(test)]
+            fresh: new,
             ..cut.clone()
         }));
         return Some(set);
@@ -1368,7 +1375,7 @@ fn fingerprint(view: &BlockView, base: usize, hasher: &mut impl std::hash::Hashe
             let data = &image.data;
             data.len().hash(hasher);
             data.iter()
-                .step_by(data.len() / 256 + 1)
+                .step_by(data.len().div_ceil(256).max(1))
                 .for_each(|byte| byte.hash(hasher));
             data[data.len().saturating_sub(64)..].hash(hasher);
         }
@@ -1599,6 +1606,7 @@ impl<'a> Sheet<'a> {
         }
         let width = pt(geometry.text_width());
         let trimmed = |m: grind_text::marginal::Marginal| {
+            // `fo:min-height` counts the spacing (`doc/odt-format.md` §5c fact 47).
             let least = pt(m.min_height) - pt(m.spacing);
             let laid = Marginal::lay_out(app, setter, &m, width);
             match m.height {
@@ -1756,7 +1764,7 @@ fn chapters(
                 if at == 1 {
                     top = Some(current.clone());
                 }
-                if piece.lines.start != 0 || piece.repeat {
+                if piece.lines.start != 0 {
                     continue;
                 }
                 if let Some(view) = viewport.get(piece.index)
@@ -2108,10 +2116,9 @@ fn level_labels(
             })
             .space
             .left = margin - role;
-        let applied = margin;
         let first = match label {
-            None if older.is_some() => margin + indent - applied,
-            None => margin - applied,
+            // An item's second paragraph, in the older mode too, whatever its own indent (fact 60).
+            None => 0.0,
             Some(label) => {
                 let face = crate::faces::face_for(
                     faces,
@@ -2125,16 +2132,16 @@ fn level_labels(
                 let look = app.label_look(view);
                 let style =
                     face.style(&look.as_ref().map_or_default(grind_text::CharStyle::metrics));
-                let reach = look.is_some().then(|| {
-                    use grind_core::layout::Metrics;
-                    let ascent = Metrics::ascent(face, &style);
-                    grind_core::layout::Object {
-                        width: 0.0,
-                        above: ascent,
-                        below: Metrics::line_height(face, &style) - ascent,
-                    }
-                });
-                let color = look.and_then(|look| look.color.as_deref().and_then(Rgb::parse));
+                let ascent = grind_core::layout::Metrics::ascent(face, &style);
+                let descent = grind_core::layout::Metrics::line_height(face, &style) - ascent;
+                let taller = |above: f32, below: f32| grind_core::layout::Object {
+                    width: 0.0,
+                    above,
+                    below,
+                };
+                let color = look
+                    .as_ref()
+                    .and_then(|look| look.color.as_deref().and_then(Rgb::parse));
                 let setter = face.setter();
                 let wide = |text: &str| -> f64 {
                     setter
@@ -2144,21 +2151,22 @@ fn level_labels(
                         .map(|glyph| f64::from(glyph.x_advance))
                         .sum()
                 };
-                // A picture bullet takes its own width, and makes the line taller where it is
-                // taller than the text's middle leaves room for (§5c fact 41).
+                // A picture bullet takes its own width, and makes the line taller where it
+                // reaches past the text (§5c fact 41).
                 let length_pt = |value: &Option<String>| length(value).unwrap_or(0.0);
-                let bullet = app.level_picture(view).map(|picture| Bullet {
-                    width: length_pt(&picture.width),
-                    height: length_pt(&picture.height),
-                    picture,
+                let bullet = app.level_picture(view).map(|picture| {
+                    let height = length_pt(&picture.height);
+                    Bullet {
+                        width: length_pt(&picture.width),
+                        height,
+                        up: Bullet::up(&picture, height, ascent.into(), descent.into()),
+                        picture,
+                    }
                 });
-                if let (Some(bullet), Some(room)) = (&bullet, spacing.get_mut(&view.index)) {
-                    let ascent = f64::from(grind_core::layout::Metrics::ascent(face, &style));
-                    let line = f64::from(grind_core::layout::Metrics::line_height(face, &style));
-                    let middle = (ascent - (line - ascent)) / 2.0;
-                    room.space.above += (middle + bullet.height / 2.0 - ascent).max(0.0);
-                    room.space.below += (bullet.height / 2.0 - middle - (line - ascent)).max(0.0);
-                }
+                let reach = match &bullet {
+                    Some(bullet) => Some(taller(bullet.up as f32, bullet.down() as f32)),
+                    None => look.is_some().then(|| taller(ascent, descent)),
+                };
                 let label_wide = bullet
                     .as_ref()
                     .map_or_else(|| wide(label), |bullet| bullet.width);
@@ -2183,13 +2191,12 @@ fn level_labels(
                         Some("nothing") => end,
                         _ => match length(&level.tab) {
                             Some(tab) if tab > end => tab,
-                            _ if margin > end => margin,
                             _ => {
                                 let interval = app
                                     .paragraph_shared(view.index)
-                                    .map(|resolved| f64::from(resolved.props.tabs().interval))
-                                    .filter(|interval| *interval > 0.0)
-                                    .unwrap_or(pt(12.5));
+                                    .map_or(pt(12.5), |resolved| {
+                                        f64::from(resolved.props.tabs().interval)
+                                    });
                                 let past = ((end - margin) / interval).floor() + 1.0;
                                 margin + interval * past.max(0.0)
                             }
@@ -2199,14 +2206,14 @@ fn level_labels(
                 labels.insert(
                     view.index,
                     Label {
-                        x: start - applied,
+                        x: start - margin,
                         bullet,
                         style,
                         color,
                         reach,
                     },
                 );
-                text - applied
+                text - margin
             }
         };
         if first == 0.0 {
@@ -2232,13 +2239,54 @@ struct Label {
 }
 
 /// A picture bullet at the size its level states, in points.
-// ponytail: the room it adds is added above and below the paragraph, which is exact for the
-// one-line paragraph it usually heads; a longer one gets the extra under its last line.
 #[derive(Debug)]
 struct Bullet {
     picture: grind_text::numbering::LevelPicture,
     width: f64,
     height: f64,
+    /// How far its top is above the baseline.
+    up: f64,
+}
+
+impl Bullet {
+    /// The room Writer leaves under a picture that stands on no baseline.
+    const GAP: f64 = 1.0;
+
+    /// How far above the baseline a picture `height` tall starts, beside text reaching `ascent`
+    /// above it and `descent` below (`doc/odt-format.md` §5c fact 41).
+    fn up(
+        picture: &grind_text::numbering::LevelPicture,
+        height: f64,
+        ascent: f64,
+        descent: f64,
+    ) -> f64 {
+        let tall = height + Self::GAP;
+        let pos = picture.vertical_pos.as_deref().unwrap_or("middle");
+        match picture.vertical_rel.as_deref() {
+            Some("baseline") => match pos {
+                "top" => 0.0,
+                "bottom" => height,
+                _ => height / 2.0,
+            },
+            // Beside the line it makes taller itself, it starts where the text does.
+            rel if rel != Some("char") && tall > ascent + descent => ascent,
+            _ => match pos {
+                "top" => ascent,
+                "bottom" => tall - descent,
+                _ => f64::midpoint(tall, ascent - descent),
+            },
+        }
+    }
+
+    /// How far it reaches below the baseline.
+    fn down(&self) -> f64 {
+        let gap = if self.picture.vertical_rel.as_deref() == Some("baseline") {
+            0.0
+        } else {
+            Self::GAP
+        };
+        (self.height + gap - self.up).max(0.0)
+    }
 }
 
 /// Two paragraphs one after the other, outside tables, kept the larger of the first's space below
@@ -2380,32 +2428,6 @@ fn styled_cell(
     }
 }
 
-/// How wide a line is for aligning it: up to its last visible character — a space a line was
-/// broken at hangs past the measure and is not aligned — except on a paragraph's **last** line,
-/// whose trailing spaces Writer counts: a centred `X ` sits half a space left of a centred `X`,
-/// and a right-aligned one a whole space (`doc/odt-format.md` §5c fact 19).
-fn aligned_width(
-    layout: &grind_core::layout::Layout,
-    line: &grind_core::layout::Line,
-    chars: &[char],
-    visible_end: usize,
-    last: bool,
-) -> f32 {
-    let end = if last {
-        (visible_end..line.end)
-            .take_while(|&i| chars.get(i) == Some(&' '))
-            .last()
-            .map_or(visible_end, |i| i + 1)
-    } else {
-        visible_end
-    };
-    if end == line.end {
-        line.width
-    } else {
-        layout.x_at(end)
-    }
-}
-
 /// The four sides of a table cell.
 fn rules(ops: &mut Vec<Op>, cell: &CellBox, left: f64, top: f64) {
     let (x0, y0) = ((left + cell.left) as f32, (top + cell.top) as f32);
@@ -2468,10 +2490,7 @@ fn lines(
             continue;
         };
         // The line's visible end: the spaces before it are the ones justification widened.
-        let visible_end = (line.start..line.end)
-            .rev()
-            .find(|&i| chars.get(i).is_some_and(|c| !c.is_whitespace()))
-            .map_or(line.start, |i| i + 1);
+        let (visible_end, _) = line.ends(&chars, false);
         let line_top = top as f32 + (line.top - first_top);
         let baseline = line_top + layout.baseline_of(line);
         // A heading row drawn again on a later page is not somewhere a caret can be.
@@ -2498,13 +2517,9 @@ fn lines(
                 ..
             }) = label
         {
-            let style = face.style(&TextStyle::default());
-            let ascent = grind_core::layout::Metrics::ascent(face, &style);
-            let descent = grind_core::layout::Metrics::line_height(face, &style) - ascent;
-            let middle = baseline - (ascent - descent) / 2.0;
             ops.push(Op::Image {
                 x: (left + dx) as f32,
-                y: middle - bullet.height as f32 / 2.0,
+                y: baseline - bullet.up as f32,
                 width: bullet.width as f32,
                 height: bullet.height as f32,
                 mime: bullet.picture.mime.clone(),
@@ -2639,7 +2654,6 @@ fn lines(
                 .objects
                 .iter()
                 .any(|(offset, _)| *offset == cut.start)
-                && cut.text == "\u{fffc}"
             {
                 continue;
             }
@@ -2656,7 +2670,7 @@ fn lines(
                 });
                 let mut shaped = setter.shape(text, &style);
                 let x = left as f32 + layout.x_at(start);
-                if line.stretch > 0.0 {
+                if line.stretch != 0.0 {
                     // Every interior space this piece holds is drawn `extra` wider.
                     for glyph in &mut shaped.glyphs {
                         let here = start + text[..glyph.text.start].chars().count();
@@ -2665,7 +2679,7 @@ fn lines(
                         }
                     }
                 }
-                if line.letters > 0.0 {
+                if line.letters != 0.0 {
                     // A word spread over the line: every letter but the last is drawn wider.
                     let glyphs = &mut shaped.glyphs;
                     for at in 0..glyphs.len() {
@@ -6733,5 +6747,44 @@ let _ = write!(joined, r#"<text:list text:style-name="{n}"><text:list-item><text
             inset,
             "its border and padding kept at the top",
         );
+    }
+
+    /// Pictures of one length that differ in the middle are two pictures to a page's key.
+    #[test]
+    fn a_picture_changed_in_the_middle_changes_its_fingerprint() {
+        let hash = |middle: u8| {
+            use std::hash::Hasher as _;
+            let mut data = vec![7; 1000];
+            data[400..600].fill(middle);
+            let app = App::new();
+            app.insert_image(caret(0, 0), "image/png".into(), data, None, None)
+                .unwrap();
+            let viewport = app.get_viewport(0..1);
+            let mut hasher = key_hasher();
+            fingerprint(viewport.get(0).unwrap(), 0, &mut hasher);
+            hasher.finish()
+        };
+        assert_eq!(hash(1), hash(1));
+        assert_ne!(hash(1), hash(2));
+    }
+
+    /// `doc/odt-format.md` §5c fact 44: only the reference point that was measured is drawn.
+    #[test]
+    fn a_background_picture_stands_in_the_corner_it_names() {
+        let paper = PageGeometry::default();
+        let placed = |at: &str| {
+            let background = grind_text::model::PageBackground {
+                mime: "image/png".into(),
+                data: Arc::default(),
+                placed: Some((10.0, 20.0, at.into())),
+            };
+            background_op(&background, paper)
+        };
+        let Some(Op::Image { x, y, .. }) = placed("bottom-right") else {
+            panic!("no picture");
+        };
+        assert_eq!(x, (pt(paper.width) - pt(10.0)) as f32);
+        assert_eq!(y, (pt(paper.height) - pt(20.0)) as f32);
+        assert_eq!(placed("center"), None);
     }
 }
