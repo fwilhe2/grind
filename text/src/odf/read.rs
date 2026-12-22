@@ -708,8 +708,8 @@ impl Builder {
         // (`crate::numbering`).
         let in_list = match block.kind {
             BlockKind::ListItem { .. } => Some(None),
-            BlockKind::Heading { .. } if self.list_depth > 0 => Some(Some(self.list_depth)),
-            _ => None,
+            BlockKind::Heading { .. } => Some(Some(self.list_depth)),
+            BlockKind::Paragraph => None,
         };
         if let (Some(in_list), Some((style, chain))) = (in_list, self.list_frames.last()) {
             let (start, header, first) = match self.item.as_mut() {
@@ -1351,7 +1351,6 @@ impl Context<Builder> for MarginalInline {
         }
         let paragraph = b.marginal.as_mut()?;
         match (name.ns, name.local.as_str()) {
-            (Ns::Text, "a") => return Some(Box::new(self.inner())),
             // A frame set as a character with no picture size is a text box whose paragraphs
             // print in the line: the Calc Guide's footer holds its chapter field so.
             (Ns::Draw, "frame") => {
@@ -1414,7 +1413,7 @@ impl Context<Builder> for MarginalInline {
                 let count = attrs.count(Ns::Text, "c", 1000) as usize;
                 paragraph.push_text(&" ".repeat(count), &self.look);
             }
-            // Any other field — file name, date, chapter — shows its cached text. A note's body is
+            // A link, and any other field — file name, date, chapter — shows its text. A note's body is
             // not the header's text, and nothing outside `text:` is text.
             (Ns::Text, local) if !matches!(local, "note" | "ruby-text") => {
                 return Some(Box::new(self.inner()));
@@ -2017,7 +2016,7 @@ impl Context<Builder> for PageLayoutProps {
                 .or_insert_with(|| footnote_rule(attrs));
             return None;
         }
-        if !name.is(Ns::Style, "background-image") || b.page_background.is_none() {
+        if !name.is(Ns::Style, "background-image") {
             return None;
         }
         match attrs.get(Ns::Xlink, "href") {
@@ -2612,7 +2611,6 @@ fn block_child(name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
             b.indexes += 1;
             Some(Box::new(Index {
                 id: b.indexes,
-                contents: local == "table-of-content",
                 origin,
             }))
         }
@@ -2651,14 +2649,13 @@ const INDEXES: &[&str] = &[
 /// making it again ([`crate::model::Contents`]).
 struct Index {
     id: u64,
-    contents: bool,
     origin: Option<usize>,
 }
 
 impl Context<Builder> for Index {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
         match (name.ns, name.local.as_str()) {
-            (Ns::Text, "table-of-content-source") if self.contents => {
+            (Ns::Text, "table-of-content-source") => {
                 // Every level when the source names none, as the schema leaves it open.
                 let levels = attrs
                     .get(Ns::Text, "outline-level")
@@ -2716,9 +2713,8 @@ impl Context<Builder> for ContentsSource {
                     .get(Ns::Text, "outline-level")
                     .and_then(|v| v.trim().parse::<usize>().ok())
                     .filter(|n| (1..=100).contains(n))?;
-                if contents.styles.len() < level {
-                    contents.styles.resize(level, None);
-                }
+                let levels = contents.styles.len().max(level);
+                contents.styles.resize(levels, None);
                 contents.styles[level - 1] = style;
                 return Some(Box::new(EntryTemplate(level)));
             }
@@ -2735,9 +2731,8 @@ impl Context<Builder> for EntryTemplate {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
         let contents = b.contents_source.as_mut()?;
         if (name.ns, name.local.as_str()) == (Ns::Text, "index-entry-link-start") {
-            if contents.links.len() < self.0 {
-                contents.links.resize(self.0, None);
-            }
+            let levels = contents.links.len().max(self.0);
+            contents.links.resize(levels, None);
             contents.links[self.0 - 1] = attrs.get(Ns::Text, "style-name").map(str::to_owned);
         }
         None
@@ -2820,9 +2815,8 @@ impl Table {
             b.next_table += 1;
             format!("Table{}", b.next_table)
         };
-        let recorded = b.cell.is_none() && b.doc.source.is_some() && !span.is_empty();
         let mut columns_from = None;
-        if recorded
+        if b.cell.is_none()
             && let Some(source) = b.doc.source.as_deref_mut()
             && let Some(tag) = source
                 .bytes
@@ -3044,15 +3038,11 @@ fn repeat_blocks(
     repeated: u32,
     shift: impl Fn(&mut crate::model::Cell, u32),
 ) {
-    if repeated <= 1 || b.doc.blocks.len() <= before {
-        return;
-    }
-    let original: Vec<Block> = b.doc.blocks[before..].to_vec();
+    let original = before..b.doc.blocks.len();
     for copy in 1..repeated {
-        for block in &original {
-            let id = b.doc.next_id();
-            let mut clone = block.clone();
-            clone.id = id;
+        for at in original.clone() {
+            let mut clone = b.doc.blocks[at].clone();
+            clone.id = b.doc.next_id();
             if let Some(cell) = clone.cell.as_mut() {
                 shift(cell, copy);
             }
@@ -3695,5 +3685,16 @@ impl Context<Builder> for Hyperlink {
     fn end(&mut self, b: &mut Builder) {
         b.href = None;
         b.close_span();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_collection_stops_growing_at_its_bound() {
+        assert!(room(MAX_STYLES - 1));
+        assert!(!room(MAX_STYLES));
     }
 }
