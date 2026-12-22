@@ -60,6 +60,26 @@ mod tests {
     }
 
     #[test]
+    fn a_table_at_the_end_is_followed_by_a_paragraph_and_one_in_the_middle_is_not() {
+        let app = App::new();
+        assert_eq!(app.block_count(), 1);
+        assert_eq!(insert_below(&app, 0, 2, 3).unwrap(), 1);
+        assert_eq!(
+            app.block_count(),
+            8,
+            "one paragraph, six cells, one paragraph"
+        );
+        assert_eq!(insert_below(&app, 7, 1, 1).unwrap(), 8);
+        assert_eq!(app.block_count(), 10);
+        assert_eq!(insert_below(&app, 0, 1, 1).unwrap(), 1);
+        assert_eq!(
+            app.block_count(),
+            11,
+            "nothing more after a table in the middle"
+        );
+    }
+
+    #[test]
     fn from_inside_a_table_the_new_one_goes_after_it_rather_than_through_it() {
         let app = App::new();
         app.insert(0, BlockKind::Paragraph, "one").unwrap();

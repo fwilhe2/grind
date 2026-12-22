@@ -421,3 +421,40 @@ fn only_what_the_writer_models_may_go_with_an_edit() {
     let refused = deleted("<text:p>a<foo:bar/></text:p>").unwrap_err();
     assert!(refused.to_string().contains("foo:bar"), "{refused}");
 }
+
+/// **New formatting the file already names reuses that name**, and only the one that matches.
+#[test]
+fn formatting_the_file_already_names_reuses_the_matching_style() {
+    let file = SUPERSCRIPT
+        .replace(
+            r#"style:text-position="super 58%" fo:letter-spacing="0.05cm" style:letter-kerning="true" fo:font-variant="small-caps" fo:text-transform="uppercase" fo:language="de" fo:country="DE" fo:font-weight="bold""#,
+            r#"fo:font-weight="bold""#,
+        )
+        .replace(
+            r#"<style:text-properties fo:font-weight="bold"/></style:style>
+ </office:automatic-styles>"#,
+            r#"<style:text-properties fo:font-style="italic"/></style:style>
+ </office:automatic-styles>"#,
+        );
+    let app = App::new();
+    app.open_bytes("styles.fodt", file.as_bytes()).unwrap();
+    let start = caret(&app, "p1+17");
+    let style = CharStyle {
+        font_style: Some("italic".into()),
+        ..CharStyle::default()
+    };
+    app.set_char_style(
+        start,
+        grind_text::Caret {
+            offset: 22,
+            ..start
+        },
+        &style,
+    )
+    .unwrap();
+    let out = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(
+        out.contains("<text:span text:style-name=\"T2\">words</text:span>"),
+        "{out}"
+    );
+}

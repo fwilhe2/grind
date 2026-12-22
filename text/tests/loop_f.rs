@@ -618,3 +618,43 @@ fn truncate(text: &str) -> String {
         None => text.to_owned(),
     }
 }
+
+#[test]
+fn a_cell_after_a_merged_one_sits_where_the_merge_ends() {
+    let doc = projection::read(
+        r#"grind text
+table "T" {
+    row { cell span=2 rows=2 { p "a" }; cell { p "b" } }
+    row { cell { p "c" } }
+    row { cell { p "d" }; cell { p "e" }; cell span=1 { p "f" } }
+}
+"#,
+    )
+    .unwrap();
+    let cells: Vec<(String, u32, u32, u32, u32)> = doc
+        .blocks
+        .iter()
+        .map(|block| {
+            let cell = block.cell.as_ref().expect("every block is a cell");
+            (
+                block.text(),
+                cell.row,
+                cell.column,
+                cell.columns_spanned,
+                cell.rows_spanned,
+            )
+        })
+        .collect();
+    let at = |text: &str, row, column, span, rows| (text.to_owned(), row, column, span, rows);
+    assert_eq!(
+        cells,
+        [
+            at("a", 0, 0, 2, 2),
+            at("b", 0, 2, 1, 1),
+            at("c", 1, 2, 1, 1),
+            at("d", 2, 0, 1, 1),
+            at("e", 2, 1, 1, 1),
+            at("f", 2, 2, 1, 1),
+        ]
+    );
+}

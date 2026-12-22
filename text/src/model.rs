@@ -917,6 +917,17 @@ mod tests {
     }
 
     #[test]
+    fn a_bookmark_is_an_empty_run_and_a_tab_is_not() {
+        let mark = Run::Bookmark {
+            name: "intro".into(),
+        };
+        assert!(mark.is_empty());
+        assert!(!Run::Tab.is_empty());
+        assert!(!Run::plain("ab").is_empty());
+        assert_eq!(Run::plain("äb").len(), 2);
+    }
+
+    #[test]
     fn ids_are_never_reused() {
         let mut d = Document::empty();
         let a = d.next_id();

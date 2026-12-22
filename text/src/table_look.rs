@@ -173,7 +173,7 @@ impl TableLook {
 
 #[cfg(test)]
 mod tests {
-    use super::Placement;
+    use super::{BOTTOM, CellLook, Edge, LEFT, Placement, RIGHT, TOP};
 
     /// §5c fact 26's tables, on its 17 cm text area: each one's left edge and width in cm.
     #[test]
@@ -197,5 +197,59 @@ mod tests {
         assert_eq!(at(Some("margins"), 10.0, 1.0, 3.0), Some((1.0, 13.0)));
         assert_eq!(at(None, 20.0, -1.0, 0.0), Some((-1.0, 18.0)));
         assert_eq!(at(None, 10.0, 0.0, 0.0), None, "the whole area");
+        assert_eq!(
+            at(Some("left"), 0.0, 2.0, 0.0),
+            Some((2.0, 15.0)),
+            "no width is the margins"
+        );
+    }
+
+    fn cell(border: &str, widths: Option<[f64; 3]>) -> CellLook {
+        CellLook {
+            border: std::array::from_fn(|_| Some(border.to_owned())),
+            line_widths: [widths; 4],
+            ..CellLook::default()
+        }
+    }
+
+    #[test]
+    fn nothing_is_drawn_for_no_border() {
+        for border in [
+            "0.5pt none #000000",
+            "0.5pt hidden #000000",
+            "0pt solid #000000",
+            "none",
+        ] {
+            assert_eq!(cell(border, None).edge(TOP), None, "{border}");
+        }
+        assert_eq!(
+            cell("1pt solid #ff0000", None).edge(LEFT),
+            Some(Edge {
+                color: "#ff0000".into(),
+                thickness: 1.0,
+                lines: vec![(0.0, 1.0)]
+            })
+        );
+    }
+
+    /// Across the top and bottom the outer line is outermost, down the sides the inner one; a
+    /// `double` with no widths is three thirds.
+    #[test]
+    fn a_double_border_puts_its_lines_by_side() {
+        let mm = 25.4 / 72.0;
+        let lines = |look: &CellLook, side| {
+            look.edge(side)
+                .unwrap()
+                .lines
+                .iter()
+                .map(|(at, width)| ((at * 1e6).round() / 1e6, (width * 1e6).round() / 1e6))
+                .collect::<Vec<_>>()
+        };
+        let double = cell("3pt double #000000", Some([1.0 * mm, 2.0 * mm, 3.0 * mm]));
+        assert_eq!(lines(&double, TOP), [(0.0, 3.0), (5.0, 1.0)]);
+        assert_eq!(lines(&double, BOTTOM), [(0.0, 3.0), (5.0, 1.0)]);
+        assert_eq!(lines(&double, RIGHT), [(0.0, 1.0), (3.0, 3.0)]);
+        let thirds = cell("3pt double #000000", None);
+        assert_eq!(lines(&thirds, TOP), [(0.0, 1.0), (2.0, 1.0)]);
     }
 }

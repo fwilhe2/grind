@@ -29,7 +29,7 @@ pub fn around(text: &str, offset: usize) -> (usize, usize) {
     while start > 0 && class(start - 1) == here {
         start -= 1;
     }
-    let mut end = at + 1;
+    let mut end = at;
     while end < chars.len() && class(end) == here {
         end += 1;
     }
@@ -199,12 +199,16 @@ mod tests {
         );
         assert_eq!(previous_start(text, 0), None);
         assert_eq!(previous_start("  ", 2), None);
+        assert_eq!(next_end("ab", 0), Some(2), "a word that ends the text");
+        assert_eq!(start_before("  ", 2), Some(0));
     }
 
     #[test]
     fn a_closing_quote_is_not_an_apostrophe() {
         assert_eq!(pick("'quoted'", 3), "quoted");
         assert_eq!(pick("'quoted'", 0), "'");
+        assert_eq!(pick("dogs'", 4), "'");
+        assert_eq!(pick("it' s", 2), "'");
     }
 
     /// Ctrl+Right and Ctrl+Left as Windows moves: to the next word's start forward, a run of

@@ -384,6 +384,32 @@ pub fn readable_name(name: &str) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_patch_sets_what_differs_and_quotes_a_family_with_a_space() {
+        let base = CharStyle {
+            font_size: Some("12pt".into()),
+            color: Some("#000000".into()),
+            ..CharStyle::default()
+        };
+        let new = CharStyle {
+            font_family: Some("Liberation Serif".into()),
+            font_size: Some("12pt".into()),
+            ..CharStyle::default()
+        };
+        assert_eq!(
+            new.patch_against(&base),
+            [
+                ("style:font-name".to_owned(), None),
+                (
+                    "fo:font-family".to_owned(),
+                    Some("'Liberation Serif'".to_owned())
+                ),
+                ("fo:color".to_owned(), None),
+            ]
+        );
+        assert_eq!(base.patch_against(&base), Vec::new());
+    }
+
     /// ODF's `_xx_` escaping undone, and nothing that merely contains an underscore mangled.
     #[test]
     fn a_style_name_is_shown_as_its_author_wrote_it() {

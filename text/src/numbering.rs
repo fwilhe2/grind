@@ -611,6 +611,9 @@ mod tests {
         assert_eq!(number(28, "A"), "BB");
         assert_eq!(number(4, "I"), "IV");
         assert_eq!(number(1994, "i"), "mcmxciv");
+        assert_eq!(number(3999, "I"), "MMMCMXCIX");
+        assert_eq!(number(0, "I"), "0", "no Roman zero");
+        assert_eq!(number(4000, "I"), "4000", "nor four thousand");
         assert_eq!(number(9, "001, 002, 003, ..."), "009");
         assert_eq!(
             number(1000, "001, 002, 003, ..."),

@@ -102,6 +102,12 @@ mod tests {
         assert_eq!(typed("\u{201e}ja\"", Some("de")), Some((3, "\u{201c}")));
         assert_eq!(typed("il dit \"", Some("fr-FR")), Some((7, "\u{ab}")));
         assert_eq!(typed("(\"", Some("en-GB")), Some((1, "\u{201c}")));
+        let opening = |language| typed("\"", Some(language)).map(|(_, mark)| mark);
+        assert_eq!(opening("pl-PL"), Some("\u{201e}"));
+        assert_eq!(opening("es"), Some("\u{ab}"));
+        assert_eq!(opening("sv_SE"), Some("\u{201d}"));
+        assert_eq!(typed("say '", None), Some((4, "\u{2018}")));
+        assert_eq!(typed("es '", Some("es")), Some((3, "\u{201c}")));
     }
 
     #[test]
