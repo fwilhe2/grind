@@ -563,7 +563,6 @@ fn deleted_text(r: &mut Reader, out: &mut String) -> grind_ooxml::Result<()> {
             "delText" | "t" => out.push_str(&r.text()?),
             "tab" => out.push('\t'),
             "br" | "cr" => out.push('\n'),
-            "instrText" | "delInstrText" => {}
             _ => deleted_text(r, out)?,
         }
         Ok(Handled::Yes)
@@ -1649,6 +1648,24 @@ mod tests {
     fn a_page_break_splits_its_paragraph() {
         let got = page_breaks(vec![para(vec![text("a"), Inline::PageBreak, text("b")])]);
         assert_eq!(shape(&got), [("a".into(), false), ("b".into(), true)]);
+    }
+
+    #[test]
+    fn the_first_piece_keeps_the_paragraphs_page_style_and_number() {
+        let got = page_breaks(vec![Block::Para(Para {
+            inlines: vec![text("a"), Inline::PageBreak, text("b")],
+            master_page: Some("Landscape".into()),
+            page_number: Some(5),
+            ..Para::default()
+        })]);
+        let pages: Vec<_> = got
+            .iter()
+            .map(|b| match b {
+                Block::Para(p) => (p.master_page.clone(), p.page_number),
+                Block::Table(_) => unreachable!("only paragraphs"),
+            })
+            .collect();
+        assert_eq!(pages, [(Some("Landscape".into()), Some(5)), (None, None)]);
     }
 
     #[test]

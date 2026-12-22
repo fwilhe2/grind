@@ -59,6 +59,8 @@ exclude_re = [
     "build/src/sheet\\.rs:[0-9]+:[0-9]+: replace \\+ with \\* in Layered::apply$",
     # The builder checks what the text document would refuse, so none of its refusals is reached.
     "build/src/text\\.rs:[0-9]+:[0-9]+: replace say -> String with ",
+    # No stops written as `<style:tab-stops/>` or as an open and a close tag is the same XML.
+    "replace match guard tabs.is_empty\\(\\) with false in write_props$",
     # The process's own stdin and stdout; `run`, the same loop on any connection, is what the
     # session tests drive.
     "lsp/src/lib\\.rs:[0-9]+:[0-9]+: replace serve -> Result<\\(\\), String> with Ok\\(\\(\\)\\)$",

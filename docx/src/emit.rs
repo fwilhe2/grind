@@ -896,6 +896,10 @@ impl Writer<'_, '_> {
                     .any(|inline| run_of(inline).is_some_and(|run| run.contents))
                 {
                     let styles = self.input.styles;
+                    #[expect(
+                        clippy::maybe_infinite_iter,
+                        reason = "finitely many names are taken, so one is free"
+                    )]
                     let name = self.contents_link.get_or_insert_with(|| {
                         let taken: HashSet<String> = styles
                             .odf_names
@@ -903,9 +907,9 @@ impl Writer<'_, '_> {
                             .map(|n| n.to_ascii_lowercase())
                             .collect();
                         std::iter::once("Index_20_Link".to_owned())
-                            .chain((2..=taken.len() + 2).map(|n| format!("Index_20_Link_{n}")))
+                            .chain((2..).map(|n| format!("Index_20_Link_{n}")))
                             .find(|name| !taken.contains(&name.to_ascii_lowercase()))
-                            .unwrap_or_default()
+                            .expect("a name not taken")
                     });
                     let _ = write!(out, "<text:span text:style-name=\"{name}\">");
                     span = true;

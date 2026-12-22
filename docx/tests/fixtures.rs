@@ -1666,6 +1666,13 @@ fn each_kind_of_field_shows_what_it_means() {
             "<w:p>{}</w:p>",
             field(r#" HYPERLINK \l "intro" "#, &t("back"))
         ),
+        format!(
+            "<w:p>{}</w:p>",
+            field(
+                r#" HYPERLINK "https://first.invalid/" "second" "#,
+                &t("first")
+            )
+        ),
         format!("<w:p>{}</w:p>", field(" FORMTEXT ", &t("typed"))),
         format!(
             "<w:p>{}{}</w:p>",
@@ -1684,15 +1691,20 @@ fn each_kind_of_field_shows_what_it_means() {
     let href = |t: &str| got.iter().find(|r| r.0 == t).and_then(|r| r.3.clone());
     assert_eq!(href("link").as_deref(), Some("https://example.invalid/"));
     assert_eq!(href("back").as_deref(), Some("#intro"));
+    assert_eq!(href("first").as_deref(), Some("https://first.invalid/"));
     assert_eq!(report.dropped.get(&Dropped::FormField), Some(&1));
     assert_eq!(
         report.dropped.get(&Dropped::Field),
         Some(&3),
         "the two SETs and the REF"
     );
-    assert_eq!(texts(&doc)[3..6], ["typed", "shown", "plain"]);
-    assert_eq!(texts(&doc)[8], "none");
+    assert_eq!(texts(&doc)[4..7], ["typed", "shown", "plain"]);
+    assert_eq!(texts(&doc)[9], "none");
     let odf = String::from_utf8(grind_docx::convert(&bytes).unwrap().0).unwrap();
+    assert!(
+        !odf.contains("Index_20_Link"),
+        "only a contents field's links: {odf}"
+    );
     assert_eq!(odf.matches("<text:page-number").count(), 2, "{odf}");
 }
 
@@ -1721,7 +1733,9 @@ fn a_vml_picture_is_a_picture_and_a_vml_box_a_text_box() {
         )
     };
     let body = [
-        pict(r#"<v:shape style="width:72pt;height:36pt"><v:imagedata r:id="rId1"/></v:shape>"#),
+        pict(
+            r#"<v:shape style="width:72pt;height:36pt"><v:imagedata r:id="rId1"/></v:shape><w:control r:id="rId9"/>"#,
+        ),
         pict(r#"<v:image style="width:18pt;height:9pt"><v:imagedata r:id="rId1"/></v:image>"#),
         pict(
             r#"<v:rect style="position:absolute;width:36pt;height:36pt"><v:imagedata r:id="rId1"/></v:rect>"#,
@@ -1773,14 +1787,17 @@ fn a_drawing_text_box_is_counted_and_a_picture_placed_where_odf_cannot_say_float
         r#"<w:p><w:r><w:drawing><wp:inline><wp:extent cx="720000" cy="360000"/>{picture}</wp:inline></w:drawing></w:r></w:p>"#
     );
     let media = ("word/media/image1.png", "image", PNG.to_vec());
-    let (doc, report) = import(&docx(&[boxed, by_character, inline].concat(), &[media]));
+    let (doc, report) = import(&docx(
+        &[boxed, by_character, inline.clone(), inline].concat(),
+        &[media],
+    ));
     assert_eq!(texts(&doc)[..2], ["Anchor", "Boxed"]);
     assert_eq!(report.dropped.get(&Dropped::TextBox), Some(&1));
     assert_eq!(report.dropped.get(&Dropped::Drawing), None);
     assert_eq!(
         report.dropped.get(&Dropped::FloatingPosition),
         Some(&1),
-        "the one by a character, and not the inline one"
+        "the one by a character, and not the inline ones"
     );
 }
 
@@ -1825,7 +1842,15 @@ fn a_cells_margins_merges_and_stories_are_read() {
         "none for a height of 0"
     );
     assert!(
-        !odf.contains("number-rows-spanned"),
+        odf.contains(r#"<table:table-row table:style-name="Row1">"#),
+        "{odf}"
+    );
+    assert!(
+        odf.contains(r#"<table:table-row table:style-name="Row2">"#),
+        "{odf}"
+    );
+    assert!(
+        !odf.contains("number-rows-spanned") && !odf.contains("covered-table-cell"),
         "another vocabulary's merge is not Word's"
     );
 }
@@ -2392,4 +2417,175 @@ fn a_numbered_heading_is_the_outline_s_or_a_list_s() {
     .unwrap();
     let flat: String = fodt.lines().map(str::trim).collect();
     assert!(flat.contains(r#"<office:text><text:h text:style-name="Heading_20_1" text:outline-level="1">outline</text:h><text:h text:style-name="Heading_20_1" text:outline-level="1">outline again</text:h><text:list xml:id="list2" text:style-name="L1"><text:list-item><text:h text:style-name="Heading_20_1" text:outline-level="1">listed</text:h></text:list-item></text:list><text:h text:style-name="P1" text:outline-level="1" text:is-list-header="true">bare</text:h></office:text>"#), "{fodt}");
+}
+
+/// What the writer says of styles, the outline, lists, the page and a page count, each only
+/// where it applies: a display name that differs from the name, a following style and outline
+/// level for paragraph styles alone, a decimal tab's character, levels that show no number,
+/// labels showing their parents' numbers, the gutter on the left, a first-page header's room,
+/// and no default tab distance of nothing.
+#[test]
+fn the_writer_states_what_applies_and_only_that() {
+    let s = styles(
+        r#"<w:style w:type="paragraph" w:styleId="Body"><w:name w:val="Body"/></w:style>
+           <w:style w:type="paragraph" w:styleId="MyStyle"><w:name w:val="My Style"/><w:next w:val="Body"/><w:pPr><w:tabs><w:tab w:val="decimal" w:pos="2000"/></w:tabs></w:pPr></w:style>
+           <w:style w:type="character" w:styleId="Emph"><w:name w:val="Emph"/><w:next w:val="Body"/><w:pPr><w:outlineLvl w:val="2"/></w:pPr></w:style>
+           <w:style w:type="paragraph" w:styleId="H1"><w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>
+           <w:style w:type="paragraph" w:styleId="H2"><w:name w:val="heading 2"/><w:pPr><w:outlineLvl w:val="1"/></w:pPr></w:style>"#,
+    );
+    let numbering = (
+        "word/numbering.xml",
+        "numbering",
+        format!(
+            r#"<w:numbering xmlns:w="{W}">
+                 <w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="decimal"/><w:lvlText w:val="%1.%2."/></w:lvl><w:lvl w:ilvl="2"><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/></w:lvl><w:lvl w:ilvl="3"><w:numFmt w:val="decimal"/><w:lvlText w:val=""/></w:lvl></w:abstractNum>
+                 <w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:rPr><w:b/></w:rPr></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%1.%2"/></w:lvl></w:abstractNum>
+                 <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+                 <w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>
+               </w:numbering>"#
+        )
+        .into_bytes(),
+    );
+    let settings = (
+        "word/settings.xml",
+        "settings",
+        format!(r#"<w:settings xmlns:w="{W}"><w:defaultTabStop w:val="0"/></w:settings>"#)
+            .into_bytes(),
+    );
+    let header = (
+        "word/header1.xml",
+        "header",
+        format!(r#"<w:hdr xmlns:w="{W}"><w:p><w:r><w:t>First</w:t></w:r></w:p></w:hdr>"#)
+            .into_bytes(),
+    );
+    let heading = |style: &str, ilvl: u32, text: &str| {
+        format!(
+            r#"<w:p><w:pPr><w:pStyle w:val="{style}"/><w:numPr><w:ilvl w:val="{ilvl}"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"#
+        )
+    };
+    let body = [
+        heading("H1", 0, "One"),
+        heading("H2", 1, "One one"),
+        item(2, 0, "a"),
+        item(2, 1, "b"),
+        r#"<w:p><w:pPr><w:pStyle w:val="MyStyle"/><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>bold</w:t></w:r></w:p>"#.to_owned(),
+        r#"<w:p><w:pPr><w:pStyle w:val="MyStyle"/></w:pPr><w:r><w:rPr><w:rStyle w:val="Emph"/></w:rPr><w:t>x</w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> NUMPAGES </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#.to_owned(),
+        r#"<w:sectPr><w:headerReference w:type="first" r:id="rId4"/><w:titlePg/><w:pgMar w:top="1440" w:bottom="1440" w:left="1440" w:right="1440" w:header="720" w:footer="720" w:gutter="720"/></w:sectPr>"#.to_owned(),
+    ]
+    .concat();
+    let fodt = String::from_utf8(
+        grind_docx::convert(&docx(&body, &[s, numbering, settings, header]))
+            .unwrap()
+            .0,
+    )
+    .unwrap();
+    for line in [
+        r#"<style:style style:name="Body" style:family="paragraph"/>"#,
+        r#"<style:style style:name="My_20_Style" style:family="paragraph" style:display-name="My Style" style:next-style-name="Body">"#,
+        r#"<style:tab-stop style:position="100pt" style:type="char" style:char="."/>"#,
+        r#"<style:style style:name="Emph" style:family="text"/>"#,
+        r#"<text:outline-level-style text:level="2" style:num-format="1" style:num-suffix="." text:display-levels="2"><style:list-level-properties text:list-level-position-and-space-mode="label-alignment"><style:list-level-label-alignment text:label-followed-by="listtab" fo:text-indent="-18pt" fo:margin-left="72pt"/>"#,
+        r#"<text:outline-level-style text:level="3" style:num-format=""/>"#,
+        r#"<text:outline-level-style text:level="4" style:num-format=""/>"#,
+        r#"<text:list-level-style-number text:level="2" style:num-format="a" text:display-levels="2">"#,
+        r#"fo:margin-left="108pt" fo:margin-right="72pt" fo:margin-top="36pt""#,
+        r#"<style:header-style><style:header-footer-properties fo:min-height="36pt" fo:margin-bottom="0pt"/></style:header-style>"#,
+        r#"<style:header style:display="false"/>"#,
+        r#"<style:style style:name="P1" style:family="paragraph" style:parent-style-name="My_20_Style">"#,
+        r#"<text:p text:style-name="P1"><text:span text:style-name="T1">bold</text:span></text:p>"#,
+        r#"text:style-name="ListLabel_20_1""#,
+        r#"<text:span text:style-name="Emph">x</text:span><text:page-count>1</text:page-count>"#,
+    ] {
+        assert!(fodt.contains(line), "{line}\n{fodt}");
+    }
+    let flat: String = fodt.lines().map(str::trim).collect();
+    assert!(
+        flat.contains(r#"style:parent-style-name="My_20_Style"><style:paragraph-properties fo:text-align="center"/></style:style>"#),
+        "its style's stops are not restated: {fodt}"
+    );
+    assert!(!fodt.contains("tab-stop-distance"), "{fodt}");
+    assert!(!fodt.contains("footer-style"), "{fodt}");
+}
+
+#[test]
+fn a_first_page_footer_alone_makes_room_for_a_footer() {
+    let footer = (
+        "word/footer1.xml",
+        "footer",
+        format!(r#"<w:ftr xmlns:w="{W}"><w:p><w:r><w:t>First</w:t></w:r></w:p></w:ftr>"#)
+            .into_bytes(),
+    );
+    let body = format!(
+        r#"{}<w:sectPr><w:footerReference w:type="first" r:id="rId1"/><w:titlePg/></w:sectPr>"#,
+        p("Body")
+    );
+    let fodt = String::from_utf8(grind_docx::convert(&docx(&body, &[footer])).unwrap().0).unwrap();
+    assert!(fodt.contains("<style:footer-style>"), "{fodt}");
+    assert!(!fodt.contains("<style:header-style>"), "{fodt}");
+}
+
+/// An empty paragraph that only closes a section is no paragraph: a page it was to start goes
+/// to what follows. The last one stays, so the document still ends in a paragraph.
+#[test]
+fn a_paragraph_that_only_closes_a_section_passes_its_page_on() {
+    let closing = |extra: &str| {
+        format!(
+            r#"<w:p><w:pPr>{extra}<w:sectPr><w:type w:val="continuous"/></w:sectPr></w:pPr></w:p>"#
+        )
+    };
+    let body = [
+        r#"<w:p><w:r><w:t>a</w:t><w:br w:type="page"/></w:r></w:p>"#.to_owned(),
+        closing(""),
+        p("b"),
+        closing(""),
+        "<w:sectPr><w:type w:val=\"continuous\"/></w:sectPr>".to_owned(),
+    ]
+    .concat();
+    let (fodt, _) = grind_docx::convert(&docx(&body, &[])).unwrap();
+    let fodt = String::from_utf8(fodt).unwrap();
+    let flat: String = fodt.lines().map(str::trim).collect();
+    assert!(
+        flat.contains(r#"<office:text><text:p>a</text:p><text:p text:style-name="P1">b</text:p><text:p/></office:text>"#),
+        "{fodt}"
+    );
+    assert!(flat.contains(r#"<style:style style:name="P1" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/>"#), "{fodt}");
+}
+
+#[test]
+fn the_runs_of_one_link_are_one_link() {
+    let body = r#"<w:p><w:hyperlink w:anchor="x"><w:r><w:t xml:space="preserve">plain </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>bold</w:t></w:r></w:hyperlink><w:bookmarkStart w:id="0" w:name="x"/><w:r><w:t xml:space="preserve"> after</w:t></w:r></w:p>"#;
+    let fodt = String::from_utf8(grind_docx::convert(&docx(body, &[])).unwrap().0).unwrap();
+    assert!(
+        fodt.contains(r##"<text:a xlink:type="simple" xlink:href="#x">plain <text:span text:style-name="T1">bold</text:span></text:a>"##),
+        "{fodt}"
+    );
+}
+
+/// An embedded object is counted, and a comment cited with no range of its own is still set
+/// where it is cited.
+#[test]
+fn an_object_is_counted_and_a_comment_without_a_range_kept_at_its_mark() {
+    let comments = (
+        "word/comments.xml",
+        "comments",
+        format!(
+            r#"<w:comments xmlns:w="{W}"><w:comment w:id="5" w:author="Ada"><w:p><w:r><w:t>Here.</w:t></w:r></w:p></w:comment></w:comments>"#
+        )
+        .into_bytes(),
+    );
+    let body = r#"<w:p><w:r><w:t>See</w:t></w:r><w:r><w:object/></w:r><w:r><w:commentReference w:id="5"/></w:r></w:p>"#;
+    let bytes = docx(body, &[comments]);
+    let (_, report) = import(&bytes);
+    assert_eq!(report.dropped.get(&Dropped::EmbeddedObject), Some(&1));
+    assert_eq!(report.comments, 1);
+    assert!(
+        !report.dropped.contains_key(&Dropped::Comment),
+        "{:?}",
+        report.dropped
+    );
+    let fodt = String::from_utf8(grind_docx::convert(&bytes).unwrap().0).unwrap();
+    assert!(
+        fodt.contains("See<office:annotation><dc:creator>Ada</dc:creator><text:p>Here.</text:p></office:annotation>"),
+        "{fodt}"
+    );
 }
