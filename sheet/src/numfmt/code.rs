@@ -344,13 +344,8 @@ fn sections(code: &str) -> Vec<String> {
                 out.push(String::new());
                 i += 1;
             }
-            '"' => {
-                let end = find(&chars, i + 1, '"');
-                out.last_mut().expect("never empty").extend(&chars[i..end]);
-                i = end;
-            }
-            '[' => {
-                let end = find(&chars, i + 1, ']');
+            '"' | '[' => {
+                let (_, end) = enclosed(&chars, i, if c == '[' { ']' } else { c });
                 out.last_mut().expect("never empty").extend(&chars[i..end]);
                 i = end;
             }
@@ -369,12 +364,15 @@ fn sections(code: &str) -> Vec<String> {
     out
 }
 
-/// One past the next `what` at or after `from`, or the end.
-fn find(chars: &[char], from: usize, what: char) -> usize {
-    chars[from.min(chars.len())..]
+/// What stands between the opening mark at `open` and the next `close`, or the end, and the index
+/// past it.
+fn enclosed(chars: &[char], open: usize, close: char) -> (String, usize) {
+    let inner: String = chars[open + 1..]
         .iter()
-        .position(|&c| c == what)
-        .map_or(chars.len(), |p| from + p + 1)
+        .take_while(|&&c| c != close)
+        .collect();
+    let end = (open + inner.chars().count() + 2).min(chars.len());
+    (inner, end)
 }
 
 /// Parse one section into parts, the family it belongs to, and what it lost.
@@ -400,8 +398,8 @@ fn section(code: &str) -> Section {
         let lower = c.to_ascii_lowercase();
         match lower {
             '"' => {
-                let end = find(&chars, i + 1, '"');
-                literal.extend(chars[i + 1..end.saturating_sub(1).max(i + 1)].iter());
+                let (quoted, end) = enclosed(&chars, i, '"');
+                literal.push_str(&quoted);
                 i = end;
             }
             '\\' => {
@@ -420,10 +418,7 @@ fn section(code: &str) -> Section {
                 i += 2;
             }
             '[' => {
-                let end = find(&chars, i + 1, ']');
-                let inner: String = chars[i + 1..end.saturating_sub(1).max(i + 1)]
-                    .iter()
-                    .collect();
+                let (inner, end) = enclosed(&chars, i, ']');
                 i = end;
                 bracket(&inner, &mut out, &mut literal, &mut tokens);
             }
@@ -439,6 +434,13 @@ fn section(code: &str) -> Section {
                 i += 1;
             }
             '#' | '0' | '?' => {
+                flush!();
+                i = number(&chars, i, &mut out);
+            }
+            // `.00`: a number with no digit asked for before its point.
+            '.' if matches!(chars.get(i + 1), Some('#' | '0' | '?'))
+                && !out.parts.iter().any(|p| matches!(p, Part::Number { .. })) =>
+            {
                 flush!();
                 i = number(&chars, i, &mut out);
             }

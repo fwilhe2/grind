@@ -2330,6 +2330,7 @@ impl Context<Builder> for Styles {
             locale,
             color: None,
             general: false,
+            unread: false,
         }))
     }
 }
@@ -2533,6 +2534,8 @@ struct NumberStyle {
     /// A `number:number` with no `number:decimal-places`, which alone is the General format
     /// (`doc/ods-format.md` §5.2).
     general: bool,
+    /// It draws its digits in a way this model cannot say, a fraction among them.
+    unread: bool,
 }
 
 impl Context<Builder> for NumberStyle {
@@ -2584,7 +2587,7 @@ impl Context<Builder> for NumberStyle {
             },
             // Only the shape LibreOffice draws consistently (`doc/ods-format.md` §5.2): with no
             // exponent digits it draws a plain number, and with no integer digits or with
-            // grouping it draws digits this model cannot say. Those stay unread, as before.
+            // grouping it draws digits this model cannot say.
             "scientific-number"
                 if attrs.get(Ns::Number, "min-exponent-digits").is_some()
                     && attrs.get(Ns::Number, "min-integer-digits").is_some()
@@ -2624,6 +2627,10 @@ impl Context<Builder> for NumberStyle {
             "am-pm" => Part::AmPm,
             "boolean" => Part::Boolean,
             "text-content" => Part::Content,
+            "fraction" | "scientific-number" => {
+                self.unread = true;
+                return None;
+            }
             _ => return None,
         };
         let number = matches!(part, Part::Number { .. });
@@ -2637,8 +2644,11 @@ impl Context<Builder> for NumberStyle {
     }
 
     fn end(&mut self, b: &mut Builder) {
-        // General is no format at all: the number as it is, narrowed to its column.
-        if self.general && self.kind == Kind::Number && b.parts.len() == 1 && self.color.is_none() {
+        // General is no format at all: the number as it is, narrowed to its column. So is one
+        // whose digits are not read, or its cells would show the text around them alone.
+        let general =
+            self.general && self.kind == Kind::Number && b.parts.len() == 1 && self.color.is_none();
+        if general || self.unread {
             b.parts.clear();
             return;
         }

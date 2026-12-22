@@ -845,6 +845,13 @@ has `style:name` and is built from an ordered sequence of literal/format pieces:
   `MEASURED` (2026-10-06, LibreOffice 26.8): `decimal-places="2"` alone shows `1` as `1.00`,
   and only `min-decimal-places="0"` beside it shows `1`. The attribute is ODF 1.3's
   (OFFICE-3860), so every ODF 1.2 file states decimals without it and means them all.
+  **`number:min-integer-digits="0"` draws no zero before the point** — `MEASURED` 2026-12-22
+  (LibreOffice 26.8.3.1, a hand-made `.fods` converted to CSV as shown): 0.75 is `.75` under two
+  decimals and 0 is `.00`, and under no decimals 0 is an empty text, `%` with a percent sign
+  after it. This is Excel's `#`, which blanks zeros (`#,###`).
+  **Digits this model cannot say are no format** — `number:fraction` (`3/4`), and a
+  `number:scientific-number` outside the shape below. LibreOffice draws them; here the cell shows
+  its number as it is, since the text around the digits alone would hide the value.
 - **`number:scientific-number`** (rng:7470) — a mantissa and a power of ten. Besides
   `number:decimal-places`, `number:min-decimal-places` and `number:min-integer-digits` it takes
   `number:min-exponent-digits`, `number:exponent-interval` and `number:forced-exponent-sign`
@@ -903,6 +910,9 @@ wrong here before:
    renders −50 as `-50`, because `value()<50` says nothing about zero. The bug this fixed was
    `-(1,234.50)` for a three-section format, whose negative branch is reached by a map rather
    than being the style itself.
+   **A format that draws no digits has no minus either** — `MEASURED` 2026-12-22 (LibreOffice
+   26.8.3.1): −5 under `text` alone, or in a branch that says `low` for `value()<5`, shows
+   `text` and `low`; a branch `low `+digits shows `-low 5`.
 3. **`number:text-content` renders a number's own spelling**, not nothing: a cell holding
    1234.5678 under a `number:text-style` shows `1234.5678`. §16.27.28 is "the text of the cell",
    and a number has one. The bug this fixed was an empty cell for every number formatted `@`.

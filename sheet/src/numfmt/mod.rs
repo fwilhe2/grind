@@ -171,8 +171,8 @@ impl Map {
 }
 
 impl Op {
-    /// The spelling in `style:condition`. Two characters before one, or `<` would swallow
-    /// `<=` and `<>`.
+    /// The spelling in a projection and in an Excel code. Two characters before one, or `<`
+    /// would swallow `<=` and `<>`.
     pub const SPELLINGS: [(&'static str, Op); 6] = [
         ("<=", Op::Le),
         (">=", Op::Ge),
@@ -190,13 +190,25 @@ impl Op {
             .map(|(text, _)| *text)
             .expect("every operator has a spelling")
     }
+
+    /// The spelling in `style:condition` (§16.3).
+    pub(crate) fn in_odf(self) -> &'static str {
+        match self {
+            Op::Ne => "!=",
+            op => op.spelling(),
+        }
+    }
 }
 
 /// `style:condition="value()>=0"` as an operator and its operand's text. Anything else is `None`
-/// and the map is dropped, rather than evaluating a condition this does not model.
+/// and the map is dropped, rather than evaluating a condition this does not model. `<>` is read
+/// as `!=`, since files grind saved before spell it so.
 #[must_use]
 pub(crate) fn parse_condition(condition: &str) -> Option<(Op, String)> {
     let rest = condition.trim().strip_prefix("value()")?.trim_start();
+    if let Some(value) = rest.strip_prefix("!=") {
+        return Some((Op::Ne, value.trim().to_owned()));
+    }
     let (text, op) = Op::SPELLINGS
         .iter()
         .find(|(text, _)| rest.starts_with(text))?;
@@ -267,10 +279,8 @@ impl Format {
     pub fn color_of(&self, value: &CellValue) -> Option<&str> {
         match value {
             CellValue::Number(n) => match self.branch(*n) {
-                Some(map) if !std::ptr::eq(&raw const map.format, self) => {
-                    map.format.color.as_deref()
-                }
-                _ => self.color.as_deref(),
+                Some(map) => map.format.color.as_deref(),
+                None => self.color.as_deref(),
             },
             CellValue::Text(_) if self.kind == Kind::Text => self.color.as_deref(),
             _ => None,
@@ -386,8 +396,6 @@ impl Format {
         let fallback = self.locale.as_ref().or(fallback);
         if let CellValue::Number(n) = value
             && let Some(map) = self.branch(*n)
-            // Guard against a document mapping a style to itself: one level, then stop.
-            && !std::ptr::eq(&raw const map.format, self)
         {
             return map
                 .format
@@ -427,22 +435,13 @@ impl Format {
         // one reached as a branch had its sign decided by its condition ([`Format::render_as`]).
         let mut out = String::new();
         let signed = !branch && self.maps.is_empty() && sign_carrying(&self.parts);
-        let minus = scaled < 0.0
-            && signed
-            && !matches!(
-                self.kind,
-                Kind::Date | Kind::Time | Kind::Boolean | Kind::Text
-            );
+        let minus =
+            scaled < 0.0 && signed && !matches!(self.kind, Kind::Date | Kind::Time | Kind::Text);
         if minus {
             out.push('-');
         }
         // Whether a number part shows a digit other than zero: a negative number rounded to
         // nothing is shown without its minus (`doc/ods-format.md` §5.2).
-        let mut figures = false;
-        let mut nonzero = |shown: &str| {
-            figures = true;
-            nonzero_digit(shown)
-        };
         let mut any_nonzero = false;
 
         let (y, m, d) = date::ymd(n, null_date);
@@ -470,7 +469,7 @@ impl Format {
                         *grouping && embedded.iter().all(|e| e.position <= 0),
                         locale::separators(locale),
                     );
-                    any_nonzero |= nonzero(&shown);
+                    any_nonzero |= nonzero_digit(&shown);
                     out.push_str(&embed(&shown, embedded, locale::separators(locale).0));
                 }
                 Part::Scientific {
@@ -492,7 +491,7 @@ impl Format {
                         locale::separators(locale).0,
                     );
                     let mantissa = shown.split_once('E').map_or(shown.as_str(), |(m, _)| m);
-                    any_nonzero |= nonzero(mantissa);
+                    any_nonzero |= nonzero_digit(mantissa);
                     out.push_str(&shown);
                 }
                 Part::Year { long } => {
@@ -567,7 +566,7 @@ impl Format {
                 },
             }
         }
-        if minus && figures && !any_nonzero {
+        if minus && !any_nonzero {
             out.remove(0);
         }
         out
@@ -579,10 +578,13 @@ fn nonzero_digit(shown: &str) -> bool {
     shown.chars().any(|c| c.is_ascii_digit() && c != '0')
 }
 
-/// Whether a format leaves its sign to the renderer: not when it opens with a literal `-`, as a
-/// negative branch named directly on a cell does.
+/// Whether a format leaves its sign to the renderer: when it draws digits, and not when it opens
+/// with a literal `-`, as a negative branch named directly on a cell does.
 fn sign_carrying(parts: &[Part]) -> bool {
-    !matches!(parts.first(), Some(Part::Text(text)) if text.starts_with('-'))
+    parts
+        .iter()
+        .any(|part| matches!(part, Part::Number { .. } | Part::Scientific { .. }))
+        && !matches!(parts.first(), Some(Part::Text(text)) if text.starts_with('-'))
 }
 
 fn pad(n: i64, long: bool) -> String {
@@ -644,7 +646,8 @@ fn embed(number: &str, embedded: &[Embedded], decimal_point: char) -> String {
 }
 
 /// The `number:number` piece: round to `decimals`, keep at least `min_decimals` of them,
-/// pad the integer part to `min_int`, and group it if asked.
+/// pad the integer part to `min_int`, and group it if asked. With no digit asked for before the
+/// point, a zero there is not drawn: `.75`, and nothing for 0 (`doc/ods-format.md` §5.2).
 fn digits(
     n: f64,
     decimals: u8,
@@ -664,7 +667,10 @@ fn digits(
         .max(usize::from(min_decimals));
     let fraction = &fraction[..keep.min(fraction.len())];
 
-    let mut whole = whole.to_owned();
+    let mut whole = match whole {
+        "0" if min_int == 0 => String::new(),
+        whole => whole.to_owned(),
+    };
     while whole.len() < usize::from(min_int) {
         whole.insert(0, '0');
     }

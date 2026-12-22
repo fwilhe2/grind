@@ -73,16 +73,8 @@ fn series(rate: f64, nper: f64, pay_type: f64) -> f64 {
 /// The trailing `[ ; Fv = 0 ] [ ; PayType = 0 ]` the five annuity functions share. `PayType` is a
 /// flag (§6.12.41), so `PayType = 2` is `1`, not an extra period's interest.
 fn tail(args: &mut Args, first: usize) -> Result<(f64, f64), FormulaError> {
-    let fv = if args.omitted(first) {
-        0.0
-    } else {
-        args.number(first)?
-    };
-    let pay_type = if args.omitted(first + 1) {
-        0.0
-    } else {
-        f64::from(args.number(first + 1)? != 0.0)
-    };
+    let fv = args.number(first)?;
+    let pay_type = f64::from(args.number(first + 1)? != 0.0);
     Ok((fv, pay_type))
 }
 

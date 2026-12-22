@@ -30,6 +30,10 @@
  <number:number-style style:name="N-below" number:language="de" number:country="DE"><style:text-properties fo:color="#ff0000"/><number:text>-</number:text><number:number number:decimal-places="2"/></number:number-style>
  <number:number-style style:name="N-branches" number:language="fr" number:country="FR"><number:number number:decimal-places="1"/><style:map style:condition="value()&lt;0" style:apply-style-name="N-later"/><style:map style:condition="value()&gt;=100" style:apply-style-name="N-below"/><style:map style:condition="value()=7" style:apply-style-name="N-nowhere"/><style:map style:condition="nonsense" style:apply-style-name="N-later"/></number:number-style>
  <number:number-style style:name="N-later"><number:text>(</number:text><number:number number:decimal-places="1"/><number:text>)</number:text></number:number-style>
+ <number:number-style style:name="N-other"><number:number number:decimal-places="0" number:min-integer-digits="0"/><style:map style:condition="value()!=5" style:apply-style-name="N-later"/></number:number-style>
+ <number:number-style style:name="N-other-old"><number:number number:decimal-places="0"/><style:map style:condition="value()&lt;> 5" style:apply-style-name="N-later"/></number:number-style>
+ <number:number-style style:name="N-fraction"><number:fraction number:min-integer-digits="0" number:min-numerator-digits="1" number:min-denominator-digits="1"/><number:text> in</number:text></number:number-style>
+ <number:number-style style:name="N-point"><number:number number:decimal-places="1" number:min-integer-digits="1"><number:embedded-text number:position="0">x</number:embedded-text></number:number></number:number-style>
  <x:number-style style:name="N-alien"/>
  <style:style style:name="c-year" style:family="table-cell" style:data-style-name="N-year"/>
  <style:style style:name="c-month" style:family="table-cell" style:data-style-name="N-month"/>
@@ -58,7 +62,11 @@
  <style:style style:name="c-general-red" style:family="table-cell" style:data-style-name="N-general-red"/>
  <style:style style:name="c-general-unit" style:family="table-cell" style:data-style-name="N-general-unit"/>
  <style:style style:name="c-below" style:family="table-cell" style:data-style-name="N-below"/>
- <style:style style:name="c-branches" style:family="table-cell" style:data-style-name="N-branches"/></office:automatic-styles>
+ <style:style style:name="c-branches" style:family="table-cell" style:data-style-name="N-branches"/>
+ <style:style style:name="c-other" style:family="table-cell" style:data-style-name="N-other"/>
+ <style:style style:name="c-other-old" style:family="table-cell" style:data-style-name="N-other-old"/>
+ <style:style style:name="c-fraction" style:family="table-cell" style:data-style-name="N-fraction"/>
+ <style:style style:name="c-point" style:family="table-cell" style:data-style-name="N-point"/></office:automatic-styles>
 <office:body><office:spreadsheet>
 <table:table table:name="Formats">
  <table:table-row><table:table-cell office:value-type="string"><text:p>year</text:p></table:table-cell><table:table-cell table:style-name="c-year" office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>
@@ -89,5 +97,9 @@
  <table:table-row><table:table-cell office:value-type="string"><text:p>general-unit</text:p></table:table-cell><table:table-cell table:style-name="c-general-unit" office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>
  <table:table-row><table:table-cell office:value-type="string"><text:p>below</text:p></table:table-cell><table:table-cell table:style-name="c-below" office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>
  <table:table-row><table:table-cell office:value-type="string"><text:p>branches</text:p></table:table-cell><table:table-cell table:style-name="c-branches" office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>
+ <table:table-row><table:table-cell office:value-type="string"><text:p>other</text:p></table:table-cell><table:table-cell table:style-name="c-other" office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>
+ <table:table-row><table:table-cell office:value-type="string"><text:p>other-old</text:p></table:table-cell><table:table-cell table:style-name="c-other-old" office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>
+ <table:table-row><table:table-cell office:value-type="string"><text:p>fraction</text:p></table:table-cell><table:table-cell table:style-name="c-fraction" office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>
+ <table:table-row><table:table-cell office:value-type="string"><text:p>point</text:p></table:table-cell><table:table-cell table:style-name="c-point" office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell></table:table-row>
 </table:table></office:spreadsheet></office:body>
 </office:document>

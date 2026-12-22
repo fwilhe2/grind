@@ -398,3 +398,9 @@ SPDX-License-Identifier = "CC0-1.0"
 path = "sheet/tests/data/findings/**"
 SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
 SPDX-License-Identifier = "CC0-1.0"
+
+# Excel's format codes and what they show (`sheet/tests/format_codes.rs`).
+[[annotations]]
+path = "sheet/tests/data/codes/**"
+SPDX-FileCopyrightText = "2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>"
+SPDX-License-Identifier = "CC0-1.0"

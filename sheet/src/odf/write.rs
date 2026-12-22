@@ -2885,7 +2885,7 @@ fn data_style(format: &Format, i: usize, pool: &Pool) -> String {
         let _ = write!(
             out,
             "<style:map style:condition=\"{}\" style:apply-style-name=\"{}\"/>",
-            esc(&format!("value(){}{}", map.op.spelling(), map.value)),
+            esc(&format!("value(){}{}", map.op.in_odf(), map.value)),
             pool.n(*target)
         );
     }

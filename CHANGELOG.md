@@ -44,6 +44,12 @@ lands, and the release workflow publishes the section as it stands.
 - Checking a saved spreadsheet reports a cell address without its brackets (`=S1+B7`) and Excel's
   names for sheets and functions. Only a formula being typed was told. A rate typed again as `-19%`
   is matched to the name that holds it.
+- A cell formatted as a fraction shows its number. It was blank when the file was an `.ods`.
+- A number format that asks for no digit before the point draws none, as in Excel and LibreOffice:
+  `#,###` leaves a zero blank and `#.##` shows `.75`. Excel's `.00` shows 1234.5 as `1234.50`, where it
+  showed `.1235`. A format that is words alone has no minus sign in front of them.
+- A number format with a "not equal" condition (`[<>0]`) from LibreOffice keeps it. It was dropped, so
+  every value was shown the way the exception is.
 - `LOG` with a base of zero, `FACT` of a number just below zero and `DB` for a year past the asset's
   life are errors, `DPRODUCT` of no records is 0, `TEXT` formats a number written as text, and
   `TEXTJOIN` takes a list of delimiters in braces.

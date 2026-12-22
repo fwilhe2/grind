@@ -1,0 +1,753 @@
+0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+0.00
+  {"kind":"Number","parts":[{"Number":{"decimals":2,"grouping":false,"min_decimals":2,"min_int":1}}]}
+  a preset, (Number, 2, false, "")
+  "1234567.89"  "1234.50"  "250.00"  "5.00"  "1.00"  "0.00"  "0.00"  "0.00"  "-5.00"  "-1234.50"  "46088.38"  "0.75"
+  "TRUE"  "FALSE"  "abc"  ""
+#.###
+  {"kind":"Number","parts":[{"Number":{"decimals":3,"grouping":false,"min_decimals":0,"min_int":0}}]}
+  "1234567.891"  "1234.5"  "250"  "5"  "1"  ".004"  ""  "-.004"  "-5"  "-1234.5"  "46088.379"  ".75"
+  "TRUE"  "FALSE"  "abc"  ""
+#,##0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":true,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, true, "")
+  "1,234,568"  "1,235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1,235"  "46,088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+#,##0.00
+  {"kind":"Number","parts":[{"Number":{"decimals":2,"grouping":true,"min_decimals":2,"min_int":1}}]}
+  a preset, (Number, 2, true, "")
+  "1,234,567.89"  "1,234.50"  "250.00"  "5.00"  "1.00"  "0.00"  "0.00"  "0.00"  "-5.00"  "-1,234.50"  "46,088.38"  "0.75"
+  "TRUE"  "FALSE"  "abc"  ""
+0,0.0
+  {"kind":"Number","parts":[{"Number":{"decimals":1,"grouping":true,"min_decimals":1,"min_int":2}}]}
+  "1,234,567.9"  "1,234.5"  "250.0"  "05.0"  "01.0"  "00.0"  "00.0"  "00.0"  "-05.0"  "-1,234.5"  "46,088.4"  "00.8"
+  "TRUE"  "FALSE"  "abc"  ""
+000000
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":6}}]}
+  "1234568"  "001235"  "000250"  "000005"  "000001"  "000000"  "000000"  "000000"  "-000005"  "-001235"  "046088"  "000001"
+  "TRUE"  "FALSE"  "abc"  ""
+?0.??
+  loses blank-padded digit
+  {"kind":"Number","parts":[{"Number":{"decimals":2,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234567.89"  "1234.5"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1234.5"  "46088.38"  "0.75"
+  "TRUE"  "FALSE"  "abc"  ""
+.00
+  {"kind":"Number","parts":[{"Number":{"decimals":2,"grouping":false,"min_decimals":2,"min_int":0}}]}
+  "1234567.89"  "1234.50"  "250.00"  "5.00"  "1.00"  ".00"  ".00"  ".00"  "-5.00"  "-1234.50"  "46088.38"  ".75"
+  "TRUE"  "FALSE"  "abc"  ""
+,0
+  {"kind":"Number","parts":[{"Text":","},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  ",1234568"  ",1235"  ",250"  ",5"  ",1"  ",0"  ",0"  ",0"  "-,5"  "-,1235"  ",46088"  ",1"
+  "TRUE"  "FALSE"  "abc"  ""
+0.0.0
+  {"kind":"Number","parts":[{"Number":{"decimals":2,"embedded":[{"position":-2,"text":"."}],"grouping":false,"min_decimals":2,"min_int":1}}]}
+  "1234567.8.9"  "1234.5.0"  "250.0.0"  "5.0.0"  "1.0.0"  "0.0.0"  "0.0.0"  "0.0.0"  "-5.0.0"  "-1234.5.0"  "46088.3.8"  "0.7.5"
+  "TRUE"  "FALSE"  "abc"  ""
+0,
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"display_factor":1000,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1235"  "1"  "0"  "0"  "0"  "0"  "0"  "0"  "0"  "-1"  "46"  "0"
+  "TRUE"  "FALSE"  "abc"  ""
+#,##0,,
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"display_factor":1000000,"grouping":true,"min_decimals":0,"min_int":1}}]}
+  "1"  "0"  "0"  "0"  "0"  "0"  "0"  "0"  "0"  "0"  "0"  "0"
+  "TRUE"  "FALSE"  "abc"  ""
+0,,,,
+  loses thousands display factor
+  no format, None
+0.0,
+  {"kind":"Number","parts":[{"Number":{"decimals":1,"display_factor":1000,"grouping":false,"min_decimals":1,"min_int":1}}]}
+  "1234.6"  "1.2"  "0.3"  "0.0"  "0.0"  "0.0"  "0.0"  "0.0"  "0.0"  "-1.2"  "46.1"  "0.0"
+  "TRUE"  "FALSE"  "abc"  ""
+0%
+  {"kind":"Percentage","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}},{"Text":"%"}]}
+  a preset, (Percentage, 0, false, "")
+  "123456789%"  "123450%"  "25000%"  "500%"  "100%"  "0%"  "0%"  "0%"  "-500%"  "-123450%"  "4608838%"  "75%"
+  "TRUE"  "FALSE"  "abc"  ""
+0.0%" of it"
+  {"kind":"Percentage","parts":[{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}},{"Text":"% of it"}]}
+  "123456789.1% of it"  "123450.0% of it"  "25000.0% of it"  "500.0% of it"  "100.0% of it"  "0.4% of it"  "0.0% of it"  "-0.4% of it"  "-500.0% of it"  "-123450.0% of it"  "4608837.9% of it"  "75.0% of it"
+  "TRUE"  "FALSE"  "abc"  ""
+0.00E+00
+  {"kind":"Number","parts":[{"Scientific":{"decimals":2,"interval":1,"min_decimals":2,"min_exp":2,"min_int":1,"plus":true}}]}
+  "1.23E+06"  "1.23E+03"  "2.50E+02"  "5.00E+00"  "1.00E+00"  "4.00E-03"  "0.00E+00"  "-4.00E-03"  "-5.00E+00"  "-1.23E+03"  "4.61E+04"  "7.50E-01"
+  "TRUE"  "FALSE"  "abc"  ""
+##0.0E+0
+  {"kind":"Number","parts":[{"Scientific":{"decimals":1,"interval":3,"min_decimals":1,"min_exp":1,"min_int":1,"plus":true}}]}
+  "1.2E+6"  "1.2E+3"  "250.0E+0"  "5.0E+0"  "1.0E+0"  "4.0E-3"  "0.0E+0"  "-4.0E-3"  "-5.0E+0"  "-1.2E+3"  "46.1E+3"  "750.0E-3"
+  "TRUE"  "FALSE"  "abc"  ""
+0.0E-00
+  {"kind":"Number","parts":[{"Scientific":{"decimals":1,"interval":1,"min_decimals":1,"min_exp":2,"min_int":1,"plus":false}}]}
+  "1.2E06"  "1.2E03"  "2.5E02"  "5.0E00"  "1.0E00"  "4.0E-03"  "0.0E00"  "-4.0E-03"  "-5.0E00"  "-1.2E03"  "4.6E04"  "7.5E-01"
+  "TRUE"  "FALSE"  "abc"  ""
+0e+0
+  {"kind":"Number","parts":[{"Scientific":{"decimals":0,"interval":1,"min_decimals":0,"min_exp":1,"min_int":1,"plus":true}}]}
+  "1E+6"  "1E+3"  "3E+2"  "5E+0"  "1E+0"  "4E-3"  "0E+0"  "-4E-3"  "-5E+0"  "-1E+3"  "5E+4"  "8E-1"
+  "TRUE"  "FALSE"  "abc"  ""
+0E 0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"embedded":[{"position":1,"text":"E "}],"grouping":false,"min_decimals":0,"min_int":2}}]}
+  "123456E 8"  "123E 5"  "25E 0"  "0E 5"  "0E 1"  "0E 0"  "0E 0"  "0E 0"  "-0E 5"  "-123E 5"  "4608E 8"  "0E 1"
+  "TRUE"  "FALSE"  "abc"  ""
+0E+
+  loses scientific format
+  no format, None
+#,##0E+0
+  loses scientific format
+  no format, None
+0,E+0
+  loses scientific format
+  no format, None
+0E+00" m"
+  {"kind":"Number","parts":[{"Scientific":{"decimals":0,"interval":1,"min_decimals":0,"min_exp":2,"min_int":1,"plus":true}},{"Text":" m"}]}
+  "1E+06 m"  "1E+03 m"  "3E+02 m"  "5E+00 m"  "1E+00 m"  "4E-03 m"  "0E+00 m"  "-4E-03 m"  "-5E+00 m"  "-1E+03 m"  "5E+04 m"  "8E-01 m"
+  "TRUE"  "FALSE"  "abc"  ""
+0.0x
+  {"kind":"Number","parts":[{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}},{"Text":"x"}]}
+  "1234567.9x"  "1234.5x"  "250.0x"  "5.0x"  "1.0x"  "0.0x"  "0.0x"  "0.0x"  "-5.0x"  "-1234.5x"  "46088.4x"  "0.8x"
+  "TRUE"  "FALSE"  "abc"  ""
+# ?/?
+  loses fraction format
+  loses blank-padded digit
+  no format, None
+0/8
+  loses fraction format
+  no format, None
+@
+  {"kind":"Text","parts":["Content"]}
+  a preset, (Text, 0, false, "")
+  "1234567.891"  "1234.5"  "250"  "5"  "1"  "0.004"  "0"  "-0.004"  "-5"  "-1234.5"  "46088.3785561343"  "0.75"
+  "TRUE"  "FALSE"  "abc"  ""
+"<"@">"
+  {"kind":"Text","parts":[{"Text":"<"},"Content",{"Text":">"}]}
+  "<1234567.891>"  "<1234.5>"  "<250>"  "<5>"  "<1>"  "<0.004>"  "<0>"  "<-0.004>"  "<-5>"  "<-1234.5>"  "<46088.3785561343>"  "<0.75>"
+  "<TRUE>"  "<FALSE>"  "<abc>"  ""
+0" t "@
+  {"kind":"Text","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}},{"Text":" t "},"Content"]}
+  "1234568 t 1234567.891"  "1235 t 1234.5"  "250 t 250"  "5 t 5"  "1 t 1"  "0 t 0.004"  "0 t 0"  "0 t -0.004"  "5 t -5"  "1235 t -1234.5"  "46088 t 46088.3785561343"  "1 t 0.75"
+  "1 t TRUE"  "0 t FALSE"  "0 t abc"  ""
+General
+  no format, None
+general" x"
+  loses a General section beside others
+  no format, None
+0.0 general
+  loses a General section beside others
+  no format, None
+0 gen
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}},{"Text":" gen"}]}
+  "1234568 gen"  "1235 gen"  "250 gen"  "5 gen"  "1 gen"  "0 gen"  "0 gen"  "0 gen"  "-5 gen"  "-1235 gen"  "46088 gen"  "1 gen"
+  "TRUE"  "FALSE"  "abc"  ""
+"total: "0
+  {"kind":"Number","parts":[{"Text":"total: "},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "total: 1234568"  "total: 1235"  "total: 250"  "total: 5"  "total: 1"  "total: 0"  "total: 0"  "total: 0"  "-total: 5"  "-total: 1235"  "total: 46088"  "total: 1"
+  "TRUE"  "FALSE"  "abc"  ""
+"open
+  {"kind":"Number","parts":[{"Text":"open"}]}
+  "open"  "open"  "open"  "open"  "open"  "open"  "open"  "open"  "open"  "open"  "open"  "open"
+  "TRUE"  "FALSE"  "abc"  ""
+\
+  {"kind":"Number"}
+  ""  ""  ""  ""  ""  ""  ""  ""  ""  ""  ""  ""
+  "TRUE"  "FALSE"  "abc"  ""
+0\
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+\$0.00
+  {"kind":"Number","parts":[{"Text":"$"},{"Number":{"decimals":2,"grouping":false,"min_decimals":2,"min_int":1}}]}
+  "$1234567.89"  "$1234.50"  "$250.00"  "$5.00"  "$1.00"  "$0.00"  "$0.00"  "$0.00"  "-$5.00"  "-$1234.50"  "$46088.38"  "$0.75"
+  "TRUE"  "FALSE"  "abc"  ""
+""0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+0_
+  loses blank-width padding
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+_(0_)
+  loses blank-width padding
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+*-0
+  loses fill character
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+0*
+  loses fill character
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+" ; "0;"neg ; "0
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Text":" ; "},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Ge","value":"0"}],"parts":[{"Text":"neg ; "},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  " ; 1234568"  " ; 1235"  " ; 250"  " ; 5"  " ; 1"  " ; 0"  " ; 0"  "neg ; 0"  "neg ; 5"  "neg ; 1235"  " ; 46088"  " ; 1"
+  "TRUE"  "FALSE"  "abc"  ""
+[$;-409]0;"b"0
+  loses number-format locale
+  {"kind":"Number","maps":[{"format":{"kind":"Currency","parts":[{"Currency":";"},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Ge","value":"0"}],"parts":[{"Text":"b"},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  ";1234568"  ";1235"  ";250"  ";5"  ";1"  ";0"  ";0"  "b0"  "b5"  "b1235"  ";46088"  ";1"
+  "TRUE"  "FALSE"  "abc"  ""
+\;0;"b"
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Text":";"},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Ge","value":"0"}],"parts":[{"Text":"b"}]}
+  ";1234568"  ";1235"  ";250"  ";5"  ";1"  ";0"  ";0"  "b"  "b"  "b"  ";46088"  ";1"
+  "TRUE"  "FALSE"  "abc"  ""
+_;0;"b"
+  loses blank-width padding
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Ge","value":"0"}],"parts":[{"Text":"b"}]}
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "b"  "b"  "b"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+*;0;"b"
+  loses fill character
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Ge","value":"0"}],"parts":[{"Text":"b"}]}
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "b"  "b"  "b"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+""";"0;"b"
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Text":";"},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Ge","value":"0"}],"parts":[{"Text":"b"}]}
+  ";1234568"  ";1235"  ";250"  ";5"  ";1"  ";0"  ";0"  "b"  "b"  "b"  ";46088"  ";1"
+  "TRUE"  "FALSE"  "abc"  ""
+0;-0
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Ge","value":"0"}],"parts":[{"Text":"-"},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "-0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+0;(0);"nil"
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Gt","value":"0"},{"format":{"kind":"Number","parts":[{"Text":"("},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}},{"Text":")"}]},"op":"Lt","value":"0"}],"parts":[{"Text":"nil"}]}
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "nil"  "(0)"  "(5)"  "(1235)"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+0;(0);"nil";"<"@">"
+  {"kind":"Text","maps":[{"format":{"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Gt","value":"0"},{"format":{"kind":"Number","parts":[{"Text":"("},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}},{"Text":")"}]},"op":"Lt","value":"0"},{"format":{"kind":"Number","parts":[{"Text":"nil"}]},"op":"Eq","value":"0"}],"parts":[{"Text":"<"},"Content",{"Text":">"}]}
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "nil"  "(0)"  "(5)"  "(1235)"  "46088"  "1"
+  "<TRUE>"  "<FALSE>"  "<abc>"  ""
+0;-0;0;@;"fifth"
+  loses number-format section
+  {"kind":"Text","maps":[{"format":{"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Gt","value":"0"},{"format":{"kind":"Number","parts":[{"Text":"-"},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Lt","value":"0"},{"format":{"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Eq","value":"0"}],"parts":["Content"]}
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "-0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+0;-0;0;@;"fifth";"sixth"
+  loses number-format section
+  {"kind":"Text","maps":[{"format":{"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Gt","value":"0"},{"format":{"kind":"Number","parts":[{"Text":"-"},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Lt","value":"0"},{"format":{"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Eq","value":"0"}],"parts":["Content"]}
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "-0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+0;;
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Gt","value":"0"},{"format":{"kind":"Number"},"op":"Lt","value":"0"}]}
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  ""  ""  ""  ""  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+;;;
+  {"kind":"Number","maps":[{"format":{"kind":"Number"},"op":"Gt","value":"0"},{"format":{"kind":"Number"},"op":"Lt","value":"0"},{"format":{"kind":"Number"},"op":"Eq","value":"0"}]}
+  ""  ""  ""  ""  ""  ""  ""  ""  ""  ""  ""  ""
+  "TRUE"  "FALSE"  "abc"  ""
+[Black]0
+  {"color":"#000000","kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234568" in #000000  "1235" in #000000  "250" in #000000  "5" in #000000  "1" in #000000  "0" in #000000  "0" in #000000  "0" in #000000  "-5" in #000000  "-1235" in #000000  "46088" in #000000  "1" in #000000
+  "TRUE"  "FALSE"  "abc"  ""
+[Blue]0
+  {"color":"#0000ff","kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234568" in #0000ff  "1235" in #0000ff  "250" in #0000ff  "5" in #0000ff  "1" in #0000ff  "0" in #0000ff  "0" in #0000ff  "0" in #0000ff  "-5" in #0000ff  "-1235" in #0000ff  "46088" in #0000ff  "1" in #0000ff
+  "TRUE"  "FALSE"  "abc"  ""
+[Cyan]0
+  {"color":"#00ffff","kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234568" in #00ffff  "1235" in #00ffff  "250" in #00ffff  "5" in #00ffff  "1" in #00ffff  "0" in #00ffff  "0" in #00ffff  "0" in #00ffff  "-5" in #00ffff  "-1235" in #00ffff  "46088" in #00ffff  "1" in #00ffff
+  "TRUE"  "FALSE"  "abc"  ""
+[Green]0
+  {"color":"#00ff00","kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234568" in #00ff00  "1235" in #00ff00  "250" in #00ff00  "5" in #00ff00  "1" in #00ff00  "0" in #00ff00  "0" in #00ff00  "0" in #00ff00  "-5" in #00ff00  "-1235" in #00ff00  "46088" in #00ff00  "1" in #00ff00
+  "TRUE"  "FALSE"  "abc"  ""
+[Magenta]0
+  {"color":"#ff00ff","kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234568" in #ff00ff  "1235" in #ff00ff  "250" in #ff00ff  "5" in #ff00ff  "1" in #ff00ff  "0" in #ff00ff  "0" in #ff00ff  "0" in #ff00ff  "-5" in #ff00ff  "-1235" in #ff00ff  "46088" in #ff00ff  "1" in #ff00ff
+  "TRUE"  "FALSE"  "abc"  ""
+[Red]0
+  {"color":"#ff0000","kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234568" in #ff0000  "1235" in #ff0000  "250" in #ff0000  "5" in #ff0000  "1" in #ff0000  "0" in #ff0000  "0" in #ff0000  "0" in #ff0000  "-5" in #ff0000  "-1235" in #ff0000  "46088" in #ff0000  "1" in #ff0000
+  "TRUE"  "FALSE"  "abc"  ""
+[White]0
+  {"color":"#ffffff","kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234568" in #ffffff  "1235" in #ffffff  "250" in #ffffff  "5" in #ffffff  "1" in #ffffff  "0" in #ffffff  "0" in #ffffff  "0" in #ffffff  "-5" in #ffffff  "-1235" in #ffffff  "46088" in #ffffff  "1" in #ffffff
+  "TRUE"  "FALSE"  "abc"  ""
+[Yellow]0
+  {"color":"#ffff00","kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234568" in #ffff00  "1235" in #ffff00  "250" in #ffff00  "5" in #ffff00  "1" in #ffff00  "0" in #ffff00  "0" in #ffff00  "0" in #ffff00  "-5" in #ffff00  "-1235" in #ffff00  "46088" in #ffff00  "1" in #ffff00
+  "TRUE"  "FALSE"  "abc"  ""
+[Color 3]0
+  loses number-format palette colour ([Color N])
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+[Colour]0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+[Mauve]0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+[]0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+[open
+  {"kind":"Number"}
+  ""  ""  ""  ""  ""  ""  ""  ""  ""  ""  ""  ""
+  "TRUE"  "FALSE"  "abc"  ""
+[Red
+  {"color":"#ff0000","kind":"Number"}
+  "" in #ff0000  "" in #ff0000  "" in #ff0000  "" in #ff0000  "" in #ff0000  "" in #ff0000  "" in #ff0000  "" in #ff0000  "" in #ff0000  "" in #ff0000  "" in #ff0000  "" in #ff0000
+  "TRUE"  "FALSE"  "abc"  ""
+0;[Red]-0;[Blue]0;[Green]@
+  {"color":"#00ff00","kind":"Text","maps":[{"format":{"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Gt","value":"0"},{"format":{"color":"#ff0000","kind":"Number","parts":[{"Text":"-"},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Lt","value":"0"},{"format":{"color":"#0000ff","kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Eq","value":"0"}],"parts":["Content"]}
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0" in #0000ff  "-0" in #ff0000  "-5" in #ff0000  "-1235" in #ff0000  "46088"  "1"
+  "TRUE"  "FALSE"  "abc" in #00ff00  ""
+[>=100]0.0;0
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}}]},"op":"Ge","value":"100"}],"parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234567.9"  "1234.5"  "250.0"  "5"  "1"  "0"  "0"  "0"  "5"  "1235"  "46088.4"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+[<100]0.0;[>200]"big";"mid"
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}}]},"op":"Lt","value":"100"},{"format":{"kind":"Number","parts":[{"Text":"big"}]},"op":"Gt","value":"200"}],"parts":[{"Text":"mid"}]}
+  "big"  "big"  "big"  "5.0"  "1.0"  "0.0"  "0.0"  "0.0"  "-5.0"  "-1234.5"  "big"  "0.8"
+  "TRUE"  "FALSE"  "abc"  ""
+[<>5]"other";"five"
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Text":"other"}]},"op":"Ne","value":"5"}],"parts":[{"Text":"five"}]}
+  "other"  "other"  "other"  "five"  "other"  "other"  "other"  "other"  "other"  "other"  "other"  "other"
+  "TRUE"  "FALSE"  "abc"  ""
+[=5]"five";[<=0]"under"
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Text":"five"}]},"op":"Eq","value":"5"}],"parts":[{"Text":"under"}]}
+  "under"  "under"  "under"  "five"  "under"  "under"  "under"  "under"  "under"  "under"  "under"  "under"
+  "TRUE"  "FALSE"  "abc"  ""
+[>5]"a";[<0]"b";[=1]"c"
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Text":"a"}]},"op":"Gt","value":"5"},{"format":{"kind":"Number","parts":[{"Text":"b"}]},"op":"Lt","value":"0"}],"parts":[{"Text":"c"}]}
+  "a"  "a"  "a"  "c"  "c"  "c"  "c"  "b"  "b"  "b"  "a"  "c"
+  "TRUE"  "FALSE"  "abc"  ""
+0;[>5]"a";"b"
+  loses number-format section
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Text":"a"}]},"op":"Gt","value":"5"}],"parts":[{"Text":"b"}]}
+  "a"  "a"  "a"  "b"  "b"  "b"  "b"  "b"  "b"  "b"  "a"  "b"
+  "TRUE"  "FALSE"  "abc"  ""
+[>x]0;0
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Ge","value":"0"}],"parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "5"  "1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+[< 5 ]"low";0
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Text":"low"}]},"op":"Lt","value":"5"}],"parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234568"  "1235"  "250"  "5"  "low"  "low"  "low"  "low"  "low"  "low"  "46088"  "low"
+  "TRUE"  "FALSE"  "abc"  ""
+[$€-407]#,##0.00
+  loses number-format locale
+  {"kind":"Currency","parts":[{"Currency":"€"},{"Number":{"decimals":2,"grouping":true,"min_decimals":2,"min_int":1}}]}
+  "€1,234,567.89"  "€1,234.50"  "€250.00"  "€5.00"  "€1.00"  "€0.00"  "€0.00"  "€0.00"  "-€5.00"  "-€1,234.50"  "€46,088.38"  "€0.75"
+  "TRUE"  "FALSE"  "abc"  ""
+[$€]0.00
+  {"kind":"Currency","parts":[{"Currency":"€"},{"Number":{"decimals":2,"grouping":false,"min_decimals":2,"min_int":1}}]}
+  "€1234567.89"  "€1234.50"  "€250.00"  "€5.00"  "€1.00"  "€0.00"  "€0.00"  "€0.00"  "-€5.00"  "-€1234.50"  "€46088.38"  "€0.75"
+  "TRUE"  "FALSE"  "abc"  ""
+#,##0.00 [$€-407]
+  loses number-format locale
+  {"kind":"Currency","parts":[{"Number":{"decimals":2,"grouping":true,"min_decimals":2,"min_int":1}},{"Text":" "},{"Currency":"€"}]}
+  "1,234,567.89 €"  "1,234.50 €"  "250.00 €"  "5.00 €"  "1.00 €"  "0.00 €"  "0.00 €"  "0.00 €"  "-5.00 €"  "-1,234.50 €"  "46,088.38 €"  "0.75 €"
+  "TRUE"  "FALSE"  "abc"  ""
+#,##0.00\ [$CHF]
+  {"kind":"Currency","parts":[{"Number":{"decimals":2,"grouping":true,"min_decimals":2,"min_int":1}},{"Text":" "},{"Currency":"CHF"}]}
+  "1,234,567.89 CHF"  "1,234.50 CHF"  "250.00 CHF"  "5.00 CHF"  "1.00 CHF"  "0.00 CHF"  "0.00 CHF"  "0.00 CHF"  "-5.00 CHF"  "-1,234.50 CHF"  "46,088.38 CHF"  "0.75 CHF"
+  "TRUE"  "FALSE"  "abc"  ""
+"in "[$$-409]0
+  loses number-format locale
+  {"kind":"Currency","parts":[{"Text":"in "},{"Currency":"$"},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "in $1234568"  "in $1235"  "in $250"  "in $5"  "in $1"  "in $0"  "in $0"  "in $0"  "-in $5"  "-in $1235"  "in $46088"  "in $1"
+  "TRUE"  "FALSE"  "abc"  ""
+[$-409]0
+  loses number-format locale
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+[$-]0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+[$€-]0
+  {"kind":"Currency","parts":[{"Currency":"€"},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "€1234568"  "€1235"  "€250"  "€5"  "€1"  "€0"  "€0"  "€0"  "-€5"  "-€1235"  "€46088"  "€1"
+  "TRUE"  "FALSE"  "abc"  ""
+[$$]0%
+  {"kind":"Percentage","parts":[{"Currency":"$"},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}},{"Text":"%"}]}
+  "$123456789%"  "$123450%"  "$25000%"  "$500%"  "$100%"  "$0%"  "$0%"  "$0%"  "-$500%"  "-$123450%"  "$4608838%"  "$75%"
+  "TRUE"  "FALSE"  "abc"  ""
+[$$]#,##0.00
+  {"kind":"Currency","parts":[{"Currency":"$"},{"Number":{"decimals":2,"grouping":true,"min_decimals":2,"min_int":1}}]}
+  a preset, (Currency, 2, true, "$")
+  "$1,234,567.89"  "$1,234.50"  "$250.00"  "$5.00"  "$1.00"  "$0.00"  "$0.00"  "$0.00"  "-$5.00"  "-$1,234.50"  "$46,088.38"  "$0.75"
+  "TRUE"  "FALSE"  "abc"  ""
+[$£]0
+  {"kind":"Currency","parts":[{"Currency":"£"},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Currency, 0, false, "£")
+  "£1234568"  "£1235"  "£250"  "£5"  "£1"  "£0"  "£0"  "£0"  "-£5"  "-£1235"  "£46088"  "£1"
+  "TRUE"  "FALSE"  "abc"  ""
+#,##0.00" "[$$]
+  {"kind":"Currency","parts":[{"Number":{"decimals":2,"grouping":true,"min_decimals":2,"min_int":1}},{"Text":" "},{"Currency":"$"}]}
+  "1,234,567.89 $"  "1,234.50 $"  "250.00 $"  "5.00 $"  "1.00 $"  "0.00 $"  "0.00 $"  "0.00 $"  "-5.00 $"  "-1,234.50 $"  "46,088.38 $"  "0.75 $"
+  "TRUE"  "FALSE"  "abc"  ""
+000-00-0000
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"embedded":[{"position":6,"text":"-"},{"position":4,"text":"-"}],"grouping":false,"min_decimals":0,"min_int":9}}]}
+  "001-23-4568"  "000-00-1235"  "000-00-0250"  "000-00-0005"  "000-00-0001"  "000-00-0000"  "000-00-0000"  "000-00-0000"  "-000-00-0005"  "-000-00-1235"  "000-04-6088"  "000-00-0001"
+  "TRUE"  "FALSE"  "abc"  ""
+(###) ###-####
+  {"kind":"Number","parts":[{"Text":"("},{"Number":{"decimals":0,"embedded":[{"position":7,"text":") "},{"position":4,"text":"-"}],"grouping":false,"min_decimals":0,"min_int":0}}]}
+  "() 123-4568"  "() -1235"  "() -250"  "() -5"  "() -1"  "() -"  "() -"  "() -"  "-() -5"  "-() -1235"  "() 4-6088"  "() -1"
+  "TRUE"  "FALSE"  "abc"  ""
+#,##0.000" "###" "###
+  {"kind":"Number","parts":[{"Number":{"decimals":9,"embedded":[{"position":-4,"text":" "},{"position":-7,"text":" "}],"grouping":true,"min_decimals":3,"min_int":1}}]}
+  "1,234,567.891  "  "1,234.500  "  "250.000  "  "5.000  "  "1.000  "  "0.004  "  "0.000  "  "-0.004  "  "-5.000  "  "-1,234.500  "  "46,088.378 556 134"  "0.750  "
+  "TRUE"  "FALSE"  "abc"  ""
+0.0" "0
+  {"kind":"Number","parts":[{"Number":{"decimals":2,"embedded":[{"position":-2,"text":" "}],"grouping":false,"min_decimals":2,"min_int":1}}]}
+  "1234567.8 9"  "1234.5 0"  "250.0 0"  "5.0 0"  "1.0 0"  "0.0 0"  "0.0 0"  "0.0 0"  "-5.0 0"  "-1234.5 0"  "46088.3 8"  "0.7 5"
+  "TRUE"  "FALSE"  "abc"  ""
+0.0" "#
+  {"kind":"Number","parts":[{"Number":{"decimals":2,"embedded":[{"position":-2,"text":" "}],"grouping":false,"min_decimals":1,"min_int":1}}]}
+  "1234567.8 9"  "1234.5 "  "250.0 "  "5.0 "  "1.0 "  "0.0 "  "0.0 "  "0.0 "  "-5.0 "  "-1234.5 "  "46088.3 8"  "0.7 5"
+  "TRUE"  "FALSE"  "abc"  ""
+0.#" "0.00
+  {"kind":"Number","parts":[{"Number":{"decimals":4,"embedded":[{"position":-2,"text":" "}],"grouping":false,"min_decimals":4,"min_int":1}}]}
+  "1234567.8 910"  "1234.5 000"  "250.0 000"  "5.0 000"  "1.0 000"  "0.0 040"  "0.0 000"  "-0.0 040"  "-5.0 000"  "-1234.5 000"  "46088.3 786"  "0.7 500"
+  "TRUE"  "FALSE"  "abc"  ""
+#-0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"embedded":[{"position":1,"text":"-"}],"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "123456-8"  "123-5"  "25-0"  "-5"  "-1"  "-0"  "-0"  "-0"  "--5"  "-123-5"  "4608-8"  "-1"
+  "TRUE"  "FALSE"  "abc"  ""
+#-#-0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"embedded":[{"position":2,"text":"-"},{"position":1,"text":"-"}],"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "12345-6-8"  "12-3-5"  "2-5-0"  "--5"  "--1"  "--0"  "--0"  "--0"  "---5"  "-12-3-5"  "460-8-8"  "--1"
+  "TRUE"  "FALSE"  "abc"  ""
+0-#
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"embedded":[{"position":1,"text":"-"}],"grouping":false,"min_decimals":0,"min_int":2}}]}
+  "123456-8"  "123-5"  "25-0"  "0-5"  "0-1"  "0-0"  "0-0"  "0-0"  "-0-5"  "-123-5"  "4608-8"  "0-1"
+  "TRUE"  "FALSE"  "abc"  ""
+#,##0" "0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"embedded":[{"position":1,"text":" "}],"grouping":true,"min_decimals":0,"min_int":2}}]}
+  "123456 8"  "123 5"  "25 0"  "0 5"  "0 1"  "0 0"  "0 0"  "0 0"  "-0 5"  "-123 5"  "4608 8"  "0 1"
+  "TRUE"  "FALSE"  "abc"  ""
+0" "#,##0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"embedded":[{"position":4,"text":" "}],"grouping":true,"min_decimals":0,"min_int":5}}]}
+  "123 4568"  "0 1235"  "0 0250"  "0 0005"  "0 0001"  "0 0000"  "0 0000"  "0 0000"  "-0 0005"  "-0 1235"  "4 6088"  "0 0001"
+  "TRUE"  "FALSE"  "abc"  ""
+0.0"a"0"b"0
+  {"kind":"Number","parts":[{"Number":{"decimals":3,"embedded":[{"position":-2,"text":"a"},{"position":-3,"text":"b"}],"grouping":false,"min_decimals":3,"min_int":1}}]}
+  "1234567.8a9b1"  "1234.5a0b0"  "250.0a0b0"  "5.0a0b0"  "1.0a0b0"  "0.0a0b4"  "0.0a0b0"  "-0.0a0b4"  "-5.0a0b0"  "-1234.5a0b0"  "46088.3a7b9"  "0.7a5b0"
+  "TRUE"  "FALSE"  "abc"  ""
+0"a"0"b"0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"embedded":[{"position":2,"text":"a"},{"position":1,"text":"b"}],"grouping":false,"min_decimals":0,"min_int":3}}]}
+  "12345a6b8"  "12a3b5"  "2a5b0"  "0a0b5"  "0a0b1"  "0a0b0"  "0a0b0"  "0a0b0"  "-0a0b5"  "-12a3b5"  "460a8b8"  "0a0b1"
+  "TRUE"  "FALSE"  "abc"  ""
+0 @ 0
+  {"kind":"Text","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}},{"Text":" "},"Content",{"Text":" "},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234568 1234567.891 1234568"  "1235 1234.5 1235"  "250 250 250"  "5 5 5"  "1 1 1"  "0 0.004 0"  "0 0 0"  "0 -0.004 0"  "5 -5 5"  "1235 -1234.5 1235"  "46088 46088.3785561343 46088"  "1 0.75 1"
+  "1 TRUE 1"  "0 FALSE 0"  "0 abc 0"  ""
+0 d 0
+  {"kind":"Date","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}},{"Text":" "},{"Day":{"long":false}},{"Text":" "},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a Date
+  "1234568 15 1234568"  "1235 18 1235"  "250 6 250"  "5 4 5"  "1 31 1"  "0 30 0"  "0 30 0"  "0 29 0"  "5 25 5"  "1235 12 1235"  "46088 7 46088"  "1 30 1"
+  "TRUE"  "FALSE"  "abc"  ""
+h 0 0
+  {"kind":"Time","parts":[{"Hours":{"long":false}},{"Text":" "},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}},{"Text":" "},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a Time
+  "21 1234568 1234568"  "12 1235 1235"  "0 250 250"  "0 5 5"  "0 1 1"  "0 0 0"  "0 0 0"  "23 0 0"  "0 5 5"  "12 1235 1235"  "9 46088 46088"  "18 1 1"
+  "TRUE"  "FALSE"  "abc"  ""
+0 h 0
+  {"kind":"Time","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}},{"Text":" "},{"Hours":{"long":false}},{"Text":" "},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a Time
+  "1234568 21 1234568"  "1235 12 1235"  "250 0 250"  "5 0 5"  "1 0 1"  "0 0 0"  "0 0 0"  "0 23 0"  "5 0 5"  "1235 12 1235"  "46088 9 46088"  "1 18 1"
+  "TRUE"  "FALSE"  "abc"  ""
+yyyy-mm-dd
+  {"kind":"Date","parts":[{"Year":{"long":true}},{"Text":"-"},{"Month":{"long":true,"textual":false}},{"Text":"-"},{"Day":{"long":true}}]}
+  a Date
+  a preset, (Date, 0, false, "")
+  "5280-02-15"  "1903-05-18"  "1900-09-06"  "1900-01-04"  "1899-12-31"  "1899-12-30"  "1899-12-30"  "1899-12-29"  "1899-12-25"  "1896-08-12"  "2026-03-07"  "1899-12-30"
+  "TRUE"  "FALSE"  "abc"  ""
+yy
+  {"kind":"Date","parts":[{"Year":{"long":false}}]}
+  a Date
+  "80"  "03"  "00"  "00"  "99"  "99"  "99"  "99"  "99"  "96"  "26"  "99"
+  "TRUE"  "FALSE"  "abc"  ""
+yyy
+  {"kind":"Date","parts":[{"Year":{"long":true}}]}
+  a Date
+  "5280"  "1903"  "1900"  "1900"  "1899"  "1899"  "1899"  "1899"  "1899"  "1896"  "2026"  "1899"
+  "TRUE"  "FALSE"  "abc"  ""
+y
+  {"kind":"Date","parts":[{"Year":{"long":false}}]}
+  a Date
+  "80"  "03"  "00"  "00"  "99"  "99"  "99"  "99"  "99"  "96"  "26"  "99"
+  "TRUE"  "FALSE"  "abc"  ""
+m
+  {"kind":"Date","parts":[{"Month":{"long":false,"textual":false}}]}
+  a Date
+  "2"  "5"  "9"  "1"  "12"  "12"  "12"  "12"  "12"  "8"  "3"  "12"
+  "TRUE"  "FALSE"  "abc"  ""
+mm
+  {"kind":"Date","parts":[{"Month":{"long":true,"textual":false}}]}
+  a Date
+  "02"  "05"  "09"  "01"  "12"  "12"  "12"  "12"  "12"  "08"  "03"  "12"
+  "TRUE"  "FALSE"  "abc"  ""
+mmm
+  {"kind":"Date","parts":[{"Month":{"long":false,"textual":true}}]}
+  a Date
+  "Feb"  "May"  "Sep"  "Jan"  "Dec"  "Dec"  "Dec"  "Dec"  "Dec"  "Aug"  "Mar"  "Dec"
+  "TRUE"  "FALSE"  "abc"  ""
+mmmm
+  {"kind":"Date","parts":[{"Month":{"long":true,"textual":true}}]}
+  a Date
+  "February"  "May"  "September"  "January"  "December"  "December"  "December"  "December"  "December"  "August"  "March"  "December"
+  "TRUE"  "FALSE"  "abc"  ""
+mmmmm
+  loses one-letter month
+  {"kind":"Date","parts":[{"Month":{"long":false,"textual":true}}]}
+  a Date
+  "Feb"  "May"  "Sep"  "Jan"  "Dec"  "Dec"  "Dec"  "Dec"  "Dec"  "Aug"  "Mar"  "Dec"
+  "TRUE"  "FALSE"  "abc"  ""
+d
+  {"kind":"Date","parts":[{"Day":{"long":false}}]}
+  a Date
+  "15"  "18"  "6"  "4"  "31"  "30"  "30"  "29"  "25"  "12"  "7"  "30"
+  "TRUE"  "FALSE"  "abc"  ""
+dd
+  {"kind":"Date","parts":[{"Day":{"long":true}}]}
+  a Date
+  "15"  "18"  "06"  "04"  "31"  "30"  "30"  "29"  "25"  "12"  "07"  "30"
+  "TRUE"  "FALSE"  "abc"  ""
+ddd
+  {"kind":"Date","parts":[{"DayOfWeek":{"long":false}}]}
+  a Date
+  "Thu"  "Mon"  "Thu"  "Thu"  "Sun"  "Sat"  "Sat"  "Fri"  "Mon"  "Wed"  "Sat"  "Sat"
+  "TRUE"  "FALSE"  "abc"  ""
+dddd
+  {"kind":"Date","parts":[{"DayOfWeek":{"long":true}}]}
+  a Date
+  "Thursday"  "Monday"  "Thursday"  "Thursday"  "Sunday"  "Saturday"  "Saturday"  "Friday"  "Monday"  "Wednesday"  "Saturday"  "Saturday"
+  "TRUE"  "FALSE"  "abc"  ""
+ddddd
+  {"kind":"Date","parts":[{"DayOfWeek":{"long":true}}]}
+  a Date
+  "Thursday"  "Monday"  "Thursday"  "Thursday"  "Sunday"  "Saturday"  "Saturday"  "Friday"  "Monday"  "Wednesday"  "Saturday"  "Saturday"
+  "TRUE"  "FALSE"  "abc"  ""
+d/m/yyyy h:mm
+  {"kind":"Date","parts":[{"Day":{"long":false}},{"Text":"/"},{"Month":{"long":false,"textual":false}},{"Text":"/"},{"Year":{"long":true}},{"Text":" "},{"Hours":{"long":false}},{"Text":":"},{"Minutes":{"long":true}}]}
+  a Date
+  "15/2/5280 21:23"  "18/5/1903 12:00"  "6/9/1900 0:00"  "4/1/1900 0:00"  "31/12/1899 0:00"  "30/12/1899 0:05"  "30/12/1899 0:00"  "29/12/1899 23:54"  "25/12/1899 0:00"  "12/8/1896 12:00"  "7/3/2026 9:05"  "30/12/1899 18:00"
+  "TRUE"  "FALSE"  "abc"  ""
+h
+  {"kind":"Time","parts":[{"Hours":{"long":false}}]}
+  a Time
+  "21"  "12"  "0"  "0"  "0"  "0"  "0"  "23"  "0"  "12"  "9"  "18"
+  "TRUE"  "FALSE"  "abc"  ""
+hh
+  {"kind":"Time","parts":[{"Hours":{"long":true}}]}
+  a Time
+  "21"  "12"  "00"  "00"  "00"  "00"  "00"  "23"  "00"  "12"  "09"  "18"
+  "TRUE"  "FALSE"  "abc"  ""
+h:m
+  {"kind":"Time","parts":[{"Hours":{"long":false}},{"Text":":"},{"Minutes":{"long":false}}]}
+  a Time
+  "21:23"  "12:0"  "0:0"  "0:0"  "0:0"  "0:5"  "0:0"  "23:54"  "0:0"  "12:0"  "9:5"  "18:0"
+  "TRUE"  "FALSE"  "abc"  ""
+h:mm:ss
+  {"kind":"Time","parts":[{"Hours":{"long":false}},{"Text":":"},{"Minutes":{"long":true}},{"Text":":"},{"Seconds":{"decimals":0,"long":true}}]}
+  a Time
+  "21:23:02"  "12:00:00"  "0:00:00"  "0:00:00"  "0:00:00"  "0:05:46"  "0:00:00"  "23:54:14"  "0:00:00"  "12:00:00"  "9:05:07"  "18:00:00"
+  "TRUE"  "FALSE"  "abc"  ""
+hh:mm:ss.0
+  {"kind":"Time","parts":[{"Hours":{"long":true}},{"Text":":"},{"Minutes":{"long":true}},{"Text":":"},{"Seconds":{"decimals":1,"long":true}}]}
+  a Time
+  "21:23:02.4"  "12:00:00.0"  "00:00:00.0"  "00:00:00.0"  "00:00:00.0"  "00:05:45.6"  "00:00:00.0"  "23:54:14.4"  "00:00:00.0"  "12:00:00.0"  "09:05:07.3"  "18:00:00.0"
+  "TRUE"  "FALSE"  "abc"  ""
+mm:ss
+  {"kind":"Time","parts":[{"Minutes":{"long":true}},{"Text":":"},{"Seconds":{"decimals":0,"long":true}}]}
+  a Time
+  "23:02"  "00:00"  "00:00"  "00:00"  "00:00"  "05:46"  "00:00"  "54:14"  "00:00"  "00:00"  "05:07"  "00:00"
+  "TRUE"  "FALSE"  "abc"  ""
+m:s
+  {"kind":"Time","parts":[{"Minutes":{"long":false}},{"Text":":"},{"Seconds":{"decimals":0,"long":false}}]}
+  a Time
+  "23:2"  "0:0"  "0:0"  "0:0"  "0:0"  "5:46"  "0:0"  "54:14"  "0:0"  "0:0"  "5:7"  "0:0"
+  "TRUE"  "FALSE"  "abc"  ""
+s
+  {"kind":"Time","parts":[{"Seconds":{"decimals":0,"long":false}}]}
+  a Time
+  "2"  "0"  "0"  "0"  "0"  "46"  "0"  "14"  "0"  "0"  "7"  "0"
+  "TRUE"  "FALSE"  "abc"  ""
+ss
+  {"kind":"Time","parts":[{"Seconds":{"decimals":0,"long":true}}]}
+  a Time
+  "02"  "00"  "00"  "00"  "00"  "46"  "00"  "14"  "00"  "00"  "07"  "00"
+  "TRUE"  "FALSE"  "abc"  ""
+s.0
+  {"kind":"Time","parts":[{"Seconds":{"decimals":1,"long":false}}]}
+  a Time
+  "2.4"  "0.0"  "0.0"  "0.0"  "0.0"  "45.6"  "0.0"  "14.4"  "0.0"  "0.0"  "7.3"  "0.0"
+  "TRUE"  "FALSE"  "abc"  ""
+s.000
+  {"kind":"Time","parts":[{"Seconds":{"decimals":3,"long":false}}]}
+  a Time
+  "2.400"  "0.000"  "0.000"  "0.000"  "0.000"  "45.600"  "0.000"  "14.400"  "0.000"  "0.000"  "7.250"  "0.000"
+  "TRUE"  "FALSE"  "abc"  ""
+ss.00
+  {"kind":"Time","parts":[{"Seconds":{"decimals":2,"long":true}}]}
+  a Time
+  "02.40"  "00.00"  "00.00"  "00.00"  "00.00"  "45.60"  "00.00"  "14.40"  "00.00"  "00.00"  "07.25"  "00.00"
+  "TRUE"  "FALSE"  "abc"  ""
+s.x
+  {"kind":"Time","parts":[{"Seconds":{"decimals":0,"long":false}},{"Text":".x"}]}
+  a Time
+  "2.x"  "0.x"  "0.x"  "0.x"  "0.x"  "46.x"  "0.x"  "14.x"  "0.x"  "0.x"  "7.x"  "0.x"
+  "TRUE"  "FALSE"  "abc"  ""
+s0
+  {"kind":"Time","parts":[{"Seconds":{"decimals":0,"long":false}},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a Time
+  "21234568"  "01235"  "0250"  "05"  "01"  "460"  "00"  "140"  "05"  "01235"  "746088"  "01"
+  "TRUE"  "FALSE"  "abc"  ""
+ss.
+  {"kind":"Time","parts":[{"Seconds":{"decimals":0,"long":true}},{"Text":"."}]}
+  a Time
+  "02."  "00."  "00."  "00."  "00."  "46."  "00."  "14."  "00."  "00."  "07."  "00."
+  "TRUE"  "FALSE"  "abc"  ""
+h mmm
+  {"kind":"Date","parts":[{"Hours":{"long":false}},{"Text":" "},{"Month":{"long":false,"textual":true}}]}
+  a Date
+  "21 Feb"  "12 May"  "0 Sep"  "0 Jan"  "0 Dec"  "0 Dec"  "0 Dec"  "23 Dec"  "0 Dec"  "12 Aug"  "9 Mar"  "18 Dec"
+  "TRUE"  "FALSE"  "abc"  ""
+m h
+  {"kind":"Date","parts":[{"Month":{"long":false,"textual":false}},{"Text":" "},{"Hours":{"long":false}}]}
+  a Date
+  "2 21"  "5 12"  "9 0"  "1 0"  "12 0"  "12 0"  "12 0"  "12 23"  "12 0"  "8 12"  "3 9"  "12 18"
+  "TRUE"  "FALSE"  "abc"  ""
+d m s
+  {"kind":"Date","parts":[{"Day":{"long":false}},{"Text":" "},{"Minutes":{"long":false}},{"Text":" "},{"Seconds":{"decimals":0,"long":false}}]}
+  a Date
+  "15 23 2"  "18 0 0"  "6 0 0"  "4 0 0"  "31 0 0"  "30 5 46"  "30 0 0"  "29 54 14"  "25 0 0"  "12 0 0"  "7 5 7"  "30 0 0"
+  "TRUE"  "FALSE"  "abc"  ""
+h:mm AM/PM
+  {"kind":"Time","parts":[{"Hours":{"long":false}},{"Text":":"},{"Minutes":{"long":true}},{"Text":" "},"AmPm"]}
+  a Time
+  "9:23 PM"  "12:00 PM"  "12:00 AM"  "12:00 AM"  "12:00 AM"  "12:05 AM"  "12:00 AM"  "11:54 PM"  "12:00 AM"  "12:00 PM"  "9:05 AM"  "6:00 PM"
+  "TRUE"  "FALSE"  "abc"  ""
+h:mm am/pm
+  {"kind":"Time","parts":[{"Hours":{"long":false}},{"Text":":"},{"Minutes":{"long":true}},{"Text":" "},"AmPm"]}
+  a Time
+  "9:23 PM"  "12:00 PM"  "12:00 AM"  "12:00 AM"  "12:00 AM"  "12:05 AM"  "12:00 AM"  "11:54 PM"  "12:00 AM"  "12:00 PM"  "9:05 AM"  "6:00 PM"
+  "TRUE"  "FALSE"  "abc"  ""
+h A/P
+  loses one-letter AM/PM marker
+  {"kind":"Time","parts":[{"Hours":{"long":false}},{"Text":" "},"AmPm"]}
+  a Time
+  "9 PM"  "12 PM"  "12 AM"  "12 AM"  "12 AM"  "12 AM"  "12 AM"  "11 PM"  "12 AM"  "12 PM"  "9 AM"  "6 PM"
+  "TRUE"  "FALSE"  "abc"  ""
+h a
+  {"kind":"Time","parts":[{"Hours":{"long":false}},{"Text":" a"}]}
+  a Time
+  "21 a"  "12 a"  "0 a"  "0 a"  "0 a"  "0 a"  "0 a"  "23 a"  "0 a"  "12 a"  "9 a"  "18 a"
+  "TRUE"  "FALSE"  "abc"  ""
+"x"AM/PM
+  {"kind":"Time","parts":[{"Text":"x"},"AmPm"]}
+  a Time
+  "xPM"  "xPM"  "xAM"  "xAM"  "xAM"  "xAM"  "xAM"  "xPM"  "xAM"  "xPM"  "xAM"  "xPM"
+  "TRUE"  "FALSE"  "abc"  ""
+[h]:mm
+  loses elapsed-time format
+  no format, Some(Time)
+[mm]:ss
+  loses elapsed-time format
+  no format, Some(Time)
+[ss]
+  loses elapsed-time format
+  no format, Some(Time)
+[hx]0
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a preset, (Number, 0, false, "")
+  "1234568"  "1235"  "250"  "5"  "1"  "0"  "0"  "0"  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+[$-409]d mmmm
+  loses number-format locale
+  {"kind":"Date","parts":[{"Day":{"long":false}},{"Text":" "},{"Month":{"long":true,"textual":true}}]}
+  a Date
+  "15 February"  "18 May"  "6 September"  "4 January"  "31 December"  "30 December"  "30 December"  "29 December"  "25 December"  "12 August"  "7 March"  "30 December"
+  "TRUE"  "FALSE"  "abc"  ""
+yyyy;0
+  {"kind":"Number","maps":[{"format":{"kind":"Date","parts":[{"Year":{"long":true}}]},"op":"Ge","value":"0"}],"parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  a Date
+  "5280"  "1903"  "1900"  "1900"  "1899"  "1899"  "1899"  "0"  "5"  "1235"  "2026"  "1899"
+  "TRUE"  "FALSE"  "abc"  ""
+h;d
+  {"kind":"Date","maps":[{"format":{"kind":"Time","parts":[{"Hours":{"long":false}}]},"op":"Ge","value":"0"}],"parts":[{"Day":{"long":false}}]}
+  a Time
+  "21"  "12"  "0"  "0"  "0"  "0"  "0"  "29"  "25"  "12"  "9"  "18"
+  "TRUE"  "FALSE"  "abc"  ""
+d%
+  {"kind":"Date","parts":[{"Day":{"long":false}},{"Text":"%"}]}
+  a Date
+  "15%"  "18%"  "6%"  "4%"  "31%"  "30%"  "30%"  "29%"  "25%"  "12%"  "7%"  "30%"
+  "TRUE"  "FALSE"  "abc"  ""
+@%
+  {"kind":"Percentage","parts":["Content",{"Text":"%"}]}
+  "1234567.891%"  "1234.5%"  "250%"  "5%"  "1%"  "0.004%"  "0%"  "-0.004%"  "-5%"  "-1234.5%"  "46088.3785561343%"  "0.75%"
+  "TRUE"  "FALSE"  "abc"  ""
+0" "h
+  {"kind":"Time","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}},{"Text":" "},{"Hours":{"long":false}}]}
+  a Time
+  "1234568 21"  "1235 12"  "250 0"  "5 0"  "1 0"  "0 0"  "0 0"  "0 23"  "5 0"  "1235 12"  "46088 9"  "1 18"
+  "TRUE"  "FALSE"  "abc"  ""
+$.00
+  {"kind":"Number","parts":[{"Text":"$"},{"Number":{"decimals":2,"grouping":false,"min_decimals":2,"min_int":0}}]}
+  "$1234567.89"  "$1234.50"  "$250.00"  "$5.00"  "$1.00"  "$.00"  "$.00"  "$.00"  "-$5.00"  "-$1234.50"  "$46088.38"  "$.75"
+  "TRUE"  "FALSE"  "abc"  ""
+#
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":0}}]}
+  "1234568"  "1235"  "250"  "5"  "1"  ""  ""  ""  "-5"  "-1235"  "46088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+#,###
+  {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":true,"min_decimals":0,"min_int":0}}]}
+  "1,234,568"  "1,235"  "250"  "5"  "1"  ""  ""  ""  "-5"  "-1,235"  "46,088"  "1"
+  "TRUE"  "FALSE"  "abc"  ""
+#%
+  {"kind":"Percentage","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":0}},{"Text":"%"}]}
+  "123456789%"  "123450%"  "25000%"  "500%"  "100%"  "%"  "%"  "%"  "-500%"  "-123450%"  "4608838%"  "75%"
+  "TRUE"  "FALSE"  "abc"  ""
+"text"
+  {"kind":"Number","parts":[{"Text":"text"}]}
+  "text"  "text"  "text"  "text"  "text"  "text"  "text"  "text"  "text"  "text"  "text"  "text"
+  "TRUE"  "FALSE"  "abc"  ""
+[<5]"low"0;0
+  {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Text":"low"},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]},"op":"Lt","value":"5"}],"parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  "1234568"  "1235"  "250"  "5"  "low1"  "low0"  "low0"  "low0"  "-low5"  "-low1235"  "46088"  "low1"
+  "TRUE"  "FALSE"  "abc"  ""
+#,##0.00" "[$$]
+  {"kind":"Currency","parts":[{"Number":{"decimals":2,"grouping":true,"min_decimals":2,"min_int":1}},{"Text":" "},{"Currency":"$"}]}
+  a preset, (Currency, 2, true, "$")
+  "1,234,567.89\u{a0}$"  "1,234.50\u{a0}$"  "250.00\u{a0}$"  "5.00\u{a0}$"  "1.00\u{a0}$"  "0.00\u{a0}$"  "0.00\u{a0}$"  "0.00\u{a0}$"  "-5.00\u{a0}$"  "-1,234.50\u{a0}$"  "46,088.38\u{a0}$"  "0.75\u{a0}$"
+  "TRUE"  "FALSE"  "abc"  ""
+s.#
+  {"kind":"Time","parts":[{"Seconds":{"decimals":0,"long":false}},{"Number":{"decimals":1,"grouping":false,"min_decimals":0,"min_int":0}}]}
+  a Time
+  "21234567.9"  "01234.5"  "0250"  "05"  "01"  "46"  "0"  "14"  "05"  "01234.5"  "746088.4"  "0.8"
+  "TRUE"  "FALSE"  "abc"  ""
+too narrow for a number
+  1234.5678: 1234.568  1234.57  1234.6  1235  1.23457E+03  1.2346E+03  1.235E+03  1.23E+03  1.2E+03  1E+03
+  -99.995: -100  -9.9995E+01  -1E+02
+  9.999996: 10  1E+01
+  99999960: 1E+08
+  0.0009999996: 0.001  1E-03
+  1500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000: 1.5E+300  2E+300
+  -0.0000000025: -2.5E-09  -3E-09

@@ -1,7 +1,7 @@
 epoch -25569 century 1930 locale None size None
 sheet
-  cols 0 {"blocks":[{"Other":[{"Text":"year"},{"Text":"month"},{"Text":"days"},{"Text":"clock"},{"Text":"truth"},{"Text":"words"},{"Text":"share"},{"Text":"money"},{"Text":"sci"},{"Text":"sci-zero"},{"Text":"sci-no-exponent"},{"Text":"sci-no-integer"},{"Text":"sci-grouped"},{"Text":"thousands"},{"Text":"one"},{"Text":"two"},{"Text":"half"},{"Text":"widest"},{"Text":"too-wide"},{"Text":"negative"},{"Text":"dashes"},{"Text":"dashes-64"},{"Text":"dashes-65"},{"Text":"general"},{"Text":"general-red"},{"Text":"general-unit"},{"Text":"below"},{"Text":"branches"}]}]}
-  cols 1 {"blocks":[{"Number":[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0]}]}
+  cols 0 {"blocks":[{"Other":[{"Text":"year"},{"Text":"month"},{"Text":"days"},{"Text":"clock"},{"Text":"truth"},{"Text":"words"},{"Text":"share"},{"Text":"money"},{"Text":"sci"},{"Text":"sci-zero"},{"Text":"sci-no-exponent"},{"Text":"sci-no-integer"},{"Text":"sci-grouped"},{"Text":"thousands"},{"Text":"one"},{"Text":"two"},{"Text":"half"},{"Text":"widest"},{"Text":"too-wide"},{"Text":"negative"},{"Text":"dashes"},{"Text":"dashes-64"},{"Text":"dashes-65"},{"Text":"general"},{"Text":"general-red"},{"Text":"general-unit"},{"Text":"below"},{"Text":"branches"},{"Text":"other"},{"Text":"other-old"},{"Text":"fraction"},{"Text":"point"}]}]}
+  cols 1 {"blocks":[{"Number":[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0]}]}
   formats r0 c1 {"kind":"Date","parts":[{"Year":{"long":false}},{"Year":{"long":true}}]}
   formats r1 c1 {"kind":"Date","parts":[{"Month":{"long":false,"textual":false}},{"Text":"."},{"Month":{"long":true,"textual":true}}]}
   formats r2 c1 {"kind":"Date","parts":[{"DayOfWeek":{"long":true}},{"Text":", "},{"Day":{"long":false}}]}
@@ -12,9 +12,6 @@ sheet
   formats r7 c1 {"kind":"Currency","parts":[{"Currency":""},{"Number":{"decimals":2,"grouping":true,"min_decimals":2,"min_int":1}}]}
   formats r8 c1 {"kind":"Number","parts":[{"Scientific":{"decimals":3,"interval":3,"min_decimals":3,"min_exp":2,"min_int":1,"plus":true}}]}
   formats r9 c1 {"kind":"Number","parts":[{"Scientific":{"decimals":2,"min_decimals":2,"min_exp":2,"min_int":1}}]}
-  formats r10 c1 {"kind":"Number","parts":[{"Text":"a"}]}
-  formats r11 c1 {"kind":"Number","parts":[{"Text":"b"}]}
-  formats r12 c1 {"kind":"Number","parts":[{"Text":"c"}]}
   formats r13 c1 {"kind":"Number","parts":[{"Number":{"decimals":0,"display_factor":1000,"grouping":false,"min_decimals":0,"min_int":1}}]}
   formats r14 c1 {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
   formats r15 c1 {"kind":"Number","parts":[{"Number":{"decimals":0,"display_factor":2,"grouping":false,"min_decimals":0,"min_int":1}}]}
@@ -27,6 +24,9 @@ sheet
   formats r25 c1 {"kind":"Number","parts":[{"Number":{"decimals":2,"grouping":false,"min_decimals":2,"min_int":1}},{"Text":" kg"}]}
   formats r26 c1 {"color":"#ff0000","kind":"Number","locale":{"country":"DE","language":"de"},"parts":[{"Text":"-"},{"Number":{"decimals":2,"grouping":false,"min_decimals":2,"min_int":1}}]}
   formats r27 c1 {"kind":"Number","locale":{"country":"FR","language":"fr"},"maps":[{"format":{"kind":"Number","locale":{"country":"FR","language":"fr"},"parts":[{"Text":"("},{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}},{"Text":")"}]},"op":"Lt","value":"0"},{"format":{"color":"#ff0000","kind":"Number","locale":{"country":"DE","language":"de"},"parts":[{"Text":"-"},{"Number":{"decimals":2,"grouping":false,"min_decimals":2,"min_int":1}}]},"op":"Ge","value":"100"}],"parts":[{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}}]}
+  formats r28 c1 {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Text":"("},{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}},{"Text":")"}]},"op":"Ne","value":"5"}],"parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":0}}]}
+  formats r29 c1 {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Text":"("},{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}},{"Text":")"}]},"op":"Ne","value":"5"}],"parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  formats r31 c1 {"kind":"Number","parts":[{"Number":{"decimals":1,"embedded":[{"position":0,"text":"x"}],"grouping":false,"min_decimals":1,"min_int":1}}]}
   frozen 0, 1 0
   hidden  false
   name  "Formats"
