@@ -29,9 +29,9 @@ impl Matrix {
     /// allocation the size of the grid.
     const MAX_CELLS: usize = 1 << 24;
 
-    /// Is a result of this shape small enough to make?
+    /// Has a result of this shape cells, and few enough to make?
     pub(crate) fn fits(rows: usize, cols: usize) -> bool {
-        rows.saturating_mul(cols) <= Self::MAX_CELLS
+        (1..=Self::MAX_CELLS).contains(&rows.saturating_mul(cols))
     }
 
     /// `cells` row by row, `rows` × `cols` of them.

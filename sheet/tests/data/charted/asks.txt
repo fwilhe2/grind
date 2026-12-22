@@ -1,0 +1,53 @@
+Plain A1
+Plain C4
+Plain A1:C4
+Plain A2:C4
+Plain A2:B4
+Plain B1:C3
+Plain A1:A4
+Plain B2
+Plain A5
+Plain D2
+Plain A1:C4 rows
+Plain A1:C4 columns
+Plain A1:C4 rows header
+Plain A1:C4 columns header labels
+Plain A1:C4 rows header labels reversed
+Island C3
+Island D5
+Island A1
+Island H3
+Island Z99
+Island E4
+Corner A1
+Corner F5
+Bare A1
+Across A1
+Square A1
+Square B2:C3
+Years A1
+YearsDown A1
+Pair A1
+PairDown A1
+Uneven A1
+Halves A1
+Same A1
+YearsAcross A1
+TextYears A1
+Dates A1
+Dates A2:B4
+DatesDown A1
+DatesTied A1
+DatesAcross A1
+DatesOnly A1
+Gaps A1
+Unnamed A1:B3
+Mixed A1
+Words A1
+HeadOnly A1
+OneRow A1
+OneColumn A1
+OneNumber A1
+Titled A1
+Late A1:B5
+Late D1:F1

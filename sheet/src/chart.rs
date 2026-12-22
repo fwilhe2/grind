@@ -128,12 +128,6 @@ impl Axis {
             gridlines: false,
         }
     }
-
-    /// Whether this axis needs drawing at all, beyond the marks themselves.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.label.is_none() && !self.tick_labels && !self.gridlines
-    }
 }
 
 /// Where a chart's legend sits — `chart:legend-position` (rng:700-707), in ODF's writing-direction
@@ -396,7 +390,7 @@ pub fn guess(
             matches!(sheet.get(pos), CellValue::Number(_)) && crate::date_kind(sheet, pos).is_none()
         })
     });
-    if body.row > end.row || body.col > end.col || !figures {
+    if !figures {
         return Guess {
             start,
             end,
@@ -477,18 +471,18 @@ pub(crate) fn region(sheet: &crate::Sheet, at: Pos) -> (Pos, Pos) {
 /// [`region`], grown from a rectangle rather than one cell.
 pub(crate) fn region_around(sheet: &crate::Sheet, start: Pos, end: Pos) -> (Pos, Pos) {
     let (rows, cols) = (sheet.used_rows(), sheet.used_cols());
-    if rows == 0 || cols == 0 || end.row >= rows || end.col >= cols {
+    if end.row >= rows || end.col >= cols {
         return (start, end);
     }
     let filled = |row: u32, col: u32| !matches!(sheet.get(Pos::new(row, col)), CellValue::Empty);
     let (mut top, mut left, mut bottom, mut right) = (start.row, start.col, end.row, end.col);
     loop {
-        let (l, r) = (left.saturating_sub(1), (right + 1).min(cols - 1));
-        let (t, b) = (top.saturating_sub(1), (bottom + 1).min(rows - 1));
+        let (l, r) = (left.saturating_sub(1), right + 1);
+        let (t, b) = (top.saturating_sub(1), bottom + 1);
         let grow_up = top > 0 && (l..=r).any(|col| filled(top - 1, col));
-        let grow_down = bottom + 1 < rows && (l..=r).any(|col| filled(bottom + 1, col));
+        let grow_down = (l..=r).any(|col| filled(bottom + 1, col));
         let grow_left = left > 0 && (t..=b).any(|row| filled(row, left - 1));
-        let grow_right = right + 1 < cols && (t..=b).any(|row| filled(row, right + 1));
+        let grow_right = (t..=b).any(|row| filled(row, right + 1));
         if !(grow_up || grow_down || grow_left || grow_right) {
             return (Pos::new(top, left), Pos::new(bottom, right));
         }
@@ -513,8 +507,7 @@ fn read_shape(sheet: &crate::Sheet, start: Pos, end: Pos) -> Shape {
     };
 
     // A first row of text (nothing in it a number), over rows that hold numbers.
-    let header_row = end.row > start.row
-        && cols.clone().any(|col| is_text(Pos::new(start.row, col)))
+    let header_row = cols.clone().any(|col| is_text(Pos::new(start.row, col)))
         && !cols.clone().any(|col| is_number(Pos::new(start.row, col)))
         && any_number_in(start.row + 1..=end.row, cols);
     let first_body_row = start.row + u32::from(header_row);
@@ -529,8 +522,7 @@ fn read_shape(sheet: &crate::Sheet, start: Pos, end: Pos) -> Shape {
     }) && column
         .iter()
         .any(|pos| !matches!(value(*pos), CellValue::Empty));
-    let label_column = end.col > start.col
-        && (names || counts(&column.iter().map(|pos| value(*pos)).collect::<Vec<_>>()))
+    let label_column = (names || counts(&column.iter().map(|pos| value(*pos)).collect::<Vec<_>>()))
         && any_number_in(first_body_row..=end.row, start.col + 1..=end.col);
 
     let body_rows = end.row - first_body_row + 1;
@@ -761,12 +753,10 @@ pub(crate) fn axis_ticks(max: f64) -> Ticks {
     }
     let rough = max / TICK_TARGET;
     let magnitude = 10f64.powf(rough.log10().floor());
-    let step = [1.0, 2.0, 5.0, 10.0]
+    let step = [1.0, 2.0, 5.0]
         .into_iter()
         .map(|multiple| multiple * magnitude)
         .find(|step| *step >= rough)
-        // Unreachable in exact arithmetic (`10 * magnitude > rough` by construction), and a
-        // rounding error at the boundary is worth a wider axis rather than a panic.
         .unwrap_or(magnitude * 10.0);
     let count = (max / step).ceil().max(1.0) as usize;
     Ticks {
@@ -804,8 +794,7 @@ pub(crate) fn pie_slices(data: &ChartData, clockwise: bool) -> Vec<Slice> {
         return Vec::new();
     };
     let total: f64 = values.iter().map(|v| v.max(0.0)).sum();
-    // `max` already dropped every NaN, so what is left to refuse is nothing, or infinity.
-    if total <= 0.0 || !total.is_finite() {
+    if !total.is_finite() {
         return Vec::new();
     }
     let direction = if clockwise { 1.0 } else { -1.0 };
@@ -1016,6 +1005,41 @@ mod tests {
         ] {
             assert_eq!(ChartKind::from_class(kind.class()), Some(kind));
         }
+    }
+
+    #[test]
+    fn a_pie_cuts_what_has_a_size() {
+        let pie = |values: &[f64]| ChartData {
+            kind: ChartKind::Pie,
+            categories: Vec::new(),
+            series: vec![(String::new(), values.to_vec())],
+            value_format: None,
+            kinds: Vec::new(),
+            stacked: false,
+            reversed: false,
+        };
+        assert_eq!(pie_slices(&pie(&[f64::INFINITY, 1.0]), true), Vec::new());
+        assert_eq!(pie_slices(&pie(&[0.0, -1.0, f64::NAN]), true), Vec::new());
+        let quarters = pie(&[1.0, 0.0, 1.0, 1.0, 1.0]);
+        // Three o'clock is where the second quarter starts, and the third ends the other way.
+        assert_eq!(pie_slice_at(&quarters, true, 0.0), Some(2));
+        assert_eq!(pie_slice_at(&quarters, false, 0.0), Some(4));
+    }
+
+    #[test]
+    fn a_pie_neither_stacks_nor_runs_backwards() {
+        let app = App::new();
+        app.set_cell(0, Pos::new(0, 0), 1.0).expect("sets");
+        let mut spec = Spec::new(ChartKind::Bar);
+        spec.series.push(("A1".to_owned(), None));
+        spec.reversed = true;
+        let (mut chart, _) = app.preview_chart(0, &spec, None).expect("a chart");
+        chart.stacked = true;
+        let bar = ChartData::read(&app, &chart).expect("reads");
+        assert!(bar.stacked && bar.reversed);
+        chart.kind = ChartKind::Pie;
+        let pie = ChartData::read(&app, &chart).expect("reads");
+        assert!(!pie.stacked && !pie.reversed);
     }
 
     #[test]

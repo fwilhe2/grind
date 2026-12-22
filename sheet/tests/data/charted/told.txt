@@ -1,0 +1,286 @@
+Plain A1
+  A1:C4, columns, header, labels
+  title None, legend Some(End), categories Some("A2:A4"), series [("B2:B4", Some("B1")), ("C2:C4", Some("C1"))]
+  Bar over ["North", "South", "East"]
+    "Sales" Bar [10.0, 20.0, 30.0]
+    "Cost" Bar [4.0, 6.5, 7.0]
+Plain C4
+  A1:C4, columns, header, labels
+  title None, legend Some(End), categories Some("A2:A4"), series [("B2:B4", Some("B1")), ("C2:C4", Some("C1"))]
+  Bar over ["North", "South", "East"]
+    "Sales" Bar [10.0, 20.0, 30.0]
+    "Cost" Bar [4.0, 6.5, 7.0]
+Plain A1:C4
+  A1:C4, columns, header, labels
+  title None, legend Some(End), categories Some("A2:A4"), series [("B2:B4", Some("B1")), ("C2:C4", Some("C1"))]
+  Bar over ["North", "South", "East"]
+    "Sales" Bar [10.0, 20.0, 30.0]
+    "Cost" Bar [4.0, 6.5, 7.0]
+Plain A2:C4
+  A2:C4, columns, labels
+  title None, legend Some(End), categories Some("A2:A4"), series [("B2:B4", None), ("C2:C4", None)]
+  Bar over ["North", "South", "East"]
+    "" Bar [10.0, 20.0, 30.0]
+    "" Bar [4.0, 6.5, 7.0]
+Plain A2:B4
+  A2:B4, columns, labels
+  title None, legend None, categories Some("A2:A4"), series [("B2:B4", None)]
+  Bar over ["North", "South", "East"]
+    "" Bar [10.0, 20.0, 30.0]
+Plain B1:C3
+  B1:C3, columns, header
+  title None, legend Some(End), categories None, series [("B2:B3", Some("B1")), ("C2:C3", Some("C1"))]
+  Bar over []
+    "Sales" Bar [10.0, 20.0]
+    "Cost" Bar [4.0, 6.5]
+Plain A1:A4
+  A1:A4, columns
+  nothing to chart
+Plain B2
+  A1:C4, columns, header, labels
+  title None, legend Some(End), categories Some("A2:A4"), series [("B2:B4", Some("B1")), ("C2:C4", Some("C1"))]
+  Bar over ["North", "South", "East"]
+    "Sales" Bar [10.0, 20.0, 30.0]
+    "Cost" Bar [4.0, 6.5, 7.0]
+Plain A5
+  A5:A5, columns
+  nothing to chart
+Plain D2
+  D2:D2, columns
+  nothing to chart
+Plain A1:C4 rows
+  A1:C4, rows
+  title None, legend Some(End), categories None, series [("A1:C1", None), ("A2:C2", None), ("A3:C3", None), ("A4:C4", None)]
+  Bar over []
+    "" Bar [0.0, 0.0, 0.0]
+    "" Bar [0.0, 10.0, 4.0]
+    "" Bar [0.0, 20.0, 6.5]
+    "" Bar [0.0, 30.0, 7.0]
+Plain A1:C4 columns
+  A1:C4, columns
+  title None, legend Some(End), categories None, series [("A1:A4", None), ("B1:B4", None), ("C1:C4", None)]
+  Bar over []
+    "" Bar [0.0, 0.0, 0.0, 0.0]
+    "" Bar [0.0, 10.0, 20.0, 30.0]
+    "" Bar [0.0, 4.0, 6.5, 7.0]
+Plain A1:C4 rows header
+  A1:C4, rows, header
+  title None, legend Some(End), categories Some("A1:C1"), series [("A2:C2", None), ("A3:C3", None), ("A4:C4", None)]
+  Bar over ["Region", "Sales", "Cost"]
+    "" Bar [0.0, 10.0, 4.0]
+    "" Bar [0.0, 20.0, 6.5]
+    "" Bar [0.0, 30.0, 7.0]
+Plain A1:C4 columns header labels
+  A1:C4, columns, header, labels
+  title None, legend Some(End), categories Some("A2:A4"), series [("B2:B4", Some("B1")), ("C2:C4", Some("C1"))]
+  Bar over ["North", "South", "East"]
+    "Sales" Bar [10.0, 20.0, 30.0]
+    "Cost" Bar [4.0, 6.5, 7.0]
+Plain A1:C4 rows header labels reversed
+  A1:C4, rows, header, labels, reversed
+  title None, legend Some(End), categories Some("B1:C1"), series [("B2:C2", Some("A2")), ("B3:C3", Some("A3")), ("B4:C4", Some("A4"))]
+  Bar reversed over ["Sales", "Cost"]
+    "North" Bar [10.0, 4.0]
+    "South" Bar [20.0, 6.5]
+    "East" Bar [30.0, 7.0]
+Island C3
+  C3:D6, columns, header, labels
+  title Some("Sales"), legend None, categories Some("C4:C6"), series [("D4:D6", Some("D3"))]
+  Bar over ["Jan", "Feb", "Mar"]
+    "Sales" Bar [1.0, 2.0, 3.0]
+Island D5
+  C3:D6, columns, header, labels
+  title Some("Sales"), legend None, categories Some("C4:C6"), series [("D4:D6", Some("D3"))]
+  Bar over ["Jan", "Feb", "Mar"]
+    "Sales" Bar [1.0, 2.0, 3.0]
+Island A1
+  A1:A1, columns
+  nothing to chart
+Island H3
+  H3:H3, columns
+  title None, legend None, categories None, series [("H3", None)]
+  Bar over []
+    "" Bar [5.0]
+Island Z99
+  Z99:Z99, columns
+  nothing to chart
+Island E4
+  C3:F7, columns, header, labels
+  title None, legend Some(End), categories Some("C4:C7"), series [("D4:D7", Some("D3")), ("E4:E7", Some("E3")), ("F4:F7", Some("F3"))]
+  Bar over ["Jan", "Feb", "Mar", ""]
+    "Sales" Bar [1.0, 2.0, 3.0, 0.0]
+    "" Bar [0.0, 0.0, 0.0, 0.0]
+    "" Bar [0.0, 0.0, 0.0, 0.0]
+Corner A1
+  A1:D4, columns, labels
+  title None, legend Some(End), categories Some("A1:A4"), series [("B1:B4", None), ("C1:C4", None), ("D1:D4", None)]
+  Bar over ["a", "b", "", ""]
+    "" Bar [1.0, 2.0, 0.0, 0.0]
+    "" Bar [0.0, 0.0, 0.0, 0.0]
+    "" Bar [0.0, 0.0, 0.0, 9.0]
+Corner F5
+  F5:F5, columns
+  title None, legend None, categories None, series [("F5", None)]
+  Bar over []
+    "" Bar [1.0]
+Bare A1
+  A1:B3, columns
+  title None, legend Some(End), categories None, series [("A1:A3", None), ("B1:B3", None)]
+  Bar over []
+    "" Bar [1.0, 4.0, 9.0]
+    "" Bar [2.5, 3.0, 1.0]
+Across A1
+  A1:E3, rows, header, labels
+  title None, legend Some(End), categories Some("B1:E1"), series [("B2:E2", Some("A2")), ("B3:E3", Some("A3"))]
+  Bar over ["Jan", "Feb", "Mar", "Apr"]
+    "Sales" Bar [1.0, 2.0, 3.0, 4.0]
+    "Cost" Bar [5.0, 6.0, 7.0, 8.0]
+Square A1
+  A1:C3, columns, header, labels
+  title None, legend Some(End), categories Some("A2:A3"), series [("B2:B3", Some("B1")), ("C2:C3", Some("C1"))]
+  Bar over ["p", "q"]
+    "x" Bar [1.0, 3.0]
+    "y" Bar [2.0, 4.0]
+Square B2:C3
+  B2:C3, columns
+  title None, legend Some(End), categories None, series [("B2:B3", None), ("C2:C3", None)]
+  Bar over []
+    "" Bar [1.0, 3.0]
+    "" Bar [2.0, 4.0]
+Years A1
+  A1:B4, columns, header, labels
+  title Some("Sales"), legend None, categories Some("A2:A4"), series [("B2:B4", Some("B1"))]
+  Bar over ["2021", "2022", "2023"]
+    "Sales" Bar [5.0, 6.0, 7.0]
+YearsDown A1
+  A1:B4, columns, header, labels, reversed
+  title Some("Sales"), legend None, categories Some("A2:A4"), series [("B2:B4", Some("B1"))]
+  Bar reversed over ["2023", "2022", "2021"]
+    "Sales" Bar [5.0, 6.0, 7.0]
+Pair A1
+  A1:B2, columns
+  title None, legend Some(End), categories None, series [("A1:A2", None), ("B1:B2", None)]
+  Bar over []
+    "" Bar [2021.0, 2022.0]
+    "" Bar [5.0, 6.0]
+PairDown A1
+  A1:B2, columns
+  title None, legend Some(End), categories None, series [("A1:A2", None), ("B1:B2", None)]
+  Bar over []
+    "" Bar [2022.0, 2021.0]
+    "" Bar [5.0, 6.0]
+Uneven A1
+  A1:B3, columns
+  title None, legend Some(End), categories None, series [("A1:A3", None), ("B1:B3", None)]
+  Bar over []
+    "" Bar [2021.0, 2022.0, 2024.0]
+    "" Bar [5.0, 6.0, 7.0]
+Halves A1
+  A1:B3, columns
+  title None, legend Some(End), categories None, series [("A1:A3", None), ("B1:B3", None)]
+  Bar over []
+    "" Bar [1.5, 2.5, 3.5]
+    "" Bar [5.0, 6.0, 7.0]
+Same A1
+  A1:B3, columns
+  title None, legend Some(End), categories None, series [("A1:A3", None), ("B1:B3", None)]
+  Bar over []
+    "" Bar [7.0, 7.0, 7.0]
+    "" Bar [5.0, 6.0, 7.0]
+YearsAcross A1
+  A1:D2, rows, labels
+  title None, legend Some(End), categories None, series [("B1:D1", Some("A1")), ("B2:D2", Some("A2"))]
+  Bar over []
+    "Item" Bar [2021.0, 2022.0, 2023.0]
+    "Sales" Bar [5.0, 6.0, 7.0]
+TextYears A1
+  A1:E2, rows, header, labels
+  title Some("Sales"), legend None, categories Some("B1:E1"), series [("B2:E2", Some("A2"))]
+  Bar over ["2021", "2022", "2023", "2024"]
+    "Sales" Bar [5.0, 6.0, 7.0, 8.0]
+Dates A1
+  A1:B4, columns, header, labels
+  title Some("Price"), legend None, categories Some("A2:A4"), series [("B2:B4", Some("B1"))]
+  Line over ["2023-03-15", "2023-03-16", "2023-03-17"]
+    "Price" Line [5.0, 6.0, 7.0]
+    ticks as (Currency, 2, true, "EUR") None
+Dates A2:B4
+  A2:B4, columns, labels
+  title None, legend None, categories Some("A2:A4"), series [("B2:B4", None)]
+  Line over ["2023-03-15", "2023-03-16", "2023-03-17"]
+    "" Line [5.0, 6.0, 7.0]
+    ticks as (Currency, 2, true, "EUR") None
+DatesDown A1
+  A1:B2, columns, labels, reversed
+  title None, legend None, categories Some("A1:A2"), series [("B1:B2", None)]
+  Line reversed over ["2023-03-17", "2023-03-16"]
+    "" Line [5.0, 6.0]
+DatesTied A1
+  A1:B3, columns, labels
+  title None, legend None, categories Some("A1:A3"), series [("B1:B3", None)]
+  Line over ["2023-03-17", "2023-03-17", "2023-03-16"]
+    "" Line [5.0, 6.0, 7.0]
+DatesAcross A1
+  A1:D2, rows, header, labels, reversed
+  title Some("Price"), legend None, categories Some("B1:D1"), series [("B2:D2", Some("A2"))]
+  Line reversed over ["2023-03-17", "2023-03-16", "2023-03-15"]
+    "Price" Line [1.0, 2.0, 3.0]
+DatesOnly A1
+  A1:A2, columns
+  nothing to chart
+Gaps A1
+  A1:B5, columns, header, labels
+  title Some("Sales"), legend None, categories Some("A2:A5"), series [("B2:B5", Some("B1"))]
+  Bar over ["North", "", "South", "West"]
+    "Sales" Bar [1.0, 2.0, 0.0, 4.0]
+Unnamed A1:B3
+  A1:B3, columns
+  title None, legend Some(End), categories None, series [("A1:A3", None), ("B1:B3", None)]
+  Bar over []
+    "" Bar [0.0, 0.0, 0.0]
+    "" Bar [3.0, 1.0, 2.0]
+Mixed A1
+  A1:C3, columns
+  title None, legend Some(End), categories None, series [("A1:A3", None), ("B1:B3", None), ("C1:C3", None)]
+  Bar over []
+    "" Bar [0.0, 0.0, 5.0]
+    "" Bar [2020.0, 1.0, 3.0]
+    "" Bar [0.0, 2.0, 4.0]
+Words A1
+  A1:B2, columns
+  nothing to chart
+HeadOnly A1
+  A1:C1, rows
+  nothing to chart
+OneRow A1
+  A1:C1, rows
+  title None, legend None, categories None, series [("A1:C1", None)]
+  Bar over []
+    "" Bar [1.0, 2.0, 3.0]
+OneColumn A1
+  A1:A3, columns, header
+  title Some("Sales"), legend None, categories None, series [("A2:A3", Some("A1"))]
+  Bar over []
+    "Sales" Bar [1.0, 2.0]
+OneNumber A1
+  A1:B1, columns, labels
+  title None, legend None, categories Some("A1"), series [("B1", None)]
+  Bar over ["Sales"]
+    "" Bar [5.0]
+Titled A1
+  A1:B3, columns, header, labels
+  title None, legend None, categories Some("A2:A3"), series [("B2:B3", Some("B1"))]
+  Bar over ["a", "b"]
+    "  " Bar [1.0, 2.0]
+Late A1:B5
+  A1:B5, columns, header, labels
+  title Some("Sales"), legend None, categories Some("A2:A5"), series [("B2:B5", Some("B1"))]
+  Bar over ["a", "b", "c", "d"]
+    "Sales" Bar [0.0, 1.0, 1234.5, 2.0]
+    ticks as (Percentage, 1, false, "") None
+Late D1:F1
+  D1:F1, rows, labels
+  title Some("none"), legend None, categories None, series [("E1:F1", Some("D1"))]
+  Bar over []
+    "none" Bar [0.0, 7.0]
+    ticks as (Currency, 0, false, "$") None

@@ -1,0 +1,74 @@
+grind spreadsheet
+
+// The tables `sheet/tests/charted.rs` charts; what it makes of them is told.txt.
+
+sheet Plain { at A1 { row Region Sales Cost; row North 10 4; row South 20 6.5; row East 30 7 } }
+sheet Island {
+    at C3 { row "Month" "Sales"; row Jan 1; row Feb 2; row Mar 3 }
+    cell A1 "a title apart"
+    cell F7 "a note at the corner"
+    cell H3 5
+}
+sheet Corner { at A1 { row a 1; row b 2 }; cell C3 "x"; cell D4 9; cell F5 1 }
+sheet Bare { at A1 { row 1 2.5; row 4 3; row 9 1 } }
+sheet Across { at A1 { row #null Jan Feb Mar Apr; row Sales 1 2 3 4; row Cost 5 6 7 8 } }
+sheet Square { at A1 { row #null x y; row p 1 2; row q 3 4 } }
+sheet Years { at A1 { row Year Sales; row 2021 5; row 2022 6; row 2023 7 } }
+sheet YearsDown { at A1 { row Year Sales; row 2023 5; row 2022 6; row 2021 7 } }
+sheet Pair { at A1 { row 2021 5; row 2022 6 } }
+sheet PairDown { at A1 { row 2022 5; row 2021 6 } }
+sheet Uneven { at A1 { row 2021 5; row 2022 6; row 2024 7 } }
+sheet Halves { at A1 { row 1.5 5; row 2.5 6; row 3.5 7 } }
+sheet Same { at A1 { row 7 5; row 7 6; row 7 7 } }
+sheet YearsAcross { at A1 { row Item 2021 2022 2023; row Sales 5 6 7 } }
+sheet TextYears { at A1 { row Item "2021" "2022" "2023" "2024"; row Sales 5 6 7 8 } }
+sheet Dates {
+    at A1 { row Day Price }
+    cell A2 45000 date=#true
+    cell A3 45001 date=#true
+    cell A4 45002 date=#true
+    cell B2 5
+    cell B3 6
+    cell B4 7
+    format B2:B4 currency decimals=2 grouping=#true symbol="EUR"
+}
+sheet DatesDown {
+    cell A1 45002 date=#true
+    cell A2 45001 date=#true
+    cell B1 5
+    cell B2 6
+}
+sheet DatesTied {
+    cell A1 45002 date=#true
+    cell A2 45002 date=#true
+    cell A3 45001 date=#true
+    cell B1 5
+    cell B2 6
+    cell B3 7
+}
+sheet DatesAcross {
+    cell A1 "Day"
+    cell B1 45002 date=#true
+    cell C1 45001 date=#true
+    cell D1 45000 date=#true
+    cell A2 "Price"
+    cell B2 1
+    cell C2 2
+    cell D2 3
+}
+sheet DatesOnly { cell A1 45000 date=#true; cell A2 45001 date=#true }
+sheet Gaps { at A1 { row Name Sales; row North 1; row #null 2; row South #null; row West 4 } }
+sheet Unnamed { at A1 { row #null 3; row #null 1; row #null 2 } }
+sheet Mixed { at A1 { row Name 2020 Sales; row North 1 2; row 5 3 4 } }
+sheet Words { at A1 { row a b; row c d } }
+sheet HeadOnly { at A1 { row Name Sales Cost } }
+sheet OneRow { at A1 { row 1 2 3 } }
+sheet OneColumn { at A1 { row Sales; row 1; row 2 } }
+sheet OneNumber { at A1 { row Sales 5 } }
+sheet Titled { at A1 { row Name "  "; row a 1; row b 2 } }
+sheet Late {
+    at A1 { row Name Sales; row a "none"; row b #true; row c 1234.5; row d 2 }
+    format B4:B5 percentage decimals=1
+    at D1 { row "none" "n/a" 7 }
+    format F1 currency decimals=0 symbol="$"
+}

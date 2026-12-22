@@ -68,16 +68,9 @@ impl Rule {
     #[must_use]
     pub(crate) fn condition_at(&self, pos: Pos) -> Option<Expr> {
         let expr = parse(&self.condition).ok()?;
-        Some(self.moved(&expr, pos))
-    }
-
-    fn moved(&self, expr: &Expr, pos: Pos) -> Expr {
         let rows = i64::from(pos.row) - i64::from(self.base.row);
         let cols = i64::from(pos.col) - i64::from(self.base.col);
-        match (rows, cols) {
-            (0, 0) => expr.clone(),
-            _ => shift(expr, rows, cols),
-        }
+        Some(shift(&expr, rows, cols))
     }
 
     /// Whether the condition holds at `pos` of `sheet`. A non-logical value is converted as §6.3.6
@@ -184,7 +177,7 @@ pub fn priority(n: usize, before: &[(usize, usize)]) -> Vec<usize> {
         done[next] = true;
         order.push(next);
         for (a, b) in before {
-            if *a == next && pending[*b] > 0 {
+            if *a == next {
                 pending[*b] -= 1;
             }
         }
@@ -543,6 +536,110 @@ mod tests {
         let mut engine = Engine::over_cached(&doc);
         assert_eq!(applied(&doc, &mut engine, 0, Pos::new(0, 0)), Some(&red));
         assert_eq!(applied(&doc, &mut engine, 0, Pos::new(1, 0)), None);
+    }
+
+    #[test]
+    fn a_rule_touches_what_shares_a_cell_with_it() {
+        let pos = |row, col| Pos::new(row, col);
+        let rule = Rule::over(pos(2, 3), pos(4, 6), "1", green());
+        for (start, end, touches) in [
+            (pos(4, 6), pos(9, 9), true),
+            (pos(0, 0), pos(2, 3), true),
+            (pos(3, 4), pos(3, 4), true),
+            (pos(0, 0), pos(9, 9), true),
+            (pos(5, 3), pos(9, 6), false),
+            (pos(0, 3), pos(1, 6), false),
+            (pos(2, 7), pos(4, 9), false),
+            (pos(2, 0), pos(4, 2), false),
+        ] {
+            assert_eq!(rule.touches(start, end), touches, "{start:?} to {end:?}");
+        }
+    }
+
+    #[test]
+    fn an_order_honours_what_must_come_before() {
+        assert_eq!(priority(3, &[]), [0, 1, 2]);
+        assert_eq!(priority(3, &[(2, 0), (2, 0), (1, 0)]), [1, 2, 0]);
+        assert_eq!(priority(4, &[(2, 1), (1, 3)]), [0, 2, 1, 3]);
+        // A circle is broken by numbering, after what is outside it.
+        assert_eq!(priority(4, &[(1, 2), (2, 1), (3, 1)]), [0, 3, 1, 2]);
+    }
+
+    #[test]
+    fn rectangles_join_beside_and_below() {
+        let rect = |t, l, b, r| (Pos::new(t, l), Pos::new(b, r));
+        for (cells, joined) in [
+            // Beside, in either order, overlapping or touching.
+            (
+                vec![rect(0, 0, 1, 1), rect(0, 2, 1, 3)],
+                vec![rect(0, 0, 1, 3)],
+            ),
+            (
+                vec![rect(0, 2, 1, 3), rect(0, 0, 1, 1)],
+                vec![rect(0, 0, 1, 3)],
+            ),
+            (
+                vec![rect(0, 0, 1, 5), rect(0, 2, 1, 3)],
+                vec![rect(0, 0, 1, 5)],
+            ),
+            // Below.
+            (
+                vec![rect(0, 0, 0, 3), rect(1, 0, 1, 3)],
+                vec![rect(0, 0, 1, 3)],
+            ),
+            (
+                vec![rect(1, 0, 1, 3), rect(0, 0, 0, 3)],
+                vec![rect(0, 0, 1, 3)],
+            ),
+            // The middle one last joins all three.
+            (
+                vec![rect(0, 0, 0, 0), rect(2, 0, 2, 0), rect(1, 0, 1, 0)],
+                vec![rect(0, 0, 2, 0)],
+            ),
+        ] {
+            assert_eq!(rectangles(cells.clone()), joined, "{cells:?}");
+        }
+        for apart in [
+            // A gap between, on one side and the other.
+            vec![rect(0, 0, 1, 1), rect(0, 3, 1, 4)],
+            vec![rect(0, 3, 1, 4), rect(0, 0, 1, 1)],
+            vec![rect(0, 0, 0, 1), rect(2, 0, 2, 1)],
+            vec![rect(2, 0, 2, 1), rect(0, 0, 0, 1)],
+            // One edge alike and not the other.
+            vec![rect(0, 0, 1, 1), rect(0, 2, 2, 3)],
+            vec![rect(0, 0, 0, 1), rect(1, 0, 1, 2)],
+        ] {
+            assert_eq!(rectangles(apart.clone()), apart);
+        }
+    }
+
+    #[test]
+    fn a_pair_is_split_at_its_own_comma() {
+        for (pair, halves) in [
+            ("1, 2", Some(("1", "2"))),
+            (r#""a,b",2"#, Some((r#""a,b""#, "2"))),
+            (r#""(",2"#, Some((r#""(""#, "2"))),
+            (r#""a)",(2)"#, Some((r#""a)""#, "(2)"))),
+            ("MIN(1,2),[.A1]", Some(("MIN(1,2)", "[.A1]"))),
+            ("{1,2},MAX((3),4)", Some(("{1,2}", "MAX((3),4)"))),
+            ("MIN(1,2)", None),
+            ("1", None),
+        ] {
+            assert_eq!(split_pair(pair), halves, "{pair}");
+        }
+    }
+
+    #[test]
+    fn what_a_window_starts_with_and_says() {
+        assert_eq!(condition_hint(Pos::new(1, 1)), "=B2>");
+        for look in Look::ALL {
+            assert_eq!(Look::of(&look.style()), Some(look));
+            assert_eq!(look_text(&look.style()), look.label());
+            let fills = look.label().ends_with("fill");
+            assert_eq!(look.style().background.is_some(), fills);
+            let inked = fills || look.label().ends_with("text");
+            assert_eq!(look.style().color.is_some(), inked);
+        }
     }
 
     #[test]
