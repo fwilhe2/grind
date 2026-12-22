@@ -117,3 +117,42 @@ impl Name {
         self.ns == ns && self.local == local
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_namespace_is_known_by_its_uri_and_nothing_else() {
+        for (uri, ns) in [
+            (OFFICE, Ns::Office),
+            (TABLE, Ns::Table),
+            (TEXT, Ns::Text),
+            (NUMBER, Ns::Number),
+            (STYLE, Ns::Style),
+            (FO, Ns::Fo),
+            (SVG, Ns::Svg),
+            (XLINK, Ns::Xlink),
+            (CALCEXT, Ns::Calcext),
+            (LOEXT, Ns::Loext),
+            (DRAW, Ns::Draw),
+            (CHART, Ns::Chart),
+            (FORM, Ns::Form),
+            (XML, Ns::Xml),
+            (CONFIG, Ns::Config),
+            (OF, Ns::Other),
+            ("table", Ns::Other),
+        ] {
+            assert_eq!(Ns::from_uri(uri), ns, "{uri}");
+        }
+    }
+
+    #[test]
+    fn a_name_is_its_namespace_and_local_name_together() {
+        let name = Name::new(Ns::Table, "table-cell");
+        assert!(name.is(Ns::Table, "table-cell"));
+        assert!(!name.is(Ns::Text, "table-cell"));
+        assert!(!name.is(Ns::Table, "table-row"));
+        assert!(!name.is(Ns::Text, "p"));
+    }
+}

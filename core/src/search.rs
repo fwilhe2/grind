@@ -99,9 +99,7 @@ impl Lately {
     /// What the palette of the program called `program` ran lately, as it was last remembered.
     #[must_use]
     pub fn recall(program: &str) -> Lately {
-        crate::window::state(|name| std::env::var_os(name), &Self::file(program))
-            .and_then(|path| std::fs::read_to_string(path).ok())
-            .map_or_else(Lately::default, |text| Lately::read(&text))
+        Self::path(program).map_or_else(Lately::default, |path| Self::recall_at(&path))
     }
 
     /// Remember it for the next time `program`'s palette opens.
@@ -109,18 +107,25 @@ impl Lately {
     /// # Errors
     /// When there is nowhere to keep it, or it cannot be written.
     pub fn remember(&self, program: &str) -> std::io::Result<()> {
-        let path = crate::window::state(|name| std::env::var_os(name), &Self::file(program))
-            .ok_or_else(|| {
-                std::io::Error::new(std::io::ErrorKind::NotFound, "no state directory")
-            })?;
+        let path = Self::path(program).ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::NotFound, "no state directory")
+        })?;
+        self.remember_at(&path)
+    }
+
+    fn path(program: &str) -> Option<std::path::PathBuf> {
+        crate::window::state(|name| std::env::var_os(name), &format!("palette-{program}"))
+    }
+
+    fn recall_at(path: &std::path::Path) -> Lately {
+        std::fs::read_to_string(path).map_or_else(|_| Lately::default(), |text| Lately::read(&text))
+    }
+
+    fn remember_at(&self, path: &std::path::Path) -> std::io::Result<()> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        crate::atomic::write(&path, self.write())
-    }
-
-    fn file(program: &str) -> String {
-        format!("palette-{program}")
+        crate::atomic::write(path, self.write())
     }
 }
 
@@ -145,6 +150,37 @@ mod tests {
         }
         assert_eq!(lately.write().lines().count(), Lately::KEPT);
         assert_eq!(lately.write().lines().next(), Some("9"));
+    }
+
+    #[test]
+    fn what_ran_lately_is_kept_in_a_file_of_its_own() {
+        let dir = std::env::temp_dir().join(format!("grind-lately-{}", std::process::id()));
+        let path = dir.join("state").join("palette-test");
+        assert_eq!(Lately::recall_at(&path), Lately::default());
+        let mut lately = Lately::default();
+        lately.ran("bold");
+        lately.ran("sort");
+        lately.remember_at(&path).unwrap();
+        assert_eq!(Lately::recall_at(&path).ids(), ["sort", "bold"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(
+            Lately::path("sheet").is_none_or(|path| path.ends_with("grind/palette-sheet")),
+            "{:?}",
+            Lately::path("sheet")
+        );
+    }
+
+    /// Exact scores: six for a letter right after the last, five for one starting a word, one
+    /// otherwise, a hundred times that, less the title's length.
+    #[test]
+    fn a_score_is_its_letters_worth_less_the_titles_length() {
+        assert_eq!(score("Bold", "bo"), Some(((5 + 6) * 100 - 4, vec![0, 1])));
+        assert_eq!(score("ab", "b"), Some((100 - 2, vec![1])));
+        assert_eq!(score("a-b", "b"), Some((500 - 3, vec![2])));
+        assert_eq!(score("xb", "xb").unwrap().0, (5 + 6) * 100 - 2);
+        // The first letter after a skip is not adjacent to the one before it.
+        assert_eq!(score("abc", "ac"), Some(((5 + 1) * 100 - 3, vec![0, 2])));
+        assert_eq!(score("bb", "b b").unwrap().1, vec![0, 1]);
     }
 
     #[test]
