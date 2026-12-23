@@ -119,7 +119,7 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [x] `sheet/src/formula/rows.rs`: 5
 - [x] `sheet/src/formula/serialize.rs`: 5
 - [x] `sheet/src/app/fill.rs`: 4
-- [ ] `sheet/src/odf/charts.rs`: 4
+- [x] `sheet/src/odf/charts.rs`: 4
 - [x] `sheet/src/odf/source.rs`: 4 (2 whole)
 - [x] `sheet/src/series.rs`: 4 (1 whole)
 - [x] `sheet/src/style.rs`: 4
