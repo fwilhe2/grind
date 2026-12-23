@@ -50,6 +50,8 @@ lands, and the release workflow publishes the section as it stands.
 - Cells of a table in a text document can be merged: select them and choose *Merge Cells* on the
   menu of a right click, and *Unmerge Cells* to have them back. The terminal says `:merge` and
   `:unmerge`, and the command line `grind text table-merge`.
+- Saving a large spreadsheet after changing how a cell looks takes about half the time, and opening
+  one takes less time and memory.
 
 ### Fixes
 

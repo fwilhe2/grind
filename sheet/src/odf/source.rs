@@ -5,18 +5,14 @@
 //! The file a document came from, kept so that saving can edit it instead of replacing it (R6):
 //! editing one number should be one line of `git diff`.
 //!
-//! The reader keeps the bytes and where each cell's element sat in them; the writer serialises the
-//! cells that changed into those exact ranges, and every other byte is the file's own. A repeated
-//! cell (`table:number-columns-repeated`) is split into the run before, the changed cell and the
-//! run after ([`Cell::cols`]), still a one-element diff.
+//! The reader keeps the bytes and where each sheet's rows, columns, charts and names sit in them
+//! ([`Table`]); `model::Provenance` on each sheet says what changed. The writer (`odf::write`'s
+//! `plan`) serialises what changed into those ranges, and every other byte is the file's own.
 //!
-//! * A repeated row is not split cell by cell; rows are recorded only where
-//!   `table:number-rows-repeated` is absent or 1.
-//! * Only values and formulas splice per cell. Formats, styles, track sizes, charts, names and
-//!   sheets splice a row at a time into the file's own table (`odf::write`'s `plan`): untouched
-//!   rows keep their bytes, a repeated row is split around the changed ones, and the table's start
-//!   tag, columns and charts are rewritten only when they changed. [`Table`] holds the ranges;
-//!   `model::Provenance` on each sheet says what changed.
+//! * In a row that changed, the cells that did not keep their bytes. A repeated cell
+//!   (`table:number-columns-repeated`) is split into the run before, the changed cell and the run
+//!   after ([`Cell::cols`]), and a repeated row likewise.
+//! * The table's start tag, columns and charts are rewritten only when they changed.
 //! * A package splices its `content.xml` ([`Source::bytes`]) and rebuilds the archive from its own
 //!   entries ([`Source::package`]).
 //!
@@ -41,9 +37,6 @@ pub struct Source {
     /// The file exactly as it was read. For the flat form this is also `content.xml`, which
     /// is why the ranges below index straight into it.
     pub bytes: Vec<u8>,
-    /// The cell elements of each `(sheet, row)`, in column order — per row, since keying by
-    /// address would mean sixteen thousand entries for one trailing repeated cell.
-    pub rows: HashMap<(usize, u32), Vec<Cell>>,
     /// The whole archive, when the document came from a package — [`Source::bytes`] is then
     /// its `content.xml`. Every other entry is written back from here on save
     /// (`grind_core::odf::envelope::repackage`).
@@ -206,7 +199,6 @@ impl Source {
         Self {
             form,
             bytes,
-            rows: HashMap::new(),
             package: None,
             locale: None,
             chart_parts: Vec::new(),
@@ -215,14 +207,5 @@ impl Source {
             body: None,
             frozen: HashMap::new(),
         }
-    }
-
-    /// The element covering `col` of this row, if the file spelled one.
-    #[must_use]
-    pub fn covering(&self, sheet: usize, row: u32, col: u32) -> Option<&Cell> {
-        self.rows
-            .get(&(sheet, row))?
-            .iter()
-            .find(|c| c.cols.contains(&col))
     }
 }

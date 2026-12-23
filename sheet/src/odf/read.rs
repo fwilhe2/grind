@@ -44,12 +44,8 @@ pub struct Builder {
     /// Cells of the row being read, held back until the row ends because
     /// `table:number-rows-repeated` may ask for the whole row again.
     row_cells: Vec<RowCell>,
-    /// `table:number-rows-repeated` of the row being read. One element there stands for many
-    /// rows, so none of its cells can be spliced — see [`crate::odf::source`].
+    /// `table:number-rows-repeated` of the row being read.
     row_repeat: u32,
-    /// Where each cell element of the row being read sits in the file (R6) — one entry per
-    /// element, where `row_cells` has one per address.
-    row_spans: Vec<super::source::Cell>,
     /// Text accumulated by the paragraph contexts under the current cell.
     text: String,
     /// Value and formula cells left in the materialisation budget ([`MAX_MATERIALISED_CELLS`]).
@@ -271,7 +267,6 @@ impl Builder {
             col: 0,
             row_cells: Vec::new(),
             row_repeat: 1,
-            row_spans: Vec::new(),
             text: String::new(),
             budget: MAX_MATERIALISED_CELLS,
             blank_budget: MAX_MATERIALISED_CELLS,
@@ -635,15 +630,6 @@ impl Builder {
     /// `<table:table-row table:number-rows-repeated="1048576">` with one empty cell bounds most
     /// real sheets (§3.3); with nothing buffered it costs one addition, not a million iterations.
     fn finish_row(&mut self, repeat: u32) {
-        // R6: hand this row's cell elements to the source only when the row stands for itself.
-        let spans = std::mem::take(&mut self.row_spans);
-        if repeat == 1
-            && !spans.is_empty()
-            && let Some(source) = self.doc.source.as_mut()
-        {
-            source.rows.insert((self.sheet, self.row), spans);
-        }
-
         // A height or hidden flag applies whether or not the row holds anything.
         let height = self.row_size.take();
         let hidden = std::mem::take(&mut self.row_hidden);
@@ -1937,16 +1923,9 @@ impl Context<Builder> for Row {
         b.matrix(start, attrs);
         b.note_rule_cells(attrs.get(Ns::Table, "style-name"), start, repeat);
 
-        // R6: where this element sits, for a splice — a repeated cell too (it is split), but not
-        // inside a repeated row, and never a covered cell, which a value splice would uncover.
-        // `Attrs::span` is the whole `<table:table-cell/>` or just the start tag, which
-        // `Cell::end` finishes.
-        let span = (!covered && b.row_repeat == 1 && b.doc.source.is_some()).then(|| attrs.span());
-
         Some(Box::new(Cell {
             start,
             repeat,
-            span,
             value_type: attrs
                 .get_any(&[(Ns::Office, "value-type"), (Ns::Calcext, "value-type")])
                 .map(str::to_owned),
@@ -2041,31 +2020,9 @@ impl Table {
     }
 }
 
-/// Where a cell element ends, given its start tag's span — the whole element for
-/// `<table:table-cell/>`, otherwise found by scanning for the close tag.
-///
-/// A cell may contain a subtable and so other cells, so an opening `<table:table-cell` before the
-/// close makes the cell unreplaceable: a rare document loses its small diff, never its
-/// correctness.
-fn cell_extent(bytes: &[u8], start_tag: std::ops::Range<usize>) -> Option<std::ops::Range<usize>> {
-    const OPEN: &[u8] = b"<table:table-cell";
-    const CLOSE: &[u8] = b"</table:table-cell>";
-    if bytes.get(start_tag.end.checked_sub(2)?..start_tag.end)? == b"/>" {
-        return Some(start_tag);
-    }
-    let rest = bytes.get(start_tag.end..)?;
-    let close = rest
-        .windows(CLOSE.len())
-        .position(|w| w == CLOSE)
-        .filter(|at| !rest[..*at].windows(OPEN.len()).any(|w| w == OPEN))?;
-    Some(start_tag.start..start_tag.end + close + CLOSE.len())
-}
-
 struct Cell {
     start: u32,
     repeat: u32,
-    /// The start tag's extent, when this cell is replaceable. See [`cell_extent`].
-    span: Option<std::ops::Range<usize>>,
     value_type: Option<String>,
     value: Option<String>,
     string_value: Option<String>,
@@ -2210,24 +2167,6 @@ impl Context<Builder> for Cell {
         let (value, kind) = self.resolve(&text, b.doc.null_date);
 
         let formula = self.formula.clone();
-
-        // R6: the element's full extent, known now that it is closed. Empty cells are recorded too
-        // — writing a value into `<table:table-cell/>` is the case R6 is named for.
-        if let Some((range, keep)) =
-            self.span
-                .take()
-                .zip(b.doc.source.as_ref())
-                .and_then(|(tag, source)| {
-                    let keep = super::source::kept_attributes(source.bytes.get(tag.clone())?);
-                    Some((cell_extent(&source.bytes, tag)?, keep))
-                })
-        {
-            b.row_spans.push(super::source::Cell {
-                range,
-                cols: self.start..self.start.saturating_add(self.repeat).min(MAX_COLS),
-                keep,
-            });
-        }
 
         // An empty cell is kept only when it carries a style of its own, within the column and row
         // repeat bounds (`MAX_TRACK_RUN`). A column default on a blank is still dropped: over

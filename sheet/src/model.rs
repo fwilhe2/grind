@@ -1265,7 +1265,7 @@ pub struct Document {
     pub edits: Edits,
 }
 
-/// What has changed since the document was read, which decides whether saving can splice (R6).
+/// What has changed since the document was read (R6); [`Provenance`] says more of each sheet.
 /// Filled in by [`Document::apply`], the only way a document changes.
 ///
 /// ponytail: an undone edit stays in `cells`, so saving rewrites that cell in our spelling:
@@ -1274,8 +1274,8 @@ pub struct Document {
 pub struct Edits {
     /// Every `(sheet, position)` written to.
     pub cells: std::collections::BTreeSet<(usize, Pos)>,
-    /// Whether every edit so far was a value or a formula; a format or a style needs a new
-    /// `style:style`, so false is sticky and the save regenerates.
+    /// Whether every edit so far was a value or a formula, which is all a projection's own text
+    /// can take in place.
     pub only_values: bool,
     /// Whether a named expression was added, changed or removed, so a regenerating save writes
     /// `table:named-expressions`.
@@ -1283,6 +1283,13 @@ pub struct Edits {
     /// Bumped by every change to a sheet's columns, rows or the sheets themselves: a shown fit
     /// ([`crate::App::show_fit`]) lasts until the next.
     pub tracks: u64,
+}
+
+impl Edits {
+    /// Whether nothing in the sheets, the names or the locale was touched.
+    pub(crate) fn none(&self) -> bool {
+        self.only_values && self.cells.is_empty()
+    }
 }
 
 impl Default for Edits {

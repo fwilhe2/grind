@@ -938,7 +938,7 @@ impl Document {
         }
     }
 
-    /// Record what this action touches, for the splicing writer (`odf::source`), just before it
+    /// Record what this action touches, for a save back into the file (`odf::source`), just before it
     /// applies. A batch records nothing itself: each of its actions does when its turn comes, the
     /// ones ahead of it having moved what they move.
     fn note(&mut self, action: &Action) {
@@ -947,8 +947,6 @@ impl Document {
             Action::SetCell { sheet, pos, .. } | Action::SetFormula { sheet, pos, .. } => {
                 self.edits.cells.insert((*sheet, *pos));
             }
-            // A format or a style is a `style:style` the source file lacks, so it cannot be
-            // spliced; still record the cell.
             Action::SetFormat { sheet, pos, .. }
             | Action::SetKind { sheet, pos, .. }
             | Action::SetStyle { sheet, pos, .. }
@@ -959,8 +957,6 @@ impl Document {
                 self.edits.cells.insert((*sheet, *pos));
                 self.edits.only_values = false;
             }
-            // A track style lives in `office:automatic-styles` and is named from a
-            // `<table:table-column>`, neither of which the splice touches.
             Action::SetColWidth { .. }
             | Action::SetRowHeight { .. }
             | Action::SetColHidden { .. }
@@ -977,10 +973,6 @@ impl Document {
                 self.edits.only_values = false;
                 self.edits.tracks += 1;
             }
-            // `table:visibility="collapse"` is on the row or column element, not in a cell.
-            // `table:database-ranges` is its own element, and the visibility it implies is on
-            // rows. Every cell a rule covers carries it on its own style, and the default cell
-            // style and `table:shapes` are no cells either.
             Action::SetFilter { .. }
             | Action::SetMerge { .. }
             | Action::SetRules { .. }
@@ -989,11 +981,6 @@ impl Document {
             | Action::RemoveChart { .. }
             | Action::ReshapeChart { .. }
             | Action::ReplaceChart { .. } => self.edits.only_values = false,
-            // A merge is an attribute on one cell element and the element kind of every other
-            // it takes in — the rows it spans are rewritten (`Provenance::merges`).
-            // `office:forms` is its own element, and the control is a child of the cell.
-            // `table:named-expressions` is its own element, which the splice does not touch; a new
-            // name would be lost on the next save without this.
             Action::SetName { .. } => {
                 self.edits.only_values = false;
                 self.edits.names = true;

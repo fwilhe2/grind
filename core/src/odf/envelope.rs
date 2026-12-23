@@ -119,6 +119,25 @@ fn style_attribute(reader: &NsReader<&[u8]>, e: &BytesStart, wanted: &str) -> Op
 /// The root and its first two levels, with every byte range. `None` for anything that is not
 /// a well-formed document with one root — a merge never guesses.
 pub(crate) fn scan(bytes: &[u8]) -> Option<Tree> {
+    scan_until(bytes, |_| false)
+}
+
+/// [`scan`] no further than the end of the root's child `office:local`, which in a large document
+/// is mostly far ahead of its end; all of a document without one.
+fn scan_through(bytes: &[u8], local: &str) -> Option<Tree> {
+    scan_until(bytes, |closed| {
+        closed.is_some_and(|node| node.is(Ns::Office, local))
+    })
+}
+
+/// The `xmlns:` declarations on the root of `bytes`, in order.
+fn declarations(bytes: &[u8]) -> Option<Vec<(String, String)>> {
+    scan_until(bytes, |closed| closed.is_none()).map(|tree| tree.declarations)
+}
+
+/// [`scan`] until `done` says so, asked with `None` after the root's start tag and then with each
+/// of the root's children as it closes. The [`Tree::root_end`] of one stopped early is empty.
+fn scan_until(bytes: &[u8], done: impl Fn(Option<&Node>) -> bool) -> Option<Tree> {
     let mut reader = NsReader::from_reader(bytes);
     reader.config_mut().trim_text(false);
     let mut buf = Vec::new();
@@ -150,7 +169,7 @@ pub(crate) fn scan(bytes: &[u8]) -> Option<Tree> {
                             declarations.push((prefix.to_owned(), attr.value.to_string()));
                         }
                     }
-                    if empty {
+                    if empty || done(None) {
                         root_end = span.end..span.end;
                         break;
                     }
@@ -177,6 +196,10 @@ pub(crate) fn scan(bytes: &[u8]) -> Option<Tree> {
                 }
                 if !empty {
                     open.push(index);
+                } else if depth == 1 && done(nodes.last()) {
+                    let end = reader.buffer_position() as usize + shift;
+                    root_end = end..end;
+                    break;
                 }
             }
             Event::End(_) => {
@@ -187,6 +210,10 @@ pub(crate) fn scan(bytes: &[u8]) -> Option<Tree> {
                 }
                 if let Some(i) = closed {
                     nodes[i].range.end = span.end;
+                    if open.len() == 1 && done(Some(&nodes[i])) {
+                        root_end = span.end..span.end;
+                        break;
+                    }
                 }
             }
             Event::Eof => return None,
@@ -270,12 +297,13 @@ pub fn merge(original: &[u8], generated: &[u8]) -> Option<Vec<u8>> {
 
     // Namespaces: what the generated parts need that the original root does not give them —
     // only the prefixes those parts actually spell.
-    let taken = taken_bytes(&g, generated);
+    let taken = taken_parts(&g, std::str::from_utf8(generated).ok()?);
     let uses = |prefix: &str| {
-        let element = format!("<{prefix}:");
-        let attribute = format!(" {prefix}:");
-        let window = |needle: &str| taken.windows(needle.len()).any(|w| w == needle.as_bytes());
-        window(&element) || window(&attribute)
+        let spelled = |lead: char| {
+            let start = format!("{lead}{prefix}:");
+            taken.iter().any(|part| part.contains(&start))
+        };
+        spelled('<') || spelled(' ')
     };
     let mut on_root = String::new();
     let mut local = String::new();
@@ -389,16 +417,17 @@ pub fn merge(original: &[u8], generated: &[u8]) -> Option<Vec<u8>> {
 
 /// Everything [`merge`] can take from a generated document: its body and the children of its
 /// styles containers.
-fn taken_bytes(g: &Tree, generated: &[u8]) -> Vec<u8> {
+fn taken_parts<'a>(g: &Tree, generated: &'a str) -> Vec<&'a str> {
     let mut out = Vec::new();
     for (index, node) in g.top() {
         match node.local.as_str() {
             "automatic-styles" | "styles" | "font-face-decls" => {
-                for child in g.children(index) {
-                    out.extend_from_slice(&generated[child.range.clone()]);
-                }
+                out.extend(
+                    g.children(index)
+                        .map(|child| &generated[child.range.clone()]),
+                );
             }
-            _ => out.extend_from_slice(&generated[node.range.clone()]),
+            _ => out.push(&generated[node.range.clone()]),
         }
     }
     out
@@ -527,7 +556,7 @@ fn leading_whitespace(bytes: &[u8], floor: usize, end: usize) -> &[u8] {
 /// file already uses outside the body (a header's own paragraph style, say).
 #[must_use]
 pub fn automatic_style_names(original: &[u8]) -> HashSet<String> {
-    let Some(tree) = scan(original) else {
+    let Some(tree) = scan_through(original, "automatic-styles") else {
         return HashSet::new();
     };
     tree.find_top("automatic-styles")
@@ -544,7 +573,7 @@ pub fn automatic_style_names(original: &[u8]) -> HashSet<String> {
 /// and named by structure rather than by any document type's vocabulary.
 #[must_use]
 pub fn default_style_range(bytes: &[u8], family: &str) -> Option<Range<usize>> {
-    let tree = scan(bytes)?;
+    let tree = scan_through(bytes, "styles")?;
     let (index, _) = tree.find_top("styles")?;
     tree.children(index)
         .find(|n| n.is(Ns::Style, "default-style") && n.family.as_deref() == Some(family))
@@ -556,7 +585,7 @@ pub fn default_style_range(bytes: &[u8], family: &str) -> Option<Range<usize>> {
 /// (`patch_style`), so that what its model never read on the old one is not lost.
 #[must_use]
 pub fn automatic_style_range(bytes: &[u8], family: &str, name: &str) -> Option<Range<usize>> {
-    let tree = scan(bytes)?;
+    let tree = scan_through(bytes, "automatic-styles")?;
     let (index, _) = tree.find_top("automatic-styles")?;
     tree.children(index)
         .find(|n| {
@@ -571,7 +600,7 @@ pub fn automatic_style_range(bytes: &[u8], family: &str, name: &str) -> Option<R
 /// package's `styles.xml`, where a master page's layout lives.
 #[must_use]
 pub fn page_layout_range(bytes: &[u8], name: &str) -> Option<Range<usize>> {
-    let tree = scan(bytes)?;
+    let tree = scan_through(bytes, "automatic-styles")?;
     let (index, _) = tree.find_top("automatic-styles")?;
     tree.children(index)
         .find(|n| n.is(Ns::Style, "page-layout") && n.name.as_deref() == Some(name))
@@ -582,7 +611,7 @@ pub fn page_layout_range(bytes: &[u8], name: &str) -> Option<Range<usize>> {
 /// start tag through end tag, and the root's own start tag.
 #[must_use]
 pub fn top_element(bytes: &[u8], local: &str) -> Option<(Range<usize>, Range<usize>)> {
-    let tree = scan(bytes)?;
+    let tree = scan_through(bytes, local)?;
     let (_, node) = tree.find_top(local)?;
     Some((node.range.clone(), tree.root_start.clone()))
 }
@@ -592,7 +621,7 @@ pub fn top_element(bytes: &[u8], local: &str) -> Option<(Range<usize>, Range<usi
 /// self-closed — a splice then has nowhere to put a declaration and the writer regenerates.
 #[must_use]
 pub fn automatic_styles_end(bytes: &[u8]) -> Option<usize> {
-    let tree = scan(bytes)?;
+    let tree = scan_through(bytes, "automatic-styles")?;
     let (_, node) = tree.find_top("automatic-styles")?;
     (node.range != node.start).then(|| {
         let element = &bytes[node.range.clone()];
@@ -973,7 +1002,7 @@ pub fn losses_allowing(
         }
     }
     let after = body_vocabulary(output)?;
-    let prefixes: Vec<(String, String)> = scan(original).map_or_default(|tree| tree.declarations);
+    let prefixes = declarations(original).unwrap_or_default();
     let spell = |key: &str| {
         let mut out = key.to_owned();
         for (prefix, uri) in &prefixes {
@@ -1000,8 +1029,7 @@ pub fn losses_allowing(
 /// attribute in that namespace has to spell it with.
 #[must_use]
 pub fn prefix_for(document: &[u8], uri: &str) -> Option<String> {
-    scan(document)?
-        .declarations
+    declarations(document)?
         .into_iter()
         .find(|(_, bound)| bound == uri)
         .map(|(prefix, _)| prefix)

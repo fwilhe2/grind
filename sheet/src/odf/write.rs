@@ -58,33 +58,23 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
         return write(&moved, form);
     }
 
-    // R6 first: a document that has only had cells edited goes back as its file with those cells
-    // replaced. Otherwise the content regenerates and is merged into the original
-    // (`envelope::merge`), keeping what the model does not own.
-    if let Some(spliced) = splice(doc, form) {
-        // Check whatever touched somebody's file before it replaces it.
-        if let Some(source) = source {
-            envelope::check_against(&source.bytes, &spliced)?;
-            let allowed = overwritten(doc, source);
-            let lost = envelope::losses_allowing(&source.bytes, &spliced, &owned, &allowed)
-                .unwrap_or_default();
-            if !lost.is_empty() {
-                return Err(grind_core::Error::WouldLose(lost).into());
-            }
-            verify(doc, &spliced)?;
-        }
-        return match source.and_then(|source| source.package.as_deref()) {
+    // R6 first: an untouched document goes back as its file. An edited one is spliced into it
+    // (`plan`) or, where its body cannot be, merged with it (`envelope::merge`).
+    if let Some(source) = source
+        && doc.edits.none()
+    {
+        return match source.package.as_deref() {
             Some(original) => {
                 let (replace, added) = settings_part(original, doc)?;
                 Ok(envelope::repackage(
                     original,
-                    &spliced,
+                    &source.bytes,
                     &replace,
                     &[],
                     &added,
                 )?)
             }
-            None => frozen_into(spliced, doc),
+            None => frozen_into(source.bytes.clone(), doc),
         };
     }
 
@@ -303,13 +293,11 @@ fn overwritten(doc: &Document, source: &super::source::Source) -> Vec<std::ops::
     let bytes = &source.bytes;
     let mut out = Vec::new();
     for sheet in &doc.sheets {
-        let Some((ti, t)) = sheet
-            .origin
-            .table
-            .and_then(|ti| source.tables.get(ti).map(|t| (ti, t)))
-        else {
+        let Some(t) = sheet.origin.table.and_then(|ti| source.tables.get(ti)) else {
             continue;
         };
+        // The cells of the row element last looked in: the next cell is mostly in it too.
+        let mut scanned: Option<(usize, Vec<Scanned>)> = None;
         for pos in &sheet.origin.values {
             // The file's rows are in order, and a recalculation may have changed every one.
             let i = t
@@ -318,13 +306,12 @@ fn overwritten(doc: &Document, source: &super::source::Source) -> Vec<std::ops::
             let Some(e) = t.rows.get(i).filter(|e| e.first <= pos.row) else {
                 continue;
             };
-            // The reader's cells first, which are quicker, but hold none under a merge.
-            let mut read = source.rows.get(&(ti, e.first)).into_iter().flatten();
-            let read = read.find(|c| c.cols.contains(&pos.col));
-            let Some(cell) = read.cloned().or_else(|| {
-                let scanned = scan_all_cells(bytes, e).0.into_iter();
-                scanned.map(|s| s.cell).find(|c| c.cols.contains(&pos.col))
-            }) else {
+            let cells = match &mut scanned {
+                Some((row, cells)) if *row == i => cells,
+                _ => &mut scanned.insert((i, scan_all_cells(bytes, e).0)).1,
+            };
+            let mut cells = cells.iter().map(|s| &s.cell);
+            let Some(cell) = cells.find(|c| c.cols.contains(&pos.col)) else {
                 continue;
             };
             out.extend(paragraphs(bytes, cell.range.clone()));
@@ -591,104 +578,6 @@ fn patch_locale(bytes: Vec<u8>, doc: &Document, source: Option<&super::source::S
         .into_bytes()
 }
 
-/// The file this document was read from, with the edited cells put back in place. `None` means
-/// regenerate, never failure; `odf::source` explains each boundary.
-fn splice(doc: &Document, form: Form) -> Option<Vec<u8>> {
-    let source = doc.source.as_deref()?;
-    // Saving as the other form is a conversion, not an edit.
-    if source.form != form || !doc.edits.only_values {
-        return None;
-    }
-    // An edit a filter judges regenerates: it can change which rows are hidden, and
-    // `table:visibility` lives on the row rather than in the cell being spliced.
-    if doc.edits.cells.iter().any(|(i, pos)| {
-        doc.sheet(*i)
-            .and_then(Sheet::filter)
-            .is_some_and(|f| f.affects(*pos))
-    }) {
-        return None;
-    }
-
-    // The elements to rewrite, keyed by element since several edited cells may share one repeated
-    // element. An edited cell in no element the file spelled means regenerating rather than a
-    // document half in its original bytes.
-    let mut targets: BTreeMap<usize, (usize, u32, &super::source::Cell)> = BTreeMap::new();
-    for (i, pos) in &doc.edits.cells {
-        let at = source.covering(*i, pos.row, pos.col)?;
-        doc.sheet(*i)?;
-        targets.insert(at.range.start, (*i, pos.row, at));
-    }
-
-    // In file order.
-    let mut patches = Vec::with_capacity(targets.len());
-    for (i, row, at) in targets.into_values() {
-        let sheet = doc.sheet(i)?;
-        patches.push((
-            at.range.clone(),
-            rewrite(sheet, row, at, doc.null_date, source),
-        ));
-    }
-    let mut out = Vec::with_capacity(source.bytes.len());
-    let mut at = 0usize;
-    for (range, text) in patches {
-        // Siblings never overlap, and a corrupt span that does is refused here.
-        out.extend_from_slice(source.bytes.get(at..range.start)?);
-        out.extend_from_slice(text.as_bytes());
-        at = range.end;
-    }
-    out.extend_from_slice(source.bytes.get(at..)?);
-    Some(out)
-}
-
-/// One source element, re-emitted from the sheet's current contents — usually one cell in and one
-/// out. A repeated element with a value written into its middle comes back as three: the run
-/// before, the cell, the run after. Runs are re-formed from the sheet, so clearing the value
-/// collapses the run again; a formula never joins a run, since repeating it would move it.
-fn rewrite(
-    sheet: &Sheet,
-    row: u32,
-    at: &super::source::Cell,
-    null_date: i64,
-    source: &super::source::Source,
-) -> String {
-    let mut out = String::new();
-    let mut col = at.cols.start;
-    while col < at.cols.end {
-        let pos = Pos::new(row, col);
-        let (value, formula, kind) = (sheet.get(pos), sheet.formula(pos), sheet.kind(pos));
-        // Not even itself when it holds a formula or a checkbox, which stand alone.
-        let repeat = (col..at.cols.end)
-            .take_while(|c| {
-                let p = Pos::new(row, *c);
-                sheet.get(p) == value
-                    && sheet.formula(p).is_none()
-                    && sheet.kind(p) == kind
-                    && sheet.checkbox(p).is_none()
-            })
-            .count()
-            .max(1) as u32;
-        let mut one = String::new();
-        cell(
-            &mut one,
-            &value,
-            formula,
-            kind,
-            (effective(sheet, pos), sheet.style(pos), None, None),
-            null_date,
-            repeat,
-            // The element's own unmanaged attributes (style name, merge spans) applied to every
-            // column it covered, so every piece keeps them.
-            &format!("{}{}", at.keep, matrix_spanned(sheet, pos)),
-        );
-        out.push_str(&with_rest(
-            one,
-            file_rest(sheet, pos, source, at.range.clone()),
-        ));
-        col += repeat;
-    }
-    out
-}
-
 /// The `content.xml` payload — the whole document in the flat form (§7.1–7.3), and in the package
 /// form also the charts' own documents beside it ([`Objects`]).
 fn content(
@@ -746,8 +635,10 @@ fn content(
         let _ = write!(out, " xmlns:fo=\"{FO}\"");
     }
     // A chart's own document needs all four — `doc/chart-format.md`'s embedded shape — and
-    // only a document that actually has a chart pays for the declarations.
-    let charts = doc.sheets.iter().any(|s| !s.charts().is_empty());
+    // only a save that writes a chart pays for the declarations: one the file has keeps its bytes.
+    let charts = (doc.sheets.iter())
+        .filter(|s| origin.is_none() || s.origin.table.is_none() || s.origin.charts)
+        .any(|s| !s.charts().is_empty());
     if charts {
         let _ = write!(
             out,
@@ -2140,8 +2031,7 @@ fn scan_cells(bytes: &[u8], e: &super::source::RowElement) -> (Vec<super::source
     )
 }
 
-/// The cell elements of a row element, read out of its own bytes — what the reader records only
-/// for a row standing for itself (`source::Source::rows`).
+/// The cell elements of a row element, read out of its own bytes, and how many columns they span.
 pub(super) fn scan_all_cells(bytes: &[u8], e: &super::source::RowElement) -> (Vec<Scanned>, u32) {
     let mut cells = Vec::new();
     let mut col = 0u32;
@@ -2177,8 +2067,11 @@ fn unescape(value: &str) -> String {
         .replace("&amp;", "&")
 }
 
-/// [`rewrite`] for a save that may also have changed a cell's look: a cell whose format or style
-/// was written takes the pool's style, the others the file's.
+/// One cell element of the file, re-emitted from the sheet's current contents — usually one cell in
+/// and one out. A repeated element with a value written into its middle comes back as three: the run
+/// before, the cell, the run after. Runs are re-formed from the sheet, so clearing the value
+/// collapses the run again; a formula never joins a run, since repeating it would move it. A cell
+/// whose format or style was written takes the pool's style, the others the file's.
 fn rewrite_cells(
     sheet: &Sheet,
     row: u32,

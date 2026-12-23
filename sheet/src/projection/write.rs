@@ -23,8 +23,6 @@ use crate::style::{CellStyle, EDGES};
 
 /// The projection this document was read from, with the edited cells put back in place (R6).
 /// `None` means regenerate, never failure; `grind_core::projection::source` lists the boundaries.
-/// Unlike `odf::write::splice` there is no autofilter check: a projection writes no filter-derived
-/// row state.
 #[must_use]
 pub fn splice(doc: &Document) -> Option<String> {
     let source = doc.projection_source.as_deref()?;
