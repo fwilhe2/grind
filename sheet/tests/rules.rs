@@ -466,3 +466,21 @@ fn rules_and_edits(mut seed: u64) {
         assert_same_rules(&back, &again, &format!("round {round}, again"));
     }
 }
+
+/// A rule's relative references move across as well as down from the cell it is written from.
+#[test]
+fn a_condition_reads_the_cell_as_far_across_as_its_own() {
+    let app = App::new();
+    app.set_cell(0, Pos::new(4, 1), 9.0).unwrap();
+    let rule = Rule {
+        base: Pos::new(4, 2),
+        ..Rule::over(Pos::new(4, 2), Pos::new(4, 5), "[.B5]>5", fill("#ff0000"))
+    };
+    app.set_rules(0, vec![rule]).unwrap();
+    app.set_cell(0, Pos::new(4, 4), 9.0).unwrap();
+    let view = app.get_viewport(0, 4..5, 0..8).unwrap();
+    let filled: Vec<u32> = (0..8)
+        .filter(|&col| view.style(4, col).is_some_and(|s| s.background.is_some()))
+        .collect();
+    assert_eq!(filled, [2, 5]);
+}

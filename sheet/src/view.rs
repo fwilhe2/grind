@@ -432,7 +432,6 @@ impl Names {
 fn in_a_run(sheet: &Sheet, pos: Pos) -> bool {
     let kind = |pos: Pos| match sheet.get(pos) {
         _ if sheet.formula(pos).is_some() => None,
-        CellValue::Empty => None,
         value => Some(std::mem::discriminant(&value)),
     };
     let mine = kind(pos);

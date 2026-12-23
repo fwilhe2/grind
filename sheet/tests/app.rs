@@ -2970,3 +2970,135 @@ fn a_fill_handle_carries_format_and_style_to_each_cell() {
     assert_eq!(done.cells, 6);
     assert_eq!(app.formula(0, p(4, 3)).unwrap().unwrap(), "=[.B3]");
 }
+
+#[test]
+fn an_encrypted_document_is_told_from_any_other_failure() {
+    use grind_sheet::Error;
+    assert!(Error::Odf(grind_core::Error::Encrypted).is_encrypted());
+    assert!(!Error::NoSuchSheet(3).is_encrypted());
+}
+
+/// A search over calculations finds a sheet, an address, a formula or a function, in any case.
+#[test]
+fn calculations_are_found_and_their_functions_counted() {
+    let app = App::new();
+    app.set_cell(0, p(0, 0), 4.0).unwrap();
+    for (row, formula) in [
+        (1, "=SUM([.A1];SQRT([.A1]))"),
+        (2, "=SUM([.A1])"),
+        (3, "=[.A1]"),
+    ] {
+        app.enter(0, p(row, 1), formula, RecalcMode::Document)
+            .unwrap();
+    }
+    let all = app.calculations();
+    let found = |needle: &str| -> Vec<u32> {
+        let found = all.iter().filter(|calc| calc.matches(needle));
+        found.map(|calc| calc.pos.row).collect()
+    };
+    assert_eq!(found(" "), [1, 2, 3]);
+    assert_eq!(found("sheet1.b3"), [2], "the address");
+    assert_eq!(found("(a1)"), [1, 2], "the formula");
+    assert_eq!(found("sqrt"), [1]);
+    assert_eq!(found("nowhere"), [0; 0]);
+    let tally = grind_sheet::function_tally(&all);
+    assert_eq!(tally, [("SUM".to_owned(), 2), ("SQRT".to_owned(), 1)]);
+    // By the function it calls, where the formula as shown does not spell it.
+    let named = grind_sheet::Calculation {
+        formula: "=ROOT(A1)".to_owned(),
+        ..all[0].clone()
+    };
+    assert!(named.matches("sqrt"));
+}
+
+/// The size a paste may have is its own, wherever on the sheet it goes.
+#[test]
+fn a_paste_far_down_the_sheet_is_no_larger_for_it() {
+    let app = App::new();
+    let rows = vec![vec!["1".to_owned(); 20]; 300];
+    let done = app.enter_range(0, p(5000, 1000), &rows, RecalcMode::No);
+    assert_eq!(done.unwrap().cells, 6000);
+    assert_eq!(
+        value_at(&app, 0, p(5299, 1019)).unwrap(),
+        CellValue::Number(1.0)
+    );
+}
+
+/// What an import reports is what its first field was read as.
+#[test]
+fn an_import_says_what_its_first_field_is() {
+    let options = grind_sheet::csv::Import::default();
+    let kind = |text: &str| {
+        App::new()
+            .import_csv(0, p(2, 2), text, &options, RecalcMode::No)
+            .unwrap()
+            .kind
+    };
+    assert_eq!(kind("5,name"), grind_sheet::Entered::Number);
+    assert_eq!(kind("name,5\n6,7"), grind_sheet::Entered::Text);
+}
+
+/// Three by three cells over five by five: each takes its own offset's.
+#[test]
+fn a_smaller_rectangle_repeats_from_the_corner_it_is_put_at() {
+    use grind_sheet::clip::Operation;
+    let app = App::new();
+    let bold = |row: u32, col: u32| (row * 3 + col) % 4 == 1;
+    for (row, col) in (0..3).flat_map(|row| (0..3).map(move |col| (row, col))) {
+        if bold(row, col) {
+            let style = grind_sheet::style::CellStyle {
+                font_weight: Some("bold".into()),
+                ..Default::default()
+            };
+            app.set_style(0, p(row, col), p(row, col), Some(style))
+                .unwrap();
+        }
+    }
+    app.clone_formatting((0, p(0, 0), p(2, 2)), (0, p(10, 11), p(14, 15)))
+        .unwrap();
+    let factors: Vec<Vec<String>> = (0..3)
+        .map(|row| (0..3).map(|col| (row * 3 + col + 1).to_string()).collect())
+        .collect();
+    for (row, col) in (0..5).flat_map(|row| (0..5).map(move |col| (row, col))) {
+        app.set_cell(0, p(10 + row, 11 + col), 1.0).unwrap();
+    }
+    app.paste_operation(
+        0,
+        p(10, 11),
+        p(14, 15),
+        &factors,
+        Operation::Multiply,
+        RecalcMode::No,
+    )
+    .unwrap();
+    for (row, col) in (0..5).flat_map(|row| (0..5).map(move |col| (row, col))) {
+        let at = p(10 + row, 11 + col);
+        let style = app.style_at(0, at).unwrap();
+        assert_eq!(style.is_some(), bold(row % 3, col % 3), "{row} {col}");
+        let factor = f64::from((row % 3) * 3 + col % 3 + 1);
+        assert_eq!(value_at(&app, 0, at).unwrap(), CellValue::Number(factor));
+    }
+    // Rows of no fields change nothing.
+    let nothing = app.paste_operation(
+        0,
+        p(10, 11),
+        p(14, 15),
+        &[vec![]],
+        Operation::Multiply,
+        RecalcMode::No,
+    );
+    assert_eq!(nothing.unwrap().cells, 0);
+}
+
+/// Extracting never overwrites, not a formula either whose value is not there yet.
+#[test]
+fn a_constant_is_not_extracted_over_a_formula() {
+    let app = App::new();
+    let bytes = br#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="S"><table:table-row><table:table-cell table:formula="of:=2*3"/><table:table-cell table:formula="of:=[.D4]"/><table:table-cell office:value-type="float" office:value="5"/></table:table-row></table:table></office:spreadsheet></office:body></office:document>"#;
+    app.open_bytes("a.fods", bytes).unwrap();
+    assert_eq!(value_at(&app, 0, p(0, 1)).unwrap(), CellValue::Empty);
+    let extract = |to: Pos| app.extract_constant(0, p(0, 0), "3", None, to, "Three");
+    extract(p(0, 1)).unwrap_err();
+    extract(p(0, 2)).unwrap_err();
+    extract(p(0, 3)).unwrap();
+}

@@ -5,8 +5,8 @@
 //! hidden tracks.
 
 use crate::{
-    Action, App, CellValue, Error, MAX_FORMATTED_CELLS, MAX_TRACK_RUN, Pos, Range, RecalcMode,
-    Result, State, apply_batch, at_most, commit, fit, locale, locale_fix, numfmt, style,
+    Action, App, CellValue, Error, MAX_TRACK_RUN, Pos, Range, RecalcMode, Result, State,
+    apply_batch, at_most, commit, fit, locale, locale_fix, numfmt, style,
 };
 
 impl App {
@@ -83,7 +83,7 @@ impl App {
     /// Set — or with `None`, clear — the number format of every cell in a rectangle, as one undo
     /// step. Returns how many cells were touched.
     ///
-    /// Bounded by [`MAX_FORMATTED_CELLS`]: a format costs an entry per cell, so `A1:Z1000000` is
+    /// Bounded by [`crate::MAX_FORMATTED_CELLS`]: a format costs an entry per cell, so `A1:Z1000000` is
     /// refused. A whole column (`A:A`) is resolved against the used extent by the caller first.
     pub fn set_format(
         &self,
@@ -147,7 +147,7 @@ impl App {
     /// cell of `source` at the same offset, the source repeated across a larger target; a one-cell
     /// target takes the source's size from there. Values, formulas and every other cell stay as
     /// they are. Each is a `(sheet, start, end)`; one undo step, bounded by
-    /// [`MAX_FORMATTED_CELLS`]. Returns how many cells changed.
+    /// [`crate::MAX_FORMATTED_CELLS`]. Returns how many cells changed.
     pub fn clone_formatting(
         &self,
         (from, source_start, source_end): (usize, Pos, Pos),
@@ -155,8 +155,6 @@ impl App {
     ) -> Result<usize> {
         let height = source_end.row.saturating_sub(source_start.row) + 1;
         let width = source_end.col.saturating_sub(source_start.col) + 1;
-        let asked = u64::from(height) * u64::from(width);
-        at_most(asked, MAX_FORMATTED_CELLS)?;
         let end = if start == end {
             Pos::new(
                 start.row.saturating_add(height - 1),

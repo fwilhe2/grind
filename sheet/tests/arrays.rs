@@ -587,3 +587,36 @@ fn matrix_functions_fill_their_spans_as_the_oracle_does() {
         );
     }
 }
+
+/// Which arguments are the arrays they come to: brackets and signs compute as any operator does.
+#[test]
+fn a_bracketed_or_signed_range_is_computed_cell_by_cell() {
+    let array = |formula: &str| {
+        let bytes = format!(
+            r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="Sheet1"><table:table-row><table:table-cell office:value-type="float" office:value="1"/><table:table-cell table:number-matrix-columns-spanned="1" table:number-matrix-rows-spanned="1" table:formula="of:{formula}" office:value-type="float" office:value="0"/></table:table-row><table:table-row><table:table-cell office:value-type="float" office:value="2"/></table:table-row><table:table-row><table:table-cell office:value-type="float" office:value="3"/></table:table-row></table:table></office:spreadsheet></office:body></office:document>"#
+        );
+        let app = App::new();
+        app.open_bytes("a.fods", bytes.as_bytes()).unwrap();
+        app.recalc().unwrap();
+        value(&app, "B1")
+    };
+    let app = App::new();
+    assert_eq!(array("=SUM(([.A1:.A3]*2))"), CellValue::Number(12.0));
+    assert_eq!(array("=SUM(-[.A1:.A3])"), CellValue::Number(-6.0));
+    assert_eq!(array("=SUM([.A1:.A3]%)"), CellValue::Number(0.06));
+    let plain = |formula: &str| {
+        app.enter(0, p("H1"), formula, grind_sheet::RecalcMode::Document)
+            .unwrap();
+        value(&app, "H1")
+    };
+    assert_eq!(plain("=SUM(ABS(ABS({-1;-2})))"), CellValue::Number(3.0));
+    assert_eq!(plain("=ABS({-5})"), CellValue::Number(5.0));
+    // A word in an array is no constant, unless it is a truth value.
+    assert_eq!(plain("=SUM({1;foo})"), CellValue::Text("#VALUE!".into()));
+    // Counting back from the first row or column is no place in either kind of source.
+    let value_error = CellValue::Text("#VALUE!".into());
+    for index in ["-1;1", "1;-1"] {
+        assert_eq!(plain(&format!("=INDEX([.A1:.B3];{index})")), value_error);
+        assert_eq!(plain(&format!("=INDEX({{1.2;3.4}};{index})")), value_error);
+    }
+}

@@ -198,3 +198,34 @@ fn a_list_is_written_and_read_back_and_recalculates_when_its_cells_change() {
         "written as typed"
     );
 }
+
+/// A list doubled by every name would never end; one within bounds may still be in a range or meet
+/// another.
+#[test]
+fn a_list_is_only_as_long_as_the_operator_makes_it() {
+    let app = App::new();
+    app.set_cell(0, p(0, 0), 3.0).unwrap();
+    app.set_name("n1", "[$Sheet1.$A$1]~[$Sheet1.$A$1]").unwrap();
+    for n in 2..=10 {
+        let twice = format!("n{m}~n{m}", m = n - 1);
+        app.set_name(&format!("n{n}"), &twice).unwrap();
+    }
+    assert_eq!(eval(&app, "=SUM(n10)"), CellValue::Number(3072.0));
+    assert_eq!(eval(&app, "=SUM(n10~n1)"), CellValue::Text("#NUM!".into()));
+    assert_eq!(eval(&app, "=SUM(n10:n10)"), CellValue::Number(3.0));
+    assert_eq!(eval(&app, "=SUM(n6!n6)"), CellValue::Text("#NUM!".into()));
+}
+
+#[test]
+fn a_reference_spelled_in_text_names_its_sheet() {
+    let app = App::new();
+    app.add_sheet("a!b").unwrap();
+    app.set_cell(1, p(2, 1), 5.0).unwrap();
+    for formula in [
+        r#"=INDIRECT("'a!b'!B3")"#,
+        r#"=INDIRECT("'a!b'.B3")"#,
+        r#"=INDIRECT("'a!b'!R3C2";FALSE())"#,
+    ] {
+        assert_eq!(eval(&app, formula), CellValue::Number(5.0), "{formula}");
+    }
+}

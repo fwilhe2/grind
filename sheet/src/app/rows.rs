@@ -321,13 +321,11 @@ fn moved(state: &mut State, sheet: usize, mut structural: Vec<Action>, edit: Edi
                     ..span
                 },
             };
-            if span.cols > 1 || span.rows > 1 {
-                rewrites.push(Action::SetMerge {
-                    sheet,
-                    anchor: moved_to(anchor, line, first),
-                    span: Some(span),
-                });
-            }
+            rewrites.push(Action::SetMerge {
+                sheet,
+                anchor: moved_to(anchor, line, first),
+                span: Some(span),
+            });
         }
     }
     let before = &state.doc;

@@ -45,7 +45,7 @@ pub(crate) fn has_header(s: &Sheet, start: Pos, end: Pos) -> bool {
         && cols
             .clone()
             .all(|col| s.get(Pos::new(start.row, col)).is_empty() || text(Pos::new(start.row, col)))
-        && (start.row + 1..=end.row).any(|row| {
+        && (start.row..=end.row).any(|row| {
             cols.clone().any(|col| {
                 let pos = Pos::new(row, col);
                 !s.get(pos).is_empty() && !text(pos)

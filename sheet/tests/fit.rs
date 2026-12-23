@@ -8,6 +8,7 @@
 use std::ops::Range;
 
 use grind_core::layout::Fixed;
+use grind_core::style::TextStyle;
 use grind_sheet::fit::{Plan, Room, all_columns, need, plan_drawn, show_all};
 use grind_sheet::look::text_style;
 use grind_sheet::model::Pos;
@@ -158,15 +159,16 @@ fn a_wrapped_label_keeps_its_longest_word() {
 /// A title on a coloured band widens the band's columns evenly; one on no band runs on.
 #[test]
 fn a_band_holds_its_title() {
-    let title = |change: &dyn Fn(&App)| {
-        // 40 letters: 60 units and 3 of padding over three columns.
-        let app = sheet(&[(0, 0, &letters(40)), (1, 0, "1"), (1, 1, "1"), (1, 2, "1")]);
+    let written = |text: &str, change: &dyn Fn(&App)| {
+        let app = sheet(&[(0, 0, text), (1, 0, "1"), (1, 1, "1"), (1, 2, "1")]);
         styled(&app, p(0, 0), p(0, 2), |s| {
             s.background = Some("#336699".to_owned());
         });
         change(&app);
         widths(&app, 0..3)
     };
+    // 40 letters: 60 units and 3 of padding over three columns.
+    let title = |change: &dyn Fn(&App)| written(&letters(40), change);
     // Each column needs 1.5 + 3 units on its own, 13.5 together: 16.5 more each.
     assert_eq!(title(&|_| ()), [(0, 42.0), (1, 42.0), (2, 42.0)]);
     let narrow = [(0, 9.0), (1, 9.0), (2, 9.0)];
@@ -202,6 +204,23 @@ fn a_band_holds_its_title() {
     assert_eq!(
         title(&|app| fill(app, |s| s.wrap = Some("wrap".to_owned()))),
         label
+    );
+    let words = "mmmm ".repeat(12);
+    assert_eq!(
+        written(&words, &|app| fill(app, |s| s.wrap =
+            Some("wrap".to_owned()))),
+        [(0, 0.0), (1, 9.0), (2, 9.0)],
+        "a default column"
+    );
+    // Centred it stays a label however long it is, and merged downwards it asks for nothing.
+    assert_eq!(
+        written(&letters(60), &|app| fill(app, |s| s.align =
+            Some("center".to_owned()))),
+        label
+    );
+    assert_eq!(
+        title(&|app| app.merge(0, p(0, 0), p(1, 0)).map(|_| ()).unwrap()),
+        [(0, 0.0), (1, 9.0), (2, 9.0)]
     );
 }
 
@@ -258,6 +277,28 @@ fn a_height_that_no_longer_suits_its_text_is_given_back() {
         none,
         "a merge says nothing about a row"
     );
+}
+
+/// How many lines a height holds is by how tall a line is.
+#[test]
+fn a_height_holds_fewer_lines_the_taller_they_are() {
+    struct Tall;
+    impl grind_core::layout::Metrics for Tall {
+        fn advances(&self, text: &str, style: &TextStyle, out: &mut Vec<f32>) {
+            Fixed.advances(text, style, out);
+        }
+        fn line_height(&self, _: &TextStyle) -> f32 {
+            2.0
+        }
+    }
+    let app = sheet(&[(0, 0, "a\nb\nc")]);
+    // Three lines are six units and half a one of padding.
+    for (mm, given_back) in [(13, 0), (9, 1)] {
+        app.set_row_height(0, 0..1, Some(format!("{mm}mm")))
+            .unwrap();
+        let plan = plan_drawn(&app, 0, (0..1, 0..9), &Tall, room());
+        assert_eq!(plan.rows.len(), given_back, "{mm} mm");
+    }
 }
 
 /// A fit on opening is shown on every sheet it changes, and on no other.

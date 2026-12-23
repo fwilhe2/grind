@@ -474,7 +474,7 @@ impl Viewports {
     /// [`Viewport::name_at`].
     #[must_use]
     pub fn name_at(&self, row: u32, col: u32) -> Option<&str> {
-        self.parts.iter().find_map(|part| part.name_at(row, col))
+        self.part(row, col)?.name_at(row, col)
     }
 
     /// Every name anchor meeting any of the rectangles, each once.
@@ -1644,11 +1644,6 @@ impl App {
         self.get_viewport_with(sheet, rows, cols, view::Overlays::NONE)
     }
 
-    /// Read a rectangle with `doc/view-modes.md`'s derived overlays. Roles and name anchors need a
-    /// document-wide analysis, built once per document state and cached, so a shell that draws
-    /// neither does not pay. Nothing is written (`sheet/tests/view_modes.rs` asserts it on the
-    /// bytes). More than [`MAX_VIEWPORT_CELLS`] is [`Error::TooLarge`], checked before anything is
-    /// allocated; an inverted range is empty.
     /// [`App::get_viewport_with`] for every pair of a `rows` range and a `cols` range at once —
     /// the frozen tracks of a sheet and the ones scrolled to ([`Viewports`]).
     pub fn get_viewports(
@@ -1667,6 +1662,11 @@ impl App {
         Ok(Viewports { parts })
     }
 
+    /// Read a rectangle with `doc/view-modes.md`'s derived overlays. Roles and name anchors need a
+    /// document-wide analysis, built once per document state and cached, so a shell that draws
+    /// neither does not pay. Nothing is written (`sheet/tests/view_modes.rs` asserts it on the
+    /// bytes). More than [`MAX_VIEWPORT_CELLS`] is [`Error::TooLarge`], checked before anything is
+    /// allocated; an inverted range is empty.
     pub fn get_viewport_with(
         &self,
         sheet: usize,

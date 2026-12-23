@@ -677,3 +677,64 @@ fn a_merge_of_one_cell_left_is_gone() {
         assert_eq!(app.merges(0).unwrap(), left.into_iter().collect::<Vec<_>>());
     }
 }
+
+/// A sheet with one array formula in A3, `rows` by `cols` cells.
+fn array_at_a3(rows: u32, cols: u32) -> App {
+    let bytes = format!(
+        r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="Sheet1"><table:table-row table:number-rows-repeated="2"><table:table-cell/></table:table-row><table:table-row><table:table-cell table:number-matrix-columns-spanned="{cols}" table:number-matrix-rows-spanned="{rows}" table:formula="of:=1" office:value-type="float" office:value="1"/></table:table-row></table:table></office:spreadsheet></office:body></office:document>"#
+    );
+    let app = App::new();
+    app.open_bytes("a.fods", bytes.as_bytes()).unwrap();
+    app
+}
+
+fn arrays(app: &App) -> Vec<(Pos, u32)> {
+    let bytes = app.save_bytes(Form::Flat).unwrap();
+    let doc = grind_sheet::read_bytes("a.fods", &bytes).unwrap();
+    let found = doc.sheets[0].matrices().map(|(at, span)| (at, span.rows));
+    found.collect()
+}
+
+/// An array formula over rows 3 and 4 refuses an edit through it and moves with any other.
+#[test]
+fn an_edit_beside_an_array_formula_is_not_one_through_it() {
+    let edited = |edit: &dyn Fn(&App) -> grind_sheet::Result<()>| {
+        let app = array_at_a3(2, 1);
+        edit(&app).map(|()| arrays(&app))
+    };
+    edited(&|app| app.insert_rows(0, 3, 1)).unwrap_err();
+    edited(&|app| app.delete_rows(0, 2, 1)).unwrap_err();
+    edited(&|app| app.delete_rows(0, 3, 1)).unwrap_err();
+    edited(&|app| app.delete_rows(0, 0, 3)).unwrap_err();
+    // At its first row and right above it; past its end.
+    assert_eq!(
+        edited(&|app| app.insert_rows(0, 2, 1)).unwrap(),
+        [(p(3, 0), 2)]
+    );
+    assert_eq!(
+        edited(&|app| app.delete_rows(0, 1, 1)).unwrap(),
+        [(p(1, 0), 2)]
+    );
+    assert_eq!(
+        edited(&|app| app.insert_rows(0, 4, 1)).unwrap(),
+        [(p(2, 0), 2)]
+    );
+    assert_eq!(edited(&|app| app.delete_rows(0, 1, 4)).unwrap(), []);
+
+    // One row high, a row put in at it moves it.
+    let app = array_at_a3(1, 2);
+    app.insert_rows(0, 2, 1).unwrap();
+    assert_eq!(arrays(&app), [(p(3, 0), 1)]);
+}
+
+/// A merge left with one cell is none.
+#[test]
+fn a_merge_of_two_rows_ends_with_one_of_them() {
+    let app = App::new();
+    app.merge(0, p(2, 0), p(3, 0)).unwrap();
+    app.merge(0, p(5, 0), p(6, 1)).unwrap();
+    app.delete_rows(0, 3, 1).unwrap();
+    let view = app.get_viewport(0, 0..9, 0..3).unwrap();
+    let merges: Vec<Pos> = view.merges().iter().map(|m| m.anchor).collect();
+    assert_eq!(merges, [p(4, 0)]);
+}

@@ -303,3 +303,21 @@ fn value_at(
     let view = app.get_viewport(sheet, pos.row..pos.row + 1, pos.col..pos.col + 1)?;
     Ok(view.get(pos.row, pos.col).cloned().unwrap_or_default())
 }
+
+/// A tick goes to the sheet the link names.
+#[test]
+fn a_checkbox_linked_to_another_sheet_ticks_its_cell_there() {
+    let app = App::new();
+    app.add_sheet("Two").unwrap();
+    app.add_sheet("Three").unwrap();
+    let mut checkbox = linked(0, 0);
+    checkbox.link.as_mut().unwrap().sheet = Some("Three".to_owned());
+    app.set_checkbox(0, Pos::new(1, 1), Some(checkbox)).unwrap();
+    assert!(app.toggle_checkbox(0, Pos::new(1, 1)).unwrap());
+    let ticked = |sheet: usize| {
+        let view = app.get_viewport(sheet, 0..1, 0..1).unwrap();
+        view.get(0, 0).cloned()
+    };
+    assert_eq!(ticked(2), Some(CellValue::Bool(true)));
+    assert_eq!(ticked(1), Some(CellValue::Empty));
+}

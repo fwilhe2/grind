@@ -225,3 +225,20 @@ fn deleting_an_end_sheet_narrows_the_range_to_the_next_sheet_inward() {
         assert_eq!(app.formula(4, p(0, 0)).unwrap().as_deref(), Some(formula));
     }
 }
+
+/// §6.4.11: a range from a block of sheets to a cell takes in both.
+#[test]
+fn a_range_may_start_from_a_block_of_sheets() {
+    let app = App::new();
+    for name in ["B", "C", "Out"] {
+        app.add_sheet(name).unwrap();
+    }
+    for sheet in 0..3 {
+        app.set_cell(sheet, p(0, 0), 1.0).unwrap();
+        app.set_cell(sheet, p(1, 1), 10.0).unwrap();
+    }
+    assert_eq!(
+        number(&app, "=SUM(([$Sheet1.$A$1:$C.$A$1]):[$B.$B$2])"),
+        33.0
+    );
+}

@@ -374,3 +374,49 @@ fn a_checkbox_outside_the_range_does_not_stop_a_sort() {
         );
     }
 }
+
+/// Rows empty in the first key are in the order of the second.
+#[test]
+fn rows_with_an_empty_key_are_sorted_by_the_next() {
+    let app = App::new();
+    for (row, second) in [(0, 3.0), (1, 1.0), (2, 2.0)] {
+        app.set_cell(0, p(row, 1), second).unwrap();
+    }
+    let mut order = by(0, false);
+    order.keys.push(SortKey {
+        col: 1,
+        descending: false,
+    });
+    app.sort(0, p(0, 0), p(2, 1), &order).unwrap();
+    assert_eq!(column(&app, 1, 3), ["1", "2", "3"]);
+}
+
+/// A row takes its formulas, looks and kinds of number along, not only what its cells show.
+#[test]
+fn a_row_moves_with_what_its_cells_do_not_show() {
+    let app = App::new();
+    let bold = grind_sheet::style::CellStyle {
+        font_weight: Some("bold".into()),
+        ..Default::default()
+    };
+    for (row, key, formula) in [(0, 2.0, "=1+4"), (1, 1.0, "=2+3")] {
+        app.set_cell(0, p(row, 0), key).unwrap();
+        app.enter(0, p(row, 1), formula, RecalcMode::Document)
+            .unwrap();
+    }
+    app.set_style(0, p(0, 1), p(0, 1), Some(bold)).unwrap();
+    app.sort(0, p(0, 0), p(1, 1), &by(0, false)).unwrap();
+    let formula = |row: u32| app.formula(0, p(row, 1)).unwrap().unwrap();
+    assert_eq!([formula(0), formula(1)], ["=2+3", "=1+4"]);
+    let styled = |row: u32| app.style_at(0, p(row, 1)).unwrap().is_some();
+    assert!(!styled(0) && styled(1));
+
+    let bytes = br#"<?xml version="1.0"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="S"><table:table-row><table:table-cell office:value-type="float" office:value="46000"/></table:table-row><table:table-row><table:table-cell office:value-type="date" office:date-value="2020-01-01"/></table:table-row></table:table></office:spreadsheet></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("k.fods", bytes).unwrap();
+    app.sort(0, p(0, 0), p(1, 0), &by(0, false)).unwrap();
+    let saved = String::from_utf8(app.save_bytes(grind_sheet::Form::Flat).unwrap()).unwrap();
+    let date = saved.find("office:value-type=\"date\"").unwrap();
+    assert!(date < saved.find("office:value-type=\"float\"").unwrap());
+    assert!(saved.contains("office:date-value=\"2020-01-01"));
+}

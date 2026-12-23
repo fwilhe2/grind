@@ -175,13 +175,11 @@ pub(super) fn spread_call(
 /// array pays a walk and no lookup.
 fn yields_array(expr: &Expr) -> bool {
     match expr {
-        Expr::Array(rows) => rows.len() > 1 || rows[0].len() > 1,
+        Expr::Array(_) => true,
         Expr::Paren(inner) | Expr::Prefix(_, inner) | Expr::Postfix(_, inner) => {
             yields_array(inner)
         }
-        Expr::Binary(op, left, right) if !matches!(op, Op::Range | Op::Intersect | Op::Union) => {
-            yields_array(left) || yields_array(right)
-        }
+        Expr::Binary(_, left, right) => yields_array(left) || yields_array(right),
         Expr::Call { name, args } => {
             let upper = name.to_uppercase();
             args.iter()
