@@ -332,6 +332,14 @@ pub const SHEET: &[Command] = &[
         false,
     ),
     cmd("format.time", "Number: time", "Number", "", false),
+    cmd(
+        "format.duration",
+        "Number: duration, past 24 hours",
+        "Number",
+        "",
+        false,
+    ),
+    cmd("format.fraction", "Number: fraction", "Number", "", false),
     cmd("format.more", "More decimal places", "Number", "", false),
     cmd("format.fewer", "Fewer decimal places", "Number", "", false),
     cmd(

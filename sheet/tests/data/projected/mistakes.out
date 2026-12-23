@@ -47,7 +47,7 @@ sheet S { style B:C bold=#true; }
 sheet S { format A1; }
     projection: `format` at offset 28: needs a word as argument 2
 sheet S { format A1 nonsense; }
-    projection: `format` at offset 28: `nonsense` is not a number format — number, percentage, currency, date, time, boolean, text or datetime
+    projection: `format` at offset 28: `nonsense` is not a number format — number, percentage, currency, date, time, boolean, text, datetime, duration or fraction
 sheet S { format A1 number decimals=300; }
     projection: `format` at offset 28: decimals is larger than a number format can hold
 sheet S { format A1 number decimals=two; }

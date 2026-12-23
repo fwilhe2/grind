@@ -2414,6 +2414,15 @@ fn typed_in(
     if !strict && let Some(days) = duration::read(input, reading) {
         return cell(Entered::Number, CellValue::Number(days));
     }
+    if !strict
+        && doc
+            .sheet(sheet)
+            .and_then(|s| s.format(pos))
+            .is_some_and(numfmt::Format::is_fraction)
+        && let Some(n) = fraction_typed(input)
+    {
+        return cell(Entered::Number, CellValue::Number(n));
+    }
     if let Some((n, note)) = reading::read(input, reading, strict) {
         let (kind, action, _) = cell(Entered::Number, CellValue::Number(n));
         return (kind, action, note);
@@ -2433,6 +2442,28 @@ fn iso_typed(input: &str, null_date: i64) -> Option<f64> {
         numfmt::Kind::Time => formula::date::parse_time(input.trim()),
         _ => formula::date::parse_date(input.trim(), null_date),
     }
+}
+
+/// `3 1/2` or `-1/2`, which only a cell formatted as a fraction reads: anywhere else `1/2` may be
+/// a day or a label.
+fn fraction_typed(input: &str) -> Option<f64> {
+    let count = |text: &str| -> Option<f64> {
+        text.chars()
+            .all(|c| c.is_ascii_digit())
+            .then(|| text.parse().ok())?
+    };
+    let input = input.trim();
+    let (sign, input) = match input.strip_prefix('-') {
+        Some(rest) => (-1.0, rest.trim_start()),
+        None => (1.0, input),
+    };
+    let (whole, part) = match input.split_once(' ') {
+        Some((whole, part)) => (count(whole)?, part.trim_start()),
+        None => (0.0, input),
+    };
+    let (num, den) = part.split_once('/')?;
+    let den = count(den).filter(|d| *d > 0.0)?;
+    Some(sign * (whole + count(num)? / den))
 }
 
 /// A typed percentage (`50%`, `12,5 %`) as its fraction, and how many decimals it was typed with.

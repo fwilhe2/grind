@@ -1064,6 +1064,8 @@ static NUMBER: Menu = Menu {
         command("Date", None, Command::Number(Preset::Date)),
         command("Date and Time", None, Command::Number(Preset::DateTime)),
         command("Time", None, Command::Number(Preset::Time)),
+        command("Duration", None, Command::Number(Preset::Duration)),
+        command("Fraction", None, Command::Number(Preset::Fraction)),
         command("Boolean", None, Command::Number(Preset::Boolean)),
         command("Text", None, Command::Number(Preset::Text)),
         Item::Separator,

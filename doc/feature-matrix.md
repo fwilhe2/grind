@@ -271,7 +271,7 @@ on ⌘= — Excel for Mac's key — and the banner's Recalculate Anyway.
 | Text colour, cell background | ● | ● | ● | ● | ● | ● |
 | Clear formatting | ● | ● | ● | ● | ● | ● |
 | Clone formatting — a range's style and number format repeated over another | ● | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ | ● ᶜᶠ |
-| Number formats — the eight presets | ● | ● | ● | ● | ● | ● |
+| Number formats — the presets: general, number, per cent, currency, date, date and time, time, duration (past 24 hours), fraction, logical and text | ● | ● | ● | ● | ● | ● |
 | Decimal places, grouping, currency symbol | ● | ● | ◐ ᵇ | ◐ ᶜ | ◐ ʷ | ◐ ² |
 | Read a cell's style / format back | ● | ● | ● | ● | ● | ● |
 | A live sample of a number format before it is set | — | ● ᶠ | ● ᵗˢ | ● ʷˢ | ● | ● |
@@ -698,9 +698,8 @@ Read off the ○ and ◐ cells above, largest first.
    merge read from a file is kept, projected and drawn.
 4. **Checkboxes in cells** are added and removed only from the CLI (§6 ᶜᵇ); every client draws and
    ticks one.
-5. **Number formats beyond the presets**: every client but the CLI and the GNOME spreadsheet
-   window offers decimal steps and the three currencies of `numfmt::CURRENCIES`, and no other
-   symbol (§5).
+5. **Another currency**: every client but the CLI offers the three of `numfmt::CURRENCIES`, and
+   no other symbol; the GNOME spreadsheet window keeps one the cell already has (§5).
 6. **Blocks by address** — insert, delete, move — are the CLI's and the terminal's; the windows
    move and delete the block at the caret (§7 ᵍᵖ).
 7. **The two GNOME windows have no welcome screen and do not start the other kind in place**, by

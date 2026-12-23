@@ -319,8 +319,8 @@ Ids 11 and 48 (`0.00E+00`, `##0.0E+0`) are carried by the oracle as
 `number:scientific-number`, and arrive here as `Part::Scientific` the same way: decimals and
 integer zeros as `0.00` reads them, the exponent's zeros, its sign shown or not, and an interval
 of one step per placeholder before the point (`doc/ods-format.md` §5.2). Ids 12, 13 and 46 are
-carried as `number:fraction` and `number:truncate-on-overflow="false"`, which this model has no
-`Part` for; they are refused and counted (§3.6). Everything else — 1–4, 9, 10, 15–21, 37–40, 45,
+carried as `number:fraction` and `number:truncate-on-overflow="false"`, and arrive as
+`Part::Fraction` and `Format::elapsed`. Everything else — 1–4, 9, 10, 15–21, 37–40, 45,
 49 — comes through as the oracle spells it, checked cell by cell by converting both sides to CSV
 and diffing them.
 
@@ -393,23 +393,25 @@ From the same conversion of `numfmt/datetime-codes.xlsx`, one cell per spelling.
 | `h`, `hh` | `Hours { long }` | |
 | `s`, `ss` | `Seconds { long }` | |
 | `ss.0`, `ss.000` | `Seconds { decimals }` | the point and the zeros belong to the seconds, not to a literal |
+| `[h]`, `[mm]`, `[s].00` | the unit, and `Format::elapsed` | only as the first unit, and not beside a date |
+| `# ?/?`, `??/16` | `Fraction` | alone but for literal text; `doc/ods-format.md` §5.2 |
 | `AM/PM` | `AmPm` | and it is what makes the hours a 12-hour clock |
 | `A/P` | `AmPm` | the one-letter marker has no ODF spelling |
 | `[$€-407]` | `Currency("€")` | the symbol carries; the LCID does not |
 
 ### 3.6 What has no `Part` at all — `MEASURED`
 
-The oracle writes `number:fraction`, `number:fill-character`,
-`number:truncate-on-overflow="false"` and its own `loext:blank-width-char`;
-`grind_sheet::numfmt::Part` has none of these, and inventing one is a decision about the core's
-format model rather than about an import filter. One was taken (2026-11-28): a trailing comma's
+The oracle writes `number:fill-character` and its own `loext:blank-width-char`;
+`grind_sheet::numfmt::Part` has neither, and inventing one is a decision about the core's
+format model rather than about an import filter. Fractions and elapsed time were two (2026-12-23),
+and before them (2026-11-28) a trailing comma's
 **thousands factor** is `Part::Number`'s `display_factor`, ODF's `number:display-factor` — the
 ONS's labour-market workbooks show every level as `#,##0,` under a heading reading *(000s)*, and
 the oracle shows 26232074.6 as `26,232`. Four commas or more are past what the field holds and
 are still refused.
 `grind_xlsx::numfmt::Unspellable` is the list, and it is split in two by one question — *would
-losing this piece misstate the number?* A fraction, an exponent, an elapsed hour count and
-a `General` section beside others all would, so the cell's **whole** format is
+losing this piece misstate the number?* A fraction in a percentage, an elapsed count that is not
+the first unit and a `General` section beside others all would, so the cell's **whole** format is
 dropped and it shows its plain value; a fill character, a blank-width pad, a `[Color N]` colour (§3.7), the
 one-letter month and meridiem markers and a format's LCID would not, so the format is carried
 without them. Either way the class is counted per cell in the report, and

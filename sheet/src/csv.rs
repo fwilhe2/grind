@@ -412,7 +412,7 @@ impl Import {
 /// [`crate::formula::date`]'s.
 #[must_use]
 pub fn dated(field: &str, null_date: i64) -> Option<crate::numfmt::Format> {
-    use crate::numfmt::{Kind, datetime_preset, preset};
+    use crate::numfmt::{Kind, datetime_preset, duration_preset, preset};
 
     let field = field.trim();
     let year = field
@@ -427,10 +427,13 @@ pub fn dated(field: &str, null_date: i64) -> Option<crate::numfmt::Format> {
     }
     // A clock only: `parse_time` also reads ODF's `PT17H20M00S`, which nobody exports into a
     // column.
-    if field.contains(':') && crate::formula::date::parse_time(field).is_some() {
-        return Some(preset(Kind::Time, 0, false, ""));
-    }
-    None
+    let time = crate::formula::date::parse_time(field).filter(|_| field.contains(':'))?;
+    // Past midnight or below zero it is a length of time, which a clock would show as another.
+    Some(if (0.0..1.0).contains(&time) {
+        preset(Kind::Time, 0, false, "")
+    } else {
+        duration_preset()
+    })
 }
 
 /// One field, as the string a person would have typed to put it in a cell, for

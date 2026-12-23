@@ -413,7 +413,7 @@ s.height("1:1", "8mm");
 
 | | |
 |---|---|
-| `format(kind)` | `general` `number` `percent` `currency` `date` `datetime` `time` `boolean` `text`, then `.decimals(n)` `.grouping()` `.symbol(t)` `.locale(tag)` |
+| `format(kind)` | `general` `number` `percent` `currency` `date` `datetime` `time` `duration` `fraction` `boolean` `text`, then `.decimals(n)` `.grouping()` `.symbol(t)` `.locale(tag)` |
 | `style()` | `.bold()` `.italic()` `.wrap()` `.size(l)` `.color(c)` `.background(c)` `.align(a)` `.valign(a)` `.border(b)` |
 
 Two rules that are not visible in a signature:

@@ -187,7 +187,7 @@
     "body": [
       "format(${1:kind})"
     ],
-    "description": "A number format by name: `general`, `number`, `percent`, `currency`, `date`,\n`datetime`, `time`, `boolean` or `text`.\n\nRefine it with `.decimals(2)`, `.grouping()`, `.symbol(\"€\")`, `.locale(\"de-DE\")`.",
+    "description": "A number format by name: `general`, `number`, `percent`, `currency`, `date`,\n`datetime`, `time`, `duration`, `fraction`, `boolean` or `text`.\n\nRefine it with `.decimals(2)`, `.grouping()`, `.symbol(\"€\")`, `.locale(\"de-DE\")`.",
     "prefix": "format",
     "scope": "rhai"
   },

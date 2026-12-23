@@ -9,29 +9,27 @@
 //! One reading of the code answers two questions, so they cannot disagree: **is this a date, a
 //! time or neither** ([`classify`]) and **what does a value display** ([`of_code`]).
 //!
-//! **What cannot be spelled is named** ([`Unspellable`]), never approximated. A fraction, a
-//! scientific exponent or an elapsed-time count has no `Part` and refuses the whole format, since `3.75` shown as `4` misstates it; a lost fill character or colour is named and the
-//! rest kept. [`Unspellable::refuses`] is that line.
+//! **What cannot be spelled is named** ([`Unspellable`]), never approximated. A fraction
+//! with no place in the format refuses the whole of it, since `3.75` shown as `4` misstates it; a
+//! lost fill character or colour is named and the rest kept. [`Unspellable::refuses`] is that line.
 //!
 //! The shapes are ECMA-376 §18.8.31's, the one written definition of the language; how they meet
 //! ODF's parts is measured against the oracle in `doc/xlsx-format.md` §3.
 
 use std::collections::BTreeSet;
 
-use super::{Format, Kind, Map, Op, Part};
+use super::{Denominator, Format, Kind, Map, Op, Part};
 use crate::model::NumberKind;
 
-/// A piece of an Excel format this model cannot express — not one this filter has not got to. A
-/// `Part` for a fraction or an exponent would be a decision about the core's format model, not an
-/// import filter's.
+/// A piece of an Excel format this model cannot express — not one this filter has not got to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Unspellable {
-    /// `# ?/?` — no `Part` holds a numerator and a denominator.
+    /// A fraction ODF's `number:fraction` has no place for: in a percentage or a currency, after
+    /// text that splits it, or over more than four digits.
     Fraction,
-    /// `0.00E+00` — no `Part` holds an exponent.
+    /// An exponent beside grouping or a trailing comma.
     Scientific,
-    /// `[h]:mm` — hours that accumulate past 24. The core names the attribute that would
-    /// carry it (`number:truncate-on-overflow="false"`) and deliberately does not model it.
+    /// `h:[mm]`, `yyyy [h]` — an elapsed count that is not a time's first unit, or beside a date.
     Elapsed,
     /// Four trailing `,` or more: a thousand per comma, past what `number:display-factor`'s
     /// field holds.
@@ -259,6 +257,8 @@ struct Section {
     percent: bool,
     currency: bool,
     text: bool,
+    /// `[h]` before any other unit: the time is counted rather than read off a clock.
+    elapsed: bool,
     /// `[Red]` — the colour this section draws its value in, as `#rrggbb`.
     color: Option<String>,
     lost: BTreeSet<Unspellable>,
@@ -295,6 +295,7 @@ impl Section {
         let mut format = Format::new(self.family());
         format.parts.clone_from(&self.parts);
         format.color.clone_from(&self.color);
+        format.elapsed = self.elapsed;
         format
     }
 }
@@ -415,6 +416,7 @@ fn section(code: &str) -> Section {
                 let (inner, end) = enclosed(&chars, i, ']');
                 i = end;
                 bracket(&inner, &mut out, &mut literal, &mut tokens);
+                seconds_decimals(&chars, &mut i, &mut out);
             }
             '%' => {
                 out.percent = true;
@@ -429,7 +431,13 @@ fn section(code: &str) -> Section {
             }
             '#' | '0' | '?' => {
                 flush!();
-                i = number(&chars, i, &mut out);
+                i = match fraction(&chars, i) {
+                    Some((part, end)) if !out.date && !out.time => {
+                        out.parts.push(part);
+                        end
+                    }
+                    _ => number(&chars, i, &mut out),
+                };
             }
             // `.00`: a number with no digit asked for before its point.
             '.' if matches!(chars.get(i + 1), Some('#' | '0' | '?'))
@@ -501,7 +509,96 @@ fn section(code: &str) -> Section {
             out.date = true;
         }
     }
+    // ODF counts past a day in a time style only.
+    if out.elapsed && out.date {
+        out.lost.insert(Unspellable::Elapsed);
+    }
+    let fractions = |p: &Part| matches!(p, Part::Fraction { .. });
+    if out.parts.iter().any(fractions)
+        && (out.percent
+            || out.parts.iter().filter(|p| draws_digits(p)).count() > 1
+            || out.family() != Kind::Number)
+    {
+        out.lost.insert(Unspellable::Fraction);
+    }
     out
+}
+
+fn draws_digits(part: &Part) -> bool {
+    matches!(
+        part,
+        Part::Number { .. } | Part::Scientific { .. } | Part::Fraction { .. }
+    )
+}
+
+/// `# ?/?`, `?/?`, `#,##0 ??/16` starting at `from`, and the index past it. A `0` in the fraction
+/// is read as `?`: the digits are the same, and only a whole number differs, blank rather than
+/// `0/1` (`doc/ods-format.md` §5.2).
+fn fraction(chars: &[char], from: usize) -> Option<(Part, usize)> {
+    let digit = |c: &char| matches!(c, '#' | '0' | '?');
+    let placeholders = |at: usize| chars[at..].iter().take_while(|c| digit(c)).count();
+    // How many digits a run of placeholders keeps blank when it has none.
+    let kept = |at: usize, len: usize| {
+        chars[at..at + len]
+            .iter()
+            .filter(|c| **c != '#')
+            .count()
+            .min(MOST_DIGITS) as u8
+    };
+    let end_of_first = from
+        + chars[from..]
+            .iter()
+            .take_while(|c| digit(c) || **c == ',')
+            .count();
+    let first = &chars[from..end_of_first];
+    let (whole, num) = match (first.contains(&','), chars.get(end_of_first)) {
+        (false, Some('/')) => (None, from),
+        (_, Some(' ')) if first.last() != Some(&',') => (Some(first), end_of_first + 1),
+        _ => return None,
+    };
+    let num_len = placeholders(num);
+    let slash = num + num_len;
+    if num_len == 0 || chars.get(slash) != Some(&'/') {
+        return None;
+    }
+    let den = slash + 1;
+    let written: String = chars[den..]
+        .iter()
+        .take_while(|c| c.is_ascii_digit())
+        .collect();
+    let fixed = written.parse::<u32>().ok().filter(|n| *n > 0);
+    let (denominator, min_den, end) = if let Some(fixed) = fixed {
+        (Denominator::Fixed(fixed), 0, den + written.len())
+    } else {
+        let len = placeholders(den);
+        if !(1..=MOST_DIGITS).contains(&len) {
+            return None;
+        }
+        let most = 10_u32.pow(len as u32) - 1;
+        (Denominator::UpTo(most), kept(den, len), den + len)
+    };
+    let part = Part::Fraction {
+        min_int: whole.map(|w| w.iter().filter(|c| **c == '0').count().min(255) as u8),
+        grouping: whole.is_some_and(|w| w.contains(&',')),
+        min_num: kept(num, num_len),
+        min_den,
+        denominator,
+    };
+    Some((part, end))
+}
+
+/// The most digits a denominator is searched for in.
+const MOST_DIGITS: usize = 4;
+
+/// `.000` after a seconds token: the point and the zeros are that part's precision.
+fn seconds_decimals(chars: &[char], i: &mut usize, out: &mut Section) {
+    if let Some(Part::Seconds { decimals, .. }) = out.parts.last_mut()
+        && chars.get(*i) == Some(&'.')
+        && chars.get(*i + 1) == Some(&'0')
+    {
+        *decimals = u8::try_from(run(chars, *i + 1, '0')).unwrap_or(u8::MAX);
+        *i += 1 + usize::from(*decimals);
+    }
 }
 
 /// How long the run of `letter` starting at `i` is.
@@ -534,8 +631,25 @@ fn bracket(inner: &str, out: &mut Section, literal: &mut String, tokens: &mut Ve
         return;
     }
     if !lower.is_empty() && lower.chars().all(|c| matches!(c, 'h' | 'm' | 's')) {
-        out.lost.insert(Unspellable::Elapsed);
+        // The unit that counts is the first, and one unit: `h:[mm]` has no spelling in ODF.
+        let unit = lower.chars().next().expect("not empty");
+        if tokens.iter().any(|t| *t != Token::AmPm)
+            || lower.len() > 2
+            || lower.chars().any(|c| c != unit)
+        {
+            out.lost.insert(Unspellable::Elapsed);
+        }
+        if !literal.is_empty() {
+            out.parts.push(Part::Text(std::mem::take(literal)));
+        }
+        let long = lower.len() == 2;
+        out.parts.push(match unit {
+            'h' => Part::Hours { long },
+            'm' => Part::Minutes { long },
+            _ => Part::Seconds { long, decimals: 0 },
+        });
         out.time = true;
+        out.elapsed = true;
         tokens.push(Token::Elapsed);
         return;
     }
@@ -784,16 +898,11 @@ fn letters(
         's' => {
             out.time = true;
             tokens.push(Token::Second);
-            // `ss.000` — the point and the zeros after it are this part's precision.
-            let mut decimals = 0u8;
-            if chars.get(*i) == Some(&'.') && chars.get(*i + 1) == Some(&'0') {
-                decimals = u8::try_from(run(chars, *i + 1, '0')).unwrap_or(u8::MAX);
-                *i += 1 + usize::from(decimals);
-            }
             out.parts.push(Part::Seconds {
                 long: len >= 2,
-                decimals,
+                decimals: 0,
             });
+            seconds_decimals(chars, i, out);
         }
         // A month, provisionally: whether this run is minutes instead is a question about the
         // tokens on either side of it, and the one after it has not been read yet.
@@ -1082,13 +1191,15 @@ mod tests {
     #[test]
     fn what_cannot_be_spelled_is_refused_whole() {
         for (code, class) in [
-            ("# ?/?", Unspellable::Fraction),
-            ("# ??/??", Unspellable::Fraction),
-            ("# ?/8", Unspellable::Fraction),
+            ("# ?/?%", Unspellable::Fraction),
+            ("[$€]# ?/?", Unspellable::Fraction),
+            ("0 # ?/?", Unspellable::Fraction),
+            ("# ?????/?????", Unspellable::Fraction),
             ("#,##0.00E+00", Unspellable::Scientific),
-            ("[h]:mm", Unspellable::Elapsed),
-            ("[m]", Unspellable::Elapsed),
-            ("[s]", Unspellable::Elapsed),
+            ("h:[mm]", Unspellable::Elapsed),
+            ("[hhh]:mm", Unspellable::Elapsed),
+            ("[hm]", Unspellable::Elapsed),
+            ("yyyy-mm-dd [h]:mm", Unspellable::Elapsed),
         ] {
             let got = of_code(code);
             assert!(got.format.is_none(), "{code} keeps a format");
@@ -1096,7 +1207,181 @@ mod tests {
             assert!(class.refuses());
         }
         // And the kind survives the refusal: an elapsed-time cell is still a time.
-        assert_eq!(of_code("[h]:mm").kind, Some(NumberKind::Time));
+        assert_eq!(of_code("h:[mm]").kind, Some(NumberKind::Time));
+    }
+
+    /// Excel's bracketed units, as LibreOffice shows them (`doc/ods-format.md` §5.2).
+    #[test]
+    fn a_bracketed_unit_counts_the_whole_time() {
+        let values = [1.5625, 0.5, 0.0, -0.25, 2.999_999_9, 0.012_345_67];
+        for (code, shown) in [
+            (
+                "[h]:mm",
+                ["37:30", "12:00", "0:00", "-6:00", "72:00", "0:17"],
+            ),
+            (
+                "[hh]:mm",
+                ["37:30", "12:00", "00:00", "-06:00", "72:00", "00:17"],
+            ),
+            (
+                "[h]:mm:ss",
+                [
+                    "37:30:00", "12:00:00", "0:00:00", "-6:00:00", "72:00:00", "0:17:47",
+                ],
+            ),
+            (
+                "[mm]:ss",
+                ["2250:00", "720:00", "00:00", "-360:00", "4320:00", "17:47"],
+            ),
+            ("[m]", ["2250", "720", "0", "-360", "4320", "17"]),
+            (
+                "[ss]",
+                ["135000", "43200", "00", "-21600", "259200", "1067"],
+            ),
+            (
+                "[h]:mm:ss.00",
+                [
+                    "37:30:00.00",
+                    "12:00:00.00",
+                    "0:00:00.00",
+                    "-6:00:00.00",
+                    "71:59:59.99",
+                    "0:17:46.67",
+                ],
+            ),
+            (
+                "[s].00",
+                [
+                    "135000.00",
+                    "43200.00",
+                    "0.00",
+                    "-21600.00",
+                    "259199.99",
+                    "1066.67",
+                ],
+            ),
+            (
+                "[h]:mm AM/PM",
+                [
+                    "25:30 PM", "12:00 PM", "12:00 AM", "-6:00 AM", "60:00 PM", "12:17 AM",
+                ],
+            ),
+            (
+                "[h]:mm;-[h]:mm",
+                ["37:30", "12:00", "0:00", "-6:00", "72:00", "0:17"],
+            ),
+            (
+                "[h]\"h\" mm\"m\"",
+                [
+                    "37h 30m", "12h 00m", "0h 00m", "-6h 00m", "72h 00m", "0h 17m",
+                ],
+            ),
+        ] {
+            assert_eq!(values.map(|v| shows(code, v)), shown, "{code}");
+            assert_eq!(lost(code), [], "{code}");
+        }
+    }
+
+    /// Excel's fractions, as LibreOffice shows them (`doc/ods-format.md` §5.2), `_` standing for
+    /// a blank as wide as a digit.
+    #[test]
+    fn a_fraction_is_the_nearest_one_its_digits_allow() {
+        let values = [
+            0.5,
+            3.75,
+            std::f64::consts::PI,
+            -0.5,
+            0.0,
+            0.001,
+            12.0625,
+            0.99999,
+        ];
+        for (code, shown) in [
+            (
+                "# ?/?",
+                [
+                    " 1/2", "3 3/4", "3 1/7", "- 1/2", "0 _ _", "0 _ _", "12 1/9", "1 _ _",
+                ],
+            ),
+            (
+                "# ??/??",
+                [
+                    " _1/2_", "3 _3/4_", "3 14/99", "- _1/2_", "0 __ __", "0 __ __", "12 _1/16",
+                    "1 __ __",
+                ],
+            ),
+            (
+                "# ???/???",
+                [
+                    " __1/2__",
+                    "3 __3/4__",
+                    "3 _16/113",
+                    "- __1/2__",
+                    "0 ___ ___",
+                    " __1/999",
+                    "12 __1/16_",
+                    "1 ___ ___",
+                ],
+            ),
+            (
+                "?/?",
+                ["1/2", "15/4", "22/7", "-1/2", "0/1", "0/1", "109/9", "1/1"],
+            ),
+            (
+                "# #/#",
+                ["1/2", "3 3/4", "3 1/7", "-1/2", "0", "0", "12 1/9", "1"],
+            ),
+            (
+                "# ?/8",
+                [
+                    " 4/8", "3 6/8", "3 1/8", "- 4/8", "0 _ ", "0 _ ", "12 _ ", "1 _ ",
+                ],
+            ),
+            (
+                "# ??/16",
+                [
+                    " _8/16", "3 12/16", "3 _2/16", "- _8/16", "0 __ ", "0 __ ", "12 _1/16",
+                    "1 __ ",
+                ],
+            ),
+            (
+                "0/8",
+                ["4/8", "30/8", "25/8", "-4/8", "0/8", "0/8", "96/8", "8/8"],
+            ),
+            (
+                "#,##0 ?/?",
+                [
+                    "0 1/2", "3 3/4", "3 1/7", "-0 1/2", "0 _ _", "0 _ _", "12 1/9", "1 _ _",
+                ],
+            ),
+            (
+                "# ?/? \"in\"",
+                [
+                    " 1/2 in",
+                    "3 3/4 in",
+                    "3 1/7 in",
+                    "- 1/2 in",
+                    "0 _ _ in",
+                    "0 _ _ in",
+                    "12 1/9 in",
+                    "1 _ _ in",
+                ],
+            ),
+        ] {
+            let got = values.map(|v| shows(code, v).replace(super::super::BLANK, "_"));
+            assert_eq!(got, shown, "{code}");
+            assert_eq!(lost(code), [], "{code}");
+        }
+        assert_eq!(shows("#,##0 ?/?", 1234.5), "1,234 1/2");
+        assert_eq!(shows("# ???/???", -0.001), "- \u{2007}\u{2007}1/999");
+        assert_eq!(shows("# ?/?;(# ?/?)", -0.25), "( 1/4)");
+        assert_eq!(shows("# ?/2", 0.75), " 1/2", "a half goes down");
+    }
+
+    /// Two runs of placeholders with no slash are one number.
+    #[test]
+    fn placeholders_with_no_slash_after_them_are_no_fraction() {
+        assert_eq!(shows("# ##", 1234.0), "12 34");
     }
 
     /// An exponent makes the run a scientific part, its interval the placeholders before the

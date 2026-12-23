@@ -10,7 +10,7 @@
 //! ([`of_code`]). No XML here: `odf::read` builds these and `odf::write` puts them back.
 //!
 //! Not modelled: month and weekday names are English whatever the locale (a name table wants
-//! CLDR), and `number:truncate-on-overflow="false"` — hours wrap at 24, the attribute's default.
+//! CLDR).
 
 mod code;
 
@@ -45,6 +45,15 @@ pub enum Kind {
 pub struct Embedded {
     pub position: i32,
     pub text: String,
+}
+
+/// What a [`Part::Fraction`] may stand over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Denominator {
+    /// `number:max-denominator-value`: the nearest fraction with a denominator up to this.
+    UpTo(u32),
+    /// `number:denominator-value`: always this one, never reduced (`4/8`).
+    Fixed(u32),
 }
 
 /// One piece of a format, in document order.
@@ -86,6 +95,19 @@ pub enum Part {
         /// `number:forced-exponent-sign`: `false` drops a positive exponent's plus.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         plus: Option<bool>,
+    },
+    /// `number:fraction` — `3 1/2` (`doc/ods-format.md` §5.2).
+    Fraction {
+        /// `number:min-integer-digits` of the whole number in front; `None` draws an improper
+        /// fraction, `7/2`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        min_int: Option<u8>,
+        grouping: bool,
+        /// `number:min-numerator-digits`: blank-padded to this, zero blanking nothing.
+        min_num: u8,
+        /// `number:min-denominator-digits`, the same way; unused beside a fixed denominator.
+        min_den: u8,
+        denominator: Denominator,
     },
     /// `number:currency-symbol` — the symbol is the element's content.
     Currency(String),
@@ -232,6 +254,10 @@ pub struct Format {
     /// (`doc/ods-format.md` §5.2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// `number:truncate-on-overflow="false"` on a time style: its first unit counts the whole
+    /// time rather than starting again at a day, an hour or a minute — `37:30`, not `13:30`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub elapsed: bool,
 }
 
 const MONTHS: [&str; 12] = [
@@ -269,6 +295,7 @@ impl Format {
             locale: None,
             maps: Vec::new(),
             color: None,
+            elapsed: false,
         }
     }
 
@@ -344,6 +371,12 @@ impl Format {
         same(preset(kind, decimals, grouping, &symbol))
             || (kind == Kind::Currency && symbol_leads(&symbol) && same(written_trailing()))
             || same(datetime_preset())
+    }
+
+    /// Whether a value in this format shows as a fraction, `3 1/2`.
+    pub(crate) fn is_fraction(&self) -> bool {
+        let fraction = |part: &Part| matches!(part, Part::Fraction { .. });
+        self.parts.iter().any(fraction)
     }
 
     /// Whether the hours in this format are a 12-hour clock (§16.27.19: `number:am-pm`).
@@ -438,7 +471,13 @@ impl Format {
         let minus = scaled.is_sign_negative()
             && signed
             && !matches!(self.kind, Kind::Date | Kind::Time | Kind::Text);
-        if minus {
+        let mut elapsed = (self.elapsed && self.kind == Kind::Time).then(|| Elapsed::of(self, n));
+        if minus
+            || !branch
+                && self.maps.is_empty()
+                && !opens_with_minus(&self.parts)
+                && elapsed.as_ref().is_some_and(|e| e.negative)
+        {
             out.push('-');
         }
         // Whether a number part shows a digit other than zero: a negative number rounded to
@@ -448,6 +487,10 @@ impl Format {
         let (y, m, d) = date::ymd(n, null_date);
         let seconds = date::seconds_of_day(n);
         for part in &self.parts {
+            if let Some(shown) = elapsed.as_mut().and_then(|e| e.draw(part, locale)) {
+                out.push_str(&shown);
+                continue;
+            }
             match part {
                 Part::Text(t) => out.push_str(t),
                 Part::Currency(symbol) => out.push_str(symbol),
@@ -493,6 +536,23 @@ impl Format {
                     );
                     let mantissa = shown.split_once('E').map_or(shown.as_str(), |(m, _)| m);
                     any_nonzero |= nonzero_digit(mantissa);
+                    out.push_str(&shown);
+                }
+                Part::Fraction {
+                    min_int,
+                    grouping,
+                    min_num,
+                    min_den,
+                    denominator,
+                } => {
+                    let shown = fraction(
+                        scaled.abs(),
+                        (*min_int, *grouping),
+                        (*min_num, *min_den),
+                        *denominator,
+                        locale::separators(locale),
+                    );
+                    any_nonzero |= nonzero_numerator(&shown);
                     out.push_str(&shown);
                 }
                 Part::Year { long } => {
@@ -582,10 +642,186 @@ fn nonzero_digit(shown: &str) -> bool {
 /// Whether a format leaves its sign to the renderer: when it draws digits, and not when it opens
 /// with a literal `-`, as a negative branch named directly on a cell does.
 fn sign_carrying(parts: &[Part]) -> bool {
-    parts
-        .iter()
-        .any(|part| matches!(part, Part::Number { .. } | Part::Scientific { .. }))
-        && !matches!(parts.first(), Some(Part::Text(text)) if text.starts_with('-'))
+    parts.iter().any(|part| {
+        matches!(
+            part,
+            Part::Number { .. } | Part::Scientific { .. } | Part::Fraction { .. }
+        )
+    }) && !opens_with_minus(parts)
+}
+
+fn opens_with_minus(parts: &[Part]) -> bool {
+    matches!(parts.first(), Some(Part::Text(text)) if text.starts_with('-'))
+}
+
+/// A time counted rather than read off a clock (`doc/ods-format.md` §5.2): rounded to the last
+/// decimal its seconds show, then cut into units.
+struct Elapsed {
+    negative: bool,
+    /// The time still to draw, in units of `10^-decimals` seconds: all of it until the first
+    /// part takes its whole units, and what that left over from then on.
+    left: i128,
+    decimals: u32,
+    started: bool,
+    twelve_hour: bool,
+    afternoon: bool,
+}
+
+impl Elapsed {
+    fn of(format: &Format, days: f64) -> Self {
+        let decimals = format
+            .parts
+            .iter()
+            .filter_map(|part| match part {
+                Part::Seconds { decimals, .. } => Some(u32::from(*decimals).min(9)),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0);
+        let left = (days.abs() * 86_400.0 * f64::from(10_u32.pow(decimals))).round() as i128;
+        Elapsed {
+            negative: days < 0.0 && left > 0,
+            left,
+            decimals,
+            started: false,
+            twelve_hour: format.twelve_hour(),
+            afternoon: left >= 43_200 * 10_i128.pow(decimals),
+        }
+    }
+
+    /// What `part` shows, when it is a unit of time.
+    fn draw(&mut self, part: &Part, locale: Option<&Locale>) -> Option<String> {
+        let second = 10_i128.pow(self.decimals);
+        let (unit, wraps, long) = match part {
+            Part::Hours { long } => (3600, 24, long),
+            Part::Minutes { long } => (60, 60, long),
+            Part::Seconds { long, .. } => (1, 60, long),
+            Part::AmPm => return Some(if self.afternoon { "PM" } else { "AM" }.to_owned()),
+            _ => return None,
+        };
+        let mut count = self.left / (unit * second);
+        let rest = self.left % (unit * second);
+        if self.started {
+            count %= wraps;
+        } else {
+            self.started = true;
+            self.left = rest;
+        }
+        if self.twelve_hour && unit == 3600 {
+            count = match count {
+                0 => 12,
+                1..=12 => count,
+                _ => count - 12,
+            };
+        }
+        let mut shown = if *long {
+            format!("{count:02}")
+        } else {
+            count.to_string()
+        };
+        if let Part::Seconds { decimals, .. } = part
+            && *decimals > 0
+        {
+            let places = usize::from(*decimals);
+            let fraction = format!("{rest:0width$}", width = self.decimals as usize);
+            shown.push(locale::separators(locale).0);
+            let _ = write!(
+                shown,
+                "{:0<places$}",
+                &fraction[..places.min(fraction.len())]
+            );
+        }
+        Some(shown)
+    }
+}
+
+/// The blank a missing digit of a fraction leaves, as wide as a digit.
+const BLANK: char = '\u{2007}';
+
+/// The largest denominator searched for: four digits, `# ????/????`.
+const MAX_DENOMINATOR: u32 = 9_999;
+
+/// `n` (not negative) as the nearest whole number of parts, spelled as LibreOffice spells it:
+/// `3 1/2`, `7/2`, and blanks where a whole number has no fraction, so a column lines up.
+fn fraction(
+    n: f64,
+    (min_int, grouping): (Option<u8>, bool),
+    (min_num, min_den): (u8, u8),
+    denominator: Denominator,
+    separators: (char, char),
+) -> String {
+    let mut whole = n.trunc();
+    let part = n - whole;
+    let (mut num, den) = match denominator {
+        // A half goes down, as measured: 12.0625 in eighths is 12.
+        Denominator::Fixed(d) => {
+            let d = d.max(1);
+            ((part * f64::from(d) - 0.5).ceil().max(0.0) as u32, d)
+        }
+        Denominator::UpTo(most) => nearest(part, most.clamp(1, MAX_DENOMINATOR)),
+    };
+    if num == den {
+        whole += 1.0;
+        num = 0;
+    }
+    let numerator = match min_int {
+        Some(_) => num.to_string(),
+        None => fixed(whole * f64::from(den) + f64::from(num), 0),
+    };
+    let blanks = |n: usize| BLANK.to_string().repeat(n);
+    let (min_num, min_den) = (usize::from(min_num), usize::from(min_den));
+    let shown_whole = min_int.map(|min| {
+        // The whole number is there when there is nothing else to show.
+        let min = if num == 0 { min.max(1) } else { min };
+        digits(whole, 0, 0, min, grouping, separators)
+    });
+    let fixed_denominator = matches!(denominator, Denominator::Fixed(_));
+    if let Some(whole) = &shown_whole
+        && num == 0
+    {
+        if min_num == 0 {
+            return whole.clone();
+        }
+        let den = if fixed_denominator { 0 } else { min_den };
+        return format!("{whole} {} {}", blanks(min_num), blanks(den));
+    }
+    let gap = match &shown_whole {
+        Some(whole) if min_num > 0 || !whole.is_empty() => " ",
+        _ => "",
+    };
+    let den = den.to_string();
+    let after = if fixed_denominator {
+        0
+    } else {
+        min_den.saturating_sub(den.len())
+    };
+    format!(
+        "{}{gap}{}{numerator}/{den}{}",
+        shown_whole.unwrap_or_default(),
+        blanks(min_num.saturating_sub(numerator.len())),
+        blanks(after),
+    )
+}
+
+/// The fraction nearest `part` (0 to 1) with a denominator of at most `most`, the smallest
+/// denominator among equals.
+fn nearest(part: f64, most: u32) -> (u32, u32) {
+    let mut best = (0, 1);
+    let mut error = f64::INFINITY;
+    for den in 1..=most {
+        let num = (part * f64::from(den)).round();
+        let off = (part - num / f64::from(den)).abs();
+        // The same fraction over a larger denominator differs only by the division's rounding.
+        if off < error - 1e-15 {
+            (best, error) = ((num as u32, den), off);
+        }
+    }
+    best
+}
+
+/// Whether a drawn fraction is anything but zero: its denominator's digits say nothing.
+fn nonzero_numerator(shown: &str) -> bool {
+    nonzero_digit(shown.split('/').next().unwrap_or(shown))
 }
 
 fn pad(n: i64, long: bool) -> String {
@@ -815,6 +1051,7 @@ pub fn preset(kind: Kind, decimals: u8, grouping: bool, symbol: &str) -> Format 
         locale: None,
         maps: Vec::new(),
         color: None,
+        elapsed: false,
     }
 }
 
@@ -834,6 +1071,29 @@ pub fn datetime_preset() -> Format {
     let mut format = preset(Kind::Date, 0, false, "");
     format.push(Part::Text(" ".into()));
     format.parts.extend(preset(Kind::Time, 0, false, "").parts);
+    format
+}
+
+/// The format of a length of time: hours, minutes and seconds, the hours counting past a day.
+#[must_use]
+pub fn duration_preset() -> Format {
+    let mut format = preset(Kind::Time, 0, false, "");
+    format.parts[0] = Part::Hours { long: false };
+    format.elapsed = true;
+    format
+}
+
+/// A number as a whole and a fraction of up to two digits, Excel's `# ??/??`.
+#[must_use]
+pub fn fraction_preset() -> Format {
+    let mut format = Format::new(Kind::Number);
+    format.push(Part::Fraction {
+        min_int: Some(0),
+        grouping: false,
+        min_num: 2,
+        min_den: 2,
+        denominator: Denominator::UpTo(99),
+    });
     format
 }
 
@@ -865,12 +1125,17 @@ pub(crate) fn general_in(
             if n.fract() == 0.0 {
                 day
             } else {
-                format!("{day} {}", clock(*n))
+                format!("{day} {}", clock(date::seconds_of_day(*n)))
             }
         }
         // The clock, not the `xsd:duration` the file stores — `PT12H00M00S` is a
-        // serialisation, not something to show a user.
-        (CellValue::Number(n), Some(crate::model::NumberKind::Time)) => clock(*n),
+        // serialisation, not something to show a user. Past a day it goes on counting, or what
+        // an editor shows would read back as another time.
+        (CellValue::Number(n), Some(crate::model::NumberKind::Time)) => {
+            let seconds = (n.abs() * 86_400.0).round() as i64;
+            let sign = if *n < 0.0 && seconds > 0 { "-" } else { "" };
+            format!("{sign}{}", clock(seconds))
+        }
         (CellValue::Number(n), None) => spell_number(*n, locale),
         (CellValue::Text(s), _) => s.clone(),
         (CellValue::Bool(b), _) => if *b { "TRUE" } else { "FALSE" }.to_owned(),
@@ -890,14 +1155,13 @@ pub fn spell_number(n: f64, locale: Option<&Locale>) -> String {
     }
 }
 
-/// The time of day of a serial number, as a 24-hour clock.
-fn clock(serial: f64) -> String {
-    let seconds = date::seconds_of_day(serial);
+/// `09:15:00`, for a number of seconds that is not negative.
+fn clock(seconds: i64) -> String {
     format!(
         "{:02}:{:02}:{:02}",
-        seconds.div_euclid(3600).rem_euclid(24),
-        seconds.div_euclid(60).rem_euclid(60),
-        seconds.rem_euclid(60)
+        seconds / 3600,
+        seconds / 60 % 60,
+        seconds % 60
     )
 }
 

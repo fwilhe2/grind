@@ -1483,6 +1483,83 @@ fn a_typed_iso_date_or_time_is_one() {
     );
 }
 
+/// A length of time past a day, or below zero, is shown and edited as long as it is.
+#[test]
+fn a_length_of_time_keeps_its_days() {
+    let app = App::new();
+    let at = p(0, 0);
+    app.enter(0, at, "37:30", RecalcMode::No).unwrap();
+    assert_eq!(value_at(&app, 0, at).unwrap(), CellValue::Number(1.5625));
+    assert_eq!(app.value_text(0, at).unwrap(), "37:30:00");
+    // The same value under a clock, whose editor still says how long it is.
+    app.set_format(
+        0,
+        at,
+        at,
+        Some(grind_sheet::numfmt::preset(
+            grind_sheet::numfmt::Kind::Time,
+            0,
+            false,
+            "",
+        )),
+    )
+    .unwrap();
+    assert_eq!(app.value_text(0, at).unwrap(), "13:30:00");
+    for value in [1.5625, -0.0625, 0.5, 0.0] {
+        app.set_cell(0, at, value).unwrap();
+        let shown = app.input_text(0, at).unwrap();
+        app.enter(0, at, &shown, RecalcMode::No).unwrap();
+        assert_eq!(
+            value_at(&app, 0, at).unwrap(),
+            CellValue::Number(value),
+            "{shown}"
+        );
+    }
+    app.enter(0, p(1, 0), "-1:30", RecalcMode::No).unwrap();
+    assert_eq!(app.value_text(0, p(1, 0)).unwrap(), "-1:30:00");
+    app.enter(0, p(2, 0), "24:00", RecalcMode::No).unwrap();
+    assert_eq!(app.value_text(0, p(2, 0)).unwrap(), "24:00:00");
+}
+
+/// A cell formatted as a fraction reads one; anywhere else `1/2` stays the text it was typed as.
+#[test]
+fn a_fraction_is_typed_where_fractions_are_shown() {
+    let app = App::new();
+    let at = p(0, 0);
+    app.enter(0, at, "1/2", RecalcMode::No).unwrap();
+    assert_eq!(
+        value_at(&app, 0, at).unwrap(),
+        CellValue::Text("1/2".into())
+    );
+    app.set_format(0, at, at, Some(grind_sheet::numfmt::fraction_preset()))
+        .unwrap();
+    for (typed, value) in [
+        ("1/2", 0.5),
+        ("3 1/2", 3.5),
+        ("-3 1/2", -3.5),
+        ("-1/4", -0.25),
+        ("7/2", 3.5),
+        ("0.75", 0.75),
+        ("2", 2.0),
+    ] {
+        app.enter(0, at, typed, RecalcMode::No).unwrap();
+        assert_eq!(
+            value_at(&app, 0, at).unwrap(),
+            CellValue::Number(value),
+            "{typed}"
+        );
+    }
+    for typed in ["1/0", "a/2", "1/2/3", "1 2", "/2", "1/", "'1/2"] {
+        app.enter(0, at, typed, RecalcMode::No).unwrap();
+        let kept = typed.trim_start_matches('\'').to_owned();
+        assert_eq!(
+            value_at(&app, 0, at).unwrap(),
+            CellValue::Text(kept),
+            "{typed}"
+        );
+    }
+}
+
 /// A typed percentage is its fraction, shown as typed: `50%` is 0.5 in a per-cent format.
 #[test]
 fn a_typed_percentage_is_its_fraction() {

@@ -579,8 +579,8 @@ fn settings_help() -> String {
     out
 }
 
-/// The formats `sheet format` offers: `numfmt::preset`'s vocabulary, plus `general` for no format
-/// and `datetime` for a date with a time.
+/// The formats `sheet format` offers: `numfmt::preset`'s vocabulary, plus `general` for no format,
+/// `datetime` for a date with a time, `duration` and `fraction`.
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub(crate) enum Style {
     General,
@@ -588,8 +588,13 @@ pub(crate) enum Style {
     Percent,
     Currency,
     Date,
+    /// A date with a time
     Datetime,
     Time,
+    /// Hours, minutes and seconds, the hours counting past a day: 37:30:00
+    Duration,
+    /// A whole number and a fraction: 3 1/2
+    Fraction,
     Boolean,
     Text,
 }

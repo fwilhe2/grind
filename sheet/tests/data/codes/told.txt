@@ -109,12 +109,13 @@
   "1234567.9x"  "1234.5x"  "250.0x"  "5.0x"  "1.0x"  "0.0x"  "0.0x"  "0.0x"  "-5.0x"  "-1234.5x"  "46088.4x"  "0.8x"
   "TRUE"  "FALSE"  "abc"  ""
 # ?/?
-  loses fraction format
-  loses blank-padded digit
-  no format, None
+  {"kind":"Number","parts":[{"Fraction":{"denominator":{"UpTo":9},"grouping":false,"min_den":1,"min_int":0,"min_num":1}}]}
+  "1234567 8/9"  "1234 1/2"  "250 \u{2007} \u{2007}"  "5 \u{2007} \u{2007}"  "1 \u{2007} \u{2007}"  "0 \u{2007} \u{2007}"  "0 \u{2007} \u{2007}"  "0 \u{2007} \u{2007}"  "-5 \u{2007} \u{2007}"  "-1234 1/2"  "46088 3/8"  " 3/4"
+  "TRUE"  "FALSE"  "abc"  ""
 0/8
-  loses fraction format
-  no format, None
+  {"kind":"Number","parts":[{"Fraction":{"denominator":{"Fixed":8},"grouping":false,"min_den":0,"min_num":1}}]}
+  "9876543/8"  "9876/8"  "2000/8"  "40/8"  "8/8"  "0/8"  "0/8"  "0/8"  "-40/8"  "-9876/8"  "368707/8"  "6/8"
+  "TRUE"  "FALSE"  "abc"  ""
 @
   {"kind":"Text","parts":["Content"]}
   a preset, (Text, 0, false, "")
@@ -666,14 +667,20 @@ h a
   "xPM"  "xPM"  "xAM"  "xAM"  "xAM"  "xAM"  "xAM"  "xPM"  "xAM"  "xPM"  "xAM"  "xPM"
   "TRUE"  "FALSE"  "abc"  ""
 [h]:mm
-  loses elapsed-time format
-  no format, Some(Time)
+  {"elapsed":true,"kind":"Time","parts":[{"Hours":{"long":false}},{"Text":":"},{"Minutes":{"long":true}}]}
+  a Time
+  "29629629:23"  "29628:00"  "6000:00"  "120:00"  "24:00"  "0:05"  "0:00"  "-0:05"  "-120:00"  "-29628:00"  "1106121:05"  "18:00"
+  "TRUE"  "FALSE"  "abc"  ""
 [mm]:ss
-  loses elapsed-time format
-  no format, Some(Time)
+  {"elapsed":true,"kind":"Time","parts":[{"Minutes":{"long":true}},{"Text":":"},{"Seconds":{"decimals":0,"long":true}}]}
+  a Time
+  "1777777763:02"  "1777680:00"  "360000:00"  "7200:00"  "1440:00"  "05:46"  "00:00"  "-05:46"  "-7200:00"  "-1777680:00"  "66367265:07"  "1080:00"
+  "TRUE"  "FALSE"  "abc"  ""
 [ss]
-  loses elapsed-time format
-  no format, Some(Time)
+  {"elapsed":true,"kind":"Time","parts":[{"Seconds":{"decimals":0,"long":true}}]}
+  a Time
+  "106666665782"  "106660800"  "21600000"  "432000"  "86400"  "346"  "00"  "-346"  "-432000"  "-106660800"  "3982035907"  "64800"
+  "TRUE"  "FALSE"  "abc"  ""
 [hx]0
   {"kind":"Number","parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
   a preset, (Number, 0, false, "")
@@ -746,6 +753,89 @@ s.#
 ,0
   {"kind":"Number","parts":[{"Text":","},{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
   ",1234568"  ",1235"  ",250"  ",5"  ",1"  ",0"  ",0"  ",0"  "-,5"  "-,1235"  ",46088"  ",1"
+  "TRUE"  "FALSE"  "abc"  ""
+# ??/??
+  {"kind":"Number","parts":[{"Fraction":{"denominator":{"UpTo":99},"grouping":false,"min_den":2,"min_int":0,"min_num":2}}]}
+  "1234567 49/55"  "1234 \u{2007}1/2\u{2007}"  "250 \u{2007}\u{2007} \u{2007}\u{2007}"  "5 \u{2007}\u{2007} \u{2007}\u{2007}"  "1 \u{2007}\u{2007} \u{2007}\u{2007}"  "0 \u{2007}\u{2007} \u{2007}\u{2007}"  "0 \u{2007}\u{2007} \u{2007}\u{2007}"  "0 \u{2007}\u{2007} \u{2007}\u{2007}"  "-5 \u{2007}\u{2007} \u{2007}\u{2007}"  "-1234 \u{2007}1/2\u{2007}"  "46088 14/37"  " \u{2007}3/4\u{2007}"
+  "TRUE"  "FALSE"  "abc"  ""
+?/?
+  {"kind":"Number","parts":[{"Fraction":{"denominator":{"UpTo":9},"grouping":false,"min_den":1,"min_num":1}}]}
+  "11111111/9"  "2469/2"  "250/1"  "5/1"  "1/1"  "0/1"  "0/1"  "0/1"  "-5/1"  "-2469/2"  "368707/8"  "3/4"
+  "TRUE"  "FALSE"  "abc"  ""
+#,##0 ?/16
+  {"kind":"Number","parts":[{"Fraction":{"denominator":{"Fixed":16},"grouping":true,"min_den":0,"min_int":1,"min_num":1}}]}
+  "1,234,567 14/16"  "1,234 8/16"  "250 \u{2007} "  "5 \u{2007} "  "1 \u{2007} "  "0 \u{2007} "  "0 \u{2007} "  "0 \u{2007} "  "-5 \u{2007} "  "-1,234 8/16"  "46,088 6/16"  "0 12/16"
+  "TRUE"  "FALSE"  "abc"  ""
+# ?/? "in"
+  {"kind":"Number","parts":[{"Fraction":{"denominator":{"UpTo":9},"grouping":false,"min_den":1,"min_int":0,"min_num":1}},{"Text":" in"}]}
+  "1234567 8/9 in"  "1234 1/2 in"  "250 \u{2007} \u{2007} in"  "5 \u{2007} \u{2007} in"  "1 \u{2007} \u{2007} in"  "0 \u{2007} \u{2007} in"  "0 \u{2007} \u{2007} in"  "0 \u{2007} \u{2007} in"  "-5 \u{2007} \u{2007} in"  "-1234 1/2 in"  "46088 3/8 in"  " 3/4 in"
+  "TRUE"  "FALSE"  "abc"  ""
+# ?/?%
+  loses fraction format
+  no format, None
+0 # ?/?
+  loses fraction format
+  no format, None
+[$€]# ?/?
+  loses fraction format
+  no format, None
+# ?/?;[Red](# ?/?)
+  {"color":"#ff0000","kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Fraction":{"denominator":{"UpTo":9},"grouping":false,"min_den":1,"min_int":0,"min_num":1}}]},"op":"Ge","value":"0"}],"parts":[{"Text":"("},{"Fraction":{"denominator":{"UpTo":9},"grouping":false,"min_den":1,"min_int":0,"min_num":1}},{"Text":")"}]}
+  "1234567 8/9"  "1234 1/2"  "250 \u{2007} \u{2007}"  "5 \u{2007} \u{2007}"  "1 \u{2007} \u{2007}"  "0 \u{2007} \u{2007}"  "0 \u{2007} \u{2007}"  "(0 \u{2007} \u{2007})" in #ff0000  "(5 \u{2007} \u{2007})" in #ff0000  "(1234 1/2)" in #ff0000  "46088 3/8"  " 3/4"
+  "TRUE"  "FALSE"  "abc"  ""
+# ?/
+  loses fraction format
+  loses blank-padded digit
+  no format, None
+# ?/0
+  {"kind":"Number","parts":[{"Fraction":{"denominator":{"UpTo":9},"grouping":false,"min_den":1,"min_int":0,"min_num":1}}]}
+  "1234567 8/9"  "1234 1/2"  "250 \u{2007} \u{2007}"  "5 \u{2007} \u{2007}"  "1 \u{2007} \u{2007}"  "0 \u{2007} \u{2007}"  "0 \u{2007} \u{2007}"  "0 \u{2007} \u{2007}"  "-5 \u{2007} \u{2007}"  "-1234 1/2"  "46088 3/8"  " 3/4"
+  "TRUE"  "FALSE"  "abc"  ""
+#, ?/?
+  loses fraction format
+  no format, None
+?????/?????
+  loses fraction format
+  loses blank-padded digit
+  no format, None
+[h]:mm:ss.00
+  {"elapsed":true,"kind":"Time","parts":[{"Hours":{"long":false}},{"Text":":"},{"Minutes":{"long":true}},{"Text":":"},{"Seconds":{"decimals":2,"long":true}}]}
+  a Time
+  "29629629:23:02.40"  "29628:00:00.00"  "6000:00:00.00"  "120:00:00.00"  "24:00:00.00"  "0:05:45.60"  "0:00:00.00"  "-0:05:45.60"  "-120:00:00.00"  "-29628:00:00.00"  "1106121:05:07.25"  "18:00:00.00"
+  "TRUE"  "FALSE"  "abc"  ""
+[m]
+  {"elapsed":true,"kind":"Time","parts":[{"Minutes":{"long":false}}]}
+  a Time
+  "1777777763"  "1777680"  "360000"  "7200"  "1440"  "5"  "0"  "-5"  "-7200"  "-1777680"  "66367265"  "1080"
+  "TRUE"  "FALSE"  "abc"  ""
+[s].0
+  {"elapsed":true,"kind":"Time","parts":[{"Seconds":{"decimals":1,"long":false}}]}
+  a Time
+  "106666665782.4"  "106660800.0"  "21600000.0"  "432000.0"  "86400.0"  "345.6"  "0.0"  "-345.6"  "-432000.0"  "-106660800.0"  "3982035907.3"  "64800.0"
+  "TRUE"  "FALSE"  "abc"  ""
+h:[mm]
+  loses elapsed-time format
+  no format, Some(Time)
+[hhh]
+  loses elapsed-time format
+  no format, Some(Time)
+yyyy [h]
+  loses elapsed-time format
+  no format, Some(Date)
+"T "[hh]
+  {"elapsed":true,"kind":"Time","parts":[{"Text":"T "},{"Hours":{"long":true}}]}
+  a Time
+  "T 29629629"  "T 29628"  "T 6000"  "T 120"  "T 24"  "T 00"  "T 00"  "-T 00"  "-T 120"  "-T 29628"  "T 1106121"  "T 18"
+  "TRUE"  "FALSE"  "abc"  ""
+[h]:mm;[Red]([h]:mm)
+  {"color":"#ff0000","elapsed":true,"kind":"Time","maps":[{"format":{"elapsed":true,"kind":"Time","parts":[{"Hours":{"long":false}},{"Text":":"},{"Minutes":{"long":true}}]},"op":"Ge","value":"0"}],"parts":[{"Text":"("},{"Hours":{"long":false}},{"Text":":"},{"Minutes":{"long":true}},{"Text":")"}]}
+  a Time
+  "29629629:23"  "29628:00"  "6000:00"  "120:00"  "24:00"  "0:05"  "0:00"  "(0:05)" in #ff0000  "(120:00)" in #ff0000  "(29628:00)" in #ff0000  "1106121:05"  "18:00"
+  "TRUE"  "FALSE"  "abc"  ""
+[h]:mm AM/PM
+  {"elapsed":true,"kind":"Time","parts":[{"Hours":{"long":false}},{"Text":":"},{"Minutes":{"long":true}},{"Text":" "},"AmPm"]}
+  a Time
+  "29629617:23 PM"  "29616:00 PM"  "5988:00 PM"  "108:00 PM"  "12:00 PM"  "12:05 AM"  "12:00 AM"  "-12:05 AM"  "-108:00 PM"  "-29616:00 PM"  "1106109:05 PM"  "6:00 PM"
   "TRUE"  "FALSE"  "abc"  ""
 too narrow for a number
   1234.5678: 1234.568  1234.57  1234.6  1235  1.23457E+03  1.2346E+03  1.235E+03  1.23E+03  1.2E+03  1E+03

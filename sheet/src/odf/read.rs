@@ -2371,6 +2371,7 @@ impl Context<Builder> for Styles {
             color: None,
             general: false,
             unread: false,
+            elapsed: attrs.get(Ns::Number, "truncate-on-overflow") == Some("false"),
         }))
     }
 }
@@ -2574,8 +2575,10 @@ struct NumberStyle {
     /// A `number:number` with no `number:decimal-places`, which alone is the General format
     /// (`doc/ods-format.md` §5.2).
     general: bool,
-    /// It draws its digits in a way this model cannot say, a fraction among them.
+    /// It draws its digits in a way this model cannot say.
     unread: bool,
+    /// `number:truncate-on-overflow="false"`.
+    elapsed: bool,
 }
 
 impl Context<Builder> for NumberStyle {
@@ -2667,6 +2670,21 @@ impl Context<Builder> for NumberStyle {
             "am-pm" => Part::AmPm,
             "boolean" => Part::Boolean,
             "text-content" => Part::Content,
+            // LibreOffice draws one with no numerator digits, or no denominator, as General.
+            "fraction"
+                if attrs.get(Ns::Number, "min-numerator-digits").is_some()
+                    && let Some(denominator) = denominator(attrs) =>
+            {
+                Part::Fraction {
+                    min_int: attrs
+                        .get(Ns::Number, "min-integer-digits")
+                        .and_then(|d| d.trim().parse().ok()),
+                    grouping: attrs.get(Ns::Number, "grouping") == Some("true"),
+                    min_num: digits(attrs, "min-numerator-digits", 1),
+                    min_den: digits(attrs, "min-denominator-digits", 0),
+                    denominator,
+                }
+            }
             "fraction" | "scientific-number" => {
                 self.unread = true;
                 return None;
@@ -2698,6 +2716,7 @@ impl Context<Builder> for NumberStyle {
             locale: self.locale.take(),
             maps: Vec::new(),
             color: self.color.take(),
+            elapsed: self.elapsed,
         };
         // The name is *not* taken: a `style:map` collected under this style refers to it by
         // name, and resolution happens after the section ends.
@@ -2712,6 +2731,24 @@ fn digits(attrs: &Attrs, local: &str, default: u8) -> u8 {
         .get(Ns::Number, local)
         .and_then(|s| s.trim().parse::<u8>().ok())
         .unwrap_or(default)
+}
+
+/// What a `number:fraction` stands over: a fixed denominator, a largest one, or — in a file from
+/// before ODF 1.3, which has no largest — as many digits as it asks for.
+fn denominator(attrs: &Attrs) -> Option<numfmt::Denominator> {
+    let whole = |local| {
+        attrs
+            .get(Ns::Number, local)
+            .and_then(|v| v.trim().parse::<u32>().ok())
+            .filter(|n| *n > 0)
+    };
+    whole("denominator-value")
+        .map(numfmt::Denominator::Fixed)
+        .or_else(|| {
+            whole("max-denominator-value")
+                .or_else(|| whole("min-denominator-digits").map(|d| 10_u32.pow(d.min(4)) - 1))
+                .map(numfmt::Denominator::UpTo)
+        })
 }
 
 /// `number:text` and `number:currency-symbol` — the two pieces that *are* their content.

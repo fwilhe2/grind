@@ -230,6 +230,11 @@ run format "$book" B12 currency --symbol '€' --grouping --decimals 2
 run format "$book" B13 currency --symbol '€' --grouping --decimals 2
 run format "$book" B15 percent --decimals 1
 run format "$book" B16 currency --symbol '€' --grouping --decimals 2 --locale de-DE  # 2.155,01 €
+run set "$book" T1 37:30                                    # a length of time, past a day
+run format "$book" T2 duration
+run format "$book" T3 fraction
+run set "$book" T3 '3 1/2'                                  # typed as it is shown
+sheet view "$book" T1:T3
 
 # Colours may be named as well as spelled in hex: the names are the palette in
 # `style::PALETTE`, which lives in the core so that a name here and a swatch in a GUI write

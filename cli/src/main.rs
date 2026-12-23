@@ -930,8 +930,8 @@ impl<T, E: std::fmt::Display> Say<T> for std::result::Result<T, E> {
     }
 }
 
-/// The core's [`numfmt::Kind`] for a command-line style. `General` and `Datetime` never get
-/// here: neither is a family.
+/// The core's [`numfmt::Kind`] for a command-line style. The caller handles the
+/// ones that are not a family.
 fn kind(style: Style) -> numfmt::Kind {
     match style {
         Style::Number => numfmt::Kind::Number,
@@ -941,7 +941,9 @@ fn kind(style: Style) -> numfmt::Kind {
         Style::Time => numfmt::Kind::Time,
         Style::Boolean => numfmt::Kind::Boolean,
         Style::Text => numfmt::Kind::Text,
-        Style::General | Style::Datetime => unreachable!("handled by the caller"),
+        Style::General | Style::Datetime | Style::Duration | Style::Fraction => {
+            unreachable!("handled by the caller")
+        }
     }
 }
 

@@ -4309,10 +4309,12 @@ fn parse_format(what: &str) -> Result<Option<numfmt::Format>, String> {
         "date" => Some(numfmt::preset(Kind::Date, 0, false, "")),
         "time" => Some(numfmt::preset(Kind::Time, 0, false, "")),
         "datetime" => Some(numfmt::datetime_preset()),
+        "duration" => Some(numfmt::duration_preset()),
+        "fraction" => Some(numfmt::fraction_preset()),
         other => {
             return Err(format!(
                 "not a format: {other} — general int number percent currency [eur|usd|gbp] \
-                 date time datetime"
+                 date time datetime duration fraction"
             ));
         }
     })

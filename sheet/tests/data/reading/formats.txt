@@ -26,6 +26,7 @@ sheet
   formats r27 c1 {"kind":"Number","locale":{"country":"FR","language":"fr"},"maps":[{"format":{"kind":"Number","locale":{"country":"FR","language":"fr"},"parts":[{"Text":"("},{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}},{"Text":")"}]},"op":"Lt","value":"0"},{"format":{"color":"#ff0000","kind":"Number","locale":{"country":"DE","language":"de"},"parts":[{"Text":"-"},{"Number":{"decimals":2,"grouping":false,"min_decimals":2,"min_int":1}}]},"op":"Ge","value":"100"}],"parts":[{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}}]}
   formats r28 c1 {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Text":"("},{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}},{"Text":")"}]},"op":"Ne","value":"5"}],"parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":0}}]}
   formats r29 c1 {"kind":"Number","maps":[{"format":{"kind":"Number","parts":[{"Text":"("},{"Number":{"decimals":1,"grouping":false,"min_decimals":1,"min_int":1}},{"Text":")"}]},"op":"Ne","value":"5"}],"parts":[{"Number":{"decimals":0,"grouping":false,"min_decimals":0,"min_int":1}}]}
+  formats r30 c1 {"kind":"Number","parts":[{"Fraction":{"denominator":{"UpTo":9},"grouping":false,"min_den":1,"min_int":0,"min_num":1}},{"Text":" in"}]}
   formats r31 c1 {"kind":"Number","parts":[{"Number":{"decimals":1,"embedded":[{"position":0,"text":"x"}],"grouping":false,"min_decimals":1,"min_int":1}}]}
   frozen 0, 1 0
   hidden  false

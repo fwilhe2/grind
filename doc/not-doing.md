@@ -146,6 +146,7 @@ the code, and this table is an index rather than a second source of truth.
 | **Text→number conversion** | ISO 8601 only, *inside a formula*. Part 4 §6.3.6 makes it `HOST-LOCALE`-dependent, so LibreOffice reads `"0,005"` as a number in a German document's formula and this does not. Typing into a cell is a different door and does read the document's locale. | `date.rs` |
 | **A date a formula computes** | Displays as its serial until the cell is formatted — the subtype belongs in `formula::value` (§4.3.3), not in `numfmt`. | `datetime.rs:15` |
 | **Preset date formats** | The ISO spelling. The model holds `DD.MM.YYYY` fine; nothing can ask for one. | `numfmt::preset` |
+| **Accounting formats** | `*x`, which fills the column with a character, and `_x`, a blank as wide as one, are dropped and the rest of the format kept, so amounts do not line up as Excel's do. ODF has the first (`number:fill-character`) and only LibreOffice's extension the second; both depend on the column's width when the cell is drawn. | `numfmt/code.rs`'s `Unspellable` |
 | **`style:map`** | Read, rendered and round-tripped; `sheet format` cannot build one. | `numfmt/` module docs |
 | **`style:parent-style-name`** | Not followed. A cell style inheriting its data style from a parent loses the format. | `read.rs:622` |
 | **Border widths** | Compared numerically in loop C, because LibreOffice re-quantises them (`0.5pt` → `0.51pt`). | `style.rs` |

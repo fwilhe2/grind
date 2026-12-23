@@ -210,7 +210,7 @@ grind decides what you typed by these rules:
 
 - A leading `=` makes a formula.
 - A number makes a number, read with the document's locale (section 3.10). `50%` makes a percentage, which calculates as 0.5 and shows as typed.
-- A date written year first, `2026-01-31`, makes a date; a clock time, `12:30`, makes a time.
+- A date written year first, `2026-01-31`, makes a date; a clock time, `12:30`, makes a time, and one past a day, `37:30`, a length of time.
 - A duration, `2 days`, `90 min`, `1 week` or `2 days 4 hours`, makes a number of days and shows as `7 days`, so a column of durations adds up. Months and years stay text.
 - `TRUE` and `FALSE` make logical values.
 - Anything else is text.
@@ -299,6 +299,8 @@ The number format decides how a number is shown. Choose from the list:
 | Date, Time, Date and time | the number as a date or a time |
 | Boolean | TRUE or FALSE |
 | Text | the value as it was typed |
+
+Two more are for lengths of time and for measures. **Duration** shows how long something took, counting past a day: a day and a half is `36:00:00`, where Time would show the clock reading `12:00:00`. **Fraction** shows a number as a whole and a fraction, `3.75` as `3 3/4`, in up to two digits. In a cell formatted that way you can type `3 1/2`; in any other cell, `1/2` stays text.
 
 **Note:** The separators depend on the document's locale (section 3.10). Formatting never changes the value itself: a cell showing 1,235 may hold 1234.5, and calculations use 1234.5.
 

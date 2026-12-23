@@ -439,18 +439,27 @@ fn format_body(out: &mut Emitter, format: &Format, parts_only: bool) {
         if !symbol.is_empty() {
             out.prop("symbol", symbol.as_str());
         }
-        locale_prop(out, format);
+        format_props(out, format);
         out.end();
         return;
     }
-    if !parts_only && same(numfmt::datetime_preset()) {
-        out.arg_word("datetime");
-        locale_prop(out, format);
-        out.end();
-        return;
+    for (word, preset) in [
+        ("datetime", numfmt::datetime_preset()),
+        ("duration", numfmt::duration_preset()),
+        ("fraction", numfmt::fraction_preset()),
+    ] {
+        if !parts_only && same(preset) {
+            out.arg_word(word);
+            format_props(out, format);
+            out.end();
+            return;
+        }
     }
     out.arg_word(kind_word(format.kind));
-    locale_prop(out, format);
+    format_props(out, format);
+    if format.elapsed {
+        out.prop("elapsed", true);
+    }
     out.open();
     for part in &format.parts {
         part_node(out, part);
@@ -466,7 +475,7 @@ fn format_body(out: &mut Emitter, format: &Format, parts_only: bool) {
 
 /// The two properties a format carries beside its parts: its locale, and its own colour
 /// (`color="#ff0000"`, a red negative's red).
-fn locale_prop(out: &mut Emitter, format: &Format) {
+fn format_props(out: &mut Emitter, format: &Format) {
     if let Some(locale) = &format.locale {
         out.prop("locale", locale.tag());
     }
@@ -542,6 +551,30 @@ fn part_node(out: &mut Emitter, part: &Part) {
             }
             if let Some(plus) = plus {
                 out.prop("plus", *plus);
+            }
+        }
+        Part::Fraction {
+            min_int,
+            grouping,
+            min_num,
+            min_den,
+            denominator,
+        } => {
+            out.begin("fraction");
+            match denominator {
+                numfmt::Denominator::Fixed(d) => out.prop("of", i128::from(*d)),
+                numfmt::Denominator::UpTo(d) => out.prop("up-to", i128::from(*d)),
+            }
+            if let Some(min_int) = min_int {
+                out.prop("min-int", i128::from(*min_int));
+            }
+            for (name, value) in [("min-numerator", min_num), ("min-denominator", min_den)] {
+                if *value != 0 {
+                    out.prop(name, i128::from(*value));
+                }
+            }
+            if *grouping {
+                out.prop("grouping", true);
             }
         }
         Part::Currency(symbol) => {

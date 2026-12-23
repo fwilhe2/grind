@@ -90,7 +90,7 @@ fn doc(document: Built, name: string) -> Built;
 fn docs(document: Built) -> array;
 
 /// A number format by name: `general`, `number`, `percent`, `currency`, `date`,
-/// `datetime`, `time`, `boolean` or `text`.
+/// `datetime`, `time`, `duration`, `fraction`, `boolean` or `text`.
 ///
 /// Refine it with `.decimals(2)`, `.grouping()`, `.symbol("€")`, `.locale("de-DE")`.
 fn format(kind: string) -> Format;

@@ -152,6 +152,8 @@ const NUMBER: Tool = Tool::PopUp {
         ("Date", Command::Number(Preset::Date)),
         ("Date and Time", Command::Number(Preset::DateTime)),
         ("Time", Command::Number(Preset::Time)),
+        ("Duration", Command::Number(Preset::Duration)),
+        ("Fraction", Command::Number(Preset::Fraction)),
         ("Boolean", Command::Number(Preset::Boolean)),
         ("Text", Command::Number(Preset::Text)),
     ],

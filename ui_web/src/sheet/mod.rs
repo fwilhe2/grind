@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use grind_core::utf16;
 use grind_sheet::find::{self, Search, Towards};
-use grind_sheet::format::{self, Toggle};
+use grind_sheet::format::{self, Preset, Toggle};
 use grind_sheet::formula::{display, lex};
 use grind_sheet::look::{self, Align, VAlign};
 use grind_sheet::nav::{self, Selection};
@@ -4006,6 +4006,8 @@ fn preset_of(id: &str) -> Option<Option<grind_sheet::numfmt::Format>> {
         "format.date" => preset(Kind::Date, 0, CURRENCY),
         "format.time" => preset(Kind::Time, 0, CURRENCY),
         "format.datetime" => Some(Some(numfmt::datetime_preset())),
+        "format.duration" => Some(Some(numfmt::duration_preset())),
+        "format.fraction" => Some(Some(numfmt::fraction_preset())),
         _ => None,
     }
 }
@@ -4017,26 +4019,19 @@ fn named_format(format: Option<&numfmt::Format>) -> String {
     let Some(format) = format else {
         return "format.general".to_owned();
     };
-    if !format.is_preset() {
-        return "format.general".to_owned();
-    }
-    let (kind, decimals, _, symbol) = format.preset_params();
-    // "Date and time" is not a `Kind` of its own — it is a `Date` format with the time's own
-    // parts appended (`numfmt::datetime_preset`), so the two are told apart by what is in it.
-    let has_time = format
-        .parts
-        .iter()
-        .any(|part| matches!(part, numfmt::Part::Hours { .. }));
-    match kind {
-        Kind::Number if decimals == 0 => "format.integer",
-        Kind::Number => "format.number",
-        Kind::Percentage => "format.percent",
-        Kind::Currency if symbol == "$" => "format.currency-usd",
-        Kind::Currency if symbol == "£" => "format.currency-gbp",
-        Kind::Currency => "format.currency",
-        Kind::Date if has_time => "format.datetime",
-        Kind::Date => "format.date",
-        Kind::Time => "format.time",
+    let (_, decimals, _, symbol) = format.preset_params();
+    match Preset::of(Some(format)) {
+        Some(Preset::Number) if decimals == 0 => "format.integer",
+        Some(Preset::Number) => "format.number",
+        Some(Preset::Percent) => "format.percent",
+        Some(Preset::Currency) if symbol == "$" => "format.currency-usd",
+        Some(Preset::Currency) if symbol == "£" => "format.currency-gbp",
+        Some(Preset::Currency) => "format.currency",
+        Some(Preset::DateTime) => "format.datetime",
+        Some(Preset::Date) => "format.date",
+        Some(Preset::Time) => "format.time",
+        Some(Preset::Duration) => "format.duration",
+        Some(Preset::Fraction) => "format.fraction",
         _ => "format.general",
     }
     .to_owned()

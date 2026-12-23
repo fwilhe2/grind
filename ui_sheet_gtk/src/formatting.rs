@@ -27,31 +27,27 @@ use libadwaita::prelude::*;
 use gtk::{gdk, glib};
 
 use grind_sheet::App;
-use grind_sheet::format::{self, Toggle};
+use grind_sheet::format::{self, Preset, Toggle};
 use grind_sheet::locale::Locale;
 use grind_sheet::numfmt::{self, Kind};
 use grind_sheet::style::{self, CellStyle};
 
 use crate::grid::{Grid, Notice};
 
-/// The number-format vocabulary as a menu offers it: [`numfmt::preset`]'s kinds, plus "General"
-/// for none and "Date and time" for §4.3.4's date with a time — the list `sheet format` takes,
-/// spelled again because the CLI's is a `clap::ValueEnum`. The format itself comes from `numfmt`
-/// on both sides.
-const KINDS: [(&str, Option<Kind>); 9] = [
-    ("General", None),
-    ("Number", Some(Kind::Number)),
-    ("Percent", Some(Kind::Percentage)),
-    ("Currency", Some(Kind::Currency)),
-    ("Date", Some(Kind::Date)),
-    ("Date and time", None), // built by `numfmt::datetime_preset`
-    ("Time", Some(Kind::Time)),
-    ("Boolean", Some(Kind::Boolean)),
-    ("Text", Some(Kind::Text)),
+/// The number formats as a menu offers them.
+const KINDS: [(&str, Preset); 11] = [
+    ("General", Preset::General),
+    ("Number", Preset::Number),
+    ("Percent", Preset::Percent),
+    ("Currency", Preset::Currency),
+    ("Date", Preset::Date),
+    ("Date and time", Preset::DateTime),
+    ("Time", Preset::Time),
+    ("Duration", Preset::Duration),
+    ("Fraction", Preset::Fraction),
+    ("Boolean", Preset::Boolean),
+    ("Text", Preset::Text),
 ];
-
-/// Where "Date and time" sits in [`KINDS`] — the one entry that is not a `Kind`.
-const DATETIME: u32 = 5;
 
 /// Where "Currency" sits in [`KINDS`] — what a currency button selects before it writes.
 const CURRENCY: u32 = 3;
@@ -648,9 +644,7 @@ impl Picker {
     }
 
     fn sensitivity(self: &Rc<Self>) {
-        let kind = KINDS
-            .get(self.kind.selected() as usize)
-            .and_then(|(_, k)| *k);
+        let kind = self.preset().kind();
         let numeric = matches!(kind, Some(Kind::Number | Kind::Percentage | Kind::Currency));
         for widget in &self.numeric_rows {
             widget.set_visible(numeric);
@@ -671,7 +665,7 @@ impl Picker {
             }
         }
         // General is the absence of a format, so nothing else on the menu applies to it.
-        let formatted = kind.is_some() || self.kind.selected() == DATETIME;
+        let formatted = self.preset() != Preset::General;
         for widget in &self.locale_rows {
             widget.set_visible(formatted);
         }
@@ -688,25 +682,22 @@ impl Picker {
             return face(None, "");
         };
         let (kind, decimals, grouping, symbol) = format.preset_params();
-        let datetime = *format == numfmt::datetime_preset().in_locale(format.locale.clone());
-        let selected = if datetime {
-            DATETIME
-        } else {
-            KINDS
-                .iter()
-                .position(|(_, k)| *k == Some(kind))
-                .unwrap_or(0) as u32
-        };
+        let preset = Preset::of(Some(format));
+        // A format of the document's own opens on the row of its kind.
+        let selected = KINDS
+            .iter()
+            .position(|(_, p)| preset.map_or(p.kind() == Some(kind), |preset| *p == preset))
+            .unwrap_or(0) as u32;
         self.kind.set_selected(selected);
         self.decimals.set_value(f64::from(decimals));
         self.grouping.set_active(grouping);
         self.show_currency(&symbol);
-        self.note.set_visible(!format.is_preset());
+        self.note.set_visible(preset.is_none());
         self.sensitivity();
-        if datetime {
-            "Date".to_owned()
-        } else {
-            face(Some(kind), &symbol)
+        match preset {
+            Some(Preset::DateTime) => "Date".to_owned(),
+            Some(preset) if preset.fixed().is_some() => Preset::face(Some(format)),
+            _ => face(Some(kind), &symbol),
         }
     }
 
@@ -745,6 +736,13 @@ impl Picker {
         *self.locales.borrow_mut() = locales;
     }
 
+    /// The row the format menu stands on.
+    fn preset(&self) -> Preset {
+        KINDS
+            .get(self.kind.selected() as usize)
+            .map_or(Preset::General, |(_, preset)| *preset)
+    }
+
     /// The format the popover's settings describe — `Ok(None)` for General — with the locale a
     /// format made in this document carries: the one picked, or the document's own, or the
     /// environment's. The same answer [`Picker::write`] writes and [`Picker::sample`] shows.
@@ -758,10 +756,9 @@ impl Picker {
         let locale = chosen
             .or_else(|| app.locale())
             .or_else(grind_sheet::locale::from_environment);
-        let selected = self.kind.selected();
-        match KINDS.get(selected as usize).and_then(|(_, kind)| *kind) {
-            _ if selected == DATETIME => Some(numfmt::datetime_preset()),
-            None => None,
+        let preset = self.preset();
+        match preset.kind() {
+            None => preset.fixed(),
             Some(kind) => Some(numfmt::preset(
                 kind,
                 self.decimals.value() as u8,
@@ -942,7 +939,7 @@ mod tests {
     /// round trip a document needs it to make.
     #[test]
     fn the_currency_buttons_select_currency() {
-        assert_eq!(KINDS[CURRENCY as usize].1, Some(Kind::Currency));
+        assert_eq!(KINDS[CURRENCY as usize].1, Preset::Currency);
         assert_eq!(
             numfmt::CURRENCIES[0].0,
             numfmt::DEFAULT_CURRENCY,
@@ -951,23 +948,8 @@ mod tests {
     }
 
     #[test]
-    fn every_menu_entry_names_a_format_the_core_builds() {
-        for (index, (label, kind)) in KINDS.iter().enumerate() {
-            match kind {
-                Some(kind) => {
-                    let format = numfmt::preset(*kind, 2, false, numfmt::DEFAULT_CURRENCY);
-                    assert_eq!(format.preset_params().0, *kind, "{label}");
-                    assert!(format.is_preset(), "{label}");
-                }
-                // The two entries that are not a `Kind`: General is no format at all, and
-                // Date and time has its own constructor.
-                None => assert!(
-                    index == 0 || index as u32 == DATETIME,
-                    "{label} names no format"
-                ),
-            }
-        }
-        assert!(numfmt::datetime_preset().is_preset());
+    fn the_menu_offers_every_preset_of_the_core() {
+        assert_eq!(KINDS.map(|(_, preset)| preset), Preset::ALL);
     }
 
     /// The swatches are the core's palette, both ways: every hex paints, and every label a

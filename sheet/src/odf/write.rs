@@ -2352,6 +2352,12 @@ static DATETIME_DEFAULT: LazyLock<Format> = LazyLock::new(numfmt::datetime_prese
 /// The same for a time cell — a 24-hour clock, for the same reason.
 static TIME_DEFAULT: LazyLock<Format> = LazyLock::new(|| numfmt::preset(Kind::Time, 0, false, ""));
 
+/// A time no clock shows — past a day, or below zero — in [`numfmt::general`]'s spelling.
+static DURATION_DEFAULT: LazyLock<Format> = LazyLock::new(|| Format {
+    elapsed: true,
+    ..TIME_DEFAULT.clone()
+});
+
 /// The format a cell is actually written with: its own, or the default its value type
 /// demands.
 fn effective(sheet: &Sheet, pos: Pos) -> Option<&Format> {
@@ -2363,7 +2369,10 @@ fn effective(sheet: &Sheet, pos: Pos) -> Option<&Format> {
             CellValue::Number(n) if n.fract() != 0.0 => Some(&DATETIME_DEFAULT),
             _ => Some(&DATE_DEFAULT),
         },
-        Some(NumberKind::Time) => Some(&TIME_DEFAULT),
+        Some(NumberKind::Time) => match sheet.get(pos) {
+            CellValue::Number(n) if !(0.0..1.0).contains(&n) => Some(&DURATION_DEFAULT),
+            _ => Some(&TIME_DEFAULT),
+        },
         None => None,
     }
 }
@@ -3046,7 +3055,12 @@ fn data_style(format: &Format, i: usize, pool: &Pool) -> String {
         ),
         None => String::new(),
     };
-    let mut out = format!("<{element} style:name=\"{}\"{locale}>", pool.n(i));
+    let counts = if format.elapsed && format.kind == Kind::Time {
+        " number:truncate-on-overflow=\"false\""
+    } else {
+        ""
+    };
+    let mut out = format!("<{element} style:name=\"{}\"{locale}{counts}>", pool.n(i));
     // A red negative's red: first, where the schema puts a data style's text properties, and
     // where LibreOffice writes it (`doc/ods-format.md` §5.2).
     if let Some(color) = &format.color {
@@ -3126,6 +3140,32 @@ fn data_style(format: &Format, i: usize, pool: &Pool) -> String {
                     let _ = write!(out, " number:forced-exponent-sign=\"{plus}\"");
                 }
                 out.push_str("/>");
+            }
+            Part::Fraction {
+                min_int,
+                grouping,
+                min_num,
+                min_den,
+                denominator,
+            } => {
+                out.push_str("<number:fraction");
+                if let Some(min_int) = min_int {
+                    let _ = write!(out, " number:min-integer-digits=\"{min_int}\"");
+                }
+                if *grouping {
+                    out.push_str(" number:grouping=\"true\"");
+                }
+                let _ = write!(out, " number:min-numerator-digits=\"{min_num}\"");
+                let _ = match denominator {
+                    numfmt::Denominator::Fixed(d) => {
+                        write!(out, " number:denominator-value=\"{d}\"/>")
+                    }
+                    numfmt::Denominator::UpTo(most) => write!(
+                        out,
+                        " number:min-denominator-digits=\"{min_den}\" \
+                         number:max-denominator-value=\"{most}\"/>"
+                    ),
+                };
             }
             Part::Year { long: l } => {
                 let _ = write!(out, "<number:year{}/>", long(l));

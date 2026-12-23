@@ -561,6 +561,8 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             let format = match style.expect("clap requires a style unless --show") {
                 Style::General => None,
                 Style::Datetime => Some(numfmt::datetime_preset()),
+                Style::Duration => Some(numfmt::duration_preset()),
+                Style::Fraction => Some(numfmt::fraction_preset()),
                 style => Some(numfmt::preset(kind(style), *decimals, *grouping, symbol)),
             }
             // Explicit, then the document's own, then the environment's — and written onto the

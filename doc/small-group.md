@@ -327,7 +327,7 @@ by that evidence. It recommends nothing on its own; an entry here still needs it
   implementation; this build reads it as Excel's files spell it — the parser the xlsx import
   already had, hoisted to `numfmt::code`, so the import and `TEXT` read a code one way — and spells
   the result in the document's locale, as `FIXED` does. A code with a part the model cannot spell
-  (a fraction, an exponent, a display factor) is `#VALUE!`, where the oracle shows it. Measured
+  (`h:[mm]`, a fraction of a per cent) is `#VALUE!`. Measured
   against LibreOffice 26.8 (`doc/ods-format.md` §4.1). Decided 2026-11-22.
 
 - `AVEDEV` — §6.18.2

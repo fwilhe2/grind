@@ -31,7 +31,7 @@
 //! - [`PENDING`] — a claim not satisfied yet. One that starts passing **fails this test**, and the
 //!   entry must go.
 //! - [`UNSPELLABLE`] — a claim the **model** cannot satisfy: the piece of format has no `Part` in
-//!   `grind_sheet::numfmt` (a fraction, an exponent, an elapsed hour count). Adding one is a
+//!   `grind_sheet::numfmt` (a blank as wide as a bracket, a one-letter month). Adding one is a
 //!   decision about the core's format model; the manifest is right.
 //! - [`DECIDED_OTHERWISE`] — a claim answered differently *on purpose*: two hostile files,
 //!   manifests disagreeing with their fixtures' bytes, spellings as true as the one asked for, and
@@ -345,24 +345,8 @@ const DECIDED_OTHERWISE: &[(&str, &str, &str)] = &[
 /// missing is a piece of `grind_sheet::numfmt`, a decision about the core's format model
 /// (`doc/xlsx-import.md` Part II §4; `grind_xlsx::numfmt::Unspellable` is the same list in code);
 /// the manifest is *right* about what Excel shows. Each is asserted to still fail like
-/// [`PENDING`]: the day `numfmt` grows a fraction part, they fail for passing.
+/// [`PENDING`]: the day `numfmt` grows the piece, they fail for passing.
 const UNSPELLABLE: &[(&str, &str, &str)] = &[
-    (
-        "numfmt/custom-numeric.xlsx",
-        "display:Numeric!B12",
-        "Fraction — `# ?/?`. `number:fraction` has no `Part` either; 3.75 shown as `4` is the \
-         alternative, and it is worse than `3.75`.",
-    ),
-    (
-        "numfmt/custom-numeric.xlsx",
-        "display:Numeric!B13",
-        "Fraction — `# ??/??`, two denominator digits.",
-    ),
-    (
-        "numfmt/custom-numeric.xlsx",
-        "display:Numeric!B14",
-        "Fraction — `# ?/8`, a fixed denominator.",
-    ),
     (
         "numfmt/custom-numeric.xlsx",
         "display:Numeric!B17",
@@ -384,51 +368,6 @@ const UNSPELLABLE: &[(&str, &str, &str)] = &[
         "display:DateTime!B20",
         "NarrowAmPm — `A/P` is the one-letter meridiem marker and `number:am-pm` has one \
          spelling. The oracle renders a marker here too, in its own case.",
-    ),
-    (
-        "numfmt/datetime-codes.xlsx",
-        "display:DateTime!B23",
-        "Elapsed — `[h]:mm` counts hours past 24. The core names the attribute that would \
-         carry it (`number:truncate-on-overflow=\"false\"`) and deliberately does not model \
-         it, so the format is refused and the cell shows the clock reading its value is.",
-    ),
-    (
-        "numfmt/datetime-codes.xlsx",
-        "display:DateTime!B24",
-        "Elapsed — `[m]`, elapsed minutes.",
-    ),
-    (
-        "numfmt/datetime-codes.xlsx",
-        "display:DateTime!B25",
-        "Elapsed — `[s]`, elapsed seconds.",
-    ),
-    (
-        "values/times.xlsx",
-        "display:Times!C2",
-        "Elapsed — the whole `C` column of this fixture is `[h]:mm:ss` over the same serials \
-         column `B` shows as a clock, which is exactly the distinction the class is about. \
-         Two of its seven cells (C4, C5) are under a day and read the same either way; these \
-         five are where it shows.",
-    ),
-    (
-        "values/times.xlsx",
-        "display:Times!C3",
-        "Elapsed — as above.",
-    ),
-    (
-        "values/times.xlsx",
-        "display:Times!C6",
-        "Elapsed — as above, and the first where the hours pass 24.",
-    ),
-    (
-        "values/times.xlsx",
-        "display:Times!C7",
-        "Elapsed — as above.",
-    ),
-    (
-        "values/times.xlsx",
-        "display:Times!C8",
-        "Elapsed — as above.",
     ),
 ];
 

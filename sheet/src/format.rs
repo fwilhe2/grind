@@ -307,8 +307,8 @@ pub(crate) fn own_locale(current: Option<&Format>, fallback: Option<Locale>) -> 
 }
 
 /// The number formats a picker offers, each one click: [`numfmt::preset`]'s kinds, plus General
-/// (no format) and Date and Time ([`numfmt::datetime_preset`]) — the same nine, in the same order,
-/// as `grind sheet format`'s argument. What each is called is the shell's; what it writes is this.
+/// (no format), Date and Time ([`numfmt::datetime_preset`]), Duration and Fraction — the same, in
+/// the same order, as `grind sheet format`'s argument. What each is called is the shell's; what it writes is this.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Preset {
     General,
@@ -318,12 +318,14 @@ pub enum Preset {
     Date,
     DateTime,
     Time,
+    Duration,
+    Fraction,
     Boolean,
     Text,
 }
 
 impl Preset {
-    pub const ALL: [Preset; 9] = [
+    pub const ALL: [Preset; 11] = [
         Preset::General,
         Preset::Number,
         Preset::Percent,
@@ -331,15 +333,28 @@ impl Preset {
         Preset::Date,
         Preset::DateTime,
         Preset::Time,
+        Preset::Duration,
+        Preset::Fraction,
         Preset::Boolean,
         Preset::Text,
     ];
+
+    /// The format of a preset that has no settings and is not a `numfmt` kind.
+    #[must_use]
+    pub fn fixed(self) -> Option<Format> {
+        match self {
+            Preset::DateTime => Some(numfmt::datetime_preset()),
+            Preset::Duration => Some(numfmt::duration_preset()),
+            Preset::Fraction => Some(numfmt::fraction_preset()),
+            _ => None,
+        }
+    }
 
     /// The `numfmt` kind this preset builds, for the seven that are one.
     #[must_use]
     pub fn kind(self) -> Option<Kind> {
         match self {
-            Preset::General | Preset::DateTime => None,
+            Preset::General | Preset::DateTime | Preset::Duration | Preset::Fraction => None,
             Preset::Number => Some(Kind::Number),
             Preset::Percent => Some(Kind::Percentage),
             Preset::Currency => Some(Kind::Currency),
@@ -357,8 +372,9 @@ impl Preset {
         let Some(format) = format else {
             return Some(Preset::General);
         };
-        if *format == numfmt::datetime_preset().in_locale(format.locale.clone()) {
-            return Some(Preset::DateTime);
+        let same = |fixed: Format| fixed.in_locale(format.locale.clone()) == *format;
+        if let Some(fixed) = (Preset::ALL.into_iter()).find(|p| p.fixed().is_some_and(same)) {
+            return Some(fixed);
         }
         if !format.is_preset() {
             return None;
@@ -375,8 +391,8 @@ impl Preset {
     /// a number two decimals grouped, a percentage none, a currency two grouped in the default
     /// currency.
     pub fn format(self, current: Option<&Format>, locale: Option<Locale>) -> Option<Format> {
-        if self == Preset::DateTime {
-            return Some(numfmt::datetime_preset().in_locale(own_locale(current, locale)));
+        if let Some(fixed) = self.fixed() {
+            return Some(fixed.in_locale(own_locale(current, locale)));
         }
         let kind = self.kind()?;
         let numeric = current
@@ -401,7 +417,7 @@ impl Preset {
     }
 
     /// What a picker's face says about a cell formatted `format`: `123`, `%`, the currency symbol,
-    /// `Date`, `Time`, `T/F`, `Abc`, or `Custom` for a format this build did not write.
+    /// `Date`, `Time`, `Duration`, `1/2`, `T/F`, `Abc`, or `Custom` for a format this build did not write.
     #[must_use]
     pub fn face(format: Option<&Format>) -> String {
         let preset = match Preset::of(format) {
@@ -418,6 +434,8 @@ impl Preset {
             Preset::Currency => symbol,
             Preset::Date => "Date".to_owned(),
             Preset::Time => "Time".to_owned(),
+            Preset::Duration => "Duration".to_owned(),
+            Preset::Fraction => "1/2".to_owned(),
             Preset::Boolean => "T/F".to_owned(),
             _ => "Abc".to_owned(),
         }
@@ -761,6 +779,8 @@ mod tests {
                 "Date",
                 "Date Time",
                 "Time",
+                "Duration",
+                "1/2",
                 "T/F",
                 "Abc"
             ]

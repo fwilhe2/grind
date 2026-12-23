@@ -750,6 +750,8 @@ fn formats() -> (String, Document) {
     let mut days = number(2, 0, false);
     days.push(Part::Text(" days".into()));
 
+    let code = |code| grind_sheet::numfmt::of_code(code).format.unwrap();
+
     let sheet = doc.sheet_mut(0).unwrap();
     let cells: Vec<(CellValue, Option<NumberKind>, Format)> = vec![
         (CellValue::Number(1234.5), None, german),
@@ -771,6 +773,32 @@ fn formats() -> (String, Document) {
         // A typed duration's format: up to two decimals and a unit, `7 days` and `2.17 days`.
         (CellValue::Number(7.0), None, days.clone()),
         (CellValue::Number(2.0 + 4.0 / 24.0), None, days),
+        // Time that counts past a day, from each unit it can start at, and below zero.
+        (
+            CellValue::Number(1.5625),
+            Some(NumberKind::Time),
+            code("[h]:mm"),
+        ),
+        (
+            CellValue::Number(-1.5625),
+            Some(NumberKind::Time),
+            code("[h]:mm:ss"),
+        ),
+        (
+            CellValue::Number(1.5625),
+            Some(NumberKind::Time),
+            code("[mm]:ss"),
+        ),
+        (
+            CellValue::Number(0.5),
+            Some(NumberKind::Time),
+            code("[s].00"),
+        ),
+        (CellValue::Number(3.75), None, code("# ?/?")),
+        (CellValue::Number(3.75), None, code("?/?")),
+        (CellValue::Number(-1234.0625), None, code("#,##0 ??/??")),
+        (CellValue::Number(0.5), None, code("# ??/16 \"in\"")),
+        (CellValue::Number(3.0), None, code("# ?/8")),
     ];
     for (row, (value, kind, format)) in cells.into_iter().enumerate() {
         let pos = Pos::new(row as u32, 0);
@@ -854,6 +882,7 @@ fn styles() -> (String, Document) {
             maps: Vec::new(),
             // A data style's own colour (`doc/ods-format.md` §5.2), beside the cell's bold.
             color: Some("#0000ff".into()),
+            elapsed: false,
         },
     );
     sheet.set_style(

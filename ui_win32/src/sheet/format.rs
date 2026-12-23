@@ -105,7 +105,7 @@ pub fn toggled(style: &CellStyle, control: Control) -> Option<Option<CellStyle>>
 
 /// The number formats the picker offers, as (label, preset) — `grind_sheet::format::Preset`, in
 /// `grind sheet format`'s order and this window's title case.
-pub const KINDS: [(&str, Preset); 9] = [
+pub const KINDS: [(&str, Preset); 11] = [
     ("General", Preset::General),
     ("Number", Preset::Number),
     ("Percent", Preset::Percent),
@@ -113,6 +113,8 @@ pub const KINDS: [(&str, Preset); 9] = [
     ("Date", Preset::Date),
     ("Date and Time", Preset::DateTime),
     ("Time", Preset::Time),
+    ("Duration", Preset::Duration),
+    ("Fraction", Preset::Fraction),
     ("Boolean", Preset::Boolean),
     ("Text", Preset::Text),
 ];

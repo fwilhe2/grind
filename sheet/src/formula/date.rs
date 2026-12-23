@@ -156,9 +156,7 @@ pub fn parse_time(s: &str) -> Option<f64> {
     };
     match rest.strip_prefix("PT") {
         Some(duration) => Some(sign * parse_duration(duration)?),
-        // Not a duration: the clock form carries its own sign nowhere, so parse the whole
-        // string rather than the half the `-` was stripped from.
-        None => parse_clock(s),
+        None => Some(sign * parse_clock(rest).filter(|days| *days >= 0.0)?),
     }
 }
 

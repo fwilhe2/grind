@@ -512,7 +512,7 @@ table:use-regular-expressions="false"/>` — the reading this build gives every 
 | `ISEVEN([empty cell])` (measured 2026-11-22) | `Err:504` | §6.3.5: an empty cell is 0 | **the spec**: TRUE, as Excel answers |
 | `CHAR(169)`, `CODE("€")` under a UTF-8 system | an invalid byte, 226 (the first UTF-8 byte) | §6.20.3 Note 1: a system code page or Unicode | Unicode code points: `©`, 8364 — the same on every system, and `CODE(CHAR(N))` = N for 1 to 255 |
 | `FORMULA([.A1])` without a formula, `ERROR.TYPE(5)` | `#N/A`, `#N/A` | "shall contain a formula"; a non-error "returns an Error" | as measured |
-| `TEXT(0.5;"# ?/?")`, `TEXT(12345;"0.00E+00")`, `TEXT(1500;"0.0,")` (measured 2026-11-22) | `1/2`, `1.23E+04`, `1.5` | "implementation-defined meaning" | `#VALUE!`: the model has no part for a fraction, an exponent or a display factor, and a different number would be wrong |
+| `TEXT(0.5;"# ?/?")`, `TEXT(1.5625;"[h]:mm")`, `TEXT(12345;"0.00E+00")`, `TEXT(1500;"0.0,")` (measured 2026-11-22 and 2026-12-23) | ` 1/2`, `37:30`, `1.23E+04`, `1.5` | "implementation-defined meaning" | as measured (`sheet/tests/data/answers/words.txt`). A digit `0` in a fraction is read as `?`: `TEXT(3;"0 0/0")` is `3` and blanks, where the oracle says `3 0/1`. A code no part spells — `h:[mm]`, `# ?/?%` — is `#VALUE!`, since a different number would be wrong |
 | `LEGACY.NORMSINV(0)`, `(1)`, `(-0.1)` (measured 2026-11-22, 26.8.3.1) | `#VALUE!`, `#VALUE!`, `Err:502` | `0 < P < 1` | `#NUM!` for all three: one constraint, one domain error |
 | `COM.MICROSOFT.NORM.S.DIST(1)`, `COM.MICROSOFT.GAMMA.DIST(2;3;2)` | `Err:511` | not Part 4 | `#VALUE!`: Excel's `Cumulative` is required, and a missing argument is `#VALUE!` everywhere here |
 | `COM.MICROSOFT.GAMMA.DIST(-1;3;2;…)`, `(…;0;…)`, `(…;…;0;…)` | `Err:502` | not Part 4 (§6.18.31's `GAMMADIST` answers 0 for a negative X) | `#NUM!`: Excel's function, as its oracle measures it |
@@ -873,9 +873,33 @@ has `style:name` and is built from an ordered sequence of literal/format pieces:
   (LibreOffice 26.8.3.1, a hand-made `.fods` converted to CSV as shown): 0.75 is `.75` under two
   decimals and 0 is `.00`, and under no decimals 0 is an empty text, `%` with a percent sign
   after it. This is Excel's `#`, which blanks zeros (`#,###`).
-  **Digits this model cannot say are no format** — `number:fraction` (`3/4`), and a
-  `number:scientific-number` outside the shape below. LibreOffice draws them; here the cell shows
-  its number as it is, since the text around the digits alone would hide the value.
+  **Digits this model cannot say are no format** — a `number:scientific-number` outside the shape
+  below. LibreOffice draws them; here the cell shows its number as it is, since the text around
+  the digits alone would hide the value.
+- **`number:fraction`** (rng:7275) — a number as a whole and a fraction. `MEASURED` 2026-12-23
+  (LibreOffice 26.8.3.1): Excel's `# ?/?` converts to `number:min-integer-digits="0"
+  number:min-numerator-digits="1" number:min-denominator-digits="1"
+  number:max-denominator-value="9"`, `# ??/??` to 2, 2 and 99, `# ??/16` to
+  `number:denominator-value="16"` and no denominator digits. What it shows:
+  - **The nearest fraction** with a denominator up to the largest, the smallest denominator
+    among equals: 3.14159265 is `3 1/7` up to 9, `3 14/99` up to 99 and `3 16/113` up to 999.
+    **A fixed denominator** is never reduced, `4/8`, and a half goes down: 12.0625 in eighths is
+    12, 0.75 in halves `1/2`.
+  - **Blanks keep a column of them lined up**, each a figure space (U+2007), as wide as a digit:
+    the numerator is padded in front to min-numerator-digits and the denominator behind to
+    min-denominator-digits (` ␣1/2␣`, `3 14/99`), and a whole number is followed by all of
+    them, `3 ␣ ␣` — for a fixed denominator the numerator's alone. A whole part of 0 is not drawn
+    under min-integer-digits 0, but the space after it is; 0 itself is `0 ␣ ␣`. `TEXT`
+    answers with the same blanks.
+  - **min-numerator-digits 0** (Excel's `# #/#`) keeps no blanks: `1/2`, `3 3/4`, `3`. LibreOffice
+    writes it back as 1.
+  - **Without number:min-integer-digits the fraction is improper**: `7/2`, `-15/4`, `0/1`, `1/1`.
+  - `number:grouping="true"` groups the whole part. A negative number has a leading `-`, before
+    the space (`- 1/2`), and one that rounds to nothing has none.
+  - A fraction with no min-numerator-digits is drawn as General.
+  - *Departures.* LibreOffice reads `max-denominator-value="5"` as 9; this build searches up to
+    5, as the attribute says. Its `loext:zeros-numerator-digits`, from Excel's `0/0`, is no ODF
+    and not kept, so a whole number under `0 0/0` shows blanks rather than `0/1`.
 - **`number:scientific-number`** (rng:7470) — a mantissa and a power of ten. Besides
   `number:decimal-places`, `number:min-decimal-places` and `number:min-integer-digits` it takes
   `number:min-exponent-digits`, `number:exponent-interval` and `number:forced-exponent-sign`
@@ -909,6 +933,25 @@ has `style:name` and is built from an ordered sequence of literal/format pieces:
   each takes `number:style="short|long"`; assemble with `number:text` literals between
   them, e.g. ISO date: `year(long) + "-" + month(long) + "-" + day(long)`.
 - `number:hours`, `number:minutes`, `number:seconds` — analogous, for `number:time-style`.
+  **`number:truncate-on-overflow="false"`** on the *style* (rng:7591; time styles only) makes it
+  count a length of time rather than read a clock — Excel's `[h]:mm`. `MEASURED` 2026-12-23
+  (LibreOffice 26.8.3.1):
+  - **The first unit takes the whole time**, whichever it is: 1.5625 is `37:30`, `2250:00` under
+    minutes and seconds, `135000` under seconds. The units after it wrap as usual.
+  - **The time is rounded to the decimals its seconds show**, to a second where it shows none,
+    and only then cut: 2.9999999 days is `72:00` under hours and minutes and `71:59:59.99` under
+    two decimals. (A clock's `h:mm` is cut from the same rounded seconds.)
+  - **A length below zero has a `-`** in front of everything, literal text included, unless it
+    rounds to nothing: `-6:00`, `-T 37h`; -8.64 seconds is `-0:00`. A `value()<0` branch supplies
+    none, as with a number.
+  - With `number:am-pm` the hours past twelve lose twelve, once: `25:30 PM`.
+  - A **date** style cannot count: `yyyy-mm-dd [h]:mm` converts to literal brackets. Nor can a
+    unit after the first (`h:[mm]`), whose bracket LibreOffice drops.
+  - A time cell with no style of its own is written with one that counts when its value is below
+    zero or a day and more: LibreOffice shows `PT33H45M00S` under a clock as `09:45:00`.
+- `number:fill-character` (rng:7253) repeats its text to the width of the column, and
+  LibreOffice writes Excel's `*x` as one; `_x`, a blank as wide as a character, has only its
+  `loext:blank-width-char`. Neither is read (`doc/not-doing.md` §3).
 - `number:boolean` — for `number:boolean-style` (renders as locale True/False text).
 
 A `table-cell` style references its number format via `style:data-style-name="N2"`

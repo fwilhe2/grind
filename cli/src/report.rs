@@ -15,6 +15,7 @@ use std::fmt;
 use clap::ValueEnum;
 use grind_core::lint::Diagnostic;
 use grind_sheet::CellValue;
+use grind_sheet::format::Preset;
 use grind_sheet::formula::value::format_number;
 use grind_sheet::numfmt;
 use grind_sheet::style::{CellStyle, EDGES};
@@ -1169,12 +1170,25 @@ fn describe(cell: &CellStyleReport) -> Vec<(String, String)> {
 
     if let Some(format) = &cell.format {
         let (kind, decimals, grouping, symbol) = format.preset_params();
-        set("kind", &format!("{kind:?}").to_lowercase());
+        let preset = Preset::of(Some(format));
+        let named = match preset {
+            Some(named @ (Preset::Duration | Preset::Fraction)) => Some(format!("{named:?}")),
+            _ => None,
+        };
+        set(
+            "kind",
+            &named
+                .as_ref()
+                .map_or_else(|| format!("{kind:?}"), Clone::clone)
+                .to_lowercase(),
+        );
         // The three numeric families are the ones whose digits and separators mean anything.
-        if matches!(
-            kind,
-            numfmt::Kind::Number | numfmt::Kind::Percentage | numfmt::Kind::Currency
-        ) {
+        if named.is_none()
+            && matches!(
+                kind,
+                numfmt::Kind::Number | numfmt::Kind::Percentage | numfmt::Kind::Currency
+            )
+        {
             set("decimals", &decimals);
             set("grouping", &grouping);
         }
@@ -1187,7 +1201,7 @@ fn describe(cell: &CellStyleReport) -> Vec<(String, String)> {
         if !format.maps.is_empty() {
             set("branches", &format.maps.len());
         }
-        set("preset", &format.is_preset());
+        set("preset", &preset.is_some());
     }
 
     if let Some(style) = &cell.style {

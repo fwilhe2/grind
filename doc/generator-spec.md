@@ -209,7 +209,7 @@ Each is the core's, so a script, a command line and a GUI cannot disagree.
 
 | Where | Values | Held by |
 |---|---|---|
-| `format(kind)` | `general`, `number`, `percent`, `currency`, `date`, `datetime`, `time`, `boolean`, `text` | `numfmt::Kind` plus the two that are not kinds — `general` is the absence of a format, `datetime` is §4.3.4's Date carrying a time |
+| `format(kind)` | `general`, `number`, `percent`, `currency`, `date`, `datetime`, `time`, `duration`, `fraction`, `boolean`, `text` | `numfmt::Kind` plus the ones that are not kinds — `general` is the absence of a format, `datetime` is §4.3.4's Date carrying a time, `duration` a time that counts past a day, `fraction` a number as `3 1/2` |
 | a colour | a `style::PALETTE` name (`navy`, `red`, `silver`, …), `#rrggbb`, or `transparent` | `grind_core::style::color` |
 | a border | `"<width> <line> <colour>"`, e.g. `"0.5pt solid navy"` | `grind_core::style::border` |
 | a length | an ODF length — `4cm`, `8mm`, `12pt`, `0.5in` | kept verbatim, as the document's own would be |

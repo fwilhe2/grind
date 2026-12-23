@@ -141,9 +141,9 @@ pub struct Style(CellStyle);
 #[derive(Clone)]
 pub struct Fmt {
     kind: Option<numfmt::Kind>,
-    /// `datetime` is not a [`numfmt::Kind`] — §4.3.4's `DateTime` is a Date whose value carries
-    /// a fraction — so it is its own flag, as it is in the CLI.
-    datetime: bool,
+    /// The formats that are not a [`numfmt::Kind`] with settings: `datetime`, `duration` and
+    /// `fraction`.
+    fixed: Option<fn() -> numfmt::Format>,
     decimals: u8,
     grouping: bool,
     symbol: String,
@@ -214,7 +214,7 @@ pub fn register(engine: &mut Engine) {
         ["kind: string", "Format"],
         [
             "/// A number format by name: `general`, `number`, `percent`, `currency`, `date`,",
-            "/// `datetime`, `time`, `boolean` or `text`.",
+            "/// `datetime`, `time`, `duration`, `fraction`, `boolean` or `text`.",
             "///",
             "/// Refine it with `.decimals(2)`, `.grouping()`, `.symbol(\"€\")`, `.locale(\"de-DE\")`.",
         ],
@@ -843,26 +843,38 @@ impl Fmt {
     /// The vocabulary `grind sheet format` takes and `doc/projection-sheet.md` writes, plus
     /// `general` for no format at all.
     fn named(kind: &str) -> Res<Fmt> {
-        let (kind, datetime) = match kind {
-            "general" => (None, false),
-            "number" => (Some(numfmt::Kind::Number), false),
-            "percent" => (Some(numfmt::Kind::Percentage), false),
-            "currency" => (Some(numfmt::Kind::Currency), false),
-            "date" => (Some(numfmt::Kind::Date), false),
-            "datetime" => (None, true),
-            "time" => (Some(numfmt::Kind::Time), false),
-            "boolean" => (Some(numfmt::Kind::Boolean), false),
-            "text" => (Some(numfmt::Kind::Text), false),
+        let mut fixed: Option<fn() -> numfmt::Format> = None;
+        let kind = match kind {
+            "general" => None,
+            "number" => Some(numfmt::Kind::Number),
+            "percent" => Some(numfmt::Kind::Percentage),
+            "currency" => Some(numfmt::Kind::Currency),
+            "date" => Some(numfmt::Kind::Date),
+            "time" => Some(numfmt::Kind::Time),
+            "boolean" => Some(numfmt::Kind::Boolean),
+            "text" => Some(numfmt::Kind::Text),
+            "datetime" => {
+                fixed = Some(numfmt::datetime_preset);
+                None
+            }
+            "duration" => {
+                fixed = Some(numfmt::duration_preset);
+                None
+            }
+            "fraction" => {
+                fixed = Some(numfmt::fraction_preset);
+                None
+            }
             other => {
                 return Err(bad(format!(
                     "{other}: expected general, number, percent, currency, date, datetime, \
-                     time, boolean or text"
+                     time, duration, fraction, boolean or text"
                 )));
             }
         };
         Ok(Fmt {
             kind,
-            datetime,
+            fixed,
             decimals: 0,
             grouping: false,
             symbol: String::new(),
@@ -873,8 +885,8 @@ impl Fmt {
     /// The format itself. `general` has none, so asking for it where a format is required is an
     /// error rather than a silent no-op.
     fn format(&self) -> Res<numfmt::Format> {
-        let format = match (self.kind, self.datetime) {
-            (_, true) => numfmt::datetime_preset(),
+        let format = match (self.kind, self.fixed) {
+            (_, Some(fixed)) => fixed(),
             // A currency nobody named is the suite's default, the euro — the same answer
             // `grind sheet format … currency` gives.
             (Some(numfmt::Kind::Currency), _) if self.symbol.is_empty() => numfmt::preset(

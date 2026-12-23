@@ -335,6 +335,7 @@ fn colour(value: &str) -> String {
 fn format(node: &KdlNode) -> Result<Format> {
     let mut format = format_of(node)?;
     format.color = string_prop(node, "color").map(|c| colour(&c));
+    format.elapsed |= bool_prop(node, "elapsed").unwrap_or(false);
     Ok(format)
 }
 
@@ -345,8 +346,11 @@ fn format_of(node: &KdlNode) -> Result<Format> {
     match node.children() {
         // No block: one of `numfmt::preset`'s, named by its parameters.
         None => {
-            if word == "datetime" {
-                return Ok(numfmt::datetime_preset().in_locale(locale));
+            match word.as_str() {
+                "datetime" => return Ok(numfmt::datetime_preset().in_locale(locale)),
+                "duration" => return Ok(numfmt::duration_preset().in_locale(locale)),
+                "fraction" => return Ok(numfmt::fraction_preset().in_locale(locale)),
+                _ => {}
             }
             let decimals = small(node, "decimals")?;
             let grouping = bool_prop(node, "grouping").unwrap_or(false);
@@ -395,6 +399,16 @@ fn parts(out: &mut Format, block: &KdlDocument) -> Result<()> {
                 },
                 plus: bool_prop(node, "plus"),
             },
+            "fraction" => Part::Fraction {
+                min_int: match node.get("min-int") {
+                    None => None,
+                    Some(_) => Some(small(node, "min-int")?),
+                },
+                grouping: bool_prop(node, "grouping").unwrap_or(false),
+                min_num: small(node, "min-numerator")?,
+                min_den: small(node, "min-denominator")?,
+                denominator: denominator(node)?,
+            },
             "currency" => Part::Currency(text_arg(node, 0)?),
             "year" => Part::Year { long: long(node) },
             "month" => Part::Month {
@@ -423,6 +437,19 @@ fn parts(out: &mut Format, block: &KdlDocument) -> Result<()> {
     Ok(())
 }
 
+/// `of=8`, always eighths, or `up-to=99`, the nearest fraction that far.
+fn denominator(node: &KdlNode) -> Result<numfmt::Denominator> {
+    let (name, make): (_, fn(u32) -> numfmt::Denominator) = match node.get("of") {
+        Some(_) => ("of", numfmt::Denominator::Fixed),
+        None => ("up-to", numfmt::Denominator::UpTo),
+    };
+    u32::try_from(prop_integer(node, name)?)
+        .ok()
+        .filter(|d| *d > 0)
+        .map(make)
+        .ok_or_else(|| at(node, "a denominator is a whole number above zero".into()))
+}
+
 /// `map ">=" "0" currency { … }` — one `style:map` branch (§5.1's red-negative currency).
 fn branch(node: &KdlNode) -> Result<Map> {
     let spelling = word_arg(node, 0)?;
@@ -448,6 +475,7 @@ fn branch(node: &KdlNode) -> Result<Map> {
         .and_then(locale::Locale::parse);
     let mut inner = Format::new(kind(node, &word_arg(node, 2)?)?).in_locale(locale);
     inner.color = string_prop(node, "color").map(|c| colour(&c));
+    inner.elapsed = bool_prop(node, "elapsed").unwrap_or(false);
     if let Some(block) = node.children() {
         parts(&mut inner, block)?;
     }
@@ -471,7 +499,7 @@ fn kind(node: &KdlNode, word: &str) -> Result<Kind> {
             node,
             format!(
                 "`{other}` is not a number format — number, percentage, currency, date, time, \
-                 boolean, text or datetime"
+                 boolean, text, datetime, duration or fraction"
             ),
         )),
     }

@@ -95,7 +95,7 @@
     "scope": "kdl",
     "prefix": "format",
     "body": [
-      "format ${1:B2:C5} ${2|number,percentage,currency,date,time,datetime,boolean,text|}"
+      "format ${1:B2:C5} ${2|number,percentage,currency,date,time,datetime,duration,fraction,boolean,text|}"
     ],
     "description": "A number format over a range, in the compact form for the standard formats — with decimals=, grouping=, symbol= and locale= as its attributes. Display only: a format never touches the value."
   },
@@ -107,7 +107,15 @@
       "\t$0",
       "}"
     ],
-    "description": "A format outside the preset vocabulary, spelled as the ordered sequence of parts ODF actually stores — number, text, currency, year, month, day, hours, minutes, seconds, am-pm, boolean, content — rather than as an Excel format string."
+    "description": "A format outside the preset vocabulary, spelled as the ordered sequence of parts ODF actually stores — number, fraction, text, currency, year, month, day, hours, minutes, seconds, am-pm, boolean, content — rather than as an Excel format string."
+  },
+  "node: fraction": {
+    "scope": "kdl",
+    "prefix": "fraction",
+    "body": [
+      "fraction up-to=${1:99} min-int=0 min-numerator=${2:2} min-denominator=${2:2}"
+    ],
+    "description": "A number shown as 3 1/2, inside a format: up-to= is the largest denominator, or of=16 for sixteenths always. Without min-int= it is 7/2."
   },
   "node: merge": {
     "scope": "kdl",

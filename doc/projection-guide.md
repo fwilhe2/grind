@@ -269,7 +269,7 @@ sheet Quote {
 | | |
 |---|---|
 | `style` | `bold` `italic` `wrap` `size` `color` `background` `align` `valign` `border`. A colour is a palette name (`navy`, `silver`, `red`, …), `#rrggbb`, or `transparent`; a border is `"<width> <line> <colour>"` |
-| `format` | `number` `percentage` `currency` `date` `time` `datetime` `boolean` `text`, with `decimals=` `grouping=` `symbol=` `locale=`. Display only — **a format never touches the value**. There is no `general`: the absence of a format is the absence of a `format` node |
+| `format` | `number` `percentage` `currency` `date` `time` `datetime` `duration` `fraction` `boolean` `text`, with `decimals=` `grouping=` `symbol=` `locale=`. Display only — **a format never touches the value**. There is no `general`: the absence of a format is the absence of a `format` node |
 | `col` / `row` | a width or a height as an ODF length (`4cm`, `8mm`, `12pt`, `0.5in`), kept verbatim, plus `hidden=#true` |
 
 A format outside that vocabulary is spelled as the **ordered sequence of parts ODF actually

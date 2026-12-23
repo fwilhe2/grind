@@ -35,6 +35,10 @@ lands, and the release workflow publishes the section as it stands.
 - A chart can be saved as a picture, SVG or PNG: *Export Chart…* on a chart's right-click menu,
   *Save the chart as…* in the browser, `:chart export` in the terminal and `grind sheet
   chart-export` on the command line.
+- Two number formats are new in every program. *Duration* counts past a day (`37:30:00`, where a
+  time shows `13:30:00`), and *Fraction* shows `3 1/2`, which you can then type as well. Excel's
+  `[h]:mm` and `# ?/?` arrive with the formatting they had, instead of as `1.5625`, and `TEXT`
+  understands both.
 
 ### Fixes
 
@@ -58,6 +62,8 @@ lands, and the release workflow publishes the section as it stands.
   be saved after inserting a row above them, which was refused, and a picture in a cell moves
   along. A large sheet saves in seconds afterwards rather than minutes.
 - Typing over a cell that has a comment, a picture or a button keeps them. That save was refused.
+- Opening a time of more than a day for editing and pressing Enter keeps it. A cell holding 37:30
+  offered `13:30:00`, and lost a day. A time below zero, `-1:30`, is read as one.
 - A picture in a table in a page header or footer stands in its cell, not at the header's left edge.
 - Hiding or showing a row keeps its page break and whatever else its style says.
 - A number is rounded for display as it reads: 1.005 with two decimals shows 1.01, where it showed
