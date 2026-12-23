@@ -917,9 +917,9 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                         Some(_) if span.len() <= 10_000 => span.clone().collect(),
                         Some(_) => {
                             rows.push(RowFix::Rewrite);
-                            scope
-                                .rows
-                                .push(span.start..span.end.min(extent.max(span.start + 1)));
+                            if span.start < extent {
+                                scope.rows.push(span.start..span.end.min(extent));
+                            }
                             continue;
                         }
                     };
@@ -1091,6 +1091,8 @@ fn origin_body(
     let bytes = &source.bytes;
     let mut patches: Vec<(std::ops::Range<usize>, String)> = Vec::new();
 
+    use super::source::{Part, PartKind};
+
     // Tables nobody has any more.
     let kept: HashSet<usize> = plans.iter().filter_map(|plan| plan.table).collect();
     for (ti, t) in source.tables.iter().enumerate() {
@@ -1102,10 +1104,9 @@ fn origin_body(
     // The sheets, in the model's order: each spliced back into its table, or — a sheet the
     // file did not have — written after the one before it.
     let first_table = source.tables.first().map(|t| t.range.start);
-    let epilogue = source
-        .parts
-        .iter()
-        .find(|part| part.after_tables)
+    // In a file with no table, the first goes before the names and the filters.
+    let epilogue = (source.parts.iter())
+        .find(|part| part.kind != PartKind::Other)
         .map(|part| part.range.start);
     // Where the first table goes with the space in front of it, a new sheet goes before both.
     let gone = (source.tables.first().filter(|_| !kept.contains(&0)))
@@ -1154,43 +1155,31 @@ fn origin_body(
     let tables_end = source.tables.last().map(|t| t.range.end);
 
     let part = |kind| source.parts.iter().find(|part| part.kind == kind);
-    use super::source::PartKind;
+    // The file's own block with `ours` in its place, gone when that is empty; or `ours` at `at`.
+    let block = |existing: Option<&Part>, ours: String, at: usize| match existing {
+        Some(existing) if ours.is_empty() => (
+            with_leading_space(bytes, existing.range.clone()),
+            String::new(),
+        ),
+        Some(existing) => (existing.range.clone(), ours.trim().to_owned()),
+        None => (at..at, beside(bytes, anchor, &ours)),
+    };
 
     // Names: the file's own, globally and per table, unless somebody changed one — then the
     // model's, all of them, in one place.
     let after_tables = tables_end.unwrap_or(inner.end);
     if doc.edits.names {
-        let ours = named_expressions(doc);
-        match part(PartKind::NamedExpressions) {
-            Some(existing) if ours.is_empty() => patches.push((
-                with_leading_space(bytes, existing.range.clone()),
-                String::new(),
-            )),
-            Some(existing) => patches.push((existing.range.clone(), ours.trim().to_owned())),
-            None if !ours.is_empty() => {
-                patches.push((after_tables..after_tables, beside(bytes, anchor, &ours)));
-            }
-            None => {}
-        }
+        let existing = part(PartKind::NamedExpressions);
+        patches.push(block(existing, named_expressions(doc), after_tables));
     }
 
     // Filters: the file's own database ranges unless a filter changed.
     if doc.sheets.iter().any(|sheet| sheet.origin.filter) {
         let mut ours = String::new();
         database_ranges(&mut ours, doc);
-        match part(PartKind::DatabaseRanges) {
-            Some(existing) if ours.is_empty() => patches.push((
-                with_leading_space(bytes, existing.range.clone()),
-                String::new(),
-            )),
-            Some(existing) => patches.push((existing.range.clone(), ours.trim().to_owned())),
-            None if !ours.is_empty() => {
-                // After the names, wherever they are.
-                let at = part(PartKind::NamedExpressions).map_or(after_tables, |p| p.range.end);
-                patches.push((at..at, beside(bytes, anchor, &ours)));
-            }
-            None => {}
-        }
+        // After the names, wherever they are.
+        let at = part(PartKind::NamedExpressions).map_or(after_tables, |p| p.range.end);
+        patches.push(block(part(PartKind::DatabaseRanges), ours, at));
     } else if let Some(existing) = part(PartKind::DatabaseRanges) {
         patches.extend(database_ranges_renamed(doc, source, &existing.range));
     }
@@ -1331,14 +1320,12 @@ fn patched_table(
     } else if sheet.origin.charts {
         let mut ours = String::new();
         write_shapes(&mut ours, sheet, objects);
-        match &t.shapes {
-            Some(range) => patches.push((range.clone(), ours.trim().to_owned())),
-            None if !ours.is_empty() => {
-                let at = t.start.end;
-                let first = t.columns.first().map_or(at, |r| r.start);
-                patches.push((at..at, beside(bytes, first, &ours)));
-            }
-            None => {}
+        if let Some(range) = &t.shapes {
+            patches.push((range.clone(), ours.trim().to_owned()));
+        } else {
+            let at = t.start.end;
+            let first = t.columns.first().map_or(at, |r| r.start);
+            patches.push((at..at, beside(bytes, first, &ours)));
         }
     }
 
@@ -1696,15 +1683,11 @@ fn patched_row(
         };
         let mut cursor = element.cols.start;
         for run in blanks {
-            if cursor < run.start {
-                part(cursor..run.start, false);
-            }
+            part(cursor..run.start, false);
             cursor = run.end;
             part(run, true);
         }
-        if cursor < element.cols.end {
-            part(cursor..element.cols.end, false);
-        }
+        part(cursor..element.cols.end, false);
         inside.push((element.range.clone(), text));
     }
     // Columns past the last cell the file's row spells: an empty run up to the first of them,

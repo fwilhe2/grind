@@ -202,6 +202,13 @@ fn bold() -> CellStyle {
     }
 }
 
+fn red() -> CellStyle {
+    CellStyle {
+        color: Some("#ff0000".into()),
+        ..CellStyle::default()
+    }
+}
+
 fn checkbox(link: Option<Pos>, checked: bool) -> Checkbox {
     Checkbox {
         link: link.map(|pos| Link { sheet: None, pos }),
@@ -632,6 +639,9 @@ fn an_edit_to_libreoffices_files_leaves_the_rest() {
             ("another locale", |a| {
                 a.set_locale(Locale::parse("fr-FR")).unwrap();
             }),
+            ("no locale", |a| {
+                a.set_locale(None).unwrap();
+            }),
             ("another locale and a look", |a| {
                 a.set_locale(Locale::parse("fr-FR")).unwrap();
                 a.set_style(0, at(1, 1), at(1, 1), Some(bold())).unwrap();
@@ -672,6 +682,13 @@ fn a_freeze_goes_where_the_view_settings_have_a_place_for_it() {
             a.set_frozen(0, 2, 0).unwrap();
             a.set_frozen(0, 0, 0).unwrap();
         }),
+        ("a frozen sheet renamed", |a| {
+            a.rename_sheet(1, "Ice").unwrap();
+        }),
+        ("a frozen sheet renamed to one that went", |a| {
+            a.remove_sheet(0).unwrap();
+            a.rename_sheet(0, "Plain").unwrap();
+        }),
     ]
     .iter()
     .map(|edit| edited("views.fods", whole.as_bytes(), edit))
@@ -695,6 +712,19 @@ fn a_freeze_goes_where_the_view_settings_have_a_place_for_it() {
         no_view_settings.replacen(" xmlns:ooo=\"http://openoffice.org/2004/office\"", "", 1);
     let no_settings = without(&whole, " <office:settings>", " <office:body>");
     let no_meta = without(&no_settings, " <office:meta>", " <office:body>");
+    // The other set first, with an entry per sheet of its own.
+    let scripted = no_view_settings.replace(
+        "   <config:config-item config:name=\"ShowGrid\"",
+        "   <config:config-item-map-named config:name=\"ScriptConfiguration\"><config:config-item-map-entry config:name=\"Plain\"><config:config-item config:name=\"CodeName\" config:type=\"string\">Sheet1</config:config-item></config:config-item-map-entry></config:config-item-map-named>\n   <config:config-item config:name=\"ShowGrid\"",
+    );
+    let view_settings = &whole[whole.find("  <config:config-item-set").unwrap()
+        ..whole
+            .find("  <config:config-item-set config:name=\"ooo:conf")
+            .unwrap()];
+    let views_last = scripted.replace(
+        " </office:settings>",
+        &format!("{view_settings} </office:settings>"),
+    );
     let elsewhere = whole
         .replace("<config:", "<c:")
         .replace("</config:", "</c:")
@@ -707,10 +737,18 @@ fn a_freeze_goes_where_the_view_settings_have_a_place_for_it() {
         ("settings that do not declare ooo", undeclared),
         ("no settings", no_settings),
         ("no settings and no meta", no_meta),
-        ("settings under another prefix", elsewhere),
+        ("view settings after the others", views_last),
+        ("settings under another prefix", elsewhere.clone()),
     ] {
         diff += &edited("views.fods", xml.as_bytes(), &(what, freeze));
     }
+    diff += &edited(
+        "views.fods",
+        elsewhere.as_bytes(),
+        &("another prefix, and only a value", |a| {
+            a.set_cell(0, at(0, 0), 1.0).unwrap();
+        }),
+    );
     held("saved/views.diff", &diff);
 }
 
@@ -835,6 +873,94 @@ fn what_other_writers_spell_differently_is_carried() {
 }
 
 /// A document with no file behind it, with something of everything a spreadsheet holds.
+/// Spellings and overlaps the files above do not have.
+#[test]
+fn an_edit_where_two_things_meet_changes_one_of_them() {
+    hold(
+        "odds",
+        "saved/odds.fods",
+        &[
+            ("a quoted sheet renamed", |a| {
+                a.rename_sheet(0, "It's new").unwrap();
+            }),
+            ("the only filter taken away", |a| {
+                a.set_filter(0, None).unwrap();
+            }),
+            ("a name beside the sheet's own", |a| {
+                a.set_name("Rate", "0.2").unwrap();
+            }),
+            ("two looks in a run", |a| {
+                a.set_style(0, at(0, 2), at(0, 3), Some(bold())).unwrap();
+                a.set_style(0, at(0, 4), at(0, 4), Some(red())).unwrap();
+            }),
+            ("a value and two looks in a run", |a| {
+                a.set_style(0, at(0, 2), at(0, 3), Some(bold())).unwrap();
+                a.set_style(0, at(0, 4), at(0, 4), Some(red())).unwrap();
+                a.set_cell(0, at(0, 5), 1.5).unwrap();
+            }),
+            ("a value under a merge", |a| {
+                a.set_cell(0, at(1, 3), 4.0).unwrap();
+            }),
+            ("a value under a merge that grows", |a| {
+                a.set_cell(0, at(1, 3), 4.0).unwrap();
+                a.unmerge(0, at(1, 2), at(1, 2)).unwrap();
+                a.merge(0, at(1, 2), at(1, 5)).unwrap();
+            }),
+            ("a value below, beside a column with a rule", |a| {
+                a.set_cell(0, at(3, 3), 1.0).unwrap();
+            }),
+            ("a rule on blanks, and a value beside them", |a| {
+                a.add_rule(0, Rule::over(at(1, 1), at(4, 1), "[.B2]=0", bold()))
+                    .unwrap();
+                a.set_cell(0, at(1, 5), 1.0).unwrap();
+            }),
+        ],
+    );
+}
+
+/// Charts whose addresses move keep the rest of their XML, unless what changed is more than that.
+#[test]
+fn a_chart_that_only_moved_keeps_its_xml() {
+    let edits: [Edit; 4] = [
+        ("the sheet renamed", |a| {
+            a.rename_sheet(0, "Sales").unwrap();
+        }),
+        ("a row above", |a| {
+            a.insert_rows(0, 0, 1).unwrap();
+        }),
+        ("one of two that shared a range", |a| {
+            let mut spec = Spec::new(ChartKind::Line);
+            spec.series = vec![("Data.B2:.B3".into(), None)];
+            a.edit_chart(0, 1, &spec).unwrap();
+        }),
+        ("a value beside them", |a| {
+            a.set_cell(0, at(1, 1), 4.0).unwrap();
+        }),
+    ];
+    hold("charts", "saved/charts.fods", &edits);
+}
+
+/// A package whose chart sits in a cell, which only a change to a chart writes again.
+#[test]
+fn a_value_beside_a_chart_leaves_the_charts_part() {
+    let app = App::new();
+    app.open_file(&data("saved/edges.fods")).unwrap();
+    let package = app.save_bytes(Form::Package).unwrap();
+    let edits: [Edit; 2] = [
+        ("a value", |a| {
+            a.set_cell(1, at(0, 0), 3.0).unwrap();
+        }),
+        ("the chart", |a| {
+            a.reshape_chart(1, 0, "2cm", "2cm", "9cm", "7cm").unwrap();
+        }),
+    ];
+    let diff: String = edits
+        .iter()
+        .map(|edit| edited("edges.ods", &package, edit))
+        .collect();
+    held("saved/edges-package.diff", &diff);
+}
+
 fn new_document() -> Document {
     let mut doc = Document {
         sheets: vec![Sheet::new("All & sundry"), Sheet::new("Plain")],

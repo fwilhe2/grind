@@ -727,6 +727,31 @@ fn an_edit_beside_an_array_formula_is_not_one_through_it() {
     assert_eq!(arrays(&app), [(p(3, 0), 1)]);
 }
 
+/// A rule to the sheet's last row and column, with lines put in above and before it.
+#[test]
+fn a_rule_to_the_edge_of_the_sheet_is_saved_after_a_move() {
+    use grind_sheet::rule::Rule;
+    use grind_sheet::{MAX_COLS, MAX_ROWS};
+    let start = App::new();
+    start.set_cell(0, p(0, 0), 5.0).unwrap();
+    let app = App::new();
+    let bytes = start.save_bytes(Form::Flat).unwrap();
+    app.open_bytes("edge.fods", &bytes).unwrap();
+    let look = grind_sheet::style::CellStyle {
+        background: Some("#ff0000".into()),
+        ..Default::default()
+    };
+    let down = Rule::over(p(0, 0), p(MAX_ROWS - 1, 0), "[.A1]>4", look.clone());
+    let across = Rule::over(p(3, 0), p(3, MAX_COLS - 1), "[.A4]>4", look);
+    app.set_rules(0, vec![down, across]).unwrap();
+    app.insert_rows(0, 0, 2).unwrap();
+    app.insert_cols(0, 0, 2).unwrap();
+    let saved = app.save_bytes(Form::Flat).unwrap();
+    let again = App::new();
+    again.open_bytes("again.fods", &saved).unwrap();
+    assert_eq!(again.rules(0).unwrap(), app.rules(0).unwrap());
+}
+
 /// A merge left with one cell is none.
 #[test]
 fn a_merge_of_two_rows_ends_with_one_of_them() {

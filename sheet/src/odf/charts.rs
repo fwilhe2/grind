@@ -121,18 +121,10 @@ fn next_address(xml: &str, from: usize) -> Option<(usize, usize, bool)> {
     let attribute = ADDRESSES
         .iter()
         .filter_map(|name| {
-            let mut search = from;
-            loop {
-                let found = search + xml.get(search..)?.find(name)?;
-                let after = found + name.len();
-                let before = xml.as_bytes().get(found.checked_sub(1)?)?;
-                if before.is_ascii_whitespace() && xml.get(after..)?.starts_with("=\"") {
-                    let start = after + 2;
-                    let end = start + xml.get(start..)?.find('"')?;
-                    return Some((start, end, true));
-                }
-                search = after;
-            }
+            let open = format!("{name}=\"");
+            let start = from + xml.get(from..)?.find(&open)? + open.len();
+            let end = start + xml.get(start..)?.find('"')?;
+            Some((start, end, true))
         })
         .min();
     let description = xml.get(from..)?.find("<svg:desc>").and_then(|found| {

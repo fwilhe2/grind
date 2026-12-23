@@ -63,6 +63,34 @@
 + </config:config-item>
 + ⏎</config:config-item-map-entry>
 == frozen and thawed
+== a frozen sheet renamed
+  ⏎      </config:config-item-map-entry>
+- ⏎      <config:config-item-map-entry config:name="Frozen">
++ ⏎      <config:config-item-map-entry config:name="Ice">
+  </table:table>
+- ⏎   <table:table table:name="Frozen">
++ ⏎   <table:table table:name="Ice">
+== a frozen sheet renamed to one that went
+  ⏎      <config:config-item-map-entry config:name="Plain">
+- ⏎       <config:config-item config:name="CursorPositionX" config:type="int">
+- 8
+- </config:config-item>
+  ⏎       <config:config-item config:name="HorizontalSplitMode" config:type="short">
+- 0
+- </config:config-item>
+- ⏎       <config:config-item config:name="ZoomValue" config:type="int">
+- 100
+- </config:config-item>
+- ⏎      </config:config-item-map-entry>
+- ⏎      <config:config-item-map-entry config:name="Frozen">
+- ⏎       <config:config-item config:name="HorizontalSplitMode" config:type="short">
+  ⏎   <table:table table:name="Plain">
+- <table:table-column/>
+- <table:table-row>
+- <table:table-cell/>
+- </table:table-row>
+- </table:table>
+- ⏎   <table:table table:name="Frozen">
 == a view with no sheets
   ⏎    <config:config-item-map-entry>
 + ⏎     <config:config-item-map-named config:name="Tables">
@@ -218,5 +246,30 @@
 + ⏎   </config:config-item-map-indexed>
 + ⏎  </config:config-item-set>
 + ⏎ </office:settings>
+== view settings after the others
+  </config:config-item>
+- ⏎       <config:config-item config:name="HorizontalSplitMode" config:type="short">
+- 0
+- </config:config-item>
+  </config:config-item>
++ ⏎       <config:config-item config:name="VerticalSplitMode" config:type="short">
++ 2
++ </config:config-item>
++ ⏎       <config:config-item config:name="VerticalSplitPosition" config:type="int">
++ 2
++ </config:config-item>
+  </config:config-item-map-entry>
++ ⏎      <config:config-item-map-entry config:name="Unlisted">
++ ⏎       <config:config-item config:name="HorizontalSplitMode" config:type="short">
++ 2
++ </config:config-item>
++ ⏎       <config:config-item config:name="HorizontalSplitPosition" config:type="int">
++ 4
++ </config:config-item>
++ ⏎      </config:config-item-map-entry>
 == settings under another prefix
 ! not saved: saving over this file would drop what this build cannot carry (the frozen rows and columns (this file's view settings are not spelled as LibreOffice writes them)) — undo the edit that changed it
+== another prefix, and only a value
+  <table:table-row>
+- <table:table-cell/>
++ <table:table-cell office:value-type="float" office:value="1"/>

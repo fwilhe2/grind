@@ -146,8 +146,6 @@ pub enum PartKind {
 pub struct Part {
     pub kind: PartKind,
     pub range: Range<usize>,
-    /// Whether it came after the last table.
-    pub after_tables: bool,
 }
 
 /// One cell element of the source file.

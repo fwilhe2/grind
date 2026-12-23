@@ -55,6 +55,8 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- In the scratch calculator, two numbers with only a currency sign between them, such as `3$5`,
+  were read as one (35 dollars). They are refused now.
 - A chart shows values below zero: bars hang from the zero line and areas and lines go under it. They
   were left out.
 - Text beside a table cell that goes over several rows is no longer printed off the page when that

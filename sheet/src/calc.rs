@@ -644,7 +644,7 @@ impl Tape {
             let b = Pos::new(u32::try_from(i).unwrap_or(u32::MAX), 1);
             let count = self.money[i].len();
             let wanted = sheet.format(b);
-            if sheet.formula(b).is_none() || count == 0 || self.shown_format(i).as_ref() == wanted {
+            if self.shown_format(i).as_ref() == wanted {
                 continue;
             }
             let candidates: Vec<Currency> = if let Some(wanted) = wanted {
@@ -880,9 +880,6 @@ impl Tape {
             if !after_word && matches!(c, '€' | '$' | '£' | '¥') && next_digit(i + 1) {
                 pending = Currency::named(&c.to_string());
                 i += 1;
-                while chars.get(i) == Some(&' ') {
-                    i += 1;
-                }
                 continue;
             }
             if !after_word && c.is_ascii_alphabetic() {
@@ -898,9 +895,6 @@ impl Tape {
                 {
                     pending = Some(currency);
                     i = end;
-                    while chars.get(i) == Some(&' ') {
-                        i += 1;
-                    }
                     continue;
                 }
                 // `net:tax` between two lines is not columns NET to TAX.
@@ -1004,6 +998,8 @@ impl Tape {
                     }
                     (Some(c), None) => Some(c),
                     (None, Some((c, end))) => {
+                        // `3$5`: with the sign gone, two numbers are not one.
+                        out.push(' ');
                         i = end;
                         Some(c)
                     }

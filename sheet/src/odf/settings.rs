@@ -9,7 +9,7 @@
 
 use std::fmt::Write as _;
 
-use grind_core::odf::xml::esc;
+use grind_core::odf::xml::{self, esc};
 
 use crate::model::{Document, Sheet};
 
@@ -173,7 +173,7 @@ pub(crate) fn patch(xml: &str, doc: &Document) -> Option<String> {
         };
         const VIEWS: &str = "<config:config-item-map-indexed config:name=\"Views\">";
         if let Some(views) = xml[set_start..set_end].find(VIEWS) {
-            let views = set_start + views + VIEWS.len();
+            let views = set_start + views;
             const ENTRY: &str = "<config:config-item-map-entry>";
             let at = views + xml[views..set_end].find(ENTRY)? + ENTRY.len();
             xml.insert_str(at, &format!("\n{tables}"));
@@ -192,12 +192,11 @@ pub(crate) fn patch(xml: &str, doc: &Document) -> Option<String> {
         return Some(declare(xml));
     }
     const ENTRY_CLOSE: &str = "</config:config-item-map-entry>";
-    let tables = set_start + xml[set_start..].find(TABLES)? + TABLES.len();
+    let tables = set_start + xml[set_start..].find(TABLES)?;
     let tables_end = tables + xml[tables..].find(CLOSE)?;
     let renamed = entries_renamed(&xml[tables..tables_end], doc);
     xml.replace_range(tables..tables_end, &renamed);
     for sheet in &doc.sheets {
-        let tables = set_start + xml[set_start..].find(TABLES)? + TABLES.len();
         let tables_end = tables + xml[tables..].find(CLOSE)?;
         let open = format!(
             "<config:config-item-map-entry config:name=\"{}\">",
@@ -284,16 +283,12 @@ fn without_owned(entry: &str) -> String {
     for name in OWNED {
         let open = format!("<config:config-item config:name=\"{name}\"");
         while let Some(at) = out.find(&open) {
-            const CLOSE: &str = "</config:config-item>";
-            let end = match out[at..].find("/>") {
-                Some(close) if !out[at..at + close].contains('>') => at + close + 2,
-                _ => match out[at..].find(CLOSE) {
-                    Some(close) => at + close + CLOSE.len(),
-                    None => break,
-                },
+            let tag = xml::tag_end(out.as_bytes(), at).unwrap_or(out.len());
+            let Some(item) = xml::element_extent(out.as_bytes(), at..tag) else {
+                break;
             };
             let from = out[..at].trim_end_matches([' ', '\t', '\n', '\r']).len();
-            out.replace_range(from..end, "");
+            out.replace_range(from..item.end, "");
         }
     }
     out

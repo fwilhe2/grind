@@ -1,0 +1,160 @@
+== a quoted sheet renamed
+  </style:style>
++ ⏎  <style:style style:name="Rule1b5c560ac4149f16" style:family="table-cell">
++ <style:text-properties fo:color="#ff0000"/>
++ </style:style>
+  </style:style>
++ ⏎  <style:style style:name="ce2" style:family="table-cell">
++ <style:table-cell-properties fo:background-color="#ddeeff"/>
++ <style:map style:condition="is-true-formula([.B1]&gt;3)" style:apply-style-name="Rule1b5c560ac4149f16" style:base-cell-address="&apos;It&apos;&apos;s new&apos;.B1"/>
++ </style:style>
++ ⏎  <style:style style:name="ce3" style:family="table-cell">
++ <style:table-cell-properties fo:background-color="#ddeeff"/>
++ <style:map style:condition="is-true-formula([.B1]&gt;3)" style:apply-style-name="Rule1b5c560ac4149f16" style:base-cell-address="&apos;It&apos;&apos;s new&apos;.B1"/>
++ </style:style>
+  ⏎  <office:spreadsheet>
+- ⏎   <table:table table:name="My Sheet" table:print-ranges="'My Sheet'.A1:'My Sheet'.B2 'My Sheet'.D1:'My Sheet'.E2">
++ ⏎   <table:table table:name="It&apos;s new" table:print-ranges="&apos;It&apos;&apos;s new&apos;.A1:&apos;It&apos;&apos;s new&apos;.B2 &apos;It&apos;&apos;s new&apos;.D1:&apos;It&apos;&apos;s new&apos;.E2">
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="7">
++ ⏎     <table:table-cell office:value-type="float" office:value="7" table:style-name="ce2">
+  </table:table-cell>
+- ⏎     <table:table-cell/>
++ ⏎     <table:table-cell table:style-name="ce3"/>
+  ⏎   <table:database-ranges>
+- ⏎    <table:database-range table:name="Kinds" table:target-range-address="'My Sheet'.A1:'My Sheet'.A2" table:display-filter-buttons="true"/>
++ ⏎    <table:database-range table:name="Kinds" table:target-range-address="&apos;It&apos;&apos;s new&apos;.A1:&apos;It&apos;&apos;s new&apos;.A2" table:display-filter-buttons="true"/>
+== the only filter taken away
+  ⏎   </table:table>
+- ⏎   <table:database-ranges>
+- ⏎    <table:database-range table:name="Kinds" table:target-range-address="'My Sheet'.A1:'My Sheet'.A2" table:display-filter-buttons="true"/>
+- ⏎   </table:database-ranges>
+== a name beside the sheet's own
+  ⏎    </table:table-row>
+- ⏎    <table:named-expressions>
+- ⏎     <table:named-expression table:name="Own" table:expression="0.5"/>
+- ⏎    </table:named-expressions>
+  ⏎   </table:table>
++ ⏎   <table:named-expressions>
++ ⏎   <table:named-expression table:name="Own" table:expression="0.5"/>
++ ⏎   <table:named-expression table:name="Rate" table:expression="0.2"/>
++ ⏎   </table:named-expressions>
+== two looks in a run
+  </style:style>
++ ⏎  <style:style style:name="ce2" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
++ ⏎  <style:style style:name="ce3" style:family="table-cell">
++ <style:text-properties fo:color="#ff0000"/>
++ </style:style>
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="1" table:number-columns-repeated="4">
++ ⏎     <table:table-cell office:value-type="float" office:value="1" table:style-name="ce2">
++ <text:p>
++ 1
++ </text:p>
++ </table:table-cell>
++ <table:table-cell office:value-type="float" office:value="1" table:style-name="ce2">
++ <text:p>
++ 1
++ </text:p>
++ </table:table-cell>
++ <table:table-cell office:value-type="float" office:value="1" table:style-name="ce3">
++ <text:p>
++ 1
++ </text:p>
++ </table:table-cell>
++ <table:table-cell office:value-type="float" office:value="1">
+== a value and two looks in a run
+  </style:style>
++ ⏎  <style:style style:name="ce2" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
++ ⏎  <style:style style:name="ce3" style:family="table-cell">
++ <style:text-properties fo:color="#ff0000"/>
++ </style:style>
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="1" table:number-columns-repeated="4">
+- <text:p>
+- 1
+- </text:p>
+- </table:table-cell>
++ ⏎     <table:table-cell table:number-columns-repeated="2" table:style-name="ce2" office:value-type="float" office:value="1"/>
++ <table:table-cell table:style-name="ce3" office:value-type="float" office:value="1"/>
++ <table:table-cell office:value-type="float" office:value="1.5"/>
+== a value under a merge
+  </table:table-cell>
+- ⏎     <table:covered-table-cell office:value-type="float" office:value="2">
+- <text:p>
+- 2
+- </text:p>
+- </table:covered-table-cell>
++ ⏎     <table:covered-table-cell office:value-type="float" office:value="4"/>
+== a value under a merge that grows
+  ⏎     <table:table-cell/>
+- ⏎     <table:table-cell table:number-columns-spanned="3" office:value-type="string">
++ ⏎     <table:table-cell table:number-columns-spanned="4" office:value-type="string">
+  </table:table-cell>
+- ⏎     <table:covered-table-cell office:value-type="float" office:value="2">
+- <text:p>
+- 2
+- </text:p>
+- </table:covered-table-cell>
++ ⏎     <table:covered-table-cell office:value-type="float" office:value="4"/>
+  ⏎     <table:covered-table-cell/>
+- ⏎     <table:table-cell/>
++ ⏎     <table:covered-table-cell/>
+== a value below, beside a column with a rule
+  </style:style>
++ ⏎  <style:style style:name="ce2" style:family="table-cell">
++ <style:table-cell-properties fo:background-color="#ddeeff"/>
++ </style:style>
+  ⏎    </table:table-row>
++ ⏎    <table:table-row>
++ <table:table-cell/>
++ <table:table-cell table:style-name="ce2"/>
++ <table:table-cell table:number-columns-repeated="4"/>
++ </table:table-row>
++ ⏎    <table:table-row>
++ <table:table-cell/>
++ <table:table-cell table:style-name="ce2"/>
++ <table:table-cell/>
++ <table:table-cell office:value-type="float" office:value="1"/>
++ <table:table-cell table:number-columns-repeated="2"/>
++ </table:table-row>
+== a rule on blanks, and a value beside them
+  </style:style>
++ ⏎  <style:style style:name="Rule1b5c560ac4149f16" style:family="table-cell">
++ <style:text-properties fo:color="#ff0000"/>
++ </style:style>
++ ⏎  <style:style style:name="Rule6a1b2591822d4e41" style:family="table-cell">
++ <style:text-properties fo:font-weight="bold"/>
++ </style:style>
+  </style:style>
++ ⏎  <style:style style:name="ce2" style:family="table-cell">
++ <style:table-cell-properties fo:background-color="#ddeeff"/>
++ <style:map style:condition="is-true-formula([.B1]&gt;3)" style:apply-style-name="Rule1b5c560ac4149f16" style:base-cell-address="&apos;My Sheet&apos;.B1"/>
++ </style:style>
++ ⏎  <style:style style:name="ce3" style:family="table-cell">
++ <style:table-cell-properties fo:background-color="#ddeeff"/>
++ <style:map style:condition="is-true-formula([.B1]&gt;3)" style:apply-style-name="Rule1b5c560ac4149f16" style:base-cell-address="&apos;My Sheet&apos;.B1"/>
++ <style:map style:condition="is-true-formula([.B2]=0)" style:apply-style-name="Rule6a1b2591822d4e41" style:base-cell-address="&apos;My Sheet&apos;.B2"/>
++ </style:style>
++ ⏎  <style:style style:name="ce4" style:family="table-cell">
++ <style:table-cell-properties fo:background-color="#ddeeff"/>
++ <style:map style:condition="is-true-formula([.B2]=0)" style:apply-style-name="Rule6a1b2591822d4e41" style:base-cell-address="&apos;My Sheet&apos;.B2"/>
++ </style:style>
+  </table:table-cell>
+- ⏎     <table:table-cell office:value-type="float" office:value="7">
++ ⏎     <table:table-cell office:value-type="float" office:value="7" table:style-name="ce2">
+  </table:table-cell>
+- ⏎     <table:table-cell/>
++ ⏎     <table:table-cell table:style-name="ce3"/>
+  ⏎     <table:covered-table-cell/>
+- ⏎     <table:table-cell/>
++ ⏎     <table:table-cell office:value-type="float" office:value="1"/>
+  ⏎    </table:table-row>
++ ⏎    <table:table-row table:number-rows-repeated="3">
++ <table:table-cell/>
++ <table:table-cell table:style-name="ce4"/>
++ </table:table-row>

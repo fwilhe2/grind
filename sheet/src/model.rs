@@ -190,9 +190,9 @@ impl Provenance {
             let (at, line) = (m.at, if m.columns { p.col } else { p.row });
             let line = m.after(line).unwrap_or(at);
             if m.columns {
-                Pos::new(p.row, line.min(crate::MAX_COLS - 1))
+                Pos::new(p.row, line)
             } else {
-                Pos::new(line.min(crate::MAX_ROWS - 1), p.col)
+                Pos::new(line, p.col)
             }
         };
         for (start, end) in &mut self.ruled {

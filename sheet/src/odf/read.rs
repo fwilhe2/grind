@@ -431,16 +431,11 @@ impl Builder {
         }
         let rows = self.row.min(MAX_ROWS)..self.row.saturating_add(self.row_repeat).min(MAX_ROWS);
         let end = start.saturating_add(repeat).min(MAX_COLS);
-        let by_column = own.is_none() && self.row_style.is_none();
         let mut col = start;
         while col < end && !rows.is_empty() {
             let style = self.style_name(own, col);
-            let next = if by_column {
-                let at = self.col_edges.partition_point(|edge| *edge <= col);
-                self.col_edges.get(at).map_or(end, |edge| end.min(*edge))
-            } else {
-                end
-            };
+            let at = self.col_edges.partition_point(|edge| *edge <= col);
+            let next = self.col_edges.get(at).map_or(end, |edge| end.min(*edge));
             if let Some(style) = style.filter(|style| self.cell_maps.contains_key(*style)) {
                 let style = style.to_owned();
                 let rects = self.rule_rects.entry(style.clone()).or_default();
@@ -860,21 +855,15 @@ impl Context<Builder> for Spreadsheet {
         if !name.is(Ns::Table, "table") {
             // Every other child of the body, recorded with what it is, so a save that
             // regenerates the body carries it through (`source::Part`).
-            let kind = match name.local.as_str() {
-                _ if name.ns != Ns::Table => source::PartKind::Other,
-                "named-expressions" => source::PartKind::NamedExpressions,
-                "database-ranges" => source::PartKind::DatabaseRanges,
+            let kind = match (name.ns, name.local.as_str()) {
+                (Ns::Table, "named-expressions") => source::PartKind::NamedExpressions,
+                (Ns::Table, "database-ranges") => source::PartKind::DatabaseRanges,
                 _ => source::PartKind::Other,
             };
             if let Some(range) = b.extent(attrs.span())
                 && let Some(source) = b.doc.source.as_deref_mut()
             {
-                let after_tables = !source.tables.is_empty();
-                source.parts.push(source::Part {
-                    kind,
-                    range,
-                    after_tables,
-                });
+                source.parts.push(source::Part { kind, range });
             }
         }
         if name.is(Ns::Table, "named-expressions") {
@@ -996,7 +985,7 @@ impl Context<Builder> for Forms {
                     .rposition(|c| *c == b'<')
                     .map(|at| range.start + at);
                 // A self-closed `<form:form/>` has no end tag to put anything before.
-                table.form_end = close.filter(|at| *at > attrs.span().end - 1);
+                table.form_end = close.filter(|at| *at >= attrs.span().end);
             }
             return Some(Box::new(Forms));
         }

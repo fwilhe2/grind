@@ -58,81 +58,81 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [ ] `sheet/src/calc.rs`: 69 (6 whole)
 - [ ] `sheet/src/lib.rs`: 62 (8 whole)
 - [ ] `sheet/src/model.rs`: 56 (4 whole)
-- [ ] `sheet/src/chart.rs`: 49 (3 whole)
+- [x] `sheet/src/chart.rs`: 49 (3 whole)
 - [x] `sheet/src/formula/funcs/dist.rs`: 49
 - [x] `sheet/src/lint.rs`: 48 (2 whole)
 - [x] `sheet/src/formula/funcs/datetime.rs`: 46
 - [x] `sheet/src/numfmt/code.rs`: 45 (2 whole)
 - [x] `sheet/src/formula/funcs/lookup.rs`: 43
 - [ ] `sheet/src/formula/array.rs`: 41
-- [ ] `sheet/src/projection/read.rs`: 41 (1 whole)
+- [x] `sheet/src/projection/read.rs`: 41 (1 whole)
 - [ ] `sheet/src/odf/settings.rs`: 39 (2 whole)
 - [ ] `sheet/src/rule.rs`: 36 (2 whole)
 - [x] `sheet/src/formula/funcs/text.rs`: 35
 - [ ] `sheet/src/fit.rs`: 34
 - [ ] `sheet/src/view.rs`: 30 (6 whole)
-- [ ] `sheet/src/formula/parse.rs`: 29 (1 whole)
+- [x] `sheet/src/formula/parse.rs`: 29 (1 whole)
 - [x] `sheet/src/formula/funcs/math.rs`: 28 (1 whole)
-- [ ] `sheet/src/look.rs`: 27 (1 whole)
-- [ ] `sheet/src/notebook.rs`: 26 (3 whole)
-- [ ] `sheet/src/projection/write.rs`: 25
-- [ ] `sheet/src/action.rs`: 24 (1 whole)
+- [x] `sheet/src/look.rs`: 27 (1 whole)
+- [x] `sheet/src/notebook.rs`: 26 (3 whole)
+- [x] `sheet/src/projection/write.rs`: 25
+- [x] `sheet/src/action.rs`: 24 (1 whole)
 - [ ] `sheet/src/app/formatting.rs`: 23
 - [ ] `sheet/src/app/structure.rs`: 23 (1 whole)
-- [ ] `sheet/src/formula/list.rs`: 23 (1 whole)
+- [x] `sheet/src/formula/list.rs`: 23 (1 whole)
 - [x] `sheet/src/numfmt/mod.rs`: 23 (1 whole)
-- [ ] `sheet/src/formula/display.rs`: 22
+- [x] `sheet/src/formula/display.rs`: 22
 - [x] `sheet/src/formula/funcs/matrix.rs`: 22
 - [ ] `sheet/src/app/rows.rs`: 21
-- [ ] `sheet/src/verbs.rs`: 18 (1 whole)
-- [ ] `sheet/src/csv.rs`: 16
+- [x] `sheet/src/verbs.rs`: 18 (1 whole)
+- [x] `sheet/src/csv.rs`: 16
 - [ ] `sheet/src/formula/eval.rs`: 16
-- [ ] `sheet/src/graph.rs`: 15
-- [ ] `sheet/src/a1.rs`: 14 (2 whole)
-- [ ] `sheet/src/filter.rs`: 13 (2 whole)
+- [x] `sheet/src/graph.rs`: 15
+- [x] `sheet/src/a1.rs`: 14 (2 whole)
+- [x] `sheet/src/filter.rs`: 13 (2 whole)
 - [x] `sheet/src/formula/funcs/convert.rs`: 13
-- [ ] `sheet/src/formula/lex.rs`: 12
-- [ ] `sheet/src/kinds.rs`: 12
-- [ ] `sheet/src/tracks.rs`: 12 (1 whole)
+- [x] `sheet/src/formula/lex.rs`: 12
+- [x] `sheet/src/kinds.rs`: 12
+- [x] `sheet/src/tracks.rs`: 12 (1 whole)
 - [ ] `sheet/src/app/paste.rs`: 11
-- [ ] `sheet/src/app/sort.rs`: 11
+- [x] `sheet/src/app/sort.rs`: 11
 - [x] `sheet/src/formula/funcs/db.rs`: 11
 - [x] `sheet/src/formula/funcs/info.rs`: 11
-- [ ] `sheet/src/inspect.rs`: 11
-- [ ] `sheet/src/autoheight.rs`: 10
-- [ ] `sheet/src/locale_fix.rs`: 9
-- [ ] `sheet/src/formula/friendly.rs`: 8
+- [x] `sheet/src/inspect.rs`: 11
+- [x] `sheet/src/autoheight.rs`: 10
+- [x] `sheet/src/locale_fix.rs`: 9
+- [x] `sheet/src/formula/friendly.rs`: 8
 - [x] `sheet/src/formula/funcs/logical.rs`: 8
 - [x] `sheet/src/formula/funcs/stat.rs`: 8
-- [ ] `sheet/src/nav.rs`: 8
+- [x] `sheet/src/nav.rs`: 8
 - [ ] `sheet/src/sort.rs`: 8
-- [ ] `sheet/src/diff.rs`: 7 (2 whole)
-- [ ] `sheet/src/formula/assist.rs`: 7 (1 whole)
-- [ ] `sheet/src/formula/mod.rs`: 7
-- [ ] `sheet/src/formula/trace.rs`: 7 (1 whole)
-- [ ] `sheet/src/formula/date.rs`: 6
-- [ ] `sheet/src/summary.rs`: 6 (1 whole)
+- [x] `sheet/src/diff.rs`: 7 (2 whole)
+- [x] `sheet/src/formula/assist.rs`: 7 (1 whole)
+- [x] `sheet/src/formula/mod.rs`: 7
+- [x] `sheet/src/formula/trace.rs`: 7 (1 whole)
+- [x] `sheet/src/formula/date.rs`: 6
+- [x] `sheet/src/summary.rs`: 6 (1 whole)
 - [ ] `sheet/src/app/names.rs`: 5 (2 whole)
-- [ ] `sheet/src/clip.rs`: 5
+- [x] `sheet/src/clip.rs`: 5
 - [x] `sheet/src/formula/funcs/catalog.rs`: 5
 - [x] `sheet/src/formula/funcs/criterion.rs`: 5
-- [ ] `sheet/src/formula/rows.rs`: 5
-- [ ] `sheet/src/formula/serialize.rs`: 5
-- [ ] `sheet/src/app/fill.rs`: 4
+- [x] `sheet/src/formula/rows.rs`: 5
+- [x] `sheet/src/formula/serialize.rs`: 5
+- [x] `sheet/src/app/fill.rs`: 4
 - [ ] `sheet/src/odf/charts.rs`: 4
 - [ ] `sheet/src/odf/source.rs`: 4 (2 whole)
-- [ ] `sheet/src/series.rs`: 4 (1 whole)
-- [ ] `sheet/src/style.rs`: 4
-- [ ] `sheet/src/app/spelling.rs`: 3 (1 whole)
-- [ ] `sheet/src/format.rs`: 3
+- [x] `sheet/src/series.rs`: 4 (1 whole)
+- [x] `sheet/src/style.rs`: 4
+- [x] `sheet/src/app/spelling.rs`: 3 (1 whole)
+- [x] `sheet/src/format.rs`: 3
 - [x] `sheet/src/formula/funcs/mod.rs`: 3
-- [ ] `sheet/src/formula/value.rs`: 3
-- [ ] `sheet/src/grid.rs`: 3
-- [ ] `sheet/src/table_format.rs`: 2
-- [ ] `sheet/src/formula/rename.rs`: 1
-- [ ] `sheet/src/formula/wildcard.rs`: 1
-- [ ] `sheet/src/reading.rs`: 1
-- [ ] `sheet/src/spell.rs`: 1
+- [x] `sheet/src/formula/value.rs`: 3
+- [x] `sheet/src/grid.rs`: 3
+- [x] `sheet/src/table_format.rs`: 2
+- [x] `sheet/src/formula/rename.rs`: 1
+- [x] `sheet/src/formula/wildcard.rs`: 1
+- [x] `sheet/src/reading.rs`: 1
+- [x] `sheet/src/spell.rs`: 1
 
 ### `print`: 1592 missed in 18 files, 41 functions whole
 
@@ -297,3 +297,4 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - A miss is a question, not a bug, and no percentage is a target (`issues/adopt-cargo-mutants.md`).
 - Counts are of changes, not of problems: one missing assertion often answers ten misses in a row.
 - Shells and the CLI were not run; they are not in `scripts/mutants.sh`'s crates.
+- A change that only times out (`i += 1` made `i *= 1`) is a loop that never ends: the tests did notice.

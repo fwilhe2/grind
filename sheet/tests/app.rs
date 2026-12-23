@@ -3090,6 +3090,29 @@ fn a_smaller_rectangle_repeats_from_the_corner_it_is_put_at() {
     assert_eq!(nothing.unwrap().cells, 0);
 }
 
+/// Whether an error is the edit's own is asked of the document as it was: its names, epoch and
+/// language are the ones the value was worked out with.
+#[test]
+fn an_error_after_an_edit_is_not_blamed_on_the_formula() {
+    let xml = r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:styles><style:default-style style:family="table-cell"><style:text-properties fo:language="de" fo:country="DE"/></style:default-style></office:styles><office:body><office:spreadsheet><table:calculation-settings table:null-year="1990"><table:null-date table:date-value="1904-01-01"/></table:calculation-settings><table:table table:name="S"><table:table-row><table:table-cell office:value-type="float" office:value="2"/><table:table-cell table:formula="of:=FORMULA/[.A1]" office:value-type="float" office:value="1"/></table:table-row></table:table><table:named-expressions><table:named-expression table:name="Rate" table:expression="5"/></table:named-expressions></office:spreadsheet></office:body></office:document>"#;
+    for formula in [
+        "Rate",
+        "SQRT(NUMBERVALUE(&quot;1,5&quot;))",
+        "SQRT(9-DATE(1904;1;1))",
+        "SQRT(DATE(89;1;1)-DATE(2050;1;1))",
+        // An error whatever the edit: the formula's.
+        "SQRT(-1)",
+    ] {
+        let app = App::new();
+        let xml = xml.replace("FORMULA", formula);
+        app.open_bytes("own.fods", xml.as_bytes()).unwrap();
+        let recalc = app.enter(0, p(0, 0), "0", RecalcMode::Document).unwrap();
+        let recalc = recalc.recalc.unwrap();
+        let beyond = usize::from(formula == "SQRT(-1)");
+        assert_eq!(recalc.spoiled, beyond, "{formula}");
+    }
+}
+
 /// Extracting never overwrites, not a formula either whose value is not there yet.
 #[test]
 fn a_constant_is_not_extracted_over_a_formula() {

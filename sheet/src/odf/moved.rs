@@ -56,8 +56,9 @@ fn split(runs: Vec<Run>, at: u32) -> (Vec<Run>, Vec<Run>) {
             line += run.len();
             run.split(count)
         };
-        before.extend((head.len() > 0).then_some(head));
-        after.extend((tail.len() > 0).then_some(tail));
+        let some = |run: Run| (run.len() > 0).then_some(run);
+        before.extend(some(head));
+        after.extend(some(tail));
     }
     (before, after)
 }
@@ -360,11 +361,11 @@ fn columns(bytes: &[u8], range: &Range<usize>) -> Vec<Range<usize>> {
     while let Some(open) = text[at..].iter().position(|c| *c == b'<') {
         let start = at + open;
         let end = xml::tag_end(text, start).unwrap_or(text.len());
-        let name = text[start + 1..end]
+        let name = text[start..end]
             .split(|c| c.is_ascii_whitespace() || matches!(c, b'/' | b'>'))
             .next()
             .unwrap_or_default();
-        if name.ends_with(b":table-column") && text[start + 1] != b'/' {
+        if name.ends_with(b":table-column") {
             let tag = range.start + start..range.start + end;
             out.push(xml::element_extent(bytes, tag.clone()).unwrap_or(tag));
         }
@@ -391,7 +392,7 @@ fn without_empty_groups(mut content: String, tp: &str) -> String {
             let start = before.rfind('<')?;
             before[start..]
                 .strip_prefix(&format!("<{tp}:{group}"))
-                .filter(|rest| rest.starts_with(['>', ' ']) && !rest.ends_with("/>"))?;
+                .filter(|rest| !rest.ends_with("/>"))?;
             Some(start..at + end_tag.len())
         })
     }) {
