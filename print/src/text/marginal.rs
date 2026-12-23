@@ -5,8 +5,8 @@
 //! Headers and footers: their paragraphs laid out once for every page and drawn on each.
 
 use super::{
-    Align, App, Fragment, Frame, Mark, Op, Rgb, RoleFace, TextStyle, Typesetter, cut, length_mm,
-    pt, styled_cell,
+    Align, App, Fragment, Frame, Mark, Op, Rgb, RoleFace, TextStyle, Typesetter, cells, cut,
+    length_mm, pt,
 };
 
 /// A header or footer laid out once for every page: each paragraph in the face and alignment its
@@ -209,6 +209,7 @@ impl<'a> Marginal<'a> {
         folio: Folio<'_>,
         boxes: &Boxes,
     ) {
+        let mut bands = Vec::new();
         let mut y = top;
         for band in self.bands() {
             // Only a fixed height leaves a paragraph starting below the box.
@@ -216,7 +217,12 @@ impl<'a> Marginal<'a> {
                 break;
             }
             let height = self.band_height(band.clone(), folio);
-            // Each styled cell's fill and borders, under its text, the row's height down.
+            bands.push((band, y, height));
+            y += height;
+        }
+        // Each styled cell's fill and borders, under the text, its row's height down.
+        let mut styled = Vec::new();
+        for (band, y, height) in &bands {
             let mut drawn: Vec<f64> = Vec::new();
             for cell in self.paragraphs[band.clone()]
                 .iter()
@@ -227,16 +233,22 @@ impl<'a> Marginal<'a> {
                 }
                 drawn.push(cell.x);
                 if let Some(look) = &cell.look {
-                    let area = grind_text::flow::CellBox {
-                        top: 0.0,
-                        left: cell.x - cell.pad[3],
-                        width: cell.width + cell.pad[1] + cell.pad[3],
-                        height,
-                        first: 0,
-                    };
-                    styled_cell(ops, &area, look, cell.last_row, left, y);
+                    let under = look.edge(grind_text::table_look::BOTTOM);
+                    styled.push(cells::StyledCell {
+                        left: left + cell.x - cell.pad[3],
+                        top: *y,
+                        right: left + cell.x + cell.width + cell.pad[1],
+                        bottom: y + height,
+                        look,
+                        foot: cell
+                            .last_row
+                            .then(|| under.map_or(0.0, |edge| edge.thickness)),
+                    });
                 }
             }
+        }
+        cells::draw(ops, &styled);
+        for (band, y, _) in bands {
             // A row's cells each from the row's top, one under the other within a cell.
             let mut cells: Vec<(f64, f64)> = Vec::new();
             for paragraph in &self.paragraphs[band.clone()] {
@@ -245,7 +257,6 @@ impl<'a> Marginal<'a> {
                 let at = stack(&mut cells, x, y + pad);
                 *at += self.draw_paragraph(ops, paragraph, (left, *at), folio, boxes);
             }
-            y += height;
         }
     }
 

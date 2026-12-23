@@ -383,6 +383,7 @@ impl Builder {
                 kept_rows,
                 row_heights,
                 rows: pending.rows,
+                bands: Vec::new(),
                 placement: pending
                     .style
                     .as_deref()

@@ -27,6 +27,7 @@ use grind_core::layout::Align;
 
 use crate::place::LineBox;
 
+mod cells;
 #[cfg(test)]
 mod golden;
 mod marginal;
@@ -693,12 +694,16 @@ impl<'a> Maps<'a> {
         widths: &[f64],
     ) -> Self {
         let faces = role_faces(setter);
-        let looks: HashMap<String, grind_text::table_look::TableLook> = viewport
-            .iter()
-            .filter_map(|view| view.cell.as_ref().map(|cell| cell.table.clone()))
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter()
-            .filter_map(|table| Some((table.clone(), app.table_look(&table)?)))
+        let mut tables: HashMap<&str, Vec<&grind_text::Cell>> = HashMap::new();
+        for cell in viewport.iter().filter_map(|view| view.cell.as_ref()) {
+            tables.entry(&cell.table).or_default().push(cell);
+        }
+        let looks: HashMap<String, grind_text::table_look::TableLook> = (tables.into_iter())
+            .filter_map(|(table, cells)| {
+                let mut look = app.table_look(table)?;
+                look.settle_bands(cells.into_iter());
+                Some((table.to_owned(), look))
+            })
             .collect();
         let blocks = block_faces(app, setter, viewport);
         let mut spacing = block_spacing(app, viewport);
@@ -1147,27 +1152,33 @@ impl<'a> Maps<'a> {
                 None => (from, to),
             });
         };
+        // A table whose document styles its cells is drawn as they say, each table's together; an
+        // unstyled cell of it has no rules at all, as Writer draws one.
+        let mut styled: Vec<cells::StyledCell<'_>> = Vec::new();
+        let mut table: Option<&str> = None;
         for cell in &page.cells {
-            let look = viewport.get(cell.first).and_then(|view| {
-                let at = view.cell.as_ref()?;
-                let table = self.looks.get(&at.table)?;
-                Some((table, table.cell(at.row, at.column)))
-            });
-            match look {
-                // A table whose document styles its cells is drawn as they say — an
-                // unstyled cell of it with no rules at all, as Writer draws one.
-                Some((table, own)) if !table.cells.is_empty() => {
-                    if let Some(own) = own {
-                        let last = viewport
-                            .get(cell.first)
-                            .and_then(|view| view.cell.as_ref())
-                            .is_some_and(|at| at.row + at.rows_spanned.max(1) >= table.rows);
-                        styled_cell(&mut ops, cell, own, last, left, top);
+            let at = viewport.get(cell.first).and_then(|view| view.cell.as_ref());
+            if table != at.map(|at| at.table.as_str()) {
+                cells::draw(&mut ops, &std::mem::take(&mut styled));
+                table = at.map(|at| at.table.as_str());
+            }
+            match at.and_then(|at| Some((at, self.looks.get(&at.table)?))) {
+                Some((at, look)) if !look.cells.is_empty() => {
+                    if let Some(own) = look.cell(at.row, at.column) {
+                        styled.push(cells::StyledCell {
+                            left: left + cell.left,
+                            top: top + cell.top,
+                            right: left + cell.left + cell.width,
+                            bottom: top + cell.top + cell.height,
+                            look: own,
+                            foot: look.room(at).1,
+                        });
                     }
                 }
                 _ => rules(&mut ops, cell, left, top),
             }
         }
+        cells::draw(&mut ops, &styled);
         for (at, piece) in page.pieces.iter().enumerate() {
             let Some(view) = viewport.get(piece.index) else {
                 continue;
@@ -1307,7 +1318,7 @@ impl<'a> Maps<'a> {
             ops,
             lines: placed,
             columns: column_edges(&page.cells, viewport, (left, top)),
-            cells: cell_areas(&page.cells, viewport, (left, top)),
+            cells: cell_areas(page, viewport, (left, top)),
             start: span.map(|(start, _)| start),
             end: span.map(|(_, end)| end),
         }
@@ -2355,90 +2366,6 @@ fn caret(block: usize, offset: usize) -> Caret {
     Caret { block, offset }
 }
 
-/// A styled cell: its fill under everything, and each of its four borders where Writer puts
-/// it (`doc/odt-format.md` §5c fact 18): down a column's edge, centred on it; across a row's
-/// top, in the band the cell's padding left room for above its content; under the table's last
-/// row, in the band at the bottom of the cell; and under any other row, in the band at the top
-/// of the next. A `double` border is its two lines ([`grind_text::table_look::Edge`]).
-fn styled_cell(
-    ops: &mut Vec<Op>,
-    cell: &CellBox,
-    look: &grind_text::table_look::CellLook,
-    last_row: bool,
-    left: f64,
-    top: f64,
-) {
-    use grind_text::table_look::{BOTTOM, Edge, LEFT, RIGHT, TOP};
-    let (x0, y0) = (left + cell.left, top + cell.top);
-    let (x1, y1) = (x0 + cell.width, y0 + cell.height);
-    if let Some(fill) = look.background.as_deref().and_then(Rgb::parse) {
-        ops.push(Op::Rect {
-            x: x0 as f32,
-            y: y0 as f32,
-            width: (x1 - x0) as f32,
-            height: (y1 - y0) as f32,
-            color: fill,
-        });
-    }
-    let edges = [
-        look.edge(TOP),
-        look.edge(RIGHT).map(Edge::turned),
-        look.edge(BOTTOM),
-        look.edge(LEFT).map(Edge::turned),
-    ];
-    let thickness = |side: usize| edges[side].as_ref().map_or(0.0, |edge| edge.thickness);
-    // Where the second line of a double starts, from its band's outside edge: an inner line
-    // meets the inner lines across it, an outer one runs out to the outer ones, so a double
-    // border is two closed frames as Writer draws it rather than lines crossing at a corner.
-    let inner_from = |side: usize| {
-        let inner = edges[side].as_ref().and_then(|edge| edge.lines.get(1));
-        inner.map_or(0.0, |line| line.0)
-    };
-    // The bottom band is inside the cell on the table's last row and the next row's otherwise.
-    let bottom = if last_row { y1 } else { y1 + thickness(BOTTOM) };
-    for (side, edge) in [TOP, RIGHT, BOTTOM, LEFT].into_iter().zip(&edges) {
-        let Some(edge) = edge else {
-            continue;
-        };
-        let color = Rgb::parse(&edge.color).unwrap_or(Rgb::BLACK);
-        // The band's outside edge, and which way is inward from it.
-        let (outside, inward) = match side {
-            TOP => (y0, 1.0),
-            BOTTOM => (bottom, -1.0),
-            LEFT => (x0 - edge.thickness / 2.0, 1.0),
-            _ => (x1 + edge.thickness / 2.0, -1.0),
-        };
-        for (k, &(offset, width)) in edge.lines.iter().enumerate() {
-            let at = outside + inward * (offset + width / 2.0);
-            let line = match side {
-                TOP | BOTTOM => {
-                    let (left, right) = (x0 - thickness(LEFT) / 2.0, x1 + thickness(RIGHT) / 2.0);
-                    match k {
-                        0 => ((left, at), (right, at)),
-                        _ => (
-                            (left + inner_from(LEFT), at),
-                            (right - inner_from(RIGHT), at),
-                        ),
-                    }
-                }
-                _ => match k {
-                    0 => ((at, y0), (at, bottom)),
-                    _ => (
-                        (at, y0 + inner_from(TOP)),
-                        (at, bottom - inner_from(BOTTOM)),
-                    ),
-                },
-            };
-            ops.push(Op::Line {
-                from: (line.0.0 as f32, line.0.1 as f32),
-                to: (line.1.0 as f32, line.1.1 as f32),
-                width: width as f32,
-                color,
-            });
-        }
-    }
-}
-
 /// Where the columns of the tables `cells` are of end, the last of each apart.
 fn column_edges(
     cells: &[CellBox],
@@ -2468,16 +2395,18 @@ fn column_edges(
         .collect()
 }
 
-/// Where each of `cells` is on its page, and which blocks are in it.
+/// Where each cell of `page` is on it, and which of its blocks that page has: what a page's key
+/// hashes.
 fn cell_areas(
-    cells: &[CellBox],
+    page: &grind_text::page::Page,
     viewport: &grind_text::Viewport,
     (left, top): (f64, f64),
 ) -> Vec<crate::place::CellArea> {
-    let areas = cells.iter().filter_map(|cell| {
+    let past = blocks_of(page).max().map_or(0, |last| last + 1);
+    let areas = page.cells.iter().filter_map(|cell| {
         let own = viewport.get(cell.first)?.cell.as_ref()?;
         let mut end = cell.first + 1;
-        while viewport.get(end).and_then(|view| view.cell.as_ref()) == Some(own) {
+        while end < past && viewport.get(end).and_then(|view| view.cell.as_ref()) == Some(own) {
             end += 1;
         }
         Some(crate::place::CellArea {

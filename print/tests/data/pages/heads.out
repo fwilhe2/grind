@@ -57,8 +57,8 @@ page 4 340.16x283.46 6:0..6:4
 page 5 340.16x283.46 7:0..7:14
   text 85.04..156.01 75.89 Liberation Serif 12 #000000 in 7 "another master"
   rect 96.38 28.35 85.04x33.27 #eeeeff
-  line 96.38,61.11 181.42,61.11 1 #000000
   rect 181.42 28.35 113.39x33.27 #eeeeff
+  line 96.38,61.11 181.42,61.11 1 #000000
   line 181.42,61.11 294.8,61.11 1 #000000
   text 99.21..104.54 41.87 Liberation Serif 12 #000000 decoration "a"
   text 99.21..105.21 55.67 Liberation Serif 12 #000000 decoration "b"
@@ -70,8 +70,8 @@ page 5 340.16x283.46 7:0..7:14
 page 6 340.16x283.46 8:0..8:10
   text 85.04..132.7 75.89 Liberation Serif 12 #000000 in 8 "its second"
   rect 96.38 28.35 85.04x33.27 #eeeeff
-  line 96.38,61.11 181.42,61.11 1 #000000
   rect 181.42 28.35 113.39x33.27 #eeeeff
+  line 96.38,61.11 181.42,61.11 1 #000000
   line 181.42,61.11 294.8,61.11 1 #000000
   text 99.21..104.54 41.87 Liberation Serif 12 #000000 decoration "a"
   text 99.21..105.21 55.67 Liberation Serif 12 #000000 decoration "b"

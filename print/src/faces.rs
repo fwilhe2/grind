@@ -267,22 +267,18 @@ impl grind_text::Faces for TableLooks<'_> {
     /// row's top border, padding, content and padding, and the table's bottom border under its
     /// last row, but sets text in from a column's edge by the padding alone, whatever the border
     /// (`doc/odt-format.md` §5c fact 18).
-    fn cell_pad(&self, table: &str, row: u32, column: u32) -> Option<[f64; 4]> {
-        let look = self.0.get(table)?;
+    fn cell_pad(&self, cell: &grind_text::Cell) -> Option<[f64; 4]> {
+        let look = self.0.get(&cell.table)?;
         // A cell with no style of its own in a table whose document styles its cells has no
         // padding, as Writer sets one (`doc/odt-format.md` §5c fact 73).
-        let padding = match look.cell(row, column) {
-            Some(cell) => cell.padding,
+        let padding = match look.cell(cell.row, cell.column) {
+            Some(own) => own.padding,
             None if !look.cells.is_empty() => [0.0; 4],
             None => return None,
         };
         let [top, right, bottom, left] = padding.map(|mm| mm * 72.0 / 25.4);
-        Some([
-            top + look.band_above(row, column),
-            right,
-            bottom + look.band_below(row, column),
-            left,
-        ])
+        let (above, below) = look.room(cell);
+        Some([top + above, right, bottom + below.unwrap_or(0.0), left])
     }
 
     fn cell_drop(&self, table: &str, row: u32, column: u32) -> f64 {
@@ -449,8 +445,8 @@ impl grind_text::Faces for Column<'_> {
         TableLooks(self.looks).table_span(table, column)
     }
 
-    fn cell_pad(&self, table: &str, row: u32, column: u32) -> Option<[f64; 4]> {
-        TableLooks(self.looks).cell_pad(table, row, column)
+    fn cell_pad(&self, cell: &grind_text::Cell) -> Option<[f64; 4]> {
+        TableLooks(self.looks).cell_pad(cell)
     }
 
     fn cell_drop(&self, table: &str, row: u32, column: u32) -> f64 {

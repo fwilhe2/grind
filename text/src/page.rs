@@ -250,7 +250,8 @@ pub fn paginate_slots(
     }
     // A page break after the block before: the next unit starts a page wherever it is.
     let mut break_pending = false;
-    let mut heading: Vec<usize> = Vec::new();
+    let mut heading: Vec<&Row> = Vec::new();
+    let mut open: Vec<Open<'_>> = Vec::new();
     let mut last_table: Option<&str> = None;
     for (at, unit) in units.iter().enumerate() {
         if std::mem::take(&mut break_pending) && !cut.fresh() {
@@ -293,134 +294,42 @@ pub fn paginate_slots(
                 }
                 cut.block(slot, lines, rules, notes, *kept);
             }
-            Unit::Row {
-                slots,
-                rooms,
-                top,
-                bottom,
-                cells,
-                table,
-                header,
-                kept,
-            } => {
-                if last_table != Some(table.as_str()) {
+            Unit::Row(row) => {
+                if last_table != Some(row.table.as_str()) {
                     heading.clear();
-                    last_table = Some(table.as_str());
+                    open.clear();
+                    last_table = Some(row.table.as_str());
                 }
-                if *header {
+                if row.header {
                     // The heading rows go together, and with the start of the row under them.
                     if heading.is_empty() {
                         let under = units[at..]
                             .iter()
-                            .take_while(
-                                |unit| matches!(unit, Unit::Row { table: of, .. } if of == table),
-                            )
-                            .find(|unit| !matches!(unit, Unit::Row { header: true, .. }))
-                            .map_or(*bottom, |unit| unit.lead(rules.orphans));
-                        if !fits(under, cut.limit()) && !cut.fresh() {
-                            cut.turn(*top);
-                        }
-                    }
-                    heading.push(at);
-                }
-                // A new page for the row from the flow's `at` on, its table's heading rows
-                // repeated above it.
-                let turn = |cut: &mut Cut<'_>, at: f64| {
-                    cut.turn(at);
-                    if *header {
-                        return;
-                    }
-                    let first = heading.first().map_or(0.0, |&row| units[row].top());
-                    for &row in &heading {
-                        if let Unit::Row {
-                            slots,
-                            cells,
-                            bottom,
-                            ..
-                        } = &units[row]
-                        {
-                            let from = vec![0; slots.len()];
-                            cut.place_row(slots, &from, None, cells, (first, None), true);
-                            cut.origin = at - (bottom - first);
-                        }
-                    }
-                };
-                // Whether the page has nothing on it but the table's headings: what does not fit
-                // here fits on no page.
-                let bare = |cut: &Cut<'_>| {
-                    let headed = |index: usize| {
-                        heading.iter().filter(|&&row| row != at).any(|&row| {
-                            matches!(&units[row], Unit::Row { slots, .. }
-                                if slots.iter().any(|(slot, _)| slot.index == index))
-                        })
-                    };
-                    cut.pages.last().is_none_or(|page| {
-                        (page.pieces.iter()).all(|piece| piece.repeat || headed(piece.index))
-                    })
-                };
-                if *kept && !fits(*bottom, cut.limit()) && !bare(&cut) {
-                    turn(&mut cut, *top);
-                }
-                // Each block's first line not yet placed, and where the row's part on the
-                // current page starts in the flow.
-                let mut from = vec![0; slots.len()];
-                let mut part = *top;
-                loop {
-                    let limit = cut.limit();
-                    if fits(*bottom, limit) {
-                        cut.place_row(slots, &from, None, cells, (part, None), false);
-                        break;
-                    }
-                    let mut end: Vec<usize> = (slots.iter().zip(rooms).zip(&from))
-                        .map(|(((_, lines), room), &start)| {
-                            let more = lines[start..]
-                                .iter()
-                                .take_while(|line| fits(line.bottom() + room.below, limit));
-                            start + more.count()
-                        })
-                        .collect();
-                    if end == from && bare(&cut) {
-                        // Not one line fits even on a page of its own: one in each cell overflows.
-                        let mut column = None;
-                        for (((_, lines), room), end) in slots.iter().zip(rooms).zip(&mut end) {
-                            if column != Some(room.column) && *end < lines.len() {
-                                column = Some(room.column);
-                                *end += 1;
-                            }
-                        }
-                    }
-                    if end != from {
-                        let foot = (slots.iter().zip(rooms).zip(&end))
-                            .filter_map(|(((_, lines), room), &end)| {
-                                Some(lines[..end].last()?.bottom() + room.below)
+                            .map_while(|unit| match unit {
+                                Unit::Row(under) if under.table == row.table => Some(under),
+                                _ => None,
                             })
-                            .fold(part, f64::max);
-                        cut.place_row(slots, &from, Some(&end), cells, (part, Some(foot)), false);
-                        from = end;
+                            .find(|under| !under.header)
+                            .map_or(row.bottom, Row::lead);
+                        if !fits(under, cut.limit()) && !cut.fresh() {
+                            cut.turn(row.top);
+                        }
                     }
-                    let rest = (slots.iter().zip(rooms).zip(&from))
-                        .filter_map(|(((_, lines), room), &start)| {
-                            Some(lines.get(start)?.top - room.above)
-                        })
-                        .fold(f64::INFINITY, f64::min);
-                    if rest.is_infinite() {
-                        // Every line placed; what is left is the row's own height, which a page
-                        // break may end.
-                        break;
-                    }
-                    part = if from.iter().all(|&start| start == 0) {
-                        *top
-                    } else {
-                        rest
-                    };
-                    turn(&mut cut, part);
+                    heading.push(row);
                 }
+                cut.row(row, &heading, &mut open);
             }
         }
     }
     let mut pages = cut.pages;
     if after.is_some() {
         pages.remove(0);
+    }
+    // A cell over several rows is placed once its part on the page is known, after the rows
+    // beside it.
+    for page in &mut pages {
+        page.pieces.sort_by_key(|piece| piece.index);
+        page.cells.sort_by_key(|cell| cell.first);
     }
     Paginated { pages, layouts }
 }
@@ -497,8 +406,8 @@ impl Faces for Mixed<'_> {
     fn table_span(&self, table: &str, column: f64) -> Option<(f64, f64)> {
         self.table(table).table_span(table, column)
     }
-    fn cell_pad(&self, table: &str, row: u32, column: u32) -> Option<[f64; 4]> {
-        self.table(table).cell_pad(table, row, column)
+    fn cell_pad(&self, cell: &crate::Cell) -> Option<[f64; 4]> {
+        self.table(&cell.table).cell_pad(cell)
     }
     fn cell_drop(&self, table: &str, row: u32, column: u32) -> f64 {
         self.table(table).cell_drop(table, row, column)
@@ -562,12 +471,142 @@ impl Line {
     }
 }
 
-/// Where in its row a block sits: its cell's column, and that cell's padding above and below.
-#[derive(Clone, Copy, Debug)]
-struct Room {
+/// One block of a table cell and its lines.
+struct CellText {
+    slot: flow::Slot,
+    lines: Vec<Line>,
     column: u32,
+    /// What stays above its first line and below its last on a page: the cell's padding, and the
+    /// block's own box where it has one.
     above: f64,
     below: f64,
+}
+
+/// How many lines of each of `texts` are on the pages up to the one ending at `limit`, of which
+/// `from` were on the pages before.
+fn fitting(texts: &[CellText], from: &[usize], limit: f64) -> Vec<usize> {
+    let fitting = texts.iter().zip(from).map(|(text, &start)| {
+        let more = (text.lines[start..].iter())
+            .take_while(|line| fits(line.bottom() + text.below, limit))
+            .count();
+        start + more
+    });
+    fitting.collect()
+}
+
+/// Where the lines of `texts` between `from` and `to` end, with the room kept below them.
+fn foot(texts: &[CellText], from: &[usize], to: &[usize]) -> Option<f64> {
+    (texts.iter().zip(from.iter().zip(to)))
+        .filter(|(_, (from, to))| from < to)
+        .filter_map(|(text, (_, &to))| Some(text.lines[..to].last()?.bottom() + text.below))
+        .reduce(f64::max)
+}
+
+/// Where the lines of `texts` after `from` start, with the room kept above them.
+fn rest(texts: &[CellText], from: &[usize]) -> Option<f64> {
+    (texts.iter().zip(from))
+        .filter_map(|(text, &from)| Some(text.lines.get(from)?.top - text.above))
+        .reduce(f64::min)
+}
+
+/// A table's row.
+struct Row {
+    /// The table it is a row of, and which.
+    table: String,
+    at: u32,
+    top: f64,
+    bottom: f64,
+    /// Where its own cells end, before a cell over several rows ending in it makes it taller.
+    own: f64,
+    /// Whether it is one of the heading rows repeated on every page the table goes on over
+    /// ([`settle_rows`]).
+    header: bool,
+    /// Whether it moves whole rather than splitting between lines.
+    kept: bool,
+    /// The blocks and boxes of the cells in this row alone.
+    texts: Vec<CellText>,
+    cells: Vec<CellBox>,
+    /// The cells over this row and more below it.
+    spans: Vec<Span>,
+}
+
+impl Row {
+    /// Where its first line in each cell ends, or the whole of a row that does not split.
+    fn lead(&self) -> f64 {
+        if self.header || self.kept {
+            return self.bottom;
+        }
+        let spans = self.spans.iter().filter_map(|span| span.texts.first());
+        (self.texts.iter().enumerate())
+            .filter(|&(at, text)| at == 0 || self.texts[at - 1].column != text.column)
+            .map(|(_, text)| text)
+            .chain(spans)
+            .filter_map(|text| Some(text.lines.first()?.bottom() + text.below))
+            .reduce(f64::max)
+            .map_or(self.bottom, |lead| lead.min(self.bottom))
+    }
+
+    /// Whether the block is in a cell of this row that ends above the row `under`.
+    fn holds(&self, index: usize, under: u32) -> bool {
+        let spans = self.spans.iter().filter(|span| span.end <= under);
+        (self.texts.iter())
+            .chain(spans.flat_map(|span| &span.texts))
+            .any(|text| text.slot.index == index)
+    }
+}
+
+/// A cell over more than one row.
+struct Span {
+    texts: Vec<CellText>,
+    cell: CellBox,
+    /// The row after its last.
+    end: u32,
+    /// The space its last block leaves below itself.
+    after: f64,
+}
+
+/// A cell over several rows that a page has begun and not ended: a page break closes its box
+/// there and goes on with it beside the next rows (`doc/odt-format.md` §5c fact 103).
+struct Open<'a> {
+    span: &'a Span,
+    /// How many lines of each block are on the pages before.
+    from: Vec<usize>,
+    /// Where its part on the page starts, from the page's top.
+    top: f64,
+    /// The flow's y its lines are placed from, at the page's top.
+    base: f64,
+}
+
+impl<'a> Open<'a> {
+    fn new(span: &'a Span, origin: f64) -> Self {
+        Open {
+            span,
+            from: vec![0; span.texts.len()],
+            top: span.cell.top - origin,
+            base: origin,
+        }
+    }
+
+    /// Go on with it on a new page, `top` down it.
+    fn go_on(&mut self, top: f64) {
+        self.top = top;
+        if let Some(rest) = rest(&self.span.texts, &self.from) {
+            self.base = rest - top;
+        }
+    }
+
+    fn done(&self) -> bool {
+        rest(&self.span.texts, &self.from).is_none()
+    }
+
+    /// Where on the page it would end with all that is left of it there.
+    fn bottom(&self) -> f64 {
+        let whole: Vec<usize> = (self.span.texts.iter())
+            .map(|text| text.lines.len())
+            .collect();
+        foot(&self.span.texts, &self.from, &whole)
+            .map_or(self.top, |foot| foot + self.span.after - self.base)
+    }
 }
 
 /// What the cut walks: a block, which may split between lines, or a table row, which may not.
@@ -584,21 +623,7 @@ enum Unit {
         breaks: Breaks,
         kept: Kept,
     },
-    Row {
-        /// Each block in the row and its lines.
-        slots: Vec<(flow::Slot, Vec<Line>)>,
-        /// Each block's column, and the room its cell keeps above and below it.
-        rooms: Vec<Room>,
-        top: f64,
-        bottom: f64,
-        cells: Vec<CellBox>,
-        /// The table it is a row of, and whether it is one of the heading rows repeated on every
-        /// page that table goes on over ([`settle_rows`]).
-        table: String,
-        header: bool,
-        /// Whether it moves whole rather than splitting between lines.
-        kept: bool,
-    },
+    Row(Row),
 }
 
 impl Unit {
@@ -606,7 +631,7 @@ impl Unit {
     fn top(&self) -> f64 {
         match self {
             Unit::Block { lines, .. } => lines[0].top,
-            Unit::Row { top, .. } => *top,
+            Unit::Row(row) => row.top,
         }
     }
 
@@ -616,9 +641,9 @@ impl Unit {
             Unit::Block { slot, breaks, .. } => {
                 breaks.page_before || starts.contains_key(&slot.index)
             }
-            Unit::Row { slots, .. } => slots
-                .first()
-                .is_some_and(|(slot, _)| starts.contains_key(&slot.index)),
+            Unit::Row(row) => {
+                (row.texts.first()).is_some_and(|text| starts.contains_key(&text.slot.index))
+            }
         }
     }
 
@@ -627,7 +652,7 @@ impl Unit {
     fn broken_top(&self) -> f64 {
         match self {
             Unit::Block { kept, .. } => self.top() - kept.broken,
-            Unit::Row { .. } => self.top(),
+            Unit::Row(row) => row.top,
         }
     }
 
@@ -638,22 +663,7 @@ impl Unit {
             Unit::Block { lines, kept, .. } => {
                 lines[orphans.clamp(1, lines.len()) - 1].bottom() + kept.foot
             }
-            Unit::Row {
-                bottom,
-                header: false,
-                kept: false,
-                slots,
-                rooms,
-                ..
-            } => slots
-                .iter()
-                .zip(rooms)
-                .enumerate()
-                .filter(|&(at, (_, room))| at == 0 || rooms[at - 1].column != room.column)
-                .filter_map(|(_, ((_, lines), room))| Some(lines.first()?.bottom() + room.below))
-                .reduce(f64::max)
-                .map_or(*bottom, |lead| lead.min(*bottom)),
-            Unit::Row { bottom, .. } => *bottom,
+            Unit::Row(row) => row.lead(),
         }
     }
 }
@@ -687,8 +697,11 @@ fn units(
     };
 
     let mut out: Vec<Unit> = Vec::new();
-    // The table and row of the last unit, so consecutive blocks of one row are one unit.
-    let mut row: Option<(String, u32)> = None;
+    // The table of the last unit, and which row of it is where in `out`.
+    let mut table: Option<(&str, (u32, usize))> = None;
+    let boxes: HashMap<usize, &CellBox> = (laid.cells().iter())
+        .map(|cell| (cell.first, cell))
+        .collect();
     for slot in laid.slots() {
         let Some(view) = viewport.get(slot.index) else {
             continue;
@@ -696,7 +709,7 @@ fn units(
         let lines = lines_of(slot);
         match &view.cell {
             None => {
-                row = None;
+                table = None;
                 let breaks = faces.breaks(slot.index).unwrap_or_default();
                 let heading = matches!(view.kind, crate::BlockKind::Heading { .. });
                 out.push(Unit::Block {
@@ -709,56 +722,69 @@ fn units(
                 });
             }
             Some(cell) => {
-                let key = (cell.table.clone(), cell.row);
-                let [above, _, below, _] = flow::padding(faces, cell, spacing);
-                let room = Room {
-                    column: cell.column,
-                    above,
-                    below,
+                let (first, start) = match table {
+                    Some((name, first)) if name == cell.table => first,
+                    _ => {
+                        // From the first row there is text of: a cut going on from a page before
+                        // may start inside a table.
+                        let first = (cell.row, out.len());
+                        table = Some((&cell.table, first));
+                        let rows = laid.rows().iter().filter(|row| row.table == slot.index);
+                        let rows = (0..).zip(rows).skip(cell.row as usize);
+                        out.extend(rows.map(|(at, row)| {
+                            Unit::Row(Row {
+                                table: cell.table.clone(),
+                                at,
+                                top: row.top,
+                                bottom: row.top + row.height,
+                                own: row.top + row.own,
+                                header: faces.header_row(&cell.table, at),
+                                kept: faces.row_kept(&cell.table, at),
+                                texts: Vec::new(),
+                                cells: Vec::new(),
+                                spans: Vec::new(),
+                            })
+                        }));
+                        first
+                    }
                 };
-                if row.as_ref() == Some(&key)
-                    && let Some(Unit::Row { slots, rooms, .. }) = out.last_mut()
-                {
-                    slots.push((*slot, lines));
-                    rooms.push(room);
-                } else {
-                    let header = faces.header_row(&key.0, key.1);
-                    out.push(Unit::Row {
-                        slots: vec![(*slot, lines)],
-                        rooms: vec![room],
-                        top: slot.top,
-                        bottom: slot.top,
-                        cells: Vec::new(),
-                        table: key.0.clone(),
-                        header,
-                        kept: faces.row_kept(&key.0, key.1),
+                let rows = first + (out.len() - start) as u32;
+                let at = cell.row.checked_sub(first).map(|row| start + row as usize);
+                let Some(Unit::Row(row)) = at.and_then(|at| out.get_mut(at)) else {
+                    continue;
+                };
+                let [above, _, below, _] = flow::padding(faces, cell, spacing);
+                let kept = faces.kept(slot.index);
+                let text = CellText {
+                    slot: *slot,
+                    lines,
+                    column: cell.column,
+                    above: above + kept.flowed,
+                    below: below + kept.foot,
+                };
+                let starts = boxes.get(&slot.index).copied().copied();
+                let end = cell.row.saturating_add(cell.rows_spanned).min(rows);
+                if end <= cell.row + 1 {
+                    let bottom = text.lines.iter().map(Line::bottom);
+                    row.bottom = bottom.fold(row.bottom, f64::max);
+                    row.texts.push(text);
+                    row.cells.extend(starts);
+                    continue;
+                }
+                let after = faces.spacing(slot.index).map_or(0.0, |space| space.below);
+                if let Some(cell) = starts {
+                    row.spans.push(Span {
+                        texts: Vec::new(),
+                        cell,
+                        end,
+                        after,
                     });
-                    row = Some(key);
+                }
+                if let Some(span) = row.spans.last_mut() {
+                    span.texts.push(text);
+                    span.after = after;
                 }
             }
-        }
-    }
-    // A row is at least as tall as its tallest cell box; a cell is found by its first block, since
-    // padding or centring puts its text anywhere in it.
-    for unit in &mut out {
-        if let Unit::Row {
-            slots,
-            top,
-            bottom,
-            cells,
-            ..
-        } = unit
-        {
-            cells.extend(
-                laid.cells()
-                    .iter()
-                    .filter(|cell| slots.iter().any(|(slot, _)| slot.index == cell.first)),
-            );
-            let under = slots.iter().flat_map(|(_, lines)| lines).map(Line::bottom);
-            *top = cells.iter().map(|cell| cell.top).fold(*top, f64::min);
-            *bottom = (cells.iter().map(CellBox::bottom))
-                .chain(under)
-                .fold(*bottom, f64::max);
         }
     }
     out
@@ -771,54 +797,31 @@ fn settle_rows(units: &mut [Unit], slots: &[Slot]) {
     let page = slots.iter().map(|slot| slot.height).fold(0.0, f64::max);
     let mut at = 0;
     while at < units.len() {
-        let Unit::Row { table, top, .. } = &units[at] else {
+        let Unit::Row(first) = &units[at] else {
             at += 1;
             continue;
         };
-        let (table, top) = (table.clone(), *top);
-        let mut rows = 0;
-        let mut headings = 0;
-        let mut under = top;
-        for unit in &units[at..] {
-            match unit {
-                Unit::Row {
-                    table: of,
-                    header,
-                    bottom,
-                    ..
-                } if *of == table => {
-                    if *header && headings == rows {
-                        headings += 1;
-                        under = *bottom;
-                    }
-                    rows += 1;
-                }
-                _ => break,
-            }
-        }
-        if headings == rows
-            && let Unit::Row { bottom, .. } = &units[at]
-        {
+        let rows: Vec<&Row> = (units[at..].iter())
+            .map_while(|unit| match unit {
+                Unit::Row(row) if row.table == first.table => Some(row),
+                _ => None,
+            })
+            .collect();
+        let count = rows.len();
+        let mut headings = rows.iter().take_while(|row| row.header).count();
+        if headings == count {
             headings = 1;
-            under = *bottom;
         }
-        if !fits(under - top, page) {
+        if headings > 0 && !fits(rows[headings - 1].bottom - first.top, page) {
             headings = 0;
         }
-        for (row, unit) in units[at..at + rows].iter_mut().enumerate() {
-            if let Unit::Row {
-                header,
-                kept,
-                top,
-                bottom,
-                ..
-            } = unit
-            {
-                *header = row < headings;
-                *kept &= fits(*bottom - *top, page);
+        for (at, unit) in units[at..at + count].iter_mut().enumerate() {
+            if let Unit::Row(row) = unit {
+                row.header = at < headings;
+                row.kept &= fits(row.own - row.top, page);
             }
         }
-        at += rows;
+        at += count;
     }
 }
 
@@ -900,22 +903,17 @@ impl Cut<'_> {
         self.origin + self.page_height() - self.reserved
     }
 
-    /// Place a row's blocks — each one's lines from `from` to `to`, or to its last — and its
-    /// cells, cut to the part of the row from `part.0` in the flow to `part.1` or each cell's
-    /// own bottom. A repeated heading (`repeat`) is placed from its own first row's top; a row
-    /// in place from the page's origin.
-    fn place_row(
+    /// Put the lines of `texts` between `from` and `to` on the page, its top the flow's `origin`.
+    fn place(
         &mut self,
-        slots: &[(flow::Slot, Vec<Line>)],
+        texts: &[CellText],
         from: &[usize],
         to: Option<&[usize]>,
-        cells: &[CellBox],
-        (top, foot): (f64, Option<f64>),
+        origin: f64,
         repeat: bool,
     ) {
-        let origin = if repeat { top } else { self.origin };
         let page = self.page();
-        for (at, (slot, lines)) in slots.iter().enumerate() {
+        for (at, CellText { slot, lines, .. }) in texts.iter().enumerate() {
             let start = from[at];
             let end = to.map_or(lines.len(), |to| to[at]);
             if start == end {
@@ -930,7 +928,11 @@ impl Cut<'_> {
                 repeat,
             });
         }
-        page.cells.extend(cells.iter().map(|cell| {
+    }
+
+    /// Draw a row's cells from `top` in the flow to `foot`, or each to its own bottom.
+    fn boxes(&mut self, cells: &[CellBox], top: f64, foot: Option<f64>, origin: f64) {
+        self.page().cells.extend(cells.iter().map(|cell| {
             let from = cell.top.max(top);
             let to = foot.unwrap_or_else(|| cell.bottom());
             CellBox {
@@ -939,6 +941,173 @@ impl Cut<'_> {
                 ..*cell
             }
         }));
+    }
+
+    /// Put `open`'s lines up to `to` on the page and close its box there, `foot` down the page.
+    fn close(&mut self, open: &mut Open<'_>, to: Vec<usize>, foot: f64) {
+        self.place(&open.span.texts, &open.from, Some(&to), open.base, false);
+        self.page().cells.push(CellBox {
+            top: open.top,
+            height: (foot - open.top).max(0.0),
+            ..open.span.cell
+        });
+        open.from = to;
+    }
+
+    /// Whether the page has nothing on it but its table's headings: what does not fit here fits
+    /// on no page.
+    fn bare(&self, row: &Row, heading: &[&Row]) -> bool {
+        let under = heading.last().map_or(0, |last| last.at + 1);
+        let headed = |index: usize| {
+            (heading.iter()).any(|head| head.at != row.at && head.holds(index, under))
+        };
+        self.pages.last().is_none_or(|page| {
+            (page.pieces.iter()).all(|piece| piece.repeat || headed(piece.index))
+        })
+    }
+
+    /// A new page for `row` from the flow's `at` on, its table's heading rows repeated above it
+    /// and the cells over several rows going on beside it.
+    fn turn_row(&mut self, at: f64, row: &Row, heading: &[&Row], open: &mut [Open<'_>]) {
+        self.turn(at);
+        if let (false, Some(first), Some(last)) = (row.header, heading.first(), heading.last()) {
+            let origin = first.top;
+            for head in heading {
+                self.place(&head.texts, &vec![0; head.texts.len()], None, origin, true);
+                self.boxes(&head.cells, origin, None, origin);
+                for span in &head.spans {
+                    let from = vec![0; span.texts.len()];
+                    let to = fitting(&span.texts, &from, last.bottom);
+                    self.place(&span.texts, &from, Some(&to), origin, true);
+                    let foot = span.cell.bottom().min(last.bottom);
+                    self.boxes(&[span.cell], origin, Some(foot), origin);
+                }
+            }
+            self.origin = at - (last.bottom - origin);
+        }
+        for open in open {
+            open.go_on(at - self.origin);
+        }
+    }
+
+    /// Where `row`, going on from `part` in the flow, ends: as tall as its own cells and what is
+    /// left of the cells over several rows ending in it.
+    fn row_bottom(&self, row: &Row, part: f64, open: &[Open<'_>]) -> f64 {
+        let ending = || open.iter().filter(|open| open.span.end == row.at + 1);
+        if ending().all(|open| open.base == self.origin) {
+            return row.bottom;
+        }
+        let lines = row
+            .texts
+            .iter()
+            .filter_map(|text| Some(text.lines.last()?.bottom() + text.below));
+        let spans = ending().map(|open| open.bottom() + self.origin);
+        lines.chain(spans).fold(row.own.max(part), f64::max)
+    }
+
+    /// Cut a table's row into pages, with the cells over several rows it is beside: `open` holds
+    /// those of the rows above, and then of this one too.
+    fn row<'a>(&mut self, row: &'a Row, heading: &[&Row], open: &mut Vec<Open<'a>>) {
+        let before = open.len();
+        let ends = |open: &Open<'_>| open.span.end == row.at + 1;
+        // Each block's first line not yet placed, and where the row's part on the current page
+        // starts in the flow.
+        let mut from = vec![0; row.texts.len()];
+        let mut part = row.top;
+        let mut begun = false;
+        loop {
+            if !begun {
+                open.extend(row.spans.iter().map(|span| Open::new(span, self.origin)));
+            }
+            let bottom = self.row_bottom(row, part, open);
+            let limit = self.limit();
+            if fits(bottom, limit) {
+                let foot = (bottom != row.bottom).then_some(bottom);
+                self.place(&row.texts, &from, None, self.origin, false);
+                self.boxes(&row.cells, part, foot, self.origin);
+                for open in open.extract_if(.., |open| ends(open)) {
+                    let mut open = open;
+                    let lines = open.span.texts.iter().map(|text| text.lines.len());
+                    self.close(&mut open, lines.collect(), bottom - self.origin);
+                }
+                // The rows under it, moved with its bottom.
+                self.origin += row.bottom - bottom;
+                return;
+            }
+            let bare = self.bare(row, heading);
+            let mut to = fitting(&row.texts, &from, limit);
+            let page = limit - self.origin;
+            let mut tos: Vec<Vec<usize>> = (open.iter())
+                .map(|open| fitting(&open.span.texts, &open.from, page + open.base))
+                .collect();
+            // A row starts on the page where some line of a cell of its own fits.
+            let nothing_of_its_own = row.texts.is_empty() && row.spans.is_empty();
+            let advances = to != from
+                || (open.iter().zip(&tos).enumerate()).any(|(at, (open, to))| {
+                    let counts = at >= before || (ends(open) && (bare || nothing_of_its_own));
+                    counts && *to != open.from
+                });
+            if !bare && (row.kept || !advances) {
+                if nothing_of_its_own && open.is_empty() {
+                    return;
+                }
+                open.truncate(before);
+                let foot = row.top - self.origin;
+                for open in &mut *open {
+                    let to = fitting(&open.span.texts, &open.from, foot + open.base);
+                    self.close(open, to, foot);
+                }
+                self.turn_row(row.top, row, heading, open);
+                continue;
+            }
+            if !advances {
+                // Not one line fits even on a page of its own: one in each cell overflows.
+                let mut column = None;
+                for (text, to) in row.texts.iter().zip(&mut to) {
+                    if column != Some(text.column) && *to < text.lines.len() {
+                        column = Some(text.column);
+                        *to += 1;
+                    }
+                }
+                for (open, to) in open.iter().zip(&mut tos) {
+                    let mut left = open.span.texts.iter().zip(to);
+                    if let Some((_, to)) = left.find(|(text, to)| **to < text.lines.len()) {
+                        *to += 1;
+                    }
+                }
+            }
+            let feet = (open.iter().zip(&tos)).filter_map(|(open, to)| {
+                Some(foot(&open.span.texts, &open.from, to)? - open.base + self.origin)
+            });
+            let foot = (foot(&row.texts, &from, &to).into_iter())
+                .chain(feet)
+                .fold(part, f64::max);
+            begun = true;
+            self.place(&row.texts, &from, Some(&to), self.origin, false);
+            self.boxes(&row.cells, part, Some(foot), self.origin);
+            for (open, to) in open.iter_mut().zip(tos) {
+                self.close(open, to, foot - self.origin);
+            }
+            from = to;
+            let rest = rest(&row.texts, &from);
+            if rest.is_none() && open.iter().all(|open| !ends(open) || open.done()) {
+                // Every line placed; what is left is the row's own height, which a page break may
+                // end.
+                open.retain(|open| !ends(open));
+                if open.is_empty() {
+                    self.origin += row.bottom - bottom;
+                } else {
+                    self.turn_row(row.bottom, row, heading, open);
+                }
+                return;
+            }
+            part = match rest {
+                None => row.own,
+                Some(_) if from.iter().all(|&start| start == 0) => row.top,
+                Some(rest) => rest,
+            };
+            self.turn_row(part, row, heading, open);
+        }
     }
 
     /// Cut a block's lines into pages; a page it moves to whole starts `kept` above its first.
@@ -1711,6 +1880,162 @@ mod tests {
         }
     }
 
+    /// A table of `rows`, the cells of its first column over the rows of `spans`, one after the
+    /// other.
+    fn spanned(rows: &[&[usize]], spans: &[(u32, u32)]) -> App {
+        let app = App::new();
+        table(&app, rows);
+        app.delete(0..1).unwrap();
+        let block = |row: u32| {
+            let viewport = app.get_viewport(0..app.block_count());
+            viewport.iter().position(|view| {
+                (view.cell.as_ref()).is_some_and(|cell| (cell.row, cell.column) == (row, 0))
+            })
+        };
+        for &(first, last) in spans {
+            let ends = (block(first).unwrap(), block(last).unwrap());
+            app.merge_cells(ends.0, ends.1).unwrap();
+        }
+        app
+    }
+
+    /// What is on each page: every piece's block and lines, and every cell's top and bottom.
+    type Shown = (Vec<(usize, Range<usize>, f64)>, Vec<(f64, f64)>);
+    fn shown(pages: &[Page]) -> Vec<Shown> {
+        let page = |page: &Page| {
+            let pieces = page.pieces.iter();
+            let cells = page.cells.iter();
+            (
+                pieces.map(|p| (p.index, p.lines.clone(), p.top)).collect(),
+                cells.map(|c| (c.top, c.bottom())).collect(),
+            )
+        };
+        pages.iter().map(page).collect()
+    }
+
+    /// Seven lines beside rows of one line, two and one, on pages of five: the last of the rows
+    /// is as tall as what is left, on this page and the next.
+    #[test]
+    fn a_cell_over_several_rows_goes_on_beside_them_on_the_next_page() {
+        let app = spanned(&[&[7, 1], &[0, 2], &[0, 1], &[1, 1]], &[(0, 2)]);
+        let pages = cut(&app, 5.0, &TIGHT);
+        let one = (
+            vec![
+                (0, 0..5, 0.0),
+                (1, 0..1, 0.0),
+                (2, 0..2, 1.0),
+                (3, 0..1, 3.0),
+            ],
+            vec![(0.0, 5.0), (0.0, 1.0), (1.0, 3.0), (3.0, 5.0)],
+        );
+        let two = (
+            vec![(0, 5..7, 0.0), (4, 0..1, 2.0), (5, 0..1, 2.0)],
+            vec![(0.0, 2.0), (0.0, 2.0), (2.0, 3.0), (2.0, 3.0)],
+        );
+        assert_eq!(shown(&pages), [one, two]);
+    }
+
+    /// A row that moves whole ends the cell's part above it, and the next part starts beside it;
+    /// a row whose own text is shorter than what the cell still needs is made taller there.
+    #[test]
+    fn a_cell_over_several_rows_ends_a_page_with_the_last_of_them_there() {
+        let app = spanned(&[&[6, 1], &[0, 3], &[1, 1]], &[(0, 1)]);
+        let faces = Stated {
+            together: vec![1],
+            headings: 0,
+            ..Stated::default()
+        };
+        let pages = stated(&app, &faces, 3.0, &TIGHT);
+        let one = (vec![(0, 0..1, 0.0), (1, 0..1, 0.0)], vec![(0.0, 1.0); 2]);
+        let two = (vec![(0, 1..4, 0.0), (2, 0..3, 0.0)], vec![(0.0, 3.0); 2]);
+        let three = (
+            vec![(0, 4..6, 0.0), (3, 0..1, 2.0), (4, 0..1, 2.0)],
+            vec![(0.0, 2.0), (0.0, 2.0), (2.0, 3.0), (2.0, 3.0)],
+        );
+        assert_eq!(shown(&pages), [one, two, three]);
+    }
+
+    /// §5c fact 98 in a table: a boxed paragraph of a cell keeps the room of its box above and
+    /// below the page's part of it.
+    #[test]
+    fn a_boxed_paragraph_in_a_cell_keeps_its_room_at_a_page_break() {
+        let app = doc(&[para(1)]);
+        table(&app, &[&[6]]);
+        let faces = Stated {
+            kept: Kept {
+                flowed: 1.0,
+                foot: 1.0,
+                ..Kept::default()
+            },
+            ..Stated::default()
+        };
+        let pages = stated(&app, &faces, 5.0, &TIGHT);
+        assert_eq!(
+            shape(&pages),
+            [vec![(0, 0..1), (1, 0..3)], vec![(1, 3..6)],]
+        );
+        assert_eq!(tops(&pages), [vec![0.0, 1.0], vec![1.0]]);
+        assert_eq!(boxes(&pages), [[(1.0, 4.0)], [(0.0, 4.0)]]);
+    }
+
+    /// Whatever the page's height, every line is on one page, inside it, and no two lines of a
+    /// column share a place.
+    #[test]
+    fn cells_over_several_rows_lose_no_line_on_any_page() {
+        type Spanned<'a> = (&'a [&'a [usize]], &'a [(u32, u32)]);
+        let tables: [Spanned<'_>; 5] = [
+            (&[&[9, 1], &[0, 2], &[0, 1], &[1, 1]], &[(0, 2)]),
+            (
+                &[&[1, 4], &[12, 1], &[0, 0], &[3, 5], &[0, 1]],
+                &[(1, 2), (3, 4)],
+            ),
+            (&[&[2, 9], &[0, 9], &[2, 2]], &[(0, 1)]),
+            (&[&[20, 1], &[0, 1], &[4, 1], &[0, 6]], &[(0, 1), (2, 3)]),
+            (&[&[1, 1], &[7, 1], &[0, 1], &[0, 1]], &[(1, 3)]),
+        ];
+        for (rows, spans) in tables {
+            let app = spanned(rows, spans);
+            let viewport = app.get_viewport(0..app.block_count());
+            let whole = cut(&app, 1000.0, &TIGHT);
+            for (height, headings) in (1..24).flat_map(|height| [(height, 0), (height, 1)]) {
+                let faces = Stated {
+                    headings,
+                    ..Stated::default()
+                };
+                let head = match rows[0] {
+                    _ if headings == 0 => 0.0,
+                    [_, beside] if spans[0].0 == 0 => *beside as f64,
+                    cells => cells.iter().copied().max().unwrap_or(0) as f64,
+                };
+                let height = f64::from(height);
+                let pages = stated(&app, &faces, height, &TIGHT);
+                let mut lines: Vec<Vec<usize>> = vec![Vec::new(); app.block_count()];
+                for page in &pages {
+                    let mut taken = Vec::new();
+                    for piece in &page.pieces {
+                        if !piece.repeat {
+                            lines[piece.index].extend(piece.lines.clone());
+                        }
+                        let column = viewport.get(piece.index).unwrap().cell.as_ref();
+                        for line in 0..piece.lines.len() {
+                            let at = piece.top + line as f64;
+                            // Headings as tall as the page push a line past its end.
+                            let end = height.max(head + 1.0);
+                            assert!(at >= 0.0 && at < end, "{at} of {height}: {rows:?}");
+                            let place = (column.unwrap().column, at as usize);
+                            assert!(!taken.contains(&place), "{place:?} of {height}: {rows:?}");
+                            taken.push(place);
+                        }
+                    }
+                }
+                for piece in &whole[0].pieces {
+                    let all: Vec<_> = piece.lines.clone().collect();
+                    assert_eq!(lines[piece.index], all, "of {height}: {rows:?}");
+                }
+            }
+        }
+    }
+
     /// A face that answers everything the flow asks.
     struct Everything;
 
@@ -1737,7 +2062,8 @@ mod tests {
         fn table_span(&self, _: &str, column: f64) -> Option<(f64, f64)> {
             Some((2.0, column - 3.0))
         }
-        fn cell_pad(&self, _: &str, _: u32, column: u32) -> Option<[f64; 4]> {
+        fn cell_pad(&self, cell: &crate::Cell) -> Option<[f64; 4]> {
+            let column = cell.column;
             Some([0.25, 0.5, 0.75, f64::from(column) + 1.0])
         }
         fn cell_drop(&self, _: &str, _: u32, _: u32) -> f64 {

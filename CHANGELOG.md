@@ -55,6 +55,11 @@ lands, and the release workflow publishes the section as it stands.
 
 - A chart shows values below zero: bars hang from the zero line and areas and lines go under it. They
   were left out.
+- Text beside a table cell that goes over several rows is no longer printed off the page when that
+  cell is longer than the page: the cell goes on over the page break beside its other rows.
+- Two table cells that disagree about the border between them show one border, as Writer draws it,
+  and the text of a row's cells starts level under borders of different widths.
+- A bordered paragraph in a table cell keeps its border clear of the text at a page break.
 - A click in the empty part of a table cell puts the cursor in that cell. It went to the next cell
   when that one's text was nearer.
 - A text document can be saved after a whole table is deleted from it. Saving was refused when the

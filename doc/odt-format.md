@@ -1534,7 +1534,8 @@ oracle turned out to be unable to answer the font questions (fact 4).
    count alike. It is decided for each stretch where two cells meet, so a cell over two columns
    can have two borders under it. The band between two rows (fact 18) is as thick as the thickest
    border anywhere in it, thinner ones lie at its top, and every cell of the row under it starts
-   level, below the band. Where a page break parts two rows each draws its own.
+   level, below the band; the borders under the last row likewise share one band. Where a page
+   break parts two rows each draws its own.
    With `table:border-model="separating"` both borders are drawn, one after the other, and take
    room across the page too; without the attribute they collapse. Not followed: `separating` is
    drawn as collapsing.
@@ -1542,7 +1543,8 @@ oracle turned out to be unable to answer the font questions (fact 4).
    Each page's part is a closed box from the first of its rows there to the last, with its
    borders and padding all round. Its text fills the part on the page and goes on at the top of the
    part on the next, beside the rows that follow; what is left at the last of its rows makes
-   that row taller, over a further page if need be.
+   that row taller, over a further page if need be. Not followed: under repeated heading rows
+   Writer gives a row the room of the heading's border, grind that of the row above it.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

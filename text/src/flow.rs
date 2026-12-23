@@ -116,12 +116,25 @@ impl CellBox {
     }
 }
 
+/// One row of a table.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct RowBox {
+    /// The table's first block laid out, by index.
+    pub(crate) table: usize,
+    pub(crate) top: f64,
+    pub(crate) height: f64,
+    /// How tall its own cells make it, before a cell over several rows ending in it adds what it
+    /// still needs.
+    pub(crate) own: f64,
+}
+
 /// Every block stacked, and a table's blocks on its grid. Built fresh whenever the document, the
 /// width or the scale changes.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Flow {
     slots: Vec<Slot>,
     cells: Vec<CellBox>,
+    rows: Vec<RowBox>,
     height: f64,
     /// The space under the last block, included in `height`, which the next block's space above
     /// collapses against ([`Flow::push`]) or adds to ([`Flow::push_spaced`]).
@@ -138,6 +151,7 @@ impl Flow {
         Flow {
             slots: Vec::new(),
             cells: Vec::new(),
+            rows: Vec::new(),
             height: top,
             pending: 0.0,
             measure,
@@ -220,6 +234,11 @@ impl Flow {
     #[must_use]
     pub fn cells(&self) -> &[CellBox] {
         &self.cells
+    }
+
+    /// Every table's rows, in document order.
+    pub(crate) fn rows(&self) -> &[RowBox] {
+        &self.rows
     }
 
     /// Every block's box, in document order.
@@ -359,9 +378,7 @@ fn place_cell(
 
 /// A cell's padding — top, right, bottom, left — its face's for it, or the spacing's all round.
 pub(crate) fn padding(faces: &dyn Faces, cell: &Cell, spacing: &Spacing) -> [f64; 4] {
-    faces
-        .cell_pad(&cell.table, cell.row, cell.column)
-        .unwrap_or([spacing.cell_pad; 4])
+    faces.cell_pad(cell).unwrap_or([spacing.cell_pad; 4])
 }
 
 /// Where one block sits in a cell starting at `left`, `width` wide: inside the padding, a list
@@ -607,7 +624,11 @@ fn lay_out_table(
     // what it still needs to the last of them (`doc/odt-format.md` §5c fact 71).
     let mut by_span: Vec<&CellRun> = cells.iter().collect();
     by_span.sort_by_key(|run| run.cell.rows_spanned);
+    let mut own = None;
     for run in by_span {
+        if run.cell.rows_spanned > 1 && own.is_none() {
+            own = Some(heights.clone());
+        }
         let first = run.cell.row as usize;
         let end = (first + run.cell.rows_spanned.max(1) as usize).min(rows);
         if let Some((last, above)) = heights
@@ -625,6 +646,17 @@ fn lay_out_table(
             Some(here)
         })
         .collect();
+    let own = own.as_ref().unwrap_or(&heights);
+    let first = cells.first().and_then(|run| run.blocks.first().copied());
+    let first = first.unwrap_or(table.blocks.start);
+    flow.rows.extend(
+        (tops.iter().zip(&heights).zip(own)).map(|((&top, &height), &own)| RowBox {
+            table: first,
+            top,
+            height,
+            own,
+        }),
+    );
 
     for run in &cells {
         let row = run.cell.row as usize;
@@ -896,7 +928,8 @@ mod tests {
         fn columns(&self, _table: &str) -> Option<Vec<f64>> {
             Some(vec![60.0, 150.0, 90.0])
         }
-        fn cell_pad(&self, _table: &str, row: u32, _column: u32) -> Option<[f64; 4]> {
+        fn cell_pad(&self, cell: &Cell) -> Option<[f64; 4]> {
+            let row = cell.row;
             (row == 0).then_some([3.0, 1.0, 3.0, 2.0])
         }
     }
@@ -1233,7 +1266,7 @@ mod tests {
                 left: 4.0,
             })
         }
-        fn cell_pad(&self, _: &str, _: u32, _: u32) -> Option<[f64; 4]> {
+        fn cell_pad(&self, _: &Cell) -> Option<[f64; 4]> {
             Some([1.0, 2.0, 3.0, 4.0])
         }
         fn cell_drop(&self, _: &str, _: u32, _: u32) -> f64 {

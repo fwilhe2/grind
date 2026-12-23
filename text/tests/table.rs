@@ -412,16 +412,19 @@ fn a_tables_widths_cell_styles_and_header_rows_are_read() {
     assert_eq!(double.line_widths[0], Some([1.0, 0.5, 0.5]));
     assert_eq!(body.line_widths, [None; 4]);
     // As thick as its three widths, not its stated six points; the band between two rows is
-    // the thicker of the two borders meeting there.
+    // as thick as the thickest border there, for every cell of the row.
     let edge = double.edge(grind_text::table_look::BOTTOM).unwrap();
     assert!((edge.thickness - 2.0 * 72.0 / 25.4).abs() < 1e-9);
+    let mut look = look.clone();
+    look.settle_bands(doc.blocks.iter().filter_map(|block| block.cell.as_ref()));
     assert_eq!(
-        look.band_above(1, 0),
-        0.5,
-        "the heading's 0.5pt over the body's none"
+        look.bands,
+        [0.5, 2.0 * 72.0 / 25.4, 2.0 * 72.0 / 25.4],
+        "the thickest of each"
     );
-    assert_eq!(look.band_below(0, 0), 0.0, "not the last row");
-    assert_eq!(look.band_below(1, 0), 1.0, "the body's own 1pt bottom");
+    let cell = |at: usize| doc.blocks[at].cell.as_ref().unwrap();
+    assert_eq!(look.room(cell(0)), (0.5, None), "not the last row");
+    assert_eq!(look.room(cell(3)), (look.bands[1], Some(look.bands[2])));
     assert_eq!(
         grind_text::odf::write(&doc, grind_text::Form::Flat).unwrap(),
         bytes.to_vec(),

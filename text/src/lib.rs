@@ -548,7 +548,7 @@ pub trait Faces {
     }
 
     /// A cell's own padding — top, right, bottom, left — or `None` for the spacing's.
-    fn cell_pad(&self, _table: &str, _row: u32, _column: u32) -> Option<[f64; 4]> {
+    fn cell_pad(&self, _cell: &Cell) -> Option<[f64; 4]> {
         None
     }
 

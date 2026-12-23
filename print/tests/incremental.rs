@@ -278,6 +278,39 @@ fn copied_pages_equal_drawn_ones_with_footnotes() {
     );
 }
 
+/// A cell that goes on over the page's end, edited on the page after.
+#[test]
+fn copied_pages_equal_drawn_ones_in_a_cell_over_two_pages() {
+    let paragraph = "A paragraph in a cell, with words enough to take a line. ";
+    let app = App::new();
+    app.insert_table(0, 1, 1, None).unwrap();
+    app.insert_text(
+        Caret {
+            block: 0,
+            offset: 0,
+        },
+        paragraph,
+    )
+    .unwrap();
+    for block in 0..90 {
+        let end = grind_text::caret::block_len(&app, block);
+        app.split_block(Caret { block, offset: end }).unwrap();
+        app.insert_text(
+            Caret {
+                block: block + 1,
+                offset: 0,
+            },
+            paragraph,
+        )
+        .unwrap();
+    }
+    let copied = equivalent("cell", &app, &setter());
+    assert!(
+        copied > 5,
+        "only {copied} pages copied: the test proves nothing"
+    );
+}
+
 #[test]
 fn copied_pages_equal_drawn_ones_in_the_vendored_documents() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../text/tests/data");

@@ -47,6 +47,9 @@ pub struct TableLook {
     pub row_heights: HashMap<u32, f64>,
     /// How many rows the table has, which is where its bottom border goes.
     pub rows: u32,
+    /// The room each border across the table takes, in points, from the one above its first row
+    /// to the one under its last ([`TableLook::settle_bands`]).
+    pub bands: Vec<f64>,
     /// Where its table style places it across the page, if it has one.
     pub placement: Option<Placement>,
 }
@@ -195,31 +198,34 @@ impl TableLook {
         self.cells.get(&(row, column))
     }
 
-    /// The room the border across the top of `row` takes, in points: the thicker of its top border
-    /// and the row above's bottom one — Writer draws one band between rows (§5c fact 18).
-    #[must_use]
-    pub fn band_above(&self, row: u32, column: u32) -> f64 {
-        let thickness = |look: Option<&CellLook>, side| {
-            look.and_then(|look| look.edge(side))
-                .map_or(0.0, |edge| edge.thickness)
-        };
-        let own = thickness(self.cell(row, column), TOP);
-        let above = row
-            .checked_sub(1)
-            .map_or(0.0, |up| thickness(self.cell(up, column), BOTTOM));
-        own.max(above)
+    /// Work out [`bands`](Self::bands) for a table of `cells`: Writer draws one band between two
+    /// rows, as thick as the thickest border of a cell that ends or starts there, and starts every
+    /// cell under it level (`doc/odt-format.md` §5c facts 18 and 102).
+    pub fn settle_bands<'a>(&mut self, cells: impl Iterator<Item = &'a crate::Cell>) {
+        let mut bands: Vec<f64> = Vec::new();
+        for cell in cells {
+            let end = cell.row.saturating_add(cell.rows_spanned.max(1)) as usize;
+            if bands.len() <= end {
+                bands.resize(end + 1, 0.0);
+            }
+            let look = self.cells.get(&(cell.row, cell.column));
+            for (at, side) in [(cell.row as usize, TOP), (end, BOTTOM)] {
+                if let Some(edge) = look.and_then(|look| look.edge(side)) {
+                    bands[at] = bands[at].max(edge.thickness);
+                }
+            }
+        }
+        self.bands = bands;
     }
 
-    /// The room the border under `row` takes inside it, in points: its bottom border on the
-    /// table's last row, nothing elsewhere (the next row's [`band_above`](Self::band_above)).
+    /// The room for borders inside `cell` above its text and below it: the band above its row,
+    /// and in the table's last row the one under the table.
     #[must_use]
-    pub fn band_below(&self, row: u32, column: u32) -> f64 {
-        if row + 1 != self.rows {
-            return 0.0;
-        }
-        self.cell(row, column)
-            .and_then(|look| look.edge(BOTTOM))
-            .map_or(0.0, |edge| edge.thickness)
+    pub fn room(&self, cell: &crate::Cell) -> (f64, Option<f64>) {
+        let end = cell.row.saturating_add(cell.rows_spanned.max(1)) as usize;
+        let above = self.bands.get(cell.row as usize).copied();
+        let below = (end + 1 >= self.bands.len()).then(|| self.bands.get(end).copied());
+        (above.unwrap_or(0.0), below.map(Option::unwrap_or_default))
     }
 }
 
