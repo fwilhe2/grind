@@ -128,6 +128,31 @@ fn a_heading_broken_in_two_stays_a_heading_on_both_pages() {
     );
 }
 
+/// A break's style takes a name nothing in the file has: not an automatic style of another kind,
+/// not a named style, not another break's.
+#[test]
+fn a_breaks_style_takes_a_name_nothing_else_has() {
+    let app = open(
+        r#"<style:style style:name="P1" style:family="text"/>"#,
+        r#"<text:p text:style-name="Standard">one</text:p><text:p>two</text:p><text:p text:style-name="Standard">three</text:p>"#,
+    );
+    let xml = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    let named = xml.replace(
+        "</office:styles>",
+        r#"<style:style style:name="P2" style:family="paragraph"/></office:styles>"#,
+    );
+    app.open_bytes("a.fodt", named.as_bytes()).unwrap();
+    app.set_page_break(1, true).unwrap();
+    app.set_page_break(2, true).unwrap();
+    let (back, xml) = reopened(&app);
+    assert!(back.starts_page(1) && back.starts_page(2), "{xml}");
+    let worn: Vec<&str> = xml
+        .match_indices("<text:p text:style-name=\"")
+        .map(|(at, tag)| xml[at + tag.len()..].split('"').next().unwrap())
+        .collect();
+    assert_eq!(worn, ["Standard", "P3", "P4"], "{xml}");
+}
+
 /// A break made in each of several sessions — one `grind text break` at a time — is written
 /// under the one style the first made, not a copy per session.
 #[test]
