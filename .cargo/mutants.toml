@@ -210,4 +210,6 @@ exclude_re = [
     "print/src/text/mod\\.rs:[0-9]+:[0-9]+: replace (< with (<=|==|>)|> with (==|>=)|\\+ with -) in recut$",
     # A table says its columns; the sum stands in for one that does not.
     "print/src/text/marginal\\.rs:[0-9]+:[0-9]+: replace \\+ with \\* in InCell::of$",
+    # A chart not yet on file is no other's partner, so none has its number.
+    "sheet/src/odf/charts\\.rs:[0-9]+:[0-9]+: replace > with >= in changed$",
 ]

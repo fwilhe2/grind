@@ -710,8 +710,8 @@ fn content(
         .then(|| common_styles(doc, &pool.maps.concat()))
         .flatten();
     // A chart's own document needs all of its namespaces — `doc/chart-format.md`'s embedded shape
-    // — and only a save that writes a chart pays for them: one the file has keeps its bytes.
-    let charts = changes.values().any(super::charts::Changes::writes)
+    // — and a file this is merged into takes only the ones its new pieces spell.
+    let charts = !changes.is_empty()
         || (doc.sheets.iter())
             .filter(|s| origin.is_none() || s.origin.table.is_none())
             .any(|s| !s.charts().is_empty());

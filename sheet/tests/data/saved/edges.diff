@@ -355,6 +355,40 @@
 - </text:p>
 - </table:table-cell>
 + ⏎     <table:table-cell office:value-type="float" office:value="3"/>
+== a chart more than the one in a cell
+  ⏎   <table:table table:name="Chart">
++ ⏎    <table:shapes>
++ ⏎    <draw:frame svg:x="1cm" svg:y="9cm" svg:width="8cm" svg:height="6cm">
++ ⏎    <draw:object>
++ ⏎    <office:document office:mimetype="application/vnd.oasis.opendocument.chart" office:version="1.4">
++ ⏎    <office:automatic-styles>
++ ⏎    <style:style style:name="gch0" style:family="chart">
++ <style:graphic-properties svg:stroke-color="#0074d9" draw:fill-color="#0074d9"/>
++ </style:style>
++ ⏎    <style:style style:name="gchx" style:family="chart">
++ <style:chart-properties chart:display-label="true"/>
++ </style:style>
++ ⏎    <style:style style:name="gchy" style:family="chart">
++ <style:chart-properties chart:display-label="true"/>
++ </style:style>
++ ⏎    </office:automatic-styles>
++ ⏎    <office:body>
++ <office:chart>
++ ⏎    <chart:chart svg:width="8cm" svg:height="6cm" chart:class="chart:bar">
++ ⏎    <chart:plot-area>
++ ⏎    <chart:axis chart:dimension="x" chart:style-name="gchx"/>
++ ⏎    <chart:axis chart:dimension="y" chart:style-name="gchy"/>
++ ⏎    <chart:series chart:class="chart:bar" chart:values-cell-range-address="Chart.A1:Chart.A2" chart:style-name="gch0">
++ ⏎    <chart:data-point chart:repeated="2"/>
++ ⏎    </chart:series>
++ ⏎    </chart:plot-area>
++ ⏎    </chart:chart>
++ ⏎    </office:chart>
++ </office:body>
++ ⏎    </office:document>
++ ⏎    </draw:object>
++ ⏎    </draw:frame>
++ ⏎    </table:shapes>
 == a row above a chart in a cell
   ⏎   <table:table table:name="Chart">
 + ⏎    <table:shapes>

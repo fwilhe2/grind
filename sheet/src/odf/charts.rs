@@ -47,11 +47,6 @@ pub(super) struct Changes {
 }
 
 impl Changes {
-    /// Whether any chart is written from the model.
-    pub fn writes(&self) -> bool {
-        !self.added.is_empty() || self.fates.iter().any(|f| matches!(f, Fate::Write(_)))
-    }
-
     /// Whether the file's chart `index` is not in what this save writes.
     pub fn rewrites(&self, index: usize) -> bool {
         matches!(self.fates[index], Fate::Write(_) | Fate::Remove)

@@ -832,6 +832,11 @@ fn what_other_writers_spell_differently_is_carried() {
                 a.reshape_chart(1, 0, "2cm", "2cm", "9cm", "7cm").unwrap();
                 a.set_cell(1, at(0, 0), 3.0).unwrap();
             }),
+            ("a chart more than the one in a cell", |a| {
+                let mut spec = Spec::new(ChartKind::Bar);
+                spec.series = vec![("Chart.A1:.A2".into(), None)];
+                a.add_chart(1, &spec, "1cm", "9cm", "8cm", "6cm").unwrap();
+            }),
             ("a row above a chart in a cell", |a| {
                 a.insert_rows(1, 0, 1).unwrap();
             }),
@@ -940,17 +945,25 @@ fn an_edit_where_two_things_meet_changes_one_of_them() {
 /// way keeps its frame's; and what stands beside it keeps all of it.
 #[test]
 fn a_changed_chart_leaves_the_others_as_they_are() {
-    let edits: [Edit; 11] = [
+    let line: fn(&App) = |a| {
+        let mut spec = Spec::new(ChartKind::Line);
+        spec.series = vec![("Data.B2:.B4".into(), Some("Data.B1".into()))];
+        a.edit_chart(0, 0, &spec).unwrap();
+    };
+    let edits: [Edit; 12] = [
         ("one dragged", |a| {
             a.reshape_chart(0, 0, "2cm", "1cm", "8cm", "6cm").unwrap();
         }),
         ("one made larger", |a| {
             a.reshape_chart(0, 1, "10cm", "1cm", "9cm", "7cm").unwrap();
         }),
-        ("one made a line", |a| {
+        ("one made a line", line),
+        // Like nothing in the file any more, and still drawn under the second.
+        ("one made a line elsewhere", |a| {
             let mut spec = Spec::new(ChartKind::Line);
             spec.series = vec![("Data.B2:.B4".into(), Some("Data.B1".into()))];
             a.edit_chart(0, 0, &spec).unwrap();
+            a.reshape_chart(0, 0, "2cm", "3cm", "4cm", "5cm").unwrap();
         }),
         ("one more", |a| {
             let mut spec = Spec::new(ChartKind::Bar);
@@ -985,7 +998,22 @@ fn a_changed_chart_leaves_the_others_as_they_are() {
             a.set_cell(0, at(1, 1), 4.0).unwrap();
         }),
     ];
-    hold("charts", "saved/charts.fods", &edits);
+    let whole = std::fs::read_to_string(data("saved/charts.fods")).unwrap();
+    let mut diff: String = edits
+        .iter()
+        .map(|edit| edited("charts.fods", whole.as_bytes(), edit))
+        .collect();
+    let picture_first = whole.replacen(
+        "<draw:object",
+        "<draw:image xlink:href=\"Pictures/first.png\"/><draw:object",
+        1,
+    );
+    diff += &edited(
+        "charts.fods",
+        picture_first.as_bytes(),
+        &("one made a line, its picture ahead of it", line),
+    );
+    held("saved/charts.diff", &diff);
 }
 
 /// A package whose chart sits in a cell, which only a change to a chart writes again.
