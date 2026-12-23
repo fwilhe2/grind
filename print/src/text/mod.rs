@@ -3401,6 +3401,38 @@ mod tests {
     /// `doc/odt-format.md` §5c fact 41: a picture bullet is drawn at its stated size where the
     /// label starts, centred on the text's middle, the text straight after it, and its line made
     /// taller by it.
+    /// Each place a level names for its picture, beside text reaching 10pt up and 4pt down
+    /// (`doc/odt-format.md` §5c fact 41).
+    #[test]
+    fn a_picture_bullet_stands_where_its_level_says() {
+        let up = |rel: Option<&str>, pos: Option<&str>, height: f64| {
+            let picture = grind_text::numbering::LevelPicture {
+                vertical_rel: rel.map(str::to_owned),
+                vertical_pos: pos.map(str::to_owned),
+                ..Default::default()
+            };
+            Bullet::up(&picture, height, 10.0, 4.0)
+        };
+        let [top, bottom, middle] = ["top", "bottom", "middle"].map(Some);
+        for (rel, pos, height, want) in [
+            (Some("baseline"), top, 6.0, 0.0),
+            (Some("baseline"), bottom, 6.0, 6.0),
+            (Some("baseline"), middle, 6.0, 3.0),
+            // On the line as it is, a point left under it.
+            (Some("char"), top, 5.0, 10.0),
+            (Some("char"), bottom, 5.0, 2.0),
+            (Some("char"), middle, 5.0, 6.0),
+            (Some("line"), bottom, 5.0, 2.0),
+            (None, None, 5.0, 6.0),
+            // Taller than the line: from the text's top, unless it stands by the character.
+            (Some("line"), bottom, 20.0, 10.0),
+            (Some("char"), bottom, 20.0, 17.0),
+        ] {
+            let got = up(rel, pos, height);
+            assert!((got - want).abs() < 1e-9, "{rel:?} {pos:?} {height}: {got}");
+        }
+    }
+
     #[test]
     fn a_picture_bullet_is_drawn_in_front_of_its_item() {
         let item = |list: &str| {

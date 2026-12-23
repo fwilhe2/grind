@@ -182,4 +182,32 @@ exclude_re = [
     "server/src/store\\.rs:[0-9]+:[0-9]+: delete match arm DocumentKind::Spreadsheet in check_bytes$",
     # Counting dashes past the end of the line is slower: each of those is cut to nothing and left out.
     "sheet/src/look\\.rs:[0-9]+:[0-9]+: replace / with \\* in dashes$",
+    # The fonts this machine has; `fonts_from`, the same on any, is what the tests drive.
+    "replace fonts_using -> Fonts with ",
+    # A picture's bytes say whether they are a metafile, and `read` answers nothing for any other.
+    "replace is_metafile -> bool with true$",
+    # Cut to no clip, a picture is encoded again as the same pixels.
+    "replace match guard !chain.is_empty\\(\\) with true in Canvas<'f>::blit$",
+    # Only how far the text reaches is taken from the face, and a bundled family's bold reaches
+    # as far as its regular.
+    "print/src/metafile/mod\\.rs:[0-9]+:[0-9]+: replace >= with < in face_of$",
+    # A height of nothing has returned before the comparison.
+    "print/src/metafile/dib\\.rs:[0-9]+:[0-9]+: replace > with >= in dib$",
+    # A cap of 65,536 objects, one higher or none, is a defence no real file meets.
+    "print/src/metafile/wmf\\.rs:[0-9]+:[0-9]+: replace (< with <=|match guard .* with true) in wmf_create$",
+    # A picture's marked content is a `/P` or a `/Span` to the file; what it is is said by the
+    # structure tree pointing at it.
+    "replace match guard matches!\\(op, Op::Image \\{ .. \\}\\) with (true|false) in write$",
+    # A line exactly a pixel wide is drawn the same as a hairline.
+    "print/src/raster\\.rs:[0-9]+:[0-9]+: replace < with <= in hairline$",
+    # A picture bullet exactly as tall as the line starts where the text does either way, a least
+    # line height of nothing asks for none, and a note exactly filling its page is no real one.
+    "print/src/text/mod\\.rs:[0-9]+:[0-9]+: replace > with >= in (Bullet::up|Maps<'a>::over)$",
+    "print/src/text/notes\\.rs:[0-9]+:[0-9]+: replace > with >= in endnote_pages$",
+    # How many blocks are read again after an edit, and how near the end of those a page may be
+    # matched: too few and the whole text is set instead, which `incremental.rs` finds the same.
+    "print/src/text/mod\\.rs:[0-9]+:[0-9]+: replace \\+ with \\* in touch_up$",
+    "print/src/text/mod\\.rs:[0-9]+:[0-9]+: replace (< with (<=|==|>)|> with (==|>=)|\\+ with -) in recut$",
+    # A table says its columns; the sum stands in for one that does not.
+    "print/src/text/marginal\\.rs:[0-9]+:[0-9]+: replace \\+ with \\* in InCell::of$",
 ]

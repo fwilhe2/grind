@@ -109,6 +109,13 @@
   e9 e9 --
   fe fe --
   -- -- --
+### 12 by 6 pixels drawn 4 by 2
+  182f00 502f00 8c2f00 c42f00 --
+  189900 509900 8c9900 c49900 --
+  -- -- -- -- --
+### 4 by 2 pixels of the darkest greys drawn 2 by 1
+  01 00 --
+  -- -- --
 ### a picture cut [0.25, 0.0, 0.0, 0.0]
   -- -- -- -- -- -- -- --
   -- 370000 3f0024 4a005d 550093 6000cc 6800f1 --
@@ -249,6 +256,16 @@
   dd dd dd dd --
   -- -- -- -- --
 ### image/x-wmf, 83 bytes
+  dd dd dd dd --
+  dd dd dd dd --
+  dd dd dd dd --
+  -- -- -- -- --
+### image/x-wmf, 128 bytes
+  -- -- -- -- --
+  -- 0d01e3 010d0d -- --
+  -- e30d0d 0de301 -- --
+  -- -- -- -- --
+### image/png, 128 bytes
   dd dd dd dd --
   dd dd dd dd --
   dd dd dd dd --

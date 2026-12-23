@@ -123,6 +123,14 @@ svg
 <path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="none"/>
 <path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="none"/>
 <path d="M1 1 L9 1 L9 9 L1 9 Z" fill="none" stroke="none"/>
+### emf: a stock object after one of the file's own
+wants ["Arial"] "HiHi"
+1000 x 1000
+svg
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="#010203" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1 1 L9 1 L9 9 L1 9 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="300" y="290.527" font-family="'Liberation Sans'" font-size="100" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
+<text x="300" y="210.693" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hi</text>
 ### emf: the last slot there is, and one past it
 1000 x 1000
 svg
@@ -490,6 +498,12 @@ image/png 10 20 40 30
   . . . .
   . . . .
   . . . .
+### emf: a bitmap away from the corner, half inside a clip
+1000 x 1000
+image/png 10 20 40 30
+  . . . .
+  . 010101 010102 .
+  . . . .
 ### emf: a bitmap half inside a clip, and one half cut out
 1000 x 1000
 image/png 0 0 4 3
@@ -606,6 +620,15 @@ svg
 <path d="M10 20 L30 20 L30 40 L10 40 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M30 40 L5 40 L5 5 L30 5 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M30 30 C30 35.523 25.523 40 20 40 C14.477 40 10 35.523 10 30 C10 24.477 14.477 20 20 20 C25.523 20 30 24.477 30 30 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: polygons of three points each
+1000 x 1000
+svg
+<path d="M1 2 L3 4 L5 6 ZM7 8 L9 10 L11 12 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: text of an odd length, and what fills its last word
+wants [] "Hey"
+1000 x 1000
+svg
+<text x="201" y="311.693" font-family="'Liberation Serif'" font-size="12" font-weight="normal" font-style="normal" fill="#000000" xml:space="preserve">Hey</text>
 ### wmf: objects take the lowest free slot
 1000 x 1000
 svg
@@ -629,6 +652,10 @@ svg
 <path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#ffffff" fill-rule="nonzero" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#ffffff" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+### wmf: restored to what was saved
+1000 x 1000
+svg
+<path d="M1 2 L8 2 L8 9 L1 9 Z" fill="#ffffff" fill-rule="nonzero" stroke="#000000" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
 ### wmf: clips
 1000 x 1000
 svg

@@ -174,6 +174,28 @@ mod tests {
         );
     }
 
+    /// What draws nothing anyway needs no face: a space or a control character set as `.notdef`.
+    #[test]
+    fn a_space_no_face_has_is_not_missing() {
+        let app = App::new();
+        app.set_text(0, "x").unwrap();
+        let session = Session::new(true);
+        let mut page = (*session.document(&app).pages[0]).clone();
+        for op in &mut page.ops {
+            if let crate::ops::Op::Text { glyphs, text, .. } = op {
+                *text = "\u{2003}\u{7}☿".into();
+                let glyph = glyphs[0].clone();
+                let at = |text| crate::metrics::Glyph {
+                    id: 0,
+                    text,
+                    ..glyph.clone()
+                };
+                *glyphs = vec![at(0..3), at(3..4), at(4..7)];
+            }
+        }
+        assert_eq!(missing([&page].into_iter()), ['☿']);
+    }
+
     /// A character typed that no face has is looked for on the machine once, and only once.
     #[cfg(feature = "system-fonts")]
     #[test]

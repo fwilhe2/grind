@@ -341,14 +341,15 @@ impl<'a> Marginal<'a> {
                 }
             }
             for picture in paragraph.paragraph.pictures.iter().filter(|p| !p.inline) {
-                let (width, height) = (pt(picture.width), pt(picture.height));
+                let (wide, height) = (pt(picture.width), pt(picture.height));
                 let scale = pt(1.0);
+                // In a table, across from its cell, as a body picture's place is.
                 let x = picture.across.start(
                     scale,
-                    width,
+                    wide,
                     (0.0, boxes.paper.0),
-                    (left - x, self.width),
-                    (left - x, self.width),
+                    (left, width),
+                    (left, width),
                 );
                 let y = picture.down.start(
                     scale,
@@ -360,7 +361,7 @@ impl<'a> Marginal<'a> {
                 ops.push(Op::Image {
                     x: x as f32,
                     y: y as f32,
-                    width: width as f32,
+                    width: wide as f32,
                     height: height as f32,
                     mime: picture.mime.clone(),
                     data: picture.data.clone(),
@@ -408,7 +409,7 @@ impl<'a> Marginal<'a> {
                 for at in line.start..=visible_end {
                     let breaks = at == visible_end
                         || matches!(text[at], '\t' | '\n')
-                        || (at > from && look(at) != look(from));
+                        || look(at) != look(from);
                     if !breaks {
                         continue;
                     }

@@ -136,24 +136,24 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 ### `print`: 1592 missed in 18 files, 41 functions whole
 
-- [ ] `print/src/metafile/mod.rs`: 327 (4 whole)
-- [ ] `print/src/text/mod.rs`: 294 (4 whole)
-- [ ] `print/src/raster.rs`: 229 (6 whole)
-- [ ] `print/src/metafile/emf.rs`: 225 (4 whole)
-- [ ] `print/src/metafile/dib.rs`: 133
-- [ ] `print/src/metafile/wmf.rs`: 104
-- [ ] `print/src/metrics.rs`: 57 (3 whole)
-- [ ] `print/src/pdf.rs`: 51 (1 whole)
-- [ ] `print/src/text/marginal.rs`: 42 (1 whole)
-- [ ] `print/src/place.rs`: 27 (3 whole)
-- [ ] `print/src/faces.rs`: 25
-- [ ] `print/src/lib.rs`: 20 (7 whole)
-- [ ] `print/src/fonts.rs`: 19 (4 whole)
-- [ ] `print/src/strip.rs`: 13 (1 whole)
-- [ ] `print/src/hyphen.rs`: 10 (1 whole)
-- [ ] `print/src/view.rs`: 8 (1 whole)
-- [ ] `print/src/session.rs`: 6 (1 whole)
-- [ ] `print/src/svg.rs`: 2
+- [x] `print/src/metafile/mod.rs`: 327 (4 whole)
+- [x] `print/src/text/mod.rs`: 294 (4 whole)
+- [x] `print/src/raster.rs`: 229 (6 whole)
+- [x] `print/src/metafile/emf.rs`: 225 (4 whole)
+- [x] `print/src/metafile/dib.rs`: 133
+- [x] `print/src/metafile/wmf.rs`: 104
+- [x] `print/src/metrics.rs`: 57 (3 whole)
+- [x] `print/src/pdf.rs`: 51 (1 whole)
+- [x] `print/src/text/marginal.rs`: 42 (1 whole)
+- [x] `print/src/place.rs`: 27 (3 whole)
+- [x] `print/src/faces.rs`: 25
+- [x] `print/src/lib.rs`: 20 (7 whole)
+- [x] `print/src/fonts.rs`: 19 (4 whole)
+- [x] `print/src/strip.rs`: 13 (1 whole)
+- [x] `print/src/hyphen.rs`: 10 (1 whole)
+- [x] `print/src/view.rs`: 8 (1 whole)
+- [x] `print/src/session.rs`: 6 (1 whole)
+- [x] `print/src/svg.rs`: 2
 
 ### `text`: 975 missed in 39 files, 56 functions whole
 

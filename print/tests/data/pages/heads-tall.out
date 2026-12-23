@@ -1,0 +1,55 @@
+Paragraph { block: 0 }
+Paragraph { block: 1 }
+
+page 1 340.16x283.46 0:0..1:323
+  text 45.35..257.66 133.66 Liberation Serif 12 #000000 in 0 "AVAVAV spaced by no style of its own"
+  text 45.35..297.64 153.45 Liberation Serif 12 #000000 in 1 "Seven wise men went down to the river to look "
+  text 45.35..281.96 167.25 Liberation Serif 12 #000000 in 1 "at the old wooden bridge and to talk of rain. "
+  text 45.35..297.64 181.05 Liberation Serif 12 #000000 in 1 "Seven wise men went down to the river to look "
+  text 45.35..281.96 194.85 Liberation Serif 12 #000000 in 1 "at the old wooden bridge and to talk of rain. "
+  text 45.35..297.64 208.65 Liberation Serif 12 #000000 in 1 "Seven wise men went down to the river to look "
+  text 45.35..281.96 222.45 Liberation Serif 12 #000000 in 1 "at the old wooden bridge and to talk of rain. "
+  text 45.35..297.64 236.25 Liberation Serif 12 #000000 in 1 "Seven wise men went down to the river to look "
+  image 59.53 151.27 31.18x19.84 image/png cut 0 0 0 0 in 1 at 1:0
+  text 47.6..303.89 37.26 Liberation Serif 10 #000000 decoration "Seven wise men went down to the river to look at the old"
+  text 127.12..206.38 48.76 Liberation Serif 10 #000000 decoration "bridge and to talk"
+  image 45.35 51.34 28.35x14.17 image/png cut 0 0 0 0 decoration
+  text 45.35..61.29 77.53 Liberation Serif 10 #000000 decoration "one"
+  text 45.35..61.85 94.7 Liberation Serif 10 #000000 decoration "two"
+  image 189.92 71.46 22.68x11.34 image/png cut 0 0 0 0 decoration
+  text 175.75..198.23 77.53 Liberation Serif 10 #000000 decoration "three"
+  text 45.35..72.29 111.87 Liberation Serif 10 #000000 decoration "below"
+  caret 0:0..36 x 45.35..257.66 top 122.96 height 13.8 baseline 133.66 last
+  caret 1:0..47 x 45.35..297.64 top 142.76 height 13.8 baseline 153.45
+  caret 1:47..93 x 45.35..281.96 top 156.56 height 13.8 baseline 167.25
+  caret 1:93..139 x 45.35..297.64 top 170.36 height 13.8 baseline 181.05
+  caret 1:139..185 x 45.35..281.96 top 184.16 height 13.8 baseline 194.85
+  caret 1:185..231 x 45.35..297.64 top 197.96 height 13.8 baseline 208.65
+  caret 1:231..277 x 45.35..281.96 top 211.76 height 13.8 baseline 222.45
+  caret 1:277..323 x 45.35..297.64 top 225.55 height 13.8 baseline 236.25
+
+page 2 340.16x283.46 1:323..1:653
+  text 45.35..281.96 133.66 Liberation Serif 12 #000000 in 1 "at the old wooden bridge and to talk of rain. "
+  text 45.35..297.64 147.45 Liberation Serif 12 #000000 in 1 "Seven wise men went down to the river to look "
+  text 45.35..281.96 161.25 Liberation Serif 12 #000000 in 1 "at the old wooden bridge and to talk of rain. "
+  text 45.35..297.64 175.05 Liberation Serif 12 #000000 in 1 "Seven wise men went down to the river to look "
+  text 45.35..281.96 188.85 Liberation Serif 12 #000000 in 1 "at the old wooden bridge and to talk of rain. "
+  text 45.35..297.64 202.65 Liberation Serif 12 #000000 in 1 "Seven wise men went down to the river to look "
+  text 45.35..305.62 216.45 Liberation Serif 12 #000000 in 1 "at the old wooden bridge and to talk of rain. The "
+  text 45.35..67.68 230.25 Liberation Serif 12 #000000 in 1 "end."
+  text 47.6..303.89 37.26 Liberation Serif 10 #000000 decoration "Seven wise men went down to the river to look at the old"
+  text 127.12..206.38 48.76 Liberation Serif 10 #000000 decoration "bridge and to talk"
+  image 45.35 51.34 28.35x14.17 image/png cut 0 0 0 0 decoration
+  text 45.35..61.29 77.53 Liberation Serif 10 #000000 decoration "one"
+  text 45.35..61.85 94.7 Liberation Serif 10 #000000 decoration "two"
+  image 189.92 71.46 22.68x11.34 image/png cut 0 0 0 0 decoration
+  text 175.75..198.23 77.53 Liberation Serif 10 #000000 decoration "three"
+  text 45.35..72.29 111.87 Liberation Serif 10 #000000 decoration "below"
+  caret 1:323..369 x 45.35..281.96 top 122.96 height 13.8 baseline 133.66
+  caret 1:369..415 x 45.35..297.64 top 136.76 height 13.8 baseline 147.45
+  caret 1:415..461 x 45.35..281.96 top 150.56 height 13.8 baseline 161.25
+  caret 1:461..507 x 45.35..297.64 top 164.36 height 13.8 baseline 175.05
+  caret 1:507..553 x 45.35..281.96 top 178.16 height 13.8 baseline 188.85
+  caret 1:553..599 x 45.35..297.64 top 191.96 height 13.8 baseline 202.65
+  caret 1:599..649 x 45.35..305.62 top 205.76 height 13.8 baseline 216.45
+  caret 1:649..653 x 45.35..67.68 top 219.55 height 13.8 baseline 230.25 last

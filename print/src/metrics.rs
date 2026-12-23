@@ -793,6 +793,26 @@ mod tests {
         style("Liberation Serif", "12pt", false)
     }
 
+    #[test]
+    fn a_missing_character_is_a_box_inside_its_advance() {
+        let glyph = Glyph {
+            id: 0,
+            x_advance: 10.0,
+            x_offset: 0.5,
+            y_offset: 0.0,
+            text: 0..1,
+            face: None,
+            size: None,
+        };
+        let drawn = glyph.missing_box(100.0, 50.0, 20.0);
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-4;
+        assert!(near(drawn.left, 101.5), "{}", drawn.left);
+        assert!(near(drawn.top, 36.0), "{}", drawn.top);
+        assert!(near(drawn.width, 8.0), "{}", drawn.width);
+        assert!(near(drawn.height, 14.0), "{}", drawn.height);
+        assert!(near(drawn.outline, 1.0), "{}", drawn.outline);
+    }
+
     /// `doc/odt-format.md` §5c facts 51 and 52: kerning unless a style turns it off, and letter
     /// spacing after every character, on top of the kerning.
     #[test]

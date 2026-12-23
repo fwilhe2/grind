@@ -972,6 +972,22 @@ mod tests {
             vec![image((0.0, 0.0, 2.0, 3.0), "image/png", &png(7, &dot))],
         );
 
+        // Averaged over three by three, and over two by two, a half rounded up.
+        page(
+            "12 by 6 pixels drawn 4 by 2",
+            (5.0, 3.0),
+            1.0,
+            vec![image((0.0, 0.0, 4.0, 2.0), "image/png", &ramp)],
+        );
+        let mut nearly = [0xFF; 8];
+        nearly[..3].fill(0x0101_01FF);
+        page(
+            "4 by 2 pixels of the darkest greys drawn 2 by 1",
+            (3.0, 2.0),
+            1.0,
+            vec![image((0.0, 0.0, 2.0, 1.0), "image/png", &png(4, &nearly))],
+        );
+
         // Cut, and with room left.
         let rows = png(4, &{
             let mut rows = [0; 16];
@@ -1010,6 +1026,12 @@ mod tests {
         let opaque = std::fs::read(data.join("opaque.webp")).unwrap();
         let gif = animation((4, 3), (1, 1), 2, &[RED, 0, BLUE, GREEN]);
         let wide = animation((3, 2), (2, 1), 2, &[RED, GREEN, BLUE, 0xFF]);
+        // Its middle half across and lower half down.
+        let copy = [
+            0x20, 0x00CC, 2, 2, 0, 0, 667, 500, 333, 250, 40, 0, 2, 0, 2, 0, 1, 24, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0, 0xFF, 0, 0, 0,
+        ];
+        let metafile = crate::metafile::tests::wmf(&[(0x0B41, copy.to_vec())]);
         for (mime, data) in [
             ("image/jpeg", &jpeg),
             ("image/jpg", &jpeg),
@@ -1023,6 +1045,8 @@ mod tests {
             ("image/webp", &opaque),
             ("image/webp", &four),
             ("image/x-wmf", &four),
+            ("image/x-wmf", &metafile),
+            ("image/png", &metafile),
         ] {
             page(
                 &format!("{mime}, {} bytes", data.len()),
@@ -1112,6 +1136,21 @@ mod tests {
             std::fs::write(&now, out).unwrap();
             panic!("something else is drawn: {}", now.display());
         }
+    }
+
+    /// A face with cubic outlines (an installed OpenType one; the bundled have none) is drawn by
+    /// its curves, and each outline is closed.
+    #[test]
+    fn an_outline_is_drawn_curve_by_curve() {
+        let mut pen = Pen(PathBuilder::new());
+        pen.move_to(1.0, 2.0);
+        pen.curve_to(3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
+        pen.close();
+        let mut path = PathBuilder::new();
+        path.move_to(1.0, 2.0);
+        path.cubic_to(3.0, 4.0, 5.0, 6.0, 7.0, 8.0);
+        path.close();
+        assert_eq!(pen.0.finish(), path.finish());
     }
 
     /// A picture only scaled is drawn as tiny-skia's own bicubic draws it: the same filter, by a

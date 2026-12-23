@@ -628,7 +628,7 @@ mod tests {
     /// A link to a bookmark goes to the line it is on, each place looked up once.
     #[test]
     fn an_anchor_is_the_page_and_the_line_of_its_bookmark() {
-        let app = paragraph("to the end, to nowhere and to the web");
+        let app = paragraph("to the end, to nowhere and to the web and p1");
         for at in 1..=60 {
             app.insert(at, BlockKind::Paragraph, "a line").unwrap();
         }
@@ -638,6 +638,8 @@ mod tests {
             (3, 6, "#end"),
             (12, 14, "#nowhere"),
             (27, 29, "https://example.invalid/"),
+            // A file beside this one, not the first paragraph.
+            (42, 44, "p1"),
         ] {
             app.set_link(at(from), at(to), Some(href)).unwrap();
         }

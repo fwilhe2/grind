@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com> -->
+<!-- SPDX-License-Identifier: CC0-1.0 -->
+<!-- Running heads over several lines, a table of no stated widths in one, pictures beside a space; letters spaced by the default style; a picture on a paragraph over two pages. -->
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:styles>
+  <style:default-style style:family="paragraph"><style:text-properties fo:font-family="'Liberation Serif'" fo:font-size="12pt" fo:letter-spacing="0.5pt" style:letter-kerning="false" fo:language="en" fo:country="US"/></style:default-style>
+  <style:style style:name="Standard" style:family="paragraph"/>
+ </office:styles>
+ <office:automatic-styles>
+  <style:page-layout style:name="pl">
+   <style:page-layout-properties fo:page-width="12cm" fo:page-height="10cm" style:print-orientation="landscape" fo:margin-top="1cm" fo:margin-right="1.2cm" fo:margin-bottom="1.4cm" fo:margin-left="1.6cm"/>
+   <style:header-style><style:header-footer-properties fo:min-height="1cm" fo:margin-bottom="0.3cm"/></style:header-style>
+  </style:page-layout>
+  <style:style style:name="Mid" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:text-align="center"/><style:text-properties fo:font-size="10pt"/></style:style>
+  <style:style style:name="Under" style:family="paragraph" style:parent-style-name="Standard"><style:paragraph-properties fo:margin-bottom="0.2cm"/><style:text-properties fo:font-size="10pt"/></style:style>
+  <style:style style:name="Char" style:family="graphic"><style:graphic-properties style:vertical-pos="top" style:vertical-rel="baseline"/></style:style>
+  <style:style style:name="F0" style:family="graphic"><style:graphic-properties style:wrap="run-through" style:run-through="foreground" style:horizontal-pos="from-left" style:horizontal-rel="paragraph" style:vertical-pos="from-top" style:vertical-rel="paragraph"/></style:style>
+ </office:automatic-styles>
+ <office:master-styles>
+  <style:master-page style:name="Standard" style:page-layout-name="pl">
+   <style:header><text:p text:style-name="Mid">Seven wise men went down to the river to look at the old bridge and to talk<text:s text:c="6"/></text:p><text:p text:style-name="Standard"><draw:frame draw:style-name="Char" draw:name="row" text:anchor-type="as-char" svg:width="1cm" svg:height="0.5cm" draw:z-index="0"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4oaGBFTEMLQkAgl1GAWqNFmsAAAAASUVORK5CYII=</office:binary-data></draw:image></draw:frame> </text:p><table:table table:name="H"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell><text:p text:style-name="Under">one</text:p><text:p text:style-name="Under">two</text:p></table:table-cell><table:table-cell><text:p text:style-name="Under"><draw:frame draw:style-name="F0" draw:name="in" text:anchor-type="paragraph" svg:width="0.8cm" svg:height="0.4cm" svg:x="0.5cm" svg:y="0.1cm" draw:z-index="0"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4oaGBFTEMLQkAgl1GAWqNFmsAAAAASUVORK5CYII=</office:binary-data></draw:image></draw:frame>three</text:p></table:table-cell></table:table-row></table:table><text:p text:style-name="Under">below</text:p></style:header>
+  </style:master-page>
+ </office:master-styles>
+ <office:body><office:text>
+  <text:p>AVAVAV spaced by no style of its own</text:p>
+  <text:p text:style-name="Standard"><draw:frame draw:style-name="F0" draw:name="over" text:anchor-type="paragraph" svg:width="1.1cm" svg:height="0.7cm" svg:x="0.5cm" svg:y="0.3cm" draw:z-index="0"><draw:image><office:binary-data>iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4oaGBFTEMLQkAgl1GAWqNFmsAAAAASUVORK5CYII=</office:binary-data></draw:image></draw:frame>Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. Seven wise men went down to the river to look at the old wooden bridge and to talk of rain. The end.</text:p>
+ </office:text></office:body>
+</office:document>
