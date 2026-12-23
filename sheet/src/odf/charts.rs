@@ -2,14 +2,21 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! A file's charts whose only change is where their ranges point — a sheet renamed, rows moved —
-//! saved as the file's own XML with those addresses spelled again, rather than written anew.
+//! What a save does to each chart a file holds. One whose place, size or ranges changed keeps its
+//! own XML with those attributes spelled again; one changed in any other way is written anew; and
+//! the charts beside it keep every byte.
 
 use std::collections::HashMap;
+use std::ops::Range;
 
-use super::source::{Source, Table};
+use grind_core::odf::envelope;
+use grind_core::odf::names::SVG;
+use grind_core::odf::xml::{self, esc, tag_end};
+
+use super::source::{ReadChart, Source, Table};
+use super::write::qname;
 use crate::chart::Chart;
-use crate::model::Sheet;
+use crate::model::{Document, Sheet};
 
 /// The attributes that hold a chart's cell addresses (rng:456, rng:882, rng:887, rng:5551).
 const ADDRESSES: &[&str] = &[
@@ -19,73 +26,224 @@ const ADDRESSES: &[&str] = &[
     "draw:notify-on-update-of-ranges",
 ];
 
-/// What [`respelled`] gives back: the table's `table:shapes`, and in a package each chart's
-/// `content.xml`.
-pub(super) struct Respelled {
-    pub shapes: String,
-    pub parts: Vec<(String, Vec<u8>)>,
+/// What becomes of one chart of the file.
+#[derive(Debug, PartialEq)]
+pub(super) enum Fate {
+    Keep,
+    /// Its `draw:frame` spelled again, and in a package its `content.xml` by path.
+    Respell(String, Option<(String, Vec<u8>)>),
+    /// The sheet's chart with this index, written in its place.
+    Write(usize),
+    Remove,
 }
 
-/// `sheet`'s charts spelled into `t`'s own XML, when they differ from the charts read only in
-/// their ranges and every address the XML holds is one of those ranges; `None` otherwise.
-pub(super) fn respelled(sheet: &Sheet, t: &Table, source: &Source) -> Option<Respelled> {
-    let shapes = t.shapes.clone()?;
-    if !t.cell_charts.is_empty() {
-        return None;
-    }
-    let moved = moved(&t.read_charts, sheet.charts())?;
-    let text = std::str::from_utf8(source.bytes.get(shapes)?).ok()?;
-    let shapes = respell(text, &moved)?;
-    let mut parts = Vec::new();
-    if let Some(package) = source.package.as_deref() {
-        for dir in &t.charts {
-            let path = format!("{dir}/content.xml");
-            let part = super::package::part(package, &path)?;
-            let part = respell(std::str::from_utf8(&part).ok()?, &moved)?;
-            parts.push((path, part.into_bytes()));
-        }
-    }
-    Some(Respelled { shapes, parts })
+/// What a save does to the charts of one sheet.
+#[derive(Default)]
+pub(super) struct Changes {
+    /// For each chart of the file, in its order.
+    pub fates: Vec<Fate>,
+    /// The charts the file has no place for, each with the file's chart it is drawn before.
+    pub added: Vec<(usize, Option<usize>)>,
 }
 
-/// Each address the charts read held, and what it reads now; `None` when anything else about a
-/// chart changed, or one address became two.
-fn moved(read: &[Chart], now: &[Chart]) -> Option<HashMap<String, String>> {
-    if read.is_empty() || read.len() != now.len() {
-        return None;
+impl Changes {
+    /// Whether any chart is written from the model.
+    pub fn writes(&self) -> bool {
+        !self.added.is_empty() || self.fates.iter().any(|f| matches!(f, Fate::Write(_)))
     }
-    let mut map = HashMap::new();
-    let mut pair = |was: &str, is: &str| match map.insert(was.to_owned(), is.to_owned()) {
-        Some(before) => before == is,
-        None => true,
+
+    /// Whether the file's chart `index` is not in what this save writes.
+    pub fn rewrites(&self, index: usize) -> bool {
+        matches!(self.fates[index], Fate::Write(_) | Fate::Remove)
+    }
+
+    /// The package's chart documents to replace, by path.
+    pub fn parts(self) -> impl Iterator<Item = (String, Vec<u8>)> {
+        self.fates.into_iter().filter_map(|fate| match fate {
+            Fate::Respell(_, part) => part,
+            _ => None,
+        })
+    }
+}
+
+/// [`Changes`] for each table of `source` whose charts an edit touched, by its index.
+pub(super) fn changes(doc: &Document, source: &Source) -> HashMap<usize, Changes> {
+    let of = |sheet: &Sheet| {
+        let index = sheet.origin.table.filter(|_| sheet.origin.charts)?;
+        let table = source.tables.get(index)?;
+        Some((index, changed(sheet.charts(), table, source)))
     };
-    for (was, is) in read.iter().zip(now) {
-        if was.series.len() != is.series.len() {
-            return None;
-        }
-        let mut same = was.clone();
-        same.categories.clone_from(&is.categories);
-        for (series, now) in same.series.iter_mut().zip(&is.series) {
-            series.values.clone_from(&now.values);
-            series.label.clone_from(&now.label);
-        }
-        if same != *is {
-            return None;
-        }
-        let ranges = |chart: &Chart| {
-            let mut all: Vec<Option<String>> = vec![chart.categories.clone()];
-            for series in &chart.series {
-                all.push(Some(series.values.clone()));
-                all.push(series.label.clone());
+    doc.sheets.iter().filter_map(of).collect()
+}
+
+/// Each chart of the file beside the one it is now: itself where nothing changed, and otherwise
+/// one in the same place or with the same contents. One like none of them is gone, and another
+/// that has its number since does not take over its name and description.
+fn changed(now: &[Chart], table: &Table, source: &Source) -> Changes {
+    let read = &table.charts;
+    let same = |was: &Chart, is: &Chart| was == is;
+    let akin = |was: &Chart, is: &Chart| place(was) == place(is) || moved(was, is).is_some();
+    let mut partners: Vec<Option<usize>> = vec![None; read.len()];
+    for alike in [&same as &dyn Fn(&Chart, &Chart) -> bool, &akin] {
+        for i in 0..read.len() {
+            if partners[i].is_none() {
+                // Between its neighbours', since both lists are in the order charts are drawn.
+                let from = partners[..i].iter().flatten().max().map_or(0, |j| j + 1);
+                let to = partners[i..].iter().flatten().min().copied();
+                partners[i] =
+                    (from..to.unwrap_or(now.len())).find(|j| alike(&read[i].chart, &now[*j]));
             }
-            all
+        }
+    }
+    let fates = read.iter().zip(&partners).map(|(read, partner)| {
+        let Some(index) = *partner else {
+            return Fate::Remove;
         };
-        for (a, b) in ranges(was).into_iter().zip(ranges(is)) {
-            match (a, b) {
-                (None, None) => {}
-                (Some(a), Some(b)) if pair(&a, &b) => {}
-                _ => return None,
+        match &now[index] {
+            now if read.chart == *now => Fate::Keep,
+            // One in a cell is placed by the cell, and its row may be written again.
+            _ if read.in_cell => Fate::Write(index),
+            now => respelled(read, now, source).unwrap_or(Fate::Write(index)),
+        }
+    });
+    let added = (0..now.len())
+        .filter(|index| !partners.contains(&Some(*index)))
+        .map(|index| {
+            let next = partners.iter().position(|p| p.is_some_and(|p| p > index));
+            (index, next)
+        });
+    Changes {
+        fates: fates.collect(),
+        added: added.collect(),
+    }
+}
+
+/// Where a chart stands and how large it is, each as the attribute that says it.
+fn place(chart: &Chart) -> [(&'static str, &str); 4] {
+    [
+        ("svg:x", &chart.x),
+        ("svg:y", &chart.y),
+        ("svg:width", &chart.width),
+        ("svg:height", &chart.height),
+    ]
+}
+
+/// `read` with `now`'s place, size and ranges spelled into its own XML; `None` when anything else
+/// about it changed, or it holds an address that is none of its ranges.
+fn respelled(read: &ReadChart, now: &Chart, source: &Source) -> Option<Fate> {
+    let was = &read.chart;
+    let moved = moved(was, now)?;
+    let mut frame = respell(
+        std::str::from_utf8(source.bytes.get(read.frame.clone())?).ok()?,
+        &moved,
+    )?;
+    let mut part = None;
+    if let Some(directory) = &read.part {
+        let path = format!("{directory}/content.xml");
+        let content = super::package::part(source.package.as_deref()?, &path)?;
+        part = Some((path, respell(std::str::from_utf8(&content).ok()?, &moved)?));
+    }
+    let place: Vec<(&str, Option<&str>)> = (place(was).iter().zip(place(now)))
+        .filter(|(was, now)| *was != now)
+        .map(|(_, (name, now))| (name, Some(now)))
+        .collect();
+    if !place.is_empty() {
+        if envelope::prefix_for(&source.bytes, SVG).as_deref() != Some("svg") {
+            return None;
+        }
+        set(&mut frame, 0, &place);
+        // The chart's own document states its size too.
+        let size: Vec<_> = (place.iter().copied())
+            .filter(|(name, _)| matches!(*name, "svg:width" | "svg:height"))
+            .collect();
+        let document = part.as_mut().map_or(&mut frame, |(_, content)| content);
+        if let Some(at) = document.find("<chart:chart ") {
+            set(document, at, &size);
+        }
+    }
+    Some(Fate::Respell(
+        frame,
+        part.map(|(path, content)| (path, content.into_bytes())),
+    ))
+}
+
+/// `ours`, a chart's `draw:frame` as this writer spells it, in the file's own `frame`: its name,
+/// its layer and its description stay, and the chart and LibreOffice's picture of it are replaced.
+pub(super) fn in_its_frame(
+    bytes: &[u8],
+    frame: Range<usize>,
+    chart: &Chart,
+    ours: &str,
+) -> Option<String> {
+    let ours = ours.trim();
+    let tag = ours.get(..tag_end(ours.as_bytes(), 0)?)?;
+    let object = ours.strip_prefix(tag)?.strip_suffix("</draw:frame>")?;
+    let place = place(chart).map(|(name, value)| (name, Some(value)));
+    let mut out = String::new();
+    let mut at = frame.start;
+    let mut written = false;
+    for (tag, extent) in xml::children(bytes, frame.clone()) {
+        let name = qname(std::str::from_utf8(&bytes[tag]).ok()?);
+        if !matches!(name, "draw:object" | "draw:image") {
+            continue;
+        }
+        out.push_str(std::str::from_utf8(&bytes[at..extent.start]).ok()?);
+        if name == "draw:object" && !written {
+            out.push_str(object.trim());
+            written = true;
+        }
+        at = extent.end;
+    }
+    out.push_str(std::str::from_utf8(&bytes[at..frame.end]).ok()?);
+    set(&mut out, 0, &place);
+    written.then_some(out)
+}
+
+/// Set the attributes of the start tag at `at`.
+fn set(xml: &mut String, at: usize, attributes: &[(&str, Option<&str>)]) {
+    if let Some(end) = tag_end(xml.as_bytes(), at) {
+        let tag = envelope::set_attributes(&xml[at..end], attributes);
+        xml.replace_range(at..end, &tag);
+    }
+}
+
+/// Each address `was` held, and what it reads now; `None` when more than the ranges, the place
+/// and the size changed, or one address became two.
+fn moved(was: &Chart, is: &Chart) -> Option<HashMap<String, String>> {
+    if was.series.len() != is.series.len() {
+        return None;
+    }
+    let mut same = was.clone();
+    same.categories.clone_from(&is.categories);
+    same.x.clone_from(&is.x);
+    same.y.clone_from(&is.y);
+    same.width.clone_from(&is.width);
+    same.height.clone_from(&is.height);
+    for (series, now) in same.series.iter_mut().zip(&is.series) {
+        series.values.clone_from(&now.values);
+        series.label.clone_from(&now.label);
+    }
+    if same != *is {
+        return None;
+    }
+    let ranges = |chart: &Chart| {
+        let mut all: Vec<Option<String>> = vec![chart.categories.clone()];
+        for series in &chart.series {
+            all.push(Some(series.values.clone()));
+            all.push(series.label.clone());
+        }
+        all
+    };
+    let mut map = HashMap::new();
+    for (a, b) in ranges(was).into_iter().zip(ranges(is)) {
+        match (a, b) {
+            (None, None) => {}
+            (Some(a), Some(b)) => {
+                if *map.entry(a).or_insert_with(|| b.clone()) != b {
+                    return None;
+                }
             }
+            _ => return None,
         }
     }
     Some(map)
@@ -105,7 +263,7 @@ fn respell(xml: &str, moved: &HashMap<String, String>) -> Option<String> {
             .collect();
         out.push_str(xml.get(at..start)?);
         match mapped {
-            Some(mapped) => out.push_str(&grind_core::odf::xml::esc(&mapped.join(" "))),
+            Some(mapped) => out.push_str(&esc(&mapped.join(" "))),
             None if required => return None,
             None => out.push_str(xml.get(start..end)?),
         }

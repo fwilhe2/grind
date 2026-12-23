@@ -81,22 +81,21 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
     let origin = source.filter(|source| source.body.is_some());
     // The chart directories this save replaces: a table's own only when the table is gone or its
     // charts are written again — a spliced table keeps its `table:shapes`, which still point there.
+    let charts = origin.map_or_else(HashMap::new, |origin| super::charts::changes(doc, origin));
     let dropped: Vec<String> = match (origin, source) {
-        (Some(origin), _) => origin
-            .tables
-            .iter()
-            .enumerate()
-            .filter(|(ti, t)| {
-                doc.sheets
-                    .iter()
-                    .find(|s| s.origin.table == Some(*ti))
-                    .is_none_or(|s| {
-                        s.origin.charts && super::charts::respelled(s, t, origin).is_none()
-                    })
+        (Some(origin), _) => (origin.tables.iter().enumerate())
+            .flat_map(|(ti, t)| {
+                let changes = charts.get(&ti);
+                let gone = !doc.sheets.iter().any(|s| s.origin.table == Some(ti));
+                (t.charts.iter().enumerate())
+                    .filter(move |(i, _)| gone || changes.is_some_and(|c| c.rewrites(*i)))
+                    .filter_map(|(_, chart)| chart.part.as_deref())
             })
-            .flat_map(|(_, t)| t.charts.iter().cloned())
+            .flat_map(with_its_picture)
             .collect(),
-        (None, Some(source)) => source.chart_parts.clone(),
+        (None, Some(source)) => (source.chart_parts.iter())
+            .flat_map(|part| with_its_picture(part))
+            .collect(),
         (None, None) => Vec::new(),
     };
     // Directories a regenerated chart must not take: everything already in the package except
@@ -110,7 +109,7 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
             .collect(),
         None => HashSet::new(),
     };
-    let (generated, objects) = content(doc, form, &taken, origin);
+    let (generated, objects) = content(doc, form, &taken, origin, &charts);
     let content =
         match source.and_then(|source| envelope::merge(&source.bytes, generated.as_bytes())) {
             Some(merged) => patch_locale(merged, doc, source),
@@ -130,7 +129,7 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
             .map(|(_, t)| t.range.clone())
             .collect();
         let mut allowed = removed;
-        allowed.extend(overwritten(doc, source));
+        allowed.extend(overwritten(doc, source, &charts));
         let lost = envelope::losses_allowing(&source.bytes, &content, &owned, &allowed)
             .unwrap_or_default();
         if !lost.is_empty() {
@@ -173,16 +172,7 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
                         .to_owned(),
                 );
             }
-            if let Some(origin) = origin {
-                for sheet in &doc.sheets {
-                    if let Some(t) = sheet.origin.table.and_then(|ti| origin.tables.get(ti))
-                        && sheet.origin.charts
-                        && let Some(respelled) = super::charts::respelled(sheet, t, origin)
-                    {
-                        replace.extend(respelled.parts);
-                    }
-                }
-            }
+            replace.extend(charts.into_values().flat_map(super::charts::Changes::parts));
             for sub in &objects {
                 replace.push((
                     format!("{}/content.xml", sub.directory),
@@ -289,9 +279,20 @@ type SettingsPart = (Vec<(String, Vec<u8>)>, Vec<String>);
 
 /// The paragraphs of every cell that got a new value: the text it replaced, a hyperlink or bold
 /// run included, is the edit, not a loss — as typing over a cell in LibreOffice replaces it.
-fn overwritten(doc: &Document, source: &super::source::Source) -> Vec<std::ops::Range<usize>> {
+fn overwritten(
+    doc: &Document,
+    source: &super::source::Source,
+    charts: &HashMap<usize, super::charts::Changes>,
+) -> Vec<std::ops::Range<usize>> {
     let bytes = &source.bytes;
-    let mut out = Vec::new();
+    // A chart changed or taken away goes with the picture LibreOffice drew of it.
+    let mut out: Vec<_> = (charts.iter())
+        .flat_map(|(ti, changes)| {
+            let charts = source.tables[*ti].charts.iter().enumerate();
+            charts.filter(|(i, _)| changes.rewrites(*i))
+        })
+        .map(|(_, chart)| chart.frame.clone())
+        .collect();
     for sheet in &doc.sheets {
         let Some(t) = sheet.origin.table.and_then(|ti| source.tables.get(ti)) else {
             continue;
@@ -334,6 +335,81 @@ fn overwritten(doc: &Document, source: &super::source::Source) -> Vec<std::ops::
     out
 }
 
+/// The changes to `table:shapes`: each chart's own frame patched, written again or taken out, and
+/// the new ones and those out of a cell put in.
+fn patched_shapes(
+    sheet: &Sheet,
+    t: &super::source::Table,
+    changes: &super::charts::Changes,
+    bytes: &[u8],
+    objects: &mut Objects,
+) -> Vec<(std::ops::Range<usize>, String)> {
+    use super::charts::Fate;
+    let mut write = |index: usize| {
+        let mut out = String::new();
+        write_chart(&mut out, &sheet.charts()[index], objects);
+        out
+    };
+    let mut patches = Vec::new();
+    let mut last = String::new();
+    let mut gone = 0;
+    for (chart, fate) in t.charts.iter().zip(&changes.fates) {
+        let frame = chart.frame.clone();
+        match fate {
+            Fate::Keep => {}
+            Fate::Write(index) if chart.in_cell => last.push_str(&write(*index)),
+            Fate::Remove if chart.in_cell => {}
+            Fate::Respell(own, _) => patches.push((frame, own.clone())),
+            Fate::Write(index) => {
+                let ours = write(*index);
+                let kept = super::charts::in_its_frame(
+                    bytes,
+                    frame.clone(),
+                    &sheet.charts()[*index],
+                    &ours,
+                );
+                patches.push((frame, kept.unwrap_or_else(|| ours.trim().to_owned())));
+            }
+            Fate::Remove => {
+                gone += 1;
+                patches.push((with_leading_space(bytes, frame), String::new()));
+            }
+        }
+    }
+    // An added chart goes ahead of the one it is drawn before, and at the end otherwise.
+    let mut added = Vec::new();
+    for (index, before) in &changes.added {
+        let next = before.map(|next| &t.charts[next]).filter(|c| !c.in_cell);
+        match next.filter(|_| t.shapes.is_some()) {
+            Some(next) => {
+                let at = with_leading_space(bytes, next.frame.clone()).start;
+                added.push((at, write(*index)));
+            }
+            None => last.push_str(&write(*index)),
+        }
+    }
+    let Some(shapes) = &t.shapes else {
+        if !last.is_empty() {
+            let at = t.start.end;
+            let first = t.columns.first().map_or(at, |r| r.start);
+            let ours = format!("<table:shapes>\n{last}</table:shapes>\n");
+            patches.push((at..at, beside(bytes, first, &ours)));
+        }
+        return patches;
+    };
+    let children = xml::children(bytes, shapes.clone());
+    let end = children.last().map_or(shapes.end, |(_, last)| last.end);
+    if gone == children.len() && last.is_empty() {
+        return vec![(with_leading_space(bytes, shapes.clone()), String::new())];
+    }
+    if !last.is_empty() {
+        added.push((end, last));
+    }
+    patches
+        .extend((added.into_iter()).map(|(at, ours)| (at..at, format!("\n{}", ours.trim_end()))));
+    patches
+}
+
 /// The `text:p` children of an element, by their extents.
 fn paragraphs(bytes: &[u8], element: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {
     children_named(bytes, element, ":p")
@@ -361,11 +437,16 @@ fn split_tag(bytes: &[u8], element: std::ops::Range<usize>) -> (String, String) 
 }
 
 /// The name a start tag is spelled with, prefix and all.
-fn qname(tag: &str) -> &str {
+pub(super) fn qname(tag: &str) -> &str {
     tag.trim_start_matches('<')
         .split([' ', '\t', '\r', '\n', '/', '>'])
         .next()
         .unwrap_or_default()
+}
+
+/// A chart's directory in a package, and the picture LibreOffice drew of it.
+fn with_its_picture(part: &str) -> [String; 2] {
+    [part.to_owned(), format!("ObjectReplacements/{part}")]
 }
 
 /// What is about to replace somebody's file, read back, with every sheet's name and every cell's
@@ -585,6 +666,7 @@ fn content(
     form: Form,
     taken: &HashSet<String>,
     origin: Option<&super::source::Source>,
+    changes: &HashMap<usize, super::charts::Changes>,
 ) -> (String, Vec<SubDocument>) {
     let root = match form {
         Form::Package => "office:document-content",
@@ -600,6 +682,7 @@ fn content(
         .as_ref()
         .map(|plans| plans.iter().map(|plan| plan.scope.clone_scope()).collect());
     let mut pool = Pool::scoped(doc, scopes.as_deref());
+    pool.charts = Some(changes);
     pool.checkbox_ids = origin.map_or_else(|| "grind".to_owned(), checkbox_ids);
     if let Some(source) = origin {
         pool.avoid(&envelope::automatic_style_names(&source.bytes));
@@ -626,7 +709,13 @@ fn content(
     let common = (form == Form::Flat)
         .then(|| common_styles(doc, &pool.maps.concat()))
         .flatten();
-    if !pool.is_empty() || doc.sheets.iter().any(|s| !s.charts().is_empty()) || common.is_some() {
+    // A chart's own document needs all of its namespaces — `doc/chart-format.md`'s embedded shape
+    // — and only a save that writes a chart pays for them: one the file has keeps its bytes.
+    let charts = changes.values().any(super::charts::Changes::writes)
+        || (doc.sheets.iter())
+            .filter(|s| origin.is_none() || s.origin.table.is_none())
+            .any(|s| !s.charts().is_empty());
+    if !pool.is_empty() || charts || common.is_some() {
         let _ = write!(out, " xmlns:style=\"{STYLE}\"");
     }
     if pool.styles_cells() {
@@ -634,11 +723,6 @@ fn content(
     } else if common.is_some() {
         let _ = write!(out, " xmlns:fo=\"{FO}\"");
     }
-    // A chart's own document needs all four — `doc/chart-format.md`'s embedded shape — and
-    // only a save that writes a chart pays for the declarations: one the file has keeps its bytes.
-    let charts = (doc.sheets.iter())
-        .filter(|s| origin.is_none() || s.origin.table.is_none() || s.origin.charts)
-        .any(|s| !s.charts().is_empty());
     if charts {
         let _ = write!(
             out,
@@ -812,7 +896,9 @@ impl Scope {
 
 /// The value of one attribute of a start tag as the file spelled it, by qualified name.
 fn tag_attr<'t>(tag: &'t str, name: &str) -> Option<&'t str> {
-    let at = tag.find(&format!(" {name}="))? + name.len() + 2;
+    let at = (tag.match_indices(&format!("{name}=")))
+        .find(|(at, _)| tag[..*at].ends_with(|c: char| c.is_ascii_whitespace()))
+        .map(|(at, found)| at + found.len())?;
     let quote = tag[at..].chars().next()?;
     let rest = &tag[at + 1..];
     Some(&rest[..rest.find(quote)?])
@@ -1309,24 +1395,9 @@ fn patched_table(
         patches.push((t.start.clone(), start));
     }
 
-    // Charts: the file's own unless one changed, and only their addresses when nothing else did.
-    let respelled = sheet
-        .origin
-        .charts
-        .then(|| super::charts::respelled(sheet, t, source))
-        .flatten();
-    if let (Some(respelled), Some(range)) = (&respelled, &t.shapes) {
-        patches.push((range.clone(), respelled.shapes.clone()));
-    } else if sheet.origin.charts {
-        let mut ours = String::new();
-        write_shapes(&mut ours, sheet, objects);
-        if let Some(range) = &t.shapes {
-            patches.push((range.clone(), ours.trim().to_owned()));
-        } else {
-            let at = t.start.end;
-            let first = t.columns.first().map_or(at, |r| r.start);
-            patches.push((at..at, beside(bytes, first, &ours)));
-        }
+    // Charts: the file's own but for what changed.
+    if let Some(changes) = plan.table.and_then(|ti| pool.charts?.get(&ti)) {
+        patches.extend(patched_shapes(sheet, t, changes, bytes, objects));
     }
 
     // Checkboxes: the file's own `office:forms`, with only what changed in it changed.
@@ -1391,20 +1462,13 @@ fn patched_table(
             }
         }
     }
-    // Charts written again all go in `table:shapes`, so a frame the file anchored in a cell comes
-    // out of it. A row rewritten drops it already; one patched around it keeps it, and the save's
-    // read-back refuses the doubled chart.
-    if sheet.origin.charts && respelled.is_none() {
-        for range in &t.cell_charts {
-            let kept = t
-                .rows
-                .iter()
-                .zip(&plan.rows)
-                .find(|(e, _)| e.range.contains(&range.start))
-                .is_some_and(|(_, fix)| matches!(fix, RowFix::Keep));
-            if kept {
-                patches.push((range.clone(), String::new()));
-            }
+    // A chart taken out of a cell: a row patched around it, or written again, leaves it out.
+    for (i, chart) in t.charts.iter().enumerate() {
+        let row = (t.rows.iter().zip(&plan.rows))
+            .find(|(e, _)| e.range.contains(&chart.frame.start))
+            .filter(|(_, fix)| matches!(fix, RowFix::Keep));
+        if row.is_some() && chart.in_cell && pool.takes_out(plan.table, i) {
+            patches.push((chart.frame.clone(), String::new()));
         }
     }
     if let Some(range) = &plan.append {
@@ -1914,7 +1978,7 @@ fn remerge(
                 let control = doc
                     .source
                     .as_deref()
-                    .and_then(|source| file_rest(sheet, pos, source, element.range.clone()));
+                    .and_then(|source| file_rest(sheet, pos, source, pool, element.range.clone()));
                 let one = with_rest(one, control);
                 match m {
                     Merging::Covered => out.push_str(&covered_element(&one)),
@@ -2099,7 +2163,7 @@ fn rewrite_cells(
         );
         out.push_str(&with_rest(
             one,
-            file_rest(sheet, pos, source, at.range.clone()),
+            file_rest(sheet, pos, source, pool, at.range.clone()),
         ));
         col += repeat;
     }
@@ -2308,6 +2372,8 @@ struct Pool<'a> {
     offsets: [usize; 5],
     /// What the identifier of every checkbox this save adds starts with ([`checkbox_ids`]).
     checkbox_ids: String,
+    /// What this save does to the charts of the file's tables ([`super::charts::changes`]).
+    charts: Option<&'a HashMap<usize, super::charts::Changes>>,
 }
 
 /// What a regenerating save writes of one sheet, when it is spliced back into the file's own
@@ -2359,6 +2425,7 @@ impl<'a> Pool<'a> {
             table_styles: Vec::new(),
             offsets: [0; 5],
             checkbox_ids: String::new(),
+            charts: None,
         };
         for (i, sheet) in doc.sheets.iter().enumerate() {
             let scope = scopes.and_then(|scopes| scopes.get(i));
@@ -2569,6 +2636,12 @@ impl<'a> Pool<'a> {
                 .restyled
                 .get(sheet.name.as_str())
                 .is_some_and(|cells| cells.contains(&pos))
+    }
+
+    /// Whether the chart `index` of the file's `table` leaves its place in a cell.
+    fn takes_out(&self, table: Option<usize>, index: usize) -> bool {
+        let changes = table.and_then(|table| self.charts?.get(&table));
+        changes.is_some_and(|changes| changes.rewrites(index))
     }
 
     /// Read each base's element out of the file this document came from.
@@ -3099,9 +3172,7 @@ fn data_style(format: &Format, i: usize, pool: &Pool) -> String {
     out
 }
 
-/// `table:shapes` (rng:15678) — every chart on this sheet, regenerated from the model each time,
-/// with colours from [`crate::chart::series_color`] (`doc/chart-format.md` explains why charts are
-/// not spliced).
+/// `table:shapes` (rng:15678) — every chart of a sheet the file did not have.
 fn write_shapes(out: &mut String, sheet: &Sheet, objects: &mut Objects) {
     if sheet.charts().is_empty() {
         return;
@@ -4374,19 +4445,23 @@ fn file_rest(
     sheet: &Sheet,
     pos: Pos,
     source: &super::source::Source,
+    pool: &Pool,
     element: std::ops::Range<usize>,
 ) -> Option<String> {
     let bytes = &source.bytes;
     let table = sheet.origin.table.and_then(|ti| source.tables.get(ti));
+    let taken_out = |extent: &std::ops::Range<usize>| {
+        table
+            .and_then(|t| t.charts.iter().position(|chart| chart.frame == *extent))
+            .is_some_and(|index| pool.takes_out(sheet.origin.table, index))
+    };
     let (mut rest, mut control) = (String::new(), String::new());
     for (tag, extent) in xml::children(bytes, element) {
         let tag = String::from_utf8_lossy(&bytes[tag]);
         let own = String::from_utf8_lossy(&bytes[extent.clone()]);
         if qname(&tag).ends_with(":control") {
             control.push_str(&own);
-        } else if !(qname(&tag).starts_with("text:")
-            || sheet.origin.charts && table.is_some_and(|t| t.cell_charts.contains(&extent)))
-        {
+        } else if !(qname(&tag).starts_with("text:") || taken_out(&extent)) {
             rest.push_str(&own);
         }
     }
@@ -4493,7 +4568,7 @@ mod tests {
     use super::*;
 
     fn flat(doc: &Document) -> String {
-        content(doc, Form::Flat, &HashSet::new(), None).0
+        content(doc, Form::Flat, &HashSet::new(), None, &HashMap::new()).0
     }
 
     #[test]
@@ -4511,6 +4586,43 @@ mod tests {
             .set(Pos::new(0, 0), CellValue::Number(2.0));
         let refused = verify(&other, written.as_bytes()).unwrap_err().to_string();
         assert!(refused.contains("this is a bug"), "{refused}");
+    }
+
+    /// Of an element the model reads, only the attributes it reads may go; the rest refuse a save.
+    #[test]
+    fn an_attribute_is_ours_only_in_its_own_namespace() {
+        let key = |element: (&str, &str), attribute: Option<(&str, &str)>| {
+            let attribute = attribute.map(|(ns, local)| format!("@{{{ns}}}{local}"));
+            let (ns, local) = element;
+            format!("{{{ns}}}{local}{}", attribute.unwrap_or_default())
+        };
+        for (element, attribute, ours) in [
+            ((TABLE, "calculation-settings"), None, true),
+            (
+                (TABLE, "calculation-settings"),
+                Some((TABLE, "null-year")),
+                true,
+            ),
+            (
+                (TABLE, "calculation-settings"),
+                Some((TABLE, "case-sensitive")),
+                false,
+            ),
+            ((TEXT, "s"), None, true),
+            ((TEXT, "s"), Some((TEXT, "c")), true),
+            ((TEXT, "s"), Some((TABLE, "c")), false),
+            ((TABLE, "table-cell"), Some((TABLE, "formula")), true),
+            ((TABLE, "table-cell"), Some((TEXT, "formula")), false),
+            (
+                (TABLE, "table-cell"),
+                Some((TABLE, "content-validation-name")),
+                false,
+            ),
+            ((TEXT, "a"), None, false),
+        ] {
+            let key = key(element, attribute);
+            assert_eq!(owned(&key), ours, "{key}");
+        }
     }
 
     #[test]
@@ -4779,7 +4891,14 @@ mod tests {
     fn the_package_starts_with_an_uncompressed_mimetype_entry() {
         let bytes = write_package(
             MIMETYPE,
-            &content(&Document::default(), Form::Package, &HashSet::new(), None).0,
+            &content(
+                &Document::default(),
+                Form::Package,
+                &HashSet::new(),
+                None,
+                &HashMap::new(),
+            )
+            .0,
             None,
             &[],
         )

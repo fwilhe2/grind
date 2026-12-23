@@ -59,6 +59,17 @@ object's only child in a package (`sheet/tests/data/samples/spreadsheet.fods` an
 second its conversion of the first); a conversion between the forms keeps it and moves the
 document past it (`grind_core::odf::forms`).
 
+### Saving over a file that has charts
+
+A chart is paired with the one it was read from: the same chart, or else one in the same place or
+with the same contents (`sheet/src/odf/charts.rs`). A chart nobody changed keeps every byte,
+whatever happens to the others on its sheet. One moved, resized or pointed at other cells keeps
+its XML with those attributes spelled again; the size is stated on `draw:frame` and on the chart
+document's own `chart:chart`, and LibreOffice writes both alike. One changed in any other way is
+written anew inside its own `draw:frame`, which keeps its name, its layer, its title and its
+description; LibreOffice's preview of it in `ObjectReplacements/` shows the chart as it was, and
+goes. A chart drawn in a cell that changes at all moves to `table:shapes`.
+
 ### Anchored to a cell
 
 LibreOffice anchors a chart to a cell as often as to the sheet: the `draw:frame` sits inside the

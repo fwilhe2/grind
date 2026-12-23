@@ -654,6 +654,17 @@ fn an_edit_to_libreoffices_files_leaves_the_rest() {
                 spec.series = vec![(format!("{}.B2:.B4", a.sheet_name(0).unwrap()), None)];
                 a.add_chart(0, &spec, "1cm", "1cm", "8cm", "6cm").unwrap();
             }),
+            ("its chart dragged and made larger", |a| {
+                a.reshape_chart(0, 0, "2cm", "2cm", "9cm", "7cm").unwrap();
+            }),
+            ("its chart made a line", |a| {
+                let mut spec = Spec::new(ChartKind::Line);
+                spec.series = vec![("Sheet1.B2:.B3".into(), Some("Sheet1.B1".into()))];
+                a.edit_chart(0, 0, &spec).unwrap();
+            }),
+            ("its chart taken away", |a| {
+                a.remove_chart(0, 0).unwrap();
+            }),
         ],
     );
 }
@@ -918,10 +929,40 @@ fn an_edit_where_two_things_meet_changes_one_of_them() {
     );
 }
 
-/// Charts whose addresses move keep the rest of their XML, unless what changed is more than that.
+/// A chart moved, resized or pointed elsewhere keeps the rest of its XML; one changed in any other
+/// way keeps its frame's; and what stands beside it keeps all of it.
 #[test]
-fn a_chart_that_only_moved_keeps_its_xml() {
-    let edits: [Edit; 4] = [
+fn a_changed_chart_leaves_the_others_as_they_are() {
+    let edits: [Edit; 11] = [
+        ("one dragged", |a| {
+            a.reshape_chart(0, 0, "2cm", "1cm", "8cm", "6cm").unwrap();
+        }),
+        ("one made larger", |a| {
+            a.reshape_chart(0, 1, "10cm", "1cm", "9cm", "7cm").unwrap();
+        }),
+        ("one made a line", |a| {
+            let mut spec = Spec::new(ChartKind::Line);
+            spec.series = vec![("Data.B2:.B4".into(), Some("Data.B1".into()))];
+            a.edit_chart(0, 0, &spec).unwrap();
+        }),
+        ("one more", |a| {
+            let mut spec = Spec::new(ChartKind::Bar);
+            spec.series = vec![("Data.B2:.B4".into(), None)];
+            a.add_chart(0, &spec, "1cm", "9cm", "8cm", "6cm").unwrap();
+        }),
+        ("the first taken away", |a| {
+            a.remove_chart(0, 0).unwrap();
+        }),
+        ("the first taken away, and one more", |a| {
+            a.remove_chart(0, 0).unwrap();
+            let mut spec = Spec::new(ChartKind::Bar);
+            spec.series = vec![("Data.B2:.B4".into(), None)];
+            a.add_chart(0, &spec, "1cm", "9cm", "8cm", "6cm").unwrap();
+        }),
+        ("both taken away", |a| {
+            a.remove_chart(0, 0).unwrap();
+            a.remove_chart(0, 0).unwrap();
+        }),
         ("the sheet renamed", |a| {
             a.rename_sheet(0, "Sales").unwrap();
         }),

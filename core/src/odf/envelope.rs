@@ -1083,9 +1083,13 @@ pub fn set_attributes(element: &str, changes: &[(&str, Option<&str>)]) -> String
     let body_end = if self_closed { end - 1 } else { end };
     let mut tag = element[..body_end].to_owned();
     for (name, value) in changes {
-        let pattern = format!(" {name}=");
-        if let Some(at) = tag.find(&pattern) {
-            let value_start = at + pattern.len();
+        let pattern = format!("{name}=");
+        // Behind a space or a line break, not the end of a longer name.
+        let found = (tag.match_indices(&pattern))
+            .map(|(at, _)| at)
+            .find(|at| tag[..*at].ends_with(|c: char| c.is_ascii_whitespace()));
+        if let Some(at) = found.map(|at| at - 1) {
+            let value_start = at + 1 + pattern.len();
             let quote = tag[value_start..].chars().next().unwrap_or('"');
             let value_end = tag[value_start + 1..]
                 .find(quote)
@@ -1114,8 +1118,9 @@ pub fn set_attributes(element: &str, changes: &[(&str, Option<&str>)]) -> String
 /// * `content.xml`, which is `content`;
 /// * each path in `replace`, which is that entry's new bytes — a `styles.xml` the writer had
 ///   to change, a chart it regenerated — and any path in `replace` the original lacked, added;
-/// * everything under a directory in `drop` — parts the model read and has now regenerated
-///   under another name, which left in place would be orphans the manifest still declares;
+/// * each part named in `drop`, and everything under one that is a directory — parts the model
+///   read and has now regenerated under another name, which left in place would be orphans the
+///   manifest still declares;
 /// * the thumbnail, when `content` differs from the original's: a picture of text that is no
 ///   longer there misinforms a file manager and can show what a person deleted;
 /// * `META-INF/manifest.xml`, which is the original's entries for what survived plus one for
@@ -1133,8 +1138,10 @@ pub fn repackage(
     let original_content = super::package::content_xml(original)?;
     let content_changed = original_content != content;
     let dropped = |path: &str| {
-        drop.iter().any(|dir| path.starts_with(&format!("{dir}/")))
-            || (content_changed && path.starts_with("Thumbnails/"))
+        (drop.iter()).any(|part| {
+            path.strip_prefix(part.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        }) || (content_changed && path.starts_with("Thumbnails/"))
     };
 
     let mut names: Vec<String> = (0..archive.len())

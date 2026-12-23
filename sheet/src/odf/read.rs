@@ -186,8 +186,9 @@ struct PendingChart {
     stacked: bool,
     /// The package directory the chart's document was read from, when it was a separate part.
     part: Option<String>,
-    /// The `draw:frame`'s extent when it sits in a cell rather than in `table:shapes`.
-    in_cell: Option<std::ops::Range<usize>>,
+    /// The `draw:frame`'s extent, and whether it sits in a cell rather than in `table:shapes`.
+    frame: Option<std::ops::Range<usize>>,
+    in_cell: bool,
 }
 
 impl Default for PendingChart {
@@ -215,7 +216,8 @@ impl Default for PendingChart {
             stacking: std::collections::HashSet::new(),
             stacked: false,
             part: None,
-            in_cell: None,
+            frame: None,
+            in_cell: false,
         }
     }
 }
@@ -388,6 +390,7 @@ impl Builder {
                 resets.apply(&mut look);
             }
         }
+        // Otherwise every cell in a LibreOffice document would carry an empty one.
         (!look.is_plain()).then_some(look)
     }
 
@@ -1053,6 +1056,7 @@ impl Context<Builder> for Shapes {
             y: attrs.get(Ns::Svg, "y").map(str::to_owned),
             width: attrs.get(Ns::Svg, "width").map(str::to_owned),
             height: attrs.get(Ns::Svg, "height").map(str::to_owned),
+            frame: b.extent(attrs.span()),
             ..Default::default()
         });
         Some(Box::new(Frame))
@@ -1142,34 +1146,18 @@ impl Context<Builder> for Frame {
             stacked: pending.stacked,
             reversed: pending.x_reversed && kind != crate::chart::ChartKind::Pie,
         };
-        if let Some(range) = pending.in_cell
-            && let Some(table) = b
-                .doc
-                .source
-                .as_deref_mut()
-                .and_then(|source| source.tables.last_mut())
+        if let Some(frame) = pending.frame
+            && let Some(source) = b.doc.source.as_deref_mut()
+            && let Some(table) = source.tables.last_mut()
         {
-            table.cell_charts.push(range);
+            table.charts.push(source::ReadChart {
+                chart: chart.clone(),
+                frame,
+                part: pending.part.clone(),
+                in_cell: pending.in_cell,
+            });
         }
-        if let Some(part) = pending.part {
-            if let Some(table) = b
-                .doc
-                .source
-                .as_deref_mut()
-                .and_then(|source| source.tables.last_mut())
-            {
-                table.charts.push(part.clone());
-            }
-            b.chart_parts.push(part);
-        }
-        if let Some(table) = b
-            .doc
-            .source
-            .as_deref_mut()
-            .and_then(|source| source.tables.last_mut())
-        {
-            table.read_charts.push(chart.clone());
-        }
+        b.chart_parts.extend(pending.part);
         let sheet = &mut b.doc.sheets[b.sheet];
         let index = sheet.charts().len();
         sheet.insert_chart(index, chart);
@@ -2114,7 +2102,8 @@ impl Context<Builder> for Cell {
                 y: Some(mm(top + offset("y"))),
                 width: attrs.get(Ns::Svg, "width").map(str::to_owned),
                 height: attrs.get(Ns::Svg, "height").map(str::to_owned),
-                in_cell: b.extent(attrs.span()),
+                frame: b.extent(attrs.span()),
+                in_cell: true,
                 ..Default::default()
             });
             return Some(Box::new(Frame));
@@ -2436,17 +2425,6 @@ impl Context<Builder> for CellStyleProps {
             _ => return None,
         }
         Some(Box::new(super::context::Ignore))
-    }
-
-    fn end(&mut self, b: &mut Builder) {
-        // A style that sets nothing is no style; otherwise every cell in a LibreOffice document
-        // would carry an empty one.
-        if b.style_props
-            .get(&self.name)
-            .is_some_and(CellStyle::is_plain)
-        {
-            b.style_props.remove(&self.name);
-        }
     }
 }
 
@@ -2802,5 +2780,44 @@ impl Context<Builder> for Paragraph {
                 c => b.text.push(c),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A repeated row is copied as far as each budget goes, values and looks apart, and the rows
+    /// after it keep their addresses.
+    #[test]
+    fn a_repeated_row_is_copied_as_far_as_the_budgets_go() {
+        let cell = |col, value: CellValue, formula: Option<&str>| RowCell {
+            col,
+            value,
+            formula: formula.map(str::to_owned),
+            kind: None,
+            format: None,
+            style: Some(std::sync::Arc::new(CellStyle {
+                font_weight: Some("bold".into()),
+                ..CellStyle::default()
+            })),
+        };
+        let mut b = Builder::new();
+        b.doc.sheets = vec![Sheet::new("S")];
+        (b.budget, b.blank_budget) = (7, 2);
+        b.row_cells = vec![
+            cell(0, 1.0.into(), None),
+            cell(1, CellValue::Empty, Some("of:=1")),
+            cell(2, CellValue::Empty, None),
+        ];
+        b.finish_row(5);
+        assert_eq!((b.budget, b.blank_budget, b.row), (1, 0, 5));
+        let sheet = &b.doc.sheets[0];
+        let rows = |held: &dyn Fn(Pos) -> bool, col| {
+            (0..6).filter(|row| held(Pos::new(*row, col))).count()
+        };
+        assert_eq!(rows(&|pos| !sheet.get(pos).is_empty(), 0), 3);
+        assert_eq!(rows(&|pos| sheet.formula(pos).is_some(), 1), 3);
+        assert_eq!(rows(&|pos| sheet.style(pos).is_some(), 2), 2);
     }
 }

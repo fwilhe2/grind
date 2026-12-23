@@ -55,6 +55,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- A chart in a file from LibreOffice can be moved, changed or deleted, and one added beside it: saving
+  such a file was refused. Moving or resizing a chart keeps everything else about it, and the other
+  charts of the sheet stay as they were.
 - In the scratch calculator, two numbers with only a currency sign between them, such as `3$5`,
   were read as one (35 dollars). They are refused now.
 - A chart shows values below zero: bars hang from the zero line and areas and lines go under it. They

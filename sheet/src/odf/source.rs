@@ -98,15 +98,20 @@ pub struct Table {
     /// (`calcext:conditional-formats`, `doc/ods-format.md` §3.6) — stale once a save changes
     /// the rules, when the conditions the model reads are taken out of it.
     pub conditional_formats: Option<Range<usize>>,
-    /// The package directories of this table's charts (`Object 1`, …) — dropped from the
-    /// package only by a save that writes this table's charts again.
-    pub charts: Vec<String>,
-    /// Each chart's `draw:frame` that sits in a cell rather than in `table:shapes`: taken out by
-    /// a save that writes this table's charts again, which puts them all in `table:shapes`.
-    pub cell_charts: Vec<Range<usize>>,
-    /// The charts as read, in the model's order — what [`super::charts::respelled`] compares the
-    /// model's against.
-    pub read_charts: Vec<crate::chart::Chart>,
+    /// The charts read, in the file's order: those of `table:shapes`, then those in cells.
+    pub charts: Vec<ReadChart>,
+}
+
+/// A chart of the file: as read, and where it stands.
+#[derive(Clone, Debug)]
+pub struct ReadChart {
+    pub chart: crate::chart::Chart,
+    /// Its `draw:frame`.
+    pub frame: Range<usize>,
+    /// The package directory of its document (`Object 1`, …).
+    pub part: Option<String>,
+    /// Whether the frame sits in a cell rather than in `table:shapes`.
+    pub in_cell: bool,
 }
 
 impl Table {
