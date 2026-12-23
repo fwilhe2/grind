@@ -174,6 +174,14 @@ fn verify(doc: &Document, content: &[u8]) -> Result<()> {
         if cell(mine) != cell(theirs) {
             return refuse(format!("block p{}'s table cell", i + 1));
         }
+        let heading = |doc: &Document, block: &Block| {
+            let cell = block.cell.as_ref()?;
+            let look = doc.table_looks.get(&cell.table)?;
+            look.header_rows.contains(&cell.row).then_some(())
+        };
+        if heading(doc, mine) != heading(&back, theirs) {
+            return refuse(format!("whether block p{} is in a heading row", i + 1));
+        }
     }
     Ok(())
 }
@@ -420,7 +428,7 @@ fn owned(key: &str) -> bool {
     ) || is(DRAW, &["frame", "image"])
         || is(OFFICE, &["binary-data", "text"])
         || is(TABLE, &["table", "table-column", "table-row", "table-cell"])
-        || is(TABLE, &["covered-table-cell"]);
+        || is(TABLE, &["covered-table-cell", "table-header-rows"]);
     // A footnote or field is kept whole (`Run::Note`, `Run::Kept`) and written back as the
     // file's bytes, so one that is gone was erased.
     let kept = is(TEXT, &["note", "note-citation", "note-body"])
@@ -1459,7 +1467,11 @@ fn untouched_table<'a>(
             .iter()
             .zip(&recorded.blocks)
             .all(|(block, id)| block.id == *id && !origin.edited.contains(id));
-    if !same {
+    let headed = doc
+        .table_looks
+        .get(name)
+        .is_none_or(|look| look.header_rows == recorded.header_rows);
+    if !same || !headed {
         return None;
     }
     std::str::from_utf8(origin.source.bytes.get(recorded.range.clone()?)?).ok()
@@ -1689,7 +1701,8 @@ fn table(
         };
         let _ = writeln!(out, "{}<table:table-column{repeat}/>", pad(4, origin));
     }
-    let header = |row: u32| recorded.is_some_and(|r| r.header_rows.contains(&row));
+    let look = doc.table_looks.get(&name);
+    let header = |row: u32| look.is_some_and(|look| look.header_rows.contains(&row));
     // A recorded cell's start tag with the model's spans and no repeat, since the model expanded
     // every repeat.
     let cell_tag = |row: u32, column: u32, element: &str, spans: Option<&crate::model::Cell>| {

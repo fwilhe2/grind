@@ -17,29 +17,26 @@ shape can only be kept, never changed:
   a width. A table made in grind has equal columns for life.
 - **Merged cells.** A merge read from a file is kept, projected and drawn, but no client merges or
   splits cells (`doc/feature-matrix.md` §7 ᵗ, gap 3).
-- **Header rows.** `table:table-header-rows` is read and repeated at the top of every page the
-  table goes on over (`print/tests/data/pages/tables.fodt`), but no client marks a row as one.
 
-A table people write by hand (a price list, a schedule, a comparison) needs all three: a narrow
-first column, a heading cell across two columns, a header that stays on every page.
+A table people write by hand (a price list, a schedule, a comparison) needs both: a narrow first
+column, and a heading cell across two columns. The third thing it needs, a header that stays on
+every page, is built (`App::set_header_rows`).
 
 ## Proposal
 
-Three parts, each landing whole (core, ODT, CLI, clients) before the next:
+Two parts, each landing whole (core, ODT, CLI, clients) before the next:
 
-1. **Header rows**: marking a row as one, and unmarking it, in the CLI and every client.
-2. **Column widths**: set by dragging a column edge in every window that has a pointer, by a
+1. **Column widths**: set by dragging a column edge in every window that has a pointer, by a
    width in the CLI (`grind text table-width ADDR COL WIDTH`), and *equal widths* as a verb.
    Written as `style:column-width` / `style:rel-column-width` on the table's column styles,
    spliced into the table's existing style (`envelope::patch_style`), never a regenerated table.
-3. **Merge and split cells**: over a rectangular selection of cells, as
+2. **Merge and split cells**: over a rectangular selection of cells, as
    `table:number-columns-spanned` / `number-rows-spanned` and covered cells. Merging joins the
    cells' blocks in reading order; splitting leaves the content in the first cell.
 
 Decisions:
 
-- **Facts first.** How Writer repeats header rows (one or several, a row taller than a page, a
-  header row inside a nested table), which width attribute it writes and reads first, and how it
+- **Facts first.** Which width attribute Writer writes and reads first, and how it
   writes covered cells go into `doc/odt-format.md` with citations before code.
 - **Table styles stay out.** Borders, shading and the table's own style definition remain read and
   kept, not edited (`doc/not-doing.md`). Widths are the one property taken.
@@ -47,10 +44,11 @@ Decisions:
 
 ## To do
 
-- [ ] Facts: header-row repetition, column widths, merges, in `doc/odt-format.md`, measured
+- [x] Facts: how header rows repeat (`doc/odt-format.md` §5c fact 99).
+- [ ] Facts: column widths, merges, in `doc/odt-format.md`, measured
       against the pinned LibreOffice.
 - [x] Print: repeat header rows across pages (`print/tests/data/pages/tables.fodt`).
-- [ ] Header rows: mark and unmark, core, CLI, clients.
+- [x] Header rows: mark and unmark, core, CLI, clients.
 - [ ] Widths: core action, splice into the table's style, CLI, drag in GNOME, Windows, Mac and the
       browser; the terminal by a command.
 - [ ] Merge and split: core action and its inverse, ODT write, CLI, clients.
@@ -61,7 +59,7 @@ Decisions:
 ## Caveats
 
 - **Merges and the caret.** Moving through a merged cell, and selecting across one, need rules in
-  the core's caret (`caret::Editor`). That is most of part 3's work.
+  the core's caret (`caret::Editor`). That is most of part 2's work.
 - **Importing `.docx`** already brings widths and merges in as ODF; this issue makes them editable,
   not newly imported.
 - **Out of scope:** table styles, table formulas, nested tables (`doc/not-doing.md`).

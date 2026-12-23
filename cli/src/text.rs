@@ -707,12 +707,13 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                     format!("{} is not in a table", grind_text::loc::format(index))
                 })?;
                 return text_lines(vec![format!(
-                    "{}\t{} rows\t{} columns\t{}:{}",
+                    "{}\t{} rows\t{} columns\t{}:{}\t{} header rows",
                     table.name,
                     table.rows,
                     table.columns,
                     grind_text::loc::format(table.blocks.start),
                     grind_text::loc::format(table.blocks.end - 1),
+                    table.header_rows,
                 )]);
             }
             let index = match address {
@@ -733,6 +734,18 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 None => app.insert_table(index, *rows, *columns, name.clone()),
             }
             .map_err(|e| e.to_string())?;
+            finish_text(&app, cli, file, true)
+        }
+
+        TextCommand::TableHeader {
+            file,
+            at: address,
+            rows,
+        } => {
+            let app = open_text(file)?;
+            let index = at(&app, address)?;
+            app.set_header_rows(index, *rows)
+                .map_err(|e| e.to_string())?;
             finish_text(&app, cli, file, true)
         }
 

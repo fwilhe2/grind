@@ -865,6 +865,13 @@ pub const TEXT: &[Command] = &[
     cmd("section.down", "Move section down", "Structure", "", false),
     cmd("block.delete", "Delete paragraph", "Structure", "", false),
     cmd("block.table", "Insert a table…", "Structure", "", false),
+    cmd(
+        "block.header-row",
+        "Repeat the table's header row, or not",
+        "Structure",
+        "",
+        false,
+    ),
     cmd("block.picture", "Insert a picture…", "Structure", "", false),
     cmd(
         "block.footnote",

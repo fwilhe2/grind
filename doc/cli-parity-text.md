@@ -146,8 +146,10 @@ operations that feel like they belong to a UI.
   tab-separated rows or an HTML table, as one pasted from another program arrives
 - `paste_table` — `grind text table <at> --cells <rows>`, with `--after` for a caret past a
   block's start: where a pasted table lands
-- `table` — `grind text table <at> --show`. Which table a block is in, how big it is, and which
-  blocks it is made of; the extent is derived from the cells rather than stored, so this is the
+- `set_header_rows` — `grind text table-header <at> [rows]`: the table's first rows, repeated on
+  every page it goes on over; 0 marks none
+- `table` — `grind text table <at> --show`. Which table a block is in, how big it is, which
+  blocks it is made of and how many of its rows are heading rows; the extent is derived from the cells rather than stored, so this is the
   one answer four shells share instead of computing four times
 
 ## Layout

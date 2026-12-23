@@ -301,6 +301,10 @@ impl TextPane {
             }
             Command::Grammar(crate::menu::Grammar::Toggle) => self.grammar.borrow().check,
             Command::Grammar(crate::menu::Grammar::Style) => self.grammar.borrow().style,
+            Command::RepeatHeaderRow => {
+                let table = self.app.table(self.state.borrow().caret.block);
+                table.is_some_and(|table| table.header_rows > 0)
+            }
             _ => {
                 let (kind, style) = self.block_kind();
                 page::checked(command, &self.here(), &kind, style.as_deref())

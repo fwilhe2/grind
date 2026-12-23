@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 //! What a table looks like — its column widths, its cells' styles and its heading rows — read for
-//! showing and printing, never written (`doc/pdf-export.md`): a side table by table name beside
-//! the model's blocks, while a save carries the file's own table styles out (R6).
+//! showing and printing (`doc/pdf-export.md`): a side table by table name beside the model's
+//! blocks. Only the heading rows are ever set and written; a save carries the file's own table
+//! styles out (R6).
 //!
 //! Read from `style:table-properties`' width, margins and `table:align`,
 //! `style:table-column-properties`' `style:column-width` (rng:13627),

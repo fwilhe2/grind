@@ -995,6 +995,25 @@ fn a_document_ending_with_a_table_comes_back_with_a_paragraph_after_it() {
     assert!(last.is_empty(), "with nothing in it");
 }
 
+/// The rows a table repeats on every page come back as they were marked.
+#[test]
+fn heading_rows_survive_libreoffice() {
+    if !oracle_ready("heading rows") {
+        return;
+    }
+    let lab = Lab::new("heading-rows");
+    let app = grind_text::App::new();
+    app.insert_table(0, 4, 2, Some("Prices".to_owned()))
+        .unwrap();
+    app.set_header_rows(0, 2).unwrap();
+    let path = lab.input("heading-rows.fodt", &app.save_bytes(Form::Flat).unwrap());
+    let back = converted(&lab.convert(std::slice::from_ref(&path)), &path);
+    assert_eq!(
+        back.table_looks["Prices"].header_rows,
+        std::collections::BTreeSet::from([0, 1])
+    );
+}
+
 /// **A `text:style-name` written into a regenerated document does not survive, because the writer
 /// declares no styles** — loop C's one loosening for text, and why [`differences`] compares
 /// structure and text but not style names. Six cases, measured together because the contrast makes

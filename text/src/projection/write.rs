@@ -47,11 +47,15 @@ fn write_table(out: &mut Emitter, doc: &Document, range: std::ops::Range<usize>)
         return;
     };
     let (rows, columns) = doc.table_extent(range.clone());
+    let header = doc.table_looks.get(&name);
     out.begin("table");
     out.arg_string(&name);
     out.open();
     for row in 0..rows.max(1) {
         out.begin("row");
+        if header.is_some_and(|look| look.header_rows.contains(&row)) {
+            out.prop("header", true);
+        }
         out.open();
         let mut column = 0;
         while column < columns.max(1) {

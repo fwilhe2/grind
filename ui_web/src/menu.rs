@@ -130,7 +130,8 @@ const TOTALS: &[&[&str]] = &[
     ],
 ];
 
-/// On the page of a text document, the picture and link rows apart ([`PICTURE`], [`UNLINK`]).
+/// On the page of a text document, the picture, table and link rows apart ([`PICTURE`],
+/// [`TABLE`], [`UNLINK`]).
 pub(crate) const PAGE: &[&[&str]] = &[
     &["edit.cut", "edit.copy", "edit.paste", "edit.select-all"],
     &["char.bold", "char.italic", "char.underline", "char.clear"],
@@ -144,6 +145,7 @@ pub(crate) const PAGE: &[&[&str]] = &[
     ],
 ];
 pub(crate) const PICTURE: &[&[&str]] = &[&["block.alt", "block.replace-picture"]];
+pub(crate) const TABLE: &[&[&str]] = &[&["block.header-row"]];
 pub(crate) const UNLINK: &str = "char.unlink";
 
 /// On a page that cannot be edited: the user guide.

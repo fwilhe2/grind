@@ -39,6 +39,9 @@ lands, and the release workflow publishes the section as it stands.
   time shows `13:30:00`), and *Fraction* shows `3 1/2`, which you can then type as well. Excel's
   `[h]:mm` and `# ?/?` arrive with the formatting they had, instead of as `1.5625`, and `TEXT`
   understands both.
+- *Repeat Header Row* puts a table's first row at the top of every page the table goes on over: on
+  the menu of a right click in the table, `:header-row` in the terminal, and `grind text
+  table-header` for more rows than one. `grind text table --show` says how many there are.
 
 ### Fixes
 

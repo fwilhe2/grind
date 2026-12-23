@@ -2682,13 +2682,20 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
             Some(at)
         })
         .flatten();
-        let with_alt: Vec<Command> = match picture {
-            Some(_) => [Command::AltText, Command::ReplacePicture]
-                .into_iter()
-                .chain(commands.iter().copied())
-                .collect(),
-            None => commands.to_vec(),
-        };
+        let table = with_text(hwnd, |text| {
+            let at = if keyboard {
+                text.editor.caret
+            } else {
+                text.caret_at(f64::from(client.x), f64::from(client.y))?
+            };
+            text.app.table(at.block)
+        })
+        .flatten();
+        let pictured = picture.map(|_| [Command::AltText, Command::ReplacePicture]);
+        let with_alt: Vec<Command> = (pictured.into_iter().flatten())
+            .chain(table.map(|_| Command::RepeatHeaderRow))
+            .chain(commands.iter().copied())
+            .collect();
         // A grammar finding under the pointer leads, ahead of a misspelling inside it.
         let finding = with_text(hwnd, |text| {
             let caret = if keyboard {
@@ -4837,6 +4844,7 @@ fn do_command(hwnd: HWND, command: Command) {
         | Command::AltText
         | Command::ReplacePicture
         | Command::InsertTable
+        | Command::RepeatHeaderRow
         | Command::Bookmark
         | Command::InsertFootnote
         | Command::InsertEndnote
@@ -8510,6 +8518,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::AltText
         | Command::ReplacePicture
         | Command::InsertTable
+        | Command::RepeatHeaderRow
         | Command::Bookmark
         | Command::InsertFootnote
         | Command::InsertEndnote
@@ -9537,6 +9546,7 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::AltText => text_alt_text(hwnd),
         Command::ReplacePicture => text_replace_picture(hwnd),
         Command::InsertTable => text_insert_table(hwnd),
+        Command::RepeatHeaderRow => text_header_row(hwnd),
         Command::Bookmark => text_bookmark(hwnd),
         Command::InsertFootnote => text_insert_note(hwnd, false),
         Command::InsertEndnote => text_insert_note(hwnd, true),
@@ -10254,6 +10264,19 @@ fn text_insert_table(hwnd: HWND) {
                 text.caret_on = true;
             },
         )
+    });
+    match outcome {
+        Some(Err(error)) => dialog::error(hwnd, &error.to_string()),
+        Some(Ok(())) => refresh(hwnd),
+        None => {}
+    }
+}
+
+/// Format ▸ Repeat Header Row, on the table at the caret.
+fn text_header_row(hwnd: HWND) {
+    let outcome = with_text(hwnd, |text| {
+        grind_text::table::toggle_header_row(&text.app, text.editor.caret.block)
+            .map(|said| text.say(Some(said.to_owned())))
     });
     match outcome {
         Some(Err(error)) => dialog::error(hwnd, &error.to_string()),

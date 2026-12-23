@@ -41,6 +41,7 @@ Word processor:
   :dict          :dict add|rm WORD — your own dictionary: Enter on a word removes it
   :outline       — every heading, indented; Enter goes to one, J and K move its section
   :table [rows cols]                — a table before this block, drawn as a grid
+  :header-row    — this table's first row repeats on every page it prints over, or no longer
   :md-in <file>  :md-out <file>     — markdown read in before this block, or the selection
                                       (else the whole document) written out as CommonMark
   :image <file>                     — a picture below this block (drawn by the other windows)

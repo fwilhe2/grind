@@ -780,6 +780,19 @@ pub(crate) enum TextCommand {
         cells: Option<String>,
     },
 
+    /// Make a table's first rows its header rows, which repeat on every page it goes on over
+    ///
+    /// `text table-header report.odt p12` marks the first row of the table `p12` is in, and 0 rows
+    /// marks none.
+    TableHeader {
+        file: PathBuf,
+        /// Any block in the table, e.g. p12
+        at: String,
+        /// How many rows from the top
+        #[arg(default_value_t = 1)]
+        rows: u32,
+    },
+
     /// Import Markdown (CommonMark) into the document
     ///
     /// Headings, paragraphs, nested lists, bold, italic, strikethrough, `code`, links, fenced

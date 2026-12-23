@@ -240,6 +240,9 @@ pub enum Command {
     ParagraphStyle,
     /// A table at the caret — Insert ▸ Table….
     InsertTable,
+    /// The table at the caret's first row repeated on every page, or not — Format ▸ Repeat Header
+    /// Row, ticked while one is.
+    RepeatHeaderRow,
     /// A bookmark on the caret's block — Insert ▸ Bookmark….
     InsertBookmark,
     /// A new footnote, or with `true` an endnote, at the caret, its text asked for — Insert ▸
@@ -502,6 +505,7 @@ impl Command {
             Command::Calculations,
             Command::TraceDependencies,
             Command::InsertTable,
+            Command::RepeatHeaderRow,
             Command::InsertBookmark,
             Command::InsertNote(false),
             Command::InsertNote(true),
@@ -637,6 +641,7 @@ impl Command {
             Command::Mark(_)
             | Command::Block(_)
             | Command::InsertTable
+            | Command::RepeatHeaderRow
             | Command::InsertBookmark
             | Command::InsertNote(_)
             | Command::EditNote
@@ -1468,6 +1473,7 @@ pub static MENUS: &[Menu] = &[
             },
             command("Image Description…", None, Command::ImageDescription),
             command("Replace Image…", None, Command::ReplaceImage),
+            command("Repeat Header Row", None, Command::RepeatHeaderRow),
             Item::Submenu {
                 title: "Row",
                 menu: &ROW,
@@ -1661,6 +1667,7 @@ pub static PAGE_CONTEXT: Menu = Menu {
         },
         command("Image Description…", None, Command::ImageDescription),
         command("Replace Image…", None, Command::ReplaceImage),
+        command("Repeat Header Row", None, Command::RepeatHeaderRow),
         command("Link…", key("k", CMD), Command::Link),
         command("Clear Formatting", None, Command::ClearFormatting),
     ],

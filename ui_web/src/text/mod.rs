@@ -631,6 +631,12 @@ impl Ui {
             }
             "block.delete" => self.delete_blocks(),
             "block.table" => self.insert_table(),
+            "block.header-row" => self.set_message(
+                match grind_text::table::toggle_header_row(&self.app, self.caret().block) {
+                    Ok(said) => said.to_owned(),
+                    Err(error) => error.to_string(),
+                },
+            ),
             "block.alt" => self.open_alt(),
             "block.bookmark" => self.bookmark(),
             "block.footnote" => self.insert_note(false),
@@ -1881,6 +1887,9 @@ impl Ui {
         }
         if picture.is_some() {
             found.extend(menu::sections(command::TEXT, menu::PICTURE));
+        }
+        if self.app.table(self.caret().block).is_some() {
+            found.extend(menu::sections(command::TEXT, menu::TABLE));
         }
         let mut page = menu::sections(command::TEXT, menu::PAGE);
         let (from, to) = self.span();

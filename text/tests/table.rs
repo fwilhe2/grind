@@ -702,3 +702,89 @@ table "T" {
         ]
     );
 }
+
+/// The file's own table with its first rows' mark moved, its styles and other bytes kept.
+#[test]
+fn heading_rows_are_marked_and_unmarked_in_a_files_own_table() {
+    let rows = |marked: &[&str], rest: &[&str]| {
+        let row = |text: &&str| {
+            format!(
+                "<table:table-row table:style-name=\"R\">\
+                 <table:table-cell table:style-name=\"C\" office:value-type=\"string\">\
+                 <text:p>{text}</text:p></table:table-cell></table:table-row>"
+            )
+        };
+        let marked: String = marked.iter().map(row).collect();
+        let marked = match marked.as_str() {
+            "" => marked,
+            rows => format!("<table:table-header-rows>{rows}</table:table-header-rows>"),
+        };
+        format!(
+            "<table:table table:name=\"T\" table:style-name=\"T\">\
+             <table:table-column table:style-name=\"W\"/>{marked}{}</table:table>",
+            rest.iter().map(row).collect::<String>()
+        )
+    };
+    let app = App::new();
+    let body = format!("{}<text:p>after</text:p>", rows(&["a"], &["b", "c"]));
+    app.open_bytes("t.fodt", &fodt(&body)).unwrap();
+    let saved = || -> String {
+        let bytes = app.save_bytes(Form::Flat).unwrap();
+        let xml = String::from_utf8(bytes).unwrap();
+        xml.lines().map(str::trim).collect()
+    };
+    assert_eq!(app.table(0).unwrap().header_rows, 1);
+
+    app.set_header_rows(1, 1).unwrap();
+    assert!(!app.can_undo(), "it was so already");
+    app.set_header_rows(1, 2).unwrap();
+    assert_eq!(app.undo_name(), Some("Header Row"));
+    assert!(saved().contains(&rows(&["a", "b"], &["c"])), "{}", saved());
+    app.set_header_rows(2, 0).unwrap();
+    assert!(
+        saved().contains(&rows(&[], &["a", "b", "c"])),
+        "{}",
+        saved()
+    );
+    app.set_header_rows(2, 3).unwrap();
+    assert!(
+        saved().contains(&rows(&["a", "b", "c"], &[])),
+        "{}",
+        saved()
+    );
+    assert!(app.undo() && app.undo() && app.undo());
+    assert_eq!(app.table(0).unwrap().header_rows, 1);
+    assert!(saved().contains(&rows(&["a"], &["b", "c"])), "{}", saved());
+
+    let refused = app.set_header_rows(0, 4).unwrap_err().to_string();
+    assert!(refused.contains("only 3 rows"), "{refused}");
+    let refused = app.set_header_rows(3, 1).unwrap_err().to_string();
+    assert!(refused.contains("not in a table"), "{refused}");
+}
+
+/// A deleted table takes its heading rows with it: a new one does not find them under its name.
+#[test]
+fn a_new_table_has_no_heading_rows() {
+    let app = App::new();
+    app.insert_table(0, 2, 1, None).unwrap();
+    app.set_header_rows(0, 1).unwrap();
+    app.delete(0..2).unwrap();
+    app.insert_table(0, 2, 1, None).unwrap();
+    assert_eq!(app.table(0).unwrap().header_rows, 0);
+}
+
+#[test]
+fn a_heading_row_is_projected_and_read_back() {
+    let source = "grind text\ntable \"T\" {\n    row header=#true { cell { p \"a\" } }\n    row { cell { p \"b\" } }\n}\n";
+    let doc = grind_text::projection::read(source).unwrap();
+    assert_eq!(
+        doc.table_looks["T"].header_rows,
+        std::collections::BTreeSet::from([0])
+    );
+    let written = String::from_utf8(grind_text::projection::save(&doc)).unwrap();
+    assert_eq!(written.matches("row header=#true").count(), 1, "{written}");
+    let again = grind_text::projection::read(&written).unwrap();
+    assert_eq!(again.table_looks, doc.table_looks);
+    let error = grind_text::projection::read(&source.replace("#true", "1")).unwrap_err();
+    assert!(error.to_string().contains("#true or #false"), "{error}");
+}

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Where a shell puts a table — the half of Insert Table that is not a dialog: below the caret's
+//! What a shell's table verbs do beside `App`. Insert Table's half that is not a dialog: below the caret's
 //! block (below the whole table when the caret is in one, or it would be cut in two), and never
 //! last — a document ending with a table has nowhere to type after it, and LibreOffice appends a
 //! paragraph to one (`doc/odt-format.md` §5b).
@@ -35,6 +35,18 @@ pub fn insert_below(app: &App, block: usize, rows: u32, columns: u32) -> Result<
         app.insert(app.block_count(), BlockKind::Paragraph, "")?;
     }
     Ok(at)
+}
+
+/// *Repeat Header Row*: the first row of the table at `block` repeats on every page the table
+/// goes on over, or no row when some did. The sentence is what the shell says of it.
+pub fn toggle_header_row(app: &App, block: usize) -> Result<&'static str> {
+    let headed = app.table(block).is_some_and(|table| table.header_rows > 0);
+    app.set_header_rows(block, u32::from(!headed))?;
+    Ok(if headed {
+        "No row of this table repeats now"
+    } else {
+        "The table's first row repeats on every page it goes on over"
+    })
 }
 
 #[cfg(test)]
@@ -90,6 +102,20 @@ mod tests {
         let at = insert_below(&app, 2, 1, 1).unwrap();
         assert_eq!(at, first.blocks.end);
         assert_eq!(app.table(1).unwrap().blocks, first.blocks, "intact");
+    }
+
+    #[test]
+    fn the_first_row_is_made_a_header_and_taken_back() {
+        let app = App::new();
+        insert_below(&app, 0, 3, 2).unwrap();
+        let rows = |app: &App| app.table(4).unwrap().header_rows;
+        assert_eq!(rows(&app), 0);
+        assert!(toggle_header_row(&app, 4).unwrap().contains("first row"));
+        assert_eq!(rows(&app), 1);
+        app.set_header_rows(4, 2).unwrap();
+        assert!(toggle_header_row(&app, 4).unwrap().contains("No row"));
+        assert_eq!(rows(&app), 0);
+        assert!(toggle_header_row(&app, 0).is_err(), "not in a table");
     }
 
     #[test]

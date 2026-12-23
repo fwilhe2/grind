@@ -1040,6 +1040,14 @@ impl Ui {
         {
             action.set_enabled(self.picture_here().is_some() && !self.app.is_read_only());
         }
+        if let Some(action) = self
+            .window
+            .lookup_action("header-row")
+            .and_downcast::<gio::SimpleAction>()
+        {
+            let table = self.app.table(self.doc.caret().block);
+            action.set_enabled(table.is_some() && !self.app.is_read_only());
+        }
 
         let caret = self.doc.caret();
         let counts = self.app.counts();
@@ -2491,6 +2499,13 @@ fn actions() -> Vec<Verb> {
             "Insert",
             Ui::insert_table,
         ),
+        verb("header-row", &[], "Repeat Header Row", "Edit", |ui| {
+            let block = ui.doc.caret().block;
+            match grind_text::table::toggle_header_row(&ui.app, block) {
+                Ok(said) => ui.toast(said),
+                Err(error) => ui.toast(&error.to_string()),
+            }
+        }),
         verb("link", &["<Control>k"], "Insert Link…", "Insert", |ui| {
             ui.link.open();
         }),
@@ -3150,6 +3165,7 @@ mod tests {
         view::context_menu_model(view::Here {
             picture: true,
             note: true,
+            table: true,
         })
     }
 
@@ -3228,26 +3244,36 @@ mod tests {
         }
     }
 
-    /// A picture's and a note's verbs are offered where there is one, and only there.
+    /// A picture's, a note's and a table's verbs are offered where there is one, and only there.
     #[test]
     fn the_page_menu_offers_what_is_at_the_caret() {
         let offered = |here| menu_actions(view::context_menu_model(here).upcast_ref());
         let plain = offered(view::Here::default());
-        for absent in ["win.alt-text", "win.replace-picture", "win.edit-note"] {
+        for absent in [
+            "win.alt-text",
+            "win.replace-picture",
+            "win.edit-note",
+            "win.header-row",
+        ] {
             assert!(!plain.iter().any(|a| a == absent), "{absent} in {plain:?}");
         }
         let picture = offered(view::Here {
             picture: true,
-            note: false,
+            ..view::Here::default()
         });
         assert!(picture.iter().any(|a| a == "win.alt-text"));
         assert!(picture.iter().any(|a| a == "win.replace-picture"));
         assert!(!picture.iter().any(|a| a == "win.edit-note"));
         let note = offered(view::Here {
-            picture: false,
             note: true,
+            ..view::Here::default()
         });
         assert!(note.iter().any(|a| a == "win.edit-note"));
+        let table = offered(view::Here {
+            table: true,
+            ..view::Here::default()
+        });
+        assert!(table.iter().any(|a| a == "win.header-row"));
         for inserted in ["win.image", "win.table", "win.footnote", "win.endnote"] {
             assert!(
                 plain.iter().any(|a| a == inserted),

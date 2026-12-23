@@ -97,6 +97,7 @@ pub fn implemented() -> Vec<&'static str> {
         // `text-content`'s own alternatives (rng:16938).
         "table:table",
         "table:table-column",
+        "table:table-header-rows",
         "table:table-row",
         "table:table-cell",
         "table:covered-table-cell",
@@ -345,6 +346,8 @@ pub struct Table {
     /// two columns wide.
     pub rows: u32,
     pub columns: u32,
+    /// How many rows from the top are heading rows, repeated on every page it goes on over.
+    pub header_rows: u32,
 }
 
 /// One heading, as the outline lists it.
@@ -433,6 +436,8 @@ fn unused_table_name(doc: &Document) -> String {
         .blocks
         .iter()
         .filter_map(|b| b.cell.as_ref().map(|c| c.table.as_str()))
+        // A table deleted since would hand its look and its styles to a new one of its name.
+        .chain(doc.table_looks.keys().map(String::as_str))
         .collect();
     (1..=u32::MAX)
         .map(|n| format!("Table{n}"))

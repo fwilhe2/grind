@@ -696,6 +696,9 @@ impl TextPane {
                 };
                 self.app.insert_table(block + 1, rows, columns, None)
             }
+            Command::RepeatHeaderRow => {
+                grind_text::table::toggle_header_row(&self.app, block).map(|_| ())
+            }
             Command::InsertBookmark => {
                 let Some(name) = prompt::ask(
                     mtm,

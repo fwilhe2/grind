@@ -479,6 +479,7 @@ pub fn texture(image: &grind_text::ImageView) -> Option<gtk::gdk::Texture> {
 pub struct Here {
     pub picture: bool,
     pub note: bool,
+    pub table: bool,
 }
 
 /// The right-click menu on the page: what acts on the thing at the caret, and nothing about the
@@ -502,6 +503,9 @@ pub fn context_menu_model(here: Here) -> gtk::gio::Menu {
     if here.picture {
         caret.append(Some("Alt Text…"), Some("win.alt-text"));
         caret.append(Some("Replace Picture…"), Some("win.replace-picture"));
+    }
+    if here.table {
+        caret.append(Some("Repeat Header Row"), Some("win.header-row"));
     }
     caret.append_submenu(Some("Insert"), &crate::menus::insert_menu_model(false));
     model.append_section(None, &caret);
@@ -1834,7 +1838,7 @@ mod imp {
             menu.popup();
         }
 
-        /// Whether a picture or a note's citation is at the caret.
+        /// What the caret is at: a picture, a note's citation, a table.
         fn here(&self) -> Here {
             let Some(app) = self.app() else {
                 return Here::default();
@@ -1847,6 +1851,7 @@ mod imp {
                     .and_then(|block| grind_text::picture::at(block, caret.offset))
                     .is_some(),
                 note: app.note_near(caret).is_some(),
+                table: app.table(caret.block).is_some(),
             }
         }
 

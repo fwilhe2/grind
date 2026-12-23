@@ -386,6 +386,7 @@ impl Delegate {
                 return;
             }
             Command::InsertTable
+            | Command::RepeatHeaderRow
             | Command::InsertBookmark
             | Command::InsertNote(_)
             | Command::EditNote

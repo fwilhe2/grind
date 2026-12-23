@@ -366,11 +366,42 @@ impl App {
         let state = self.state.read().unwrap();
         let blocks = state.doc.table(index)?;
         let (rows, columns) = state.doc.table_extent(blocks.clone());
+        let name = state.doc.block(blocks.start)?.cell.as_ref()?.table.clone();
+        let header = state.doc.table_looks.get(&name).map(|l| &l.header_rows);
         Some(Table {
-            name: state.doc.block(blocks.start)?.cell.as_ref()?.table.clone(),
             blocks,
             rows,
             columns,
+            header_rows: (0..rows)
+                .take_while(|row| header.is_some_and(|header| header.contains(row)))
+                .count() as u32,
+            name,
+        })
+    }
+
+    /// Make the first `rows` rows of the table the block at `index` is in its heading rows, which
+    /// repeat on every page it goes on over; none with 0. One undo step.
+    pub fn set_header_rows(&self, index: usize, rows: u32) -> Result<()> {
+        self.mutate(|state| {
+            sayable(state, Some("a repeated heading row"))?;
+            let Some(blocks) = state.doc.table(index) else {
+                return Err(Error::Refused(format!(
+                    "{} is not in a table",
+                    loc::format(index)
+                )));
+            };
+            let (count, _) = state.doc.table_extent(blocks.clone());
+            if rows > count {
+                return Err(Error::Refused(format!("the table has only {count} rows")));
+            }
+            let cell = state.doc.blocks[blocks.start].cell.as_ref();
+            let table = cell.map_or_default(|cell| cell.table.clone());
+            let rows: std::collections::BTreeSet<u32> = (0..rows).collect();
+            let now = state.doc.table_looks.get(&table).map(|l| &l.header_rows);
+            if now.map_or(rows.is_empty(), |now| *now == rows) {
+                return Ok(());
+            }
+            Self::commit(state, Action::SetHeaderRows { table, rows })
         })
     }
 

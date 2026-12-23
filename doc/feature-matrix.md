@@ -559,6 +559,7 @@ There is no dialog.
 | Insert a table | ● | ● | ● | ● ᶻ | ● ᶻ | ● |
 | Edit inside a cell | ● | ● | ● ᵖ | ● ᵖ | ● ᵖ | ● |
 | **Draws** a table as a grid | — | ● | ● ᵠ | ● | ● ᵖ | ● |
+| Repeat a table's header row on every page (fact 99) | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ |
 | Merge cells, set a column width | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ |
 | **Paper** (`doc/pdf-export.md`) | | | | | | |
 | Export a PDF | ● | ● | ● | ● | ● | ● |
@@ -668,6 +669,7 @@ browser's palette.
 ˣ The palette is the find box, as over cells (Ctrl+F, or two characters typed after the verbs); picking a hit selects it, F3/Shift+F3 step, and Ctrl+H is *Replace in the document…*, over `grind_text::find`.
 ᵖᵒ `grind_print::Properties`, whose `CHOICES` and labels every window lists: `--without-properties` (and the global `--anonymous`) on the command line, a dialog before the file chooser in GNOME, Windows and the browser, a pop-up under the save panel on the Mac (type-checked only), `:pdf --anonymous` and `:pdf --without-properties` in the terminal. Each starts at the remembered identity's choice, except the browser, which cannot read it and starts at every property.
 ˡᵖ `:print` hands the PDF `:pdf` would write to the system's spooler, `lp`, on its standard input, and puts its answer on the status line (checked in a pty against a stand-in `lp`).
+ʰᵈ `App::set_header_rows`: `grind text table-header <at> [rows]`, and `grind_text::table::toggle_header_row` on the first row everywhere else — *Repeat Header Row* on the GNOME page's menu over a table, the Windows and Mac Format menus and page menus, `:header-row` in the terminal, a palette verb and the page's menu in the browser. The Windows and Mac windows compile and were not seen.
 ᵗ The model reads a `table:number-columns-spanned`, writes it back with the covered positions it
 implies, projects it as `span=` and (in `grind-text-gtk`) draws it merged. Nothing **creates**
 one, and no client sets a column width, because the model carries no table style

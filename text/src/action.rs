@@ -27,6 +27,11 @@ pub enum Action {
     SetPage {
         page: Option<grind_core::page::PageGeometry>,
     },
+    /// Which rows of the table named `table` are heading rows, repeated on every page.
+    SetHeaderRows {
+        table: String,
+        rows: std::collections::BTreeSet<u32>,
+    },
     /// The properties set since the document was read ([`Document::meta`]), all of them.
     SetMeta { meta: grind_core::odf::MetaChanges },
 }
@@ -82,6 +87,7 @@ impl Action {
             Self::InsertBlock { .. } => "New Paragraph",
             Self::RemoveBlock { .. } => "Delete Paragraph",
             Self::SetPage { .. } => "Page Setup",
+            Self::SetHeaderRows { .. } => "Header Row",
             Self::SetMeta { .. } => "Properties",
             Self::Batch(parts) => {
                 // A note counted again with the edit that moved it is named for that edit.
@@ -112,7 +118,10 @@ impl Action {
     pub(crate) fn landed(&self) -> Option<std::ops::Range<usize>> {
         match self {
             Self::SetBlock { index, .. } | Self::RemoveBlock { index } => Some(*index..*index + 1),
-            Self::InsertBlock { .. } | Self::SetPage { .. } | Self::SetMeta { .. } => None,
+            Self::InsertBlock { .. }
+            | Self::SetPage { .. }
+            | Self::SetHeaderRows { .. }
+            | Self::SetMeta { .. } => None,
             Self::Batch(parts) => parts
                 .iter()
                 .filter_map(Self::landed)
@@ -173,6 +182,14 @@ impl Document {
                 let old = std::mem::replace(&mut self.page, page);
                 self.changes.forget();
                 Action::SetPage { page: old }
+            }
+            Action::SetHeaderRows { table, rows } => {
+                // Rows are written where they stand in the table, which is written again whole.
+                self.edits.structural = true;
+                let look = self.table_looks.entry(table.clone()).or_default();
+                let old = std::mem::replace(&mut look.header_rows, rows);
+                self.changes.forget();
+                Action::SetHeaderRows { table, rows: old }
             }
             Action::SetMeta { meta } => Action::SetMeta {
                 meta: std::mem::replace(&mut self.meta, meta),

@@ -43,7 +43,7 @@ are numbers rather than nesting.
 | `li` | `BlockKind::ListItem`, its nesting depth as the first argument. `numbered=#true` numbers it instead of giving it a bullet; the number itself is where the item stands, and is not written | `li 2 "a nested item"`, `li 1 "first" numbered=#true` |
 | `list` | **read only** — the authoring spelling for a run of `li`, which supplies their depth by nesting. The writer never emits one, because the model is flat | `list { li "in a list" }` |
 | `table` | one `table:table`, its `table:name` as its argument. A table is the maximal run of consecutive blocks naming it (`model::Cell`), so this node *is* that run | `table "Prices" { row { cell { p "Item" } } }` |
-| `row` | one `table:table-row`. It carries no number: a row is the *n*th row because *n* rows came before it, exactly as a `list`'s nesting supplies a depth | `table "T" { row { cell { p "a" } }; row { cell { p "b" } } }` |
+| `row` | one `table:table-row`. It carries no number: a row is the *n*th row because *n* rows came before it, exactly as a `list`'s nesting supplies a depth. `header=#true` puts it in `table:table-header-rows`, repeated on every page | `table "T" { row { cell { p "a" } }; row { cell { p "b" } } }` |
 | `cell` | one `table:table-cell`, holding blocks — its content is the body's own production (rng:16126), so a cell holds paragraphs, headings and lists. Its column is how many columns came before it; `span=` and `rows=` are `table:number-columns-spanned` and `table:number-rows-spanned` | `table "T" { row { cell span=2 { p "wide" } } }` |
 
 **Two of the five table elements are spelled by implication rather than by a node**, which is

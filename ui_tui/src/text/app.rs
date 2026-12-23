@@ -1250,6 +1250,12 @@ impl App {
             "link!" => self.cmd_unlink(),
             _ if let Some(rest) = cmd.strip_prefix("link ") => self.cmd_link(rest.trim()),
             "table" => self.cmd_table("2 2"),
+            "header-row" => {
+                match grind_text::table::toggle_header_row(&self.core, self.caret.block) {
+                    Ok(said) => said.clone_into(&mut self.status),
+                    Err(e) => self.status = e.to_string(),
+                }
+            }
             "pdf" => "usage: :pdf [--anonymous | --without-properties] <file>"
                 .clone_into(&mut self.status),
             _ if let Some(rest) = cmd.strip_prefix("pdf ") => self.cmd_pdf(rest.trim()),

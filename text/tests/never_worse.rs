@@ -29,6 +29,12 @@ fn caret(app: &App, address: &str) -> grind_text::Caret {
 }
 
 const EDITS: &[Edit] = &[
+    ("header row", |a| {
+        let table = (0..a.block_count()).find(|at| a.table(*at).is_some());
+        if let Some(at) = table {
+            grind_text::table::toggle_header_row(a, at).unwrap();
+        }
+    }),
     ("type", |a| a.insert_text(caret(a, "p1+0"), "x").unwrap()),
     ("enter", |a| a.split_block(caret(a, "p2+3")).unwrap()),
     ("backspace", |a| a.join_block(1).unwrap()),

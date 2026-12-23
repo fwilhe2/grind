@@ -516,6 +516,8 @@ Quotes, dashes and dots are set as you type, too. A straight quote becomes the q
 
 Ctrl+Shift+T inserts a table. Click a cell to type in it; a cell can hold several paragraphs. A table copied from a spreadsheet, a web page or another word processor pastes as a table, and cells selected across a table copy as one, so they paste into a spreadsheet as cells.
 
+A long table reads better when its headings are on every page. Right-click in it and choose **Repeat Header Row** (on Windows and the Mac it is in the Format menu too): its first row then stands at the top of every page the table goes on over, and choosing it again stops that. The terminal says `:header-row`, and on the command line `grind text table-header` marks as many rows as you ask for.
+
 **Ctrl+Shift+I** inserts a picture from a file. Give each picture **alternative text** with **Ctrl+Alt+A**. Screen readers speak it, and it stands in for the picture where the picture cannot be shown. To swap a picture for another, right-click it and choose Replace Picture… (Replace Image… on the Mac): the new one keeps the old one's width and alternative text. Click a picture in the Linux word processor to select it: drag it to move it to another place in the text, or drag one of its handles to resize it. A corner keeps its shape; hold Shift to stretch it. Delete removes it.
 
 ## **4.4 Going to a place**

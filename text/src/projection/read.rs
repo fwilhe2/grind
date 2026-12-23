@@ -110,6 +110,14 @@ fn table(doc: &mut Document, node: &KdlNode, source: &mut Source) -> Result<()> 
                 ),
             ));
         }
+        match child.get("header") {
+            None | Some(KdlValue::Bool(false)) => {}
+            Some(KdlValue::Bool(true)) => {
+                let look = doc.table_looks.entry(name.clone()).or_default();
+                look.header_rows.insert(row);
+            }
+            Some(_) => return Err(at(child, "`header` is #true or #false".to_owned())),
+        }
         let mut column = 0u32;
         for entry in children(child) {
             if entry.name().value() != "cell" {

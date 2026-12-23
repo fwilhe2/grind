@@ -365,6 +365,9 @@ pub enum Command {
     /// `grind_text::table::insert_below`, which decides where it goes and that a document never
     /// ends with one. Ctrl+Shift+T.
     InsertTable,
+    /// The table at the caret's first row repeated on every page, or not
+    /// (`grind_text::table::toggle_header_row`). In Format and on the text pane's context menu.
+    RepeatHeaderRow,
     /// Anchor a bookmark at the caret's block — a name, then `App::set_bookmark`. Naming one
     /// already there moves it. Switches the name overlay on, since a bookmark contributes no
     /// characters and would otherwise leave nothing on the page to say it was made.
@@ -605,6 +608,7 @@ impl Command {
         Command::AltText,
         Command::ReplacePicture,
         Command::InsertTable,
+        Command::RepeatHeaderRow,
         Command::Bookmark,
         Command::InsertFootnote,
         Command::InsertEndnote,
@@ -1402,6 +1406,10 @@ pub const MENUS: &[Menu] = &[
                 command: Command::ReplacePicture,
                 label: "&Replace Picture…",
             },
+            Item::Verb {
+                command: Command::RepeatHeaderRow,
+                label: "Repeat Header Ro&w",
+            },
             Item::Separator,
             Item::Verb {
                 command: Command::AddRule,
@@ -1968,6 +1976,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::AltText
         | Command::ReplacePicture
         | Command::InsertTable
+        | Command::RepeatHeaderRow
         | Command::Bookmark
         | Command::InsertFootnote
         | Command::InsertEndnote
@@ -2390,6 +2399,7 @@ mod tests {
             Command::AltText,
             Command::ReplacePicture,
             Command::InsertTable,
+            Command::RepeatHeaderRow,
             Command::Bookmark,
             Command::InsertFootnote,
             Command::InsertEndnote,

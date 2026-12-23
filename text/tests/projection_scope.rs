@@ -180,7 +180,7 @@ fn every_element_in_scope_has_a_spelling() {
             "text:list-item" => Some("li"),
             "text:list" => Some("list"),
             "table:table" | "table:table-column" => Some("table"),
-            "table:table-row" => Some("row"),
+            "table:table-row" | "table:table-header-rows" => Some("row"),
             "table:table-cell" | "table:covered-table-cell" => Some("cell"),
             _ => None,
         };
