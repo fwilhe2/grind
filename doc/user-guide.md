@@ -779,6 +779,8 @@ The browser version can also be served by grind itself, from a folder of your do
 grind serve ~/Documents
 ```
 
+**What you need installed.** The page comes with the .deb and .rpm packages of the grind command, so on Linux this works straight after installing one of them; the page is why that package is about 20 MB. Homebrew, the Windows installer and the plain downloads bring the command without the page. There, grind serve says that no browser version is installed. Use a container instead (section 7.5), or build the page from the source code and name its folder with --page.
+
 Open `http://127.0.0.1:8080/` in your browser. The page lists every spreadsheet and text document in the folder and below it (`.ods`, `.fods`, `.odt`, `.fodt`) on its welcome pane under **On this server**. Click one to open it. **Save** and **Ctrl+S** write it back to its file, and the words beside its name say **Edited** or **Saved on the server**. `--port` picks another port, and `--port 0` picks a free one and prints it.
 
 The documents stay ordinary files. The windows, the terminal and the command line open the same files, and a change made in any of them is what the page sees next.

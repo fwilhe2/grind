@@ -286,6 +286,10 @@ fn the_cli_carries_the_page_it_serves() {
     let packaging = linux.find("cargo deb -p grind-cli").unwrap();
     assert!(linux[..packaging].contains("needs: wasm"));
     assert!(linux[..packaging].contains("name: grind-web\n          path: ui_web/dist"));
+    assert!(
+        linux[..packaging].contains("find ui_web/dist -name '*.gz' -delete"),
+        "the packages carry every file of the page twice"
+    );
     assert!(include_str!("../src/main.rs").contains(r#"join("share/grind/web")"#));
 }
 

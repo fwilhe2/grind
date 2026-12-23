@@ -372,6 +372,7 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
   be listed, so saving or moving a document to `trip/packing.fods` makes `trip`, and the id
   survives the move. The welcome pane lists each folder's documents under its name.
 - **The `.deb` and `.rpm` of `grind` carry the page** at `/usr/share/grind/web`, from the browser job
-  of the same workflow run, so an installed `grind serve DIR` needs no `--page`.
+  of the same workflow run, so an installed `grind serve DIR` needs no `--page`. The gzip copies
+  stay out: they save nothing on the same computer, and made the package 31 MB rather than 20.
 
 Not done in this pass: the library's search and lint (Tier 3), and an editor's name on a commit.

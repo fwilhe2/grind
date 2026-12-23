@@ -241,6 +241,10 @@ jobs:
         with:
           name: grind-web
           path: ui_web/dist
+      # They are for a page sent over a network, and already compressed, so they were more than a
+      # third of the package. `grind serve` sends the plain file where there is no `.gz`.
+      - name: Leave the page's gzip copies out of the packages
+        run: find ui_web/dist -name '*.gz' -delete
       - name: Debian packages
         run: |
           cargo deb -p grind-cli --no-build --deb-version "$PKG_VERSION-1"
