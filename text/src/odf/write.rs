@@ -1583,14 +1583,11 @@ fn table_of_contents(out: &mut String, list: &[Block], pool: &Pool, origin: Opti
 fn kept_contents(source: &super::source::Source, at: usize) -> Option<(String, String)> {
     let bytes =
         std::str::from_utf8(source.bytes.get(source.siblings.get(at)?.range.clone())?).ok()?;
-    let start = &bytes[..=bytes.find('>')?];
-    if !start.starts_with("<text:table-of-content ") || start.ends_with("/>") {
-        return None;
-    }
+    let start = bytes.get(..grind_core::odf::xml::tag_end(bytes.as_bytes(), 0)?)?;
     let from = bytes.find("<text:table-of-content-source")?;
     let close = "</text:table-of-content-source>";
-    let to = bytes.find(close)? + close.len();
-    Some((start.to_owned(), bytes.get(from..to)?.to_owned()))
+    let (source, _) = bytes.get(from..)?.split_once(close)?;
+    Some((start.to_owned(), format!("{source}{close}")))
 }
 
 /// The file's own bytes for the section at `section`, when the blocks from `index` on are
@@ -1837,9 +1834,9 @@ fn columns_wearing(columns: &str, lines: &[Line], styles: Option<&[String]>) -> 
             out.push_str("/>");
         }
         from = range.end;
-        let close = "</table:table-column>";
-        if !columns[range].ends_with("/>") && columns[from..].trim_start().starts_with(close) {
-            from += columns[from..].find(close).unwrap_or(0) + close.len();
+        let after = columns[from..].trim_start();
+        if let Some(rest) = after.strip_prefix("</table:table-column>") {
+            from = columns.len() - rest.len();
         }
     }
     out.push_str(&columns[from..]);
@@ -1852,12 +1849,9 @@ fn columns_wearing(columns: &str, lines: &[Line], styles: Option<&[String]>) -> 
 
 /// The sections a block in `section` is inside, outermost first.
 fn section_path(doc: &Document, section: Option<usize>) -> Vec<usize> {
-    let mut path = Vec::new();
-    let mut at = section;
-    while let Some(index) = at.filter(|i| *i < doc.sections.len() && path.len() < 64) {
-        path.push(index);
-        at = doc.sections[index].parent;
-    }
+    let known = |at: Option<usize>| at.filter(|at| doc.sections.get(*at).is_some());
+    let mut path: Vec<usize> =
+        std::iter::successors(known(section), |at| known(doc.sections[*at].parent)).collect();
     path.reverse();
     path
 }
@@ -2000,14 +1994,23 @@ impl<'a> Origin<'a> {
             .enumerate()
             .map(|(i, block)| (block.id, i))
             .collect();
-        // The file's blocks in file order, to walk back from a block that is gone.
-        let mut order: Vec<(usize, crate::model::BlockId)> = self
-            .source
+        // Where in the file the blocks stood that are left of it, those of a table of contents
+        // made again where its element did.
+        let mut stood: Vec<(usize, usize)> = doc
             .blocks
             .iter()
-            .map(|(id, at)| (at.range.start, *id))
+            .enumerate()
+            .filter_map(|(i, block)| {
+                let contents = block.generated.as_ref().and_then(|g| g.contents.as_ref());
+                let made = contents.and_then(|contents| self.source.siblings.get(contents.origin?));
+                let range = match made {
+                    Some(element) => &element.range,
+                    None => &self.source.blocks.get(&block.id)?.range,
+                };
+                Some((range.start, i))
+            })
             .collect();
-        order.sort();
+        stood.sort_unstable();
         let mut placed: std::collections::HashMap<Option<usize>, Vec<&'a str>> =
             std::collections::HashMap::new();
         for (at, sibling) in self.source.siblings.iter().enumerate() {
@@ -2022,15 +2025,10 @@ impl<'a> Origin<'a> {
             else {
                 continue;
             };
-            let after = sibling.after.and_then(|id| {
-                index.get(&id).copied().or_else(|| {
-                    order
-                        .iter()
-                        .rev()
-                        .filter(|(start, _)| *start < sibling.range.start)
-                        .find_map(|(_, id)| index.get(id).copied())
-                })
-            });
+            // Its own block may be gone, or not be the last thing before it any more.
+            let before = stood.partition_point(|(start, _)| *start < sibling.range.start);
+            let own = sibling.after.and_then(|id| index.get(&id).copied());
+            let after = own.max(stood[..before].last().map(|(_, i)| *i));
             placed.entry(after).or_default().push(bytes);
         }
         placed

@@ -19,6 +19,8 @@ lands, and the release workflow publishes the section as it stands.
 
 - In the word processor, deleting a row or column of a table with a heading row no longer leaves a
   document that cannot be saved.
+- Updating a table of contents no longer moves what follows it in the file, and grind does not
+  show, in front of it.
 
 ## 0.9.0 — 2026-12-23
 

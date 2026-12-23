@@ -1344,6 +1344,32 @@ fn a_line_goes_from_a_table_with_headings_and_an_unused_column() {
     assert_eq!(left(Axis::Columns, 1), "\"A\" \"C\" v:ha v:ia v:ja");
 }
 
+/// A column a file closes with a tag of its own is one element, its end gone with it.
+#[test]
+fn columns_with_an_end_tag_come_and_go_whole() {
+    let column = |name: &str| {
+        format!(r#"<table:table-column table:style-name="{name}"></table:table-column>"#)
+    };
+    let cell = "<table:table-cell><text:p>x</text:p></table:table-cell>";
+    let file = fodt(&format!(
+        r#"<table:table table:name="T">{} <table:table-header-columns>{}</table:table-header-columns>{}<table:table-row>{cell}{cell}{cell}</table:table-row></table:table>"#,
+        column("A"),
+        column("B"),
+        column("C")
+    ));
+    let app = App::new();
+    app.open_bytes("t.fodt", &file).unwrap();
+    app.delete_table_lines(Axis::Columns, 0, 0).unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    let from = saved.find("<table:table-header-columns>").unwrap();
+    let columns = &saved[from..saved.find("<table:table-row").unwrap()];
+    assert_eq!(
+        columns.trim_end(),
+        r#"<table:table-header-columns><table:table-column table:style-name="B"/></table:table-header-columns><table:table-column table:style-name="C"/>"#
+    );
+    assert_eq!(saved.matches("table-column>").count(), 0, "{saved}");
+}
+
 /// Rows a file writes once and repeats are rows of their own once one of them goes.
 #[test]
 fn repeated_rows_and_columns_are_told_apart() {

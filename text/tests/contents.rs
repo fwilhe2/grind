@@ -324,3 +324,59 @@ fn an_entry_made_again_wears_what_its_level_wore() {
         ]
     );
 }
+
+/// Text edited throughout a file and its table of contents made again: every element the model
+/// does not read, the sections and what the file's own elements say stay as and where they were.
+#[test]
+fn a_body_written_again_differs_only_where_it_was_edited() {
+    const BEFORE: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
+<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:v="urn:v" office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.text">
+ <office:styles>
+  <style:style style:name="Entry" style:family="paragraph"/>
+ </office:styles>
+ <office:body>
+  <office:text>
+   <text:h text:outline-level="1"><text:bookmark text:name="one"/>One</text:h>
+   <text:table-of-content text:name="T" text:protected="false" v:k="toc">
+    <text:table-of-content-source text:outline-level="1" text:use-index-marks="false"><text:index-title-template>In</text:index-title-template></text:table-of-content-source>
+    <text:index-body>
+     <text:index-title text:name="T_Head">
+      <text:p>In</text:p>
+     </text:index-title>
+     <text:p text:style-name="Entry"><text:a xlink:type="simple" xlink:href="#one">Old</text:a><v:mark/></text:p>
+    </text:index-body>
+   </text:table-of-content>
+   <v:after-contents/>
+   <text:p v:k="1">edited</text:p>
+   <text:p>left</text:p>
+   <v:after-left/>
+   <text:p>edited</text:p>
+   <text:section text:name="outer">
+   <text:p>edited</text:p>
+   <text:section text:name="first">
+   <text:p>edited</text:p>
+   </text:section>
+   <text:section text:name="second">
+   <text:p>edited</text:p>
+   </text:section>
+   </text:section>
+   <text:p>edited</text:p>
+  </office:text>
+ </office:body>
+</office:document>
+"##;
+    let app = App::new();
+    app.open_bytes("toc.fodt", BEFORE.as_bytes()).unwrap();
+    for (index, text) in texts(&app).iter().enumerate() {
+        if text == "edited" {
+            app.set_text(index, "changed").unwrap();
+        }
+    }
+    assert!(app.update_contents(&|_| Some("5".to_owned())).unwrap());
+    let entry = r##"<text:a xlink:type="simple" xlink:href="#one">One</text:a><text:tab/><text:a xlink:type="simple" xlink:href="#one">5</text:a>"##;
+    let after = BEFORE.replace("edited", "changed").replace(
+        r##"<text:a xlink:type="simple" xlink:href="#one">Old</text:a><v:mark/>"##,
+        entry,
+    );
+    assert_eq!(xml(&app), after);
+}
