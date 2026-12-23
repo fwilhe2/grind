@@ -206,10 +206,14 @@ fn inline_arrays_compute_as_the_oracle_does() {
         ("=COLUMNS({1;2;3})", "3"),
         ("=INDEX({1;2|3;4};2;1)", "3"),
         ("=INDEX({1;2|3;4};2)", "3"),
-        // §6.14.6: row 2 of a one-row array is past it. The oracle says 2, reading the one index
-        // along the row; the spec wins.
+        // One index into a one-row array counts along the row, as the oracle reads it
+        // (`doc/ods-format.md` §4.5).
         ("=INDEX({1;2;3};2)", "2"),
         ("=SUM(INDEX({1;2|3;4};0;2))", "6"),
+        // One to four arguments, inside an array expression as outside one.
+        ("=SUMPRODUCT(INDEX({1;2|3;4};2;1;1)*1)", "3"),
+        ("=SUMPRODUCT(INDEX({1;2|3;4};2;1;1;1)*1)", "#VALUE!"),
+        ("=SUMPRODUCT(INDEX()*{1;2})", "#VALUE!"),
         ("=SUMPRODUCT([.A1:.A4]*{1|2|3|4})", "30"),
         // A column times a row is every product of the two.
         ("=SUMPRODUCT([.A1:.A4]*{1;2;3;4})", "100"),

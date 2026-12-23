@@ -725,6 +725,9 @@ fn an_edit_beside_an_array_formula_is_not_one_through_it() {
     let app = array_at_a3(1, 2);
     app.insert_rows(0, 2, 1).unwrap();
     assert_eq!(arrays(&app), [(p(3, 0), 1)]);
+    // The open document knows it there too: half of it cannot be typed over.
+    app.set_cell(0, p(2, 1), 9.0).unwrap();
+    app.set_cell(0, p(3, 1), 9.0).unwrap_err();
 }
 
 /// A rule to the sheet's last row and column, with lines put in above and before it.
@@ -762,4 +765,16 @@ fn a_merge_of_two_rows_ends_with_one_of_them() {
     let view = app.get_viewport(0, 0..9, 0..3).unwrap();
     let merges: Vec<Pos> = view.merges().iter().map(|m| m.anchor).collect();
     assert_eq!(merges, [p(4, 0)]);
+}
+
+/// A cell whose reference is deleted says so at once, though a recalculation is held back.
+#[test]
+fn a_deleted_reference_shows_before_the_recalculation() {
+    let app = App::new();
+    app.set_cell(0, p(0, 0), 7.0).unwrap();
+    app.set_formula(0, p(3, 1), "=[.A1]").unwrap();
+    assert_eq!(value(&app, 0, p(3, 1)), CellValue::Number(7.0));
+    app.defer_recalc(true);
+    app.delete_rows(0, 0, 1).unwrap();
+    assert_eq!(value(&app, 0, p(2, 1)), CellValue::Text("#REF!".into()));
 }
