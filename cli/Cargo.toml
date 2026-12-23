@@ -64,7 +64,11 @@ formats text, checks a document with `grind lint`, and exports PDF and CSV. \
 It imports Excel workbooks and Word documents without ever writing either, \
 reads and writes Markdown, and `grind build` turns a script into a document. \
 Everything the suite's windows can do, this command can do too."""
-assets = [["target/release/grind", "usr/bin/grind", "755"]]
+# The browser shell, which `grind serve` finds there; `ui_web/build.sh` makes it.
+assets = [
+    ["target/release/grind", "usr/bin/grind", "755"],
+    ["../ui_web/dist/**/*", "usr/share/grind/web/", "644"],
+]
 
 # Read by `cargo generate-rpm` (artifacts.yml).
 #
@@ -75,6 +79,7 @@ assets = [["target/release/grind", "usr/bin/grind", "755"]]
 name = "grind-cli"
 assets = [
     { source = "target/release/grind", dest = "/usr/bin/grind", mode = "755" },
+    { source = "ui_web/dist/**/*", dest = "/usr/share/grind/web/", mode = "644" },
     { source = "../LICENSES/AGPL-3.0-or-later.txt", dest = "/usr/share/licenses/grind-cli/AGPL-3.0-or-later.txt", mode = "644" },
 ]
 

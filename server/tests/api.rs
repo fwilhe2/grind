@@ -189,12 +189,11 @@ fn renaming_minds_the_version_the_directory_and_its_neighbours() {
         server.handle(&request)
     };
     let tag = grind_server::etag(&sheet);
-    assert_eq!(to("b.fods", "\"0\"").status, 412);
-    assert_eq!(to("taken.fods", &tag).status, 409);
-    assert_eq!(to("x/b.fods", &tag).status, 400);
+    assert_eq!(to("home/b.fods", "\"0\"").status, 412);
+    assert_eq!(to("home/taken.fods", &tag).status, 409);
     // Its own name is no change, and a weak tag names the same version.
-    assert_eq!(to("a.fods", &format!("W/{tag}")).status, 200);
-    let moved = to("b.fods", &tag);
+    assert_eq!(to("home/a.fods", &format!("W/{tag}")).status, 200);
+    let moved = to("home/b.fods", &tag);
     assert_eq!(moved.status, 200);
     assert_eq!(json(&moved)["name"], "home/b.fods");
     assert_eq!(moved.header("ETag"), Some(tag.as_str()));
@@ -202,6 +201,66 @@ fn renaming_minds_the_version_the_directory_and_its_neighbours() {
     assert_eq!(names, ["home/b.fods", "home/taken.fods"]);
     assert_eq!(id_of(&server, "home/b.fods"), id);
     assert_eq!(id_of(&server, "home/taken.fods"), neighbour);
+
+    // To the top, and into folders that were not there: still the same document.
+    assert_eq!(json(&to("b.fods", &tag))["name"], "b.fods");
+    assert_eq!(to("2026/trip/b.fods", &tag).status, 200);
+    assert_eq!(id_of(&server, "2026/trip/b.fods"), id);
+    assert_eq!(
+        std::fs::read(dir.0.join("2026/trip/b.fods")).unwrap(),
+        sheet
+    );
+    assert!(!dir.0.join("home/b.fods").exists());
+}
+
+#[test]
+fn a_new_document_goes_into_the_folder_its_name_says() {
+    let dir = Dir::new("folders");
+    let sheet = data("sheet/tests/data/kb/formula.fods");
+    std::fs::write(dir.0.join("file"), "not a folder").unwrap();
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+    let create = |name: &str| {
+        let request = send("POST", &format!("/api/v1/docs?name={name}")).with_body(sheet.clone());
+        server.handle(&request).status
+    };
+    assert_eq!(create("2026/trip/plan.fods"), 201);
+    assert_eq!(create("2026/plan.fods"), 201);
+    assert_eq!(create("2026/plan.fods"), 409);
+    let names: Vec<_> = docs(&server).iter().map(|d| d["name"].clone()).collect();
+    assert_eq!(names, ["2026/plan.fods", "2026/trip/plan.fods"]);
+    for refused in [
+        "../out.fods",
+        "a/../../out.fods",
+        "/out.fods",
+        "a//b.fods",
+        "a/.b.fods",
+        ".grind/b.fods",
+        "a%5Cb.fods",
+        "a/",
+        "file/b.fods",
+    ] {
+        assert_eq!(create(refused), 400, "{refused}");
+    }
+    assert!(!dir.0.join("a").exists(), "a refused name makes no folder");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_linked_folder_takes_no_document_out_of_the_store() {
+    let dir = Dir::new("linked-folder");
+    let elsewhere = Dir::new("linked-elsewhere");
+    let sheet = data("sheet/tests/data/kb/formula.fods");
+    std::fs::write(dir.0.join("a.fods"), &sheet).unwrap();
+    std::os::unix::fs::symlink(&elsewhere.0, dir.0.join("out")).unwrap();
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+    let id = id_of(&server, "a.fods");
+    let create = send("POST", "/api/v1/docs?name=out/b.fods").with_body(sheet);
+    assert_eq!(server.handle(&create).status, 400);
+    let deeper =
+        send("PATCH", &format!("/api/v1/docs/{id}")).with_body(r#"{"name":"out/x/b.fods"}"#);
+    assert_eq!(server.handle(&deeper).status, 400);
+    assert_eq!(std::fs::read_dir(&elsewhere.0).unwrap().count(), 0);
+    assert!(dir.0.join("a.fods").exists());
 }
 
 #[test]
@@ -474,6 +533,33 @@ fn a_request_from_elsewhere_is_refused() {
     let same = send("DELETE", &format!("/api/v1/docs/{id}"))
         .with_header("Origin", "http://127.0.0.1:8080");
     assert_eq!(server.handle(&same).status, 204);
+}
+
+#[test]
+fn a_documents_link_is_the_page_with_it_open() {
+    let dir = Dir::new("links");
+    std::fs::write(
+        dir.0.join("budget.fods"),
+        data("sheet/tests/data/kb/minimal-with-styles.fods"),
+    )
+    .unwrap();
+    let server = Server::new(&dir.0, Some(dir.0.clone()), &[]).unwrap();
+    let id = id_of(&server, "budget.fods");
+    let link = server.handle(&get(&format!("/d/{id}")));
+    assert_eq!(link.status, 302);
+    assert_eq!(
+        link.header("Location"),
+        Some(format!("../?open={id}").as_str())
+    );
+    // Only an id is ever put into the answer.
+    for path in [
+        "/d/",
+        "/d/budget.fods",
+        "/d/0123456789ab/x",
+        "/d/0123456789a%0a",
+    ] {
+        assert_eq!(server.handle(&get(path)).status, 404, "{path}");
+    }
 }
 
 #[test]

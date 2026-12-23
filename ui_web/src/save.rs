@@ -111,6 +111,8 @@ pub(crate) struct Saving {
     heading: HtmlElement,
     input: HtmlInputElement,
     problem: HtmlElement,
+    /// How to name a folder, where a name can.
+    hint: HtmlElement,
     agree: HtmlButtonElement,
     naming: Cell<Naming>,
 }
@@ -125,6 +127,7 @@ impl Saving {
             heading: element(document, "name-as-heading")?,
             input: element(document, "name-as-name")?,
             problem: element(document, "name-as-problem")?,
+            hint: element(document, "name-as-hint")?,
             agree: element(document, "name-as-agree")?,
             naming: Cell::new(Naming::Store),
         })
@@ -401,7 +404,7 @@ impl Shell {
 
     async fn rename_to(&self, name: &str) -> Result<(), String> {
         let current = self.document_name();
-        if name == file_part(&current) {
+        if name == current {
             return Ok(());
         }
         let Some((id, etag)) = self.remote() else {
@@ -452,7 +455,14 @@ impl Shell {
         dom.agree.set_text_content(Some(agree));
         dom.agree.set_disabled(false);
         dom.problem.set_text_content(None);
-        let mut name = self.suggested_name();
+        // On the server a name is a path, whose folders are made as they are named.
+        let folders = naming == Naming::Store || self.remote().is_some();
+        dom.hint.set_hidden(!folders);
+        let mut name = if self.remote().is_some() {
+            self.document_name()
+        } else {
+            self.suggested_name()
+        };
         if naming == Naming::Store {
             let stem = name
                 .rsplit_once('.')
@@ -463,14 +473,16 @@ impl Shell {
         if let Err(error) = dom.dialog.show_modal() {
             web_sys::console::error_1(&error);
         }
-        // The stem alone, so typing replaces the name and leaves what kind of file it is.
+        // The stem alone, so typing replaces the name and leaves the folder and the kind of file.
+        let units = |text: &str| u32::try_from(text.encode_utf16().count()).unwrap_or(0);
+        let folder = name.len() - file_part(&name).len();
         let stem = name
             .rsplit_once('.')
             .map_or(name.as_str(), |(stem, _)| stem);
         let _ = dom.input.focus();
         let _ = dom
             .input
-            .set_selection_range(0, u32::try_from(stem.encode_utf16().count()).unwrap_or(0));
+            .set_selection_range(units(&name[..folder]), units(stem));
     }
 
     /// The name dialog was agreed to. It stays, with the reason, until the name is taken.

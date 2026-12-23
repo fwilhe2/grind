@@ -15,12 +15,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use http::{Request, Response, percent_decode};
-use store::{Refusal, Store};
+use store::{Refusal, Store, is_id};
 
 pub use store::etag;
 
 /// What the page and the server agree on; bumped by a change either side would misread.
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
 
 /// The largest document a request may carry.
 const LARGEST: u64 = 64 * 1024 * 1024;
@@ -197,6 +197,11 @@ impl Server {
     fn page(&self, request: &Request) -> Response {
         if !matches!(request.method.as_str(), "GET" | "HEAD") {
             return Response::error(405, "the page is read only");
+        }
+        // The link to a document is the page with it open. A relative address, so that it holds
+        // behind a proxy that serves the page under a path of its own.
+        if let Some(id) = request.path.strip_prefix("/d/").filter(|id| is_id(id)) {
+            return Response::empty(302).with("Location", &format!("../?open={id}"));
         }
         let Some(root) = &self.page else {
             return Response::bytes(

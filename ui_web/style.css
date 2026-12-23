@@ -1869,6 +1869,15 @@ input[type="text"] {
   cursor: default;
 }
 
+.welcome-server-folder {
+  margin: 0.75rem 0 0;
+  padding: 0.25rem 1rem;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  color: color-mix(in srgb, CanvasText 60%, Canvas);
+}
+
 .welcome-recent-list button:hover {
   background: var(--hover);
 }

@@ -401,6 +401,13 @@ lands, and the release workflow publishes the section as it stands.
 - In the browser, a × beside the document's name closes it, asking first when something is not
   saved. It replaces the palette's *Welcome screen*. After a save the page no longer warns about
   unsaved changes.
+- `grind serve` works as installed from the Linux packages: they bring the browser page with them.
+- With `grind serve`, a document's name can have folders in it: saving or renaming to `trip/packing`
+  puts it in the folder `trip`, making it when needed, and the page lists documents by folder. For
+  scripts: the name in a rename is now the whole path, so a name alone moves the document to the
+  top.
+- With `grind serve`, **Copy link** in the command palette copies an address that opens the
+  document you have open, for anybody who can reach your server.
 - With `grind serve`, **Open…** in the browser offers the server's documents as well as a file
   from this computer.
 - `grind serve --history` keeps every save as a version, making the folder a git repository if it is

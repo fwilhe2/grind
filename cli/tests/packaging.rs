@@ -271,6 +271,24 @@ fn every_binary_is_built_by_the_packaging_workflow() {
     }
 }
 
+/// The installed `grind serve` has its page: both packages of the CLI carry the browser shell to
+/// where it looks, and the job that makes them has it from the job that builds it.
+#[test]
+fn the_cli_carries_the_page_it_serves() {
+    let manifest = PACKAGED[0].manifest;
+    for asset in [
+        r#"["../ui_web/dist/**/*", "usr/share/grind/web/", "644"]"#,
+        r#"{ source = "ui_web/dist/**/*", dest = "/usr/share/grind/web/", mode = "644" }"#,
+    ] {
+        assert!(manifest.contains(asset), "cli/Cargo.toml lacks {asset}");
+    }
+    let linux = WORKFLOW.split_once("\n  linux:").expect("the linux job").1;
+    let packaging = linux.find("cargo deb -p grind-cli").unwrap();
+    assert!(linux[..packaging].contains("needs: wasm"));
+    assert!(linux[..packaging].contains("name: grind-web\n          path: ui_web/dist"));
+    assert!(include_str!("../src/main.rs").contains(r#"join("share/grind/web")"#));
+}
+
 /// `apt install grind` installs the suite: the meta-package is built in both formats by the
 /// workflow, and depends on **every** packaged binary's package, at exactly its own version —
 /// a fifth application added to [`PACKAGED`] and forgotten here would install everything but it.

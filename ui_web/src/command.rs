@@ -997,13 +997,16 @@ pub const WELCOME: &[Command] = &[
 
 /// What `grind serve` adds over a document that lives on it (`server.rs`). With no server these
 /// are not in the palette at all.
-pub const SERVER_LINKED: &[Command] = &[cmd(
-    "server.delete",
-    "Delete from the server…",
-    "Server",
-    "",
-    false,
-)];
+pub const SERVER_LINKED: &[Command] = &[
+    cmd("server.link", "Copy link", "Server", "", false),
+    cmd(
+        "server.delete",
+        "Delete from the server…",
+        "Server",
+        "",
+        false,
+    ),
+];
 
 /// And when the server keeps its history.
 pub const SERVER_HISTORY: &[Command] = &[cmd(

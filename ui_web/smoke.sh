@@ -83,4 +83,7 @@ if [ -z "$port" ]; then
     cat "$log" >&2
     exit 1
 fi
-GRIND_SMOKE_PORT="$port" GRIND_SMOKE_DIR="$store" node "$root/ui_web/smoke-server.js"
+export GRIND_SMOKE_PORT="$port" GRIND_SMOKE_DIR="$store"
+node "$root/ui_web/smoke-link.js" opens
+node "$root/ui_web/smoke-link.js" gone
+node "$root/ui_web/smoke-server.js"

@@ -11,14 +11,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <title>grind</title>
     <link rel="stylesheet" href="style.css" />
     <script>
-      // A document named in the URL (`?doc=`) is on its way: the welcome pane stays hidden while
+      // A document named in the URL (`?doc=`, or `?open=` for one of the server's) is on its way: the welcome pane stays hidden while
       // the module and the document load, and "Opening …" says which. The shell takes the mark
       // off once the document is open, or shows the pane with the reason when it is not.
       {
-        const doc = new URLSearchParams(location.search).get("doc");
-        if (doc) {
+        const query = new URLSearchParams(location.search);
+        const doc = query.get("doc");
+        if (doc || query.get("open")) {
           document.documentElement.dataset.opening = "";
-          const name = doc.split("/").pop();
+          const name = doc ? doc.split("/").pop() : "the document";
           document.addEventListener("DOMContentLoaded", () => {
             const opening = document.getElementById("opening");
             if (opening) opening.textContent = `Opening ${name}…`;
@@ -361,6 +362,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
         <label class="alt-label">Name
           <input id="name-as-name" type="text" autocomplete="off" spellcheck="false" />
         </label>
+        <p id="name-as-hint" class="alt-hint" hidden>trip/packing puts it in the folder trip.</p>
         <p id="name-as-problem" class="alt-problem" role="alert"></p>
         <div class="alt-actions">
           <button id="name-as-cancel" type="button">Cancel</button>

@@ -225,6 +225,9 @@ const check = (label, actual, expected) => {
     "replacing theirs is a choice");
   check("replacing theirs is a choice", message(), "Saved budget.fods on the server");
 
+  await command("Copy link");
+  check("Copy link says the document's address", /^http:\/\/localhost\/d\/[0-9a-f]{12}$/.test(message()), true);
+
   await command("Earlier versions");
   await until(() => paletteRows().some((row) => row.startsWith("Version: ")), "the versions are listed");
   check("the versions are listed, newest first",
@@ -254,6 +257,28 @@ const check = (label, actual, expected) => {
   nameIt("renamed");
   await until(() => message().includes("Renamed"), "rename");
   check("a click on the name renames it in place", [fs.existsSync(path.join(store, "copy.fods")), fs.existsSync(path.join(store, "renamed.fods"))], [false, true]);
+
+  // A folder is part of the name: the document moves, and the list shows it there.
+  byId("name").click();
+  check("the name dialog says how to name a folder", byId("name-as-hint").hidden, false);
+  nameIt("trip/packing");
+  await until(() => message().includes("trip/packing.fods"), "move into a folder");
+  check("a folder in the name moves it there", fs.existsSync(path.join(store, "trip/packing.fods")), true);
+  byId("close").click();
+  await until(() => document.querySelector("#welcome-server-list h3"), "the library shows the folder");
+  check("the library lists it under its folder",
+    [...byId("welcome-server-list").children].map((e) => `${e.localName} ${e.textContent}`),
+    ["button budget.fods", "h3 trip", "button packing.fods"]);
+  [...document.querySelectorAll("#welcome-server-list button")].at(-1).click();
+  await until(() => !byId("surface").hidden, "it opens from there");
+  check("it opens from there", byId("name").textContent, "trip/packing.fods");
+  byId("name").click();
+  check("and the dialog has its whole path", [byId("name-as-name").value,
+    byId("name-as-name").value.slice(byId("name-as-name").selectionStart, byId("name-as-name").selectionEnd)],
+    ["trip/packing.fods", "packing"]);
+  nameIt("renamed");
+  await until(() => message().includes("Renamed to renamed.fods"), "a name alone is back at the top");
+  check("a name alone is back at the top", fs.existsSync(path.join(store, "renamed.fods")), true);
 
   await command("Delete from the server");
   await until(() => message().includes("Deleted"), "delete");

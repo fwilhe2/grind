@@ -14,7 +14,7 @@ use wasm_bindgen_futures::JsFuture;
 /// Where every request goes, relative to the page.
 const API: &str = "api/v1/";
 /// What this page speaks; a server speaking another is no server.
-const PROTOCOL: f64 = 1.0;
+const PROTOCOL: f64 = 2.0;
 
 /// What a server said it can do.
 #[derive(Clone, Debug)]

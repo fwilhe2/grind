@@ -273,7 +273,7 @@ verb is plain HTTP that `curl` reaches. Two more are cheap and worth it:
 | **SV4** | Core prep: `SheetId`; text operations finer than `SetBlock`; `grind_core::collab` (versions, pending, rebase); position mapping | **Convergence test**: N simulated clients, random operations, random delivery delays, all end with byte-identical `save_bytes` — a loop-F-shaped property over the vendored documents |
 | **SV5** | Live sessions over WebSocket: the actor, broadcast, rebase in the page, op log, flush | Two pages typing in one paragraph lose no keystroke; killing the server mid-session loses nothing after restart |
 | **SV6** | Presence and per-user undo | Carets of others drawn in both panes; Ctrl+Z never undoes someone else's edit |
-| **SV7** | Tier 3: search and lint across the library, `?doc=` proxy, share links | — |
+| **SV7** | Tier 3: search and lint across the library, `?doc=` proxy | — |
 | **SV8** | Auth: trusted header, read-only links | — |
 
 SV4 is the real decision: it is where the core gains a layer, and it should not start until the
@@ -326,9 +326,10 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
 | `GET api/v1/docs` | `{"docs": [{id, name, kind, size, modified, etag}]}`, every `.ods`/`.fods`/`.odt`/`.fodt` below `DIR` |
 | `GET api/v1/docs/{id}` | the bytes, with `ETag` |
 | `PUT api/v1/docs/{id}` | `If-Match` required (428 without; `*` is "replace theirs"); 412 with the current `ETag` when stale |
-| `POST api/v1/docs?name=N` | a new document in `DIR` itself; 409 when it exists, 400 for a name with a slash or another extension |
-| `PATCH api/v1/docs/{id}` `{"name"}` | rename in place; the extension may not change, since the form is in the bytes |
+| `POST api/v1/docs?name=N` | a new document at `N`, a path below `DIR` whose folders are made; 409 when it exists, 400 for another extension, a part that is empty or starts with a dot, or a folder that is a link |
+| `PATCH api/v1/docs/{id}` `{"name"}` | rename or move, `name` being the whole path as the list has it; the extension may not change, since the form is in the bytes |
 | `DELETE api/v1/docs/{id}` | moves the file into `.grind/trash/`, which keeps it when there is no history to |
+| `GET /d/{id}` | 302 to the page with that document open |
 | `GET …/{id}/history`, `GET …/{id}/at/{rev}`, `POST …/{id}/restore` `{"rev"}` | `git log --follow`, `git show`, and a save of the old bytes; 404 without a work tree |
 
 - **A version is a hash of the bytes** (FNV-1a), not an mtime, so another program writing the
@@ -362,6 +363,15 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
   (`/usr/share/grind/web`). `deploy/server/smoke.sh` starts its Compose file and holds the login,
   the document in the host's directory, and it and its versions after a restart.
 
-Not done in this pass: share links (`…/d/{id}`), the library's search and lint (Tier 3), the
-`.deb` carrying the page (a packaged `grind serve` without `--page` answers the API only), and
-an editor's name on a commit.
+- **A link to a document** is `/d/{id}`: a redirect to the page with `?open={id}`, relative so that
+  it holds behind a proxy that serves the page under a path, and only for what is written as an id.
+  The page opens it from the library, editable, or says it is gone; *Copy link* in the palette
+  copies it. Who may follow one is whoever the proxy lets in.
+
+- **A folder is part of a name.** There is no verb that makes one: a folder nothing is in would not
+  be listed, so saving or moving a document to `trip/packing.fods` makes `trip`, and the id
+  survives the move. The welcome pane lists each folder's documents under its name.
+- **The `.deb` and `.rpm` of `grind` carry the page** at `/usr/share/grind/web`, from the browser job
+  of the same workflow run, so an installed `grind serve DIR` needs no `--page`.
+
+Not done in this pass: the library's search and lint (Tier 3), and an editor's name on a commit.

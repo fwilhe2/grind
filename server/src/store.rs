@@ -129,14 +129,11 @@ impl Store {
         self.entry(id, &name)
     }
 
-    /// A new document, in the store's top directory.
+    /// A new document at `name`, in a folder made for it when there is none.
     pub fn create(&self, name: &str, bytes: &[u8]) -> Result<Entry, Refusal> {
         check_name(name)?;
         check_bytes(name, bytes)?;
-        let path = self.root.join(name);
-        if path.exists() {
-            return Err(Refusal::Exists(name.to_owned()));
-        }
+        let path = self.free_place(name)?;
         grind_core::atomic::write(&path, bytes)?;
         let docs = self.scan()?.docs;
         let (id, _) = (docs.iter())
@@ -146,35 +143,29 @@ impl Store {
         self.entry(id, name)
     }
 
-    /// A new name in the same directory, under the same extension: the form is in the bytes.
+    /// Rename or move to `new`, which is a path as the library lists one. The extension stays:
+    /// the form is in the bytes.
     pub fn rename(&self, id: &str, if_match: Option<&str>, new: &str) -> Result<Entry, Refusal> {
         check_name(new)?;
         let old = self.name_of(id)?;
         self.check_version(&old, if_match)?;
-        let new = match old.rsplit_once('/') {
-            Some((dir, _)) => format!("{dir}/{new}"),
-            None => new.to_owned(),
-        };
         if new == old {
             return self.entry(id, &old);
         }
-        if extension(&old).map(|(e, ..)| e) != extension(&new).map(|(e, ..)| e) {
+        if extension(&old).map(|(e, ..)| e) != extension(new).map(|(e, ..)| e) {
             return Err(Refusal::BadName(format!(
                 "{new} would change what kind of file {old} is"
             )));
         }
-        let to = self.root.join(&new);
-        if to.exists() {
-            return Err(Refusal::Exists(new));
-        }
+        let to = self.free_place(new)?;
         self.keep_current(&old);
         std::fs::rename(self.root.join(&old), &to)?;
         let mut index = self.scan_from(self.load_index())?;
-        index.docs.insert(id.to_owned(), new.clone());
+        index.docs.insert(id.to_owned(), new.to_owned());
         index.docs.retain(|other, name| other == id || *name != new);
         self.save_index(&index)?;
-        self.commit(&[&old, &new], &format!("Rename {old} to {new}"));
-        self.entry(id, &new)
+        self.commit(&[&old, new], &format!("Rename {old} to {new}"));
+        self.entry(id, new)
     }
 
     /// Move a document into `.grind/trash/`, which keeps it when there is no history to.
@@ -221,6 +212,25 @@ impl Store {
         grind_core::atomic::write(self.root.join(&name), &bytes)?;
         self.commit(&[&name], &format!("Restore {name} to {}", &rev[..7]));
         self.entry(id, &name)
+    }
+
+    /// The path of a document that is to be at `name`, its folders made. A folder that is a
+    /// symbolic link is refused: the document would be outside the store, and never listed.
+    fn free_place(&self, name: &str) -> Result<PathBuf, Refusal> {
+        let path = self.root.join(name);
+        if path.exists() {
+            return Err(Refusal::Exists(name.to_owned()));
+        }
+        for (end, _) in name.match_indices('/') {
+            let folder = &name[..end];
+            let there = self.root.join(folder);
+            match std::fs::symlink_metadata(&there) {
+                Ok(meta) if meta.is_dir() => {}
+                Ok(_) => return Err(Refusal::BadName(format!("{folder} is not a folder"))),
+                Err(_) => std::fs::create_dir(&there)?,
+            }
+        }
+        Ok(path)
     }
 
     // --- the index ---
@@ -353,14 +363,17 @@ fn extension(name: &str) -> Option<(&'static str, DocumentKind, bool)> {
         .find(|(e, ..)| e.eq_ignore_ascii_case(ext))
 }
 
-/// A plain file name a document may be created or renamed to.
+/// A path below the store that a document may be created at or moved to.
 fn check_name(name: &str) -> Result<(), Refusal> {
     let bad = |why: &str| Err(Refusal::BadName(format!("{name}: {why}")));
-    if name.is_empty() || name.starts_with('.') {
-        return bad("a name may not be empty or start with a dot");
+    if name
+        .split('/')
+        .any(|part| part.is_empty() || part.starts_with('.'))
+    {
+        return bad("a name, and each folder in it, may not be empty or start with a dot");
     }
-    if name.contains(['/', '\\', '\0']) || name.chars().any(char::is_control) {
-        return bad("a name may not contain a slash");
+    if name.contains('\\') || name.chars().any(char::is_control) {
+        return bad("a name may not contain a backslash or a control character");
     }
     if extension(name).is_none() {
         return bad("a document is .fods, .ods, .fodt or .odt");
@@ -407,6 +420,11 @@ pub fn etag(bytes: &[u8]) -> String {
 
 fn unquote(tag: &str) -> &str {
     tag.trim().trim_start_matches("W/").trim_matches('"')
+}
+
+/// Whether `text` is written as an id is.
+pub(crate) fn is_id(text: &str) -> bool {
+    text.len() == 12 && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// Twelve hex digits from the standard library's per-process random keys.

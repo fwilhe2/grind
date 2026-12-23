@@ -202,30 +202,38 @@ pub fn start() -> Result<(), JsValue> {
     // fails.
     shell.show(Mode::Welcome)?;
 
+    let search = window.location().search().unwrap_or_default();
     // A server is asked for, never assumed: with none this is the static page it always was.
-    spawn_local(shell.clone().probe());
+    // `?open=<id>`, a server's link to one of its documents, waits for its answer.
+    let linked = query_param(&search, "open").map(str::to_owned);
+    let named = doc_param(&search);
+    let coming = linked.is_some() || named.is_some();
+    spawn_local(shell.clone().probe(linked));
 
     // `?doc=<url>` opens that document at startup — the page's own address is the only way
     // to point this shell at a file without a picker.
-    match window
-        .location()
-        .search()
-        .ok()
-        .as_deref()
-        .and_then(doc_param)
-    {
-        Some(url) => spawn_local(shell.clone().fetch(url)),
-        // `index.html` hid the welcome pane for any `doc` in the URL; one this will not fetch
-        // shows it after all.
-        None => {
-            if let Some(root) = document.document_element() {
-                let _ = root.remove_attribute("data-opening");
-            }
-        }
+    if let Some(url) = named {
+        spawn_local(shell.clone().fetch(url));
+    }
+    // `index.html` hid the welcome pane for any `doc` in the URL; one this will not fetch shows
+    // it after all.
+    if !coming {
+        opening_over();
     }
 
     shell.refresh();
     Ok(())
+}
+
+/// Take off the mark `index.html` puts on a page whose URL names a document, which hides the
+/// welcome pane while that document loads.
+fn opening_over() {
+    if let Some(root) = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.document_element())
+    {
+        let _ = root.remove_attribute("data-opening");
+    }
 }
 
 /// The document a `?doc=` URL names: its last path segment, percent-decoded for the header, the
@@ -271,15 +279,27 @@ fn embedded() -> bool {
     })
 }
 
+/// What a query string says for `name`, as it is written there. Nothing for an empty one.
+fn query_param<'a>(search: &'a str, name: &str) -> Option<&'a str> {
+    search
+        .trim_start_matches('?')
+        .split('&')
+        .find_map(|pair| pair.strip_prefix(name)?.strip_prefix('='))
+        .filter(|value| !value.is_empty())
+}
+
+/// The address of the server's document `id`, seen from the page at `page`.
+fn link_to(page: &str, id: &str) -> String {
+    let address = page.split(['?', '#']).next().unwrap_or(page);
+    let directory = address.rsplit_once('/').map_or(address, |(dir, _)| dir);
+    format!("{directory}/d/{id}")
+}
+
 /// The `doc` parameter of a query string, still percent-encoded — which is the form `fetch`
 /// wants, so nothing here decodes it. Only a path beside the page: never another host
 /// (`doc/local-only.md`).
 fn doc_param(search: &str) -> Option<String> {
-    search
-        .trim_start_matches('?')
-        .split('&')
-        .find_map(|pair| pair.strip_prefix("doc="))
-        .filter(|url| !url.is_empty())
+    query_param(search, "doc")
         .filter(|url| !url.contains(':') && !url.starts_with(['/', '\\']))
         .map(str::to_owned)
 }
@@ -743,6 +763,7 @@ impl Shell {
             "doc.rename" => self.rename(),
             "server.delete" => spawn_local(self.clone().delete_remote()),
             "server.history" => spawn_local(self.clone().history()),
+            "server.link" => self.copy_link(),
             id if id.starts_with("server.") => self.run_server(id),
             "doc.forget-recent" => {
                 recent::forget();
@@ -1913,12 +1934,7 @@ impl Shell {
     /// embedded in is told which ([`tell_parent`]).
     async fn fetch(self: Rc<Self>, url: String) {
         let opened = self.fetch_and_open(&url).await;
-        if let Some(root) = web_sys::window()
-            .and_then(|window| window.document())
-            .and_then(|document| document.document_element())
-        {
-            let _ = root.remove_attribute("data-opening");
-        }
+        opening_over();
         match opened {
             Ok(mode) => tell_parent(&[
                 ("type", "grind:opened".into()),
@@ -2270,7 +2286,9 @@ fn blank(mode: Mode) -> Option<(String, Result<Vec<u8>, String>)> {
 
 /// What `grind serve` adds (`server.rs`). Nothing here runs unless its probe answered.
 impl Shell {
-    async fn probe(self: Rc<Self>) {
+    /// Ask for a server, and open its document `linked` when the page's URL names one.
+    async fn probe(self: Rc<Self>, linked: Option<String>) {
+        let opening = linked.is_some();
         match server::probe().await {
             Ok(Some(offers)) => {
                 *self.offers.borrow_mut() = Some(offers);
@@ -2280,9 +2298,47 @@ impl Shell {
                      back to it; anything else stays in this tab until you save it to the server.",
                 ));
                 self.refresh_library().await;
+                if let Some(id) = linked {
+                    self.clone().open_linked(&id).await;
+                }
+            }
+            Ok(None) if linked.is_some() => {
+                self.set_message("There is no server here to open that link from".to_owned());
             }
             Ok(None) => {}
             Err(skew) => self.set_message(skew),
+        }
+        if opening {
+            opening_over();
+        }
+    }
+
+    async fn open_linked(self: Rc<Self>, id: &str) {
+        let doc = self.library.borrow().iter().find(|d| d.id == id).cloned();
+        match doc {
+            Some(doc) => self.open_remote(doc).await,
+            None => {
+                self.set_message("The document this link opens is gone from the server".to_owned());
+            }
+        }
+    }
+
+    /// The open document's address, for somebody else who can reach this server.
+    fn copy_link(&self) {
+        let Some((id, _)) = self.remote() else {
+            return;
+        };
+        let Some(page) = web_sys::window().and_then(|w| w.location().href().ok()) else {
+            return;
+        };
+        let link = link_to(&page, &id);
+        match clipboard() {
+            Some(clipboard) => {
+                let _ = clipboard.write_text(&link);
+                self.set_message(format!("Copied {link}"));
+            }
+            // Without the clipboard, the link is still there to be read.
+            None => self.set_message(link),
         }
     }
 
@@ -2360,10 +2416,28 @@ impl Shell {
             ));
             self.dom.welcome_server_list.append_child(&empty)?;
         }
-        for (n, doc) in library.iter().enumerate() {
-            self.dom
-                .welcome_server_list
-                .append_child(&*self.library_button(n, doc)?)?;
+        // The top's own documents first, then each folder's under its name.
+        let folder_of = |doc: &server::Doc| {
+            let (folder, _) = doc.name.rsplit_once('/').unwrap_or(("", ""));
+            folder.to_owned()
+        };
+        let mut folders: Vec<String> = library.iter().map(folder_of).collect();
+        folders.sort();
+        folders.dedup();
+        for folder in folders {
+            if !folder.is_empty() {
+                let heading = self.dom.document.create_element("h3")?;
+                heading.set_class_name("welcome-server-folder");
+                heading.set_text_content(Some(&folder));
+                self.dom.welcome_server_list.append_child(&heading)?;
+            }
+            for (n, doc) in library.iter().enumerate() {
+                if folder_of(doc) == folder {
+                    let button = self.library_button(n, doc)?;
+                    button.set_text_content(doc.name.rsplit('/').next());
+                    self.dom.welcome_server_list.append_child(&button)?;
+                }
+            }
         }
         Ok(())
     }
@@ -3411,6 +3485,22 @@ mod tests {
             "\\\\host/a.ods",
         ] {
             assert_eq!(doc_param(&format!("?doc={elsewhere}")), None, "{elsewhere}");
+        }
+    }
+
+    #[test]
+    fn a_link_is_beside_the_page_whatever_its_url_says() {
+        for (page, link) in [
+            (
+                "http://localhost:8080/",
+                "http://localhost:8080/d/0a1b2c3d4e5f",
+            ),
+            (
+                "https://office.example/grind/index.html?open=9/9#top",
+                "https://office.example/grind/d/0a1b2c3d4e5f",
+            ),
+        ] {
+            assert_eq!(link_to(page, "0a1b2c3d4e5f"), link);
         }
     }
 

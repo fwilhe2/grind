@@ -68,7 +68,7 @@ fn it_listens_on_loopback_and_answers() {
     let server = Running::start("answers", false, false);
     let reply = server.ask("GET /api/v1/hello", 0, b"");
     assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
-    assert!(reply.contains("\"protocol\":1"), "{reply}");
+    assert!(reply.contains("\"protocol\":2"), "{reply}");
     assert!(reply.contains("X-Frame-Options: DENY"), "{reply}");
 }
 
