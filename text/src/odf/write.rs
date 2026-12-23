@@ -2881,7 +2881,10 @@ mod tests {
             assert_eq!(gone(&delete(Rows, at(row, 0), at(row, 0))), [name]);
         }
         // One of two that are one element, and both.
-        assert!(gone(&delete(Rows, at(1, 0), at(1, 0))).is_empty());
+        assert_eq!(
+            gone(&delete(Rows, at(1, 0), at(1, 0))),
+            Vec::<String>::new()
+        );
         assert_eq!(gone(&delete(Rows, at(1, 0), at(2, 0))), ["2"]);
         for (from, to, names) in [
             (0, 0, ["A", "1a", "2a", "3a", "4a"]),
