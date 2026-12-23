@@ -254,14 +254,9 @@ impl grind_text::Faces for TableLooks<'_> {
         (1.0, &grind_text::Fixed)
     }
 
-    fn columns(&self, table: &str) -> Option<Vec<Option<f64>>> {
+    fn columns(&self, table: &str) -> Option<Vec<f64>> {
         let look = self.0.get(table)?;
-        let points: Vec<Option<f64>> = look
-            .columns
-            .iter()
-            .map(|w| w.map(|mm| mm * 72.0 / 25.4))
-            .collect();
-        points.iter().any(Option::is_some).then_some(points)
+        (!look.columns.is_empty()).then(|| look.columns.clone())
     }
 
     fn table_span(&self, table: &str, column: f64) -> Option<(f64, f64)> {
@@ -438,7 +433,7 @@ impl grind_text::Faces for Column<'_> {
         }
     }
 
-    fn columns(&self, table: &str) -> Option<Vec<Option<f64>>> {
+    fn columns(&self, table: &str) -> Option<Vec<f64>> {
         TableLooks(self.looks).columns(table)
     }
 

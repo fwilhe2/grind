@@ -1508,6 +1508,15 @@ oracle turned out to be unable to answer the font questions (fact 4).
    out of the heading rows is drawn as one row tall. Not followed: Writer loses the rest of a
    row split under headings as tall as the page, and all but the first page of a one-row table
    whose only row is a heading taller than a page.
+100. **How a table's width divides among its columns** — `MEASURED` (2026-12-23, 26.8, two dozen
+   generated tables on an 18 cm text area). Where every column states
+   `style:rel-column-width`, the shares are those, and `style:column-width` is ignored: 4 cm with
+   `10000*` beside 4 cm with `30000*` came out 1 : 3, in a table 8 cm wide as in one as wide as
+   the text. Where only some columns state a relative width, all come out equal. Without any, the
+   shares are the fixed widths scaled to the table's width, and a column stating none is as
+   narrow as the narrowest that does (2 cm, 6 cm and none gave 1 : 3 : 1). On saving, Writer
+   states both on every column, the relative ones adding up to 65535. Not followed: a relative
+   width of a few units (`1*` beside `3*`) comes out equal, as if too narrow to set.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

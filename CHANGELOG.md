@@ -68,6 +68,8 @@ lands, and the release workflow publishes the section as it stands.
 - Opening a time of more than a day for editing and pressing Enter keeps it. A cell holding 37:30
   offered `13:30:00`, and lost a day. A time below zero, `-1:30`, is read as one.
 - A picture in a table in a page header or footer stands in its cell, not at the header's left edge.
+- A table's columns are as wide as in LibreOffice Writer where the file gives their widths in
+  proportion, or gives widths for only some of them.
 - A table whose heading row is taller than a page, or nearly so, prints all its text. Rows went
   missing. A heading row is no longer left alone at the foot of a page either, and a row split over
   two pages fills the first to its last line.

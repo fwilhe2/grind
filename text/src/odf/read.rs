@@ -160,7 +160,7 @@ pub struct Builder {
     /// Every table-cell style read so far, and whether it was automatic.
     cell_styles: HashMap<String, (bool, crate::table_look::CellLook)>,
     /// Every table-column style's width in millimetres, and whether it was automatic.
-    column_styles: HashMap<String, (bool, Option<f64>)>,
+    column_styles: HashMap<String, (bool, crate::table_look::ColumnWidth)>,
     /// Every table-row style that keeps its row together or gives it a height, and whether it was
     /// automatic.
     row_styles: HashMap<String, (bool, RowStyle)>,
@@ -342,13 +342,14 @@ impl Builder {
     /// Resolve every table's look against the cell and column styles, once every part is read.
     pub(crate) fn settle_table_looks(&mut self) {
         for (name, pending) in std::mem::take(&mut self.table_pending) {
-            let columns = pending
+            let width = |style: &Option<String>| {
+                let style = self.column_styles.get(style.as_deref()?)?;
+                Some(style.1)
+            };
+            let columns: Vec<_> = pending
                 .columns
                 .iter()
-                .map(|style| {
-                    let style = style.as_deref()?;
-                    self.column_styles.get(style).and_then(|(_, width)| *width)
-                })
+                .map(|style| width(style).unwrap_or_default())
                 .collect();
             let cells = pending
                 .cells
@@ -376,7 +377,7 @@ impl Builder {
                 .flatten()
                 .collect();
             let look = crate::table_look::TableLook {
-                columns,
+                columns: crate::table_look::shares(&columns),
                 header_rows: pending.header_rows,
                 cells,
                 kept_rows,
@@ -1667,9 +1668,17 @@ impl Context<Builder> for TableStyleDef {
                 }
             }
             TableFamily::Column => {
-                let width = attrs
-                    .get(Ns::Style, "column-width")
-                    .and_then(grind_core::style::length_mm);
+                let positive = |width: &f64| width.is_finite() && *width > 0.0;
+                let width = crate::table_look::ColumnWidth {
+                    fixed: attrs
+                        .get(Ns::Style, "column-width")
+                        .and_then(grind_core::style::length_mm)
+                        .filter(positive),
+                    relative: attrs
+                        .get(Ns::Style, "rel-column-width")
+                        .and_then(|share| share.trim().strip_suffix('*')?.parse().ok())
+                        .filter(positive),
+                };
                 if room(b.column_styles.len()) {
                     b.column_styles
                         .insert(self.name.clone(), (self.automatic, width));

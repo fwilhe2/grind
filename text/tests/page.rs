@@ -353,7 +353,7 @@ fn a_footers_merged_cells_and_column_widths_are_read() {
         [(0, 0, 2), (0, 2, 1), (1, 0, 1), (1, 1, 1), (1, 2, 1)]
     );
     let look = doc.table_looks.get("F").expect("the table's look");
-    assert_eq!(look.columns, [Some(30.0), Some(30.0), Some(30.0)]);
+    assert_eq!(look.columns, [30.0, 30.0, 30.0]);
     assert_eq!(look.rows, 2);
 }
 

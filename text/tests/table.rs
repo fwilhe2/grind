@@ -385,9 +385,9 @@ fn a_tables_widths_cell_styles_and_header_rows_are_read() {
 </table:table></office:text></office:body></office:document>"##;
     let doc = grind_text::read_bytes("t.fodt", bytes).unwrap();
     let look = doc.table_looks.get("T").expect("the table's look");
-    let widths: Vec<Option<f64>> = look.columns.clone();
+    let widths = &look.columns;
     assert_eq!(widths.len(), 3);
-    assert!((widths[0].unwrap() - 38.1).abs() < 1e-9 && (widths[2].unwrap() - 50.8).abs() < 1e-9);
+    assert!((widths[0] - 38.1).abs() < 1e-9 && (widths[2] - 50.8).abs() < 1e-9);
     assert!(look.header_rows.contains(&0) && !look.header_rows.contains(&1));
     let head = look.cell(0, 0).expect("a styled cell");
     assert_eq!(head.background.as_deref(), Some("#287271"));

@@ -535,9 +535,9 @@ pub trait Faces {
         layout::Setting::default()
     }
 
-    /// The table named `table`'s column widths, one per column in the face's unit, `None` for a
-    /// column stating none. `None` altogether, the default, is equal shares.
-    fn columns(&self, _table: &str) -> Option<Vec<Option<f64>>> {
+    /// Each column's share of the width of the table named `table`; `None`, the default, is equal
+    /// shares.
+    fn columns(&self, _table: &str) -> Option<Vec<f64>> {
         None
     }
 

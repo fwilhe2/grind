@@ -318,7 +318,7 @@ fn a_tables_groups_are_read_through_and_unnamed_tables_told_apart() {
         ]
     );
     for table in ["Table1", "Table2"] {
-        assert_eq!(doc.table_looks[table].columns, [Some(30.0)], "{table}");
+        assert_eq!(doc.table_looks[table].columns, [30.0], "{table}");
     }
 }
 
@@ -472,11 +472,11 @@ fn a_styles_parts_automatic_styles_stay_in_it() {
     }
     let doc = read_bytes("x.odt", &zip.finish().unwrap().into_inner()).unwrap();
     let named = &doc.table_looks["Named"];
-    assert_eq!(named.columns, [Some(30.0)]);
+    assert_eq!(named.columns, [30.0]);
     assert_eq!(named.row_heights.get(&0), Some(&20.0));
     assert!(named.cell(0, 0).is_some());
     let auto = &doc.table_looks["Auto"];
-    assert_eq!(auto.columns, [None]);
+    assert_eq!(auto.columns, [1.0]);
     assert!(auto.row_heights.is_empty() && auto.cell(0, 0).is_none());
     assert!(doc.list_styles.contains_key("NamedList"));
     assert!(!doc.list_styles.contains_key("AutoList"));

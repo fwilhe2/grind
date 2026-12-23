@@ -321,22 +321,15 @@ pub(crate) fn cell_x(cell: &Cell, columns: u32, column: f64) -> (f64, f64) {
     )
 }
 
-/// `cell_x` for a table whose columns state widths (`widths`, `None` where a column states
-/// none): unstated columns share what is left, and the stated ones are scaled to fill the table's
-/// width, as Writer does (`doc/odt-format.md` §5c fact 26).
+/// `cell_x` for a table whose columns have shares of its width
+/// ([`TableLook::columns`](crate::table_look::TableLook)); a column past the declared ones is as
+/// narrow as the narrowest.
 #[must_use]
-pub fn cell_x_with(cell: &Cell, columns: u32, column: f64, widths: &[Option<f64>]) -> (f64, f64) {
+pub fn cell_x_with(cell: &Cell, columns: u32, column: f64, shares: &[f64]) -> (f64, f64) {
     let count = columns.max(1) as usize;
-    let stated: f64 = widths.iter().take(count).flatten().sum();
-    let unstated = (0..count)
-        .filter(|&i| widths.get(i).copied().flatten().is_none())
-        .count();
-    let share = match unstated {
-        0 => 0.0,
-        n => ((column - stated) / n as f64).max(0.0),
-    };
+    let least = shares.iter().copied().reduce(f64::min).unwrap_or(1.0);
     let each: Vec<f64> = (0..count)
-        .map(|i| widths.get(i).copied().flatten().unwrap_or(share))
+        .map(|i| shares.get(i).copied().unwrap_or(least))
         .collect();
     let total: f64 = each.iter().sum();
     let scale = if total > 0.0 { column / total } else { 1.0 };
@@ -358,7 +351,7 @@ fn place_cell(
 ) -> (f64, f64) {
     let (offset, width) = faces.table_span(table, column).unwrap_or((0.0, column));
     let (left, width) = match faces.columns(table) {
-        Some(widths) => cell_x_with(cell, columns, width, &widths),
+        Some(shares) => cell_x_with(cell, columns, width, &shares),
         None => cell_x(cell, columns, width),
     };
     (offset + left, width)
@@ -900,8 +893,8 @@ mod tests {
         fn of(&self, _: usize, _: &BlockKind, _: Option<&str>) -> (f32, &dyn Metrics) {
             (100.0, &Fixed)
         }
-        fn columns(&self, _table: &str) -> Option<Vec<Option<f64>>> {
-            Some(vec![Some(60.0), None, Some(90.0)])
+        fn columns(&self, _table: &str) -> Option<Vec<f64>> {
+            Some(vec![60.0, 150.0, 90.0])
         }
         fn cell_pad(&self, _table: &str, row: u32, _column: u32) -> Option<[f64; 4]> {
             (row == 0).then_some([3.0, 1.0, 3.0, 2.0])
@@ -1182,18 +1175,18 @@ mod tests {
     }
 
     #[test]
-    fn stated_widths_are_scaled_to_the_table_and_the_rest_share_what_is_left() {
+    fn shares_are_scaled_to_the_table_and_a_column_past_them_is_the_narrowest() {
         let cell = |column, spanned| {
             let mut cell = Cell::new("T", 0, column);
             cell.columns_spanned = spanned;
             cell
         };
-        let left = [Some(100.0), None, None];
-        assert_eq!(cell_x_with(&cell(0, 1), 3, 300.0, &left), (0.0, 100.0));
-        assert_eq!(cell_x_with(&cell(1, 2), 3, 300.0, &left), (100.0, 200.0));
-        let scaled = [Some(50.0), Some(100.0)];
+        let short = [2.0, 1.0];
+        assert_eq!(cell_x_with(&cell(0, 1), 3, 400.0, &short), (0.0, 200.0));
+        assert_eq!(cell_x_with(&cell(1, 2), 3, 400.0, &short), (200.0, 200.0));
+        let scaled = [50.0, 100.0];
         assert_eq!(cell_x_with(&cell(1, 1), 2, 300.0, &scaled), (100.0, 200.0));
-        assert_eq!(cell_x_with(&cell(0, 1), 1, 300.0, &[Some(0.0)]), (0.0, 0.0));
+        assert_eq!(cell_x_with(&cell(0, 1), 1, 300.0, &[0.0]), (0.0, 0.0));
     }
 
     #[test]

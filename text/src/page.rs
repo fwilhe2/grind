@@ -491,7 +491,7 @@ impl Faces for Mixed<'_> {
     fn setting(&self, index: usize) -> crate::layout::Setting {
         self.at(index).0.setting(index)
     }
-    fn columns(&self, table: &str) -> Option<Vec<Option<f64>>> {
+    fn columns(&self, table: &str) -> Option<Vec<f64>> {
         self.table(table).columns(table)
     }
     fn table_span(&self, table: &str, column: f64) -> Option<(f64, f64)> {
@@ -1731,8 +1731,8 @@ mod tests {
                 ..Default::default()
             }
         }
-        fn columns(&self, _: &str) -> Option<Vec<Option<f64>>> {
-            Some(vec![Some(4.0), Some(12.0)])
+        fn columns(&self, _: &str) -> Option<Vec<f64>> {
+            Some(vec![4.0, 12.0])
         }
         fn table_span(&self, _: &str, column: f64) -> Option<(f64, f64)> {
             Some((2.0, column - 3.0))

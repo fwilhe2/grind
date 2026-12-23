@@ -507,9 +507,8 @@ impl InCell {
             .as_ref()
             .and_then(|placement| placement.span(width))
             .unwrap_or((0.0, width));
-        let columns: Vec<Option<f64>> = look.columns.iter().map(|w| w.map(pt)).collect();
-        let count = (columns.len() as u32).max(cell.column + cell.columns_spanned);
-        let (x, cell_width) = grind_text::flow::cell_x_with(cell, count, span, &columns);
+        let count = (look.columns.len() as u32).max(cell.column + cell.columns_spanned);
+        let (x, cell_width) = grind_text::flow::cell_x_with(cell, count, span, &look.columns);
         let own = look.cells.get(&(cell.row, cell.column)).cloned();
         let pad = own.as_ref().map_or([0.0; 4], |own| own.padding.map(pt));
         InCell {

@@ -32,8 +32,8 @@ pub struct CellLook {
 /// One table's look.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TableLook {
-    /// Each column's width in millimetres, where its column style states one.
-    pub columns: Vec<Option<f64>>,
+    /// Each declared column's share of the table's width, in no unit ([`shares`]).
+    pub columns: Vec<f64>,
     /// The rows inside `table:table-header-rows`, repeated at the top of every page the table
     /// continues on.
     pub header_rows: BTreeSet<u32>,
@@ -81,6 +81,34 @@ impl Placement {
             }
         }
     }
+}
+
+/// The width a column style states: `style:column-width` in millimetres, and the number before the
+/// `*` of `style:rel-column-width`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ColumnWidth {
+    pub fixed: Option<f64>,
+    pub relative: Option<f64>,
+}
+
+/// The columns' shares of their table's width, as Writer divides it (`doc/odt-format.md` §5c fact
+/// 100): by their relative widths where every column states one, equally where only some do, else
+/// by the fixed ones, a column stating none as narrow as the narrowest.
+#[must_use]
+pub fn shares(columns: &[ColumnWidth]) -> Vec<f64> {
+    if columns.iter().any(|column| column.relative.is_some()) {
+        let relative: Option<Vec<f64>> = columns.iter().map(|column| column.relative).collect();
+        return relative.unwrap_or_else(|| vec![1.0; columns.len()]);
+    }
+    let least = columns
+        .iter()
+        .filter_map(|column| column.fixed)
+        .reduce(f64::min)
+        .unwrap_or(1.0);
+    columns
+        .iter()
+        .map(|column| column.fixed.unwrap_or(least))
+        .collect()
 }
 
 /// The four sides of a cell, in [`CellLook::border`]'s order.
@@ -181,7 +209,34 @@ impl TableLook {
 
 #[cfg(test)]
 mod tests {
-    use super::{CellLook, Edge, LEFT, Placement, RIGHT, TOP};
+    use super::{CellLook, ColumnWidth, Edge, LEFT, Placement, RIGHT, TOP, shares};
+
+    #[test]
+    fn columns_divide_the_table_as_writer_divides_it() {
+        let fixed = |mm: f64| ColumnWidth {
+            fixed: Some(mm),
+            relative: None,
+        };
+        let both = |mm: f64, share: f64| ColumnWidth {
+            fixed: Some(mm),
+            relative: Some(share),
+        };
+        let none = ColumnWidth::default();
+        assert_eq!(shares(&[none, none]), [1.0, 1.0]);
+        assert_eq!(
+            shares(&[fixed(20.0), fixed(60.0), none]),
+            [20.0, 60.0, 20.0]
+        );
+        assert_eq!(
+            shares(&[none, fixed(60.0), fixed(20.0)]),
+            [20.0, 60.0, 20.0]
+        );
+        assert_eq!(
+            shares(&[both(40.0, 100.0), both(40.0, 300.0)]),
+            [100.0, 300.0]
+        );
+        assert_eq!(shares(&[both(40.0, 100.0), fixed(80.0)]), [1.0, 1.0]);
+    }
 
     /// §5c fact 26's tables, on its 17 cm text area: each one's left edge and width in cm.
     #[test]

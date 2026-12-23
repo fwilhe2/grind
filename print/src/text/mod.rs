@@ -5812,8 +5812,8 @@ let _ = write!(joined, r#"<table:table-row><table:table-cell table:style-name="B
               <style:style style:name="Head" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #174a5b" fo:padding="0.07in" fo:background-color="#287271"/></style:style>
               <style:style style:name="Body" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid #8da5a5" fo:padding="0.06in"/></style:style>
             </office:styles>
-            <office:automatic-styles><style:style style:name="W" style:family="table-column"><style:table-column-properties style:column-width="2in"/></style:style></office:automatic-styles>
-            <office:body><office:text><table:table table:name="T"><table:table-column table:style-name="W"/><table:table-column/>
+            <office:automatic-styles><style:style style:name="W" style:family="table-column"><style:table-column-properties style:column-width="2in"/></style:style><style:style style:name="X" style:family="table-column"><style:table-column-properties style:column-width="4in"/></style:style></office:automatic-styles>
+            <office:body><office:text><table:table table:name="T"><table:table-column table:style-name="W"/><table:table-column table:style-name="X"/>
               <table:table-header-rows><table:table-row><table:table-cell table:style-name="Head"><text:p>Case</text:p></table:table-cell><table:table-cell table:style-name="Head"><text:p>Notes</text:p></table:table-cell></table:table-row></table:table-header-rows>
               {rows}
             </table:table></office:text></office:body></office:document>"##
@@ -5850,9 +5850,9 @@ let _ = write!(joined, r#"<table:table-row><table:table-cell table:style-name="B
             )),
             "a body cell's border"
         );
-        // The second column starts where the first's two inches end, plus its own padding.
+        // The second column starts a third of the way across, plus its own padding.
         let notes = texts(page).into_iter().find(|t| t.2 == "Notes").unwrap();
-        let expected = 56.6929 + 144.0 + 0.07 * 72.0;
+        let expected = 56.6929 + (595.2756 - 2.0 * 56.6929) / 3.0 + 0.07 * 72.0;
         assert!((notes.0 - expected as f32).abs() < 0.01, "{}", notes.0);
         // The repeated heading is decoration, not text read twice.
         let repeated = doc.pages[1].ops.iter().find_map(|op| match op {
