@@ -2121,6 +2121,13 @@ fn undo_and_redo_say_where_they_landed() {
     assert_eq!(app.touched(), None, "the undone paragraph is gone");
     assert!(app.redo());
     assert_eq!(app.touched(), Some(3..4));
+
+    // An empty paragraph that comes back is lit with the one before it.
+    app.insert(4, BlockKind::Paragraph, "").unwrap();
+    let at = |block, offset| Caret { block, offset };
+    app.erase(at(3, 4), at(4, 0)).unwrap();
+    assert!(app.undo());
+    assert_eq!(app.touched(), Some(3..5));
 }
 
 /// The history names its next step as a menu says it after *Undo* or *Redo*.

@@ -1810,9 +1810,14 @@ impl App {
     }
 
     /// The blocks the last change touched, if that change was an undo or a redo — what a shell
-    /// lights up so the user sees what came back.
+    /// lights up so the user sees what came back. Empty paragraphs have nothing to light, so
+    /// the one before them comes along.
     pub fn touched(&self) -> Option<Range<usize>> {
-        self.state.read().unwrap().touched.clone()
+        let state = self.state.read().unwrap();
+        let blocks = state.touched.clone()?;
+        let empty = |blocks: &[Block]| blocks.iter().all(Block::is_empty);
+        let nothing = state.doc.blocks.get(blocks.clone()).is_some_and(empty);
+        Some(blocks.start.saturating_sub(usize::from(nothing))..blocks.end)
     }
 
     /// What [`App::undo`] would take back, as a menu names it after *Undo* — `Typing`.
