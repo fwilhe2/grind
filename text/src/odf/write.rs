@@ -2780,6 +2780,12 @@ mod tests {
             ),
             at(&cell, TABLE, "number-columns-spanned"),
             at(&cell, TABLE, "number-rows-spanned"),
+            at(
+                &key(TABLE, "covered-table-cell"),
+                TABLE,
+                "number-columns-repeated",
+            ),
+            at(&key(TABLE, "table-row"), TABLE, "number-rows-repeated"),
             at(&key(TEXT, "span"), OFFICEOOO, "rsid"),
         ];
         for attribute in &attributes {
@@ -2791,6 +2797,7 @@ mod tests {
             at(&frame, DRAW, "z-index"),
             at(&cell, TABLE, "style-name"),
             at(&key(TEXT, "section"), TABLE, "number-columns-spanned"),
+            at(&key(TEXT, "section"), TABLE, "number-rows-repeated"),
         ] {
             assert!(!owned(&foreign), "{foreign}");
         }

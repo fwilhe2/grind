@@ -505,3 +505,56 @@ fn a_page_break_reads_back_whatever_the_file_calls_its_namespaces() {
         );
     }
 }
+
+/// A look the file has no style for is one of ours beside the file's own, under a name none of
+/// them has, spliced only where the file has both prefixes.
+#[test]
+fn a_new_look_reads_back_whatever_the_file_calls_its_namespaces() {
+    const STYLE: &str = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
+    const FO: &str = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0";
+    for (style, fo) in [("style", "fo"), ("s", "fo"), ("style", "f"), ("s", "f")] {
+        let namespaces = format!(r#"xmlns:{style}="{STYLE}" xmlns:{fo}="{FO}""#);
+        let italic = format!(
+            r#"<{style}:style {style}:name="T1" {style}:family="text"><{style}:text-properties {fo}:font-style="italic"/></{style}:style>"#
+        );
+        let file = |styles: &str, one: &str| {
+            let body = format!(r#"<text:p vendor:k="1">{one}</text:p>   <text:p>two</text:p>"#);
+            one_line(&namespaces, &body).replace(
+                "<office:automatic-styles>",
+                &format!("<office:automatic-styles>{styles}"),
+            )
+        };
+        let app = open(file(&italic, "one").as_bytes());
+        let caret = |offset| grind_text::Caret { block: 0, offset };
+        let bold = grind_text::CharStyle {
+            font_weight: Some("bold".to_owned()),
+            ..grind_text::CharStyle::default()
+        };
+        app.set_char_style(caret(0), caret(3), &bold).unwrap();
+        let out = saved(&app);
+        let look = open(out.as_bytes()).char_style(caret(0), caret(3)).unwrap();
+        assert_eq!(look.font_weight.as_deref(), Some("bold"), "{out}");
+        if (style, fo) == ("style", "fo") {
+            let ours = r#"<style:style style:name="T2" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>"#;
+            assert_eq!(
+                out,
+                file(
+                    &format!("{italic}{ours}"),
+                    r#"<text:span text:style-name="T2">one</text:span>"#
+                )
+            );
+        }
+    }
+}
+
+/// A document declares the prefixes it spells and no others.
+#[test]
+fn a_document_that_formats_nothing_declares_no_style_prefixes() {
+    let app = App::new();
+    app.set_text(0, "plain").unwrap();
+    let out = saved(&app);
+    assert!(
+        !out.contains("xmlns:style=") && !out.contains("xmlns:fo="),
+        "{out}"
+    );
+}
