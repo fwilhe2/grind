@@ -1495,6 +1495,19 @@ oracle turned out to be unable to answer the font questions (fact 4).
    line (the third width of `style:border-line-width`) outermost on all four sides, unlike a
    table cell's (fact 18), and its inner line stops at the inner lines across it. Not followed:
    a style stating only a border, or only padding, loses its parent's other half in Writer.
+99. **How heading rows repeat** — `MEASURED` (2026-12-23, 26.8, some thirty generated tables on a
+   page twelve 14 pt lines tall, cells without padding or border). The leading rows inside
+   `table:table-header-rows` repeat together at the top of every page the table goes on over.
+   Heading rows further down do not repeat, and Writer drops their mark when it saves. The
+   heading rows move together, and are not left at the foot of a page: the first line of the row
+   under them stays with them, or the whole of a row that keeps together. Of a table that is
+   heading rows throughout, only the first repeats. Heading rows taller than a page together
+   split as any row does and are not repeated; as tall as the page, they are, and one line of
+   the row under them overflows each page. A row stating `fo:keep-together="always"` that is
+   taller than a page splits, starting where it stands. A repeated heading cell that spans down
+   out of the heading rows is drawn as one row tall. Not followed: Writer loses the rest of a
+   row split under headings as tall as the page, and all but the first page of a one-row table
+   whose only row is a heading taller than a page.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

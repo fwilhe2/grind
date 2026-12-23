@@ -365,7 +365,7 @@ fn place_cell(
 }
 
 /// A cell's padding — top, right, bottom, left — its face's for it, or the spacing's all round.
-fn padding(faces: &dyn Faces, cell: &Cell, spacing: &Spacing) -> [f64; 4] {
+pub(crate) fn padding(faces: &dyn Faces, cell: &Cell, spacing: &Spacing) -> [f64; 4] {
     faces
         .cell_pad(&cell.table, cell.row, cell.column)
         .unwrap_or([spacing.cell_pad; 4])

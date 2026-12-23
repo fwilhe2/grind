@@ -1,4 +1,4 @@
-flow: 71 touched up, 47 cut again in part (204 pages, 1690 blocks read), 75 set whole; 948 pages drawn
+flow: 71 touched up, 45 cut again in part (192 pages, 1585 blocks read), 77 set whole; 947 pages drawn
 tables: 1 touched up, 0 cut again in part (0 pages, 0 blocks read), 31 set whole; 47 pages drawn
 boxes: 19 touched up, 15 cut again in part (34 pages, 167 blocks read), 6 set whole; 61 pages drawn
 notes: 0 touched up, 0 cut again in part (0 pages, 0 blocks read), 38 set whole; 84 pages drawn

@@ -97,13 +97,13 @@ page 3 340.16x283.46 14:145..21:78
   line 158.49,172.75 272.38,172.75 0.5 #000000
   line 158.74,138.74 158.74,173 0.5 #000000
   line 45.1,172.75 158.99,172.75 0.5 #000000
-  line 158.74,172.5 158.74,235.53 0.5 #000000
-  line 45.1,235.28 158.99,235.28 0.5 #000000
-  line 45.35,172.5 45.35,235.53 0.5 #000000
+  line 158.74,172.5 158.74,234.37 0.5 #000000
+  line 45.1,234.12 158.99,234.12 0.5 #000000
+  line 45.35,172.5 45.35,234.37 0.5 #000000
   line 158.49,172.75 272.38,172.75 0.5 #000000
-  line 272.13,172.5 272.13,235.53 0.5 #000000
-  line 158.49,235.28 272.38,235.28 0.5 #000000
-  line 158.74,172.5 158.74,235.53 0.5 #000000
+  line 272.13,172.5 272.13,234.37 0.5 #000000
+  line 158.49,234.12 272.38,234.12 0.5 #000000
+  line 158.74,172.5 158.74,234.37 0.5 #000000
   text 68.03..284.65 39.04 Liberation Serif 12 #000000 in 14 "old wooden bridge and to talk of rain. Seven "
   text 68.03..294.31 52.84 Liberation Serif 12 #000000 in 14 "wise men went down to the river to look at the "
   text 68.03..284.65 66.64 Liberation Serif 12 #000000 in 14 "old wooden bridge and to talk of rain. Seven "
@@ -149,59 +149,59 @@ page 4 340.16x283.46 21:78..25:91
   line 158.49,62.36 272.38,62.36 0.5 #000000
   line 158.74,28.35 158.74,62.61 0.5 #000000
   line 45.1,62.36 158.99,62.36 0.5 #000000
-  line 158.74,62.11 158.74,83.25 0.5 #000000
-  line 45.1,83 158.99,83 0.5 #000000
-  line 45.35,62.11 45.35,83.25 0.5 #000000
+  line 158.74,62.11 158.74,82.58 0.5 #000000
+  line 45.1,82.33 158.99,82.33 0.5 #000000
+  line 45.35,62.11 45.35,82.58 0.5 #000000
   line 158.49,62.36 272.38,62.36 0.5 #000000
-  line 272.13,62.11 272.13,83.25 0.5 #000000
-  line 158.49,83 272.38,83 0.5 #000000
-  line 158.74,62.11 158.74,83.25 0.5 #000000
-  line 45.1,83 158.99,83 0.5 #000000
-  line 158.74,82.75 158.74,158.41 0.5 #000000
-  line 45.1,158.16 158.99,158.16 0.5 #000000
-  line 45.35,82.75 45.35,158.41 0.5 #000000
-  line 158.49,83 272.38,83 0.5 #000000
-  line 272.13,82.75 272.13,158.41 0.5 #000000
-  line 158.49,158.16 272.38,158.16 0.5 #000000
-  line 158.74,82.75 158.74,158.41 0.5 #000000
-  line 45.1,158.16 158.99,158.16 0.5 #000000
-  line 158.74,157.91 158.74,233.57 0.5 #000000
-  line 45.1,233.32 158.99,233.32 0.5 #000000
-  line 45.35,157.91 45.35,233.57 0.5 #000000
-  line 158.49,158.16 272.38,158.16 0.5 #000000
-  line 272.13,157.91 272.13,233.57 0.5 #000000
-  line 158.49,233.32 272.38,233.32 0.5 #000000
-  line 158.74,157.91 158.74,233.57 0.5 #000000
+  line 272.13,62.11 272.13,82.58 0.5 #000000
+  line 158.49,82.33 272.38,82.33 0.5 #000000
+  line 158.74,62.11 158.74,82.58 0.5 #000000
+  line 45.1,82.33 158.99,82.33 0.5 #000000
+  line 158.74,82.08 158.74,157.74 0.5 #000000
+  line 45.1,157.49 158.99,157.49 0.5 #000000
+  line 45.35,82.08 45.35,157.74 0.5 #000000
+  line 158.49,82.33 272.38,82.33 0.5 #000000
+  line 272.13,82.08 272.13,157.74 0.5 #000000
+  line 158.49,157.49 272.38,157.49 0.5 #000000
+  line 158.74,82.08 158.74,157.74 0.5 #000000
+  line 45.1,157.49 158.99,157.49 0.5 #000000
+  line 158.74,157.24 158.74,232.91 0.5 #000000
+  line 45.1,232.66 158.99,232.66 0.5 #000000
+  line 45.35,157.24 45.35,232.91 0.5 #000000
+  line 158.49,157.49 272.38,157.49 0.5 #000000
+  line 272.13,157.24 272.13,232.91 0.5 #000000
+  line 158.49,232.66 272.38,232.66 0.5 #000000
+  line 158.74,157.24 158.74,232.91 0.5 #000000
   text 48.19..57.19 42.37 Liberation Serif 12 #000000 decoration "1."
   text 70.87..141.85 42.37 Liberation Serif 12 #000000 decoration "in the heading "
   text 70.87..89.53 56.17 Liberation Serif 12 #000000 decoration "row"
   text 161.57..184.9 42.37 Liberation Serif 12 #000000 decoration "what"
-  text 161.57..217.22 76.81 Liberation Serif 12 #000000 in 21 "talk of rain."
-  text 48.19..54.19 96.77 Liberation Serif 12 #000000 in 22 "1"
-  text 161.57..268.88 96.77 Liberation Serif 12 #000000 in 23 "Seven wise men went "
-  text 161.57..259.22 110.57 Liberation Serif 12 #000000 in 23 "down to the river to "
-  text 161.57..233.56 124.37 Liberation Serif 12 #000000 in 23 "look at the old "
-  text 161.57..268.88 138.17 Liberation Serif 12 #000000 in 23 "wooden bridge and to "
-  text 161.57..217.22 151.97 Liberation Serif 12 #000000 in 23 "talk of rain."
-  text 48.19..54.19 171.94 Liberation Serif 12 #000000 in 24 "2"
-  text 161.57..268.88 171.94 Liberation Serif 12 #000000 in 25 "Seven wise men went "
-  text 161.57..259.22 185.74 Liberation Serif 12 #000000 in 25 "down to the river to "
-  text 161.57..233.56 199.54 Liberation Serif 12 #000000 in 25 "look at the old "
-  text 161.57..268.88 213.33 Liberation Serif 12 #000000 in 25 "wooden bridge and to "
-  text 161.57..217.22 227.13 Liberation Serif 12 #000000 in 25 "talk of rain."
-  caret 21:78..91 x 161.57..217.22 top 66.11 height 13.8 baseline 76.81 last
-  caret 22:0..1 x 48.19..54.19 top 86.08 height 13.8 baseline 96.77 last
-  caret 23:0..20 x 161.57..268.88 top 86.08 height 13.8 baseline 96.77
-  caret 23:20..41 x 161.57..259.22 top 99.88 height 13.8 baseline 110.57
-  caret 23:41..57 x 161.57..233.56 top 113.68 height 13.8 baseline 124.37
-  caret 23:57..78 x 161.57..268.88 top 127.48 height 13.8 baseline 138.17
-  caret 23:78..91 x 161.57..217.22 top 141.28 height 13.8 baseline 151.97 last
-  caret 24:0..1 x 48.19..54.19 top 161.24 height 13.8 baseline 171.94 last
-  caret 25:0..20 x 161.57..268.88 top 161.24 height 13.8 baseline 171.94
-  caret 25:20..41 x 161.57..259.22 top 175.04 height 13.8 baseline 185.74
-  caret 25:41..57 x 161.57..233.56 top 188.84 height 13.8 baseline 199.54
-  caret 25:57..78 x 161.57..268.88 top 202.64 height 13.8 baseline 213.33
-  caret 25:78..91 x 161.57..217.22 top 216.44 height 13.8 baseline 227.13 last
+  text 161.57..217.22 76.14 Liberation Serif 12 #000000 in 21 "talk of rain."
+  text 48.19..54.19 96.11 Liberation Serif 12 #000000 in 22 "1"
+  text 161.57..268.88 96.11 Liberation Serif 12 #000000 in 23 "Seven wise men went "
+  text 161.57..259.22 109.91 Liberation Serif 12 #000000 in 23 "down to the river to "
+  text 161.57..233.56 123.71 Liberation Serif 12 #000000 in 23 "look at the old "
+  text 161.57..268.88 137.51 Liberation Serif 12 #000000 in 23 "wooden bridge and to "
+  text 161.57..217.22 151.3 Liberation Serif 12 #000000 in 23 "talk of rain."
+  text 48.19..54.19 171.27 Liberation Serif 12 #000000 in 24 "2"
+  text 161.57..268.88 171.27 Liberation Serif 12 #000000 in 25 "Seven wise men went "
+  text 161.57..259.22 185.07 Liberation Serif 12 #000000 in 25 "down to the river to "
+  text 161.57..233.56 198.87 Liberation Serif 12 #000000 in 25 "look at the old "
+  text 161.57..268.88 212.67 Liberation Serif 12 #000000 in 25 "wooden bridge and to "
+  text 161.57..217.22 226.47 Liberation Serif 12 #000000 in 25 "talk of rain."
+  caret 21:78..91 x 161.57..217.22 top 65.45 height 13.8 baseline 76.14 last
+  caret 22:0..1 x 48.19..54.19 top 85.42 height 13.8 baseline 96.11 last
+  caret 23:0..20 x 161.57..268.88 top 85.42 height 13.8 baseline 96.11
+  caret 23:20..41 x 161.57..259.22 top 99.21 height 13.8 baseline 109.91
+  caret 23:41..57 x 161.57..233.56 top 113.01 height 13.8 baseline 123.71
+  caret 23:57..78 x 161.57..268.88 top 126.81 height 13.8 baseline 137.51
+  caret 23:78..91 x 161.57..217.22 top 140.61 height 13.8 baseline 151.3 last
+  caret 24:0..1 x 48.19..54.19 top 160.58 height 13.8 baseline 171.27 last
+  caret 25:0..20 x 161.57..268.88 top 160.58 height 13.8 baseline 171.27
+  caret 25:20..41 x 161.57..259.22 top 174.38 height 13.8 baseline 185.07
+  caret 25:41..57 x 161.57..233.56 top 188.18 height 13.8 baseline 198.87
+  caret 25:57..78 x 161.57..268.88 top 201.98 height 13.8 baseline 212.67
+  caret 25:78..91 x 161.57..217.22 top 215.77 height 13.8 baseline 226.47 last
 
 page 5 340.16x283.46 26:0..28:7
   line 45.1,28.6 158.99,28.6 0.5 #000000

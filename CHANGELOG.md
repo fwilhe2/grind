@@ -65,6 +65,9 @@ lands, and the release workflow publishes the section as it stands.
 - Opening a time of more than a day for editing and pressing Enter keeps it. A cell holding 37:30
   offered `13:30:00`, and lost a day. A time below zero, `-1:30`, is read as one.
 - A picture in a table in a page header or footer stands in its cell, not at the header's left edge.
+- A table whose heading row is taller than a page, or nearly so, prints all its text. Rows went
+  missing. A heading row is no longer left alone at the foot of a page either, and a row split over
+  two pages fills the first to its last line.
 - Hiding or showing a row keeps its page break and whatever else its style says.
 - A number is rounded for display as it reads: 1.005 with two decimals shows 1.01, where it showed
   1.00, and a cell with sixteen decimals or more ends in zeros instead of stray digits.
