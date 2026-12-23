@@ -47,11 +47,18 @@ lands, and the release workflow publishes the section as it stands.
   keeps its width. *Equal Column Widths* on the menu of a right click makes them alike,
   `:column-width` and `:equal-columns` do it in the terminal, and `grind text table-width` on the
   command line.
+- Cells of a table in a text document can be merged: select them and choose *Merge Cells* on the
+  menu of a right click, and *Unmerge Cells* to have them back. The terminal says `:merge` and
+  `:unmerge`, and the command line `grind text table-merge`.
 
 ### Fixes
 
 - A chart shows values below zero: bars hang from the zero line and areas and lines go under it. They
   were left out.
+- A click in the empty part of a table cell puts the cursor in that cell. It went to the next cell
+  when that one's text was nearer.
+- A text document can be saved after a whole table is deleted from it. Saving was refused when the
+  table came from LibreOffice, or had column widths.
 - Backspace at the front of a table cell does nothing, and deleting a selection that reaches over
   cells empties them and keeps the table. Both joined the cells, and the document could then not be
   saved. A selection holding a whole table still deletes it, and a paragraph inserted, pasted or

@@ -102,6 +102,13 @@ impl Action {
                         .is_some_and(|now| crate::note::only_marks(now, block)),
                     _ => false,
                 };
+                if let Some(merged) = parts.iter().find_map(|part| part.merges(doc)) {
+                    return if merged == undoing {
+                        "Unmerge Cells"
+                    } else {
+                        "Merge Cells"
+                    };
+                }
                 let names: Vec<&str> = parts
                     .iter()
                     .filter(|part| parts.len() == 1 || !recount(part))
@@ -115,6 +122,16 @@ impl Action {
                 }
             }
         }
+    }
+
+    /// Whether doing this gives a block's cell more positions, or takes some; `None` when neither.
+    fn merges(&self, doc: &Document) -> Option<bool> {
+        let Self::SetBlock { index, block } = self else {
+            return None;
+        };
+        let area = |block: &Block| block.cell.as_ref().map(crate::model::Cell::area);
+        let (now, then) = (area(doc.block(*index)?)?, area(block)?);
+        (now != then).then_some(then > now)
     }
 
     /// The blocks this inverse says were just written: where an undo or a redo landed, read off

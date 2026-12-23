@@ -753,8 +753,8 @@ pub(crate) enum TextCommand {
     /// tab-separated rows, one per line, or HTML holding a table, as a spreadsheet or a web page
     /// puts it on the clipboard.
     ///
-    /// Column widths, borders and merged cells cannot be set; ones a document already has are
-    /// kept.
+    /// table-width sets its column widths, table-merge merges cells and table-header repeats its
+    /// first rows on every page. Borders cannot be set; ones a document already has are kept.
     Table {
         file: PathBuf,
         /// Where it goes, e.g. p3 — omit to append to the end of the document
@@ -811,6 +811,21 @@ pub(crate) enum TextCommand {
         /// Make the columns equally wide
         #[arg(long, conflicts_with = "column")]
         equal: bool,
+    },
+
+    /// Merge cells of a table into one — or with `--unmerge`, take a merge away
+    ///
+    /// `text table-merge report.odt p12:p15` makes one cell of the rectangle between the cells
+    /// p12 and p15 are in, and of any merged cell it would cut. What the cells hold follows each
+    /// other in reading order, empty ones left out. `--unmerge` with a block of a merged cell makes
+    /// it several again, with everything it holds in the first.
+    TableMerge {
+        file: PathBuf,
+        /// The first and the last cell, by a block in each, e.g. p12:p15
+        range: String,
+        /// Take away the merge the range starts in instead
+        #[arg(long)]
+        unmerge: bool,
     },
 
     /// Import Markdown (CommonMark) into the document

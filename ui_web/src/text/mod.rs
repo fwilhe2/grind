@@ -640,6 +640,12 @@ impl Ui {
                     Err(error) => error.to_string(),
                 },
             ),
+            "block.merge-cells" => {
+                self.edit(Editor::merge_cells);
+            }
+            "block.unmerge-cells" => {
+                self.edit(Editor::unmerge_cells);
+            }
             "block.equal-columns" => {
                 if let Err(error) = self.app.equal_columns(self.caret().block) {
                     self.set_message(error.to_string());

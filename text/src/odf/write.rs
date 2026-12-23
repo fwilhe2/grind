@@ -99,15 +99,22 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
     if let Some(source) = source {
         envelope::check_against(&source.bytes, &content)?;
         // A table of contents made again was generated; what it was made of is not the file's.
-        let remade: Vec<std::ops::Range<usize>> = doc
+        let mut gone: Vec<std::ops::Range<usize>> = doc
             .blocks
             .iter()
             .filter(|block| made_again(block))
             .filter_map(|block| block.generated.as_ref()?.contents.as_ref()?.origin)
             .filter_map(|at| Some(source.siblings.get(at)?.range.clone()))
             .collect();
-        let lost =
-            envelope::losses_allowing(&source.bytes, &content, &owned, &remade).unwrap_or_default();
+        // A table none of whose blocks are left was deleted, its styles' names with it.
+        let left: std::collections::HashSet<_> = doc.blocks.iter().map(|block| block.id).collect();
+        let deleted = source
+            .tables
+            .values()
+            .filter(|table| !table.blocks.iter().any(|id| left.contains(id)));
+        gone.extend(deleted.filter_map(|table| table.range.clone()));
+        let (before, after) = (cells_alike(&source.bytes), cells_alike(&content));
+        let lost = envelope::losses_allowing(&before, &after, &owned, &gone).unwrap_or_default();
         if !lost.is_empty() {
             return Err(grind_core::Error::WouldLose(lost));
         }
@@ -146,6 +153,16 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// `xml` with covered cells named as the others are, every byte where it was: merging and
+/// splitting move a cell's attributes from one element to the other, which loses none.
+fn cells_alike(xml: &[u8]) -> Vec<u8> {
+    let named = ("table:covered-table-cell", "table:table-cell        ");
+    match std::str::from_utf8(xml) {
+        Ok(text) => text.replace(named.0, named.1).into_bytes(),
+        Err(_) => xml.to_vec(),
+    }
+}
+
 /// What is about to replace somebody's file, read back, with every block's kind, table cell and
 /// text compared with the document — so a splice that kept the file's bytes where it should have
 /// written the model's cannot quietly undo an edit.
@@ -170,7 +187,12 @@ fn verify(doc: &Document, content: &[u8]) -> Result<()> {
         if mine.kind != theirs.kind || mine.text() != theirs.text() {
             return refuse(format!("block p{}", i + 1));
         }
-        let cell = |b: &Block| b.cell.as_ref().map(|c| (c.table.clone(), c.row, c.column));
+        let cell = |b: &Block| {
+            let mut cell = b.cell.clone()?;
+            cell.columns_spanned = cell.columns_spanned.max(1);
+            cell.rows_spanned = cell.rows_spanned.max(1);
+            Some(cell)
+        };
         if cell(mine) != cell(theirs) {
             return refuse(format!("block p{}'s table cell", i + 1));
         }
@@ -586,7 +608,7 @@ fn splice(doc: &Document, form: Form) -> Option<Vec<u8>> {
             BlockKind::ListItem { depth, .. } => depth,
             _ => 0,
         };
-        if depth != at.depth || !crate::model::Cell::same(block.cell.as_ref(), at.cell.as_ref()) {
+        if depth != at.depth || block.cell != at.cell {
             return None;
         }
         let mut out = String::new();
@@ -1906,11 +1928,15 @@ fn table(
     // A recorded cell's start tag with the model's spans and no repeat, since the model expanded
     // every repeat.
     let cell_tag = |row: u32, column: u32, element: &str, spans: Option<&crate::model::Cell>| {
-        let tag = recorded
+        // A cell merged into another, or split off one, keeps its attributes under its new name.
+        let attributes = recorded
             .and_then(|r| r.cells.get(&(row, column)))
-            .filter(|tag| tag.starts_with(&format!("<{element}")));
-        match tag {
-            Some(tag) => {
+            .and_then(|tag| {
+                let covered = tag.strip_prefix("<table:covered-table-cell");
+                covered.or_else(|| tag.strip_prefix("<table:table-cell"))
+            });
+        match attributes {
+            Some(attributes) => {
                 let columns = spans
                     .filter(|c| c.columns_spanned > 1)
                     .map(|c| c.columns_spanned.to_string());
@@ -1918,7 +1944,7 @@ fn table(
                     .filter(|c| c.rows_spanned > 1)
                     .map(|c| c.rows_spanned.to_string());
                 let tag = envelope::set_attributes(
-                    tag,
+                    &format!("<{element}{attributes}"),
                     &[
                         ("table:number-columns-repeated", None),
                         ("table:number-columns-spanned", columns.as_deref()),
@@ -1968,28 +1994,20 @@ fn table(
                 }
                 column += 1;
             } else {
-                // Nothing names this position: covered by a span above or to the left (the covered
-                // element, counted as a column), or a gap (an empty cell).
+                // Nothing names this position: covered by a span above or to the left, or by the
+                // file's own word (the covered element, counted as a column), or a gap (an empty
+                // cell).
+                let said = recorded.and_then(|r| r.cells.get(&(row, column)));
                 let covered = blocks_in
                     .iter()
                     .filter_map(|block| block.cell.as_ref())
-                    .any(|cell| cell.covers(row, column));
+                    .any(|cell| cell.covers(row, column))
+                    || said.is_some_and(|tag| tag.starts_with("<table:covered-table-cell"));
                 let element = if covered {
                     "table:covered-table-cell"
                 } else {
                     "table:table-cell"
                 };
-                // A position no block names is written as the file had it, when it had it.
-                let element =
-                    recorded
-                        .and_then(|r| r.cells.get(&(row, column)))
-                        .map_or(element, |tag| {
-                            if tag.starts_with("<table:covered-table-cell") {
-                                "table:covered-table-cell"
-                            } else {
-                                "table:table-cell"
-                            }
-                        });
                 let open = cell_tag(row, column, element, None);
                 let _ = writeln!(out, "{}{open}/>", pad(5, origin));
                 column += 1;

@@ -364,7 +364,6 @@ impl Delegate {
             | Command::FormulaToValue
             | Command::Evaluate
             | Command::FillAcross
-            | Command::Merge(_)
             | Command::InsertRows
             | Command::InsertRowsBelow
             | Command::DeleteRows
@@ -406,6 +405,14 @@ impl Delegate {
             | Command::ParagraphStyle => {
                 if let Some(page) = self.front_document().and_then(|document| document.page()) {
                     page.structure(command, self.mtm());
+                }
+                return;
+            }
+            Command::Merge(_) => {
+                if let Some(page) = self.front_document().and_then(|document| document.page()) {
+                    page.structure(command, self.mtm());
+                } else if let Some(pane) = self.front_pane() {
+                    pane.structure(command, self.mtm());
                 }
                 return;
             }

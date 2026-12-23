@@ -1041,7 +1041,12 @@ impl Ui {
             action.set_enabled(self.picture_here().is_some() && !self.app.is_read_only());
         }
         let table = self.app.table(self.doc.caret().block).is_some();
-        for name in ["header-row", "equal-columns"] {
+        for name in [
+            "header-row",
+            "equal-columns",
+            "merge-cells",
+            "unmerge-cells",
+        ] {
             if let Some(action) = self
                 .window
                 .lookup_action(name)
@@ -2513,6 +2518,12 @@ fn actions() -> Vec<Verb> {
                 ui.toast(&error.to_string());
             }
         }),
+        verb("merge-cells", &[], "Merge Cells", "Edit", |ui| {
+            ui.doc.merge_cells();
+        }),
+        verb("unmerge-cells", &[], "Unmerge Cells", "Edit", |ui| {
+            ui.doc.unmerge_cells();
+        }),
         verb("link", &["<Control>k"], "Insert Link…", "Insert", |ui| {
             ui.link.open();
         }),
@@ -3262,6 +3273,8 @@ mod tests {
             "win.edit-note",
             "win.header-row",
             "win.equal-columns",
+            "win.merge-cells",
+            "win.unmerge-cells",
         ] {
             assert!(!plain.iter().any(|a| a == absent), "{absent} in {plain:?}");
         }
@@ -3283,6 +3296,7 @@ mod tests {
         });
         assert!(table.iter().any(|a| a == "win.header-row"));
         assert!(table.iter().any(|a| a == "win.equal-columns"));
+        assert!(table.iter().any(|a| a == "win.merge-cells"));
         for inserted in ["win.image", "win.table", "win.footnote", "win.endnote"] {
             assert!(
                 plain.iter().any(|a| a == inserted),

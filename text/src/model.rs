@@ -461,6 +461,11 @@ impl Cell {
             && (self.column..self.column + self.columns_spanned.max(1)).contains(&column)
     }
 
+    /// How many positions it spans, its own included.
+    pub(crate) fn area(&self) -> u32 {
+        self.columns_spanned.max(1) * self.rows_spanned.max(1)
+    }
+
     /// Whether two blocks in these are in one cell, or both in none.
     pub(crate) fn same(a: Option<&Cell>, b: Option<&Cell>) -> bool {
         match (a, b) {

@@ -40,6 +40,8 @@ enum Step {
     Table(u16),
     HeaderRows(u16, u32),
     ColumnWidth(u16, u32, u32),
+    Merge(u16, u16),
+    Unmerge(u16),
     Bookmark(&'static str, Option<u16>),
     Note(At, bool, &'static str),
     NoteText(At, &'static str),
@@ -110,6 +112,8 @@ fn step() -> impl Strategy<Value = Step> {
         1 => (block(), 0u32..3).prop_map(|(at, rows)| Step::HeaderRows(at, rows)),
         1 => (block(), 0u32..3, 0u32..1800)
             .prop_map(|(at, column, width)| Step::ColumnWidth(at, column, width)),
+        2 => (block(), 0u16..5).prop_map(|(at, n)| Step::Merge(at, n)),
+        1 => block().prop_map(Step::Unmerge),
         1 => (prop::sample::select(vec!["here", "there & then"]), prop::option::of(block()))
             .prop_map(|(name, at)| Step::Bookmark(name, at)),
         1 => (at(), any::<bool>(), text()).prop_map(|(at, end, text)| Step::Note(at, end, text)),
@@ -190,6 +194,10 @@ fn take(app: &App, step: &Step) -> bool {
             let width = f64::from(width) / 10.0;
             app.set_column_width(block(at), column, width).is_ok()
         }
+        Step::Merge(at, n) => app
+            .merge_cells(block(at), block(at) + usize::from(n))
+            .is_ok(),
+        Step::Unmerge(at) => app.unmerge_cells(block(at)).is_ok(),
         Step::Bookmark(name, at) => app.set_bookmark(name, at.map(block)).is_ok(),
         Step::Note(at, endnote, text) => app.insert_note(caret(at), endnote, text).is_ok(),
         Step::NoteText(at, text) => app

@@ -829,6 +829,7 @@ mod tests {
                         ops: vec![op.clone()],
                         lines: vec![],
                         columns: vec![],
+                        cells: vec![],
                         start: None,
                         end: None,
                     })

@@ -1845,8 +1845,6 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::PasteFormatting
         | Command::FormulaToValue
         | Command::FillAcross
-        | Command::MergeCells
-        | Command::UnmergeCells
         | Command::InsertRows
         | Command::InsertRowsBelow
         | Command::DeleteRows
@@ -2006,8 +2004,11 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::NextGrammarFinding
         | Command::ToggleGrammar
         | Command::GrammarStyle => matches!(kind, Text),
+        // A document's tables merge their cells as a sheet does.
         // Spelling checks a paragraph's words and a text cell's alike (`doc/spelling.md`).
-        Command::NextMisspelling
+        Command::MergeCells
+        | Command::UnmergeCells
+        | Command::NextMisspelling
         | Command::SpellingLanguage
         | Command::PersonalDictionary
         | Command::ToggleSpelling => {
@@ -2444,8 +2445,6 @@ mod tests {
             Command::PasteFormatting,
             Command::FormulaToValue,
             Command::FillAcross,
-            Command::MergeCells,
-            Command::UnmergeCells,
             Command::InsertRows,
             Command::InsertRowsBelow,
             Command::DeleteRows,
@@ -2659,7 +2658,7 @@ mod tests {
             subs(Spreadsheet),
             ["Alignment", "Number", "Cells", "Rows and Columns", "Chart"]
         );
-        assert_eq!(subs(Text), ["Paragraph Style"]);
+        assert_eq!(subs(Text), ["Cells", "Paragraph Style"]);
         let grid = over(Spreadsheet);
         assert_eq!(
             grid[..5],

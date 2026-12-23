@@ -1462,6 +1462,21 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   check("and one undo takes it back", edge(down), across);
 
+  // The two cells selected and made one: no column's edge is left in the row.
+  point(flow, "mousedown", across - 60, down);
+  point(flow, "mouseup", across - 60, down);
+  pressInDoc("Home");
+  pressInDoc("ArrowRight", { shiftKey: true });
+  pressInDoc("ArrowRight", { shiftKey: true });
+  await command("Merge the selected cells");
+  await frame();
+  await frame();
+  check("the selected cells merge into one", edge(down), null);
+  await command("Unmerge the cells here");
+  await frame();
+  await frame();
+  check("and are two again", edge(down), across);
+
   // Starting a new document from a pane that already has one, and going back to the
   // welcome pane — the two halves of "the choice is reachable, not only initial".
   await command("New spreadsheet");

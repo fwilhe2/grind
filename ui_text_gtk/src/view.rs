@@ -121,6 +121,16 @@ impl Doc {
         });
     }
 
+    /// The selected cells of a table made one, or the refusal said.
+    pub fn merge_cells(&self) {
+        self.imp().edit(Editor::merge_cells);
+    }
+
+    /// The merged cell the caret is in made several again, or the refusal said.
+    pub fn unmerge_cells(&self) {
+        self.imp().edit(Editor::unmerge_cells);
+    }
+
     /// The style the next character typed will carry, when one is pending — a markdown span
     /// that just closed, or a formatting control pressed with nothing selected.
     pub fn pending(&self) -> Option<grind_text::CharStyle> {
@@ -507,6 +517,8 @@ pub fn context_menu_model(here: Here) -> gtk::gio::Menu {
     if here.table {
         caret.append(Some("Repeat Header Row"), Some("win.header-row"));
         caret.append(Some("Equal Column Widths"), Some("win.equal-columns"));
+        caret.append(Some("Merge Cells"), Some("win.merge-cells"));
+        caret.append(Some("Unmerge Cells"), Some("win.unmerge-cells"));
     }
     caret.append_submenu(Some("Insert"), &crate::menus::insert_menu_model(false));
     model.append_section(None, &caret);

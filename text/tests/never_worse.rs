@@ -35,6 +35,32 @@ const EDITS: &[Edit] = &[
             grind_text::table::toggle_header_row(a, at).unwrap();
         }
     }),
+    ("delete a table", |a| {
+        let table = (0..a.block_count()).find_map(|at| a.table(at));
+        if let Some(table) = table {
+            a.delete(table.blocks).unwrap();
+        }
+    }),
+    ("merge cells", |a| {
+        let table = (0..a.block_count()).find(|at| a.table(*at).is_some_and(|t| t.columns > 1));
+        if let Some(at) = table {
+            let across = a.get_viewport(at..a.block_count());
+            let next = across
+                .iter()
+                .find(|b| b.cell.as_ref().is_some_and(|c| c.column > 0));
+            a.merge_cells(at, next.unwrap().index).unwrap();
+        }
+    }),
+    ("unmerge cells", |a| {
+        let merged = |at: &usize| {
+            let viewport = a.get_viewport(*at..*at + 1);
+            let cell = viewport.get(*at).and_then(|b| b.cell.clone());
+            cell.is_some_and(|c| c.columns_spanned * c.rows_spanned > 1)
+        };
+        if let Some(at) = (0..a.block_count()).find(merged) {
+            a.unmerge_cells(at).unwrap();
+        }
+    }),
     ("column width", |a| {
         let table = (0..a.block_count()).find(|at| a.table(*at).is_some_and(|t| t.columns > 1));
         if let Some(at) = table {

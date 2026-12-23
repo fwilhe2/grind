@@ -1307,6 +1307,7 @@ impl<'a> Maps<'a> {
             ops,
             lines: placed,
             columns: column_edges(&page.cells, viewport, (left, top)),
+            cells: cell_areas(&page.cells, viewport, (left, top)),
             start: span.map(|(start, _)| start),
             end: span.map(|(_, end)| end),
         }
@@ -2465,6 +2466,31 @@ fn column_edges(
             height: cell.height as f32,
         })
         .collect()
+}
+
+/// Where each of `cells` is on its page, and which blocks are in it.
+fn cell_areas(
+    cells: &[CellBox],
+    viewport: &grind_text::Viewport,
+    (left, top): (f64, f64),
+) -> Vec<crate::place::CellArea> {
+    let areas = cells.iter().filter_map(|cell| {
+        let own = viewport.get(cell.first)?.cell.as_ref()?;
+        let mut end = cell.first + 1;
+        while viewport.get(end).and_then(|view| view.cell.as_ref()) == Some(own) {
+            end += 1;
+        }
+        Some(crate::place::CellArea {
+            blocks: cell.first..end,
+            area: crate::place::Rect {
+                x: (left + cell.left) as f32,
+                y: (top + cell.top) as f32,
+                width: cell.width as f32,
+                height: cell.height as f32,
+            },
+        })
+    });
+    areas.collect()
 }
 
 /// The four sides of a table cell.

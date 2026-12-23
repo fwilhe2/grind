@@ -1014,6 +1014,41 @@ fn heading_rows_survive_libreoffice() {
     );
 }
 
+/// Cells merged across, down and both ways, and one split again, are what LibreOffice keeps.
+#[test]
+fn merged_cells_survive_libreoffice() {
+    if !oracle_ready("merged cells") {
+        return;
+    }
+    let lab = Lab::new("merged-cells");
+    let texts = |rows: &[&str]| -> Vec<Vec<String>> {
+        let row = |row: &&str| row.split(' ').map(str::to_owned).collect();
+        rows.iter().map(row).collect()
+    };
+    let app = grind_text::App::new();
+    let cells = texts(&["a b c d", "e f g h", "i j k l", "m n o p"]);
+    app.insert_table_with(0, &cells, Some("Merged".to_owned()))
+        .unwrap();
+    let at = |text: &str| {
+        let viewport = app.get_viewport(0..app.block_count());
+        let found = viewport.iter().find(|block| block.text == text).unwrap();
+        found.index
+    };
+    app.merge_cells(at("a"), at("b")).unwrap();
+    app.merge_cells(at("h"), at("l")).unwrap();
+    app.merge_cells(at("j"), at("o")).unwrap();
+    app.merge_cells(at("c"), at("d")).unwrap();
+    app.unmerge_cells(at("c")).unwrap();
+    let path = lab.input("merged-cells.fodt", &app.save_bytes(Form::Flat).unwrap());
+    let back = converted(&lab.convert(std::slice::from_ref(&path)), &path);
+    let mine = grind_text::read_bytes("m.fodt", &app.save_bytes(Form::Flat).unwrap()).unwrap();
+    let shape = |doc: &grind_text::Document| -> Vec<_> {
+        let blocks = doc.blocks.iter().filter(|block| block.cell.is_some());
+        blocks.map(|b| (b.text(), b.cell.clone())).collect()
+    };
+    assert_eq!(shape(&back), shape(&mine));
+}
+
 /// Column widths set here are the ones LibreOffice draws and writes.
 #[test]
 fn column_widths_survive_libreoffice() {

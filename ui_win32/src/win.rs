@@ -2704,7 +2704,14 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
         let with_alt: Vec<Command> = (pictured.into_iter().flatten())
             .chain(
                 table
-                    .map(|_| [Command::RepeatHeaderRow, Command::EqualColumns])
+                    .map(|_| {
+                        [
+                            Command::RepeatHeaderRow,
+                            Command::EqualColumns,
+                            Command::MergeCells,
+                            Command::UnmergeCells,
+                        ]
+                    })
                     .into_iter()
                     .flatten(),
             )
@@ -9602,6 +9609,8 @@ fn text_command(hwnd: HWND, command: Command) {
                 _ => refresh(hwnd),
             }
         }
+        Command::MergeCells => text_edit(hwnd, Editor::merge_cells),
+        Command::UnmergeCells => text_edit(hwnd, Editor::unmerge_cells),
         Command::Bookmark => text_bookmark(hwnd),
         Command::InsertFootnote => text_insert_note(hwnd, false),
         Command::InsertEndnote => text_insert_note(hwnd, true),
@@ -9646,8 +9655,6 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::PasteFormatting
         | Command::FormulaToValue
         | Command::FillAcross
-        | Command::MergeCells
-        | Command::UnmergeCells
         | Command::InsertRows
         | Command::InsertRowsBelow
         | Command::DeleteRows

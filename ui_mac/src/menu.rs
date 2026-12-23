@@ -187,7 +187,7 @@ pub enum Command {
     /// Across Selection.
     FillAcross,
     /// The selection into one cell (`true`), or every merge in it taken away — Edit ▸ Merge
-    /// Cells and Unmerge Cells, `App::merge`/`App::unmerge`.
+    /// Cells and Unmerge Cells, `App::merge`/`App::unmerge`; a document's table cells alike.
     Merge(bool),
     /// As many rows as the selection spans, above it or below it (`nav::insert`), or taken away.
     InsertRows,
@@ -640,6 +640,7 @@ impl Command {
             | Command::TextColor(_)
             | Command::Background(_)
             | Command::ClearFormatting
+            | Command::Merge(_)
             | Command::Spell(_) => sheet || text,
             Command::Mark(_)
             | Command::Block(_)
@@ -713,7 +714,6 @@ impl Command {
             | Command::RemoveRule
             | Command::ShowFormulas
             | Command::FillAcross
-            | Command::Merge(_)
             | Command::InsertRows
             | Command::InsertRowsBelow
             | Command::DeleteRows
@@ -1674,6 +1674,8 @@ pub static PAGE_CONTEXT: Menu = Menu {
         command("Replace Image…", None, Command::ReplaceImage),
         command("Repeat Header Row", None, Command::RepeatHeaderRow),
         command("Equal Column Widths", None, Command::EqualColumns),
+        command("Merge Cells", None, Command::Merge(true)),
+        command("Unmerge Cells", None, Command::Merge(false)),
         command("Link…", key("k", CMD), Command::Link),
         command("Clear Formatting", None, Command::ClearFormatting),
     ],

@@ -81,6 +81,12 @@ pub struct Rect {
     pub height: f32,
 }
 
+impl Rect {
+    fn holds(&self, x: f32, y: f32) -> bool {
+        (self.x..self.x + self.width).contains(&x) && (self.y..self.y + self.height).contains(&y)
+    }
+}
+
 /// The right edge of a table cell with another column after it: what a pointer drags to make the
 /// column wider or narrower ([`grind_text::table::ColumnDrag`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -92,6 +98,13 @@ pub struct ColumnEdge {
     pub x: f32,
     pub top: f32,
     pub height: f32,
+}
+
+/// A table cell's box on a page, and the blocks of the document in it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CellArea {
+    pub blocks: std::ops::Range<usize>,
+    pub area: Rect,
 }
 
 /// The table column's edge within three points of `(x, y)` on `page`.
@@ -120,14 +133,20 @@ pub fn locate(doc: &Document, at: Caret) -> Option<Spot> {
 }
 
 /// The caret a point on `page` means: on the nearest line, nearest first down and then across —
-/// a click in a margin, under the last line or between two paragraphs is the text beside it.
+/// a click in a margin, under the last line or between two paragraphs is the text beside it, and
+/// one in a table cell is in that cell.
 /// `None` for a page with no text or no such page.
 #[must_use]
 pub fn hit(doc: &Document, page: usize, x: f32, y: f32) -> Option<Caret> {
-    let line = doc.pages.get(page)?.lines.iter().min_by(|a, b| {
+    let page = doc.pages.get(page)?;
+    let cell = page.cells.iter().find(|cell| cell.area.holds(x, y));
+    let within = |line: &&LineBox| cell.is_some_and(|cell| cell.blocks.contains(&line.block));
+    let nearest = |a: &&LineBox, b: &&LineBox| {
         let (a, b) = (a.distance(x, y), b.distance(x, y));
         a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1))
-    })?;
+    };
+    let line = (page.lines.iter().filter(within).min_by(nearest))
+        .or_else(|| page.lines.iter().min_by(nearest))?;
     Some(Caret {
         block: line.block,
         offset: line.offset_at(x),
@@ -171,9 +190,9 @@ pub fn step(doc: &Document, at: Caret, delta: isize, goal_x: f32) -> Caret {
 /// The picture of the text drawn under `(x, y)` on `page`, topmost first: its caret and its box.
 #[must_use]
 pub fn picture_at(doc: &Document, page: usize, x: f32, y: f32) -> Option<(Caret, Rect)> {
-    pictures(doc.pages.get(page)?).rev().find(|(_, rect)| {
-        (rect.x..rect.x + rect.width).contains(&x) && (rect.y..rect.y + rect.height).contains(&y)
-    })
+    pictures(doc.pages.get(page)?)
+        .rev()
+        .find(|(_, rect)| rect.holds(x, y))
 }
 
 /// Where the picture at `at` is drawn: its page and its box. `None` for a caret in front of
@@ -370,6 +389,7 @@ pub(crate) mod tests {
                 ops,
                 lines,
                 columns: vec![],
+                cells: vec![],
                 start: None,
                 end: None,
             })
@@ -437,6 +457,27 @@ pub(crate) mod tests {
         assert_eq!(at(merged.x, merged), Some(merged));
         assert_eq!(column_edge(&doc, 0, first.x, first.top - 1.0), None);
         assert_eq!(column_edge(&doc, 7, first.x, first.top), None);
+    }
+
+    /// Beside short text and under it, a click is in the cell it is on, not on the nearer line of
+    /// the next one.
+    #[test]
+    fn a_click_in_a_cell_stays_in_it() {
+        let app = fodt(
+            "",
+            r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell><table:table-cell><text:p>one</text:p><text:p>two</text:p><text:p>three</text:p></table:table-cell></table:table-row></table:table><text:p>after</text:p>"#,
+        );
+        let doc = set(&app);
+        let edge = doc.pages[0].columns[0];
+        let bottom = edge.top + edge.height;
+        assert_eq!(hit(&doc, 0, edge.x - 3.0, edge.top + 8.0), Some(at(0, 1)));
+        assert_eq!(hit(&doc, 0, edge.x - 200.0, bottom - 3.0), Some(at(0, 1)));
+        assert_eq!(hit(&doc, 0, edge.x + 1.0, bottom - 3.0), Some(at(3, 0)));
+        assert_eq!(hit(&doc, 0, edge.x - 3.0, bottom + 8.0), Some(at(4, 5)));
+        let cells: Vec<_> = (doc.pages[0].cells.iter())
+            .map(|cell| cell.blocks.clone())
+            .collect();
+        assert_eq!(cells, [0..1, 1..4]);
     }
 
     #[test]

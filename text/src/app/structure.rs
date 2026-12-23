@@ -446,6 +446,117 @@ impl App {
         })
     }
 
+    /// Make one cell of the ones between the blocks at `from` and `to` of one table: the smallest
+    /// rectangle holding both, and every cell it would cut. Their blocks follow each other in
+    /// reading order, those with nothing in them left out. Returns the cell's first block. One
+    /// undo step.
+    pub fn merge_cells(&self, from: usize, to: usize) -> Result<usize> {
+        self.mutate(|state| {
+            sayable(state, Some("merged cells"))?;
+            let refused = |why: &str| Err(Error::Refused(why.to_owned()));
+            let table = state.doc.table(from);
+            let Some(table) = table.filter(|table| table.contains(&to)) else {
+                return refused("only cells of one table can be merged");
+            };
+            let was = &state.doc.blocks[table.clone()];
+            let cells = || was.iter().filter_map(|block| block.cell.as_ref());
+            let ends: Vec<&Cell> = [from, to]
+                .iter()
+                .filter_map(|at| state.doc.blocks[*at].cell.as_ref())
+                .collect();
+            let Some(area) = enclosing(cells(), &ends) else {
+                return refused("only cells of one table can be merged");
+            };
+            let inside = |cell: &Cell| area.covers(cell.row, cell.column);
+            if cells()
+                .filter(|cell| inside(cell))
+                .all(|cell| cell.is_same(ends[0]))
+            {
+                return refused("select the cells to merge");
+            }
+            let look = state.doc.table_looks.get(&area.table);
+            let mut heading = (area.row..area.row + area.rows_spanned)
+                .map(|row| look.is_some_and(|look| look.header_rows.contains(&row)));
+            let first = heading.next();
+            if !heading.all(|row| Some(row) == first) {
+                return refused("a heading row cannot be merged with a row under it");
+            }
+
+            let (merged, others): (Vec<Block>, Vec<Block>) = was
+                .iter()
+                .cloned()
+                .partition(|block| block.cell.as_ref().is_some_and(inside));
+            let mut kept: Vec<Block> = merged
+                .iter()
+                .filter(|b| !says_nothing(b))
+                .cloned()
+                .collect();
+            if kept.is_empty() {
+                kept.extend(merged.into_iter().take(1));
+            }
+            for block in &mut kept {
+                block.cell = Some(area.clone());
+            }
+            let before = others.iter().take_while(|block| {
+                let cell = block.cell.as_ref();
+                cell.is_some_and(|cell| (cell.row, cell.column) < (area.row, area.column))
+            });
+            let head = before.count();
+            let mut now = others;
+            now.splice(head..head, kept);
+            let batch = replaced(was, now, head, table.start);
+            Self::commit(state, Action::Batch(batch))?;
+            Ok(table.start + head)
+        })
+    }
+
+    /// Split the merged cell the block at `index` is in back into the cells it covers: its content
+    /// stays in the first, and the others are empty, in the style of its first block. One undo
+    /// step.
+    pub fn unmerge_cells(&self, index: usize) -> Result<()> {
+        self.mutate(|state| {
+            sayable(state, Some("unmerged cells"))?;
+            let (Some(own), Some(table)) = (state.doc.cell_blocks(index), state.doc.table(index))
+            else {
+                return Err(Error::Refused(format!(
+                    "{} is not in a table",
+                    loc::format(index)
+                )));
+            };
+            let style = state.doc.blocks[own.start].style.clone();
+            let Some(cell) = state.doc.blocks[index]
+                .cell
+                .clone()
+                .filter(|c| c.area() > 1)
+            else {
+                return Err(Error::Refused("that cell is not merged".to_owned()));
+            };
+            let mut now = state.doc.blocks[table.clone()].to_vec();
+            for block in &mut now[own.start - table.start..own.end - table.start] {
+                block.cell = Some(Cell::new(cell.table.clone(), cell.row, cell.column));
+            }
+            for row in cell.row..cell.row + cell.rows_spanned.max(1) {
+                for column in cell.column..cell.column + cell.columns_spanned.max(1) {
+                    let mut taken = now.iter().filter_map(|block| block.cell.as_ref());
+                    if taken.any(|cell| cell.covers(row, column)) {
+                        continue;
+                    }
+                    let mut block = Block::new(state.doc.next_id(), BlockKind::Paragraph);
+                    block.style.clone_from(&style);
+                    block.cell = Some(Cell::new(cell.table.clone(), row, column));
+                    let at = now.iter().position(|block| {
+                        let cell = block.cell.as_ref();
+                        cell.is_some_and(|cell| (cell.row, cell.column) > (row, column))
+                    });
+                    now.insert(at.unwrap_or(now.len()), block);
+                }
+            }
+            let was = &state.doc.blocks[table.clone()];
+            let batch = replaced(was, now, own.start - table.start, table.start);
+            Self::commit(state, Action::Batch(batch))
+        })
+    }
+
     /// How wide each column of the table the block at `index` is in is drawn, in millimetres;
     /// `None` outside a table.
     pub fn column_widths(&self, index: usize) -> Option<Vec<f64>> {
@@ -719,6 +830,73 @@ impl App {
             Ok(count)
         })
     }
+}
+
+/// The rectangle holding `ends`, two cells of a table, grown until it cuts none of its `cells`.
+fn enclosing<'a>(cells: impl Iterator<Item = &'a Cell> + Clone, ends: &[&Cell]) -> Option<Cell> {
+    let end = |cell: &Cell| {
+        (
+            cell.row + cell.rows_spanned.max(1),
+            cell.column + cell.columns_spanned.max(1),
+        )
+    };
+    let around = |a: Cell, b: &Cell| {
+        let (row, column) = (a.row.min(b.row), a.column.min(b.column));
+        let (one, other) = (end(&a), end(b));
+        Cell {
+            row,
+            column,
+            rows_spanned: one.0.max(other.0) - row,
+            columns_spanned: one.1.max(other.1) - column,
+            ..a
+        }
+    };
+    let (first, rest) = ends.split_first()?;
+    let mut area = rest.iter().fold((*first).clone(), |a, b| around(a, b));
+    loop {
+        let cut = cells.clone().filter(|cell| {
+            let (bottom, right) = end(cell);
+            let (below, beyond) = end(&area);
+            cell.row < below && cell.column < beyond && bottom > area.row && right > area.column
+        });
+        let grown = cut.fold(area.clone(), around);
+        if grown == area {
+            return Some(area);
+        }
+        area = grown;
+    }
+}
+
+/// Whether a block is an empty paragraph, which a merged cell has no use for.
+fn says_nothing(block: &Block) -> bool {
+    let nothing = |run: &Run| matches!(run, Run::Text { text, .. } if text.is_empty());
+    block.kind == BlockKind::Paragraph && !block.page_break && block.runs.iter().all(nothing)
+}
+
+/// The changes that make a table's blocks, `was`, those of `now`, the table starting at `start`:
+/// the block at `head` set where it stands, and what differs after it taken out and put in.
+fn replaced(was: &[Block], now: Vec<Block>, head: usize, start: usize) -> Vec<Action> {
+    let mut batch = Vec::new();
+    let tail = head + 1;
+    let set = was.len().min(now.len()) > head;
+    let same = |i: &usize| was[was.len() - i] == now[now.len() - i];
+    let most = was.len().min(now.len()).saturating_sub(tail);
+    let after = (1..=most).take_while(same).count();
+    let (gone, end) = (was.len() - after, now.len() - after);
+    for (i, block) in now.into_iter().enumerate().take(end).skip(head) {
+        if i == head && set {
+            batch.extend((tail..gone).map(|_| Action::RemoveBlock {
+                index: start + tail,
+            }));
+        }
+        let (index, block) = (start + i, Box::new(block));
+        batch.push(if i == head && set {
+            Action::SetBlock { index, block }
+        } else {
+            Action::InsertBlock { index, block }
+        });
+    }
+    batch
 }
 
 /// The cell a block put at `index` joins: that of the block before it, when both sides of `index`

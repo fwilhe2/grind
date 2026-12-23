@@ -1517,6 +1517,32 @@ oracle turned out to be unable to answer the font questions (fact 4).
    narrow as the narrowest that does (2 cm, 6 cm and none gave 1 : 3 : 1). On saving, Writer
    states both on every column, the relative ones adding up to 65535. Not followed: a relative
    width of a few units (`1*` beside `3*`) comes out equal, as if too narrow to set.
+101. **How cells are merged and split** — `MEASURED` (2026-12-23, 26.8, nine generated tables
+   merged and split through the UNO API, one read from a file). A merge writes
+   `table:number-columns-spanned` and `table:number-rows-spanned` on its top-left cell, which
+   holds every merged cell's paragraphs in reading order, and an empty
+   `table:covered-table-cell` at every other position. Splitting leaves the paragraphs in the
+   first cell and an empty paragraph in each of the others. Rows and columns a merge covers
+   from edge to edge are taken out of the table: 2×2 cells of a table two wide leave one row.
+   Rows wholly of covered cells that a file already has are kept, and drawn no taller for them.
+   Not followed: grind keeps such rows on a merge, so unmerging brings every cell back; and it
+   leaves out cells that hold only an empty paragraph, which the API keeps.
+102. **One border between two cells** — `MEASURED` (2026-12-23, 26.8, thirty-six pairs of cells
+   that disagree about the border between them and ten mixed tables, read back as vector lines).
+   Writer draws one of the two: the thicker, whatever its style; of two as thick, a `double` one
+   over a single line; otherwise the lower cell's or the right one's, and dotted, dashed and solid
+   count alike. It is decided for each stretch where two cells meet, so a cell over two columns
+   can have two borders under it. The band between two rows (fact 18) is as thick as the thickest
+   border anywhere in it, thinner ones lie at its top, and every cell of the row under it starts
+   level, below the band. Where a page break parts two rows each draws its own.
+   With `table:border-model="separating"` both borders are drawn, one after the other, and take
+   room across the page too; without the attribute they collapse. Not followed: `separating` is
+   drawn as collapsing.
+103. **A cell over several rows, cut by a page break** — `MEASURED` (2026-12-23, 26.8, two tables).
+   Each page's part is a closed box from the first of its rows there to the last, with its
+   borders and padding all round. Its text fills the part on the page and goes on at the top of the
+   part on the next, beside the rows that follow; what is left at the last of its rows makes
+   that row taller, over a further page if need be.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

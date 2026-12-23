@@ -879,6 +879,20 @@ pub const TEXT: &[Command] = &[
         "",
         false,
     ),
+    cmd(
+        "block.merge-cells",
+        "Merge the selected cells",
+        "Structure",
+        "",
+        false,
+    ),
+    cmd(
+        "block.unmerge-cells",
+        "Unmerge the cells here",
+        "Structure",
+        "",
+        false,
+    ),
     cmd("block.picture", "Insert a picture…", "Structure", "", false),
     cmd(
         "block.footnote",

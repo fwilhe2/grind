@@ -207,6 +207,14 @@ say "table-width: a narrower first column, and the next one takes the rest"
 text table-width "$doc" "$first" 1 3cm >/dev/null
 text table-width "$doc" "$first"
 
+say "table-merge: two cells of its last row made one, and --unmerge makes them two again"
+below=$(text view "$doc" --marks | awk -F'\t' '$2 ~ /!r1c0$/ && !seen++ { print $1 }')
+beside=$(text view "$doc" --marks | awk -F'\t' '$2 ~ /!r1c1$/ && !seen++ { print $1 }')
+text table-merge "$doc" "$below:$beside" >/dev/null
+text view "$doc" --marks | grep '!r1c'
+text table-merge "$doc" "$below" --unmerge >/dev/null
+text view "$doc" --marks | grep '!r1c'
+
 say "table --cells: a table that arrives filled, as one pasted from a spreadsheet or a web page"
 printf '<table><tr><th>Quarter</th><th>Units</th></tr><tr><td>Q1</td><td>40</td></tr></table>' |
     text table "$doc" --cells - --name Pasted >/dev/null

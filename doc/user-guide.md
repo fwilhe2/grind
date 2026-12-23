@@ -520,6 +520,8 @@ A long table reads better when its headings are on every page. Right-click in it
 
 The columns start out equally wide. To change that, drag the edge between two of them: the table keeps its width, and the next column takes what the first one gives. **Equal Column Widths**, on the same right-click menu, makes them alike again. The terminal says `:column-width 1 3cm` and `:equal-columns`, and on the command line it is `grind text table-width`.
 
+To make one cell of several, for a heading over two columns say, select from the first to the last, right-click and choose **Merge Cells**. What they held follows each other in the merged cell, and empty cells leave nothing behind. **Unmerge Cells** makes them several again, with everything in the first one. The terminal says `:merge` and `:unmerge`, and on the command line it is `grind text table-merge`.
+
 **Ctrl+Shift+I** inserts a picture from a file. Give each picture **alternative text** with **Ctrl+Alt+A**. Screen readers speak it, and it stands in for the picture where the picture cannot be shown. To swap a picture for another, right-click it and choose Replace Picture… (Replace Image… on the Mac): the new one keeps the old one's width and alternative text. Click a picture in the Linux word processor to select it: drag it to move it to another place in the text, or drag one of its handles to resize it. A corner keeps its shape; hold Shift to stretch it. Delete removes it.
 
 ## **4.4 Going to a place**

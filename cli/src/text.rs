@@ -781,6 +781,23 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             finish_text(&app, cli, file, true)
         }
 
+        TextCommand::TableMerge {
+            file,
+            range,
+            unmerge,
+        } => {
+            let app = open_text(file)?;
+            let blocks = span(&app, range)?;
+            if *unmerge {
+                app.unmerge_cells(blocks.start)
+            } else {
+                app.merge_cells(blocks.start, blocks.end.saturating_sub(1))
+                    .map(|_| ())
+            }
+            .map_err(|e| e.to_string())?;
+            finish_text(&app, cli, file, true)
+        }
+
         TextCommand::Project {
             file,
             tokens,

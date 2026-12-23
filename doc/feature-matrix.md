@@ -561,7 +561,7 @@ There is no dialog.
 | **Draws** a table as a grid | — | ● | ● ᵠ | ● | ● ᵖ | ● |
 | Repeat a table's header row on every page (fact 99) | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ |
 | Set a table's column widths, or make them equal (fact 100) | ● ᶜʷ | ● ᶜʷ | ● ᶜʷ | ● ᶜʷ | ● ᶜʷ | ● ᶜʷ |
-| Merge a table's cells | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ |
+| Merge a table's cells, and unmerge them (fact 101) | ● ᵗ | ● ᵗ | ● ᵗ | ● ᵗ | ● ᵗ | ● ᵗ |
 | **Paper** (`doc/pdf-export.md`) | | | | | | |
 | Export a PDF | ● | ● | ● | ● | ● | ● |
 | Choose what a PDF says about its document — every property, anonymous, none ᵖᵒ | ● | ● | ● | ● | ● | ● |
@@ -672,9 +672,12 @@ browser's palette.
 ˡᵖ `:print` hands the PDF `:pdf` would write to the system's spooler, `lp`, on its standard input, and puts its answer on the status line (checked in a pty against a stand-in `lp`).
 ʰᵈ `App::set_header_rows`: `grind text table-header <at> [rows]`, and `grind_text::table::toggle_header_row` on the first row everywhere else — *Repeat Header Row* on the GNOME page's menu over a table, the Windows and Mac Format menus and page menus, `:header-row` in the terminal, a palette verb and the page's menu in the browser. The Windows and Mac windows compile and were not seen.
 ᶜʷ `App::set_column_width` and `App::equal_columns`: `grind text table-width <at> [column width]` and `--equal`, `:column-width` and `:equal-columns` in the terminal, whose grid keeps drawing equal columns. In every window with a pointer a column's edge is dragged (`grind_print::strip::ColumnGrip`), and *Equal Column Widths* stands beside *Repeat Header Row*. The Windows and Mac windows compile and were not seen.
-ᵗ The model reads a `table:number-columns-spanned`, writes it back with the covered positions it
-implies, projects it as `span=` and (in `grind-text-gtk`) draws it merged. Nothing **creates**
-one.
+ᵗ `App::merge_cells` over the cells between the selection's two ends, and any merged cell that
+rectangle would cut; `App::unmerge_cells` on the one at the caret. `grind text table-merge <range>
+[--unmerge]`, `:merge` and `:unmerge` in the terminal, and *Merge Cells* and *Unmerge Cells* beside
+*Equal Column Widths* everywhere else (Format ▸ Cells on Windows, Edit on the Mac, the commands a
+spreadsheet has). Empty cells leave nothing in the merged one, and a heading row does not merge with
+a row under it. The Windows and Mac windows compile and were not seen.
 
 **Mac.** ¹ Through the system font panel (⌘T), whose answer becomes a family, a size and the
 weight and slant, as one undo step. ² Format ▸ Paragraph and the toolbar's
@@ -697,8 +700,7 @@ Read off the ○ and ◐ cells above, largest first.
    a read lock, with the window's actions off. Every other shell opens and recalculates on its UI
    thread. Each needs the work off that thread, an *opening…* state and a second open refused
    meanwhile; the browser needs a Worker for it. `App::open_document` is the shared half.
-3. **A table in a text document**: no client merges its cells (§7 ᵗ); a
-   merge read from a file is kept, projected and drawn.
+3. **A table in a text document** cannot be given another row or column, in any client.
 4. **Checkboxes in cells** are added and removed only from the CLI (§6 ᶜᵇ); every client draws and
    ticks one.
 5. **Another currency**: every client but the CLI offers the three of `numfmt::CURRENCIES`, and

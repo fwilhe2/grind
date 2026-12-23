@@ -764,6 +764,7 @@ mod tests {
             ops: Vec::new(),
             lines: Vec::new(),
             columns: Vec::new(),
+            cells: Vec::new(),
             start: None,
             end: None,
         }

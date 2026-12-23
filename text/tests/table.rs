@@ -891,3 +891,167 @@ fn column_widths_are_projected_in_percent_and_read_back() {
         assert!(error.to_string().contains("share of the width"), "{error}");
     }
 }
+
+/// A table of one-letter cells, `|` between rows, and what a cell holds and spans written
+/// `text@row,column` with `+columnsxrows` where it is merged.
+fn lettered(rows: &str) -> App {
+    let app = App::new();
+    let cells: Vec<Vec<String>> = rows
+        .split('|')
+        .map(|row| {
+            row.chars()
+                .map(|c| c.to_string().trim().to_owned())
+                .collect()
+        })
+        .collect();
+    app.insert_table_with(0, &cells, Some("T".to_owned()))
+        .unwrap();
+    app
+}
+
+fn spans(app: &App) -> Vec<String> {
+    let viewport = app.get_viewport(0..app.block_count());
+    let cells = viewport.iter().filter_map(|block| {
+        let cell = block.cell.as_ref()?;
+        let span = match (cell.columns_spanned, cell.rows_spanned) {
+            (1, 1) => String::new(),
+            (columns, rows) => format!("+{columns}x{rows}"),
+        };
+        Some(format!("{}@{},{}{span}", block.text, cell.row, cell.column))
+    });
+    cells.collect()
+}
+
+#[test]
+fn cells_merge_into_the_first_and_split_back() {
+    let app = lettered("abc|def|ghi");
+    // b to f: the rectangle between them, read row by row.
+    assert_eq!(app.merge_cells(1, 5).unwrap(), 1);
+    let merged = [
+        "a@0,0",
+        "b@0,1+2x2",
+        "c@0,1+2x2",
+        "e@0,1+2x2",
+        "f@0,1+2x2",
+        "d@1,0",
+        "g@2,0",
+        "h@2,1",
+        "i@2,2",
+    ];
+    assert_eq!(spans(&app), merged);
+    assert_eq!(app.undo_name(), Some("Merge Cells"));
+    assert!(app.undo());
+    assert_eq!(spans(&app)[3], "d@1,0");
+    assert_eq!(app.redo_name(), Some("Merge Cells"));
+    assert!(app.redo());
+
+    // d to e cuts the merged cell, which is taken whole: rows 0 and 1.
+    app.merge_cells(5, 2).unwrap();
+    let all: Vec<String> = "abcefd".chars().map(|c| format!("{c}@0,0+3x2")).collect();
+    assert_eq!(spans(&app)[..6], all);
+    app.unmerge_cells(3).unwrap();
+    assert_eq!(app.undo_name(), Some("Unmerge Cells"));
+    let split = spans(&app);
+    assert_eq!(
+        split[..6],
+        "abcefd"
+            .chars()
+            .map(|c| format!("{c}@0,0"))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(split[6..11], ["@0,1", "@0,2", "@1,0", "@1,1", "@1,2"]);
+    assert!(app.undo());
+    assert_eq!(spans(&app)[..6], all);
+}
+
+/// Empty cells leave nothing behind, and a cell of nothing but those is one empty paragraph.
+#[test]
+fn a_merged_cell_leaves_out_the_empty_ones() {
+    let app = lettered(" b|  ");
+    app.merge_cells(0, 1).unwrap();
+    assert_eq!(spans(&app), ["b@0,0+2x1", "@1,0", "@1,1"]);
+    app.merge_cells(1, 2).unwrap();
+    assert_eq!(spans(&app), ["b@0,0+2x1", "@1,0+2x1"]);
+    app.merge_cells(1, 0).unwrap();
+    assert_eq!(spans(&app), ["b@0,0+2x2"]);
+    for _ in 0..3 {
+        assert!(app.undo());
+    }
+    assert_eq!(spans(&app), ["@0,0", "b@0,1", "@1,0", "@1,1"]);
+}
+
+#[test]
+fn cells_that_cannot_be_merged_or_split_say_why() {
+    let app = lettered("ab|cd");
+    app.insert(4, BlockKind::Paragraph, "after").unwrap();
+    app.set_header_rows(0, 1).unwrap();
+    let refused = |result: grind_text::Result<()>, why: &str| {
+        let error = result.unwrap_err().to_string();
+        assert!(error.contains(why), "{error}");
+    };
+    let merge = |from, to| app.merge_cells(from, to).map(|_| ());
+    refused(merge(0, 4), "one table");
+    refused(merge(4, 4), "one table");
+    refused(merge(0, 90), "one table");
+    refused(merge(2, 2), "select the cells");
+    refused(merge(0, 2), "heading row");
+    refused(app.unmerge_cells(0), "not merged");
+    refused(app.unmerge_cells(4), "not in a table");
+    merge(0, 1).unwrap();
+    refused(merge(0, 0), "select the cells");
+}
+
+/// A file's own cells keep their styles whichever way they go, and the covered ones are written
+/// as covered.
+#[test]
+fn a_merged_cell_keeps_every_cells_attributes_in_the_file() {
+    let cell = |name: &str| {
+        format!(
+            r#"<table:table-cell table:style-name="{name}"><text:p>{name}</text:p></table:table-cell>"#
+        )
+    };
+    let file = fodt(&format!(
+        r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row>{}{}</table:table-row></table:table><text:p>after</text:p>"#,
+        cell("A"),
+        cell("B")
+    ));
+    let app = App::new();
+    app.open_bytes("t.fodt", &file).unwrap();
+    app.merge_cells(0, 1).unwrap();
+    let merged = app.save_bytes(Form::Flat).unwrap();
+    let saved = String::from_utf8(merged.clone()).unwrap();
+    for spelled in [
+        r#"<table:table-cell table:style-name="A" table:number-columns-spanned="2">"#,
+        r#"<table:covered-table-cell table:style-name="B"/>"#,
+    ] {
+        assert!(saved.contains(spelled), "{spelled} in {saved}");
+    }
+    let app = App::new();
+    app.open_bytes("t.fodt", &merged).unwrap();
+    assert_eq!(spans(&app), ["A@0,0+2x1", "B@0,0+2x1"]);
+    app.unmerge_cells(1).unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(
+        saved.contains(r#"<table:table-cell table:style-name="B"/>"#),
+        "{saved}"
+    );
+    assert!(
+        !saved.contains("spanned") && !saved.contains("covered"),
+        "{saved}"
+    );
+}
+
+/// A merged cell alone in its rows: the split writes the span away though no block came or went.
+#[test]
+fn a_split_reaches_the_file_when_the_spliced_blocks_do_not_say_it() {
+    let file = fodt(
+        r#"<table:table table:name="T"><table:table-column/><table:table-row><table:table-cell table:number-rows-spanned="2"><text:p>a</text:p></table:table-cell></table:table-row><table:table-row><table:covered-table-cell/></table:table-row></table:table><text:p>after</text:p>"#,
+    );
+    let app = App::new();
+    app.open_bytes("t.fodt", &file).unwrap();
+    app.unmerge_cells(0).unwrap();
+    let back = App::new();
+    back.open_bytes("t.fodt", &app.save_bytes(Form::Flat).unwrap())
+        .unwrap();
+    assert_eq!(spans(&back), ["a@0,0", "@1,0"]);
+}

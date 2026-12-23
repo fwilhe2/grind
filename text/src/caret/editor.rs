@@ -626,6 +626,26 @@ impl Editor {
         self.place(Caret { block, offset: 0 }, false);
         Ok(())
     }
+
+    /// Merge Cells: the table cells between the selection's ends made one (`App::merge_cells`),
+    /// the caret at its start.
+    pub fn merge_cells(&mut self, app: &App) -> Result<(), String> {
+        let blocks = self.blocks();
+        let block = app
+            .merge_cells(*blocks.start(), *blocks.end())
+            .map_err(|error| error.to_string())?;
+        self.place(Caret { block, offset: 0 }, false);
+        Ok(())
+    }
+
+    /// Unmerge Cells: the merged cell the caret is in made several again
+    /// (`App::unmerge_cells`), the caret where it was.
+    pub fn unmerge_cells(&mut self, app: &App) -> Result<(), String> {
+        app.unmerge_cells(self.caret.block)
+            .map_err(|error| error.to_string())?;
+        self.place(self.caret, false);
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -1145,5 +1165,29 @@ mod tests {
             }
         );
         assert!(page.delete_paragraphs(&app).is_err(), "the last one stays");
+    }
+
+    #[test]
+    fn the_selected_cells_merge_and_the_caret_goes_to_the_one_made() {
+        let app = App::new();
+        let cells = [["a", "b"], ["c", "d"]].map(|row| row.map(str::to_owned).to_vec());
+        app.insert_table_with(0, &cells, None).unwrap();
+        let mut editor = Editor::default();
+        assert!(editor.merge_cells(&app).is_err(), "one cell");
+        let at = |block| Caret { block, offset: 1 };
+        editor.select(at(3), at(1));
+        editor.merge_cells(&app).unwrap();
+        assert_eq!(
+            editor.caret,
+            Caret {
+                block: 1,
+                offset: 0
+            }
+        );
+        assert_eq!(editor.selection(), None);
+        editor.place(at(2), false);
+        editor.unmerge_cells(&app).unwrap();
+        assert_eq!(editor.caret, at(2));
+        assert!(editor.unmerge_cells(&app).is_err(), "several again");
     }
 }

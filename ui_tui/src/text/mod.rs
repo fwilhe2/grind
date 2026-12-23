@@ -45,6 +45,7 @@ Word processor:
   :column-width [column width]      — how wide this table's column is, as in 1 3cm, which the
                                       next column gives or takes; alone, every column's width
   :equal-columns — this table's columns equally wide
+  :merge  :unmerge — the selected cells of a table made one, and the one here made several again
   :md-in <file>  :md-out <file>     — markdown read in before this block, or the selection
                                       (else the whole document) written out as CommonMark
   :image <file>                     — a picture below this block (drawn by the other windows)

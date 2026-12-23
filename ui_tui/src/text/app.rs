@@ -1261,6 +1261,8 @@ impl App {
                     self.status = e.to_string();
                 }
             }
+            "merge" => self.cmd_merge(true),
+            "unmerge" => self.cmd_merge(false),
             _ if let Some(rest) = cmd.strip_prefix("column-width ") => self.cmd_column_width(rest),
             "column-width" => self.cmd_column_width(""),
             "pdf" => "usage: :pdf [--anonymous | --without-properties] <file>"
@@ -1858,6 +1860,31 @@ impl App {
                 Err(e) => self.status = e.to_string(),
             },
             None => "no bookmark anchors here".clone_into(&mut self.status),
+        }
+    }
+
+    /// `:merge` / `:unmerge` — the table cells the selection reaches made one, or the merged one
+    /// the caret is in made several again.
+    fn cmd_merge(&mut self, merge: bool) {
+        let (from, to) = self.span();
+        let done = if merge {
+            let merged = self.core.merge_cells(from.block, to.block);
+            merged.map(|block| {
+                self.caret = Caret { block, offset: 0 };
+                "merged \u{2014} u takes it back"
+            })
+        } else {
+            let split = self.core.unmerge_cells(self.caret.block);
+            split.map(|()| "unmerged \u{2014} u brings it back")
+        };
+        match done {
+            Ok(said) => {
+                self.goal_x = None;
+                self.anchor = None;
+                self.mode = Mode::Normal;
+                said.clone_into(&mut self.status);
+            }
+            Err(e) => self.status = e.to_string(),
         }
     }
 
@@ -3790,6 +3817,28 @@ mod tests {
         app.run_command("equal-columns");
         app.run_command("column-width");
         assert_eq!(app.status, "8.50cm  8.50cm");
+    }
+
+    #[test]
+    fn the_command_line_merges_the_selected_cells() {
+        let mut app = app(&["one"]);
+        app.run_command("table 2 2");
+        app.run_command("merge");
+        assert!(app.status.contains("select the cells"), "{}", app.status);
+        press(&mut app, KeyCode::Char('v'));
+        app.caret = Caret {
+            block: 3,
+            offset: 0,
+        };
+        app.run_command("merge");
+        assert!(app.status.starts_with("merged"), "{}", app.status);
+        assert_eq!((app.core.block_count(), app.caret.block), (2, 0));
+        assert!(matches!(app.mode, Mode::Normal));
+        app.run_command("unmerge");
+        assert!(app.status.starts_with("unmerged"), "{}", app.status);
+        assert_eq!(app.core.block_count(), 5);
+        app.run_command("unmerge");
+        assert!(app.status.contains("not merged"), "{}", app.status);
     }
 
     #[test]

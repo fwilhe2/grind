@@ -778,6 +778,22 @@ impl TextPane {
             Command::MoveParagraph(up) => {
                 return self.act_on(|page, app, _| page.move_paragraphs(app, up));
             }
+            Command::Merge(merge) => {
+                let mut why = None;
+                self.act_on(|page, app, _| {
+                    let done = if merge {
+                        page.merge_cells(app)
+                    } else {
+                        page.unmerge_cells(app)
+                    };
+                    why = done.err();
+                    Ok(())
+                });
+                if let Some(why) = why {
+                    prompt::tell(mtm, "That could not be done.", &why);
+                }
+                return;
+            }
             Command::DeleteParagraph => {
                 return self.act_on(|page, app, _| page.delete_paragraphs(app));
             }
