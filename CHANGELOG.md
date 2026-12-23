@@ -43,6 +43,11 @@ lands, and the release workflow publishes the section as it stands.
   the menu of a right click in the table, `:header-row` in the terminal, and `grind text
   table-header` for more rows than one. `grind text table --show` says how many there are.
 
+- A table's columns can be made wider or narrower: drag the edge between two of them, and the table
+  keeps its width. *Equal Column Widths* on the menu of a right click makes them alike,
+  `:column-width` and `:equal-columns` do it in the terminal, and `grind text table-width` on the
+  command line.
+
 ### Fixes
 
 - A chart shows values below zero: bars hang from the zero line and areas and lines go under it. They

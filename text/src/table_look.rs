@@ -111,6 +111,22 @@ pub fn shares(columns: &[ColumnWidth]) -> Vec<f64> {
         .collect()
 }
 
+/// Whether two tables' columns divide them alike, to within what `style:rel-column-width`'s whole
+/// numbers can say. No shares are equal ones.
+#[must_use]
+pub fn same_shares(one: &[f64], other: &[f64]) -> bool {
+    let count = one.len().max(other.len());
+    let part = |shares: &[f64], i: usize| {
+        let total: f64 = shares.iter().sum();
+        if total > 0.0 {
+            shares.get(i).copied().unwrap_or(0.0) / total
+        } else {
+            1.0 / count as f64
+        }
+    };
+    (0..count).all(|i| (part(one, i) - part(other, i)).abs() < 1e-4)
+}
+
 /// The four sides of a cell, in [`CellLook::border`]'s order.
 pub const TOP: usize = 0;
 pub const RIGHT: usize = 1;
@@ -209,7 +225,7 @@ impl TableLook {
 
 #[cfg(test)]
 mod tests {
-    use super::{CellLook, ColumnWidth, Edge, LEFT, Placement, RIGHT, TOP, shares};
+    use super::{CellLook, ColumnWidth, Edge, LEFT, Placement, RIGHT, TOP, same_shares, shares};
 
     #[test]
     fn columns_divide_the_table_as_writer_divides_it() {
@@ -236,6 +252,14 @@ mod tests {
             [100.0, 300.0]
         );
         assert_eq!(shares(&[both(40.0, 100.0), fixed(80.0)]), [1.0, 1.0]);
+    }
+
+    #[test]
+    fn shares_are_the_same_in_any_unit() {
+        assert!(same_shares(&[1.0, 3.0], &[42.5, 127.5]));
+        assert!(same_shares(&[], &[2.0, 2.0]) && same_shares(&[], &[]));
+        assert!(!same_shares(&[1.0, 3.0], &[1.0, 2.0]) && !same_shares(&[], &[1.0, 2.0]));
+        assert!(!same_shares(&[1.0, 1.0], &[1.0, 1.0, 1.0]));
     }
 
     /// §5c fact 26's tables, on its 17 cm text area: each one's left edge and width in cm.

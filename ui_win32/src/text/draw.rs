@@ -54,6 +54,8 @@ mod windows_impl {
         /// The caret's stroke, when it is drawn by the paint — only `render`'s windowless frame,
         /// which has no system caret.
         pub caret: Option<Rect>,
+        /// The table column's edge being dragged, where letting go puts it.
+        pub column: Option<Rect>,
         pub status: &'a str,
         /// The spelling language in letters at the bar's end, in `Page::status_picker` — GDI has
         /// no colour glyphs and Windows no flags (`grind_spell::Setting::chip`).
@@ -190,6 +192,10 @@ mod windows_impl {
                     0.0,
                 );
             }
+        }
+        if let Some(edge) = frame.column {
+            let (left, top, right, bottom) = edge.edges();
+            gdi::fill(dc, left, top, right.max(left + 1), bottom, theme.accent);
         }
         if let Some(caret) = frame.caret {
             let (left, top, right, bottom) = caret.edges();

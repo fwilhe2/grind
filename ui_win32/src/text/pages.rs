@@ -10,8 +10,8 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use grind_print::ops::Document;
-use grind_print::strip::Strip;
-use grind_text::Caret;
+use grind_print::strip::{ColumnGrip, Strip};
+use grind_text::{App, Caret};
 
 use crate::sheet::geom::Rect;
 
@@ -76,6 +76,23 @@ impl Shown {
         )
     }
 
+    /// The table column's edge at a point in the window.
+    pub fn column_at(&self, app: &App, x: f64, y: f64) -> Option<ColumnGrip> {
+        ColumnGrip::at(
+            app,
+            self.set(),
+            self.strip(),
+            x - self.body.x + self.scroll.0,
+            y - self.body.y + self.scroll.1,
+        )
+    }
+
+    /// Where a held edge is drawn, in client pixels, `width` wide.
+    pub fn column_edge(&self, grip: &ColumnGrip, width: f64) -> Option<Rect> {
+        let (x, top, bottom) = grip.line(self.strip())?;
+        Some(self.client([x - width / 2.0, top, width, bottom - top]))
+    }
+
     /// The caret's stroke in the strip's pixels: x, top and height.
     pub fn spot_in_strip(&self, at: Caret) -> Option<(f64, f64, f64)> {
         let stroke = self.view.stroke(at)?;
@@ -127,7 +144,7 @@ pub fn chars_in(text: &str, units: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use grind_text::{App, BlockKind};
+    use grind_text::BlockKind;
 
     fn shown(scroll: (f64, f64)) -> Shown {
         let app = App::new();
@@ -156,6 +173,30 @@ mod tests {
         let spot = shown.spot(at, 2.0).unwrap();
         assert!(spot.y >= shown.body.y, "below the bands: {spot:?}");
         assert_eq!(shown.caret_at(spot.x, spot.y + spot.h / 2.0), Some(at));
+    }
+
+    /// Held where it is drawn, scrolled or not, and drawn where the pointer took it.
+    #[test]
+    fn a_columns_edge_is_found_and_drawn_in_the_window() {
+        let app = App::new();
+        app.insert_table(0, 1, 2, None).unwrap();
+        let session = grind_print::session::Session::new(true);
+        let body = Rect {
+            x: 0.0,
+            y: 50.0,
+            w: 900.0,
+            h: 600.0,
+        };
+        let shown = Shown::new(session.document(&app), 96.0 / 72.0, body, (0.0, 30.0));
+        let edge = shown.set().pages[0].columns[0];
+        let (x, y) = shown.strip().in_strip(0, edge.x, edge.top + 2.0).unwrap();
+        let (x, y) = (x, y + 50.0 - 30.0);
+        assert!(shown.column_at(&app, x, y - 20.0).is_none());
+        let mut grip = shown.column_at(&app, x, y).unwrap();
+        grip.follow(shown.strip(), 40.0);
+        let drawn = shown.column_edge(&grip, 2.0).unwrap();
+        assert!((drawn.x - (x + 39.0)).abs() < 0.01, "{drawn:?}");
+        assert_eq!(drawn.y, shown.sheet(0).unwrap().y);
     }
 
     #[test]

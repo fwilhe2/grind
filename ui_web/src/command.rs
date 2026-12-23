@@ -872,6 +872,13 @@ pub const TEXT: &[Command] = &[
         "",
         false,
     ),
+    cmd(
+        "block.equal-columns",
+        "Make the table's columns equally wide",
+        "Structure",
+        "",
+        false,
+    ),
     cmd("block.picture", "Insert a picture…", "Structure", "", false),
     cmd(
         "block.footnote",

@@ -81,6 +81,31 @@ pub struct Rect {
     pub height: f32,
 }
 
+/// The right edge of a table cell with another column after it: what a pointer drags to make the
+/// column wider or narrower ([`grind_text::table::ColumnDrag`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ColumnEdge {
+    /// A block of the table.
+    pub block: usize,
+    /// The column ending here, from 0.
+    pub column: u32,
+    pub x: f32,
+    pub top: f32,
+    pub height: f32,
+}
+
+/// The table column's edge within three points of `(x, y)` on `page`.
+#[must_use]
+pub fn column_edge(doc: &Document, page: usize, x: f32, y: f32) -> Option<ColumnEdge> {
+    let near = |edge: &&ColumnEdge| {
+        (edge.x - x).abs() <= 3.0 && (edge.top..edge.top + edge.height).contains(&y)
+    };
+    let edges = doc.pages.get(page)?.columns.iter().filter(near);
+    edges
+        .min_by(|a, b| (a.x - x).abs().total_cmp(&(b.x - x).abs()))
+        .copied()
+}
+
 /// Where `at` is. At a soft break it is the start of the later line, as
 /// [`grind_core::layout::Layout::line_at`] has it; `None` for a caret in text that is on no page.
 #[must_use]
@@ -344,6 +369,7 @@ pub(crate) mod tests {
                 height: 100.0,
                 ops,
                 lines,
+                columns: vec![],
                 start: None,
                 end: None,
             })
@@ -371,6 +397,46 @@ pub(crate) mod tests {
 
     fn at(block: usize, offset: usize) -> Caret {
         Caret { block, offset }
+    }
+
+    /// Three columns, the first two of the second row one cell: an edge for each cell ending
+    /// before the table does, found from either side of it and in its own row alone.
+    #[test]
+    fn a_columns_edge_is_found_beside_it() {
+        let cell =
+            |text: &str| format!("<table:table-cell><text:p>{text}</text:p></table:table-cell>");
+        let app = fodt(
+            "",
+            &format!(
+                r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="3"/><table:table-row>{}{}{}</table:table-row><table:table-row><table:table-cell table:number-columns-spanned="2"><text:p>wide</text:p></table:table-cell><table:covered-table-cell/>{}</table:table-row></table:table><text:p>after</text:p>"#,
+                cell("a"),
+                cell("b"),
+                cell("c"),
+                cell("d")
+            ),
+        );
+        let doc = set(&app);
+        let edges = &doc.pages[0].columns;
+        let columns: Vec<_> = edges.iter().map(|edge| (edge.block, edge.column)).collect();
+        assert_eq!(columns, [(0, 0), (1, 1), (3, 1)]);
+        let [first, second, merged] = edges[..] else {
+            panic!("{edges:?}")
+        };
+        let third = 170.0 * 72.0 / 25.4 / 3.0;
+        assert!((second.x - first.x - third).abs() < 0.1, "{edges:?}");
+        assert!((merged.x - second.x).abs() < 0.1 && merged.top > second.top);
+        let at = |x: f32, edge: ColumnEdge| column_edge(&doc, 0, x, edge.top + 2.0);
+        assert_eq!(at(first.x - 2.5, first), Some(first));
+        assert_eq!(at(first.x + 2.5, first), Some(first));
+        assert_eq!(at(first.x + 3.5, first), None);
+        assert_eq!(
+            at(first.x, merged),
+            None,
+            "a merged cell has no edge inside it"
+        );
+        assert_eq!(at(merged.x, merged), Some(merged));
+        assert_eq!(column_edge(&doc, 0, first.x, first.top - 1.0), None);
+        assert_eq!(column_edge(&doc, 7, first.x, first.top), None);
     }
 
     #[test]

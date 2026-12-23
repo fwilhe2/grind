@@ -43,6 +43,7 @@ pub(super) fn endnote_pages(
         height: pt(geometry.height) as f32,
         ops: Vec::new(),
         lines: Vec::new(),
+        columns: Vec::new(),
         start: None,
         end: None,
     };

@@ -42,7 +42,7 @@ are numbers rather than nesting.
 | `h` | `BlockKind::Heading`, its `text:outline-level` as the first argument | `h 2 "Addresses"` |
 | `li` | `BlockKind::ListItem`, its nesting depth as the first argument. `numbered=#true` numbers it instead of giving it a bullet; the number itself is where the item stands, and is not written | `li 2 "a nested item"`, `li 1 "first" numbered=#true` |
 | `list` | **read only** — the authoring spelling for a run of `li`, which supplies their depth by nesting. The writer never emits one, because the model is flat | `list { li "in a list" }` |
-| `table` | one `table:table`, its `table:name` as its argument. A table is the maximal run of consecutive blocks naming it (`model::Cell`), so this node *is* that run | `table "Prices" { row { cell { p "Item" } } }` |
+| `table` | one `table:table`, its `table:name` as its argument. A table is the maximal run of consecutive blocks naming it (`model::Cell`), so this node *is* that run. `columns=` is each column's share of the table's width, written in percent and left out when they are equal | `table "Prices" { row { cell { p "Item" } } }`, `table "Prices" columns="30 70" { row { cell { p "Item" } } }` |
 | `row` | one `table:table-row`. It carries no number: a row is the *n*th row because *n* rows came before it, exactly as a `list`'s nesting supplies a depth. `header=#true` puts it in `table:table-header-rows`, repeated on every page | `table "T" { row { cell { p "a" } }; row { cell { p "b" } } }` |
 | `cell` | one `table:table-cell`, holding blocks — its content is the body's own production (rng:16126), so a cell holds paragraphs, headings and lists. Its column is how many columns came before it; `span=` and `rows=` are `table:number-columns-spanned` and `table:number-rows-spanned` | `table "T" { row { cell span=2 { p "wide" } } }` |
 
@@ -54,7 +54,7 @@ past those positions instead of reading a placeholder for each. Both are written
 ODF the model implies, which is why `text/tests/loop_f.rs` compares `Block::cell` whole — a span
 this file got wrong moves every cell after it and nothing else would notice.
 
-A table's own `table:style-name` — its column widths, its borders, its background — has no
+A table's own `table:style-name` — its borders, its background — has no
 spelling here because the model does not carry one (`doc/text-core.md`), and neither does a
 table **nested inside a cell**, whose paragraphs are read as paragraphs of the cell that holds
 it. Both are that document's decisions rather than this one's.

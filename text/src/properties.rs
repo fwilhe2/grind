@@ -39,6 +39,7 @@ enum Step {
     Move(u16, u16, u16),
     Table(u16),
     HeaderRows(u16, u32),
+    ColumnWidth(u16, u32, u32),
     Bookmark(&'static str, Option<u16>),
     Note(At, bool, &'static str),
     NoteText(At, &'static str),
@@ -107,6 +108,8 @@ fn step() -> impl Strategy<Value = Step> {
         2 => (block(), 1u16..4, block()).prop_map(|(from, n, to)| Step::Move(from, n, to)),
         1 => block().prop_map(Step::Table),
         1 => (block(), 0u32..3).prop_map(|(at, rows)| Step::HeaderRows(at, rows)),
+        1 => (block(), 0u32..3, 0u32..1800)
+            .prop_map(|(at, column, width)| Step::ColumnWidth(at, column, width)),
         1 => (prop::sample::select(vec!["here", "there & then"]), prop::option::of(block()))
             .prop_map(|(name, at)| Step::Bookmark(name, at)),
         1 => (at(), any::<bool>(), text()).prop_map(|(at, end, text)| Step::Note(at, end, text)),
@@ -182,6 +185,11 @@ fn take(app: &App, step: &Step) -> bool {
             app.paste_table(caret((at, 0)), &cells).is_ok()
         }
         Step::HeaderRows(at, rows) => app.set_header_rows(block(at), rows).is_ok(),
+        Step::ColumnWidth(at, column, width) => {
+            // In tenths of a millimetre, which no rounding brings close to equal and not there.
+            let width = f64::from(width) / 10.0;
+            app.set_column_width(block(at), column, width).is_ok()
+        }
         Step::Bookmark(name, at) => app.set_bookmark(name, at.map(block)).is_ok(),
         Step::Note(at, endnote, text) => app.insert_note(caret(at), endnote, text).is_ok(),
         Step::NoteText(at, text) => app
@@ -222,7 +230,14 @@ fn said(doc: &Document) -> Vec<String> {
             let look = doc.table_looks.get(&cell.table);
             look.is_some_and(|look| look.header_rows.contains(&cell.row))
         });
-        format!("{kind:?} {style:?} {cell:?} heading {headed} page break {page} {runs:#?}")
+        // The writer holds the widths themselves to what it reads back.
+        let equal = cell.as_ref().is_none_or(|cell| {
+            let look = doc.table_looks.get(&cell.table);
+            look.is_none_or(|look| crate::table_look::same_shares(&look.columns, &[]))
+        });
+        format!(
+            "{kind:?} {style:?} {cell:?} equal {equal} heading {headed} page break {page} {runs:#?}"
+        )
     };
     doc.blocks.iter().map(block).collect()
 }

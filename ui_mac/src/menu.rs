@@ -243,6 +243,8 @@ pub enum Command {
     /// The table at the caret's first row repeated on every page, or not — Format ▸ Repeat Header
     /// Row, ticked while one is.
     RepeatHeaderRow,
+    /// The columns of the table at the caret made equally wide — Format ▸ Equal Column Widths.
+    EqualColumns,
     /// A bookmark on the caret's block — Insert ▸ Bookmark….
     InsertBookmark,
     /// A new footnote, or with `true` an endnote, at the caret, its text asked for — Insert ▸
@@ -506,6 +508,7 @@ impl Command {
             Command::TraceDependencies,
             Command::InsertTable,
             Command::RepeatHeaderRow,
+            Command::EqualColumns,
             Command::InsertBookmark,
             Command::InsertNote(false),
             Command::InsertNote(true),
@@ -642,6 +645,7 @@ impl Command {
             | Command::Block(_)
             | Command::InsertTable
             | Command::RepeatHeaderRow
+            | Command::EqualColumns
             | Command::InsertBookmark
             | Command::InsertNote(_)
             | Command::EditNote
@@ -1474,6 +1478,7 @@ pub static MENUS: &[Menu] = &[
             command("Image Description…", None, Command::ImageDescription),
             command("Replace Image…", None, Command::ReplaceImage),
             command("Repeat Header Row", None, Command::RepeatHeaderRow),
+            command("Equal Column Widths", None, Command::EqualColumns),
             Item::Submenu {
                 title: "Row",
                 menu: &ROW,
@@ -1668,6 +1673,7 @@ pub static PAGE_CONTEXT: Menu = Menu {
         command("Image Description…", None, Command::ImageDescription),
         command("Replace Image…", None, Command::ReplaceImage),
         command("Repeat Header Row", None, Command::RepeatHeaderRow),
+        command("Equal Column Widths", None, Command::EqualColumns),
         command("Link…", key("k", CMD), Command::Link),
         command("Clear Formatting", None, Command::ClearFormatting),
     ],

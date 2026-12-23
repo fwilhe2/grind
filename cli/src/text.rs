@@ -749,6 +749,38 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             finish_text(&app, cli, file, true)
         }
 
+        TextCommand::TableWidth {
+            file,
+            at: address,
+            column,
+            width,
+            equal,
+        } => {
+            let app = open_text(file)?;
+            let index = at(&app, address)?;
+            match (column, width) {
+                (Some(column), Some(width)) => {
+                    let width = grind_core::style::length_mm(width)
+                        .ok_or_else(|| format!("`{width}` is not a length, such as 3cm"))?;
+                    app.set_column_width(index, column - 1, width)
+                }
+                _ if *equal => app.equal_columns(index),
+                _ => {
+                    let widths = app.column_widths(index).ok_or_else(|| {
+                        format!("{} is not in a table", grind_text::loc::format(index))
+                    })?;
+                    return text_lines(
+                        widths
+                            .iter()
+                            .map(|mm| format!("{:.2}cm", mm / 10.0))
+                            .collect(),
+                    );
+                }
+            }
+            .map_err(|e| e.to_string())?;
+            finish_text(&app, cli, file, true)
+        }
+
         TextCommand::Project {
             file,
             tokens,

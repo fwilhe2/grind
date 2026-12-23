@@ -1306,6 +1306,7 @@ impl<'a> Maps<'a> {
             height: pt(geometry.height) as f32,
             ops,
             lines: placed,
+            columns: column_edges(&page.cells, viewport, (left, top)),
             start: span.map(|(start, _)| start),
             end: span.map(|(_, end)| end),
         }
@@ -2435,6 +2436,35 @@ fn styled_cell(
             });
         }
     }
+}
+
+/// Where the columns of the tables `cells` are of end, the last of each apart.
+fn column_edges(
+    cells: &[CellBox],
+    viewport: &grind_text::Viewport,
+    (left, top): (f64, f64),
+) -> Vec<crate::place::ColumnEdge> {
+    let placed = || {
+        cells.iter().filter_map(|cell| {
+            let at = viewport.get(cell.first)?.cell.as_ref()?;
+            Some((cell, at, at.column + at.columns_spanned.max(1)))
+        })
+    };
+    let mut columns: HashMap<&str, u32> = HashMap::new();
+    for (_, at, end) in placed() {
+        let most = columns.entry(&at.table).or_default();
+        *most = end.max(*most);
+    }
+    placed()
+        .filter(|(_, at, end)| *end < columns[at.table.as_str()])
+        .map(|(cell, _, end)| crate::place::ColumnEdge {
+            block: cell.first,
+            column: end - 1,
+            x: (left + cell.left + cell.width) as f32,
+            top: (top + cell.top) as f32,
+            height: cell.height as f32,
+        })
+        .collect()
 }
 
 /// The four sides of a table cell.

@@ -173,6 +173,8 @@ pub struct Page {
     pub ops: Vec<Op>,
     /// Where each line of text on the page is, for carets and clicks ([`crate::place`]).
     pub lines: Vec<crate::place::LineBox>,
+    /// Where each table column on the page ends, one for each cell ending there.
+    pub columns: Vec<crate::place::ColumnEdge>,
     /// The first character on the page, and one past the last — `None` on a page with no text
     /// at all. A page that ends where the next begins is the cut `grind text pages` prints.
     pub start: Option<grind_text::Caret>,
@@ -194,6 +196,9 @@ impl Page {
         }
         for line in &mut page.lines {
             line.block = line.block.saturating_add_signed(by);
+        }
+        for edge in &mut page.columns {
+            edge.block = edge.block.saturating_add_signed(by);
         }
         for caret in [&mut page.start, &mut page.end].into_iter().flatten() {
             caret.block = caret.block.saturating_add_signed(by);

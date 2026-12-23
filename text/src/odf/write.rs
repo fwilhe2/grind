@@ -183,6 +183,15 @@ fn verify(doc: &Document, content: &[u8]) -> Result<()> {
             return refuse(format!("whether block p{} is in a heading row", i + 1));
         }
     }
+    for table in doc.blocks.iter().filter_map(|block| block.cell.as_ref()) {
+        let columns = |doc: &Document| {
+            let look = doc.table_looks.get(&table.table);
+            look.map_or_default(|look| look.columns.clone())
+        };
+        if !crate::table_look::same_shares(&columns(doc), &columns(&back)) {
+            return refuse(format!("the column widths of {}", table.table));
+        }
+    }
     Ok(())
 }
 
@@ -660,6 +669,9 @@ struct Pool {
     /// only the changed properties rewritten, so unread superscript, language or letter spacing
     /// survive Bold.
     patched: std::collections::HashMap<String, String>,
+    /// The style each column of a table given widths here is written under, by table; declared
+    /// among `paragraphs`.
+    columns: std::collections::HashMap<String, Vec<String>>,
     /// The automatic paragraph styles page breaks made here are written under: the style a broken
     /// block wears, the name its break is written as, and that style's declaration.
     breaks: Vec<(Option<String>, String, String)>,
@@ -918,6 +930,52 @@ impl Pool {
             .map(|(_, name, _)| name.as_str())
     }
 
+    /// A style for each column of the tables whose columns were given widths here, copied from the
+    /// one the file gave the column where it has one.
+    fn add_columns(
+        &mut self,
+        doc: &Document,
+        source: Option<&super::source::Source>,
+        taken: &std::collections::HashSet<String>,
+    ) {
+        let mut names = (1..=u32::MAX)
+            .map(|n| format!("TC{n}"))
+            .filter(|name| !taken.contains(name));
+        let tables: std::collections::BTreeSet<&str> = doc
+            .blocks
+            .iter()
+            .filter_map(|block| Some(block.cell.as_ref()?.table.as_str()))
+            .collect();
+        for table in tables {
+            let recorded = source.and_then(|source| source.tables.get(table));
+            let Some(shares) = widened(doc, table, recorded) else {
+                continue;
+            };
+            let worn: Vec<Option<&str>> = recorded
+                .map_or_default(|recorded| column_tags(&recorded.columns))
+                .into_iter()
+                .flat_map(|(_, repeated, style)| {
+                    std::iter::repeat_n(style, repeated.min(shares.len()))
+                })
+                .collect();
+            let (width, total) = (doc.table_width(table), shares.iter().sum::<f64>());
+            let styles = shares
+                .iter()
+                .zip(relative_widths(shares))
+                .enumerate()
+                .map(|(at, (share, relative))| {
+                    let name = names.next().unwrap_or_default();
+                    let worn = worn.get(at).copied().flatten();
+                    let width = share / total * width;
+                    self.paragraphs
+                        .push(column_style(source, worn, &name, width, relative));
+                    name
+                })
+                .collect();
+            self.columns.insert(table.to_owned(), styles);
+        }
+    }
+
     /// A style for each distinct style the `broken` blocks wear (`doc/odt-format.md` §5c fact 58):
     /// the file's own automatic style copied with `fo:break-before`, so what it says beside the
     /// break stays said, or one parented on the named style. Each new name is `P` and a number
@@ -975,6 +1033,66 @@ impl Pool {
             self.breaks.push((block.style.clone(), name, element));
         }
     }
+}
+
+/// What a column style says of a column `width` millimetres wide, whose relative width is `share`
+/// (`doc/odt-format.md` §5c fact 100).
+fn column_style(
+    source: Option<&super::source::Source>,
+    worn: Option<&str>,
+    name: &str,
+    width: f64,
+    share: u32,
+) -> String {
+    let says = [
+        ("style:column-width", Some(format!("{:.3}cm", width / 10.0))),
+        ("style:rel-column-width", Some(format!("{share}*"))),
+        ("style:use-optimal-column-width", None),
+    ];
+    let copied = || {
+        let source = source?;
+        if envelope::prefix_for(&source.bytes, STYLE).as_deref() != Some("style") {
+            return None;
+        }
+        let range = envelope::automatic_style_range(&source.bytes, "table-column", worn?)?;
+        envelope::patch_style(
+            std::str::from_utf8(source.bytes.get(range)?).ok()?,
+            &[("style:name", Some(name))],
+            &[(
+                "style:table-column-properties",
+                says.iter()
+                    .map(|(name, value)| ((*name).to_owned(), value.clone()))
+                    .collect(),
+            )],
+            &["style:table-column-properties"],
+        )
+    };
+    copied().unwrap_or_else(|| {
+        let says: String = says
+            .iter()
+            .filter_map(|(name, value)| Some(format!(" {name}=\"{}\"", value.as_ref()?)))
+            .collect();
+        format!(
+            "<style:style style:name=\"{name}\" style:family=\"table-column\">\
+             <style:table-column-properties{says}/></style:style>"
+        )
+    })
+}
+
+/// `shares` as whole numbers adding up to 65535, as Writer writes them, none of them 0.
+fn relative_widths(shares: &[f64]) -> Vec<u32> {
+    const WHOLE: f64 = 65535.0;
+    let total: f64 = shares.iter().sum();
+    let mut before = 0.0;
+    shares
+        .iter()
+        .map(|share| {
+            let edge = |at: f64| (at / total * WHOLE).round() as u32;
+            let from = edge(before);
+            before += share;
+            (edge(before) - from).max(1)
+        })
+        .collect()
 }
 
 /// An automatic style another block already wears that says nothing but a page break over
@@ -1092,6 +1210,7 @@ fn content(
     };
     let mut pool = Pool::of(doc, source, reserved);
     pool.paragraphs = contents_styles(doc, reserved);
+    pool.add_columns(doc, source, reserved);
     pool.add_breaks(
         doc.blocks.iter().filter(|block| block.page_break),
         doc,
@@ -1471,10 +1590,85 @@ fn untouched_table<'a>(
         .table_looks
         .get(name)
         .is_none_or(|look| look.header_rows == recorded.header_rows);
-    if !same || !headed {
+    if !same || !headed || widened(doc, name, Some(recorded)).is_some() {
         return None;
     }
     std::str::from_utf8(origin.source.bytes.get(recorded.range.clone()?)?).ok()
+}
+
+/// The shares the columns of table `name` have, when they are not what the file's own column
+/// styles say, or for a table no file spelled, equal.
+fn widened<'a>(
+    doc: &'a Document,
+    name: &str,
+    recorded: Option<&super::source::TableSource>,
+) -> Option<&'a [f64]> {
+    let columns = &doc.table_looks.get(name)?.columns;
+    let same = match recorded {
+        Some(recorded) => *columns == recorded.shares,
+        None => crate::table_look::same_shares(columns, &[]),
+    };
+    (!same && !columns.is_empty()).then_some(columns)
+}
+
+/// The `table:table-column` tags in `columns`: where each is, how many columns it stands for, and
+/// its style.
+fn column_tags(columns: &str) -> Vec<(std::ops::Range<usize>, usize, Option<&str>)> {
+    const TAG: &str = "<table:table-column";
+    let mut tags = Vec::new();
+    let mut from = 0;
+    while let Some(at) = columns[from..].find(TAG).map(|at| from + at) {
+        from = at + TAG.len();
+        // `table:table-columns` and `table:table-column-group` hold columns, and are none.
+        if !columns[from..].starts_with(|c: char| c.is_whitespace() || "/>".contains(c)) {
+            continue;
+        }
+        let end = grind_core::odf::xml::tag_end(columns.as_bytes(), at).unwrap_or(columns.len());
+        let attribute = |name: &str| {
+            let (_, rest) = columns[at..end].split_once(&format!(" {name}="))?;
+            rest.get(1..)?.split(rest.chars().next()?).next()
+        };
+        let repeated = attribute("table:number-columns-repeated").and_then(|n| n.parse().ok());
+        tags.push((
+            at..end,
+            repeated.unwrap_or(1),
+            attribute("table:style-name"),
+        ));
+        from = end;
+    }
+    tags
+}
+
+/// `columns`, a table's column declarations as the file spells them, with one tag for each column
+/// wearing its style of `styles`. Every other attribute stays.
+fn columns_wearing(columns: &str, styles: &[String]) -> String {
+    let mut out = String::new();
+    let mut styles = styles.iter();
+    let mut from = 0;
+    for (range, repeated, _) in column_tags(columns) {
+        out.push_str(&columns[from..range.start]);
+        for style in styles.by_ref().take(repeated) {
+            let tag = envelope::set_attributes(
+                &columns[range.clone()],
+                &[
+                    ("table:number-columns-repeated", None),
+                    ("table:style-name", Some(style)),
+                ],
+            );
+            out.push_str(tag.trim_end_matches(['/', '>']));
+            out.push_str("/>");
+        }
+        from = range.end;
+        let close = "</table:table-column>";
+        if !columns[range].ends_with("/>") && columns[from..].trim_start().starts_with(close) {
+            from += columns[from..].find(close).unwrap_or(0) + close.len();
+        }
+    }
+    out.push_str(&columns[from..]);
+    for style in styles {
+        let _ = write!(out, "<table:table-column table:style-name=\"{style}\"/>");
+    }
+    out
 }
 
 /// The sections a block in `section` is inside, outermost first.
@@ -1691,8 +1885,14 @@ fn table(
             );
         }
     }
-    if let Some(recorded) = recorded.filter(|r| r.columns.contains("table-column")) {
-        let _ = writeln!(out, "{}{}", pad(4, origin), recorded.columns);
+    let spelled = recorded
+        .map(|r| r.columns.as_str())
+        .filter(|columns| columns.contains("table-column"));
+    if let Some(styles) = pool.columns.get(&name) {
+        let columns = columns_wearing(spelled.unwrap_or_default(), styles);
+        let _ = writeln!(out, "{}{columns}", pad(4, origin));
+    } else if let Some(columns) = spelled {
+        let _ = writeln!(out, "{}{columns}", pad(4, origin));
     } else {
         // At least one `table:table-column` is required (`oneOrMore`, rng:14200).
         let repeat = match columns.max(1) {

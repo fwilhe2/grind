@@ -560,7 +560,8 @@ There is no dialog.
 | Edit inside a cell | ● | ● | ● ᵖ | ● ᵖ | ● ᵖ | ● |
 | **Draws** a table as a grid | — | ● | ● ᵠ | ● | ● ᵖ | ● |
 | Repeat a table's header row on every page (fact 99) | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ |
-| Merge cells, set a column width | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ |
+| Set a table's column widths, or make them equal (fact 100) | ● ᶜʷ | ● ᶜʷ | ● ᶜʷ | ● ᶜʷ | ● ᶜʷ | ● ᶜʷ |
+| Merge a table's cells | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ ᵗ | ○ |
 | **Paper** (`doc/pdf-export.md`) | | | | | | |
 | Export a PDF | ● | ● | ● | ● | ● | ● |
 | Choose what a PDF says about its document — every property, anonymous, none ᵖᵒ | ● | ● | ● | ● | ● | ● |
@@ -670,10 +671,10 @@ browser's palette.
 ᵖᵒ `grind_print::Properties`, whose `CHOICES` and labels every window lists: `--without-properties` (and the global `--anonymous`) on the command line, a dialog before the file chooser in GNOME, Windows and the browser, a pop-up under the save panel on the Mac (type-checked only), `:pdf --anonymous` and `:pdf --without-properties` in the terminal. Each starts at the remembered identity's choice, except the browser, which cannot read it and starts at every property.
 ˡᵖ `:print` hands the PDF `:pdf` would write to the system's spooler, `lp`, on its standard input, and puts its answer on the status line (checked in a pty against a stand-in `lp`).
 ʰᵈ `App::set_header_rows`: `grind text table-header <at> [rows]`, and `grind_text::table::toggle_header_row` on the first row everywhere else — *Repeat Header Row* on the GNOME page's menu over a table, the Windows and Mac Format menus and page menus, `:header-row` in the terminal, a palette verb and the page's menu in the browser. The Windows and Mac windows compile and were not seen.
+ᶜʷ `App::set_column_width` and `App::equal_columns`: `grind text table-width <at> [column width]` and `--equal`, `:column-width` and `:equal-columns` in the terminal, whose grid keeps drawing equal columns. In every window with a pointer a column's edge is dragged (`grind_print::strip::ColumnGrip`), and *Equal Column Widths* stands beside *Repeat Header Row*. The Windows and Mac windows compile and were not seen.
 ᵗ The model reads a `table:number-columns-spanned`, writes it back with the covered positions it
 implies, projects it as `span=` and (in `grind-text-gtk`) draws it merged. Nothing **creates**
-one, and no client sets a column width, because the model carries no table style
-(`doc/text-core.md`).
+one.
 
 **Mac.** ¹ Through the system font panel (⌘T), whose answer becomes a family, a size and the
 weight and slant, as one undo step. ² Format ▸ Paragraph and the toolbar's
@@ -696,7 +697,7 @@ Read off the ○ and ◐ cells above, largest first.
    a read lock, with the window's actions off. Every other shell opens and recalculates on its UI
    thread. Each needs the work off that thread, an *opening…* state and a second open refused
    meanwhile; the browser needs a Worker for it. `App::open_document` is the shared half.
-3. **A table in a text document**: no client merges its cells or sets a column width (§7 ᵗ); a
+3. **A table in a text document**: no client merges its cells (§7 ᵗ); a
    merge read from a file is kept, projected and drawn.
 4. **Checkboxes in cells** are added and removed only from the CLI (§6 ᶜᵇ); every client draws and
    ticks one.

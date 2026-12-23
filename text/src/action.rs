@@ -32,6 +32,9 @@ pub enum Action {
         table: String,
         rows: std::collections::BTreeSet<u32>,
     },
+    /// The shares of the table named `table`'s width its columns have
+    /// ([`TableLook::columns`](crate::table_look::TableLook)).
+    SetTableColumns { table: String, columns: Vec<f64> },
     /// The properties set since the document was read ([`Document::meta`]), all of them.
     SetMeta { meta: grind_core::odf::MetaChanges },
 }
@@ -88,6 +91,7 @@ impl Action {
             Self::RemoveBlock { .. } => "Delete Paragraph",
             Self::SetPage { .. } => "Page Setup",
             Self::SetHeaderRows { .. } => "Header Row",
+            Self::SetTableColumns { .. } => "Column Width",
             Self::SetMeta { .. } => "Properties",
             Self::Batch(parts) => {
                 // A note counted again with the edit that moved it is named for that edit.
@@ -121,6 +125,7 @@ impl Action {
             Self::InsertBlock { .. }
             | Self::SetPage { .. }
             | Self::SetHeaderRows { .. }
+            | Self::SetTableColumns { .. }
             | Self::SetMeta { .. } => None,
             Self::Batch(parts) => parts
                 .iter()
@@ -190,6 +195,16 @@ impl Document {
                 let old = std::mem::replace(&mut look.header_rows, rows);
                 self.changes.forget();
                 Action::SetHeaderRows { table, rows: old }
+            }
+            Action::SetTableColumns { table, columns } => {
+                self.edits.structural = true;
+                let look = self.table_looks.entry(table.clone()).or_default();
+                let old = std::mem::replace(&mut look.columns, columns);
+                self.changes.forget();
+                Action::SetTableColumns {
+                    table,
+                    columns: old,
+                }
             }
             Action::SetMeta { meta } => Action::SetMeta {
                 meta: std::mem::replace(&mut self.meta, meta),

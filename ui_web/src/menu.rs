@@ -145,7 +145,7 @@ pub(crate) const PAGE: &[&[&str]] = &[
     ],
 ];
 pub(crate) const PICTURE: &[&[&str]] = &[&["block.alt", "block.replace-picture"]];
-pub(crate) const TABLE: &[&[&str]] = &[&["block.header-row"]];
+pub(crate) const TABLE: &[&[&str]] = &[&["block.header-row", "block.equal-columns"]];
 pub(crate) const UNLINK: &str = "char.unlink";
 
 /// On a page that cannot be edited: the user guide.

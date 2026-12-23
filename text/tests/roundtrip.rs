@@ -1014,6 +1014,27 @@ fn heading_rows_survive_libreoffice() {
     );
 }
 
+/// Column widths set here are the ones LibreOffice draws and writes.
+#[test]
+fn column_widths_survive_libreoffice() {
+    if !oracle_ready("column widths") {
+        return;
+    }
+    let lab = Lab::new("column-widths");
+    let app = grind_text::App::new();
+    app.insert_table(0, 2, 3, Some("Prices".to_owned()))
+        .unwrap();
+    app.set_column_width(0, 0, 20.0).unwrap();
+    let wanted = app.column_widths(0).unwrap();
+    let path = lab.input("column-widths.fodt", &app.save_bytes(Form::Flat).unwrap());
+    let back = converted(&lab.convert(std::slice::from_ref(&path)), &path);
+    assert!(
+        grind_text::table_look::same_shares(&back.table_looks["Prices"].columns, &wanted),
+        "{:?}, not {wanted:?}",
+        back.table_looks["Prices"].columns
+    );
+}
+
 /// **A `text:style-name` written into a regenerated document does not survive, because the writer
 /// declares no styles** — loop C's one loosening for text, and why [`differences`] compares
 /// structure and text but not style names. Six cases, measured together because the contrast makes

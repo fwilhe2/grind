@@ -42,6 +42,9 @@ Word processor:
   :outline       — every heading, indented; Enter goes to one, J and K move its section
   :table [rows cols]                — a table before this block, drawn as a grid
   :header-row    — this table's first row repeats on every page it prints over, or no longer
+  :column-width [column width]      — how wide this table's column is, as in 1 3cm, which the
+                                      next column gives or takes; alone, every column's width
+  :equal-columns — this table's columns equally wide
   :md-in <file>  :md-out <file>     — markdown read in before this block, or the selection
                                       (else the whole document) written out as CommonMark
   :image <file>                     — a picture below this block (drawn by the other windows)

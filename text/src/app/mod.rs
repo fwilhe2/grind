@@ -11,5 +11,5 @@ mod grammar;
 mod layout;
 mod notes;
 mod spelling;
-mod structure;
+pub(crate) mod structure;
 mod styles;

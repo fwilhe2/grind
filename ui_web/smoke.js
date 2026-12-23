@@ -1432,6 +1432,36 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("and Cancel sets nothing", byId("property-0").value, "Heron notes");
   byId("properties").close("cancel");
 
+  // A table column's edge: the pointer says it can be dragged, a line follows the drag, and
+  // letting go sets the width, which one undo takes back.
+  const table = `<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:mimetype="application/vnd.oasis.opendocument.text"><office:body><office:text><table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell><table:table-cell><text:p>b</text:p></table:table-cell></table:table-row></table:table><text:p>after</text:p></office:text></office:body></office:document>`;
+  await openFile("table.fodt", Buffer.from(table));
+  const point = (target, type, x, y) => target.dispatchEvent(
+    new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y })
+  );
+  const flow = byId("flow");
+  const edge = (y) => {
+    for (let x = 0; x < 1200; x += 3) {
+      point(flow, "mousemove", x, y);
+      if (flow.style.cursor === "col-resize") return x;
+    }
+    return null;
+  };
+  const down = [...Array(60).keys()].map((n) => 60 + 3 * n).find((y) => edge(y) !== null);
+  const across = edge(down);
+  check("the pointer shows where a column can be dragged", across !== null, true);
+  point(flow, "mousedown", across, down);
+  point(flow, "mousemove", across + 90, down);
+  check("a line follows the drag", byId("column-edge") !== null, true);
+  point(flow, "mouseup", across + 90, down);
+  await frame();
+  await frame();
+  check("and goes when the button does", byId("column-edge"), null);
+  check("the column is wider by as much", Math.abs(edge(down) - across - 90) <= 3, true);
+  await command("Undo");
+  await frame();
+  check("and one undo takes it back", edge(down), across);
+
   // Starting a new document from a pane that already has one, and going back to the
   // welcome pane — the two halves of "the choice is reachable, not only initial".
   await command("New spreadsheet");

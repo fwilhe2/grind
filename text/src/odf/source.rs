@@ -94,6 +94,8 @@ pub struct TableSource {
     /// Everything between the start tag and the first row: the column declarations and
     /// whatever else the file put there, verbatim.
     pub columns: String,
+    /// What those columns read as ([`TableLook::columns`](crate::table_look::TableLook)).
+    pub shares: Vec<f64>,
     /// The rows inside `table:table-header-rows`.
     pub header_rows: std::collections::BTreeSet<u32>,
     /// Each row's start tag, by row index (the first row of a repeated one).

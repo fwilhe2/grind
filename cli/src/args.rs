@@ -793,6 +793,26 @@ pub(crate) enum TextCommand {
         rows: u32,
     },
 
+    /// Set how wide a table's column is, or make its columns equally wide
+    ///
+    /// `text table-width report.odt p12 1 3cm` makes the first column of the table `p12` is in 3 cm
+    /// wide. The table keeps its width: the next column gives or takes the difference, and the one
+    /// before the last does for the last. `--equal` makes every column as wide as the others, and
+    /// with neither the widths are listed.
+    TableWidth {
+        file: PathBuf,
+        /// Any block in the table, e.g. p12
+        at: String,
+        /// Which column, counting from 1
+        #[arg(requires = "width", value_parser = clap::value_parser!(u32).range(1..))]
+        column: Option<u32>,
+        /// Its new width, e.g. 3cm
+        width: Option<String>,
+        /// Make the columns equally wide
+        #[arg(long, conflicts_with = "column")]
+        equal: bool,
+    },
+
     /// Import Markdown (CommonMark) into the document
     ///
     /// Headings, paragraphs, nested lists, bold, italic, strikethrough, `code`, links, fenced

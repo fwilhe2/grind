@@ -389,6 +389,11 @@ impl Builder {
                     .and_then(|style| self.table_styles.get(style))
                     .map(|(_, placement)| placement.clone()),
             };
+            if let Some(source) = self.doc.source.as_deref_mut()
+                && let Some(recorded) = source.tables.get_mut(&name)
+            {
+                recorded.shares.clone_from(&look.columns);
+            }
             self.doc.table_looks.insert(name, look);
         }
     }

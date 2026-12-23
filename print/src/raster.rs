@@ -763,6 +763,7 @@ mod tests {
             height: 50.0,
             ops: Vec::new(),
             lines: Vec::new(),
+            columns: Vec::new(),
             start: None,
             end: None,
         }

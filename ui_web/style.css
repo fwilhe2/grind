@@ -993,6 +993,15 @@ input[type="text"] {
   animation: blink 1.1s step-end infinite;
 }
 
+/* A table column's edge being dragged, down its page. */
+#column-edge {
+  position: absolute;
+  width: 0;
+  margin-left: -1px;
+  border-left: 2px solid AccentColor;
+  pointer-events: none;
+}
+
 @keyframes blink {
   50% {
     opacity: 0;

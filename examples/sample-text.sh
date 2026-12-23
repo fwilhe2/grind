@@ -203,6 +203,10 @@ say "table-header: its first row repeats at the top of every page it goes on ove
 text table-header "$doc" "$first" >/dev/null
 text table "$doc" "$first" --show
 
+say "table-width: a narrower first column, and the next one takes the rest"
+text table-width "$doc" "$first" 1 3cm >/dev/null
+text table-width "$doc" "$first"
+
 say "table --cells: a table that arrives filled, as one pasted from a spreadsheet or a web page"
 printf '<table><tr><th>Quarter</th><th>Units</th></tr><tr><td>Q1</td><td>40</td></tr></table>' |
     text table "$doc" --cells - --name Pasted >/dev/null

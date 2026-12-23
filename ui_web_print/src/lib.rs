@@ -16,6 +16,7 @@
 use std::rc::Rc;
 
 use grind_print::raster::Rasteriser;
+use grind_print::strip::ColumnGrip;
 use grind_print::view::Shown;
 use grind_print::{Fonts, Options, Typesetter, place};
 use grind_text::{App, Caret};
@@ -246,21 +247,24 @@ pub struct PageView {
     setter: Typesetter,
     shown: Shown,
     rasteriser: Rasteriser,
+    /// The document as it was last set.
+    app: App,
+    /// The table column's edge the pointer holds.
+    column: Option<ColumnGrip>,
 }
 
 impl PageView {
     #[must_use]
     pub fn new(files: Vec<Vec<u8>>) -> Self {
         let setter = Typesetter::new(fonts(files));
-        let set = grind_print::text::typeset(
-            &App::new(),
-            &setter,
-            &grind_print::text::Options::default(),
-        );
+        let app = App::new();
+        let set = grind_print::text::typeset(&app, &setter, &grind_print::text::Options::default());
         PageView {
             setter,
             shown: Shown::new(Rc::new(set), 1.0, 0.0),
             rasteriser: Rasteriser::default(),
+            app,
+            column: None,
         }
     }
 
@@ -282,6 +286,8 @@ impl PageView {
             self.shown.strip.scale(),
             self.shown.strip.size().0,
         );
+        self.app = app;
+        self.column = None;
         Ok(damaged)
     }
 
@@ -351,6 +357,33 @@ impl PageView {
     #[must_use]
     pub fn hit(&self, x: f64, y: f64) -> Option<Caret> {
         self.shown.hit(x, y)
+    }
+
+    /// Whether a table column's edge is at a point of the strip.
+    #[must_use]
+    pub fn on_column(&self, x: f64, y: f64) -> bool {
+        ColumnGrip::at(&self.app, &self.shown.set, &self.shown.strip, x, y).is_some()
+    }
+
+    /// Take hold of the table column's edge at a point of the strip, if there is one.
+    pub fn hold_column(&mut self, x: f64, y: f64) -> bool {
+        self.column = ColumnGrip::at(&self.app, &self.shown.set, &self.shown.strip, x, y);
+        self.column.is_some()
+    }
+
+    /// The pointer is `dx` pixels to the right of where it took hold: where the edge is now, as
+    /// x, top and bottom.
+    pub fn drag_column(&mut self, dx: f64) -> Option<[f64; 3]> {
+        let grip = self.column.as_mut()?;
+        grip.follow(&self.shown.strip, dx);
+        let (x, top, bottom) = grip.line(&self.shown.strip)?;
+        Some([x, top, bottom])
+    }
+
+    /// Let go: a block of the table, the column and its new width in millimetres; `None` when it
+    /// is as it was.
+    pub fn drop_column(&mut self) -> Option<(usize, u32, f64)> {
+        self.column.take()?.width()
     }
 
     /// `delta` lines from `at`, as near the page x `goal` as each line allows.
@@ -464,6 +497,24 @@ impl Pages {
     }
 
     #[must_use]
+    pub fn on_column(&self, x: f64, y: f64) -> bool {
+        self.0.on_column(x, y)
+    }
+
+    pub fn hold_column(&mut self, x: f64, y: f64) -> bool {
+        self.0.hold_column(x, y)
+    }
+
+    pub fn drag_column(&mut self, dx: f64) -> Option<Vec<f64>> {
+        self.0.drag_column(dx).map(|line| line.to_vec())
+    }
+
+    pub fn drop_column(&mut self) -> Option<Vec<f64>> {
+        let (block, column, width) = self.0.drop_column()?;
+        Some(vec![block as f64, f64::from(column), width])
+    }
+
+    #[must_use]
     pub fn step(&self, block: u32, offset: u32, delta: i32, goal: f32) -> Vec<u32> {
         pair(self.0.step(caret(block, offset), delta as isize, goal))
     }
@@ -512,6 +563,33 @@ mod tests {
                 .unwrap();
         }
         app.save_bytes(grind_text::Form::Flat).unwrap()
+    }
+
+    #[test]
+    fn a_tables_column_is_dragged_by_its_edge() {
+        let app = App::new();
+        app.insert_table(0, 1, 2, None).unwrap();
+        let mut view = PageView::new(bundled());
+        view.set(&app.save_bytes(grind_text::Form::Flat).unwrap())
+            .unwrap();
+        view.place(1.0, 700.0);
+        let edge = view.shown.set.pages[0].columns[0];
+        let (x, y) = view
+            .shown
+            .strip
+            .in_strip(0, edge.x, edge.top + 1.0)
+            .unwrap();
+        assert!(view.on_column(x, y) && !view.on_column(x + 20.0, y));
+        assert!(!view.hold_column(x + 20.0, y));
+        assert_eq!(view.drag_column(5.0), None);
+        assert!(view.hold_column(x, y));
+        assert_eq!(
+            view.drag_column(72.0).unwrap()[0].round(),
+            (x + 72.0).round()
+        );
+        let (block, column, width) = view.drop_column().unwrap();
+        assert_eq!((block, column, (width * 10.0).round()), (0, 0, 1104.0));
+        assert_eq!(view.drop_column(), None);
     }
 
     #[test]

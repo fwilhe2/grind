@@ -8,9 +8,70 @@
 
 use std::ops::Range;
 
+use grind_core::page::pt;
+use grind_text::App;
+use grind_text::table::ColumnDrag;
+
+use crate::ops::Document;
+use crate::place::{ColumnEdge, column_edge};
+
 /// The desk showing round the pages, and between one and the next, in pixels.
 pub const PAD: f64 = 24.0;
 pub const GAP: f64 = 16.0;
+
+/// A table column's edge under the pointer, taken hold of and dragged: one rule for every window.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ColumnGrip {
+    drag: ColumnDrag,
+    edge: ColumnEdge,
+    page: usize,
+    /// How far the pointer has gone, in millimetres.
+    by: f64,
+}
+
+impl ColumnGrip {
+    /// The edge at a point of `strip`, which shows `doc`. `None` where there is none to move.
+    #[must_use]
+    pub fn at(app: &App, doc: &Document, strip: &Strip, x: f64, y: f64) -> Option<Self> {
+        let page = strip.page_at(y)?;
+        let (x, y) = strip.on_page(page, x, y)?;
+        let edge = column_edge(doc, page, x, y)?;
+        Some(ColumnGrip {
+            drag: ColumnDrag::start(app, edge.block, edge.column)?,
+            edge,
+            page,
+            by: 0.0,
+        })
+    }
+
+    /// The pointer is `dx` pixels to the right of where it took hold.
+    pub fn follow(&mut self, strip: &Strip, dx: f64) {
+        self.by = dx / strip.scale() / pt(1.0);
+    }
+
+    /// Where the edge is now, down its page, as the strip has it: `x`, top and bottom.
+    #[must_use]
+    pub fn line(&self, strip: &Strip) -> Option<(f64, f64, f64)> {
+        let sheet = strip.sheet(self.page)?;
+        let moved = pt(self.drag.moved(self.by)) as f32;
+        let (x, _) = strip.in_strip(self.page, self.edge.x + moved, 0.0)?;
+        Some((x, sheet.y, sheet.y + sheet.height))
+    }
+
+    /// What letting go asks of [`App::set_column_width`]: a block of the table, the column and
+    /// its width. `None` when the edge is where it was.
+    #[must_use]
+    pub fn width(&self) -> Option<(usize, u32, f64)> {
+        self.drag.width(self.by)
+    }
+
+    /// Let go: the column is as wide as the edge says, one undo step.
+    pub fn drop(self, app: &App) -> grind_text::Result<()> {
+        self.width().map_or(Ok(()), |(block, column, width)| {
+            app.set_column_width(block, column, width)
+        })
+    }
+}
 
 /// One page's rectangle in the strip, in pixels from the strip's top-left corner.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -176,6 +237,30 @@ mod tests {
     use super::*;
 
     const A4: (f32, f32) = (595.0, 842.0);
+
+    /// At two pixels a point: the line follows the pointer, and letting go sets the width.
+    #[test]
+    fn a_columns_edge_is_dragged_from_where_it_is_drawn() {
+        let app = App::new();
+        app.insert_table(0, 1, 2, None).unwrap();
+        let setter = crate::Typesetter::new(crate::Fonts::bundled());
+        let doc = crate::text::typeset(&app, &setter, &crate::text::Options::default());
+        let size = (doc.pages[0].width, doc.pages[0].height);
+        let strip = Strip::new([size], 2.0, 1500.0);
+        let edge = doc.pages[0].columns[0];
+        let (x, y) = strip.in_strip(0, edge.x, edge.top + 1.0).unwrap();
+        let grip = |x: f64| ColumnGrip::at(&app, &doc, &strip, x, y);
+        assert_eq!(grip(x + 8.0), None);
+        let mut held = grip(x + 4.0).unwrap();
+        let sheet = strip.sheet(0).unwrap();
+        let line = held.line(&strip).unwrap();
+        assert!((line.0 - x).abs() < 0.01 && (line.1, line.2) == (sheet.y, sheet.y + sheet.height));
+        let inch = 72.0 * 2.0;
+        held.follow(&strip, -inch);
+        assert!((held.line(&strip).unwrap().0 - (x - inch)).abs() < 0.01);
+        held.drop(&app).unwrap();
+        assert!((app.column_widths(0).unwrap()[0] - (85.0 - 25.4)).abs() < 1e-6);
+    }
 
     #[test]
     fn pages_are_stacked_with_the_desk_between_them_and_centred() {

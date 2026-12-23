@@ -11,6 +11,7 @@ use grind_core::projection::{Emitter, Projection};
 use super::inline;
 use crate::loc;
 use crate::model::{Block, BlockKind, Document, Run};
+use crate::table_look::same_shares;
 
 /// Project a document: the text, and the token and span maps beside it.
 #[must_use]
@@ -35,6 +36,16 @@ pub fn project(doc: &Document) -> Projection {
     out.finish()
 }
 
+/// A table's column shares in percent, to a hundredth: `30 70`.
+fn percent(shares: &[f64]) -> String {
+    let total: f64 = shares.iter().sum();
+    let each: Vec<String> = shares
+        .iter()
+        .map(|share| ((share / total * 10_000.0).round() / 100.0).to_string())
+        .collect();
+    each.join(" ")
+}
+
 /// One `table` node: rows of cells, each holding its blocks. A row's position and a cell's
 /// preceding columns give the coordinates, so a hand-written table needs no numbers, and a merged
 /// cell moves later ones along with `span=`. Cells are written row by row.
@@ -50,6 +61,11 @@ fn write_table(out: &mut Emitter, doc: &Document, range: std::ops::Range<usize>)
     let header = doc.table_looks.get(&name);
     out.begin("table");
     out.arg_string(&name);
+    if let Some(look) = header
+        && !same_shares(&look.columns, &[])
+    {
+        out.prop("columns", percent(&look.columns));
+    }
     out.open();
     for row in 0..rows.max(1) {
         out.begin("row");

@@ -897,6 +897,18 @@ impl Document {
         (rows, columns)
     }
 
+    /// How wide the table named `table` is, in millimetres: what its style says across the page's
+    /// text area.
+    pub(crate) fn table_width(&self, table: &str) -> f64 {
+        use grind_core::page::{PageGeometry, pt};
+        let across = pt(self.page.unwrap_or_else(PageGeometry::a4).text_width());
+        let span = self
+            .table_looks
+            .get(table)
+            .and_then(|look| look.placement.as_ref()?.span(across));
+        span.map_or(across, |(_, width)| width) / pt(1.0)
+    }
+
     /// The blocks belonging to the heading at `index` — itself and everything up to the next
     /// heading at the same level or higher — computed, since the body has no such container
     /// (`doc/odt-format.md` §2). `None` if not a heading.

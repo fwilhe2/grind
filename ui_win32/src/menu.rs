@@ -368,6 +368,8 @@ pub enum Command {
     /// The table at the caret's first row repeated on every page, or not
     /// (`grind_text::table::toggle_header_row`). In Format and on the text pane's context menu.
     RepeatHeaderRow,
+    /// The columns of the table at the caret made equally wide.
+    EqualColumns,
     /// Anchor a bookmark at the caret's block — a name, then `App::set_bookmark`. Naming one
     /// already there moves it. Switches the name overlay on, since a bookmark contributes no
     /// characters and would otherwise leave nothing on the page to say it was made.
@@ -609,6 +611,7 @@ impl Command {
         Command::ReplacePicture,
         Command::InsertTable,
         Command::RepeatHeaderRow,
+        Command::EqualColumns,
         Command::Bookmark,
         Command::InsertFootnote,
         Command::InsertEndnote,
@@ -1410,6 +1413,10 @@ pub const MENUS: &[Menu] = &[
                 command: Command::RepeatHeaderRow,
                 label: "Repeat Header Ro&w",
             },
+            Item::Verb {
+                command: Command::EqualColumns,
+                label: "E&qual Column Widths",
+            },
             Item::Separator,
             Item::Verb {
                 command: Command::AddRule,
@@ -1977,6 +1984,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::ReplacePicture
         | Command::InsertTable
         | Command::RepeatHeaderRow
+        | Command::EqualColumns
         | Command::Bookmark
         | Command::InsertFootnote
         | Command::InsertEndnote
@@ -2400,6 +2408,7 @@ mod tests {
             Command::ReplacePicture,
             Command::InsertTable,
             Command::RepeatHeaderRow,
+            Command::EqualColumns,
             Command::Bookmark,
             Command::InsertFootnote,
             Command::InsertEndnote,

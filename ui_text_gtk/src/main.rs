@@ -1040,13 +1040,15 @@ impl Ui {
         {
             action.set_enabled(self.picture_here().is_some() && !self.app.is_read_only());
         }
-        if let Some(action) = self
-            .window
-            .lookup_action("header-row")
-            .and_downcast::<gio::SimpleAction>()
-        {
-            let table = self.app.table(self.doc.caret().block);
-            action.set_enabled(table.is_some() && !self.app.is_read_only());
+        let table = self.app.table(self.doc.caret().block).is_some();
+        for name in ["header-row", "equal-columns"] {
+            if let Some(action) = self
+                .window
+                .lookup_action(name)
+                .and_downcast::<gio::SimpleAction>()
+            {
+                action.set_enabled(table && !self.app.is_read_only());
+            }
         }
 
         let caret = self.doc.caret();
@@ -2506,6 +2508,11 @@ fn actions() -> Vec<Verb> {
                 Err(error) => ui.toast(&error.to_string()),
             }
         }),
+        verb("equal-columns", &[], "Equal Column Widths", "Edit", |ui| {
+            if let Err(error) = ui.app.equal_columns(ui.doc.caret().block) {
+                ui.toast(&error.to_string());
+            }
+        }),
         verb("link", &["<Control>k"], "Insert Link…", "Insert", |ui| {
             ui.link.open();
         }),
@@ -3254,6 +3261,7 @@ mod tests {
             "win.replace-picture",
             "win.edit-note",
             "win.header-row",
+            "win.equal-columns",
         ] {
             assert!(!plain.iter().any(|a| a == absent), "{absent} in {plain:?}");
         }
@@ -3274,6 +3282,7 @@ mod tests {
             ..view::Here::default()
         });
         assert!(table.iter().any(|a| a == "win.header-row"));
+        assert!(table.iter().any(|a| a == "win.equal-columns"));
         for inserted in ["win.image", "win.table", "win.footnote", "win.endnote"] {
             assert!(
                 plain.iter().any(|a| a == inserted),

@@ -699,6 +699,7 @@ impl TextPane {
             Command::RepeatHeaderRow => {
                 grind_text::table::toggle_header_row(&self.app, block).map(|_| ())
             }
+            Command::EqualColumns => self.app.equal_columns(block),
             Command::InsertBookmark => {
                 let Some(name) = prompt::ask(
                     mtm,

@@ -506,6 +506,7 @@ pub fn context_menu_model(here: Here) -> gtk::gio::Menu {
     }
     if here.table {
         caret.append(Some("Repeat Header Row"), Some("win.header-row"));
+        caret.append(Some("Equal Column Widths"), Some("win.equal-columns"));
     }
     caret.append_submenu(Some("Insert"), &crate::menus::insert_menu_model(false));
     model.append_section(None, &caret);
@@ -587,6 +588,8 @@ mod imp {
         pub pinched: Cell<Option<f64>>,
         /// The picture being dragged, while the button is down.
         pub grab: Cell<Option<Grab>>,
+        /// The table column's edge being dragged, while the button is down.
+        pub column: Cell<Option<grind_print::strip::ColumnGrip>>,
         /// When the zoom last changed: until [`ZOOM_SETTLE`] after it, pages are their old
         /// rasters stretched rather than drawn again at every step of a pinch.
         pub zoomed: Cell<Option<std::time::Instant>>,
@@ -652,6 +655,7 @@ mod imp {
                 on_zoomed: RefCell::new(Vec::new()),
                 pinched: Cell::new(None),
                 grab: Cell::new(None),
+                column: Cell::new(None),
                 zoomed: Cell::new(None),
                 owed: Cell::new(false),
                 reading_ahead: Cell::new(false),
@@ -1394,6 +1398,11 @@ mod imp {
                     snapshot.append_color(&palette.accent, &rect(x - 1.0, y, 2.0 * CARET, h));
                 }
             }
+            // A table column's edge, where letting go puts it.
+            if let Some((x, top, bottom)) = self.column.get().and_then(|c| c.line(&shown.strip)) {
+                let x = x.round() - 1.0;
+                snapshot.append_color(&palette.accent, &rect(x, top, 2.0, bottom - top));
+            }
             if let Some((touched, when)) = self.flash.borrow().clone()
                 && let Some(strength) = grind_core::color::flash(super::millis(when.elapsed()))
             {
@@ -1542,11 +1551,21 @@ mod imp {
             Some((at, Grip::Body, picture_frame(&shown, at)?))
         }
 
-        /// A press on a picture selects it, and the drag that follows moves or resizes it.
-        /// `false` when there is no picture there, and the press is the text's.
+        /// The table column's edge at a point in the widget.
+        fn column_at(&self, x: f64, y: f64) -> Option<grind_print::strip::ColumnGrip> {
+            let shown = self.shown()?;
+            let (left, top) = self.scrolled();
+            let (x, y) = (x + left, y + top);
+            grind_print::strip::ColumnGrip::at(&*self.app()?, &shown.set, &shown.strip, x, y)
+        }
+
+        /// A press on a picture selects it, and the drag that follows moves or resizes it; one on
+        /// a table column's edge takes hold of that. `false` when there is neither, and the press
+        /// is the text's.
         pub fn take_hold(&self, x: f64, y: f64) -> bool {
             let Some((at, grip, start)) = self.grip_at(x, y) else {
-                return false;
+                self.column.set(self.column_at(x, y));
+                return self.column.get().is_some();
             };
             self.end_composition();
             self.edit(|editor, _| {
@@ -1573,6 +1592,14 @@ mod imp {
         /// The pointer `(dx, dy)` from where it pressed: the frame follows. A corner keeps the
         /// picture's proportions unless Shift is held.
         pub fn drag_hold(&self, dx: f64, dy: f64, shift: bool) -> bool {
+            if let Some(mut column) = self.column.get()
+                && let Some(shown) = self.shown()
+            {
+                column.follow(&shown.strip, dx);
+                self.column.set(Some(column));
+                self.obj().queue_draw();
+                return true;
+            }
             let Some(mut grab) = self.grab.get() else {
                 return false;
             };
@@ -1589,6 +1616,11 @@ mod imp {
         /// The button came up: the drag is written, as one undo step, and the picture stays
         /// selected where it now is.
         pub fn let_go(&self) -> bool {
+            if let Some(column) = self.column.take() {
+                self.obj().queue_draw();
+                self.edit(|_, app| column.drop(app).map_err(|e| e.to_string()));
+                return true;
+            }
             let Some(grab) = self.grab.take() else {
                 return false;
             };
@@ -2151,6 +2183,9 @@ mod imp {
             if let Some((_, grip, _)) = self.grip_at(x, y) {
                 return grip.cursor();
             }
+            if self.column.get().or_else(|| self.column_at(x, y)).is_some() {
+                return "col-resize";
+            }
             match on_paper {
                 None => "default",
                 Some(()) if self.link_under(x, y).is_some() => "pointer",
@@ -2518,6 +2553,10 @@ mod tests {
         (
             "a picture is selected, resized by a handle and moved by its body",
             a_picture_is_selected_resized_and_moved,
+        ),
+        (
+            "a table column's edge is dragged to make it wider",
+            a_columns_edge_is_dragged,
         ),
         (
             "a click then two keystrokes types both",
@@ -2949,6 +2988,30 @@ mod tests {
         );
         assert!(app.undo());
         assert_eq!(image(&app).0, 1, "one undo puts it back");
+    }
+
+    /// A table column's edge pressed and dragged makes the column wider, as one undo step, and the
+    /// caret stays where it was.
+    fn a_columns_edge_is_dragged() {
+        let (doc, app) = shell(&["before", ""]);
+        app.insert_table(1, 1, 2, None).unwrap();
+        doc.invalidate();
+        let imp = doc.imp();
+        let shown = imp.shown().unwrap();
+        let edge = shown.set.pages[0].columns[0];
+        let (left, top) = imp.scrolled();
+        let (x, y) = shown.strip.in_strip(0, edge.x, edge.top + 2.0).unwrap();
+        let (x, y) = (x - left, y - top);
+        assert_eq!(imp.pointer_over(x, y), "col-resize");
+        let caret = doc.caret();
+        assert!(imp.take_hold(x, y));
+        imp.drag_hold(72.0 / 2.54 * shown.strip.scale(), 0.0, false);
+        imp.let_go();
+        let widths = app.column_widths(1).unwrap();
+        assert!((widths[0] - 95.0).abs() < 0.01, "{widths:?}");
+        assert_eq!(doc.caret(), caret);
+        assert!(app.undo());
+        assert!((app.column_widths(1).unwrap()[0] - 85.0).abs() < 0.01);
     }
 
     /// A mouse selects by dragging: the press plants the anchor, and the drag's own updates

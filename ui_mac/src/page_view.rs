@@ -26,6 +26,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use grind_core::color;
+use grind_print::strip::ColumnGrip;
 use grind_print::view::Shown;
 use grind_text::{App, Caret};
 use objc2::rc::{Retained, Weak};
@@ -34,9 +35,9 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_se
 use objc2_app_kit::{
     NSAccessibilityPostNotification, NSAccessibilitySelectedTextChangedNotification,
     NSAccessibilityTextAreaRole, NSAccessibilityValueChangedNotification,
-    NSAutoresizingMaskOptions, NSBeep, NSColor, NSColorPanel, NSDragOperation, NSDraggingInfo,
-    NSEvent, NSFontManager, NSGraphicsContext, NSMenu, NSMenuItem, NSScrollView, NSTextInputClient,
-    NSView, NSWindow,
+    NSAutoresizingMaskOptions, NSBeep, NSColor, NSColorPanel, NSCursor, NSDragOperation,
+    NSDraggingInfo, NSEvent, NSFontManager, NSGraphicsContext, NSMenu, NSMenuItem, NSScrollView,
+    NSTextInputClient, NSView, NSWindow,
 };
 use objc2_core_graphics::CGContext;
 use objc2_foundation::{
@@ -74,6 +75,8 @@ pub struct TextPane {
     pub state: RefCell<Editor>,
     /// The document's pages, set again when the core says it changed.
     session: grind_print::session::Session,
+    /// The table column's edge being dragged, and where across the view the pointer took it.
+    column: Cell<Option<(ColumnGrip, f64)>>,
     /// Each page's raster as last drawn, and the rasteriser that keeps glyphs between them.
     tiles: RefCell<HashMap<usize, Tile>>,
     rasteriser: RefCell<Option<(Rc<grind_print::Typesetter>, grind_print::raster::Rasteriser)>>,
@@ -158,6 +161,7 @@ impl TextPane {
             find_bar: RefCell::new(None),
             blink: Cell::new(Blink::default()),
             blinker: RefCell::new(None),
+            column: Cell::new(None),
             touched: RefCell::new(None),
             flasher: RefCell::new(None),
             // Remembered for every text document (`grind_spell::preference`), as the grid's is
@@ -284,6 +288,11 @@ impl TextPane {
         self.state.borrow_mut().clamp(&self.app);
         self.fit();
         self.redraw();
+        if let Some(view) = self.view()
+            && let Some(window) = view.window()
+        {
+            window.invalidateCursorRectsForView(&view);
+        }
         if let Some(callback) = self.on_change.borrow().as_ref() {
             callback(self.turn.get());
         }
@@ -560,6 +569,36 @@ impl TextPane {
         self.shown().hit(at.x, at.y)
     }
 
+    /// Take hold of the table column's edge at `at`; `false` when there is none.
+    fn hold_column(&self, at: NSPoint) -> bool {
+        let shown = self.shown();
+        let grip = ColumnGrip::at(&self.app, &shown.set, &shown.strip, at.x, at.y);
+        self.column.set(grip.map(|grip| (grip, at.x)));
+        grip.is_some()
+    }
+
+    /// The held edge follows the pointer; `false` when none is held.
+    fn drag_column(&self, at: NSPoint) -> bool {
+        let Some((mut grip, from)) = self.column.get() else {
+            return false;
+        };
+        grip.follow(&self.shown().strip, at.x - from);
+        self.column.set(Some((grip, from)));
+        self.redraw();
+        true
+    }
+
+    /// Let go of a held edge: the column is as wide as it says.
+    fn drop_column(&self) {
+        let Some((grip, _)) = self.column.take() else {
+            return;
+        };
+        if grip.drop(&self.app).is_err() {
+            NSBeep();
+        }
+        self.redraw();
+    }
+
     /// A click: the caret there, a word on a double-click, the block on a triple — and marked
     /// text committed first, as it is when a Mac text view is clicked.
     fn click(&self, at: NSPoint, count: isize, extend: bool) {
@@ -753,7 +792,7 @@ define_class!(
             let scale = backing * magnified;
             let shown = pane.shown();
             let raster = |page: usize| pane.raster(page, scale);
-            let ops = pages::frame(&Frame {
+            let mut ops = pages::frame(&Frame {
                 app: &pane.app,
                 shown: &shown,
                 view: rect(dirty),
@@ -765,6 +804,13 @@ define_class!(
                 ignored: &pane.grammar.borrow().ignored,
                 touched: pane.flash(),
             });
+            let held = pane.column.get().and_then(|(grip, _)| grip.line(&shown.strip));
+            if let Some((x, top, bottom)) = held {
+                ops.push(crate::ops::Op::Fill {
+                    rect: Rect::new(x - 1.0, top, 2.0, bottom - top),
+                    color: palette.accent,
+                });
+            }
             let Some(context) = NSGraphicsContext::currentContext() else {
                 return;
             };
@@ -830,7 +876,38 @@ define_class!(
                 window.makeFirstResponder(Some(self));
             }
             let at = located(self, event);
+            if event.clickCount() == 1 && !shifted(event) && self.ivars().hold_column(at) {
+                return;
+            }
             self.ivars().click(at, event.clickCount(), shifted(event));
+        }
+
+        #[unsafe(method(mouseUp:))]
+        fn mouse_up(&self, _event: &NSEvent) {
+            self.ivars().drop_column();
+        }
+
+        /// Over a table column's edge, the pointer that says it can be dragged.
+        #[unsafe(method(resetCursorRects))]
+        fn reset_cursor_rects(&self) {
+            let pane = self.ivars();
+            if pane.app.is_read_only() {
+                return;
+            }
+            let cursor = NSCursor::columnResizeCursor();
+            let seen = rect(self.visibleRect());
+            let shown = pane.shown();
+            for page in shown.visible(seen.y, seen.y + seen.h) {
+                for edge in shown.set.pages.get(page).map_or(&[][..], |page| &page.columns) {
+                    if let Some((x, y)) = shown.strip.in_strip(page, edge.x, edge.top) {
+                        let scale = shown.strip.scale();
+                        let reach = 3.0 * scale;
+                        let height = f64::from(edge.height) * scale;
+                        let at = Rect::new(x - reach, y, 2.0 * reach, height);
+                        self.addCursorRect_cursor(ns_rect(at), &cursor);
+                    }
+                }
+            }
         }
 
         /// A right-click: the page's context menu, from `menu.rs`'s table. Outside the
@@ -861,6 +938,9 @@ define_class!(
         #[unsafe(method(mouseDragged:))]
         fn mouse_dragged(&self, event: &NSEvent) {
             let at = located(self, event);
+            if self.ivars().drag_column(at) {
+                return;
+            }
             if let Some(caret) = self.ivars().hit(at) {
                 self.ivars().act_on(|page, _, _| {
                     page.place(caret, true);

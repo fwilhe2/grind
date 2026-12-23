@@ -828,6 +828,7 @@ mod tests {
                         height: 100.0,
                         ops: vec![op.clone()],
                         lines: vec![],
+                        columns: vec![],
                         start: None,
                         end: None,
                     })

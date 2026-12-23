@@ -1030,6 +1030,8 @@ struct Text {
     editor: Editor,
     /// Whether a drag is extending the selection.
     dragging: bool,
+    /// The table column's edge being dragged, and where across the window the pointer took it.
+    column: Option<(grind_print::strip::ColumnGrip, f64)>,
     /// Whether a caret is drawn by the paint — only for `render`'s windowless frame, which has no
     /// system caret. In a real window the system caret (`place_system_caret`) is the caret and
     /// this stays `true`, ignored.
@@ -1333,6 +1335,12 @@ impl Text {
         self.shown().caret_at(x, y)
     }
 
+    /// The table column's edge at a point in the window, over the pages.
+    fn column_at(&self, x: f64, y: f64) -> Option<grind_print::strip::ColumnGrip> {
+        let over = self.page.body().contains(x, y);
+        over.then(|| self.shown().column_at(&self.app, x, y))?
+    }
+
     /// How many lines Page Up or Down moves: as many of the caret's lines as the body holds, less
     /// one, keeping a line of context across the jump.
     fn page_lines(&self) -> isize {
@@ -1514,6 +1522,7 @@ fn text_pane(app: grind_text::App, path: Option<PathBuf>, theme: Theme) -> Text 
         rasteriser: RefCell::default(),
         editor: Editor::default(),
         dragging: false,
+        column: None,
         // On, so that a document opened and immediately rendered shows its caret — and so that
         // two `--render-to` frames of one document are identical, which is what that flag is for.
         caret_on: true,
@@ -2693,7 +2702,12 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
         .flatten();
         let pictured = picture.map(|_| [Command::AltText, Command::ReplacePicture]);
         let with_alt: Vec<Command> = (pictured.into_iter().flatten())
-            .chain(table.map(|_| Command::RepeatHeaderRow))
+            .chain(
+                table
+                    .map(|_| [Command::RepeatHeaderRow, Command::EqualColumns])
+                    .into_iter()
+                    .flatten(),
+            )
             .chain(commands.iter().copied())
             .collect();
         // A grammar finding under the pointer leads, ahead of a misspelling inside it.
@@ -3073,7 +3087,7 @@ fn mouse_move(hwnd: HWND, lparam: LPARAM) {
 /// Show the resize cursor when the pointer is on a header boundary or a track is being sized.
 /// `true` when it did, and `WM_SETCURSOR` is then answered.
 fn set_resize_cursor(hwnd: HWND) -> bool {
-    if is_welcome(hwnd) || is_text(hwnd) {
+    if is_welcome(hwnd) {
         return false;
     }
     let mut at = windows::Win32::Foundation::POINT::default();
@@ -3083,6 +3097,21 @@ fn set_resize_cursor(hwnd: HWND) -> bool {
             return false;
         }
         let _ = ScreenToClient(hwnd, &raw mut at);
+    }
+    if is_text(hwnd) {
+        let over = with_text(hwnd, |text| {
+            text.column.is_some() || text.column_at(f64::from(at.x), f64::from(at.y)).is_some()
+        });
+        if over != Some(true) {
+            return false;
+        }
+        // SAFETY: a system cursor, which is never freed.
+        unsafe {
+            if let Ok(cursor) = LoadCursorW(None, IDC_SIZEWE) {
+                SetCursor(Some(cursor));
+            }
+        }
+        return true;
     }
     let edge = with_sheet(hwnd, |state| {
         state
@@ -4056,6 +4085,11 @@ fn button_up(hwnd: HWND) {
         // is released, since some open a modal and no borrow may be held across one (decision 7).
         let pressed = with_text(hwnd, |text| {
             text.dragging = false;
+            if let Some((grip, _)) = text.column.take()
+                && let Err(error) = grip.drop(&text.app)
+            {
+                text.say(Some(error.to_string()));
+            }
             text.pressed.take().filter(|hit| text.hover == Some(*hit))
         })
         .flatten();
@@ -4845,6 +4879,7 @@ fn do_command(hwnd: HWND, command: Command) {
         | Command::ReplacePicture
         | Command::InsertTable
         | Command::RepeatHeaderRow
+        | Command::EqualColumns
         | Command::Bookmark
         | Command::InsertFootnote
         | Command::InsertEndnote
@@ -8519,6 +8554,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::ReplacePicture
         | Command::InsertTable
         | Command::RepeatHeaderRow
+        | Command::EqualColumns
         | Command::Bookmark
         | Command::InsertFootnote
         | Command::InsertEndnote
@@ -9419,6 +9455,13 @@ fn text_button_down(hwnd: HWND, lparam: LPARAM) {
     // SAFETY: one borrow; the hit test is arithmetic over a layout and dispatches nothing.
     unsafe {
         with_text(hwnd, |text| {
+            if !extend {
+                let grip = text.column_at(x, y);
+                text.column = grip.map(|grip| (grip, x));
+            }
+            if text.column.is_some() {
+                return;
+            }
             if let Some(at) = text.caret_at(x, y) {
                 text.place(at, extend);
                 text.dragging = true;
@@ -9443,6 +9486,11 @@ fn text_mouse_move(hwnd: HWND, x: f64, y: f64) {
         let hover = text_bar_hit(text, x, y);
         let hovered = hover != text.hover;
         text.hover = hover;
+        if let Some((mut grip, from)) = text.column {
+            grip.follow(text.shown().strip(), x - from);
+            text.column = Some((grip, from));
+            return true;
+        }
         if !text.dragging {
             return hovered;
         }
@@ -9547,6 +9595,13 @@ fn text_command(hwnd: HWND, command: Command) {
         Command::ReplacePicture => text_replace_picture(hwnd),
         Command::InsertTable => text_insert_table(hwnd),
         Command::RepeatHeaderRow => text_header_row(hwnd),
+        Command::EqualColumns => {
+            let equal = |text: &mut Text| text.app.equal_columns(text.editor.caret.block);
+            match with_text(hwnd, equal) {
+                Some(Err(error)) => dialog::error(hwnd, &error.to_string()),
+                _ => refresh(hwnd),
+            }
+        }
         Command::Bookmark => text_bookmark(hwnd),
         Command::InsertFootnote => text_insert_note(hwnd, false),
         Command::InsertEndnote => text_insert_note(hwnd, true),
@@ -10948,6 +11003,8 @@ fn draw_text_frame(dc: HDC, state: &Text, system_caret: bool) {
             touched: &touched,
             flash,
             caret,
+            column: (state.column.as_ref())
+                .and_then(|(grip, _)| shown.column_edge(grip, scale(2.0, state.page.dpi))),
             status: &status,
             status_picker: state.spelling.chip(false),
             banner: state.banner.as_deref(),

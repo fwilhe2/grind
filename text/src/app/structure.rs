@@ -13,6 +13,47 @@ use crate::{
     commonmark, loc, model, named_style_for, picture, sayable, unused_table_name,
 };
 
+/// The narrowest a column is made, in millimetres.
+const LEAST_COLUMN: f64 = 5.0;
+
+/// The column giving or taking what the one at `at` of `widths` is changed by, and the narrowest
+/// and widest that one can be.
+pub(crate) fn column_reach(
+    widths: &[f64],
+    at: usize,
+) -> std::result::Result<(usize, f64, f64), String> {
+    if at >= widths.len() {
+        return Err(format!("the table has only {} columns", widths.len()));
+    }
+    let other = (at + 1 < widths.len()).then_some(at + 1);
+    let Some(other) = other.or(at.checked_sub(1)) else {
+        return Err("a table's only column is as wide as the table".to_owned());
+    };
+    let least = |at: usize| LEAST_COLUMN.min(widths[at]);
+    let widest = widths[at] + widths[other] - least(other);
+    Ok((other, least(at), widest))
+}
+
+/// The table the block at `index` is in, and its columns' widths in millimetres.
+fn column_widths(doc: &crate::Document, index: usize) -> Option<(String, Vec<f64>)> {
+    let blocks = doc.table(index)?;
+    let (_, columns) = doc.table_extent(blocks.clone());
+    let table = doc.block(blocks.start)?.cell.as_ref()?.table.clone();
+    let total = doc.table_width(&table);
+    let shares = doc
+        .table_looks
+        .get(&table)
+        .map_or(&[][..], |look| &look.columns);
+    let widths = (0..columns.max(shares.len() as u32))
+        .map(|column| {
+            let cell = crate::model::Cell::new(&table, 0, column);
+            let count = columns.max(shares.len() as u32);
+            crate::flow::cell_x_with(&cell, count, total, shares).1
+        })
+        .collect();
+    Some((table, widths))
+}
+
 impl App {
     /// Insert an image at a caret (`doc/text-core.md`'s `draw:frame` row): one [`Run::Image`]
     /// occupying one caret position, like a tab, so erasing, splitting and Backspace treat it as a
@@ -402,6 +443,62 @@ impl App {
                 return Ok(());
             }
             Self::commit(state, Action::SetHeaderRows { table, rows })
+        })
+    }
+
+    /// How wide each column of the table the block at `index` is in is drawn, in millimetres;
+    /// `None` outside a table.
+    pub fn column_widths(&self, index: usize) -> Option<Vec<f64>> {
+        let state = self.state.read().unwrap();
+        Some(column_widths(&state.doc, index)?.1)
+    }
+
+    /// Make column `column` (from 0) of the table the block at `index` is in `width` millimetres
+    /// wide. The table keeps its width: the next column, or the one before the last, gives or
+    /// takes the difference, and neither may end narrower than 5 mm. One undo step.
+    pub fn set_column_width(&self, index: usize, column: u32, width: f64) -> Result<()> {
+        self.set_columns(index, |mut widths| {
+            let at = column as usize;
+            let (other, from, to) = column_reach(&widths, at)?;
+            let both = widths[at] + widths[other];
+            // A width as it is shown, in tenths of a millimetre, is never just out of reach.
+            if !(from - 0.05..=to + 0.05).contains(&width) {
+                return Err(format!(
+                    "a column beside another {:.1} cm wide in all can be {:.1} to {:.1} cm wide",
+                    both / 10.0,
+                    from / 10.0,
+                    to / 10.0
+                ));
+            }
+            widths[at] = width.clamp(from, to);
+            widths[other] = both - widths[at];
+            Ok(widths)
+        })
+    }
+
+    /// Make the columns of the table the block at `index` is in equally wide. One undo step.
+    pub fn equal_columns(&self, index: usize) -> Result<()> {
+        self.set_columns(index, |widths| Ok(vec![1.0; widths.len()]))
+    }
+
+    fn set_columns(
+        &self,
+        index: usize,
+        change: impl FnOnce(Vec<f64>) -> std::result::Result<Vec<f64>, String>,
+    ) -> Result<()> {
+        self.mutate(|state| {
+            sayable(state, Some("column widths"))?;
+            let Some((table, widths)) = column_widths(&state.doc, index) else {
+                return Err(Error::Refused(format!(
+                    "{} is not in a table",
+                    loc::format(index)
+                )));
+            };
+            let columns = change(widths.clone()).map_err(Error::Refused)?;
+            if crate::table_look::same_shares(&columns, &widths) {
+                return Ok(());
+            }
+            Self::commit(state, Action::SetTableColumns { table, columns })
         })
     }
 

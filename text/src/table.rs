@@ -49,9 +49,67 @@ pub fn toggle_header_row(app: &App, block: usize) -> Result<&'static str> {
     })
 }
 
+/// A table column's edge being dragged, or about to be: how far it can go, and what letting go
+/// does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ColumnDrag {
+    block: usize,
+    column: u32,
+    width: f64,
+    from: f64,
+    to: f64,
+}
+
+impl ColumnDrag {
+    /// Take hold of the right edge of column `column` of the table the block at `block` is in.
+    /// `None` when that edge cannot move, or the document cannot be edited.
+    #[must_use]
+    pub fn start(app: &App, block: usize, column: u32) -> Option<Self> {
+        let widths = app.column_widths(block)?;
+        let (_, from, to) = crate::app::structure::column_reach(&widths, column as usize).ok()?;
+        (!app.is_read_only()).then(|| ColumnDrag {
+            block,
+            column,
+            width: widths[column as usize],
+            from,
+            to,
+        })
+    }
+
+    /// How far the edge goes, in millimetres, when the pointer has gone `by` to the right.
+    #[must_use]
+    pub fn moved(&self, by: f64) -> f64 {
+        (self.width + by).clamp(self.from, self.to) - self.width
+    }
+
+    /// What letting go with the pointer `by` millimetres to the right of where it took hold asks
+    /// of [`App::set_column_width`]; `None` when the edge is where it was.
+    #[must_use]
+    pub fn width(&self, by: f64) -> Option<(usize, u32, f64)> {
+        let moved = self.moved(by);
+        (moved != 0.0).then_some((self.block, self.column, self.width + moved))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dragged_edge_stops_where_a_column_would_be_too_narrow() {
+        let app = App::new();
+        app.insert_table(0, 1, 2, None).unwrap();
+        let drag = ColumnDrag::start(&app, 1, 0).unwrap();
+        assert_eq!((drag.moved(10.0), drag.moved(-10.0)), (10.0, -10.0));
+        assert_eq!((drag.moved(1e3), drag.moved(-1e3)), (80.0, -80.0));
+        assert_eq!(drag.width(0.0), None);
+        let (block, column, width) = drag.width(1e3).unwrap();
+        app.set_column_width(block, column, width).unwrap();
+        let widths = app.column_widths(0).unwrap();
+        assert!((widths[0] - 165.0).abs() < 1e-6 && (widths[1] - 5.0).abs() < 1e-6);
+        assert_eq!(ColumnDrag::start(&app, 0, 2), None);
+        assert_eq!(ColumnDrag::start(&app, 2, 0), None);
+    }
 
     fn text(app: &App) -> Vec<String> {
         app.get_viewport(0..app.block_count())

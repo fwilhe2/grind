@@ -96,6 +96,22 @@ fn table(doc: &mut Document, node: &KdlNode, source: &mut Source) -> Result<()> 
         Some(name) => name.to_owned(),
         None => format!("Table{}", doc.blocks.len() + 1),
     };
+    match node.get("columns") {
+        None => {}
+        Some(columns) => {
+            let shares: Option<Vec<f64>> = columns.as_string().and_then(|columns| {
+                let share = |share: &str| share.parse().ok().filter(|s: &f64| *s > 0.0);
+                columns.split_whitespace().map(share).collect()
+            });
+            let Some(shares) =
+                shares.filter(|s| !s.is_empty() && s.iter().sum::<f64>().is_finite())
+            else {
+                let why = "`columns` is each column's share of the width, as in \"30 70\"";
+                return Err(at(node, why.to_owned()));
+            };
+            doc.table_looks.entry(name.clone()).or_default().columns = shares;
+        }
+    }
     // The positions a `rows=` span reaches into, remembered until stepped over — otherwise every
     // cell after a vertically merged one shifts left a column.
     let mut covered: std::collections::BTreeSet<(u32, u32)> = std::collections::BTreeSet::new();

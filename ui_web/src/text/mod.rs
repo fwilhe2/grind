@@ -88,6 +88,8 @@ pub struct Ui {
     touched: RefCell<Option<(std::ops::Range<usize>, f64)>>,
     /// Whether the pointer is down and dragging out a selection.
     dragging: Cell<bool>,
+    /// Where the pointer took hold of a table column's edge, across the window, while it does.
+    column: Cell<Option<f64>>,
     /// Focus mode: the caret's line is kept at the middle of the pane, and where the caret was
     /// when it last was — a repaint on scrolling leaves a caret that has not moved alone.
     centred: Cell<Option<Option<Caret>>>,
@@ -126,6 +128,7 @@ impl Ui {
             editor: RefCell::default(),
             touched: RefCell::default(),
             dragging: Cell::new(false),
+            column: Cell::new(None),
             centred: Cell::new(None),
             touch: Cell::new(false),
             names: Cell::new(false),
@@ -637,6 +640,11 @@ impl Ui {
                     Err(error) => error.to_string(),
                 },
             ),
+            "block.equal-columns" => {
+                if let Err(error) = self.app.equal_columns(self.caret().block) {
+                    self.set_message(error.to_string());
+                }
+            }
             "block.alt" => self.open_alt(),
             "block.bookmark" => self.bookmark(),
             "block.footnote" => self.insert_note(false),
@@ -1913,12 +1921,81 @@ impl Ui {
     /// between two blocks, or the chrome.
     fn caret_at(&self, event: &MouseEvent) -> Result<Option<Caret>, JsValue> {
         if let Some(paged) = self.paged.borrow().as_ref() {
-            let flow = self.dom.flow.get_bounding_client_rect();
-            let x = f64::from(event.client_x()) - flow.left();
-            let y = f64::from(event.client_y()) - flow.top();
+            let (x, y) = self.in_strip(event);
             return Ok(paged.hit(x, y));
         }
         Ok(None)
+    }
+
+    /// Where a mouse event is in the strip of pages.
+    fn in_strip(&self, event: &MouseEvent) -> (f64, f64) {
+        let flow = self.dom.flow.get_bounding_client_rect();
+        (
+            f64::from(event.client_x()) - flow.left(),
+            f64::from(event.client_y()) - flow.top(),
+        )
+    }
+
+    /// The pointer's shape over the pages: a table column's edge can be dragged.
+    fn point_at_column(&self, event: &MouseEvent) {
+        let (x, y) = self.in_strip(event);
+        let on = self.column.get().is_some()
+            || (!self.app.is_read_only()
+                && (self.paged.borrow().as_ref()).is_some_and(|paged| paged.on_column(x, y)));
+        let style = self.dom.flow.style();
+        let _ = style.set_property("cursor", if on { "col-resize" } else { "" });
+    }
+
+    /// Take hold of the table column's edge under the pointer; `false` when there is none.
+    fn hold_column(&self, event: &MouseEvent) -> bool {
+        let (x, y) = self.in_strip(event);
+        let held = !self.app.is_read_only()
+            && (self.paged.borrow().as_ref()).is_some_and(|paged| paged.hold_column(x, y));
+        self.column.set(held.then(|| f64::from(event.client_x())));
+        held
+    }
+
+    /// The held edge follows the pointer, drawn where letting go would put it.
+    fn drag_column(&self, event: &MouseEvent) -> Result<(), JsValue> {
+        let Some(from) = self.column.get() else {
+            return Ok(());
+        };
+        let paged = self.paged.borrow();
+        let line = paged
+            .as_ref()
+            .and_then(|paged| paged.drag_column(f64::from(event.client_x()) - from));
+        let Some([x, top, bottom]) = line else {
+            return Ok(());
+        };
+        let document = &self.dom.document;
+        let edge = if let Some(edge) = document.get_element_by_id("column-edge") {
+            edge
+        } else {
+            let edge = document.create_element("div")?;
+            edge.set_id("column-edge");
+            self.dom.flow.append_child(&edge)?;
+            edge
+        };
+        let height = bottom - top;
+        edge.set_attribute(
+            "style",
+            &format!("left:{x}px;top:{top}px;height:{height}px"),
+        )
+    }
+
+    fn drop_column(&self) {
+        if self.column.take().is_none() {
+            return;
+        }
+        if let Some(edge) = self.dom.document.get_element_by_id("column-edge") {
+            edge.remove();
+        }
+        let dropped = (self.paged.borrow().as_ref()).and_then(paged::Paged::drop_column);
+        if let Some((block, column, width)) = dropped
+            && let Err(error) = self.app.set_column_width(block, column, width)
+        {
+            self.set_message(error.to_string());
+        }
     }
 }
 
@@ -2111,6 +2188,9 @@ fn wire(ui: &Rc<Ui>) -> Result<(), JsValue> {
             click.open_alt();
             return;
         }
+        if !event.shift_key() && event.detail() < 2 && click.hold_column(&event) {
+            return;
+        }
         click.dragging.set(true);
         if let Err(error) = click.on_click(&event, event.shift_key()) {
             web_sys::console::error_1(&error);
@@ -2136,7 +2216,7 @@ fn wire(ui: &Rc<Ui>) -> Result<(), JsValue> {
     let drag = ui.clone();
     listen(&ui.dom.pane, "mousemove", move |event: MouseEvent| {
         if !drag.dragging.get() {
-            return;
+            return drag.point_at_column(&event);
         }
         if let Err(error) = drag.on_click(&event, true) {
             web_sys::console::error_1(&error);
@@ -2162,6 +2242,13 @@ fn wire(ui: &Rc<Ui>) -> Result<(), JsValue> {
     let release = ui.clone();
     listen(&window, "mouseup", move |_: MouseEvent| {
         release.dragging.set(false);
+        release.drop_column();
+    })?;
+    let held = ui.clone();
+    listen(&window, "mousemove", move |event: MouseEvent| {
+        if let Err(error) = held.drag_column(&event) {
+            web_sys::console::error_1(&error);
+        }
     })
 }
 

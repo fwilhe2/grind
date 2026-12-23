@@ -788,3 +788,106 @@ fn a_heading_row_is_projected_and_read_back() {
     let error = grind_text::projection::read(&source.replace("#true", "1")).unwrap_err();
     assert!(error.to_string().contains("#true or #false"), "{error}");
 }
+
+/// Three columns of a file: the second's style says more than a width, the third has none.
+const COLUMNS: &str = r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text"><office:automatic-styles><style:style style:name="T" style:family="table"><style:table-properties table:align="left" style:width="12cm"/></style:style><style:style style:name="A" style:family="table-column"><style:table-column-properties style:column-width="4cm"/></style:style><style:style style:name="B" style:family="table-column"><style:table-column-properties fo:break-before="auto" style:column-width="4cm" style:use-optimal-column-width="true"/></style:style></office:automatic-styles><office:body><office:text><table:table table:name="T" table:style-name="T"><table:table-columns><table:table-column table:style-name="A" xml:id="first"/><table:table-column table:style-name="B" table:number-columns-repeated="2"/></table:table-columns><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell><table:table-cell><text:p>b</text:p></table:table-cell><table:table-cell><text:p>c</text:p></table:table-cell></table:table-row></table:table><text:p>after</text:p></office:text></office:body></office:document>"#;
+
+fn widths(app: &App) -> Vec<f64> {
+    let widths = app.column_widths(0).expect("a table");
+    widths.iter().map(|w| (w * 10.0).round() / 10.0).collect()
+}
+
+#[test]
+fn a_column_given_a_width_takes_it_from_its_neighbour() {
+    let app = App::new();
+    app.open_bytes("t.fodt", COLUMNS.as_bytes()).unwrap();
+    assert_eq!(widths(&app), [40.0, 40.0, 40.0]);
+    app.set_column_width(1, 0, 25.0).unwrap();
+    assert_eq!(widths(&app), [25.0, 55.0, 40.0]);
+    app.set_column_width(2, 2, 60.0).unwrap();
+    assert_eq!(widths(&app), [25.0, 35.0, 60.0]);
+
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    for spelled in [
+        r#"<table:table-columns><table:table-column table:style-name="TC1" xml:id="first"/><table:table-column table:style-name="TC2"/><table:table-column table:style-name="TC3"/></table:table-columns>"#,
+        r#"style:column-width="2.500cm" style:rel-column-width="13653*""#,
+        r#"<style:table-column-properties fo:break-before="auto" style:column-width="3.500cm" style:rel-column-width="19115*"/>"#,
+        r#"<style:style style:name="A" style:family="table-column">"#,
+    ] {
+        assert!(saved.contains(spelled), "{spelled} in {saved}");
+    }
+    let back = App::new();
+    back.open_bytes("t.fodt", saved.as_bytes()).unwrap();
+    assert_eq!(widths(&back), [25.0, 35.0, 60.0]);
+
+    assert!(app.undo() && app.undo());
+    assert_eq!(widths(&app), [40.0, 40.0, 40.0]);
+    assert!(app.redo());
+    assert_eq!(widths(&app), [25.0, 55.0, 40.0]);
+    app.equal_columns(0).unwrap();
+    assert_eq!(widths(&app), [40.0, 40.0, 40.0]);
+}
+
+#[test]
+fn a_width_no_column_can_have_is_refused() {
+    let app = App::new();
+    app.open_bytes("t.fodt", COLUMNS.as_bytes()).unwrap();
+    let refused = |column, width| {
+        let error = app.set_column_width(0, column, width).unwrap_err();
+        error.to_string()
+    };
+    assert!(
+        refused(0, 76.0).contains("0.5 to 7.5 cm"),
+        "{}",
+        refused(0, 76.0)
+    );
+    assert!(refused(0, 4.0).contains("0.5 to 7.5 cm"));
+    assert!(refused(0, f64::NAN).contains("0.5 to 7.5 cm"));
+    assert!(refused(3, 40.0).contains("only 3 columns"));
+    let outside = app.set_column_width(3, 0, 40.0).unwrap_err().to_string();
+    assert!(outside.contains("not in a table"), "{outside}");
+    app.set_column_width(0, 0, 75.0).unwrap();
+    assert_eq!(widths(&app), [75.0, 5.0, 40.0]);
+
+    let app = App::new();
+    app.insert_table(0, 1, 1, None).unwrap();
+    let only = app.set_column_width(0, 0, 40.0).unwrap_err().to_string();
+    assert!(only.contains("only column"), "{only}");
+}
+
+/// A table made here states no widths until it is given some.
+#[test]
+fn a_new_tables_columns_are_equal_until_one_is_set() {
+    let app = App::new();
+    app.insert_table(0, 1, 2, Some("Prices".to_owned()))
+        .unwrap();
+    app.equal_columns(0).unwrap();
+    let plain = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(!plain.contains("table-column-properties"), "{plain}");
+    assert_eq!(widths(&app), [85.0, 85.0]);
+    app.set_column_width(0, 0, 34.0).unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(
+        saved.contains(r#"style:rel-column-width="13107*""#),
+        "{saved}"
+    );
+    let back = App::new();
+    back.open_bytes("t.fodt", saved.as_bytes()).unwrap();
+    assert_eq!(widths(&back), [34.0, 136.0]);
+}
+
+#[test]
+fn column_widths_are_projected_in_percent_and_read_back() {
+    let source = "grind text\ntable \"T\" columns=\"30 70\" {\n    row { cell { p \"a\" }; cell { p \"b\" } }\n}\n";
+    let doc = grind_text::projection::read(source).unwrap();
+    assert_eq!(doc.table_looks["T"].columns, [30.0, 70.0]);
+    let written = String::from_utf8(grind_text::projection::save(&doc)).unwrap();
+    assert!(
+        written.contains("table \"T\" columns=\"30 70\""),
+        "{written}"
+    );
+    for wrong in ["\"30 x\"", "\"30 -70\"", "\"0 70\"", "\"\"", "30"] {
+        let error = grind_text::projection::read(&source.replace("\"30 70\"", wrong)).unwrap_err();
+        assert!(error.to_string().contains("share of the width"), "{error}");
+    }
+}

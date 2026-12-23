@@ -35,6 +35,13 @@ const EDITS: &[Edit] = &[
             grind_text::table::toggle_header_row(a, at).unwrap();
         }
     }),
+    ("column width", |a| {
+        let table = (0..a.block_count()).find(|at| a.table(*at).is_some_and(|t| t.columns > 1));
+        if let Some(at) = table {
+            let width = a.column_widths(at).unwrap()[0];
+            a.set_column_width(at, 0, width - 2.0).unwrap();
+        }
+    }),
     ("type", |a| a.insert_text(caret(a, "p1+0"), "x").unwrap()),
     ("enter", |a| a.split_block(caret(a, "p2+3")).unwrap()),
     ("backspace", |a| a.join_block(1).unwrap()),

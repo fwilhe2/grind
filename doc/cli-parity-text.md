@@ -148,6 +148,10 @@ operations that feel like they belong to a UI.
   block's start: where a pasted table lands
 - `set_header_rows` — `grind text table-header <at> [rows]`: the table's first rows, repeated on
   every page it goes on over; 0 marks none
+- `column_widths` — `grind text table-width <at>`: each column's width, as it is printed
+- `set_column_width` — `grind text table-width <at> <column> <width>`: the table keeps its width,
+  and the next column gives or takes the difference
+- `equal_columns` — `grind text table-width <at> --equal`
 - `table` — `grind text table <at> --show`. Which table a block is in, how big it is, which
   blocks it is made of and how many of its rows are heading rows; the extent is derived from the cells rather than stored, so this is the
   one answer four shells share instead of computing four times

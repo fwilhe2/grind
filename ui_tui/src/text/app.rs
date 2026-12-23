@@ -1256,6 +1256,13 @@ impl App {
                     Err(e) => self.status = e.to_string(),
                 }
             }
+            "equal-columns" => {
+                if let Err(e) = self.core.equal_columns(self.caret.block) {
+                    self.status = e.to_string();
+                }
+            }
+            _ if let Some(rest) = cmd.strip_prefix("column-width ") => self.cmd_column_width(rest),
+            "column-width" => self.cmd_column_width(""),
             "pdf" => "usage: :pdf [--anonymous | --without-properties] <file>"
                 .clone_into(&mut self.status),
             _ if let Some(rest) = cmd.strip_prefix("pdf ") => self.cmd_pdf(rest.trim()),
@@ -1851,6 +1858,34 @@ impl App {
                 Err(e) => self.status = e.to_string(),
             },
             None => "no bookmark anchors here".clone_into(&mut self.status),
+        }
+    }
+
+    /// `:column-width [column width]` — a column of the caret's table given a width, or every
+    /// column's width said.
+    fn cmd_column_width(&mut self, words: &str) {
+        let mut words = words.split_whitespace();
+        let block = self.caret.block;
+        let (column, width) = (words.next(), words.next());
+        if column.is_none() {
+            self.status = match self.core.column_widths(block) {
+                Some(widths) => {
+                    let cm = widths.iter().map(|mm| format!("{:.2}cm", mm / 10.0));
+                    cm.collect::<Vec<_>>().join("  ")
+                }
+                None => "the caret is not in a table".to_owned(),
+            };
+            return;
+        }
+        let column = column.and_then(|n| n.parse::<u32>().ok()?.checked_sub(1));
+        let width = width.and_then(grind_core::style::length_mm);
+        let (Some(column), Some(width)) = (column, width) else {
+            "usage: :column-width <column> <width>, as in 1 3cm".clone_into(&mut self.status);
+            return;
+        };
+        match self.core.set_column_width(block, column, width) {
+            Ok(()) => self.cmd_column_width(""),
+            Err(e) => self.status = e.to_string(),
         }
     }
 
@@ -3740,6 +3775,23 @@ mod tests {
     }
 
     /// `:table` makes a table, and `u` takes it back.
+    #[test]
+    fn the_command_line_sets_a_columns_width() {
+        let mut app = app(&["one"]);
+        app.run_command("column-width 1 3cm");
+        assert!(app.status.contains("not in a table"), "{}", app.status);
+        app.run_command("table 1 2");
+        app.run_command("column-width 1 3cm");
+        assert_eq!(app.status, "3.00cm  14.00cm");
+        app.run_command("column-width 3");
+        assert!(app.status.starts_with("usage"), "{}", app.status);
+        app.run_command("column-width 3 3cm");
+        assert!(app.status.contains("only 2 columns"), "{}", app.status);
+        app.run_command("equal-columns");
+        app.run_command("column-width");
+        assert_eq!(app.status, "8.50cm  8.50cm");
+    }
+
     #[test]
     fn the_command_line_inserts_a_table_and_u_takes_it_back() {
         let mut app = app(&["only"]);

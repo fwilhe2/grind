@@ -138,6 +138,30 @@ impl Paged {
         caret(&self.ask("hit", &[x.into(), y.into()])?)
     }
 
+    /// Whether a table column's edge is at a point of the strip.
+    pub fn on_column(&self, x: f64, y: f64) -> bool {
+        call(&self.pages, "on_column", &[x.into(), y.into()]).is_ok_and(|on| on.is_truthy())
+    }
+
+    /// Take hold of the table column's edge at a point of the strip, if there is one.
+    pub fn hold_column(&self, x: f64, y: f64) -> bool {
+        call(&self.pages, "hold_column", &[x.into(), y.into()]).is_ok_and(|held| held.is_truthy())
+    }
+
+    /// Where the held edge is with the pointer `dx` to the right of where it took hold: x, top
+    /// and bottom.
+    pub fn drag_column(&self, dx: f64) -> Option<[f64; 3]> {
+        self.ask("drag_column", &[dx.into()])?.try_into().ok()
+    }
+
+    /// Let go: a block of the table, the column and its new width in millimetres.
+    pub fn drop_column(&self) -> Option<(usize, u32, f64)> {
+        let &[block, column, width] = self.ask("drop_column", &[])?.as_slice() else {
+            return None;
+        };
+        Some((block as usize, column as u32, width))
+    }
+
     pub fn step(&self, at: Caret, delta: isize, goal: f64) -> Option<Caret> {
         let args = [
             (at.block as u32).into(),
