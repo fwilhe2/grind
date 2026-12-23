@@ -9,10 +9,11 @@
 /// The diagnostic vocabulary, `grind_core`'s, under this crate's path.
 pub use grind_core::lint::{Diagnostic, Options, Report, Rule, Severity};
 
-use grind_core::style::PALETTE;
+use grind_core::style::{PALETTE, length_mm};
 
 use crate::loc;
-use crate::model::{Block, Document, Run};
+use crate::model::{Block, BlockKind, Document, Run};
+use crate::paragraph::{self, ParagraphProps};
 use crate::spell::{self, Lexicon};
 use crate::style::CharStyle;
 
@@ -80,8 +81,23 @@ pub const STYLE: Rule = Rule {
     what: "a style suggestion",
 };
 
+/// A paragraph made to look like a heading by hand: the outline, a table of contents and a
+/// template never see it. A hint, as a letter may well mean it.
+pub const DIRECT_HEADING: Rule = Rule {
+    id: "direct-heading",
+    severity: Severity::Hint,
+    what: "a paragraph formatted to look like a heading, and not one",
+};
+
+/// A paragraph whose direct formatting covers all of it, which a named style would say once.
+pub const DIRECT_FORMATTING: Rule = Rule {
+    id: "direct-formatting",
+    severity: Severity::Hint,
+    what: "a whole paragraph formatted by hand rather than by a named style",
+};
+
 /// Every rule this application has. The order is the order `grind text lint --rules` prints.
-pub const RULES: [Rule; 8] = [
+pub const RULES: [Rule; 10] = [
     HEADING_SKIP,
     UNKNOWN_BOOKMARK,
     UNDECLARED_STYLE,
@@ -90,6 +106,8 @@ pub const RULES: [Rule; 8] = [
     MISSPELT,
     GRAMMAR,
     STYLE,
+    DIRECT_HEADING,
+    DIRECT_FORMATTING,
 ];
 
 /// Check a document against every rule `options` wants — all but [`MISSPELT`], which needs a
@@ -118,6 +136,9 @@ pub fn lint_with(doc: &Document, options: &Options, lexicon: Option<&dyn Lexicon
     }
     if options.wants(&UNSPELLABLE) {
         unspellable(doc, &mut report);
+    }
+    if options.wants(&DIRECT_HEADING) || options.wants(&DIRECT_FORMATTING) {
+        direct(doc, options, &mut report);
     }
     if let Some(lexicon) = lexicon
         && options.wants(&MISSPELT)
@@ -289,6 +310,209 @@ fn colours(props: &CharStyle) -> Vec<&str> {
                 .any(|(_, hex)| hex.eq_ignore_ascii_case(colour))
         })
         .collect()
+}
+
+/// The longest text taken for a heading, in characters: about a line.
+const HEADING_LENGTH: usize = 80;
+
+/// How many times the body's size a paragraph is before size alone makes it look like a heading.
+const HEADING_SIZE: f64 = 1.15;
+
+/// [`DIRECT_HEADING`], and [`DIRECT_FORMATTING`] for what is not one: a finding per look, at the
+/// first paragraph that has it, since the same look by hand forty times is one missing style.
+fn direct(doc: &Document, options: &Options, report: &mut Report) {
+    let looks: Vec<Option<Look>> = doc.blocks.iter().map(|block| look(doc, block)).collect();
+    let body = body_size(doc, &looks);
+    let heads: Vec<bool> = doc
+        .blocks
+        .iter()
+        .zip(&looks)
+        .map(|(block, look)| {
+            look.as_ref()
+                .is_some_and(|look| heading_like(block, look, body))
+        })
+        .collect();
+    let mut found: Vec<(String, usize, usize)> = Vec::new();
+    for (index, look) in looks.iter().enumerate() {
+        let Some(look) = look else { continue };
+        let says = look.says();
+        if says.is_empty() {
+            continue;
+        }
+        let says = says.join(", ");
+        if heads[index] && introduces(doc, &heads, index) {
+            if options.wants(&DIRECT_HEADING)
+                && !report.push(Diagnostic::new(
+                    &DIRECT_HEADING,
+                    at(index),
+                    format!(
+                        "looks like a heading ({says}) and is not one, so the \
+                         outline and a table of contents leave it out"
+                    ),
+                ))
+            {
+                return;
+            }
+            continue;
+        }
+        match found.iter_mut().find(|(seen, ..)| *seen == says) {
+            Some((_, _, count)) => *count += 1,
+            None => found.push((says, index, 1)),
+        }
+    }
+    if !options.wants(&DIRECT_FORMATTING) {
+        return;
+    }
+    for (says, first, count) in found {
+        let what = match count {
+            1 => format!("this whole paragraph is formatted by hand ({says})"),
+            _ => format!("{count} whole paragraphs are formatted by hand ({says}), this one first"),
+        };
+        let message = format!("{what}: a named style would say it once");
+        if !report.push(Diagnostic::new(&DIRECT_FORMATTING, at(first), message)) {
+            return;
+        }
+    }
+}
+
+/// How the text of a paragraph looks: `named`, by its named style, and `direct`, what formatting
+/// by hand changes about all of it.
+struct Look {
+    named: CharStyle,
+    direct: CharStyle,
+    indented: bool,
+    aligned: Option<&'static str>,
+}
+
+/// `None` for anything but a paragraph of the document's own text outside a table, whose cells
+/// are set apart by hand as a matter of course.
+fn look(doc: &Document, block: &Block) -> Option<Look> {
+    if block.kind != BlockKind::Paragraph || block.cell.is_some() || block.generated.is_some() {
+        return None;
+    }
+    let styles = &doc.paragraph_styles;
+    let style = block.style.as_deref();
+    let named_style = paragraph::named(styles, style);
+    let named = paragraph::resolve(styles, &doc.default_paragraph, named_style.as_deref());
+    let by_hand = paragraph::direct(styles, style);
+    let mut base = characters(&named);
+    base.color.get_or_insert_with(|| "#000000".to_owned());
+    let mut whole = base.clone();
+    whole.layer(&characters(&by_hand));
+    // What every run that shows agrees on.
+    let direct = block
+        .runs
+        .iter()
+        .filter_map(|run| match run {
+            Run::Text { text, props, .. } if !text.trim().is_empty() => {
+                let mut shown = whole.clone();
+                shown.layer(props);
+                Some(shown)
+            }
+            _ => None,
+        })
+        .reduce(|before, shown| before.common(&shown))?;
+    let margin = |props: &ParagraphProps| {
+        let margin = props.margin_left.as_deref();
+        margin.and_then(length_mm)
+    };
+    Some(Look {
+        indented: margin(&by_hand).is_some_and(|by| by > margin(&named).unwrap_or(0.0) + 0.1),
+        aligned: by_hand
+            .text_align
+            .as_deref()
+            .filter(|align| Some(*align) != named.text_align.as_deref())
+            .and_then(|align| match align {
+                "center" => Some("centred"),
+                "end" | "right" => Some("right-aligned"),
+                _ => None,
+            }),
+        direct: direct.without(&base),
+        named: base,
+    })
+}
+
+/// A paragraph's text properties as a run's.
+fn characters(props: &ParagraphProps) -> CharStyle {
+    CharStyle {
+        font_family: props.font_family.clone(),
+        font_size: props.font_size.clone(),
+        font_weight: props.font_weight.clone(),
+        font_style: props.font_style.clone(),
+        color: props.color.clone(),
+        ..CharStyle::default()
+    }
+}
+
+impl Look {
+    /// The size the text is set in, in millimetres.
+    fn size(&self) -> Option<f64> {
+        let direct = self.direct.font_size.as_deref();
+        length_mm(direct.or(self.named.font_size.as_deref())?)
+    }
+
+    /// What was done by hand, for a message.
+    fn says(&self) -> Vec<&str> {
+        let direct = &self.direct;
+        let flag = |on: bool, what: &'static str| on.then_some(what);
+        [
+            flag(direct.is_bold(), "bold"),
+            flag(direct.is_italic(), "italic"),
+            flag(direct.is_underlined(), "underlined"),
+            direct.font_size.as_deref(),
+            direct.font_family.as_deref(),
+            direct.color.as_deref(),
+            flag(self.indented, "indented"),
+            self.aligned,
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+}
+
+/// The size most of the document's text is set in, in millimetres; none is larger than a document
+/// that states no size.
+fn body_size(doc: &Document, looks: &[Option<Look>]) -> f64 {
+    let mut sizes: Vec<(f64, usize)> = Vec::new();
+    for (block, look) in doc.blocks.iter().zip(looks) {
+        let Some(size) = look.as_ref().and_then(Look::size) else {
+            continue;
+        };
+        match sizes
+            .iter_mut()
+            .find(|(seen, _)| (seen - size).abs() < 0.01)
+        {
+            Some((_, count)) => *count += block.len(),
+            None => sizes.push((size, block.len())),
+        }
+    }
+    let most = sizes.into_iter().max_by_key(|(_, count)| *count);
+    most.map_or(f64::INFINITY, |(size, _)| size)
+}
+
+/// Whether a paragraph is one short line made bold or larger than the body by hand.
+fn heading_like(block: &Block, look: &Look, body: f64) -> bool {
+    let text = block.text();
+    let text = text.trim();
+    let line = text.chars().count() <= HEADING_LENGTH
+        && text.chars().filter(|c| c.is_alphabetic()).nth(1).is_some()
+        && !text.contains(['\t', '\n'])
+        && !text.starts_with('(')
+        && !text.ends_with(['.', ',', ';', ':']);
+    let bold = look.direct.is_bold();
+    let large = look.direct.font_size.is_some()
+        && look.size().is_some_and(|size| size > body * HEADING_SIZE);
+    line && (bold || large)
+}
+
+/// Whether the text after a block, past empty paragraphs, is what it would head: not a heading,
+/// nor another line like it (an address, a title page).
+fn introduces(doc: &Document, heads: &[bool], index: usize) -> bool {
+    let mut after = doc.blocks.iter().zip(heads).skip(index + 1);
+    after
+        .find(|(block, _)| !block.text().trim().is_empty())
+        .is_some_and(|(next, like)| !like && next.outline_level().is_none())
 }
 
 fn unspellable(doc: &Document, report: &mut Report) {
@@ -518,7 +742,11 @@ mod tests {
             }],
         );
         assert!(lint(&doc, &Options::default()).is_empty());
-        let report = lint(&doc, &loud());
+        let only = Options {
+            hints: true,
+            off: vec!["direct-formatting".to_owned()],
+        };
+        let report = lint(&doc, &only);
         assert_eq!(ids(&report), ["off-palette"], "transparent is not a colour");
         assert!(report.diagnostics[0].message.starts_with("#123456"));
 
@@ -532,7 +760,195 @@ mod tests {
             },
             href: None,
         }];
-        assert!(lint(&doc, &loud()).is_empty());
+        assert!(lint(&doc, &only).is_empty());
+    }
+
+    /// A document of paragraphs in `styles`, 11pt unless they say otherwise.
+    fn styled(paragraphs: &[(&str, &str, CharStyle)]) -> Document {
+        use crate::paragraph::ParagraphStyle;
+        let mut doc = empty();
+        doc.default_paragraph.font_size = Some("11pt".to_owned());
+        let mut style = |name: &str, automatic, parent: Option<&str>, props: ParagraphProps| {
+            let parent = parent.map(str::to_owned);
+            let style = ParagraphStyle {
+                parent,
+                props,
+                automatic,
+            };
+            doc.paragraph_styles.insert(name.to_owned(), style);
+        };
+        let some = |value: &str| Some(value.to_owned());
+        let bold = ParagraphProps {
+            font_weight: some("bold"),
+            ..ParagraphProps::default()
+        };
+        let quote = ParagraphProps {
+            margin_left: some("1cm"),
+            text_align: some("center"),
+            ..ParagraphProps::default()
+        };
+        style("Body", false, None, ParagraphProps::default());
+        style("Strong", false, None, bold.clone());
+        style("P1", true, Some("Body"), bold.clone());
+        style("P2", true, Some("Strong"), bold);
+        style("P3", true, Some("Body"), quote);
+        for (text, style, props) in paragraphs {
+            let run = Run::Text {
+                text: (*text).to_owned(),
+                style: None,
+                props: props.clone(),
+                href: None,
+            };
+            let index = push(&mut doc, BlockKind::Paragraph, vec![run]);
+            doc.blocks[index].style = Some((*style).to_owned());
+        }
+        for name in ["Body", "Strong", "P1", "P2", "P3"] {
+            doc.styles.insert(name.to_owned());
+        }
+        doc
+    }
+
+    fn sized(size: &str) -> CharStyle {
+        CharStyle {
+            font_size: Some(size.to_owned()),
+            ..CharStyle::default()
+        }
+    }
+
+    const TEXT: &str = "Text long enough to be what most of this document is set in.";
+
+    fn places(report: &Report) -> Vec<(&str, &str)> {
+        let found = report.diagnostics.iter();
+        found.map(|d| (d.rule, d.at.as_str())).collect()
+    }
+
+    #[test]
+    fn a_line_made_bold_or_large_over_text_is_a_heading_by_hand() {
+        let plain = CharStyle::default;
+        let doc = styled(&[
+            ("Bold", "P1", plain()),
+            (TEXT, "Body", plain()),
+            ("Large", "Body", sized("14pt")),
+            ("  ", "Body", plain()),
+            (TEXT, "Body", plain()),
+        ]);
+        assert!(lint(&doc, &Options::default()).is_empty(), "a hint");
+        let report = lint(&doc, &loud());
+        assert_eq!(
+            places(&report),
+            [("direct-heading", "p1"), ("direct-heading", "p3")]
+        );
+        assert!(report.diagnostics[0].message.contains("(bold)"));
+        assert!(report.diagnostics[1].message.contains("(14pt)"));
+        let off = Options {
+            hints: true,
+            off: vec!["direct-heading".to_owned()],
+        };
+        assert!(lint(&doc, &off).is_empty(), "silenced, not renamed");
+    }
+
+    #[test]
+    fn what_only_resembles_a_heading_is_formatting() {
+        let plain = CharStyle::default;
+        let rules = |doc: &Document| {
+            let found = lint(doc, &loud()).diagnostics.into_iter();
+            found.map(|d| d.rule).collect::<Vec<_>>()
+        };
+        let long =
+            "A bold sentence that goes on for longer than any line which stands over a text would";
+        for text in [
+            "A note.",
+            "(optional)",
+            "Dear all,",
+            "Name:",
+            "A",
+            "one\ttwo",
+            long,
+        ] {
+            let doc = styled(&[(text, "P1", plain()), (TEXT, "Body", plain())]);
+            assert_eq!(rules(&doc), ["direct-formatting"], "{text:?}");
+        }
+        // An address: only its last line stands over text.
+        let doc = styled(&[
+            ("Town Hall", "P1", plain()),
+            ("Main Street", "P1", plain()),
+            (TEXT, "Body", plain()),
+        ]);
+        assert_eq!(
+            places(&lint(&doc, &loud())),
+            [("direct-formatting", "p1"), ("direct-heading", "p2")]
+        );
+        // Nothing under it, and a real heading under it.
+        let mut doc = styled(&[(TEXT, "Body", plain()), ("End", "P1", plain())]);
+        assert_eq!(rules(&doc), ["direct-formatting"]);
+        push(
+            &mut doc,
+            BlockKind::Heading { level: 1 },
+            vec![Run::Text {
+                text: "Next".to_owned(),
+                style: None,
+                props: plain(),
+                href: None,
+            }],
+        );
+        assert_eq!(rules(&doc), ["direct-formatting"]);
+        // Barely larger, and the size of the body when the body is set by hand.
+        let doc = styled(&[("Note", "Body", sized("12pt")), (TEXT, "Body", plain())]);
+        assert_eq!(rules(&doc), ["direct-formatting"]);
+        let doc = styled(&[
+            ("Note", "Body", sized("14pt")),
+            (TEXT, "Body", sized("14pt")),
+        ]);
+        assert_eq!(rules(&doc), ["direct-formatting"]);
+    }
+
+    #[test]
+    fn a_look_by_hand_is_reported_once_and_counted() {
+        let plain = CharStyle::default;
+        let doc = styled(&[
+            (TEXT, "Body", plain()),
+            (TEXT, "P3", plain()),
+            (TEXT, "P3", plain()),
+            (TEXT, "Body", sized("9pt")),
+        ]);
+        let report = lint(&doc, &loud());
+        assert_eq!(
+            places(&report),
+            [("direct-formatting", "p2"), ("direct-formatting", "p4")]
+        );
+        let said = &report.diagnostics[0].message;
+        assert!(said.starts_with("2 whole paragraphs"), "{said}");
+        assert!(said.contains("(indented, centred)"), "{said}");
+        let said = &report.diagnostics[1].message;
+        assert!(said.starts_with("this whole paragraph"), "{said}");
+    }
+
+    #[test]
+    fn formatting_that_says_nothing_new_or_not_of_all_is_quiet() {
+        let doc = styled(&[
+            (TEXT, "P2", CharStyle::default()),
+            (TEXT, "Body", sized("11pt")),
+            (TEXT, "Body", CharStyle::default()),
+        ]);
+        assert!(lint(&doc, &loud()).is_empty(), "as the named style has it");
+
+        let mut doc = styled(&[(TEXT, "Body", CharStyle::default())]);
+        let mut bold = CharStyle::default();
+        bold.set_bold(true);
+        doc.blocks[0].runs.push(Run::Text {
+            text: "bold".to_owned(),
+            style: None,
+            props: bold,
+            href: None,
+        });
+        assert!(lint(&doc, &loud()).is_empty(), "a word of it");
+
+        let mut doc = styled(&[
+            ("Total", "P1", CharStyle::default()),
+            (TEXT, "Body", CharStyle::default()),
+        ]);
+        doc.blocks[0].cell = Some(crate::model::Cell::new("T", 0, 0));
+        assert!(lint(&doc, &loud()).is_empty(), "a table's head");
     }
 
     #[test]

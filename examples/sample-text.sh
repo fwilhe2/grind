@@ -339,6 +339,11 @@ text lint "$doc" --rules
 say "lint: this document"
 text lint "$doc" || true
 
+# The hints add what is a matter of taste: colours of one's own, and formatting done by hand
+# where a heading or a named style would say it.
+say "lint --hints: formatting done by hand"
+text lint "$doc" --hints || true
+
 # --- markdown: CommonMark in and out, the way the spreadsheet does CSV --------------------------
 # Read by pulldown-cmark, written by `text/src/commonmark/`. What CommonMark cannot say
 # (underline, colour, a picture's size) is not written; what the model cannot hold (a rule, raw

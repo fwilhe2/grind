@@ -28,6 +28,10 @@ lands, and the release workflow publishes the section as it stands.
   on Linux, in words elsewhere (`y-min=90 y-max=auto y-log`), with `--y-min`, `--y-max` and
   `--y-log` on the command line, and `.y_min(90)` in a script. Charts in OpenDocument and Excel files
   that say so are drawn that way.
+- Checking a text document can point out formatting done by hand: a bold or large line that looks
+  like a heading and is not one, so the outline and the table of contents leave it out, and whole
+  paragraphs a style should format. Both are hints: *Hints* in the GNOME window's Check Document,
+  `:lint hints` in the terminal, `--hints` on the command line.
 - A chart can be saved as a picture, SVG or PNG: *Export Chart…* on a chart's right-click menu,
   *Save the chart as…* in the browser, `:chart export` in the terminal and `grind sheet
   chart-export` on the command line.

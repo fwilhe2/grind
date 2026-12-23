@@ -274,7 +274,8 @@ had no width and therefore no lines.
   the GNOME window's find bar asks
 - `lint` — `grind text lint`, and `grind lint` at the suite level. `doc/dsl.md` §4.3's rules
   over one document: a heading level skipped, a link to a bookmark nothing declares, a style name
-  the document never declares, an off-palette colour (`--hints`), anything a `.grind` of it
+  the document never declares, an off-palette colour, a heading made by hand and a paragraph formatted by hand (all three with
+  `--hints`), anything a `.grind` of it
   would not carry, and a misspelt word. `--rules` lists them, `--off <rule>` silences one, and an *error*-severity
   finding exits non-zero. Nothing is written
 - `set_lexicon` — `grind text spell` and `grind text lint`, which attach `grind_spell`'s dictionary for the document's language (`doc/spelling.md`); `--language` names one

@@ -68,6 +68,7 @@ ones.
 | An undo or a redo lights up what it changed (`App::touched`, `grind_core::color::flash`) | — | ● | ● | ● ᵗᶠ | ● | ● | ● |
 | Code view — the projection, read-only | ● | ● | ● | ● | ● | ● | ● |
 | Check Document — `lint` findings, each a jump | ● | ● | ● | ● | ● | ● | ● ³ |
+| … and its hints: colours off the palette, formatting done by hand (`off-palette`, `direct-heading`, `direct-formatting`) | ● `--hints` | ● | ● | ● `:lint hints` | ○ | ○ | ○ |
 | Go to an address | ● | ● | ● | ● | ● | ● | ● ⁴ |
 | Key list / help | ● | ● | ● | ● | ● ᵈ | ● | ● ⁵ |
 | About / build stamp | ● | ● | ● | ● ʰ | ● ʷᵃ | ● | ● ⁶ |

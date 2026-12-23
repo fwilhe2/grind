@@ -593,7 +593,7 @@ The windows show and print it like the rest of the document, and an exported PDF
 
 ## **4.13 Checking a text document**
 
-Check the Document (F8) lists what may be wrong, and choosing a row takes you there: a heading that skips a level, such as a Heading 3 right after a Heading 1, a link to a bookmark that does not exist, a style name the document never defines, a misspelt word and a grammar finding. `grind text lint` finds the same from the command line.
+Check the Document (F8) lists what may be wrong, and choosing a row takes you there: a heading that skips a level, such as a Heading 3 right after a Heading 1, a link to a bookmark that does not exist, a style name the document never defines, a misspelt word and a grammar finding. It can also point out formatting done by hand: a bold or large line that looks like a heading but is not one, so the outline and the table of contents leave it out, and paragraphs formatted as a whole where a style would do. Those are hints, shown when you ask for them: Hints in the GNOME window, `:lint hints` in the terminal, `--hints` on the command line. `grind text lint` finds the same from the command line.
 
 The status bar shows the number of words and how long the document takes to read, and while text is selected, how many words the selection holds. Word Count in the main menu adds the paragraphs, headings and characters. Show the Source (Ctrl+Shift+U) shows the whole document as plain text, one line per paragraph, and choosing a line takes you to that paragraph.
 

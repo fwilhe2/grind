@@ -425,6 +425,21 @@ pub(crate) fn declared(styles: &HashMap<String, ParagraphStyle>, name: Option<&s
     !(style.automatic && style.parent.is_none() && style.props == only_break)
 }
 
+/// What the automatic styles at the head of `name`'s chain state: a paragraph's direct formatting,
+/// over the named style [`named`] finds.
+pub(crate) fn direct(
+    styles: &HashMap<String, ParagraphStyle>,
+    name: Option<&str>,
+) -> ParagraphProps {
+    let (chain, _) = chain(styles, name, |style| style.parent.as_deref());
+    let own = chain.iter().take_while(|style| style.automatic).count();
+    let mut out = ParagraphProps::default();
+    for style in chain[..own].iter().rev() {
+        out.layer(&style.props);
+    }
+    out
+}
+
 /// The first named style down `name`'s chain: `name` itself unless it is an automatic style.
 pub(crate) fn named(
     styles: &HashMap<String, ParagraphStyle>,

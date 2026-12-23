@@ -521,6 +521,8 @@ by a test") made mechanical rather than promised.
 | A construct the projection cannot spell | `unspellable` | both — the bijectivity guard, as a diagnostic. Charts for the sheet, images for text |
 | A word the spelling dictionary does not know | `misspelt` | both — a warning, and only when a dictionary is attached (`doc/spelling.md`): a build without `grind-spell` has the rule and never fires it, and in a spreadsheet only typed text is checked and `grind settings set spelling.spreadsheet off` silences it |
 | A grammar, punctuation or typography finding | `grammar` | text — a warning, from the built-in checker (`doc/grammar.md`); a build without `grind-grammar` has the rule and never fires it. With `--hints` the checker's opt-in rules run too |
+| A paragraph formatted by hand to look like a heading | `direct-heading` | text — a hint, off by default. One line outside a table, up to 80 characters and not in parentheses, that does not end in `.`, `,`, `;` or `:`, bold by hand or set by hand more than 1.15 times the size most of the text is in, with text under it. Of several such lines in a row (an address, a title page) only the last can be one |
+| A whole paragraph formatted by hand | `direct-formatting` | text — a hint, off by default: bold, italic, underlined, in another size, font or colour, indented, centred or right-aligned, compared with its named style, and all of it. Table cells are left alone. One finding per look, at its first paragraph, counting the rest |
 | A style suggestion | `style` | text — a hint, off by default, from the same checker's style rules |
 
 The four formula rules were measured on 2026-11-02 over 1,130 `.ods`/`.fods` files —
@@ -531,6 +533,14 @@ Outside LibreOffice's function tests, whose sheets put unrelated formulas in a l
 real: a `5000` typed over a filled `SUM`, `=SUM([.D24];[.D27])` between two `SUM`s of
 `24:27`, a `MAX` reading 33 rows fewer than its neighbours. `hard-coded-input` fires in none of
 them, and `unread-result` in 30 — which is why it is a hint.
+
+The two hints about formatting by hand were measured on 2026-12-23 over 346 `.odt`/`.fodt`
+files, most of them public government forms and reports. `direct-heading` finds 790 lines in 136
+of them; in a sample of 70 nearly all were headings ("Additional Information", "Part 3 – Schedule
+of works"), and the rest the bold labels a form puts over its fields. The exceptions in its row —
+parentheses, single letters, lines ending in a colon — are the false alarms found there.
+`direct-formatting` reported 14,870 paragraphs one at a time, which nobody would read; one
+finding per look, without tables, is 621.
 
 Two rows of the original table became two rules rather than one (`empty-reference` and
 `missing-sheet`): they share a sentence and nothing else — one is an error and the other is a

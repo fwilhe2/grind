@@ -217,6 +217,30 @@ impl CharStyle {
         }
     }
 
+    /// What this says that `base` does not.
+    #[must_use]
+    pub(crate) fn without(&self, base: &CharStyle) -> CharStyle {
+        let own = |mine: &Option<String>, theirs: &Option<String>| {
+            mine.clone().filter(|_| mine != theirs)
+        };
+        CharStyle {
+            font_family: own(&self.font_family, &base.font_family),
+            font_size: own(&self.font_size, &base.font_size),
+            font_weight: own(&self.font_weight, &base.font_weight),
+            font_style: own(&self.font_style, &base.font_style),
+            underline: own(&self.underline, &base.underline),
+            line_through: own(&self.line_through, &base.line_through),
+            color: own(&self.color, &base.color),
+            background: own(&self.background, &base.background),
+            letter_spacing: own(&self.letter_spacing, &base.letter_spacing),
+            letter_kerning: own(&self.letter_kerning, &base.letter_kerning),
+            text_position: own(&self.text_position, &base.text_position),
+            font_variant: own(&self.font_variant, &base.font_variant),
+            text_transform: own(&self.text_transform, &base.text_transform),
+            origin: Origin::default(),
+        }
+    }
+
     /// Whether this run reads as bold: `fo:font-weight` of `bold` or 600 and up, interpreted
     /// rather than stored.
     #[must_use]
