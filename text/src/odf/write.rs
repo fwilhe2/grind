@@ -588,9 +588,7 @@ fn splice(doc: &Document, form: Form) -> Option<Vec<u8>> {
             .filter(|block| block.page_break && doc.edits.blocks.contains(&block.id))
     };
     if broken().next().is_some() {
-        let standard = envelope::prefix_for(&source.bytes, STYLE).as_deref() == Some("style")
-            && envelope::prefix_for(&source.bytes, FO).as_deref() == Some("fo");
-        if !standard {
+        if !spells_styles(&source.bytes) {
             return None;
         }
         let taken = envelope::automatic_style_names(&source.bytes);
@@ -884,8 +882,7 @@ impl Pool {
     ) -> Option<Self> {
         let mut pool = Pool::default();
         let reserved = envelope::automatic_style_names(&source.bytes);
-        let standard = envelope::prefix_for(&source.bytes, STYLE).as_deref() == Some("style")
-            && envelope::prefix_for(&source.bytes, FO).as_deref() == Some("fo");
+        let standard = spells_styles(&source.bytes);
         let mut next = 1;
         let mut fresh = |pool: &Pool| loop {
             let name = format!("T{next}");
@@ -1162,13 +1159,17 @@ fn worn_break<'a>(doc: &'a Document, parent: Option<&str>) -> Option<&'a str> {
         .min()
 }
 
+/// Whether a file calls the namespaces of a style `style:` and `fo:`, as this writer does.
+fn spells_styles(file: &[u8]) -> bool {
+    let calls = |uri, prefix| envelope::prefix_for(file, uri).as_deref() == Some(prefix);
+    calls(STYLE, "style") && calls(FO, "fo")
+}
+
 /// The file's automatic paragraph style `worn`, renamed `name`, with a page break before
 /// (`envelope::patch_style`). `None` when the file spells `style:` or `fo:` otherwise or the
 /// element is not there.
 fn broken_copy(source: &super::source::Source, worn: &str, name: &str) -> Option<String> {
-    let standard = envelope::prefix_for(&source.bytes, STYLE).as_deref() == Some("style")
-        && envelope::prefix_for(&source.bytes, FO).as_deref() == Some("fo");
-    if !standard {
+    if !spells_styles(&source.bytes) {
         return None;
     }
     let range = envelope::automatic_style_range(&source.bytes, "paragraph", worn)?;
@@ -1193,9 +1194,7 @@ fn based(
     props: &CharStyle,
     name: &str,
 ) -> Option<String> {
-    let standard = envelope::prefix_for(&source.bytes, STYLE).as_deref() == Some("style")
-        && envelope::prefix_for(&source.bytes, FO).as_deref() == Some("fo");
-    if !standard {
+    if !spells_styles(&source.bytes) {
         return None;
     }
     let range = envelope::automatic_style_range(&source.bytes, "text", &base.name)?;

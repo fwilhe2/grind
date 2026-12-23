@@ -320,6 +320,13 @@ fn the_package_form_is_sniffable_as_a_text_document() {
         Some(grind_text::DocumentKind::Text),
         "a reader must be able to tell what this is before parsing it"
     );
+    // Only the flat form's root says it as well; the schema has no such attribute on a part's.
+    let part = grind_core::odf::package::part(&bytes, "content.xml").expect("a content part");
+    let flat = odf::write(&doc, Form::Flat).expect("writes");
+    for (xml, says) in [(part, false), (flat, true)] {
+        let xml = String::from_utf8(xml).expect("utf-8");
+        assert_eq!(xml.contains("office:mimetype="), says, "{xml}");
+    }
 }
 
 /// Writing does not change the document — the property every "save" depends on.

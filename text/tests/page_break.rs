@@ -128,6 +128,26 @@ fn a_heading_broken_in_two_stays_a_heading_on_both_pages() {
     );
 }
 
+/// A style of nothing but a break is shared with a paragraph that wears it, and left alone when
+/// none does.
+#[test]
+fn only_a_break_style_somebody_wears_is_worn_again() {
+    let broken = r#"<style:style style:name="Left" style:family="paragraph"><style:paragraph-properties fo:break-before="page"/></style:style>"#;
+    for (first, worn) in [
+        ("<text:p>one</text:p>", r#"<text:p text:style-name="P1">"#),
+        (
+            r#"<text:p text:style-name="Left">one</text:p>"#,
+            r#"<text:p text:style-name="Left">"#,
+        ),
+    ] {
+        let app = open(broken, &format!("{first}<text:p>two</text:p>"));
+        app.set_page_break(1, true).unwrap();
+        let (back, xml) = reopened(&app);
+        assert!(back.starts_page(1), "{xml}");
+        assert!(xml.contains(&format!("{worn}two")), "{xml}");
+    }
+}
+
 /// A break's style takes a name nothing in the file has: not an automatic style of another kind,
 /// not a named style, not another break's.
 #[test]
