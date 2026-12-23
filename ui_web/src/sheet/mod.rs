@@ -2841,6 +2841,11 @@ impl Ui {
         );
     }
 
+    /// The chart *Save the chart* means, as its sheet and its index there.
+    pub(crate) fn chart_to_save(&self) -> Option<(usize, usize)> {
+        Some((self.sheet.get(), self.chart_target()?))
+    }
+
     /// *Change the chart…* — the selected one, else the last, in words (`verbs::restyle_chart`).
     fn restyle_chart(&self) {
         let sheet = self.sheet.get();

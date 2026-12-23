@@ -2635,6 +2635,21 @@ pub(crate) enum Command {
         sheet: Option<String>,
     },
 
+    /// Save a chart as a picture, SVG or PNG
+    ///
+    /// The ending of OUT says which: `chart.svg` keeps the text as text, `chart.png` is twice the
+    /// chart's size on the sheet. Always on white, in the bundled fonts.
+    ChartExport {
+        file: PathBuf,
+        /// The chart's position in `chart-list`, 0-based
+        index: usize,
+        /// Where to write it: a name ending in .svg or .png
+        out: PathBuf,
+        /// Defaults to the first
+        #[arg(long)]
+        sheet: Option<String>,
+    },
+
     /// Move or resize a chart
     ChartReshape {
         file: PathBuf,

@@ -189,6 +189,16 @@ impl Rasteriser {
     }
 }
 
+/// An SVG `size` big as a PNG, `scale` pixels to each of its own.
+pub(crate) fn svg_png(svg: &[u8], size: (f64, f64), scale: f64, fonts: &Fonts) -> Vec<u8> {
+    let pixels = |length: f64| (length * scale).round().max(1.0) as u32;
+    let Some(mut out) = Pixmap::new(pixels(size.0), pixels(size.1)) else {
+        return Vec::new();
+    };
+    draw_picture(&mut out, svg, "image/svg+xml", [0.0; 4], fonts);
+    out.encode_png().unwrap_or_default()
+}
+
 /// Draw a picture over all of `out`, which is transparent, less what `crop` cuts ([`Op::Image`]).
 fn draw_picture(out: &mut Pixmap, data: &[u8], mime: &str, crop: [f32; 4], fonts: &Fonts) {
     use crate::metafile::{self, Layer};

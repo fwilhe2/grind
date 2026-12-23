@@ -25,6 +25,8 @@ grind-open = { path = "../open" }
 # and it is a direct dependency rather than a re-export because ranking a list of words is
 # not a spreadsheet's business to hand on (R8, from the other side).
 grind-core = { path = "../core" }
+# A chart saved as a picture.
+grind-print = { path = "../print" }
 # The dictionaries (`doc/spelling.md`, "In a spreadsheet"): the speller the cells are checked
 # against and the remembered switch that turns it off — a plain dependency, as in every native
 # shell.

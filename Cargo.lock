@@ -1386,6 +1386,7 @@ dependencies = [
  "fontdb 0.24.0",
  "gif",
  "grind-core",
+ "grind-sheet",
  "grind-text",
  "harfrust",
  "hayro",
@@ -1433,6 +1434,7 @@ dependencies = [
  "async-channel",
  "grind-core",
  "grind-open",
+ "grind-print",
  "grind-sheet",
  "grind-spell",
  "gtk4",
@@ -1515,6 +1517,7 @@ version = "0.8.2-dev"
 dependencies = [
  "grind-core",
  "grind-print",
+ "grind-sheet",
  "grind-text",
  "js-sys",
  "wasm-bindgen",

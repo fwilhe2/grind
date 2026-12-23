@@ -562,6 +562,8 @@ pub enum Notice {
     /// on it, or *Edit Chart* from its context menu. The dialog lives in the window rather
     /// than here, so the grid says what was asked for instead of asking it.
     EditChart(usize),
+    /// The user asked to save that chart as a picture, from the same menu.
+    ExportChart(usize),
     /// The user asked to delete that chart, from the same menu.
     DeleteChart(usize),
     /// Scrolling past row 1 on a sheet whose first row reads as headings.
@@ -1418,7 +1420,7 @@ mod imp {
             header_menu.set_has_arrow(false);
             let _ = self.header_menu.set(header_menu);
 
-            // The right-click menu over a chart. Both items hand the window a `Notice` rather
+            // The right-click menu over a chart. Its items hand the window a `Notice` rather
             // than doing the work here: a dialog and an undo toast are the window's, and the
             // grid's job is to say which chart was asked about.
             let chart_items = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -1429,6 +1431,11 @@ mod imp {
                     "Edit Chart…",
                     "Return",
                     Notice::EditChart as fn(usize) -> Notice,
+                ),
+                (
+                    "Export Chart…",
+                    "",
+                    Notice::ExportChart as fn(usize) -> Notice,
                 ),
                 (
                     "Delete Chart",

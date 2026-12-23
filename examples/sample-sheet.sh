@@ -286,6 +286,11 @@ say "chart: a pie of the same categories, coloured per slice by default"
 run chart-add "$book" --type pie --categories A2:A7 --series C2:C7 --legend bottom \
   --x 16cm --y 30cm --width 10cm --height 8cm
 
+# A chart as a picture for a slide or a web page: the ending says SVG or PNG.
+say "chart: saved as a picture"
+run chart-export "$book" 0 "$out/chart.svg"
+run chart-export "$book" 1 "$out/chart.png"
+
 # Bands of an area chart, one series over the next as the figures run down the categories.
 say "chart: an area chart of budget and actual"
 run chart-add "$book" --type area --categories A2:A7 --series B2:B7=B1 --series C2:C7=C1 \

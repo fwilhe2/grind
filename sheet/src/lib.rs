@@ -48,6 +48,7 @@ pub mod projection;
 pub mod autoheight;
 pub mod chart_frame;
 pub mod chart_paint;
+mod chart_svg;
 pub mod clip;
 pub mod find;
 pub mod fit;
@@ -77,6 +78,7 @@ pub use chart::{
     Ticks, effective_color, series_color,
 };
 pub(crate) use chart::{axis_ticks, pie_slice_at, pie_slices};
+pub use chart_svg::{Words as ChartWords, svg as chart_svg};
 pub use filter::Filter;
 pub use locale_fix::Normalized;
 pub use model::{CellValue, Checkbox, Document, Link, Pos, Sheet, Span};

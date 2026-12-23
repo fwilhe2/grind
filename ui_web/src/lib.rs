@@ -819,6 +819,8 @@ impl Shell {
                 spawn_local(self.clone().ask_pdf_options());
             }
             "doc.print-pdf" => spawn_local(self.clone().paper(Paper::Print)),
+            "chart.save-png" => spawn_local(self.clone().save_chart("png")),
+            "chart.save-svg" => spawn_local(self.clone().save_chart("svg")),
             "doc.print-preview" => {
                 if self.previewing.get() {
                     self.previewing.set(false);
@@ -1752,6 +1754,46 @@ impl Shell {
                     Err(_) => self.set_message(format!("The browser refused to download {name}")),
                 }
             }
+        }
+    }
+
+    /// The selected chart, else the last, handed to a download as a picture: the print module
+    /// has the font stack that draws one.
+    async fn save_chart(self: Rc<Self>, ending: &'static str) {
+        let Some((sheet, index)) = self.sheet.chart_to_save() else {
+            return self.set_message("This sheet has no chart".to_owned());
+        };
+        let Some(fonts) = self.fonts().await else {
+            return;
+        };
+        let Some(module) = self.print_module().await else {
+            return;
+        };
+        let Ok(document) = self.sheet.app.save_bytes(grind_sheet::Form::Flat) else {
+            return self.set_message("Could not save the chart".to_owned());
+        };
+        let document = js_sys::Uint8Array::from(document.as_slice());
+        let picture = js_sys::Reflect::get(&module, &"export_chart".into())
+            .and_then(JsCast::dyn_into::<js_sys::Function>)
+            .and_then(|function| {
+                let index = (index as u32).into();
+                let args = js_sys::Array::of5(
+                    &document,
+                    &(sheet as u32).into(),
+                    &index,
+                    &ending.into(),
+                    &fonts,
+                );
+                function.apply(&JsValue::NULL, &args)
+            });
+        let get = |name: &str| js_sys::Reflect::get(picture.as_ref().ok()?, &name.into()).ok();
+        let (Some(name), Some(bytes)) = (get("name").and_then(|n| n.as_string()), get("bytes"))
+        else {
+            return self.set_message(format!("Could not save the chart: {:?}", picture.err()));
+        };
+        match self.download(&name, &js_sys::Uint8Array::new(&bytes).to_vec()) {
+            Ok(()) => self.set_message(format!("Saved {name} to your downloads")),
+            Err(_) => self.set_message(format!("The browser refused to download {name}")),
         }
     }
 

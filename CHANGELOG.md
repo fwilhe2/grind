@@ -28,6 +28,9 @@ lands, and the release workflow publishes the section as it stands.
   on Linux, in words elsewhere (`y-min=90 y-max=auto y-log`), with `--y-min`, `--y-max` and
   `--y-log` on the command line, and `.y_min(90)` in a script. Charts in OpenDocument and Excel files
   that say so are drawn that way.
+- A chart can be saved as a picture, SVG or PNG: *Export Chart…* on a chart's right-click menu,
+  *Save the chart as…* in the browser, `:chart export` in the terminal and `grind sheet
+  chart-export` on the command line.
 
 ### Fixes
 

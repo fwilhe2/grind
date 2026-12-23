@@ -331,6 +331,10 @@ impl Ui {
             vec![keyed("chart.restyle", "Change chart…", "Enter")],
             kinds.collect(),
             vec![Row::new("chart.move", "Move to the active cell")],
+            vec![
+                Row::new("chart.save-png", "Save as PNG"),
+                Row::new("chart.save-svg", "Save as SVG"),
+            ],
             vec![keyed("chart.delete", "Delete chart", "Delete")],
         ]
     }

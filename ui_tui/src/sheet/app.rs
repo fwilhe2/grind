@@ -1852,6 +1852,9 @@ impl App {
             }
             "chart!" => self.cmd_unchart(),
             "chart here" => self.cmd_move_chart(),
+            _ if let Some(path) = cmd.strip_prefix("chart export ") => {
+                self.cmd_export_chart(path.trim());
+            }
             _ if let Some(rest) = cmd.strip_prefix("chart ") => self.cmd_restyle_chart(rest.trim()),
             "yank-values" => self.cmd_yank_values(),
             "yank-format" => self.cmd_yank_format(),
@@ -2239,6 +2242,25 @@ impl App {
                 Ok(said) => format!("{said} u takes it back"),
                 Err(why) => why,
             },
+        };
+    }
+
+    /// `:chart export <path>` — the chart (the selected one, else the sheet's last) as a picture,
+    /// SVG or PNG by the path's ending (`grind_print::export_chart`).
+    fn cmd_export_chart(&mut self, path: &str) {
+        self.status = match self.chart_target() {
+            None => "no chart on this sheet \u{2014} :chart makes one".to_owned(),
+            Some(index) => {
+                let fonts = grind_print::Fonts::bundled();
+                let written = grind_print::export_chart(&self.core, self.sheet, index, path, fonts)
+                    .and_then(|bytes| {
+                        grind_core::atomic::write(path, bytes).map_err(|e| format!("{path}: {e}"))
+                    });
+                match written {
+                    Ok(()) => format!("wrote {path}"),
+                    Err(why) => why,
+                }
+            }
         };
     }
 
@@ -6337,6 +6359,13 @@ mod tests {
         app.active = Pos::new(0, 0);
         app.run_command("chart");
         assert_eq!(app.core.charts(0).unwrap().len(), 1, "{}", app.status);
+        let picture = std::env::temp_dir().join(format!("grind-tui-{}.svg", std::process::id()));
+        app.run_command(&format!("chart export {}", picture.display()));
+        assert!(app.status.starts_with("wrote "), "{}", app.status);
+        assert!(std::fs::read(&picture).unwrap().starts_with(b"<svg"));
+        std::fs::remove_file(&picture).unwrap();
+        app.run_command("chart export chart.gif");
+        assert!(app.status.contains(".svg or .png"), "{}", app.status);
         app.run_command("chart width=9cm");
         assert_eq!(
             app.core.charts(0).unwrap()[0].width,

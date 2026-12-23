@@ -2,17 +2,14 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! A chart, as SVG: [`grind_sheet::chart_paint`]'s marks as elements, so the browser's zoom, text,
-//! printing and copy-the-picture work for free. Where every mark goes is the core's; text is
-//! measured by estimate, since the markup is written before anything is laid out.
+//! A chart, as SVG (`grind_sheet::chart_svg`), so the browser's zoom, text, printing and
+//! copy-the-picture work for free. Text is measured by estimate, since the markup is written
+//! before anything is laid out.
 
-use std::fmt::Write as _;
-
-use grind_core::color::Rgb;
 use grind_core::layout::Metrics;
 use grind_core::style::TextStyle;
-use grind_sheet::chart_paint::{self, Colours, Mark};
-use grind_sheet::{Chart, ChartData};
+use grind_sheet::chart_paint::Colours;
+use grind_sheet::{Chart, ChartData, ChartWords, chart_svg};
 
 use crate::ink;
 
@@ -53,115 +50,18 @@ fn colours(dark: bool) -> Colours {
     }
 }
 
-/// The whole `<svg>` for one chart, as markup: every value reaching it is a number, a colour or
-/// escaped text.
+/// The whole `<svg>` for one chart, as markup.
 pub fn svg(chart: &Chart, data: &ChartData, w: f64, h: f64) -> String {
     svg_in(chart, data, w, h, ink::page_is_dark())
 }
 
 fn svg_in(chart: &Chart, data: &ChartData, w: f64, h: f64, dark: bool) -> String {
-    let mut out = format!(
-        "<svg viewBox=\"0 0 {w:.1} {h:.1}\" preserveAspectRatio=\"none\" \
-         xmlns=\"http://www.w3.org/2000/svg\" font-size=\"{FONT_PX}\">"
-    );
-    let frame = chart_paint::Rect::new(0.0, 0.0, w, h);
-    for mark in chart_paint::picture(chart, data, frame, &colours(dark), &Estimate).marks {
-        put(&mut out, mark);
-    }
-    out.push_str("</svg>");
-    out
-}
-
-fn put(out: &mut String, mark: Mark) {
-    let color = |rgb: Rgb| ink::hex(rgb);
-    let points = |points: &[(f64, f64)]| {
-        points
-            .iter()
-            .map(|(x, y)| format!("{x:.1},{y:.1}"))
-            .collect::<Vec<_>>()
-            .join(" ")
+    let words = ChartWords {
+        size: FONT_PX,
+        family: None,
+        ascent: None,
     };
-    let _ = match mark {
-        Mark::Fill { rect, color: c } => write!(
-            out,
-            "<rect x=\"{:.1}\" y=\"{:.1}\" width=\"{:.1}\" height=\"{:.1}\" fill=\"{}\"/>",
-            rect.x,
-            rect.y,
-            rect.w,
-            rect.h,
-            color(c)
-        ),
-        Mark::Path {
-            points: at,
-            fill: Some(fill),
-            stroke,
-        } => {
-            let stroke = stroke.map_or(String::new(), |(c, w)| {
-                format!(" stroke=\"{}\" stroke-width=\"{w}\"", color(c))
-            });
-            write!(
-                out,
-                "<path d=\"M{}Z\" fill=\"{}\"{stroke}/>",
-                points(&at).replace(' ', " L"),
-                color(fill)
-            )
-        }
-        Mark::Path {
-            points: at,
-            fill: None,
-            stroke: Some((c, w)),
-        } => write!(
-            out,
-            "<polyline points=\"{}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{w}\" \
-             stroke-linejoin=\"round\" stroke-linecap=\"round\"/>",
-            points(&at),
-            color(c)
-        ),
-        Mark::Path { .. } => Ok(()),
-        Mark::Text {
-            x,
-            top,
-            text,
-            style,
-            color: c,
-            turn,
-            ..
-        } => {
-            let weight = match style.font_weight.as_deref() {
-                Some("bold") => " font-weight=\"bold\"",
-                _ => "",
-            };
-            // The core turns counter-clockwise about the box's top-left corner; SVG clockwise.
-            let turn = if turn == 0.0 {
-                String::new()
-            } else {
-                format!(" transform=\"rotate({:.1} {x:.1} {top:.1})\"", -turn)
-            };
-            write!(
-                out,
-                "<text x=\"{x:.1}\" y=\"{top:.1}\" dominant-baseline=\"text-before-edge\" \
-                 fill=\"{}\"{weight}{turn}>{}</text>",
-                color(c),
-                escape(&text)
-            )
-        }
-    };
-}
-
-/// A chart's text is the document's, so it can be anything at all — including `<`.
-fn escape(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            c => out.push(c),
-        }
-    }
-    out
+    chart_svg(chart, data, (w, h), &colours(dark), &Estimate, words)
 }
 
 #[cfg(test)]

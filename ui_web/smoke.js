@@ -1799,6 +1799,13 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   check("its preview is the pages", sheets.length, 1);
   check("at the scale asked for", [sheets[0].width, sheets[0].height], [148, 210]);
 
+  // A chart as a picture, from the same module (doc/chart-format.md, Export).
+  const charted = fs.readFileSync(path.join(root, "examples/loc/loc.fods"));
+  const picture = print.export_chart(new Uint8Array(charted), 0, 0, "svg", fonts);
+  check("a chart is saved as an SVG", String.fromCharCode(...picture.bytes.slice(0, 4)), "<svg");
+  const png = print.export_chart(new Uint8Array(charted), 0, 0, "png", fonts);
+  check("and as a PNG", [...png.bytes.slice(1, 4)], [80, 78, 71]);
+
   // The page view (doc/page-model.md PM7): the text pane's pages, kept typeset in the print
   // module and asked about in the strip's CSS pixels. A click where the caret is drawn is that
   // caret.

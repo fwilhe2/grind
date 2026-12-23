@@ -77,6 +77,23 @@ pub fn preview_pages(
         .collect())
 }
 
+/// Chart `index` of `sheet` as a picture, `ending` being `svg` or `png`, and what to call it.
+pub fn chart_picture(
+    document: &[u8],
+    sheet: usize,
+    index: usize,
+    ending: &str,
+    files: Vec<Vec<u8>>,
+) -> Result<(String, Vec<u8>), String> {
+    let app = grind_sheet::App::new();
+    app.open_bytes("document.fods", document)
+        .map_err(|error| error.to_string())?;
+    let name = grind_print::chart_name(&app, sheet, index);
+    let name = format!("{}.{ending}", name.trim_end_matches(".png"));
+    let bytes = grind_print::export_chart(&app, sheet, index, &name, fonts(files))?;
+    Ok((name, bytes))
+}
+
 fn files(fonts: &js_sys::Array) -> Vec<Vec<u8>> {
     fonts
         .iter()
@@ -104,6 +121,42 @@ impl Printed {
     pub fn summary(&self) -> String {
         self.summary.clone()
     }
+}
+
+/// A chart's picture, as the page receives it.
+#[wasm_bindgen]
+pub struct Picture {
+    name: String,
+    bytes: Vec<u8>,
+}
+
+#[wasm_bindgen]
+impl Picture {
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn name(&self) -> String {
+        self.name.clone()
+    }
+
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn bytes(&self) -> Vec<u8> {
+        self.bytes.clone()
+    }
+}
+
+/// [`chart_picture`], for the page.
+#[wasm_bindgen]
+pub fn export_chart(
+    document: &[u8],
+    sheet: usize,
+    index: usize,
+    ending: &str,
+    fonts: &js_sys::Array,
+) -> Result<Picture, JsValue> {
+    chart_picture(document, sheet, index, ending, files(fonts))
+        .map(|(name, bytes)| Picture { name, bytes })
+        .map_err(|error| JsValue::from_str(&error))
 }
 
 /// One previewed page, as the page receives it.
@@ -472,6 +525,24 @@ mod tests {
         .unwrap();
         assert!(pdf.starts_with(b"%PDF-"));
         assert_eq!(summary, "1 page, A4.");
+    }
+
+    #[test]
+    fn a_chart_leaves_as_a_picture_under_its_title() {
+        let app = grind_sheet::App::new();
+        app.set_cell(0, grind_sheet::Pos::new(0, 0), 3.0).unwrap();
+        let mut spec = grind_sheet::ChartSpec::new(grind_sheet::ChartKind::Bar);
+        spec.series = vec![("A1:A1".into(), None)];
+        spec.title = Some("Sales".into());
+        app.add_chart(0, &spec, "0cm", "0cm", "8cm", "5cm").unwrap();
+        let bytes = app.save_bytes(grind_sheet::Form::Flat).unwrap();
+        let (name, svg) = chart_picture(&bytes, 0, 0, "svg", bundled()).unwrap();
+        assert_eq!(name, "Sales.svg");
+        assert!(svg.starts_with(b"<svg"));
+        let (name, png) = chart_picture(&bytes, 0, 0, "png", bundled()).unwrap();
+        assert_eq!(name, "Sales.png");
+        assert!(png.starts_with(b"\x89PNG"));
+        assert!(chart_picture(&bytes, 0, 1, "png", bundled()).is_err());
     }
 
     #[test]

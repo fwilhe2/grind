@@ -548,6 +548,20 @@ pub const SHEET: &[Command] = &[
     ),
     cmd("chart.restyle", "Change the chart…", "Charts", "", false),
     cmd("chart.move", "Move the chart here", "Charts", "", false),
+    cmd(
+        "chart.save-png",
+        "Save the chart as a PNG picture",
+        "Charts",
+        "",
+        false,
+    ),
+    cmd(
+        "chart.save-svg",
+        "Save the chart as an SVG drawing",
+        "Charts",
+        "",
+        false,
+    ),
     cmd("chart.delete", "Delete the chart", "Charts", "", false),
     cmd("doc.locale", "Document locale…", "Document", "", false),
     cmd(

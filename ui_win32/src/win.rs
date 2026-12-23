@@ -2592,6 +2592,7 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
             Command::ChartToArea,
             Command::RestyleChart,
             Command::MoveChart,
+            Command::ExportChart,
             Command::DeleteChart,
         ]
     } else if on_summary {
@@ -4715,6 +4716,7 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::DeleteChart => delete_chart(hwnd),
         Command::RestyleChart => restyle_chart(hwnd),
         Command::MoveChart => move_chart(hwnd),
+        Command::ExportChart => export_chart(hwnd),
         Command::WrapText => wrap_text(hwnd),
         Command::BordersAll => borders(hwnd, true),
         Command::BordersNone => borders(hwnd, false),
@@ -5492,6 +5494,46 @@ fn move_chart(hwnd: HWND) {
                 Err(why) => why,
             },
         }));
+    });
+    refresh(hwnd);
+}
+
+/// Format ▸ Chart ▸ Export Chart… — the selected chart, else the last, as a picture.
+fn export_chart(hwnd: HWND) {
+    let target = with_sheet(hwnd, |state| {
+        let index = state.chart_target();
+        if index.is_none() {
+            state.say(Some("This sheet has no chart.".to_owned()));
+        }
+        index.map(|index| {
+            let name = grind_print::chart_name(&state.app, state.current, index);
+            (state.current, index, name)
+        })
+    });
+    let Some((sheet, index, suggested)) = target.flatten() else {
+        return refresh(hwnd);
+    };
+    let Some(path) = dialog::save_picture_path(hwnd, &suggested) else {
+        return;
+    };
+    let name = path.to_string_lossy();
+    let fonts = grind_print::Fonts::bundled();
+    let written = with_sheet(hwnd, |state| {
+        grind_print::export_chart(&state.app, sheet, index, &name, fonts)
+    });
+    let bytes = match written {
+        Some(Ok(bytes)) => bytes,
+        Some(Err(why)) => return dialog::error(hwnd, &why),
+        None => return,
+    };
+    if let Err(error) = grind_core::atomic::write(&path, bytes) {
+        return dialog::error(
+            hwnd,
+            &format!("Could not write {}:\n\n{error}", path.display()),
+        );
+    }
+    with_sheet(hwnd, |state| {
+        state.say(Some(format!("Wrote {}", path.display())));
     });
     refresh(hwnd);
 }
@@ -8367,6 +8409,7 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::DeleteChart
         | Command::RestyleChart
         | Command::MoveChart
+        | Command::ExportChart
         | Command::WrapText
         | Command::BordersAll
         | Command::BordersNone
@@ -9559,6 +9602,7 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::DeleteChart
         | Command::RestyleChart
         | Command::MoveChart
+        | Command::ExportChart
         | Command::WrapText
         | Command::BordersAll
         | Command::BordersNone

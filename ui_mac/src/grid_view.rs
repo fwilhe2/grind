@@ -967,12 +967,13 @@ impl FilterChoice {
 }
 
 /// A chart menu's tags: the title, a change in words, `ChartKind::ALL` from [`CHART_KIND`], the
-/// five legends from [`CHART_LEGEND`], and removal.
+/// five legends from [`CHART_LEGEND`], export and removal.
 const CHART_TITLE: isize = 0;
 const CHART_WORDS: isize = 1;
 const CHART_KIND: isize = 10;
 const CHART_LEGEND: isize = 20;
 const CHART_DELETE: isize = 30;
+const CHART_EXPORT: isize = 31;
 
 const CHART_LEGENDS: [(&str, Option<ChartLegend>); 5] = [
     ("No Legend", None),
@@ -981,6 +982,32 @@ const CHART_LEGENDS: [(&str, Option<ChartLegend>); 5] = [
     ("Legend at the Top", Some(ChartLegend::Top)),
     ("Legend on the Left", Some(ChartLegend::Start)),
 ];
+
+/// Export Chart…: the chart as a picture where the save panel says, SVG or PNG by the name's ending
+/// (`grind_print::export_chart`).
+fn export_chart(mtm: MainThreadMarker, pane: &Pane, index: usize) {
+    use objc2_app_kit::{NSModalResponseOK, NSSavePanel};
+    let sheet = pane.sheet.get();
+    let panel = NSSavePanel::savePanel(mtm);
+    let name = grind_print::chart_name(&pane.app, sheet, index);
+    panel.setNameFieldStringValue(&NSString::from_str(&name));
+    if panel.runModal() != NSModalResponseOK {
+        return;
+    }
+    let Some(path) = panel.URL().and_then(|url| url.to_file_path()) else {
+        return;
+    };
+    let fonts = grind_print::Fonts::bundled();
+    let name = path.to_string_lossy();
+    let written =
+        grind_print::export_chart(&pane.app, sheet, index, &name, fonts).and_then(|bytes| {
+            grind_core::atomic::write(&path, bytes)
+                .map_err(|error| format!("{}: {error}", path.display()))
+        });
+    if let Err(why) = written {
+        crate::prompt::tell(mtm, "That could not be exported.", &why);
+    }
+}
 
 // SAFETY: `NSObject` is the real superclass and each `#[unsafe(method)]` below has the Rust types
 // of its selector's Objective-C signature.
@@ -1016,6 +1043,7 @@ impl ChartChoice {
             return;
         };
         let change = match tag {
+            CHART_EXPORT => return export_chart(self.mtm(), &pane, *index),
             CHART_DELETE => {
                 if let Err(error) = pane.app.remove_chart(sheet, *index) {
                     pane.say(Some((&error.to_string(), None)));
@@ -1670,6 +1698,8 @@ impl GridView {
                 chart.legend == *legend,
             );
         }
+        menu.addItem(&NSMenuItem::separatorItem(mtm));
+        item("Export Chart…", CHART_EXPORT, false);
         menu.addItem(&NSMenuItem::separatorItem(mtm));
         item("Delete Chart", CHART_DELETE, false);
         // The key that does the same to a selected chart, shown beside it as every Mac menu

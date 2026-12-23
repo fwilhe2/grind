@@ -465,8 +465,8 @@ range or how it is read, so opening and applying a chart leaves it exactly as it
 
 **Editing an existing chart is a double-click or a right-click.** A double-click anywhere on a
 chart opens that dialog (the cell editor never opens underneath it, since a chart takes the
-gesture first); a right-click opens a two-item menu — *Edit Chart…* and *Delete Chart* — built
-the same way the column/row *Hide* menu is. Both hand the window a `Notice` rather than acting
+gesture first); a right-click opens a menu — *Edit Chart…*, *Export Chart…* and *Delete Chart* — built
+the same way the column/row *Hide* menu is. Each hands the window a `Notice` rather than acting
 in the widget: the dialog and the undo toast are the window's, and the grid's job is to say
 which chart was asked about. Deleting is immediate with an Undo toast, exactly as deleting a
 sheet is.
@@ -501,6 +501,22 @@ section used to name, that a chart's dialog could not be reached without a point
 **Not built**: keyboard-driven repositioning and resizing (a mouse is what "dragged" means
 here, and `chart-reshape` is the keyboard's way), and a chart the keyboard can select and delete
 without the context menu.
+
+## Export
+
+`grind_print::export_chart` saves one chart as a picture, and every client calls it, so they write
+the same bytes. The name's ending says which kind, `.svg` or `.png`; any other is refused.
+
+- **The SVG** is `grind_sheet::chart_svg`, the marks of `chart_paint` as elements, with text as text.
+  Its words are measured in Liberation Sans, 12 CSS pixels, in the same face the PNG draws them.
+- **The PNG** is that SVG through `resvg`, two pixels to each CSS pixel of the chart's size on the
+  sheet.
+- **Always on white**, whatever the window shows. A character the bundled face lacks is drawn in the
+  machine's own fallback face where there is one; the SVG names only Liberation Sans, and its reader
+  picks.
+- The browser's grid draws the same marks with **estimated** text widths, since the font stack is in
+  the print module it loads on first use; an exported chart's labels can sit a pixel or two
+  elsewhere.
 
 ## What this build does not carry
 

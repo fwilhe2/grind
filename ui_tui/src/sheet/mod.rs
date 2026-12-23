@@ -53,6 +53,7 @@ Spreadsheet:
   :chart <words>          — change the chart: line|bar|pie  title=…|no-title  legend=top|…|none
                             width=12cm  height=8cm  range=A1:C9
   :chart here             — move the chart so it starts at the cursor's cell
+  :chart export <path>    — save the chart as a picture, .svg or .png
                             (the chart: the one :charts selected, else the sheet's last)
   :calc [text]            — every formula in the document, searchable; Enter jumps to its cell
   :functions [text]       — the functions, with plain names; Enter starts a formula with one

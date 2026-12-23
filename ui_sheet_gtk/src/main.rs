@@ -1224,6 +1224,7 @@ impl Ui {
                 self.banner.set_revealed(true);
             }
             Notice::EditChart(index) => self.chart_dialog(Some(index)),
+            Notice::ExportChart(index) => self.export_chart(index),
             Notice::DeleteChart(index) => self.delete_chart(index),
             Notice::FreezeHeader(sheet) => {
                 if grind_sheet::verbs::should_offer_freeze_header(&self.app, sheet)
@@ -1782,7 +1783,10 @@ impl Ui {
         };
         let dialog = gtk::FileDialog::builder()
             .title("Export CSV")
-            .filters(&csv_save_filters())
+            .filters(&save_filters(&[
+                ("Comma-separated values", "*.csv"),
+                ("Tab-separated values", "*.tsv"),
+            ]))
             .initial_name(suggested)
             .build();
         dialog.save(
@@ -2432,6 +2436,43 @@ impl Ui {
 
     /// Deleting a chart is immediate, with an Undo toast — the inverse carries the whole
     /// chart, exactly as deleting a sheet does.
+    /// *Export Chart…* — the chart as a picture, SVG or PNG by the name's ending
+    /// (`grind_print::export_chart`).
+    fn export_chart(self: &Rc<Self>, index: usize) {
+        let sheet = self.grid.sheet();
+        let dialog = gtk::FileDialog::builder()
+            .title("Export Chart")
+            .filters(&save_filters(&[
+                ("PNG picture", "*.png"),
+                ("SVG drawing", "*.svg"),
+            ]))
+            .initial_name(grind_print::chart_name(&self.app, sheet, index))
+            .build();
+        dialog.save(
+            Some(&self.window),
+            gio::Cancellable::NONE,
+            glib::clone!(
+                #[strong(rename_to = ui)]
+                self,
+                move |result| {
+                    let Some(path) = result.ok().and_then(|file| file.path()) else {
+                        return;
+                    };
+                    let name = document_name(Some(&path));
+                    let fonts = grind_print::Fonts::bundled();
+                    let written = grind_print::export_chart(&ui.app, sheet, index, &name, fonts)
+                        .and_then(|bytes| {
+                            grind_core::atomic::write(&path, bytes).map_err(|e| e.to_string())
+                        });
+                    ui.toast(&match written {
+                        Ok(()) => format!("Chart exported to {name}"),
+                        Err(why) => format!("Could not export: {why}"),
+                    });
+                }
+            ),
+        );
+    }
+
     fn delete_chart(self: &Rc<Self>, index: usize) {
         match self.app.remove_chart(self.grid.sheet(), index) {
             Ok(()) => self.undoable_toast("Deleted chart"),
@@ -3763,12 +3804,9 @@ fn csv_filters() -> gio::ListStore {
 
 /// Exporting is the other direction, and here the spellings **are** a choice: the name decides the
 /// delimiter (`csv::Dialect::for_name`). Comma first, as the verb says.
-fn csv_save_filters() -> gio::ListStore {
+fn save_filters(kinds: &[(&str, &str)]) -> gio::ListStore {
     let filters = gio::ListStore::new::<gtk::FileFilter>();
-    for (name, pattern) in [
-        ("Comma-separated values", "*.csv"),
-        ("Tab-separated values", "*.tsv"),
-    ] {
+    for (name, pattern) in kinds {
         let filter = gtk::FileFilter::new();
         filter.set_name(Some(name));
         filter.add_pattern(pattern);

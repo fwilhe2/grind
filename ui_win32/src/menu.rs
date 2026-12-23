@@ -118,6 +118,8 @@ pub enum Command {
     RestyleChart,
     /// The last chart's corner moved to the active cell, its size kept (`verbs::move_chart`).
     MoveChart,
+    /// The chart saved as a picture, SVG or PNG (`grind_print::export_chart`).
+    ExportChart,
     /// Wrap the selected cells' text at their column's width (`Toggle::Wrap`): on unless the
     /// active cell is already wrapped. The grid breaks it with `grind_core::layout::wrap` and
     /// grows the row.
@@ -493,6 +495,7 @@ impl Command {
         Command::ChartToArea,
         Command::RestyleChart,
         Command::MoveChart,
+        Command::ExportChart,
         Command::WrapText,
         Command::BordersAll,
         Command::BordersNone,
@@ -1447,6 +1450,10 @@ pub const MENUS: &[Menu] = &[
                         label: "Move Chart &Here",
                     },
                     Item::Verb {
+                        command: Command::ExportChart,
+                        label: "E&xport Chart…",
+                    },
+                    Item::Verb {
                         command: Command::DeleteChart,
                         label: "&Delete Chart",
                     },
@@ -1844,6 +1851,7 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::ChartToArea
         | Command::RestyleChart
         | Command::MoveChart
+        | Command::ExportChart
         | Command::WrapText
         | Command::BordersAll
         | Command::BordersNone
@@ -2438,6 +2446,7 @@ mod tests {
             Command::ChartToArea,
             Command::RestyleChart,
             Command::MoveChart,
+            Command::ExportChart,
             Command::BordersAll,
             Command::BordersNone,
             Command::HideRows,

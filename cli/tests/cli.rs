@@ -168,6 +168,58 @@ fn inspect_says_what_a_selection_is_and_what_can_be_done_with_it() {
 }
 
 #[test]
+fn a_chart_is_scaled_and_saved_as_a_picture() {
+    let dir = Sandbox::new("chart-export");
+    let file = s(&dir.path("book.fods"));
+    ok(&["new", &file]);
+    for (cell, value) in [("A1", "Jan"), ("A2", "Feb"), ("B1", "-3"), ("B2", "97")] {
+        ok(&["set", &file, "--", cell, value]);
+    }
+    ok(&[
+        "chart-add",
+        &file,
+        "--from",
+        "A1:B2",
+        "--y-min",
+        "-5",
+        "--y-log",
+        "true",
+    ]);
+    let listed = ok(&["chart-list", &file]);
+    assert!(listed.contains("from -5, logarithmic"), "{listed}");
+    ok(&[
+        "chart-edit",
+        &file,
+        "0",
+        "--y-min",
+        "auto",
+        "--y-max",
+        "100",
+        "--y-log",
+        "false",
+    ]);
+    let listed = ok(&["chart-list", &file]);
+    assert!(listed.trim_end().ends_with("to 100"), "{listed}");
+    assert!(
+        !sheet(&["chart-edit", &file, "0", "--y-min", "low"])
+            .status
+            .success()
+    );
+
+    let svg = dir.path("chart.svg");
+    ok(&["chart-export", &file, "0", &s(&svg)]);
+    let drawn = std::fs::read_to_string(&svg).unwrap();
+    assert!(drawn.starts_with("<svg ") && drawn.contains(">Jan</text>"));
+    let png = dir.path("chart.png");
+    ok(&["chart-export", &file, "0", &s(&png)]);
+    assert!(std::fs::read(&png).unwrap().starts_with(b"\x89PNG"));
+    let gif = dir.path("chart.gif");
+    let refused = sheet(&["chart-export", &file, "0", &s(&gif)]);
+    assert!(!refused.status.success() && !gif.exists());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains(".svg or .png"));
+}
+
+#[test]
 fn dependencies_lists_what_a_cell_reads_and_what_reads_it() {
     let dir = Sandbox::new("dependencies");
     let file = s(&dir.path("book.fods"));

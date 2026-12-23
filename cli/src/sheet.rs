@@ -1683,6 +1683,21 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             finish(&app, cli, file, true)
         }
 
+        Command::ChartExport {
+            file,
+            index,
+            out,
+            sheet,
+        } => {
+            let app = load(file, cli)?;
+            let sheet_index = chart_sheet(&app, sheet.as_deref())?;
+            let fonts = grind_print::Fonts::bundled();
+            let name = out.to_string_lossy();
+            let bytes = grind_print::export_chart(&app, sheet_index, *index, &name, fonts)?;
+            grind_core::atomic::write(out, bytes).map_err(|e| format!("{}: {e}", out.display()))?;
+            text_lines(vec![show_path(out)])
+        }
+
         Command::ChartReshape {
             file,
             index,

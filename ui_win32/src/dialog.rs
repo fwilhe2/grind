@@ -235,22 +235,44 @@ pub fn open_csv_path(owner: HWND) -> Option<PathBuf> {
 /// Ask where to write the CSV. The **name** says which delimiter (`csv::Dialect::for_name`), so
 /// these two entries are the whole choice.
 pub fn save_csv_path(owner: HWND, suggested: &str) -> Option<PathBuf> {
-    let filters = vec![
-        (gdi::wide("Comma-separated values"), gdi::wide("*.csv")),
-        (gdi::wide("Tab-separated values"), gdi::wide("*.tsv")),
+    let kinds = [
+        ("Comma-separated values", "*.csv"),
+        ("Tab-separated values", "*.tsv"),
     ];
+    save_one_of(owner, suggested, kinds, "csv", "Export CSV")
+}
+
+/// Ask where to write a chart's picture; the name says which kind.
+pub fn save_picture_path(owner: HWND, suggested: &str) -> Option<PathBuf> {
+    let kinds = [("PNG picture", "*.png"), ("SVG drawing", "*.svg")];
+    save_one_of(owner, suggested, kinds, "png", "Export Chart")
+}
+
+/// A save dialog offering two file types, each its name and pattern, the first chosen.
+fn save_one_of(
+    owner: HWND,
+    suggested: &str,
+    kinds: [(&str, &str); 2],
+    extension: &str,
+    title: &str,
+) -> Option<PathBuf> {
+    let filters: Vec<_> = kinds
+        .iter()
+        .map(|(kind, pattern)| (gdi::wide(kind), gdi::wide(pattern)))
+        .collect();
     let specs = specs(&filters);
     let name = gdi::wide(suggested);
-    let extension = gdi::wide("csv");
+    let extension = gdi::wide(extension);
+    let title = gdi::wide(title);
     // SAFETY: every buffer outlives the dialog, which is modal. **A nested message loop.**
     unsafe {
         let dialog: IFileSaveDialog =
             CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok()?;
         let _ = dialog.SetFileTypes(&specs);
-        // 1-based, and 1 is the comma — it is what the verb is called.
+        // 1-based.
         let _ = dialog.SetFileTypeIndex(1);
         let _ = dialog.SetDefaultExtension(PCWSTR(extension.as_ptr()));
-        let _ = dialog.SetTitle(PCWSTR(gdi::wide("Export CSV").as_ptr()));
+        let _ = dialog.SetTitle(PCWSTR(title.as_ptr()));
         let _ = dialog.SetFileName(PCWSTR(name.as_ptr()));
         dialog.Show(Some(owner)).ok()?;
         item_path(&dialog.GetResult().ok()?)
