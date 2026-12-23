@@ -44,10 +44,9 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 
 ## To do
 
-- [ ] The shards that tested nothing: text's share of shard 117. grind-server done: 198 tested, all
-      answered. grind-lsp done: 196 tested, its 11
-      misses answered with the lsp files below. grind-grammar done: 317 tested, the five in
-      `tokens.rs` answered.
+- [x] The shards that tested nothing, all answered: text's share of shard 117 with the whole of
+      `text/src/odf/write.rs` (679 tested), grind-server (198), grind-lsp (196, its 11 misses with
+      the lsp files below) and grind-grammar (317, the five in `tokens.rs`).
 
 ### `sheet`: 2177 missed in 82 files, 82 functions whole
 
