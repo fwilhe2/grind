@@ -1497,7 +1497,19 @@ fn body(out: &mut String, doc: &Document, pool: &Pool, origin: Option<&Origin>) 
             table_of_contents(out, &doc.blocks[index..end], pool, origin);
             carry(out, Some(end - 1));
             index = end;
-        } else if doc.blocks[index].cell.is_none() {
+        } else if let Some(range) = doc.table(index) {
+            // An untouched table goes back as the file's own bytes.
+            match origin.and_then(|origin| untouched_table(doc, range.clone(), origin)) {
+                Some(bytes) => {
+                    let _ = writeln!(out, "{}{bytes}", pad(3, origin));
+                }
+                None => table(out, doc, range.clone(), pool, origin),
+            }
+            for i in range.clone() {
+                carry(out, Some(i));
+            }
+            index = range.end;
+        } else {
             let mut end = doc.blocks[index..]
                 .iter()
                 .position(|block| {
@@ -1512,20 +1524,6 @@ fn body(out: &mut String, doc: &Document, pool: &Pool, origin: Option<&Origin>) 
             blocks(out, &doc.blocks[index..end], 0, pool, origin);
             carry(out, Some(end - 1));
             index = end;
-        } else {
-            // The maximal run naming this table, asked of the model.
-            let range = doc.table(index).unwrap_or(index..index + 1);
-            // An untouched table goes back as the file's own bytes.
-            match origin.and_then(|origin| untouched_table(doc, range.clone(), origin)) {
-                Some(bytes) => {
-                    let _ = writeln!(out, "{}{bytes}", pad(3, origin));
-                }
-                None => table(out, doc, range.clone(), pool, origin),
-            }
-            for i in range.clone() {
-                carry(out, Some(i));
-            }
-            index = range.end;
         }
     }
     for _ in open {
