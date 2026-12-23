@@ -1299,6 +1299,51 @@ fn a_files_own_table_keeps_its_attributes_around_new_and_deleted_lines() {
     );
 }
 
+/// Whichever row of a table with a heading row goes, or its last column beside a declared one no
+/// cell is in, it takes along what only it said, and the table saves.
+#[test]
+fn a_line_goes_from_a_table_with_headings_and_an_unused_column() {
+    let row = |name: &str| {
+        let cell = |at: &str| {
+            format!(
+                r#"<table:table-cell xmlns:v="urn:v" v:{name}{at}="1"><text:p>x</text:p></table:table-cell>"#
+            )
+        };
+        format!(
+            "<table:table-row>{}{}</table:table-row>",
+            cell("a"),
+            cell("b")
+        )
+    };
+    let file = fodt(&format!(
+        r#"<table:table table:name="T"><table:table-column table:style-name="A"/><table:table-column table:style-name="B"/><table:table-column table:style-name="C"/><table:table-header-rows>{}</table:table-header-rows>{}{}</table:table>"#,
+        row("h"),
+        row("i"),
+        row("j")
+    ));
+    let left = |axis, at| {
+        let app = App::new();
+        app.open_bytes("t.fodt", &file).unwrap();
+        app.delete_table_lines(axis, at, at).unwrap();
+        let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+        let said = |what: &&&str| saved.contains(**what);
+        let columns = ["\"A\"", "\"B\"", "\"C\""];
+        let cells = ["v:ha", "v:hb", "v:ia", "v:ib", "v:ja", "v:jb"];
+        columns
+            .iter()
+            .chain(&cells)
+            .filter(said)
+            .copied()
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let all = "\"A\" \"B\" \"C\"";
+    assert_eq!(left(Axis::Rows, 0), format!("{all} v:ia v:ib v:ja v:jb"));
+    assert_eq!(left(Axis::Rows, 2), format!("{all} v:ha v:hb v:ja v:jb"));
+    assert_eq!(left(Axis::Rows, 4), format!("{all} v:ha v:hb v:ia v:ib"));
+    assert_eq!(left(Axis::Columns, 1), "\"A\" \"C\" v:ha v:ia v:ja");
+}
+
 /// Rows a file writes once and repeats are rows of their own once one of them goes.
 #[test]
 fn repeated_rows_and_columns_are_told_apart() {

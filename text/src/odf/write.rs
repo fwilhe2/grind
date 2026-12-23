@@ -1688,16 +1688,14 @@ fn lines_gone(
     let Some(range) = table.range.clone() else {
         return Vec::new();
     };
-    let cells = doc.blocks.iter().filter_map(|block| block.cell.as_ref());
-    let (rows, columns) =
-        cells
-            .filter(|cell| cell.table == name)
-            .fold((0, 0), |(rows, columns), cell| {
-                (
-                    rows.max(cell.row + cell.rows_spanned.max(1)),
-                    columns.max(cell.column + cell.columns_spanned.max(1)),
-                )
-            });
+    let named = |block: &Block| block.cell.as_ref().is_some_and(|cell| cell.table == name);
+    let blocks = doc
+        .blocks
+        .iter()
+        .position(named)
+        .and_then(|at| doc.table(at));
+    let (rows, columns) = blocks.map_or((0, 0), |blocks| doc.table_extent(blocks));
+    // A table may declare more columns than its cells fill.
     let columns = columns.max(doc.table_looks[name].columns.len() as u32);
     let of = |lines: &mut dyn Iterator<Item = Line>| -> HashSet<u32> {
         lines
@@ -1720,21 +1718,23 @@ fn lines_gone(
     };
     let mut gone = Vec::new();
     let (mut row, mut column) = (0, 0);
-    let mut inside = vec![range];
-    while let Some(element) = inside.pop() {
-        let mut groups = Vec::new();
-        for (tag, extent) in grind_core::odf::xml::children(bytes, element) {
-            let is = |name: &[u8]| {
-                let rest = bytes[tag.clone()].strip_prefix(name);
-                rest.is_some_and(|rest| rest[0].is_ascii_whitespace() || b"/>".contains(&rest[0]))
-            };
-            if is(b"<table:table-column") {
+    // In document order, a group's rows or columns where the group stands: that is how they count.
+    let inside = |element| {
+        grind_core::odf::xml::children(bytes, element)
+            .into_iter()
+            .rev()
+    };
+    let mut ahead: Vec<_> = inside(range).collect();
+    while let Some((tag, extent)) = ahead.pop() {
+        match envelope::qname(&bytes[tag.clone()]) {
+            b"table:table-column" => {
                 let last = column + repeated(&tag, "table:number-columns-repeated");
                 if !(column..last).any(|at| has_columns.contains(&at)) {
                     gone.push(extent);
                 }
                 column = last;
-            } else if is(b"<table:table-row") {
+            }
+            b"table:table-row" => {
                 let last = row + repeated(&tag, "table:number-rows-repeated");
                 if (row..last).any(|at| has_rows.contains(&at)) {
                     let mut across = 0;
@@ -1751,17 +1751,15 @@ fn lines_gone(
                     gone.push(extent);
                 }
                 row = last;
-            } else if is(b"<table:table-header-rows")
-                || is(b"<table:table-rows")
-                || is(b"<table:table-row-group")
-                || is(b"<table:table-columns")
-                || is(b"<table:table-header-columns")
-                || is(b"<table:table-column-group")
-            {
-                groups.push(extent);
             }
+            b"table:table-header-rows"
+            | b"table:table-rows"
+            | b"table:table-row-group"
+            | b"table:table-columns"
+            | b"table:table-header-columns"
+            | b"table:table-column-group" => ahead.extend(inside(extent)),
+            _ => {}
         }
-        inside.extend(groups.into_iter().rev());
     }
     gone
 }
@@ -2800,5 +2798,109 @@ mod tests {
         ] {
             assert!(!owned(&foreign), "{foreign}");
         }
+    }
+
+    /// What of a file's table went with the rows and columns taken out, counting them where they
+    /// stand, in a group or not, and one element for as many as it repeats.
+    #[test]
+    fn the_lines_gone_are_the_files_own_elements() {
+        use crate::table_look::Axis::{Columns, Rows};
+        let named = |element: &str, name: &str, repeated: &str, inner: &str| {
+            format!(
+                r#"<table:table-{element} table:style-name="{name}"{repeated}>{inner}</table:table-{element}>"#
+            )
+        };
+        let row = |name: &str, repeated: &str| {
+            let cell = |at: &str, repeated: &str| {
+                named(
+                    "cell",
+                    &format!("{name}{at}"),
+                    repeated,
+                    "<text:p>x</text:p>",
+                )
+            };
+            let twice = r#" table:number-columns-repeated="2""#;
+            let cells = [
+                cell("a", ""),
+                cell("b", twice),
+                cell("c", ""),
+                cell("d", ""),
+            ];
+            named("row", name, repeated, &cells.concat())
+        };
+        let group = |name: &str, inner: &str| format!("<table:{name}>{inner}</table:{name}>");
+        let columns = [
+            group("table-header-columns", &named("column", "A", "", "")),
+            group(
+                "table-column-group",
+                &named("column", "B", r#" table:number-columns-repeated="2""#, ""),
+            ),
+            group("table-columns", &named("column", "C", "", "")),
+            // The second has no cells.
+            named("column", "D", r#" table:number-columns-repeated="2""#, ""),
+        ];
+        let rows = [
+            group("table-header-rows", &row("1", "")),
+            group(
+                "table-row-group",
+                &row("2", r#" table:number-rows-repeated="2""#),
+            ),
+            group("table-rows", &row("3", "")),
+            row("4", ""),
+        ];
+        let file = format!(
+            r#"<office:document xmlns:office="{OFFICE}" xmlns:table="{TABLE}" xmlns:text="{TEXT}" office:version="1.4" office:mimetype="{MIMETYPE}"><office:body><office:text><table:table table:name="U"><table:table-column/><table:table-row><table:table-cell><text:p>u</text:p></table:table-cell></table:table-row></table:table><text:p/><table:table table:name="T">{}{}</table:table></office:text></office:body></office:document>"#,
+            columns.concat(),
+            rows.concat()
+        );
+        // The block of the cell at a row and column of the second table.
+        let at = |row: usize, column: usize| 2 + row * 5 + column;
+        let delete = |axis, from: usize, to: usize| {
+            move |app: &crate::App| {
+                app.delete_table_lines(axis, from, to).unwrap();
+            }
+        };
+        let gone = |edit: &dyn Fn(&crate::App)| -> Vec<String> {
+            let app = crate::App::new();
+            app.open_bytes("t.fodt", file.as_bytes()).unwrap();
+            edit(&app);
+            let state = app.state.read().unwrap();
+            let source = state.doc.source.as_deref().unwrap();
+            let lines = state.doc.table_looks["T"].lines.as_ref().unwrap();
+            lines_gone(&state.doc, source, "T", &source.tables["T"], lines)
+                .into_iter()
+                .map(|range| {
+                    let element = std::str::from_utf8(&source.bytes[range]).unwrap();
+                    attribute_of(element, "table:style-name")
+                        .unwrap()
+                        .to_owned()
+                })
+                .collect()
+        };
+        for (row, name) in [(0, "1"), (3, "3"), (4, "4")] {
+            assert_eq!(gone(&delete(Rows, at(row, 0), at(row, 0))), [name]);
+        }
+        // One of two that are one element, and both.
+        assert!(gone(&delete(Rows, at(1, 0), at(1, 0))).is_empty());
+        assert_eq!(gone(&delete(Rows, at(1, 0), at(2, 0))), ["2"]);
+        for (from, to, names) in [
+            (0, 0, ["A", "1a", "2a", "3a", "4a"]),
+            (1, 2, ["B", "1b", "2b", "3b", "4b"]),
+            (3, 3, ["C", "1c", "2c", "3c", "4c"]),
+        ] {
+            assert_eq!(gone(&delete(Columns, at(0, from), at(0, to))), names);
+        }
+        // The last column's element says the unused one beside it as well.
+        assert_eq!(
+            gone(&delete(Columns, at(0, 4), at(0, 4))),
+            ["1d", "2d", "3d", "4d"]
+        );
+        // One put in where another went is like it, and is not it.
+        let replaced = |app: &crate::App| {
+            app.insert_table_lines(Rows, at(4, 0), at(4, 0), true)
+                .unwrap();
+            app.delete_table_lines(Rows, at(4, 0), at(4, 0)).unwrap();
+        };
+        assert_eq!(gone(&replaced), ["4"]);
     }
 }

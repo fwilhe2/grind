@@ -217,7 +217,7 @@ impl Edit {
         self,
         state: &mut State,
         mut now: Vec<Block>,
-        lines: Vec<(u32, bool)>,
+        mut lines: Vec<(u32, bool)>,
         heading: bool,
         caret: u32,
         name: &'static str,
@@ -229,9 +229,9 @@ impl Edit {
         let to = cells.position(|cell| cell.is_some_and(|cell| cell.covers(row, column)));
         if self.axis == Axis::Columns && !look.columns.is_empty() {
             // A table may declare more columns than its cells fill.
-            let unused = self.count as usize..self.widths.len();
-            let widths = lines.iter().map(|(old, _)| *old as usize).chain(unused);
-            look.columns = widths.map(|old| self.widths[old]).collect();
+            lines.extend((self.count..self.widths.len() as u32).map(|unused| (unused, false)));
+            let widths = lines.iter().map(|(old, _)| self.widths[*old as usize]);
+            look.columns = widths.collect();
             if same_shares(&look.columns, &[]) {
                 look.columns.fill(1.0);
             }

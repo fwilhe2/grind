@@ -17,6 +17,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Fixes
 
+- In the word processor, deleting a row or column of a table with a heading row no longer leaves a
+  document that cannot be saved.
+
 ## 0.9.0 — 2026-12-23
 
 ### Breaking changes
