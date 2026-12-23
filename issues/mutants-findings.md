@@ -105,14 +105,14 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [x] `sheet/src/formula/funcs/logical.rs`: 8
 - [x] `sheet/src/formula/funcs/stat.rs`: 8
 - [x] `sheet/src/nav.rs`: 8
-- [ ] `sheet/src/sort.rs`: 8
+- [x] `sheet/src/sort.rs`: 8
 - [x] `sheet/src/diff.rs`: 7 (2 whole)
 - [x] `sheet/src/formula/assist.rs`: 7 (1 whole)
 - [x] `sheet/src/formula/mod.rs`: 7
 - [x] `sheet/src/formula/trace.rs`: 7 (1 whole)
 - [x] `sheet/src/formula/date.rs`: 6
 - [x] `sheet/src/summary.rs`: 6 (1 whole)
-- [ ] `sheet/src/app/names.rs`: 5 (2 whole)
+- [x] `sheet/src/app/names.rs`: 5 (2 whole)
 - [x] `sheet/src/clip.rs`: 5
 - [x] `sheet/src/formula/funcs/catalog.rs`: 5
 - [x] `sheet/src/formula/funcs/criterion.rs`: 5
@@ -120,7 +120,7 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [x] `sheet/src/formula/serialize.rs`: 5
 - [x] `sheet/src/app/fill.rs`: 4
 - [ ] `sheet/src/odf/charts.rs`: 4
-- [ ] `sheet/src/odf/source.rs`: 4 (2 whole)
+- [x] `sheet/src/odf/source.rs`: 4 (2 whole)
 - [x] `sheet/src/series.rs`: 4 (1 whole)
 - [x] `sheet/src/style.rs`: 4
 - [x] `sheet/src/app/spelling.rs`: 3 (1 whole)
