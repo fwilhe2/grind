@@ -94,7 +94,7 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [x] `sheet/src/formula/lex.rs`: 12
 - [x] `sheet/src/kinds.rs`: 12
 - [x] `sheet/src/tracks.rs`: 12 (1 whole)
-- [ ] `sheet/src/app/paste.rs`: 11
+- [x] `sheet/src/app/paste.rs`: 11
 - [x] `sheet/src/app/sort.rs`: 11
 - [x] `sheet/src/formula/funcs/db.rs`: 11
 - [x] `sheet/src/formula/funcs/info.rs`: 11
