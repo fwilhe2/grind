@@ -69,7 +69,7 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [x] `sheet/src/odf/settings.rs`: 39 (2 whole)
 - [x] `sheet/src/rule.rs`: 36 (2 whole)
 - [x] `sheet/src/formula/funcs/text.rs`: 35
-- [ ] `sheet/src/fit.rs`: 34
+- [x] `sheet/src/fit.rs`: 34
 - [x] `sheet/src/view.rs`: 30 (6 whole)
 - [x] `sheet/src/formula/parse.rs`: 29 (1 whole)
 - [x] `sheet/src/formula/funcs/math.rs`: 28 (1 whole)
