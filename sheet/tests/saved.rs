@@ -709,6 +709,12 @@ fn a_freeze_goes_where_the_view_settings_have_a_place_for_it() {
         "     <config:config-item-map-named",
         "     <config:config-item config:name=\"ActiveTable",
     );
+    // Another set just before the view settings, its last entry as nameless as a view's.
+    let another_entry_first = no_sheets.replacen(
+        "  <config:config-item-set",
+        "  <config:config-item-set config:name=\"other\"><config:config-item-map-indexed config:name=\"Other\"><config:config-item-map-entry></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set>\n  <config:config-item-set",
+        1,
+    );
     let no_views = without(
         &whole,
         "   <config:config-item-map-indexed",
@@ -743,6 +749,7 @@ fn a_freeze_goes_where_the_view_settings_have_a_place_for_it() {
         .replace(" xmlns:config=", " xmlns:c=");
     for (what, xml) in [
         ("a view with no sheets", no_sheets),
+        ("an entry of another set's first", another_entry_first),
         ("view settings with no view", no_views),
         ("settings with no view settings", no_view_settings),
         ("settings that do not declare ooo", undeclared),
