@@ -1545,6 +1545,21 @@ oracle turned out to be unable to answer the font questions (fact 4).
    part on the next, beside the rows that follow; what is left at the last of its rows makes
    that row taller, over a further page if need be. Not followed: under repeated heading rows
    Writer gives a row the room of the heading's border, grind that of the row above it.
+104. **Rows and columns put into a table and taken out** — `MEASURED` (2026-12-23, 26.8,
+   twenty-seven tables edited through the commands of Writer's Table menu). A new row or column
+   copies the cells beside it — cell style, column spans, paragraph style, even a heading's kind —
+   each with an empty paragraph, and as many are put in as are selected. A cell spanning the place
+   grows. A new column is as wide as its neighbour and all are scaled to keep the table's width; a
+   deleted column's width goes half to each neighbour, or all to the only one. Heading rows are a
+   count that stays: a row above the heading becomes the heading and the old one no longer is, and
+   once the heading is deleted the next row is one. A row put in below the heading copies its look and
+   is none. Deleting the row a spanning cell starts in loses its text; deleting a later one
+   shrinks it. The table goes with its last row, leaving a paragraph. "After" a cell spanning rows is
+   after its first row.
+   Not followed: a cell that goes on past a deleted row keeps its text; a heading row stays one, so
+   a row above it is one too and a deleted one is gone; a row under the heading looks like the
+   body row below it; "after" a spanning cell is after its last row; a new cell beside a heading or
+   a list item is a plain paragraph; and equal columns stay equal when one is deleted.
 14. **A line's trailing spaces hang past the margin** — `MEASURED` (2026-10-06, 26.8.1.1).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on

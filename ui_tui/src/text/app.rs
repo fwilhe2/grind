@@ -29,6 +29,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use grind_text::style::CharStyle;
+use grind_text::table_look::Axis;
 use grind_text::{App as CoreApp, BlockKind, BlockView, Caret, Metrics};
 
 use super::Cells;
@@ -1263,6 +1264,12 @@ impl App {
             }
             "merge" => self.cmd_merge(true),
             "unmerge" => self.cmd_merge(false),
+            "insert-rows" => self.cmd_insert_lines(Axis::Rows, false),
+            "insert-rows-below" => self.cmd_insert_lines(Axis::Rows, true),
+            "insert-cols" => self.cmd_insert_lines(Axis::Columns, false),
+            "insert-cols-right" => self.cmd_insert_lines(Axis::Columns, true),
+            "delete-rows" => self.cmd_delete_lines(Axis::Rows),
+            "delete-cols" => self.cmd_delete_lines(Axis::Columns),
             _ if let Some(rest) = cmd.strip_prefix("column-width ") => self.cmd_column_width(rest),
             "column-width" => self.cmd_column_width(""),
             "pdf" => "usage: :pdf [--anonymous | --without-properties] <file>"
@@ -1877,6 +1884,37 @@ impl App {
             let split = self.core.unmerge_cells(self.caret.block);
             split.map(|()| "unmerged \u{2014} u brings it back")
         };
+        self.reshaped(done);
+    }
+
+    /// `:insert-rows` and its like — as many rows or columns of the table as the selection covers,
+    /// put in beside it.
+    fn cmd_insert_lines(&mut self, axis: Axis, after: bool) {
+        let (from, to) = self.span();
+        let done = (self.core).insert_table_lines(axis, from.block, to.block, after);
+        let done = done.map(|block| {
+            self.caret = Caret { block, offset: 0 };
+            "inserted \u{2014} u takes it back"
+        });
+        self.reshaped(done);
+    }
+
+    /// `:delete-rows` / `:delete-cols` — the rows or columns of the table the selection covers,
+    /// taken out.
+    fn cmd_delete_lines(&mut self, axis: Axis) {
+        let (from, to) = self.span();
+        let done = self
+            .core
+            .delete_table_lines(axis, from.block, to.block)
+            .map(|block| {
+                self.caret = Caret { block, offset: 0 };
+                "deleted \u{2014} u brings it back"
+            });
+        self.reshaped(done);
+    }
+
+    /// The selection let go after an edit of a table's shape, and what came of it said.
+    fn reshaped(&mut self, done: grind_text::Result<&'static str>) {
         match done {
             Ok(said) => {
                 self.goal_x = None;
@@ -3839,6 +3877,29 @@ mod tests {
         assert_eq!(app.core.block_count(), 5);
         app.run_command("unmerge");
         assert!(app.status.contains("not merged"), "{}", app.status);
+    }
+
+    #[test]
+    fn the_command_line_gives_a_table_rows_and_columns_and_takes_them() {
+        let mut app = app(&["one"]);
+        app.run_command("insert-rows");
+        assert!(app.status.contains("not in a table"), "{}", app.status);
+        app.run_command("table 2 2");
+        let size = |app: &App| {
+            let table = app.core.table(app.caret.block).unwrap();
+            (table.rows, table.columns, app.caret.block)
+        };
+        app.run_command("insert-rows-below");
+        assert_eq!(size(&app), (3, 2, 2));
+        app.run_command("insert-rows");
+        app.run_command("insert-cols-right");
+        assert_eq!(size(&app), (4, 3, 4));
+        app.run_command("insert-cols");
+        app.run_command("delete-rows");
+        assert_eq!(size(&app), (3, 4, 5));
+        app.run_command("delete-cols");
+        assert_eq!(size(&app), (3, 3, 4));
+        assert!(app.status.starts_with("deleted"), "{}", app.status);
     }
 
     #[test]

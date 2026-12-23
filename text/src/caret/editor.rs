@@ -12,6 +12,7 @@ use std::ops::Range;
 
 use super::{self as caret, START};
 use crate::style::CharStyle;
+use crate::table_look::Axis;
 use crate::{App, Caret};
 
 /// What a motion moves by.
@@ -644,6 +645,27 @@ impl Editor {
         app.unmerge_cells(self.caret.block)
             .map_err(|error| error.to_string())?;
         self.place(self.caret, false);
+        Ok(())
+    }
+
+    /// As many rows or columns as the selected cells cover put before them, or `after` them
+    /// (`App::insert_table_lines`), the caret in the first new cell.
+    pub fn insert_table_lines(&mut self, app: &App, axis: Axis, after: bool) -> Result<(), String> {
+        let blocks = self.blocks();
+        let done = app.insert_table_lines(axis, *blocks.start(), *blocks.end(), after);
+        self.in_cell(done)
+    }
+
+    /// The rows or columns of the selected cells taken out (`App::delete_table_lines`).
+    pub fn delete_table_lines(&mut self, app: &App, axis: Axis) -> Result<(), String> {
+        let blocks = self.blocks();
+        self.in_cell(app.delete_table_lines(axis, *blocks.start(), *blocks.end()))
+    }
+
+    /// The caret at the start of the block an edit of a table left it in.
+    fn in_cell(&mut self, done: crate::Result<usize>) -> Result<(), String> {
+        let block = done.map_err(|error| error.to_string())?;
+        self.place(Caret { block, offset: 0 }, false);
         Ok(())
     }
 }

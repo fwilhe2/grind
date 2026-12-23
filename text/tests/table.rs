@@ -17,6 +17,7 @@
 //! agree; the tests at the end are the ones that say the model was shaped right.
 
 use grind_text::model::{BlockKind, Document, Run};
+use grind_text::table_look::Axis;
 use grind_text::{App, Caret, Form, odf};
 use std::assert_matches;
 
@@ -1057,4 +1058,301 @@ fn a_split_reaches_the_file_when_the_spliced_blocks_do_not_say_it() {
     back.open_bytes("t.fodt", &app.save_bytes(Form::Flat).unwrap())
         .unwrap();
     assert_eq!(spans(&back), ["a@0,0", "@1,0"]);
+}
+
+#[test]
+fn rows_go_in_beside_the_selected_cells() {
+    let app = lettered("ab|cd");
+    assert_eq!(app.insert_table_lines(Axis::Rows, 2, 2, true).unwrap(), 4);
+    let below = ["a@0,0", "b@0,1", "c@1,0", "d@1,1", "@2,0", "@2,1"];
+    assert_eq!(spans(&app), below);
+    assert_eq!(app.undo_name(), Some("Insert Row"));
+    // As many as the selection covers, the caret under the column it was in.
+    assert_eq!(app.insert_table_lines(Axis::Rows, 1, 3, false).unwrap(), 1);
+    assert_eq!(spans(&app)[..5], ["@0,0", "@0,1", "@1,0", "@1,1", "a@2,0"]);
+    assert!(app.undo() && app.undo());
+    assert_eq!(spans(&app), below[..4]);
+    assert_eq!(app.redo_name(), Some("Insert Row"));
+    assert!(app.redo());
+    assert_eq!(spans(&app), below);
+}
+
+#[test]
+fn columns_go_in_beside_the_selected_cells() {
+    let app = lettered("ab|cd");
+    let first = app.insert_table_lines(Axis::Columns, 2, 2, true).unwrap();
+    let after = ["a@0,0", "@0,1", "b@0,2", "c@1,0", "@1,1", "d@1,2"];
+    assert_eq!((spans(&app), first), (after.map(str::to_owned).to_vec(), 4));
+    assert_eq!(app.undo_name(), Some("Insert Column"));
+    app.insert_table_lines(Axis::Columns, 3, 3, false).unwrap();
+    assert_eq!(spans(&app)[4..6], ["@1,0", "c@1,1"]);
+}
+
+/// A merged cell a new row or column goes through grows; one beside it does not.
+#[test]
+fn a_merged_cell_grows_with_what_goes_through_it() {
+    let app = lettered("abc|def|ghi");
+    app.merge_cells(0, 4).unwrap();
+    assert_eq!(
+        spans(&app)[..5],
+        ["a@0,0+2x2", "b@0,0+2x2", "d@0,0+2x2", "e@0,0+2x2", "c@0,2"]
+    );
+    let first = app.insert_table_lines(Axis::Rows, 4, 4, true).unwrap();
+    assert_eq!(
+        spans(&app)[..7],
+        [
+            "a@0,0+2x3",
+            "b@0,0+2x3",
+            "d@0,0+2x3",
+            "e@0,0+2x3",
+            "c@0,2",
+            "@1,2",
+            "f@2,2"
+        ]
+    );
+    assert_eq!(first, 5);
+    // Below the merged cell is below its last row, and as many as it has.
+    app.insert_table_lines(Axis::Rows, 0, 0, true).unwrap();
+    assert_eq!(spans(&app)[7..10], ["@3,0+2x1", "@3,2", "@4,0+2x1"]);
+}
+
+#[test]
+fn rows_and_columns_go_out_with_what_they_hold() {
+    let app = lettered("abc|def|ghi");
+    assert_eq!(app.delete_table_lines(Axis::Rows, 4, 4).unwrap(), 4);
+    let without = ["a@0,0", "b@0,1", "c@0,2", "g@1,0", "h@1,1", "i@1,2"];
+    assert_eq!(spans(&app), without);
+    assert_eq!(app.undo_name(), Some("Delete Row"));
+    assert_eq!(app.delete_table_lines(Axis::Columns, 1, 2).unwrap(), 0);
+    assert_eq!(spans(&app), ["a@0,0", "g@1,0"]);
+    assert_eq!(app.undo_name(), Some("Delete Column"));
+    assert!(app.undo());
+    assert_eq!(spans(&app), without);
+    assert!(app.undo());
+    assert_eq!(spans(&app).len(), 9);
+}
+
+/// A merged cell that goes on past the deleted row keeps what it says, wherever it began.
+#[test]
+fn a_merged_cell_shrinks_and_keeps_its_text() {
+    let app = lettered("abc|def|ghi");
+    app.merge_cells(1, 5).unwrap();
+    app.delete_table_lines(Axis::Rows, 0, 0).unwrap();
+    assert_eq!(
+        spans(&app)[..5],
+        ["d@0,0", "b@0,1+2x1", "c@0,1+2x1", "e@0,1+2x1", "f@0,1+2x1"]
+    );
+    // g's column.
+    app.delete_table_lines(Axis::Columns, 5, 5).unwrap();
+    assert_eq!(spans(&app)[3..], ["f@0,0+2x1", "h@1,0", "i@1,1"]);
+    app.delete_table_lines(Axis::Columns, 4, 4).unwrap();
+    assert_eq!(spans(&app), ["b@0,0", "c@0,0", "e@0,0", "f@0,0", "i@1,0"]);
+}
+
+#[test]
+fn the_last_row_takes_the_table_with_it() {
+    let app = lettered("ab");
+    app.insert(2, BlockKind::Paragraph, "after").unwrap();
+    assert_eq!(app.delete_table_lines(Axis::Rows, 0, 0).unwrap(), 0);
+    assert_eq!(
+        (app.block_count(), app.undo_name()),
+        (2, Some("Delete Row"))
+    );
+    let app = lettered("ab");
+    app.delete(2..app.block_count()).unwrap();
+    app.delete_table_lines(Axis::Columns, 0, 1).unwrap();
+    assert_eq!(
+        app.block_count(),
+        1,
+        "a document is never without a paragraph"
+    );
+    assert!(app.table(0).is_none());
+    assert!(app.undo());
+    assert_eq!(spans(&app), ["a@0,0", "b@0,1"]);
+}
+
+/// A row above a heading row is one, and one below the last is not; a deleted one is none.
+#[test]
+fn heading_rows_go_on_heading() {
+    let app = lettered("ab|cd|ef");
+    let heads = |app: &App| app.table(0).unwrap().header_rows;
+    app.set_header_rows(0, 1).unwrap();
+    app.insert_table_lines(Axis::Rows, 0, 0, true).unwrap();
+    assert_eq!(heads(&app), 1);
+    app.insert_table_lines(Axis::Rows, 0, 0, false).unwrap();
+    assert_eq!(heads(&app), 2);
+    app.delete_table_lines(Axis::Rows, 0, 2).unwrap();
+    assert_eq!(heads(&app), 0);
+}
+
+#[test]
+fn a_table_keeps_its_width_as_columns_come_and_go() {
+    let app = lettered("abc");
+    let total: f64 = widths(&app).iter().sum();
+    app.insert_table_lines(Axis::Columns, 0, 0, true).unwrap();
+    assert!(
+        widths(&app)
+            .iter()
+            .all(|width| (width - total / 4.0).abs() < 0.1)
+    );
+    app.delete_table_lines(Axis::Columns, 1, 1).unwrap();
+    app.set_column_width(0, 0, 20.0).unwrap();
+    let was = widths(&app);
+    // The room of a deleted column goes to those beside it.
+    app.delete_table_lines(Axis::Columns, 1, 1).unwrap();
+    let now = widths(&app);
+    assert!(
+        (now[0] - was[0] - was[1] / 2.0).abs() < 0.1,
+        "{was:?} {now:?}"
+    );
+    assert!((now.iter().sum::<f64>() - total).abs() < 0.2);
+    // A new one is as wide as its neighbour, and all give way alike.
+    app.insert_table_lines(Axis::Columns, 0, 0, true).unwrap();
+    let wider = widths(&app);
+    assert!(
+        (wider[0] - wider[1]).abs() < 0.1 && (wider[0] / wider[2] - now[0] / now[1]).abs() < 0.01
+    );
+}
+
+#[test]
+fn rows_that_cannot_go_in_or_out_say_why() {
+    let app = lettered("ab|cd");
+    app.insert(4, BlockKind::Paragraph, "after").unwrap();
+    let error = |result: grind_text::Result<usize>| result.unwrap_err().to_string();
+    let insert = |from, to| app.insert_table_lines(Axis::Rows, from, to, true);
+    assert!(error(insert(4, 4)).contains("p5 is not in a table"));
+    assert!(error(insert(0, 4)).contains("one table"));
+    let sums = fodt(
+        r#"<table:table table:name="T"><table:table-column/><table:table-row><table:table-cell table:formula="ooow:1+1"><text:p>2</text:p></table:table-cell></table:table-row></table:table>"#,
+    );
+    app.open_bytes("t.fodt", &sums).unwrap();
+    assert!(error(insert(0, 0)).contains("calculates"));
+}
+
+/// The file's own rows, columns and cells stay as they were, a new one takes over how its
+/// neighbour looks and nothing else, and a deleted one goes with all it was.
+#[test]
+fn a_files_own_table_keeps_its_attributes_around_new_and_deleted_lines() {
+    let row = |name: &str, cells: &[&str]| {
+        let cell = |c: &&str| {
+            format!(
+                r#"<table:table-cell table:style-name="{c}" office:value-type="float" office:value="7" table:protected="true"><text:p>{c} <text:reference-mark text:name="{c}"/></text:p></table:table-cell>"#
+            )
+        };
+        let cells = cells.iter().map(cell).collect::<Vec<_>>().concat();
+        format!(r#"<table:table-row table:style-name="{name}">{cells}</table:table-row>"#)
+    };
+    let file = fodt(&format!(
+        r#"<table:table table:name="T"><table:table-column table:style-name="left" table:default-cell-style-name="d"/><table:table-column table:style-name="right"/>{}{}</table:table><text:p>after</text:p>"#,
+        row("R1", &["a", "b"]),
+        row("R2", &["c", "d"])
+    ));
+    let saved = |edit: &dyn Fn(&App)| {
+        let app = App::new();
+        app.open_bytes("t.fodt", &file).unwrap();
+        edit(&app);
+        String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap()
+    };
+    let count = |text: &str, what: &str| text.matches(what).count();
+
+    let more = saved(&|app| {
+        app.insert_table_lines(Axis::Rows, 0, 0, true).unwrap();
+        app.insert_table_lines(Axis::Columns, 0, 0, true).unwrap();
+    });
+    assert_eq!(
+        count(&more, r#"<table:table-row table:style-name="R1">"#),
+        2,
+        "{more}"
+    );
+    assert_eq!(count(&more, "table:protected"), 4);
+    assert_eq!(count(&more, "reference-mark"), 4);
+    assert_eq!(
+        count(&more, r#"<table:table-cell table:style-name="a"/>"#),
+        3
+    );
+    assert_eq!(
+        count(&more, r#"<table:table-cell table:style-name="c"/>"#),
+        1
+    );
+    assert_eq!(
+        count(
+            &more,
+            r#"<table:table-column table:style-name="left" table:default-cell-style-name="d"/>"#
+        ),
+        2
+    );
+    let fewer = saved(&|app| {
+        app.delete_table_lines(Axis::Rows, 0, 0).unwrap();
+        app.delete_table_lines(Axis::Columns, 1, 1).unwrap();
+    });
+    assert_eq!(count(&fewer, "<table:table-cell"), 1, "{fewer}");
+    assert_eq!(count(&fewer, "<table:table-column "), 1);
+    assert!(fewer.contains(r#"<text:reference-mark text:name="c"/>"#));
+    let bare = |text: &str| text.split_whitespace().collect::<String>();
+    let undone = saved(&|app| {
+        app.insert_table_lines(Axis::Rows, 0, 0, true).unwrap();
+        app.undo();
+    });
+    assert_eq!(
+        bare(&undone),
+        bare(&String::from_utf8(file.clone()).unwrap())
+    );
+}
+
+/// Rows a file writes once and repeats are rows of their own once one of them goes.
+#[test]
+fn repeated_rows_and_columns_are_told_apart() {
+    let file = fodt(
+        r#"<table:table table:name="T"><table:table-column table:style-name="w" table:number-columns-repeated="3"/><table:table-row table:style-name="r" table:number-rows-repeated="3"><table:table-cell table:style-name="x" table:number-columns-repeated="3"><text:p>x</text:p></table:table-cell></table:table-row></table:table><text:p>after</text:p>"#,
+    );
+    let app = App::new();
+    app.open_bytes("t.fodt", &file).unwrap();
+    app.delete_table_lines(Axis::Rows, 3, 3).unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    // The columns did not change, and stay as they were written.
+    let columns = r#"<table:table-column table:style-name="w" table:number-columns-repeated="3"/>"#;
+    assert!(saved.contains(columns), "{saved}");
+    app.delete_table_lines(Axis::Columns, 0, 0).unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    let count = |what: &str| saved.matches(what).count();
+    assert_eq!(
+        count(r#"<table:table-row table:style-name="r">"#),
+        2,
+        "{saved}"
+    );
+    assert_eq!(count(r#"<table:table-cell table:style-name="x">"#), 4);
+    assert_eq!(count(r#"<table:table-column table:style-name="w"/>"#), 2);
+}
+
+/// A table that comes as Markdown is a new one, whatever a deleted one was called.
+#[test]
+fn a_markdown_table_does_not_take_over_a_deleted_ones_name() {
+    let app = App::new();
+    app.open_bytes("t.fodt", COLUMNS.replace("\"T\"", "\"Table1\"").as_bytes())
+        .unwrap();
+    app.delete(0..3).unwrap();
+    let markdown = "| a | b |\n|---|---|\n| 1 | 2 |\n";
+    app.import_markdown(0, markdown, &grind_text::commonmark::nowhere)
+        .unwrap();
+    assert_eq!(spans(&app)[0], "a@0,0");
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(saved.contains(r#"table:name="Table2""#), "{saved}");
+}
+
+/// Every copy of a row and a cell the file states once can be written in alone.
+#[test]
+fn one_of_repeated_cells_is_edited_alone() {
+    let file = fodt(
+        r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row table:number-rows-repeated="2"><table:table-cell table:number-columns-repeated="2"><text:p>x</text:p></table:table-cell></table:table-row></table:table><text:p>after</text:p>"#,
+    );
+    for at in 0..4 {
+        let app = App::new();
+        app.open_bytes("t.fodt", &file).unwrap();
+        app.set_text(at, "new").unwrap();
+        let saved = app.save_bytes(Form::Flat).unwrap();
+        let back = App::new();
+        back.open_bytes("t.fodt", &saved).unwrap();
+        assert_eq!(spans(&back), spans(&app), "p{}", at + 1);
+        assert!(spans(&back)[at].starts_with("new@"));
+    }
 }

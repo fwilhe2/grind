@@ -252,8 +252,7 @@ nothing to honour and equal shares is the answer that never overflows. A click i
 "which block" became a horizontal question as well as a vertical one, with vertical distance
 dominating and horizontal only settling a tie.
 
-What is still owed here: no shell in the suite can add a row to an existing table;
-the size ladder and the family list are a shell's, so a document that
+What is still owed here: the size ladder and the family list are a shell's, so a document that
 sets `fo:font-size` in `cm` shows *Default* in the drop-down while keeping its own value in the
 file; and Cut/Copy/Paste are plain text, so formatting does not survive a round trip through the
 clipboard even within this window. Then the plumbing: no `grind-ui` crate — `doc/suite.md` extracts a

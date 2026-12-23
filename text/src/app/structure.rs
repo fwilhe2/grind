@@ -6,11 +6,12 @@
 //! and Markdown that arrive as blocks.
 
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::{
-    Action, App, Block, BlockKind, Caret, Cell, Error, Range, Result, Run, Table, block_at,
-    commonmark, loc, model, named_style_for, picture, sayable, unused_table_name,
+    Action, App, Block, BlockId, BlockKind, Caret, Cell, Error, Range, Result, Run, Table,
+    block_at, commonmark, loc, model, named_style_for, picture, sayable, table_names,
+    unused_table_name,
 };
 
 /// The narrowest a column is made, in millimetres.
@@ -35,7 +36,7 @@ pub(crate) fn column_reach(
 }
 
 /// The table the block at `index` is in, and its columns' widths in millimetres.
-fn column_widths(doc: &crate::Document, index: usize) -> Option<(String, Vec<f64>)> {
+pub(super) fn column_widths(doc: &crate::Document, index: usize) -> Option<(String, Vec<f64>)> {
     let blocks = doc.table(index)?;
     let (_, columns) = doc.table_extent(blocks.clone());
     let table = doc.block(blocks.start)?.cell.as_ref()?.table.clone();
@@ -302,7 +303,7 @@ impl App {
             if cell_at(&state.doc.blocks, index).is_some() {
                 return Err(Error::Refused("a table cannot hold a table".to_owned()));
             }
-            let name = name.unwrap_or_else(|| unused_table_name(&state.doc));
+            let name = name.unwrap_or_else(|| unused_table_name(&table_names(&state.doc)));
             let mut batch = Vec::with_capacity(cells.len() * columns);
             let mut at = index;
             for (row, texts) in (0u32..).zip(cells) {
@@ -504,7 +505,12 @@ impl App {
             let head = before.count();
             let mut now = others;
             now.splice(head..head, kept);
-            let batch = replaced(was, now, head, table.start);
+            let mut batch = vec![Action::SetTable {
+                look: look.cloned().map(Box::new),
+                table: area.table.clone(),
+                name: "Merge Cells",
+            }];
+            batch.extend(changes(was, now, table.start));
             Self::commit(state, Action::Batch(batch))?;
             Ok(table.start + head)
         })
@@ -551,8 +557,14 @@ impl App {
                     now.insert(at.unwrap_or(now.len()), block);
                 }
             }
+            let look = state.doc.table_looks.get(&cell.table);
+            let mut batch = vec![Action::SetTable {
+                look: look.cloned().map(Box::new),
+                table: cell.table,
+                name: "Unmerge Cells",
+            }];
             let was = &state.doc.blocks[table.clone()];
-            let batch = replaced(was, now, own.start - table.start, table.start);
+            batch.extend(changes(was, now, table.start));
             Self::commit(state, Action::Batch(batch))
         })
     }
@@ -873,28 +885,37 @@ fn says_nothing(block: &Block) -> bool {
     block.kind == BlockKind::Paragraph && !block.page_break && block.runs.iter().all(nothing)
 }
 
-/// The changes that make a table's blocks, `was`, those of `now`, the table starting at `start`:
-/// the block at `head` set where it stands, and what differs after it taken out and put in.
-fn replaced(was: &[Block], now: Vec<Block>, head: usize, start: usize) -> Vec<Action> {
-    let mut batch = Vec::new();
-    let tail = head + 1;
-    let set = was.len().min(now.len()) > head;
-    let same = |i: &usize| was[was.len() - i] == now[now.len() - i];
-    let most = was.len().min(now.len()).saturating_sub(tail);
-    let after = (1..=most).take_while(same).count();
-    let (gone, end) = (was.len() - after, now.len() - after);
-    for (i, block) in now.into_iter().enumerate().take(end).skip(head) {
-        if i == head && set {
-            batch.extend((tail..gone).map(|_| Action::RemoveBlock {
-                index: start + tail,
-            }));
+/// The changes that make a table's blocks, `was`, those of `now`, the table starting at `start`: a
+/// block goes on being the one with its id.
+pub(super) fn changes(was: &[Block], now: Vec<Block>, start: usize) -> Vec<Action> {
+    let had: HashMap<BlockId, &Block> = was.iter().map(|block| (block.id, block)).collect();
+    let left: HashSet<BlockId> = now.iter().map(|block| block.id).collect();
+    let mut batch: Vec<Action> = (was.iter().enumerate().rev())
+        .filter(|(_, block)| !left.contains(&block.id))
+        .map(|(at, _)| Action::RemoveBlock { index: start + at })
+        .collect();
+    let kept = was.iter().map(|block| block.id);
+    let mut order: Vec<BlockId> = kept.filter(|id| left.contains(id)).collect();
+    for (at, block) in now.into_iter().enumerate() {
+        let (index, id) = (start + at, block.id);
+        let same = had.get(&id).is_some_and(|had| **had == block);
+        let block = Box::new(block);
+        if order.get(at) == Some(&id) {
+            if !same {
+                batch.push(Action::SetBlock { index, block });
+            }
+            continue;
         }
-        let (index, block) = (start + i, Box::new(block));
-        batch.push(if i == head && set {
-            Action::SetBlock { index, block }
-        } else {
-            Action::InsertBlock { index, block }
-        });
+        if had.contains_key(&id)
+            && let Some(from) = order.iter().position(|other| *other == id)
+        {
+            order.remove(from);
+            batch.push(Action::RemoveBlock {
+                index: start + from,
+            });
+        }
+        order.insert(at, id);
+        batch.push(Action::InsertBlock { index, block });
     }
     batch
 }

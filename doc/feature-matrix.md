@@ -206,7 +206,7 @@ than as a cursor on a hidden row.
 
 ʷˢ **The browser's spelling** (`ui_web/src/spelling.rs`, `doc/spelling.md`). The same checker and rules, with `grind-spell` linked *without* its bundled word lists (+0.4 MB of module): the page fetches `dictionaries/<tag>.aff` and `.dic` for the one language wanted, the first time a document opens with spelling on. A wavy red line in both panes (the sheet's under a cell's text); the palette lists a correction, *Ignore* and *Add to your dictionary* for the word at the caret, or in the active cell, *Go to the next misspelling* in either pane, and the *Spelling:* rows — Automatic, each language, Off — remembered per kind of document in `localStorage`, as are added words. `smoke.js` drives it against the real dictionaries.
 ᵈᶠ Then `App::extend` to there, a series where the selection defines one; seen under Xvfb, stopping at the first blank beside it.
-ⁱʳ `grind sheet insert-rows` / `delete-rows` / `insert-cols` / `delete-cols`; every window inserts on any side of the selection through one `grind_sheet::nav::insert`, as many as are selected, by Alt+Shift+arrow (⌥⌘+arrow on the Mac). With a mouse: the GNOME window's and the browser's ▾ on a header (seen under Xvfb and in Firefox), a header's and a cell's context menu everywhere, the browser's *Insert* button, and the *Insert* menu on Windows (seen under Wine) and the Mac (driven on a runner; its header menus type-checked, not seen), with *Delete* in *Sheet* and *Edit*. The terminal has `o`, `O` and `:insert-rows`, `:insert-rows-below`, `:insert-cols`, `:insert-cols-right`, `:delete-rows`, `:delete-cols`; a filter, a merge and a conditional format move as a range does, a checkbox and an array formula with their cells, and a checkbox's link and a chart's ranges as a reference does; an edit through an array formula is refused.
+ⁱʳ `grind sheet insert-rows` / `delete-rows` / `insert-cols` / `delete-cols`; every window inserts on any side of the selection through one `grind_sheet::nav::insert`, as many as are selected, by Alt+Shift+arrow (⌥⌘+arrow on the Mac). With a mouse: the GNOME window's and the browser's ▾ on a header (seen under Xvfb and in Firefox), a header's and a cell's context menu everywhere, the browser's *Insert* button, and the *Insert* menu on Windows (seen under Wine) and the Mac (driven on a runner; its header menus type-checked, not seen), with *Delete* in *Format ▸ Rows and Columns* and *Edit*. The terminal has `o`, `O` and `:insert-rows`, `:insert-rows-below`, `:insert-cols`, `:insert-cols-right`, `:delete-rows`, `:delete-cols`; a filter, a merge and a conditional format move as a range does, a checkbox and an array formula with their cells, and a checkbox's link and a chart's ranges as a reference does; an edit through an array formula is refused.
 ᵉˣᵗ The terminal has no handle to drag: `:extend B20` continues the selection to a cell, `:extend` alone as far as the column beside it goes.
 ᵖˢ The cell menu's *Paste Special* submenu and four palette verbs, over `App::paste_operation`, the selection cut to the part in use (`nav::target`); seen multiplying a column under Xvfb.
 ᶠ⁴ Over `assist::cycle_absolute`, on the reference being pointed at or the one at the caret. Windows' and the Mac's are built and lint-checked, not yet driven; the Mac's takes F4 alone, as the field editor's `noop:` for it.
@@ -562,6 +562,7 @@ There is no dialog.
 | Repeat a table's header row on every page (fact 99) | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ | ● ʰᵈ |
 | Set a table's column widths, or make them equal (fact 100) | ● ᶜʷ | ● ᶜʷ | ● ᶜʷ | ● ᶜʷ | ● ᶜʷ | ● ᶜʷ |
 | Merge a table's cells, and unmerge them (fact 101) | ● ᵗ | ● ᵗ | ● ᵗ | ● ᵗ | ● ᵗ | ● ᵗ |
+| Put rows and columns into a table, and take them out (fact 104) | ● ᵗʳ | ● ᵗʳ | ● ᵗʳ | ● ᵗʳ | ● ᵗʳ | ● ᵗʳ |
 | **Paper** (`doc/pdf-export.md`) | | | | | | |
 | Export a PDF | ● | ● | ● | ● | ● | ● |
 | Choose what a PDF says about its document — every property, anonymous, none ᵖᵒ | ● | ● | ● | ● | ● | ● |
@@ -678,6 +679,14 @@ rectangle would cut; `App::unmerge_cells` on the one at the caret. `grind text t
 *Equal Column Widths* everywhere else (Format ▸ Cells on Windows, Edit on the Mac, the commands a
 spreadsheet has). Empty cells leave nothing in the merged one, and a heading row does not merge with
 a row under it. The Windows and Mac windows compile and were not seen.
+ᵗʳ `App::insert_table_lines` and `App::delete_table_lines`, as many rows or columns as the selected
+cells cover: `grind text table-insert <range> above|below|left|right` and `table-delete <range>
+rows|columns`, and everywhere else the spreadsheet's commands under the spreadsheet's names, on the
+page's menu over a table — *Insert Rows Above*, *Insert Rows Below*, *Insert Columns Left*, *Insert
+Columns Right*, *Delete Rows*, *Delete Columns* — with Alt+Shift+arrow on Windows and ⌥⌘+arrow on
+the Mac; `:insert-rows` and its like in the terminal. Refused in a document with a table that
+calculates, whose formulas would come to mean other cells. The Windows and Mac windows compile and
+were not seen.
 
 **Mac.** ¹ Through the system font panel (⌘T), whose answer becomes a family, a size and the
 weight and slant, as one undo step. ² Format ▸ Paragraph and the toolbar's
@@ -700,17 +709,16 @@ Read off the ○ and ◐ cells above, largest first.
    a read lock, with the window's actions off. Every other shell opens and recalculates on its UI
    thread. Each needs the work off that thread, an *opening…* state and a second open refused
    meanwhile; the browser needs a Worker for it. `App::open_document` is the shared half.
-3. **A table in a text document** cannot be given another row or column, in any client.
-4. **Checkboxes in cells** are added and removed only from the CLI (§6 ᶜᵇ); every client draws and
+3. **Checkboxes in cells** are added and removed only from the CLI (§6 ᶜᵇ); every client draws and
    ticks one.
-5. **Another currency**: every client but the CLI offers the three of `numfmt::CURRENCIES`, and
+4. **Another currency**: every client but the CLI offers the three of `numfmt::CURRENCIES`, and
    no other symbol; the GNOME spreadsheet window keeps one the cell already has (§5).
-6. **Blocks by address** — insert, delete, move — are the CLI's and the terminal's; the windows
+5. **Blocks by address** — insert, delete, move — are the CLI's and the terminal's; the windows
    move and delete the block at the caret (§7 ᵍᵖ).
-7. **The two GNOME windows have no welcome screen and do not start the other kind in place**, by
+6. **The two GNOME windows have no welcome screen and do not start the other kind in place**, by
    decision: one binary per document type (`doc/suite.md`).
-8. **The browser zooms a text document only by its own zoom**, which scales the pages (§7 ᵖᵐ).
-9. **The terminal**, by construction: no zoom, no dragging, no pictures, one font at one size, and
+7. **The browser zooms a text document only by its own zoom**, which scales the pages (§7 ᵖᵐ).
+8. **The terminal**, by construction: no zoom, no dragging, no pictures, one font at one size, and
    colours, borders and charts as near as character cells come (§§3–7).
 
 ## 9. Absent from every client

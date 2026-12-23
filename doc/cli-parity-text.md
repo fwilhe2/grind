@@ -154,6 +154,8 @@ operations that feel like they belong to a UI.
 - `equal_columns` — `grind text table-width <at> --equal`
 - `merge_cells` — `grind text table-merge <range>`: the cells between two blocks of a table made one
 - `unmerge_cells` — `grind text table-merge <range> --unmerge`
+- `insert_table_lines` — `grind text table-insert <range> above|below|left|right`
+- `delete_table_lines` — `grind text table-delete <range> rows|columns`
 - `table` — `grind text table <at> --show`. Which table a block is in, how big it is, which
   blocks it is made of and how many of its rows are heading rows; the extent is derived from the cells rather than stored, so this is the
   one answer four shells share instead of computing four times

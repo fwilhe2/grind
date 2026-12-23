@@ -17,6 +17,7 @@ use std::path::PathBuf;
 
 use grind_text::loc;
 use grind_text::model::BlockKind;
+use grind_text::table_look::Axis;
 use grind_text::{App, CharStyle, Form};
 
 const REFUSED: &[(&str, &str)] = &[];
@@ -26,6 +27,19 @@ type Edit = (&'static str, fn(&App));
 fn caret(app: &App, address: &str) -> grind_text::Caret {
     app.resolve_caret(&loc::parse(address).expect("parses"))
         .expect("resolves")
+}
+
+/// A row or column put into the first table, in its midst where it has one, or taken out of it.
+fn lines(a: &App, axis: Axis, insert: bool) {
+    let Some(table) = (0..a.block_count()).find_map(|at| a.table(at)) else {
+        return;
+    };
+    let at = table.blocks.start;
+    if insert {
+        a.insert_table_lines(axis, at, at, true).unwrap();
+    } else {
+        a.delete_table_lines(axis, at, at).unwrap();
+    }
 }
 
 const EDITS: &[Edit] = &[
@@ -61,6 +75,10 @@ const EDITS: &[Edit] = &[
             a.unmerge_cells(at).unwrap();
         }
     }),
+    ("insert a row", |a| lines(a, Axis::Rows, true)),
+    ("insert a column", |a| lines(a, Axis::Columns, true)),
+    ("delete a row", |a| lines(a, Axis::Rows, false)),
+    ("delete a column", |a| lines(a, Axis::Columns, false)),
     ("column width", |a| {
         let table = (0..a.block_count()).find(|at| a.table(*at).is_some_and(|t| t.columns > 1));
         if let Some(at) = table {

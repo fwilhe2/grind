@@ -14,6 +14,7 @@ use proptest::test_runner::TestCaseError;
 
 use crate::model::{Block, BlockKind, Document, Run};
 use crate::style::{CharStyle, Origin};
+use crate::table_look::Axis;
 use crate::{App, Caret, Form, commonmark, loc};
 
 /// Somewhere in the document, whatever is there: a block and an offset, each taken round the end.
@@ -42,6 +43,8 @@ enum Step {
     ColumnWidth(u16, u32, u32),
     Merge(u16, u16),
     Unmerge(u16),
+    InsertLines(Axis, u16, u16, bool),
+    DeleteLines(Axis, u16, u16),
     Bookmark(&'static str, Option<u16>),
     Note(At, bool, &'static str),
     NoteText(At, &'static str),
@@ -114,6 +117,9 @@ fn step() -> impl Strategy<Value = Step> {
             .prop_map(|(at, column, width)| Step::ColumnWidth(at, column, width)),
         2 => (block(), 0u16..5).prop_map(|(at, n)| Step::Merge(at, n)),
         1 => block().prop_map(Step::Unmerge),
+        2 => (axis(), block(), 0u16..4, any::<bool>())
+            .prop_map(|(axis, at, n, after)| Step::InsertLines(axis, at, n, after)),
+        2 => (axis(), block(), 0u16..4).prop_map(|(axis, at, n)| Step::DeleteLines(axis, at, n)),
         1 => (prop::sample::select(vec!["here", "there & then"]), prop::option::of(block()))
             .prop_map(|(name, at)| Step::Bookmark(name, at)),
         1 => (at(), any::<bool>(), text()).prop_map(|(at, end, text)| Step::Note(at, end, text)),
@@ -122,6 +128,10 @@ fn step() -> impl Strategy<Value = Step> {
         1 => (block(), prop::sample::select(MARKDOWN))
             .prop_map(|(at, text)| Step::Markdown(at, text)),
     ]
+}
+
+fn axis() -> impl Strategy<Value = Axis> {
+    prop::sample::select(vec![Axis::Rows, Axis::Columns])
 }
 
 fn steps() -> impl Strategy<Value = Vec<Step>> {
@@ -198,6 +208,14 @@ fn take(app: &App, step: &Step) -> bool {
             .merge_cells(block(at), block(at) + usize::from(n))
             .is_ok(),
         Step::Unmerge(at) => app.unmerge_cells(block(at)).is_ok(),
+        Step::InsertLines(axis, at, n, after) => {
+            let (from, to) = (block(at), block(at) + usize::from(n));
+            app.insert_table_lines(axis, from, to, after).is_ok()
+        }
+        Step::DeleteLines(axis, at, n) => {
+            let (from, to) = (block(at), block(at) + usize::from(n));
+            app.delete_table_lines(axis, from, to).is_ok()
+        }
         Step::Bookmark(name, at) => app.set_bookmark(name, at.map(block)).is_ok(),
         Step::Note(at, endnote, text) => app.insert_note(caret(at), endnote, text).is_ok(),
         Step::NoteText(at, text) => app

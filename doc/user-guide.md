@@ -522,6 +522,8 @@ The columns start out equally wide. To change that, drag the edge between two of
 
 To make one cell of several, for a heading over two columns say, select from the first to the last, right-click and choose **Merge Cells**. What they held follows each other in the merged cell, and empty cells leave nothing behind. **Unmerge Cells** makes them several again, with everything in the first one. The terminal says `:merge` and `:unmerge`, and on the command line it is `grind text table-merge`.
 
+To put in rows or columns, right-click in the table and choose **Insert Rows Above**, **Insert Rows Below**, **Insert Columns Left** or **Insert Columns Right**; **Delete Rows** and **Delete Columns** take them out. Each does as many as you have selected. New ones look like their neighbours, a merged cell in the way grows or shrinks, and the table keeps its width. In the browser they are called **Insert table rows above** and so on. The terminal says `:insert-rows`, `:insert-cols-right`, `:delete-rows` and the like, and on the command line it is `grind text table-insert` and `grind text table-delete`. A document with a table that calculates refuses them, because its formulas would come to mean other cells.
+
 **Ctrl+Shift+I** inserts a picture from a file. Give each picture **alternative text** with **Ctrl+Alt+A**. Screen readers speak it, and it stands in for the picture where the picture cannot be shown. To swap a picture for another, right-click it and choose Replace Picture… (Replace Image… on the Mac): the new one keeps the old one's width and alternative text. Click a picture in the Linux word processor to select it: drag it to move it to another place in the text, or drag one of its handles to resize it. A corner keeps its shape; hold Shift to stretch it. Delete removes it.
 
 ## **4.4 Going to a place**
@@ -727,6 +729,7 @@ Type `:` and a command, then **Enter**.
 | `:move p12` | Move this block before p12 (text) |
 | `:print` | Print the document, through the system's `lp` (text) |
 | `:merge`, `:unmerge` | Merge the selected cells, or undo the merge |
+| `:insert-rows`, `:delete-rows` | Put rows into a sheet, or a table of a document, and take them out; also `:insert-rows-below`, `:insert-cols`, `:insert-cols-right` and `:delete-cols` |
 | `:hide`, `:show` | Hide or show the selected columns; `:hide rows` and `:show rows` for rows |
 | `:rotate up` | Turn the text: `45`, `up`, `down` or `none` |
 | `:filter` | Filter buttons over the table; again to remove them |

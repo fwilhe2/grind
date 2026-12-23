@@ -96,11 +96,7 @@ pub fn parse(markdown: &str, doc: &mut Document, resolve: &Resolve<'_>) -> Vec<B
 }
 
 fn read_blocks(markdown: &str, doc: &mut Document, resolve: &Resolve<'_>) -> (Vec<Block>, Source) {
-    let taken = doc
-        .blocks
-        .iter()
-        .filter_map(|b| b.cell.as_ref().map(|c| c.table.clone()))
-        .collect();
+    let taken = crate::table_names(doc);
     let mut reader = Reader {
         src: markdown,
         doc,
@@ -444,14 +440,7 @@ impl Reader<'_> {
             Tag::Table(_) => {
                 self.flush();
                 self.unit = Some(range.clone());
-                let mut n = 1;
-                let name = loop {
-                    let name = format!("Table{n}");
-                    if !self.taken.contains(&name) {
-                        break name;
-                    }
-                    n += 1;
-                };
+                let name = crate::unused_table_name(&self.taken);
                 self.taken.insert(name.clone());
                 self.table = Some(TableState {
                     name,

@@ -4,8 +4,8 @@
 
 //! What a table looks like — its column widths, its cells' styles and its heading rows — read for
 //! showing and printing (`doc/pdf-export.md`): a side table by table name beside the model's
-//! blocks. Only the heading rows are ever set and written; a save carries the file's own table
-//! styles out (R6).
+//! blocks. The heading rows, the column shares and which rows and columns there are can be set and
+//! are written; a save carries the file's own table styles out (R6).
 //!
 //! Read from `style:table-properties`' width, margins and `table:align`,
 //! `style:table-column-properties`' `style:column-width` (rng:13627),
@@ -15,6 +15,7 @@
 //! Writer's, measured (`doc/odt-format.md` §5c fact 18).
 
 use std::collections::{BTreeSet, HashMap};
+use std::ops::Range;
 
 /// One cell's style: its fill, four borders (top, right, bottom, left; ODF's three-part form
 /// verbatim), padding in millimetres in the same order, and vertical alignment.
@@ -52,6 +53,8 @@ pub struct TableLook {
     pub bands: Vec<f64>,
     /// Where its table style places it across the page, if it has one.
     pub placement: Option<Placement>,
+    /// Where its rows and columns are in its file, once some were put in or taken out.
+    pub lines: Option<Lines>,
 }
 
 /// A table style's `style:table-properties`: `table:align`, `style:width` and the side margins,
@@ -226,6 +229,166 @@ impl TableLook {
         let above = self.bands.get(cell.row as usize).copied();
         let below = (end + 1 >= self.bands.len()).then(|| self.bands.get(end).copied());
         (above.unwrap_or(0.0), below.map(Option::unwrap_or_default))
+    }
+
+    /// Make the lines along `axis` be `lines`, each one there was, or, `true`, a new one like it;
+    /// `heading` says whether the new ones are heading rows.
+    pub(crate) fn set_lines(&mut self, axis: Axis, lines: &[(u32, bool)], heading: bool) {
+        /// What each position held, where it is now.
+        fn moved<V: Clone>(
+            held: &HashMap<(u32, u32), V>,
+            axis: Axis,
+            lines: &[(u32, bool)],
+        ) -> HashMap<(u32, u32), V> {
+            let mut by_line: HashMap<u32, Vec<(u32, &V)>> = HashMap::new();
+            for (at, value) in held {
+                let (along, across) = axis.turn(*at);
+                by_line.entry(along).or_default().push((across, value));
+            }
+            (0..)
+                .zip(lines)
+                .flat_map(|(now, (old, _))| {
+                    let held = by_line.get(old).into_iter().flatten();
+                    held.map(move |(across, value)| (axis.turn((now, *across)), (*value).clone()))
+                })
+                .collect()
+        }
+        let mut held = self.lines.take().unwrap_or_default();
+        let own = match axis {
+            Axis::Rows => &mut held.rows,
+            Axis::Columns => &mut held.columns,
+        };
+        *own = (lines.iter())
+            .map(|(old, new)| {
+                let line = Lines::line(own, *old);
+                Line {
+                    new: line.new || *new,
+                    ..line
+                }
+            })
+            .collect();
+        held.cells = moved(&held.cells, axis, lines);
+        self.lines = Some(held);
+        self.cells = moved(&self.cells, axis, lines);
+        if axis == Axis::Rows {
+            let of = |held: &dyn Fn(u32) -> bool, new: Option<bool>| {
+                let now = (0..).zip(lines);
+                now.filter(|(_, (old, is_new))| match new {
+                    Some(new) if *is_new => new,
+                    _ => held(*old),
+                })
+                .map(|(now, _)| now)
+                .collect::<BTreeSet<u32>>()
+            };
+            let header_rows = of(&|row| self.header_rows.contains(&row), Some(heading));
+            let kept_rows = of(&|row| self.kept_rows.contains(&row), None);
+            (self.header_rows, self.kept_rows) = (header_rows, kept_rows);
+            self.row_heights = (0..)
+                .zip(lines)
+                .filter_map(|(now, (old, _))| Some((now, *self.row_heights.get(old)?)))
+                .collect();
+            self.rows = lines.len() as u32;
+        }
+    }
+
+    /// Have the cell at `to` look as the one at `from` does, and be it in the file.
+    pub(crate) fn stand_in(&mut self, from: (u32, u32), to: (u32, u32)) {
+        match self.cells.get(&from).cloned() {
+            Some(look) => self.cells.insert(to, look),
+            None => self.cells.remove(&to),
+        };
+        let held = self.lines.get_or_insert_default();
+        let (at, _) = held.cell(from.0, from.1);
+        held.cells.insert(to, at);
+    }
+}
+
+/// Whether an edit is about a table's rows or its columns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Axis {
+    Rows,
+    Columns,
+}
+
+impl Axis {
+    /// The rows or columns `cell` covers, and then those of the other kind.
+    pub(crate) fn of(self, cell: &crate::Cell) -> [Range<u32>; 2] {
+        let rows = cell.row..cell.row + cell.rows_spanned.max(1);
+        let columns = cell.column..cell.column + cell.columns_spanned.max(1);
+        match self {
+            Axis::Rows => [rows, columns],
+            Axis::Columns => [columns, rows],
+        }
+    }
+
+    /// The cell of `table` covering those.
+    pub(crate) fn cell(self, table: &str, [along, across]: [Range<u32>; 2]) -> crate::Cell {
+        let (rows, columns) = match self {
+            Axis::Rows => (along, across),
+            Axis::Columns => (across, along),
+        };
+        crate::Cell {
+            rows_spanned: rows.len() as u32,
+            columns_spanned: columns.len() as u32,
+            ..crate::Cell::new(table, rows.start, columns.start)
+        }
+    }
+
+    /// A row and a column as the line along the axis and the one across it, and back.
+    pub(crate) fn turn(self, (one, other): (u32, u32)) -> (u32, u32) {
+        match self {
+            Axis::Rows => (one, other),
+            Axis::Columns => (other, one),
+        }
+    }
+}
+
+/// A row or column of a table: the one of the file it is, or, `new`, the one it looks like.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Line {
+    pub like: u32,
+    pub new: bool,
+}
+
+/// Where the rows and columns of a table that was given some, or lost some, are in its file.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Lines {
+    rows: Vec<Line>,
+    columns: Vec<Line>,
+    /// The cells that are not where their row and column were.
+    cells: HashMap<(u32, u32), (u32, u32)>,
+}
+
+impl Lines {
+    #[must_use]
+    pub fn row(&self, at: u32) -> Line {
+        Self::line(&self.rows, at)
+    }
+
+    #[must_use]
+    pub fn column(&self, at: u32) -> Line {
+        Self::line(&self.columns, at)
+    }
+
+    /// The position in the file of the cell at `row`, `column`, and whether that one is new.
+    #[must_use]
+    pub fn cell(&self, row: u32, column: u32) -> ((u32, u32), bool) {
+        let (down, right) = (self.row(row), self.column(column));
+        let at = self.cells.get(&(row, column)).copied();
+        (at.unwrap_or((down.like, right.like)), down.new || right.new)
+    }
+
+    /// Whether columns, and not only rows, came or went.
+    pub(crate) fn has_columns(&self) -> bool {
+        !self.columns.is_empty()
+    }
+
+    fn line(lines: &[Line], at: u32) -> Line {
+        let own = Line {
+            like: at,
+            new: false,
+        };
+        lines.get(at as usize).copied().unwrap_or(own)
     }
 }
 

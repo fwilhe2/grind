@@ -389,6 +389,7 @@ impl Builder {
                     .as_deref()
                     .and_then(|style| self.table_styles.get(style))
                     .map(|(_, placement)| placement.clone()),
+                lines: None,
             };
             if let Some(source) = self.doc.source.as_deref_mut()
                 && let Some(recorded) = source.tables.get_mut(&name)
@@ -2947,7 +2948,9 @@ impl Context<Builder> for Table {
                 let header = self.header;
                 b.record_table(
                     |table, tag| {
-                        table.rows.insert(row.at, tag.to_owned());
+                        for at in row.at..row.at + row.repeated {
+                            table.rows.insert(at, tag.to_owned());
+                        }
                         if header {
                             table.header_rows.extend(row.at..row.at + row.repeated);
                         }
@@ -3042,11 +3045,13 @@ impl Context<Builder> for Row {
             .max(1);
         let column = self.column;
         self.column += repeated;
-        let row = self.at;
+        let rows = self.at..self.at + self.repeated;
         b.record_table(
             |table, tag| {
-                for offset in 0..repeated {
-                    table.cells.insert((row, column + offset), tag.to_owned());
+                for row in rows.clone() {
+                    for offset in 0..repeated {
+                        table.cells.insert((row, column + offset), tag.to_owned());
+                    }
                 }
             },
             attrs.span(),

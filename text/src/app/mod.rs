@@ -13,3 +13,4 @@ mod notes;
 mod spelling;
 pub(crate) mod structure;
 mod styles;
+mod table_lines;

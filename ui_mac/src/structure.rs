@@ -11,7 +11,9 @@ use std::path::Path;
 
 use grind_sheet::nav::Dir;
 use grind_sheet::{Pos, RecalcMode};
-use grind_text::Caret;
+use grind_text::caret::Editor;
+use grind_text::table_look::Axis;
+use grind_text::{App, Caret};
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSModalResponseOK, NSOpenPanel, NSSavePanel};
 use objc2_foundation::NSString;
@@ -611,6 +613,22 @@ impl Pane {
 }
 
 impl TextPane {
+    /// An edit of the table at the caret, or why it was refused.
+    fn table(
+        &self,
+        mtm: MainThreadMarker,
+        edit: impl FnOnce(&mut Editor, &App) -> Result<(), String>,
+    ) {
+        let mut why = None;
+        self.act_on(|page, app, _| {
+            why = edit(page, app).err();
+            Ok(())
+        });
+        if let Some(why) = why {
+            prompt::tell(mtm, "That could not be done.", &why);
+        }
+    }
+
     /// The selection, or the caret twice.
     fn span(&self) -> (Caret, Caret) {
         let state = self.state.borrow();
@@ -778,21 +796,27 @@ impl TextPane {
             Command::MoveParagraph(up) => {
                 return self.act_on(|page, app, _| page.move_paragraphs(app, up));
             }
-            Command::Merge(merge) => {
-                let mut why = None;
-                self.act_on(|page, app, _| {
-                    let done = if merge {
-                        page.merge_cells(app)
-                    } else {
-                        page.unmerge_cells(app)
-                    };
-                    why = done.err();
-                    Ok(())
+            Command::Merge(true) => return self.table(mtm, Editor::merge_cells),
+            Command::Merge(false) => return self.table(mtm, Editor::unmerge_cells),
+            Command::InsertRows => {
+                return self.table(mtm, |e, app| e.insert_table_lines(app, Axis::Rows, false));
+            }
+            Command::InsertRowsBelow => {
+                return self.table(mtm, |e, app| e.insert_table_lines(app, Axis::Rows, true));
+            }
+            Command::InsertCols => {
+                return self.table(mtm, |e, app| {
+                    e.insert_table_lines(app, Axis::Columns, false)
                 });
-                if let Some(why) = why {
-                    prompt::tell(mtm, "That could not be done.", &why);
-                }
-                return;
+            }
+            Command::InsertColsRight => {
+                return self.table(mtm, |e, app| e.insert_table_lines(app, Axis::Columns, true));
+            }
+            Command::DeleteRows => {
+                return self.table(mtm, |e, app| e.delete_table_lines(app, Axis::Rows));
+            }
+            Command::DeleteCols => {
+                return self.table(mtm, |e, app| e.delete_table_lines(app, Axis::Columns));
             }
             Command::DeleteParagraph => {
                 return self.act_on(|page, app, _| page.delete_paragraphs(app));

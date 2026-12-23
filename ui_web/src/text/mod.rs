@@ -24,6 +24,7 @@ use grind_text::find::{self, Towards};
 use grind_text::format::{self, Change, Landed};
 use grind_text::markdown::Emphasis;
 use grind_text::style::CharStyle;
+use grind_text::table_look::Axis;
 use grind_text::{App, BlockKind, BlockView, Caret, Form, loc};
 use wasm_bindgen::prelude::*;
 use web_sys::{
@@ -645,6 +646,24 @@ impl Ui {
             }
             "block.unmerge-cells" => {
                 self.edit(Editor::unmerge_cells);
+            }
+            "block.insert-rows" => {
+                self.edit(|editor, app| editor.insert_table_lines(app, Axis::Rows, false));
+            }
+            "block.insert-rows-below" => {
+                self.edit(|editor, app| editor.insert_table_lines(app, Axis::Rows, true));
+            }
+            "block.insert-cols" => {
+                self.edit(|editor, app| editor.insert_table_lines(app, Axis::Columns, false));
+            }
+            "block.insert-cols-right" => {
+                self.edit(|editor, app| editor.insert_table_lines(app, Axis::Columns, true));
+            }
+            "block.delete-rows" => {
+                self.edit(|editor, app| editor.delete_table_lines(app, Axis::Rows));
+            }
+            "block.delete-cols" => {
+                self.edit(|editor, app| editor.delete_table_lines(app, Axis::Columns));
             }
             "block.equal-columns" => {
                 if let Err(error) = self.app.equal_columns(self.caret().block) {

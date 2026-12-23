@@ -9,6 +9,7 @@
 
 use crate::changes::Changed;
 use crate::model::{Block, Document};
+use crate::table_look::TableLook;
 
 /// One change, carrying what it needs to be undone without the document, so a stack of inverses
 /// survives being saved.
@@ -33,8 +34,15 @@ pub enum Action {
         rows: std::collections::BTreeSet<u32>,
     },
     /// The shares of the table named `table`'s width its columns have
-    /// ([`TableLook::columns`](crate::table_look::TableLook)).
+    /// ([`TableLook::columns`]).
     SetTableColumns { table: String, columns: Vec<f64> },
+    /// What the table named `table` looks like, and where its lines are in its file; `name` is
+    /// what the edit of the table this is part of is called.
+    SetTable {
+        table: String,
+        look: Option<Box<TableLook>>,
+        name: &'static str,
+    },
     /// The properties set since the document was read ([`Document::meta`]), all of them.
     SetMeta { meta: grind_core::odf::MetaChanges },
 }
@@ -92,6 +100,7 @@ impl Action {
             Self::SetPage { .. } => "Page Setup",
             Self::SetHeaderRows { .. } => "Header Row",
             Self::SetTableColumns { .. } => "Column Width",
+            Self::SetTable { name, .. } => name,
             Self::SetMeta { .. } => "Properties",
             Self::Batch(parts) => {
                 // A note counted again with the edit that moved it is named for that edit.
@@ -102,12 +111,8 @@ impl Action {
                         .is_some_and(|now| crate::note::only_marks(now, block)),
                     _ => false,
                 };
-                if let Some(merged) = parts.iter().find_map(|part| part.merges(doc)) {
-                    return if merged == undoing {
-                        "Unmerge Cells"
-                    } else {
-                        "Merge Cells"
-                    };
+                if let Some(name) = parts.iter().find_map(Self::of_table) {
+                    return name;
                 }
                 let names: Vec<&str> = parts
                     .iter()
@@ -124,14 +129,12 @@ impl Action {
         }
     }
 
-    /// Whether doing this gives a block's cell more positions, or takes some; `None` when neither.
-    fn merges(&self, doc: &Document) -> Option<bool> {
-        let Self::SetBlock { index, block } = self else {
-            return None;
-        };
-        let area = |block: &Block| block.cell.as_ref().map(crate::model::Cell::area);
-        let (now, then) = (area(doc.block(*index)?)?, area(block)?);
-        (now != then).then_some(then > now)
+    /// What the edit of a table this is part of is called.
+    fn of_table(&self) -> Option<&'static str> {
+        match self {
+            Self::SetTable { name, .. } => Some(name),
+            _ => None,
+        }
     }
 
     /// The blocks this inverse says were just written: where an undo or a redo landed, read off
@@ -143,9 +146,15 @@ impl Action {
             | Self::SetPage { .. }
             | Self::SetHeaderRows { .. }
             | Self::SetTableColumns { .. }
+            | Self::SetTable { .. }
             | Self::SetMeta { .. } => None,
             Self::Batch(parts) => parts
                 .iter()
+                // In a table that changed shape, a cell set again only moved.
+                .filter(|part| {
+                    !parts.iter().any(|part| part.of_table().is_some())
+                        || !matches!(part, Self::SetBlock { .. })
+                })
                 .filter_map(Self::landed)
                 .reduce(|a, b| a.start.min(b.start)..a.end.max(b.end)),
         }
@@ -161,9 +170,21 @@ impl Document {
             Action::SetBlock { index, block } => {
                 let old = self.blocks.get(index)?.clone();
                 // R6: this block's element can be replaced in place. Both ids are recorded, since
-                // an edit changing the id retires the old element.
-                self.edits.blocks.insert(old.id);
-                self.edits.blocks.insert(block.id);
+                // an edit changing the id retires the old element. One that only went to another
+                // cell keeps its element, and the table around it is written again.
+                let moved = old.cell != block.cell && {
+                    let there = Block {
+                        cell: block.cell.clone(),
+                        ..old.clone()
+                    };
+                    there == *block
+                };
+                if moved {
+                    self.edits.structural = true;
+                } else {
+                    self.edits.blocks.insert(old.id);
+                    self.edits.blocks.insert(block.id);
+                }
                 self.blocks[index] = *block;
                 self.changes.record(Changed::set(index));
                 Action::SetBlock {
@@ -221,6 +242,19 @@ impl Document {
                 Action::SetTableColumns {
                     table,
                     columns: old,
+                }
+            }
+            Action::SetTable { table, look, name } => {
+                self.edits.structural = true;
+                let old = match look {
+                    Some(look) => self.table_looks.insert(table.clone(), *look),
+                    None => self.table_looks.remove(&table),
+                };
+                self.changes.forget();
+                Action::SetTable {
+                    table,
+                    look: old.map(Box::new),
+                    name,
                 }
             }
             Action::SetMeta { meta } => Action::SetMeta {

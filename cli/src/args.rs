@@ -149,6 +149,21 @@ pub(crate) struct Cli {
 
 /// The first level: an application, or a verb that needs none — one that reads the document's kind
 /// from the file, or `build`, which has no document to read.
+/// Where new rows or columns of a table go.
+#[derive(Clone, Copy, ValueEnum)]
+pub(crate) enum Side {
+    Above,
+    Below,
+    Left,
+    Right,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub(crate) enum Lines {
+    Rows,
+    Columns,
+}
+
 #[derive(Subcommand)]
 pub(crate) enum Top {
     /// Spreadsheets — cells, formulas, sheets, number formats
@@ -826,6 +841,34 @@ pub(crate) enum TextCommand {
         /// Take away the merge the range starts in instead
         #[arg(long)]
         unmerge: bool,
+    },
+
+    /// Insert empty rows or columns into a table
+    ///
+    /// `text table-insert report.odt p12 below` puts a row below the one the cell p12 is in, and
+    /// a range such as p12:p15 as many as its cells cover. The new ones look like the row or column
+    /// beside them, a merged cell they go through grows, and the table keeps its width. Refused in
+    /// a document with a table that calculates.
+    TableInsert {
+        file: PathBuf,
+        /// A block in the table, or the first and the last of several cells, e.g. p12:p15
+        range: String,
+        /// Which side of them
+        #[arg(value_enum)]
+        side: Side,
+    },
+
+    /// Delete rows or columns of a table, and all they hold
+    ///
+    /// `text table-delete report.odt p12 rows` takes out the row the cell p12 is in. A merged cell
+    /// that goes on past it shrinks and keeps what it says; the table goes with its last row or
+    /// column. Refused in a document with a table that calculates.
+    TableDelete {
+        file: PathBuf,
+        /// A block in the table, or the first and the last of several cells, e.g. p12:p15
+        range: String,
+        #[arg(value_enum)]
+        lines: Lines,
     },
 
     /// Import Markdown (CommonMark) into the document

@@ -364,12 +364,6 @@ impl Delegate {
             | Command::FormulaToValue
             | Command::Evaluate
             | Command::FillAcross
-            | Command::InsertRows
-            | Command::InsertRowsBelow
-            | Command::DeleteRows
-            | Command::InsertCols
-            | Command::InsertColsRight
-            | Command::DeleteCols
             | Command::Calculations
             | Command::TraceDependencies
             | Command::DocumentLocale
@@ -408,7 +402,13 @@ impl Delegate {
                 }
                 return;
             }
-            Command::Merge(_) => {
+            Command::Merge(_)
+            | Command::InsertRows
+            | Command::InsertRowsBelow
+            | Command::DeleteRows
+            | Command::InsertCols
+            | Command::InsertColsRight
+            | Command::DeleteCols => {
                 if let Some(page) = self.front_document().and_then(|document| document.page()) {
                     page.structure(command, self.mtm());
                 } else if let Some(pane) = self.front_pane() {

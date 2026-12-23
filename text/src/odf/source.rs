@@ -98,7 +98,7 @@ pub struct TableSource {
     pub shares: Vec<f64>,
     /// The rows inside `table:table-header-rows`.
     pub header_rows: std::collections::BTreeSet<u32>,
-    /// Each row's start tag, by row index (the first row of a repeated one).
+    /// Each row's start tag, by row index.
     pub rows: HashMap<u32, String>,
     /// Each cell's start tag — covered ones too — by position, written in its open form.
     pub cells: HashMap<(u32, u32), String>,

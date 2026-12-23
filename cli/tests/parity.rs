@@ -103,6 +103,10 @@ const APPS: [App; 3] = [
                 "text/src/app/styles.rs",
                 include_str!("../../text/src/app/styles.rs"),
             ),
+            (
+                "text/src/app/table_lines.rs",
+                include_str!("../../text/src/app/table_lines.rs"),
+            ),
         ],
         parity: include_str!("../../doc/cli-parity-text.md"),
         parity_path: "doc/cli-parity-text.md",

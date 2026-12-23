@@ -44,6 +44,8 @@ use libadwaita::gtk;
 use libadwaita::prelude::*;
 
 use grind_core::{DocumentKind, Observer, kind};
+use grind_text::caret::Editor;
+use grind_text::table_look::Axis;
 use grind_text::{App, BlockKind, Form};
 use gtk::{gio, glib};
 
@@ -1046,6 +1048,12 @@ impl Ui {
             "equal-columns",
             "merge-cells",
             "unmerge-cells",
+            "insert-rows",
+            "insert-rows-below",
+            "insert-cols",
+            "insert-cols-right",
+            "delete-rows",
+            "delete-cols",
         ] {
             if let Some(action) = self
                 .window
@@ -2519,10 +2527,46 @@ fn actions() -> Vec<Verb> {
             }
         }),
         verb("merge-cells", &[], "Merge Cells", "Edit", |ui| {
-            ui.doc.merge_cells();
+            ui.doc.edit(Editor::merge_cells);
         }),
         verb("unmerge-cells", &[], "Unmerge Cells", "Edit", |ui| {
-            ui.doc.unmerge_cells();
+            ui.doc.edit(Editor::unmerge_cells);
+        }),
+        verb("insert-rows", &[], "Insert Rows Above", "Edit", |ui| {
+            ui.doc
+                .edit(|editor, app| editor.insert_table_lines(app, Axis::Rows, false));
+        }),
+        verb(
+            "insert-rows-below",
+            &[],
+            "Insert Rows Below",
+            "Edit",
+            |ui| {
+                ui.doc
+                    .edit(|editor, app| editor.insert_table_lines(app, Axis::Rows, true));
+            },
+        ),
+        verb("insert-cols", &[], "Insert Columns Left", "Edit", |ui| {
+            ui.doc
+                .edit(|editor, app| editor.insert_table_lines(app, Axis::Columns, false));
+        }),
+        verb(
+            "insert-cols-right",
+            &[],
+            "Insert Columns Right",
+            "Edit",
+            |ui| {
+                ui.doc
+                    .edit(|editor, app| editor.insert_table_lines(app, Axis::Columns, true));
+            },
+        ),
+        verb("delete-rows", &[], "Delete Rows", "Edit", |ui| {
+            ui.doc
+                .edit(|editor, app| editor.delete_table_lines(app, Axis::Rows));
+        }),
+        verb("delete-cols", &[], "Delete Columns", "Edit", |ui| {
+            ui.doc
+                .edit(|editor, app| editor.delete_table_lines(app, Axis::Columns));
         }),
         verb("link", &["<Control>k"], "Insert Link…", "Insert", |ui| {
             ui.link.open();
@@ -3275,6 +3319,8 @@ mod tests {
             "win.equal-columns",
             "win.merge-cells",
             "win.unmerge-cells",
+            "win.insert-rows",
+            "win.delete-cols",
         ] {
             assert!(!plain.iter().any(|a| a == absent), "{absent} in {plain:?}");
         }
@@ -3297,6 +3343,8 @@ mod tests {
         assert!(table.iter().any(|a| a == "win.header-row"));
         assert!(table.iter().any(|a| a == "win.equal-columns"));
         assert!(table.iter().any(|a| a == "win.merge-cells"));
+        assert!(table.iter().any(|a| a == "win.insert-rows"));
+        assert!(table.iter().any(|a| a == "win.delete-cols"));
         for inserted in ["win.image", "win.table", "win.footnote", "win.endnote"] {
             assert!(
                 plain.iter().any(|a| a == inserted),

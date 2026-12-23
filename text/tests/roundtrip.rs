@@ -1049,6 +1049,55 @@ fn merged_cells_survive_libreoffice() {
     assert_eq!(shape(&back), shape(&mine));
 }
 
+/// Rows and columns put in and taken out, through a merged cell and beside one, are what
+/// LibreOffice keeps.
+#[test]
+fn rows_and_columns_that_came_and_went_survive_libreoffice() {
+    use grind_text::table_look::Axis;
+    if !oracle_ready("rows and columns of a table") {
+        return;
+    }
+    let lab = Lab::new("table-lines");
+    let app = grind_text::App::new();
+    let row = |row: &str| row.split(' ').map(str::to_owned).collect();
+    let cells: Vec<Vec<String>> = ["a b c d", "e f g h", "i j k l", "m n o p"]
+        .map(row)
+        .to_vec();
+    app.insert_table_with(0, &cells, Some("Lines".to_owned()))
+        .unwrap();
+    let at = |text: &str| {
+        let viewport = app.get_viewport(0..app.block_count());
+        let found = viewport.iter().find(|block| block.text == text).unwrap();
+        found.index
+    };
+    app.set_header_rows(0, 1).unwrap();
+    app.merge_cells(at("f"), at("k")).unwrap();
+    app.insert_table_lines(Axis::Rows, at("e"), at("e"), true)
+        .unwrap();
+    app.insert_table_lines(Axis::Columns, at("b"), at("c"), true)
+        .unwrap();
+    app.insert_table_lines(Axis::Rows, at("a"), at("a"), false)
+        .unwrap();
+    app.delete_table_lines(Axis::Rows, at("e"), at("e"))
+        .unwrap();
+    app.delete_table_lines(Axis::Columns, at("a"), at("a"))
+        .unwrap();
+    let path = lab.input("table-lines.fodt", &app.save_bytes(Form::Flat).unwrap());
+    let back = converted(&lab.convert(std::slice::from_ref(&path)), &path);
+    let mine = grind_text::read_bytes("m.fodt", &app.save_bytes(Form::Flat).unwrap()).unwrap();
+    let shape = |doc: &grind_text::Document| -> Vec<_> {
+        let blocks = doc.blocks.iter().filter(|block| block.cell.is_some());
+        blocks.map(|b| (b.text(), b.cell.clone())).collect()
+    };
+    assert_eq!(shape(&back), shape(&mine));
+    let (theirs, own) = (&back.table_looks["Lines"], &mine.table_looks["Lines"]);
+    assert_eq!(theirs.header_rows, own.header_rows);
+    assert!(grind_text::table_look::same_shares(
+        &theirs.columns,
+        &own.columns
+    ));
+}
+
 /// Column widths set here are the ones LibreOffice draws and writes.
 #[test]
 fn column_widths_survive_libreoffice() {

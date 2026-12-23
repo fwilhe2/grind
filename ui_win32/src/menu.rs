@@ -1100,15 +1100,15 @@ pub const MENUS: &[Menu] = &[
             },
             Item::Verb {
                 command: Command::InsertRowsBelow,
-                label: "Insert Rows &Below\tAlt+Shift+Down",
+                label: "Insert Rows Belo&w\tAlt+Shift+Down",
             },
             Item::Verb {
                 command: Command::InsertCols,
-                label: "Insert Columns &Left\tAlt+Shift+Left",
+                label: "Insert Colu&mns Left\tAlt+Shift+Left",
             },
             Item::Verb {
                 command: Command::InsertColsRight,
-                label: "Insert Columns &Right\tAlt+Shift+Right",
+                label: "Insert Col&umns Right\tAlt+Shift+Right",
             },
             Item::Separator,
             Item::Sub {
@@ -1320,6 +1320,15 @@ pub const MENUS: &[Menu] = &[
                 label: "Ro&ws and Columns",
                 items: &[
                     Item::Verb {
+                        command: Command::DeleteRows,
+                        label: "D&elete Rows",
+                    },
+                    Item::Verb {
+                        command: Command::DeleteCols,
+                        label: "Dele&te Columns",
+                    },
+                    Item::Separator,
+                    Item::Verb {
                         command: Command::RowHeight,
                         label: "Row &Height…",
                     },
@@ -1411,7 +1420,7 @@ pub const MENUS: &[Menu] = &[
             },
             Item::Verb {
                 command: Command::RepeatHeaderRow,
-                label: "Repeat Header Ro&w",
+                label: "Repea&t Header Row",
             },
             Item::Verb {
                 command: Command::EqualColumns,
@@ -1512,15 +1521,6 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::SheetPrevious,
                 label: "&Previous\tCtrl+PgUp",
-            },
-            Item::Separator,
-            Item::Verb {
-                command: Command::DeleteRows,
-                label: "D&elete Rows",
-            },
-            Item::Verb {
-                command: Command::DeleteCols,
-                label: "Delete Colum&ns",
             },
             Item::Separator,
             Item::Sub {
@@ -1845,12 +1845,6 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::PasteFormatting
         | Command::FormulaToValue
         | Command::FillAcross
-        | Command::InsertRows
-        | Command::InsertRowsBelow
-        | Command::DeleteRows
-        | Command::InsertCols
-        | Command::InsertColsRight
-        | Command::DeleteCols
         | Command::InsertChart
         | Command::PreviewChart
         | Command::DeleteChart
@@ -2004,10 +1998,16 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::NextGrammarFinding
         | Command::ToggleGrammar
         | Command::GrammarStyle => matches!(kind, Text),
-        // A document's tables merge their cells as a sheet does.
+        // A document's tables merge their cells, and gain and lose rows and columns, as a sheet does.
         // Spelling checks a paragraph's words and a text cell's alike (`doc/spelling.md`).
         Command::MergeCells
         | Command::UnmergeCells
+        | Command::InsertRows
+        | Command::InsertRowsBelow
+        | Command::DeleteRows
+        | Command::InsertCols
+        | Command::InsertColsRight
+        | Command::DeleteCols
         | Command::NextMisspelling
         | Command::SpellingLanguage
         | Command::PersonalDictionary
@@ -2445,12 +2445,6 @@ mod tests {
             Command::PasteFormatting,
             Command::FormulaToValue,
             Command::FillAcross,
-            Command::InsertRows,
-            Command::InsertRowsBelow,
-            Command::DeleteRows,
-            Command::InsertCols,
-            Command::InsertColsRight,
-            Command::DeleteCols,
             Command::InsertChart,
             Command::PreviewChart,
             Command::DeleteChart,
@@ -2606,6 +2600,10 @@ mod tests {
         assert_eq!(
             text,
             [
+                Command::InsertRows,
+                Command::InsertRowsBelow,
+                Command::InsertCols,
+                Command::InsertColsRight,
                 Command::InsertPicture,
                 Command::InsertTable,
                 Command::Bookmark,
@@ -2658,7 +2656,7 @@ mod tests {
             subs(Spreadsheet),
             ["Alignment", "Number", "Cells", "Rows and Columns", "Chart"]
         );
-        assert_eq!(subs(Text), ["Cells", "Paragraph Style"]);
+        assert_eq!(subs(Text), ["Cells", "Rows and Columns", "Paragraph Style"]);
         let grid = over(Spreadsheet);
         assert_eq!(
             grid[..5],

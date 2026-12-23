@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Problem
 
-`doc/feature-matrix.md` §8, gap 5. Every client but the CLI offers the three currencies of
+`doc/feature-matrix.md` §8, gap 4. Every client but the CLI offers the three currencies of
 `numfmt::CURRENCIES` (euro, US dollar, pound) and no other symbol; the GNOME spreadsheet window
 keeps another one a cell already has, and does not offer it. A user in Switzerland, Sweden or
 Japan cannot set their own currency from a window, the terminal or the browser.

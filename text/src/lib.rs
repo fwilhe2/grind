@@ -429,19 +429,23 @@ fn hits_in(doc: &Document, starts: impl Fn(&str) -> Vec<usize>) -> Vec<Match> {
     hits
 }
 
-/// A `table:name` no table here has: `Table1`, `Table2`, …, as LibreOffice names them. A table is
-/// the run of blocks naming it, so two adjacent tables sharing a name would be one.
-fn unused_table_name(doc: &Document) -> String {
-    let taken: std::collections::BTreeSet<&str> = doc
-        .blocks
-        .iter()
-        .filter_map(|b| b.cell.as_ref().map(|c| c.table.as_str()))
-        // A table deleted since would hand its look and its styles to a new one of its name.
-        .chain(doc.table_looks.keys().map(String::as_str))
-        .collect();
+/// The names a new table cannot have. One deleted since is among them: it would hand its look
+/// and its styles to a new one of its name.
+fn table_names(doc: &Document) -> std::collections::BTreeSet<String> {
+    let cells = doc.blocks.iter().filter_map(|block| block.cell.as_ref());
+    cells
+        .map(|cell| &cell.table)
+        .chain(doc.table_looks.keys())
+        .cloned()
+        .collect()
+}
+
+/// A `table:name` that is not `taken`: `Table1`, `Table2`, …, as LibreOffice names them. A table
+/// is the run of blocks naming it, so two adjacent tables sharing a name would be one.
+fn unused_table_name(taken: &std::collections::BTreeSet<String>) -> String {
     (1..=u32::MAX)
         .map(|n| format!("Table{n}"))
-        .find(|name| !taken.contains(name.as_str()))
+        .find(|name| !taken.contains(name))
         .unwrap_or_else(|| "Table".to_owned())
 }
 

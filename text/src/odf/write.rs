@@ -24,6 +24,7 @@ use grind_core::odf::xml::esc;
 use crate::model::{Block, BlockKind, Document, Run};
 use crate::numbering;
 use crate::style::CharStyle;
+use crate::table_look::{Axis, Line, Lines};
 
 pub use grind_core::Form;
 
@@ -113,6 +114,11 @@ pub fn write(doc: &Document, form: Form) -> Result<Vec<u8>> {
             .values()
             .filter(|table| !table.blocks.iter().any(|id| left.contains(id)));
         gone.extend(deleted.filter_map(|table| table.range.clone()));
+        for (name, look) in &doc.table_looks {
+            if let (Some(lines), Some(table)) = (&look.lines, source.tables.get(name)) {
+                gone.extend(lines_gone(doc, source, name, table, lines));
+            }
+        }
         let (before, after) = (cells_alike(&source.bytes), cells_alike(&content));
         let lost = envelope::losses_allowing(&before, &after, &owned, &gone).unwrap_or_default();
         if !lost.is_empty() {
@@ -504,8 +510,13 @@ fn owned(key: &str) -> bool {
         () if is(TABLE, &["table"]) => attr(TABLE, "name"),
         () if is(TABLE, &["table-column"]) => attr(TABLE, "number-columns-repeated"),
         () if is(TABLE, &["table-cell"]) => {
-            attr(TABLE, "number-columns-spanned") || attr(TABLE, "number-rows-spanned")
+            attr(TABLE, "number-columns-spanned")
+                || attr(TABLE, "number-rows-spanned")
+                || attr(TABLE, "number-columns-repeated")
         }
+        // The model holds each of the repeated rows and cells.
+        () if is(TABLE, &["covered-table-cell"]) => attr(TABLE, "number-columns-repeated"),
+        () if is(TABLE, &["table-row"]) => attr(TABLE, "number-rows-repeated"),
         () => false,
     }
 }
@@ -609,6 +620,19 @@ fn splice(doc: &Document, form: Form) -> Option<Vec<u8>> {
             _ => 0,
         };
         if depth != at.depth || block.cell != at.cell {
+            return None;
+        }
+        // The element of a repeated row or cell is that of every copy.
+        let repeated = |cell: &crate::model::Cell| {
+            let table = source.tables.get(&cell.table)?;
+            let tags = [
+                table.rows.get(&cell.row),
+                table.cells.get(&(cell.row, cell.column)),
+            ];
+            let mut tags = tags.into_iter().flatten();
+            tags.any(|tag| tag.contains("-repeated=")).then_some(())
+        };
+        if at.cell.as_ref().and_then(repeated).is_some() {
             return None;
         }
         let mut out = String::new();
@@ -976,9 +1000,7 @@ impl Pool {
             let worn: Vec<Option<&str>> = recorded
                 .map_or_default(|recorded| column_tags(&recorded.columns))
                 .into_iter()
-                .flat_map(|(_, repeated, style)| {
-                    std::iter::repeat_n(style, repeated.min(shares.len()))
-                })
+                .flat_map(|(_, repeated, style)| std::iter::repeat_n(style, repeated))
                 .collect();
             let (width, total) = (doc.table_width(table), shares.iter().sum::<f64>());
             let styles = shares
@@ -987,7 +1009,8 @@ impl Pool {
                 .enumerate()
                 .map(|(at, (share, relative))| {
                     let name = names.next().unwrap_or_default();
-                    let worn = worn.get(at).copied().flatten();
+                    let worn = worn.get(line_of(doc, table, Axis::Columns, at).like as usize);
+                    let worn = worn.copied().flatten();
                     let width = share / total * width;
                     self.paragraphs
                         .push(column_style(source, worn, &name, width, relative));
@@ -1585,7 +1608,7 @@ fn untouched_section<'a>(
         && held
             .iter()
             .zip(&info.blocks)
-            .all(|(block, id)| block.id == *id && !origin.edited.contains(id));
+            .all(|(block, id)| block.id == *id && origin.untouched(block));
     if !same || held.is_empty() {
         return None;
     }
@@ -1607,11 +1630,11 @@ fn untouched_table<'a>(
         && held
             .iter()
             .zip(&recorded.blocks)
-            .all(|(block, id)| block.id == *id && !origin.edited.contains(id));
+            .all(|(block, id)| block.id == *id && origin.untouched(block));
     let headed = doc
         .table_looks
         .get(name)
-        .is_none_or(|look| look.header_rows == recorded.header_rows);
+        .is_none_or(|look| look.header_rows == recorded.header_rows && look.lines.is_none());
     if !same || !headed || widened(doc, name, Some(recorded)).is_some() {
         return None;
     }
@@ -1626,11 +1649,144 @@ fn widened<'a>(
     recorded: Option<&super::source::TableSource>,
 ) -> Option<&'a [f64]> {
     let columns = &doc.table_looks.get(name)?.columns;
-    let same = match recorded {
-        Some(recorded) => *columns == recorded.shares,
-        None => crate::table_look::same_shares(columns, &[]),
-    };
+    // A new column has the style, and so the share, of the one it is like.
+    let says = recorded.map_or_default(|recorded| {
+        (0..columns.len())
+            .map(|at| line_of(doc, name, Axis::Columns, at).like as usize)
+            .filter_map(|like| recorded.shares.get(like).copied())
+            .collect::<Vec<f64>>()
+    });
+    let same = crate::table_look::same_shares(columns, &says);
     (!same && !columns.is_empty()).then_some(columns)
+}
+
+/// Where the row or column at `at` of table `name` is in the file.
+fn line_of(doc: &Document, name: &str, axis: Axis, at: usize) -> Line {
+    let lines = doc
+        .table_looks
+        .get(name)
+        .and_then(|look| look.lines.as_ref());
+    let own = Line {
+        like: at as u32,
+        new: false,
+    };
+    lines.map_or(own, |lines| match axis {
+        Axis::Rows => lines.row(at as u32),
+        Axis::Columns => lines.column(at as u32),
+    })
+}
+
+/// The rows, columns and cells of the file's `table` that table `name` has no more, now that its
+/// rows and columns are `lines` of it.
+fn lines_gone(
+    doc: &Document,
+    source: &super::source::Source,
+    name: &str,
+    table: &super::source::TableSource,
+    lines: &Lines,
+) -> Vec<std::ops::Range<usize>> {
+    use std::collections::HashSet;
+    let Some(range) = table.range.clone() else {
+        return Vec::new();
+    };
+    let cells = doc.blocks.iter().filter_map(|block| block.cell.as_ref());
+    let (rows, columns) =
+        cells
+            .filter(|cell| cell.table == name)
+            .fold((0, 0), |(rows, columns), cell| {
+                (
+                    rows.max(cell.row + cell.rows_spanned.max(1)),
+                    columns.max(cell.column + cell.columns_spanned.max(1)),
+                )
+            });
+    let columns = columns.max(doc.table_looks[name].columns.len() as u32);
+    let of = |lines: &mut dyn Iterator<Item = Line>| -> HashSet<u32> {
+        lines
+            .filter(|line| !line.new)
+            .map(|line| line.like)
+            .collect()
+    };
+    let has_rows = of(&mut (0..rows).map(|row| lines.row(row)));
+    let has_columns = of(&mut (0..columns).map(|column| lines.column(column)));
+    let has_cells: HashSet<(u32, u32)> = (0..rows)
+        .flat_map(|row| (0..columns).map(move |column| (row, column)))
+        .map(|(row, column)| lines.cell(row, column))
+        .filter_map(|(at, new)| (!new).then_some(at))
+        .collect();
+    let bytes = &source.bytes;
+    let repeated = |tag: &std::ops::Range<usize>, name: &str| -> u32 {
+        let tag = std::str::from_utf8(&bytes[tag.clone()]).unwrap_or_default();
+        let repeated = attribute_of(tag, name).and_then(|n| n.parse().ok());
+        repeated.unwrap_or(1).max(1)
+    };
+    let mut gone = Vec::new();
+    let (mut row, mut column) = (0, 0);
+    let mut inside = vec![range];
+    while let Some(element) = inside.pop() {
+        let mut groups = Vec::new();
+        for (tag, extent) in grind_core::odf::xml::children(bytes, element) {
+            let is = |name: &[u8]| {
+                let rest = bytes[tag.clone()].strip_prefix(name);
+                rest.is_some_and(|rest| rest[0].is_ascii_whitespace() || b"/>".contains(&rest[0]))
+            };
+            if is(b"<table:table-column") {
+                let last = column + repeated(&tag, "table:number-columns-repeated");
+                if !(column..last).any(|at| has_columns.contains(&at)) {
+                    gone.push(extent);
+                }
+                column = last;
+            } else if is(b"<table:table-row") {
+                let last = row + repeated(&tag, "table:number-rows-repeated");
+                if (row..last).any(|at| has_rows.contains(&at)) {
+                    let mut across = 0;
+                    for (tag, extent) in grind_core::odf::xml::children(bytes, extent) {
+                        let end = across + repeated(&tag, "table:number-columns-repeated");
+                        let mut at =
+                            (row..last).flat_map(|row| (across..end).map(move |c| (row, c)));
+                        if !at.any(|at| has_cells.contains(&at)) {
+                            gone.push(extent);
+                        }
+                        across = end;
+                    }
+                } else {
+                    gone.push(extent);
+                }
+                row = last;
+            } else if is(b"<table:table-header-rows")
+                || is(b"<table:table-rows")
+                || is(b"<table:table-row-group")
+                || is(b"<table:table-columns")
+                || is(b"<table:table-header-columns")
+                || is(b"<table:table-column-group")
+            {
+                groups.push(extent);
+            }
+        }
+        inside.extend(groups.into_iter().rev());
+    }
+    gone
+}
+
+/// The value of the attribute `name` in `tag`, escaped as it is there.
+fn attribute_of<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    tag.match_indices(name).find_map(|(at, _)| {
+        let before = tag[..at].ends_with(|c: char| c.is_whitespace());
+        let value = tag[at + name.len()..]
+            .strip_prefix('=')
+            .filter(|_| before)?;
+        value.get(1..)?.split(value.chars().next()?).next()
+    })
+}
+
+/// A start tag `<element` with those attributes of `tag` that say what it looks like.
+fn looking_like(element: &str, tag: &str) -> String {
+    ["table:style-name", "table:default-cell-style-name"]
+        .iter()
+        .filter_map(|name| Some((name, attribute_of(tag, name)?)))
+        .fold(format!("<{element}"), |out, (name, value)| {
+            let quote = if value.contains('"') { '\'' } else { '"' };
+            format!("{out} {name}={quote}{value}{quote}")
+        })
 }
 
 /// The `table:table-column` tags in `columns`: where each is, how many columns it stands for, and
@@ -1646,38 +1802,41 @@ fn column_tags(columns: &str) -> Vec<(std::ops::Range<usize>, usize, Option<&str
             continue;
         }
         let end = grind_core::odf::xml::tag_end(columns.as_bytes(), at).unwrap_or(columns.len());
-        let attribute = |name: &str| {
-            let (_, rest) = columns[at..end].split_once(&format!(" {name}="))?;
-            rest.get(1..)?.split(rest.chars().next()?).next()
-        };
-        let repeated = attribute("table:number-columns-repeated").and_then(|n| n.parse().ok());
+        let tag = &columns[at..end];
+        let repeated = attribute_of(tag, "table:number-columns-repeated");
         tags.push((
             at..end,
-            repeated.unwrap_or(1),
-            attribute("table:style-name"),
+            repeated.and_then(|n| n.parse().ok()).unwrap_or(1),
+            attribute_of(tag, "table:style-name"),
         ));
         from = end;
     }
     tags
 }
 
-/// `columns`, a table's column declarations as the file spells them, with one tag for each column
-/// wearing its style of `styles`. Every other attribute stays.
-fn columns_wearing(columns: &str, styles: &[String]) -> String {
+/// `columns`, a table's column declarations as the file spells them, with one tag for each of
+/// `lines`, its columns now, wearing its style of `styles` where there are any. A column the file
+/// has keeps every other attribute.
+fn columns_wearing(columns: &str, lines: &[Line], styles: Option<&[String]>) -> String {
     let mut out = String::new();
-    let mut styles = styles.iter();
-    let mut from = 0;
+    let mut now = lines.iter().enumerate().peekable();
+    let style = |at: usize| styles.and_then(|styles| styles.get(at));
+    let (mut from, mut read) = (0, 0);
     for (range, repeated, _) in column_tags(columns) {
         out.push_str(&columns[from..range.start]);
-        for style in styles.by_ref().take(repeated) {
-            let tag = envelope::set_attributes(
-                &columns[range.clone()],
-                &[
-                    ("table:number-columns-repeated", None),
-                    ("table:style-name", Some(style)),
-                ],
-            );
-            out.push_str(tag.trim_end_matches(['/', '>']));
+        read += repeated;
+        while let Some((at, line)) = now.next_if(|(_, line)| (line.like as usize) < read) {
+            let tag = &columns[range.clone()];
+            let own = if line.new {
+                looking_like("table:table-column", tag)
+            } else {
+                envelope::set_attributes(tag, &[("table:number-columns-repeated", None)])
+            };
+            let tag = match style(at) {
+                Some(style) => envelope::set_attributes(&own, &[("table:style-name", Some(style))]),
+                None => own,
+            };
+            out.push_str(tag.trim_end_matches(['/', '>']).trim_end());
             out.push_str("/>");
         }
         from = range.end;
@@ -1687,8 +1846,9 @@ fn columns_wearing(columns: &str, styles: &[String]) -> String {
         }
     }
     out.push_str(&columns[from..]);
-    for style in styles {
-        let _ = write!(out, "<table:table-column table:style-name=\"{style}\"/>");
+    for (at, _) in now {
+        let style = style(at).map_or_default(|style| format!(" table:style-name=\"{style}\""));
+        let _ = write!(out, "<table:table-column{style}/>");
     }
     out
 }
@@ -1757,6 +1917,12 @@ impl<'a> Origin<'a> {
             shift,
             replaced: std::collections::HashSet::new(),
         }
+    }
+
+    /// Whether a block says what it did in the file, in the table cell it was in.
+    fn untouched(&self, block: &Block) -> bool {
+        let read = self.source.blocks.get(&block.id);
+        read.is_none_or(|read| read.cell == block.cell) && !self.edited.contains(&block.id)
     }
 
     /// The file's own bytes for a block nobody edited.
@@ -1910,8 +2076,17 @@ fn table(
     let spelled = recorded
         .map(|r| r.columns.as_str())
         .filter(|columns| columns.contains("table-column"));
-    if let Some(styles) = pool.columns.get(&name) {
-        let columns = columns_wearing(spelled.unwrap_or_default(), styles);
+    let look = doc.table_looks.get(&name);
+    let lines = look.and_then(|look| look.lines.as_ref());
+    let styles = pool.columns.get(&name).map(Vec::as_slice);
+    if styles.is_some() || lines.is_some_and(Lines::has_columns) && spelled.is_some() {
+        let count = look
+            .map_or(0, |look| look.columns.len())
+            .max(columns as usize);
+        let all: Vec<Line> = (0..count)
+            .map(|at| line_of(doc, &name, Axis::Columns, at))
+            .collect();
+        let columns = columns_wearing(spelled.unwrap_or_default(), &all, styles);
         let _ = writeln!(out, "{}{columns}", pad(4, origin));
     } else if let Some(columns) = spelled {
         let _ = writeln!(out, "{}{columns}", pad(4, origin));
@@ -1923,20 +2098,28 @@ fn table(
         };
         let _ = writeln!(out, "{}<table:table-column{repeat}/>", pad(4, origin));
     }
-    let look = doc.table_looks.get(&name);
     let header = |row: u32| look.is_some_and(|look| look.header_rows.contains(&row));
+    // What the file says of a cell, and whether this is another that looks like it.
+    let read_cell = |row: u32, column: u32| {
+        let own = ((row, column), false);
+        let (at, new) = lines.map_or(own, |lines| lines.cell(row, column));
+        Some((recorded?.cells.get(&at)?.as_str(), new))
+    };
     // A recorded cell's start tag with the model's spans and no repeat, since the model expanded
     // every repeat.
     let cell_tag = |row: u32, column: u32, element: &str, spans: Option<&crate::model::Cell>| {
         // A cell merged into another, or split off one, keeps its attributes under its new name.
-        let attributes = recorded
-            .and_then(|r| r.cells.get(&(row, column)))
-            .and_then(|tag| {
-                let covered = tag.strip_prefix("<table:covered-table-cell");
-                covered.or_else(|| tag.strip_prefix("<table:table-cell"))
-            });
-        match attributes {
-            Some(attributes) => {
+        let own = read_cell(row, column).and_then(|(tag, new)| {
+            let covered = tag.strip_prefix("<table:covered-table-cell");
+            let attributes = covered.or_else(|| tag.strip_prefix("<table:table-cell"))?;
+            Some(if new {
+                looking_like(element, tag)
+            } else {
+                format!("<{element}{attributes}")
+            })
+        });
+        match own {
+            Some(own) => {
                 let columns = spans
                     .filter(|c| c.columns_spanned > 1)
                     .map(|c| c.columns_spanned.to_string());
@@ -1944,7 +2127,7 @@ fn table(
                     .filter(|c| c.rows_spanned > 1)
                     .map(|c| c.rows_spanned.to_string());
                 let tag = envelope::set_attributes(
-                    &format!("<{element}{attributes}"),
+                    &own,
                     &[
                         ("table:number-columns-repeated", None),
                         ("table:number-columns-spanned", columns.as_deref()),
@@ -1961,12 +2144,18 @@ fn table(
         if header(row) && !row.checked_sub(1).is_some_and(header) {
             let _ = writeln!(out, "{}<table:table-header-rows>", pad(4, origin));
         }
+        let line = line_of(doc, &name, Axis::Rows, row as usize);
         let row_tag = recorded
-            .and_then(|r| r.rows.get(&row))
+            .and_then(|r| r.rows.get(&line.like))
             .filter(|tag| tag.starts_with("<table:table-row"))
             .map_or_else(
                 || "<table:table-row>".to_owned(),
-                |tag| envelope::set_attributes(tag, &[("table:number-rows-repeated", None)]),
+                |tag| {
+                    if line.new {
+                        return format!("{}>", looking_like("table:table-row", tag));
+                    }
+                    envelope::set_attributes(tag, &[("table:number-rows-repeated", None)])
+                },
             );
         let _ = writeln!(out, "{}{row_tag}", pad(4, origin));
         let mut column = 0;
@@ -1997,12 +2186,12 @@ fn table(
                 // Nothing names this position: covered by a span above or to the left, or by the
                 // file's own word (the covered element, counted as a column), or a gap (an empty
                 // cell).
-                let said = recorded.and_then(|r| r.cells.get(&(row, column)));
+                let said = read_cell(row, column).filter(|(_, new)| !new);
                 let covered = blocks_in
                     .iter()
                     .filter_map(|block| block.cell.as_ref())
                     .any(|cell| cell.covers(row, column))
-                    || said.is_some_and(|tag| tag.starts_with("<table:covered-table-cell"));
+                    || said.is_some_and(|(tag, _)| tag.starts_with("<table:covered-table-cell"));
                 let element = if covered {
                     "table:covered-table-cell"
                 } else {

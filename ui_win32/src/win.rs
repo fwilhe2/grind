@@ -123,6 +123,7 @@ use grind_core::DocumentKind;
 use grind_sheet::clip;
 use grind_sheet::{App, Filter, Pos, RecalcMode, TableOptions, a1, csv, find};
 use grind_text::caret::{Editor, Intent, Unit};
+use grind_text::table_look::Axis;
 use grind_text::{Caret, markdown};
 use windows::Win32::UI::WindowsAndMessaging::{
     HTMENU, SC_KEYMENU, WM_NCACTIVATE, WM_NCCALCSIZE, WM_NCHITTEST, WM_NCLBUTTONDOWN,
@@ -2710,6 +2711,12 @@ fn context_menu(hwnd: HWND, lparam: LPARAM) {
                             Command::EqualColumns,
                             Command::MergeCells,
                             Command::UnmergeCells,
+                            Command::InsertRows,
+                            Command::InsertRowsBelow,
+                            Command::InsertCols,
+                            Command::InsertColsRight,
+                            Command::DeleteRows,
+                            Command::DeleteCols,
                         ]
                     })
                     .into_iter()
@@ -9611,6 +9618,24 @@ fn text_command(hwnd: HWND, command: Command) {
         }
         Command::MergeCells => text_edit(hwnd, Editor::merge_cells),
         Command::UnmergeCells => text_edit(hwnd, Editor::unmerge_cells),
+        Command::InsertRows => {
+            text_edit(hwnd, |e, app| e.insert_table_lines(app, Axis::Rows, false));
+        }
+        Command::InsertRowsBelow => {
+            text_edit(hwnd, |e, app| e.insert_table_lines(app, Axis::Rows, true));
+        }
+        Command::InsertCols => {
+            text_edit(hwnd, |e, app| e.insert_table_lines(app, Axis::Columns, false));
+        }
+        Command::InsertColsRight => {
+            text_edit(hwnd, |e, app| e.insert_table_lines(app, Axis::Columns, true));
+        }
+        Command::DeleteRows => {
+            text_edit(hwnd, |e, app| e.delete_table_lines(app, Axis::Rows));
+        }
+        Command::DeleteCols => {
+            text_edit(hwnd, |e, app| e.delete_table_lines(app, Axis::Columns));
+        }
         Command::Bookmark => text_bookmark(hwnd),
         Command::InsertFootnote => text_insert_note(hwnd, false),
         Command::InsertEndnote => text_insert_note(hwnd, true),
@@ -9655,12 +9680,6 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::PasteFormatting
         | Command::FormulaToValue
         | Command::FillAcross
-        | Command::InsertRows
-        | Command::InsertRowsBelow
-        | Command::DeleteRows
-        | Command::InsertCols
-        | Command::InsertColsRight
-        | Command::DeleteCols
         | Command::InsertChart
         | Command::InsertBarChart
         | Command::InsertLineChart

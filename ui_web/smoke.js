@@ -1477,6 +1477,16 @@ const RICH = `<?xml version="1.0" encoding="UTF-8"?>
   await frame();
   check("and are two again", edge(down), across);
 
+  // A column on the left makes three of the two, all narrower, and a deletion makes them two.
+  await command("Insert table columns left");
+  await frame();
+  await frame();
+  check("a new column makes the others narrower", edge(down) < across, true);
+  await command("Delete table columns");
+  await frame();
+  await frame();
+  check("and goes again", edge(down), across);
+
   // Starting a new document from a pane that already has one, and going back to the
   // welcome pane — the two halves of "the choice is reachable, not only initial".
   await command("New spreadsheet");

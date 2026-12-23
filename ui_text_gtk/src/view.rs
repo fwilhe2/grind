@@ -121,14 +121,9 @@ impl Doc {
         });
     }
 
-    /// The selected cells of a table made one, or the refusal said.
-    pub fn merge_cells(&self) {
-        self.imp().edit(Editor::merge_cells);
-    }
-
-    /// The merged cell the caret is in made several again, or the refusal said.
-    pub fn unmerge_cells(&self) {
-        self.imp().edit(Editor::unmerge_cells);
+    /// One of the editor's own edits, or its refusal said.
+    pub fn edit(&self, edit: impl FnOnce(&mut Editor, &App) -> Result<(), String>) {
+        self.imp().edit(edit);
     }
 
     /// The style the next character typed will carry, when one is pending — a markdown span
@@ -519,6 +514,14 @@ pub fn context_menu_model(here: Here) -> gtk::gio::Menu {
         caret.append(Some("Equal Column Widths"), Some("win.equal-columns"));
         caret.append(Some("Merge Cells"), Some("win.merge-cells"));
         caret.append(Some("Unmerge Cells"), Some("win.unmerge-cells"));
+        let lines = gtk::gio::Menu::new();
+        lines.append(Some("Insert Rows Above"), Some("win.insert-rows"));
+        lines.append(Some("Insert Rows Below"), Some("win.insert-rows-below"));
+        lines.append(Some("Insert Columns Left"), Some("win.insert-cols"));
+        lines.append(Some("Insert Columns Right"), Some("win.insert-cols-right"));
+        lines.append(Some("Delete Rows"), Some("win.delete-rows"));
+        lines.append(Some("Delete Columns"), Some("win.delete-cols"));
+        caret.append_submenu(Some("Rows and Columns"), &lines);
     }
     caret.append_submenu(Some("Insert"), &crate::menus::insert_menu_model(false));
     model.append_section(None, &caret);

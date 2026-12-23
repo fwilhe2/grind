@@ -50,6 +50,13 @@ lands, and the release workflow publishes the section as it stands.
 - Cells of a table in a text document can be merged: select them and choose *Merge Cells* on the
   menu of a right click, and *Unmerge Cells* to have them back. The terminal says `:merge` and
   `:unmerge`, and the command line `grind text table-merge`.
+- A table in a text document can be given rows and columns, and lose them, with the spreadsheet's
+  commands: *Insert Rows Above*, *Insert Columns Right*, *Delete Rows* and the rest are on the menu of
+  a right click in it. New ones look like their neighbours, and the table keeps its width. The
+  terminal says `:insert-rows` and `:delete-cols`, and the command line `grind text table-insert` and
+  `table-delete`.
+- On Windows, *Delete Rows* and *Delete Columns* moved from the Sheet menu to
+  Format ▸ Rows and Columns.
 - Saving a large spreadsheet after changing how a cell looks takes about half the time, and opening
   one takes less time and memory.
 
@@ -58,6 +65,10 @@ lands, and the release workflow publishes the section as it stands.
 - A chart in a file from LibreOffice can be moved, changed or deleted, and one added beside it: saving
   such a file was refused. Moving or resizing a chart keeps everything else about it, and the other
   charts of the sheet stay as they were.
+- A table brought in as Markdown after another table was deleted no longer takes over the deleted
+  table's look.
+- A document could not be saved after typing in a table whose file states several equal rows or cells
+  only once.
 - In the scratch calculator, two numbers with only a currency sign between them, such as `3$5`,
   were read as one (35 dollars). They are refused now.
 - A chart shows values below zero: bars hang from the zero line and areas and lines go under it. They

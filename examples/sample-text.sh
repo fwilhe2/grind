@@ -215,6 +215,14 @@ text view "$doc" --marks | grep '!r1c'
 text table-merge "$doc" "$below" --unmerge >/dev/null
 text view "$doc" --marks | grep '!r1c'
 
+say "table-insert and table-delete: a row below its first, a column on its left, and both gone"
+text table-insert "$doc" "$first" below >/dev/null
+text table-insert "$doc" "$first" left >/dev/null
+text view "$doc" --marks | grep '!r'
+text table-delete "$doc" "$first" columns >/dev/null
+added=$(text view "$doc" --marks | awk -F'\t' '$2 ~ /!r1c0$/ && !seen++ { print $1 }')
+text table-delete "$doc" "$added" rows >/dev/null
+
 say "table --cells: a table that arrives filled, as one pasted from a spreadsheet or a web page"
 printf '<table><tr><th>Quarter</th><th>Units</th></tr><tr><td>Q1</td><td>40</td></tr></table>' |
     text table "$doc" --cells - --name Pasted >/dev/null

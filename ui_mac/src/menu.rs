@@ -641,6 +641,12 @@ impl Command {
             | Command::Background(_)
             | Command::ClearFormatting
             | Command::Merge(_)
+            | Command::InsertRows
+            | Command::InsertRowsBelow
+            | Command::DeleteRows
+            | Command::InsertCols
+            | Command::InsertColsRight
+            | Command::DeleteCols
             | Command::Spell(_) => sheet || text,
             Command::Mark(_)
             | Command::Block(_)
@@ -714,12 +720,6 @@ impl Command {
             | Command::RemoveRule
             | Command::ShowFormulas
             | Command::FillAcross
-            | Command::InsertRows
-            | Command::InsertRowsBelow
-            | Command::DeleteRows
-            | Command::InsertCols
-            | Command::InsertColsRight
-            | Command::DeleteCols
             | Command::Calculations
             | Command::TraceDependencies
             | Command::ExportCsv
@@ -1676,6 +1676,24 @@ pub static PAGE_CONTEXT: Menu = Menu {
         command("Equal Column Widths", None, Command::EqualColumns),
         command("Merge Cells", None, Command::Merge(true)),
         command("Unmerge Cells", None, Command::Merge(false)),
+        command("Insert Rows Above", key(UP, OPT_CMD), Command::InsertRows),
+        command(
+            "Insert Rows Below",
+            key(DOWN, OPT_CMD),
+            Command::InsertRowsBelow,
+        ),
+        command(
+            "Insert Columns Left",
+            key(LEFT, OPT_CMD),
+            Command::InsertCols,
+        ),
+        command(
+            "Insert Columns Right",
+            key(RIGHT, OPT_CMD),
+            Command::InsertColsRight,
+        ),
+        command("Delete Rows", None, Command::DeleteRows),
+        command("Delete Columns", None, Command::DeleteCols),
         command("Link…", key("k", CMD), Command::Link),
         command("Clear Formatting", None, Command::ClearFormatting),
     ],

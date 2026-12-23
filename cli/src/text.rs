@@ -10,6 +10,9 @@ use super::{
     show_path, spell_language, text_document, text_lines,
 };
 
+use super::args::{Lines, Side};
+use grind_text::table_look::Axis;
+
 /// `--paper`: the ISO 216 A series and nothing else (`doc/pdf-export.md`, decision 7).
 pub(super) fn paper(name: &str) -> Result<grind_core::page::PageGeometry, String> {
     grind_core::page::PageGeometry::paper(name).ok_or_else(|| {
@@ -29,6 +32,15 @@ fn span(app: &TextApp, address: &str) -> Result<std::ops::Range<usize>, String> 
     }
     let range = grind_text::loc::parse_range(address).map_err(|e| e.to_string())?;
     app.resolve_range(&range).map_err(|e| e.to_string())
+}
+
+/// The blocks of table cells an address names: a heading in a cell is that cell, not its section.
+fn cells(app: &TextApp, address: &str) -> Result<std::ops::Range<usize>, String> {
+    if address.contains(':') {
+        return span(app, address);
+    }
+    let block = at(app, address)?;
+    Ok(block..block + 1)
 }
 
 /// Resolve one address to a caret — a block *and* an offset within it, which is what `p3+12`
@@ -787,7 +799,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             unmerge,
         } => {
             let app = open_text(file)?;
-            let blocks = span(&app, range)?;
+            let blocks = cells(&app, range)?;
             if *unmerge {
                 app.unmerge_cells(blocks.start)
             } else {
@@ -795,6 +807,32 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                     .map(|_| ())
             }
             .map_err(|e| e.to_string())?;
+            finish_text(&app, cli, file, true)
+        }
+
+        TextCommand::TableInsert { file, range, side } => {
+            let app = open_text(file)?;
+            let blocks = cells(&app, range)?;
+            let (axis, after) = match side {
+                Side::Above => (Axis::Rows, false),
+                Side::Below => (Axis::Rows, true),
+                Side::Left => (Axis::Columns, false),
+                Side::Right => (Axis::Columns, true),
+            };
+            app.insert_table_lines(axis, blocks.start, blocks.end.saturating_sub(1), after)
+                .map_err(|e| e.to_string())?;
+            finish_text(&app, cli, file, true)
+        }
+
+        TextCommand::TableDelete { file, range, lines } => {
+            let app = open_text(file)?;
+            let blocks = cells(&app, range)?;
+            let axis = match lines {
+                Lines::Rows => Axis::Rows,
+                Lines::Columns => Axis::Columns,
+            };
+            app.delete_table_lines(axis, blocks.start, blocks.end.saturating_sub(1))
+                .map_err(|e| e.to_string())?;
             finish_text(&app, cli, file, true)
         }
 
