@@ -90,6 +90,34 @@ pub fn write(doc: &Document, fonts: &Fonts, metadata: &Metadata) -> Result<Vec<u
                 Op::Text { mark, .. } | Op::Image { mark, .. } => *mark,
                 Op::Rect { .. } | Op::Line { .. } => Mark::Decoration,
                 Op::Link { .. } => continue,
+                Op::Clip {
+                    x,
+                    y,
+                    width,
+                    height,
+                } => {
+                    let mut path = PathBuilder::new();
+                    if let Some(rect) = krilla::geom::Rect::from_xywh(*x, *y, *width, *height) {
+                        path.push_rect(rect);
+                    }
+                    match path.finish() {
+                        Some(path) => {
+                            surface.push_clip_path(&path, &krilla::paint::FillRule::NonZero);
+                        }
+                        // Something to restore, for a box of no size.
+                        None => surface.push_transform(&Transform::default()),
+                    }
+                    continue;
+                }
+                Op::Turn { degrees, about } => {
+                    let (x, y) = *about;
+                    surface.push_transform(&Transform::from_rotate_at(-degrees, x, y));
+                    continue;
+                }
+                Op::Restore => {
+                    surface.pop();
+                    continue;
+                }
             };
             let id = surface.start_tagged(match tag {
                 Mark::Decoration => ContentTag::Artifact(Artifact::new(ArtifactType::Layout, None)),
@@ -201,8 +229,8 @@ fn missing(
 
 fn draw(surface: &mut Surface<'_>, op: &Op, fonts: &Fonts, faces: &mut HashMap<FaceId, Font>) {
     match op {
-        // Nothing to draw: a PDF annotates it.
-        Op::Link { .. } => {}
+        // Nothing to draw: a PDF annotates it. The others are the page's own to nest.
+        Op::Link { .. } | Op::Clip { .. } | Op::Turn { .. } | Op::Restore => {}
         Op::Text {
             x,
             y,

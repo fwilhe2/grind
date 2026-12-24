@@ -58,7 +58,7 @@ pub mod inspect;
 pub mod look;
 pub mod nav;
 pub mod place;
-pub mod print;
+mod print;
 mod reading;
 mod series;
 pub mod spell;
@@ -87,6 +87,7 @@ pub use filter::Filter;
 pub use locale_fix::Normalized;
 pub use model::{CellValue, Checkbox, Document, Link, Pos, Sheet, Span};
 pub use notebook::{Done, Key, Notebook, Row, Step, TapeEditor};
+pub use print::{Marginal, PageStyle, Piece, Print, Printing, Regions, Said, Scale as PrintScale};
 pub use reading::Reading;
 pub use sort::{SortKey, SortOrder};
 pub use spell::{Lexicon, Misspelling};
@@ -1929,6 +1930,14 @@ impl App {
         let state = self.state.read().unwrap();
         let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
         Ok((s.used_rows(), s.used_cols()))
+    }
+
+    /// The rows of a sheet with anything in them, a value, a format or a style, as the runs they
+    /// make: what to read of a sheet whose last cell is a million rows down.
+    pub fn rows_in_use(&self, sheet: usize) -> Result<Vec<Range<u32>>> {
+        let state = self.state.read().unwrap();
+        let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+        Ok(s.rows_in_use())
     }
 
     /// What an editor puts in front of a user for one cell: the text that, entered back unchanged,

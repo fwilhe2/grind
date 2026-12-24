@@ -1901,6 +1901,39 @@ pub(crate) enum Command {
         formulas: bool,
     },
 
+    /// Export the spreadsheet as a PDF, ready to print
+    ///
+    /// What the file says it prints: its print ranges or else every sheet that is not hidden, on
+    /// the page style of each, with its scale, page breaks, repeated rows and columns, header and
+    /// footer, and gridlines only where the page style asks for them. A page with nothing on it is
+    /// left out. Formulas print the values the file holds; `grind sheet recalc` brings them up to
+    /// date.
+    ///
+    /// A PDF/A-2b file, on A4 unless the file or `--paper` says otherwise. Paper is ISO 216 only:
+    /// `a4`, `a5`, `a3-landscape`, …. The same document always writes the same bytes.
+    ExportPdf {
+        file: PathBuf,
+        /// Where to write the PDF
+        out: PathBuf,
+        /// Print only this sheet, by name, even when it is hidden
+        #[arg(long, value_name = "NAME")]
+        sheet: Option<String>,
+        /// Print on this paper instead of the document's own, e.g. a4 or a5-landscape
+        #[arg(long, value_parser = paper)]
+        paper: Option<grind_core::page::PageGeometry>,
+        /// The PDF's title when the document states none (`grind meta --title` sets one) — the
+        /// file name without its extension when neither does
+        #[arg(long)]
+        title: Option<String>,
+        /// Use only the fonts built into grind, never the machine's: the same PDF anywhere
+        #[arg(long)]
+        bundled_fonts: bool,
+        /// Leave out what the document says about itself: no title, author, subject, keywords
+        /// or language, and a fixed date
+        #[arg(long, conflicts_with = "title")]
+        without_properties: bool,
+    },
+
     /// Replicate one cell across a rectangle — extend a calculation the way a drag handle
     /// or Ctrl+D/Ctrl+R does
     ///

@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! The word processor's pages from the outside (`doc/pdf-export.md`): the page a document
-//! states, how it breaks into pages, and the PDF and preview it exports to.
+//! Pages from the outside (`doc/pdf-export.md`): the page a text document states, how it breaks
+//! into pages, the PDF and preview it exports to, and a spreadsheet's PDF.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -97,6 +97,30 @@ fn export_pdf_writes_a_pdf_and_says_what_it_did() {
     let again = dir.path("again.pdf");
     ok(&["text", "export-pdf", &writer("numbered-list.fodt"), &again]);
     assert_eq!(bytes, std::fs::read(&again).unwrap());
+}
+
+#[test]
+fn a_spreadsheet_exports_its_sheets_or_the_one_asked_for() {
+    let dir = Sandbox::new("sheet");
+    let (book, out) = (dir.path("book.fods"), dir.path("book.pdf"));
+    ok(&["sheet", "new", &book]);
+    ok(&["sheet", "set", &book, "A1", "one"]);
+    ok(&["sheet", "add", &book, "Second"]);
+    ok(&["sheet", "set", &book, "Second.A60", "two"]);
+    let said = ok(&["sheet", "export-pdf", &book, &out]);
+    // The second sheet's first page is empty, and an empty page is not printed.
+    assert!(said.contains("2 pages, A4."), "{said}");
+    let bytes = std::fs::read(&out).expect("the PDF was written");
+    assert!(bytes.starts_with(b"%PDF-"));
+    ok(&["sheet", "export-pdf", &book, &out]);
+    assert_eq!(bytes, std::fs::read(&out).unwrap(), "the same bytes again");
+
+    let one = ["--sheet", "Sheet1", "--paper", "a5-landscape"];
+    let said = ok(&[&["sheet", "export-pdf", &book, &out][..], &one].concat());
+    assert!(said.contains("1 page, A5"), "{said}");
+    let refused = grind(&["sheet", "export-pdf", &book, &out, "--sheet", "Third"]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("Third"));
 }
 
 #[test]

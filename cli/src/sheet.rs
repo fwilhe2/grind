@@ -7,7 +7,7 @@ use super::{
     Align, App, Cell, CellStyle, CellValue, CellsReport, Cli, Command, DocumentKind, Failure,
     Overlays, PasteOp, Path, Pos, RecalcMode, Report, Say, Shown, Style, TextReport, VAlign, a1,
     as_read_report, as_saved, check_spelling, column_name, finish, fit, kebab, kind, lines,
-    lint_options, lint_report, load, numfmt, project_report, read_stdin_if_dash,
+    lint_options, lint_report, load, numfmt, pdf_properties, project_report, read_stdin_if_dash,
     read_text_file_or_stdin, report, rule_list, show_path, spell_language, style, text_lines,
 };
 use std::fmt::Write as _;
@@ -1696,6 +1696,38 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             let bytes = grind_print::export_chart(&app, sheet_index, *index, &name, fonts)?;
             crate::write::bytes(out, bytes)?;
             text_lines(vec![show_path(out)])
+        }
+
+        Command::ExportPdf {
+            file,
+            out,
+            sheet,
+            paper,
+            title,
+            bundled_fonts,
+            without_properties,
+        } => {
+            let app = load(file, cli)?;
+            let only = sheet.as_deref().map(|name| a1::sheet(&app, name));
+            let only = only.transpose().say()?;
+            let title = title.clone().or_else(|| {
+                file.file_stem()
+                    .map(|stem| stem.to_string_lossy().into_owned())
+            });
+            let options = grind_print::Options {
+                paper: *paper,
+                title,
+                properties: pdf_properties(*without_properties),
+            };
+            let fonts = if *bundled_fonts {
+                grind_print::Fonts::bundled()
+            } else {
+                grind_print::fonts_for_sheets(&app)
+            };
+            let (bytes, report) = grind_print::export_sheets(&app, fonts, &options, only)?;
+            grind_core::atomic::write(out, &bytes)
+                .map_err(|e| format!("{}: {e}", out.display()))?;
+            Ok(Report::Pdf(report::PdfReport::new(show_path(out), &report)))
         }
 
         Command::ChartReshape {

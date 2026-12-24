@@ -2,12 +2,13 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! Screen = PDF (`doc/page-model.md`): every page of every vendored document, as the
+//! Screen = PDF (`doc/page-model.md`): every page of every vendored document and spreadsheet, as the
 //! windows draw it (`raster::render`), against `hayro`'s rendering of the PDF written from the same
 //! pages. Two rasterisers antialias differently, and the screen darkens small text
 //! (`raster::contrast`), so the claim is that almost every inked pixel agrees, not every one; a
 //! picture, which each resamples its own way, is held to its mean colour.
 
+use grind_print::ops::Document;
 use grind_print::text::{Options, typeset};
 use grind_print::{Fonts, Typesetter, raster};
 use grind_text::App;
@@ -24,9 +25,12 @@ fn agrees(name: &str, app: &App) {
 /// The first page of `app` whose screen and PDF disagree, said; `None` when none does.
 fn apart(name: &str, app: &App) -> Option<String> {
     let setter = Typesetter::new(Fonts::bundled());
-    let doc = typeset(app, &setter, &Options::default());
+    pages_apart(name, &typeset(app, &setter, &Options::default()), &setter)
+}
+
+fn pages_apart(name: &str, doc: &Document, setter: &Typesetter) -> Option<String> {
     let bytes =
-        grind_print::pdf::write(&doc, setter.fonts(), &grind_print::pdf::Metadata::default())
+        grind_print::pdf::write(doc, setter.fonts(), &grind_print::pdf::Metadata::default())
             .unwrap();
     let pdf = hayro::hayro_syntax::Pdf::new(bytes).unwrap();
     if pdf.pages().len() != doc.pages.len() {
@@ -148,6 +152,29 @@ fn every_vendored_page_on_screen_is_its_page_in_the_pdf() {
         }
     }
     assert!(seen >= 3, "the vendored documents are there: {seen}");
+}
+
+#[test]
+fn every_vendored_sheet_on_screen_is_its_page_in_the_pdf() {
+    let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../sheet/tests/data");
+    let mut seen = 0;
+    for dir in ["kb", "samples", "reading"] {
+        for entry in std::fs::read_dir(data.join(dir)).unwrap() {
+            let path = entry.unwrap().path();
+            let app = grind_sheet::App::new();
+            if path.extension().is_none_or(|ext| ext != "fods") || app.open_file(&path).is_err() {
+                continue;
+            }
+            let setter = Typesetter::new(Fonts::bundled());
+            let doc =
+                grind_print::typeset_sheets(&app, &setter, &grind_print::Options::default(), None);
+            if let Some(why) = pages_apart(&path.display().to_string(), &doc.unwrap(), &setter) {
+                panic!("{why}");
+            }
+            seen += 1;
+        }
+    }
+    assert!(seen >= 25, "the vendored spreadsheets are there: {seen}");
 }
 
 #[test]

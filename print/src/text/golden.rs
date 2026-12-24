@@ -129,6 +129,7 @@ fn op(op: &Op, fonts: &Fonts) -> String {
                 mark(*role)
             )
         }
+        Op::Clip { .. } | Op::Turn { .. } | Op::Restore => format!("{op:?}"),
     }
 }
 

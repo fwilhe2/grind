@@ -457,7 +457,8 @@ whatever is between them. A page break inside them does nothing.
 | `style:scale-to-X`, `style:scale-to-Y` | the same, at most so many across and so many down; `0` or missing is any number. The `loext:` spelling is read too |
 
 `scale-to-pages` outranks `scale-to`. Each print range of a sheet is scaled for itself. A range
-fits when the sum of its unscaled lengths, times the scale, is no more than the page has. Page
+fits when the sum of its unscaled lengths, times the scale, is no more than the page has; rows of
+a stated range below the last with anything in it are left out of that sum, columns are not. Page
 breaks in the styles hold under `scale-to`, not under `scale-to-pages`, and with `X` and `Y` only
 in the direction left free.
 
@@ -486,8 +487,8 @@ page between the margins, headings included.
   takes, more when its text and that space need more; `svg:height` is what it takes.
 - `fo:margin-left` and `-right` narrow it. Missing, LibreOffice takes 2 cm for each, which moves
   only a left or right region; LibreOffice itself always writes them.
-- `style:region-left`, `-center`, `-right` (rng:12675) are set left, centred and right, each from
-  the top; paragraphs outside a region are the centre one.
+- `style:region-left`, `-center`, `-right` (rng:12675) are set left, centred and right, each in
+  the middle of the height there is; paragraphs outside a region are the centre one.
 - `text:sheet-name`, `text:page-number`, `text:page-count` and `text:title` are filled per page,
   numbers in the page layout's `style:num-format`. The count is of the whole document. A document
   with no title gives its file's name without the ending.

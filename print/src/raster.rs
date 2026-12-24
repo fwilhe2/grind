@@ -102,9 +102,7 @@ impl Rasteriser {
             .unwrap_or_else(|| Pixmap::new(1, 1).expect("one pixel is no empty page"));
         pixmap.fill(tiny_skia::Color::WHITE);
         let scaled = Transform::from_scale(scale, scale);
-        for op in &page.ops {
-            self.draw(&mut pixmap, op, fonts, scaled);
-        }
+        self.draw_all(&mut pixmap, &mut page.ops.iter(), fonts, scaled);
         Raster {
             width: pixmap.width(),
             height: pixmap.height(),
@@ -257,7 +255,11 @@ fn draw_picture(out: &mut Pixmap, data: &[u8], mime: &str, crop: [f32; 4], fonts
 /// PDF viewers draw one, rather than as a faint grey: a Writer `double` border's lines are 0.06 pt
 /// each.
 fn hairline(width: f32, scaled: Transform) -> f32 {
-    if width * scaled.sx < 1.0 { 0.0 } else { width }
+    if width * scaled.get_scale().0 < 1.0 {
+        0.0
+    } else {
+        width
+    }
 }
 
 fn paint(color: Rgb) -> Paint<'static> {
@@ -268,10 +270,59 @@ fn paint(color: Rgb) -> Paint<'static> {
 }
 
 impl Rasteriser {
+    /// Draw `ops` up to the end of the clip or turn they are in, or all of them.
+    fn draw_all(
+        &mut self,
+        pixmap: &mut Pixmap,
+        ops: &mut std::slice::Iter<Op>,
+        fonts: &Fonts,
+        at: Transform,
+    ) {
+        while let Some(op) = ops.next() {
+            match op {
+                Op::Clip {
+                    x,
+                    y,
+                    width,
+                    height,
+                } => {
+                    // The pixels of the box on a canvas of their own, put back after.
+                    let edge = |edge: f32, end: u32| (edge.round().max(0.0) as u32).min(end);
+                    let left = edge(x * at.sx + at.tx, pixmap.width());
+                    let right = edge((x + width) * at.sx + at.tx, pixmap.width());
+                    let top = edge(y * at.sy + at.ty, pixmap.height());
+                    let bottom = edge((y + height) * at.sy + at.ty, pixmap.height());
+                    let rect = tiny_skia::IntRect::from_ltrb(
+                        left as i32,
+                        top as i32,
+                        right as i32,
+                        bottom as i32,
+                    );
+                    let inside = rect.and_then(|rect| pixmap.as_ref().clone_rect(rect));
+                    if let Some(mut inside) = inside {
+                        let moved = at.post_translate(-(left as f32), -(top as f32));
+                        self.draw_all(&mut inside, ops, fonts, moved);
+                        place(pixmap, &inside, (left as i32, top as i32));
+                    } else {
+                        // Nothing shows; what is in it is still gone through.
+                        let mut nothing = Pixmap::new(1, 1).expect("one pixel is no empty page");
+                        self.draw_all(&mut nothing, ops, fonts, at);
+                    }
+                }
+                Op::Turn { degrees, about } => {
+                    let turned = at.pre_rotate_at(-degrees, about.0, about.1);
+                    self.draw_all(pixmap, ops, fonts, turned);
+                }
+                Op::Restore => return,
+                op => self.draw(pixmap, op, fonts, at),
+            }
+        }
+    }
+
     fn draw(&mut self, pixmap: &mut Pixmap, op: &Op, fonts: &Fonts, scaled: Transform) {
         match op {
             // Nothing to draw: a PDF annotates it.
-            Op::Link { .. } => {}
+            Op::Link { .. } | Op::Clip { .. } | Op::Turn { .. } | Op::Restore => {}
             Op::Text {
                 x,
                 y,
@@ -286,8 +337,9 @@ impl Rasteriser {
                 let mut pen = *x;
                 for glyph in run {
                     let ppem = glyph.size.unwrap_or(*size) * scaled.sx;
-                    let (across, x_phase) = quarters((pen + glyph.x_offset) * scaled.sx);
-                    let (down, y_phase) = quarters((*y - glyph.y_offset) * scaled.sy);
+                    let (across, x_phase) =
+                        quarters((pen + glyph.x_offset) * scaled.sx + scaled.tx);
+                    let (down, y_phase) = quarters((*y - glyph.y_offset) * scaled.sy + scaled.ty);
                     let face = glyph.face.unwrap_or(*face);
                     if glyph.id == 0 {
                         let size = glyph.size.unwrap_or(*size);
@@ -307,6 +359,16 @@ impl Rasteriser {
                                 ..Stroke::default()
                             };
                             pixmap.stroke_path(&path, &paint(*color), &stroke, scaled, None);
+                        }
+                    } else if scaled.has_skew() {
+                        let em =
+                            glyph.size.unwrap_or(*size) / self.glyphs.units_per_em(fonts, face);
+                        let on = scaled
+                            .pre_translate(pen + glyph.x_offset, *y - glyph.y_offset)
+                            .pre_scale(em, -em);
+                        if let Some(path) = self.glyphs.outline(fonts, face, glyph.id) {
+                            let ink = paint(*color);
+                            pixmap.fill_path(path, &ink, FillRule::Winding, on, None);
                         }
                     } else if let Some(coverage) =
                         self.coverage(fonts, (face, glyph.id), ppem, (x_phase, y_phase))
@@ -356,8 +418,8 @@ impl Rasteriser {
             } => {
                 // On whole pixels, at the size it is drawn: a picture is kept drawn, and placed
                 // again rather than decoded and scaled again.
-                let left = (*x * scaled.sx).round() as i32;
-                let top = (*y * scaled.sy).round() as i32;
+                let left = (*x * scaled.sx + scaled.tx).round() as i32;
+                let top = (*y * scaled.sy + scaled.ty).round() as i32;
                 let size = (
                     (*width * scaled.sx).round().max(1.0) as u32,
                     (*height * scaled.sy).round().max(1.0) as u32,

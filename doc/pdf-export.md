@@ -378,6 +378,35 @@ of `doc/metadata.md`, so the same document still writes the same bytes. After th
    still printed on US Letter, because the document's own geometry always wins. What we never
    do is *choose* a US size.
 
+## 9. The spreadsheet
+
+`grind_print::export_sheets` prints a spreadsheet as its file says it prints: print ranges, page styles,
+scale, breaks, repeated rows and columns, header and footer, gridlines and headings, each as
+LibreOffice does it, measured (`doc/ods-format.md` §3.8). It makes the same display list as the word
+processor's pages, so the PDF, the raster and everything a window does with either are the ones
+above.
+
+* **`sheet/src/print.rs`** is what the file states, read into the model; `App::printing` hands it
+  out for one sheet. An edit carries ranges, repeated lines and breaks along, a save writes them, and
+  the page style stays the file's own bytes.
+* **`print/src/sheet/paging.rs`** cuts rows and columns into pages, in whole twips, which is what
+  LibreOffice's sums are of: a column that fits by a hair there fits here.
+* **`print/src/sheet/body.rs`** draws one page's cells at their own size, by the rules the windows
+  draw a grid with (`grind_sheet::look`); the page is then scaled whole.
+* **`print/src/sheet/marginal.rs`** is the header and footer.
+
+A page is a table to a screen reader, with each cell in it once: repeated rows, headings, headers
+and footers are decoration.
+
+**Where it differs from LibreOffice, by decision.** No blank page is printed for text that runs over
+the last column's edge, or for a chart the page style leaves out. Repeated rows that would leave no
+room for another row are not repeated. Every cell is set in Liberation Sans, since the model reads
+no font family. A `text:date`, `text:time` or `text:file-name` in a header prints nothing: they come
+from the moment and the machine, and the same document writes the same PDF. A fit stops at 10 %.
+
+**Tested** by `print/tests/sheet.rs`, whose expected pages and positions were read out of
+LibreOffice's own PDFs, and `print/tests/screen_is_paper.rs` over the vendored spreadsheets.
+
 ---
 
 ## Sources

@@ -18,6 +18,7 @@ pub mod pdf;
 pub mod place;
 pub mod raster;
 pub mod session;
+mod sheet;
 pub mod strip;
 mod svg;
 pub mod text;
@@ -30,6 +31,7 @@ use std::fmt::Write as _;
 pub use chart::{chart_name, export_chart};
 pub use fonts::Fonts;
 pub use metrics::{Substitution, Typesetter};
+pub use sheet::{export_sheets, fonts_for_sheets, typeset_sheets};
 
 /// What the caller decides about an export.
 #[derive(Clone, Debug, Default)]
@@ -348,6 +350,46 @@ pub fn export(app: &App, fonts: Fonts, options: &Options) -> Result<(Vec<u8>, Re
             paper: options.paper,
         },
     );
+    let metadata = pdf::Metadata {
+        anchors: anchors(app, &doc),
+        ..metadata(&app.meta(), options)
+    };
+    written(&doc, &setter, page, &metadata)
+}
+
+/// What a PDF says of itself: what the document does, as far as `options` lets it.
+pub(crate) fn metadata(meta: &grind_core::odf::Meta, options: &Options) -> pdf::Metadata {
+    let without = grind_core::odf::Meta::default();
+    let (meta, title) = if options.properties == Properties::Without {
+        (&without, None)
+    } else {
+        (meta, options.title.clone())
+    };
+    let (author, created) = if options.properties == Properties::All {
+        let created = meta.created.as_deref().and_then(grind_core::Moment::parse);
+        (meta.author().map(str::to_owned), created)
+    } else {
+        let fixed = grind_core::Moment::fixed(|name| std::env::var_os(name));
+        (None, Some(fixed))
+    };
+    pdf::Metadata {
+        title: meta.title.clone().or(title),
+        author,
+        subject: meta.subject.clone().or(meta.description.clone()),
+        keywords: meta.keywords.clone(),
+        language: meta.language.clone(),
+        created,
+        anchors: std::collections::HashMap::new(),
+    }
+}
+
+/// Typeset pages as a PDF, and what there is to say about it.
+pub(crate) fn written(
+    doc: &ops::Document,
+    setter: &Typesetter,
+    page: PageGeometry,
+    metadata: &pdf::Metadata,
+) -> Result<(Vec<u8>, Report), String> {
     let missing_glyphs = doc
         .pages
         .iter()
@@ -359,28 +401,7 @@ pub fn export(app: &App, fonts: Fonts, options: &Options) -> Result<(Vec<u8>, Re
             _ => 0,
         })
         .sum();
-    let (meta, title) = if options.properties == Properties::Without {
-        (grind_core::odf::Meta::default(), None)
-    } else {
-        (app.meta(), options.title.clone())
-    };
-    let (author, created) = if options.properties == Properties::All {
-        let created = meta.created.as_deref().and_then(grind_core::Moment::parse);
-        (meta.author().map(str::to_owned), created)
-    } else {
-        let fixed = grind_core::Moment::fixed(|name| std::env::var_os(name));
-        (None, Some(fixed))
-    };
-    let metadata = pdf::Metadata {
-        title: meta.title.clone().or(title),
-        author,
-        subject: meta.subject.clone().or(meta.description.clone()),
-        keywords: meta.keywords.clone(),
-        language: meta.language.clone(),
-        created,
-        anchors: anchors(app, &doc),
-    };
-    let bytes = pdf::write(&doc, setter.fonts(), &metadata)?;
+    let bytes = pdf::write(doc, setter.fonts(), metadata)?;
     let report = Report {
         pages: doc.pages.len(),
         page,

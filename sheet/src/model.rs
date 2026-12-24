@@ -919,6 +919,29 @@ impl Sheet {
         values.max(extra)
     }
 
+    /// The rows [`Sheet::used_rows`] counts up to that hold anything themselves, as runs.
+    pub(crate) fn rows_in_use(&self) -> Vec<std::ops::Range<u32>> {
+        let positions = (self.formulas.keys())
+            .chain(self.kinds.keys())
+            .chain(self.formats.keys())
+            .chain(self.styles.keys())
+            .chain(self.checkboxes.keys())
+            .map(|pos| pos.row..pos.row + 1);
+        let merges = self.merges();
+        let merges = merges.map(|(anchor, span)| anchor.row..span.end(anchor).row + 1);
+        let values = self.cols.iter().flat_map(Column::occupied);
+        let mut rows: Vec<_> = positions.chain(merges).chain(values).collect();
+        rows.sort_unstable_by_key(|run| run.start);
+        let mut out: Vec<std::ops::Range<u32>> = Vec::new();
+        for run in rows {
+            match out.last_mut() {
+                Some(last) if run.start <= last.end => last.end = last.end.max(run.end),
+                _ => out.push(run),
+            }
+        }
+        out
+    }
+
     /// One past the last column holding anything — [`Sheet::used_rows`]'s twin, same reason.
     #[must_use]
     pub fn used_cols(&self) -> u32 {

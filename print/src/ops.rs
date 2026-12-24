@@ -163,6 +163,87 @@ pub enum Op {
         /// it selects. `None` for a bullet, a page's background, a header's picture.
         at: Option<grind_text::Caret>,
     },
+    /// What follows, up to its [`Op::Restore`], shows only within this box.
+    Clip {
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+    },
+    /// What follows, up to its [`Op::Restore`], is turned anticlockwise about this point.
+    Turn { degrees: f32, about: (f32, f32) },
+    /// The end of the last [`Op::Clip`] or [`Op::Turn`] still open.
+    Restore,
+}
+
+impl Op {
+    /// It `scale` times as big, and that moved by `(dx, dy)`.
+    pub(crate) fn placed(mut self, scale: f32, (dx, dy): (f32, f32)) -> Op {
+        let right = |x: &mut f32| *x = *x * scale + dx;
+        let down = |y: &mut f32| *y = *y * scale + dy;
+        match &mut self {
+            Op::Text {
+                x, y, size, glyphs, ..
+            } => {
+                right(x);
+                down(y);
+                *size *= scale;
+                for glyph in glyphs {
+                    glyph.x_advance *= scale;
+                    glyph.x_offset *= scale;
+                    glyph.y_offset *= scale;
+                    glyph.size = glyph.size.map(|size| size * scale);
+                }
+            }
+            Op::Rect {
+                x,
+                y,
+                width,
+                height,
+                ..
+            }
+            | Op::Link {
+                x,
+                y,
+                width,
+                height,
+                ..
+            }
+            | Op::Image {
+                x,
+                y,
+                width,
+                height,
+                ..
+            }
+            | Op::Clip {
+                x,
+                y,
+                width,
+                height,
+            } => {
+                right(x);
+                down(y);
+                *width *= scale;
+                *height *= scale;
+            }
+            Op::Line {
+                from, to, width, ..
+            } => {
+                for (x, y) in [from, to] {
+                    right(x);
+                    down(y);
+                }
+                *width *= scale;
+            }
+            Op::Turn { about, .. } => {
+                right(&mut about.0);
+                down(&mut about.1);
+            }
+            Op::Restore => {}
+        }
+        self
+    }
 }
 
 /// One page, its size and what is on it.
@@ -184,6 +265,17 @@ pub struct Page {
 }
 
 impl Page {
+    /// Its size as paper, with no margins of its own to state.
+    #[must_use]
+    pub fn paper(&self) -> grind_core::page::PageGeometry {
+        let mm = |points: f32| f64::from(points) * 25.4 / 72.0;
+        grind_core::page::PageGeometry {
+            width: mm(self.width),
+            height: mm(self.height),
+            ..grind_core::page::PageGeometry::a4()
+        }
+    }
+
     /// This page with every block it holds `by` further on: what it is after blocks were added
     /// or taken out before it.
     pub(crate) fn shifted(&self, by: isize) -> Page {

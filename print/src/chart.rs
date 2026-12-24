@@ -14,7 +14,7 @@ use grind_sheet::{ChartWords, chart_svg};
 use crate::{Fonts, Typesetter};
 
 /// What a chart's text is set in, and its size in CSS pixels.
-const FAMILY: &str = "Liberation Sans";
+pub(crate) const FAMILY: &str = "Liberation Sans";
 const SIZE: f64 = 12.0;
 
 /// How many pixels of a PNG make one CSS pixel of the chart.
@@ -105,7 +105,7 @@ pub fn chart_name(app: &App, sheet: usize, index: usize) -> String {
 
 /// The SVG, its size in CSS pixels, and `fonts` with a face for every character it uses that the
 /// machine has one for.
-fn svg(
+pub(crate) fn svg(
     app: &App,
     sheet: usize,
     index: usize,

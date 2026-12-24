@@ -296,6 +296,10 @@ say "chart: saved as a picture"
 run chart-export "$book" 0 "$out/chart.svg"
 run chart-export "$book" 1 "$out/chart.png"
 
+say "export-pdf: every sheet on the paper it asks for, and one of them on A5 landscape"
+run export-pdf "$book" "$out/sample-sheet.pdf"
+run export-pdf "$book" "$out/sample-sheet-a5.pdf" --sheet Budget --paper a5-landscape
+
 # Bands of an area chart, one series over the next as the figures run down the categories.
 say "chart: an area chart of budget and actual"
 run chart-add "$book" --type area --categories A2:A7 --series B2:B7=B1 --series C2:C7=C1 \

@@ -273,6 +273,8 @@ stops ratcheting.
   *shows* — so a date leaves as a date — or the formulas behind them with `--formulas`.
   `--delimiter`, `--quote-all`, `--crlf` and `--bom` are the four knobs a receiving program
   ever needs; with no range, everything the sheet uses
+- `printing` — `grind sheet export-pdf <out> [--sheet <name>] [--paper a4]`, which prints by it: the
+  print ranges, repeated rows and columns, page breaks and page style of each sheet
 - `formula` — `grind sheet get --formula`
 - `named_formula` — `grind sheet view --formulas --names`, the same formula read through the
   document's names: `=tax_rate*subtotal` where the file stores `=[.B2]*[.B7]`
@@ -311,6 +313,8 @@ stops ratcheting.
 - `first_shown_sheet` — `grind info` lists every sheet with its hidden mark, which is the whole
   answer: the first unmarked one is where a window opens
 - `used_extent` — `grind info`, and `grind sheet view` with no range
+- `rows_in_use` — not exposed: which rows printing has to read, so that a sheet with one cell a
+  million rows down prints at once; `grind sheet view` prints the rows themselves
 - `names` — `grind info`, and `grind sheet name <name>` for one
 - `locale` — `grind sheet locale <file>` with no tag, which prints the document's locale or
   `none`; also `grind info`'s `locale` line and the `locale` field of every JSON document report,

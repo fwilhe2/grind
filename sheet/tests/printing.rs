@@ -7,8 +7,8 @@
 
 use std::process::Command;
 
-use grind_sheet::print::{Piece, Print, Printing, Said, Scale};
 use grind_sheet::{App, Form, Pos};
+use grind_sheet::{Piece, Print, PrintScale as Scale, Printing, Said};
 
 /// A sheet of twelve rows and four columns: rows 2–3 and column A repeat, rows 7 and 10 and
 /// column C start a page.
