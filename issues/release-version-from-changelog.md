@@ -59,8 +59,10 @@ Decisions:
 - [x] `scripts/release-notes.py next`: the version from the section, the latest tag and main's
       version; the reasons printed for the summary; tests for each heading, an empty section,
       the 0.x rule, the floor and no tag at all, run in CI.
-- [ ] `release.yml`: remove `bump` and `fwilhe2/bump-version`; *The release version* calls
-      `next`; the job summary; its header comment (step 2). A dry run after the change.
+- [x] `release.yml`: remove `bump` and `fwilhe2/bump-version`; *The release version* calls
+      `next`; the job summary; its header comment (step 2).
+- [ ] A dry run of the Release workflow after the change: the summary shows the version and the
+      lines that decided it.
 - [ ] `CLAUDE.md`: Releases (no bump, the floor, the 1.0 exception to `set-version.sh`); the
       changelog convention's questions.
 - [ ] `.claude/skills/prepare-release/SKILL.md`: re-check every line's heading, and report the

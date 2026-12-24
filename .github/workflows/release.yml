@@ -6,11 +6,12 @@ name: Release
 # A release, by hand: main carries `X.Y.Z-dev` between releases, and this
 #
 #   1. refuses unless every workflow a push to main ran on its commit has passed;
-#   2. picks the version (the latest release bumped as asked; the first release is the
-#      version main was working towards), commits it with CHANGELOG.md's Unreleased section
-#      cut, tags it, commits the next `-dev` on top, and pushes the tag and main in one
-#      atomic push, so a main that moved meanwhile fails the run before anything is public;
-#      the `-dev` commit carries the tag's line count in examples/loc/;
+#   2. computes the version from CHANGELOG.md's Unreleased section, the latest release tag and
+#      main's own version (`scripts/release-notes.py next`), says in the run's summary what
+#      decided it, commits it with that section cut, tags it, commits the next `-dev` on top,
+#      and pushes the tag and main in one atomic push, so a main that moved meanwhile fails
+#      the run before anything is public; the `-dev` commit carries the tag's line count in
+#      examples/loc/;
 #   3. creates the release as a draft, its notes where to download and the section that was cut;
 #   4. builds from the tag: `grind` and `grind-tui` per platform, then everything
 #      artifacts.yml builds — the Linux packages (the GTK shells among them), the Windows
@@ -27,17 +28,12 @@ name: Release
 #
 # A tag pushed with GITHUB_TOKEN starts no workflow, which is why the builds are jobs of this
 # one rather than a workflow of their own on `push: tags`. When a build fails after the push,
-# re-run the failed jobs: they build from the tag, while a whole new run would refuse the
-# version that is now tagged.
+# re-run the failed jobs: they build from the tag, while a whole new run would release the
+# version after it and leave this one a draft.
 
 on:
   workflow_dispatch:
     inputs:
-      bump:
-        description: Version component to increment
-        type: choice
-        options: [patch, minor, major]
-        default: minor
       dry_run:
         description: Build and check everything; tag, push and release nothing
         type: boolean
@@ -97,38 +93,12 @@ jobs:
             [ "$level" = warning ]
           fi
 
-      # The first release has nothing to bump: it is the version main has been working towards.
-      - name: Is there a release yet
-        id: released
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          count="$(gh release list --exclude-drafts --limit 1 --json tagName --jq length)"
-          echo "any=$([ "$count" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-
-      - name: Bump the latest release's version
-        id: bump
-        if: ${{ steps.released.outputs.any == 'true' }}
-        uses: fwilhe2/bump-version@0f96fe11b96887d841bd9ff689df5c4fe0917346 # v3.0.3
-        with:
-          component: ${{ inputs.bump }}
-
       - name: The release version
         id: version
-        env:
-          BUMPED: ${{ steps.bump.outputs.newVersion }}
         run: |
-          if [ -n "$BUMPED" ]; then
-            version="${BUMPED#v}"
-          else
-            current="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
-            version="${current%%-*}"
-            echo "The first release: $version, from main's $current"
-          fi
-          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
-            echo "::error::v$version is tagged already"
-            exit 1
-          fi
+          why="$RUNNER_TEMP/why.md"
+          version="$(scripts/release-notes.py next 2> "$why")" || { cat "$why"; exit 1; }
+          tee -a "$GITHUB_STEP_SUMMARY" < "$why"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Commit the release, and the next -dev
