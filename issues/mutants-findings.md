@@ -85,7 +85,7 @@ files whose code is not even run (`print/src/metafile/`: EMF 35%, WMF 51%, DIB 6
 - [x] `sheet/src/app/rows.rs`: 21
 - [x] `sheet/src/verbs.rs`: 18 (1 whole)
 - [x] `sheet/src/csv.rs`: 16
-- [ ] `sheet/src/formula/eval.rs`: 16
+- [x] `sheet/src/formula/eval.rs`: 16
 - [x] `sheet/src/graph.rs`: 15
 - [x] `sheet/src/a1.rs`: 14 (2 whole)
 - [x] `sheet/src/filter.rs`: 13 (2 whole)
