@@ -231,7 +231,8 @@ fn the_answers_are_libreoffices() {
         eprintln!("skipping: no soffice on PATH");
         return;
     }
-    let work = Path::new(env!("CARGO_TARGET_TMPDIR")).join("answers");
+    // The oracle's container sees the temp directory and nothing under `target/`.
+    let work = std::env::temp_dir().join(format!("sheet-answers-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(work.join("in")).unwrap();
     let sheets = sheets();
@@ -280,11 +281,12 @@ fn the_answers_are_libreoffices() {
             fresh.push('\n');
         }
         if changed {
-            let new = work.join(&sheet.name);
+            let new = Path::new(env!("CARGO_TARGET_TMPDIR")).join(&sheet.name);
             std::fs::write(&new, fresh).unwrap();
             stale.push(new.display().to_string());
         }
     }
+    let _ = std::fs::remove_dir_all(&work);
     assert!(
         stale.is_empty(),
         "LibreOffice answers otherwise now, as in {stale:#?}"
