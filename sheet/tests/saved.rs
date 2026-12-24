@@ -1540,6 +1540,22 @@ fn a_cell_without_its_rule_keeps_its_protection() {
     assert!(!style.contains("<style:map"), "{saved}");
 }
 
+/// A condition grind does not read stays whole in a style whose others go.
+#[test]
+fn a_condition_grind_does_not_read_stays_as_it_was() {
+    let unread = r#"<style:map style:condition="value-is-duplicate()" style:apply-style-name="Loud" style:base-cell-address="S.A1"/>"#;
+    let file = format!(
+        r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet" office:version="1.4"><office:styles><style:style style:name="Loud" style:family="table-cell"><style:text-properties fo:font-weight="bold"/></style:style></office:styles><office:automatic-styles><style:style style:name="ce1" style:family="table-cell"><style:text-properties fo:font-style="italic"/>{unread}<style:map style:condition="cell-content()&gt;5" style:apply-style-name="Loud" style:base-cell-address="S.A1"/></style:style></office:automatic-styles><office:body><office:spreadsheet><table:table table:name="S"><table:table-row><table:table-cell table:style-name="ce1" office:value-type="float" office:value="1"/></table:table-row></table:table></office:spreadsheet></office:body></office:document>"#
+    );
+    let app = App::new();
+    app.open_bytes("t.fods", file.as_bytes()).unwrap();
+    app.set_rules(0, Vec::new()).unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    // The file's own style, and the cell's new one.
+    assert_eq!(saved.matches(unread).count(), 2, "{saved}");
+    assert_eq!(saved.matches("<style:map").count(), 3, "{saved}");
+}
+
 /// A chart taken out of a cell is none of the sheet's shapes: one of those stays, though it is as
 /// many as went.
 #[test]
