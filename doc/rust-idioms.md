@@ -8,7 +8,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 Which spelling the code uses where the language offers several, and why. A habit listed here was
 found in the tree and replaced everywhere, so new code that brings it back is the odd one out.
-The toolchain is the current stable (§5).
+The toolchain is the current stable, pinned in `rust-toolchain.toml` (§5).
 
 ## 1. A byte offset is not a character
 
@@ -121,11 +121,14 @@ rather than a chore, and are still open:
 `clippy.toml` lists the product names `doc_markdown` leaves as prose. An `#[allow]` anywhere
 else carries its `reason`, as `cli/src/args.rs` does: its doc comments are `--help` text.
 
-CI installs stable unpinned, so a release can turn the tree red without a commit: 1.100 did,
-through a lint that had grown stricter. When one arrives:
+The toolchain is `rust-toolchain.toml`'s, on every machine and in every workflow, container and
+Flatpak build: rustup installs it, and a check that fails in CI fails the same way here. Unpinned,
+1.100 and 1.101 each turned main red without a commit, through lints that had grown stricter, and
+nobody on an older stable could reproduce it. Dependabot proposes each new stable, so its lints
+fail on that pull request. It is still the newest stable the tree is written for, never an old one
+kept: take the pull request the week it comes. On its branch:
 
 ```sh
-rustup update stable
 cargo clippy --workspace --all-targets -- -D warnings
 cargo clippy -p grind-win32 --target x86_64-pc-windows-msvc --all-targets -- -D warnings
 cargo clippy -p grind-win32 --target aarch64-pc-windows-msvc --all-targets -- -D warnings

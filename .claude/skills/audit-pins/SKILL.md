@@ -23,7 +23,7 @@ sed -n '/ignore:/,/groups:/p' .github/dependabot.yml
 grep -rhoE 'tool: [a-z0-9-]+@[0-9.]+' .github/workflows | sort -u
 grep -rn 'cargo install\|--version' .github/workflows scripts ui_web/build.sh | grep -v '^#'
 grep -rhn '^FROM' Containerfile* deploy/Dockerfile; grep -rn 'image:' deploy/ .github/workflows
-cat ci/libreoffice-image fuzz/rust-toolchain.toml
+cat ci/libreoffice-image rust-toolchain.toml fuzz/rust-toolchain.toml
 grep -n 'rust-version' Cargo.toml */Cargo.toml
 cargo update --workspace --dry-run --verbose 2>&1 | grep -i 'available'  # held in Cargo.lock
 ```

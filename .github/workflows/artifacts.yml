@@ -84,23 +84,9 @@ concurrency:
   group: artifacts-${{ inputs.ref || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-# `never`, and it is not a style preference — the first run of the workflow this was extracted
-# from filled the duplicate-dependency block with `\e[2m ... \e[0m` around every tree glyph.
-#
-# Simply *omitting* `CARGO_TERM_COLOR` does not work, which is the part worth writing down:
-# `dtolnay/rust-toolchain` sets `CARGO_TERM_COLOR=always` into `$GITHUB_ENV` itself, and it is
-# used by every job here. Cargo does not colour a pipe on its own — neither `CI` nor
-# `GITHUB_ACTIONS` makes it — so with no toolchain action in the way the default really would
-# be plain, and that is exactly the wrong conclusion to draw from a laptop.
-#
-# The action guards its assignment with `if [ -z "${CARGO_TERM_COLOR+set}" ]`, so setting it
-# here means the action leaves it alone. `cargo tree` is *also* passed `--color never`
-# explicitly, because that flag beats the environment however the environment got that way.
-#
-# This matters here and not in the check workflows because these outputs are captured into
-# `$GITHUB_STEP_SUMMARY` and rendered as markdown, where an escape sequence is just garbage.
-# (`cargo bloat`'s table is unaffected either way — measured under `CARGO_TERM_COLOR=always`,
-# it prints no escapes at all.)
+# `never`: these outputs are captured into `$GITHUB_STEP_SUMMARY` and rendered as markdown, where
+# an escape sequence is garbage. `cargo tree` is also passed `--color never`, which beats the
+# environment.
 env:
   CARGO_TERM_COLOR: never
 
@@ -136,7 +122,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
-      - uses: dtolnay/rust-toolchain@stable
+      - run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           # Only `main` writes a cache. A pull request restores one and throws its own away,
@@ -456,7 +442,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
-      - uses: dtolnay/rust-toolchain@stable
+      - run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: windows-${{ matrix.arch }}
@@ -941,11 +927,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          # The universal2 bundle's second slice (decision 11). The runner is arm64, so the
-          # host build is the first.
-          targets: x86_64-apple-darwin
+      # The universal2 bundle's second slice (decision 11). The runner is arm64, so the
+      # host build is the first.
+      - run: rustup toolchain install --no-self-update && rustup target add x86_64-apple-darwin
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -1030,9 +1014,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
+      - run: rustup toolchain install --no-self-update && rustup target add wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -1150,9 +1132,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-wasip3
+      - run: rustup toolchain install --no-self-update && rustup target add wasm32-wasip3
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}

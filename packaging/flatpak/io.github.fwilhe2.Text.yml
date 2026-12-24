@@ -25,8 +25,8 @@ finish-args:
   - --filesystem=xdg-config/grind:create
   # Handing a document or the user guide to the other window (ui_text_gtk/src/sibling.rs).
   - --talk-name=io.github.fwilhe2.Sheet
-# The toolchain is the current stable (doc/rust-idioms.md), which the SDK's rust-stable
-# extension trails by a release or two, so the build installs it; and cargo fetches the crates.
+# The toolchain is rust-toolchain.toml's, which the SDK's rust-stable extension trails by a
+# release or two, so the build installs it; and cargo fetches the crates.
 # Both homes are under `target/`, which git ignores: anywhere else in the checkout and the build
 # stamp says the tree was dirty.
 #
@@ -44,7 +44,7 @@ modules:
   - name: grind
     buildsystem: simple
     build-commands:
-      - curl --proto =https -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal
+      - curl --proto =https -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain none
       - cargo build --release --locked -p grind-text-gtk
       - install -Dm755 target/release/grind-text-gtk /app/bin/grind-text-gtk
       - install -Dm644 -t /app/share/applications ui_text_gtk/data/io.github.fwilhe2.Text.desktop

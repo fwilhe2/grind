@@ -105,8 +105,9 @@ copy_credentials() {
 # host re-syncs the VM on the next verb with nothing to remember.
 STAMP=/root/.grind-vm-stamp
 # Bump PROVISION when anything provision() writes changes shape, so an existing machine
-# re-provisions on its next verb instead of keeping what an older copy of this script left.
-PROVISION=1
+# re-provisions on its next verb instead of keeping what an older copy of this script left. The
+# Rust the checkout names is in it too: a new one comes without the image's targets.
+PROVISION="2-$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)"
 want_state() {
     if [ -n "${ANTHROPIC_API_KEY:-}" ]; then
         printf 'v%s:api-key' "$PROVISION"
@@ -138,6 +139,11 @@ export CARGO_HOME=/usr/local/cargo RUSTUP_HOME=/usr/local/rustup
 export CARGO_TARGET_DIR=/workspace/target
 export DISABLE_AUTOUPDATER=1
 EOF'
+
+    # rust-toolchain.toml's Rust, which the image need not carry, with the shells' targets.
+    note "installing the Rust this checkout names…"
+    vm bash -lc 'cd /work && rustup toolchain install --no-self-update \
+        && rustup target add x86_64-pc-windows-msvc wasm32-unknown-unknown' >/dev/null
 
     # /work is owned by the host user and the VM is root, so git calls it dubious. It is
     # scoped to the one mount rather than to '*': the VM has no other checkout in it, and a

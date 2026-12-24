@@ -60,8 +60,8 @@ A manifest builds the checkout it is in (a `dir` source, `target/` left out), on
 or the script above. They need nothing beyond the runtime: the dictionaries, the hyphenation
 patterns and the fonts are compiled in.
 
-The build installs the current stable Rust with rustup and lets cargo fetch the crates, both over
-the network — `doc/rust-idioms.md` keeps the tree on the newest stable, which the SDK's
+The build installs the Rust `rust-toolchain.toml` names with rustup and lets cargo fetch the crates,
+both over the network — `doc/rust-idioms.md` keeps the tree on the newest stable, which the SDK's
 `rust-stable` extension trails. Flathub's builders have no network, so publishing there waits for
 the extension to catch up and for the crates to be vendored (`flatpak-cargo-generator`).
 

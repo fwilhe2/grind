@@ -7,7 +7,7 @@
 # (installing the agent, handing it a credential) is the script's, because it is idempotent
 # work that wants a shell and an exit code rather than a TOML list.
 
-# Rust 1.98.1 + LibreOffice Calc and Writer + jing, on Debian 13. Everything this
+# Rust + LibreOffice Calc and Writer + jing, on Debian 13. Everything this
 # workspace's tests ask of a machine: `cargo test` needs the toolchain, loops C/D/E need
 # `soffice` on PATH, and R2's schema validation needs `jing` — which the host has not got,
 # so the VM is the *better* place to run `cargo test -p grind-sheet --test kb` rather than

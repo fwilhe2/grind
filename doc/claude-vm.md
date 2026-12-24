@@ -35,7 +35,8 @@ VM at all. `yolo` is a verb rather than a flag people copy-paste because running
 the intended use and running it on the host still is not.
 
 **The image is the better test machine.** `ghcr.io/fwilhe2/rust-libreoffice:latest` carries
-Rust 1.98.1, LibreOffice 26.8 **and `jing`** on Debian 13. The host has no `jing`, so R2's
+Rust, LibreOffice 26.8 **and `jing`** on Debian 13, and the script installs the Rust
+`rust-toolchain.toml` names beside the image's. The host has no `jing`, so R2's
 schema validation silently skips there; in the VM it runs. `soffice` is on `PATH`, so loops
 C, D and E run without `scripts/soffice-docker`. The VM is where `cargo test` says the most.
 

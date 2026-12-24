@@ -18,9 +18,11 @@
 # The Debian release both images run on, so nothing asks for a newer glibc than they have.
 FROM docker.io/rust:1-bookworm AS page
 
-RUN rustup target add wasm32-unknown-unknown
-
 WORKDIR /src
+
+# The Rust the checkout names, before anything is asked of it.
+COPY rust-toolchain.toml .
+RUN rustup target add wasm32-unknown-unknown
 
 # Cargo.lock alone decides which wasm-bindgen-cli this needs, so it arrives on its
 # own: compiling the tool then lands in a layer that only a dependency change

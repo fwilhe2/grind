@@ -51,6 +51,13 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
+  # rust-toolchain.toml: a new Rust's lints fail on its pull request, not on main
+  # (doc/rust-idioms.md §5). fuzz/'s nightly is fuzz.yml's to move.
+  - package-ecosystem: "rust-toolchain"
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      time: '01:00'
   # The fuzz targets are a workspace of their own, with their own Cargo.lock.
   - package-ecosystem: "cargo"
     directory: '/fuzz'

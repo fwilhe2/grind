@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# The Rust everything here is built and linted with, on every machine and in CI: rustup installs it
+# at the first cargo. Dependabot moves it to each new stable (doc/rust-idioms.md §5).
+[toolchain]
+channel = "1.101.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

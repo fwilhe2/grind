@@ -7,9 +7,10 @@
 // Mac shells need more.
 {
     "name": "Develop grind (builds what is checked out)",
-    "build": { "dockerfile": "Dockerfile" },
+    // Rust with git, curl and a user of its own, for amd64 and arm64.
+    "image": "mcr.microsoft.com/devcontainers/rust:1-bookworm",
     "remoteUser": "vscode",
-    "onCreateCommand": "scripts/wasm-bindgen.sh",
+    "onCreateCommand": "rustup target add wasm32-unknown-unknown && scripts/wasm-bindgen.sh",
     "forwardPorts": [8000],
     "portsAttributes": {
         "8000": { "label": "grind", "onAutoForward": "openBrowser" }
