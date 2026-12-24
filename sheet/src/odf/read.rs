@@ -846,6 +846,8 @@ impl Context<Builder> for Body {
             if attrs.span() != range {
                 source.body = Some(attrs.span().end..close);
             }
+            // The settings come before the body in either form.
+            source.frozen.clone_from(&b.frozen);
         }
         Some(Box::new(Spreadsheet) as Ctx)
     }
@@ -913,9 +915,6 @@ impl Context<Builder> for Spreadsheet {
                 grind_core::odf::envelope::attributes_except(tag, &["table:name"])
             });
             let index = source.tables.len();
-            if index == 0 {
-                source.frozen.clone_from(&b.frozen);
-            }
             source.tables.push(source::Table {
                 name: sheet_name,
                 range,
@@ -2804,20 +2803,21 @@ mod tests {
         };
         let mut b = Builder::new();
         b.doc.sheets = vec![Sheet::new("S")];
-        (b.budget, b.blank_budget) = (7, 2);
+        (b.budget, b.blank_budget) = (7, 3);
         b.row_cells = vec![
             cell(0, 1.0.into(), None),
             cell(1, CellValue::Empty, Some("of:=1")),
             cell(2, CellValue::Empty, None),
+            cell(3, CellValue::Empty, None),
         ];
         b.finish_row(5);
-        assert_eq!((b.budget, b.blank_budget, b.row), (1, 0, 5));
+        assert_eq!((b.budget, b.blank_budget, b.row), (1, 1, 5));
         let sheet = &b.doc.sheets[0];
         let rows = |held: &dyn Fn(Pos) -> bool, col| {
             (0..6).filter(|row| held(Pos::new(*row, col))).count()
         };
         assert_eq!(rows(&|pos| !sheet.get(pos).is_empty(), 0), 3);
         assert_eq!(rows(&|pos| sheet.formula(pos).is_some(), 1), 3);
-        assert_eq!(rows(&|pos| sheet.style(pos).is_some(), 2), 2);
+        assert_eq!(rows(&|pos| sheet.style(pos).is_some(), 2), 1);
     }
 }
