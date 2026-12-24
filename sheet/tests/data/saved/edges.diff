@@ -355,6 +355,25 @@
 - </text:p>
 - </table:table-cell>
 + ⏎     <table:table-cell office:value-type="float" office:value="3"/>
+== a chart in a cell taken away
+  ⏎     <table:table-cell>
+- <draw:frame draw:name="In a cell" svg:x="1cm" svg:y="1cm" svg:width="8cm" svg:height="6cm">
+- <draw:object>
+- <office:document office:mimetype="application/vnd.oasis.opendocument.chart" office:version="1.3">
+- <office:body>
+- <office:chart>
+- <chart:chart svg:width="8cm" svg:height="6cm" chart:class="chart:bar">
+- <chart:plot-area>
+- <chart:axis chart:dimension="x"/>
+- <chart:axis chart:dimension="y"/>
+- <chart:series chart:class="chart:bar" chart:values-cell-range-address="Chart.A1:Chart.A2"/>
+- </chart:plot-area>
+- </chart:chart>
+- </office:chart>
+- </office:body>
+- </office:document>
+- </draw:object>
+- </draw:frame>
 == a chart more than the one in a cell
   ⏎   <table:table table:name="Chart">
 + ⏎    <table:shapes>

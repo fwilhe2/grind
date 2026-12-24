@@ -214,4 +214,6 @@ exclude_re = [
     "sheet/src/odf/charts\\.rs:[0-9]+:[0-9]+: replace > with >= in changed$",
     # No kept element starts where a block does.
     "text/src/odf/write\\.rs:[0-9]+:[0-9]+: replace < with <= in Origin<'a>::placements$",
+    # The row element last scanned is kept for the next cell; scanned again, it says the same.
+    "sheet/src/odf/write\\.rs:[0-9]+:[0-9]+: replace match guard \\*row == i with false in overwritten$",
 ]

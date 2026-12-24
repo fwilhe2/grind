@@ -832,6 +832,9 @@ fn what_other_writers_spell_differently_is_carried() {
                 a.reshape_chart(1, 0, "2cm", "2cm", "9cm", "7cm").unwrap();
                 a.set_cell(1, at(0, 0), 3.0).unwrap();
             }),
+            ("a chart in a cell taken away", |a| {
+                a.remove_chart(1, 0).unwrap();
+            }),
             ("a chart more than the one in a cell", |a| {
                 let mut spec = Spec::new(ChartKind::Bar);
                 spec.series = vec![("Chart.A1:.A2".into(), None)];
@@ -1269,6 +1272,22 @@ fn an_epoch_is_written_where_the_schema_has_it() {
         writeln!(out, "== {what}\n{}", said.unwrap_or("nothing")).unwrap();
     }
     held("saved/epoch.txt", &out);
+}
+
+/// A chart taken out of a cell is none of the sheet's shapes: one of those stays, though it is as
+/// many as went.
+#[test]
+fn a_shape_outlives_the_chart_in_a_cell() {
+    let rect = r#"<table:shapes><draw:rect svg:x="9cm" svg:y="9cm" svg:width="2cm" svg:height="1cm"/></table:shapes>"#;
+    let table = r#"<table:table table:name="Chart">"#;
+    let file = std::fs::read_to_string(data("saved/edges.fods")).unwrap();
+    let file = file.replace(table, &format!("{table}{rect}"));
+    let app = App::new();
+    app.open_bytes("edges.fods", file.as_bytes()).unwrap();
+    app.remove_chart(1, 0).unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(saved.contains(rect), "{saved}");
+    assert!(!saved.contains("In a cell"), "{saved}");
 }
 
 /// A file saved as it was read is its own bytes, though no edit could be written into it.
