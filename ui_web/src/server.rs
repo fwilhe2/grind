@@ -66,6 +66,24 @@ pub struct Doc {
     pub etag: String,
 }
 
+/// Places in the library's documents, each opened by a click.
+#[derive(Clone, Debug)]
+pub struct Found {
+    /// How much there is, as the pane's heading says it.
+    pub summary: String,
+    pub places: Vec<Place>,
+}
+
+/// A place in a document, and what is said about it.
+#[derive(Clone, Debug)]
+pub struct Place {
+    pub id: String,
+    pub name: String,
+    /// The address, as the document's own kind spells one; empty for the document as a whole.
+    pub at: String,
+    pub says: String,
+}
+
 /// One earlier version of a document.
 #[derive(Clone, Debug)]
 pub struct Version {
@@ -197,6 +215,50 @@ pub async fn list() -> Result<Vec<Doc>, String> {
         (200, Some(json)) => Ok(list_of(&json, "docs").iter().filter_map(doc).collect()),
         _ => Err(reply.error()),
     }
+}
+
+/// `grind lint` over every document of the library.
+pub async fn lint() -> Result<Found, String> {
+    let reply = request("GET", "lint", None, None).await?;
+    match (reply.status, reply.json()) {
+        (200, Some(json)) => Ok(checked(&json)),
+        _ => Err(reply.error()),
+    }
+}
+
+fn checked(answer: &JsValue) -> Found {
+    let mut places = Vec::new();
+    let docs = list_of(answer, "docs");
+    for doc in &docs {
+        let (Some(id), Some(name)) = (string(doc, "id"), string(doc, "name")) else {
+            continue;
+        };
+        let place = |at: String, says: String| Place {
+            id: id.clone(),
+            name: name.clone(),
+            at,
+            says,
+        };
+        if let Some(error) = string(doc, "error") {
+            places.push(place(String::new(), format!("cannot be read: {error}")));
+        }
+        for finding in list_of(doc, "diagnostics") {
+            let field = |key| string(&finding, key).unwrap_or_default();
+            let says = format!("{}: {}", field("severity"), field("message"));
+            places.push(place(field("at"), says));
+        }
+    }
+    let read = Reflect::get(answer, &"checked".into())
+        .ok()
+        .and_then(|n| n.as_f64())
+        .unwrap_or(0.0);
+    let summary = match (read, places.len()) {
+        (1.0, 0) => "Checked 1 document: no problems found".to_owned(),
+        (n, 0) => format!("Checked {n} documents: no problems found"),
+        (_, 1) => "1 finding".to_owned(),
+        (_, n) => format!("{n} findings in {} documents", docs.len()),
+    };
+    Found { summary, places }
 }
 
 /// The bytes and the version they are.

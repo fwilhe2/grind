@@ -1406,7 +1406,9 @@ name = "grind-server"
 version = "0.9.1-dev"
 dependencies = [
  "grind-core",
+ "grind-grammar",
  "grind-sheet",
+ "grind-spell",
  "grind-text",
  "serde",
  "serde_json",

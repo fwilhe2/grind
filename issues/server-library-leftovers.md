@@ -46,7 +46,7 @@ Each item lands on its own, smallest first. Decisions:
 - [x] Share links: `…/d/{id}` opens the document; *Copy link* in the palette.
 - [ ] Search: `GET api/v1/search?q=`, hits as document and address (`B7`, `#intro+5`); the library
       pane's search field; parity in the CLI (`grind remote` or `grep`-like `grind search DIR`).
-- [ ] Lint: `GET api/v1/lint`, the pane's *Check every document*.
+- [x] Lint: `GET api/v1/lint`, the pane's *Check every document*.
 - [ ] The lock: the server writes and removes it; the CLI's writers refuse; a test that `grind sheet
       set` on an open document refuses.
 - [ ] `doc/server.md` §11, `doc/feature-matrix.md`, user guide via `grind text`, `CHANGELOG.md`

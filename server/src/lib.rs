@@ -8,6 +8,7 @@
 
 mod git;
 pub mod http;
+mod library;
 mod store;
 mod user;
 
@@ -77,10 +78,13 @@ impl Server {
 
     /// Keep every save as a git commit, in a repository made for it when `dir` is in none.
     pub fn keep_history(&self) -> Result<(), String> {
+        self.store().keep_history()
+    }
+
+    fn store(&self) -> std::sync::MutexGuard<'_, Store> {
         self.store
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .keep_history()
     }
 
     /// What a save writes: the bytes sent, scrubbed when the server saves anonymously.
@@ -150,16 +154,20 @@ impl Server {
             return Response::error(403, why);
         }
         let by = user.as_ref().and_then(|user| user.as_ref().ok());
-        let store = self
-            .store
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let segments: Vec<&str> = rest.split('/').collect();
         // A HEAD is a GET whose body the HTTP layer drops: what it is for is the `ETag`.
         let method = match request.method.as_str() {
             "HEAD" => "GET",
             method => method,
         };
+        // Reads every document, so the store is let go of first.
+        if (method, rest) == ("GET", "lint") {
+            let documents = self.store().documents();
+            return documents.map_or_else(refused, |documents| {
+                Response::json(200, &library::lint(documents))
+            });
+        }
+        let store = self.store();
+        let segments: Vec<&str> = rest.split('/').collect();
         let if_match = request.header("If-Match");
         let result = match (method, segments.as_slice()) {
             ("GET", ["hello"]) => return hello(&store, user.is_some().then_some(by)),
@@ -208,7 +216,7 @@ impl Server {
                     (_, None) => Err(Refusal::BadName("a restore needs {\"rev\": …}".to_owned())),
                 }
             }
-            (_, ["hello" | "docs"] | ["docs", _] | ["docs", _, "history" | "restore"]) => {
+            (_, ["hello" | "docs" | "lint"] | ["docs", _] | ["docs", _, "history" | "restore"]) => {
                 return Response::error(405, format!("{method} is not a verb here"));
             }
             _ => Err(Refusal::NotFound),

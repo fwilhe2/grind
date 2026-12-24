@@ -17,6 +17,9 @@ workspace = true
 grind-core = { path = "../core" }
 grind-sheet = { path = "../sheet" }
 grind-text = { path = "../text" }
+# What `grind lint` checks with, for the library's own check.
+grind-spell = { path = "../spell" }
+grind-grammar = { path = "../grammar" }
 # Synchronous and small: a person's own documents on their own computer need no async runtime,
 # and this brings no HTTP client, no TLS and no WebSocket (`cli/tests/local_only.rs`).
 tiny_http = "0.12"

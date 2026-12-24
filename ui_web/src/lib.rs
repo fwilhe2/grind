@@ -177,6 +177,7 @@ pub fn start() -> Result<(), JsValue> {
         offers: RefCell::new(None),
         backend: RefCell::new(save::Backend::Local),
         library: RefCell::new(Vec::new()),
+        found: RefCell::new(None),
         versions: RefCell::new(Vec::new()),
     });
 
@@ -354,6 +355,9 @@ struct Chrome {
     welcome_server: HtmlElement,
     welcome_server_list: HtmlElement,
     welcome_server_who: HtmlElement,
+    /// What was found in the library, in words, and the way back to all of it.
+    welcome_server_found: HtmlElement,
+    welcome_server_back: HtmlElement,
     /// Open…'s dialog when there is a server (`Shell::ask_where_from`), its name field and list.
     open_from: web_sys::HtmlDialogElement,
     open_from_filter: web_sys::HtmlInputElement,
@@ -382,6 +386,8 @@ impl Chrome {
             welcome_server: element(document, "welcome-server")?,
             welcome_server_list: element(document, "welcome-server-list")?,
             welcome_server_who: element(document, "welcome-server-who")?,
+            welcome_server_found: element(document, "welcome-server-found")?,
+            welcome_server_back: element(document, "welcome-server-back")?,
             open_from: element(document, "open-from")?,
             open_from_filter: element(document, "open-from-filter")?,
             open_from_list: element(document, "open-from-list")?,
@@ -472,6 +478,8 @@ struct Shell {
     backend: RefCell<save::Backend>,
     /// The server's documents, as last listed.
     library: RefCell<Vec<server::Doc>>,
+    /// The places in them the library pane lists instead, once asked for.
+    found: RefCell<Option<server::Found>>,
     /// The open document's earlier versions, once asked for.
     versions: RefCell<Vec<server::Version>>,
 }
@@ -766,6 +774,8 @@ impl Shell {
             "server.delete" => spawn_local(self.clone().delete_remote()),
             "server.history" => spawn_local(self.clone().history()),
             "server.link" => self.copy_link(),
+            "server.check" => spawn_local(self.clone().check_library()),
+            "server.library" => self.show_found(None),
             id if id.starts_with("server.") => self.run_server(id),
             "doc.forget-recent" => {
                 recent::forget();
@@ -2415,6 +2425,15 @@ impl Shell {
         self.dom.welcome_server_who.set_hidden(who.is_none());
         self.dom.welcome_server_who.set_text_content(who.as_deref());
         self.dom.welcome_server_list.set_inner_html("");
+        let found = self.found.borrow();
+        self.dom.welcome_server_found.set_hidden(found.is_none());
+        self.dom.welcome_server_back.set_hidden(found.is_none());
+        if let Some(found) = &*found {
+            self.dom
+                .welcome_server_found
+                .set_text_content(Some(&found.summary));
+            return self.fill_found(&found.places);
+        }
         if library.is_empty() {
             let empty = self.dom.document.create_element("p")?;
             empty.set_class_name("welcome-server-empty");
@@ -2433,10 +2452,7 @@ impl Shell {
         folders.dedup();
         for folder in folders {
             if !folder.is_empty() {
-                let heading = self.dom.document.create_element("h3")?;
-                heading.set_class_name("welcome-server-folder");
-                heading.set_text_content(Some(&folder));
-                self.dom.welcome_server_list.append_child(&heading)?;
+                self.library_heading(&folder)?;
             }
             for (n, doc) in library.iter().enumerate() {
                 if folder_of(doc) == folder {
@@ -2449,6 +2465,58 @@ impl Shell {
         Ok(())
     }
 
+    fn library_heading(&self, text: &str) -> Result<(), JsValue> {
+        let heading = self.dom.document.create_element("h3")?;
+        heading.set_class_name("welcome-server-folder");
+        heading.set_text_content(Some(text));
+        self.dom.welcome_server_list.append_child(&heading)?;
+        Ok(())
+    }
+
+    /// The places found, under the name of the document each is in: `server.place:<n>` opens it
+    /// there.
+    fn fill_found(&self, places: &[server::Place]) -> Result<(), JsValue> {
+        let mut under = "";
+        for (n, place) in places.iter().enumerate() {
+            if place.id != under {
+                self.library_heading(&place.name)?;
+                under = &place.id;
+            }
+            let button: HtmlButtonElement =
+                self.dom.document.create_element("button")?.dyn_into()?;
+            button.set_type("button");
+            let text = match place.at.as_str() {
+                "" => place.says.clone(),
+                at => format!("{at} — {}", place.says),
+            };
+            button.set_text_content(Some(&text));
+            button
+                .dataset()
+                .set("command", &format!("server.place:{n}"))?;
+            self.dom.welcome_server_list.append_child(&button)?;
+        }
+        Ok(())
+    }
+
+    /// List `found` in the library pane, or the library itself again.
+    fn show_found(&self, found: Option<server::Found>) {
+        *self.found.borrow_mut() = found;
+        if let Err(error) = self.fill_library() {
+            web_sys::console::error_1(&error);
+        }
+    }
+
+    async fn check_library(self: Rc<Self>) {
+        self.set_message("Checking every document…".to_owned());
+        match server::lint().await {
+            Ok(found) => {
+                self.set_message(found.summary.clone());
+                self.show_found(Some(found));
+            }
+            Err(why) => self.set_message(format!("Not checked: {why}")),
+        }
+    }
+
     /// The palette's server rows: the verbs that apply, the library, and the open document's
     /// versions once they were asked for.
     fn server_entries(&self, query: &str, welcome: bool) -> Vec<Entry> {
@@ -2456,6 +2524,9 @@ impl Shell {
             return Vec::new();
         };
         let mut entries = Vec::new();
+        if welcome {
+            entries.extend(command::filter(command::SERVER_LIBRARY, query));
+        }
         if !welcome && self.remote().is_some() {
             entries.extend(command::filter(command::SERVER_LINKED, query));
             if offers.history {
@@ -2505,6 +2576,12 @@ impl Shell {
                     None => self.set_message("That document is no longer listed".to_owned()),
                 }
             }
+            "server.place" => {
+                let place = (self.found.borrow().as_ref()).and_then(|f| f.places.get(n).cloned());
+                if let Some(place) = place {
+                    spawn_local(self.clone().open_place(place));
+                }
+            }
             "server.version" | "server.restore" => {
                 let version = self.versions.borrow().get(n).cloned();
                 let Some(version) = version else { return };
@@ -2518,15 +2595,26 @@ impl Shell {
     }
 
     async fn open_remote(self: Rc<Self>, doc: server::Doc) {
-        match server::get(&doc.id).await {
-            Ok((bytes, etag)) => {
-                let _ = self.open_from(
-                    doc.name.clone(),
-                    &bytes,
-                    save::Backend::Remote { id: doc.id, etag },
-                );
+        self.open_by_id(doc.id, doc.name).await;
+    }
+
+    /// Whether the document is open now.
+    async fn open_by_id(&self, id: String, name: String) -> bool {
+        match server::get(&id).await {
+            Ok((bytes, etag)) => self
+                .open_from(name, &bytes, save::Backend::Remote { id, etag })
+                .is_ok(),
+            Err(error) => {
+                self.set_message(format!("{name}: {error}"));
+                false
             }
-            Err(error) => self.set_message(format!("{}: {error}", doc.name)),
+        }
+    }
+
+    /// Open the document a place is in, with the place selected.
+    async fn open_place(self: Rc<Self>, place: server::Place) {
+        if self.open_by_id(place.id, place.name).await {
+            self.problem_clicked(&place.at);
         }
     }
 
@@ -2842,6 +2930,8 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
         ("welcome-sheet", "doc.new-sheet", false),
         ("welcome-text", "doc.new-text", false),
         ("welcome-open", "doc.open", true),
+        ("welcome-server-check", "server.check", true),
+        ("welcome-server-back", "server.library", true),
         ("save", "doc.save", false),
         ("name", "doc.rename", false),
         ("close", "doc.close", false),

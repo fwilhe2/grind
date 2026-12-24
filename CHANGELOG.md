@@ -20,6 +20,8 @@ lands, and the release workflow publishes the section as it stands.
 - `grind merge` puts two people's changes to one document together: cell by cell in a spreadsheet,
   paragraph by paragraph in a text document. Where both changed the same thing it lists both
   versions and writes nothing until you say whose to take. Git can use it to merge documents.
+- On `grind serve`, *Check every document* lists the problems in all the documents of the folder, and
+  a click on one opens the document there.
 
 ### Fixes
 

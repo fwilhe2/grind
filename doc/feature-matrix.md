@@ -79,6 +79,7 @@ ones.
 | A table pasted from another program: an HTML table lands as cells or as a text table, and copied cells carry one (`grind_core::table_from_html`, `clip::pasted`, `Editor::paste_rich`) | ● | ● | ● | — | ● | ● | ● ⁹ |
 | A `.md` opens as itself and Save writes Markdown back, only what was edited re-spelled (`doc/markdown.md`) | ● ᵐᵏ | — ᶠ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ |
 | A library on `grind serve` — open, save back, history (`doc/server.md`) | ● ˢᵛ | — ˢᵛ | — ˢᵛ | — ˢᵛ | ● ʷˢ | — ˢᵛ | — ˢᵛ |
+| Check every document of a library | ● ˢᵏ | — ˢᵛ | — ˢᵛ | — ˢᵛ | ● ʷˢ | — ˢᵛ | — ˢᵛ |
 | Opening the *other* document kind | ● ᵉ | ● ᶠ | ● ᵉ | ● | ● | ● | ● |
 | Assertable headless output | stdout | `--render-to` PNG | `--render-to` PNG | `TestBackend` | `smoke.js` (jsdom) | `--render-to` BMP | `--render-to` PNG, `--drive` |
 | `.deb` + `.rpm` | ● | ● | ● | ● | — | — | — ⁷ |
@@ -117,7 +118,8 @@ CLI matters most exactly where a GUI's whole output is colour.
 ʷᶜ The browser keeps a *copy* of the four last opened or saved, each up to 768 KiB, in `localStorage` — a page has no path to reopen — listed on the welcome pane and in the palette, with *Forget the recent documents* (smoke-checked).
 ʷʳ Every document opened or saved is handed to `SHAddToRecentDocs`, so it is in the taskbar jump list and every file dialog's Recent — the platform's own list, with none of ours (build-checked only).
 ˢᵛ The library is a directory of files, so every client that opens a file opens a document in it, and `git log` is its history; only the browser needs the server to reach them.
-ʷˢ Only when `grind serve` served the page: the welcome pane lists its documents, Save writes back (412 → *replace theirs?*) and asks a new document's name, a click on the name renames or moves it to another folder, and the palette adds *Copy link*, delete and, in a git work tree, *Earlier versions…* with restore (`smoke-server.js`).
+ʷˢ Only when `grind serve` served the page: the welcome pane lists its documents, Save writes back (412 → *replace theirs?*) and asks a new document's name, a click on the name renames or moves it to another folder, and the palette adds *Copy link*, delete and, in a git work tree, *Earlier versions…* with restore. *Check every document* lists every document's findings, each a jump (`smoke-server.js`).
+ˢᵏ `grind lint` on each file: `for f in *.fods; do grind lint "$f"; done`.
 ʷᵃ *About this build* in the palette says `grind_core::build_info::describe` on the message line — no dialog to put it in.
 ᵐᵍ `grind merge <base> <mine> <theirs> -o <out>`, also as a git merge driver; `--prefer mine|theirs` settles what both changed.
 ᵘᵍ `grind user-guide <file>` writes it out; the CLI needs no read-only mode, since a command that does not edit leaves its file alone.

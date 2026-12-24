@@ -333,6 +333,27 @@ const check = (label, actual, expected) => {
   await until(() => message() === "Saved Holiday plans.fods on the server as anna", "the second save");
   check("after which Save just saves", byId("name-as").open, false);
 
+  // Check every document: what is found is listed by document, and opens where it was found.
+  fs.writeFileSync(path.join(store, "sums.fods"), onDisk("budget.fods").replace(
+    /<table:table-cell /, '<table:table-cell table:formula="of:=[.Z99]*2" '));
+  byId("close").click();
+  await frame();
+  byId("welcome-server-check").click();
+  await until(() => !byId("welcome-server-found").hidden, "the library is checked");
+  const place = [...document.querySelectorAll("#welcome-server-list button")]
+    .find((b) => b.textContent.includes("Z99"));
+  check("a finding says where and what", /^\S+\.A1 — warning: .*Z99/.test(place?.textContent ?? ""), true);
+  check("under its document's name",
+    [...document.querySelectorAll("#welcome-server-list h3")].some((h) => h.textContent === "sums.fods"), true);
+  place.click();
+  await until(() => byId("name").textContent === "sums.fods", "a finding opens its document");
+  check("at the place", [byId("problems").hidden, byId("formula").value], [true, "=Z99*2"]);
+  byId("close").click();
+  await frame();
+  check("the findings are still there after it", byId("welcome-server-back").hidden, false);
+  byId("welcome-server-back").click();
+  check("and All documents goes back to the library", library().includes("sums.fods"), true);
+
   check("every request went to the server under api/v1/, or beside the page",
     sent.every((line) => line.startsWith("GET") || line.includes("api/v1/")), true);
 

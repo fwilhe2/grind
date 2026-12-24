@@ -107,7 +107,7 @@ spelling, PDF export and preview all run in wasm. What is genuinely new:
 
 - **Search across documents**: every cell and every block of every file, indexed on save. The
   server is the first place such an index has a reason to exist.
-- **Lint the library**: `grind lint` over every file, findings in the library pane.
+- **Lint the library**: `grind lint` over every file, findings in the library pane. Built (§11).
 - **Fetch a URL** for `?doc=` that does not send CORS headers.
 - **Sharing a link**: `…/d/{id}` opens that document from the server — read-only or editable, per
   §5.
@@ -276,7 +276,7 @@ verb is plain HTTP that `curl` reaches. Two more are cheap and worth it:
 | **SV4** | Core prep: `SheetId`; text operations finer than `SetBlock`; `grind_core::collab` (versions, pending, rebase); position mapping | **Convergence test**: N simulated clients, random operations, random delivery delays, all end with byte-identical `save_bytes` — a loop-F-shaped property over the vendored documents |
 | **SV5** | Live sessions over WebSocket: the actor, broadcast, rebase in the page, op log, flush | Two pages typing in one paragraph lose no keystroke; killing the server mid-session loses nothing after restart |
 | **SV6** | Presence and per-user undo | Carets of others drawn in both panes; Ctrl+Z never undoes someone else's edit |
-| **SV7** | Tier 3: search and lint across the library, `?doc=` proxy | — |
+| **SV7** | Tier 3: search across the library, `?doc=` proxy | — |
 | **SV8** | Read-only links | — |
 
 SV4 is the real decision: it is where the core gains a layer, and it should not start until the
@@ -333,6 +333,7 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
 | `POST api/v1/docs?name=N` | a new document at `N`, a path below `DIR` whose folders are made; 409 when it exists, 400 for another extension, a part that is empty or starts with a dot, or a folder that is a link |
 | `PATCH api/v1/docs/{id}` `{"name"}` | rename or move, `name` being the whole path as the list has it; the extension may not change, since the form is in the bytes |
 | `DELETE api/v1/docs/{id}` | moves the file into `.grind/trash/`, which keeps it when there is no history to |
+| `GET api/v1/lint` | `grind lint` over every document: `{"checked": N, "docs": [{id, name, diagnostics, truncated, error?}]}`, with only the documents something was found in and those that do not read |
 | `GET /d/{id}` | 302 to the page with that document open |
 | `GET …/{id}/history`, `GET …/{id}/at/{rev}`, `POST …/{id}/restore` `{"rev"}` | `git log --follow`, `git show`, and a save of the old bytes; 404 without a work tree |
 
@@ -390,4 +391,9 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
   of the same workflow run, so an installed `grind serve DIR` needs no `--page`. The gzip copies
   stay out: they save nothing on the same computer, and made the package 31 MB rather than 20.
 
-Not done in this pass: the library's search and lint (Tier 3).
+- **The library is checked when somebody asks**, never on save: *Check every document* on the welcome
+  pane, whose findings are listed by document and open it at the place. The rules, spelling and grammar
+  are `grind lint`'s, under the settings of whoever runs the server. The files are read with the store
+  let go of, so a save does not wait for it.
+
+Not done in this pass: the library's search (Tier 3).

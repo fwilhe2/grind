@@ -1029,3 +1029,44 @@ fn hello_says_who_the_proxy_says_is_there() {
     let hello = server.handle(&get("/api/v1/hello").with_header("Remote-User", "anna"));
     assert_eq!(json(&hello)["user"], "anna");
 }
+
+/// A spreadsheet whose A1 reads an empty cell.
+fn reads_an_empty_cell() -> Vec<u8> {
+    let bytes = data("sheet/tests/data/kb/minimal-with-styles.fods");
+    edit(&bytes, 0, "=[.Z99]*2")
+}
+
+#[test]
+fn the_library_is_checked_and_each_finding_has_its_document_and_address() {
+    let dir = Dir::new("lint");
+    std::fs::create_dir(dir.0.join("trip")).unwrap();
+    std::fs::write(dir.0.join("trip/budget.fods"), reads_an_empty_cell()).unwrap();
+    std::fs::write(dir.0.join("broken.fods"), "<office:document").unwrap();
+    let blank = grind_text::write_bytes(&grind_text::Document::default(), grind_text::Form::Flat);
+    std::fs::write(dir.0.join("clean.fodt"), blank.unwrap()).unwrap();
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+
+    let answer = server.handle(&get("/api/v1/lint"));
+    assert_eq!(answer.status, 200);
+    let checked = json(&answer);
+    assert_eq!(checked["checked"], 2);
+    let docs = checked["docs"].as_array().unwrap();
+    let names: Vec<&Value> = docs.iter().map(|d| &d["name"]).collect();
+    assert_eq!(
+        names,
+        ["broken.fods", "trip/budget.fods"],
+        "a clean one is not listed"
+    );
+    assert!(docs[0]["error"].is_string(), "{checked}");
+    assert_eq!(docs[1]["id"], id_of(&server, "trip/budget.fods"));
+    let found = docs[1]["diagnostics"].as_array().unwrap();
+    let empty = found
+        .iter()
+        .find(|d| d["rule"] == "empty-reference")
+        .unwrap();
+    assert_eq!(empty["at"], "Sheet1.A1");
+    assert_eq!(empty["severity"], "warning");
+
+    let posted = server.handle(&send("POST", "/api/v1/lint"));
+    assert_eq!(posted.status, 405);
+}

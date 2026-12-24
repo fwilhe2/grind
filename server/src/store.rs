@@ -46,6 +46,24 @@ pub struct Entry {
     pub etag: String,
 }
 
+/// A document to be read after the store is let go of.
+pub struct Document {
+    pub id: String,
+    pub name: String,
+    path: PathBuf,
+}
+
+impl Document {
+    /// A symbolic link put here since the library was listed is refused, as [`walk`] would have.
+    pub fn read(&self) -> Result<Vec<u8>, String> {
+        let meta = std::fs::symlink_metadata(&self.path).map_err(|e| e.to_string())?;
+        if !meta.is_file() {
+            return Err("not a file".to_owned());
+        }
+        std::fs::read(&self.path).map_err(|e| e.to_string())
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Refusal {
     NotFound,
@@ -111,6 +129,19 @@ impl Store {
             .collect();
         entries.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(entries)
+    }
+
+    /// Every document, by name, with none of them read.
+    pub fn documents(&self) -> Result<Vec<Document>, Refusal> {
+        let mut documents: Vec<Document> = (self.scan()?.docs.into_iter())
+            .map(|(id, name)| Document {
+                path: self.root.join(&name),
+                id,
+                name,
+            })
+            .collect();
+        documents.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(documents)
     }
 
     pub fn get(&self, id: &str) -> Result<(Entry, Vec<u8>), Refusal> {

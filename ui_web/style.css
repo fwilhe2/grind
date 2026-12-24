@@ -1876,6 +1876,13 @@ input[type="text"] {
   overflow-wrap: anywhere;
 }
 
+.welcome-server-verbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.25rem 1rem;
+}
+
 .welcome-server-folder {
   margin: 0.75rem 0 0;
   padding: 0.25rem 1rem;
