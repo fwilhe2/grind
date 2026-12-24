@@ -8,8 +8,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 ## Problem
 
-The loops are checked against a pinned LibreOffice image (`ci/libreoffice-image`), held on
-purpose at 26.2.5.2 (`doc/differential-fuzz.md`, *The pin*, efef345b). The image's `latest`
+The loops are checked against a pinned LibreOffice image (`ci/libreoffice-image`), held
+until 2026-12-24 at 26.2.5.2 (efef345b). The image's `latest`
 (`ghcr.io/fwilhe2/libreoffice@sha256:d0833cd0…`, built 2026-12-19) has LibreOffice 26.8.3.1 and
 the Liberation 2 fonts. Each month the oracle stays behind, grind is held to a LibreOffice its
 users no longer run.
@@ -74,12 +74,12 @@ Decisions, taken per finding:
 - [x] Measure in the image: the font the oracle measures a column's digit in, and its width; what
       it does with a sheet name it does not allow. `doc/xlsx-format.md` §4.5 and the sheet-name
       fact updated, with the version.
-- [ ] `xlsx/tests/loop_d.rs`: the two divergences rewritten or deleted, by decision 1.
-- [ ] Whatever the first step found in the other loops, each the same way.
-- [ ] `ci/libreoffice-image` to the new digest, with loop E's `FLOOR` re-read and the figure in
+- [x] `xlsx/tests/loop_d.rs`: the two divergences rewritten or deleted, by decision 1.
+- [x] Whatever the first step found in the other loops, each the same way.
+- [x] `ci/libreoffice-image` to the new digest, with loop E's `FLOOR` re-read and the figure in
       `doc/differential-fuzz.md`, in one commit (step 3 of the procedure). A lower `FLOOR` is a
       regression to explain, not a number to take.
-- [ ] `doc/differential-fuzz.md`'s *The pin* says 26.8.3.1, and the hold note goes. The
+- [x] `doc/differential-fuzz.md`'s *The pin* says 26.8.3.1, and the hold note goes. The
       26.2.5.2 measurements in `doc/xlsx-format.md`, `doc/odt-format.md` and
       `doc/chart-format.md` stay as dated facts unless 26.8 answers differently.
 - [ ] CI's `oracle` and `corpus` jobs green on the new pin.

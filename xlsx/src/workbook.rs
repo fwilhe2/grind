@@ -8,7 +8,7 @@
 //!
 //! **A sheet name LibreOffice would not keep is renamed, deterministically.** Excel allows `[`,
 //! `]` and a leading apostrophe; LibreOffice refuses `[ ] * ? : / \` and an apostrophe at either
-//! end, and the pinned oracle drops such a sheet with all its cells (`doc/xlsx-format.md` §2.3).
+//! end, and numbers such a sheet with no formula following (`doc/xlsx-format.md` §7.1).
 //! This model can address one, so the rename is for the round trip (rule 6): each offending
 //! character becomes `_` and a clash gets `unique_name`'s suffix.
 

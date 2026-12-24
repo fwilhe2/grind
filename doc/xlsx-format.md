@@ -449,7 +449,7 @@ the decimals after it.
 ## 4. Styles and geometry
 
 Everything in this section was measured on 2026-09-21 against **LibreOffice 26.8.0.3** — the
-oracle on this machine, not the pinned 26.2.5.2 CI uses — by converting each fixture with
+oracle on this machine, not the image CI uses — by converting each fixture with
 `soffice --headless --convert-to fods` and reading the automatic style every cell's
 `table:style-name` points at. The `styles/` and `geometry/` fixtures of the generated corpus
 are the inputs, and three workbooks were generated for the purpose (§4.1, §4.2, §4.5); the
@@ -595,11 +595,11 @@ default font named as below, `width="4"` converted to `.fods` in each image and 
 
 The rule is the same in both versions; the fonts moved. A name the newer image has no match for is
 set in Liberation Mono (`fc-match Calibri` says so too), so a workbook in Calibri 11 has columns
-6.60pt a digit there against this filter's 5.25pt: 1.257 times as wide.
+6.60pt a digit there against this filter's 5.25pt: 1.257 times as wide, which is the ratio loop D names.
 
 This filter uses the specification's reading: `width × MDW` pixels at 96 dpi, which makes
-Excel's default column 16.93 mm, two-thirds of an inch, and every width three-quarters of this
-oracle's. Loop D names the ratio.
+Excel's default column 16.93 mm, two-thirds of an inch, and every width three-quarters of that
+oracle's.
 
 **Excel's MDW per font — `MEASURED` 2026-10-26** from Excel's own files. Excel stores a column
 dragged to *n* pixels as `n / MDW` truncated to a 256th, so with the right MDW `width × MDW` lies

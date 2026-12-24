@@ -648,8 +648,9 @@ and counted.
   `[ ] * ? : / \`, or an apostrophe at either end — is renamed, each offending character to `_`,
   every formula and name following it through the core's `formula::rename`, and listed in
   `Report::renamed`. Not because this model cannot address one (`['Has/Slash'.A1]` evaluates) but
-  because the pinned oracle **drops such a sheet, cells and all**, and a document this import
-  writes has to survive that round trip.
+  because LibreOffice does not keep it: 26.2 **drops such a sheet, cells and all**, and 26.8 calls
+  it `Sheet9` and breaks every formula that named it (`doc/xlsx-format.md` §7.1). A document this
+  import writes has to survive that round trip.
 - **Merged cells.** `<mergeCell ref="B2:D4"/>` → the
   model's merge over that range (carried since 2026-10-04; until then they were counted and
   dropped, and a centred heading over three columns drew centred in one). Nothing moves: Excel
@@ -942,7 +943,7 @@ Five things on the way:
 
 1. **The sheet names were addressable all along.** The `PENDING` entry said `Has[Brackets]`
    and `Has/Slash` are names ODF cannot address; this model addresses both, quoted
-   (`['Has/Slash'.A1]` evaluates). What cannot keep them is LibreOffice: the pinned oracle drops
+   (`['Has/Slash'.A1]` evaluates). What cannot keep them is LibreOffice: 26.2 drops
    the sheet with its cells, and 26.8 renames it `Sheet9`. So the rename is for the round trip
    every feature owes (rule 6), with the corpus's own suggested spelling, and reported.
 2. **A top-level comma in a name is a union.** Inside a cell, `,` belongs to a function call;

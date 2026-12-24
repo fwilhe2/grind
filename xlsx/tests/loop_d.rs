@@ -299,29 +299,29 @@ const DIVERGENCES: &[Divergence] = &[
               workbook's default font. This import takes that to be Calibri 11's seven pixels at \
               96 dpi, the specification's own example (`grind_xlsx::sheet::DIGIT_PX`); the \
               oracle measures the digit in whatever font the converting machine substitutes \
-              for the default — DejaVu Sans on the pinned image, whose digit at 11pt is 7.0 \
-              *points* — which makes every width four-thirds of this import's. Measured \
-              2026-09-21 by changing the fixture's default font and watching the oracle's \
-              widths follow it (`doc/xlsx-format.md` §4.5): its answer is a fact about the \
-              machine, which is id 14's date-order problem again.",
+              for the default — Liberation Mono on the pinned image, whose digit at 11pt is \
+              6.6 *points* against this import's 5.25 — which makes every width 1.257 times \
+              this import's. Measured 2026-12-24 by changing the fixture's default font and \
+              watching the oracle's widths follow it (`doc/xlsx-format.md` §4.5): its answer is \
+              a fact about the machine, which is id 14's date-order problem again.",
         scope: Scope::Track(|track| {
             track.axis == Axis::Column
                 && matches!(track.what, TrackDifference::Size { ours, theirs: Some(theirs) }
-                    if (theirs / ours - 4.0 / 3.0).abs() < 0.005)
+                    if (theirs / ours - 6.6 / 5.25).abs() < 0.005)
         }),
     },
     Divergence {
         name: "the oracle's indent step depends on the converting machine",
-        why: "`indent=\"n\"` has no length in ECMA-376 beyond \"n steps\". The oracle converted \
-              one step to 2.65mm on a desktop, to 2.54mm under this loop's profile there, and to \
-              3.70mm on the pinned image (`doc/xlsx-format.md` §4.14) — a step measured, like a \
-              column's width, in whatever font the machine has. This import takes the first, \
+        why: "`indent=\"n\"` has no length in ECMA-376 beyond \"n steps\". The oracle's step is \
+              three spaces of the font it substituted for the workbook's default: 2.65mm on a \
+              desktop, and 6.99mm on the pinned image, in Liberation Mono at 11pt \
+              (`doc/xlsx-format.md` §4.14, measured 2026-12-24). This import takes the first, \
               and the indent is the only property that differs. `styles/alignment.xlsx`.",
         scope: Scope::Style(|ours, theirs| {
             let (Some(a), Some(b)) = (ours.indent_mm(), theirs.indent_mm()) else {
                 return false;
             };
-            (0.9..1.5).contains(&(b / a))
+            (b / a - 6.99 / 2.65).abs() < 0.02
                 && CellStyle {
                     indent: None,
                     ..theirs.clone()
@@ -349,13 +349,22 @@ const DIVERGENCES: &[Divergence] = &[
         }),
     },
     Divergence {
-        name: "a sheet whose name the oracle does not allow is dropped",
-        why: "`document/sheets.xlsx` has ten sheets and the pinned oracle's conversion has \
-              eight: `Has[Brackets]` and `Has/Slash` are gone, cells and all (LibreOffice 26.8 \
-              keeps them as `Sheet9` and `Sheet10` instead, with their cells). This import keeps \
-              both, renamed `Has_Brackets_` and `Has_Slash` with every reference following \
-              (X5), so the sheet is matched here by the workbook's own spelling.",
+        name: "a sheet whose name the oracle does not allow is not under it",
+        why: "`document/sheets.xlsx` has `Has[Brackets]` and `Has/Slash`, which the oracle \
+              renames by their place in the workbook (the next divergence). This import renames \
+              them `Has_Brackets_` and `Has_Slash` with every reference following (X5), so the \
+              sheet is matched here by the workbook's own spelling.",
         scope: Scope::OnlyOurs(|name| name.contains(['[', ']', '/', '\\', '?', '*', ':'])),
+    },
+    Divergence {
+        name: "a sheet whose name the oracle does not allow is numbered",
+        why: "The same two sheets are `Sheet9` and `Sheet10` in the oracle's conversion, cells \
+              and all, where a formula naming one still has the old name and reads nothing \
+              (`doc/xlsx-format.md` §7.1, measured 2026-12-24).",
+        scope: Scope::OnlyTheirs(|name| {
+            name.strip_prefix("Sheet")
+                .is_some_and(|n| n.parse::<u32>().is_ok())
+        }),
     },
     Divergence {
         name: "an external link's cache becomes a sheet",

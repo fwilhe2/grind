@@ -118,11 +118,10 @@ denominator, say) by exactly one, and the test has no way to tell that apart fro
 regression. So the oracle is pinned rather than left to whatever a machine has installed.
 
 **The pin.** `ci/libreoffice-image` holds one line: a container image referenced by digest,
-currently `ghcr.io/fwilhe2/libreoffice@sha256:adb88646…` (LibreOffice 26.2.5.2 on Debian 13,
-Calc **and** Writer). Held there on purpose as of 2026-12-21: the image's `latest` has
-LibreOffice 26.8.3.1 and Liberation 2 fonts (2026-12-19), and `xlsx/tests/loop_d.rs` already
-disagrees with a local 26.8.3.1. Moving is `issues/oracle-libreoffice-26-8.md`, through the steps
-below.
+currently `ghcr.io/fwilhe2/libreoffice@sha256:d0833cd0…` (LibreOffice 26.8.3.1 on Debian 13,
+Calc **and** Writer, with the Liberation 2 fonts and OpenSymbol and no others). The fonts are part
+of the oracle: a column's width and a line's breaks follow them (`doc/xlsx-format.md` §4.5,
+`doc/odt-format.md` §5c).
 A digest is the strongest pin available — it names bytes, not a version string whose
 contents a distribution can rebuild underneath it — and, unlike the Ubuntu package version
 this used to be, it means the same binary answers on a laptop, in CI, and on any OS with
@@ -236,6 +235,11 @@ The same day the date differences, the number conversions and the rest of that b
 1452, and the floor to **1327**; `RAND` and `RANDBETWEEN` join `NOW` and `TODAY` as volatile.
 No new class: an empty cell read as 0 by the conversions where §6.19 wants a digit, and errors
 reported in another order.
+
+On 2026-12-24 the pin moved from 26.2.5.2 to 26.8.3.1, with the sample at 1500 formulas: **1375**
+match on both images, and the 125 that do not are the same formulas with the same answers, so the
+move changed nothing here. The floor went from 1327 to 1375 for the functions added since it was
+last read, not for the image.
 
 The classic band that moved in on 2026-10-12 (`doc/small-group.md`'s second half) changed what
 a seed generates, since the catalog is what the generator walks, and added **no new class**:
