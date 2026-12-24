@@ -50,8 +50,10 @@ function page(who) {
       : new Response(fs.readFileSync(path.join(here, "../spell", String(url))));
 
   // jsdom has none: the part of it the page uses, over the same proxy.
+  let listening = false;
   global.EventSource = class {
     constructor(url) {
+      listening = false;
       this.readyState = 0;
       this.ending = new AbortController();
       this.listen(url).catch(() => {}).finally(() => (this.readyState = 2));
@@ -67,6 +69,7 @@ function page(who) {
         for (const event of events) {
           if (event.startsWith("data: ")) {
             this.onmessage?.(new dom.window.MessageEvent("message", { data: event.slice(6) }));
+            listening = true;
           }
         }
       }
@@ -97,6 +100,8 @@ function page(who) {
     byId,
     frame,
     asked: () => asked,
+    // Whether the server has said how the document is, and so tells what happens to it from here on.
+    listening: () => listening,
     message: () => byId("message").textContent,
     state: () => byId("doc-state").textContent,
     name: () => byId("name").textContent,
@@ -200,6 +205,8 @@ async function people() {
     async (p, name) => {
       await p.until(() => !p.byId("welcome-server").hidden, "the server");
       await p.open(name);
+      // What happened before a page listened has no name to it: "somebody".
+      await p.until(p.listening, "the server is listened to");
     },
     name,
   ];
