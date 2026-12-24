@@ -2644,8 +2644,8 @@ fn denominator(attrs: &Attrs) -> Option<numfmt::Denominator> {
     let whole = |local| {
         attrs
             .get(Ns::Number, local)
-            .and_then(|v| v.trim().parse::<u32>().ok())
-            .filter(|n| *n > 0)
+            .and_then(|v| v.trim().parse::<std::num::NonZeroU32>().ok())
+            .map(std::num::NonZeroU32::get)
     };
     whole("denominator-value")
         .map(numfmt::Denominator::Fixed)

@@ -758,3 +758,29 @@ fn styling_never_spends_the_budget_values_need() {
         "the first million blanks keep their look"
     );
 }
+
+/// A fraction stands over the denominator its format fixes, up to the largest it allows, or, in
+/// an older file, up to as many digits as it asks for. Nothing stands over zero.
+#[test]
+fn a_fraction_stands_over_what_its_format_says() {
+    let shown = |says: &str| {
+        let xml = format!(
+            r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet" office:version="1.4"><office:automatic-styles><number:number-style style:name="N1"><number:fraction number:min-integer-digits="0" number:min-numerator-digits="1" {says}/></number:number-style><style:style style:name="ce1" style:family="table-cell" style:data-style-name="N1"/></office:automatic-styles><office:body><office:spreadsheet><table:table table:name="S"><table:table-row><table:table-cell table:style-name="ce1" office:value-type="float" office:value="0.34"/></table:table-row></table:table></office:spreadsheet></office:body></office:document>"#
+        );
+        let d = read_bytes("t.fods", xml.as_bytes()).unwrap();
+        grind_sheet::render(d.sheet(0).unwrap(), Pos::new(0, 0), d.null_date)
+    };
+    let digits = |n: u32| format!(r#"number:min-denominator-digits="{n}""#);
+    let most = |n: u32| format!(r#"number:max-denominator-value="{n}" {}"#, digits(1));
+    let fixed = |n: u32| format!(r#"number:denominator-value="{n}" {}"#, most(99));
+    for (says, text) in [
+        (fixed(100), "34/100"),
+        (fixed(0), "17/50"),
+        (most(99), "17/50"),
+        (most(0), "1/3"),
+        (digits(2), "17/50"),
+        (digits(1), "1/3"),
+    ] {
+        assert_eq!(shown(&says).trim(), text, "{says}");
+    }
+}
