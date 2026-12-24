@@ -51,7 +51,7 @@ Decisions:
 - [x] `doc/server.md` §5 and §11; `doc/hosting.md` (which proxies set which header, and that the
       proxy must strip the header from incoming requests).
 - [x] Page: show who it saves as, from `hello`.
-- [ ] User guide via `grind text`.
+- [x] User guide via `grind text`.
 - [x] `CHANGELOG.md`.
 
 ## Caveats

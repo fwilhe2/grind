@@ -797,6 +797,8 @@ The documents stay ordinary files. The windows, the terminal and the command lin
 
 **Only on this computer.** `grind serve` answers on `127.0.0.1` and nowhere else, so no other computer can reach it, and it refuses requests made by other web pages. To use it from another device, put a reverse proxy you run yourself in front of it, and tell grind the name it is reached under with `--host`. Section 7.5 has one ready to run.
 
+**Who saved what.** When several people use one server, each with a login, **Earlier versions…** can say who saved each version. Start `grind serve` with `--user-header` and the name of the header in which the reverse proxy says who logged in, for example `--user-header Remote-User`. The page then shows the name you save as above the list of documents, and a save that comes without a name is refused. grind believes that header, so the proxy has to replace whatever a browser sends under its name. Section 7.5 has this set up.
+
 Without `grind serve`, the page works exactly as before: everything in sections 7.1 to 7.3 needs no server.
 
 ## **7.5 Running it in a container**
@@ -838,7 +840,7 @@ echo "GRIND_PASSWORD_HASH='$hash'" > deploy/server/.env
 docker compose -f deploy/server/compose.yaml up -d
 ```
 
-Then open `http://localhost:8080/` and log in as `grind`. The login is one for everybody: whoever has it can read, change and delete every document. In `deploy/server/.env` you can also set `GRIND_DOCUMENTS`, another folder, and `GRIND_UID` and `GRIND_GID`, the user the files belong to (1000 by default).
+Then open `http://localhost:8080/` and log in as `grind`. The login is one for everybody: whoever has it can read, change and delete every document. To see in **Earlier versions…** who saved what, give each person a login of their own: a line with a name and a password hash under the first one in `deploy/server/Caddyfile`. In `deploy/server/.env` you can also set `GRIND_DOCUMENTS`, another folder, and `GRIND_UID` and `GRIND_GID`, the user the files belong to (1000 by default).
 
 **From your other devices.** At first only the computer it runs on can open the page, because a password sent without HTTPS can be read on the way. If you have a domain name that points to the computer, set `GRIND_HOST` to it in `deploy/server/.env` and add the second file, which gets a certificate and opens ports 80 and 443:
 
