@@ -43,9 +43,12 @@ Decisions:
 
 - [x] `grind-server`: `--user-header`, author per commit (`git commit --author`), 403 without it,
       `hello` reports the user; `server/tests/api.rs` for each case.
-- [ ] `deploy/server/`: set the header in the Compose samples' proxy configuration, and check it
-      in `deploy/server/smoke.sh` (a save shows the login's name in `git log`).
-- [ ] `doc/server.md` §5 and §11; `doc/hosting.md` (which proxies set which header, and that the
+- [x] `deploy/server/`: set the header in the samples' proxy configuration (Compose and
+      Kubernetes); run with Caddy 2.11.9 and `grind serve` side by side, without containers.
+- [ ] `deploy/server/smoke.sh` checks that a save shows the login's name in `git log`, also when the
+      browser sends the header itself. Written, not run yet: it needs Docker, so `container.yml` is
+      the first to.
+- [x] `doc/server.md` §5 and §11; `doc/hosting.md` (which proxies set which header, and that the
       proxy must strip the header from incoming requests).
 - [ ] Page: show who it saves as, from `hello`.
 - [ ] User guide via `grind text`.

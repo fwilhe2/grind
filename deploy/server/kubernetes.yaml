@@ -75,7 +75,11 @@ data:
       basic_auth {
         {$GRIND_USER} {$GRIND_PASSWORD_HASH}
       }
-      reverse_proxy 127.0.0.1:8080
+      reverse_proxy 127.0.0.1:8080 {
+        # Who logged in is the author of what they save. This replaces whatever the browser
+        # sent under that name, which is why grind may believe it.
+        header_up Remote-User {http.auth.user.id}
+      }
     }
     :8082 {
       handle /healthz {
@@ -155,7 +159,7 @@ spec:
           imagePullPolicy: Always
           # EDIT: the host name httproute.yaml or ingress.yaml serves. `localhost` (what
           # `kubectl port-forward` sends) is always allowed.
-          args: ["serve", "/documents", "--port", "8080", "--history", "--host", "grind.example.com"]
+          args: ["serve", "/documents", "--port", "8080", "--history", "--host", "grind.example.com", "--user-header", "Remote-User"]
 
           # No port: grind listens on the pod's loopback, which the proxy below shares.
 

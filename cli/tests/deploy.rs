@@ -232,6 +232,26 @@ fn the_proxy_asks_for_a_login() {
 }
 
 #[test]
+fn a_save_is_the_logins() {
+    // Set, not added, so a name the browser sends is gone before grind trusts the header.
+    let set = "header_up Remote-User {http.auth.user.id}\n";
+    for (name, proxy, grind) in [
+        ("compose.yaml", CADDYFILE, COMPOSE),
+        ("kubernetes.yaml", KUBERNETES, KUBERNETES),
+    ] {
+        assert_eq!(
+            live_lines(proxy).matches(set).count(),
+            1,
+            "{name}'s proxy does not say who logged in"
+        );
+        assert!(
+            live_lines(grind).contains(r#""--user-header", "Remote-User"]"#),
+            "{name}'s grind does not take the user from the proxy"
+        );
+    }
+}
+
+#[test]
 fn grinds_probes_are_on_grinds_container() {
     // The kubelet restarts the container whose probe failed, so a probe of grind belongs to
     // grind's container. It goes through the proxy's probe port, since the pod's address cannot

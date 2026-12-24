@@ -245,8 +245,11 @@ A home server first. In order:
 1. **No authentication**, bound to `127.0.0.1` and nothing else — no option names another address
    (R12, `doc/local-only.md`). Another computer is a reverse proxy the person runs, named with
    `--host`. A name for presence is asked once and kept in `localStorage`.
-2. **A trusted header** from a reverse proxy (`--user-header Remote-User` — Authelia,
-   oauth2-proxy, Tailscale serve all set one). grind stores no passwords and builds no login page.
+2. **A trusted header** from a reverse proxy, built as `--user-header NAME` (§11): the proxy asks
+   for the login and says who it was, and that user is the author of what they write. grind stores
+   no passwords, builds no login page and keeps no list of users. Off unless named, since a header
+   is worth only what the proxy in front makes it worth: it must replace what the browser sent
+   under that name. `doc/hosting.md` has which proxy sets which.
 3. Per-document read-only links (a random token in `…/d/{id}?k=…`) if sharing outside the
    household is wanted.
 
@@ -274,7 +277,7 @@ verb is plain HTTP that `curl` reaches. Two more are cheap and worth it:
 | **SV5** | Live sessions over WebSocket: the actor, broadcast, rebase in the page, op log, flush | Two pages typing in one paragraph lose no keystroke; killing the server mid-session loses nothing after restart |
 | **SV6** | Presence and per-user undo | Carets of others drawn in both panes; Ctrl+Z never undoes someone else's edit |
 | **SV7** | Tier 3: search and lint across the library, `?doc=` proxy | — |
-| **SV8** | Auth: trusted header, read-only links | — |
+| **SV8** | Read-only links | — |
 
 SV4 is the real decision: it is where the core gains a layer, and it should not start until the
 store has been lived with.
@@ -316,13 +319,14 @@ store has been lived with.
 
 ## 11. As built
 
-`server/` (`grind-server`), reached as `grind serve DIR [--port N] [--page DIST] [--host NAME] [--history]`.
+`server/` (`grind-server`), reached as `grind serve DIR [--port N] [--page DIST] [--host NAME] [--history]
+[--user-header NAME]`.
 `Server::handle` is a function from a request value to a response value, so `server/tests/api.rs`
 runs the whole API with no socket; `listen.rs` adds one real request over loopback.
 
 | Request | Answer |
 |---|---|
-| `GET api/v1/hello` | `protocol`, `commit`, `build`, `offers` (`store`, and `history` in a work tree), `source` |
+| `GET api/v1/hello` | `protocol`, `commit`, `build`, `offers` (`store`, and `history` in a work tree), `source`, and with `--user-header` `user`: the name, or `null` when the request brought none |
 | `GET api/v1/docs` | `{"docs": [{id, name, kind, size, modified, etag}]}`, every `.ods`/`.fods`/`.odt`/`.fodt` below `DIR` |
 | `GET api/v1/docs/{id}` | the bytes, with `ETag` |
 | `PUT api/v1/docs/{id}` | `If-Match` required (428 without; `*` is "replace theirs"); 412 with the current `ETag` when stale |
@@ -343,6 +347,15 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
 - **Every save is a commit** of that path only (`git commit -- path`), under the repository's
   identity or `grind serve`'s when it has none; `.grind/` ignores itself from inside. Twenty
   one-cell saves are twenty one-line commits (`in_a_git_work_tree_every_save_is_a_commit`).
+- **With `--user-header`, the user is the author** of the commit of each write; the committer stays
+  the server's identity. The header's value is the name, and the email is `<value>@grind-serve.invalid`
+  unless the value is an address itself. A write with no such header, with two of them (one may be
+  the browser's own), or with a value git would change or misread (control characters, `<`, `>`,
+  nothing but punctuation, more than 200 characters) is a 403 and changes nothing; reading needs no
+  name. A document committed "as it was found" has the server as its author, since nobody here wrote
+  it. `Authorization` and `Cookie` are refused as the header, because they carry secrets.
+- **A header is ASCII**: `tiny_http` drops a request with anything else in one, so the header to
+  name is the one with the login, not the one with the person's display name.
 - **`--history` makes the repository** when `DIR` is in none, and is an error without git: a
   server asked to keep versions does not start without them. A document another program wrote and
   nobody committed is committed as it was found before a save, a rename or a deletion touches it,
@@ -353,7 +366,9 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
   browser sends an `Origin`, one of those names (a forged form is a 403).
 - **The page** probes on start (`ui_web/src/server.rs`). A different `commit` is a different
   build: the page says so and talks to nothing. With a server it lists the library on the welcome
-  pane and is where Save puts a document (`doc/web-shell.md`, "Saving"); the palette adds *Delete
+  pane and is where Save puts a document (`doc/web-shell.md`, "Saving"), and says there who saves:
+  `hello`'s user, or, from a server that names none, the page's own `identity.name`, which the server
+  never hears of. The palette adds *Delete
   from the server…* and *Earlier versions…* — a version opens as a document of the tab and
   *Restore:* puts it back. A server's document is not copied into the browser's recent list.
 - **Open… and close.** With a server, Open… asks whether the document is on this computer or the
@@ -375,4 +390,4 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
   of the same workflow run, so an installed `grind serve DIR` needs no `--page`. The gzip copies
   stay out: they save nothing on the same computer, and made the package 31 MB rather than 20.
 
-Not done in this pass: the library's search and lint (Tier 3), and an editor's name on a commit.
+Not done in this pass: the library's search and lint (Tier 3).

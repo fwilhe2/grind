@@ -60,7 +60,7 @@ services:
   grind:
     image: ${GRIND_IMAGE:-ghcr.io/fwilhe2/grind-web-server:latest}
     network_mode: "service:proxy"
-    command: ["serve", "/documents", "--port", "8080", "--history", "--host", "${GRIND_HOST:-localhost}"]
+    command: ["serve", "/documents", "--port", "8080", "--history", "--host", "${GRIND_HOST:-localhost}", "--user-header", "Remote-User"]
     user: "${GRIND_UID:-1000}:${GRIND_GID:-1000}"
     volumes:
       # `:z` relabels for SELinux (Fedora, RHEL) and is ignored elsewhere.

@@ -67,5 +67,6 @@ model, one undo step, and `write_bytes` applies it to the file the writer made, 
   name no one, but two documents edited in the same session share them.
 - Fields in the body that show an author (`text:author-name`, `text:creator`) keep their text:
   that is content the person can see and edit.
-- `grind serve`'s history is a git repository, and its commits carry git's own identity.
+- `grind serve`'s history is a git repository, and its commits carry git's own identity, and with
+  `--user-header` the name of who saved, also when it saves anonymously.
 - A picture keeps whatever its own file says (EXIF).

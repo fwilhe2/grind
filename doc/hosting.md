@@ -152,15 +152,60 @@ docker compose -f deploy/server/compose.yaml -f deploy/server/compose.https.yaml
 Fly.io could come out at nothing for a small server, but it runs one image per machine and ours
 has no proxy in it. It would take an image of its own with Caddy and grind together.
 
+## Who saved what
+
+With `--history` every save is a version, and with `--user-header NAME` it has the user the proxy
+named as its author, whom *Earlier versions…* and `git log` then show:
+
+```sh
+grind serve ~/Documents --history --user-header Tailscale-User-Login --host my-computer.my-net.ts.net
+```
+
+| In front | The header | |
+|---|---|---|
+| the Caddy of `deploy/server/` | `Remote-User` | set up already |
+| [Tailscale Serve](https://tailscale.com/kb/1312/serve) | `Tailscale-User-Login` | removes the browser's own. Not set for tagged devices, nor by Funnel |
+| [Authelia](https://www.authelia.com/integration/trusted-header-sso/introduction/) | `Remote-User` | the proxy that asks Authelia has to copy it from the answer |
+| [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/configuration/overview) | `X-Forwarded-User` or `X-Forwarded-Email` | as the proxy itself; for nginx's `auth_request` it answers with `X-Auth-Request-User` |
+
+**The proxy must take the header off what comes in.** grind believes it, so a proxy that passes on
+what the browser sent lets anybody save as anybody. Setting it replaces it: `header_up Remote-User …`
+in Caddy, `proxy_set_header Remote-User …` in nginx. With Caddy's `forward_auth`, remove it first,
+in a `route` so that the order holds:
+
+```
+route {
+	request_header -Remote-User
+	forward_auth authelia:9091 {
+		uri /api/authz/forward-auth
+		copy_headers Remote-User
+	}
+	reverse_proxy 127.0.0.1:8080
+}
+```
+
+To try it, send one yourself, logged in, and look at who `git log` says it was; `deploy/server/smoke.sh`
+does that:
+
+```sh
+curl -u grind:password -H 'X-Grind-Request: 1' -H 'Remote-User: mallory' -X POST \
+  --data-binary @some.fods 'https://grind.example.com/api/v1/docs?name=test.fods'
+```
+
+A save without the header is refused, since it went around the proxy. So is one with the header
+twice. Without a proxy leave the option out: nobody is there to vouch for a name.
+
 ## Before putting documents on it
 
 - **Keep a copy.** The directory is a git repository, so `git clone` over SSH is the backup.
-- **Use a long password.** It is one login for everybody, and there is no limit on guesses.
+- **Use a long password.** There is no limit on guesses.
 - **Not for strangers.** There are no accounts, and everybody who gets in can delete everything.
   For a public demonstration, use the static page.
 
 ## Not checked
 
+- Tailscale, Authelia and oauth2-proxy with `--user-header`: the headers are from their documentation.
+  Only Caddy was run.
 - That Tailscale, Codespaces and Cloudflare hand grind a host name it accepts. With `--host` set
   it accepts both that name and `localhost`, which covers what a proxy usually sends.
 - Cloudflare's limit of 50 people and Google's price for an address: from third parties, not from

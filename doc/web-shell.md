@@ -379,7 +379,8 @@ it shares its network, listens on 8081, asks for a **login** and hands every req
 login is there because whoever reaches the proxy could otherwise read, overwrite and delete every
 document: grind's own checks (the Host, the page's header, the Origin) stop another site's page, not
 a program. grind is told the public host name with `--host`, because it refuses requests addressed
-to any name it was not given.
+to any name it was not given. Caddy also tells grind who logged in (`--user-header Remote-User`),
+replacing whatever the browser sent under that name, so each version has that user as its author.
 
 - `deploy/server/compose.yaml` publishes the proxy on the host's 127.0.0.1, since the login would
   cross a network readable; `compose.https.yaml` on top of it publishes 80 and 443 under a name Caddy
@@ -414,7 +415,7 @@ unprivileged and read-only under the `restricted` Pod Security Standard.
 `.github/workflows/container.yml`'s `web-image` job builds both images on every push to `main`, one
 leg per architecture on a runner of its own architecture rather than under qemu, and runs each
 through its own Compose file before it is pushed: `ui_web/smoke-static.js` drives the page as
-`grind-web-static` serves it, and `deploy/server/smoke.sh` checks the login and that a saved document
-and its versions survive a restart. `web-manifest` joins the two architectures under one tag, and
+`grind-web-static` serves it, and `deploy/server/smoke.sh` checks the login, that a save is committed
+as who logged in, and that the document and its versions survive a restart. `web-manifest` joins the two architectures under one tag, and
 `.github/scripts/image-size.sh` measures them, from the daemon on a pull request and off the registry
 after a push.

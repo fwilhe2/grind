@@ -17,8 +17,9 @@ There are two images. What sets them apart is **where the documents are**.
 | To back up | nothing | the directory of documents |
 | Copies of it | as many as you like | exactly one |
 
-One login is for everybody: `grind-web-server` is one person's or one household's documents. There
-are no accounts, and two people in one document do not see each other type; whoever saves second
+One login is for everybody: `grind-web-server` is one person's or one household's documents. Every
+version carries the name of the login that saved it, so for a name each, give the `basic_auth` block
+in `Caddyfile` a line for each person. They all may change everything: there are no accounts, and two people in one document do not see each other type; whoever saves second
 is asked before the other's version is replaced.
 
 ## `ghcr.io/fwilhe2/grind-web-static`

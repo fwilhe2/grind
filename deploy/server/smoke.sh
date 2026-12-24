@@ -4,8 +4,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
 # compose.yaml as somebody would start it, over a directory made for the purpose: the login is
-# asked for, a document saved through it is in that directory, and it and its versions are still
-# there after a restart.
+# asked for, a document saved through it is in that directory and committed under the login's name,
+# and it and its versions are still there after a restart.
 #
 #   deploy/server/smoke.sh IMAGE
 
@@ -52,9 +52,13 @@ login "$page/" | grep -q grind_web.js || fail "the page is not served"
 echo "ok   and the page is behind it"
 
 document="$root/sheet/tests/data/kb/minimal-with-styles.fods"
-login -X POST --data-binary "@$document" "$api/docs?name=smoke.fods" >/dev/null
+# The header a proxy must replace: were it passed on, anybody could save as anybody.
+login -H 'Remote-User: mallory' -X POST --data-binary "@$document" "$api/docs?name=smoke.fods" >/dev/null
 cmp "$document" "$GRIND_DOCUMENTS/smoke.fods" || fail "the document is not in the directory"
 echo "ok   a document saved is a file of this directory"
+author="$(git -C "$GRIND_DOCUMENTS" log -1 --format='%an <%ae>')"
+[ "$author" = "grind <grind@grind-serve.invalid>" ] || fail "the save is committed as $author"
+echo "ok   and committed as who logged in, whatever the browser says"
 
 compose restart
 await

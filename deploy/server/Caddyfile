@@ -16,5 +16,9 @@
 	basic_auth {
 		{$GRIND_USER} {$GRIND_PASSWORD_HASH}
 	}
-	reverse_proxy 127.0.0.1:8080
+	reverse_proxy 127.0.0.1:8080 {
+		# Who logged in is the author of what they save. This replaces whatever the browser sent
+		# under that name, which is why grind may believe it.
+		header_up Remote-User {http.auth.user.id}
+	}
 }
