@@ -18,5 +18,5 @@ workspace = true
 # is used and nothing OOXML-shaped goes the other way (R8).
 grind-core = { path = "../core" }
 # Both already `grind-core`'s, so the import filters still add no dependency of their own.
-quick-xml = "0.42"
+quick-xml = "0.43"
 zip = { version = "9", default-features = false, features = ["deflate", "unreserved"] }
