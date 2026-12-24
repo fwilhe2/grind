@@ -1524,6 +1524,22 @@ fn a_rule_down_a_column_keeps_the_blank_rows_together() {
     assert_eq!(rows, ["", "", "", blank], "{saved}");
 }
 
+/// A cell whose rule goes keeps what else its style said, though grind reads none of it.
+#[test]
+fn a_cell_without_its_rule_keeps_its_protection() {
+    let file = r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet" office:version="1.4"><office:styles><style:style style:name="Loud" style:family="table-cell"><style:text-properties fo:font-weight="bold"/></style:style></office:styles><office:automatic-styles><style:style style:name="ce1" style:family="table-cell"><style:table-cell-properties style:cell-protect="hidden-and-protected"/><style:map style:condition="cell-content()&gt;5" style:apply-style-name="Loud" style:base-cell-address="S.A1"/></style:style></office:automatic-styles><office:body><office:spreadsheet><table:table table:name="S"><table:table-row><table:table-cell table:style-name="ce1" office:value-type="float" office:value="1"/></table:table-row></table:table></office:spreadsheet></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("t.fods", file.as_bytes()).unwrap();
+    app.set_rules(0, Vec::new()).unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    let cell = &saved[saved.find("<table:table-cell").unwrap()..];
+    let name = cell.split('"').nth(1).unwrap();
+    let style = &saved[saved.find(&format!(r#"style:name="{name}""#)).unwrap()..];
+    let style = &style[..style.find("</style:style>").unwrap()];
+    assert!(style.contains("hidden-and-protected"), "{saved}");
+    assert!(!style.contains("<style:map"), "{saved}");
+}
+
 /// A chart taken out of a cell is none of the sheet's shapes: one of those stays, though it is as
 /// many as went.
 #[test]
