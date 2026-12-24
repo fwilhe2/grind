@@ -4649,6 +4649,7 @@ fn paragraph(line: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::print::Print;
 
     fn flat(doc: &Document) -> String {
         content(doc, Form::Flat, &HashSet::new(), None, &HashMap::new()).0
@@ -4669,6 +4670,55 @@ mod tests {
             .set(Pos::new(0, 0), CellValue::Number(2.0));
         let refused = verify(&other, written.as_bytes()).unwrap_err().to_string();
         assert!(refused.contains("this is a bug"), "{refused}");
+    }
+
+    /// Each thing a sheet says of its printing is compared for itself. A page break the file has
+    /// and the model does not is the file's.
+    #[test]
+    fn a_file_that_prints_otherwise_is_refused() {
+        let printing = |print: Print| {
+            let mut doc = Document::default();
+            doc.sheet_mut(0).unwrap().set_print(print);
+            doc
+        };
+        let none = printing(Print::default());
+        let written = flat(&none);
+        verify(&none, written.as_bytes()).unwrap();
+        for print in [
+            Print {
+                ranges: vec![(Pos::new(0, 0), Pos::new(1, 1))],
+                ..Print::default()
+            },
+            Print {
+                withheld: true,
+                ..Print::default()
+            },
+            Print {
+                repeat_rows: Some((0, 0)),
+                ..Print::default()
+            },
+            Print {
+                repeat_cols: Some((0, 0)),
+                ..Print::default()
+            },
+            Print {
+                row_breaks: [1].into(),
+                ..Print::default()
+            },
+            Print {
+                col_breaks: [1].into(),
+                ..Print::default()
+            },
+        ] {
+            let doc = printing(print);
+            verify(&doc, flat(&doc).as_bytes()).unwrap();
+            let refused = verify(&doc, written.as_bytes()).unwrap_err().to_string();
+            assert!(refused.contains("what Sheet1 prints"), "{refused}");
+            let breaks = !doc.sheets[0].print().row_breaks.is_empty()
+                || !doc.sheets[0].print().col_breaks.is_empty();
+            let more = verify(&none, flat(&doc).as_bytes());
+            assert_eq!(more.is_ok(), breaks, "{:?}", doc.sheets[0].print());
+        }
     }
 
     /// Of an element the model reads, only the attributes it reads may go; the rest refuse a save.
@@ -4845,6 +4895,40 @@ mod tests {
     }
 
     #[test]
+    fn rows_that_repeat_past_the_content_are_still_declared() {
+        let mut doc = Document::default();
+        let sheet = doc.sheet_mut(0).unwrap();
+        sheet.set(Pos::new(0, 0), CellValue::Number(1.0));
+        sheet.set_print(Print {
+            repeat_rows: Some((2, 3)),
+            ..Print::default()
+        });
+        let back = super::super::read(flat(&doc).as_bytes()).unwrap();
+        assert_eq!(back.sheets[0].print().repeat_rows, Some((2, 3)));
+    }
+
+    /// Two rules side by side, at different heights: a row has blank cells for its own only.
+    #[test]
+    fn a_row_has_no_blanks_for_a_rule_above_or_below_it() {
+        let rule = |row, col| {
+            crate::rule::Rule::over(
+                Pos::new(row, col),
+                Pos::new(row, col),
+                "[.A1]>0",
+                crate::style::CellStyle {
+                    background: Some("#00ff00".into()),
+                    ..Default::default()
+                },
+            )
+        };
+        let mut sheet = Sheet::new("S");
+        sheet.set_rules(vec![rule(1, 2), rule(4, 6)]);
+        let blanks = ruled_blanks(&sheet, &rule_ranges(&sheet));
+        let cells: Vec<_> = blanks.into_iter().map(|b| (b.rows, b.cols)).collect();
+        assert_eq!(cells, [(1..2, 2..3), (4..5, 6..7)]);
+    }
+
+    #[test]
     fn trailing_blank_cells_are_not_written_at_all() {
         let mut doc = Document::default();
         let sheet = doc.sheet_mut(0).unwrap();
@@ -4960,6 +5044,25 @@ mod tests {
         let xml = flat(&doc);
         assert!(xml.contains("office:value=\"1234.5\""), "{xml}");
         assert!(xml.contains("<text:p>1,234.50 \u{20ac}</text:p>"), "{xml}");
+    }
+
+    /// The default style's locale and a page break each spell `fo:` with no styled cell beside them.
+    #[test]
+    fn a_locale_or_a_page_break_alone_declares_its_prefix() {
+        let spoken = Document {
+            locale: crate::locale::Locale::parse("de-DE"),
+            ..Document::default()
+        };
+        let mut broken = Document::default();
+        broken.sheet_mut(0).unwrap().set_print(Print {
+            row_breaks: [1].into(),
+            ..Print::default()
+        });
+        for (doc, spelled) in [(spoken, "fo:language"), (broken, "fo:break-before")] {
+            let xml = flat(&doc);
+            assert!(xml.contains(spelled), "{xml}");
+            assert_eq!(xml.matches("xmlns:fo=").count(), 1, "{xml}");
+        }
     }
 
     /// A document with no formats must not gain a style section or its namespaces (§1.4).

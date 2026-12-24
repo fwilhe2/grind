@@ -889,6 +889,13 @@ fn what_other_writers_spell_differently_is_carried() {
                 a.add_chart(0, &spec, "1cm", "1cm", "8cm", "6cm").unwrap();
                 a.remove_chart(0, 0).unwrap();
             }),
+            ("a sheet with a chart", |a| {
+                let drawn = a.add_sheet("Drawn").unwrap();
+                let mut spec = Spec::new(ChartKind::Bar);
+                spec.series = vec![("Plain.A1:.A1".into(), None)];
+                a.add_chart(drawn, &spec, "1cm", "1cm", "8cm", "6cm")
+                    .unwrap();
+            }),
             ("a name and a filter", |a| {
                 a.set_filter(0, Some(Filter::new("Ones", at(0, 0), at(1, 0))))
                     .unwrap();
