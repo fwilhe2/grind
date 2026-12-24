@@ -599,7 +599,7 @@ oracle turned out to be unable to answer the font questions (fact 4).
 
 1. **A document that states no page gets the locale's paper, with 2 cm margins.** A flat
    document with no `style:page-layout` and no master page prints on **A4** under the pinned
-   image (26.2.5.2, whose locale is POSIX) and on **US Letter** under a desktop build
+   image (26.2.5.2, and 26.8.3.1 on 2026-12-24, whose locale is POSIX) and on **US Letter** under a desktop build
    (26.8.1.1, en-US); both use `0.7874in` margins all round, and both write that page into the
    document on save (`fo:page-width="8.2681in"` / `"8.5in"`). This build always uses A4
    (`doc/pdf-export.md`, decision 7), so for a document stating no page **it agrees with the
@@ -1564,10 +1564,13 @@ oracle turned out to be unable to answer the font questions (fact 4).
    Liberation Mono 10 pt (6 pt a cell) on a 63 pt measure: `aaaa bbbbb ccc` breaks after
    `bbbbb`, whose 60 pt fit and whose following space (to 66 pt) does not — the space stays on
    the line, past the margin, rather than taking `bbbbb` down with it.
-7. **The pinned image has no Liberation fonts.** The same document set in Liberation Serif
-   comes out in **DejaVu Serif** from the pin (`pdffonts`), so line breaks and page breaks
-   measured there are DejaVu's. Loop G cannot use the pin as it stands; it needs the bundled
-   faces installed in the image first (`doc/pdf-export.md` §6, loop G).
+7. **The oracle image's fonts are its own.** 26.2.5.2's (`sha256:adb88646…`) has no Liberation
+   fonts: a document set in Liberation Serif comes out in **DejaVu Serif** (`pdffonts`), so line
+   breaks and page breaks measured there are DejaVu's. 26.8.3.1's (`sha256:d0833cd0…`,
+   2026-12-24) has Liberation Serif, Sans and Mono and OpenSymbol, and nothing else: the same
+   document embeds Liberation Serif, `monospace` is Liberation Mono, and so is a face it does not
+   have, Calibri among them. Loop G (`doc/pdf-export.md` §6) can compare a document set in
+   Liberation there, and no other.
 
 ## 6. What the reader gets for free
 

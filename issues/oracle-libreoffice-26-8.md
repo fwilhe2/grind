@@ -28,6 +28,30 @@ The local LibreOffice is not the image: its fonts differ, so these numbers say w
 what the image will answer. Loop C (sheet and text), loop E and `docx/tests/loop_d.rs` have not
 been run against 26.8 yet.
 
+## Verdicts
+
+2026-12-24, the same test binaries against each image, both by digest. No LibreOffice checkout, so
+loop C's "back" half and the corpus halves of the others are left to CI's `corpus` job.
+
+| Loop | 26.2.5.2 | 26.8.3.1 |
+|---|---|---|
+| C, sheets | passes | passes |
+| C, text | passes | passes |
+| E | 1375 of 1500 match | 1375 of 1500, the same 125 disagreements word for word |
+| D, `.xlsx` | passes, 118 named divergences | **23 disagreements**, below |
+| D, `.docx`, the vendored documents | passes | passes |
+| `answers`, `calc` (sheet), `freeze` (`.xlsx`) | pass | pass |
+
+`answers` never reached a pinned image before: it staged its files under `target/`, which the shim
+does not mount. The two runs above had it mounted by hand.
+
+Loop D's 23 are three constructs, each measured, none of them the import's mistake:
+
+- 18 column widths, 1.257 times ours: the digit of Liberation Mono, which the new image
+  substitutes for Calibri (`doc/xlsx-format.md` §4.5).
+- 3 indents, 2.64 times ours: three spaces of the same font (§4.14).
+- 2 sheets, `Has[Brackets]` and `Has/Slash`, kept as `Sheet9` and `Sheet10` (§7.1).
+
 ## Proposal
 
 Move the pin by *Upgrading the pin, safely* in `doc/differential-fuzz.md`. Every changed
@@ -44,10 +68,10 @@ Decisions, taken per finding:
 
 ## To do
 
-- [ ] `scripts/soffice-tests.sh` at the new digest, plus `xlsx`'s and `docx`'s loop D: list each
+- [x] `scripts/soffice-tests.sh` at the new digest, plus `xlsx`'s and `docx`'s loop D: list each
       loop's verdict (C for sheets and text, D for both imports, E's `matched` count) in this
       issue.
-- [ ] Measure in the image: the font the oracle measures a column's digit in, and its width; what
+- [x] Measure in the image: the font the oracle measures a column's digit in, and its width; what
       it does with a sheet name it does not allow. `doc/xlsx-format.md` §4.5 and the sheet-name
       fact updated, with the version.
 - [ ] `xlsx/tests/loop_d.rs`: the two divergences rewritten or deleted, by decision 1.

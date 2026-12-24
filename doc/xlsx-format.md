@@ -583,6 +583,20 @@ padding — its widths are a fact about the converting machine, the way id 14's 
 (§3.1). Calibri itself is 5.58pt at 11pt, so the same workbook converted on a machine with
 Calibri or Carlito would come out a fifth narrower.
 
+**The font it substitutes, by image** — `MEASURED` 2026-12-24, `geometry/columns.xlsx` with its
+default font named as below, `width="4"` converted to `.fods` in each image and divided by four:
+
+| Default font | 26.2.5.2 (`sha256:adb88646…`, DejaVu only) | 26.8.3.1 (`sha256:d0833cd0…`, Liberation 2 only) |
+|---|---|---|
+| none stated, Calibri 11, Cambria 11, Courier New 11, a name no font has | 7.00pt, DejaVu Sans | 6.60pt, Liberation **Mono** (0.600 em) |
+| Arial 11 | 7.00pt | 6.10pt, Liberation Sans (0.555 em) |
+| Times New Roman 11 | 7.00pt | 5.50pt, Liberation Serif (0.500 em) |
+| Calibri 20, Arial 20 | 12.75pt, 12.75pt | 12.00pt, 11.15pt |
+
+The rule is the same in both versions; the fonts moved. A name the newer image has no match for is
+set in Liberation Mono (`fc-match Calibri` says so too), so a workbook in Calibri 11 has columns
+6.60pt a digit there against this filter's 5.25pt: 1.257 times as wide.
+
 This filter uses the specification's reading: `width × MDW` pixels at 96 dpi, which makes
 Excel's default column 16.93 mm, two-thirds of an inch, and every width three-quarters of this
 oracle's. Loop D names the ratio.
@@ -782,8 +796,12 @@ Measured 2026-10-05 by converting one cell per `<alignment>` variant to `.fods` 
   decimals: `0.265cm`, `0.529cm`, `0.794cm` — ten pixels at 96 dpi a step. **Not a constant of
   the oracle's**: the same conversion under loop D's own profile wrote `0.1in` a step (`0.5in`
   for five), 4% less, and the pinned image `0.1457in` (3.70mm), 40% more — the step follows the
-  font the converting machine has, as a column's width does (§4.5). This filter takes the
-  desktop's; loop D names the rest. The oracle writes the
+  font the converting machine has, as a column's width does (§4.5): **three of its spaces**.
+  Measured 2026-12-24 on `styles/alignment.xlsx` with its default font named: 26.2.5.2's image
+  writes `0.1457in` at 11pt and `0.2646in` at 20pt (0.318 em a space, DejaVu Sans) whatever the
+  font; 26.8.3.1's writes `0.2752in` for Calibri 11 and for no font stated (0.600 em, Liberation
+  Mono), `0.1272in` for Arial 11 (0.278 em) and `0.1146in` for Times New Roman 11 (0.250 em).
+  This filter takes the desktop's; loop D names the rest. The oracle writes the
   same left margin for right-aligned text, where Excel measures the indent from the **right**
   edge; a left margin under right-aligned text moves nothing, so this filter does not pretend
   and counts it (`Appearance::Indent`).
@@ -924,12 +942,22 @@ back **lowercased with its marker** (`_xlfn.iso.ceiling`), and evaluates to `#NA
 
 `document/sheets.xlsx` carries `Has[Brackets]` and `Has/Slash`. The pinned oracle (26.2.5.2)
 **drops both sheets, cells and all** (loop D, 2026-09-19); LibreOffice 26.8.0.3 keeps them as
-`Sheet9` and `Sheet10`, cells included (2026-09-21). Neither keeps the name. This model can
+`Sheet9` and `Sheet10`, cells included (2026-09-21), and so does the image's 26.8.3.1
+(2026-12-24). Neither keeps the name. This model can
 address both when quoted — `=['Has/Slash'.A1]+1` evaluates, measured with `grind sheet set` —
 so the restriction is LibreOffice's, not ODF's: the schema types `table:name` as a `string`.
 This filter renames them by the corpus's own suggestion (each of `[ ] * ? : / \` to `_`, and an
 apostrophe at either end), and the character list is the manifest's, `SPEC` for LibreOffice's
 behaviour rather than read out of its source.
+
+What 26.8.3.1 does, measured 2026-12-24 with three hand-made workbooks converted to `.fods` in
+both images: a name holding any of `[ ] * ? : / \`, or an apostrophe at either end, becomes
+`Sheet<n>`, where `n` is the sheet's place in the workbook, or the next number no sheet has taken
+(`x/y` third after `Sheet3` and `Sheet4` is `Sheet5`; a refused **first** sheet is `Sheet2`). The
+cells stay. A formula in another sheet does not follow the rename: `='last/one'!A1*2` is written
+`of:='last/one'!a1*2`, which reads as nothing. 26.2.5.2 writes the same broken formula and keeps
+the cells only of a refused first sheet, as `Sheet1`. So a workbook with such a name still loses
+something in either, and the rename here stands.
 
 ### 7.2 Protection that locks nothing — `MEASURED`
 
