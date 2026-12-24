@@ -262,16 +262,23 @@ Things that bite if forgotten:
 Main carries the next version with `-dev` (`0.1.1-dev`), in `[workspace.package]`; every crate,
 the meta-package's pins in `suite/Cargo.toml` and the VS Code extension follow it. Only
 `scripts/set-version.sh` changes it, and only the release workflow runs that: never bump a
-version by hand or in a feature commit.
+version by hand or in a feature commit. The one exception is going to 1.0: a commit of its own that
+sets main to `1.0.0-dev` with that script, once `doc/stability.md` exists.
 
-A release is **Actions → Release** (`release.yml`, `workflow_dispatch`): `bump` (patch, minor,
-major) and `dry_run`. It refuses unless main's push checks passed, commits the release
+A release is **Actions → Release** (`release.yml`, `workflow_dispatch`), whose only input is
+`dry_run`. Nobody chooses the version: `scripts/release-notes.py next` computes it from the latest
+release tag and `## Unreleased`. A line under *Breaking changes* makes a major release, else one
+under *Changes* a minor, else a patch; before 1.0, *Breaking changes* a minor and everything else a
+patch. Main's version without `-dev` is a floor, and the first release is that version. The run's
+summary shows the lines that decided it.
+
+It refuses unless main's push checks passed, commits the release
 (`CHANGELOG.md`'s `## Unreleased` filed under the version by `scripts/release-notes.py`), tags
 `vX.Y.Z`, commits the next `-dev` with an empty `## Unreleased` and the tag's line count in
 `examples/loc/` (`update.sh`), and pushes both atomically.
 Then it builds from the tag and attaches the binaries, `artifacts.yml`'s packages, the Windows
 shell, the Mac installer and the `.vsix`, pushes the images, attests every file, and publishes.
-The first release is main's version without `-dev`. A dry run does all of it on a scratch branch
+A dry run does all of it on a scratch branch
 and publishes nothing; run one after changing any workflow a release calls.
 
 - Pushes made with `GITHUB_TOKEN` start no workflow, so every build is a job of `release.yml`,
@@ -281,7 +288,7 @@ and publishes nothing; run one after changing any workflow a release calls.
   (`.github/scripts/check-version.sh`). Packages carry `-dev` as `~dev` so they sort before
   their release; the Mac bundle and the extension carry the number alone.
 - A build that fails after the push: re-run the failed jobs, which build from the tag. A new run
-  refuses the version as tagged already.
+  releases the version after it and leaves this one a draft.
 - Images: `dev` is the newest build of main, `latest` the newest release.
 
 ## Architecture
@@ -368,6 +375,13 @@ update: check `../clerk` for callers, and name the change in the commit message.
   or internals, one line per change, related lines merged. Refactors, tests and CI get none. A
   release publishes the section as it stands, files it under its version and starts an empty
   one (Releases, above).
+- **The heading of a release note decides the version** (Releases, above), and nothing can check it
+  mechanically, so ask of every change before choosing one: did it remove or rename a verb, a flag, a
+  JSON field, a setting or a generator function? Does a file, a command or a script that worked
+  before now fail or give a different result? Is the fix a behaviour change someone may have
+  relied on? A yes on a surface `doc/stability.md` keeps (until it exists, the list in
+  `issues/what-1-0-promises.md`) is *Breaking changes*. In doubt it is breaking too, and the line
+  says what to do instead.
 - **No new terms without asking.** Before adding a dependency, a CI or release tool, an image or
   a download, read its licence and terms. Anything beyond an ordinary open-source licence (an
   EULA, a fee, a licence to accept, a contributor agreement, use restrictions) is named to the

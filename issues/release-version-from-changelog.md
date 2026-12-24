@@ -63,7 +63,7 @@ Decisions:
       `next`; the job summary; its header comment (step 2).
 - [ ] A dry run of the Release workflow after the change: the summary shows the version and the
       lines that decided it.
-- [ ] `CLAUDE.md`: Releases (no bump, the floor, the 1.0 exception to `set-version.sh`); the
+- [x] `CLAUDE.md`: Releases (no bump, the floor, the 1.0 exception to `set-version.sh`); the
       changelog convention's questions.
 - [ ] `.claude/skills/prepare-release/SKILL.md`: re-check every line's heading, and report the
       version the release will compute.
