@@ -370,3 +370,21 @@ fn a_number_is_read_whole() {
         assert_eq!(line("en-US", typed), text);
     }
 }
+
+/// What stands in quotes is text, numbers, handles and doubled quotes included.
+#[test]
+fn a_string_is_left_as_it_was_typed() {
+    let mut tape = Tape::new(Locale::parse("de-DE"));
+    tape.push("7").unwrap();
+    for (typed, value) in [
+        (r#""1.5 ""of #1"" B1" & #1"#, r#"1.5 "of #1" B17"#),
+        (r#"#1 & """2""" & 3"#, r#"7"2"3"#),
+        (r#""" & #1"#, "7"),
+    ] {
+        tape.push(typed).unwrap();
+        let line = tape.lines().pop().unwrap();
+        assert_eq!(line.text, typed.replace(" & ", "&"));
+        assert_eq!(line.value, value);
+    }
+    assert!(tape.push(r#""open"#).is_err());
+}

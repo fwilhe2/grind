@@ -908,20 +908,9 @@ impl Tape {
                 continue;
             }
             if c == '"' {
-                out.push(c);
-                i += 1;
-                while i < chars.len() {
-                    out.push(chars[i]);
-                    i += 1;
-                    if chars[i - 1] == '"' {
-                        if chars.get(i) == Some(&'"') {
-                            out.push('"');
-                            i += 1;
-                        } else {
-                            break;
-                        }
-                    }
-                }
+                let end = string_end(&chars, i);
+                out.extend(&chars[i..end]);
+                i = end;
             } else if c == '[' {
                 return Err(Error::Formula(
                     "a tape has no cells: name a line or write #n".into(),
@@ -1039,20 +1028,9 @@ impl Tape {
             let c = chars[i];
             let after_word = i > 0 && is_word(chars[i - 1]);
             if c == '"' {
-                out.push(c);
-                i += 1;
-                while i < chars.len() {
-                    out.push(chars[i]);
-                    i += 1;
-                    if chars[i - 1] == '"' {
-                        if chars.get(i) == Some(&'"') {
-                            out.push('"');
-                            i += 1;
-                        } else {
-                            break;
-                        }
-                    }
-                }
+                let end = string_end(&chars, i);
+                out.extend(&chars[i..end]);
+                i = end;
             } else if (c.is_ascii_alphabetic() || c == '_') && !after_word {
                 let start = i;
                 while i < chars.len() && is_word(chars[i]) {
@@ -1111,6 +1089,13 @@ fn is_function(name: &str) -> bool {
     crate::formula::funcs::catalog()
         .iter()
         .any(|info| info.name.eq_ignore_ascii_case(name))
+}
+
+/// Past the string that starts at `start`; one with a doubled quote in it is two, side by side.
+fn string_end(chars: &[char], start: usize) -> usize {
+    let inside = &chars[start + 1..];
+    let close = inside.iter().position(|c| *c == '"');
+    close.map_or(chars.len(), |at| start + at + 2)
 }
 
 fn is_word(c: char) -> bool {
