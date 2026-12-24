@@ -1673,7 +1673,7 @@ impl Context<Builder> for FilterAnd {
     fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
         match (name.ns, name.local.as_str()) {
             (Ns::Table, "filter-and") => Some(Box::new(FilterAnd)),
-            (Ns::Table, "filter-or") if b.filter_or.is_none() => {
+            (Ns::Table, "filter-or") => {
                 b.filter_or = Some(Vec::new());
                 Some(Box::new(FilterOr { readable: true }))
             }
