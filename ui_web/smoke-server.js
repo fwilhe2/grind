@@ -43,7 +43,8 @@ dom.window.HTMLAnchorElement.prototype.click = function () {
   downloads.at(-1).name = this.download;
 };
 
-// The page's relative requests reach the server that, in a browser, would have served it.
+// The page's relative requests reach the server that, in a browser, would have served it, by way
+// of a proxy that says who logged in.
 const nodeFetch = globalThis.fetch;
 const sent = [];
 dom.window.fetch = async (url, init = {}) => {
@@ -51,7 +52,8 @@ dom.window.fetch = async (url, init = {}) => {
   if (/^[a-z]+:\/\//i.test(url)) throw new Error(`fetch left the page's own files: ${url}`);
   sent.push(`${init.method ?? "GET"} ${url}`);
   if (!url.startsWith("api/")) return { ok: false, status: 404 };
-  return nodeFetch(`http://127.0.0.1:${port}/${url}`, init);
+  return nodeFetch(`http://127.0.0.1:${port}/${url}`,
+    { ...init, headers: { ...init.headers, "Remote-User": "anna" } });
 };
 
 // The answers a person would give the page's questions, set before each one is asked.
@@ -154,6 +156,7 @@ const check = (label, actual, expected) => {
   check("the page asked the server what it is", sent[0], "GET api/v1/hello");
   await until(() => library().length > 0, "the library arrives");
   check("the welcome pane lists the server's documents", library(), ["budget.fods"]);
+  check("and who saves them", byId("welcome-server-who").textContent, "You save as anna.");
   check("and says where documents go", byId("welcome-hint").textContent.includes("server"), true);
 
   document.querySelector("#welcome-server-list button").click();
@@ -167,9 +170,11 @@ const check = (label, actual, expected) => {
   byId("save").click();
   await until(() => message().includes("on the server"), "Save writes back");
   check("and so is saving it", state(), "Saved on the server");
-  check("Save writes it back", message(), "Saved budget.fods on the server");
+  check("Save writes it back", message(), "Saved budget.fods on the server as anna");
   check("into the file", onDisk("budget.fods").includes('office:value="7"'), true);
   check("as a commit", commits()[0], "Save budget.fods");
+  check("whose author is who the proxy said", execFileSync("git", ["-C", store, "log", "-1",
+    "--format=%an, %cn"], { encoding: "utf8" }).trim(), "anna, Smoke");
   check("of one line", execFileSync("git", ["-C", store, "show", "--numstat", "--format=", "HEAD"],
     { encoding: "utf8" }).trim(), "1\t1\tbudget.fods");
   check("and nothing was downloaded", downloads.length, 0);
@@ -223,13 +228,14 @@ const check = (label, actual, expected) => {
   // The file is written before the page hears back, so wait for the page too.
   await until(() => onDisk("budget.fods").includes('office:value="9"') && message().startsWith("Saved"),
     "replacing theirs is a choice");
-  check("replacing theirs is a choice", message(), "Saved budget.fods on the server");
+  check("replacing theirs is a choice", message(), "Saved budget.fods on the server as anna");
 
   await command("Copy link");
   check("Copy link says the document's address", /^http:\/\/localhost\/d\/[0-9a-f]{12}$/.test(message()), true);
 
   await command("Earlier versions");
   await until(() => paletteRows().some((row) => row.startsWith("Version: ")), "the versions are listed");
+  check("with who saved them", paletteRows().some((row) => row.includes("· anna")), true);
   check("the versions are listed, newest first",
     paletteRows().filter((row) => row.startsWith("Version: ")).length >= 2, true);
   palette("Escape");
@@ -324,7 +330,7 @@ const check = (label, actual, expected) => {
   check("and stores it", onDisk("Holiday plans.fods").includes("Holiday: plans"), true);
   await enter("5");
   press("s", { ctrlKey: true });
-  await until(() => message() === "Saved Holiday plans.fods on the server", "the second save");
+  await until(() => message() === "Saved Holiday plans.fods on the server as anna", "the second save");
   check("after which Save just saves", byId("name-as").open, false);
 
   check("every request went to the server under api/v1/, or beside the page",

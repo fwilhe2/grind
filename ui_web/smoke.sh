@@ -52,7 +52,7 @@ fi
 node "$root/ui_web/smoke-static.js" "$root/ui_web/dist"
 
 # The same page with `grind serve` behind it (doc/server.md), over a git repository so its
-# history is exercised too.
+# history is exercised too. `--user-header` because smoke-server.js is also the proxy with the login.
 cargo build -q -p grind-cli
 grind="${CARGO_TARGET_DIR:-$root/target}/debug/grind"
 # The page talks only to a server of its own commit. A debug build's stamp can lag `HEAD`
@@ -72,7 +72,7 @@ git -C "$store" config commit.gpgsign false
 cp "$root/sheet/tests/data/kb/minimal-with-styles.fods" "$store/budget.fods"
 git -C "$store" add budget.fods
 git -C "$store" commit -q -m "Add budget.fods"
-"$grind" serve "$store" --port 0 2>"$log" &
+"$grind" serve "$store" --port 0 --user-header Remote-User 2>"$log" &
 server=$!
 for _ in $(seq 100); do
     port="$(sed -n 's|.*http://127.0.0.1:\([0-9]*\)/.*|\1|p' "$log")"

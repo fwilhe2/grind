@@ -1869,6 +1869,13 @@ input[type="text"] {
   cursor: default;
 }
 
+.welcome-server-who {
+  margin: 0;
+  padding: 0 1rem 0.25rem;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .welcome-server-folder {
   margin: 0.75rem 0 0;
   padding: 0.25rem 1rem;

@@ -353,6 +353,7 @@ struct Chrome {
     /// cards, which says where documents go.
     welcome_server: HtmlElement,
     welcome_server_list: HtmlElement,
+    welcome_server_who: HtmlElement,
     /// Open…'s dialog when there is a server (`Shell::ask_where_from`), its name field and list.
     open_from: web_sys::HtmlDialogElement,
     open_from_filter: web_sys::HtmlInputElement,
@@ -380,6 +381,7 @@ impl Chrome {
             welcome_recent_list: element(document, "welcome-recent-list")?,
             welcome_server: element(document, "welcome-server")?,
             welcome_server_list: element(document, "welcome-server-list")?,
+            welcome_server_who: element(document, "welcome-server-who")?,
             open_from: element(document, "open-from")?,
             open_from_filter: element(document, "open-from-filter")?,
             open_from_list: element(document, "open-from-list")?,
@@ -2407,6 +2409,11 @@ impl Shell {
         self.dom
             .welcome_server
             .set_hidden(self.offers.borrow().is_none());
+        let settings = settings::load();
+        let who = (self.offers.borrow().as_ref())
+            .and_then(|offers| offers.who.line(settings.value("identity.name")));
+        self.dom.welcome_server_who.set_hidden(who.is_none());
+        self.dom.welcome_server_who.set_text_content(who.as_deref());
         self.dom.welcome_server_list.set_inner_html("");
         if library.is_empty() {
             let empty = self.dom.document.create_element("p")?;

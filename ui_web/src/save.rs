@@ -367,7 +367,7 @@ impl Shell {
             Ok(etag) => {
                 *self.backend.borrow_mut() = Backend::Remote { id, etag };
                 self.saved.set(edits);
-                self.set_message(format!("Saved {name} on the server"));
+                self.set_message(self.saved_on_server(&name));
                 self.refresh_saving();
                 self.refresh_library().await;
             }
@@ -389,6 +389,14 @@ impl Shell {
         }
     }
 
+    /// What a save to the server says, with the name it went under when the server knows it.
+    fn saved_on_server(&self, name: &str) -> String {
+        match self.offers.borrow().as_ref().map(|offers| &offers.who) {
+            Some(server::Who::Named(who)) => format!("Saved {name} on the server as {who}"),
+            _ => format!("Saved {name} on the server"),
+        }
+    }
+
     /// Put the open document on the server as a new one, which is then where Save goes.
     async fn store_as(&self, name: &str) -> Result<(), String> {
         let bytes = self.document_bytes(name)?;
@@ -396,7 +404,7 @@ impl Shell {
         let doc = server::create(name, &bytes).await?;
         self.saved.set(edits);
         self.versions.borrow_mut().clear();
-        self.set_message(format!("Saved {} on the server", doc.name));
+        self.set_message(self.saved_on_server(&doc.name));
         self.lives_at(doc);
         self.refresh_library().await;
         Ok(())

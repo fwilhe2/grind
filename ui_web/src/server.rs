@@ -20,6 +20,42 @@ const PROTOCOL: f64 = 2.0;
 #[derive(Clone, Debug)]
 pub struct Offers {
     pub history: bool,
+    pub who: Who,
+}
+
+/// Who the server takes this page's person to be.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Who {
+    /// The login in front of it says so, and saves are committed under this name.
+    Named(String),
+    /// It wants a name from the login and got none, so it refuses every save.
+    Nobody,
+    /// It does not ask.
+    Unasked,
+}
+
+impl Who {
+    /// `hello`'s `user`: a name, `null`, or not there at all.
+    fn of(hello: &JsValue) -> Who {
+        match Reflect::get(hello, &"user".into()) {
+            Ok(user) if !user.is_undefined() => user.as_string().map_or(Who::Nobody, Who::Named),
+            _ => Who::Unasked,
+        }
+    }
+
+    /// The library's line about it. `preferred` is the name in this page's own settings, which
+    /// the server never hears of.
+    pub fn line(&self, preferred: Option<&str>) -> Option<String> {
+        match self {
+            Who::Named(name) => Some(format!("You save as {name}.")),
+            Who::Nobody => Some(
+                "The server was not told who you are, so nothing can be saved to it.".to_owned(),
+            ),
+            Who::Unasked => preferred.map(|name| {
+                format!("Your name in Preferences is {name}. The server does not record it.")
+            }),
+        }
+    }
 }
 
 /// A document in the server's library.
@@ -151,6 +187,7 @@ pub async fn probe() -> Result<Option<Offers>, String> {
         history: offers
             .iter()
             .any(|o| o.as_string().as_deref() == Some("history")),
+        who: Who::of(&hello),
     }))
 }
 
@@ -282,6 +319,17 @@ pub fn version_name(name: &str, rev: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_library_says_who_saves() {
+        let named = Who::Named("anna".to_owned());
+        assert_eq!(named.line(Some("Ben")).unwrap(), "You save as anna.");
+        let nobody = Who::Nobody.line(Some("Ben")).unwrap();
+        assert!(nobody.contains("nothing can be saved") && !nobody.contains("Ben"));
+        let preferred = Who::Unasked.line(Some("Ben")).unwrap();
+        assert!(preferred.contains("Ben") && preferred.contains("does not record it"));
+        assert_eq!(Who::Unasked.line(None), None);
+    }
 
     #[test]
     fn a_version_opens_under_its_documents_name() {
