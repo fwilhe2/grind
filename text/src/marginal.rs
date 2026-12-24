@@ -334,6 +334,23 @@ impl Rule {
     }
 }
 
+/// A straight line in a header or footer — a `draw:line`: a DIN 5008 letter's fold and punch
+/// marks, a rule under a letterhead. Read for printing. Its ends are millimetres (`svg:x1…y2`)
+/// from the corner of the box its graphic style names (`doc/odt-format.md` §5c fact 49); the
+/// stroke is that style's, or half a point of black.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Line {
+    pub from: (f64, f64),
+    pub to: (f64, f64),
+    /// `style:horizontal-rel` and `style:vertical-rel`: `page`, `page-content` or `paragraph`,
+    /// which is what a style stating neither means.
+    pub rel: (String, String),
+    /// In millimetres.
+    pub width: f64,
+    /// `#rrggbb`.
+    pub color: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -425,21 +442,4 @@ mod tests {
         );
         assert_eq!(paragraph.looks[3], named);
     }
-}
-
-/// A straight line in a header or footer — a `draw:line`: a DIN 5008 letter's fold and punch
-/// marks, a rule under a letterhead. Read for printing. Its ends are millimetres (`svg:x1…y2`)
-/// from the corner of the box its graphic style names (`doc/odt-format.md` §5c fact 49); the
-/// stroke is that style's, or half a point of black.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Line {
-    pub from: (f64, f64),
-    pub to: (f64, f64),
-    /// `style:horizontal-rel` and `style:vertical-rel`: `page`, `page-content` or `paragraph`,
-    /// which is what a style stating neither means.
-    pub rel: (String, String),
-    /// In millimetres.
-    pub width: f64,
-    /// `#rrggbb`.
-    pub color: String,
 }

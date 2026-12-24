@@ -161,11 +161,11 @@ fn metafile_mm(data: &[u8]) -> Option<(f64, f64)> {
             (i16_at(12)? - i16_at(8)?).abs(),
         );
         return (inch > 0.0 && width > 0.0 && height > 0.0)
-            .then(|| (width / inch * 25.4, height / inch * 25.4));
+            .then_some((width / inch * 25.4, height / inch * 25.4));
     }
     if data.starts_with(&[1, 0, 0, 0]) && data.get(40..44) == Some(b" EMF") {
         let (width, height) = (i32_at(32)? - i32_at(24)?, i32_at(36)? - i32_at(28)?);
-        return (width > 0.0 && height > 0.0).then(|| (width / 100.0, height / 100.0));
+        return (width > 0.0 && height > 0.0).then_some((width / 100.0, height / 100.0));
     }
     None
 }

@@ -130,6 +130,37 @@ pub fn mm_length(mm: f64) -> String {
     format!("{mm:.3}mm")
 }
 
+/// The text properties that decide how wide a piece of text is — no colour, underline or
+/// background, which change how text looks but not the room it takes. Values are ODF's own; a
+/// shell's [`crate::layout::Metrics`] turns them into numbers. `CellStyle` and `CharStyle` each
+/// hand one out.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct TextStyle {
+    /// `fo:font-family`, or `style:font-name` resolved through `office:font-face-decls`.
+    pub font_family: Option<String>,
+    /// `fo:font-size` — an ODF length, e.g. `"10pt"`.
+    pub font_size: Option<String>,
+    /// `fo:font-weight` — `normal`, `bold`, or a number.
+    pub font_weight: Option<String>,
+    /// `fo:font-style` — `normal`, `italic`, `oblique`.
+    pub font_style: Option<String>,
+    /// `fo:letter-spacing` — a length added after every character, or `normal`.
+    pub letter_spacing: Option<String>,
+    /// `style:letter-kerning` — `false` sets the text without the face's kerning, which is on
+    /// otherwise.
+    pub letter_kerning: Option<String>,
+    /// `style:text-position` — `super`, `sub` or a percentage, and the size as a second one:
+    /// a raised or lowered run set smaller.
+    pub text_position: Option<String>,
+    /// `fo:font-variant` — `small-caps` sets lowercase letters as smaller capitals.
+    pub font_variant: Option<String>,
+    /// `fo:text-transform` — `uppercase`, `lowercase` or `capitalize` shows the text so cased.
+    pub text_transform: Option<String>,
+    /// Whether the text carries on a word begun before it, whose first letter `capitalize`
+    /// then leaves be. Where a piece of text sits, not how it is styled.
+    pub mid_word: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,35 +223,4 @@ mod tests {
         assert!(border("0.5pt solid chartreuse").is_err());
         assert!(border("wide solid navy").is_err());
     }
-}
-
-/// The text properties that decide how wide a piece of text is — no colour, underline or
-/// background, which change how text looks but not the room it takes. Values are ODF's own; a
-/// shell's [`crate::layout::Metrics`] turns them into numbers. `CellStyle` and `CharStyle` each
-/// hand one out.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub struct TextStyle {
-    /// `fo:font-family`, or `style:font-name` resolved through `office:font-face-decls`.
-    pub font_family: Option<String>,
-    /// `fo:font-size` — an ODF length, e.g. `"10pt"`.
-    pub font_size: Option<String>,
-    /// `fo:font-weight` — `normal`, `bold`, or a number.
-    pub font_weight: Option<String>,
-    /// `fo:font-style` — `normal`, `italic`, `oblique`.
-    pub font_style: Option<String>,
-    /// `fo:letter-spacing` — a length added after every character, or `normal`.
-    pub letter_spacing: Option<String>,
-    /// `style:letter-kerning` — `false` sets the text without the face's kerning, which is on
-    /// otherwise.
-    pub letter_kerning: Option<String>,
-    /// `style:text-position` — `super`, `sub` or a percentage, and the size as a second one:
-    /// a raised or lowered run set smaller.
-    pub text_position: Option<String>,
-    /// `fo:font-variant` — `small-caps` sets lowercase letters as smaller capitals.
-    pub font_variant: Option<String>,
-    /// `fo:text-transform` — `uppercase`, `lowercase` or `capitalize` shows the text so cased.
-    pub text_transform: Option<String>,
-    /// Whether the text carries on a word begun before it, whose first letter `capitalize`
-    /// then leaves be. Where a piece of text sits, not how it is styled.
-    pub mid_word: bool,
 }
