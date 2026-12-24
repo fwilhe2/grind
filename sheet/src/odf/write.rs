@@ -4368,13 +4368,10 @@ fn checkbox_ids(source: &super::source::Source) -> String {
             .flat_map(|t| t.checkbox_elements.keys());
         ids.any(|id| id.starts_with(start))
     };
-    let mut start = "grind".to_owned();
-    let mut n = 1;
-    while taken(&start) {
-        n += 1;
-        start = format!("g{n}-grind");
-    }
-    start
+    std::iter::once("grind".to_owned())
+        .chain((2..=u32::MAX).map(|n| format!("g{n}-grind")))
+        .find(|start| !taken(start))
+        .unwrap_or_default()
 }
 
 /// The identifier this writer gives the checkbox drawn in `pos`: stable across saves, and unique
