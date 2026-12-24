@@ -871,7 +871,7 @@ Use the command line to inspect, edit, convert and check documents without openi
 $ grind <area> <verb> <file> [arguments]
 ```
 
-The area is `sheet` for spreadsheets and `text` for text documents. A few verbs work on any document and find out what it is by reading it: `info`, `lint`, `diff`, `convert` and `project`.
+The area is `sheet` for spreadsheets and `text` for text documents. A few verbs work on any document and find out what it is by reading it: `info`, `lint`, `diff`, `merge`, `convert` and `project`.
 
 **Tip:** Editing commands write changes to the file. Read-only commands display information without changing it. Use `--dry-run` to preview an edit without saving it, `--format json` for machine-readable output, and `--help` for command details.
 
@@ -926,6 +926,7 @@ A block is addressed as in the window: `p12`, `#intro` or `§2.1`.
 $ grind info report.fodt
 $ grind lint report.fodt
 $ grind diff book-before.fods book.fods
+$ grind merge book-before.fods book.fods book-anna.fods -o book.fods
 $ grind convert book.fods book.ods
 $ grind convert book.fods book.grind
 $ grind sheet import workbook.xlsx workbook.fods
@@ -933,6 +934,8 @@ $ grind text import letter.docx letter.fodt
 ```
 
 `grind info` tells you what a document is and what is in it. `grind lint` checks it and ends with an error when it finds one, so you can use it in a script. `grind convert` changes between the package, the flat file and the `.grind` form. The two `import` commands convert an Excel workbook or a Word document into ODF. `grind diff` shows what changed between two versions of a document: in a spreadsheet the cells whose formula or value was edited, apart from those that only compute something else as a result; in a text document the paragraphs added, removed, moved or reworded, word by word. To have `git diff` use it, add `*.ods diff=grind`, and the same for `.fods`, `.odt` and `.fodt`, to `.gitattributes`, and run `git config diff.grind.command "grind diff --git"`.
+
+`grind merge` puts two versions of a document together that were made from the same one, such as yours and a colleague’s. Name the version both started from, then yours, then theirs. A spreadsheet is merged cell by cell and recalculated, a text document paragraph by paragraph. Where both of you changed the same thing, the command lists both versions, writes nothing and ends with an error; run it again with `--prefer mine` or `--prefer theirs` to settle that. Rows, columns or sheets that were inserted, removed or moved in either version, sorting included, cannot be combined with other changes and count as one such case for the whole document. To have `git merge` documents this way, add `*.ods merge=grind`, and the same for `.fods`, `.odt` and `.fodt`, to `.gitattributes`, and run `git config merge.grind.driver "grind merge %O %A %B -o %A"`.
 
 ## **8.5 Spelling from the command line**
 

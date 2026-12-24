@@ -88,8 +88,8 @@ out to matter.
       reload in place when nothing is unsaved.
 - [ ] `ui_web/smoke-server.js`: two pages edit different cells and paragraphs, both save, and
       nothing is lost; one clash is asked.
-- [ ] `doc/feature-matrix.md` (browser with a server, CLI), user guide via `grind text`,
-      `CHANGELOG.md`.
+- [x] `grind merge` in `doc/feature-matrix.md`, the user guide and `CHANGELOG.md`.
+- [ ] The same three for the browser with a server.
 
 ## Caveats
 
