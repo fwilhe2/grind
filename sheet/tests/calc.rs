@@ -340,12 +340,13 @@ fn a_saved_tape_reads_back_with_the_currencies_its_lines_were_typed_in() {
 /// typed after the next number is that number's.
 #[test]
 fn a_names_own_digit_takes_no_currency() {
-    let mut tape = Tape::new(None);
+    // Where the dot is no decimal.
+    let mut tape = Tape::new(Locale::parse("de-DE"));
     for (name, shown) in [
         ("été2", "été2"),
         ("é2", "é2"),
         ("net_2", "net_2"),
-        ("v.2a", "$$'v.2a'"),
+        ("v.2.5x", "$$'v.2.5x'"),
     ] {
         tape.push(&format!("{name} = 3")).unwrap();
         tape.push(&format!("{name} * 5 EUR")).unwrap();
