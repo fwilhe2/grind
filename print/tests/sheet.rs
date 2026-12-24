@@ -2,9 +2,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-//! A spreadsheet's pages against LibreOffice 26.2.5.2's of the same documents: which cells are on
-//! each, and where the first of them is (`doc/ods-format.md` §3.8). What is expected was read out
-//! of the PDFs `soffice --convert-to pdf` wrote.
+//! A spreadsheet's pages against LibreOffice's (26.2.5.2 and 26.8.3.1) of the same documents:
+//! which cells are on each, and where the first of them is (`doc/ods-format.md` §3.8). What is
+//! expected was read out of the PDFs `soffice --convert-to pdf` wrote.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;

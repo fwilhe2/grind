@@ -402,7 +402,8 @@ the freeze (`sheet/src/odf/settings.rs`).
 Small hand-written flat documents, one attribute apart, converted with `soffice --convert-to pdf`,
 and the text, fills and strokes read back out of each page's content stream; the inserts and
 deletes through the UNO API. Two notes on what was *not* read: nothing below comes from
-LibreOffice's source, and what was not measured is listed at the end as `UNVERIFIED`.
+LibreOffice's source, and what was not measured is listed at the end as `UNVERIFIED`. The documents of
+`print/tests/sheet.rs` come out on the same pages, every cell in the same place, in 26.8.3.1.
 
 **Which sheets, and which cells.**
 

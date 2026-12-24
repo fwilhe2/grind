@@ -31,7 +31,7 @@ use grind_sheet::locale::Locale;
 use grind_sheet::model::NumberKind;
 use grind_sheet::numfmt::{Format, Kind, Map, Op, Part};
 use grind_sheet::style::{self, CellStyle};
-use grind_sheet::{CellValue, Document, Form, Pos, Sheet};
+use grind_sheet::{CellValue, Document, Form, Pos, Print, Sheet};
 
 /// The old positional vocabulary, as the [`grind_sheet::ChartSpec`] `add_chart` and `edit_chart`
 /// take now — so a test says what its chart is in one line.
@@ -334,6 +334,15 @@ fn differences(label: &str, want: &Document, got: &Document) -> Vec<String> {
                 "{label}: sheet {i} filter was {:?}, back as {:?}",
                 w.filter(),
                 g.filter()
+            ));
+        }
+        // What prints (§3.8). The page style is not compared: LibreOffice gives every sheet one.
+        let mut print = g.print().clone();
+        print.page.clone_from(&w.print().page);
+        if *w.print() != print {
+            out.push(format!(
+                "{label}: sheet {i} prints {:?}, back as {print:?}",
+                w.print()
             ));
         }
         out.extend(chart_differences(label, i, w, g));
@@ -950,6 +959,43 @@ fn merged() -> (String, Document) {
     ("merged".to_owned(), doc)
 }
 
+/// What a sheet prints: some ranges, with a heading row and a column of names on every page; pages
+/// that start where they are told to; and a sheet that stays off the paper.
+fn printing() -> (String, Document) {
+    let mut sheets = ["Ranges", "It's broken", "Notes"].map(Sheet::new);
+    for sheet in &mut sheets {
+        for (row, col) in (0..12).flat_map(|row| (0..6).map(move |col| (row, col))) {
+            sheet.set(Pos::new(row, col), CellValue::Number((row * col).into()));
+        }
+    }
+    let [ranges, broken, notes] = &mut sheets;
+    ranges.set_print(Print {
+        ranges: vec![
+            (Pos::new(0, 0), Pos::new(5, 3)),
+            (Pos::new(7, 1), Pos::new(11, 5)),
+        ],
+        repeat_rows: Some((0, 1)),
+        repeat_cols: Some((0, 0)),
+        ..Default::default()
+    });
+    broken.set_print(Print {
+        ranges: vec![(Pos::new(1, 1), Pos::new(9, 4))],
+        repeat_rows: Some((2, 2)),
+        row_breaks: [4, 8].into(),
+        col_breaks: [3].into(),
+        ..Default::default()
+    });
+    notes.set_print(Print {
+        withheld: true,
+        ..Default::default()
+    });
+    let doc = Document {
+        sheets: sheets.into(),
+        ..Default::default()
+    };
+    ("printing".to_owned(), doc)
+}
+
 /// Array formulas: one filling a column, one in a single cell, one a short result leaves `#N/A`
 /// in, each cell holding its element as the cached value.
 fn arrays() -> (String, Document) {
@@ -1383,6 +1429,7 @@ fn cases() -> Vec<(String, Document)> {
         styles(),
         tracks(),
         merged(),
+        printing(),
         arrays(),
         checkboxes(),
         rules(),
