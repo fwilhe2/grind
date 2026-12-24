@@ -24,7 +24,43 @@ install it for your system instead.
 ## Run it
 
 Install [Wasmtime](https://wasmtime.dev), version 48 or newer: in 46 and 47 the component crashes.
-Every build is tested with 51.0.1. Then, in the folder with your documents:
+Every build is tested with 51.0.1. Then take `grind-wasi` from the
+[latest release](https://github.com/fwilhe2/grind/releases/latest), a Python script that needs
+nothing else, make it executable (`chmod +x grind-wasi`), and in the folder with your documents:
+
+```sh
+grind-wasi info book.ods
+grind-wasi text import letter.docx letter.fodt
+grind-wasi --version v0.9.0 text export-pdf letter.fodt letter.pdf
+```
+
+The current folder is what `grind` sees. The script's own options come first, and everything from
+the first argument that is not one of them, or after `--`, is for `grind`: `grind-wasi --help` is
+the script's help and `grind-wasi -- --help` is `grind`'s. Standard input, output, error and the
+exit statuses `grind --help` lists work as they always do; 125 means `grind` was not started.
+
+| | |
+|---|---|
+| `-v HOST[:GUEST]` | grant another folder too, as `/its-name` or as `GUEST` |
+| `--no-cwd` | do not grant the current folder |
+| `-e NAME[=VALUE]` | pass an environment variable |
+| `--home DIR` | keep settings in this folder |
+| `--version vX.Y.Z` | this release; `GRIND_WASI_VERSION` says it for every run |
+| `--wasm FILE` | a component of your own, with no download |
+
+The first run of a release downloads its component, about 40 MB, into your cache folder
+(`~/.cache/grind-wasi`; `~/Library/Caches/grind-wasi` on macOS, `%LOCALAPPDATA%\grind-wasi` on
+Windows) and refuses it when it does not match the release's checksum. The latest release is looked
+up once a day, and without a network the newest one in the cache runs. Delete the folder to start
+again.
+
+The checksum comes from the same place as the component, so it catches a broken download, not a
+release somebody tampered with. For that, ask GitHub who built the files:
+`gh attestation verify grind-wasi -R fwilhe2/grind`, and the same for the component in the cache.
+
+### With Wasmtime alone
+
+Where there is no Python, download `grind-X.Y.Z-wasi.wasm` from the release and say it all yourself:
 
 ```sh
 wasmtime run --dir . grind-X.Y.Z-wasi.wasm info book.ods
@@ -32,8 +68,7 @@ wasmtime run --dir . grind-X.Y.Z-wasi.wasm text import letter.docx letter.fodt
 wasmtime run --dir . grind-X.Y.Z-wasi.wasm text export-pdf letter.fodt letter.pdf
 ```
 
-What comes before the file's name is for Wasmtime, what comes after it is for `grind`. Standard
-input, output, error and the exit statuses `grind --help` lists work as they always do.
+What comes before the file's name is for Wasmtime, what comes after it is for `grind`.
 
 The first run takes several seconds while Wasmtime compiles the component. It keeps the result, and
 later runs start in well under a second. To keep it yourself, where there is no cache:
@@ -46,6 +81,9 @@ wasmtime run --allow-precompiled --dir . grind.cwasm info book.ods
 Only run a `.cwasm` you made: unlike the `.wasm`, it is machine code that Wasmtime trusts.
 
 ## What it can reach
+
+Each of these is what Wasmtime is told; `grind-wasi` says the same with the options above, and
+grants nothing you did not name: a path in a command does not open its folder.
 
 - **Folders.** `--dir .` grants the folder you are in and everything below it, for reading and
   writing. `--dir ~/Documents::/docs` grants another one under the name `/docs`, which is then what

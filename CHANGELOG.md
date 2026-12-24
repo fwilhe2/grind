@@ -26,6 +26,8 @@ lands, and the release workflow publishes the section as it stands.
   a click on one opens the document there.
 - A `grind` command no longer changes a document that somebody has open in the browser from
   `grind serve`: it says where it is open and writes nothing. Close it there and run the command again.
+- A small script on every release, `grind-wasi`, downloads the sandboxed `grind` and runs it as
+  easily as a container: `grind-wasi info book.ods`.
 
 ### Fixes
 

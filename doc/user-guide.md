@@ -1145,14 +1145,14 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work \
 
 ## **9.7 In a sandbox**
 
-For a document you do not trust, or a service that works on files other people upload, every release has the `grind` command as `grind-X.Y.Z-wasi.wasm`. It is not a program by itself: [Wasmtime](https://wasmtime.dev), version 48 or newer, runs it and lets it see only the folders you name. Here that is the folder you are in:
+For a document you do not trust, or a service that works on files other people upload, every release has the `grind` command as a sandboxed component, and a script that runs it, `grind-wasi`. It needs Python and [Wasmtime](https://wasmtime.dev), version 48 or newer, downloads the rest on first use, and lets the command see only the folders you name. Here that is the folder you are in:
 
 ```
-wasmtime run --dir . grind-X.Y.Z-wasi.wasm info book.ods
-wasmtime run --dir . grind-X.Y.Z-wasi.wasm text export-pdf report.fodt report.pdf
+grind-wasi info book.ods
+grind-wasi text export-pdf report.fodt report.pdf
 ```
 
-A document outside that folder cannot be read or written, but the others inside it can, so give a document you do not trust a folder of its own. `grind serve` and `grind lsp` do not run this way. The first command takes several seconds, and the ones after it start quickly.
+A document outside that folder cannot be read or written, but the others inside it can, so give a document you do not trust a folder of its own. `grind serve` and `grind lsp` do not run this way. The first command takes up to a minute, and the ones after it start quickly.
 
 # **10. Troubleshooting**
 

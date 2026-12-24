@@ -76,9 +76,9 @@ Decisions:
 
 - **R12 is untouched**: publishing is CI's business, and `grind` itself fetches nothing.
 - **The run command stays two steps.** No tool found on 2026-12-19 pulls and runs a WASI 0.3
-  component with mounts in one command (`issues/wasi-wrapper.md`, Caveats). This issue makes the
+  component with mounts in one command (`scripts/grind-wasi` does it for ours). This issue makes the
   component reachable; it does not make it more convenient to run.
-- **The wrapper keeps reading GitHub releases.** `issues/wasi-wrapper.md` downloads with the
+- **The wrapper keeps reading GitHub releases.** `scripts/grind-wasi` downloads with the
   standard library and checks a `.sha256`. Reading a registry would need the OCI distribution API
   and token negotiation, which does not stay small. Switch only if the release files go away.
 - **ghcr.io keeps every `dev` push.** Old untagged versions pile up as they do for the images;
