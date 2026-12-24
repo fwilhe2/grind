@@ -4583,6 +4583,19 @@ mod tests {
         content(doc, Form::Flat, &HashSet::new(), None, &HashMap::new()).0
     }
 
+    /// Whatever the lengths of the names before a space.
+    #[test]
+    fn a_list_of_addresses_parts_at_the_spaces_outside_quotes() {
+        for list in ["A.B1 'My own sheet'.C1:.D2  E.F1", "AB.B1 'It''s'.C1 E.F1"] {
+            let apart: Vec<_> = addresses(list).collect();
+            assert_eq!(apart.len(), 3, "{list}");
+            assert!(
+                apart[1].starts_with('\'') && apart[1].contains("'.C1"),
+                "{list}"
+            );
+        }
+    }
+
     #[test]
     fn a_file_that_reads_back_as_another_document_is_refused() {
         let mut one = Document::default();

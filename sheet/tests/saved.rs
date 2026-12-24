@@ -1439,6 +1439,24 @@ fn a_time_past_a_day_is_saved_as_a_duration() {
     assert_eq!([0, 1, 2].map(shown), ["06:00:00", "36:00:00", "-06:00:00"]);
 }
 
+/// The first table of a file that had none goes where the schema wants it: after the settings, and
+/// before the names.
+#[test]
+fn a_file_with_no_table_gets_one_before_its_names() {
+    let file = r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet" office:version="1.4"><office:body><office:spreadsheet><table:calculation-settings/><table:named-expressions><table:named-expression table:name="Two" table:expression="of:=2"/></table:named-expressions></office:spreadsheet></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("t.fods", file.as_bytes()).unwrap();
+    app.add_sheet("S").unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    let places = [
+        "<table:calculation-settings",
+        "<table:table ",
+        "<table:named-expressions",
+    ]
+    .map(|tag| saved.find(tag).expect(tag));
+    assert!(places.is_sorted(), "{saved}");
+}
+
 /// A chart taken out of a cell is none of the sheet's shapes: one of those stays, though it is as
 /// many as went.
 #[test]
