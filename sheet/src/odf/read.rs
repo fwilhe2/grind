@@ -1840,6 +1840,20 @@ impl Context<Builder> for Table {
                 // A column has no filter, so `table:visibility` on one is always by hand.
                 let hidden = attrs.get(Ns::Table, "visibility") == Some("collapse");
                 let repeat = attrs.count(Ns::Table, "number-columns-repeated", MAX_COLS);
+                if repeat > MAX_TRACK_RUN
+                    && let Some(source) = b.doc.source.as_deref_mut()
+                    && let Some(table) = source.tables.last_mut()
+                {
+                    let mut says = String::new();
+                    if let Some(name) = attrs.get(Ns::Table, "style-name") {
+                        says = format!(" table:style-name=\"{}\"", grind_core::odf::xml::esc(name));
+                    }
+                    says.push_str(super::write::collapse(hidden));
+                    if !says.is_empty() {
+                        let end = b.col_decl.saturating_add(repeat).min(MAX_COLS);
+                        table.long_columns.push((b.col_decl..end, says));
+                    }
+                }
                 b.declare_columns(style, width.as_deref(), hidden, repeat);
                 Some(Box::new(super::context::Ignore))
             }

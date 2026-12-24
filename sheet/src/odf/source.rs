@@ -94,6 +94,9 @@ pub struct Table {
     /// `table:default-cell-style-name` by column run, as declared — kept by a save that
     /// rewrites the column declarations, since the model does not carry it.
     pub column_defaults: Vec<(Range<u32>, Option<String>)>,
+    /// The runs of columns too long for the model to hold ([`crate::MAX_TRACK_RUN`]), with the
+    /// attributes that size or hide them, for a save that rewrites the column declarations.
+    pub long_columns: Vec<(Range<u32>, String)>,
     /// LibreOffice's own copy of the sheet's conditional formats
     /// (`calcext:conditional-formats`, `doc/ods-format.md` §3.6) — stale once a save changes
     /// the rules, when the conditions the model reads are taken out of it.
@@ -122,6 +125,15 @@ impl Table {
             .iter()
             .find(|(cols, _)| cols.contains(&col))
             .and_then(|(_, style)| style.as_deref())
+    }
+
+    /// What the file said of `col` in a run the model does not hold.
+    #[must_use]
+    pub(crate) fn long_column(&self, col: u32) -> Option<&str> {
+        self.long_columns
+            .iter()
+            .find(|(cols, _)| cols.contains(&col))
+            .map(|(_, attributes)| attributes.as_str())
     }
 }
 

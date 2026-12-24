@@ -216,4 +216,6 @@ exclude_re = [
     "text/src/odf/write\\.rs:[0-9]+:[0-9]+: replace < with <= in Origin<'a>::placements$",
     # The row element last scanned is kept for the next cell; scanned again, it says the same.
     "sheet/src/odf/write\\.rs:[0-9]+:[0-9]+: replace match guard \\*row == i with false in overwritten$",
+    # Where a long hidden run is written again rather than copied: the same rows, only slower.
+    "sheet/src/odf/write\\.rs:[0-9]+:[0-9]+: replace (match guard span\\.len\\(\\) <= 10_000 with (true|false)|<= with >) in plan$",
 ]

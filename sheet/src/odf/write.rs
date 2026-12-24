@@ -918,6 +918,11 @@ pub(super) fn table_prefix(source: &super::source::Source) -> String {
     envelope::prefix_for(&source.bytes, TABLE).unwrap_or_else(|| "table".to_owned())
 }
 
+/// `range`, unless there is nothing in it.
+fn some_of(range: std::ops::Range<u32>) -> Option<std::ops::Range<u32>> {
+    (!range.is_empty()).then_some(range)
+}
+
 fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
     let tp = table_prefix(source);
     doc.sheets
@@ -990,8 +995,10 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                 // Visibility: whenever the filter or a hand-hidden row may have moved it, every
                 // row whose wanted value is not what this element says.
                 let mut shown = BTreeMap::new();
-                if p.filter || p.rows.range(span.clone()).next().is_some() {
-                    let said = tag_attr(tag, &format!("{tp}:visibility"));
+                let said = tag_attr(tag, &format!("{tp}:visibility"));
+                // The model holds no run this long of rows hidden by hand: the file's word stands.
+                let unread = said == Some("collapse") && e.repeat > crate::MAX_TRACK_RUN;
+                if !unread && (p.filter || p.rows.range(span.clone()).next().is_some()) {
                     let candidates: BTreeSet<u32> = match said {
                         // Visible as written: only the rows now hidden can differ.
                         None => (visibility.manual.range(span.clone()))
@@ -1003,9 +1010,7 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                         Some(_) if span.len() <= 10_000 => span.clone().collect(),
                         Some(_) => {
                             rows.push(RowFix::Rewrite);
-                            if span.start < extent {
-                                scope.rows.push(span.start..span.end.min(extent));
-                            }
+                            scope.rows.extend(some_of(span.start..span.end.min(extent)));
                             continue;
                         }
                     };
@@ -1071,10 +1076,8 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                     RowFix::Patch(patches)
                 });
             }
-            let append = (extent > covered).then_some(covered..extent);
-            if let Some(range) = &append {
-                scope.rows.push(range.clone());
-            }
+            let append = some_of(covered..extent);
+            scope.rows.extend(append.clone());
             for (cols, style) in &t.column_defaults {
                 let Some(style) = style.as_deref().filter(|style| {
                     envelope::automatic_style_range(&source.bytes, "table-cell", &unescape(style))
@@ -3602,19 +3605,28 @@ fn write_columns(
             .map(|(cols, _)| cols.end)
             .max()
             .unwrap_or(0);
-        declared = declared.max(reach);
+        let long = table.long_columns.iter().map(|(cols, _)| cols.end).max();
+        declared = declared.max(reach).max(long.unwrap_or(0));
     }
     let default = |col: u32| defaults.and_then(|table| table.column_default(col));
+    // What the model says of a column is newer than what the file said of its long run.
+    let long = |col: u32| {
+        defaults
+            .filter(|_| sheet.col_width(col).is_none() && !sheet.col_hidden(col))
+            .and_then(|table| table.long_column(col))
+    };
     let mut col = 0;
     while col < declared {
         let width = sheet.col_width(col);
         let hidden = sheet.col_hidden(col);
         let style = default(col);
+        let said = long(col);
         let run = (col..declared)
             .take_while(|c| {
                 sheet.col_width(*c) == width
                     && sheet.col_hidden(*c) == hidden
                     && default(*c) == style
+                    && long(*c) == said
             })
             .count() as u32;
         let style = match style {
@@ -3623,7 +3635,8 @@ fn write_columns(
         };
         let _ = writeln!(
             out,
-            "    <table:table-column{}{}{}{style}/>",
+            "    <table:table-column{}{}{}{}{style}/>",
+            said.unwrap_or_default(),
             pool.col_attr(width),
             collapse(hidden),
             count(run, "columns")
@@ -3889,8 +3902,7 @@ fn ruled_blanks(sheet: &Sheet, ranges: &[Area]) -> Vec<Blanks> {
 
 /// What two ranges share, if anything.
 fn overlap(a: &std::ops::Range<u32>, b: &std::ops::Range<u32>) -> Option<std::ops::Range<u32>> {
-    let both = a.start.max(b.start)..a.end.min(b.end);
-    (!both.is_empty()).then_some(both)
+    some_of(a.start.max(b.start)..a.end.min(b.end))
 }
 
 /// The rows of a file's row element that `blanks` lie on: the first of each run of alike rows, how
@@ -4141,7 +4153,7 @@ fn modelled_calcext(value: &str) -> bool {
 
 /// `table:visibility="collapse"` for a column hidden by hand — a column has no filter, so
 /// this is the only spelling it ever needs (§5.4).
-fn collapse(hidden: bool) -> &'static str {
+pub(super) fn collapse(hidden: bool) -> &'static str {
     if hidden {
         " table:visibility=\"collapse\""
     } else {

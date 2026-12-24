@@ -21,6 +21,8 @@ lands, and the release workflow publishes the section as it stands.
   document that cannot be saved.
 - Updating a table of contents no longer moves what follows it in the file, and grind does not
   show, in front of it.
+- In a spreadsheet with everything below or beside the table hidden, setting a filter no longer
+  shows the hidden rows in the saved file, nor changing a column the hidden columns.
 
 ## 0.9.0 — 2026-12-23
 

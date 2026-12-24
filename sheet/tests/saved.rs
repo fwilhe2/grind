@@ -1274,6 +1274,87 @@ fn an_epoch_is_written_where_the_schema_has_it() {
     held("saved/epoch.txt", &out);
 }
 
+/// Everything under and beside the table hidden, as somebody does to show nothing but the table: a
+/// run too long for the model to hold, and still hidden after a save that writes around it.
+#[test]
+fn a_long_hidden_run_stays_hidden() {
+    let file = r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet" office:version="1.4"><office:automatic-styles><style:style style:name="co9" style:family="table-column"><style:table-column-properties style:column-width="9cm"/></style:style></office:automatic-styles><office:body><office:spreadsheet><table:table table:name="S"><table:table-column table:number-columns-repeated="3"/><table:table-column table:style-name="co9" table:number-columns-repeated="16381" table:visibility="collapse"/><table:table-row><table:table-cell office:value-type="float" office:value="1"/></table:table-row><table:table-row><table:table-cell office:value-type="float" office:value="2"/></table:table-row><table:table-row table:number-rows-repeated="1048574" table:visibility="collapse"><table:table-cell/></table:table-row></table:table></office:spreadsheet></office:body></office:document>"#;
+    let rows = r#"<table:table-row table:number-rows-repeated="1048574" table:visibility="collapse"><table:table-cell/></table:table-row>"#;
+    let saved = |edit: &dyn Fn(&App)| {
+        let app = App::new();
+        app.open_bytes("t.fods", file.as_bytes()).unwrap();
+        edit(&app);
+        String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap()
+    };
+    let filtered = saved(&|app| {
+        app.set_filter(0, Some(Filter::new("F", at(0, 0), at(1, 0))))
+            .unwrap();
+    });
+    assert!(filtered.contains(rows), "{filtered}");
+    let widened = saved(&|app| {
+        app.set_col_width(0, 0..1, Some("5cm".to_owned())).unwrap();
+        app.set_col_hidden(0, 5..6, true).unwrap();
+    });
+    let columns: Vec<_> = (widened.split_inclusive('>'))
+        .map(str::trim)
+        .filter(|tag| tag.starts_with("<table:table-column "))
+        .collect();
+    assert_eq!(
+        columns,
+        [
+            r#"<table:table-column table:style-name="co10"/>"#,
+            r#"<table:table-column table:number-columns-repeated="2"/>"#,
+            r#"<table:table-column table:style-name="co9" table:visibility="collapse" table:number-columns-repeated="2"/>"#,
+            r#"<table:table-column table:visibility="collapse"/>"#,
+            r#"<table:table-column table:style-name="co9" table:visibility="collapse" table:number-columns-repeated="16378"/>"#,
+        ]
+    );
+}
+
+/// The longest hidden run the model does hold can be shown.
+#[test]
+fn a_hidden_run_the_model_holds_can_be_shown() {
+    let file = r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet" office:version="1.4"><office:body><office:spreadsheet><table:table table:name="S"><table:table-column table:number-columns-repeated="1024" table:visibility="collapse"/><table:table-row table:number-rows-repeated="1024" table:visibility="collapse"><table:table-cell/></table:table-row></table:table></office:spreadsheet></office:body></office:document>"#;
+    let app = App::new();
+    app.open_bytes("t.fods", file.as_bytes()).unwrap();
+    app.set_row_hidden(0, 0..1024, false).unwrap();
+    app.set_col_hidden(0, 0..1024, false).unwrap();
+    let saved = String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap();
+    assert!(!saved.contains("table:visibility"), "{saved}");
+}
+
+/// A filter over whole columns hides a million blank rows, and one over content thousands of rows
+/// with a look; taken away, they show again as they were.
+#[test]
+fn a_long_filtered_run_is_shown_again() {
+    let shown = |rows: &str| {
+        let file = format!(
+            r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet" office:version="1.4"><office:automatic-styles><style:style style:name="ce1" style:family="table-cell"><style:text-properties fo:font-weight="bold"/></style:style></office:automatic-styles><office:body><office:spreadsheet><table:table table:name="S"><table:table-row><table:table-cell office:value-type="float" office:value="1"/></table:table-row>{rows}</table:table><table:database-ranges><table:database-range table:name="F" table:target-range-address="S.A1:S.A1048576"/></table:database-ranges></office:spreadsheet></office:body></office:document>"#
+        );
+        let app = App::new();
+        app.open_bytes("t.fods", file.as_bytes()).unwrap();
+        app.set_filter(0, None).unwrap();
+        String::from_utf8(app.save_bytes(Form::Flat).unwrap()).unwrap()
+    };
+    let saved = shown(
+        r#"<table:table-row table:number-rows-repeated="1048575" table:visibility="filter"><table:table-cell/></table:table-row>"#,
+    );
+    let blank = r#"<table:table-row table:number-rows-repeated="1048575"><table:table-cell/></table:table-row>"#;
+    assert!(saved.contains(blank), "{saved}");
+
+    let saved = shown(
+        r#"<table:table-row table:number-rows-repeated="12000" table:visibility="filter"><table:table-cell table:style-name="ce1" office:value-type="float" office:value="2"/></table:table-row>"#,
+    );
+    assert!(!saved.contains("table:visibility"));
+    let back = grind_sheet::read_bytes("t.fods", saved.as_bytes()).unwrap();
+    let sheet = back.sheet(0).unwrap();
+    for row in [1, 6000, 12_000] {
+        assert_eq!(sheet.get(at(row, 0)), 2.0.into(), "{row}");
+        assert_eq!(sheet.style(at(row, 0)), Some(&bold()), "{row}");
+    }
+    assert_eq!(sheet.used_rows(), 12_001);
+}
+
 /// A chart taken out of a cell is none of the sheet's shapes: one of those stays, though it is as
 /// many as went.
 #[test]
