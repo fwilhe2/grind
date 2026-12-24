@@ -46,8 +46,7 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
                 // is also why `cli/tests/parity.rs` is undisturbed by it.
                 let form = grind_sheet::Form::from_path(output, crate::in_doubt());
                 let bytes = grind_sheet::write_bytes(&document, form).map_err(|e| e.to_string())?;
-                grind_core::atomic::write(output, as_saved(bytes)?)
-                    .map_err(|e| format!("{}: {e}", output.display()))?;
+                crate::write::bytes(output, as_saved(bytes)?)?;
             }
             Ok(Report::Import(Box::new(report::ImportReport::new(
                 &show_path(input),
@@ -369,8 +368,7 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             };
             match out {
                 Some(path) => {
-                    grind_core::atomic::write(path, &csv)
-                        .map_err(|e| format!("{}: {e}", path.display()))?;
+                    crate::write::bytes(path, &csv)?;
                     text_lines(vec![show_path(path)])
                 }
                 // Split rather than `lines()`, which would eat the `\r` of a CRLF file: the
@@ -1696,7 +1694,7 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             let fonts = grind_print::Fonts::bundled();
             let name = out.to_string_lossy();
             let bytes = grind_print::export_chart(&app, sheet_index, *index, &name, fonts)?;
-            grind_core::atomic::write(out, bytes).map_err(|e| format!("{}: {e}", out.display()))?;
+            crate::write::bytes(out, bytes)?;
             text_lines(vec![show_path(out)])
         }
 

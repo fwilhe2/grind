@@ -26,7 +26,7 @@ const EXTENSIONS: [(&str, DocumentKind, bool); 4] = [
     ("odt", DocumentKind::Text, true),
 ];
 
-const META: &str = ".grind";
+pub const META: &str = ".grind";
 
 pub struct Store {
     root: PathBuf,
@@ -106,6 +106,10 @@ impl Store {
         }
         let git = Git::find(&root).ok();
         Ok(Store { root, git })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
     }
 
     /// Have a history even where `root` is in no git repository, by making it one.
@@ -295,7 +299,7 @@ impl Store {
     /// The directory is walked for it, which reaches a document through no symbolic link: a save
     /// writes through a link, so one swapped for a document must not be written as the place it
     /// points to.
-    fn name_of(&self, id: &str) -> Result<String, Refusal> {
+    pub fn name_of(&self, id: &str) -> Result<String, Refusal> {
         self.scan()?.docs.remove(id).ok_or(Refusal::NotFound)
     }
 
@@ -392,6 +396,14 @@ fn kind_key(kind: DocumentKind) -> &'static str {
         DocumentKind::Text => "text",
         DocumentKind::Presentation => "presentation",
     }
+}
+
+/// The id the store at `root` last listed the document `name` under.
+pub fn id_in(root: &Path, name: &str) -> Option<String> {
+    let bytes = std::fs::read(root.join(META).join("index.json")).ok()?;
+    let index: Index = serde_json::from_slice(&bytes).ok()?;
+    let mut docs = index.docs.into_iter();
+    docs.find_map(|(id, listed)| (listed == name && is_id(&id)).then_some(id))
 }
 
 /// The documents a library of `dir` would list, by name, with no store made of it.

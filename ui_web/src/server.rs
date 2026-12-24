@@ -143,6 +143,10 @@ async fn request(
         let _ = Reflect::set(&headers, &"If-Match".into(), &tag.into());
     }
     init.set_headers(&headers);
+    // What a page says as it goes away is sent all the same.
+    if method == "DELETE" {
+        let _ = Reflect::set(&init, &"keepalive".into(), &true.into());
+    }
     if let Some(body) = body {
         init.set_body(&Uint8Array::from(body));
     }
@@ -309,6 +313,34 @@ pub async fn get(id: &str) -> Result<(Vec<u8>, String), String> {
         (200, Some(tag)) => Ok((reply.body, tag)),
         _ => Err(reply.error()),
     }
+}
+
+/// How often the page says again that it has its document open, in milliseconds. The server
+/// believes it for three minutes (`server/src/lock.rs`).
+pub const STILL_OPEN: i32 = 60_000;
+
+thread_local! {
+    /// This page, among all that the server hears from.
+    static PAGE: String = {
+        let part = || (js_sys::Math::random() * f64::from(u32::MAX)) as u32;
+        format!("{:08x}{:08x}", part(), part())
+    };
+}
+
+/// Say that this page has the document open, so that no `grind` command writes over it meanwhile.
+/// Whether the server heard is no matter: a save is checked against the version it replaces.
+pub async fn opened(id: String) {
+    let _ = request("PUT", &open_path(&id), None, None).await;
+}
+
+/// Say that it does not any more.
+pub async fn closed(id: String) {
+    let _ = request("DELETE", &open_path(&id), None, None).await;
+}
+
+fn open_path(id: &str) -> String {
+    let page = PAGE.with(String::clone);
+    format!("docs/{}/open?page={page}", path_segment(id))
 }
 
 /// Save over the version `etag`; `"*"` over whatever is there. The new version on success.

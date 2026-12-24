@@ -2075,7 +2075,7 @@ impl Shell {
     /// Everything a document that has just been read into its pane changes in the chrome.
     fn arrived(&self, mode: Mode, name: String, backend: save::Backend, message: String) {
         self.drop_draft();
-        *self.backend.borrow_mut() = backend;
+        self.lives_in(backend);
         self.saved.set(None);
         self.versions.borrow_mut().clear();
         *self.name.borrow_mut() = name;
@@ -2273,7 +2273,7 @@ impl Shell {
         }
         download.clone_into(&mut self.name.borrow_mut());
         self.drop_draft();
-        *self.backend.borrow_mut() = save::Backend::Local;
+        self.lives_in(save::Backend::Local);
         self.saved.set(None);
         self.versions.borrow_mut().clear();
         // Both readings close with the document they were of.
@@ -2312,6 +2312,9 @@ impl Shell {
         match server::probe().await {
             Ok(Some(offers)) => {
                 *self.offers.borrow_mut() = Some(offers);
+                if let Err(error) = keep_saying_it_is_open(&self) {
+                    web_sys::console::error_1(&error);
+                }
                 self.refresh_saving();
                 self.dom.welcome_hint.set_text_content(Some(
                     "Or drop a file anywhere on this page. A document from this server is saved \
@@ -2657,7 +2660,7 @@ impl Shell {
         }
         match server::delete(&id, &etag).await {
             Ok(()) => {
-                *self.backend.borrow_mut() = save::Backend::Local;
+                self.lives_in(save::Backend::Local);
                 self.nowhere_saved();
                 self.versions.borrow_mut().clear();
                 self.set_message(format!("Deleted {name} from the server"));
@@ -3567,6 +3570,27 @@ fn wire_window(shell: &Rc<Shell>, window: &web_sys::Window) -> Result<(), JsValu
             &JsValue::from_str(""),
         );
     })
+}
+
+/// While the page is there, tell the server again and again which document it has open.
+fn keep_saying_it_is_open(shell: &Rc<Shell>) -> Result<(), JsValue> {
+    let window = web_sys::window().ok_or("no window")?;
+    let ticking = shell.clone();
+    let tick = Closure::<dyn FnMut()>::new(move || ticking.say_it_is_open());
+    window.set_interval_with_callback_and_timeout_and_arguments_0(
+        tick.as_ref().unchecked_ref(),
+        server::STILL_OPEN,
+    )?;
+    tick.forget();
+    let leaving = shell.clone();
+    listen(&window, "pagehide", move |_: Event| {
+        if let Some((id, _)) = leaving.remote() {
+            spawn_local(server::closed(id));
+        }
+    })?;
+    // Back from the browser's own store of pages left.
+    let back = shell.clone();
+    listen(&window, "pageshow", move |_: Event| back.say_it_is_open())
 }
 
 /// Attach a listener for the lifetime of the page.

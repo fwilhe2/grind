@@ -1135,3 +1135,58 @@ fn a_search_that_finds_too_much_stops_and_says_so() {
     assert_eq!(found["truncated"], true);
     assert_eq!(found["hits"].as_array().unwrap().len(), 500);
 }
+
+#[test]
+fn a_document_a_page_has_open_is_noted_until_the_page_closes_it() {
+    let dir = Dir::new("open");
+    git(&dir.0, &["init", "-q"]);
+    let file = dir.0.join("budget.fods");
+    std::fs::write(&file, data("sheet/tests/data/kb/formula.fods")).unwrap();
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+    let id = id_of(&server, "budget.fods");
+    let ask = |method: &str, what: &str| {
+        let answer = server.handle(&send(method, &format!("/api/v1/docs/{what}")));
+        answer.status
+    };
+    let held = || grind_server::open_in_a_page(&file).is_some();
+    assert!(!held());
+    assert_eq!(ask("PUT", &format!("{id}/open?page=a1")), 204);
+    assert!(held());
+
+    // The server writes the document all the same, and neither the list nor git sees the note.
+    let tag = docs(&server)[0]["etag"].as_str().unwrap().to_owned();
+    let bytes = edit_a1(&std::fs::read(&file).unwrap(), "4");
+    let save = send("PUT", &format!("/api/v1/docs/{id}")).with_header("If-Match", &tag);
+    assert_eq!(server.handle(&save.with_body(bytes)).status, 200);
+    assert_eq!(docs(&server).len(), 1);
+    let kept = git(&dir.0, &["log", "--name-only", "--format="]);
+    assert!(!kept.contains(".grind"), "{kept}");
+    assert_eq!(git(&dir.0, &["status", "--porcelain"]), "");
+
+    assert_eq!(ask("DELETE", &format!("{id}/open?page=b2")), 204);
+    assert!(held(), "another page closing it is not this one");
+    // The note goes with the document's id, whatever it is called.
+    let rename = send("PATCH", &format!("/api/v1/docs/{id}")).with_body(r#"{"name": "b.fods"}"#);
+    assert_eq!(server.handle(&rename).status, 200);
+    assert!(grind_server::open_in_a_page(&dir.0.join("b.fods")).is_some());
+    assert_eq!(ask("DELETE", &format!("{id}/open?page=a1")), 204);
+    assert_eq!(grind_server::open_in_a_page(&dir.0.join("b.fods")), None);
+
+    assert_eq!(ask("PUT", &format!("{id}/open?page=a1")), 204);
+    assert_eq!(ask("DELETE", &id), 204);
+    let note = dir.0.join(".grind/open").join(&id);
+    assert!(!note.exists(), "deleted with the document");
+
+    for (what, status) in [
+        (format!("{id}/open?page=a1"), 404),
+        ("000000000000/open?page=a1".to_owned(), 404),
+        ("..%2F..%2Fx/open?page=a1".to_owned(), 405),
+        (format!("{id}/open"), 400),
+        (format!("{id}/open?page=..%2Fx"), 400),
+    ] {
+        assert_eq!(ask("PUT", &what), status, "{what}");
+    }
+    let forged = Request::new("PUT", &format!("/api/v1/docs/{id}/open?page=a1"))
+        .with_header("Host", "127.0.0.1:8080");
+    assert_eq!(server.handle(&forged).status, 403);
+}

@@ -259,7 +259,7 @@ impl Shell {
                 let name = file.name();
                 if self.write_to(&file, &name, true).await {
                     *self.name.borrow_mut() = name;
-                    *self.backend.borrow_mut() = Backend::Disk(file);
+                    self.lives_in(Backend::Disk(file));
                     self.refresh_saving();
                 }
             }
@@ -365,7 +365,7 @@ impl Shell {
         let over = if overwrite { "*" } else { etag.as_str() };
         match server::put(&id, over, &bytes).await {
             Ok(etag) => {
-                *self.backend.borrow_mut() = Backend::Remote { id, etag };
+                self.lives_in(Backend::Remote { id, etag });
                 self.saved.set(edits);
                 self.set_message(self.saved_on_server(&name));
                 self.refresh_saving();
@@ -436,11 +436,31 @@ impl Shell {
 
     fn lives_at(&self, doc: server::Doc) {
         *self.name.borrow_mut() = doc.name;
-        *self.backend.borrow_mut() = Backend::Remote {
+        self.lives_in(Backend::Remote {
             id: doc.id,
             etag: doc.etag,
-        };
+        });
         self.refresh_saving();
+    }
+
+    /// Where the open document is from now on, which a server is told of its own.
+    pub(crate) fn lives_in(&self, backend: Backend) {
+        let id = |remote: Option<(String, String)>| remote.map(|(id, _)| id);
+        let before = id(self.remote());
+        *self.backend.borrow_mut() = backend;
+        match (before, id(self.remote())) {
+            (before, now) if before == now => {}
+            // One page has one document open, so opening another closes the last.
+            (_, Some(now)) => spawn_local(server::opened(now)),
+            (Some(before), None) => spawn_local(server::closed(before)),
+            (None, None) => {}
+        }
+    }
+
+    pub(crate) fn say_it_is_open(&self) {
+        if let Some((id, _)) = self.remote() {
+            spawn_local(server::opened(id));
+        }
     }
 
     // --- the name dialog ---

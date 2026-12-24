@@ -162,8 +162,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 // a package moved across by `odf::forms`, or a projection.
                 let form = grind_text::Form::from_path(output, crate::in_doubt());
                 let bytes = grind_text::write_bytes(&document, form).map_err(|e| e.to_string())?;
-                grind_core::atomic::write(output, as_saved(bytes)?)
-                    .map_err(|e| format!("{}: {e}", output.display()))?;
+                crate::write::bytes(output, as_saved(bytes)?)?;
             }
             Ok(Report::TextImport(Box::new(report::TextImportReport::new(
                 &show_path(input),
@@ -526,8 +525,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
             };
             grind_print::update_contents(&app, fonts(&app, *bundled_fonts), &options)?;
             let (bytes, report) = grind_print::export(&app, fonts(&app, *bundled_fonts), &options)?;
-            grind_core::atomic::write(out, &bytes)
-                .map_err(|e| format!("{}: {e}", out.display()))?;
+            crate::write::bytes(out, &bytes)?;
             Ok(Report::Pdf(report::PdfReport::new(show_path(out), &report)))
         }
 
@@ -642,8 +640,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 index,
                 dpi / 72.0,
             )?;
-            grind_core::atomic::write(out, raster.png())
-                .map_err(|e| format!("{}: {e}", out.display()))?;
+            crate::write::bytes(out, raster.png())?;
             text_lines(vec![show_path(out)])
         }
 
@@ -670,6 +667,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                 .export_markdown(blocks, &pictures)
                 .map_err(|e| e.to_string())?;
             if let Some(path) = out {
+                crate::write::nobody_has_open(path)?;
                 exported.save(path)?;
                 let mut written = vec![show_path(path)];
                 let base = path.parent().unwrap_or(Path::new(""));
@@ -688,8 +686,7 @@ pub(super) fn run_text(command: &TextCommand, cli: &Cli) -> Result<Report, Failu
                         std::fs::create_dir_all(dir)
                             .map_err(|e| format!("{}: {e}", dir.display()))?;
                     }
-                    grind_core::atomic::write(path, &picture.data)
-                        .map_err(|e| format!("{}: {e}", path.display()))?;
+                    crate::write::bytes(path, &picture.data)?;
                 }
                 let markdown = exported.markdown;
                 text_lines(

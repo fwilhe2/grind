@@ -253,6 +253,7 @@ fn save(tape: &Tape, path: &Path, force: bool) -> Result<(), String> {
             path.display()
         ));
     }
+    crate::write::nobody_has_open(path)?;
     tape.save(path, crate::in_doubt())
         .map_err(|e| e.to_string())
 }

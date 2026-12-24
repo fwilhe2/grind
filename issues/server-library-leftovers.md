@@ -47,7 +47,7 @@ Each item lands on its own, smallest first. Decisions:
 - [x] Search: `GET api/v1/search?q=`, hits as document and address (`B7`, `#intro+5`); the library
       pane's search field; parity in the CLI (`grind search DIR QUERY`).
 - [x] Lint: `GET api/v1/lint`, the pane's *Check every document*.
-- [ ] The lock: the server writes and removes it; the CLI's writers refuse; a test that `grind sheet
+- [x] The lock: the server writes and removes it; the CLI's writers refuse; a test that `grind sheet
       set` on an open document refuses.
 - [ ] `doc/server.md` §11, `doc/feature-matrix.md`, user guide via `grind text`, `CHANGELOG.md`
       per item.

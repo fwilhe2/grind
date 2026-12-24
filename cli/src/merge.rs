@@ -166,8 +166,7 @@ fn merged<A: Mergeable>(
             app.save(form)?
         };
         if written {
-            grind_core::atomic::write(merge.out, &bytes)
-                .map_err(|e| format!("cannot write {}: {e}", merge.out.display()))?;
+            crate::write::bytes(merge.out, &bytes)?;
         }
     }
     Ok(MergeReport {

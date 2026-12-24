@@ -9,6 +9,7 @@
 mod git;
 pub mod http;
 mod library;
+mod lock;
 mod store;
 mod user;
 
@@ -17,10 +18,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use http::{Request, Response, percent_decode};
+use lock::Open;
 use store::{Refusal, Store, is_id};
 use user::User;
 
 pub use library::search;
+pub use lock::open_in_a_page;
 pub use store::etag;
 
 /// What the page and the server agree on; bumped by a change either side would misread.
@@ -54,6 +57,9 @@ pub struct Options {
 
 pub struct Server {
     store: Mutex<Store>,
+    open: Mutex<Open>,
+    /// Where the page is, for whoever is told that it has a document open.
+    address: String,
     page: Option<PathBuf>,
     hosts: Vec<String>,
     anonymous: bool,
@@ -64,8 +70,11 @@ impl Server {
     pub fn new(dir: &Path, page: Option<PathBuf>, hosts: &[String]) -> Result<Server, String> {
         let mut allowed = vec!["localhost".to_owned(), "127.0.0.1".to_owned()];
         allowed.extend(hosts.iter().map(|h| h.to_ascii_lowercase()));
+        let store = Store::open(dir)?;
         Ok(Server {
-            store: Mutex::new(Store::open(dir)?),
+            open: Mutex::new(Open::new(store.root())),
+            store: Mutex::new(store),
+            address: "http://127.0.0.1/".to_owned(),
             page,
             hosts: allowed,
             anonymous: false,
@@ -87,6 +96,12 @@ impl Server {
 
     fn store(&self) -> std::sync::MutexGuard<'_, Store> {
         self.store
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn open(&self) -> std::sync::MutexGuard<'_, Open> {
+        self.open
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
@@ -210,7 +225,23 @@ impl Server {
             },
             ("DELETE", ["docs", id]) => store
                 .delete(id, if_match, by)
+                .map(|()| self.open().forget(id))
                 .map(|()| Response::empty(204)),
+            // A page says that it has the document open, again and again, and that it closed it.
+            ("PUT" | "DELETE", ["docs", id, "open"]) if is_id(id) => {
+                let Some(page) = request.param("page").filter(|page| is_page(page)) else {
+                    return Response::error(400, "a page says which one it is with ?page=");
+                };
+                let done = if method == "PUT" {
+                    store.name_of(id).and_then(|_| {
+                        (self.open().hold(&page, id, &self.address)).map_err(Refusal::from)
+                    })
+                } else {
+                    self.open().close(&page, id);
+                    Ok(())
+                };
+                done.map(|()| Response::empty(204))
+            }
             ("GET", ["docs", id, "history"]) => store
                 .history(id)
                 .map(|versions| Response::json(200, &serde_json::json!({ "versions": versions }))),
@@ -230,7 +261,7 @@ impl Server {
                 _,
                 ["hello" | "docs" | "lint" | "search"]
                 | ["docs", _]
-                | ["docs", _, "history" | "restore"],
+                | ["docs", _, "history" | "restore" | "open"],
             ) => {
                 return Response::error(405, format!("{method} is not a verb here"));
             }
@@ -273,6 +304,11 @@ impl Server {
         };
         response.with("Vary", "Accept-Encoding")
     }
+}
+
+/// Whether `text` is a name a page gives itself.
+fn is_page(text: &str) -> bool {
+    (1..=64).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
 /// Whether `Accept-Encoding` lists gzip without `q=0`.
@@ -383,13 +419,14 @@ pub fn serve(options: Options, ready: impl FnOnce(u16)) -> Result<(), String> {
     if options.history {
         server.keep_history()?;
     }
-    let server = Arc::new(server);
     let listener = tiny_http::Server::http(("127.0.0.1", options.port))
         .map_err(|e| format!("127.0.0.1:{}: {e}", options.port))?;
     let port = listener
         .server_addr()
         .to_ip()
         .map_or(options.port, |address| address.port());
+    server.address = format!("http://127.0.0.1:{port}/");
+    let server = Arc::new(server);
     ready(port);
     for incoming in listener.incoming_requests() {
         let server = server.clone();

@@ -24,6 +24,8 @@ lands, and the release workflow publishes the section as it stands.
   place opens the document there. `grind search ~/Documents ferry` does it on the command line.
 - On `grind serve`, *Check every document* lists the problems in all the documents of the folder, and
   a click on one opens the document there.
+- A `grind` command no longer changes a document that somebody has open in the browser from
+  `grind serve`: it says where it is open and writes nothing. Close it there and run the command again.
 
 ### Fixes
 

@@ -431,6 +431,7 @@ fn place(dir: &Path, file: Plan, options: Options) -> Result<Entry, String> {
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
     }
+    crate::write::nobody_has_open(&target)?;
     std::fs::write(&target, &file.content)
         .map_err(|e| format!("cannot write {}: {e}", target.display()))?;
     Ok(entry(action, None))

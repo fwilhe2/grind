@@ -265,7 +265,7 @@ verb is plain HTTP that `curl` reaches. Two more are cheap and worth it:
 - **A CLI edit to a live document** must go through the server, or the next flush overwrites it.
   Either the server takes a lock file in `DIR/.grind/` that every `grind` writer honours (refuse,
   name the server), or — later — `grind sheet set http://host/d/{id} A1 1` sends an operation.
-  The lock is the first answer.
+  The lock is the first answer, and it is built (§11).
 
 `doc/feature-matrix.md` gains a *server* column; the desktop shells could join a live session later
 (they are Rust and link the same core), but nothing here promises it.
@@ -336,6 +336,7 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
 | `DELETE api/v1/docs/{id}` | moves the file into `.grind/trash/`, which keeps it when there is no history to |
 | `GET api/v1/lint` | `grind lint` over every document: `{"checked": N, "docs": [{id, name, diagnostics, truncated, error?}]}`, with only the documents something was found in and those that do not read |
 | `GET api/v1/search?q=TEXT` | `{"hits": [{id, name, at, text}], "truncated", "unread": [{name, error}]}`, at most 500 hits, `at` an address as `sheet find` and `text find` print it; 400 without a text |
+| `PUT`, `DELETE api/v1/docs/{id}/open?page=NAME` | the page `NAME`, letters and digits it chose, has the document open, or closed it; 204 |
 | `GET /d/{id}` | 302 to the page with that document open |
 | `GET …/{id}/history`, `GET …/{id}/at/{rev}`, `POST …/{id}/restore` `{"rev"}` | `git log --follow`, `git show`, and a save of the old bytes; 404 without a work tree |
 
@@ -402,3 +403,18 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
   comes to), and a file another program wrote a moment ago is found like any other. It is linear in
   the library; an index rebuilt on save is the next step for a library that is slow to search.
   `grind search DIR TEXT` is the same without a server.
+- **A command does not write over a document a page has open.** The page says so when it opens one,
+  again every minute, and when it closes it or goes away; the server notes it in
+  `.grind/open/<id>`, with its address and the time the note ends, three minutes on. Every `grind`
+  command that writes a file (`cli/src/write.rs`) looks for the note and refuses, naming the server and
+  saying what to do; one that reads, or runs with `--dry-run`, never looks. The server's own writes are
+  guarded by `If-Match` as before.
+- **A note never outlives its reason.** Every server of the directory holds a system lock on
+  `.grind/serving` while its process lives, and the system lets go of it when the process ends, however
+  it ends: a note with no such lock beside it holds nothing. That is the check of the process, and
+  no process number is trusted for it, since another process may have that number by now. Where locks
+  do not reach (a container on a virtual machine's shared folder, some network file systems) the note's
+  own end is what is left, or no refusal at all. Then, as when a sleeping tab let its note run out,
+  a save is what it was: refused with a 412 when the file changed.
+- **The notes cover the `grind` command.** The windows and the terminal do not look for them, nor does any
+  other program.

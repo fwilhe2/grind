@@ -162,6 +162,16 @@ const check = (label, actual, expected) => {
   document.querySelector("#welcome-server-list button").click();
   await until(() => !byId("surface").hidden, "a library document opens");
   check("under its name on the server", byId("name").textContent, "budget.fods");
+  // What a `grind` command that would write over it looks for.
+  const open = () => {
+    const dir = path.join(store, ".grind/open");
+    return fs.existsSync(dir) ? fs.readdirSync(dir).length : 0;
+  };
+  await until(() => open() === 1, "the server notes that it is open");
+  dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+  await until(() => open() === 0, "until the page goes away");
+  dom.window.dispatchEvent(new dom.window.Event("pageshow"));
+  await until(() => open() === 1, "and again when it comes back");
 
   // B1, a number on one line of the file.
   press("ArrowRight");
@@ -201,6 +211,7 @@ const check = (label, actual, expected) => {
   byId("close").click();
   await frame();
   check("close goes back to the library", [byId("welcome").hidden, asked], [false, 0]);
+  await until(() => open() === 0, "a closed document is open nowhere");
   await until(() => library().length === 2, "which is listed afresh");
   fs.unlinkSync(path.join(store, "plan.fods"));
   document.querySelector("#welcome-server-list button").click();

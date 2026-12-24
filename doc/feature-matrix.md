@@ -80,6 +80,7 @@ ones.
 | A `.md` opens as itself and Save writes Markdown back, only what was edited re-spelled (`doc/markdown.md`) | ● ᵐᵏ | — ᶠ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ | ● ᵐᵏ |
 | A library on `grind serve` — open, save back, history (`doc/server.md`) | ● ˢᵛ | — ˢᵛ | — ˢᵛ | — ˢᵛ | ● ʷˢ | — ˢᵛ | — ˢᵛ |
 | Search every document of a library | ● `grind search` | — ˢᵛ | — ˢᵛ | — ˢᵛ | ● ʷˢ | — ˢᵛ | — ˢᵛ |
+| A document open in the browser is not written over by a command (`grind_server::open_in_a_page`) | ● | ○ | ○ | ○ | ● ʷˢ | ○ | ○ |
 | Check every document of a library | ● ˢᵏ | — ˢᵛ | — ˢᵛ | — ˢᵛ | ● ʷˢ | — ˢᵛ | — ˢᵛ |
 | Opening the *other* document kind | ● ᵉ | ● ᶠ | ● ᵉ | ● | ● | ● | ● |
 | Assertable headless output | stdout | `--render-to` PNG | `--render-to` PNG | `TestBackend` | `smoke.js` (jsdom) | `--render-to` BMP | `--render-to` PNG, `--drive` |

@@ -25,6 +25,7 @@ mod report;
 mod settings;
 mod sheet;
 mod text;
+mod write;
 
 use args::{Align, Cli, Command, PasteOp, Style, TextCommand, Top, VAlign};
 use clap::{Parser, Subcommand, ValueEnum};
@@ -161,13 +162,12 @@ fn write_series(
         let path = dir.join(format!("{name}.{ext}"));
         match &**one {
             Artifact::Spreadsheet(app) => {
-                app.set_anonymous(anonymous());
                 if !no_recalc {
                     app.recalc().say()?;
                 }
                 fit::widen_unsized(app).say()?;
                 if !cli.dry_run {
-                    app.save_file(&path, in_doubt()).say()?;
+                    write::sheet(app, &path)?;
                 }
             }
             Artifact::Text(app) => match ext {
@@ -179,15 +179,12 @@ fn write_series(
                             properties: pdf_properties(false),
                         };
                         let (bytes, _) = grind_print::export(app, fonts(app, true), &options)?;
-                        grind_core::atomic::write(&path, &bytes)
-                            .map_err(|e| format!("{}: {e}", path.display()))?;
+                        write::bytes(&path, &bytes)?;
                     }
                 }
                 _ => {
                     if !cli.dry_run {
-                        app.set_anonymous(anonymous());
-                        app.save_file(&path, in_doubt())
-                            .map_err(|e| e.to_string())?;
+                        write::text(app, &path)?;
                     }
                 }
             },
@@ -308,8 +305,7 @@ fn project_report(
 fn finish_text(app: &TextApp, cli: &Cli, file: &Path, changed: bool) -> Result<Report, Failure> {
     let written = changed && !cli.dry_run;
     if written {
-        app.set_anonymous(anonymous());
-        app.save_file(file, in_doubt()).map_err(|e| e.to_string())?;
+        write::text(app, file)?;
     }
     Ok(Report::TextDocument(text_document(
         app, file, changed, written,
@@ -607,8 +603,7 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
                 .map_err(|e| Failure::unreadable(format!("{}: {e}", file.display())))?;
             let set = as_saved(set)?;
             if !cli.dry_run && set != bytes {
-                grind_core::atomic::write(file, &set)
-                    .map_err(|e| format!("{}: {e}", file.display()))?;
+                write::bytes(file, &set)?;
             }
             let bytes = set;
             let meta = grind_core::odf::Meta::read(&bytes)
@@ -786,8 +781,7 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
         // project with no copy of this repository.
         Top::Guide => text_lines(guide::GUIDE.lines().map(str::to_owned).collect()),
         Top::UserGuide { out } => {
-            grind_core::atomic::write(out, grind_open::USER_GUIDE)
-                .map_err(|e| format!("{}: {e}", out.display()))?;
+            write::bytes(out, grind_open::USER_GUIDE)?;
             text_lines(vec![show_path(out)])
         }
 
@@ -1026,8 +1020,7 @@ fn load(file: &Path, cli: &Cli) -> Result<App, Failure> {
 fn finish(app: &App, cli: &Cli, file: &Path, changed: bool) -> Result<Report, Failure> {
     let written = changed && !cli.dry_run;
     if written {
-        app.set_anonymous(anonymous());
-        app.save_file(file, in_doubt()).say()?;
+        write::sheet(app, file)?;
     }
     save_session(app, cli)?;
 
