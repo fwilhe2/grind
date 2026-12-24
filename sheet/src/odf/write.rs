@@ -3734,14 +3734,14 @@ fn write_rows(
         }
         // The blanks a rule covers beside and below the content, repeated where rows are alike.
         let ruled: Vec<&Blanks> = blanks.iter().filter(|b| b.rows.contains(&row)).collect();
+        let mut next = row + 1;
         let end = match ruled.first() {
             Some(first) if row >= sheet.used_rows() => first.rows.end.min(range.end),
-            _ => row + 1,
+            _ => next,
         };
         // Only a row with a size or a visibility of its own can differ from the one above.
         let same =
             |r: u32| sheet.row_size(r) == height && visibility.value(r) == visibility.value(row);
-        let mut next = row + 1;
         while next < end && same(next) {
             next = if own.contains(&next) {
                 next + 1
