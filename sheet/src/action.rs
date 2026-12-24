@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::chart::Chart;
 use crate::model::{CellValue, Document, Move, Pos, Sheet};
 use crate::numfmt::Format;
+use crate::print::Print;
 use crate::style::CellStyle;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -134,6 +135,8 @@ pub enum Action {
     SetSheetHidden { index: usize, hidden: bool },
     /// How many rows and columns of a sheet stay put while the rest scrolls ([`Sheet::frozen`]).
     SetFrozen { sheet: usize, rows: u32, cols: u32 },
+    /// What a sheet prints ([`Sheet::print`]).
+    SetPrint { sheet: usize, print: Box<Print> },
     /// Rename the sheet at `index` (`table:name`). References to it are rewritten by separate
     /// actions ([`crate::App::rename_sheet`]).
     RenameSheet { index: usize, name: String },
@@ -328,6 +331,7 @@ enum Deed {
     RenameSheet,
     MoveSheet,
     Freeze,
+    Print,
     InsertChart,
     DeleteChart,
     ChartChange,
@@ -379,6 +383,7 @@ impl Deed {
             Self::RenameSheet => "Rename Sheet",
             Self::MoveSheet => "Move Sheet",
             Self::Freeze => "Freeze",
+            Self::Print => "Print Settings",
             Self::InsertChart => "Insert Chart",
             Self::DeleteChart => "Delete Chart",
             Self::ChartChange => "Chart Change",
@@ -442,6 +447,7 @@ impl Action {
             }
             Self::RenameSheet { .. } => Deed::RenameSheet,
             Self::SetFrozen { .. } => Deed::Freeze,
+            Self::SetPrint { .. } => Deed::Print,
             Self::InsertChart { .. } => Deed::InsertChart,
             Self::RemoveChart { .. } => Deed::DeleteChart,
             Self::ReshapeChart { .. } | Self::ReplaceChart { .. } => Deed::ChartChange,
@@ -547,6 +553,7 @@ impl Action {
             | Self::MoveSheet { .. }
             | Self::SetSheetHidden { .. }
             | Self::SetFrozen { .. }
+            | Self::SetPrint { .. }
             | Self::RenameSheet { .. }
             | Self::InsertChart { .. }
             | Self::RemoveChart { .. }
@@ -857,6 +864,12 @@ impl Document {
                     cols: was_cols,
                 })
             }
+            Action::SetPrint { sheet, print } => {
+                let s = self.sheet_mut(sheet)?;
+                let was = Box::new(s.print().clone());
+                s.set_print(*print);
+                Some(Action::SetPrint { sheet, print: was })
+            }
             Action::RenameSheet { index, name } => {
                 let s = self.sheet_mut(index)?;
                 let previous = std::mem::replace(&mut s.name, name);
@@ -974,6 +987,7 @@ impl Document {
                 self.edits.tracks += 1;
             }
             Action::SetFilter { .. }
+            | Action::SetPrint { .. }
             | Action::SetMerge { .. }
             | Action::SetRules { .. }
             | Action::SetLocale { .. }
@@ -1110,6 +1124,7 @@ impl Document {
             | Action::SetLocale { .. }
             | Action::SetMeta { .. }
             | Action::SetFrozen { .. }
+            | Action::SetPrint { .. }
             | Action::InsertSheet { .. }
             | Action::RemoveSheet { .. }
             | Action::MoveSheet { .. }
@@ -1142,6 +1157,7 @@ impl Document {
             | Action::RemoveRows { sheet, .. }
             | Action::InsertCols { sheet, .. }
             | Action::RemoveCols { sheet, .. }
+            | Action::SetPrint { sheet, .. }
             | Action::SetFrozen { sheet, .. } => self.sheet(*sheet).is_some(),
             // Names and the locale are document-level, so there is no sheet index to be wrong
             // about.

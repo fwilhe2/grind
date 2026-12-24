@@ -33,6 +33,9 @@ lands, and the release workflow publishes the section as it stands.
 
 - In the word processor, deleting a row or column of a table with a heading row no longer leaves a
   document that cannot be saved.
+- In a spreadsheet that repeats rows or columns on every printed page, a column can be made wider
+  without the save being refused, and what repeats stays the same rows when others are inserted
+  above them; print ranges and page breaks move along too.
 - Updating a table of contents no longer moves what follows it in the file, and grind does not
   show, in front of it.
 - In a spreadsheet with everything below or beside the table hidden, setting a filter no longer

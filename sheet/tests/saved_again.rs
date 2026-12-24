@@ -119,7 +119,7 @@ fn a_filter_that_keeps_nothing_is_refused() {
     assert_eq!(app.undo_name(), undo);
 }
 
-/// A print range is an attribute the model does not read, and names its sheet all the same.
+/// A print range names its sheet.
 #[test]
 fn print_ranges_follow_their_sheets_name() {
     let app = App::new();

@@ -7,7 +7,9 @@
 
 mod charts;
 mod moved;
+mod pages;
 pub mod read;
+mod repeated;
 pub(crate) mod settings;
 pub(crate) mod source;
 pub(crate) mod write;

@@ -6,6 +6,8 @@ sheet
   frozen 0, 1 0
   hidden  false
   name  "Looks"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
   styles r0 c1 {"align":"end","background":"#eeeeee","borders":["0.06pt solid #000000","0.06pt solid #000000","0.06pt solid #000000","0.06pt solid #000000"],"color":"#112233","font_size":"14pt","font_style":"italic","font_weight":"bold","indent":"5mm","line_through":"solid","rotation":"45","underline":"solid","vertical_align":"middle","wrap":"wrap"}
   styles r1 c1 {"align":"end","background":"#eeeeee","borders":["0.06pt solid #000000","0.06pt solid #000000","0.06pt solid #000000","0.06pt solid #000000"],"color":"#112233","font_size":"14pt","font_style":"italic","font_weight":"normal","indent":"5mm","line_through":"solid","rotation":"45","underline":"solid","vertical_align":"middle","wrap":"wrap"}
   styles r2 c1 {"align":"end","background":"#eeeeee","borders":["0.06pt solid #000000","0.06pt solid #000000","0.06pt solid #000000","0.06pt solid #000000"],"color":"#112233","font_size":"14pt","font_style":"italic","font_weight":"bold","indent":"5mm","line_through":"solid","rotation":"45","vertical_align":"middle","wrap":"wrap"}

@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::grid::Column;
 use crate::numfmt::Format;
+use crate::print::{PageStyle, Print};
 use crate::style::CellStyle;
 
 /// A cell's value. A formula's source is a side table on [`Sheet`], and an error is stored as its
@@ -147,6 +148,15 @@ pub struct Provenance {
     /// Whether the sheet was hidden or shown since, which points its table at another style.
     #[serde(default)]
     pub table_style: bool,
+}
+
+/// What the style of a row or a column says: its size, whether that measures the content, and
+/// whether a page starts at it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct TrackLook<'a> {
+    pub size: Option<&'a str>,
+    pub measured: bool,
+    pub breaks: bool,
 }
 
 /// Rows or columns put in or taken out.
@@ -292,6 +302,9 @@ pub struct Sheet {
     /// setting of LibreOffice's, not ODF's (`doc/ods-format.md` §3.7).
     #[serde(default)]
     frozen: (u32, u32),
+    /// What it prints of itself, and on which page style.
+    #[serde(default)]
+    print: Print,
     /// Which `table:table` of the file this sheet was read from, so a regenerating save writes
     /// into that element and keeps what nobody touched (`odf::write`). Bookkeeping: never written,
     /// never projected, and ignored by equality ([`Provenance`]).
@@ -321,6 +334,7 @@ impl Sheet {
             rules: Vec::new(),
             hidden: false,
             frozen: (0, 0),
+            print: Print::default(),
             origin: Provenance::default(),
         }
     }
@@ -343,6 +357,16 @@ impl Sheet {
 
     pub fn set_frozen(&mut self, rows: u32, cols: u32) {
         self.frozen = (rows, cols);
+    }
+
+    /// What it prints of itself, and on which page style.
+    #[must_use]
+    pub fn print(&self) -> &Print {
+        &self.print
+    }
+
+    pub fn set_print(&mut self, print: Print) {
+        self.print = print;
     }
 
     /// The row a point `offset_mm` below the top of `row` falls in — where a control whose offset
@@ -561,11 +585,26 @@ impl Sheet {
         self.measured_rows.insert(row);
     }
 
-    /// The row's height and whether it measures the row's content, as a writer pools them.
+    /// What a row's style says of it, as a writer pools them; `None` where it needs none.
     #[must_use]
-    pub(crate) fn row_size(&self, row: u32) -> Option<(&str, bool)> {
-        self.row_height(row)
-            .map(|height| (height, self.row_measured(row)))
+    pub(crate) fn row_look(&self, row: u32) -> Option<TrackLook<'_>> {
+        let look = TrackLook {
+            size: self.row_height(row),
+            measured: self.row_measured(row),
+            breaks: self.print.row_breaks.contains(&row),
+        };
+        (look.size.is_some() || look.breaks).then_some(look)
+    }
+
+    /// [`Sheet::row_look`] of a column.
+    #[must_use]
+    pub(crate) fn col_look(&self, col: u32) -> Option<TrackLook<'_>> {
+        let look = TrackLook {
+            size: self.col_width(col),
+            measured: false,
+            breaks: self.print.col_breaks.contains(&col),
+        };
+        (look.size.is_some() || look.breaks).then_some(look)
     }
 
     /// Whether the row's height measures its content, which may outgrow it.
@@ -1251,6 +1290,8 @@ pub struct Document {
     /// `fo:font-size` on the default cell style — what a cell naming no size is set in — when it
     /// is not [`crate::look::DEFAULT_FONT_PT`] (`doc/ods-format.md` §5.2).
     pub default_font_size: Option<String>,
+    /// Every `style:master-page` by name, as it was read: what the sheets print on.
+    pub page_styles: BTreeMap<String, PageStyle>,
     /// The properties set since it was read (`App::set_meta`), applied to the file each save
     /// writes; what the file already says is read from it, not held here.
     pub meta: grind_core::odf::MetaChanges,
@@ -1315,6 +1356,7 @@ impl Default for Document {
             null_year: crate::formula::date::DEFAULT_NULL_YEAR,
             locale: None,
             default_font_size: None,
+            page_styles: BTreeMap::new(),
             meta: grind_core::odf::MetaChanges::default(),
             source: None,
             projection_source: None,

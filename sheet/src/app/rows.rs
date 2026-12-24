@@ -381,6 +381,14 @@ fn moved(state: &mut State, sheet: usize, mut structural: Vec<Action>, edit: Edi
             }
         }
     }
+    let print = doc.sheets[sheet].print();
+    let printed = print.moved(edit);
+    if printed != *print {
+        rewrites.push(Action::SetPrint {
+            sheet,
+            print: Box::new(printed),
+        });
+    }
     if let Some(filter) = doc.sheets[sheet].filter() {
         rewrites.push(Action::SetFilter {
             sheet,

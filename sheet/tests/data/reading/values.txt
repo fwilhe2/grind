@@ -8,3 +8,5 @@ sheet
   kinds r10 c0, r11 c0 "Date"
   kinds r14 c0 "Time"
   name  "Values"
+  print col_breaks, ranges, row_breaks []
+  print withheld false

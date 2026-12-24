@@ -855,8 +855,8 @@ fn tracks(p: &mut Planner, index: usize, sheets: [&Sheet; 3], name: &str) {
     }
     for at in every(&|s| s.row_heights().map(|(row, _)| row).collect()) {
         let of = sheets.map(|s| {
-            s.row_size(at)
-                .map(|(height, measured)| (height.to_owned(), measured))
+            s.row_height(at)
+                .map(|height| (height.to_owned(), s.row_measured(at)))
         });
         // A height that measures the row's content is nobody's choice: one set by hand goes before
         // it, and of two the higher holds both.

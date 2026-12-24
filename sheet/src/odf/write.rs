@@ -22,7 +22,7 @@ use super::settings::OOO;
 use crate::Result;
 use crate::chart::Axis;
 use crate::formula::date;
-use crate::model::{CellValue, Document, NumberKind, Pos, Sheet};
+use crate::model::{CellValue, Document, Link, NumberKind, Pos, Sheet, TrackLook};
 use crate::numfmt::{self, Format, Kind, Part};
 use crate::style::{CellStyle, EDGES};
 use grind_core::odf::envelope;
@@ -481,6 +481,18 @@ fn verify(doc: &Document, content: &[u8]) -> Result<()> {
         if !mine.formulas().eq(theirs.formulas()) {
             return refuse(format!("a formula in {:?}", mine.name));
         }
+        let (print, back) = (mine.print(), theirs.print());
+        if (&print.ranges, print.repeat_rows, print.repeat_cols)
+            != (&back.ranges, back.repeat_rows, back.repeat_cols)
+            || !print.row_breaks.is_subset(&back.row_breaks)
+            || !print.col_breaks.is_subset(&back.col_breaks)
+        {
+            return Err(grind_core::Error::WouldLose(vec![format!(
+                "what {} prints (its rows or columns are in groups the change goes across)",
+                mine.name
+            )])
+            .into());
+        }
         if mine.checkboxes().ne(theirs.checkboxes()) {
             return refuse(format!("{}'s checkboxes", mine.name));
         }
@@ -508,7 +520,7 @@ fn verify(doc: &Document, content: &[u8]) -> Result<()> {
 /// Whether a body key ([`envelope::body_vocabulary`]) is this writer's to change: what it writes
 /// from the model when it rewrites a row, the column declarations, a sheet's charts, the names or
 /// the filters. A count of anything else going down — an annotation, rich text, a validation, a
-/// header-row group — refuses the save.
+/// row group — refuses the save.
 fn owned(key: &str) -> bool {
     let name = |key| -> (&str, &str) {
         let key: &str = key;
@@ -594,9 +606,18 @@ fn owned(key: &str) -> bool {
         (TABLE, "calculation-settings") => only(TABLE, &["null-year"]),
         (TEXT, "s") => only(TEXT, &["c"]),
         // `filter-or` is how LibreOffice saves a one-column filter.
+        // Which rows and columns repeat is the model's, and `verify` holds it.
         (OFFICE, "spreadsheet")
         | (TEXT, "p" | "tab" | "line-break")
-        | (TABLE, "named-expressions" | "database-ranges" | "filter-and" | "filter-or") => {
+        | (
+            TABLE,
+            "table-header-rows"
+            | "table-header-columns"
+            | "named-expressions"
+            | "database-ranges"
+            | "filter-and"
+            | "filter-or",
+        ) => {
             attribute.is_none()
         }
         _ => false,
@@ -720,7 +741,7 @@ fn content(
     }
     if pool.styles_cells() {
         let _ = write!(out, " xmlns:number=\"{NUMBER}\" xmlns:fo=\"{FO}\"");
-    } else if common.is_some() {
+    } else if common.is_some() || pool.breaks_pages() {
         let _ = write!(out, " xmlns:fo=\"{FO}\"");
     }
     if charts {
@@ -944,8 +965,11 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                 };
             };
             let visibility = Visibility::of(sheet, doc.null_date, doc.locale.as_ref());
+            let print = sheet.print();
+            let mut heights = p.heights.clone();
+            heights.extend(print.row_breaks.symmetric_difference(&t.breaks.0));
             let mut scope = Scope {
-                columns: p.columns,
+                columns: p.columns || print.col_breaks != t.breaks.1,
                 ..Default::default()
             };
             let extent = cols_or_rows_extent(sheet, doc.null_date, doc.locale.as_ref());
@@ -1025,7 +1049,7 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                     let alone: BTreeSet<u32> = touched
                         .range(first..Pos::new(span.end, 0))
                         .map(|pos| pos.row)
-                        .chain(p.heights.range(span.clone()).copied())
+                        .chain(heights.range(span.clone()).copied())
                         .chain(p.merges.range(span.clone()).copied())
                         .chain(shown.keys().copied())
                         .collect();
@@ -1047,7 +1071,7 @@ fn plan(doc: &Document, source: &super::source::Source) -> Vec<Plan> {
                         }
                     }
                 }
-                for row in p.heights.range(span.clone()) {
+                for row in heights.range(span.clone()) {
                     patches.entry(*row).or_default().height = true;
                     scope.heights.insert(*row);
                 }
@@ -1212,6 +1236,7 @@ fn origin_body(
         if let Some(ti) = plan.table {
             let t = &source.tables[ti];
             let text = patched_table(doc, sheet, t, plan, source, pool, objects);
+            let text = super::repeated::wrapped(text, sheet, &table_prefix(source));
             let place = places.next().unwrap_or_else(|| t.range.clone());
             cursor = place.end;
             patches.push((place, text));
@@ -1289,16 +1314,6 @@ fn address_renamed(address: &str, from: &str, to: &str) -> Option<String> {
     })
 }
 
-/// The addresses in a list of them: apart at each space outside a quoted sheet name.
-fn addresses(list: &str) -> impl Iterator<Item = &str> {
-    let mut quoted = false;
-    list.split(move |c: char| {
-        quoted ^= c == '\'';
-        !quoted && c.is_whitespace()
-    })
-    .filter(|one| !one.is_empty())
-}
-
 /// The file's own `table:database-ranges` where only its sheets changed: a range on a renamed
 /// sheet names it as it is called now, and one whose sheet is gone goes with it.
 fn database_ranges_renamed(
@@ -1368,8 +1383,13 @@ fn patched_table(
 
     // Renamed, hidden or shown: the start tag again, its other attributes the file's own.
     let restyled = pool.table_style(sheet);
+    let printed = format!("{tp}:print-ranges");
+    let said = tag_attr(tag, &printed).map_or_default(unescape);
+    let read = crate::print::addresses(&said).filter_map(crate::print::print_range);
+    let reranged = !read.eq(sheet.print().ranges.iter().copied());
     if tag_attr(tag, &format!("{tp}:name")).map(unescape) != Some(sheet.name.clone())
         || restyled.is_some()
+        || reranged
     {
         let qname = qname(tag);
         let keep = match restyled {
@@ -1383,11 +1403,11 @@ fn patched_table(
             None => t.keep.clone(),
         };
         let mut start = format!("<{qname} {tp}:name=\"{}\"{keep}>", esc(&sheet.name));
-        let printed = format!("{tp}:print-ranges");
-        if t.name != sheet.name
-            && let Some(ranges) = tag_attr(tag, &printed).map(unescape)
-        {
-            let ranges = addresses(&ranges)
+        if reranged {
+            let ranges = print_ranges(sheet);
+            start = envelope::set_attributes(&start, &[(&printed, ranges.as_deref())]);
+        } else if t.name != sheet.name && !said.is_empty() {
+            let ranges = crate::print::addresses(&said)
                 .map(|one| {
                     address_renamed(one, &t.name, &sheet.name).unwrap_or_else(|| one.to_owned())
                 })
@@ -1414,7 +1434,7 @@ fn patched_table(
     }
 
     // Columns: the file's own unless a width or a hidden flag changed.
-    if sheet.origin.columns {
+    if plan.scope.columns {
         let mut ours = String::new();
         write_columns(&mut ours, sheet, pool, Some(t));
         if let (Some(first), Some(last)) = (t.columns.first(), t.columns.last()) {
@@ -1631,7 +1651,7 @@ fn split_row(
         *row + 1 == **next
             && !patch.touches_cells()
             && patch == after
-            && sheet.row_size(**row) == sheet.row_size(**next)
+            && sheet.row_look(**row) == sheet.row_look(**next)
     }) {
         let (row, patch) = run[0];
         let rows = run.len() as u32 + patch.more;
@@ -1673,7 +1693,7 @@ fn patched_row(
     let repeated = format!("{tp}:number-rows-repeated");
     let mut changes: Vec<(String, Option<String>)> = vec![(repeated, None)];
     if patch.height {
-        let style = pool.row_attr(sheet.row_size(row));
+        let style = pool.row_attr(sheet.row_look(row));
         changes.push((
             format!("{tp}:style-name"),
             tag_attr(&style, "table:style-name").map(str::to_owned),
@@ -2343,10 +2363,10 @@ struct Pool<'a> {
     looks: Vec<Look<'a>>,
     look_index: HashMap<Look<'a>, usize>,
     /// The distinct column widths and row heights (§5.4), pooled the same way as `co{i}`/`ro{i}`.
-    cols: Vec<&'a str>,
-    col_index: HashMap<&'a str, usize>,
-    rows: Vec<(&'a str, bool)>,
-    row_index: HashMap<(&'a str, bool), usize>,
+    cols: Vec<TrackLook<'a>>,
+    col_index: HashMap<TrackLook<'a>, usize>,
+    rows: Vec<TrackLook<'a>>,
+    row_index: HashMap<TrackLook<'a>, usize>,
     /// The style names restyled cells had in the file (`Scope::bases`), each once, and by sheet
     /// name and position which of them a cell had. `true` for a cell only a rule restyled, which
     /// keeps all of its old style but the conditions.
@@ -2449,21 +2469,26 @@ impl<'a> Pool<'a> {
             // `entry` rather than `insert`, which would overwrite the index of a size
             // already pooled and point its first tracks at a later style.
             if all || scope.is_some_and(|scope| scope.columns) {
-                for (_, width) in sheet.col_widths() {
+                for look in 0..sized_cols(sheet) {
+                    let Some(look) = sheet.col_look(look) else {
+                        continue;
+                    };
                     let next = pool.cols.len();
-                    if *pool.col_index.entry(width).or_insert(next) == next {
-                        pool.cols.push(width);
+                    if *pool.col_index.entry(look).or_insert(next) == next {
+                        pool.cols.push(look);
                     }
                 }
             }
-            for (row, height) in sheet.row_heights() {
-                if !row_written(row) {
-                    continue;
-                }
-                let size = (height, sheet.row_measured(row));
+            let sized: BTreeSet<u32> = (sheet.row_heights().map(|(row, _)| row))
+                .chain(sheet.print().row_breaks.iter().copied())
+                .collect();
+            for look in (sized.into_iter())
+                .filter(|row| row_written(*row))
+                .filter_map(|row| sheet.row_look(row))
+            {
                 let next = pool.rows.len();
-                if *pool.row_index.entry(size).or_insert(next) == next {
-                    pool.rows.push(size);
+                if *pool.row_index.entry(look).or_insert(next) == next {
+                    pool.rows.push(look);
                 }
             }
             if let Some(scope) = scope {
@@ -2720,17 +2745,17 @@ impl<'a> Pool<'a> {
         }
     }
 
-    /// ` table:style-name="co3"` for a column's width, or nothing for a default one.
-    fn col_attr(&self, width: Option<&str>) -> String {
-        match width.and_then(|w| self.col_index.get(w)) {
+    /// ` table:style-name="co3"` for a [`Sheet::col_look`], or nothing for a default one.
+    fn col_attr(&self, look: Option<TrackLook>) -> String {
+        match look.and_then(|look| self.col_index.get(&look)) {
             Some(i) => format!(" table:style-name=\"{}\"", self.co(*i)),
             None => String::new(),
         }
     }
 
-    /// The row twin of [`Pool::col_attr`], for a [`Sheet::row_size`].
-    fn row_attr(&self, size: Option<(&str, bool)>) -> String {
-        match size.and_then(|size| self.row_index.get(&size)) {
+    /// The row twin of [`Pool::col_attr`], for a [`Sheet::row_look`].
+    fn row_attr(&self, look: Option<TrackLook>) -> String {
+        match look.and_then(|look| self.row_index.get(&look)) {
             Some(i) => format!(" table:style-name=\"{}\"", self.ro(*i)),
             None => String::new(),
         }
@@ -2743,6 +2768,11 @@ impl<'a> Pool<'a> {
             && self.rows.is_empty()
             && !self.hidden_table
             && self.table_styles.is_empty()
+    }
+
+    /// Whether a page break needs `fo:`.
+    fn breaks_pages(&self) -> bool {
+        (self.cols.iter().chain(&self.rows)).any(|look| look.breaks)
     }
 
     /// Whether anything here spells a *cell*, which is what needs `number:` and `fo:`. A
@@ -2821,28 +2851,25 @@ impl<'a> Pool<'a> {
         }
         // §5.4. `style:use-optimal-column-width` is not written: the size was chosen, not derived
         // from text.
-        for (i, width) in self.cols.iter().enumerate() {
+        let mut track = |name: String, element: &str, size: &str, look: &TrackLook| {
+            let size = (look.size).map_or_default(|s| format!(" style:{size}=\"{}\"", esc(s)));
+            let breaks = look.breaks.then_some(" fo:break-before=\"page\"");
+            let measured = look
+                .measured
+                .then_some(" style:use-optimal-row-height=\"true\"");
             let _ = writeln!(
                 out,
-                "  <style:style style:name=\"{}\" style:family=\"table-column\">\
-                 <style:table-column-properties style:column-width=\"{}\"/></style:style>",
-                self.co(i),
-                esc(width)
+                "  <style:style style:name=\"{name}\" style:family=\"table-{element}\">\
+                 <style:table-{element}-properties{size}{}{}/></style:style>",
+                breaks.unwrap_or_default(),
+                measured.unwrap_or_default(),
             );
+        };
+        for (i, look) in self.cols.iter().enumerate() {
+            track(self.co(i), "column", "column-width", look);
         }
-        for (i, (height, measured)) in self.rows.iter().enumerate() {
-            let _ = writeln!(
-                out,
-                "  <style:style style:name=\"{}\" style:family=\"table-row\">\
-                 <style:table-row-properties style:row-height=\"{}\"{}/></style:style>",
-                self.ro(i),
-                esc(height),
-                if *measured {
-                    " style:use-optimal-row-height=\"true\""
-                } else {
-                    ""
-                }
-            );
+        for (i, look) in self.rows.iter().enumerate() {
+            track(self.ro(i), "row", "row-height", look);
         }
         for (_, _, element) in &self.table_styles {
             let _ = writeln!(out, "  {element}");
@@ -3559,9 +3586,18 @@ fn table(
     } else {
         String::new()
     };
+    let print = sheet.print();
+    let withheld = if print.withheld {
+        " table:print=\"false\""
+    } else {
+        ""
+    };
+    let ranges =
+        print_ranges(sheet).map_or_default(|r| format!(" table:print-ranges=\"{}\"", esc(&r)));
+    let from = out.len();
     let _ = writeln!(
         out,
-        "   <table:table table:name=\"{}\"{style}>",
+        "   <table:table table:name=\"{}\"{style}{withheld}{ranges}>",
         esc(&sheet.name)
     );
     // Form controls (rng:15958), then shapes, both before the columns (rng:15961).
@@ -3576,6 +3612,22 @@ fn table(
     write_rows(out, sheet, 0..rows, null_date, pool, &visibility);
 
     out.push_str("   </table:table>\n");
+    let written = out.split_off(from);
+    out.push_str(&super::repeated::wrapped(written, sheet, "table"));
+}
+
+/// `table:print-ranges` as the sheet has them now.
+fn print_ranges(sheet: &Sheet) -> Option<String> {
+    let cell = |pos| Link { sheet: None, pos }.address(&sheet.name);
+    let ranges = &sheet.print().ranges;
+    let written = ranges.iter().map(|(from, to)| {
+        if from == to {
+            cell(*from)
+        } else {
+            format!("{}:{}", cell(*from), cell(*to))
+        }
+    });
+    (!ranges.is_empty()).then(|| written.collect::<Vec<_>>().join(" "))
 }
 
 /// The column declarations. Both the column and row blocks are mandatory even for an empty sheet
@@ -3592,7 +3644,8 @@ fn write_columns(
     // A sized or hidden track past the last value still has to be declared, or the layout
     // is lost — widening or hiding an empty column is a perfectly ordinary thing to do.
     let mut declared = cols
-        .max(last(sheet.col_widths()))
+        .max(sized_cols(sheet))
+        .max(end_of(sheet.print().repeat_cols))
         .max(last_index(sheet.hidden_cols()))
         .max(ruled_end(sheet).col);
     if let Some(table) = defaults {
@@ -3612,18 +3665,18 @@ fn write_columns(
     // What the model says of a column is newer than what the file said of its long run.
     let long = |col: u32| {
         defaults
-            .filter(|_| sheet.col_width(col).is_none() && !sheet.col_hidden(col))
+            .filter(|_| sheet.col_look(col).is_none() && !sheet.col_hidden(col))
             .and_then(|table| table.long_column(col))
     };
     let mut col = 0;
     while col < declared {
-        let width = sheet.col_width(col);
+        let look = sheet.col_look(col);
         let hidden = sheet.col_hidden(col);
         let style = default(col);
         let said = long(col);
         let run = (col..declared)
             .take_while(|c| {
-                sheet.col_width(*c) == width
+                sheet.col_look(*c) == look
                     && sheet.col_hidden(*c) == hidden
                     && default(*c) == style
                     && long(*c) == said
@@ -3637,7 +3690,7 @@ fn write_columns(
             out,
             "    <table:table-column{}{}{}{}{style}/>",
             said.unwrap_or_default(),
-            pool.col_attr(width),
+            pool.col_attr(look),
             collapse(hidden),
             count(run, "columns")
         );
@@ -3706,18 +3759,19 @@ fn write_rows(
     let own: BTreeSet<u32> = sheet
         .row_heights()
         .map(|(row, _)| row)
+        .chain(sheet.print().row_breaks.iter().copied())
         .chain(visibility.manual.iter().copied())
         .chain(visibility.filtered.iter().copied())
         .collect();
     let mut row = range.start;
     while row < range.end {
-        let height = sheet.row_size(row);
+        let look = sheet.row_look(row);
         // Interior blank rows collapse into one repeated row (§3.3). A row of a different height
         // or visibility stops the run, or that would spread down the sheet.
         let blank = (row..range.end)
             .take_while(|r| {
                 is_blank(*r)
-                    && sheet.row_size(*r) == height
+                    && sheet.row_look(*r) == look
                     && visibility.attr(*r) == visibility.attr(row)
             })
             .count() as u32;
@@ -3725,7 +3779,7 @@ fn write_rows(
             let _ = writeln!(
                 out,
                 "    <table:table-row{}{}{}><table:table-cell/></table:table-row>",
-                pool.row_attr(height),
+                pool.row_attr(look),
                 visibility.attr(row),
                 count(blank, "rows")
             );
@@ -3741,7 +3795,7 @@ fn write_rows(
         };
         // Only a row with a size or a visibility of its own can differ from the one above.
         let same =
-            |r: u32| sheet.row_size(r) == height && visibility.value(r) == visibility.value(row);
+            |r: u32| sheet.row_look(r) == look && visibility.value(r) == visibility.value(row);
         while next < end && same(next) {
             next = if own.contains(&next) {
                 next + 1
@@ -3753,7 +3807,7 @@ fn write_rows(
         let _ = write!(
             out,
             "    <table:table-row{}{}{}>",
-            pool.row_attr(height),
+            pool.row_attr(look),
             visibility.attr(row),
             count(alike, "rows")
         );
@@ -3786,9 +3840,21 @@ fn cols_or_rows_extent(
     sheet
         .used_rows()
         .max(last(sheet.row_heights()))
+        .max(last_index(sheet.print().row_breaks.iter().copied()))
+        .max(end_of(sheet.print().repeat_rows))
         .max(last_index(sheet.manually_hidden_rows()))
         .max(last_index(sheet.hidden_rows(null_date, locale).into_iter()))
         .max(ruled_end(sheet).row)
+}
+
+/// One past the last column with a style of its own.
+fn sized_cols(sheet: &Sheet) -> u32 {
+    last(sheet.col_widths()).max(last_index(sheet.print().col_breaks.iter().copied()))
+}
+
+/// One past the last line of a run that repeats.
+fn end_of(run: Option<(u32, u32)>) -> u32 {
+    run.map_or(0, |(_, last)| last + 1)
 }
 
 /// One past the last track a sparse size table mentions.
@@ -4578,19 +4644,6 @@ mod tests {
 
     fn flat(doc: &Document) -> String {
         content(doc, Form::Flat, &HashSet::new(), None, &HashMap::new()).0
-    }
-
-    /// Whatever the lengths of the names before a space.
-    #[test]
-    fn a_list_of_addresses_parts_at_the_spaces_outside_quotes() {
-        for list in ["A.B1 'My own sheet'.C1:.D2  E.F1", "AB.B1 'It''s'.C1 E.F1"] {
-            let apart: Vec<_> = addresses(list).collect();
-            assert_eq!(apart.len(), 3, "{list}");
-            assert!(
-                apart[1].starts_with('\'') && apart[1].contains("'.C1"),
-                "{list}"
-            );
-        }
     }
 
     #[test]

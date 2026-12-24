@@ -8,6 +8,8 @@ sheet
   frozen 0, 1 0
   hidden  false
   name  "Text"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
 sheet
   cols 0 {"blocks":[{"Number":[1.0]},{"Empty":1},{"Number":[5.0,5.0,5.0,6.0,6.0,6.0,7.0,8.0]}]}
   cols 1 {"blocks":[{"Empty":5},{"Number":[6.0,6.0,6.0]}]}
@@ -28,16 +30,22 @@ sheet
   merges r5 c1, r9 c0 {"cols":2,"rows":2}
   merges r10 c16382 {"cols":2,"rows":1}
   name  "Merges"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
 sheet
   frozen 0, 1 0
   hidden  false
   merges r0 c0 to r1023 c0, 1024 {"cols":2,"rows":1}
   name  "Often merged"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
 sheet
   frozen 0, 1 0
   hidden  false
   merges r0 c0 {"cols":2,"rows":1}
   name  "Merged too often"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
 sheet
   cols 0 {"blocks":[{"Number":[3.0]},{"Empty":1},{"Number":[3.0]}]}
   cols 1 {"blocks":[{"Number":[2.0,3.0]}]}
@@ -59,6 +67,8 @@ sheet
   matrices r2 c0 {"cols":2,"rows":1}
   matrices r3 c16381 {"cols":3,"rows":1}
   name  "Arrays"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
 sheet
   cols 0 {"blocks":[{"Number":[1.0,1.0]},{"Empty":1048572},{"Number":[2.0,3.0]}]}
   cols 1 {"blocks":[{"Empty":1048574},{"Number":[3.0]}]}
@@ -68,6 +78,8 @@ sheet
   matrices r1048575 c0 {"cols":1,"rows":1}
   merges r1048574 c0 {"cols":2,"rows":2}
   name  "The end"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
 sheet
   col_widths 0, 3 "5cm"
   col_widths 5 "2cm"
@@ -80,6 +92,10 @@ sheet
   manually_hidden_rows 0 1
   measured_rows 0 1
   name  "Columns"
+  print col_breaks, ranges []
+  print repeat_cols, repeat_rows [0,0]
+  print row_breaks []
+  print withheld false
   row_heights 0 "2cm"
   row_heights 1 "1cm"
   row_heights 3 "9cm"
@@ -91,6 +107,8 @@ sheet
   hidden  false
   manually_hidden_rows 0 0
   name  "Many columns"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
   row_heights 1 to 1024, 1024 "2cm"
 sheet
   cols 0 {"blocks":[{"Empty":6},{"Number":[5.0,5.0]}]}
@@ -102,28 +120,40 @@ sheet
   frozen 0, 1 0
   hidden  false
   name  "Blanks"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
   styles r0 c0 to r5 c0, 1031 {"borders":[null,null,null,null],"font_weight":"bold"}
 sheet
   frozen 0, 1 0
   hidden  false
   name  "Blank rows"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
   styles r0 c0 to r1023 c0, 1024 {"borders":[null,null,null,null],"font_weight":"bold"}
 sheet
   frozen 0, 1 0
   hidden  false
   name  "More blank rows"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
 sheet
   cols 0 {"blocks":[{"Number":[1.0]}]}
   frozen 0, 1 0
   hidden  true
   name  "Away"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
 sheet
   cols 0 {"blocks":[{"Number":[1.0]}]}
   frozen 0, 1 0
   hidden  false
   name  "Here"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
 sheet
   cols 0 {"blocks":[{"Number":[1.0]}]}
   frozen 0, 1 0
   hidden  false
   name  "Sheet"
+  print col_breaks, ranges, row_breaks []
+  print withheld false

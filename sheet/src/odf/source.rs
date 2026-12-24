@@ -23,7 +23,7 @@
 //! save still cannot carry is an `Error::WouldLose`, and every save is read back and compared
 //! before it replaces anything.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 
 use super::write::Form;
@@ -101,6 +101,8 @@ pub struct Table {
     /// (`calcext:conditional-formats`, `doc/ods-format.md` §3.6) — stale once a save changes
     /// the rules, when the conditions the model reads are taken out of it.
     pub conditional_formats: Option<Range<usize>>,
+    /// The rows and the columns a page starts at (`fo:break-before="page"`), as read.
+    pub breaks: (BTreeSet<u32>, BTreeSet<u32>),
     /// The charts read, in the file's order: those of `table:shapes`, then those in cells.
     pub charts: Vec<ReadChart>,
 }

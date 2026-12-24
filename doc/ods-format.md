@@ -430,7 +430,9 @@ the sheet's name centred above and `Page N` centred below, 0.75 cm of header and
 
 **Lengths.** A length is rounded to 1/100 mm and that to a twip (1/1440 in); the sums are of those.
 So eight columns of 2.125 cm (1205 twips) do not fit 17 cm (9638), and eleven of 1.5455 cm do. A
-column with no width is 1280 twips, a row with no height 256.
+column with no width is 1280 twips, a row with no height 256. A row with no height, or one that says
+`style:use-optimal-row-height="true"`, is measured again and is as tall as its tallest cell needs:
+a line of 20 pt text 24.3 pt, whatever height is stated.
 
 **Where a page ends.** Before the first row, or column, that does not fit whole; one bigger than the
 page has a page of its own and is cut at its edge. `fo:break-before="page"` (rng:1297) on a row's or
@@ -469,7 +471,10 @@ page between the margins, headings included.
 
 - Text sits 0.35 mm in from a cell's edges, and at the foot of the cell unless the style says
   otherwise (§5.1). Text too long for its cell runs on over empty neighbours, cut where one holds
-  something. Its tail is not drawn on the next page.
+  something: right of a left-aligned one, left of a right-aligned one, both ways from a centred
+  one. Its tail is not drawn on the next page.
+- Lines too many for the row are cut at the cell's edge, the ones left out being the first for text at
+  the foot, the last for text at the top and both for text in the middle.
 
 **Header and footer** — `style:header`, `style:footer` of the master page:
 

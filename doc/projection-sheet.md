@@ -143,6 +143,7 @@ thing that grows.
 | `Document::locale` | `locale` |
 | `Document::default_font_size` | `font-size` |
 | `Document::meta` | gap: the properties set since the read, applied to the file a save writes (`doc/metadata.md`). The properties themselves live in `office:meta`, which no projection carries |
+| `Document::page_styles` | gap: what the file's page styles say (`doc/ods-format.md` §3.8), read to print with and never written. A projection has no page style, so what is made from one prints on the built-in one |
 | `Document::source` | gap: R6's retained bytes of the form the document was *read* from. Not state a document has — a physical form does — and a projection is a third form, which D5 gave a splice of its own |
 | `Document::projection_source` | gap: **that splice** — the projection's own retained text and the byte range of every cell in it. The same argument one row up, and the reason it is a second field rather than a variant of the first is that the two retain different things (`grind_core::projection::source`) |
 | `Document::edits` | gap: what has changed since the read, which is a fact about a session rather than about a document |
@@ -164,6 +165,7 @@ thing that grows.
 | `Sheet::matrices` | `array` |
 | `Sheet::checkboxes` | `checkbox` |
 | `Sheet::rules` | `rule` |
+| `Sheet::print` | gap: print ranges, repeated rows and page breaks belong with the page style they print on, which a projection does not have either |
 | `Sheet::origin` | gap: which `table:table` of the file the sheet was read from — R6's bookkeeping for a regenerating save, equal across every sheet and never written. The same argument as `Document::source` |
 | `Sheet::charts` | gap: `doc/dsl.md` §3.8 — expressible, verbose, and nobody hand-writes one, so charts go in for bijectivity rather than for authoring and are not in yet. Loop F excludes them **by name**, and `charts_are_the_one_named_gap` fails the day they stop being a gap |
 

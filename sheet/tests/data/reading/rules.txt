@@ -7,6 +7,8 @@ sheet
   frozen 0, 1 0
   hidden  false
   name  "Rules"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
   rules 0 {"base":{"col":0,"row":0},"condition":"[.A1]>5","ranges":[[{"col":0,"row":0},{"col":1,"row":0}],[{"col":0,"row":1},{"col":3,"row":1}],[{"col":0,"row":2},{"col":0,"row":4}]],"style":{"borders":[null,null,null,null],"color":"#ff0000"}}
   rules 1 {"base":{"col":0,"row":0},"condition":"[.A1]<2","ranges":[[{"col":1,"row":0},{"col":2,"row":0}],[{"col":1,"row":1},{"col":3,"row":1}],[{"col":0,"row":6},{"col":1,"row":6}]],"style":{"borders":[null,null,null,null],"color":"#0000ff"}}
   rules 2 {"base":{"col":0,"row":0},"condition":"[.A1]>[.B1]","ranges":[[{"col":3,"row":0},{"col":3,"row":0}]],"style":{"borders":[null,null,null,null],"color":"#ff0000"}}
@@ -17,6 +19,8 @@ sheet
   frozen 0, 1 0
   hidden  false
   name  "Second"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
 sheet
   cols 0 {"blocks":[{"Empty":1048575},{"Number":[1.0]}]}
   cols 1 to 16382, 16382 {"blocks":[]}
@@ -24,4 +28,6 @@ sheet
   frozen 0, 1 0
   hidden  false
   name  "Edge"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
   rules 0 {"base":{"col":16383,"row":0},"condition":"[.XFD1]>5","ranges":[[{"col":16383,"row":0},{"col":16383,"row":0}],[{"col":0,"row":1048575},{"col":0,"row":1048575}]],"style":{"borders":[null,null,null,null],"color":"#ff0000"}}

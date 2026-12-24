@@ -55,7 +55,7 @@ Decisions:
 
 - [x] Facts: the attributes above in `doc/ods-format.md`, each measured against the pinned
       LibreOffice (print a vendored document to PDF and compare page breaks), with citations. — §3.8.
-- [ ] `grind-sheet`: read the print settings into the model; carry them on save (rule 7).
+- [x] `grind-sheet`: read the print settings into the model; carry them on save (rule 7).
 - [ ] `grind-print`: page a sheet; draw a page; tests against LibreOffice's page breaks for the
       vendored documents, and `print/tests/screen_is_paper.rs` over sheets.
 - [ ] CLI: `grind sheet export-pdf book.fods out.pdf [--sheet NAME] [--paper a4]`;

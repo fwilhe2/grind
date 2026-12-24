@@ -58,6 +58,7 @@ pub mod inspect;
 pub mod look;
 pub mod nav;
 pub mod place;
+pub mod print;
 mod reading;
 mod series;
 pub mod spell;
@@ -1902,6 +1903,14 @@ impl App {
             .sheet(sheet)
             .map(Sheet::frozen)
             .ok_or(Error::NoSuchSheet(sheet))
+    }
+
+    /// What a sheet prints, and on which page.
+    pub fn printing(&self, sheet: usize) -> Result<print::Printing> {
+        let state = self.state.read().unwrap();
+        let doc = &state.doc;
+        let s = doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+        Ok(print::Printing::of(s, &doc.page_styles))
     }
 
     /// The sheet a window opens on: the first one not hidden, or the first when all are.

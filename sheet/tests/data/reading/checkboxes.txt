@@ -8,12 +8,18 @@ sheet
   frozen 0, 1 0
   hidden  false
   name  "Boxes"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
 sheet
   checkboxes r0 c0 {"checked":true,"label":"First","name":"One"}
   frozen 0, 1 0
   hidden  false
   name  "Later"
+  print col_breaks, ranges, row_breaks []
+  print withheld false
 sheet
   frozen 0, 1 0
   hidden  false
   name  "Within"
+  print col_breaks, ranges, row_breaks []
+  print withheld false

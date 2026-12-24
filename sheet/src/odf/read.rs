@@ -13,6 +13,7 @@ use crate::formula::date;
 use crate::locale::Locale;
 use crate::model::{CellValue, Document, NumberKind, Pos, Sheet};
 use crate::numfmt::{self, Format, Kind, Map, Op, Part};
+use crate::print::Print;
 use crate::style::{CellStyle, EDGES};
 
 use super::context::{Attrs, Context};
@@ -36,6 +37,8 @@ use crate::MAX_TRACK_RUN;
 /// Everything the contexts share: the document under construction and the cursors into it.
 pub struct Builder {
     pub doc: Document,
+    /// The page styles being read.
+    pub(super) pages: super::pages::Pages,
     sheet: usize,
     /// Next row to write in the current sheet.
     row: u32,
@@ -98,6 +101,10 @@ pub struct Builder {
     track_sizes: HashMap<String, String>,
     /// The `table-row` styles whose height measures the row (`style:use-optimal-row-height`).
     track_measured: HashSet<String>,
+    /// The styles of both that start a page (`fo:break-before="page"`).
+    track_breaks: HashSet<String>,
+    /// Each `table` style's `style:master-page-name`.
+    table_pages: HashMap<String, String>,
     /// The `table` styles that say `table:display="false"`: a sheet left out of the tabs.
     hidden_tables: HashSet<String>,
     /// Each sheet's frozen rows and columns, by sheet name, from the view settings (§3.7) — read
@@ -114,6 +121,8 @@ pub struct Builder {
     /// `table:visibility="collapse"` on the row being read: hidden by hand. `"filter"` is the
     /// filter's, which [`crate::filter`] re-derives rather than trusts.
     row_hidden: bool,
+    /// Whether a page starts at the row being read.
+    row_break: bool,
 
     // --- the autofilter (§9.4) ---
     /// The `table:database-range` being read and the sheet it covers, until its element
@@ -259,11 +268,13 @@ impl Builder {
                 null_year: date::DEFAULT_NULL_YEAR,
                 locale: None,
                 default_font_size: None,
+                page_styles: std::collections::BTreeMap::default(),
                 meta: grind_core::odf::MetaChanges::default(),
                 source: None,
                 projection_source: None,
                 edits: crate::model::Edits::default(),
             },
+            pages: super::pages::Pages::default(),
             sheet: 0,
             row: 0,
             col: 0,
@@ -289,6 +300,9 @@ impl Builder {
             col_decl: 0,
             track_sizes: HashMap::new(),
             track_measured: HashSet::new(),
+            track_breaks: HashSet::new(),
+            table_pages: HashMap::new(),
+            row_break: false,
             hidden_tables: HashSet::new(),
             frozen: HashMap::new(),
             split: [None; 4],
@@ -331,6 +345,15 @@ impl Builder {
         self.col_styles.clear();
         self.col_edges.clear();
         self.col_decl = 0;
+    }
+
+    /// Change what the sheet being read says of its printing.
+    fn print(&mut self, change: impl FnOnce(&mut Print)) {
+        if let Some(sheet) = self.doc.sheets.get_mut(self.sheet) {
+            let mut print = sheet.print().clone();
+            change(&mut print);
+            sheet.set_print(print);
+        }
     }
 
     /// The number format a cell displays through, by §5.1's indirection: the cell style names a
@@ -631,6 +654,10 @@ impl Builder {
         // A height or hidden flag applies whether or not the row holds anything.
         let height = self.row_size.take();
         let hidden = std::mem::take(&mut self.row_hidden);
+        if std::mem::take(&mut self.row_break) && repeat <= MAX_TRACK_RUN {
+            let rows = self.row..self.row.saturating_add(repeat).min(MAX_ROWS);
+            self.print(|print| print.row_breaks.extend(rows));
+        }
         if (height.is_some() || hidden)
             && repeat <= MAX_TRACK_RUN
             && let Some(sheet) = self.doc.sheets.get_mut(self.sheet)
@@ -737,6 +764,7 @@ impl Context<Builder> for Root {
             // Both style sections hold the same elements and differ only in whether a human
             // named them (§5.1), so one context reads both.
             (Ns::Office, "automatic-styles" | "styles") => Some(Box::new(Styles)),
+            (Ns::Office, "master-styles") => Some(Box::new(super::pages::MasterStyles)),
             _ => None,
         }
     }
@@ -891,6 +919,18 @@ impl Context<Builder> for Spreadsheet {
         }
         let sheet_name = attrs.get(Ns::Table, "name").unwrap_or("Sheet").to_owned();
         b.start_sheet(sheet_name.clone());
+        if let Some(sheet) = b.doc.sheets.last_mut() {
+            let ranges = attrs.get(Ns::Table, "print-ranges").unwrap_or_default();
+            sheet.set_print(Print {
+                ranges: crate::print::addresses(ranges)
+                    .filter_map(crate::print::print_range)
+                    .collect(),
+                withheld: attrs.get(Ns::Table, "print") == Some("false"),
+                page: (attrs.get(Ns::Table, "style-name"))
+                    .and_then(|style| b.table_pages.get(style).cloned()),
+                ..Print::default()
+            });
+        }
         if attrs
             .get(Ns::Table, "style-name")
             .is_some_and(|style| b.hidden_tables.contains(style))
@@ -1803,6 +1843,8 @@ impl Context<Builder> for Table {
             .and_then(|source| source.tables.last_mut())
         {
             table.checkboxes = read;
+            let print = sheet.print();
+            table.breaks = (print.row_breaks.clone(), print.col_breaks.clone());
         }
     }
 
@@ -1823,6 +1865,8 @@ impl Context<Builder> for Table {
                 // Only `"collapse"` is hidden by hand; `"filter"` is recomputed by
                 // [`crate::filter`].
                 b.row_hidden = attrs.get(Ns::Table, "visibility") == Some("collapse");
+                b.row_break = (attrs.get(Ns::Table, "style-name"))
+                    .is_some_and(|name| b.track_breaks.contains(name));
                 let repeat = attrs.count(Ns::Table, "number-rows-repeated", MAX_ROWS);
                 b.row_repeat = repeat;
                 Some(Box::new(Row { repeat }))
@@ -1854,17 +1898,21 @@ impl Context<Builder> for Table {
                         table.long_columns.push((b.col_decl..end, says));
                     }
                 }
+                if repeat <= MAX_TRACK_RUN
+                    && (attrs.get(Ns::Table, "style-name"))
+                        .is_some_and(|name| b.track_breaks.contains(name))
+                {
+                    let cols = b.col_decl..b.col_decl.saturating_add(repeat).min(MAX_COLS);
+                    b.print(|print| print.col_breaks.extend(cols));
+                }
                 b.declare_columns(style, width.as_deref(), hidden, repeat);
                 Some(Box::new(super::context::Ignore))
             }
+            (Ns::Table, "table-header-columns") => Some(Box::new(Repeated::Cols(b.col_decl))),
+            (Ns::Table, "table-header-rows") => Some(Box::new(Repeated::Rows(b.row))),
             (
                 Ns::Table,
-                "table-column-group"
-                | "table-header-columns"
-                | "table-columns"
-                | "table-row-group"
-                | "table-header-rows"
-                | "table-rows",
+                "table-column-group" | "table-columns" | "table-row-group" | "table-rows",
             ) => Some(Box::new(Table { top: false })),
             // Row and column groups nest real rows inside a wrapper. Recursing with the
             // same context keeps the cursor continuous instead of losing the contents.
@@ -1885,6 +1933,38 @@ impl Context<Builder> for Table {
             }
             _ => None,
         }
+    }
+}
+
+/// `table:table-header-rows` or `table:table-header-columns`, by the line it starts at. Of several,
+/// the lines from the first of the first to the last of the last repeat.
+#[derive(Clone, Copy)]
+enum Repeated {
+    Rows(u32),
+    Cols(u32),
+}
+
+impl Context<Builder> for Repeated {
+    fn start_child(&mut self, name: &Name, attrs: &Attrs, b: &mut Builder) -> Option<Ctx> {
+        Table { top: false }.start_child(name, attrs, b)
+    }
+
+    fn end(&mut self, b: &mut Builder) {
+        let (from, to) = match *self {
+            Repeated::Rows(from) => (from, b.row),
+            Repeated::Cols(from) => (from, b.col_decl),
+        };
+        let rows = matches!(self, Repeated::Rows(_));
+        b.print(|print| {
+            let run = if rows {
+                &mut print.repeat_rows
+            } else {
+                &mut print.repeat_cols
+            };
+            if from < to {
+                *run = Some((run.map_or(from, |(first, _)| first), to - 1));
+            }
+        });
     }
 }
 
@@ -2247,6 +2327,10 @@ impl Context<Builder> for Styles {
                 _ => Some(Box::new(super::context::Ignore)),
             };
         }
+        if name.is(Ns::Style, "page-layout") {
+            let name = attrs.get(Ns::Style, "name")?.to_owned();
+            return Some(Box::new(super::pages::PageLayout { name }));
+        }
         if name.is(Ns::Style, "style") {
             let family = attrs.get(Ns::Style, "family").unwrap_or_default();
             let Some(name) = attrs.get(Ns::Style, "name").map(str::to_owned) else {
@@ -2255,11 +2339,16 @@ impl Context<Builder> for Styles {
             if let "table-column" | "table-row" = family {
                 return Some(Box::new(TrackStyleProps { name }));
             }
+            if family == "text" {
+                return Some(Box::new(super::pages::TextStyle { name }));
+            }
             if family == "table" {
+                if let Some(page) = attrs.get(Ns::Style, "master-page-name") {
+                    b.table_pages.insert(name.clone(), page.to_owned());
+                }
                 return Some(Box::new(TableStyleProps { name }));
             }
-            // Anything else — a `text` style inside a paragraph, a `table` style — has
-            // nothing this model holds.
+            // Anything else has nothing this model holds.
             if family != "table-cell" {
                 return Some(Box::new(super::context::Ignore));
             }
@@ -2458,6 +2547,9 @@ impl Context<Builder> for TrackStyleProps {
         };
         if let Some(size) = size {
             b.track_sizes.insert(self.name.clone(), size.to_owned());
+        }
+        if attrs.get(Ns::Fo, "break-before") == Some("page") {
+            b.track_breaks.insert(self.name.clone());
         }
         if name.local == "table-row-properties"
             && attrs.get(Ns::Style, "use-optimal-row-height") == Some("true")
