@@ -105,8 +105,8 @@ In the order it should be built, each tier useful without the next.
 Most of what a server usually adds the page already does itself — `.xlsx`/`.docx` import,
 spelling, PDF export and preview all run in wasm. What is genuinely new:
 
-- **Search across documents**: every cell and every block of every file, indexed on save. The
-  server is the first place such an index has a reason to exist.
+- **Search across documents**: every cell and every block of every file. Built, without the index
+  a large library would want (§11).
 - **Lint the library**: `grind lint` over every file, findings in the library pane. Built (§11).
 - **Fetch a URL** for `?doc=` that does not send CORS headers.
 - **Sharing a link**: `…/d/{id}` opens that document from the server — read-only or editable, per
@@ -260,7 +260,8 @@ Accounts, roles and permissions per document are a product of their own and stay
 The server is a capability, so `grind` reaches it: `grind serve` is the server, and every store
 verb is plain HTTP that `curl` reaches. Two more are cheap and worth it:
 
-- `grind remote ls|get|put|history URL` — the store from a terminal.
+- `grind remote ls|get|put|history URL` — the store from a terminal. `grind search DIR TEXT` is built
+  and needs no server.
 - **A CLI edit to a live document** must go through the server, or the next flush overwrites it.
   Either the server takes a lock file in `DIR/.grind/` that every `grind` writer honours (refuse,
   name the server), or — later — `grind sheet set http://host/d/{id} A1 1` sends an operation.
@@ -276,7 +277,7 @@ verb is plain HTTP that `curl` reaches. Two more are cheap and worth it:
 | **SV4** | Core prep: `SheetId`; text operations finer than `SetBlock`; `grind_core::collab` (versions, pending, rebase); position mapping | **Convergence test**: N simulated clients, random operations, random delivery delays, all end with byte-identical `save_bytes` — a loop-F-shaped property over the vendored documents |
 | **SV5** | Live sessions over WebSocket: the actor, broadcast, rebase in the page, op log, flush | Two pages typing in one paragraph lose no keystroke; killing the server mid-session loses nothing after restart |
 | **SV6** | Presence and per-user undo | Carets of others drawn in both panes; Ctrl+Z never undoes someone else's edit |
-| **SV7** | Tier 3: search across the library, `?doc=` proxy | — |
+| **SV7** | Tier 3: `?doc=` proxy | — |
 | **SV8** | Read-only links | — |
 
 SV4 is the real decision: it is where the core gains a layer, and it should not start until the
@@ -334,6 +335,7 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
 | `PATCH api/v1/docs/{id}` `{"name"}` | rename or move, `name` being the whole path as the list has it; the extension may not change, since the form is in the bytes |
 | `DELETE api/v1/docs/{id}` | moves the file into `.grind/trash/`, which keeps it when there is no history to |
 | `GET api/v1/lint` | `grind lint` over every document: `{"checked": N, "docs": [{id, name, diagnostics, truncated, error?}]}`, with only the documents something was found in and those that do not read |
+| `GET api/v1/search?q=TEXT` | `{"hits": [{id, name, at, text}], "truncated", "unread": [{name, error}]}`, at most 500 hits, `at` an address as `sheet find` and `text find` print it; 400 without a text |
 | `GET /d/{id}` | 302 to the page with that document open |
 | `GET …/{id}/history`, `GET …/{id}/at/{rev}`, `POST …/{id}/restore` `{"rev"}` | `git log --follow`, `git show`, and a save of the old bytes; 404 without a work tree |
 
@@ -395,5 +397,8 @@ runs the whole API with no socket; `listen.rs` adds one real request over loopba
   pane, whose findings are listed by document and open it at the place. The rules, spelling and grammar
   are `grind lint`'s, under the settings of whoever runs the server. The files are read with the store
   let go of, so a save does not wait for it.
-
-Not done in this pass: the library's search (Tier 3).
+- **Search keeps no index**: every search reads every document through the find each application has,
+  so it finds what a find bar finds (in a spreadsheet, what was typed rather than what a formula
+  comes to), and a file another program wrote a moment ago is found like any other. It is linear in
+  the library; an index rebuilt on save is the next step for a library that is slow to search.
+  `grind search DIR TEXT` is the same without a server.

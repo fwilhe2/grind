@@ -1070,3 +1070,68 @@ fn the_library_is_checked_and_each_finding_has_its_document_and_address() {
     let posted = server.handle(&send("POST", "/api/v1/lint"));
     assert_eq!(posted.status, 405);
 }
+
+/// A text document of one paragraph.
+fn letter(text: &str) -> Vec<u8> {
+    let app = grind_text::App::new();
+    app.insert_text(
+        grind_text::Caret {
+            block: 0,
+            offset: 0,
+        },
+        text,
+    )
+    .unwrap();
+    app.save_bytes(grind_text::Form::Flat).unwrap()
+}
+
+#[test]
+fn a_search_says_which_document_and_where_in_it() {
+    let dir = Dir::new("search");
+    std::fs::create_dir(dir.0.join("trip")).unwrap();
+    let sheet = data("sheet/tests/data/kb/minimal-with-styles.fods");
+    std::fs::write(
+        dir.0.join("trip/costs.fods"),
+        edit_a1(&sheet, "Ferry to Ærø"),
+    )
+    .unwrap();
+    std::fs::write(dir.0.join("letter.fodt"), letter("Book the ferry")).unwrap();
+    std::fs::write(dir.0.join("broken.fods"), "<office:document").unwrap();
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+
+    let found = json(&server.handle(&get("/api/v1/search?q=FERRY")));
+    assert_eq!(found["truncated"], false);
+    assert_eq!(found["unread"][0]["name"], "broken.fods");
+    assert_eq!(
+        found["hits"],
+        serde_json::json!([
+            {"id": id_of(&server, "letter.fodt"), "name": "letter.fodt", "at": "p1+9",
+             "text": "Book the ferry"},
+            {"id": id_of(&server, "trip/costs.fods"), "name": "trip/costs.fods", "at": "Sheet1.A1",
+             "text": "Ferry to Ærø"},
+        ])
+    );
+    let other = json(&server.handle(&get("/api/v1/search?q=to+%C3%A6r%C3%B8")));
+    assert_eq!(other["hits"].as_array().unwrap().len(), 1, "{other}");
+    for nothing in ["/api/v1/search", "/api/v1/search?q=", "/api/v1/search?q=+"] {
+        assert_eq!(server.handle(&get(nothing)).status, 400, "{nothing}");
+    }
+
+    // The same answer with no server, and no store made of the directory.
+    std::fs::remove_dir_all(dir.0.join(".grind")).unwrap();
+    let direct = grind_server::search(&dir.0, "ferry").unwrap();
+    let names: Vec<&str> = direct.hits.iter().map(|hit| hit.name.as_str()).collect();
+    assert_eq!(names, ["letter.fodt", "trip/costs.fods"]);
+    assert!(!dir.0.join(".grind").exists());
+    assert!(grind_server::search(&dir.0.join("nowhere"), "ferry").is_err());
+}
+
+#[test]
+fn a_search_that_finds_too_much_stops_and_says_so() {
+    let dir = Dir::new("search-much");
+    std::fs::write(dir.0.join("so.fodt"), letter(&"so ".repeat(600))).unwrap();
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+    let found = json(&server.handle(&get("/api/v1/search?q=so")));
+    assert_eq!(found["truncated"], true);
+    assert_eq!(found["hits"].as_array().unwrap().len(), 500);
+}

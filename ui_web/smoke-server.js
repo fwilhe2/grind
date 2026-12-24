@@ -354,6 +354,25 @@ const check = (label, actual, expected) => {
   byId("welcome-server-back").click();
   check("and All documents goes back to the library", library().includes("sums.fods"), true);
 
+  // Search every document: the same list, and Return is what asks.
+  const search = (text) => {
+    byId("welcome-server-search").value = text;
+    byId("welcome-server-search").dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    byId("welcome-server-search").dispatchEvent(
+      new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  };
+  search("holiday: PLANS");
+  await until(() => !byId("welcome-server-found").hidden, "a search answers");
+  check("a search says how much it found", byId("welcome-server-found").textContent,
+    "1 place says “holiday: PLANS”");
+  check("and where", library(), ["Sheet1.A1 — Holiday: plans"]);
+  search("nowhere to be found");
+  await until(() => library().length === 0, "a search that finds nothing");
+  check("a search that finds nothing says so", byId("welcome-server-found").textContent,
+    "No document says “nowhere to be found”");
+  search("");
+  check("an emptied field is the library again", library().includes("Holiday plans.fods"), true);
+
   check("every request went to the server under api/v1/, or beside the page",
     sent.every((line) => line.startsWith("GET") || line.includes("api/v1/")), true);
 

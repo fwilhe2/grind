@@ -24,6 +24,7 @@ A spreadsheet, start to finish:
   grind --format json sheet get book.ods B4
   grind sheet eval book.ods A1 '=AVERAGE([.B2:.B3])'
   grind lint book.ods
+  grind search . North
 
   An address on the command line is A1, Data.A1, B2:D40, Data.B2:D40 or C:C. A formula is
   OpenFormula, the ODF standard's language, where references are bracketed — [.A1], [Data.A1],

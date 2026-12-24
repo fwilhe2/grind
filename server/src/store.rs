@@ -48,7 +48,8 @@ pub struct Entry {
 
 /// A document to be read after the store is let go of.
 pub struct Document {
-    pub id: String,
+    /// `None` for one read from a directory that is no store.
+    pub id: Option<String>,
     pub name: String,
     path: PathBuf,
 }
@@ -136,7 +137,7 @@ impl Store {
         let mut documents: Vec<Document> = (self.scan()?.docs.into_iter())
             .map(|(id, name)| Document {
                 path: self.root.join(&name),
-                id,
+                id: Some(id),
                 name,
             })
             .collect();
@@ -391,6 +392,22 @@ fn kind_key(kind: DocumentKind) -> &'static str {
         DocumentKind::Text => "text",
         DocumentKind::Presentation => "presentation",
     }
+}
+
+/// The documents a library of `dir` would list, by name, with no store made of it.
+pub fn below(dir: &Path) -> std::io::Result<Vec<Document>> {
+    // The walk passes over a folder it may not read, which here would be an empty answer.
+    std::fs::read_dir(dir)?;
+    let mut names = BTreeSet::new();
+    walk(dir, "", &mut names);
+    Ok(names
+        .into_iter()
+        .map(|name| Document {
+            id: None,
+            path: dir.join(&name),
+            name,
+        })
+        .collect())
 }
 
 /// The documents below `dir`, by extension. Dot entries and symbolic links are not followed, so

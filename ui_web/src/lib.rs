@@ -358,6 +358,7 @@ struct Chrome {
     /// What was found in the library, in words, and the way back to all of it.
     welcome_server_found: HtmlElement,
     welcome_server_back: HtmlElement,
+    welcome_server_search: HtmlInputElement,
     /// Open…'s dialog when there is a server (`Shell::ask_where_from`), its name field and list.
     open_from: web_sys::HtmlDialogElement,
     open_from_filter: web_sys::HtmlInputElement,
@@ -388,6 +389,7 @@ impl Chrome {
             welcome_server_who: element(document, "welcome-server-who")?,
             welcome_server_found: element(document, "welcome-server-found")?,
             welcome_server_back: element(document, "welcome-server-back")?,
+            welcome_server_search: element(document, "welcome-server-search")?,
             open_from: element(document, "open-from")?,
             open_from_filter: element(document, "open-from-filter")?,
             open_from_list: element(document, "open-from-list")?,
@@ -775,7 +777,13 @@ impl Shell {
             "server.history" => spawn_local(self.clone().history()),
             "server.link" => self.copy_link(),
             "server.check" => spawn_local(self.clone().check_library()),
-            "server.library" => self.show_found(None),
+            "server.library" => {
+                self.dom.welcome_server_search.set_value("");
+                self.show_found(None);
+            }
+            "server.search" => {
+                let _ = self.dom.welcome_server_search.focus();
+            }
             id if id.starts_with("server.") => self.run_server(id),
             "doc.forget-recent" => {
                 recent::forget();
@@ -2506,6 +2514,24 @@ impl Shell {
         }
     }
 
+    /// Search the library for what its field says; nothing in it is the library itself.
+    async fn search_library(self: Rc<Self>) {
+        let field = &self.dom.welcome_server_search;
+        let query = field.value().trim().to_owned();
+        if query.is_empty() {
+            return self.show_found(None);
+        }
+        let found = server::search(&query).await;
+        // An answer to what the field no longer says is for nobody.
+        if field.value().trim() != query {
+            return;
+        }
+        match found {
+            Ok(found) => self.show_found(Some(found)),
+            Err(why) => self.set_message(format!("Not searched: {why}")),
+        }
+    }
+
     async fn check_library(self: Rc<Self>) {
         self.set_message("Checking every document…".to_owned());
         match server::lint().await {
@@ -3122,6 +3148,29 @@ fn wire_toolbar(shell: &Rc<Shell>) -> Result<(), JsValue> {
             on_library.run(&command);
         }
     })?;
+
+    // Every search reads the whole library, so it waits for Return. An emptied field does not.
+    let searching = shell.clone();
+    listen(
+        &shell.dom.welcome_server_search,
+        "keydown",
+        move |event: KeyboardEvent| {
+            if event.key() == "Enter" {
+                event.prevent_default();
+                spawn_local(searching.clone().search_library());
+            }
+        },
+    )?;
+    let emptied = shell.clone();
+    listen(
+        &shell.dom.welcome_server_search,
+        "input",
+        move |_: Event| {
+            if emptied.dom.welcome_server_search.value().is_empty() {
+                emptied.show_found(None);
+            }
+        },
+    )?;
 
     // The palette's own button is not a command: it opens the list of them.
     Ok(())

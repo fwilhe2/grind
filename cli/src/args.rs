@@ -258,6 +258,20 @@ pub(crate) enum Top {
         off: Vec<String>,
     },
 
+    /// Find some text in every document of a directory
+    ///
+    /// Looks in every .ods, .fods, .odt and .fodt in DIR and the directories below it, whatever the
+    /// case of the letters. One line per place: the document, the address in it and what is there,
+    /// tab-separated. In a spreadsheet it looks at what was typed, so a formula rather than its
+    /// result. Directories whose name starts with a dot are left out, and links are not followed.
+    Search {
+        /// The directory of documents
+        dir: PathBuf,
+        /// What to look for
+        #[arg(allow_hyphen_values = true)]
+        query: String,
+    },
+
     /// Print any document as its projection, whatever kind it is
     ///
     /// The projection is the document as plain text — what a `.grind` file holds. Useful for `git

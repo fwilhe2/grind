@@ -20,10 +20,14 @@ use http::{Request, Response, percent_decode};
 use store::{Refusal, Store, is_id};
 use user::User;
 
+pub use library::search;
 pub use store::etag;
 
 /// What the page and the server agree on; bumped by a change either side would misread.
 pub const PROTOCOL: u32 = 2;
+
+/// How many places the page is told of, which is more than anybody reads.
+const MOST_HITS: usize = 500;
 
 /// The largest document a request may carry.
 const LARGEST: u64 = 64 * 1024 * 1024;
@@ -159,12 +163,18 @@ impl Server {
             "HEAD" => "GET",
             method => method,
         };
-        // Reads every document, so the store is let go of first.
-        if (method, rest) == ("GET", "lint") {
+        // These two read every document, so the store is let go of first.
+        if let ("GET", "lint" | "search") = (method, rest) {
+            let query = request.param("q").filter(|q| !q.trim().is_empty());
             let documents = self.store().documents();
-            return documents.map_or_else(refused, |documents| {
-                Response::json(200, &library::lint(documents))
-            });
+            return match (documents, rest, query) {
+                (Err(refusal), ..) => refused(refusal),
+                (Ok(documents), "lint", _) => Response::json(200, &library::lint(documents)),
+                (Ok(documents), _, Some(query)) => {
+                    Response::json(200, &library::find(documents, &query, MOST_HITS))
+                }
+                (Ok(_), _, None) => Response::error(400, "a search needs ?q="),
+            };
         }
         let store = self.store();
         let segments: Vec<&str> = rest.split('/').collect();
@@ -216,7 +226,12 @@ impl Server {
                     (_, None) => Err(Refusal::BadName("a restore needs {\"rev\": …}".to_owned())),
                 }
             }
-            (_, ["hello" | "docs" | "lint"] | ["docs", _] | ["docs", _, "history" | "restore"]) => {
+            (
+                _,
+                ["hello" | "docs" | "lint" | "search"]
+                | ["docs", _]
+                | ["docs", _, "history" | "restore"],
+            ) => {
                 return Response::error(405, format!("{method} is not a verb here"));
             }
             _ => Err(Refusal::NotFound),

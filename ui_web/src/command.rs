@@ -1009,13 +1009,16 @@ pub const SERVER_LINKED: &[Command] = &[
 ];
 
 /// While its library is on screen.
-pub const SERVER_LIBRARY: &[Command] = &[cmd(
-    "server.check",
-    "Check every document",
-    "Server",
-    "",
-    false,
-)];
+pub const SERVER_LIBRARY: &[Command] = &[
+    cmd(
+        "server.search",
+        "Search every document",
+        "Server",
+        "",
+        false,
+    ),
+    cmd("server.check", "Check every document", "Server", "", false),
+];
 
 /// And when the server keeps its history.
 pub const SERVER_HISTORY: &[Command] = &[cmd(

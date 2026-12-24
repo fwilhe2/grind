@@ -7,6 +7,8 @@
 //! to the page's own address — **the one module that sends anything but a plain GET**, held to
 //! that by `cli/tests/local_only.rs`.
 
+use std::fmt::Write as _;
+
 use js_sys::{JSON, Reflect, Uint8Array};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
@@ -224,6 +226,45 @@ pub async fn lint() -> Result<Found, String> {
         (200, Some(json)) => Ok(checked(&json)),
         _ => Err(reply.error()),
     }
+}
+
+/// Every place the library's documents say `query`.
+pub async fn search(query: &str) -> Result<Found, String> {
+    let path = format!("search?q={}", path_segment(query));
+    let reply = request("GET", &path, None, None).await?;
+    match (reply.status, reply.json()) {
+        (200, Some(json)) => Ok(found(&json, query)),
+        _ => Err(reply.error()),
+    }
+}
+
+fn found(answer: &JsValue, query: &str) -> Found {
+    let places: Vec<Place> = list_of(answer, "hits")
+        .iter()
+        .filter_map(|hit| {
+            Some(Place {
+                id: string(hit, "id")?,
+                name: string(hit, "name")?,
+                at: string(hit, "at")?,
+                says: string(hit, "text")?,
+            })
+        })
+        .collect();
+    let more = Reflect::get(answer, &"truncated".into()).is_ok_and(|t| t.is_truthy());
+    let mut summary = match places.len() {
+        0 => format!("No document says “{query}”"),
+        n if more => format!("The first {n} places that say “{query}”"),
+        1 => format!("1 place says “{query}”"),
+        n => format!("{n} places say “{query}”"),
+    };
+    let unread: Vec<String> = list_of(answer, "unread")
+        .iter()
+        .filter_map(|doc| string(doc, "name"))
+        .collect();
+    if !unread.is_empty() {
+        let _ = write!(summary, ". Not readable: {}", unread.join(", "));
+    }
+    Found { summary, places }
 }
 
 fn checked(answer: &JsValue) -> Found {

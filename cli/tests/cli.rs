@@ -3482,3 +3482,39 @@ fn extract_moves_a_number_into_a_named_cell() {
             .success()
     );
 }
+
+#[test]
+fn a_search_lists_every_document_that_says_it() {
+    let dir = Sandbox::new("search");
+    std::fs::create_dir(dir.path("trip")).unwrap();
+    let (sheet_file, letter) = (dir.path("trip/costs.fods"), dir.path("letter.fodt"));
+    assert!(
+        sheet(&["new", sheet_file.to_str().unwrap()])
+            .status
+            .success()
+    );
+    assert!(
+        sheet(&["set", sheet_file.to_str().unwrap(), "B2", "Ferry"])
+            .status
+            .success()
+    );
+    assert!(
+        grind(&["text", "new", letter.to_str().unwrap()])
+            .status
+            .success()
+    );
+    std::fs::write(dir.path("broken.fods"), "<office:document").unwrap();
+
+    let out = grind(&["search", dir.0.to_str().unwrap(), "ferry"]);
+    assert!(out.status.success(), "{out:?}");
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(said, "trip/costs.fods\tSheet1.B2\tFerry\n");
+    let complaint = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        complaint.contains("broken.fods was not searched"),
+        "{complaint}"
+    );
+
+    let out = grind(&["search", dir.path("nowhere").to_str().unwrap(), "ferry"]);
+    assert_eq!(out.status.code(), Some(3), "{out:?}");
+}

@@ -651,6 +651,18 @@ fn run(cli: &Cli) -> Result<Report, Failure> {
             Ok(lint_report(file, findings))
         }
 
+        Top::Search { dir, query } => {
+            let found = grind_server::search(dir, query).map_err(Failure::unreadable)?;
+            for unread in &found.unread {
+                eprintln!("grind: {} was not searched: {}", unread.name, unread.error);
+            }
+            text_lines(
+                (found.hits.iter())
+                    .map(|hit| format!("{}\t{}\t{}", hit.name, hit.at, hit.text))
+                    .collect(),
+            )
+        }
+
         // Two files of one kind, compared by their core; neither is written.
         Top::Diff {
             files,

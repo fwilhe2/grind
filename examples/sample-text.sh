@@ -541,6 +541,10 @@ text view "$out/generated.fodt" | sed -n '1,8p'
 text outline "$out/generated.fodt"
 "$GRIND" lint "$out/generated.fodt"
 
+# Every document of a directory, spreadsheets too: the document, the address in it, what is there.
+say "search: which document says it, and where"
+"$GRIND" search "$out" "report" | sed -n '1,5p'
+
 # --- the user guide: the document every window's Help opens -------------------------------------
 
 say "user-guide: the guide every window's Help opens, written out"

@@ -44,8 +44,8 @@ Each item lands on its own, smallest first. Decisions:
 - [x] `.deb`: the page under `/usr/share/grind/web` in `artifacts.yml`; `cli/tests/packaging.rs`
       holds it.
 - [x] Share links: `…/d/{id}` opens the document; *Copy link* in the palette.
-- [ ] Search: `GET api/v1/search?q=`, hits as document and address (`B7`, `#intro+5`); the library
-      pane's search field; parity in the CLI (`grind remote` or `grep`-like `grind search DIR`).
+- [x] Search: `GET api/v1/search?q=`, hits as document and address (`B7`, `#intro+5`); the library
+      pane's search field; parity in the CLI (`grind search DIR QUERY`).
 - [x] Lint: `GET api/v1/lint`, the pane's *Check every document*.
 - [ ] The lock: the server writes and removes it; the CLI's writers refuse; a test that `grind sheet
       set` on an open document refuses.
