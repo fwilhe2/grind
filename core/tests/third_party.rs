@@ -100,6 +100,8 @@ const OURS_OTHERWISE: &[&str] = &[
     "open/starters/",
     "doc/user-guide.fodt",
     "examples/",
+    // Attached to each release beside the component it runs, and meant to be copied.
+    "scripts/grind-wasi",
     ".vscode/",
     ".helix/",
     "README",

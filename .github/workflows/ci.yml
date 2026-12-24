@@ -63,6 +63,8 @@ jobs:
           SHELLCHECK_OPTS: -S warning
       # What picks a release's version, which otherwise runs only at a release.
       - run: python3 scripts/release-notes-test.py
+      # What a release carries to run its WASI component with.
+      - run: python3 scripts/grind-wasi-test.py
 
   fmt:
     # `rustfmt.toml` is only worth having if something checks it: the whole workspace,

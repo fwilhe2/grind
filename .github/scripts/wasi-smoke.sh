@@ -98,5 +98,15 @@ for sample in sheet text; do
 done
 [ -z "${KEEP:-}" ] || cp -r "$work/samples" "$KEEP"
 
+# The wrapper people run it with, given this build.
+wrapped() { (cd "$work/in" && "$repo/scripts/grind-wasi" --wasm "$wasm" "$@"); }
+wrapped sheet get book.ods A2 | grep -q 42 || bad 'grind-wasi: the current folder is not granted'
+wrapped --no-cwd -v "$work/in:/docs" sheet get /docs/book.ods A2 | grep -q 42 || bad 'grind-wasi: -v'
+wrapped --home "$work/wrapper-home" settings set locale de-DE > "$work/wrapper.log" || bad 'grind-wasi: --home'
+[ -n "$(find "$work/wrapper-home" -type f)" ] || bad 'grind-wasi: --home kept no settings'
+status=0
+wrapped --no-cwd info book.ods 2> "$work/wrapper.log" || status=$?
+[ "$status" = 3 ] || bad "grind-wasi: exit $status, not 3, for a folder that is not granted"
+
 [ "$failed" = 0 ] && echo "wasi: all checks passed"
 exit "$failed"

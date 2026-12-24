@@ -311,6 +311,10 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.commit }}
+          sparse-checkout: scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: '{deb-packages-*,rpm-packages-*,flatpak-*,grind-win32-x64,grind-win32-arm64,grind-msi,grind-mac-dmg-macos-15,grind-vscode,grind-wasi}'
@@ -331,6 +335,8 @@ jobs:
           mv "artifacts/grind-vscode/grind-${VERSION%%-*}.vsix" "release/grind-vscode-$VERSION.vsix"
           mv artifacts/grind-wasi/grind.wasm "release/grind-$VERSION-wasi.wasm"
           (cd release && sha256sum "grind-$VERSION-wasi.wasm" > "grind-$VERSION-wasi.wasm.sha256")
+          cp scripts/grind-wasi release/
+          (cd release && sha256sum grind-wasi > grind-wasi.sha256)
           ls -l release
           gh release upload "v$VERSION" release/*
 

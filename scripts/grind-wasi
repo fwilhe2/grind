@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Florian Wilhelm <fwilhelm.wgt+github@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+"""Run grind in a WebAssembly sandbox that sees the folders you name and nothing else.
+
+usage: grind-wasi [option…] [--] <what grind is told>
+
+  grind-wasi info book.ods                     the latest release, in the current folder
+  grind-wasi -v ~/Documents:/docs info /docs/book.ods
+  grind-wasi --home ~/.config/grind-wasi settings set locale de-DE
+
+Options come first. From the first argument that is none of these, or after `--`, everything goes
+to grind: `grind-wasi -- --help` is grind's own help.
+
+  -v, --volume HOST[:GUEST]  grant another folder, for reading and writing, as GUEST (default: the
+                             folder's own name, as /name)
+      --no-cwd               do not grant the current folder
+  -e, --env NAME[=VALUE]     pass an environment variable, with the value it has now or this one
+      --home DIR             keep grind's settings in DIR, made if it is not there
+      --version vX.Y.Z       this release, not the latest (or GRIND_WASI_VERSION); with nothing
+                             after it, grind's own --version
+      --wasm FILE            run this component, and download nothing
+  -h, --help                 this text
+
+It needs Wasmtime (https://wasmtime.dev) 48 or newer on PATH. A release's component is downloaded
+once and held to its checksum; the latest release is looked up once a day. The exit status is
+grind's, or 125 when grind was not started.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+RELEASES = "https://github.com/fwilhe2/grind/releases"
+OLDEST_WASMTIME = 48
+A_DAY = 24 * 60 * 60
+
+
+class Refused(Exception):
+    """Why grind was not started."""
+
+
+@dataclasses.dataclass
+class Options:
+    volumes: list[str] = dataclasses.field(default_factory=list)
+    env: list[str] = dataclasses.field(default_factory=list)
+    cwd: bool = True
+    home: str | None = None
+    version: str | None = None
+    wasm: str | None = None
+    help: bool = False
+
+
+def split(args: list[str]) -> tuple[Options, list[str]]:
+    """The options that are this script's, and what is left for grind."""
+    options = Options()
+    rest = list(args)
+    while rest:
+        name, equals, value = rest[0].partition("=")
+        if not name.startswith("--"):
+            name, equals = rest[0], ""
+        if name == "--version" and not equals and len(rest) == 1:
+            break
+        if name in ("-v", "--volume", "-e", "--env", "--home", "--version", "--wasm"):
+            if not equals:
+                if len(rest) == 1:
+                    raise Refused(f"{name} needs a value")
+                value = rest.pop(1)
+            if name in ("-v", "--volume"):
+                options.volumes.append(value)
+            elif name in ("-e", "--env"):
+                options.env.append(value)
+            else:
+                setattr(options, name[2:], value)
+        elif rest[0] == "--no-cwd":
+            options.cwd = False
+        elif rest[0] in ("-h", "--help"):
+            options.help = True
+        elif rest[0] == "--":
+            rest.pop(0)
+            break
+        else:
+            break
+        rest.pop(0)
+    return options, rest
+
+
+def volume(spec: str, windows: bool = os.name == "nt") -> tuple[str, str]:
+    """`HOST[:GUEST]` as the folder and the name grind sees it under."""
+    drive = spec[:2] if windows and re.match(r"[A-Za-z]:", spec) else ""
+    host, colon, guest = spec[len(drive) :].rpartition(":")
+    if not colon:
+        host, guest = guest, ""
+    host = drive + host
+    if not colon:
+        path = pathlib.PureWindowsPath(host) if windows else pathlib.PurePosixPath(host)
+        name = path.name if path.name not in ("", "..") else pathlib.Path(host).resolve().name
+        if not name:
+            raise Refused(f"-v {spec}: say what to call it, as in {spec}:/docs")
+        guest = f"/{name}"
+    if not re.fullmatch(r"/[^/]+/?", guest) or guest.strip("/") in (".", ".."):
+        raise Refused(
+            f"-v {spec}: a folder's name in the sandbox is one level deep, as in {host}:/docs "
+            "(`grind build` does not find its data under a deeper one)"
+        )
+    return host, guest.rstrip("/")
+
+
+def grants(options: Options) -> list[str]:
+    """What Wasmtime is told to let the component see."""
+    folders = [volume(spec) for spec in options.volumes]
+    if options.home is not None:
+        folders.append((options.home, "/home"))
+    out = ["--dir", "."] if options.cwd else []
+    seen = set()
+    for host, guest in folders:
+        if guest in seen:
+            raise Refused(f"two folders would both be {guest}")
+        seen.add(guest)
+        if "::" in host or "::" in guest:
+            raise Refused(f"{host}: Wasmtime cannot be given a folder with :: in its name")
+        out += ["--dir", f"{host}::{guest}"]
+    if options.home is not None:
+        out += ["--env", "HOME=/home"]
+    for variable in options.env:
+        out += ["--env", variable]
+    return out
+
+
+def cache_folder() -> pathlib.Path:
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or pathlib.Path.home() / "AppData" / "Local"
+    elif sys.platform == "darwin":
+        base = pathlib.Path.home() / "Library" / "Caches"
+    else:
+        base = os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache"
+    return pathlib.Path(base) / "grind-wasi"
+
+
+def fetch(url: str) -> tuple[str, bytes]:
+    """Where `url` ended up, and what was there."""
+    with urllib.request.urlopen(url, timeout=30) as response:
+        return response.geturl(), response.read()
+
+
+def tag_of(version: str) -> str:
+    if not re.fullmatch(r"v?\d+\.\d+\.\d+", version):
+        raise Refused(f"'{version}' is not a grind release; give one such as v0.9.0, or latest")
+    return "v" + version.removeprefix("v")
+
+
+def put(path: pathlib.Path, content: bytes) -> None:
+    """Write `path` whole or not at all: another run may be reading it."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, name = tempfile.mkstemp(dir=path.parent, prefix=".new-")
+    try:
+        with os.fdopen(handle, "wb") as file:
+            file.write(content)
+        os.replace(name, path)
+    except BaseException:
+        os.unlink(name)
+        raise
+
+
+def component(cache: pathlib.Path, tag: str) -> pathlib.Path:
+    """The component of release `tag`: the one kept, or downloaded and checked first."""
+    name = f"grind-{tag[1:]}-wasi.wasm"
+    path = cache / name
+    if path.exists():
+        return path
+    print(f"grind-wasi: downloading grind {tag}", file=sys.stderr)
+    try:
+        _, content = fetch(f"{RELEASES}/download/{tag}/{name}")
+        _, checksum = fetch(f"{RELEASES}/download/{tag}/{name}.sha256")
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise Refused(f"there is no WASI component of grind {tag}") from error
+        raise
+    if checksum.decode("ascii", "replace").split()[:1] != [hashlib.sha256(content).hexdigest()]:
+        raise Refused(f"the download of grind {tag} does not match its checksum; nothing was kept")
+    put(path, content)
+    return path
+
+
+def latest(cache: pathlib.Path) -> str:
+    """The latest release's tag, looked up once a day."""
+    memory = cache / "latest"
+    try:
+        if 0 <= time.time() - memory.stat().st_mtime < A_DAY:
+            return tag_of(memory.read_text().strip())
+    except (OSError, ValueError, Refused):
+        pass
+    # The release page redirects to the latest tag: no API call, so no token and no rate limit.
+    url, _ = fetch(f"{RELEASES}/latest")
+    tag = tag_of(url.rpartition("/")[2])
+    put(memory, tag.encode())
+    return tag
+
+
+def newest_kept(cache: pathlib.Path) -> str | None:
+    kept = [re.fullmatch(r"grind-(\d+)\.(\d+)\.(\d+)-wasi\.wasm", p.name) for p in cache.glob("*")]
+    versions = [tuple(map(int, m.groups())) for m in kept if m]
+    return "v" + ".".join(map(str, max(versions))) if versions else None
+
+
+def release(cache: pathlib.Path, version: str) -> pathlib.Path:
+    """The component to run for `version`, a tag or `latest`."""
+    try:
+        return component(cache, latest(cache) if version == "latest" else tag_of(version))
+    except OSError as error:
+        kept = newest_kept(cache) if version == "latest" else None
+        if kept is None:
+            raise Refused(f"cannot download grind: {error}") from error
+        print(f"grind-wasi: {error}; using grind {kept}, downloaded before", file=sys.stderr)
+        return component(cache, kept)
+
+
+def wasmtime() -> str:
+    how = f"install version {OLDEST_WASMTIME} or newer from https://wasmtime.dev"
+    path = shutil.which("wasmtime")
+    if path is None:
+        raise Refused(f"Wasmtime, which runs the sandbox, is not on PATH; {how}")
+    said = subprocess.run([path, "--version"], capture_output=True, text=True).stdout
+    found = re.match(r"wasmtime(?:-cli)? (\d+)\.", said)
+    if found is None:
+        raise Refused(f"{path} does not say which version it is; {how}")
+    if int(found[1]) < OLDEST_WASMTIME:
+        raise Refused(f"{path} is version {found[1]}, in which grind crashes; {how}")
+    return path
+
+
+def command(args: list[str]) -> list[str]:
+    options, rest = split(args)
+    if options.help:
+        print(__doc__.strip())
+        sys.exit(0)
+    granted = grants(options)
+    for spec in options.volumes:
+        if not os.path.isdir(volume(spec)[0]):
+            raise Refused(f"-v {spec}: there is no such folder")
+    runner = wasmtime()
+    if options.wasm is not None:
+        wasm = pathlib.Path(options.wasm).absolute()
+        if not wasm.is_file():
+            raise Refused(f"--wasm {options.wasm}: there is no such file")
+    else:
+        version = options.version or os.environ.get("GRIND_WASI_VERSION") or "latest"
+        wasm = release(cache_folder(), version)
+    if options.home is not None:
+        os.makedirs(options.home, exist_ok=True)
+    return [runner, "run", *granted, str(wasm), *rest]
+
+
+def main() -> None:
+    try:
+        run = command(sys.argv[1:])
+        if os.name == "nt":
+            # Windows' exec returns to the shell while the program still runs.
+            sys.exit(subprocess.run(run).returncode)
+        os.execv(run[0], run)
+    except (Refused, OSError) as error:
+        print(f"grind-wasi: {error}", file=sys.stderr)
+        sys.exit(125)
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+
+if __name__ == "__main__":
+    main()

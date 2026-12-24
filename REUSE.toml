@@ -9,8 +9,8 @@
 #   Prose is quoted, translated and excerpted, and a copyleft written for programs fits none
 #   of that.
 # - MIT: what is meant to be copied — `examples/`, the editor snippets in `.vscode/`, the
-#   Ansible collection in `packaging/ansible/` and the GitHub Action, `action.yml`. A script
-#   somebody starts their own model or playbook from should owe this project a line of credit,
+#   Ansible collection in `packaging/ansible/`, the GitHub Action, `action.yml`, and the script
+#   that runs the WASI component, `scripts/grind-wasi`. A script somebody starts their own model or playbook from should owe this project a line of credit,
 #   not its licence.
 # - CC0-1.0: data, and what `grind init` seeds into somebody else's project — the test
 #   fixtures and `cli/templates/`. Even MIT's notice is too much to ask of a `.gitignore`.
