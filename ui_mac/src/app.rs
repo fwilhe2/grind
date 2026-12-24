@@ -350,6 +350,8 @@ impl Delegate {
             | Command::HideSheet
             | Command::ShowSheet
             | Command::Freeze
+            | Command::PrintRange
+            | Command::PrintRepeat
             | Command::DefineName
             | Command::InsertChart(_)
             | Command::PreviewChart

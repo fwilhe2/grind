@@ -2730,6 +2730,12 @@ impl Ui {
         );
     }
 
+    /// Change what the sheet prints by the selection, and say what `verb` says of it.
+    fn say_printed(&self, verb: fn(&App, usize, keymap::Selection) -> grind_sheet::Result<String>) {
+        let said = verb(&self.app, self.grid.sheet(), self.grid.selection());
+        self.toast(&said.unwrap_or_else(|error| error.to_string()));
+    }
+
     /// Freeze the rows above the active cell and the columns left of it, or unfreeze a sheet that
     /// has a freeze — one command, as in LibreOffice.
     fn toggle_freeze(self: &Rc<Self>) {
@@ -3322,6 +3328,20 @@ fn actions() -> Vec<Verb> {
             },
         ),
         verb("print", &["<Control>p"], "Print…", "Document", print::print),
+        verb(
+            "print-range",
+            &[],
+            "Print Only the Selection, or the Whole Sheet Again",
+            "Document",
+            |ui| ui.say_printed(grind_sheet::verbs::toggle_print_range),
+        ),
+        verb(
+            "print-repeat",
+            &[],
+            "Repeat Rows or Columns on Every Printed Page",
+            "Document",
+            |ui| ui.say_printed(grind_sheet::verbs::toggle_print_repeat),
+        ),
         verb("undo", &["<Control>z"], "Undo", "Document", |ui| {
             match ui.open_tape_dialog() {
                 Some(tape) => tape.step(true),
@@ -3773,6 +3793,8 @@ fn primary_menu() -> gio::Menu {
     let paper = gio::Menu::new();
     paper.append(Some("Print Preview"), Some("win.print-preview"));
     paper.append(Some("Print…"), Some("win.print"));
+    paper.append(Some("Print Only the Selection"), Some("win.print-range"));
+    paper.append(Some("Repeat Rows on Every Page"), Some("win.print-repeat"));
     menu.append_section(None, &paper);
 
     let document = gio::Menu::new();

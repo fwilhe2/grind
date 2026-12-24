@@ -4840,6 +4840,8 @@ fn do_command(hwnd: HWND, command: Command) {
         Command::SheetHide => sheet_hide(hwnd),
         Command::SheetShow => sheet_unhide(hwnd),
         Command::Freeze => toggle_freeze(hwnd),
+        Command::PrintRange => say_printed(hwnd, grind_sheet::verbs::toggle_print_range),
+        Command::PrintRepeat => say_printed(hwnd, grind_sheet::verbs::toggle_print_repeat),
         Command::DetailsPane => toggle_details(hwnd),
         Command::SheetNext => sheet_step(hwnd, 1),
         Command::SheetPrevious => sheet_step(hwnd, -1),
@@ -8539,6 +8541,8 @@ fn welcome_command(hwnd: HWND, command: Command) {
         | Command::SheetHide
         | Command::SheetShow
         | Command::Freeze
+        | Command::PrintRange
+        | Command::PrintRepeat
         | Command::DetailsPane
         | Command::SheetNext
         | Command::SheetPrevious
@@ -9724,6 +9728,8 @@ fn text_command(hwnd: HWND, command: Command) {
         | Command::SheetHide
         | Command::SheetShow
         | Command::Freeze
+        | Command::PrintRange
+        | Command::PrintRepeat
         | Command::SheetNext
         | Command::SheetPrevious
         | Command::FunctionList
@@ -10700,6 +10706,16 @@ fn document_stem(hwnd: HWND) -> String {
             || "Untitled".to_owned(),
             |stem| stem.to_string_lossy().into_owned(),
         )
+}
+
+/// Change what the sheet prints by the selection, and say what `verb` says of it.
+fn say_printed(hwnd: HWND, verb: fn(&App, usize, Selection) -> grind_sheet::Result<String>) {
+    let said = with_sheet(hwnd, |state| {
+        verb(&state.app, state.current, state.selection)
+    });
+    if let Some(said) = said {
+        say(hwnd, said.unwrap_or_else(|error| error.to_string()));
+    }
 }
 
 /// Say `said` on the notice bar of whichever document is open.

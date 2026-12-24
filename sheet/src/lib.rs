@@ -1323,6 +1323,45 @@ impl App {
         })
     }
 
+    /// Print only these ranges of a sheet, each on pages of its own; none is the whole sheet. One
+    /// undo step. Returns whether that is a change.
+    pub fn set_print_ranges(&self, sheet: usize, ranges: Vec<(Pos, Pos)>) -> Result<bool> {
+        self.change_print(sheet, |print| {
+            // A sheet the file withholds prints once somebody asks for it.
+            print.withheld = false;
+            print.ranges = ranges;
+        })
+    }
+
+    /// Print these rows, first to last, again on every page after theirs. One undo step. Returns
+    /// whether that is a change.
+    pub fn set_repeated_rows(&self, sheet: usize, rows: Option<(u32, u32)>) -> Result<bool> {
+        self.change_print(sheet, |print| print.repeat_rows = rows)
+    }
+
+    /// [`App::set_repeated_rows`], for columns.
+    pub fn set_repeated_cols(&self, sheet: usize, cols: Option<(u32, u32)>) -> Result<bool> {
+        self.change_print(sheet, |print| print.repeat_cols = cols)
+    }
+
+    fn change_print(&self, sheet: usize, change: impl FnOnce(&mut print::Print)) -> Result<bool> {
+        self.mutate(|state| {
+            let s = state.doc.sheet(sheet).ok_or(Error::NoSuchSheet(sheet))?;
+            let mut print = s.print().clone();
+            change(&mut print);
+            if print == *s.print() {
+                return Ok(false);
+            }
+            let print = Box::new(print);
+            let inverse = (state.doc)
+                .apply(Action::SetPrint { sheet, print })
+                .ok_or(Error::NoSuchSheet(sheet))?;
+            state.undo.push(inverse);
+            state.redo.clear();
+            Ok(true)
+        })
+    }
+
     /// Every position in an inclusive rectangle, once its size has been checked.
     fn rectangle(start: Pos, end: Pos) -> Result<impl Iterator<Item = Pos> + use<>> {
         let rows = u64::from(end.row.saturating_sub(start.row)) + 1;

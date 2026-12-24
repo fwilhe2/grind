@@ -495,6 +495,12 @@ sheet hide-sheet "$book"
 run freeze "$book" Budget.A2
 sheet freeze "$book"
 
+say "printing: the budget's own columns, its heading row at the top of every page"
+run print-range "$book" Budget.A:D
+run print-repeat "$book" Budget.1
+sheet print-range "$book"
+sheet print-repeat "$book"
+
 # Rows made and taken away in the middle of a table, every reference following
 # (doc/insert-rows.md): the total grows over the new rows, and a deleted cell's reader is #REF!.
 # A checkbox moves with its cell and its link follows; a chart's ranges follow too.

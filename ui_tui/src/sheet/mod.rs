@@ -100,6 +100,9 @@ Spreadsheet:
                             for; --anonymous before the name leaves out the author, and
                             --without-properties everything the document says about itself
   :print                  — that PDF, sent to the printer through lp
+  :print-range            — print only the selection; again, the whole sheet
+  :print-repeat           — the selection's rows, or whole columns, on every printed page;
+                            again, none
   :formulas               — show each formula instead of its result (a reading; the same word undoes it)
   :roles  :names          — what each cell is, and what it is called (a reading;
                             nothing is written, and the same word turns it off)

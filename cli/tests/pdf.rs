@@ -124,6 +124,33 @@ fn a_spreadsheet_exports_its_sheets_or_the_one_asked_for() {
 }
 
 #[test]
+fn what_a_spreadsheet_prints_is_set_and_listed() {
+    let dir = Sandbox::new("range");
+    let (book, out) = (dir.path("book.fods"), dir.path("book.pdf"));
+    ok(&["sheet", "new", &book]);
+    ok(&["sheet", "set", &book, "A1", "head"]);
+    ok(&["sheet", "set", &book, "A200", "foot"]);
+    let pages = |asked: &str| {
+        let said = ok(&["sheet", "export-pdf", &book, &out]);
+        assert!(said.contains(asked), "{said}");
+    };
+    ok(&["sheet", "print-range", &book, "A1:B9", "A190:A200"]);
+    let listed = ok(&["sheet", "print-range", &book]);
+    assert_eq!(listed, "Sheet1\tA1:B9\nSheet1\tA190:A200\n");
+    pages("2 pages");
+    ok(&["sheet", "print-range", &book, "A:B"]);
+    assert_eq!(ok(&["sheet", "print-range", &book]), "Sheet1\tA:B\n");
+    ok(&["sheet", "print-repeat", &book, "1:2"]);
+    ok(&["sheet", "print-repeat", &book, "A"]);
+    let listed = ok(&["sheet", "print-repeat", &book]);
+    assert_eq!(listed, "Sheet1\t1:2\nSheet1\tA:A\n");
+    ok(&["sheet", "print-range", &book, "--clear", "Sheet1"]);
+    ok(&["sheet", "print-repeat", &book, "--clear", "Sheet1"]);
+    assert_eq!(ok(&["sheet", "print-range", &book]), "");
+    assert_eq!(ok(&["sheet", "print-repeat", &book]), "");
+}
+
+#[test]
 fn export_pdf_prints_on_the_paper_asked_for_and_only_iso_paper() {
     let dir = Sandbox::new("paper");
     let out = dir.path("a5.pdf");

@@ -33,6 +33,45 @@ pub fn freeze_first_row(app: &App, sheet: usize) -> crate::Result<()> {
     app.set_frozen(sheet, 1, cols)
 }
 
+/// Print only the selection, or, on a sheet that prints ranges, the whole sheet again. What to say
+/// about it.
+pub fn toggle_print_range(app: &App, sheet: usize, selection: Selection) -> crate::Result<String> {
+    if app.printing(sheet)?.print.ranges.is_empty() {
+        let (start, end) = selection.rect();
+        app.set_print_ranges(sheet, vec![(start, end)])?;
+        Ok(format!("Only {} prints", crate::a1::range(start, end)))
+    } else {
+        app.set_print_ranges(sheet, Vec::new())?;
+        Ok("The whole sheet prints".to_owned())
+    }
+}
+
+/// Repeat the selection's rows, or its columns when whole columns are selected, on every printed
+/// page; on a sheet that repeats some, repeat none. What to say about it.
+pub fn toggle_print_repeat(app: &App, sheet: usize, selection: Selection) -> crate::Result<String> {
+    let print = app.printing(sheet)?.print;
+    let (start, end) = selection.rect();
+    if print.repeat_rows.or(print.repeat_cols).is_some() {
+        clear_print_repeat(app, sheet)?;
+        Ok("No row or column repeats on every printed page".to_owned())
+    } else if (start.row, end.row) == (0, crate::MAX_ROWS - 1) {
+        app.set_repeated_cols(sheet, Some((start.col, end.col)))?;
+        let cols = crate::a1::range(start, end);
+        Ok(format!("Columns {cols} repeat on every printed page"))
+    } else {
+        app.set_repeated_rows(sheet, Some((start.row, end.row)))?;
+        let last = Pos::new(end.row, crate::MAX_COLS - 1);
+        let rows = crate::a1::range(Pos::new(start.row, 0), last);
+        Ok(format!("Rows {rows} repeat on every printed page"))
+    }
+}
+
+/// Repeat no row and no column of a sheet when it prints. Returns whether any did.
+pub fn clear_print_repeat(app: &App, sheet: usize) -> crate::Result<bool> {
+    let rows = app.set_repeated_rows(sheet, None)?;
+    Ok(app.set_repeated_cols(sheet, None)? || rows)
+}
+
 /// What a selected error cell says on the status line — `B4 is text: "n/a"`, sheet-qualified
 /// when the cause is on another sheet — and the cell to jump to.
 #[must_use]

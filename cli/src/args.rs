@@ -2262,6 +2262,35 @@ pub(crate) enum Command {
         at: Option<String>,
     },
 
+    /// Print only these ranges of a sheet, each on pages of its own — or with --clear, all of it
+    ///
+    /// `sheet print-range book.ods A1:F40` leaves everything outside it off the paper; `A:F` takes
+    /// whole columns, however long they grow, and `Data.A1:F40` is another sheet's. Several ranges
+    /// print one after the other, and replace the ones the sheet had. With no range, prints each
+    /// sheet's.
+    PrintRange {
+        file: PathBuf,
+        /// What prints: A1:F40, A:F, Data.A1:F40
+        ranges: Vec<String>,
+        /// Print the whole of this sheet again
+        #[arg(long, value_name = "SHEET", conflicts_with = "ranges")]
+        clear: Option<String>,
+    },
+
+    /// Print a run of rows or columns again on every page — or with --clear, on the first only
+    ///
+    /// `sheet print-repeat book.ods 1` puts the heading row at the top of every page, and `A:B` the
+    /// first two columns at its left; `Data.1:2` is another sheet's. A sheet repeats one run of
+    /// each. With nothing named, prints what every sheet repeats.
+    PrintRepeat {
+        file: PathBuf,
+        /// A row or a run of them (1, 1:2, Data.1:2), or a column or a run (A, A:B)
+        tracks: Option<String>,
+        /// Repeat no row and no column of this sheet
+        #[arg(long, value_name = "SHEET", conflicts_with = "tracks")]
+        clear: Option<String>,
+    },
+
     /// Hide a sheet, so it has no tab — or with --unhide, show it again
     ///
     /// Formulas still use a hidden sheet's cells. The last sheet shown cannot be hidden. With no

@@ -1419,6 +1419,8 @@ impl Ui {
             "sheet.show" => self.show_sheet(),
             "sheet.freeze" => self.toggle_freeze(),
             "sheet.freeze-row" => self.freeze_first_row(),
+            "sheet.print-range" => self.say_printed(grind_sheet::verbs::toggle_print_range),
+            "sheet.print-repeat" => self.say_printed(grind_sheet::verbs::toggle_print_repeat),
             "sheet.error-cause" => self.go_to_cause(),
 
             id => match (
@@ -2210,6 +2212,12 @@ impl Ui {
             }
             Err(error) => self.set_message(error.to_string()),
         }
+    }
+
+    /// Change what the sheet prints by the selection, and say what `verb` says of it.
+    fn say_printed(&self, verb: fn(&App, usize, Selection) -> grind_sheet::Result<String>) {
+        let said = verb(&self.app, self.sheet.get(), self.selection.get());
+        self.set_message(said.unwrap_or_else(|error| error.to_string()));
     }
 
     /// Freeze the rows above the active cell and the columns left of it, or lift the freeze a

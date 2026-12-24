@@ -1929,6 +1929,12 @@ impl App {
                 let name = self.document_name();
                 self.status = crate::paper::print(&name, |options| self.pdf(options));
             }
+            "print-range" => {
+                self.say_printed(grind_sheet::verbs::toggle_print_range);
+            }
+            "print-repeat" => {
+                self.say_printed(grind_sheet::verbs::toggle_print_repeat);
+            }
             _ if let Some(rest) = cmd.strip_prefix("sheet-move ") => {
                 self.cmd_sheet_move(rest.trim());
             }
@@ -3125,6 +3131,19 @@ impl App {
             Ok(outcome) => self.status = format!("read {} cell(s) from {path}", outcome.cells),
             Err(e) => self.status = e.to_string(),
         }
+    }
+
+    /// Change what the sheet prints by the selection, and say what `verb` says of it.
+    fn say_printed(
+        &mut self,
+        verb: fn(&CoreApp, usize, nav::Selection) -> grind_sheet::Result<String>,
+    ) {
+        let selection = nav::Selection {
+            anchor: self.anchor.unwrap_or(self.active),
+            active: self.active,
+        };
+        let said = verb(&self.core, self.sheet, selection);
+        self.status = said.unwrap_or_else(|e| e.to_string());
     }
 
     /// What the file says it prints, as a PDF.
@@ -6701,6 +6720,21 @@ mod tests {
         app.run_command("pdf");
         assert!(app.status.starts_with("usage:"), "{}", app.status);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// `:print-range` and `:print-repeat` go by the selection, and the same word undoes either.
+    #[test]
+    fn what_prints_is_set_from_the_selection() {
+        let mut app = filled();
+        let print = |app: &App| app.core.printing(0).unwrap().print;
+        app.run_command("print-range");
+        assert_eq!(print(&app).ranges, [app.rect()]);
+        assert!(app.status.starts_with("Only "), "{}", app.status);
+        app.run_command("print-repeat");
+        assert!(print(&app).repeat_rows.is_some());
+        app.run_command("print-range");
+        app.run_command("print-repeat");
+        assert_eq!(print(&app), grind_sheet::Print::default());
     }
 
     /// CSV out and back in again, through the command line.

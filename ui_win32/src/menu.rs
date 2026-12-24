@@ -300,6 +300,10 @@ pub enum Command {
     SheetShow,
     /// Freeze the rows above the active cell and the columns left of it, or lift a freeze.
     Freeze,
+    /// Print only the selection, or the whole sheet again.
+    PrintRange,
+    /// The selection's rows, or whole columns, on every printed page, or none.
+    PrintRepeat,
     /// Show or hide the Details pane, File Explorer's: what is selected, on the right.
     DetailsPane,
     SheetNext,
@@ -583,6 +587,8 @@ impl Command {
         Command::SheetHide,
         Command::SheetShow,
         Command::Freeze,
+        Command::PrintRange,
+        Command::PrintRepeat,
         Command::DetailsPane,
         Command::SheetNext,
         Command::SheetPrevious,
@@ -883,6 +889,14 @@ pub const MENUS: &[Menu] = &[
             Item::Verb {
                 command: Command::Print,
                 label: "&Print…\tCtrl+P",
+            },
+            Item::Verb {
+                command: Command::PrintRange,
+                label: "Print Only the Se&lection",
+            },
+            Item::Verb {
+                command: Command::PrintRepeat,
+                label: "&Repeat Rows on Every Page",
             },
             Item::Verb {
                 command: Command::PageSetup,
@@ -1891,6 +1905,8 @@ pub fn applies_to(command: Command, kind: grind_core::DocumentKind) -> bool {
         | Command::SheetHide
         | Command::SheetShow
         | Command::Freeze
+        | Command::PrintRange
+        | Command::PrintRepeat
         | Command::SheetNext
         | Command::SheetPrevious
         // The three formula verbs are the grid's for the plainest of reasons: a text document
@@ -2497,6 +2513,8 @@ mod tests {
             Command::SheetHide,
             Command::SheetShow,
             Command::Freeze,
+            Command::PrintRange,
+            Command::PrintRepeat,
             Command::SheetNext,
             Command::SheetPrevious,
             // In the File menu beside the universal four, and still the grid's: a text

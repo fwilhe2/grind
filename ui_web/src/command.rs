@@ -430,6 +430,20 @@ pub const SHEET: &[Command] = &[
     cmd("sheet.freeze", "Freeze rows and columns", "View", "", false),
     cmd("sheet.freeze-row", "Freeze row 1", "View", "", false),
     cmd(
+        "sheet.print-range",
+        "Print only the selection, or the whole sheet again",
+        "Document",
+        "",
+        false,
+    ),
+    cmd(
+        "sheet.print-repeat",
+        "Repeat rows or columns on every printed page",
+        "Document",
+        "",
+        false,
+    ),
+    cmd(
         "sheet.error-cause",
         "Go to the error's cause",
         "View",

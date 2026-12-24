@@ -310,6 +310,11 @@ stops ratcheting.
   already complete when `grind sheet set` receives it
 - `set_sheet_hidden` — `grind sheet hide-sheet <sheet>`, and `--unhide`
 - `set_frozen` — `grind sheet freeze <cell>`, where `A1` freezes nothing
+- `set_print_ranges` — `grind sheet print-range <range>…`, and `--clear <sheet>`; with no range it
+  lists them
+- `set_repeated_rows` — `grind sheet print-repeat 1:2`, and `--clear <sheet>`; with neither it lists
+  what repeats
+- `set_repeated_cols` — `grind sheet print-repeat A:B`, the same verb
 - `first_shown_sheet` — `grind info` lists every sheet with its hidden mark, which is the whole
   answer: the first unmarked one is where a window opens
 - `used_extent` — `grind info`, and `grind sheet view` with no range

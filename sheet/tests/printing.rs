@@ -249,3 +249,69 @@ fn it_moves_with_columns_and_comes_back() {
     assert_eq!(print(&app), was);
     saved(&app);
 }
+
+#[test]
+fn what_prints_is_set_saved_and_undone() {
+    let app = opened();
+    let was = print(&app);
+    let last = (grind_sheet::MAX_ROWS - 1, grind_sheet::MAX_COLS - 1);
+    assert!(
+        app.set_print_ranges(0, vec![(at(0, 1), at(last.0, 2))])
+            .unwrap()
+    );
+    assert!(app.set_repeated_rows(0, Some((0, 0))).unwrap());
+    assert!(
+        !app.set_repeated_rows(0, Some((0, 0))).unwrap(),
+        "no change"
+    );
+    assert!(app.set_repeated_cols(0, None).unwrap());
+    let text = saved(&app);
+    assert!(text.contains("table-header-rows"), "{text}");
+    assert!(!text.contains("table-header-columns"), "{text}");
+    let now = print(&app);
+    assert_eq!(now.ranges, [(at(0, 1), at(last.0, 2))], "whole columns");
+    assert_eq!((now.repeat_rows, now.repeat_cols), (Some((0, 0)), None));
+    // What nobody set stays the file's.
+    assert_eq!((&now.row_breaks, &now.page), (&was.row_breaks, &was.page));
+
+    app.set_print_ranges(0, Vec::new()).unwrap();
+    assert!(!saved(&app).contains("print-ranges"));
+    for _ in 0..4 {
+        assert!(app.undo());
+    }
+    assert_eq!(print(&app), was);
+    saved(&app);
+}
+
+#[test]
+fn a_sheet_that_was_not_to_print_does_once_asked() {
+    let app =
+        open(&file(TABLE).replacen("<table:table ", "<table:table table:print=\"false\" ", 1));
+    assert!(print(&app).withheld);
+    app.set_print_ranges(0, vec![(at(0, 0), at(1, 1))]).unwrap();
+    assert!(!saved(&app).contains("table:print=\"false\""));
+}
+
+#[test]
+fn a_window_sets_and_clears_it_from_the_selection() {
+    use grind_sheet::nav::Selection;
+    use grind_sheet::verbs::{toggle_print_range, toggle_print_repeat};
+    let app = App::new();
+    let last = (grind_sheet::MAX_ROWS - 1, grind_sheet::MAX_COLS - 1);
+    let over = |anchor, active| Selection { anchor, active };
+    let some = over(at(3, 2), at(0, 0));
+    assert_eq!(
+        toggle_print_range(&app, 0, some).unwrap(),
+        "Only A1:C4 prints"
+    );
+    assert_eq!(print(&app).ranges, [(at(0, 0), at(3, 2))]);
+    toggle_print_range(&app, 0, some).unwrap();
+    assert!(print(&app).ranges.is_empty());
+
+    toggle_print_repeat(&app, 0, over(at(0, 1), at(1, 1))).unwrap();
+    assert_eq!(print(&app).repeat_rows, Some((0, 1)));
+    toggle_print_repeat(&app, 0, some).unwrap();
+    assert_eq!(print(&app), Print::default());
+    toggle_print_repeat(&app, 0, over(at(0, 0), at(last.0, 1))).unwrap();
+    assert_eq!(print(&app).repeat_cols, Some((0, 1)));
+}

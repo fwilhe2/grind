@@ -135,6 +135,11 @@ pub enum Command {
     /// The rows above the active cell and the columns left of it stay put, or a freeze is lifted —
     /// View ▸ Freeze Rows and Columns.
     Freeze,
+    /// Print only the selection, or the whole sheet again — File ▸ Print Only the Selection.
+    PrintRange,
+    /// The selection's rows, or whole columns, on every printed page, or none — File ▸ Repeat Rows
+    /// on Every Page.
+    PrintRepeat,
     /// A name for the selection — Insert ▸ Name….
     DefineName,
     /// The standard About panel, told the build's stamp (`grind_core::build_info`) — Grind ▸
@@ -453,6 +458,8 @@ impl Command {
             Command::HideSheet,
             Command::ShowSheet,
             Command::Freeze,
+            Command::PrintRange,
+            Command::PrintRepeat,
             Command::DefineName,
             Command::ExportCsv,
             Command::ImportCsv,
@@ -700,6 +707,8 @@ impl Command {
             | Command::HideSheet
             | Command::ShowSheet
             | Command::Freeze
+            | Command::PrintRange
+            | Command::PrintRepeat
             | Command::DefineName
             | Command::InsertChart(_)
             | Command::PreviewChart
@@ -1315,6 +1324,8 @@ pub static MENUS: &[Menu] = &[
             command("Page Setup…", key("p", SHIFT_CMD), Command::PageSetup),
             // Where every Mac application keeps it, at the key every one uses.
             command("Print…", key("p", CMD), Command::Print),
+            command("Print Only the Selection", None, Command::PrintRange),
+            command("Repeat Rows on Every Page", None, Command::PrintRepeat),
         ],
     },
     Menu {

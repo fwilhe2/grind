@@ -1155,6 +1155,67 @@ pub(super) fn run_sheet(command: &Command, cli: &Cli) -> Result<Report, Failure>
             finish(&app, cli, file, changed)
         }
 
+        Command::PrintRange {
+            file,
+            ranges,
+            clear,
+        } => {
+            let app = load(file, cli)?;
+            if let Some(name) = clear {
+                let sheet = a1::sheet(&app, name).say()?;
+                let changed = app.set_print_ranges(sheet, Vec::new()).say()?;
+                return finish(&app, cli, file, changed);
+            }
+            let mut asked = Vec::new();
+            for range in ranges {
+                let range = a1::parse(range).and_then(|r| a1::resolve_whole(&app, &r));
+                asked.push(range.say()?);
+            }
+            let Some(&(sheet, ..)) = asked.first() else {
+                return Ok(printed(&app, |print| {
+                    let ranges = print.ranges.iter();
+                    ranges.map(|&(a, b)| a1::range(a, b)).collect()
+                }));
+            };
+            if asked.iter().any(|&(other, ..)| other != sheet) {
+                return Err("those ranges are on two sheets; set each sheet's by itself".into());
+            }
+            let ranges = asked.into_iter().map(|(_, start, end)| (start, end));
+            let changed = app.set_print_ranges(sheet, ranges.collect()).say()?;
+            finish(&app, cli, file, changed)
+        }
+
+        Command::PrintRepeat {
+            file,
+            tracks,
+            clear,
+        } => {
+            let app = load(file, cli)?;
+            if let Some(name) = clear {
+                let sheet = a1::sheet(&app, name).say()?;
+                let changed = grind_sheet::verbs::clear_print_repeat(&app, sheet).say()?;
+                return finish(&app, cli, file, changed);
+            }
+            let Some(tracks) = tracks else {
+                return Ok(printed(&app, |print| {
+                    let last = (grind_sheet::MAX_ROWS - 1, grind_sheet::MAX_COLS - 1);
+                    let rows = print.repeat_rows;
+                    let rows = rows.map(|(a, b)| a1::range(Pos::new(a, 0), Pos::new(b, last.1)));
+                    let cols = print.repeat_cols;
+                    let cols = cols.map(|(a, b)| a1::range(Pos::new(0, a), Pos::new(last.0, b)));
+                    rows.into_iter().chain(cols).collect()
+                }));
+            };
+            let (sheet, range, is_cols) = hide_tracks(&app, tracks)?;
+            let run = Some((range.start, range.end - 1));
+            let changed = if is_cols {
+                app.set_repeated_cols(sheet, run).say()?
+            } else {
+                app.set_repeated_rows(sheet, run).say()?
+            };
+            finish(&app, cli, file, changed)
+        }
+
         Command::HideSheet {
             file,
             sheet,
@@ -2156,6 +2217,15 @@ fn cells(
         rows: rows.end - rows.start,
         cols: cols.end - cols.start,
     })
+}
+
+/// One line for each thing `what` finds in what a sheet prints.
+fn printed(app: &App, what: impl Fn(&grind_sheet::Print) -> Vec<String>) -> Report {
+    lines((0..app.sheet_count()).flat_map(|sheet| {
+        let name = app.sheet_name(sheet).unwrap_or_default();
+        let found = app.printing(sheet).map_or_default(|p| what(&p.print));
+        found.into_iter().map(move |one| (name.clone(), one))
+    }))
 }
 
 /// A run of columns (`B`, `B:D`, `Data.B:D`) or of rows (`3`, `3:7`) as the sheet and the

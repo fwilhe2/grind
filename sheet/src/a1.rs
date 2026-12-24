@@ -107,6 +107,39 @@ pub fn resolve_in(app: &App, sheet: usize, reference: &Reference) -> Result<(usi
     Ok((sheet, start, stop))
 }
 
+/// [`resolve`] for what a sheet prints: a whole column or row reaches to the sheet's end, not to
+/// the last cell in use, so what is written below it later prints too.
+pub fn resolve_whole(app: &App, reference: &Reference) -> Result<(usize, Pos, Pos)> {
+    let (sheet, start, mut stop) = resolve(app, reference)?;
+    let end = reference.end.as_ref().unwrap_or(&reference.start);
+    if end.row.is_none() {
+        stop.row = crate::MAX_ROWS - 1;
+    }
+    if end.col.is_none() {
+        stop.col = crate::MAX_COLS - 1;
+    }
+    Ok((sheet, start, stop))
+}
+
+/// A rectangle as a person writes it, the inverse of [`resolve_whole`]: `B2`, `A1:D20`, `A:D`,
+/// `1:2`.
+#[must_use]
+pub fn range(start: Pos, end: Pos) -> String {
+    if (start.row, end.row) == (0, crate::MAX_ROWS - 1) {
+        format!(
+            "{}:{}",
+            lex::column_name(start.col),
+            lex::column_name(end.col)
+        )
+    } else if (start.col, end.col) == (0, crate::MAX_COLS - 1) {
+        format!("{}:{}", start.row + 1, end.row + 1)
+    } else if start == end {
+        format(None, start)
+    } else {
+        format!("{}:{}", format(None, start), format(None, end))
+    }
+}
+
 /// A position for an error message, without pretending a column past `XFD` has a name.
 fn format_pos(pos: Pos) -> String {
     if pos.col < crate::MAX_COLS {

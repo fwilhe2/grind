@@ -179,6 +179,10 @@ impl Pane {
                 Ok(_) => self.app.set_frozen(sheet, 0, 0),
                 Err(error) => Err(error),
             },
+            Command::PrintRange => verbs::toggle_print_range(&self.app, sheet, selection)
+                .map(|said| self.say(Some((&said, None)))),
+            Command::PrintRepeat => verbs::toggle_print_repeat(&self.app, sheet, selection)
+                .map(|said| self.say(Some((&said, None)))),
             Command::FitAll => {
                 self.fit(grind_sheet::fit::all_columns(&self.app, sheet), 0..u32::MAX)
             }
