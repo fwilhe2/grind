@@ -335,3 +335,15 @@ fn a_saved_tape_reads_back_with_the_currencies_its_lines_were_typed_in() {
         |tape: &Tape| -> Vec<String> { tape.lines().into_iter().map(|l| l.value).collect() };
     assert_eq!(values(&opened), values(&tape));
 }
+
+/// A digit in a name is no number, whatever letter the name starts with: the currency typed after
+/// the next number is that number's.
+#[test]
+fn a_names_own_digit_takes_no_currency() {
+    let mut tape = Tape::new(None);
+    tape.push("été2 = 3").unwrap();
+    tape.push("é2 = 4").unwrap();
+    tape.push("été2 * é2 * 5 EUR").unwrap();
+    let last = tape.lines().pop().unwrap();
+    assert_eq!(last.text, "été2*é2*5 EUR");
+}
