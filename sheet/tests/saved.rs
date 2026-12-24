@@ -1457,6 +1457,26 @@ fn a_file_with_no_table_gets_one_before_its_names() {
     assert!(places.is_sorted(), "{saved}");
 }
 
+/// A file with its own prefix for one of the namespaces a style is spelled in has a restyled cell's
+/// style written new: patched, it would say one property twice.
+#[test]
+fn a_style_under_other_prefixes_is_written_new() {
+    for (style, fo) in [("style", "x"), ("y", "fo")] {
+        let file = format!(
+            r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:{style}="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:{fo}="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet" office:version="1.4"><office:automatic-styles><{style}:style {style}:name="ce1" {style}:family="table-cell"><{style}:text-properties {fo}:font-weight="normal"/></{style}:style></office:automatic-styles><office:body><office:spreadsheet><table:table table:name="S"><table:table-row><table:table-cell table:style-name="ce1" office:value-type="float" office:value="1"/></table:table-row></table:table></office:spreadsheet></office:body></office:document>"#
+        );
+        let app = App::new();
+        app.open_bytes("t.fods", file.as_bytes()).unwrap();
+        app.set_style(0, at(0, 0), at(0, 0), Some(bold())).unwrap();
+        let saved = app.save_bytes(Form::Flat).unwrap();
+        let back = grind_sheet::read_bytes("t.fods", &saved).unwrap();
+        assert_eq!(back.sheet(0).unwrap().style(at(0, 0)), Some(&bold()));
+        let saved = String::from_utf8(saved).unwrap();
+        let twice = format!(r#"{fo}:font-weight="normal" fo:"#);
+        assert!(!saved.contains(&twice), "{saved}");
+    }
+}
+
 /// A chart taken out of a cell is none of the sheet's shapes: one of those stays, though it is as
 /// many as went.
 #[test]
