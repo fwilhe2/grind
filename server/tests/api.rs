@@ -832,3 +832,200 @@ fn a_name_that_is_a_pathspec_commits_only_itself() {
     let committed = git(&dir.0, &["show", "--name-only", "--format=", "HEAD"]);
     assert_eq!(committed.trim(), ":(glob)*.fods");
 }
+
+/// A store with a history whose own identity is `Test`, behind a proxy that sets `Remote-User`.
+fn behind_a_login(name: &str) -> Option<(Dir, Server)> {
+    if Command::new("git").arg("--version").output().is_err() {
+        eprintln!("no git: skipped");
+        return None;
+    }
+    let dir = Dir::new(name);
+    git(&dir.0, &["init", "-q"]);
+    git(&dir.0, &["config", "user.name", "Test"]);
+    git(&dir.0, &["config", "user.email", "test@example.invalid"]);
+    git(&dir.0, &["config", "commit.gpgsign", "false"]);
+    let mut server = Server::new(&dir.0, None, &[]).unwrap();
+    server.trust_user_header("Remote-User").unwrap();
+    Some((dir, server))
+}
+
+#[test]
+fn every_write_is_committed_as_the_user_the_proxy_names() {
+    let Some((dir, server)) = behind_a_login("user") else {
+        return;
+    };
+    let last = || {
+        let line = git(&dir.0, &["log", "-1", "--format=%s|%an|%ae|%cn|%ce"]);
+        line.trim().to_owned()
+    };
+    let sheet = data("sheet/tests/data/kb/minimal-with-styles.fods");
+    // Another program's file: what a save replaces is nobody's here.
+    std::fs::write(dir.0.join("a.fods"), &sheet).unwrap();
+    let path = format!("/api/v1/docs/{}", id_of(&server, "a.fods"));
+    let act = |request: Request, user: &str| {
+        let answer = server.handle(&request.with_header("remote-user", user));
+        assert!(answer.status < 300, "{}", json(&answer));
+    };
+    let put = send("PUT", &path).with_header("If-Match", "*");
+    act(put.with_body(edit(&sheet, 1, "7")), "anna");
+    assert_eq!(
+        last(),
+        "Save a.fods|anna|anna@grind-serve.invalid|Test|test@example.invalid"
+    );
+    assert_eq!(
+        git(&dir.0, &["log", "-1", "--skip=1", "--format=%s|%an"]).trim(),
+        "a.fods as it was found|Test"
+    );
+    let first = git(&dir.0, &["rev-parse", "HEAD~1"]);
+    let restore = send("POST", &format!("{path}/restore"))
+        .with_header("If-Match", "*")
+        .with_body(format!(r#"{{"rev":"{}"}}"#, first.trim()));
+    act(restore, "ben@example.org");
+    assert!(
+        last().ends_with("|ben@example.org|ben@example.org|Test|test@example.invalid"),
+        "{}",
+        last()
+    );
+    let history = json(&server.handle(&get(&format!("{path}/history"))));
+    assert_eq!(history["versions"][0]["author"], "ben@example.org");
+    let rename = send("PATCH", &path).with_body(r#"{"name":"b.fods"}"#);
+    act(rename, " Anna Müller ");
+    assert!(
+        last().starts_with(
+            "Rename a.fods to b.fods|Anna Müller|Anna Müller@grind-serve.invalid|Test|"
+        ),
+        "{}",
+        last()
+    );
+    act(send("DELETE", &path), "--amend");
+    assert!(
+        last().starts_with("Delete b.fods|--amend|--amend@"),
+        "{}",
+        last()
+    );
+    let create = send("POST", "/api/v1/docs?name=c.fods").with_body(sheet);
+    act(create, "$(touch pwned); 'x' \"y\" @ home");
+    assert!(
+        last().starts_with("Add c.fods|$(touch pwned); 'x' \"y\" @ home|"),
+        "{}",
+        last()
+    );
+    assert!(!dir.0.join("pwned").exists());
+    assert_eq!(git(&dir.0, &["rev-list", "--count", "HEAD"]).trim(), "6");
+}
+
+#[test]
+fn a_write_that_names_nobody_is_refused_and_changes_nothing() {
+    let Some((dir, server)) = behind_a_login("nobody") else {
+        return;
+    };
+    let sheet = data("sheet/tests/data/kb/minimal-with-styles.fods");
+    std::fs::write(dir.0.join("a.fods"), &sheet).unwrap();
+    let path = format!("/api/v1/docs/{}", id_of(&server, "a.fods"));
+    let writes = || {
+        [
+            send("POST", "/api/v1/docs?name=b.fods").with_body(sheet.clone()),
+            send("PUT", &path)
+                .with_header("If-Match", "*")
+                .with_body(edit(&sheet, 1, "7")),
+            send("PATCH", &path).with_body(r#"{"name":"b.fods"}"#),
+            send("POST", &format!("{path}/restore"))
+                .with_header("If-Match", "*")
+                .with_body(r#"{"rev":"0"}"#),
+            send("DELETE", &path),
+        ]
+    };
+    for write in writes() {
+        let said = json(&server.handle(&write));
+        assert!(
+            said["error"].as_str().unwrap().contains("Remote-User"),
+            "{said}"
+        );
+    }
+    let long = "a".repeat(201);
+    let bad = [
+        "",
+        "   ",
+        "\t",
+        "...",
+        "\"\"",
+        "anna\n",
+        "an\nna",
+        "anna\rben",
+        "an\0na",
+        "an\u{1f}na",
+        "an\u{85}na",
+        "anna <ben@example.org>",
+        "a>b",
+        &long,
+    ];
+    for value in bad {
+        for write in writes() {
+            let answer = server.handle(&write.with_header("Remote-User", value));
+            assert_eq!(answer.status, 403, "{value:?}");
+        }
+        let hello = server.handle(&get("/api/v1/hello").with_header("Remote-User", value));
+        assert_eq!(hello.status, 200);
+        assert_eq!(json(&hello).get("user"), Some(&Value::Null), "{value:?}");
+    }
+    // Twice, even the same name: one of the two may be the browser's.
+    for write in writes() {
+        let twice = write
+            .with_header("Remote-User", "anna")
+            .with_header("REMOTE-USER", "anna");
+        assert_eq!(server.handle(&twice).status, 403);
+    }
+    // Another spelling of the name is another header.
+    for write in writes() {
+        let other = write.with_header("Remote_User", "anna");
+        assert_eq!(server.handle(&other).status, 403);
+    }
+    assert_eq!(std::fs::read(dir.0.join("a.fods")).unwrap(), sheet);
+    assert_eq!(docs(&server).len(), 1);
+    assert_eq!(server.handle(&get(&path)).status, 200, "reading needs none");
+    assert!(
+        !dir.0
+            .join(".git/refs/heads")
+            .read_dir()
+            .unwrap()
+            .any(|_| true)
+    );
+
+    // The longest name there may be is one git takes.
+    let create = send("POST", "/api/v1/docs?name=b.fods")
+        .with_body(sheet.clone())
+        .with_header("Remote-User", &long[1..]);
+    assert_eq!(server.handle(&create).status, 201);
+    assert_eq!(
+        git(&dir.0, &["log", "-1", "--format=%an"]).trim(),
+        &long[1..]
+    );
+}
+
+#[test]
+fn a_header_nobody_named_is_not_believed() {
+    let Some((dir, _)) = behind_a_login("untrusted") else {
+        return;
+    };
+    let server = Server::new(&dir.0, None, &[]).unwrap();
+    let hello = server.handle(&get("/api/v1/hello").with_header("Remote-User", "anna"));
+    assert_eq!(json(&hello).get("user"), None);
+    let sheet = data("sheet/tests/data/kb/minimal-with-styles.fods");
+    let create = send("POST", "/api/v1/docs?name=a.fods")
+        .with_body(sheet)
+        .with_header("Remote-User", "anna");
+    assert_eq!(server.handle(&create).status, 201);
+    assert_eq!(
+        git(&dir.0, &["log", "-1", "--format=%an <%ae>"]).trim(),
+        "Test <test@example.invalid>"
+    );
+}
+
+#[test]
+fn hello_says_who_the_proxy_says_is_there() {
+    let dir = Dir::new("hello-user");
+    let mut server = Server::new(&dir.0, None, &[]).unwrap();
+    server.trust_user_header("Remote-User").unwrap();
+    let hello = server.handle(&get("/api/v1/hello").with_header("Remote-User", "anna"));
+    assert_eq!(json(&hello)["user"], "anna");
+}

@@ -89,8 +89,14 @@ impl Git {
     }
 
     /// Commit `paths` (relative to the store) as they are on disk now, and nothing else that
-    /// happens to be staged. Nothing changed is no commit.
-    pub fn commit(&self, paths: &[&str], message: &str) -> Result<(), String> {
+    /// happens to be staged. Nothing changed is no commit. `author` is `Name <email>`; without
+    /// one the author is the committer, the server's own identity.
+    pub fn commit(
+        &self,
+        paths: &[&str],
+        message: &str,
+        author: Option<&str>,
+    ) -> Result<(), String> {
         let mut add = vec!["add", "-A", "--"];
         add.extend(paths);
         self.run(&add)?;
@@ -99,7 +105,10 @@ impl Git {
         if self.run(&staged)?.is_empty() {
             return Ok(());
         }
-        let mut commit = vec!["commit", "-q", "-m", message, "--"];
+        let author = author.map(|author| format!("--author={author}"));
+        let mut commit = vec!["commit", "-q", "-m", message];
+        commit.extend(author.as_deref());
+        commit.push("--");
         commit.extend(paths);
         self.run(&commit).map(|_| ())
     }

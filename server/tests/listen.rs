@@ -18,6 +18,15 @@ struct Running {
 
 impl Running {
     fn start(name: &str, anonymous: bool, history: bool) -> Running {
+        Running::start_behind(name, anonymous, history, None)
+    }
+
+    fn start_behind(
+        name: &str,
+        anonymous: bool,
+        history: bool,
+        user_header: Option<&str>,
+    ) -> Running {
         let dir = std::env::temp_dir().join(format!("grind-listen-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -29,6 +38,7 @@ impl Running {
             hosts: Vec::new(),
             anonymous,
             history,
+            user_header: user_header.map(str::to_owned),
         };
         std::thread::spawn(move || grind_server::serve(options, |port| tx.send(port).unwrap()));
         let port = rx.recv().unwrap();
@@ -123,4 +133,41 @@ fn a_save_is_scrubbed_and_kept() {
     let hello = server.ask("GET /api/v1/hello", 0, b"");
     assert!(hello.contains("\"history\""), "{hello}");
     assert!(server.dir.join(".git").is_dir());
+}
+
+/// The header reaches the check as the socket brought it, each copy of it.
+#[test]
+fn a_write_is_its_users_over_the_socket() {
+    let server = Running::start_behind("user", false, false, Some("Remote-User"));
+    let line = "POST /api/v1/docs?name=a.fods";
+    let status = |header: &str| server.send(line, header, b"")[..12].to_owned();
+    assert_eq!(status("Content-Length: 0"), "HTTP/1.1 403");
+    // Past the check, where an empty body is no document.
+    assert_eq!(
+        status("Content-Length: 0\r\nremote-user: anna"),
+        "HTTP/1.1 422"
+    );
+    assert_eq!(
+        status("Content-Length: 0\r\nRemote-User: anna\r\nRemote-User: ben"),
+        "HTTP/1.1 403"
+    );
+    let hello = server.send("GET /api/v1/hello", "Remote-User: anna", b"");
+    assert!(hello.contains(r#""user":"anna""#), "{hello}");
+}
+
+#[test]
+fn a_header_that_carries_no_name_starts_no_server() {
+    for header in ["", "Remote User", "Remote-User:", "authorization", "Cookie"] {
+        let options = grind_server::Options {
+            dir: std::env::temp_dir(),
+            port: 0,
+            page: None,
+            hosts: Vec::new(),
+            anonymous: false,
+            history: false,
+            user_header: Some(header.to_owned()),
+        };
+        let refused = grind_server::serve(options, |_| panic!("{header:?} was taken"));
+        assert!(refused.unwrap_err().contains(header));
+    }
 }

@@ -9,6 +9,7 @@
 mod git;
 pub mod http;
 mod store;
+mod user;
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -16,6 +17,7 @@ use std::sync::{Arc, Mutex};
 
 use http::{Request, Response, percent_decode};
 use store::{Refusal, Store, is_id};
+use user::User;
 
 pub use store::etag;
 
@@ -40,6 +42,9 @@ pub struct Options {
     pub anonymous: bool,
     /// Make `dir` a git repository when it is in none, so that every save is kept.
     pub history: bool,
+    /// The request header a reverse proxy puts the user in, who is then every write's author.
+    /// `None` trusts no header.
+    pub user_header: Option<String>,
 }
 
 pub struct Server {
@@ -47,6 +52,7 @@ pub struct Server {
     page: Option<PathBuf>,
     hosts: Vec<String>,
     anonymous: bool,
+    user_header: Option<String>,
 }
 
 impl Server {
@@ -58,7 +64,15 @@ impl Server {
             page,
             hosts: allowed,
             anonymous: false,
+            user_header: None,
         })
+    }
+
+    /// Take the user from the request header `header`, and refuse a write without one.
+    pub fn trust_user_header(&mut self, header: &str) -> Result<(), String> {
+        user::check_header(header)?;
+        self.user_header = Some(header.to_owned());
+        Ok(())
     }
 
     /// Keep every save as a git commit, in a repository made for it when `dir` is in none.
@@ -129,6 +143,13 @@ impl Server {
     }
 
     fn api(&self, request: &Request, rest: &str) -> Response {
+        let user = (self.user_header.as_deref()).map(|header| User::of(request, header));
+        if let Some(Err(why)) = &user
+            && !matches!(request.method.as_str(), "GET" | "HEAD")
+        {
+            return Response::error(403, why);
+        }
+        let by = user.as_ref().and_then(|user| user.as_ref().ok());
         let store = self
             .store
             .lock()
@@ -141,12 +162,12 @@ impl Server {
         };
         let if_match = request.header("If-Match");
         let result = match (method, segments.as_slice()) {
-            ("GET", ["hello"]) => return hello(&store),
+            ("GET", ["hello"]) => return hello(&store, user.is_some().then_some(by)),
             ("GET", ["docs"]) => store.list().map(|docs| docs_json(&docs)),
             ("POST", ["docs"]) => match request.param("name") {
                 Some(name) => self.kept(&request.body).and_then(|body| {
                     store
-                        .create(&name, &body)
+                        .create(&name, &body, by)
                         .map(|entry| Response::json(201, &entry).with("ETag", &entry.etag))
                 }),
                 None => Err(Refusal::BadName("a new document needs ?name=".to_owned())),
@@ -161,15 +182,17 @@ impl Server {
             ("PUT", ["docs", id]) => match if_match {
                 Some(tag) => self
                     .kept(&request.body)
-                    .and_then(|body| store.put(id, tag, &body))
+                    .and_then(|body| store.put(id, tag, &body, by))
                     .map(saved),
                 None => return Response::error(428, "a save says which version it replaces"),
             },
             ("PATCH", ["docs", id]) => match json_field(&request.body, "name") {
-                Some(name) => store.rename(id, if_match, &name).map(saved),
+                Some(name) => store.rename(id, if_match, &name, by).map(saved),
                 None => Err(Refusal::BadName("a rename needs {\"name\": …}".to_owned())),
             },
-            ("DELETE", ["docs", id]) => store.delete(id, if_match).map(|()| Response::empty(204)),
+            ("DELETE", ["docs", id]) => store
+                .delete(id, if_match, by)
+                .map(|()| Response::empty(204)),
             ("GET", ["docs", id, "history"]) => store
                 .history(id)
                 .map(|versions| Response::json(200, &serde_json::json!({ "versions": versions }))),
@@ -178,7 +201,7 @@ impl Server {
                 .map(|bytes| Response::bytes(200, "application/octet-stream", bytes)),
             ("POST", ["docs", id, "restore"]) => {
                 match (if_match, json_field(&request.body, "rev")) {
-                    (Some(tag), Some(rev)) => store.restore(id, tag, &rev).map(saved),
+                    (Some(tag), Some(rev)) => store.restore(id, tag, &rev, by).map(saved),
                     (None, _) => {
                         return Response::error(428, "a restore says which version it replaces");
                     }
@@ -245,22 +268,24 @@ fn accepts_gzip(request: &Request) -> bool {
     })
 }
 
-fn hello(store: &Store) -> Response {
+/// `user` is `None` when no header is trusted, and `Some(None)` when the trusted one is missing.
+fn hello(store: &Store, user: Option<Option<&User>>) -> Response {
     let mut offers = vec!["store"];
     if store.has_history() {
         offers.push("history");
     }
-    Response::json(
-        200,
-        &serde_json::json!({
-            "protocol": PROTOCOL,
-            "commit": grind_core::build_info::COMMIT,
-            "build": grind_core::build_info::describe("grind serve", env!("CARGO_PKG_VERSION")),
-            "offers": offers,
-            // AGPL §13: whoever uses this over a network is offered its source.
-            "source": env!("CARGO_PKG_REPOSITORY"),
-        }),
-    )
+    let mut hello = serde_json::json!({
+        "protocol": PROTOCOL,
+        "commit": grind_core::build_info::COMMIT,
+        "build": grind_core::build_info::describe("grind serve", env!("CARGO_PKG_VERSION")),
+        "offers": offers,
+        // AGPL §13: whoever uses this over a network is offered its source.
+        "source": env!("CARGO_PKG_REPOSITORY"),
+    });
+    if let Some(user) = user {
+        hello["user"] = user.map(User::name).into();
+    }
+    Response::json(200, &hello)
 }
 
 fn docs_json(docs: &[store::Entry]) -> Response {
@@ -329,6 +354,9 @@ fn content_type(path: &Path) -> &'static str {
 pub fn serve(options: Options, ready: impl FnOnce(u16)) -> Result<(), String> {
     let mut server = Server::new(&options.dir, options.page, &options.hosts)?;
     server.anonymous = options.anonymous;
+    if let Some(header) = &options.user_header {
+        server.trust_user_header(header)?;
+    }
     if options.history {
         server.keep_history()?;
     }

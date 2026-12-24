@@ -422,6 +422,11 @@ pub(crate) enum Top {
         /// Keep every version: make DIR a git repository if it is not in one already. Needs git
         #[arg(long)]
         history: bool,
+        /// The request header your reverse proxy puts the user in, who is then the author of the
+        /// versions they save. A write without it is refused. Only with a proxy that replaces
+        /// whatever the browser sent under that name: grind believes it
+        #[arg(long, value_name = "NAME")]
+        user_header: Option<String>,
     },
 
     /// A scratch calculator whose lines can become a spreadsheet

@@ -41,14 +41,15 @@ Decisions:
 
 ## To do
 
-- [ ] `grind-server`: `--user-header`, author per commit (`git commit --author`), 403 without it,
+- [x] `grind-server`: `--user-header`, author per commit (`git commit --author`), 403 without it,
       `hello` reports the user; `server/tests/api.rs` for each case.
 - [ ] `deploy/server/`: set the header in the Compose samples' proxy configuration, and check it
       in `deploy/server/smoke.sh` (a save shows the login's name in `git log`).
 - [ ] `doc/server.md` §5 and §11; `doc/hosting.md` (which proxies set which header, and that the
       proxy must strip the header from incoming requests).
 - [ ] Page: show who it saves as, from `hello`.
-- [ ] User guide via `grind text`; `CHANGELOG.md`.
+- [ ] User guide via `grind text`.
+- [x] `CHANGELOG.md`.
 
 ## Caveats
 

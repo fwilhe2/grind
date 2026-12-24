@@ -15,6 +15,9 @@ lands, and the release workflow publishes the section as it stands.
 
 ### Changes
 
+- On a `grind serve` several people use behind a login, *Earlier versions…* says who saved each
+  version: start it with `--user-header` and the name of the header the login's proxy sets.
+
 ### Fixes
 
 - In the word processor, deleting a row or column of a table with a heading row no longer leaves a

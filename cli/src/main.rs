@@ -428,9 +428,17 @@ fn status() -> u8 {
         page,
         hosts,
         history,
+        user_header,
     } = &cli.command
     {
-        return serve(dir, *port, page.clone(), hosts, *history);
+        return serve(
+            dir,
+            *port,
+            page.clone(),
+            hosts,
+            *history,
+            user_header.clone(),
+        );
     }
     match run(&cli) {
         Ok(report) => {
@@ -482,7 +490,14 @@ fn lsp() -> u8 {
 }
 
 /// `grind serve`. The page is `--page`, or the one installed beside the binary.
-fn serve(dir: &Path, port: u16, page: Option<PathBuf>, hosts: &[String], history: bool) -> u8 {
+fn serve(
+    dir: &Path,
+    port: u16,
+    page: Option<PathBuf>,
+    hosts: &[String],
+    history: bool,
+    user_header: Option<String>,
+) -> u8 {
     let page = page.or_else(|| {
         let exe = std::env::current_exe().ok()?;
         let installed = exe.parent()?.parent()?.join("share/grind/web");
@@ -496,6 +511,7 @@ fn serve(dir: &Path, port: u16, page: Option<PathBuf>, hosts: &[String], history
         hosts: hosts.to_vec(),
         anonymous: anonymous(),
         history,
+        user_header,
     };
     let ready = |port| {
         eprintln!("grind serve: {shown} at http://127.0.0.1:{port}/");

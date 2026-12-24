@@ -16,6 +16,7 @@ use grind_core::DocumentKind;
 use serde::{Deserialize, Serialize};
 
 use crate::git::{Git, Version};
+use crate::user::User;
 
 /// The four extensions a document is listed under: the kind and the form are read off them.
 const EXTENSIONS: [(&str, DocumentKind, bool); 4] = [
@@ -118,19 +119,26 @@ impl Store {
         Ok((self.entry(id, &name)?, bytes))
     }
 
-    /// Replace a document, if `if_match` is still the version on disk (`*` is any).
-    pub fn put(&self, id: &str, if_match: &str, bytes: &[u8]) -> Result<Entry, Refusal> {
+    /// Replace a document, if `if_match` is still the version on disk (`*` is any). Here as in
+    /// every write, `by` is the commit's author.
+    pub fn put(
+        &self,
+        id: &str,
+        if_match: &str,
+        bytes: &[u8],
+        by: Option<&User>,
+    ) -> Result<Entry, Refusal> {
         let name = self.name_of(id)?;
         self.check_version(&name, Some(if_match))?;
         check_bytes(&name, bytes)?;
         self.keep_current(&name);
         grind_core::atomic::write(self.root.join(&name), bytes)?;
-        self.commit(&[&name], &format!("Save {name}"));
+        self.commit(&[&name], &format!("Save {name}"), by);
         self.entry(id, &name)
     }
 
     /// A new document at `name`, in a folder made for it when there is none.
-    pub fn create(&self, name: &str, bytes: &[u8]) -> Result<Entry, Refusal> {
+    pub fn create(&self, name: &str, bytes: &[u8], by: Option<&User>) -> Result<Entry, Refusal> {
         check_name(name)?;
         check_bytes(name, bytes)?;
         let path = self.free_place(name)?;
@@ -139,13 +147,19 @@ impl Store {
         let (id, _) = (docs.iter())
             .find(|(_, listed)| *listed == name)
             .ok_or(Refusal::NotFound)?;
-        self.commit(&[name], &format!("Add {name}"));
+        self.commit(&[name], &format!("Add {name}"), by);
         self.entry(id, name)
     }
 
     /// Rename or move to `new`, which is a path as the library lists one. The extension stays:
     /// the form is in the bytes.
-    pub fn rename(&self, id: &str, if_match: Option<&str>, new: &str) -> Result<Entry, Refusal> {
+    pub fn rename(
+        &self,
+        id: &str,
+        if_match: Option<&str>,
+        new: &str,
+        by: Option<&User>,
+    ) -> Result<Entry, Refusal> {
         check_name(new)?;
         let old = self.name_of(id)?;
         self.check_version(&old, if_match)?;
@@ -164,12 +178,17 @@ impl Store {
         index.docs.insert(id.to_owned(), new.to_owned());
         index.docs.retain(|other, name| other == id || *name != new);
         self.save_index(&index)?;
-        self.commit(&[&old, new], &format!("Rename {old} to {new}"));
+        self.commit(&[&old, new], &format!("Rename {old} to {new}"), by);
         self.entry(id, new)
     }
 
     /// Move a document into `.grind/trash/`, which keeps it when there is no history to.
-    pub fn delete(&self, id: &str, if_match: Option<&str>) -> Result<(), Refusal> {
+    pub fn delete(
+        &self,
+        id: &str,
+        if_match: Option<&str>,
+        by: Option<&User>,
+    ) -> Result<(), Refusal> {
         let name = self.name_of(id)?;
         self.check_version(&name, if_match)?;
         let trash = self.root.join(META).join("trash");
@@ -180,7 +199,7 @@ impl Store {
         let mut index = self.load_index();
         index.docs.remove(id);
         self.save_index(&index)?;
-        self.commit(&[&name], &format!("Delete {name}"));
+        self.commit(&[&name], &format!("Delete {name}"), by);
         Ok(())
     }
 
@@ -203,14 +222,20 @@ impl Store {
     }
 
     /// Put the bytes of `rev` back as the current version — a save like any other.
-    pub fn restore(&self, id: &str, if_match: &str, rev: &str) -> Result<Entry, Refusal> {
+    pub fn restore(
+        &self,
+        id: &str,
+        if_match: &str,
+        rev: &str,
+        by: Option<&User>,
+    ) -> Result<Entry, Refusal> {
         let bytes = self.at(id, rev)?;
         let name = self.name_of(id)?;
         self.check_version(&name, Some(if_match))?;
         check_bytes(&name, &bytes)?;
         self.keep_current(&name);
         grind_core::atomic::write(self.root.join(&name), &bytes)?;
-        self.commit(&[&name], &format!("Restore {name} to {}", &rev[..7]));
+        self.commit(&[&name], &format!("Restore {name} to {}", &rev[..7]), by);
         self.entry(id, &name)
     }
 
@@ -312,14 +337,15 @@ impl Store {
     }
 
     /// Commit what is about to be written over or moved, when another program wrote it and
-    /// nobody committed it: the version a save replaces is always in the history.
+    /// nobody committed it: the version a save replaces is always in the history. No user is its
+    /// author, since whoever replaces it did not write it.
     fn keep_current(&self, name: &str) {
-        self.commit(&[name], &format!("{name} as it was found"));
+        self.commit(&[name], &format!("{name} as it was found"), None);
     }
 
-    fn commit(&self, paths: &[&str], message: &str) {
+    fn commit(&self, paths: &[&str], message: &str, by: Option<&User>) {
         if let Some(git) = &self.git
-            && let Err(error) = git.commit(paths, message)
+            && let Err(error) = git.commit(paths, message, by.map(User::author).as_deref())
         {
             // The file is written either way; a history that missed one save is not a reason to
             // refuse it.
